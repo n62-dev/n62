@@ -17,6 +17,9 @@ interface Layer {
   released?: boolean;
 }
 
+/** A layer opened or closed (any way): the root back's 2 s window starts again (A271, clipboard/actions.svelte.ts listens). */
+const changed = (): void => void (typeof window !== "undefined" && window.dispatchEvent(new Event("n62layer")));
+
 const stack: Layer[] = [];
 /** Our own traversal has not reached its popstate yet: that popstate is ours, not the user's back. One at a time (two
  *  in a row can merge into one popstate). */
@@ -91,6 +94,7 @@ function onPop(): void {
     settle();
     return;
   }
+  changed();
   const top = stack.pop();
   top?.close(); // the user's back: the layer closes; its release() finds it gone and does nothing
   takeBack(); // a released layer it lay over goes too
@@ -107,9 +111,11 @@ function listen(): void {
 export function openLayer(close: () => void): () => void {
   listen();
   const layer: Layer = { close };
+  changed();
   opening.push(layer);
   atTaskEnd();
   return () => {
+    changed();
     const o = opening.indexOf(layer);
     if (o >= 0) {
       opening.splice(o, 1); // closed before it was pushed: it never had an entry

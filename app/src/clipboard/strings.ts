@@ -19,6 +19,7 @@ const clip = {
   "clip.share": "Share session",
   "clip.clear": "Clear history",
   "clip.csv": "Copy table as CSV",
+  "back.again": "Press back again to leave",
   "clip.copied": "Copied",
   "clip.copiedWhat": "Copied: {what}",
   "clip.copiedTable": "Copied the table as CSV",
