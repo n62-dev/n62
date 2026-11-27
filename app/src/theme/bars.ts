@@ -28,16 +28,17 @@ const contrast = (a: string, b: string): number => {
 /** Dark icons belong on this colour: black has more contrast to it than white. */
 export const isLightBg = (bg: string): boolean => contrast(bg, "#000000") > contrast(bg, "#ffffff");
 
-let plugin: Promise<N62BarsPlugin | null> | null = null;
+// Wrapped ({ bars }): a registerPlugin proxy is thenable, so a Promise resolved with it never settles (R701, F380).
+let plugin: Promise<{ bars: N62BarsPlugin } | null> | null = null;
 
 /** Set the bars. Outside the native shell, or without the plugin (an older shell), nothing happens; never throws: a missing
  *  plugin must never stop a look. */
 export async function setBars(options: BarsOptions): Promise<void> {
   try {
     plugin ??= import("@capacitor/core").then(({ Capacitor, registerPlugin }) =>
-      Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("N62Bars") ? registerPlugin<N62BarsPlugin>("N62Bars") : null,
+      Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("N62Bars") ? ({ bars: registerPlugin<N62BarsPlugin>("N62Bars") }) : null,
     );
-    await (await plugin)?.set(options);
+    await (await plugin)?.bars.set(options);
   } catch {
     // no Capacitor, no plugin, or the call failed: the bars stay as they were
     plugin = null;

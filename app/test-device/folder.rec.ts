@@ -18,9 +18,12 @@
 // A101: tail() gives a file's last n bytes (by a seek; the noSeek seam reads the stream path), and appendChecked (the
 // app's own code, run here on the device's append and tail) puts a torn last line (no final \n) alone on its line,
 // with both new lines whole after it.
+// R701: step 0 goes through the app's own path (Settings › Data › Sync folder › Choose folder, by touch): the system picker is
+// in front and Back closes it with no pageerror (the plugin proxy was once handed to a Promise and nothing ever settled).
 import { createHash } from "node:crypto";
 import { _android as android, expect, test, type AndroidDevice, type Page } from "@playwright/test";
 import { appendChecked, type AppendPort } from "../src/clipboard/folder.ts";
+import { installTouchTap } from "./touch-tap.ts";
 
 const PKG = "dev.n62.calc"; // our app only (docs/shifts/rules.md section 3)
 const DIR = "n62-sync-test";
@@ -91,6 +94,25 @@ test("A65 sync folder on the device", async () => {
   await device.shell(`rm -rf ${PATH}; mkdir -p ${PATH}`);
   await device.shell(`pm clear ${PKG}`);
   let page = await launch();
+  // R701 (F380): the app's own path, by touch: Settings (help) › Data (6) › Sync folder › Choose folder
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && /not implemented on android/.test(m.text()) && errors.push(m.text()));
+  installTouchTap(page);
+  await page.locator('[data-key="help"]').tap();
+  await page.locator('[data-key="d6"]').tap();
+  await page.locator('[role="menuitem"][data-id="sync"]').tap();
+  await page.locator('[role="menuitem"][data-id="choose"]').tap();
+  await new Promise((r) => setTimeout(r, 2500));
+  const top = (await device.shell("dumpsys activity activities | grep -m1 topResumedActivity")).toString();
+  log(`R701 Choose folder by touch: ${top.trim()}`);
+  expect(top).toMatch(/documentsui/i);
+  await device.shell("input keyevent KEYCODE_BACK");
+  await new Promise((r) => setTimeout(r, 1500));
+  expect((await device.shell("dumpsys activity activities | grep -m1 topResumedActivity")).toString()).toContain(PKG);
+  expect(errors).toEqual([]);
+  await device.shell("input keyevent KEYCODE_BACK"); // closes the sheet
+  page = await launch();
   expect(await call(page, "folder")).toEqual({ result: "unavailable" });
   expect(await call(page, "write", { name: "n62-test.txt", text: "x" })).toEqual({ result: "unavailable" });
   expect(await call(page, "append", { name: "n62-test.txt", text: "x" })).toEqual({ result: "unavailable" });
