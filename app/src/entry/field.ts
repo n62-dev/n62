@@ -32,7 +32,7 @@ export function putText(c: EntryController, latex: string, term: boolean | Chip 
   const kind = lineKind(c.shell);
   let l = mf && appText(latex, c.shell, consts ? { ...c.table, ...consts } : c.table);
   if (!mf || l === undefined) return;
-  if (kind === "expr" && l !== latex) l = asOneTerm(mf, l);
+  if (kind === "expr" && l !== latex && term !== "pick") l = asOneTerm(mf, l); // (a pick: asPick adds its own ×)
   else if (!kind) Object.assign(c.table, consts);
   // R937: a pick (a recalled input, a result's chip, a pasted number) is one term; undefined: refused (after ᴇ)
   const at = term === "pick" ? asPick(mf, l) : term ? resultOnLine(mf, l, term === true ? undefined : (s) => c.chip(s, term)) : l;

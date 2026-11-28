@@ -4,6 +4,8 @@
 // level deeper, each box from its empty sentinel), the caret in `at` (a range: a selection). Expected strings are derived.
 import { describe, expect, test } from "vitest";
 import { asPick, resultOnLine } from "./oneTerm.ts";
+import { putText } from "./field.ts";
+import type { EntryController } from "./controller.ts";
 
 type Atom = [latex: string, depth: number];
 type Field = Parameters<typeof asPick>[0];
@@ -31,21 +33,16 @@ describe("asPick: a pick on a line with text is one term (R937)", () => {
     expect(asPick(field(FIVE_FIVE, 0), "2+3")).toBe(`${L("2+3")}\\times`);
     expect(asPick(field([["", 0], ["1", 0], ["2", 0]], 1), "5")).toBe("\\times5\\times");
   });
-  test("a plain term or one atom goes in bare, a × beside a term: 5 + 36, a fraction, a root, a chip, a matrix", () => {
+  test("a plain term or a number goes in bare, a × beside a term: 5 + 36, 0.333…, a chip", () => {
     const five: Atom[] = [["", 0], ["5", 0]];
     expect(asPick(field(five, 1), "36")).toBe("\\times36");
     expect(asPick(field(five, 1), "0.3333333333")).toBe("\\times0.3333333333");
-    expect(asPick(field(five, 1), "\\frac{1}{3}")).toBe("\\times\\frac{1}{3}");
-    expect(asPick(field(five, 1), "\\sqrt{2}")).toBe("\\times\\sqrt{2}");
     expect(asPick(field(five, 1), "\\res{3}{36}")).toBe("\\times\\res{3}{36}");
-    expect(asPick(field(five, 1), "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}")).toBe("\\times\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}");
-    expect(asPick(field(five, 1), "\\pi")).toBe("\\times\\pi");
   });
-  test("one atom as the field writes it: \\frac13, a root with an index, a bracket pair, a name; two atoms are bracketed", () => {
+  test("anything that is not a plain term or a number is bracketed, a fraction or a matrix too; a plain term is not", () => {
     const five: Atom[] = [["", 0], ["5", 0]];
-    for (const one of ["\\frac13", "\\frac1{3}", "\\sqrt3", "\\sqrt[3]{8}", "\\left(1+2\\right)", "\\operatorname{abc}", "\\imaginaryI"])
-      expect(asPick(field(five, 1), one), one).toBe(`\\times${one}`);
-    for (const two of ["\\frac13+1", "\\frac{1}{3}x", "\\left(1\\right)^2", "\\sqrt{2}\\sqrt{3}", "\\frac\\pi2"])
+    for (const bare of ["7", "x", "\\res{3}{36}"]) expect(asPick(field(five, 1), bare), bare).toBe(`\\times${bare}`);
+    for (const two of ["\\frac13", "\\sqrt[3]{8}", "\\left(1\\right)^2", "\\frac13+1", "\\frac{1}{3}x", "\\operatorname{abc}", "\\pi", "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}"])
       expect(asPick(field(five, 1), two), two).toBe(`\\times${L(two)}`);
   });
   test("a sum, a negative number or a product is bracketed: 5 + −3, 2−5, 2+, 2×", () => {
@@ -109,5 +106,22 @@ describe("asPick: a pick on a line with text is one term (R937)", () => {
     const five: Atom[] = [["", 0], ["5", 0]];
     expect(resultOnLine(field(five, 1), "36", (s) => `\\res{1}{${s}}`)).toBe("\\times\\res{1}{36}");
     expect(resultOnLine(field([["", 0]], 0), "36", (s) => `\\res{1}{${s}}`)).toBe("\\res{1}{36}");
+  });
+});
+
+describe("putText on an app's line: a pick is not run through asOneTerm as well (R937f1)", () => {
+  const table = { "const:c": { value: "299792458", exact: true } };
+  const run = (atoms: Atom[], at: number, latex: string): string | undefined => {
+    let out: string | undefined;
+    const mf = Object.assign(field(atoms, at), { insert: (l: string) => void (out = l), focus: () => undefined });
+    const c = { field: mf, shell: { app: "solve", view: "symb", clip: { say: () => undefined } }, table, onDead: () => undefined, chip: (s: string) => s };
+    putText(c as unknown as EntryController, latex, "pick");
+    return out;
+  };
+  test("2 + a recalled input holding a constant chip, in Solve: 2×299792458, one ×", () => {
+    expect(run([["", 0], ["2", 0]], 1, "\\const{c}{c}")).toBe("\\times299792458");
+  });
+  test("2 + a recalled input x+\\const chip: one bracket, one ×", () => {
+    expect(run([["", 0], ["2", 0]], 1, "x+\\const{c}{c}")).toBe("\\times\\left(x+299792458\\right)");
   });
 });

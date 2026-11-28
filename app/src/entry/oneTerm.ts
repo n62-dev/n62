@@ -5,7 +5,7 @@
 // 2 then 5/6 is 2×5/6, never the mixed number 2⅚ it would look like. Its own leading minus or top-level sum is
 // bracketed by resultToEntry (render/insertable.ts). Loaded with the field (entry/field.ts).
 // R937 (owner, 2026-11-28): the same rule for every pick (a lit input, a result's chip, a Paste): asPick below. Text it
-// puts on a line that has text is one term, never glued to its neighbours: brackets unless it is one atom or alone in its
+// puts on a line that has text is one term, never glued to its neighbours: brackets unless it is one plain term or alone in its
 // box, a × beside a neighbour that ends or starts a term (a letter too: `f` and `x+1` is f×(x+1), never a call), bare after ᴇ,
 // a store's value part only.
 import type { MathfieldElement } from "mathlive";
@@ -68,69 +68,13 @@ export function asOneTerm(mf: Field, latex: string): string {
   return `${before}${latex}${after}`;
 }
 
-/** The index after the `{…}` group (or `[…]`) that starts at `i`, braces paired and `\{` `\}` skipped; -1 if there is none. */
-function groupEnd(l: string, i: number): number {
-  const open = l[i];
-  const close = open === "{" ? "}" : open === "[" ? "]" : "";
-  if (!close) return -1;
-  let depth = 0;
-  for (let k = i; k < l.length; k++) {
-    if (l[k] === "\\") k++;
-    else if (l[k] === open) depth++;
-    else if (l[k] === close && --depth === 0) return k + 1;
-  }
-  return -1;
-}
-
-/** One atom as MathLive keeps it: a fraction or root with its groups, a bracket pair, a matrix, a name, π or a constant. */
-function isOneAtom(l: string): boolean {
-  if (/^\\(?:pi|imaginaryI|exponentialE|infty)$/.test(l)) return true;
-  if (/^\\(?:operatorname|mathrm)\{[\p{L}][\p{L}\d]*\}$/u.test(l)) return true;
-  let m = /^\\(?:(?:[dt]?frac)|sqrt)(?![A-Za-z])/.exec(l);
-  if (m) {
-    // its arguments: a fraction's two, a root's one after an optional index; each a {…} group or one character (`\frac13`)
-    let i = m[0].length;
-    const arg = (): boolean => {
-      if (i >= l.length || /\s/.test(l[i] as string)) return false;
-      const e = l[i] === "{" ? groupEnd(l, i) : l[i] === "\\" ? -1 : i + 1;
-      if (e < 0) return false;
-      i = e;
-      return true;
-    };
-    if (m[0].endsWith("sqrt") && l[i] === "[") {
-      i = groupEnd(l, i);
-      if (i < 0) return false;
-    }
-    const n = m[0].endsWith("sqrt") ? 1 : 2;
-    for (let k = 0; k < n; k++) if (!arg()) return false;
-    return i === l.length;
-  }
-  if (l.startsWith("\\left(") || l.startsWith("\\left[")) {
-    let depth = 0;
-    for (let i = 0; i < l.length; i++) {
-      if (l.startsWith("\\left", i)) depth++;
-      else if (l.startsWith("\\right", i) && --depth === 0) return i + 7 === l.length;
-    }
-    return false;
-  }
-  m = /^\\begin\{([a-z]*matrix)\}/.exec(l);
-  if (m) {
-    let depth = 0;
-    for (let i = 0; i < l.length; i++) {
-      if (l.startsWith("\\begin{", i)) depth++;
-      else if (l.startsWith("\\end{", i) && --depth === 0) return l.indexOf("}", i) + 1 === l.length;
-    }
-  }
-  return false;
-}
-
 /** A number as typed: digits, a point or decimal comma, and an ᴇ part. */
 const NUMBER = /^[\d.]+(?:\{,\}[\d.]+)?(?:\\emark-?\d+)?$/;
 
 /**
  * R937: a picked history input, a result's chip or a pasted number as it goes on the line at the caret, one term. `latex`
  * is returned as it stands where it is alone in its box (an empty line, argument, exponent, denominator or index), else
- * in brackets unless it is one plain term or one atom, with a × beside a neighbour that ends or starts a term; after ᴇ it
+ * in brackets unless it is one plain term or a number (no second LaTeX reader: P20), with a × beside a neighbour that ends or starts a term; after ᴇ it
  * goes in bare (an integer only: undefined is the refusal, as typing a point there is). A store (`5▶A`) puts its value
  * only, unless the whole line is empty (the recall).
  */
@@ -146,7 +90,7 @@ export function asPick(mf: Field, latex: string): string | undefined {
     const whole = /^\\res\{\d+\}\{(-?\d+)\}$/.exec(l)?.[1] ?? l; // (a result chip of an integer: its digits)
     return /^-?\d+$/.test(whole) ? whole : undefined;
   }
-  const body = isPlainTerm(l) || NUMBER.test(l) || isOneAtom(l) ? l : `\\left(${l}\\right)`;
+  const body = isPlainTerm(l) || NUMBER.test(l) ? l : `\\left(${l}\\right)`;
   return `${prev !== undefined && endsTerm(prev) ? TIMES : ""}${body}${next !== undefined && startsTerm(next) ? TIMES : ""}`;
 }
 

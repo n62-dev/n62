@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R937 (owner, 2026-11-28, bug list 5 point 3: "you wanted (5x5)6x6, how can we make this robust?"): a picked row (a lit input
-// or result, by Enter or a second tap) or a Paste on a line with text goes in as ONE term: brackets unless it is one atom or
+// or result, by Enter or a second tap) or a Paste on a line with text goes in as ONE term: brackets unless it is a plain term, a number or
 // alone in its box, a × beside a neighbour that ends or starts a term, bare after ᴇ, a store's value only. Each case checks the
 // line's LaTeX after the pick and the value after Enter, on the real engine. Expected values are derived (the sum, the product).
 // The helper's own table is src/entry/pickTerm.test.ts. Phone-sized, as the probe tools/probes/pick-insert.spec.ts.
@@ -50,14 +50,14 @@ const cases: Case[] = [
   { name: "5 + result −3 (of 2−5)", rows: [["d2", "sub", "d5"]], line: ["d5"], part: "result", how: ["enter", "paste"], entry: "5\\times\\res{N}{-3}", paste: "5\\times\\left(-3\\right)", value: "-15" },
   { name: "5 + input 2−5", rows: [["d2", "sub", "d5"]], line: ["d5"], part: "input", entry: "5\\times\\left(2-5\\right)", value: "-15" },
   { name: "5 + input (−)3", rows: [["neg", "d3"]], line: ["d5"], part: "input", entry: "5\\times\\left(-3\\right)", value: "-15" },
-  { name: "5 + input 1÷3: a fraction is one atom", rows: [["d1", "div", "d3"]], line: ["d5"], part: "input", entry: "5\\times\\frac13", value: "1.66666666667" },
+  { name: "5 + input 1÷3: a fraction is bracketed like any non-plain term", rows: [["d1", "div", "d3"]], line: ["d5"], part: "input", entry: "5\\times\\left(\\frac13\\right)", value: "1.66666666667" },
   { name: "2× + input 5▶A: the value only, A stays 9", rows: [{ latex: "5\\blacktriangleright A" }, { latex: "9\\blacktriangleright A" }], line: ["d2", "mul"], part: "input", entry: "2\\times5", value: "10" },
   { name: "1.5ᴇ + input (−)3: bare after ᴇ", rows: [["neg", "d3"]], line: { latex: "1.5\\emark" }, part: "input", entry: "1.5\\emark-3", value: "0.0015" },
   { name: "1.5ᴇ + result −3: bare after ᴇ", rows: [["d2", "sub", "d5"]], line: { latex: "1.5\\emark" }, part: "result", how: ["enter", "paste"], entry: "1.5\\emark-3", value: "0.0015" },
   { name: "a whole-line selection + input 6×6 replaces the line", rows: [["d6", "mul", "d6"]], line: ["d5", "mul", "d5"], caret: "all", part: "input", entry: "6\\times6", value: "36" },
   { name: "f + input x+1 is f×(x+1), never the call f(x+1)", view: "cas", rows: [["x", "add", "d1"]], line: { latex: "f" }, part: "input", entry: "f\\times\\left(x+1\\right)", value: /^f/ },
   { name: "CAS 2 + input x+1", view: "cas", rows: [["x", "add", "d1"]], line: ["d2"], part: "input", entry: "2\\times\\left(x+1\\right)", value: /^2\*?(?:x\+2|\(x\+1\))$/ },
-  { name: "CAS 2 + input matrix", view: "cas", rows: [{ latex: "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}" }], line: ["d2"], part: "input", entry: "2\\times\\begin{pmatrix}1 & 2\\\\ 3 & 4\\end{pmatrix}", value: /^\[\[2,4\],\[6,8\]\]$/ },
+  { name: "CAS 2 + input matrix", view: "cas", rows: [{ latex: "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}" }], line: ["d2"], part: "input", entry: "2\\times\\left(\\begin{pmatrix}1 & 2\\\\ 3 & 4\\end{pmatrix}\\right)", value: /^\[\[2,4\],\[6,8\]\]$/ },
   { name: "2± + input 0.1+0.1: bracketed, so refused as ± needs a plain number", rows: [{ latex: "0.1+0.1" }], line: { latex: "2\\pm" }, part: "input", entry: "2\\pm\\left(0.1+0.1\\right)", value: "" },
 ];
 
