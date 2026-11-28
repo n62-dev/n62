@@ -16,7 +16,7 @@ import { addMul, decText, decToNumber, nearestK, niceStep, parseDec, plainNumber
 import { slotNames, SlotsState, type SlotsJson } from "../slots.svelte.ts";
 import { answerChip, answerShown } from "../toHome.ts";
 import type { AppHost, AppInstance, MenuItem, NavDir, SubMenu, ViewId } from "../types.ts";
-import { compileDefinition, type Compiled } from "./compile.ts";
+import { compileDefinition, definitionAt, type Compiled } from "./compile.ts";
 import { drawValues, nameRead, noteOf, usesOf, type NameRead } from "./stored.ts";
 import type { AnalysisOutcome, AnalysisRequest, Cell } from "./engineApi.ts";
 
@@ -467,6 +467,11 @@ export class FunctionApp implements AppInstance {
   private names(): string {
     return this.host.userNames.map((u) => `${u.name}@${u.time}`).join(",");
   }
+  /** G810 (F66): slot i's Giac text with the number x (a decimal, the E text a Root left too) in place of the variable, so a
+   *  hole has no value (x/x at 0), as in Home; "" (the subst road) when the definition binds x or x is no decimal (G810f1). */
+  private cellAt(i: number, x: string): string {
+    return definitionAt(this.slots.latex[i] ?? "", x);
+  }
   /** Engine rows by x for the current functions, angle unit and stored names (scrolling by a row asks for one row). */
   numCache = $state.raw<ReadonlyMap<string, Cell[]>>(new Map());
   private numSig = "";
@@ -489,7 +494,8 @@ export class FunctionApp implements AppInstance {
       const want = this.numXs.filter((x) => !this.numCache.has(x));
       if (want.length === 0) return;
       const f = this.numSlots.map((i) => this.compiled[i]?.giac ?? "");
-      const r = await this.job(() => this.fc.table({ fns: f, xs: want }, this.host.settings));
+      const cells = want.map((x) => this.numSlots.map((i) => this.cellAt(i, x)));
+      const r = await this.job(() => this.fc.table({ fns: f, xs: want, cells }, this.host.settings));
       if (!r || sigNow !== this.numSig) return;
       const next = new Map(this.numCache.size > 400 ? [] : this.numCache);
       want.forEach((x, i) => next.set(x, r[i] ?? []));
@@ -571,7 +577,7 @@ export class FunctionApp implements AppInstance {
     return this.single("trace", async () => {
       const k = this.traceKey();
       if (k.f === "" || !this.active.includes(k.slot) || this.traceY) return;
-      const r = await this.job(() => this.fc.table({ fns: [k.f], xs: [k.x] }, this.host.settings));
+      const r = await this.job(() => this.fc.table({ fns: [k.f], xs: [k.x], cells: [[this.cellAt(k.slot, k.x)]] }, this.host.settings));
       const y = r?.[0]?.[0];
       if (y) this.traceAt = { ...k, y };
     });
