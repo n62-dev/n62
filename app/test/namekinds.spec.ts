@@ -68,21 +68,27 @@ test("Memory: each row carries its tag; a plain number has none; the value stays
   }
 });
 
-test("Vars: a cell's line under the grid, and a longer name's row, carry the tag; a plain number's none", async ({ page }) => {
-  await storeFive(page);
-  await tap(page, ["vars"]);
-  await expect(find(page)).toBeVisible();
+test("Vars opens on the newest name: the line under the grid carries its tag (list, unit), a plain number's none; a longer name's row carries its own", async ({ page }) => {
+  await run(page, "Mt:=[[1,2],[3,4]]", 1);
+  await run(page, "L:=list[1,2]", 2);
   const preview = find(page).getByTestId("find-preview");
-  await row(page, "var:L").tap();
+  await tap(page, ["vars"]);
   await expect(row(page, "var:L")).toHaveAttribute("data-active", "true");
+  await expect(preview).toHaveText("L = {1,2}"); // the tag is not in the text (a pseudo-element after it)
   await expect(preview).toHaveAttribute("data-tag", "list");
-  await row(page, "var:X").tap();
-  await expect(preview).toHaveAttribute("data-tag", "unit");
-  await row(page, "var:a").tap();
-  await expect(preview).not.toHaveAttribute("data-tag", /.+/);
-  await expect(preview).toHaveText("a = 5");
-  await row(page, "var:Mt").scrollIntoViewIfNeeded();
   await expect(row(page, "var:Mt").getByTestId("row-tag")).toHaveText("matrix");
+  await expect(row(page, "var:L").getByTestId("row-tag")).toHaveCount(0); // a cell: its value is the small line, its tag the line under the grid
+  await tap(page, ["esc"]);
+  await run(page, "a:=5", 3);
+  await tap(page, ["vars"]);
+  await expect(row(page, "var:a")).toHaveAttribute("data-active", "true");
+  await expect(preview).toHaveText("a = 5");
+  await expect(preview).not.toHaveAttribute("data-tag", /.+/);
+  await tap(page, ["esc"]);
+  await unitX(page, 5); // the unit row, then the store row
+  await tap(page, ["vars"]);
+  await expect(row(page, "var:X")).toHaveAttribute("data-active", "true");
+  await expect(preview).toHaveAttribute("data-tag", "unit");
 });
 
 test("the tags come back after a reload (the definitions log keeps the shape), and a name stored again as a number loses it", async ({ page }) => {
@@ -95,7 +101,7 @@ test("the tags come back after a reload (the definitions log keeps the shape), a
   await expect(row(page, "var:L").getByTestId("row-tag")).toHaveText("list");
   await expect(row(page, "var:zc").getByTestId("row-tag")).toHaveText("complex");
   await tap(page, ["esc"]);
-  await run(page, "L:=7", 1); // a fresh history after the reload
+  await run(page, "L:=7", 3); // the two history rows came back after the reload
   await tap(page, ["shift", "math"]);
   await expect(row(page, "var:L").getByTestId("row-tag")).toHaveCount(0);
 });
