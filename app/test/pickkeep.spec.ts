@@ -53,7 +53,7 @@ test("text on the line: Enter on a picked error row leaves the line and drops th
 test("text on the line: a tap on a picked error row's input puts it at the caret (R858) and drops the pick", async ({ page }) => {
   await typedThenPicked(page);
   await inputs(page).first().tap();
-  await expect.poll(() => entryValue(page)).toBe("2+31\\emark2.5");
+  await expect.poll(() => entryValue(page)).toBe("2+3\\times\\left(1\\emark2.5\\right)"); // (R937: one term, a × beside the 3)
   await expect(selected(page)).toHaveCount(0);
   await expect(bar(page)).toHaveCount(0);
 });
@@ -99,6 +99,6 @@ test("a row with a result, its input lit (R832): Enter puts the input at the car
   await inputs(page).first().tap();
   await expect(selected(page)).toHaveAttribute("data-part", "input");
   await tap(page, ["enter"]);
-  await expect.poll(() => entryValue(page)).toBe("2+37");
+  await expect.poll(() => entryValue(page)).toBe("2+3\\times7"); // (R937: one term, a × beside the 3)
   await expect(selected(page)).toHaveCount(0);
 });

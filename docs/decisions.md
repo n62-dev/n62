@@ -7,9 +7,9 @@ Phase 0 (D1–D9, P1, P2): [the archive](archive/phase-0-decisions.md). This fil
 
 The owner's other open items are in [backlog.md](backlog.md), "Needs the user". Once decided, an entry moves to "Decided proposals".
 
+- **docs/06 line 30, user keys (R821):** Recommended: yes, as built (pass 260): "(tap, Shift, Alpha)" → "(tap, Shift; Alpha with a switch, R821)". docs/06 is unchanged until then.
 - **R781, Hand = Left:** every key column mirrors, so the digits read 9 8 7 and Redo stands left of Undo (the pad's ◀ ▶ kept); the bar turns, its track and modes read as before; Appearance has 8 rows. Recommended (pass 254): keep the mirror but keep the reading order inside a run (the digits 7 8 9, Undo then Redo, ⇤ then ⇥), a follow-up R781f1 of about half a day, and confirm the lock and docs/06 3b line.
 - **G784, Paste of a copied name:** Copy writes letters (`2*i`, `β*2`); Paste reads one number, so `2*i` copied from the name i came back as the constant i (principle 3); G784f1 refuses a text copied from a row with a stand-in. Recommended: keep Paste a number reader; reading expressions is its own package (the letter i against the constant i needs a rule first).
-- **G622f2, a singular float inv:** Recommended: refuse, as exact inv does. `inv(approx(10^-9*[[2.5,2E8,e],[2.5,π,2E-3],[5,2E8+π,e+2E-3]]))` is 1E14–1E22 noise, row 3 ≈.
 - **The release bar's week (A273, G799; pass 241):** Recommended: a night counts when every `NIGHTLY` finding falls under a package or bug line the pass names (no new cause), as the clock seed never repeats a known row. Night 1 (11-25): all 118 named (G802, G804, G805, G622f2, F145, F480, F487).
 - **R779, the drag after the arrow keys, on the Fairphone:** not reproduced in Chromium touch emulation (linetouch.spec.ts R779 cases); lineTouch.ts now ends a stale touch. Does the drag work on the Fairphone 6? If not, record `adb` pointer events for the sequence.
 - **K22 after G385:** `80 °C − 5 K` (a temperature less an interval) keeps today's refusal and words, "Use K or Δ°C for a temperature difference"; G385 adds words only for an unbracketed `T1 − T2` in a longer formula. Recommended: keep; 75 °C needs a rule of its own (a point plus an interval), a package if wanted.
@@ -30,8 +30,6 @@ The owner's other open items are in [backlog.md](backlog.md), "Needs the user". 
 - **P23 (2026-10-21, ended 2026-10-27, owner): the core freeze's net stays;** the list changes only with the owner. Rule: brief section 0, `tests/core/README.md`. Archived.
 - **The docs budgets stay (owner, 2026-10-20):** brief 40 kB (2026-11-10), backlog 20, decisions 40; when decisions.md has under 1 kB left, the Opus pass moves the full texts of built entries to the archive and keeps a short line.
   - **S55's targets:** brief, decisions and docs/04 at 90 % of their budgets; the backlog at 19 kB (its open lines stay word for word, S55 rule 1). Would change if: the backlog fails a package's docs check twice in a week.
-- **How research reaches the docs (owner, 2026-10-20):** rules sections 9 and 10; KhiCAS only after a per-file licence check (E5). Archived. Would change if: the line baseline blocks a fix two nights running.
-- **The pipeline merges what it audited, the night ends on time, the audit sees a behaviour diff (owner, 2026-10-19):** A17, G55, A18. Would change if: the diff stage adds over ten minutes to a run. Archived.
 - **P17 (2026-10-18; two lanes 2026-10-29, owner): the pipeline is the only path** (`scripts/pipeline.sh`, brief 0c; two lanes, one merge queue, A47b). Archived. Would change if: the queue's waits cost more than the second lane gains.
 - **Small packages (2026-10-14, the owner's rule).** One concern each, about a day or less, with its own reading list; placed by importance, then dependencies.
 
@@ -66,10 +64,10 @@ The owner's other open items are in [backlog.md](backlog.md), "Needs the user". 
 - **The pad's sideways drag steps per number or name (owner, 2026-11-22, R867):** a token is a digit run, the ᴇ mark with its sign, or a letter run; boxes, chips, names and operators as before; taps, the hardware arrows and a tap on the line stay one character; Ctrl+← → the same as a drag. Changes P7 (1). Would change if: the owner finds the overshoot worse than the gain on the Fairphone.
 - **Find's query takes a hardware / * ^ (pass 259, G402; R946):** in both views a hardware `/`, `*` or `^` types itself, never its key's Alpha letter (`kj/kg` read `kjtkg`); touch keeps docs/04 3.7. Would change if: the owner wants the pad key's letter.
 - **The letters stay on the keys (2026-10-14).** Rule: docs/04 5.1 (the letters; the unassigned Shift cells). Would change if: Alpha taps near zero (P7 point 4); a function in the benchmark needs a key and no cell is free.
-- **Start chunk: 180 kB raw, 63 kB gzip (owner, 2026-10-27; raised 2026-11-09), pinned** (size-check.ts). Rule: docs/04 8.3. Archived. Would change if: the Tab One's keyboard-usable time passes 738 ms.
 - **The Ultra terminals' answers (owner, 2026-11-16; T1 to T6):** [the archive](archive/owner-answers-2026-11-16.md); each package file and the brief's rows state the answer they build.
 - **The release key (owner, 2026-11-16):** alias `n62` (`android/release-cert.sha256`) replaces the Pascaline one before any release; the four secrets keep their names.
 - **Home/CAS ☰ of four rows (owner, 2026-11-20, R830):** Delete, Share session, Clear history, Export ›; built. Rule: docs/05 3.3, 3.5. Archived ("Moved 2026-11-23"). Would change if: the counters show keys-only users missing Copy or Paste on ☰.
+- **User keys: two layers, a switch for the third (owner, 2026-11-20, R821):** U1–U6 have tap and Shift; Alpha (a flick down, its legend bottom left) is Settings › Your keys › Third layer (Alpha), off first, on once when an Alpha slot is stored; a stored slot is kept while off. Rule: docs/05 3.4. Would change if: users set Alpha slots often.
 
 ### Precision, engine and parser
 - **G141: a literal past `MAX_EVAL_DIGITS` makes the value ⚠ unchecked,** a power of ten too; G126's and G153's rows turn ⚠ until S20.
@@ -79,7 +77,7 @@ The owner's other open items are in [backlog.md](backlog.md), "Needs the user". 
 - **P24 (2026-11-08): commercial reuse of our Giac fixes** is permitted to B. Parisse (email 13). Archived. Would change if: a contributor other than the owner writes a Giac fix.
 - **R58b (2026-10-19; built by R67): a letter typed with Alpha is always a name,** in CAS too; e and i come only from their keys. Archived.
 - **An undecided decision is refused (owner, 2026-10-19; built by G57):** a sign, comparison, floor or branch on a cut Giac cannot decide is refused as undecided, never a guess. Would change if: refusals turn up in everyday work where a ⚠ value served better.
-- **Built, archived (Opus pass 259):** F29 (G21) and Stored definitions (G3) in archive/decisions-2026-10.md; rules in code and docs/04 6.2.
+- **Built, archived (Opus passes 259, 260):** F29 (G21), Stored definitions (G3), research to the docs, the pipeline merges what it audited, the start chunk pin in archive/decisions-2026-10.md; rules in code, rules-core, docs/04 6.2 and 8.3.
 - **R29: the parser's messages, and a space between two numbers (2026-10-17).** The messages are i18n keys (R52); a space between two numbers is an error ("put × between two numbers", R51), though the G2 gives 6. Archived.
 - **R18f1, R18f2 (2026-10-14): tests.** An exact true/false carries no mark; a test with a float side runs again at 14 and at P digits (true ≈, false ≈, or as typed). Archived. Would change if: a function is audited.
 - **P9 (2026-10-12): typed decimals in the CAS view become exact, as in Home;** `approx()` gives marked decimals.
@@ -94,6 +92,7 @@ The owner's other open items are in [backlog.md](backlog.md), "Needs the user". 
 - **Ans in the unit view (R259; owner, 2026-11-12):** no slot before v0.1.0; an Ans with a unit or σ is refused, naming its row's chip. Would change if: daily use asks (≈0.5 d).
 - **Prefix entry (owner, 2026-10-31; night review fh-8):** Home has none; a prefix goes in the unit view's prefix cells (P11, docs/05 §7.2), and docs/04 2.7's prefix chip is dropped.
 - **U1–U6 over the unit pad (R838; pass 230):** while the pad is up they are its cells (R24d), so a user key that holds Settings or Mode does not open it there; Shift + Help, the bar's chip and Alt + Shift + O do. Would change if: the owner wants his user keys over the pad.
+- **Pick and Paste as one term (owner, 2026-11-28, R937):** a picked input or result and a Paste on a line with text go in as one term, never glued (`5×5` + `6×6` is `5×5×(6×6)` = 900, not 1680); the G2 glues, we depart (principle 3).
 - **Formula, then units (owner, 2026-11-16):** letters get unit slots; → Check turns the end slot on (R349); Store ▶ in the view (R353); SI names, no J or Hz (G389).
 
 ## Defaults

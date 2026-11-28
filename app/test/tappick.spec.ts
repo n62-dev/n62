@@ -166,7 +166,7 @@ test("with text on the line a tapped pick shows its buttons above the line, not 
   const line = await boxOf(page.locator(".entry"));
   expect(b.y + b.height).toBeLessThanOrEqual(line.y + 0.5);
   await results(page).first().tap(); // the second tap inserts at the cursor
-  expect(await entryValue(page)).toMatch(/^5\\res\{\d+\}\{7\}$/);
+  expect(await entryValue(page)).toMatch(/^5\\times\\res\{\d+\}\{7\}$/); // (R937: a × beside the 5)
 });
 
 test("a system paste drops the pick: the line holds the pasted text, uncovered, and Enter evaluates it", async ({ page }) => {

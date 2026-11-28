@@ -60,17 +60,15 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| 887a | [R937](packages/R937.md) a pick or Paste goes in as one term (F495: wrong answers; owner, 2026-11-28) | ron, Sonnet | `p1/ron-pickterm` | – |
+| 887a | R937 a pick or Paste goes in as one term (F495: wrong answers; owner, 2026-11-28) | ron, Sonnet | `p1/ron-pickterm` | – |
 | 887a1 | [R942](packages/R942.md) ∥ builds a two-box par: ⌫ never glues `par(520)` (wrong value) | ron, Sonnet | `p1/ron-parnode` | R937 |
 | 887b | [R938](packages/R938.md) a fold or unfold by swipe or ⌃ shows the newest row (F496) | ron, Sonnet | `p1/ron-foldnewest` | R937 |
 | 887c | [R941](packages/R941.md) the ⌫ grid checks the model's rules (owner, 2026-11-28: one ⌫/Del model) | ron, Sonnet | `p1/ron-bkspgrid` | R942 |
 | 887d | [R943](packages/R943.md) one box description, no behaviour change | ron, Sonnet | `p1/ron-boxnodes` | R941 |
 | 887e | [R944](packages/R944.md) ⌫ at a box start: a bare node goes, else select | ron, Sonnet | `p1/ron-boxstart` | R943 |
 | 887f | [R945](packages/R945.md) ⌫ after a structure deletes inside it (x², x⁻¹ in one ⌫) | ron, Sonnet | `p1/ron-afternode` | R944 |
-| 887g | R946 a hardware `/`, `*`, `^` type themselves in Find (pass 259, G402's question) | ron, Sonnet | `p1/ron-findslash` | G402 |
 | 888e10 | [R899](packages/R899.md) a typing error keeps the line (waits: owner's G2 check) | ron, Sonnet | `p1/ron-keepline` | – |
-| 914 | R816 Memory: Paste asks, then replaces a value (C6) | ron, Sonnet | `p1/ron-mempaste` | R815 |
-| 915 | R818 Vars and Memory rows say what a name holds (C7) | ron, Sonnet | `p1/ron-namekinds` | – |
+| 915 | [R818](packages/R818.md) Vars and Memory rows say what a name holds (C7) | ron, Sonnet | `p1/ron-namekinds` | – |
 | 916 | [R819](packages/R819.md) filter chips in Vars and Memory (C7) | ron, Sonnet | `p1/ron-namechips` | R818 |
 | 916a | [R875](packages/R875.md) a sheet title's earlier crumbs are buttons back | ron, Sonnet | `p1/ron-crumbs` | R856, R819, R927 |
 | 916b | [R876](packages/R876.md) setting rows 1: list rows, button rows | ron, Sonnet | `p1/ron-gotorows` | R875, R927 |
@@ -81,8 +79,6 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 | 916f | [R880](packages/R880.md) the gear in ☰'s title row becomes "Settings ›" | ron, Sonnet | `p1/ron-settingsword` | R879 |
 | 916g | [R939](packages/R939.md) ☰ 5 "Copy as ›" (owner, 2026-11-28) | ron, Sonnet | `p1/ron-copyasmenu` | R879, R880 |
 | 916h | [R940](packages/R940.md) a picked row shows no Store ▶ · Copy › bar | ron, Sonnet | `p1/ron-nobar` | R939 |
-| 919 | [R821](packages/R821.md) user keys: two layers, a switch for Alpha | ron, Sonnet | `p1/ron-userkeyalpha` | R729 |
-| 920 | [R822](packages/R822.md) Store: a tap types Alpha's case | ron, Sonnet | `p1/ron-storecase` | R820 |
 | 921 | [R834](packages/R834.md) a faint ✕ on each history row deletes it (H1b) | ron, Sonnet | `p1/ron-rowx` | R832, R742 |
 | 921a | [R859](packages/R859.md) rows take a tap across the line | ron, Sonnet | `p1/ron-rowbands` | R858, R742, R834 |
 | 924 | [R836](packages/R836.md) a row shows the value Ans had | ron, Sonnet | `p1/ron-ansvalue` | G642 |
@@ -99,8 +95,21 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | B21 | G402 Find reads a compound unit | gorge, Opus | `p1/gorge-findcompound` | – |
+| B22 | [G808](packages/G808.md) Giac keeps `abs(exp(z))` (F497: wrong answer, tag) | gorge, Opus | `p1/gorge-absexp` | – |
+| B23 | [G809](packages/G809.md) "Not invertible" is final, refused in our words (F498: wrong answer, tag) | gorge, Opus | `p1/gorge-notinvertible` | – |
+| B24 | [G810](packages/G810.md) Num cells with the number in place: a hole has no value (F66, tag) | gorge, Opus | `p1/gorge-numcells` | – |
+| B25 | [G811](packages/G811.md) sin, cos, exp of an exact matrix at Digits (F480, tag) | gorge, Opus | `p1/gorge-exactmatfun` | – |
+| B26 | [G622f2](packages/G622f2.md) refuse inv, linsolve of a matrix singular at working precision (owner, 2026-11-28) | gorge, Opus | `p1/gorge-singularfloat` | G809 |
+| B27 | [G812](packages/G812.md) the view sweep compares against Home (tool: ~13 false rows a night) | gorge, Opus | `p1/gorge-viewref` | – |
+| B28 | [G813](packages/G813.md) the sweep oracle: tanh, imaginary-axis cuts, rank of sin M (tool; F487) | gorge, Opus | `p1/gorge-oraclefix` | – |
+| B29 | [G814](packages/G814.md) no reduction of an angle past the cap: ⚠ no digit at once (F145, F462) | gorge, Opus | `p1/gorge-hugeangle` | – |
+| B30 | [G815](packages/G815.md) CAS skips lostCas past the cap | gorge, Opus | `p1/gorge-caslostcap` | G814 |
+| B31 | [G816](packages/G816.md) CAS sin(e^M) of a tiny singular 3×3 within budget | gorge, Opus | `p1/gorge-casmatexp` | G811 |
+| B32 | [R947](packages/R947.md) a full-value Copy writes digits (F484) | ron, Sonnet | `p1/ron-copydigits` | – |
+| B33 | [R948](packages/R948.md) Plot: no false curve where a huge literal absorbs x | ron, Sonnet | `p1/ron-plothuge` | – |
+| B34 | [R950](packages/R950.md) Paste reads a bare integer as long as Copy writes it | ron, Sonnet | `p1/ron-pastelong` | R947 |
 
-**Not queue rows** (henri never starts them; a session moves a row in when its condition is met). `../n62-next` ran G389 to R351 and R367 to G407; it merges back after the tag, with `--sync` (A256; its keep-next.sh sync call takes the word after `--no-worker` before it runs again). [A271](packages/A271.md) (pass 240; branch `p1/annabell-backtwice` kept, code done): its device check on the night's device or by day, the Tab One or the Fairphone, whichever is plugged in first; the rerun drops its "Needs the user" line and its report gives the docs/05 text. [R701](packages/R701.md) (pass 252; branch `p1/annabell-folderproxy` kept at 16131af0, code and vitest done): its `folder.rec.ts` device step the same way, by day with A266f1 (backlog "Needs the user" 10). Waiting for the owner: A266f1 (a device; backlog "Needs the user" 10), R225 (the iPhone check), R223 (the measurements), A61 (the Fairphone), A82 (the release candidate on the Fairphone); after the tag S90 and S95 (after A230), then A231, then A240 (after R700, R701, R709). By day A91, then G406 (no lane running); R292 on the release candidate. With no lane running (a stop the owner calls): S33. After the tag (0.2; owner, 2026-11-16), formula then units, in this order: G389, G391, R347, then the name rule (owner, 2026-11-16; R354's file): R354, R355, G393, G394, G395, R356, R357, R358; then R346, G388, R348, R351. After the tag: R882 (hints; then R706 onto it); R923 (after R808, R896). When Parisse publishes a numbered giac_2.1.0-<n> (a session checks his Debian folder): G788, the re-pin. After the tag: R254 then R343 (RPN's keys and stack view; owner, 2026-11-16), A76, A133 to A135, A141 to A143, A154 to A156. After the tag, the night review of 2026-11-16's R367 to R373 and G407 (n62-next; each file's After).
+**Not queue rows** (henri never starts them; a session moves a row in when its condition is met). `../n62-next` ran G389 to R351 and R367 to G407; it merges back after the tag, with `--sync` (A256; its keep-next.sh sync call takes the word after `--no-worker` before it runs again). [A271](packages/A271.md) (pass 240; branch `p1/annabell-backtwice` kept, code done): its device check on the night's device or by day, the Tab One or the Fairphone, whichever is plugged in first; the rerun drops its "Needs the user" line and its report gives the docs/05 text. [R701](packages/R701.md) (pass 252; branch `p1/annabell-folderproxy` kept at 16131af0, code and vitest done): its `folder.rec.ts` device step the same way, by day with A266f1 (backlog "Needs the user" 10). Waiting for the owner: A266f1 (a device; backlog "Needs the user" 10), R225 (the iPhone check), R223 (the measurements), A61 (the Fairphone), A82 (the release candidate on the Fairphone); after the tag S90 and S95 (after A230), then A231, then A240 (after R700, R701, R709). By day A91, then G406 (no lane running); R292 on the release candidate. With no lane running (a stop the owner calls): S33. After the tag (0.2; owner, 2026-11-16), formula then units, in this order: G389, G391, R347, then the name rule (owner, 2026-11-16; R354's file): R354, R355, G393, G394, G395, R356, R357, R358; then R346, G388, R348, R351. After the tag: R882 (hints; then R706 onto it); [R949](packages/R949.md) (plot through a complex value; nightly 259); R923 (after R808, R896). When Parisse publishes a numbered giac_2.1.0-<n> (a session checks his Debian folder): G788, the re-pin. After the tag: R254 then R343 (RPN's keys and stack view; owner, 2026-11-16), A76, A133 to A135, A141 to A143, A154 to A156. After the tag, the night review of 2026-11-16's R367 to R373 and G407 (n62-next; each file's After).
 
 ### The commands henri replies with (one per decision; `scripts/night.sh` runs it)
 - `scripts/pipeline.sh <agent> "<ID>" --model <sonnet|opus|fable> --audit-model auto` (the row's model; a Fable row adds `--audit-model opus`): the next queue step not done (the queue's skip rule above); `--audit-model opus` where its row says "audit Opus".
