@@ -9,7 +9,7 @@ app/src/engine/host.test.ts: 909   # last raised by G212
 scripts/pipeline.sh: 1220   # last raised by A256
 scripts/pipeline.test.sh: 2495   # last raised by A256f1
 app/src/input/parse.ts: 925   # last raised by R376f1
-tools/giac-regress/export.mjs: 1207   # last raised by G808
+tools/giac-regress/export.mjs: 1225   # last raised by G811 (patch 0074's 8 written lines; a split is its own package)
 engine/giac/wasm/api.cc: 823   # last raised by G328
 app/gallery/gallery.spec.ts: 879   # last raised by R821
 app/src/keyboard/Keypad.svelte: 925   # last raised by R781
