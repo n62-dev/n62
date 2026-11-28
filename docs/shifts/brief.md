@@ -97,7 +97,7 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 | B21 | G402 Find reads a compound unit | gorge, Opus | `p1/gorge-findcompound` | – |
 | B22 | G808 Giac keeps `abs(exp(z))` (F497: wrong answer, tag) | gorge, Opus | `p1/gorge-absexp` | – |
 | B23 | [G809](packages/G809.md) "Not invertible" is final, refused in our words (F498: wrong answer, tag) | gorge, Opus | `p1/gorge-notinvertible` | – |
-| B24 | [G810](packages/G810.md) Num cells with the number in place: a hole has no value (F66, tag) | gorge, Opus | `p1/gorge-numcells` | – |
+| B24 | G810 Num cells with the number in place: a hole has no value (F66, tag) | gorge, Opus | `p1/gorge-numcells` | – |
 | B25 | [G811](packages/G811.md) sin, cos, exp of an exact matrix at Digits (F480, tag) | gorge, Opus | `p1/gorge-exactmatfun` | – |
 | B26 | [G622f2](packages/G622f2.md) refuse inv, linsolve of a matrix singular at working precision (owner, 2026-11-28) | gorge, Opus | `p1/gorge-singularfloat` | G809 |
 | B27 | [G812](packages/G812.md) the view sweep compares against Home (tool: ~13 false rows a night) | gorge, Opus | `p1/gorge-viewref` | – |
