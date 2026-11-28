@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { EngineHost } from "./host.ts";
 import { defaultHomeSettings } from "./homeEval.ts";
 import { applyDefChanges, userNamesOf, type DefEntry } from "./defs.ts";
-import { validDefs } from "./defsCheck.ts";
+import { shapeOfEntry, validDefs } from "./defsCheck.ts";
 import { giacAvailable, loadNodeGiac } from "./nodeGiac.ts";
 
 describe.skipIf(!giacAvailable())("a stored name records its shape (R818)", () => {
@@ -30,6 +30,23 @@ describe.skipIf(!giacAvailable())("a stored name records its shape (R818)", () =
     home("a:=5");
     home("b:=2.5");
     expect([shape("L"), shape("M"), shape("z"), shape("f"), shape("a"), shape("b")]).toEqual(["list", "matrix", "complex", "function", undefined, undefined]);
+  });
+
+  it("a vector is not a list, a list of lists is, an exact complex number Giac holds symbolically is complex, a real surd is not", () => {
+    home("v:=[1,2]");
+    home("N:=list[list[1,2],list[3,4]]");
+    home("zs:=sqrt(2)+i");
+    home("zq:=(1+i)/sqrt(2)");
+    home("r:=sqrt(2)");
+    home("x1:=x+i");
+    expect([shape("v"), shape("N"), shape("zs"), shape("zq"), shape("r"), shape("x1")]).toEqual([undefined, "list", "complex", "complex", undefined, undefined]);
+  });
+
+  it("the shape a fresh store records is the one the old-log fallback reads from the same entry's preview", () => {
+    for (const n of ["L", "M", "z", "f", "a", "b", "v", "N", "zs", "zq", "r"]) {
+      const e = log.find((x) => x.name === n) as DefEntry;
+      expect([n, shapeOfEntry(e.kind, false, e.preview)]).toEqual([n, e.shape]);
+    }
   });
 
   it("a name stored again as a number loses the shape it had", () => {
