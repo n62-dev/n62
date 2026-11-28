@@ -33,10 +33,11 @@ export function table(giac: Giac, req: TableRequest, s: HomeSettings, form: (cel
   const v = req.variable ?? "x";
   return withUnassigned(giac, [v], () =>
     keepingAns(giac, () =>
-      req.xs.map((x) =>
-        req.fns.map((f) => {
-          // G100: a cell that calls a stored program that stores runs once (stores.ts)
-          const cell = `subst((${f}),${v}=(${x}))`;
+      req.xs.map((x, row) =>
+        req.fns.map((f, col) => {
+          // G100: a cell that calls a stored program that stores runs once (stores.ts). G810: the number in place of x
+          // when the caller gave it (a hole has no value, as in Home), else subst
+          const cell = req.cells?.[row]?.[col] || `subst((${f}),${v}=(${x}))`;
           const r = homeEval(giac, cell, s, undefined, form(cell), undefined, true); // G168f1: Giac's undef stands, the cell shows NaN
           return r.ok ? r : { ...r, error: "engine" as const };
         }),
