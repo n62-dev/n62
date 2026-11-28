@@ -7,18 +7,25 @@
 // stuck at the start of a cell and goes whole from right after it, any ⌫ in a log base deletes the whole log, and EQ's
 // comma, DMS's ° ′ ″ and the evaluate-at bar go as plain atoms (R26h, F21); this module takes those presses first.
 // Public MathLive API only: offsets, `getElementInfo`, `selection`, `position`, `getValue`, `insert`. Plain TS.
-// What a box is, and how MathLive numbers a line: boxes.ts.
+// What a box is, how MathLive numbers a line, and every node's description (pairs and powers too, R943: `nodeAt`): boxes.ts.
 import type { MathfieldElement } from "mathlive";
 import {
   type Box,
+  type BoxNode,
   type BoxTemplate,
+  type PowerNode,
   PLACEHOLDER,
   isName,
   LETTERS,
-  MARK,
   LOG_BASE,
   isNumberPart,
   boxTemplate,
+  nodeAt,
+  nodeOwning,
+  powerAfter,
+  isPowerNode,
+  isScript,
+  othersEmpty,
   ownerOf,
   locate,
   startsBox,
@@ -42,23 +49,13 @@ type Field = Pick<
   "getElementInfo" | "lastOffset" | "selection" | "selectionIsCollapsed" | "position" | "getValue" | "insert" | "executeCommand"
 >;
 
-/** One template around a bracket pair: [name] pair [scripts], as offsets. */
-interface Template {
-  /** The position before the template and the offset of its last atom: the range that holds all of it. */
-  start: number;
-  end: number;
-  /** The main box: the body, as a position range (EQ's two boxes are deleteAtBoxes', R26h). */
-  main: [number, number];
-  /** True when every box but the main one is empty: the name's scripts, the scripts after the pair. */
-  othersEmpty: boolean;
-}
-
 /**
  * ⌫ (dir −1) at the start of a pair's body, or Del (dir +1) at its end. Removes the template and keeps the main
  * box's content, the cursor where the opening (closing) bracket was; an empty template goes whole, and a box it
  * leaves empty shows □ again. When another box holds something (an exponent on the pair), the first press selects
  * the whole template instead and the next one deletes it, so nothing from two boxes is joined. Templates with boxes of
  * their own (fractions, roots, lim, Σ, Π, ∫, tables, the log base, EQ, DMS, evaluate-at) are deleteAtBoxes' first.
+ * The pair, its name and its scripts are a node of boxes.ts (nodeAt).
  * True: handled; false: MathLive's own delete applies.
  */
 export function deleteAtTemplate(mf: Field, dir: -1 | 1): boolean {
@@ -109,13 +106,14 @@ function inLogBase(mf: Field, c: number, dir: -1 | 1): boolean {
 }
 
 /** Remove template `t`, or select it when another box holds something (the R23 rule above). */
-function removeTemplate(mf: Field, t: Template, dir: -1 | 1): boolean {
-  mf.selection = { ranges: [[t.start, t.end]] };
-  if (!t.othersEmpty) return true;
-  const content = mf.getValue(t.main[0], t.main[1], "latex");
+function removeTemplate(mf: Field, t: BoxNode, dir: -1 | 1): boolean {
+  mf.selection = { ranges: [[t.start, t.reach]] };
+  if (!othersEmpty(mf, t)) return true;
+  const main = t.boxes[t.main as number] as Box;
+  const content = mf.getValue(main.s, main.e, "latex");
   if (content !== "" && content !== PLACEHOLDER) {
     mf.insert(content, { format: "latex", selectionMode: dir < 0 ? "before" : "after" });
-  } else if (fillsBox(mf, t)) {
+  } else if (fillsRange(mf, t.start, t.reach)) {
     mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
   } else mf.executeCommand("deleteBackward");
   return true;
@@ -185,71 +183,6 @@ function keepBox(mf: Field, c: number, dir: -1 | 1): boolean {
 // A typed subscript (`x_1`, Shift + ␣ then 1; R117, bu-10) is kept the same way, as a script with typed content: rule 6
 // says "an exponent or a typed subscript stays on its base". evaluate-at's subscript is deleteAtBoxes'.
 
-/** One power: its base and exponent, as offsets. */
-interface Power {
-  /** The position before the base, the base's last atom, and the exponent atom (`^…`). */
-  start: number;
-  base: number;
-  q: number;
-  /** "empty": □; "mark": eˣ's e or 10ˣ's 10; "pair": a bracket pair (its own rules apply); "typed": anything else. */
-  kind: "empty" | "mark" | "pair" | "typed";
-  /** "empty": □ or nothing; "own": a power key's fixed exponent (2, −1); "typed": anything else. */
-  x: "empty" | "own" | "typed";
-}
-
-/** An exponent or a typed subscript (R117: `x_1`, L1's names; MathLive keeps `_…` as it keeps `^…`). */
-const isScript = (mf: Field, o: number): boolean => /^[_^]/.test(latexAt(mf, o));
-
-/** The power whose exponent atom is at `q`, or undefined when it has no base (the line or a box starts there). */
-function powerAt(mf: Field, q: number): Power | undefined {
-  const d = depthAt(mf, q);
-  const b = atomStart(mf, q);
-  if (b === 0 || depthAt(mf, b) !== d) return undefined;
-  const bl = latexAt(mf, b);
-  if (bl === "" || bl.startsWith("^") || bl.startsWith("_")) return undefined; // a box's start, or a script on a script
-  // a subscript on a pair is evaluate-at's bounds (deleteAtBoxes); only an exponent has a key's own base or exponent
-  const sup = latexAt(mf, q).startsWith("^");
-  if (!sup && isPair(mf, b)) return undefined;
-  let start = atomStart(mf, b);
-  let kind: Power["kind"] = "typed";
-  if (bl === PLACEHOLDER) kind = "empty";
-  else if (isPair(mf, b)) kind = "pair";
-  else if (sup && bl === "\\exponentialE") kind = "mark";
-  else if (sup && bl === "0" && start === b - 1 && b - 1 > 0 && latexAt(mf, b - 1) === "1" && depthAt(mf, b - 1) === d) {
-    // 10ˣ, unless a digit stands before the 10: after one the key puts ×10^□ (R27a), so 110² is a typed power of 110,
-    // and 3,10² (a digit, a point or the decimal comma before it, R256f1) one of 3,10
-    const n = b - 2;
-    if (numberRunStart(mf, n, d) === n) {
-      kind = "mark";
-      start = n;
-    }
-  }
-  const xl = mf.getValue(b + 1, q - 1, "latex");
-  const x = xl === "" || xl === PLACEHOLDER ? "empty" : sup && kind !== "mark" && /^(?:2|-1|\{-1\})$/.test(xl) ? "own" : "typed";
-  return { start, base: b, q, kind, x };
-}
-
-/** The power whose base ends at atom `b` (the exponent atom right after it), if any. */
-function powerOfBase(mf: Field, b: number): Power | undefined {
-  if (b < 1 || b > mf.lastOffset) return undefined;
-  const d = depthAt(mf, b);
-  let q = b + 1;
-  while (q <= mf.lastOffset && depthAt(mf, q) > d) q++;
-  if (q > mf.lastOffset || depthAt(mf, q) !== d || !isScript(mf, q) || atomStart(mf, q) !== b) return undefined;
-  const p = powerAt(mf, q);
-  return p?.base === b ? p : undefined;
-}
-
-/** The power whose exponent box starts at sentinel `s`, if any. */
-function powerOfBox(mf: Field, s: number): Power | undefined {
-  const d = depthAt(mf, s);
-  if (d === 0 || latexAt(mf, s) !== "") return undefined;
-  let q = s + 1;
-  while (q <= mf.lastOffset && depthAt(mf, q) >= d) q++;
-  if (q > mf.lastOffset || !isScript(mf, q) || atomStart(mf, q) + 1 !== s) return undefined;
-  return powerAt(mf, q);
-}
-
 /**
  * ⌫ (dir −1) or Del (dir +1) at a power. `c` is the cursor, or the edge of a selected □ (cursor()). True: handled.
  * The atom the press would delete (or the □ it acts on) decides:
@@ -271,26 +204,26 @@ function deleteAtPower(mf: Field, c: number, dir: -1 | 1): boolean {
 
   // the exponent's sentinel: ⌫ at its start, or Del at the end of the base
   if (!sel && tl === "") {
-    const p = powerOfBox(mf, t);
-    if (!p) return false;
-    if (p.x === "empty" && (p.kind === "empty" || p.kind === "mark")) return removePower(mf, p);
+    const p = nodeOwning(mf, t);
+    if (!isPowerNode(p)) return false;
+    if (p.scriptKind === "empty" && (p.baseKind === "empty" || p.baseKind === "mark")) return removePower(mf, p);
     if (dir < 0) exponentStart(mf, p);
     else toExponent(mf, p, "start");
     return true;
   }
   // the exponent atom: ⌫ right after the power, or Del at the end of its exponent
   if (!sel && isScript(mf, t)) {
-    const p = powerAt(mf, t);
-    if (!p) return false;
+    const p = nodeAt(mf, t);
+    if (!isPowerNode(p)) return false;
     if (dir < 0) toExponent(mf, p, "end");
     else exponentEnd(mf, p);
     return true;
   }
   // the exponent's only atom
-  const box = powerOfBox(mf, t - 1);
-  if (box && box.q === t + 1 && atomStart(mf, t) === t - 1) {
+  const box = nodeOwning(mf, t - 1);
+  if (isPowerNode(box) && box.end === t + 1 && atomStart(mf, t) === t - 1) {
     if (tl === PLACEHOLDER) {
-      if (box.x === "empty" && (box.kind === "empty" || box.kind === "mark")) return removePower(mf, box);
+      if (box.scriptKind === "empty" && (box.baseKind === "empty" || box.baseKind === "mark")) return removePower(mf, box);
       if (dir < 0) exponentStart(mf, box);
       else exponentEnd(mf, box);
       return true;
@@ -301,12 +234,12 @@ function deleteAtPower(mf: Field, c: number, dir: -1 | 1): boolean {
     return true;
   }
   // the base, or the 1 of 10ˣ's 10
-  const ten = tl === "1" ? powerOfBase(mf, t + 1) : undefined;
-  const p = powerOfBase(mf, t) ?? (ten?.kind === "mark" ? ten : undefined);
-  if (!p || p.kind === "pair") return false;
-  if (p.kind === "empty" || p.kind === "mark") {
-    if (p.x === "empty" || (p.kind === "empty" && p.x === "own")) return removePower(mf, p);
-    mf.selection = { ranges: [[p.start, p.q]] };
+  const ten = tl === "1" ? powerAfter(mf, t + 1) : undefined;
+  const p = powerAfter(mf, t) ?? (ten?.baseKind === "mark" ? ten : undefined);
+  if (!p || p.baseKind === "pair") return false;
+  if (p.baseKind === "empty" || p.baseKind === "mark") {
+    if (p.scriptKind === "empty" || (p.baseKind === "empty" && p.scriptKind === "own")) return removePower(mf, p);
+    mf.selection = { ranges: [[p.start, p.end]] };
     return true;
   }
   // (a base with parts of its own, a root or a fraction, follows its own template's rules)
@@ -324,22 +257,22 @@ function deleteAtPower(mf: Field, c: number, dir: -1 | 1): boolean {
 }
 
 /** The cursor at the end of the base; a □ base is selected, as after the key. */
-function toBase(mf: Field, p: Power): void {
-  if (p.kind === "empty") mf.selection = { ranges: [[p.base - 1, p.base]] };
+function toBase(mf: Field, p: PowerNode): void {
+  if (p.baseKind === "empty") mf.selection = { ranges: [[p.base - 1, p.base]] };
   else mf.position = p.base;
 }
 
 /** The cursor at the start or the end of the exponent; an exponent that holds only □ gets it selected. */
-function toExponent(mf: Field, p: Power, at: "start" | "end"): void {
+function toExponent(mf: Field, p: PowerNode, at: "start" | "end"): void {
   const s = p.base + 1;
-  if (p.q - 1 === s + 1 && latexAt(mf, p.q - 1) === PLACEHOLDER) mf.selection = { ranges: [[s, s + 1]] };
-  else mf.position = at === "start" ? s : p.q - 1;
+  if (p.end - 1 === s + 1 && latexAt(mf, p.end - 1) === PLACEHOLDER) mf.selection = { ranges: [[s, s + 1]] };
+  else mf.position = at === "start" ? s : p.end - 1;
 }
 
 /** Del at the end of the exponent (its last box): see deleteAtPower. */
-function exponentEnd(mf: Field, p: Power): void {
-  if (p.x === "typed") mf.selection = { ranges: [[p.start, p.q]] };
-  else if (p.kind === "empty" || p.kind === "mark") removePower(mf, p);
+function exponentEnd(mf: Field, p: PowerNode): void {
+  if (p.scriptKind === "typed") mf.selection = { ranges: [[p.start, p.end]] };
+  else if (p.baseKind === "empty" || p.baseKind === "mark") removePower(mf, p);
   else removeExponent(mf, p);
 }
 
@@ -348,21 +281,21 @@ function exponentEnd(mf: Field, p: Power): void {
  * 2026-10-15: `5 xʸ ⌫` gives 5, one ⌫ per key press); any other steps to the end of the base. A bracket base steps
  * too: its pair may be the key's own (the one-line x⁻¹, `\left(#@\right)^{-1}`), and alone it would be a lone mark.
  */
-function exponentStart(mf: Field, p: Power): void {
-  if (p.x === "empty" && p.kind === "typed") removeExponent(mf, p);
+function exponentStart(mf: Field, p: PowerNode): void {
+  if (p.scriptKind === "empty" && p.baseKind === "typed") removeExponent(mf, p);
   else toBase(mf, p);
 }
 
 /** Remove the exponent and keep the base, the cursor after it. */
-function removeExponent(mf: Field, p: Power): void {
-  mf.selection = { ranges: [[p.base, p.q]] };
+function removeExponent(mf: Field, p: PowerNode): void {
+  mf.selection = { ranges: [[p.base, p.end]] };
   mf.executeCommand("deleteBackward");
 }
 
 /** Remove the whole power; a box it filled shows □ again. */
-function removePower(mf: Field, p: Power): true {
-  mf.selection = { ranges: [[p.start, p.q]] };
-  if (fillsRange(mf, p.start, p.q)) mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
+function removePower(mf: Field, p: PowerNode): true {
+  mf.selection = { ranges: [[p.start, p.end]] };
+  if (fillsRange(mf, p.start, p.end)) mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
   else mf.executeCommand("deleteBackward");
   return true;
 }
@@ -400,7 +333,7 @@ function deleteAtBoxes(mf: Field, c: number, dir: -1 | 1): boolean {
     } else {
       // (a mixed number and DMS start with their whole part or degrees: Del there acts in that box, below)
       const t = c < mf.lastOffset ? (ownerOf(mf, c + 1) ?? boxTemplate(mf, atomAfter(mf, c))) : undefined;
-      if (t?.start === c && !t.whole) {
+      if (t?.start === c && t.boxes[0]?.edge !== false) {
         toBox(mf, t.boxes[0] as Box, "start");
         return true;
       }
@@ -421,7 +354,7 @@ function deleteAtBoxes(mf: Field, c: number, dir: -1 | 1): boolean {
   if (dir > 0 && !sel && t.open && k === n - 1 && c === b.e && !endsBox(mf, c)) return false;
   if (dir < 0 && (c <= b.s || (empty && c <= b.e))) {
     // (a mixed number's typed whole part: the cursor before its digits is on the line, not in a box)
-    if (t.whole && k === 0 && !empty && !sel) return false;
+    if (b.edge === false && k === 0 && !empty && !sel) return false;
     if (k > 0) {
       if (t.joins) join(mf, t);
       else if (onlyArg(mf, t)) keep(mf, t, t.arg as number, "after");
@@ -539,64 +472,25 @@ function cursor(mf: Field, dir: -1 | 1): number | undefined {
 }
 
 /** ⌫ at `c`: the start of a pair's body, or of the first box of a named pair (a log base, lim's bounds). */
-function fromStart(mf: Field, c: number): Template | undefined {
+function fromStart(mf: Field, c: number): BoxNode | undefined {
   const d = depthAt(mf, c);
   if (d === 0 || latexAt(mf, c) !== "") return undefined;
   let p = c + 1;
   while (p <= mf.lastOffset && depthAt(mf, p) >= d) p++;
   if (p > mf.lastOffset || atomStart(mf, p) + 1 !== c) return undefined;
-  if (isPair(mf, p)) return template(mf, p);
+  if (isPair(mf, p)) return nodeAt(mf, p);
   // the first box of the name's scripts
   const name = latexAt(mf, p);
   if (!isName(name) || LETTERS.test(name)) return undefined;
   let q = p + 1;
   while (q <= mf.lastOffset && depthAt(mf, q) > depthAt(mf, p)) q++;
   if (q > mf.lastOffset || !isPair(mf, q) || atomStart(mf, q) !== p) return undefined;
-  return template(mf, q);
+  return nodeAt(mf, q);
 }
 
 /** Del at `c`: the end of a pair's body. */
-function fromEnd(mf: Field, c: number): Template | undefined {
+function fromEnd(mf: Field, c: number): BoxNode | undefined {
   const p = c + 1;
   if (p > mf.lastOffset || !isPair(mf, p) || depthAt(mf, c) !== depthAt(mf, p) + 1) return undefined;
-  return template(mf, p);
-}
-
-/** True if every offset in [from, to] is a sentinel, a □ or a mark. */
-function empty(mf: Field, from: number, to: number): boolean {
-  for (let o = from; o <= to; o++) {
-    const l = latexAt(mf, o);
-    if (l !== "" && l !== PLACEHOLDER && !MARK.test(l)) return false;
-  }
-  return true;
-}
-
-/** The template around the pair at offset `q`: a function name before it, and the scripts after it. */
-function template(mf: Field, q: number): Template {
-  const de = depthAt(mf, q);
-  const ps = atomStart(mf, q);
-  const body = ps + 1;
-  let start = ps;
-  let othersEmpty = true;
-  const name = ps > 0 && depthAt(mf, ps) === de ? latexAt(mf, ps) : "";
-  const named = isName(name);
-  if (named) {
-    start = atomStart(mf, ps);
-    if (!LETTERS.test(name)) othersEmpty = empty(mf, start + 1, ps - 1);
-  }
-  // scripts on the pair: the evaluate-at bounds, or an exponent (x² on a bracket)
-  let end = q;
-  for (;;) {
-    let s = end + 1;
-    while (s <= mf.lastOffset && depthAt(mf, s) > de) s++;
-    if (s === end + 1 || s > mf.lastOffset || depthAt(mf, s) !== de || !/^[_^]/.test(latexAt(mf, s))) break;
-    othersEmpty &&= empty(mf, end + 1, s - 1);
-    end = s;
-  }
-  return { start, end, main: [body, q - 1], othersEmpty };
-}
-
-/** True if the template is all of a box (a fraction's part, an outer body, ∫'s integrand): it leaves □ behind. */
-function fillsBox(mf: Field, t: Template): boolean {
-  return fillsRange(mf, t.start, t.end);
+  return nodeAt(mf, p);
 }
