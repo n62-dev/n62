@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R818: what a stored name holds, read from the engine's answer when it is stored (defs.ts NameShape), out of host.ts.
 // Engine code: no UI. Only erasable TypeScript syntax.
+// A workaround, with its reason (P19): `shapeOfName` evals `subtype(name)` and compares Giac's printed text with 23, which reads
+// Giac's text for a value's kind, a job P20 leaves to the bridge (bridge.ts). The bridge reports every vector that is not a matrix
+// as `list`, so it cannot tell a `list[…]` from a bare vector. P20's would-change-if: a question the bridge cannot answer. A later
+// bridge field for the subtype replaces the eval, and this file then reads the field alone.
 import type { NameShape } from "./defs.ts";
 import type { Giac } from "./numeric.ts";
 

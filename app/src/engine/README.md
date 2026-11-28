@@ -48,6 +48,7 @@ One line per module: what it owns, who calls it. Groups as in docs/04 section 6.
 | `counts.ts` | G405: `size`, `dim`, `nops` of a list Giac computed with floats take the list's mark (⚠ when a function in it is not audited, else ≈), never =; called by `homeEval.ts` |
 | `decisionAlias.ts` | G360: Giac's other spellings of the decision functions (`ceiling`, `IP`, `FP`, …) → the canonical name (`DECISION_ALIAS`, census in `tools/probes/g360/`), the angle commands' through `angles.ts`; called by `decisions.ts`, `numeric.ts`, `converge.ts` |
 | `facts.ts` | the mark facts that stored names lend (M4-7); called by `host.ts` |
+| `nameShape.ts` | R818: `shapeOfName`, what a stored name holds (list, matrix, complex) from the bridge's kind and `subtype` (the one eval, reason in its header); called by `host.ts` when a name is stored (snapshot) |
 | `stateRead.ts` | G65: which names an input stored and read, from Giac's own state; called by `host.ts`, `facts.ts` |
 | `chipFacts.ts` | G49: a result reused through Ans or a chip (`pasr_<k>`) keeps its facts; called by `host.ts`, `workerEngine.ts` |
 | `nameSigma.ts` | G371: a name stored from a result keeps its σ and its unit chip's unit; a Home read of it takes its σ as a chip's; called by `host.ts` |
