@@ -16,6 +16,7 @@ export const enEngineShown = {
   "error.unknownFunction": "Unknown function",
   "error.notHere": "Not available in N62",
   "error.notSquare": "The matrix is not square",
+  "error.notInvertible": "The matrix has no inverse",
   "error.lengthsDiffer": "The sizes do not match",
   "error.vectorsOnly": "Dot and cross take two vectors",
   "error.listPlusNumber": "A list plus a number: use .+ or add a list of the same length",

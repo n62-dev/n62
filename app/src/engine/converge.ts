@@ -31,10 +31,10 @@ import { sumRefuted } from "./sumcheck.ts";
  *  polyvec.ts: Giac's polynomial of a list plus a number. `listAsArguments` (G111) and `listInArgument` (R80f1) come from
  *  listargs.ts: a list read as the argument list, or answered wrongly. `lengthsDiffer` (G225) comes from nonsquare.ts:
  *  dot or cross of two vectors of different lengths. `notHere` (G174) comes from host.ts: a command N62 cannot serve (debug,
- *  stores.ts NOT_HERE_HEADS). The `StatsRefusal` codes (G223) come from stats.ts: linreg and stats1 refusing their data; the `WordRefusal` codes
+ *  stores.ts NOT_HERE_HEADS). `notInvertible` (G809) comes from errorRefusal: Giac's "Not invertible" of a matrix. The `StatsRefusal` codes (G223) come from stats.ts: linreg and stats1 refusing their data; the `WordRefusal` codes
  *  (G229) from wordOps.ts: a word operation refusing its arguments. */
 /** The refusals a check of ours gives (all but the stats and word ones, which only errorRefusal reads; G223, G229). */
-export type CheckRefusal = "integralDiverges" | "seriesDiverges" | "sumUnchecked" | "noLimit" | "undecided" | "divisionByZero" | "overflow" | "underflow" | "noValue" | "notSquare" | "listPlusNumber" | "listAsArguments" | "listInArgument" | "lengthsDiffer" | "vectorsOnly" | "unknownFunction" | "notHere";
+export type CheckRefusal = "integralDiverges" | "seriesDiverges" | "sumUnchecked" | "noLimit" | "undecided" | "divisionByZero" | "overflow" | "underflow" | "noValue" | "notSquare" | "listPlusNumber" | "listAsArguments" | "listInArgument" | "lengthsDiffer" | "vectorsOnly" | "unknownFunction" | "notHere" | "notInvertible";
 export type Refusal = StatsRefusal | WordRefusal | CheckRefusal;
 
 /** A check's answer: the result stands, it is refused, or the check could not finish (an error or Giac's timeout), in
@@ -74,15 +74,37 @@ const LIMITS_DIFFER = /Unidirectional limits are distincts?\b/;
 /** Giac's run of an input that holds a limit ended in that error: the limit does not exist. */
 const limitsDiffer = (calls: Call[], out: string): boolean => isError(out) && LIMITS_DIFFER.test(out) && calls.some((c) => c.kind === "limit");
 
+/** G809 (F498): Giac's error for a matrix with no inverse (inv, ^-1, a division by it), exact or at the run's Digits. Its
+ *  modular inverse (`inv(2%4)`) says the same words, so an input with Giac's `%` or `mod` keeps Giac's text. */
+const NOT_INVERTIBLE = /\bNot invertible Error:/;
+const notInvertible = (input: string, out: string): boolean =>
+  isError(out) && NOT_INVERTIBLE.test(out) && !input.includes("%") && !wordsOf(input).includes("mod");
+
 /**
  * G305: the refusal for an input whose run ended in Giac's error `output`, read from Giac's words alone (no Giac call):
  * an input that holds a limit whose one-sided limits differ has no value (`noLimit`); G223: linreg or stats1 refused its
  * data (stats.ts statsRefusal; a stored function that calls them too); G229: a word operation refused its arguments
- * (wordOps.ts wordRefusal). null for any other error. Home
+ * (wordOps.ts wordRefusal); G809: a matrix with no inverse (`notInvertible`: the float path's inv gave undef and infinity
+ * rows, which rank counted). null for any other error. Home
  * asks it before its float fallback (whose limit at the float point is one side's value), CAS before its error text.
  */
 export function errorRefusal(input: string, output: string): Refusal | null {
-  return limitsDiffer(callsIn(input), output) ? "noLimit" : (statsRefusal(output) ?? wordRefusal(output));
+  if (limitsDiffer(callsIn(input), output)) return "noLimit";
+  if (notInvertible(input, output)) return "notInvertible";
+  return statsRefusal(output) ?? wordRefusal(output);
+}
+
+/**
+ * G809: errorRefusal's `notInvertible` for `body`, whose run at P = valuePrecision(`digits`) said "Not invertible", is a
+ * decision for a float matrix (its pivot test at the run's Digits: approx([[1,1],[1,1+10^-39]]) has det 10^-39 and is
+ * "Not invertible" at 40 digits, not at 60), so it is decided again at P + 20 (docs/04 2.4 rule 2): still "Not
+ * invertible", the refusal stands (an exact matrix's is a proof, and the same); anything else is "undecided". An input
+ * that runs once (`once`: it stores) cannot run again, so it is "undecided" too.
+ */
+export function invertRefusal(giac: Giac, body: string, digits: number, once: boolean): "notInvertible" | "undecided" {
+  if (once) return "undecided";
+  const again = withDigits(giac, valuePrecision(digits) + 20, digits, () => giac.eval(`(${body})`));
+  return notInvertible(body, again) ? "notInvertible" : "undecided";
 }
 
 /** Giac's text for "no finite number": undef, or an infinity anywhere in it. */

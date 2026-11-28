@@ -5,7 +5,7 @@
 import { engineGiac, type EngineGiac } from "./nodeGiac.ts";
 import { fakeGiac } from "./fakeGiac.ts";
 import { beforeAll, describe, expect, it } from "vitest";
-import { callsIn, errorRefusal, floatBounds, giacPair, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, refusalOf } from "./converge.ts";
+import { callsIn, errorRefusal, floatBounds, giacPair, invertRefusal, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, refusalOf } from "./converge.ts";
 import { EngineHost, type GiacApi } from "./host.ts";
 import type { GiacBridge } from "./bridge.ts";
 import { defaultHomeSettings, precisionFacts } from "./homeEval.ts";
@@ -68,6 +68,25 @@ describe("converge helpers", () => {
     expect(errorRefusal("round(x)", distinct)).toBeNull();
     expect(errorRefusal("mylimit(round(x),x,3/2)", distinct)).toBeNull();
     expect(errorRefusal("limit(round(x),x,3/2,1)", "2")).toBeNull();
+  });
+  it("G809: Giac's Not invertible of a matrix is notInvertible, decided again at P + 20; its modular one keeps Giac's text", () => {
+    const err = "GIAC_ERROR: Not invertible Error: Bad Argument Value";
+    expect(errorRefusal("rank(inv(10^-13*[[3,0],[(981/100),0]]))", err)).toBe("notInvertible");
+    expect(errorRefusal("[[1,2],[2,4]]^-1", err)).toBe("notInvertible");
+    // Giac's modular inverse says the same words: not a matrix
+    expect(errorRefusal("inv(2%4)", err)).toBeNull();
+    expect(errorRefusal("inv(2 mod 4)", err)).toBeNull();
+    expect(errorRefusal("inv([[1,2],[3,4]])", "[[-2,1],[3/2,-1/2]]")).toBeNull();
+    expect(errorRefusal("inv(x)", "GIAC_ERROR: Not invertible for composition Error: Bad Argument Value")).toBeNull();
+    // the second run is at P + 20 = 60 for 12 digits, and the Digits go back to 12
+    const calls: string[] = [];
+    const at60 = (answer: string) => fakeGiac((t) => (calls.push(t), t.startsWith("Digits:=") ? t.slice(8) : answer));
+    expect(invertRefusal(at60(err), "inv(approx([[1,2],[2,4]]))", 12, false)).toBe("notInvertible");
+    expect(calls).toEqual(["Digits:=60", "(inv(approx([[1,2],[2,4]])))", "Digits:=12"]);
+    expect(invertRefusal(at60("[[1E39,-1E39],[-1E39,1E39]]"), "inv(approx([[1,1],[1,1+10^-39]]))", 12, false)).toBe("undecided");
+    expect(invertRefusal(at60("GIAC_ERROR: interrupted"), "inv(approx([[1,1],[1,1+10^-39]]))", 12, false)).toBe("undecided");
+    // an input that runs once is not run again
+    expect(invertRefusal(fakeGiac((): string => { throw new Error("no call expected"); }), "inv([[1,2],[2,4]])", 12, true)).toBe("undecided");
   });
   it("G90: Giac's exact answer with an integrate(…) left in it is its numeric integration; no Giac call for it", () => {
     const none = fakeGiac((): string => { throw new Error("no call expected"); });
