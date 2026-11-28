@@ -29,6 +29,24 @@
     onpress: (key: Key, layer: Layer) => void;
   } = $props();
 
+  /** R938: a fold or unfold by the swipe or ⌃ (not Esc, Back, a tap on the line, ⌄ or a key) brings the history's newest row into view,
+   *  or keeps the picked row in view (the fold changes the viewport); the history is not scrolled by any other way of folding. */
+  const bring = (): void =>
+    void tick().then(() => {
+      const h = document.querySelector<HTMLElement>("section.history");
+      const row = h?.querySelector('[data-selected="true"]');
+      if (row) row.scrollIntoView({ block: "nearest" });
+      else if (h) h.scrollTop = h.scrollHeight;
+    });
+  const swipeFold = (): void => {
+    if (!folded) bring();
+    onfold();
+  };
+  const swipeUnfold = (tap?: boolean): void => {
+    if (folded && !tap) bring();
+    onunfold();
+  };
+
   /** A drag up anywhere on the row arms the unfold when it is FOLD_PX up and mostly vertical; the lift acts if the finger is
    *  still that far up, and a finger back within BACK_PX of its start cancels (R773). The click of the button the drag began
    *  on is dropped, armed or cancelled. */
@@ -49,7 +67,7 @@
       const f = from;
       from = undefined;
       setTimeout(() => (dragged = false));
-      if (f?.armed && u.type === "pointerup" && liftOf(u.clientX - f.x, u.clientY - f.y) === "up") onunfold();
+      if (f?.armed && u.type === "pointerup" && liftOf(u.clientX - f.x, u.clientY - f.y) === "up") swipeUnfold();
     };
     addEventListener("pointerup", lift, true);
     addEventListener("pointercancel", lift, true);
@@ -71,7 +89,7 @@
    *  hand it back to the line (a touch never takes it: `start` prevents the pointerdown's focus). */
   const show = (e: MouseEvent): void => {
     const was = e.currentTarget === document.activeElement;
-    onunfold();
+    swipeUnfold();
     if (was) void tick().then(() => entry.focus());
   };
 
@@ -96,7 +114,7 @@
         const f = entry.field;
         if (f && s) f.selection = s as typeof f.selection;
       },
-      fire: (dir) => (dir === "down" ? onfold() : onunfold()),
+      fire: (dir, tap) => (dir === "down" ? swipeFold() : swipeUnfold(tap)),
       tapUnfolds: () => folded,
     });
   });
