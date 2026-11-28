@@ -60,16 +60,11 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| 887a | R937 a pick or Paste goes in as one term (F495: wrong answers; owner, 2026-11-28) | ron, Sonnet | `p1/ron-pickterm` | – |
-| 887a1 | R942 ∥ builds a two-box par: ⌫ never glues `par(520)` (wrong value) | ron, Sonnet | `p1/ron-parnode` | R937 |
-| 887b | R938 a fold or unfold by swipe or ⌃ shows the newest row (F496) | ron, Sonnet | `p1/ron-foldnewest` | R937 |
-| 887c | R941 the ⌫ grid checks the model's rules (owner, 2026-11-28: one ⌫/Del model) | ron, Sonnet | `p1/ron-bkspgrid` | R942 |
-| 887d | R943 one box description, no behaviour change | ron, Sonnet | `p1/ron-boxnodes` | R941 |
-| 887e | [R944](packages/R944.md) ⌫ at a box start: a bare node goes, else select | ron, Sonnet | `p1/ron-boxstart` | R943 |
+| 887d1 | [R951](packages/R951.md) findrows.spec.ts counts after the list shows the query (14 flakes, two lost fix rounds) | ron, Sonnet | `p1/ron-findrowswait` | – |
+| 887e | [R944](packages/R944.md) ⌫ at a box start: a bare node goes, else select | ron, Sonnet | `p1/ron-boxstart` | – |
 | 887f | [R945](packages/R945.md) ⌫ after a structure deletes inside it (x², x⁻¹ in one ⌫) | ron, Sonnet | `p1/ron-afternode` | R944 |
 | 888e10 | [R899](packages/R899.md) a typing error keeps the line (waits: owner's G2 check) | ron, Sonnet | `p1/ron-keepline` | – |
-| 915 | R818 Vars and Memory rows say what a name holds (C7) | ron, Sonnet | `p1/ron-namekinds` | – |
-| 916 | [R819](packages/R819.md) filter chips in Vars and Memory (C7) | ron, Sonnet | `p1/ron-namechips` | R818 |
+| 916 | [R819](packages/R819.md) filter chips in Vars and Memory (C7) | ron, Sonnet | `p1/ron-namechips` | – |
 | 916a | [R875](packages/R875.md) a sheet title's earlier crumbs are buttons back | ron, Sonnet | `p1/ron-crumbs` | R856, R819, R927 |
 | 916b | [R876](packages/R876.md) setting rows 1: list rows, button rows | ron, Sonnet | `p1/ron-gotorows` | R875, R927 |
 | 916b1 | [R909](packages/R909.md) setting labels never cut | ron, Sonnet | `p1/ron-labelwhole` | R876, R884 |
@@ -96,6 +91,7 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 |---|---|---|---|---|
 | B21 | G402 Find reads a compound unit | gorge, Opus | `p1/gorge-findcompound` | – |
 | B22 | G808 Giac keeps `abs(exp(z))` (F497: wrong answer, tag) | gorge, Opus | `p1/gorge-absexp` | – |
+| B22a | [G817](packages/G817.md) patch 0018 decides `(a^b)^c` for a complex b (F499: wrong answer, tag) | gorge, Opus | `p1/gorge-powpowcomplex` | – |
 | B23 | [G809](packages/G809.md) "Not invertible" is final, refused in our words (F498: wrong answer, tag) | gorge, Opus | `p1/gorge-notinvertible` | – |
 | B24 | [G810](packages/G810.md) Num cells with the number in place: a hole has no value (F66, tag) | gorge, Opus | `p1/gorge-numcells` | – |
 | B25 | [G811](packages/G811.md) sin, cos, exp of an exact matrix at Digits (F480, tag) | gorge, Opus | `p1/gorge-exactmatfun` | – |
