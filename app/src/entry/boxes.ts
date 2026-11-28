@@ -39,6 +39,10 @@ const IF_MARK = ["\\text{i}", "\\text{f}", "\\text{ }"];
 export const LOG_BASE = /^\\(?:log|ln)_/;
 /** EQ's name: a comma splits its bracket into two boxes (R26h). */
 const EQ_NAME = /^\\operatorname\{(?:\\mathrm\{EQ\}|EQ)\}$/;
+/** par's name (∥, R323): its bracket is split in two boxes by the comma, or by `;` with the decimal comma (R942). */
+const PAR_NAME = /^\\operatorname\{(?:\\mathrm\{par\}|par)\}$/;
+/** True if the atom's latex `l` is the name of EQ or par: a call whose bracket holds two boxes. */
+const isTwoBoxName = (l: string): boolean => EQ_NAME.test(l) || PAR_NAME.test(l);
 /**
  * The words of Shift + 6 that stand between their operands (R117): AND, OR and XOR. They are no function and own no pair
  * (spec/keyboard.yaml `relations` inserts them alone), so a bracket typed after one is a plain pair. NOT and EQ are calls.
@@ -126,7 +130,7 @@ export function boxTemplate(mf: Field, q: number): BoxTemplate | undefined {
   if (ARRAY.test(l)) return table(mf, q);
   if (LOG_BASE.test(l)) return logBase(mf, q);
   if (l === SEC) return dmsEndingAt(mf, q);
-  if (EQ_NAME.test(l)) {
+  if (isTwoBoxName(l)) {
     const p = pairAfter(mf, q);
     return p === undefined ? undefined : equation(mf, q, p);
   }
@@ -139,7 +143,7 @@ export function boxTemplate(mf: Field, q: number): BoxTemplate | undefined {
     const x = atomStart(mf, q);
     if (x < 1 || depthAt(mf, x) !== depthAt(mf, q)) return undefined;
     const xl = latexAt(mf, x);
-    const t = LOG_BASE.test(xl) ? logBase(mf, x) : EQ_NAME.test(xl) ? equation(mf, x, q) : bigOp(mf, x);
+    const t = LOG_BASE.test(xl) ? logBase(mf, x) : isTwoBoxName(xl) ? equation(mf, x, q) : bigOp(mf, x);
     return t?.end === q ? t : undefined;
   }
   if (!/^\\(?:t?frac|sqrt)(?![A-Za-z])/.test(l)) return undefined;
@@ -354,10 +358,11 @@ function onLevel(mf: Field, c: number, onLine: boolean): { t: BoxTemplate; k: nu
   return best;
 }
 
-// ---- log base, EQ and evaluate-at (R26h, F21) ------------------------------------------------------------------------
+// ---- log base, EQ, par and evaluate-at (R26h, F21, R942) ----------------------------
 // A log base is the subscript of the `\log_{…}` name, before it and one level deeper: `\log_{16}\left(□\right)` is
 // 1 (the base's sentinel), 2 `1`, 3 `6`, 4 the name, 5 (the bracket's body), 6 □, 7 the pair; the bracket holds the
-// main box (#0). EQ's bracket holds two boxes split by its first comma, a mark. Evaluate-at is a pair `\left.…\right|`
+// main box (#0). EQ's bracket holds two boxes split by its first comma, a mark; par's (∥, R942) has EQ's shape, split by
+// the first comma or `;` (the decimal comma's separator, R57), and its first box is the key's argument. Evaluate-at is a pair `\left.…\right|`
 // (its body the main box) and a subscript atom right after it whose = splits it into the variable and the value:
 // `\left.2\right|_{x=3}` is 1 (body), 2 `2`, 3 the pair, 4 (subscript), 5 `x`, 6 `=`, 7 `3`, 8 the subscript; position 3,
 // between the bar and the subscript, is no box (a gap). MathLive's own delete removes the whole log on any ⌫ in its
@@ -378,14 +383,19 @@ function logBase(mf: Field, x: number): BoxTemplate | undefined {
   return { start, end: q, boxes, whole: false, main: 1 };
 }
 
-/** EQ with its name at `x` and its pair at `q`: two boxes, split by the first comma of the body. */
+/**
+ * EQ or par with its name at `x` and its pair at `q`: two boxes, split by the first comma of the body (par: or `;`, the
+ * decimal comma's separator, R57). par's first box is the key's argument (∥ after a value, R585) and its main box, as a
+ * fraction's numerator: ⌫ at the start of the second box leaves the value (R942).
+ */
 function equation(mf: Field, x: number, q: number): BoxTemplate | undefined {
   const d = depthAt(mf, q);
   if (atomStart(mf, q) !== x) return undefined;
+  const par = PAR_NAME.test(latexAt(mf, x));
   const body = x + 1;
   let comma = -1;
   for (let o = body + 1; o < q; o++) {
-    if (depthAt(mf, o) === d + 1 && latexAt(mf, o) === ",") {
+    if (depthAt(mf, o) === d + 1 && (latexAt(mf, o) === "," || (par && latexAt(mf, o) === ";"))) {
       comma = o;
       break;
     }
@@ -395,7 +405,7 @@ function equation(mf: Field, x: number, q: number): BoxTemplate | undefined {
     { from: body, s: body, e: comma - 1 },
     { from: comma, s: comma, e: q - 1 },
   ];
-  return { start: atomStart(mf, x), end: q, boxes, whole: false, main: 0 };
+  return { start: atomStart(mf, x), end: q, boxes, whole: false, main: 0, ...(par ? { arg: 0 } : {}) };
 }
 
 const isEvalPair = (mf: Field, o: number): boolean => {
@@ -540,11 +550,11 @@ export function isDegrees(mf: Field, s: number, e: number): boolean {
   return e < mf.lastOffset && depthAt(mf, e + 1) === depthAt(mf, s) && dmsAt(mf, e + 1)?.start === s;
 }
 
-/** True if `o` is a mark that starts a box below the line: lim's →, the = of Σ, Π and evaluate-at, EQ's comma. */
+/** True if `o` is a mark that starts a box below the line: lim's →, the = of Σ, Π and evaluate-at, the comma of EQ and par (par: also `;`). */
 export function boxMark(mf: Field, o: number): boolean {
   const d = depthAt(mf, o);
   const l = latexAt(mf, o);
-  if (d === 0 || !(MARK.test(l) || l === ",")) return false;
+  if (d === 0 || !(MARK.test(l) || l === "," || l === ";")) return false;
   let q = o + 1;
   while (q <= mf.lastOffset && depthAt(mf, q) >= d) q++;
   if (q > mf.lastOffset || depthAt(mf, q) !== d - 1) return false;
