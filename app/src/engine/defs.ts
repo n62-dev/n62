@@ -31,18 +31,8 @@ export type StoredMark = "=" | "≈";
  *  name, replayed as typed: only in a log stored before G65 (F58: `x:=y:=3` outlived purge(x), purge(y)). */
 export type DefKind = "var" | "fn" | "assume" | "other";
 
-/** R818: what a name holds, for the tag Vars and Memory draw (a plain real number has none). */
-export const NAME_SHAPES = ["list", "matrix", "complex", "function", "unit"] as const;
-export type NameShape = (typeof NAME_SHAPES)[number];
-
-/** R818: the shape of an entry stored before it was recorded, from its preview's form (`{` list, `[[` matrix, an `i` part
- *  complex: `3+4i`, `i`, `2.5i`); none for anything else. */
-export function shapeOfPreview(preview: string): NameShape | undefined {
-  const p = preview.trim();
-  if (p.startsWith("{")) return "list";
-  if (p.startsWith("[[")) return "matrix";
-  return /^[\d.eE+\-−·*×/√()\s]*[iⅈ]$/.test(p) ? "complex" : undefined;
-}
+/** R818: what a name holds, for the tag Vars and Memory draw (a plain real number has none). defsCheck.ts NAME_SHAPES lists them. */
+export type NameShape = "list" | "matrix" | "complex" | "function" | "unit";
 
 export interface DefEntry {
   /** The defined name; "" for kind "other". */
@@ -127,7 +117,7 @@ export interface UserName {
   view: "home" | "cas";
   time: number;
   facts?: NameFacts;
-  /** R818: what it holds (DefEntry.shape, else read from the entry); none for a plain real number. */
+  /** R818: what it holds (DefEntry.shape; an entry of an old log gets it when the log is read, defsCheck.ts); none for a plain real number. */
   shape?: NameShape;
   /** The mark of the result it was stored from (DefEntry.mark); none for a name stored before S53f1. */
   mark?: StoredMark;
@@ -138,8 +128,7 @@ export function userNamesOf(log: readonly DefEntry[]): UserName[] {
   const out: UserName[] = [];
   for (const e of log) {
     if (e.kind !== "var" && e.kind !== "fn") continue;
-    const shape = e.shape ?? (e.kind === "fn" ? "function" : e.unit ? "unit" : shapeOfPreview(e.preview));
-    out.push({ name: e.name, kind: e.kind, ...(shape ? { shape } : {}), preview: e.preview, view: e.view, time: e.time, ...(e.facts ? { facts: e.facts } : {}), ...(e.mark ? { mark: e.mark } : {}), ...(e.desc ? { desc: e.desc } : {}) });
+    out.push({ name: e.name, kind: e.kind, shape: e.shape, preview: e.preview, view: e.view, time: e.time, ...(e.facts ? { facts: e.facts } : {}), ...(e.mark ? { mark: e.mark } : {}), ...(e.desc ? { desc: e.desc } : {}) });
   }
   return out;
 }

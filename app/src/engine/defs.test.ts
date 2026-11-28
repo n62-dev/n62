@@ -58,12 +58,12 @@ describe("replayOrder, validDefs, userNamesOf", () => {
   });
   it("G49f1: a function keeps the facts it was built from", () => {
     const f = entry("q", "fn", "q(x):=x+899450126402", { facts: { exact: false, reliableDigits: null, warn: "unchecked", inexact: true } });
-    expect(validDefs(JSON.parse(JSON.stringify([f])))).toEqual([f]);
+    expect(validDefs(JSON.parse(JSON.stringify([f])))).toEqual([{ ...f, shape: "function" }]); // R818: a function gets its shape as the log is read
   });
   it("G34: a variable keeps the angle mode it was stored in; a wrong or foreign one is dropped", () => {
     const v = entry("A", "var", "A:=(5)", { angle: "deg" });
     const f = entry("f", "fn", "f(x):=x");
-    expect(validDefs([v, { ...entry("B", "var", "B:=(1)"), angle: "grad" }, { ...f, angle: "deg" }])).toEqual([v, entry("B", "var", "B:=(1)"), f]);
+    expect(validDefs([v, { ...entry("B", "var", "B:=(1)"), angle: "grad" }, { ...f, angle: "deg" }])).toEqual([v, entry("B", "var", "B:=(1)"), { ...f, shape: "function" }]); // R818: a function gets its shape as the log is read
   });
   it("Vars lists variables and functions, not assumptions or other inputs", () => {
     const log = [entry("A", "var", "A:=(5)"), entry("x", "assume", "assume(x>0)"), entry("f", "fn", "f(x):=x"), entry("", "other", "a,b:=1,2")];
@@ -72,12 +72,12 @@ describe("replayOrder, validDefs, userNamesOf", () => {
 });
 
 describe("R818: what a name holds", () => {
-  const shapes = (log: DefEntry[]) => Object.fromEntries(userNamesOf(log).map((u) => [u.name, u.shape ?? null]));
+  const shapes = (log: DefEntry[]) => Object.fromEntries(userNamesOf(validDefs(JSON.parse(JSON.stringify(log)))).map((u) => [u.name, u.shape ?? null]));
   it("an entry with a shape lists it; a plain number, none", () => {
     const log = [entry("L", "var", "L:=(1)", { shape: "list", preview: "5" }), entry("a", "var", "a:=(5)", { preview: "5" })];
     expect(shapes(log)).toEqual({ L: "list", a: null });
   });
-  it("an entry stored before R818 gets its shape from its preview, a function and a unit from the entry", () => {
+  it("an entry stored before R818 gets its shape when the log is read: from its preview, a function and a unit from the entry", () => {
     const log = [
       entry("L", "var", "L:=(1)", { preview: "{1,2}" }),
       entry("M", "var", "M:=(1)", { preview: "[[1,2],[3,4]]" }),

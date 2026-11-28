@@ -52,12 +52,12 @@ test("Memory: each row carries its tag; a plain number has none; the value stays
   await storeFive(page);
   await tap(page, ["shift", "math"]);
   await expect(find(page).getByTestId("sheet-title")).toHaveText("Memory");
-  const tag = (id: string) => row(page, id).getByTestId("row-tag");
-  await expect(tag("var:L")).toHaveText("list");
-  await expect(tag("var:Mt")).toHaveText("matrix");
-  await expect(tag("var:zc")).toHaveText("complex");
-  await expect(tag("var:X")).toHaveText("unit");
-  await expect(row(page, "var:a").getByTestId("row-tag")).toHaveCount(0);
+  const tag = (id: string) => row(page, id).getByTestId("sheet-value"); // its data-tag, drawn before the value
+  await expect(tag("var:L")).toHaveAttribute("data-tag", "list");
+  await expect(tag("var:Mt")).toHaveAttribute("data-tag", "matrix");
+  await expect(tag("var:zc")).toHaveAttribute("data-tag", "complex");
+  await expect(tag("var:X")).toHaveAttribute("data-tag", "unit");
+  await expect(tag("var:a")).not.toHaveAttribute("data-tag", /.+/);
   await expect(row(page, "userfn:f").getByTestId("sheet-value")).toHaveText("function"); // a function's value says it already
   // the tag never pushes the value off the row (the label gives way)
   for (const id of ["var:L", "var:Mt", "var:zc", "var:X", "var:a", "userfn:f"]) {
@@ -76,8 +76,8 @@ test("Vars opens on the newest name: the line under the grid carries its tag (li
   await expect(row(page, "var:L")).toHaveAttribute("data-active", "true");
   await expect(preview).toHaveText("L = {1,2}"); // the tag is not in the text (a pseudo-element after it)
   await expect(preview).toHaveAttribute("data-tag", "list");
-  await expect(row(page, "var:Mt").getByTestId("row-tag")).toHaveText("matrix");
-  await expect(row(page, "var:L").getByTestId("row-tag")).toHaveCount(0); // a cell: its value is the small line, its tag the line under the grid
+  await expect(row(page, "var:Mt").getByTestId("sheet-value")).toHaveAttribute("data-tag", "matrix");
+  await expect(row(page, "var:L").getByTestId("sheet-value")).toHaveCount(0); // a cell: its value is the small line, its tag the line under the grid
   await tap(page, ["esc"]);
   await run(page, "a:=5", 3);
   await tap(page, ["vars"]);
@@ -98,12 +98,12 @@ test("the tags come back after a reload (the definitions log keeps the shape), a
   await page.reload();
   await page.waitForFunction(() => window.n62?.session.engineState === "ready", undefined, { timeout: 20_000 });
   await tap(page, ["shift", "math"]);
-  await expect(row(page, "var:L").getByTestId("row-tag")).toHaveText("list");
-  await expect(row(page, "var:zc").getByTestId("row-tag")).toHaveText("complex");
+  await expect(row(page, "var:L").getByTestId("sheet-value")).toHaveAttribute("data-tag", "list");
+  await expect(row(page, "var:zc").getByTestId("sheet-value")).toHaveAttribute("data-tag", "complex");
   await tap(page, ["esc"]);
   await run(page, "L:=7", 3); // the two history rows came back after the reload
   await tap(page, ["shift", "math"]);
-  await expect(row(page, "var:L").getByTestId("row-tag")).toHaveCount(0);
+  await expect(row(page, "var:L").getByTestId("sheet-value")).not.toHaveAttribute("data-tag", /.+/);
 });
 
 test("controls: the store sheet's cells show their values as before, no tag in the cell", async ({ page }) => {
@@ -112,5 +112,4 @@ test("controls: the store sheet's cells show their values as before, no tag in t
   const cell = page.getByTestId("store").locator('[data-id="name:L"]');
   await expect(cell).toBeVisible();
   await expect(cell.getByTestId("cell-value")).not.toHaveText("list");
-  await expect(page.getByTestId("store").getByTestId("row-tag")).toHaveCount(0);
 });
