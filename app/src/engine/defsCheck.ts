@@ -19,7 +19,8 @@ export function shapeOfEntry(kind: DefKind, hasUnit: boolean, preview: string): 
   const p = preview.trim();
   if (p.startsWith("{")) return "list";
   if (p.startsWith("[[")) return "matrix";
-  return /^[\d.eE+\-−·*×/√()\s]*[iⅈ]$/.test(p) ? "complex" : undefined;
+  // a real part and an `i` part: only digits, the signs and brackets before the i (no letter, so `sin(x)` is none)
+  return (p.endsWith("i") || p.endsWith("ⅈ")) && [...p.slice(0, -1)].every((c) => "0123456789.eE+-−·*×/√() ".includes(c)) ? "complex" : undefined;
 }
 
 /** A stored entry's facts through the one mapping for stored facts (readValueFacts): an entry stored before G76 has no
