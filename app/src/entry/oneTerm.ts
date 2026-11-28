@@ -11,7 +11,7 @@
 import type { MathfieldElement } from "mathlive";
 import { exactMaths } from "../render/exactMaths.ts";
 import { resultToEntry } from "../render/insertable.ts";
-import { DIFF, isInfixWord, isName } from "./boxes.ts";
+import { DIFF, LETTERS, isInfixWord, isName } from "./boxes.ts";
 import { EMARK, isChipLatex } from "./macros.ts";
 
 type Field = Pick<MathfieldElement, "getElementInfo" | "selection" | "position" | "lastOffset">;
@@ -27,10 +27,8 @@ const ENDS_TERM = /^(?:[\d.]|\p{L}|\{,\}|[)\]!]|\\%|\\(?:res|ans|const|unit|pfx|
 /** An atom that starts a term the line would run into: a number's first part, a letter, an opening bracket, a chip, π or a
  *  constant, a fraction, a root. */
 const STARTS_TERM = /^(?:[\d.]|\p{L}|\{,\}|[([]|\\left(?![A-Za-z])|\\(?:res|ans|const|unit|pfx|pi|imaginaryI|exponentialE|infty|[dt]?frac|sqrt)(?![A-Za-z]))/u;
-/** A user function's or variable's name as one atom (a name of more than one letter). */
-const NAME_ATOM = /^\\(?:operatorname|mathrm)\{/;
-/** A name that is no operator word and no ∫'s d: it ends and starts a term. */
-const isNamed = (l: string): boolean => NAME_ATOM.test(l) && !isInfixWord(l) && l !== DIFF;
+/** A name that is no operator word and no ∫'s d: it ends and starts a term. A name of letters is boxes.ts's LETTERS (one copy). */
+const isNamed = (l: string): boolean => LETTERS.test(l) && !isInfixWord(l) && l !== DIFF;
 const endsTerm = (l: string): boolean => ENDS_TERM.test(l) || isNamed(l);
 const startsTerm = (l: string): boolean => STARTS_TERM.test(l) || isNamed(l) || isName(l);
 

@@ -119,7 +119,7 @@ describe("an insert before the field keeps its place among the keys (R298)", () 
     entry.insertResult("5", chip);
     entry.insertConst("c", "c", { value: "299792458", exact: true });
     press("d4");
-    expect(await up()).toBe(`23\\times${resChip(1, "5")}${constChip("c", "c")}4`) // (R937: the chip beside the 3 gets its ×);
+    expect(await up()).toBe(`23\\times${resChip(1, "5")}${constChip("c", "c")}4`); // (R937: the chip beside the 3 gets its ×)
   });
   test("2, then an exact result as its maths (R746): the × is read from the line the insert lands on", async () => {
     const { entry, press, up } = ctx();
@@ -197,7 +197,7 @@ describe("controls", () => {
     entry.insert("3");
     entry.insertResult("5", chip);
     press("sub", "d1");
-    expect(entry.value).toBe(`23\\times${resChip(1, "5")}-1`) // (R937);
+    expect(entry.value).toBe(`23\\times${resChip(1, "5")}-1`); // (R937)
   });
   test("R832: a recalled input put at the caret takes its chips in, renumbered when its key holds another value", async () => {
     const { entry, up } = ctx();

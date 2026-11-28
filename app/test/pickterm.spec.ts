@@ -17,6 +17,10 @@ type Row = string[] | { latex: string };
 interface Case {
   name: string;
   view?: "home" | "cas";
+  /** One-line entry (Mode ▸ Entry), set through the session as entry.spec.ts does. */
+  oneLine?: true;
+  /** Instead of Enter on Home: the unit view opens on the line and evaluates it (Shift + ᴇ's neighbour, the template key flicked up); this message shows. */
+  unitMessage?: string;
   rows: Row[];
   /** The line before the pick: keys, or LaTeX set on the field. */
   line: string[] | { latex: string };
@@ -58,7 +62,9 @@ const cases: Case[] = [
   { name: "f + input x+1 is f×(x+1), never the call f(x+1)", view: "cas", rows: [["x", "add", "d1"]], line: { latex: "f" }, part: "input", entry: "f\\times\\left(x+1\\right)", value: /^f/ },
   { name: "CAS 2 + input x+1", view: "cas", rows: [["x", "add", "d1"]], line: ["d2"], part: "input", entry: "2\\times\\left(x+1\\right)", value: /^2\*?(?:x\+2|\(x\+1\))$/ },
   { name: "CAS 2 + input matrix", view: "cas", rows: [{ latex: "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}" }], line: ["d2"], part: "input", entry: "2\\times\\left(\\begin{pmatrix}1 & 2\\\\ 3 & 4\\end{pmatrix}\\right)", value: /^\[\[2,4\],\[6,8\]\]$/ },
-  { name: "2± + input 0.1+0.1: bracketed, so refused as ± needs a plain number", rows: [{ latex: "0.1+0.1" }], line: { latex: "2\\pm" }, part: "input", entry: "2\\pm\\left(0.1+0.1\\right)", value: "" },
+  { name: "unit view 2± + input 0.1+0.1: bracketed, so the view refuses it", rows: [{ latex: "0.1+0.1" }], line: { latex: "2\\pm" }, part: "input", entry: "2\\pm\\left(0.1+0.1\\right)", unitMessage: "± needs a plain number", value: "" },
+  { name: "one-line 1÷ + input 2π: 1÷(2π), never (1/2)*π", oneLine: true, rows: [{ latex: "2\\pi" }], line: ["d1", "div"], part: "input", entry: "1\\div\\left(2\\pi\\right)", value: "0.159154943092" },
+  { name: "one-line 3^ + input 2π: 3^(2π)", oneLine: true, rows: [{ latex: "2\\pi" }], line: ["d3", "pow"], part: "input", entry: '3\\char"5E \\left(2\\pi\\right)', value: "995.041644893" },
 ];
 
 test.setTimeout(90_000);
@@ -68,6 +74,7 @@ for (const c of cases)
       await open(page, "");
       await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
       if (c.view) await page.evaluate((v) => window.n62.session.setView(v), c.view);
+      if (c.oneLine) await page.evaluate(() => window.n62.session.setEntry("line"));
       for (const r of c.rows) {
         const n = await finished(page);
         if (Array.isArray(r)) await tap(page, [...r, "enter"]);
@@ -100,13 +107,18 @@ for (const c of cases)
       }
       const want = how === "paste" && c.paste !== undefined ? c.paste : c.entry;
       await expect.poll(async () => (await entryValue(page)).replace(/\\res\{\d+\}/g, "\\res{N}")).toBe(want);
+      if (c.unitMessage !== undefined) {
+        await flick(page, "tmpl", "up");
+        await page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
+        await flick(page, "enter", "up"); // evaluate at once
+        await expect(page.getByTestId("unit-message")).toContainText(c.unitMessage);
+        await expect(page.getByTestId("unit-result")).toHaveCount(0);
+        return;
+      }
       await tap(page, ["enter"]);
       await expect.poll(() => finished(page), { timeout: 20_000 }).toBeGreaterThan(n);
       const last = rows(page).last();
-      if (c.name.startsWith("2± ")) {
-        await expect(last).toHaveAttribute("data-status", "error");
-        await expect(last).toContainText(/±/);
-      } else {
+      {
         const r = last.locator(".result");
         if (typeof c.value === "string") await expect(r).toHaveAttribute("data-text", c.value);
         else expect(await r.getAttribute("data-text")).toMatch(c.value);

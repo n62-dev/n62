@@ -84,8 +84,10 @@ describe("asPick: a pick on a line with text is one term (R937)", () => {
     expect(asPick(field([["", 0], ["1", 0], ["\\div", 0]], 2), "2\\pi")).toBe(L("2\\pi"));
     expect(asPick(field([["", 0], ["3", 0], ['\\char"5E ', 0]], 2), "2\\pi")).toBe(L("2\\pi"));
   });
-  test("CAS: 2 + x+1 is 2×(x+1); a matrix goes bare", () => {
+  test("CAS: 2 + x+1 is 2×(x+1); a matrix is bracketed too", () => {
     expect(asPick(field([["", 0], ["2", 0]], 1), "x+1")).toBe(`\\times${L("x+1")}`);
+    const m = "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}";
+    expect(asPick(field([["", 0], ["2", 0]], 1), m)).toBe(`\\times${L(m)}`);
   });
   test("a store puts its value only on a line with text; on an empty line the recall keeps ▶ name", () => {
     const two: Atom[] = [["", 0], ["2", 0], ["\\times", 0]];
