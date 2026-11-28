@@ -89,7 +89,7 @@ export function withNameFacts(defs: DefChange[], name: string | undefined, unc: 
   return defs.map((c) => {
     if (!("set" in c) || c.set.kind !== "var" || c.set.name !== name) return c;
     const facts = unc?.uncSigma ? { ...(c.set.facts ?? { exact: false, reliableDigits: null }), ...(unc.uncDigits !== undefined ? { uncDigits: unc.uncDigits } : {}), uncSigma: unc.uncSigma } : c.set.facts;
-    return { set: { ...c.set, ...(facts ? { facts } : {}), ...(unit ? { unit } : {}) } };
+    return { set: { ...c.set, ...(facts ? { facts } : {}), ...(unit ? { unit, shape: "unit" as const } : {}) } }; // R818: a value with a unit is tagged unit
   });
 }
 

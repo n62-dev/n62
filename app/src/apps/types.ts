@@ -70,6 +70,9 @@ export interface MenuItem {
   readonly reason?: string;
   /** A setting's current value, drawn at the right of the row (already translated). Read on every draw. */
   readonly value?: string;
+  /** R818: a short muted word for what a stored name holds (list, matrix, complex, function, unit; already translated): beside the
+   *  value of a list row, after the details line under a grid cell. Never drawn where it only repeats the value. */
+  readonly tag?: string;
   /** In a list of values: this one is the current one (a mark, and the highlight starts on it). Read on every draw. */
   readonly selected?: boolean;
   /** A setting changed in place: ◀ ▶ step it (-1, +1), and a digit key or a tap steps it forward (docs/05 3.4). Enter

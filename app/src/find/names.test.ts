@@ -8,7 +8,7 @@ import type { EntryController } from "../entry/controller.ts";
 import { Session } from "../state/session.svelte.ts";
 import type { Kv } from "../state/storage.ts";
 import { Sheet } from "../views/sheet.svelte.ts";
-import { liveItem, nameLatex, showNames } from "./names.svelte.ts";
+import { nameRow, liveItem, nameLatex, showNames } from "./names.svelte.ts";
 
 const kv = (): Kv => ({ get: () => Promise.resolve(undefined), set: () => Promise.resolve() });
 const name = (n: string, kind: UserName["kind"], preview: string, time: number): UserName => ({ name: n, kind, preview, view: "home", time });
@@ -24,6 +24,18 @@ function setup(memory: boolean) {
   showNames(shell, entry, session, memory, withClip);
   return { session, inserted, copied, sheet: shell.sheet as Sheet };
 }
+
+describe("R818: the tag of a name's row", () => {
+  const ctx = new Session(new FakeCalc(), kv()).displayContext();
+  const tag = (preview: string, shape?: UserName["shape"], kind: UserName["kind"] = "var") => nameRow({ ...name("N", kind, preview, 1), ...(shape ? { shape } : {}) }, ctx, "var:N", false).tag;
+  it("carries the word for what the name holds, a plain number none", () => {
+    expect([tag("{1,2}", "list"), tag("[[1,2],[3,4]]", "matrix"), tag("3+4i", "complex"), tag("done", "function", "fn"), tag("12", "unit")]).toEqual(["list", "matrix", "complex", "function", "unit"]);
+    expect(tag("5")).toBeUndefined();
+  });
+  it("the cell of the grid carries it too (the line under the grid shows it)", () => {
+    expect(nameRow({ ...name("L", "var", "{1,2}", 1), shape: "list" }, ctx, "var:L", true)).toMatchObject({ cell: true, tag: "list" });
+  });
+});
 
 describe("live items", () => {
   it("a variable inserts its name as the keys type it, a function a call with the cursor in the argument", () => {

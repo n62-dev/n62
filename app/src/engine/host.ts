@@ -33,7 +33,8 @@ import { restsOnDecision } from "./decisions.ts";
 import { assignmentIn, clearingCall, formIn, formOf, functionTarget, mayStore, NOT_HERE_HEADS, programStores, scratchBack, STATE_HEADS, STRING_HEADS, writesScratch, writesThrough, type InputForm, type ProgramStores } from "./stores.ts";
 import { fnFacts, inherited, nameFacts, readsFacts, storedFacts, storeFacts, type FactsHost } from "./facts.ts";
 import { changedPart, changesOf, isOurs, namesOf, readsFrom, statePart, tableOf, type InputReads, type StoredName } from "./stateRead.ts";
-import { applyDefChanges, keyOf, PREVIEW_MAX, type DefChange, type DefEntry, type NameFacts, type StoredMark } from "./defs.ts";
+import { shapeOfName } from "./nameShape.ts";
+import { applyDefChanges, keyOf, PREVIEW_MAX, type DefChange, type DefEntry, type NameFacts, type NameShape, type StoredMark } from "./defs.ts";
 import { aloneFacts, resultFacts, sideShown, storedMark } from "./storedMark.ts";
 import { SOLVE_HARD_TIMEOUT_S, solveRequest, unknownsOf } from "./solve.ts";
 import { analyze, table } from "./analysis.ts";
@@ -687,7 +688,7 @@ export class EngineHost implements FactsHost {
     }
     for (const name of changed) {
       if (def?.kind === "fn" && def.name === name) {
-        changes.push({ set: { name, kind: "fn", cmds: ran, ...(fn ? { facts: fn } : {}), ...(kept ? { stores: kept } : {}), ...base } });
+        changes.push({ set: { name, kind: "fn", cmds: ran, shape: "function", ...(fn ? { facts: fn } : {}), ...(kept ? { stores: kept } : {}), ...base } });
         continue;
       }
       const snap = this.snapshot(name, digits);
@@ -695,7 +696,7 @@ export class EngineHost implements FactsHost {
       const side = snap && name !== target ? this.side(name, view, home && { s: home.s, float: snap.float, alone: aloneFacts(this, tree, name, home.r, home.lent) }, digits, angle) : null;
       changes.push(
         snap
-          ? { set: { name, kind: "var", cmds: [snap.cmd], ...storedFacts(side && side.facts !== undefined ? side.facts : facts, snap.float), ...(kept && def?.name === name ? { stores: kept } : {}), ...base, ...(side ? side.shown : home ? storedMark(home.r, digits) : {}), ...(snap.early ? { early: true } : {}), ...(angle ? { angle } : {}) } }
+          ? { set: { name, kind: "var", cmds: [snap.cmd], ...(snap.shape ? { shape: snap.shape } : {}), ...storedFacts(side && side.facts !== undefined ? side.facts : facts, snap.float), ...(kept && def?.name === name ? { stores: kept } : {}), ...base, ...(side ? side.shown : home ? storedMark(home.r, digits) : {}), ...(snap.early ? { early: true } : {}), ...(angle ? { angle } : {}) } }
           : { purge: [name] },
       );
     }
@@ -727,12 +728,14 @@ export class EngineHost implements FactsHost {
    * they print with (doubles: 14). `early`: the value has names in it, so it must be set before any of them is.
    * Null when the name holds nothing. The command is typed, as every log command is (G105f2: giacPrint.ts typedFromPrinted).
    */
-  private snapshot(name: string, digits: number): { cmd: string; float: boolean; early: boolean } | null {
+  private snapshot(name: string, digits: number): { cmd: string; float: boolean; early: boolean; shape?: NameShape } | null {
     const t = withDigits(this.giac, DOUBLE_DIGITS, digits, () => this.giac.eval(name)).trim();
     if (t === "" || t === name || isError(t)) return null;
     const float = hasFloat(t);
     const early = namesIn(t, "printed").some((n) => !CONSTANT_NAMES.has(n));
-    return { cmd: `${name}:=(${typedFromPrinted(float ? floatsAsEvalf(t) : t)})`, float, early };
+    // R818: what the value is, from the engine's own kind of it (nameShape.ts; not from its text)
+    const shape = shapeOfName(this.giac, name);
+    return { cmd: `${name}:=(${typedFromPrinted(float ? floatsAsEvalf(t) : t)})`, float, early, ...(shape ? { shape } : {}) };
   }
 
   /**

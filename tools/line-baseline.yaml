@@ -3,7 +3,7 @@
 # fails when a file grows past its line, or a file not listed passes 800. Raise a line only in the diff that grows the
 # file, with the reason in the package's report (the audit reads it); a split lowers the line (or removes it under 800).
 app/src/engine/numeric.ts: 1075   # last raised by G806
-app/src/engine/host.ts: 1195   # last raised by G315
+app/src/engine/host.ts: 1199   # last raised by R818 (the shape read where a store is logged)
 app/src/engine/homeEval.ts: 874   # last raised by G315
 app/src/engine/host.test.ts: 909   # last raised by G212
 scripts/pipeline.sh: 1220   # last raised by A256
