@@ -686,3 +686,11 @@ cases:
     expect: { result: "7", mark: "=" }
     value: "7"
     source: derived
+
+  - id: c79
+    area: entry
+    title: "a picked input goes onto a line with text as one term (R937, owner's bug list 5): 6×6 Enter, 5×5, a tap on the row's input, Enter puts (6×6) after it, Enter gives 900, never 5×56×6 = 1680"
+    keys: [d6, mul, d6, enter, d5, mul, d5, {tap: "article.item .in"}, enter, enter]
+    expect: { result: "900", mark: "=" }
+    value: "900"
+    source: derived

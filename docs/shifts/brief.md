@@ -60,7 +60,7 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| 887a | [R937](packages/R937.md) a pick or Paste goes in as one term (F495: wrong answers; owner, 2026-11-28) | ron, Sonnet | `p1/ron-pickterm` | – |
+| 887a | R937 a pick or Paste goes in as one term (F495: wrong answers; owner, 2026-11-28) | ron, Sonnet | `p1/ron-pickterm` | – |
 | 887a1 | [R942](packages/R942.md) ∥ builds a two-box par: ⌫ never glues `par(520)` (wrong value) | ron, Sonnet | `p1/ron-parnode` | R937 |
 | 887b | [R938](packages/R938.md) a fold or unfold by swipe or ⌃ shows the newest row (F496) | ron, Sonnet | `p1/ron-foldnewest` | R937 |
 | 887c | [R941](packages/R941.md) the ⌫ grid checks the model's rules (owner, 2026-11-28: one ⌫/Del model) | ron, Sonnet | `p1/ron-bkspgrid` | R942 |

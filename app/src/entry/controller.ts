@@ -12,7 +12,7 @@ import { ANS_CHIP, constChip, resChip } from "./macros.ts";
 import { dropLeft } from "../units/kept.ts"; // R902: an edit or clear drops the unit view's left line
 
 /** How an insert goes on the field (R746): as given (false), a result as drawn (true), or an exact result's chip (entry/oneTerm.ts resultOnLine). */
-type Term = boolean | Chip;
+type Term = boolean | Chip | "pick";
 
 export class EntryController {
   /** The field once it is up (set by field.ts fieldFor; `field` reads it). */
@@ -215,7 +215,7 @@ export class EntryController {
   /** A previous entry at the caret, with the values of its chips (R832: a lit input put on a line that has text): the chips are taken
    *  into the table first and renumbered as `set` does, so a `\res{k}` in it never reads another value. */
   insertRecalled(latex: string, chips: ChipTable = {}): void {
-    this.insert(this.adopt(latex, chips));
+    this.insert(this.adopt(latex, chips), "pick"); // R937: one term on a line that has text
   }
   private put(latex: string, term: Term = false, consts?: ChipTable): void {
     this.onLine?.(this, latex, term, consts);
@@ -224,7 +224,7 @@ export class EntryController {
    *  its drawing is its exact value, so a fraction, root, power or matrix in it goes on the line as that maths (put). */
   insertResult(shown: string, chip: Chip, maths = false): void {
     if (maths) return this.insert(shown, chip);
-    this.insert(this.chip(shown, chip));
+    this.insert(this.chip(shown, chip), "pick"); // R937
   }
   chip(shown: string, chip: Chip): string {
     const k = this.nextRes++;

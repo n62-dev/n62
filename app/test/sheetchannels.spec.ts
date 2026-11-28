@@ -95,7 +95,7 @@ test("Find with a query, Ctrl+V: a dead press, the line and the query unchanged"
 });
 
 test.describe("controls: with no sheet each channel reaches the line", () => {
-  const AFTER: readonly string[] = ["7+15", "7+15", "7+1!", "7+1µ", ""];
+  const AFTER: readonly string[] = ["7+1\\times5", "7+1\\times5", "7+1!", "7+1µ", ""];
   CHANNELS.forEach(([name, act], i) => {
     test(`${name} edits the line`, async ({ page }) => {
       await act(page);
