@@ -95,7 +95,7 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | B21 | G402 Find reads a compound unit | gorge, Opus | `p1/gorge-findcompound` | – |
-| B22 | [G808](packages/G808.md) Giac keeps `abs(exp(z))` (F497: wrong answer, tag) | gorge, Opus | `p1/gorge-absexp` | – |
+| B22 | G808 Giac keeps `abs(exp(z))` (F497: wrong answer, tag) | gorge, Opus | `p1/gorge-absexp` | – |
 | B23 | [G809](packages/G809.md) "Not invertible" is final, refused in our words (F498: wrong answer, tag) | gorge, Opus | `p1/gorge-notinvertible` | – |
 | B24 | [G810](packages/G810.md) Num cells with the number in place: a hole has no value (F66, tag) | gorge, Opus | `p1/gorge-numcells` | – |
 | B25 | [G811](packages/G811.md) sin, cos, exp of an exact matrix at Digits (F480, tag) | gorge, Opus | `p1/gorge-exactmatfun` | – |

@@ -74,6 +74,18 @@ Digits:=40:; pc("g622-det-evalf-diag-tiny-40",'det(evalf([[2*10^-13,0],[0,3*10^-
 // patch 0068-float-rref-cancelled-pivot.patch
 // g622-det-evalf-diag-tiny-12 (derived)
 Digits:=12:; pc("g622-det-evalf-diag-tiny-12",'det(evalf([[2*10^-13,0],[0,3*10^-13]]))',6/10^26,1/10^36);
+// patch 0073-abs-exp-real-argument.patch
+// g808-abs-exp-sqrt-neg-pi (home.yaml, derived)
+Digits:=40:; pc("g808-abs-exp-sqrt-neg-pi",'(abs(exp(sqrt(-pi))))',1,5/10^12);
+// patch 0073-abs-exp-real-argument.patch
+// g808-abs-exp-acos-pi (home.yaml, derived)
+Digits:=40:; pc("g808-abs-exp-acos-pi",'(abs(exp(acos(pi))))',1,5/10^12);
+// patch 0073-abs-exp-real-argument.patch
+// g808-abs-exp-asin-pi (home.yaml, derived)
+Digits:=40:; pc("g808-abs-exp-asin-pi",'(abs(exp(asin(pi))))',(481047738097/10^11),5/10^12);
+// patch 0073-abs-exp-real-argument.patch
+// g808-abs-exp-2asin-pi (home.yaml, derived)
+Digits:=40:; pc("g808-abs-exp-2asin-pi",'(abs(exp(2*asin(pi))))',(231406926328/10^10),5/10^11);
 // patch 0044-sqrt-complex-real-part-normal.patch
 // g325-asin-sqrt-neg2-1e35 (home.yaml, oracle)
 Digits:=40:; pc("g325-asin-sqrt-neg2-1e35",'(asin(sqrt(-2)-10^35))',-(157079632679/10^11)+(812836254354/10^10)*i,5/10^12+5/10^11);
@@ -1415,6 +1427,9 @@ Digits:=50:; pc("g802-home-inv-exp-approx-entry-scaled-00-40",'(inv(exp([[approx
 // patch 0068-float-rref-cancelled-pivot.patch
 // g806-keep-rank-approx-123-30 (precision.yaml, derived)
 Digits:=40:; pc("g806-keep-rank-approx-123-30",'(rank(approx([[1,2,3],[4,5,6],[7,8,9]])))',2,5/10^30);
+// patch 0073-abs-exp-real-argument.patch
+// g808-abs-exp-asin-pi-30 (precision.yaml, derived)
+Digits:=40:; pc("g808-abs-exp-asin-pi-30",'(abs(exp(asin(pi))))',(48104773809653516554730356667/10^28),5/10^30);
 // patch 0006-reim-root-of-unknown-sign.patch
 // g96-cas-im-2sqrt (bench.yaml, derived)
 Digits:=40:; pc("g96-cas-im-2sqrt",'subst(im(2*sqrt(x)),x,-1)',2,1/10^30);

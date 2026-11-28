@@ -288,6 +288,9 @@ const CANARIES: [string, string, RegExp, string][] = [
   // G806 (F486), patch 0071: rref_reduce's det of a matrix with a column of zeros is the exact integer 0, for a float matrix too, so a
   // column the rounding took for 0 read as exact (det(exp(approx([[9.81,2,10!],[pi,7,pi],[0.3,pi,2.5]]))) = 0 at any Digits)
   ["0071-float-pivot-rounding-decision.patch", "giac-2.1.0/src/vecteur.cc", /status=3;\s*if \(rref_or_det_or_lu==1\)\{\s*det=0;\s*return 1;/, "else { // if pivot is 0 increment either the line or the col"],
+  // G808 (F497), patch 0073: symb_abs (real mode) returns exp(z) for abs(exp(z)) whenever z holds no literal i (!has_i), so
+  // abs(exp(asin(pi))) was exp(asin(pi)), a complex number (right exp(pi/2)); the canary is that test in symb_abs
+  ["0073-abs-exp-real-argument.patch", "giac-2.1.0/src/gen.cc", /if \(!has_i\(s\)\)\{\s*if \(u==at_exp \|\| \( \(u==at_sqrt && is_positive\(f,contextptr\)\)/, "static gen symb_abs(const symbolic & s,GIAC_CONTEXT){"],
 ];
 
 const tar = tarball(SOURCES.giac);
