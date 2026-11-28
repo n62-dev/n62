@@ -667,8 +667,7 @@ export function homeEval(
   if (square === "unchecked") unsquared = { ...(once ? { once: true } : {}), squareUnchecked: true };
   if (isTimeout(exactOut)) return viaFloat("float-timeout");
   const noLimit = errorRefusal(exactBody, exactOut); // G305 (F182): one-sided limits that differ: no limit, never the float's one side
-  if (noLimit === "notInvertible") return refuse(invertRefusal(giac, exactBody, Math.trunc(s.digits), once), "exact"); // G809 (F498): never the double's inv
-  if (noLimit) return refuse(noLimit, "exact");
+  if (noLimit) return refuse(noLimit === "notInvertible" ? invertRefusal(giac, exactBody, Math.trunc(s.digits), once) : noLimit, "exact"); // G809 (F498): no inverse, never the double's
   // G221 (F195): Giac refuses a ν that is no integer (student_cdf(2.5,1)): the polish computes it, or the float path answers as before.
   const polished = isError(exactOut) && giacRefusesOurs(exactBody) ? polishedResult() : null;
   if (polished) return polished;
