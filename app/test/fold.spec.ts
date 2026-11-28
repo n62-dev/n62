@@ -517,3 +517,108 @@ test("a hold, a swipe and the bar's Copy › each count their action once while 
   const counts = await page.evaluate(async () => ({ ...(await window.n62.session.uses()).state.counts }));
   expect(counts).toEqual({ "fold.swipe": 1, copy: 2, delete: 1, pick: 1, "swipe.left": 1 });
 });
+
+// R938 (owner, 2026-11-28; F496): a fold or unfold by the swipe or ⌃ brings the newest row back into view; a picked row stays;
+// Esc, Back, typing and Enter are as they were. 412 × 915, 25 rows, the history scrolled to 200.
+const hist = '[aria-label="History"]';
+const scrollTop = (p: Page): Promise<number> => p.evaluate((s) => Math.round(document.querySelector<HTMLElement>(s)!.scrollTop), hist);
+const gapToBottom = (p: Page): Promise<number> =>
+  p.evaluate((s) => {
+    const h = document.querySelector<HTMLElement>(s)!;
+    return Math.round(h.scrollHeight - h.clientHeight - h.scrollTop);
+  }, hist);
+const newestInView = (p: Page): Promise<boolean> =>
+  p.evaluate((s) => {
+    const h = document.querySelector<HTMLElement>(s)!.getBoundingClientRect();
+    const r = [...document.querySelectorAll<HTMLElement>("article.item")].at(-1)!.getBoundingClientRect();
+    return r.bottom <= h.bottom + 1 && r.top >= h.top - 1;
+  }, hist);
+const scrollTo200 = async (p: Page): Promise<void> => {
+  await p.evaluate((s) => (document.querySelector<HTMLElement>(s)!.scrollTop = 200), hist);
+  await expect.poll(() => scrollTop(p)).toBe(200);
+};
+async function longHistory(p: Page): Promise<void> {
+  await p.setViewportSize({ width: 412, height: 915 });
+  await p.evaluate(async () => {
+    for (let i = 1; i <= 25; i++) await window.n62.session.submit(String(i));
+  });
+  await expect.poll(() => p.evaluate(() => window.n62.session.items.filter((x) => x.status === "done").length)).toBe(25); // (the page draws 20)
+}
+/** Fold, scroll to 200, and leave the keypad folded: the state each R938 test starts the unfold from. */
+async function foldedAt200(p: Page): Promise<void> {
+  await longHistory(p);
+  await fold(p);
+  await scrollTo200(p);
+}
+const backAtBottom = async (p: Page): Promise<void> => {
+  await isFolded(p, false);
+  await expect.poll(() => gapToBottom(p)).toBeLessThanOrEqual(1);
+  expect(await newestInView(p)).toBe(true);
+};
+
+test("R938: ⌃ brings the newest row back into view", async ({ page }) => {
+  await foldedAt200(page);
+  await page.locator(SLICE).tap();
+  await backAtBottom(page);
+});
+
+test("R938: a swipe up on the line brings the newest row back into view", async ({ page }) => {
+  await foldedAt200(page);
+  await swipe(page, LINE, -40);
+  await backAtBottom(page);
+});
+
+test("R938: a swipe down on the line (a fold) brings the newest row back into view", async ({ page }) => {
+  await longHistory(page);
+  await scrollTo200(page);
+  await fold(page);
+  await expect.poll(() => gapToBottom(page)).toBeLessThanOrEqual(1);
+  expect(await newestInView(page)).toBe(true);
+});
+
+for (const how of ["⌃", "a swipe up"] as const) {
+  test(`R938: a picked row stays in view after ${how}`, async ({ page }) => {
+    await foldedAt200(page);
+    await page.locator("article.item").nth(3).locator(".in").tap();
+    await expect(picked(page)).toHaveCount(1);
+    if (how === "⌃") await page.locator(SLICE).tap();
+    else await swipe(page, LINE, -40);
+    await isFolded(page, false);
+    await expect(picked(page)).toHaveCount(1);
+    await page.waitForTimeout(300);
+    const [row, h] = await Promise.all([box(page, '[data-selected="true"]'), box(page, hist)]);
+    expect(row.y).toBeGreaterThanOrEqual(h.y - 1);
+    expect(row.y + row.height).toBeLessThanOrEqual(h.y + h.height + 1);
+    expect(await gapToBottom(page)).toBeGreaterThan(100); // the pick, not the newest row
+  });
+}
+
+test("R938 controls: Esc and Android back leave the history where it was; a digit key and a tap on the line too; Enter scrolls", async ({ page }) => {
+  await foldedAt200(page);
+  await page.keyboard.press("Escape");
+  await isFolded(page, false);
+  await page.waitForTimeout(300);
+  expect(await scrollTop(page)).toBe(200);
+
+  await fold(page);
+  await scrollTo200(page);
+  await page.evaluate(() => history.back());
+  await isFolded(page, false);
+  await page.waitForTimeout(300);
+  expect(await scrollTop(page)).toBe(200);
+
+  await tap(page, ["d5"]); // keys up, history at 200: typing scrolls nothing
+  await page.waitForTimeout(300);
+  expect(await scrollTop(page)).toBe(200);
+
+  await fold(page);
+  await scrollTo200(page);
+  await page.locator(LINE).tap(); // R868: a finger's tap on the line unfolds
+  await isFolded(page, false);
+  await page.waitForTimeout(300);
+  expect(await scrollTop(page)).toBe(200);
+
+  await tap(page, ["enter"]);
+  await expect.poll(() => page.evaluate(() => window.n62.session.items.length)).toBe(26);
+  await expect.poll(() => gapToBottom(page)).toBeLessThanOrEqual(1);
+});

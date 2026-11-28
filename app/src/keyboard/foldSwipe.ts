@@ -44,7 +44,8 @@ export interface SwipeEnv {
   /** The line's caret and selection, taken at the pointerdown before the field has it. */
   snapshot(): unknown;
   restore(snap: unknown): void;
-  fire(s: Swipe): void;
+  /** `tap`: R868's tap, not a swipe. */
+  fire(s: Swipe, tap?: boolean): void;
   /** R868: a finger's tap on the line now brings the keys back (they are folded); `fire("up")` then does it. */
   tapUnfolds(): boolean;
 }
@@ -86,7 +87,7 @@ export function foldSwipe(el: HTMLElement, env: SwipeEnv): () => void {
       const tap = e.type === "pointerup" && e.pointerType === "touch" && isTap(e.clientX - t.x, e.clientY - t.y, e.timeStamp - t.t);
       if (tap && env.tapUnfolds()) {
         swiped = true; // no click: it would land on a key
-        requestAnimationFrame(() => requestAnimationFrame(() => env.fire("up")));
+        requestAnimationFrame(() => requestAnimationFrame(() => env.fire("up", true)));
       }
       return;
     }
