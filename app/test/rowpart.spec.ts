@@ -157,16 +157,16 @@ for (const width of [412, 360]) {
       await inputOf(page).tap();
       expect(await part(page)).toBe("input");
       await inputOf(page).tap(); // text on the line: at the caret (it used to keep `5` and drop the pick)
-      await expect.poll(() => entryValue(page)).toBe("55");
+      await expect.poll(() => entryValue(page)).toBe("5\\times5"); // (R937: one term, a × beside the 5)
       await expect(picked(page)).toHaveCount(0);
     });
 
-    test("R858: `7` on the line, the caret after it: two taps on the input of row 5 give 75", async ({ page }) => {
+    test("R858: `7` on the line, the caret after it: two taps on the input of row 5 give 7×5 (R937)", async ({ page }) => {
       await enter(page, ["d5"]);
       await tap(page, ["d7"]);
       await inputOf(page).tap();
       await inputOf(page).tap();
-      await expect.poll(() => entryValue(page)).toBe("75");
+      await expect.poll(() => entryValue(page)).toBe("7\\times5");
     });
 
     test("R858: a whole-picked row with text on the line: a tap on its input puts it at the caret", async ({ page }) => {
@@ -175,7 +175,7 @@ for (const width of [412, 360]) {
       await tapGap(page);
       expect(await part(page)).toBe("row");
       await inputOf(page).tap();
-      await expect.poll(() => entryValue(page)).toBe("75");
+      await expect.poll(() => entryValue(page)).toBe("7\\times5");
       await expect(picked(page)).toHaveCount(0);
     });
 
@@ -185,7 +185,7 @@ for (const width of [412, 360]) {
       await fold(page);
       await inputOf(page).tap();
       await inputOf(page).tap();
-      await expect.poll(() => entryValue(page)).toBe("75");
+      await expect.poll(() => entryValue(page)).toBe("7\\times5");
       await expect(page.getByTestId("keys")).toHaveAttribute("data-folded", "false");
     });
 
