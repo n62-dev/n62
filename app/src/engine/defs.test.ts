@@ -71,6 +71,32 @@ describe("replayOrder, validDefs, userNamesOf", () => {
   });
 });
 
+describe("R818: what a name holds", () => {
+  const shapes = (log: DefEntry[]) => Object.fromEntries(userNamesOf(log).map((u) => [u.name, u.shape ?? null]));
+  it("an entry with a shape lists it; a plain number, none", () => {
+    const log = [entry("L", "var", "L:=(1)", { shape: "list", preview: "5" }), entry("a", "var", "a:=(5)", { preview: "5" })];
+    expect(shapes(log)).toEqual({ L: "list", a: null });
+  });
+  it("an entry stored before R818 gets its shape from its preview, a function and a unit from the entry", () => {
+    const log = [
+      entry("L", "var", "L:=(1)", { preview: "{1,2}" }),
+      entry("M", "var", "M:=(1)", { preview: "[[1,2],[3,4]]" }),
+      entry("z", "var", "z:=(1)", { preview: "3+4i" }),
+      entry("y", "var", "y:=(1)", { preview: "2.5i" }),
+      entry("f", "fn", "f(x):=x", { preview: "done" }),
+      entry("U", "var", "U:=(1)", { preview: "12", unit: { text: "m/s", dim: "m1s-1", slot: {} } }),
+      entry("a", "var", "a:=(5)", { preview: "5" }),
+      entry("s", "var", "s:=(1)", { preview: "sin(x)" }),
+      entry("q", "var", "q:=(1)", { preview: "1/3" }),
+    ];
+    expect(shapes(log)).toEqual({ L: "list", M: "matrix", z: "complex", y: "complex", f: "function", U: "unit", a: null, s: null, q: null });
+  });
+  it("stored data: a known shape is kept, any other dropped", () => {
+    const good = entry("L", "var", "L:=(1)", { shape: "list" });
+    expect(validDefs([good, { ...good, name: "B", shape: "tensor" }, { ...good, name: "C", kind: "assume" }]).map((e) => e.shape)).toEqual(["list", undefined, undefined]);
+  });
+});
+
 describe("floatsAsEvalf", () => {
   it("floats come back with their digits in MPFR (at least 15), integers and names stay", () => {
     expect(floatsAsEvalf("[0.7468241328124270416001155918698308916810,2]")).toBe("[evalf((7468241328124270416001155918698308916810/10^40),40),2]");

@@ -2,7 +2,7 @@
 // The engine side of the protocol: one Giac instance, synchronous calls. Runs inside the Web
 // Worker (giac.worker.ts) and, for tests and the golden runner, directly in Node. Knows nothing
 // about the UI. Only erasable TypeScript syntax, so Node runs this file directly.
-import type { GiacBridge, GiacParse, GiacValue } from "./bridge.ts";
+import type { GiacBridge, GiacKind, GiacParse, GiacValue } from "./bridge.ts";
 import type { Request, Response } from "./protocol.ts";
 import type { AnalysisRequest, AnalysisResult, CasResult, CasSettings, HomeResult, HomeSettings, SolveOutcome, SolveRequest, StoredRead, TableRequest } from "./types.ts";
 import {
@@ -33,7 +33,7 @@ import { restsOnDecision } from "./decisions.ts";
 import { assignmentIn, clearingCall, formIn, formOf, functionTarget, mayStore, NOT_HERE_HEADS, programStores, scratchBack, STATE_HEADS, STRING_HEADS, writesScratch, writesThrough, type InputForm, type ProgramStores } from "./stores.ts";
 import { fnFacts, inherited, nameFacts, readsFacts, storedFacts, storeFacts, type FactsHost } from "./facts.ts";
 import { changedPart, changesOf, isOurs, namesOf, readsFrom, statePart, tableOf, type InputReads, type StoredName } from "./stateRead.ts";
-import { applyDefChanges, keyOf, PREVIEW_MAX, type DefChange, type DefEntry, type NameFacts, type StoredMark } from "./defs.ts";
+import { applyDefChanges, keyOf, PREVIEW_MAX, type DefChange, type DefEntry, type NameFacts, type NameShape, type StoredMark } from "./defs.ts";
 import { aloneFacts, resultFacts, sideShown, storedMark } from "./storedMark.ts";
 import { SOLVE_HARD_TIMEOUT_S, solveRequest, unknownsOf } from "./solve.ts";
 import { analyze, table } from "./analysis.ts";
@@ -72,6 +72,8 @@ export interface AfterInput {
 }
 
 /** G97: what Giac's pow prints for a base that is a list but not a square matrix (gen.cc:6881). */
+/** R818: the bridge's kinds of a value (bridge.ts GiacKind) that a stored name is tagged with; any other has no tag. */
+const SHAPE_OF_KIND: Readonly<Partial<Record<GiacKind, NameShape>>> = { list: "list", matrix: "matrix", complex: "complex" };
 const AMBIGUOUS_POWER = /\^ is ambiguous on non square matrices/;
 /** G806: patch 0071's warning (rank or det decided a pivot of a float matrix within the rounding of its entries). */
 const ROUNDED_PIVOT = /pivot of this float matrix was decided within the rounding/;
@@ -687,7 +689,7 @@ export class EngineHost implements FactsHost {
     }
     for (const name of changed) {
       if (def?.kind === "fn" && def.name === name) {
-        changes.push({ set: { name, kind: "fn", cmds: ran, ...(fn ? { facts: fn } : {}), ...(kept ? { stores: kept } : {}), ...base } });
+        changes.push({ set: { name, kind: "fn", cmds: ran, shape: "function", ...(fn ? { facts: fn } : {}), ...(kept ? { stores: kept } : {}), ...base } });
         continue;
       }
       const snap = this.snapshot(name, digits);
@@ -695,7 +697,7 @@ export class EngineHost implements FactsHost {
       const side = snap && name !== target ? this.side(name, view, home && { s: home.s, float: snap.float, alone: aloneFacts(this, tree, name, home.r, home.lent) }, digits, angle) : null;
       changes.push(
         snap
-          ? { set: { name, kind: "var", cmds: [snap.cmd], ...storedFacts(side && side.facts !== undefined ? side.facts : facts, snap.float), ...(kept && def?.name === name ? { stores: kept } : {}), ...base, ...(side ? side.shown : home ? storedMark(home.r, digits) : {}), ...(snap.early ? { early: true } : {}), ...(angle ? { angle } : {}) } }
+          ? { set: { name, kind: "var", cmds: [snap.cmd], ...(snap.shape ? { shape: snap.shape } : {}), ...storedFacts(side && side.facts !== undefined ? side.facts : facts, snap.float), ...(kept && def?.name === name ? { stores: kept } : {}), ...base, ...(side ? side.shown : home ? storedMark(home.r, digits) : {}), ...(snap.early ? { early: true } : {}), ...(angle ? { angle } : {}) } }
           : { purge: [name] },
       );
     }
@@ -727,12 +729,14 @@ export class EngineHost implements FactsHost {
    * they print with (doubles: 14). `early`: the value has names in it, so it must be set before any of them is.
    * Null when the name holds nothing. The command is typed, as every log command is (G105f2: giacPrint.ts typedFromPrinted).
    */
-  private snapshot(name: string, digits: number): { cmd: string; float: boolean; early: boolean } | null {
+  private snapshot(name: string, digits: number): { cmd: string; float: boolean; early: boolean; shape?: NameShape } | null {
     const t = withDigits(this.giac, DOUBLE_DIGITS, digits, () => this.giac.eval(name)).trim();
     if (t === "" || t === name || isError(t)) return null;
     const float = hasFloat(t);
     const early = namesIn(t, "printed").some((n) => !CONSTANT_NAMES.has(n));
-    return { cmd: `${name}:=(${typedFromPrinted(float ? floatsAsEvalf(t) : t)})`, float, early };
+    // R818: what the value is, from the engine's own kind of it (not from its text)
+    const shape = SHAPE_OF_KIND[this.giac.value(name, []).kind];
+    return { cmd: `${name}:=(${typedFromPrinted(float ? floatsAsEvalf(t) : t)})`, float, early, ...(shape ? { shape } : {}) };
   }
 
   /**

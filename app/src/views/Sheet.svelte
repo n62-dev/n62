@@ -68,6 +68,8 @@
   const columns = $derived(level.columns);
   /** The line under the list: an armed item's question (R281), the level's own note, else the highlighted item's details. */
   const note = $derived(items.find((x) => x.id === sheet.armed)?.confirm?.note ?? level.note?.() ?? level.current?.preview);
+  /** R818: the highlighted name's tag, after its details line (not after a question or a note, which are not its details). */
+  const tag = $derived(items.find((x) => x.id === sheet.armed)?.confirm?.note ?? level.note?.() ? undefined : level.current?.tag);
   /** The palettes' normal cell height: Tmpl's templates need more than the Shift palettes' one symbol or word. */
   const normalCell = $derived(sheet.id === "rel" || sheet.id === "sym" || sheet.id === "chars" ? 46 : 58);
 
@@ -259,7 +261,7 @@
         {#if plain}
         {#each shown as r (rowKey(r, byId))}
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_interactive_supports_focus (the keypad drives the rows; nothing in a sheet takes focus) -->
-          <div role="menuitem" class="row" aria-label={r.item.label} data-active={r.index === level.highlight} data-id={r.item.id} data-count={r.item.count ?? "row"} style:height={px(row)} use:sheetHold={r.item.copy} onclick={() => ontap(r.index)}><span class="n"></span><span class="text"><span class="label">{r.item.label}</span></span>{#if r.item.note}<span class="note" data-testid="row-note">{r.item.note}</span>{/if}{#if r.item.value !== undefined}<span class="value" data-testid="sheet-value">{r.item.value}</span>{/if}</div>
+          <div role="menuitem" class="row" aria-label={r.item.label} data-active={r.index === level.highlight} data-id={r.item.id} data-count={r.item.count ?? "row"} style:height={px(row)} use:sheetHold={r.item.copy} onclick={() => ontap(r.index)}><span class="n"></span><span class="text"><span class="label">{r.item.label}</span></span>{#if r.item.note}<span class="note" data-testid="row-note">{r.item.note}</span>{/if}{#if r.item.tag && r.item.tag !== r.item.value}<span class="tag" data-testid="row-tag">{r.item.tag}</span>{/if}{#if r.item.value !== undefined}<span class="value" data-testid="sheet-value">{r.item.value}</span>{/if}</div>
         {/each}
         {:else}
         {#each shown as r, i (rowKey(r, byId))}
@@ -296,7 +298,7 @@
       </div>
       {/if}
       <!-- Find (R4a): the highlighted item's details (docs/04 3.6) -->
-      {#if note}<div class="preview" class:long={level.longPreview} data-testid="find-preview">{note}</div>{/if}
+      {#if note}<div class="preview" class:long={level.longPreview} data-testid="find-preview" data-tag={tag}>{note}</div>{/if}
       {#if level.current?.put}<button type="button" class="put" use:pressFlag data-testid="find-put" onclick={() => level.current?.put?.run()}>{level.current.put.label} ▶</button>{/if}
     {/if}
   </div>
@@ -626,6 +628,19 @@
     color: var(--shift);
     font-size: var(--fs-value);
     white-space: nowrap;
+  }
+  /* R818: what a name holds, in the value's colour and a caption size, never wider than its word */
+  .tag {
+    flex: none;
+    color: var(--shift);
+    font-size: var(--fs-caption);
+    opacity: 0.7;
+    white-space: nowrap;
+  }
+  .preview[data-tag]::after {
+    content: " · " attr(data-tag);
+    color: var(--shift);
+    opacity: 0.7;
   }
   .row[aria-disabled="true"] .value {
     color: var(--text-dead);
