@@ -198,9 +198,9 @@ export const NAME_COLUMNS = 7;
 export const NAME_LETTERS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
 
 /** The row or cell of a stored name as Vars and the store sheet draw it (R282, one look): the name as typed, its value
- *  with its mark, the details line; `cell`: a cell of the grid. Each sheet adds what a tap does. */
+ *  with its mark, the details line, a tag for what it holds (R818); `cell`: a cell of the grid. Each sheet adds what a tap does. */
 export function nameRow(n: UserName, ctx: DisplayContext, id: string, cell: boolean): MenuItem {
-  return { id, label: typedName(n.name), value: n.kind === "fn" ? t("memory.fn") : valueOf(n, ctx), preview: previewOf(n, ctx), ...(cell ? { cell: true as const } : {}), run: () => {} };
+  return { id, label: typedName(n.name), value: n.kind === "fn" ? t("memory.fn") : valueOf(n, ctx), preview: previewOf(n, ctx), ...(n.shape ? { tag: t(`tag.${n.shape}`) } : {}), ...(cell ? { cell: true as const } : {}), run: () => {} };
 }
 
 /** The names as a sheet's items (R282): the letters A–Z as the grid, a stored one drawn by `row` (with its value and mark),
