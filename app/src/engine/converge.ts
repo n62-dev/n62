@@ -77,9 +77,9 @@ const limitsDiffer = (calls: Call[], out: string): boolean => isError(out) && LI
 
 /** G809 (F498): Giac's error for a matrix with no inverse (inv, ^-1, a division by it), exact or at the run's Digits. Its
  *  modular inverse (`inv(2%4)`) says the same words, so an input with Giac's `%` or `mod` keeps Giac's text. */
-const NOT_INVERTIBLE = /\bNot invertible Error:/;
+const NOT_INVERTIBLE = "Not invertible Error:";
 const notInvertible = (input: string, out: string): boolean =>
-  isError(out) && NOT_INVERTIBLE.test(out) && !input.includes("%") && !wordsOf(input).includes("mod");
+  isError(out) && out.includes(NOT_INVERTIBLE) && !input.includes("%") && !wordsOf(input).includes("mod");
 
 /**
  * G305: the refusal for an input whose run ended in Giac's error `output`, read from Giac's words alone (no Giac call):
