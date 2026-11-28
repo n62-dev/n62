@@ -20,7 +20,7 @@ import { callsOf, functionsIn, isError, isName, isTimeout, splitList, topLevelAr
 import { statsRefusal, type StatsRefusal } from "./stats.ts";
 import { wordRefusal, type WordRefusal } from "./wordOps.ts";
 import { decisionName } from "./decisionAlias.ts";
-import { PERIODIC } from "./names.ts";
+import { namePrint, PERIODIC } from "./names.ts";
 import { sumRefuted } from "./sumcheck.ts";
 
 /** Why a result is refused; the UI shows `error.<code>` from the i18n table (enEngine.ts). */
@@ -95,14 +95,40 @@ export function errorRefusal(input: string, output: string): Refusal | null {
   return statsRefusal(output) ?? wordRefusal(output);
 }
 
+/** G809 fix round 2: `t` holds a float literal or an approx or evalf call. */
+const floatIn = (t: string, q: "typed" | "printed"): boolean => hasFloat(t) || callsOf(t, ["approx", "evalf"], q).length > 0;
+
+/** The names an assignment stores into (`[a,b]:=`, `a:=`) at the start of a body: their old values are not read. */
+const TARGETS = /^\s*(\[[\w\s,]*\]|\w+)\s*:=/;
+
+/** G809 fix round 2: `body` computes exactly: no float in it, nor in the print of a name it reads (a stored float matrix,
+ *  a stored function that calls approx, through the functions it calls in turn); a name Giac cannot list is not exact. */
+function exactRun(giac: Giac, body: string): boolean {
+  if (floatIn(body, "typed")) return false;
+  const seen = new Set<string>();
+  const exact = (e: string): boolean => {
+    const names = namesOf(giac, `quote(${e})`);
+    if (names === null) return false;
+    return names.every((n) => {
+      if (seen.has(n)) return true;
+      seen.add(n);
+      const v = namePrint(giac, n);
+      return v === n || v === `'${n}'` || (!floatIn(v, "printed") && (!v.includes("->") || exact(v)));
+    });
+  };
+  return exact(body.replace(TARGETS, ""));
+}
+
 /**
- * G809: errorRefusal's `notInvertible` for `body`, whose run at P = valuePrecision(`digits`) said "Not invertible", is a
- * decision for a float matrix (its pivot test at the run's Digits: approx([[1,1],[1,1+10^-39]]) has det 10^-39 and is
- * "Not invertible" at 40 digits, not at 60), so it is decided again at P + 20 (docs/04 2.4 rule 2): still "Not
- * invertible", the refusal stands (an exact matrix's is a proof, and the same); anything else is "undecided". An input
- * that runs once (`once`: it stores) cannot run again, so it is "undecided" too.
+ * G809: errorRefusal's `notInvertible` for `body`, whose run at P = valuePrecision(`digits`) said "Not invertible". For an
+ * exact matrix (exactRun) it is a proof that no inverse exists: refused, with no second run (fix round 2: an input that
+ * runs once showed "undecided" for it). For a float matrix it is a decision (its pivot test at the run's Digits:
+ * approx([[1,1],[1,1+10^-39]]) has det 10^-39 and is "Not invertible" at 40 digits, not at 60), so it is decided again
+ * at P + 20 (docs/04 2.4 rule 2): still "Not invertible", the refusal stands; anything else is "undecided". A float
+ * input that runs once (`once`: it stores) cannot run again, so it is "undecided" too.
  */
 export function invertRefusal(giac: Giac, body: string, digits: number, once: boolean): "notInvertible" | "undecided" {
+  if (exactRun(giac, body)) return "notInvertible";
   if (once) return "undecided";
   const again = withDigits(giac, valuePrecision(digits) + 20, digits, () => giac.eval(`(${body})`));
   return notInvertible(body, again) ? "notInvertible" : "undecided";

@@ -85,8 +85,27 @@ describe("converge helpers", () => {
     expect(calls).toEqual(["Digits:=60", "(inv(approx([[1,2],[2,4]])))", "Digits:=12"]);
     expect(invertRefusal(at60("[[1E39,-1E39],[-1E39,1E39]]"), "inv(approx([[1,1],[1,1+10^-39]]))", 12, false)).toBe("undecided");
     expect(invertRefusal(at60("GIAC_ERROR: interrupted"), "inv(approx([[1,1],[1,1+10^-39]]))", 12, false)).toBe("undecided");
-    // an input that runs once is not run again
-    expect(invertRefusal(fakeGiac((): string => { throw new Error("no call expected"); }), "inv([[1,2],[2,4]])", 12, true)).toBe("undecided");
+    // fix round 2: an exact matrix's Not invertible is a proof: refused with no second run, an input that runs once too;
+    // a float one that runs once (in it, or in the print of a name it reads, through a function it calls) is undecided
+    const prints: Record<string, string> = { M8: "[[1.0,2.0],[2.0,4.0]]", E8: "[[1,2],[2,4]]", f8: " (x)->g8(x)", g8: " (x)->approx(x)" };
+    const lnames: Record<string, string[]> = { "inv(M8)": ["M8"], "inv(E8)": ["E8"], "inv(f8(E8))": ["E8", "f8"], "sto(inv(E8),M8)": ["E8", "M8"], "(x)->g8(x)": ["g8", "x"], "(x)->approx(x)": ["x"] };
+    const stored = fakeGiac(
+      (t) => {
+        if (t.startsWith("Digits:=") || t.startsWith("(")) throw new Error(`no second run expected: ${t}`);
+        return prints[t] ?? t;
+      },
+      { value: (t) => ({ kind: "list", text: "", elements: lnames[t.slice("lname(quote(".length, -2)] ?? [] }) },
+    );
+    expect(invertRefusal(stored, "[a8,b8]:=inv([[1,2],[2,4]])", 12, true)).toBe("notInvertible");
+    expect(invertRefusal(stored, "inv([[1,2],[2,4]])", 12, false)).toBe("notInvertible");
+    expect(invertRefusal(stored, "[a8,b8]:=inv(E8)", 12, true)).toBe("notInvertible");
+    expect(invertRefusal(stored, "[a8,b8]:=inv(M8)", 12, true)).toBe("undecided");
+    expect(invertRefusal(stored, "[a8,b8]:=inv(f8(E8))", 12, true)).toBe("undecided");
+    expect(invertRefusal(stored, "[a8,b8]:=inv(approx([[1,2],[2,4]]))", 12, true)).toBe("undecided");
+    // the names an assignment stores into are not read (M8 holds a float matrix); a sto's target is (conservative)
+    expect(invertRefusal(stored, "M8:=inv(E8)", 12, true)).toBe("notInvertible");
+    expect(invertRefusal(stored, "sto(inv(E8),M8)", 12, true)).toBe("undecided");
+    expect(invertRefusal(stored, "[a8,b8]:=inv(evalf([[1,2],[2,4]]))", 12, true)).toBe("undecided");
   });
   it("G90: Giac's exact answer with an integrate(…) left in it is its numeric integration; no Giac call for it", () => {
     const none = fakeGiac((): string => { throw new Error("no call expected"); });
