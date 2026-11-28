@@ -467,7 +467,8 @@ export class FunctionApp implements AppInstance {
   private names(): string {
     return this.host.userNames.map((u) => `${u.name}@${u.time}`).join(",");
   }
-  /** G810 (F66): slot i's Giac text with the number x in place of the variable, so a hole has no value (x/x at 0), as in Home. */
+  /** G810 (F66): slot i's Giac text with the number x (a decimal, the E text a Root left too) in place of the variable, so a
+   *  hole has no value (x/x at 0), as in Home; "" (the subst road) when the definition binds x or x is no decimal (G810f1). */
   private cellAt(i: number, x: string): string {
     return definitionAt(this.slots.latex[i] ?? "", x);
   }

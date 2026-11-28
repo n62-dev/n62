@@ -4,10 +4,13 @@
 // The variable is x, the key on the keyboard; X (shift + alpha) means the same. R361: a stored name it reads (`A·x²`)
 // is drawn at the value the engine gave for it (`values`, apps/function/stored.ts); without one there is no evaluator.
 // R361f1: which names it reads is the engine's answer (`uses`, from Giac's tree of `giac`: a bound name is none).
-import { mathJsonToGiac, type Json } from "../../input/emit.ts";
+import { FN, mathJsonToGiac, type Json } from "../../input/emit.ts";
+import { NAMED_FUNCS } from "../../input/parseTables.ts";
+import { angleName } from "../../engine/angles.ts";
 import { parseFailText } from "../../input/errors.ts";
 import { jsonToJs, type NameValues } from "../../input/emit-js.ts";
 import { parseLatex } from "../../input/parse.ts";
+import { decText, parseDec } from "../decimal.ts";
 
 export interface Compiled {
   /** Giac text in x, or "" when the definition does not parse. */
@@ -51,13 +54,40 @@ export function compileDefinition(latex: string, angle: "rad" | "deg" = "rad", v
   }
 }
 
-/** G799f2: a definition's Giac text with the number `x` (a decimal, as LaTeX) in place of the variable, in parentheses, as a
- *  user types it in CAS: the symbol x is swapped in the parsed tree (no name regex over Giac's text, P20); "" when it does not parse. */
+/** G810f1: the named calls that are plain functions of their arguments: emit.ts's 1:1 names (any spelling, G304), the
+ *  parser's named functions, and pasupm, our number with its σ (parse.ts). */
+const PLAIN_CALLS: ReadonlySet<string> = new Set([...Object.values(FN), ...NAMED_FUNCS, "pasupm"]);
+
+/** G810f1: a template that binds the variable (d/dx, an integral, a limit, a sum or product, evaluate-at) at its variable
+ *  slot, which the number must not fill: diff((2)^3,(2)) is no derivative. */
+function bindsX(e: Json): boolean {
+  if (!Array.isArray(e)) return false;
+  const [head, a0, a1] = e;
+  const isX = (v: Json | undefined): boolean => v === "x";
+  const tupleX = (v: Json | undefined): boolean => Array.isArray(v) && v[0] === "Tuple" && isX(v[1] as Json);
+  if ((head === "D" || head === "Subst") && isX(a1 as Json)) return true;
+  if ((head === "Integrate" || head === "Sum" || head === "Product") && (isX(a1 as Json) || tupleX(a1 as Json))) return true;
+  if (head === "Function" && e.slice(2).some((v) => isX(v as Json))) return true;
+  if (head === "Limit" && !(Array.isArray(a0) && a0[0] === "Function")) return true; // limit(…, x, …) by default (emit.ts)
+  // a Giac command by name (\operatorname{diff}(x^2)) may bind x, in its text or by default: the subst road, as before
+  // G810, unless it is one of the plain functions of their arguments (asinh)
+  if (head === "Call" && !(typeof a0 === "string" && PLAIN_CALLS.has(angleName(a0)))) return true;
+  return e.some((a, i) => i > 0 && bindsX(a as Json));
+}
+
+/** G799f2: a definition's Giac text with the number `x` (a plain decimal, "-0.5", "1.25E-5": G810f1, the trace's x after
+ *  Root is the engine's E text) in place of the variable, in parentheses, as a user types it in CAS: the symbol x is
+ *  swapped in the parsed tree (no name regex over Giac's text, P20). "" when it does not parse, when x is not a plain
+ *  decimal, or when the definition binds x (G810f1, bindsX): the caller then takes `subst(f, x=x0)`. */
 export function definitionAt(latex: string, x: string): string {
+  const d = parseDec(x);
+  if (!d) return "";
   try {
-    const n: Json = ["Delimiter", parseLatex(x)];
+    const tree = renameX(parseLatex(latex));
+    if (bindsX(tree)) return "";
+    const n: Json = ["Delimiter", { num: decText(d) }];
     const swap = (e: Json): Json => (e === "x" ? n : Array.isArray(e) ? e.map((a, i) => (i === 0 ? a : swap(a))) : e);
-    return mathJsonToGiac(swap(renameX(parseLatex(latex))), { realOddRoots: true });
+    return mathJsonToGiac(swap(tree), { realOddRoots: true });
   } catch {
     return "";
   }

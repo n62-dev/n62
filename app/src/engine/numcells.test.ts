@@ -30,6 +30,7 @@ describe.skipIf(!giacAvailable())("G810: Num cells evaluate with the number in p
     ["\\frac{x+x}{\\log\\left(x\\right)}", "(x+x)/log10(x)"],
     ["\\frac{x}{x}-\\left(x-12\\right)", "x/x-(x-12)"],
     ["\\frac{5^5}{\\frac{x}{x}}", "5^5/(x/x)"],
+    ["\\operatorname{asinh}\\left(\\frac{x}{x}\\right)", "asinh(x/x), a plain named call (G810f1)"],
   ])("%s (%s) at x = 0 has no number", (latex) => {
     const r = cell(latex, "0");
     expect(r.value).toBeUndefined();
@@ -41,6 +42,31 @@ describe.skipIf(!giacAvailable())("G810: Num cells evaluate with the number in p
     expect(cell("\\ln\\left(x\\right)", "0")).toMatchObject({ ok: true, kind: "infinity", display: "-infinity" });
     expect(noNumber(cell("\\frac{\\sin\\left(x\\right)}{x}", "0"))).toBe(true);
     expect(cell("\\frac{x}{x}", "2")).toMatchObject({ ok: true, display: "1" });
+  });
+
+  // G810f1: a template that binds x keeps the subst road (definitionAt gives ""): with the number in its variable slot
+  // diff((2)^3,(2)) is no derivative. Values: d/dx x³ = 3x² is 12 at 2; ∫₀ˣ t dt = x²/2 and ∫ x dx = x²/2 are 2 at 2;
+  // x² at x = 3 is 9 whatever x0; lim_{x→0} sin(x)/x = 1, plus x = 3 at 2; Giac's diff(x²) (in x by default) = 2x is 4 at 2.
+  it.each([
+    ["\\frac{d}{dx}\\left(x^3\\right)", "2", "12"],
+    ["\\int_0^x t\\,\\mathrm{d}t", "2", "2"],
+    ["\\int x\\,\\mathrm{d}x", "2", "2"],
+    ["\\left.x^2\\right|_{x=3}", "1", "9"],
+    ["\\lim_{x\\to 0}\\frac{\\sin\\left(x\\right)}{x}+x", "2", "3"],
+    ["\\operatorname{diff}\\left(x^2\\right)", "2", "4"],
+  ])("a bound x: %s at %s is %s", (latex, x, want) => {
+    expect(cell(latex, x)).toMatchObject({ ok: true, display: want });
+  });
+
+  it("the x of a trace after Root is the engine's E text: 1.25E-5 is the number, never 1.25·E−5 (E stored)", () => {
+    expect(definitionAt("x", "1.25E-5")).toBe("(0.0000125)");
+    host.home("E:=2", defaultHomeSettings);
+    try {
+      // x·10⁵ at 1.25E-5 is 1.25; read as 1.25·E−5 with E = 2 it was (2.5−5)·10⁵ = -250000
+      expect(cell("x\\times 10^{5}", "1.25E-5")).toMatchObject({ ok: true, display: "1.25" });
+    } finally {
+      host.eval("purge(E)");
+    }
   });
 
   it("a 20-row default table of sin(x) (start 0, step 0.1) has the values of the subst road", () => {

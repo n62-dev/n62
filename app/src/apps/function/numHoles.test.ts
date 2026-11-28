@@ -50,4 +50,19 @@ describe.skipIf(!giacAvailable())("G810: Num and the trace at a hole", () => {
     expect(app.traceY?.value).toBeUndefined();
     expect(app.fmt(app.traceY)).not.toBe("13");
   });
+
+  it("G810f1: the trace y at the x a Root left (the engine's E text, 1.25E-5) with E stored is the value at that number", async () => {
+    engine.home("E:=2", defaultHomeSettings);
+    try {
+      const app = make();
+      app.define(0, "x\\times 10^{5}");
+      app.trace.x = "1.25E-5"; // as Root sets it (r.x.display) and the store keeps it
+      app.show("plot");
+      await tick();
+      // 1.25E-5·10⁵ = 1.25; read as LaTeX, 1.25·E−5 with E = 2 gave (2.5−5)·10⁵ = -250000
+      expect(app.traceY).toMatchObject({ ok: true, display: "1.25" });
+    } finally {
+      engine.eval("purge(E)");
+    }
+  });
 });
