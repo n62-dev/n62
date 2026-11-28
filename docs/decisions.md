@@ -92,6 +92,7 @@ The owner's other open items are in [backlog.md](backlog.md), "Needs the user". 
 - **Ans in the unit view (R259; owner, 2026-11-12):** no slot before v0.1.0; an Ans with a unit or σ is refused, naming its row's chip. Would change if: daily use asks (≈0.5 d).
 - **Prefix entry (owner, 2026-10-31; night review fh-8):** Home has none; a prefix goes in the unit view's prefix cells (P11, docs/05 §7.2), and docs/04 2.7's prefix chip is dropped.
 - **U1–U6 over the unit pad (R838; pass 230):** while the pad is up they are its cells (R24d), so a user key that holds Settings or Mode does not open it there; Shift + Help, the bar's chip and Alt + Shift + O do. Would change if: the owner wants his user keys over the pad.
+- **Pick and Paste as one term (owner, 2026-11-28, R937):** a picked input or result and a Paste on a line with text go in as one term, never glued (`5×5` + `6×6` is `5×5×(6×6)` = 900, not 1680); the G2 glues, we depart (principle 3).
 - **Formula, then units (owner, 2026-11-16):** letters get unit slots; → Check turns the end slot on (R349); Store ▶ in the view (R353); SI names, no J or Hz (G389).
 
 ## Defaults
