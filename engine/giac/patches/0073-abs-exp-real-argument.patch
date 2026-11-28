@@ -1,0 +1,17 @@
+# Upstream: giac 2.1.0 gen.cc symb_abs, real mode (backlog F497; G808): abs(exp(z)) returned exp(z) whenever z holds no literal i (!has_i), a rule for a real z, so abs(exp(asin(pi))) was exp(asin(pi)), about -1.14687354654-4.6717634466*i (right exp(pi/2) = 4.81047738097), and abs(exp(sqrt(-pi))), abs(exp(acos(pi))) complex (right 1): the kind of patch 0012 (abs(b)^n). Now the abs is dropped only where Giac proves z real (is_real: im(z) is 0, a free name too); otherwise it is exp(re(z)), as the complex-mode branch below already returns. abs(exp(x)) = exp(x) for a free x, abs(exp(2)) = exp(2) and abs(exp(1+i)) (has_i, the other path) are unchanged.
+# Changed by Pascaline contributors, 2026-11-28
+--- a/src/gen.cc
++++ b/src/gen.cc
+@@ -4206,7 +4206,11 @@
+       if (u==at_ln)
+ 	return real_abs(s,contextptr);
+       if (!has_i(s)){
+-	if (u==at_exp || ( (u==at_sqrt && is_positive(f,contextptr)) || (u==at_pow && f[1]==plus_one_half && is_positive(f[0],contextptr)) ) )
++	// N62 patch 0073 (G808): no literal i in z is not a real z (abs(exp(asin(pi))) returned exp(asin(pi)), a complex
++	// number); abs(exp(z)) is exp(re(z)), and z itself only where im(z) is proven 0.
++	if (u==at_exp)
++	  return is_real(f,contextptr)?gen(s):exp(re(f,contextptr),contextptr);
++	if ( (u==at_sqrt && is_positive(f,contextptr)) || (u==at_pow && f[1]==plus_one_half && is_positive(f[0],contextptr)) )
+ 	  return s;
+ 	// if (calc_mode(contextptr)==1 && u==at_pow && f.type==_VECT && f._VECTptr->size()==2 && f._VECTptr->back()==plus_one_half && is_positive(f[0],contextptr)) return s;
+       }

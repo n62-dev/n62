@@ -667,6 +667,9 @@ export const PATCHED_IDS = new Map([
   // G791 (F476): misc.cc giac_hamdist read a negative _INT_ beside a _ZINT as 2^32+v; the g791-keep-* rows pass on stock and stay in
   // the check file; the refusals of opposite signs are written lines below
   ...["hamdist-neg1-neg2^40", "hamdist-neg2^40-neg1", "hamdist-neg3-neg2^70", "hamdist-neg1-neg2^31"].map((k) => [`g791-${k}`, "0072-hamdist-signed-opposite-signs.patch"]),
+  // G808 (F497): gen.cc symb_abs returned exp(z) for abs(exp(z)) when z holds no literal i; the g808-keep-* rows pass on stock and stay
+  // in the check file
+  ...["abs-exp-sqrt-neg-pi", "abs-exp-acos-pi", "abs-exp-asin-pi", "abs-exp-2asin-pi", "abs-exp-asin-pi-30"].map((k) => [`g808-${k}`, "0073-abs-exp-real-argument.patch"]),
 ]);
 // G122: Giac's exact answer is right (patch 0014), but pc()'s evalf of it at Digits 40 cancels the digits of a large k*pi
 // (asin(cos(30!)) = -pi/2+30!-k*pi with k of 32 digits keeps about 7, -pi/2+10^50-k*pi none); Home raises the precision
