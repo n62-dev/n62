@@ -232,6 +232,10 @@ export interface TableRequest {
   xs: string[];
   /** Default "x". */
   variable?: string;
+  /** G810: by row (x) and column (fn), the definition's Giac text with the number in place of x (the Function app's
+   *  definitionAt), evaluated as Home evaluates it: `subst` would let Giac simplify with x free first (x/x → 1 at 0). A
+   *  missing or "" text falls back to `subst(fn, x=x0)`. */
+  cells?: readonly (readonly string[])[];
 }
 
 /** G24: the engine ran out of memory (an allocation failed or the worker crashed); it was restarted. The message is

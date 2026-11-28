@@ -179,9 +179,12 @@ async function sweepWith(engine: ViewEngine, cases: Case[], fixed: { at: string;
       .filter((c) => angle === "rad" || c.angle)
       .map((c) => ({ c, k: compileDefinition(c.latex, angle) }))
       .filter((e) => e.k.giac !== "" && e.k.error === "");
-    // Num: one table call per expression (a crash names its expression)
+    // Num: one table call per expression (a crash names its expression), each cell with the number in place of x as the app asks it (G810)
     const table: (HomeResult[] | null)[] = [];
-    for (const e of cs) table.push((await ask(angle, "num", e.c.latex, "table", { fns: [e.k.giac], xs: XS }, s))?.map((row) => row[0]!) ?? null);
+    for (const e of cs) {
+      const req = { fns: [e.k.giac], xs: XS, cells: XS.map((x) => [definitionAt(e.c.latex, x)]) };
+      table.push((await ask(angle, "num", e.c.latex, "table", req, s))?.map((row) => row[0]!) ?? null);
+    }
     await leak(angle, "(Num table)", "num");
     // Home with x stored: a fresh engine after a crash stores x again
     const home: View[][] = [];
