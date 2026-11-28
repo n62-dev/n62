@@ -64,7 +64,7 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 | 887a1 | R942 ∥ builds a two-box par: ⌫ never glues `par(520)` (wrong value) | ron, Sonnet | `p1/ron-parnode` | R937 |
 | 887b | R938 a fold or unfold by swipe or ⌃ shows the newest row (F496) | ron, Sonnet | `p1/ron-foldnewest` | R937 |
 | 887c | R941 the ⌫ grid checks the model's rules (owner, 2026-11-28: one ⌫/Del model) | ron, Sonnet | `p1/ron-bkspgrid` | R942 |
-| 887d | [R943](packages/R943.md) one box description, no behaviour change | ron, Sonnet | `p1/ron-boxnodes` | R941 |
+| 887d | R943 one box description, no behaviour change | ron, Sonnet | `p1/ron-boxnodes` | R941 |
 | 887e | [R944](packages/R944.md) ⌫ at a box start: a bare node goes, else select | ron, Sonnet | `p1/ron-boxstart` | R943 |
 | 887f | [R945](packages/R945.md) ⌫ after a structure deletes inside it (x², x⁻¹ in one ⌫) | ron, Sonnet | `p1/ron-afternode` | R944 |
 | 888e10 | [R899](packages/R899.md) a typing error keeps the line (waits: owner's G2 check) | ron, Sonnet | `p1/ron-keepline` | – |
