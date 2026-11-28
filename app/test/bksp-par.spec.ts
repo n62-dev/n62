@@ -7,7 +7,7 @@
 // Expected values derived from the rule (decisions.md "⌫ and Del keep a template whole", points 1-5, today's
 // deleteAtBoxes; R944 makes the step of point 3 a selection) and par(a, b) = 1/(1/a + 1/b): par(5, 20) = 100/25 = 4.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, lastResult, open, tap } from "./helpers.ts";
+import { lastResult, open, tap } from "./helpers.ts";
 
 test.use({ viewport: { width: 412, height: 915 } });
 
@@ -50,6 +50,10 @@ test("5 ∥ ⌫: par(5,□) goes in one press and the 5 stays, the cursor after 
   expect(await state(page)).toEqual({ line: "5", pos: 1, sel: "" });
   await tap(page, BKSP);
   expect(await state(page)).toEqual({ line: "", pos: 0, sel: "" });
+  for (let i = 0; i < 2; i++) { // C1, 5 ∥ ⌫⌫⌫⌫: further presses leave the line empty
+    await tap(page, BKSP);
+    expect(await state(page)).toEqual({ line: "", pos: 0, sel: "" });
+  }
 });
 
 test("5 ∥ 2 0 ◀◀ ⌫: par(5,20) stays, the cursor at the end of the 5, never par(520); Enter still gives 4", async ({ page }) => {
@@ -79,14 +83,20 @@ test("5 ∥, then Del from the line start: no par(,□) at any press, the line e
   await tap(page, ["d5", ...PAR_KEY]);
   await cmd(page, "moveToMathfieldStart");
   expect(await state(page)).toEqual({ line: par("5", PH), pos: 0, sel: "" });
-  for (let i = 0; i < 6; i++) {
+  // Del's steps (point 5 and the mirror of ⌫): into the body; the 5 goes and the first box shows □; on to the second □;
+  // the template holds nothing and goes in one press; further presses leave the empty line.
+  const empty = { line: par(PH, PH), sel: PH };
+  const steps: State[] = [
+    { line: par("5", PH), pos: 6, sel: "" },
+    { line: empty.line, pos: 7, sel: PH },
+    { line: empty.line, pos: 9, sel: PH },
+    { line: "", pos: 0, sel: "" },
+    { line: "", pos: 0, sel: "" },
+  ];
+  for (const want of steps) {
     await tap(page, DEL);
-    const s = await state(page);
-    expect(s.line).not.toBe(par("", PH));
-    expect(s.line).not.toBe(par("", ""));
-    if (s.line === "") return;
+    expect(await state(page)).toEqual(want);
   }
-  expect(await entryValue(page)).toBe("");
 });
 
 test("◀ ▶ stop at par's separator as at EQ's: the end of the 5, then the start of the 20", async ({ page }) => {
