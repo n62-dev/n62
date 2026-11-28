@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The box model (docs/04 5.5, one box model; R43 moved it here from delete.ts): which atoms make a template, its boxes
-// as offsets, and where a box starts and ends. ⌫ and Del (delete.ts), the cursor's stops and ▶ (stops.ts) read "a box"
-// from here, so it is written once. Each section notes how MathLive keeps a template and what its own delete does with
+// The box model (docs/04 5.5, one box model; R43 moved it here from delete.ts; R943): every structure on the line is
+// described here, as its boxes (offsets), its marks and where a box starts and ends: fractions, roots, lim, Σ, Π, ∫,
+// tables, log base, EQ, par, DMS and evaluate-at (boxTemplate), and bracket pairs, named pairs and powers (nodeAt, the
+// last section). ⌫ and Del (delete.ts), the cursor's stops and ▶ (stops.ts) read "a box" from here, so it is written once. Each section notes how MathLive keeps a template and what its own delete does with
 // it; delete.ts does points 2-5 of "⌫ and Del keep a template whole" instead. Loaded with MathLive, outside the start
 // chunk. Public MathLive API only: offsets and `getElementInfo`. Plain TS.
 //
@@ -84,6 +85,8 @@ export interface Box {
   from: number;
   s: number;
   e: number;
+  /** False where the box has no left edge: a power's base, a mixed number's whole part, DMS's degrees (they are the line's own atoms). */
+  edge?: false;
 }
 
 /** A fraction, a root, lim, Σ, Π, ∫ or a table with its boxes, as offsets. */
@@ -92,8 +95,6 @@ export interface BoxTemplate {
   start: number;
   end: number;
   boxes: Box[];
-  /** True for the mixed number: its first box is the whole part, on the template's own level. */
-  whole: boolean;
   /** The box whose content stays when ⌫ in the first box removes the template (point 4); none for ⁿ√ (brief R26e). */
   main?: number;
   /**
@@ -153,7 +154,7 @@ export function boxTemplate(mf: Field, q: number): BoxTemplate | undefined {
   for (let o = a + 1; o < q; o++) if (depthAt(mf, o) === d + 1 && latexAt(mf, o) === "") sentinels.push(o);
   if (sentinels.length === 0) return undefined;
   const boxes = sentinels.map((s, i) => ({ from: s, s, e: (sentinels[i + 1] ?? q) - 1 }));
-  const t = { start: a, end: q, boxes, whole: false };
+  const t = { start: a, end: q, boxes };
   if (l.startsWith("\\sqrt")) return boxes.length === 1 ? { ...t, main: 0 } : t;
   // ∂: both parts start with the mark, which belongs to the template
   if (boxes.length === 2 && boxes.every((b) => b.e > b.s && latexAt(mf, b.s + 1) === "\\partial")) {
@@ -166,7 +167,7 @@ export function boxTemplate(mf: Field, q: number): BoxTemplate | undefined {
     if (latexAt(mf, a) === PLACEHOLDER) s = a - 1;
     else while (s > 0 && depthAt(mf, s) === d && DIGIT.test(latexAt(mf, s))) s--;
     // (no whole part at all, as when a mixed number went in on another's □: its whole box is empty, of no width)
-    return { start: s, end: q, boxes: [{ from: s, s, e: a }, ...boxes], whole: true, main: 0, arg: 0 };
+    return { start: s, end: q, boxes: [{ from: s, s, e: a, edge: false }, ...boxes], main: 0, arg: 0 };
   }
   return { ...t, main: 0, arg: 0, joins: true };
 }
@@ -193,7 +194,7 @@ export function locate(mf: Field, c: number, onLine: boolean): { t: BoxTemplate;
   let o = c + 1;
   while (o <= mf.lastOffset && depthAt(mf, o) === d && (DIGIT.test(latexAt(mf, o)) || latexAt(mf, o) === PLACEHOLDER)) o++;
   const m = o <= mf.lastOffset && depthAt(mf, o) === d + 1 ? ownerOf(mf, o) : undefined;
-  const w = m?.whole ? m.boxes[0] : undefined;
+  const w = m?.boxes[0]?.edge === false ? m.boxes[0] : undefined;
   if (m && w && c >= w.from && c <= w.e) return { t: m, k: 0 };
   // a gap of lim, Σ, Π or evaluate-at, ∫'s integrand or variable, a box of DMS: on c's own level
   const op = onLevel(mf, c, onLine);
@@ -247,7 +248,7 @@ function table(mf: Field, q: number): BoxTemplate | undefined {
     const s = f + IF_MARK.length <= e && ifMarkEnd(mf, f + IF_MARK.length) ? f + IF_MARK.length : f;
     return { from: f, s, e };
   });
-  return { start: a, end: q, boxes, whole: false };
+  return { start: a, end: q, boxes };
 }
 
 /** True if `o` is the last letter of piecewise's `if` mark, right after a cell's sentinel. */
@@ -301,14 +302,14 @@ function bigOp(mf: Field, x: number): BoxTemplate | undefined {
     const v = m + 1;
     const e = v <= mf.lastOffset && depthAt(mf, v) === d && atomStart(mf, v) === m && !BIGOP.test(latexAt(mf, v)) ? v : m;
     boxes.push({ from: m, s: m, e });
-    return { start, end: e, boxes, whole: false, main, gaps, open: true };
+    return { start, end: e, boxes, main, gaps, open: true };
   }
   let p = x + 1;
   while (p <= mf.lastOffset && depthAt(mf, p) > d) p++;
   if (p > mf.lastOffset || !isPair(mf, p) || atomStart(mf, p) !== x) return undefined;
   if (boxes.length > 0) gaps.set(x, boxes.length - 1);
   boxes.push({ from: x + 1, s: x + 1, e: p - 1 });
-  return { start, end: p, boxes, whole: false, main: boxes.length - 1, gaps };
+  return { start, end: p, boxes, main: boxes.length - 1, gaps };
 }
 
 /** The d of the ∫ at `x`: the first one on its level that no ∫ inside its integrand takes, within its box. */
@@ -344,7 +345,7 @@ function onLevel(mf: Field, c: number, onLine: boolean): { t: BoxTemplate; k: nu
     else {
       const k = t.boxes.findIndex((b) => c >= b.from && c <= b.e);
       const first = t.boxes[0] as Box;
-      if (k < 0 || (k === 0 && onLine && t.whole && c === first.s && !boxEmpty(mf, first))) return;
+      if (k < 0 || (k === 0 && onLine && first.edge === false && c === first.s && !boxEmpty(mf, first))) return;
       best = { t, k };
     }
   };
@@ -380,7 +381,7 @@ function logBase(mf: Field, x: number): BoxTemplate | undefined {
     { from: start + 1, s: start + 1, e: x - 1 },
     { from: x + 1, s: x + 1, e: q - 1 },
   ];
-  return { start, end: q, boxes, whole: false, main: 1 };
+  return { start, end: q, boxes, main: 1 };
 }
 
 /**
@@ -405,7 +406,7 @@ function equation(mf: Field, x: number, q: number): BoxTemplate | undefined {
     { from: body, s: body, e: comma - 1 },
     { from: comma, s: comma, e: q - 1 },
   ];
-  return { start: atomStart(mf, x), end: q, boxes, whole: false, main: 0, ...(par ? { arg: 0 } : {}) };
+  return { start: atomStart(mf, x), end: q, boxes, main: 0, ...(par ? { arg: 0 } : {}) };
 }
 
 const isEvalPair = (mf: Field, o: number): boolean => {
@@ -434,7 +435,7 @@ function evalAt(mf: Field, p: number): BoxTemplate | undefined {
     { from: p + 1, s: p + 1, e: eq - 1 },
     { from: eq, s: eq, e: s - 1 },
   ];
-  return { start: a, end: s, boxes, whole: false, main: 0, gaps: new Map([[p, 0]]) };
+  return { start: a, end: s, boxes, main: 0, gaps: new Map([[p, 0]]) };
 }
 
 /** The pair right after the atom at `x` (on its level), or undefined. */
@@ -483,9 +484,9 @@ function dmsAt(mf: Field, x: number): BoxTemplate | undefined {
     } else if (l === SEC) {
       if (m < 0) return undefined;
       const first = degreesOf(mf, x);
-      const boxes = [first, { from: x, s: x, e: m - 1 }, { from: m, s: m, e: o - 1 }];
+      const boxes = [{ ...first, edge: false as const }, { from: x, s: x, e: m - 1 }, { from: m, s: m, e: o - 1 }];
       // the degrees are the key's argument (#@, R27a): when only they hold something, ⌫ in another box keeps them
-      return { start: first.s, end: o, boxes, whole: true, arg: 0 };
+      return { start: first.s, end: o, boxes, arg: 0 };
     }
   }
   return undefined;
@@ -559,6 +560,165 @@ export function boxMark(mf: Field, o: number): boolean {
   while (q <= mf.lastOffset && depthAt(mf, q) >= d) q++;
   if (q > mf.lastOffset || depthAt(mf, q) !== d - 1) return false;
   return boxTemplate(mf, q)?.boxes.some((b) => b.from === o) ?? false;
+}
+
+// ---- every node (R943): pairs, named pairs and powers beside boxTemplate's ------------------------------------------
+// One description for everything on the line that has boxes, so a rule reads boxes and marks and not the kind of node.
+// A pair (`( )`, `| |`, `{ }`) is one box, the main one; a named pair (`\sin(…)`, `\operatorname{…}(…)`) has its name as a
+// mark; a power or a typed subscript has its base (main, one atom, no left edge) and its script box. MathLive keeps an
+// exponent as an atom of its own (latex `^…`) right after its base, its box one level deeper: `5^{23}` is 1 `5`, 2 (the
+// exponent's sentinel), 3 `2`, 4 `3`, 5 `^{23}`. A node that stands before a power knows it (`scriptOf`).
+
+/** An atom range (positions) that belongs to a node without being a box: a function's name, eˣ's e, 10ˣ's 10. */
+export interface NodeMark {
+  from: number;
+  to: number;
+}
+
+/** Any node on the line with boxes: what boxTemplate describes, a pair, a named pair or a power. */
+export type BoxNode = BoxTemplate & {
+  /** "template": boxTemplate's own kinds (they keep their edges); "pair"; "named": a pair after a function name; "power". */
+  kind: "template" | "pair" | "named" | "power";
+  marks?: NodeMark[];
+  /** The offset of the last atom of the node and of the scripts (exponents, subscripts) that follow it; `end` when none. */
+  reach: number;
+  /** The boxes of those scripts, in order. */
+  scripts: Box[];
+  /** The power that has this node as its base (an exponent right after it), if any. */
+  scriptOf?: PowerNode;
+};
+
+/** A power or a typed subscript: `boxes` hold the base (when it is no mark) and the script. */
+export type PowerNode = BoxNode & {
+  kind: "power";
+  /** The base's last atom; the script atom (`^…`, `_…`) is `end`. */
+  base: number;
+  /** "empty": □; "mark": eˣ's e or 10ˣ's 10; "pair": a bracket pair (its own rules apply); "typed": anything else. */
+  baseKind: "empty" | "mark" | "pair" | "typed";
+  /** "empty": □ or nothing; "own": a power key's fixed exponent (2, −1); "typed": anything else. */
+  scriptKind: "empty" | "own" | "typed";
+  /** The index of the script's box in `boxes`. */
+  script: number;
+};
+
+type NodeField = Field & Pick<MathfieldElement, "getValue">;
+
+/** An exponent or a typed subscript (R117: `x_1`, L1's names; MathLive keeps `_…` as it keeps `^…`). */
+export const isScript = (mf: Field, o: number): boolean => /^[_^]/.test(latexAt(mf, o));
+
+/** The node whose atom is at `q`: boxTemplate's (their kinds), a bracket pair (with its name), or a power; or undefined. */
+export function nodeAt(mf: NodeField, q: number): BoxNode | undefined {
+  if (q < 1 || q > mf.lastOffset) return undefined;
+  const t = boxTemplate(mf, q);
+  if (t) return withScripts(mf, { ...t, kind: "template", reach: t.end, scripts: [] });
+  if (isScript(mf, q)) return powerNode(mf, q);
+  return isPair(mf, q) ? withScripts(mf, pairNode(mf, q)) : undefined;
+}
+
+/** The power whose base ends at atom `b` (the script atom right after it), if any. */
+export function powerAfter(mf: NodeField, b: number): PowerNode | undefined {
+  if (b < 1 || b > mf.lastOffset) return undefined;
+  const d = depthAt(mf, b);
+  let q = b + 1;
+  while (q <= mf.lastOffset && depthAt(mf, q) > d) q++;
+  if (q > mf.lastOffset || depthAt(mf, q) !== d || !isScript(mf, q) || atomStart(mf, q) !== b) return undefined;
+  const p = powerNode(mf, q);
+  return p?.base === b ? p : undefined;
+}
+
+/** The node that owns the box whose sentinel is at `s` (the first atom after it that sits higher up), if it has one there. */
+export function nodeOwning(mf: NodeField, s: number): BoxNode | undefined {
+  const d = depthAt(mf, s);
+  if (d === 0 || latexAt(mf, s) !== "") return undefined;
+  let q = s + 1;
+  while (q <= mf.lastOffset && depthAt(mf, q) >= d) q++;
+  const n = nodeAt(mf, q);
+  return n?.boxes.some((b) => b.from === s) ? n : undefined;
+}
+
+export const isPowerNode = (n: BoxNode | undefined): n is PowerNode => n?.kind === "power";
+
+/** True if every box of `n` but its main one is empty, the boxes of its scripts included: ⌫ then removes it, else selects it. */
+export const othersEmpty = (mf: Field, n: BoxNode): boolean =>
+  n.boxes.every((b, i) => i === n.main || boxEmpty(mf, b)) && n.scripts.every((b) => boxEmpty(mf, b));
+
+/** `n` with the scripts after it (a bracket's evaluate-at bounds, an exponent), and the power that has it as its base. */
+function withScripts(mf: NodeField, n: BoxNode): BoxNode {
+  if (n.open) return n; // (∫ ends on its variable, which no script of the template follows)
+  const de = depthAt(mf, n.end);
+  let reach = n.end;
+  const scripts: Box[] = [];
+  for (;;) {
+    let s = reach + 1;
+    while (s <= mf.lastOffset && depthAt(mf, s) > de) s++;
+    if (s === reach + 1 || s > mf.lastOffset || depthAt(mf, s) !== de || !isScript(mf, s)) break;
+    scripts.push({ from: reach + 1, s: reach + 1, e: s - 1 });
+    reach = s;
+  }
+  const scriptOf = powerAfter(mf, n.end);
+  return { ...n, reach, scripts, ...(scriptOf ? { scriptOf } : {}) };
+}
+
+/** The bracket pair at `q`, with the function name before it as a mark (its scripts, a log base or lim's bounds, are boxTemplate's). */
+function pairNode(mf: Field, q: number): BoxNode {
+  const ps = atomStart(mf, q);
+  const body = ps + 1;
+  const name = ps > 0 && depthAt(mf, ps) === depthAt(mf, q) ? latexAt(mf, ps) : "";
+  const named = isName(name);
+  const start = named ? atomStart(mf, ps) : ps;
+  return {
+    start,
+    end: q,
+    boxes: [{ from: body, s: body, e: q - 1 }],
+    main: 0,
+    kind: named ? "named" : "pair",
+    ...(named ? { marks: [{ from: start, to: ps }] } : {}),
+    reach: q,
+    scripts: [],
+  };
+}
+
+/** The power or typed subscript whose script atom is at `q`, or undefined when it has no base (the line or a box starts there). */
+function powerNode(mf: NodeField, q: number): PowerNode | undefined {
+  const d = depthAt(mf, q);
+  const b = atomStart(mf, q);
+  if (b === 0 || depthAt(mf, b) !== d) return undefined;
+  const bl = latexAt(mf, b);
+  if (bl === "" || bl.startsWith("^") || bl.startsWith("_")) return undefined; // a box's start, or a script on a script
+  // a subscript on a pair is evaluate-at's bounds (boxTemplate); only an exponent has a key's own base or exponent
+  const sup = latexAt(mf, q).startsWith("^");
+  if (!sup && isPair(mf, b)) return undefined;
+  let start = atomStart(mf, b);
+  let baseKind: PowerNode["baseKind"] = "typed";
+  if (bl === PLACEHOLDER) baseKind = "empty";
+  else if (isPair(mf, b)) baseKind = "pair";
+  else if (sup && bl === "\\exponentialE") baseKind = "mark";
+  else if (sup && bl === "0" && start === b - 1 && b - 1 > 0 && latexAt(mf, b - 1) === "1" && depthAt(mf, b - 1) === d) {
+    // 10ˣ, unless a digit stands before the 10: after one the key puts ×10^□ (R27a), so 110² is a typed power of 110,
+    // and 3,10² (a digit, a point or the decimal comma before it, R256f1) one of 3,10
+    const n = b - 2;
+    if (numberRunStart(mf, n, d) === n) {
+      baseKind = "mark";
+      start = n;
+    }
+  }
+  const xl = mf.getValue(b + 1, q - 1, "latex");
+  const scriptKind = xl === "" || xl === PLACEHOLDER ? "empty" : sup && baseKind !== "mark" && /^(?:2|-1|\{-1\})$/.test(xl) ? "own" : "typed";
+  const script = { from: b + 1, s: b + 1, e: q - 1 };
+  const mark = baseKind === "mark";
+  return {
+    start,
+    end: q,
+    boxes: mark ? [script] : [{ from: start, s: start, e: b, edge: false }, script],
+    ...(mark ? { marks: [{ from: start, to: b }] } : { main: 0 }),
+    kind: "power",
+    reach: q,
+    scripts: [],
+    base: b,
+    baseKind,
+    scriptKind,
+    script: mark ? 0 : 1,
+  };
 }
 
 export const depthAt = (mf: Field, o: number): number => mf.getElementInfo(o)?.depth ?? 0;
