@@ -60,6 +60,7 @@ const cases: Case[] = [
   { name: "1.5ᴇ + result −3: bare after ᴇ", rows: [["d2", "sub", "d5"]], line: { latex: "1.5\\emark" }, part: "result", how: ["enter", "paste"], entry: "1.5\\emark-3", value: "0.0015" },
   { name: "a whole-line selection + input 6×6 replaces the line", rows: [["d6", "mul", "d6"]], line: ["d5", "mul", "d5"], caret: "all", part: "input", entry: "6\\times6", value: "36" },
   { name: "f + input x+1 is f×(x+1), never the call f(x+1)", view: "cas", rows: [["x", "add", "d1"]], line: { latex: "f" }, part: "input", entry: "f\\times\\left(x+1\\right)", value: /^f/ },
+  { name: "R937f1: 5× + input Ans+1 is 5×(Ans+1) = 40, never 5×Ans+1 = 36", rows: [["d2", "add", "d4"], ["shift", "add", "add", "d1"]], line: ["d5", "mul"], pick: 1, part: "input", entry: "5\\times\\left(\\ans+1\\right)", value: "40" },
   { name: "CAS 2 + input x+1", view: "cas", rows: [["x", "add", "d1"]], line: ["d2"], part: "input", entry: "2\\times\\left(x+1\\right)", value: /^2\*?(?:x\+2|\(x\+1\))$/ },
   { name: "CAS 2 + input matrix", view: "cas", rows: [{ latex: "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}" }], line: ["d2"], part: "input", entry: "2\\times\\left(\\begin{pmatrix}1 & 2\\\\ 3 & 4\\end{pmatrix}\\right)", value: /^\[\[2,4\],\[6,8\]\]$/ },
   { name: "unit view 2± + input 0.1+0.1: bracketed, so the view refuses it", rows: [{ latex: "0.1+0.1" }], line: { latex: "2\\pm" }, part: "input", entry: "2\\pm\\left(0.1+0.1\\right)", unitMessage: "± needs a plain number", value: "" },
@@ -172,4 +173,19 @@ test("2 + result 72 km/h: a unit chip gets its ×, and Enter gives 144 km/h", as
   const r = rows(page).last().locator(".result");
   await expect(r).toHaveAttribute("data-text", "144");
   await expect(rows(page).last()).toContainText("km/h");
+});
+
+// R937f1: the power key on a selection takes a chip as one term only when the selection IS one chip: Ans+1 selected, x² raises the sum.
+test("select Ans+1, then x²: (Ans+1)², never Ans+1²", async ({ page }) => {
+  await open(page, "");
+  await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
+  await tap(page, ["d2", "add", "d4", "enter"]);
+  await expect.poll(() => finished(page), { timeout: 20_000 }).toBe(1);
+  await tap(page, ["shift", "add", "add", "d1"]);
+  await page.evaluate(() => (window.n62.entry.field as unknown as { select(): void }).select());
+  await tap(page, ["sq"]);
+  await expect.poll(() => entryValue(page)).toMatch(/^\\left\(\\ans\+1\\right\)\^\{?2\}?$/);
+  await tap(page, ["enter"]);
+  await expect.poll(() => finished(page), { timeout: 20_000 }).toBe(2);
+  await expect(rows(page).last().locator(".result")).toHaveAttribute("data-text", "49");
 });

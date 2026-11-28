@@ -12,7 +12,8 @@ import type { MathfieldElement } from "mathlive";
 import { exactMaths } from "../render/exactMaths.ts";
 import { resultToEntry } from "../render/insertable.ts";
 import { DIFF, LETTERS, isInfixWord, isName } from "./boxes.ts";
-import { EMARK, isChipLatex } from "./macros.ts";
+import { EMARK } from "./macros.ts";
+import { groupEnd } from "../input/tokenize.ts";
 
 type Field = Pick<MathfieldElement, "getElementInfo" | "selection" | "position" | "lastOffset">;
 
@@ -32,10 +33,20 @@ const isNamed = (l: string): boolean => LETTERS.test(l) && !isInfixWord(l) && l 
 const endsTerm = (l: string): boolean => ENDS_TERM.test(l) || isNamed(l);
 const startsTerm = (l: string): boolean => STARTS_TERM.test(l) || isNamed(l) || isName(l);
 
-/** One plain term: a number, one letter or a chip. A power key raises it without brackets; anything else gets them. */
+/** R937f1: the text is exactly one chip: `\ans`, or `\res`, `\const`, `\unit` or `\pfx` with its two groups and nothing after
+ *  (tokenize.ts's group reader: no second brace walk, P20). `\res{1}{36}+1` starts with a chip but is not one. */
+function isWholeChip(l: string): boolean {
+  const m = /^\\(res|ans|const|unit|pfx)(?![A-Za-z])/.exec(l);
+  if (!m) return false;
+  if (m[1] === "ans") return m[0].length === l.length;
+  const one = groupEnd(l, m[0].length);
+  return one > 0 && groupEnd(l, one) === l.length;
+}
+
+/** One plain term: a number, one letter or one whole chip. A power key raises it without brackets; anything else gets them. */
 export function isPlainTerm(latex: string): boolean {
   const l = latex.trim();
-  return /^[\d.]+$/.test(l) || /^\p{L}$/u.test(l) || isChipLatex(l);
+  return /^[\d.]+$/.test(l) || /^\p{L}$/u.test(l) || isWholeChip(l);
 }
 
 /** The atom before the caret and the one after it (at its depth), and the line's own depth: what stands beside a selection

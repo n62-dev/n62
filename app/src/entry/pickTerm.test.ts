@@ -45,6 +45,11 @@ describe("asPick: a pick on a line with text is one term (R937)", () => {
     for (const two of ["\\frac13", "\\sqrt[3]{8}", "\\left(1\\right)^2", "\\frac13+1", "\\frac{1}{3}x", "\\operatorname{abc}", "\\pi", "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}"])
       expect(asPick(field(five, 1), two), two).toBe(`\\times${L(two)}`);
   });
+  test("R937f1: an input that only starts with a chip is bracketed, a whole chip stays bare", () => {
+    const times: Atom[] = [["", 0], ["5", 0], ["\\times", 0]];
+    for (const two of ["\\ans+1", "\\res{1}{36}+1", "\\const{c}{c}^2-1", "\\res{1}{36}\\times\\res{2}{4}"]) expect(asPick(field(times, 2), two), two).toBe(L(two));
+    for (const one of ["\\ans", "\\res{1}{36}", "\\const{c}{c}", "\\unit{m}{\\mathrm{m}}", "\\pfx{k}{k}"]) expect(asPick(field(times, 2), one), one).toBe(one);
+  });
   test("a sum, a negative number or a product is bracketed: 5 + −3, 2−5, 2+, 2×", () => {
     const five: Atom[] = [["", 0], ["5", 0]];
     expect(asPick(field(five, 1), "-3")).toBe(`\\times${L("-3")}`);
