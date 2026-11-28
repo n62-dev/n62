@@ -71,9 +71,9 @@ export interface AfterInput {
   lost: string[];
 }
 
-/** G97: what Giac's pow prints for a base that is a list but not a square matrix (gen.cc:6881). */
 /** R818: the bridge's kinds of a value (bridge.ts GiacKind) that a stored name is tagged with; any other has no tag. */
 const SHAPE_OF_KIND: Readonly<Partial<Record<GiacKind, NameShape>>> = { list: "list", matrix: "matrix", complex: "complex" };
+/** G97: what Giac's pow prints for a base that is a list but not a square matrix (gen.cc:6881). */
 const AMBIGUOUS_POWER = /\^ is ambiguous on non square matrices/;
 /** G806: patch 0071's warning (rank or det decided a pivot of a float matrix within the rounding of its entries). */
 const ROUNDED_PIVOT = /pivot of this float matrix was decided within the rounding/;
