@@ -1471,3 +1471,8 @@ Reset all your keys, Reset the unit pad cells and the three Reset the counter ro
 - **How research reaches the docs (owner, 2026-10-20):** rules sections 9 and 10; KhiCAS only after a per-file licence check (E5). Archived. Would change if: the line baseline blocks a fix two nights running.
 - **The pipeline merges what it audited, the night ends on time, the audit sees a behaviour diff (owner, 2026-10-19):** A17, G55, A18. Would change if: the diff stage adds over ten minutes to a run. Archived.
 - **Start chunk: 180 kB raw, 63 kB gzip (owner, 2026-10-27; raised 2026-11-09), pinned** (size-check.ts). Rule: docs/04 8.3. Archived. Would change if: the Tab One's keyboard-usable time passes 738 ms.
+
+## Moved 2026-11-28 (Opus pass 261: decisions.md over 39 kB; the rules in docs/04 5.1 and docs/05 (the keypad's rows))
+
+- **R15b (2026-10-17): cluster rows 36 px; APP▾ 36 × 28, every bar target at least 28 × 28 px** (R82f2; owner, 2026-11-20, R782). Archived. Would change if: 36 px keys are mis-tapped on the phone.
+- **The letters stay on the keys (2026-10-14).** Rule: docs/04 5.1 (the letters; the unassigned Shift cells). Would change if: Alpha taps near zero (P7 point 4); a function in the benchmark needs a key and no cell is free.
