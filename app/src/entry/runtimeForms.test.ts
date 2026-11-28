@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R941: every run-time form is pinned as field.ts built it before the module (byte for byte).
 import { describe, expect, it } from "vitest";
-import { infixForm, TEN_POW, tenPowAfterDigit, wrapForm } from "./runtimeForms.ts";
+import { infixForm, isDmsInsert, isPowerInsert, TEN_POW, tenPowAfterDigit, wrapForm, wrapRest } from "./runtimeForms.ts";
 
 describe("runtimeForms (R941)", () => {
   it("∥ after a value: par(#0,#?), with the decimal comma par(#0;#?)", () => {
@@ -19,5 +19,19 @@ describe("runtimeForms (R941)", () => {
     expect(TEN_POW).toBe("10^{#0}");
     expect(tenPowAfterDigit()).toBe("\\times10^{#0}");
     expect(tenPowAfterDigit(TEN_POW)).toBe("\\times10^{#0}");
+  });
+});
+
+describe("runtimeForms: which keys wrap (R941)", () => {
+  it("a power key is `#@^…` or the one-line caret; DMS is `#@\\degree…`", () => {
+    expect(isPowerInsert("#@^{2}")).toBe(true);
+    expect(isPowerInsert('\\char"5E 2')).toBe(true);
+    expect(isPowerInsert("#@\\degree#?")).toBe(false);
+    expect(isDmsInsert("#@\\degree#?\\prime#?\\doubleprime")).toBe(true);
+    expect(isDmsInsert("#@^{2}")).toBe(false);
+  });
+  it("wrapRest drops the leading #@ only", () => {
+    expect(wrapRest("#@^{2}")).toBe("^{2}");
+    expect(wrapRest('\\char"5E 2')).toBe('\\char"5E 2');
   });
 });

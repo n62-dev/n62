@@ -3,6 +3,18 @@
 // MathLive), so the ⌫ grid (test/bksp-grid.spec.ts) enumerates the very strings the field inserts: a new key or a new
 // run-time form is in the grid by construction. Each function returns the string `field.ts` used to build inline.
 
+/** The literal caret of the one-line mode, as MathLive serialises it (the parser reads it as a power). */
+export const CARET = '\\char"5E ';
+
+/** A power key's template (R17): x², xʸ and x⁻¹ (`#@^…`), or the bare caret of the one-line mode. */
+export const isPowerInsert = (latex: string): boolean => latex.startsWith("#@^") || latex.startsWith(CARET);
+
+/** DMS (Tmpl palette, R27a): its degrees are the key's argument (`#@`), as a power's base is. */
+export const isDmsInsert = (latex: string): boolean => latex.startsWith("#@\\degree");
+
+/** What follows the key's `#@` (the whole insert where it has none): the `rest` of {@link wrapForm}. */
+export const wrapRest = (latex: string): string => (latex.startsWith("#@") ? latex.slice(2) : latex);
+
 /** The 10ˣ key's insert (Shift + LOG). */
 export const TEN_POW = "10^{#0}";
 
