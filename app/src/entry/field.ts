@@ -8,7 +8,7 @@ import { appAction, appText, lineKind, type Where } from "./appValue.ts";
 import type { Chip, ChipTable } from "../input/chips.ts";
 import type { EntryController } from "./controller.ts";
 import { deleteAtTemplate } from "./delete.ts";
-import { asOneTerm, resultOnLine } from "./oneTerm.ts";
+import { asOneTerm, asPick, isPlainTerm, resultOnLine } from "./oneTerm.ts";
 import { withEntryMacros } from "../render/macros.ts";
 import { EMARK, isChipLatex } from "./macros.ts";
 import { lineTouch } from "./lineTouch.ts";
@@ -27,14 +27,17 @@ export { Grown } from "./matgrow.ts"; // R185: the matrices Shift + 5 made, load
 /** `latex` at the cursor (EntryController.put): R747, on an app's line a constant as its value (one term: a × beside a number,
  *  as for a result) and any chip refused; R746, a history result (`term`) as it goes on the line, maths or chip, one term
  *  (oneTerm.ts). `consts`: chips the text brings (insertConst), in the line's table once the line takes them. Nothing before the field is up. */
-export function putText(c: EntryController, latex: string, term: boolean | Chip, consts?: ChipTable): void {
+export function putText(c: EntryController, latex: string, term: boolean | Chip | "pick", consts?: ChipTable): void {
   const mf = c.field;
   const kind = lineKind(c.shell);
   let l = mf && appText(latex, c.shell, consts ? { ...c.table, ...consts } : c.table);
   if (!mf || l === undefined) return;
   if (kind === "expr" && l !== latex) l = asOneTerm(mf, l);
   else if (!kind) Object.assign(c.table, consts);
-  mf.insert(term ? resultOnLine(mf, l, term === true ? undefined : (s) => c.chip(s, term)) : l, { format: "latex", selectionMode: "after" });
+  // R937: a pick (a recalled input, a result's chip, a pasted number) is one term; undefined: refused (after ᴇ)
+  const at = term === "pick" ? asPick(mf, l) : term ? resultOnLine(mf, l, term === true ? undefined : (s) => c.chip(s, term)) : l;
+  if (at === undefined) return void c.onDead(false);
+  mf.insert(at, { format: "latex", selectionMode: "after" });
   mf.focus();
 }
 
@@ -82,12 +85,6 @@ function isDms(a: ActionBody): boolean {
 
 /** The 10ˣ key (Shift + LOG). */
 const TEN_POW = "10^{#0}";
-
-/** One plain term: a number, one letter or a chip. A power key raises it without brackets; anything else gets them. */
-function isPlainTerm(latex: string): boolean {
-  const l = latex.trim();
-  return /^[\d.]+$/.test(l) || /^\p{L}$/u.test(l) || isChipLatex(l);
-}
 
 /**
  * R68: the atom before the cursor ends no number, so ᴇ starts one: a box's sentinel (""), + − × ÷ ·, a relation, an

@@ -348,7 +348,7 @@ export class ClipActions {
     }
     const n = (await impl()).parsePastedNumber(clip, this.opts);
     if (!n) return this.pasteQuantity(clip);
-    if (this.shell.showsEntry) this.entry.insert(n.latex);
+    if (this.shell.showsEntry) this.entry.insert(n.latex, "pick"); // R937: one term on a line that has text
     else {
       this.say(tc("clip.nothing"));
       return false;
