@@ -505,6 +505,7 @@ export function fmtTicks(session: Session, say: FmtSayStore = fmtSay): MenuItem[
     id: "fmtSay",
     label: fmtSayText("fmtSay.row"),
     keep: true,
+    wrapLabel: true, // R909: a long label beside only its ✓ takes two lines at 360 px, never cut
     get selected() {
       return say.on;
     },
