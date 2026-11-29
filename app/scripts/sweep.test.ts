@@ -236,6 +236,8 @@ describe("sweep edge generator (G116)", () => {
       q("(mpf('-1'))+(tanh(FACT(7)))"),
       q("DIV(mpf('-2'),(exp(mpf('10080')))+(mpf('1')))"),
       q("(mpf('-1'))+(tanh(FACT(10)))"),
+      q("DIV(mpf('1'),(mpf('1'))-(tanh(FACT(10))))"), // finite, (e^(2·10!)+1)/2, but 1 - tanh is 0 at every rung
+      q("(mpf('3'))*(tanh(FACT(10)))"), // 3·(1 − δ) with δ = 2/(e^(2·10!)+1) < 10^-3000000: 3 to every digit a rung holds
       q("(mpf('3'))*(tanh(mpf('12')))"), // 1 − tanh 12 = 7.6E-11, no saturation at 60 digits: the rungs stay
       q("(mpf('3'))*((mpf('1'))-(DIV(mpf('2'),(exp(mpf('24')))+(mpf('1')))))"),
     ];
@@ -251,8 +253,11 @@ describe("sweep edge generator (G116)", () => {
     expect(re(6).slice(0, 60)).toBe(re(7).slice(0, 60));
     expect(out[8]).toMatchObject({ kind: "skip" });
     expect(out[8]!.kind === "skip" ? out[8]!.reason : "").toMatch(/tanh saturates.*past the oracle's cap/);
-    expect(out[9]!.kind).toBe("value");
-    expect(re(9).slice(0, 60)).toBe(re(10).slice(0, 60));
+    expect(out[9]).toMatchObject({ kind: "skip" });
+    expect(out[9]!.kind === "skip" ? out[9]!.reason : "").toMatch(/tanh saturates.*past the oracle's cap/);
+    expect(out[10]).toEqual({ kind: "value", re: "3.0", im: "0.0" });
+    expect(out[11]!.kind).toBe("value");
+    expect(re(11).slice(0, 60)).toBe(re(12).slice(0, 60));
   }, 60_000);
   it("G813: skips asinh and arctan on their imaginary-axis cuts within the noise (F487), keeps a value off the cuts", () => {
     // tan(arcsin 12) and tan(arcsin π) have real part 0 in exact maths (arcsin x = π/2 − i·acosh x for x > 1, and tan(π/2 − iy) = −i·coth y);

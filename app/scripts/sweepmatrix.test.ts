@@ -284,8 +284,9 @@ describe("the oracle's matrices (G797; mpmath matrix, inverse, det, lu_solve, ex
     expect(o[4]).toEqual({ kind: "value", re: "0.0", im: "0.0" });
     expect(o[5]).toEqual({ kind: "novalue" });
     expect(re(o[7]).slice(0, 50)).toBe(re(o[8]).slice(0, 50));
-    expect(o[9]).toMatchObject({ kind: "matrix", rows: 3, cols: 3 });
-    expect(o[10]).toMatchObject({ kind: "matrix", rows: 3, cols: null });
+    // sin(10^15·B) is invertible, but its singular values run from 10^(1E18) down to 3E-3 (= |det|/(σ₁σ₂)): no rung holds its
+    // inverse, so these are skips, never a novalue (there is one)
+    for (const x of [o[9], o[10]]) expect(x).toEqual({ kind: "skip", reason: "invertible (no f(λ) is 0), but singular to the rungs' digits" });
     expect(cells(o[11]!, 100).map(Number)).toEqual([1, 0, 0, 1]);
   }, 120_000);
 });
