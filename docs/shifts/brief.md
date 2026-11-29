@@ -33,7 +33,7 @@ Their rows and conditions are in section 0c's "Not queue rows" (A61, S33, A141 t
 **Why these models:** Opus where a slip breaks entry, the unit chain or stored data for every later package, or gives a wrong number (P17: the engine, input and units); sandra and sofia run Opus; Sonnet elsewhere (an existing pattern, pinned by tests); the audit model follows P17.
 
 ## 0c. Night shifts: henri's plan (owner, 2026-10-14; queue rewritten 2026-10-27 after P23)
-Start from the phase-1 worktree: `setsid nohup scripts/night.sh [--lane A|B] [--until HH:MM] >> ../../../.tasks/night-<date>[-<lane>].out 2>&1 &` (`setsid`, as a closed terminal kills night.sh; `ANDROID_SERIAL=<the night's device>` in front when the night has one; on Pro the one lane of "The queue" below). The owner stops a lane with `scripts/night.sh --stop A` (or `B`; `all` for a night without lanes): it logs `STOPPED night.sh (lane A): by the owner` and the lane ends after its running step. `scripts/night.sh` runs it (rules section 4): for every decision it starts a fresh henri (Sonnet, Read-only) who sees this section and the log's tail and replies with one `scripts/pipeline.sh` line; the script runs that line and asks again. **henri executes and decides nothing.** **Use the window** (owner, 2026-10-19): the queue runs until the usage limit or its end; what is not done stays in the queue for the next run (resumed from the log).
+Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit=n62-lane-<A|B>-$(date +%H%M) -- scripts/night.sh [--lane A|B] [--until HH:MM] >> ../../../.tasks/night-<date>[-<lane>].out 2>&1 &` (`setsid`, as a closed terminal kills night.sh; its own scope, as an OOM kill in the starting pane stops that pane's whole scope, 2026-11-29; `ANDROID_SERIAL=<the night's device>` in front when the night has one; on Pro the one lane of "The queue" below). The owner stops a lane with `scripts/night.sh --stop A` (or `B`; `all` for a night without lanes): it logs `STOPPED night.sh (lane A): by the owner` and the lane ends after its running step. `scripts/night.sh` runs it (rules section 4): for every decision it starts a fresh henri (Sonnet, Read-only) who sees this section and the log's tail and replies with one `scripts/pipeline.sh` line; the script runs that line and asks again. **henri executes and decides nothing.** **Use the window** (owner, 2026-10-19): the queue runs until the usage limit or its end; what is not done stays in the queue for the next run (resumed from the log).
 
 ### Rules for a night shift (they replace rules section 4's day use)
 1. **One pipeline run at a time** in a night without lanes; with the lanes (`night.sh --lane A|B`, A47c) one per lane, merged through one queue (A47b). night.sh refuses a second start of a lane, a lane while a night without lanes runs, and the reverse (`.coord/night-A.pid`, `night-B.pid`, `night-all.pid`); never a worker started any other way. A package is `scripts/pipeline.sh <agent> "<ID>" --model <model from the table> --audit-model auto` (`--audit-model opus` where the queue's model column says "audit Opus"): fresh worker, checks, at most two fix rounds, sofia's audit (P17: the pipeline raises gorge packages, Opus workers and engine, input or units diffs to Opus), merge. A review-only merge is `scripts/pipeline.sh <agent> "<ID>" --no-worker --audit-model auto` (A10): phase-1 merged into the branch, checks, audit, merge; a conflict or a FIX is a fix round for the package's agent. Its RESULT line in the log is the step's state.
@@ -61,12 +61,8 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | 888e10 | [R899](packages/R899.md) a typing error keeps the line (waits: owner's G2 check) | ron, Sonnet | `p1/ron-keepline` | – |
-| 916b0 | R952 Sheet.svelte under 800 lines: the row end in a file of its own | ron, Sonnet | `p1/ron-rowend` | – |
-| 916b1 | R909 setting labels never cut | ron, Sonnet | `p1/ron-labelwhole` | R876, R884 |
-| 916c | R877 setting rows 2: switches, muted read-only rows | ron, Sonnet | `p1/ron-switchrows` | R876 |
+| 916c | [R877](packages/R877.md) setting rows 2: switches, muted read-only rows | ron, Sonnet | `p1/ron-switchrows` | R876 |
 | 916d | [R878](packages/R878.md) setting rows 3: an opening row ends in › | ron, Sonnet | `p1/ron-openmark` | R877 |
-| 916e | [R879](packages/R879.md) ☰ in Home and CAS is the History menu | ron, Sonnet | `p1/ron-historymenu` | R875 |
-| 916f | [R880](packages/R880.md) the gear in ☰'s title row becomes "Settings ›" | ron, Sonnet | `p1/ron-settingsword` | R879 |
 | 916g | [R939](packages/R939.md) ☰ 5 "Copy as ›" (owner, 2026-11-28) | ron, Sonnet | `p1/ron-copyasmenu` | R879, R880 |
 | 916h | [R940](packages/R940.md) a picked row shows no Store ▶ · Copy › bar | ron, Sonnet | `p1/ron-nobar` | R939 |
 | 921 | [R834](packages/R834.md) a faint ✕ on each history row deletes it (H1b) | ron, Sonnet | `p1/ron-rowx` | R832, R742 |
@@ -84,12 +80,8 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B26 | [G622f2](packages/G622f2.md) refuse inv, linsolve of a matrix singular at working precision (owner, 2026-11-28) | gorge, Opus | `p1/gorge-singularfloat` | G809f1 |
-| B27 | G812 the view sweep compares against Home (tool: ~13 false rows a night) | gorge, Opus | `p1/gorge-viewref` | – |
-| B28 | G813 the sweep oracle: tanh, imaginary-axis cuts, rank of sin M (tool; F487) | gorge, Opus | `p1/gorge-oraclefix` | – |
 | B29 | [G814](packages/G814.md) no reduction of an angle past the cap: ⚠ no digit at once (F145, F462) | gorge, Opus | `p1/gorge-hugeangle` | – |
 | B30 | [G815](packages/G815.md) CAS skips lostCas past the cap | gorge, Opus | `p1/gorge-caslostcap` | G814 |
-| B31 | [G816](packages/G816.md) CAS sin(e^M) of a tiny singular 3×3 within budget | gorge, Opus | `p1/gorge-casmatexp` | G811 |
 | B32 | [R947](packages/R947.md) a full-value Copy writes digits (F484) | ron, Sonnet | `p1/ron-copydigits` | – |
 | B33 | [R948](packages/R948.md) Plot: no false curve where a huge literal absorbs x | ron, Sonnet | `p1/ron-plothuge` | – |
 | B34 | [R950](packages/R950.md) Paste reads a bare integer as long as Copy writes it | ron, Sonnet | `p1/ron-pastelong` | R947 |

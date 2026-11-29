@@ -113,9 +113,9 @@ test("☰ opens the view's menu and Settings is the ⚙ in its title row (R145);
   await page.getByTestId("menu-button").tap(); // closes again
   await expect(sheet(page)).toBeHidden();
   await tap(page, ["@menu", "d4"]); // the Menu key still works; 4 is Export ›, off with nothing to export: a dead press
-  await expect(page.getByTestId("sheet-title")).toHaveText("Home menu");
+  await expect(page.getByTestId("sheet-title")).toHaveText("History");
   await gear.tap();
-  await expect(page.getByTestId("sheet-title")).toHaveText("Home menu › Settings");
+  await expect(page.getByTestId("sheet-title")).toHaveText("History › Settings");
   await tap(page, ["esc", "esc"]);
   await tap(page, ["@plot"]);
   await page.waitForFunction(() => window.n62.shell.app === "function" && window.n62.shell.loading === null);

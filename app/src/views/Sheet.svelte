@@ -24,11 +24,6 @@
   import { rowSwipe } from "./rowGestures.ts";
   import { sheetHold } from "./sheetHold.ts";
 
-  /** R145: the ⚙ in a ☰ sheet's title row (drawn, not the emoji glyph, which Android paints in colour). Here, not in
-   *  icons.ts: only this lazy chunk draws it, and icons.ts rides with the first app's opening (R145f1, R362). */
-  const GEAR =
-    '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="8" r="2.4"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M12.6 3.4l-1.4 1.4M4.8 11.2l-1.4 1.4"/></svg>';
-
   /** R157f1, R856: the home icon, the sheet's title icon and a row's glyph (the other icons are the views', in icons.ts): the
    *  bar's house (views/house.ts, a few bytes in the start chunk with StatusLine), so the Apps sheet's Home row is the bar's. */
   const HOME = HOUSE;
@@ -244,7 +239,7 @@
         {#if level.filter !== ""}<span class="filter" data-testid="sheet-filter">{level.filter}</span>{/if}
         {#if (cutTop || cutBottom) && level.text === undefined && !level.grid}<span class="count" data-testid="sheet-count">{sheetText("sheet.count", { n: String(rows.length) })}</span>{/if}
         {@render fill()}
-        {#if sheet.hasSettings}<button type="button" class="icon gear" use:pressFlag data-testid="sheet-gear" aria-label={t("key.settings")} onclick={ongear}>{@html GEAR}</button>{/if}
+        {#if sheet.hasSettings}<button type="button" class="icon gear" use:pressFlag data-testid="sheet-gear" aria-label={t("key.settings")} onclick={ongear}><span class="pill">{t("key.settings")}<span class="more" aria-hidden="true">›</span></span></button>{/if}
         <button type="button" class="icon" use:pressFlag aria-label={sheetText("apps.close")} onclick={onclose}>×</button>
       </div>
       <SheetChips {level} />
@@ -508,20 +503,34 @@
     cursor: pointer;
     color: var(--text);
   }
-  /* R145: a 48 × 48 px target, the glyph the size of × (its line box) */
+  /* R145, R880: the word "Settings ›" as a pill (32 px tall, outlined) in a 48 px tall target; the title gives way to it, never the
+     other way round (flex: none) */
   .gear {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex: none;
     box-sizing: border-box;
-    width: var(--touch-big);
+    min-width: var(--touch);
     height: var(--touch-big);
     margin-block: calc(-1 * var(--sp-2)); /* the head stays --head-h tall: the target reaches past its padding */
-    padding: 0;
+    padding: 0 var(--sp-1);
+    font-size: var(--fs-body);
+    white-space: nowrap;
   }
-  .gear :global(svg) {
-    width: var(--fs-input);
-    height: var(--fs-input);
+  .gear .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-05);
+    box-sizing: border-box;
+    height: var(--head-h);
+    padding: 0 var(--sp-25);
+    border: var(--stroke-thin) solid var(--line);
+    border-radius: var(--radius-pill);
+    color: var(--text);
+  }
+  .gear .more {
+    color: var(--muted);
   }
   .list {
     overflow-y: auto;

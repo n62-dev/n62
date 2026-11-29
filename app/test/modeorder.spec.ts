@@ -74,13 +74,13 @@ for (const [w, h] of [[360, 740], [412, 915]] as const)
     test("☰'s ⚙ and the ⚙ key over Find or Vars: Settings with Mode at row 1 as the sheet's next level; Mode there has no Settings row", async ({ page }) => {
       await tap(page, ["@menu"]);
       await page.getByTestId("sheet-gear").tap();
-      await expect(title(page)).toHaveText("Home menu › Settings");
+      await expect(title(page)).toHaveText("History › Settings");
       expect(await rowIds(page)).toEqual(SETTINGS);
       await tap(page, ["d1"]);
-      await expect(title(page)).toHaveText("Home menu › Settings › Mode");
+      await expect(title(page)).toHaveText("History › Settings › Mode");
       expect(await rowIds(page)).toEqual(MODE);
       await tap(page, ["help"]); // no loop: Settings is open in this sheet
-      await expect(title(page)).toHaveText("Home menu › Settings › Mode");
+      await expect(title(page)).toHaveText("History › Settings › Mode");
       await tap(page, ["esc", "esc", "esc"]);
       await expect(sheet(page)).toHaveCount(0);
       for (const key of ["math", "vars"]) {
