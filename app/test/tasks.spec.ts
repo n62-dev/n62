@@ -148,7 +148,7 @@ test.describe("replay", () => {
     await tap(page, ["@menu"]); // 1 more: the ☰ button, a tap on the screen
     await page.getByTestId("sheet-gear").tap(); // Settings (R145: the ⚙ in the title row): 1 more
     await page.getByTestId("menu").locator('[data-id="counters"]').tap(); // Counters: 1 more
-    await expect(page.getByTestId("sheet-title")).toHaveText("Home menu › Settings › Counters");
+    await expect(page.getByTestId("sheet-title")).toHaveText("History › Settings › Counters");
     const value = page.getByTestId("menu").locator('[data-id="presses"]').getByTestId("sheet-value");
     await expect(value).toHaveText("7");
     await page.getByTestId("menu").locator('[data-id="reset"]').tap(); // R857: the first tap arms, the second clears

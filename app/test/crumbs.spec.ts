@@ -37,17 +37,17 @@ for (const [w, h] of [[412, 915], [360, 740]] as const)
         await expect(active(page)).toHaveAttribute("data-id", "appearance");
       });
 
-      test("Home menu › Settings › Appearance: the menu's title is a crumb too", async ({ page }) => {
+      test("History › Settings › Appearance: the menu's title is a crumb too", async ({ page }) => {
         await tap(page, ["@menu"]);
         await page.getByTestId("sheet-gear").tap();
         await tap(page, ["d2"]);
-        await expect(title(page)).toHaveText("Home menu › Settings › Appearance");
-        expect(await buttons(page)).toEqual(["Home menu", "Settings"]);
+        await expect(title(page)).toHaveText("History › Settings › Appearance");
+        expect(await buttons(page)).toEqual(["History", "Settings"]);
         await crumb(page, "Settings").tap();
-        await expect(title(page)).toHaveText("Home menu › Settings");
+        await expect(title(page)).toHaveText("History › Settings");
         await expect(active(page)).toHaveAttribute("data-id", "appearance");
-        await crumb(page, "Home menu").tap();
-        await expect(title(page)).toHaveText("Home menu");
+        await crumb(page, "History").tap();
+        await expect(title(page)).toHaveText("History");
         await expect(page.getByTestId("sheet-gear")).toBeVisible();
       });
 
