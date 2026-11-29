@@ -2,7 +2,7 @@
 // G814 (F145, F462): the size of a periodic function's angle is taken without reducing the angle. The real Giac cases record
 // every call the check makes: none holds a periodic call of an angle past the cap (it would be MPFR's deaf reduction).
 import { beforeAll, describe, expect, it } from "vitest";
-import { angleTooBig, log10Of, namedAngleTooBig, pastCapSize } from "./hugeAngle.ts";
+import { angleTooBig, decidesOnHugeAngle, log10Of, namedAngleTooBig, pastCapSize } from "./hugeAngle.ts";
 import { defaultHomeSettings, homeSetupCommands } from "./homeEval.ts";
 import { giacAvailable, loadNodeGiac } from "./nodeGiac.ts";
 import { valuePrecision, type Giac } from "./numeric.ts";
@@ -78,6 +78,14 @@ describe.skipIf(!giacAvailable())("G814: the size check reduces no angle (real G
 
   it("a free name is no reason", () => {
     expect(check("cos(x*exp(factorial(10)))").big).toBe(false);
+  });
+
+  it("a decision is refused only when its own argument holds the angle", () => {
+    expect(decidesOnHugeAngle(giac, "floor(cos(exp(factorial(10)))*10)", "", P)).toBe(true);
+    expect(decidesOnHugeAngle(giac, "cos(exp(factorial(10)))>0", "", P)).toBe(true);
+    expect(decidesOnHugeAngle(giac, "abs(-2)+cos(exp(factorial(10)))", "", P)).toBe(false);
+    // Giac printed an abs( the input does not call (sqrt of an even power): the whole input is the decision's
+    expect(decidesOnHugeAngle(giac, "sqrt(cos(exp(factorial(10)))^2)", "abs(cos(exp(3628800)))", P)).toBe(true);
   });
 
   it("Giac's printed text, and a stored value read by its name", () => {

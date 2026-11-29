@@ -10,6 +10,7 @@ import { callsOf, isError, namesIn, type Quoting } from "./giacPrint.ts";
 import { LEVELS_ABOVE } from "./literalPrec.ts";
 import { PERIODIC } from "./names.ts";
 import type { GiacValue } from "./bridge.ts";
+import { decisionArgs } from "./decisions.ts";
 import { ZERO_VALUE } from "./format.ts";
 import { namesOf } from "./lname.ts";
 import { MAX_EVAL_DIGITS, shapeOfValue, type ElementFacts, type Giac } from "./numeric.ts";
@@ -114,6 +115,12 @@ export function namedAngleTooBig(giac: Giac, typed: string, P: number): boolean 
   if (!named.length) return false;
   const printed = giac.eval(`[${named.join(",")}]`);
   return !isError(printed) && angleTooBig(giac, printed, P, "printed");
+}
+
+/** G814: a decision of `typed` (decisions.ts decisionArgs; `printed`: Giac's text after the run, "" before it) is taken
+ *  on an angle past the cap: a guess at every level (as G156's literal), and Giac's own decision of it deaf. */
+export function decidesOnHugeAngle(giac: Giac, typed: string, printed: string, P: number): boolean {
+  return decisionArgs(typed, printed, () => false).some((a) => angleTooBig(giac, a, P, "typed"));
 }
 
 /** G814: the facts of a number with no digit confirmed (⚠ 0): History draws "no digit confirmed" and no value. */

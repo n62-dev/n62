@@ -35,7 +35,7 @@ import { exactRational, rewriteDecimals, toExactLiterals } from "./exactLiterals
 import { PLAIN_AT, PLAIN_AT_ANY_DEPTH, plainRows, soleMatrixLatex } from "./matrixType.ts";
 import { homeSequence, NO_LOGGED_NAMES, type LoggedNames } from "./sequences.ts";
 import { complexSafe, readsReplaced } from "./complex.ts";
-import { decidedAtDouble, decideTwice, decidingStored, contradictedFloats, floatsBesideName, nonRealArg, pastCapFloats, restsOnDecision } from "./decisions.ts";
+import { decidedAtDouble, decideTwice, type Decision, decidingStored, contradictedFloats, floatsBesideName, nonRealArg, pastCapFloats, restsOnDecision } from "./decisions.ts";
 import { PLAIN_FORM, type InputForm, type StoreRefusal } from "./stores.ts";
 import { ESERIES_CUT } from "./eseries.ts";
 import { STATS_DEFINITIONS } from "./stats.ts";
@@ -43,7 +43,7 @@ import { WORD_DEFINITIONS } from "./wordOps.ts";
 import { defaultHomeSettings } from "./homeDefaults.ts";
 import { EQ_DIFF, EQ_INEXACT_FLAG, EQ_VERDICT } from "./ourNames.ts";
 import { countFacts } from "./counts.ts";
-import { angleTooBig, hugeAnswer, namedAngleTooBig, NO_DIGIT } from "./hugeAngle.ts";
+import { angleTooBig, decidesOnHugeAngle, hugeAnswer, namedAngleTooBig, NO_DIGIT } from "./hugeAngle.ts";
 
 export type { Giac };
 
@@ -541,7 +541,9 @@ export function homeEval(
       value = v;
       return v.cut ? giac.eval(ans) : v.text;
     });
-  let exactOut = exactRun();
+  // G814: a decision Giac would take on it inside its exact run (floor(cos(e^(10!))*10): 8 s) is not run, refused below
+  const hugeDecides = huge && decidesOnHugeAngle(giac, exactBody, "", P);
+  let exactOut = hugeDecides ? value.text : exactRun();
   // An == or ≠ test on a side with a float in it (input/emit.ts equalityTest): its true or false is approximate, and
   // decided by its own digits (R18f2): run once more with the verdict set.
   const inexactTest = test && giac.eval(EQ_INEXACT_FLAG) === "1";
@@ -562,7 +564,8 @@ export function homeEval(
   let decidedBelow = false; // G358: decided with the value not asked at P (`at`), so not from its climb: ⚠ when it climbs
   if (!once && !inexactTest && !isError(exactOut) && !hasFloat(exactOut) && restsOnDecision(exactBody, "typed", exactOut, notBuiltin(giac), nonRealArg(giac, P))) {
     decidedBelow = value.at?.[String(P)] === undefined;
-    const d = decideTwice(giac, exactBody, exactOut, s.digits, s.digits, value.at?.[String(P)] === null);
+    // G814: a decision on an angle past the cap is a guess at every level, and asking one is deaf: refused, as G156's literal
+    const d: Decision = huge && decidesOnHugeAngle(giac, exactBody, exactOut, P) ? { undecided: true, refused: true } : decideTwice(giac, exactBody, exactOut, s.digits, s.digits, value.at?.[String(P)] === null);
     if ("undecided" in d) undecided = true;
     if ("undecided" in d && d.refused) refusedCut = d.branch ? "branch" : true;
     if (!("undecided" in d) && d.from !== undefined) {
@@ -696,6 +699,7 @@ export function homeEval(
   // G814: Giac kept the call (cos(2*pi*10^2000) is 1) or its exact run failed (3^(10!) past powLimit): ⚠ with no digit at
   // once, Ans and the copy keep the exact text; with a free name Giac's text, no value asked (`asked`: no lostNumber)
   const hugeOut = huge ? hugeAnswer(giac, ans, exactOut, value, exactBody, Boolean(asg), P) : null;
+  if (hugeDecides || (hugeOut && refusedCut)) return refuse("undecided", "exact");
   if (hugeOut === "text") return symbolic(undefined, false);
   const kept = isError(exactOut) || exactOut.length > FULL_EXACT_MAX ? body : exactOut;
   if (hugeOut) {
