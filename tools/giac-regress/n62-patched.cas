@@ -92,6 +92,12 @@ Digits:=40:; pc("g817-pow-1904-asin-pi-11.4",'((1904^asin(pi))^((114/10^1)))',(5
 // patch 0075-pow-of-pow-complex-exponent.patch
 // g817-pow-sqrt-10fact-asin-pi-abs10-atan7 (home.yaml, oracle)
 Digits:=40:; pc("g817-pow-sqrt-10fact-asin-pi-abs10-atan7",'((sqrt(10!)^asin(pi))^(abs(10)+atan(7)))',(750696426216*10^47)-(131062769655*10^47)*i,5*10^46+5*10^46);
+// patch 0075-pow-of-pow-complex-exponent.patch
+// g817f1-pow-1904-asin-pi-i-half (home.yaml, oracle)
+Digits:=40:; pc("g817f1-pow-1904-asin-pi-i-half",'((1904^asin(pi))^(i/2))',(163815555967/10^11)-(601845964154/10^12)*i,5/10^12+5/10^13);
+// patch 0075-pow-of-pow-complex-exponent.patch
+// g817f1-pow-1904-asin-pi-half-plus-i-half (home.yaml, oracle)
+Digits:=40:; pc("g817f1-pow-1904-asin-pi-half-plus-i-half",'((1904^asin(pi))^(1/2+i/2))',(403888117283/10^9)-(518437436573/10^9)*i,5/10^10+5/10^10);
 // patch 0044-sqrt-complex-real-part-normal.patch
 // g325-asin-sqrt-neg2-1e35 (home.yaml, oracle)
 Digits:=40:; pc("g325-asin-sqrt-neg2-1e35",'(asin(sqrt(-2)-10^35))',-(157079632679/10^11)+(812836254354/10^10)*i,5/10^12+5/10^11);
