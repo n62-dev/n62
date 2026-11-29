@@ -7,7 +7,6 @@ Phase 0 (D1–D9, P1, P2): [the archive](archive/phase-0-decisions.md). This fil
 
 The owner's other open items are in [backlog.md](backlog.md), "Needs the user". Once decided, an entry moves to "Decided proposals".
 
-- **G811's rest, Home's ladder past a level with no number (F480):** Home RAD 12 `sin(e^M)` (entries of e^M 3.2E54) refuses "No value found": the value at P = 40 is undef (the rounded e^M's sin overflows), and `numeric.ts` `factsFrom` stops there, though P+20 gives 6 digits and Digits 90 all. Recommended: a gorge package where a level with no number takes the next step (P+20, P+40 …) as the further levels do; `g811-sin-exp-rad` is its pending row.
 - **docs/06 line 30, user keys (R821):** Recommended: yes, as built (pass 260): "(tap, Shift, Alpha)" → "(tap, Shift; Alpha with a switch, R821)". docs/06 is unchanged until then.
 - **R781, Hand = Left:** every key column mirrors, so the digits read 9 8 7 and Redo stands left of Undo (the pad's ◀ ▶ kept); the bar turns, its track and modes read as before; Appearance has 8 rows. Recommended (pass 254): keep the mirror but keep the reading order inside a run (the digits 7 8 9, Undo then Redo, ⇤ then ⇥), a follow-up R781f1 of about half a day, and confirm the lock and docs/06 3b line.
 - **G784, Paste of a copied name:** Copy writes letters (`2*i`, `β*2`); Paste reads one number, so `2*i` copied from the name i came back as the constant i (principle 3); G784f1 refuses a text copied from a row with a stand-in. Recommended: keep Paste a number reader; reading expressions is its own package (the letter i against the constant i needs a rule first).
@@ -69,7 +68,7 @@ The owner's other open items are in [backlog.md](backlog.md), "Needs the user". 
 - **User keys: two layers, a switch for the third (owner, 2026-11-20, R821):** U1–U6 have tap and Shift; Alpha (a flick down, its legend bottom left) is Settings › Your keys › Third layer (Alpha), off first, on once when an Alpha slot is stored; a stored slot is kept while off. Rule: docs/05 3.4. Would change if: users set Alpha slots often.
 
 ### Precision, engine and parser
-- **G141: a literal past `MAX_EVAL_DIGITS` makes the value ⚠ unchecked,** a power of ten too; G126's and G153's rows turn ⚠ until S20.
+- **Grouped by Opus pass 263 (2026-10-14 to 10-19, built):** G141: a literal past `MAX_EVAL_DIGITS` is ⚠ unchecked; R29: the parser's messages are i18n keys, a space between two numbers is an error; R18f1, R18f2: a test with a float side runs again at 14 and P digits. Full text: [archive](archive/decisions-2026-10.md).
 - **P7, P11, engine defaults, R15c1 menus, M4-2 (2026-10-12 to 10-20):** rules in docs/03 rules 5–13, docs/05 (the trackpad, a sheet scrolls), P5 below and `tests/tasks/benchmark.yaml`; the entries: [archive](archive/decisions-2026-10.md) ("Moved 2026-11-28").
 - **P19 (2026-10-20): a Giac bug is fixed at its cause** (patch, canary, link to Parisse; a TypeScript workaround only for a cause that is not local, registered in S17). Rule: `docs/rules-core.md`. Archived.
 - **P20 (2026-10-20; narrowed by G85's GO, 2026-10-22): Giac's tree, not its text.** Names, stores, bound names, settings and a value's kind come from the bridge (`bridge.ts`); only Giac's print is read as text, in one module (G105); new code adds no bracket loop or name regex (the text baseline, G88). Would change if: a question the bridge cannot answer.
@@ -77,8 +76,6 @@ The owner's other open items are in [backlog.md](backlog.md), "Needs the user". 
 - **R58b (2026-10-19; built by R67): a letter typed with Alpha is always a name,** in CAS too; e and i come only from their keys. Archived.
 - **An undecided decision is refused (owner, 2026-10-19; built by G57):** a sign, comparison, floor or branch on a cut Giac cannot decide is refused as undecided, never a guess. Would change if: refusals turn up in everyday work where a ⚠ value served better.
 - **Built, archived (Opus passes 259–261):** F29 (G21), Stored definitions (G3), research to the docs, the pipeline merges what it audited, the start chunk pin, R15b, the letters on the keys in archive/decisions-2026-10.md; Touch, keys and Store (2026-11-10) in archive/decisions-2026-11.md; rules in code, rules-core, docs/04 5.1, 5.5, 6.2, 8.3, docs/05 3.5.
-- **R29: the parser's messages, and a space between two numbers (2026-10-17).** The messages are i18n keys (R52); a space between two numbers is an error ("put × between two numbers", R51), though the G2 gives 6. Archived.
-- **R18f1, R18f2 (2026-10-14): tests.** An exact true/false carries no mark; a test with a float side runs again at 14 and at P digits (true ≈, false ≈, or as typed). Archived. Would change if: a function is audited.
 - **P9 (2026-10-12): typed decimals in the CAS view become exact, as in Home;** `approx()` gives marked decimals.
 - **P10 (2026-10-12): Giac's English help lines in Find.** Confirmed by B. Parisse (email, 2026-10-19): `aide_cas` is entirely GPL; the non-GPL French documentation means R. De Graeve's LaTeX/PDF manuals.
 - **G783:** a free name keeps ln(1/x) and sqrt(1/x); the rewrite needs a proven positive argument (owner, 2026-11-22).
