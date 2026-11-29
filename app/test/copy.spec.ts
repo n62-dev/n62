@@ -3,7 +3,7 @@
 // trip, by key sequences on the real engine. Expected values are derived: the decimal expansion of 1/3 and 2/3.
 import { expect, test, type Page } from "@playwright/test";
 import { finger } from "./core-lib.ts";
-import { COPY, KEYCOPY, KEYPASTE, PASTE, entryValue, recordVibrations, vibrations, lastResult, open, savePicker, savedText, setClipboard, tap } from "./helpers.ts";
+import { COPY, entryValue, KEYCOPY, KEYPASTE, lastResult, open, openCopyAs, PASTE, recordVibrations, savedText, savePicker, setClipboard, tap, vibrations } from "./helpers.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
@@ -32,12 +32,6 @@ const pickMenu = async (page: Page, label: string): Promise<void> => {
   await page.getByRole("menuitem", { name: new RegExp(`^\\d ${label}$`) }).click();
 };
 
-/** The picked row's bar → Copy › (R830: ☰ has no Copy row; a pick is made first, the last row, when none is) → the item. */
-const openCopyAs = async (page: Page): Promise<void> => {
-  if ((await page.getByTestId("row-actions").count()) === 0) await tap(page, ["up"]);
-  await page.getByTestId("row-actions").getByRole("button", { name: /Copy/ }).tap({ timeout: 5000 });
-  await expect(page.getByTestId("menu")).toBeVisible();
-};
 const pickCopyAs = async (page: Page, label: string): Promise<void> => {
   await openCopyAs(page);
   await page.getByRole("menuitem", { name: new RegExp(`^\\d ${label}$`) }).click();

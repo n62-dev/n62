@@ -85,7 +85,7 @@ async function built(kb = keyboard, find: ReadonlyMap<string, FindItem> = findIt
   const env = { userKeys: new UserKeys(fakeKv()), data: () => {} };
   const clip = new ClipActions({ items: [] } as unknown as Session, { showsEntry: true } as unknown as AppShell, {} as EntryController, { insert() {} });
   const menu = clip.menu();
-  const copy = clip.copyItem({ status: "done" } as HistoryItem); // R830: Copy › is the picked row's button
+  const copy = clip.copyItem({ status: "done" } as HistoryItem); // R830: Copy › is the picked row's Copy (R940: no button; Copy as › is ☰ 5)
   const shell = new AppShell({} as Calc, fakeKv(), { value: "", set() {}, clear() {} }, () => session.settings);
   shell.toggleApps();
   await shell.sheetPending;

@@ -89,12 +89,13 @@ for (const size of [{ width: 412, height: 915 }, { width: 360, height: 740 }]) {
         await expect.poll(() => clipboard(page)).toBe("3");
       });
 
-      test("the picked row's bar shows Store ▶ and Copy ›; Copy › opens five rows", async ({ page }) => {
+      test("R940: a pick draws no buttons; Copy as › (☰ 5) opens the five rows", async ({ page }) => {
         await tap(page, ["d1", "enter"]);
         await done(page, 1);
         await tap(page, ["up"]);
-        await expect(bar(page).getByRole("button")).toHaveText(["Store ▶", "Copy ›"]);
-        await bar(page).getByRole("button", { name: /Copy/ }).tap();
+        await expect(rows(page).first()).toHaveAttribute("data-selected", "true");
+        await expect(bar(page)).toHaveCount(0);
+        await tap(page, ["@menu", "d5"]);
         await expect(items(page)).toHaveText(["1Full value", "2As shown", "3Exact", "4LaTeX", "5Python"]);
       });
     });

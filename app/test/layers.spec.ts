@@ -183,11 +183,11 @@ async function sweep(s: Sweep, page: Page, taken: string, reopen: Reopen): Promi
   await reopen();
   await s.leave("back", taken, () => page.goBack());
 
-  // last: a history row (R918: a dead press, no pick and no row bar under the view), then the keys a pick would take, each
+  // last: a history row (R918: a dead press, no pick under the view), then the keys a pick would take, each
   // after a tap on the row
   await reopen();
   await s.fire("tap:row", () => row(page, 0).tap());
-  await expect(page.getByTestId("row-actions")).toHaveCount(0);
+  await expect(page.locator('[data-selected="true"]')).toHaveCount(0);
   for (const id of PICK_KEYS) {
     if (!(await snap(page)).pick) await row(page, 0).tap();
     await s.fire(`pick:${id}`, () => tap(page, [id]));
@@ -533,13 +533,13 @@ test.describe("R921: every input channel against the sheets and the name prompt"
       for (const [id, sel] of BAR) if (await page.getByTestId(sel).isVisible()) await s.fire(`tap:${id}`, () => page.getByTestId(sel).tap(), "leave");
       if (def.prompt) {
         // R921f1: under the name prompt a tap on a row, or twice on it, or on the history's empty space is the dead press, as
-        // under the unit view (R918): the prompt stays, no pick, no row bar, nothing on the line
+        // under the unit view (R918): the prompt stays, no pick, nothing on the line
         // (the name line is checked here: `fire` lets a prompt's line change)
         const still = (id: string, act: () => Promise<unknown>) => async (): Promise<void> => {
           await act();
           const l = (await lsettle(page)).line;
           if (l !== s.root.line) s.bad.set(`${def.name} ${id}`, `the name line ${s.root.line} → ${l}`);
-          if ((await page.getByTestId("row-actions").count()) > 0) s.bad.set(`${def.name} ${id}`, "the row bar shows");
+          if ((await page.locator('article.item[data-selected="true"]').count()) > 0) s.bad.set(`${def.name} ${id}`, "a row is picked");
         };
         await s.fire("tap:row", still("tap:row", () => row(page, 0).tap()));
         await s.fire("tap:row2", still("tap:row2", async () => {

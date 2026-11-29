@@ -5,7 +5,7 @@
 // derived from the rule: the sheet's box lies inside the screen area and clear of the keypad; ☰'s rows are numbered
 // 1…9, 0 in order (R830: ☰ has four rows, docs/05 3.3). Run at 360 × 740 and 412 × 915.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, open, recordVibrations, tap, vibrations } from "./helpers.ts";
+import { entryValue, open, openCopyAs, recordVibrations, tap, vibrations } from "./helpers.ts";
 
 const LINREG = "\\operatorname{linreg}\\left(\\left\\{1,2,3,4\\right\\},\\left\\{2.1,3.9,6.2,7.8\\right\\}\\right)";
 
@@ -33,7 +33,7 @@ const OPENERS: Record<string, (page: Page) => Promise<void>> = {
   "Shift + 6": (page) => tap(page, ["shift", "d6"]),
   "Copy ›": async (page) => {
     await tap(page, ["up"]); // the picked row's bar (R830: ☰ has no Copy row)
-    await page.getByTestId("row-actions").getByRole("button", { name: /Copy/ }).tap();
+    await openCopyAs(page);
   },
   Base: (page) => tap(page, ["shift", "sub"]),
   "matrix size": (page) => tap(page, ["shift", "d4"]),
