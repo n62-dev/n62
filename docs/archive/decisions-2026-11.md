@@ -72,3 +72,7 @@ Moved here as they stood (links adjusted to this folder): decided entries of Opu
 
 - **G212:** a Home row keeps its stored values as `defsUsed` (the session line's `defs`), not drawn; +10 B at start accepted. Would change if: the owner wants them drawn.
 - **The LaTeX export (G232):** only a ⚠ row gets its reason (whyLine) after the result; `\approx` and `=` stand alone, as the CSV's mark column. Would change if: the owner wants the rounding reason in a document.
+
+## Moved 2026-11-28 (Opus pass 261: decisions.md over 39 kB; built, the rules in docs/05 3.5, docs/04 5.5 and docs/06 3b)
+
+- **Touch, keys and Store (owner, 2026-11-10; the keys 2026-11-12):** as built (docs/05 3.5; docs/04 5.5); the keys: [06-keypad-vs-g2.md](../06-keypad-vs-g2.md) section 3b. Archived. Would change if: A139 shows the gestures clash on a real WebView.
