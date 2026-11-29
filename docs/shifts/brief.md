@@ -66,7 +66,7 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 | 888e10 | [R899](packages/R899.md) a typing error keeps the line (waits: owner's G2 check) | ron, Sonnet | `p1/ron-keepline` | – |
 | 916 | R819 filter chips in Vars and Memory (C7) | ron, Sonnet | `p1/ron-namechips` | – |
 | 916a | R875 a sheet title's earlier crumbs are buttons back | ron, Sonnet | `p1/ron-crumbs` | R856, R819, R927 |
-| 916b | [R876](packages/R876.md) setting rows 1: list rows, button rows | ron, Sonnet | `p1/ron-gotorows` | R875, R927 |
+| 916b | R876 setting rows 1: list rows, button rows | ron, Sonnet | `p1/ron-gotorows` | R875, R927 |
 | 916b1 | [R909](packages/R909.md) setting labels never cut | ron, Sonnet | `p1/ron-labelwhole` | R876, R884 |
 | 916c | [R877](packages/R877.md) setting rows 2: switches, muted read-only rows | ron, Sonnet | `p1/ron-switchrows` | R876 |
 | 916d | [R878](packages/R878.md) setting rows 3: an opening row ends in › | ron, Sonnet | `p1/ron-openmark` | R877 |

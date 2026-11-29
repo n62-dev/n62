@@ -50,6 +50,8 @@ test("a change re-draws a base form: 300 in HEX is 0x12C, and stays 300 in a byt
   await expect(lastResult(page)).toHaveAttribute("data-text", "0x12C");
   await numbers(page);
   await row(page, "bits").locator('[data-option="8"]').tap();
+  await expect(row(page, "bits").locator('[data-option="8"]')).toHaveAttribute("aria-pressed", "true"); // R876: in Settings a button sets it and the sheet stays
+  await tap(page, ["esc", "esc", "esc"]);
   await expect(sheet(page)).toBeHidden();
   await expect(lastResult(page)).toHaveAttribute("data-text", "300"); // outside an unsigned byte: the number in its notation
   await numbers(page);
@@ -63,6 +65,7 @@ test("a change moves shl(3,7): 384, then 128 in a byte, then −128 in a signed 
   await expect(lastResult(page)).toHaveAttribute("data-text", "384");
   await numbers(page);
   await row(page, "bits").locator('[data-option="8"]').tap();
+  await tap(page, ["esc", "esc", "esc"]);
   await page.evaluate((s) => window.n62.session.submit(s), SHL);
   await done(page, 2);
   await expect(lastResult(page)).toHaveAttribute("data-text", "128");
@@ -91,6 +94,8 @@ test("a base form follows the word after a relaunch: 300 stays 300 in a byte, wh
   await expect(lastResult(page)).toHaveAttribute("data-text", "0x12C"); // the default word: 64 bits
   await numbers(page);
   await row(page, "bits").locator('[data-option="8"]').tap();
+  await expect(row(page, "bits").locator('[data-option="8"]')).toHaveAttribute("aria-pressed", "true"); // R876: in Settings a button sets it and the sheet stays
+  await tap(page, ["esc", "esc", "esc"]);
   await expect(sheet(page)).toBeHidden();
   await expect(lastResult(page)).toHaveAttribute("data-text", "300"); // 0x12C fits no unsigned byte: the number in its notation
   await reload(page);

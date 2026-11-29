@@ -71,9 +71,9 @@ test.describe("by keys", () => {
     // the arrows move the highlight (a hardware keyboard's, R144): ▲ to the Decimal mark, a value row (R57); ▶ ◀ step it
     await sheetKey(page, ["up"]);
     await expect(active(page)).toHaveAttribute("data-id", "mark");
-    await expect(row(page, "mark").getByTestId("sheet-value")).toHaveText("Point");
+    await expect(row(page, "mark").locator('[data-option="point"]')).toHaveAttribute("aria-pressed", "true"); // R876: a button per value
     await sheetKey(page, ["right"]);
-    await expect(row(page, "mark").getByTestId("sheet-value")).toHaveText("Comma");
+    await expect(row(page, "mark").locator('[data-option="comma"]')).toHaveAttribute("aria-pressed", "true");
     expect(await page.evaluate(() => window.n62.session.settings.decimalMark)).toBe("comma");
     await sheetKey(page, ["left", "down", "down"]);
     expect(await page.evaluate(() => window.n62.session.settings.decimalMark)).toBe("point");
@@ -82,7 +82,7 @@ test.describe("by keys", () => {
     expect(await page.evaluate(() => window.n62.session.settings.fixDecimals)).toBe(5);
     await expect(row(page, "decimals").getByTestId("sheet-value")).toHaveText("5");
     await sheetKey(page, ["down"]);
-    await expect(row(page, "uncertainty").getByTestId("sheet-value")).toHaveText("Muted digits, σ on tap");
+    await expect(row(page, "uncertainty").locator('[data-option="sigma"]')).toHaveAttribute("aria-pressed", "true"); // Muted digits, σ on tap
     await expect(title(page)).toHaveText("Settings › Numbers");
   });
 

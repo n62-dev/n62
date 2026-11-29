@@ -264,8 +264,8 @@ export function settingsSections(session: Session, env: SettingsEnv = {}, modeAt
 /** Hand's two values (R781), in the row's ◀ ▶ order. */
 const HANDS: readonly Hand[] = ["right", "left"];
 
-/** Appearance (R50e): the theme (◀ ▶ step through the five families; a tap, a digit or Enter lists them, and a pick
- *  keeps the sheet open so the status line and keys above show it), the brightness, and the five switches (Key shadows: R156; Key pop-ups: R163; Find opens full screen: R932, no line under it), then Hand (R781). */
+/** Appearance (R50e): the theme (a go-to row, R876: a tap, a digit or Enter lists the families and a pick keeps the sheet open so the status
+ *  line and keys above show it; the ◀ ▶ keys step it), the brightness (three buttons, R876), and the five switches (Key shadows: R156; Key pop-ups: R163; Find opens full screen: R932, no line under it), then Hand (R781). */
 function appearanceItems(session: Session): MenuItem[] {
   const look = () => session.settings.look;
   const setLook = (patch: Partial<Look>): void => {
@@ -302,11 +302,12 @@ function appearanceItems(session: Session): MenuItem[] {
       },
     },
     {
+      // R876: a choice row, a button per value; a tap sets it and the sheet stays (a look shows on the screen above)
       id: "brightness",
       label: lookText("appearance.brightness"),
       keep: true,
-      get value() {
-        return brightness(look().brightness);
+      get options() {
+        return buttons(BRIGHTNESS, () => look().brightness, (v) => setLook({ brightness: v }), brightness);
       },
       adjust: (by) => setLook({ brightness: stepped(BRIGHTNESS, look().brightness, by) }),
     },
@@ -360,7 +361,7 @@ function appearanceItems(session: Session): MenuItem[] {
       run: () => setLook({ findFull: !look().findFull }),
     },
     {
-      // R781: Right or Left, a value row as Brightness; Left mirrors the keypad's columns and the bar's order (lookApply.ts)
+      // R781: Right or Left, a ◀ ▶ value row; Left mirrors the keypad's columns and the bar's order (lookApply.ts)
       id: "hand",
       label: lookText("appearance.hand"),
       keep: true,
@@ -372,9 +373,9 @@ function appearanceItems(session: Session): MenuItem[] {
   ];
 }
 
-/** Numbers (docs/05 3.4, at most seven rows): the decimal mark (R57: a value row, Point or Comma), the Fmt key's cycle
+/** Numbers (docs/05 3.4, at most seven rows): the decimal mark (R57: Point | Comma, R876: two buttons), the Fmt key's cycle
  *  (R40: a row that opens its five ticks, its value the cycle), the decimals Fixed shows (S2 I3), how a result shows
- *  the digits a constant's σ leaves uncertain (R40: a value row), how its mark is drawn (R124: three buttons) and the
+ *  the digits a constant's σ leaves uncertain (R40; R876: a button per value), how its mark is drawn (R124: three buttons) and the
  *  separator of its digit groups (R125: three buttons; never the comma while the comma is the decimal mark), and the word (R194: a row that opens its two, the size as four buttons and Signed as a switch). */
 export function numbersItems(session: Session, words: WordStore = wordStore): MenuItem[] {
   const s = session.settings;
@@ -382,8 +383,8 @@ export function numbersItems(session: Session, words: WordStore = wordStore): Me
     id: "mark",
     label: modeText("settings.decimalMark"),
     keep: true,
-    get value() {
-      return modeText(`settings.decimalMark.${s.decimalMark}`);
+    get options() {
+      return buttons(MARKS, () => s.decimalMark, (v) => session.setDecimalMark(v), (v) => modeText(`settings.decimalMark.${v}`)); // R876: Point | Comma
     },
     adjust: (by) => session.setDecimalMark(cycle(MARKS, s.decimalMark, by)),
   };
@@ -408,15 +409,18 @@ export function numbersItems(session: Session, words: WordStore = wordStore): Me
     id: "uncertainty",
     label: uncText("unc.setting"),
     keep: true,
-    get value() {
-      return uncText(`unc.setting.${s.uncertainty}`);
+    denseOptions: true,
+    // R876: a button per value, the short words; a screen reader says the long ones. In the order ◀ ▶ step through
+    get options() {
+      return buttons(UNCERTAINTY_VIEWS, () => s.uncertainty, setUncertainty, (v) => uncText(`unc.setting.${v}.short`), (v) => uncText(`unc.setting.${v}`));
     },
-    // set here, not by a Session setter: the setting's code stays off the start chunk (R40, docs/04 8.3)
-    adjust: (by) => {
-      s.uncertainty = cycle(UNCERTAINTY_VIEWS, s.uncertainty, by);
-      session.save();
-    },
+    adjust: (by) => setUncertainty(cycle(UNCERTAINTY_VIEWS, s.uncertainty, by)),
   };
+  // set here, not by a Session setter: the setting's code stays off the start chunk (R40, docs/04 8.3)
+  function setUncertainty(v: UncertaintyView): void {
+    s.uncertainty = v;
+    session.save();
+  }
   const marks: MenuItem = {
     id: "marks",
     label: uncText("marks.setting"),

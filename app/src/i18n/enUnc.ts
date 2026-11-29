@@ -9,6 +9,10 @@ export const enUnc = {
   "unc.setting.sigma": "Muted digits, σ on tap",
   "unc.setting.muted": "Muted digits",
   "unc.setting.round": "Rounded to σ, σ on tap",
+  // R876: the buttons' short words (a choice row; the long ones above are what a screen reader says)
+  "unc.setting.sigma.short": "σ on tap",
+  "unc.setting.muted.short": "Muted",
+  "unc.setting.round.short": "Rounded",
   "unc.sigma": "σ = {s} · U = 2σ = {u} (k = 2)",
   // R327: the uncertainty sheet's head (Shift + 1; docs/archive/mockups/uncertainty-sheet.html section 4's words)
   "unc.sheet": "Uncertainty",

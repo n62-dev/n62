@@ -185,7 +185,7 @@ test.describe("by keys", () => {
 });
 
 test.describe("by touch", () => {
-  test("a tap on the row lists the presets; a pick applies one and closes the sheet; the row's ▶ applies the next", async ({ page }) => {
+  test("a tap on the row lists the presets; a pick applies one and closes the sheet; the ▶ key applies the next (R876: no ◀ ▶ buttons)", async ({ page }) => {
     await saveAs(page, "Lab");
     await page.getByTestId("chip-angle").tap(); // DEG
     await saveAs(page, "Survey");
@@ -200,7 +200,9 @@ test.describe("by touch", () => {
     await expect(notice(page)).toHaveText("Lab: RAD · STD 12 · point · no keys");
     expect(await angle(page)).toBe("rad");
     await page.getByTestId("chip-format").tap();
-    await row(page, "preset").getByTestId("step-up").tap();
+    await expect(row(page, "preset").getByTestId("step-up")).toHaveCount(0); // R876: a go-to row; the ▶ key steps it
+    const from = { preset: 0, angle: 1, format: 2 }[(await active(page).getAttribute("data-id")) ?? ""] ?? 0; // the chip opens Mode on a row below Preset
+    await sheetKey(page, [...Array<string>(from).fill("up"), "right"]);
     await expect(notice(page)).toHaveText("Survey: DEG · STD 12 · point · no keys");
     await expect(title(page)).toHaveText("Settings › Mode");
     expect(await angle(page)).toBe("deg");
