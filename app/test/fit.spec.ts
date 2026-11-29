@@ -144,13 +144,16 @@ test.describe("at 412 × 915", () => {
       await expect(page.getByTestId("sheet-title")).toHaveText(/› Export$/);
     });
 
-  test("a list row never goes below the floor of 36 px, and a value row's ◀ ▶ buttons are at least 44 × 44 px (R86: only Digits, Preset (R89) and Settings' rows have them)", async ({ page }) => {
+  test("a list row never goes below the floor of 36 px, and a step row's ◀ ▶ buttons are at least 44 × 44 px (R876: Mode has none, Digits and Preset open a list; Key vibration's Strength and Length have them)", async ({ page }) => {
     await openSheet(page, "mode digits");
     for (const b of await sheet(page).getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height)))
       expect(b).toBeGreaterThanOrEqual(36);
     await tap(page, ["esc"]);
     const buttons = sheet(page).locator('[data-testid="step-down"], [data-testid="step-up"]');
-    await expect(buttons).toHaveCount(4); // Digits and Preset (R89): angle, format and entry have a button per value (R86)
+    await expect(buttons).toHaveCount(0); // Digits and Preset (R89) are go-to rows; angle, format and entry have a button per value (R86)
+    await tap(page, ["esc", "d4"]); // Settings › Key vibration: Strength and Length step
+    await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Key vibration");
+    await expect(buttons).toHaveCount(4);
     for (const b of await buttons.evaluateAll((els) => els.map((e) => e.getBoundingClientRect())))
       expect(b.width >= 44 && b.height >= 44).toBe(true);
   });

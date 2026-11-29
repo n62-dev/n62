@@ -82,6 +82,8 @@ export interface MenuItem {
    *  draw. A tap on a button sets that value and closes the sheet; the row keeps `adjust` for ◀ ▶ (the mark moves, the
    *  sheet stays) and for its digit and a tap on its name. It has no `value`: the buttons show it. */
   readonly options?: readonly ValueOption[];
+  /** R876: the buttons are drawn tighter (Uncertainty's three words beside its label at 360 px); every other row keeps the normal ones. */
+  readonly denseOptions?: boolean;
   /** R813: a swipe left on the row (past 40 % of its width, views/rowSwipe.ts) runs this; the row then slides out behind the
    *  red strip. Memory's name rows delete the name (with R314's Undo row). A right swipe and a short one do nothing. */
   swipe?(): void;

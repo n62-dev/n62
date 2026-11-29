@@ -4,7 +4,7 @@
 // elements (as pressflag.spec.ts does for the keys), so the real handlers run and every check is synchronous with the
 // event; removal times come from a MutationObserver, so no check depends on how late a test timer fires.
 import { expect, test, type Page } from "@playwright/test";
-import { open } from "./helpers.ts";
+import { open, tap } from "./helpers.ts";
 
 const MIN_MS = 80;
 
@@ -57,7 +57,7 @@ const TARGETS = [
   { name: "place", sel: '[data-testid="place"]', before: "" },
   { name: "menu-button", sel: '[data-testid="menu-button"]', before: "" },
   { name: "update-note", sel: '[data-testid="update-note"]', before: "update" },
-  { name: "step-up", sel: '[data-id="digits"] [data-testid="step-up"]', before: "mode" },
+  { name: "step-up", sel: '[data-id="decimals"] [data-testid="step-up"]', before: "numbers" }, // (R876: Digits is a go-to row now; Decimals in Fixed is a step row)
   { name: "opt", sel: '[data-id="format"] [data-option="sci"]', before: "mode" },
 ] as const;
 
@@ -73,8 +73,11 @@ test.beforeEach(async ({ page }) => {
 });
 
 const prepare = async (page: Page, before: string): Promise<void> => {
-  if (before === "mode") {
-    await page.getByTestId("chip-format").tap();
+  if (before === "mode" || before === "numbers") {
+    if (before === "numbers") {
+      await page.evaluate(() => (window.n62.session.settings.fixDecimals = 0)); // room for ten steps up
+      await tap(page, ["help", "d3"]);
+    } else await page.getByTestId("chip-format").tap();
     await expect(page.getByTestId("menu")).toBeVisible();
     await expect(page.locator("[data-down]")).toHaveCount(0); // (R774: the chip's own press look shows out its 80 ms first)
     await page.evaluate(() => {
@@ -140,13 +143,13 @@ for (const t of TARGETS) {
 }
 
 test("10 taps 60 ms apart on a Settings ◀ ▶ step light it each time and step 10 times", async ({ page }) => {
-  await prepare(page, "mode");
-  const sel = '[data-id="digits"] [data-testid="step-up"]';
+  await prepare(page, "numbers");
+  const sel = '[data-id="decimals"] [data-testid="step-up"]';
   const r = await page.evaluate(
     async (sel: string) => {
       const pf = (window as unknown as { __pv: Pf }).__pv;
       const sleep = (ms: number): Promise<void> => new Promise((res) => setTimeout(res, ms));
-      const digits = (): number => (window as unknown as { n62: { session: { settings: { digits: number } } } }).n62.session.settings.digits;
+      const digits = (): number => (window as unknown as { n62: { session: { settings: { fixDecimals: number } } } }).n62.session.settings.fixDecimals;
       const start = digits();
       const seen: { lit: number; value: number }[] = [];
       for (let i = 0; i < 10; i++) {

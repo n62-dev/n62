@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { MenuItem } from "../apps/types.ts";
 import { Sheet } from "./sheet.svelte.ts";
-import { OPTIONS, hasSteps, REASON, rowHeight, showsReason, STEP } from "./sheetFit.ts";
+import { OPTIONS, dotsUnder, hasSteps, REASON, rowHeight, showsReason, STEP, twoLines } from "./sheetFit.ts";
 
 
 describe("rowHeight", () => {
@@ -41,6 +41,12 @@ describe("the ◀ ▶ buttons of a value row", () => {
     expect(hasSteps({ id: "a", label: "a", value: "1", adjust: () => undefined })).toBe(true);
     expect(hasSteps({ id: "a", label: "a", value: "1" })).toBe(false);
     expect(hasSteps({ id: "a", label: "a", adjust: () => undefined })).toBe(false);
+    // R876: a row that opens a list is a go-to row: its ◀ ▶ keys step it (adjust stays), no buttons; its dots stay under the label
+    const goTo = { id: "t", label: "Theme", value: "N62", dots: ["#000"], adjust: () => undefined, submenu: { title: "Theme", items: [] } };
+    expect(hasSteps(goTo)).toBe(false);
+    expect(dotsUnder(goTo)).toBe(true);
+    expect(twoLines([goTo], 0)).toBe(true);
+    expect(dotsUnder({ id: "l", label: "N62", dots: ["#000"] })).toBe(false); // a list of themes: the dots beside the name
   });
   it("a tap on one steps that row's value and highlights it; a disabled row does nothing", () => {
     let n = 0;
