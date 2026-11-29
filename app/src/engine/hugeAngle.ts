@@ -40,21 +40,19 @@ export function pastCapSize(log10: number, P: number): boolean {
   return n + P + LEVELS_ABOVE > MAX_EVAL_DIGITS;
 }
 
-/** log10 of the size Giac printed at SIZE_DIGITS (`0.6545…e1575968`), Infinity past MPFR's range; null for no real number. */
+/** The log10 of a size Giac printed (`0.1575967815930520e7`), Infinity past MPFR's range; null for no real number (a free
+ *  name, a zero). Read as a number, never by a pattern (P20). */
 export function log10Of(printed: string): number | null {
   const t = printed.trim();
-  if (/^\+?infinity$/.test(t)) return Infinity;
-  const m = /^\+?(\d+(?:\.\d*)?)(?:e([+-]?\d+))?$/.exec(t);
-  if (!m) return null;
-  const mant = Number(m[1]);
-  if (mant === 0) return -Infinity;
-  return Math.log10(mant) + Number(m[2] ?? 0);
+  if (t === "+infinity" || t === "infinity") return Infinity;
+  const v = t === "" ? NaN : Number(t);
+  return Number.isFinite(v) ? v : null;
 }
 
 /** An angle whose size is plain from its text, under the cap: no name but the constants and no call, power or
  *  factorial, so it has at most as many digits as characters (sin(1), cos(pasdeg*30), tan(pi/7) ask Giac nothing). */
 function plainlySmall(arg: string, P: number, q: Quoting): boolean {
-  if (/[\^!]/.test(arg) || namesIn(arg, q).some((n) => !CONSTANTS.has(n))) return false;
+  if (arg.includes("^") || arg.includes("!") || namesIn(arg, q).some((n) => !CONSTANTS.has(n))) return false;
   if (callsOf(arg, undefined, q).length) return false;
   return !pastCapSize(arg.length, P);
 }
@@ -82,10 +80,10 @@ function anglesOf(text: string, P: number, q: Quoting): Angle[][] | null {
   return levels.filter((l) => l.length);
 }
 
-/** log10 of each angle's size, in one Giac call; an angle past powLimit (Giac's exact 3^(10!)) from its base's float
+/** log10 of each angle's size (MPFR's log10 of the float, which reduces nothing), in one Giac call; an angle past powLimit (Giac's exact 3^(10!)) from its base's float
  *  (powers.ts, G576), one call each. */
 function sizes(giac: Giac, angles: Angle[]): (number | null)[] {
-  const size = (a: string): string => `evalf(abs(${a}),${SIZE_DIGITS})`;
+  const size = (a: string): string => `log10(evalf(abs(${a}),${SIZE_DIGITS}))`;
   const v = giac.value(`[${angles.map((a) => size(a.arg)).join(",")}]`, []);
   if (v.kind === "list" && v.elements?.length === angles.length) return v.elements.map(log10Of);
   return angles.map((a) => {

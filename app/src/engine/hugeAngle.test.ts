@@ -16,13 +16,14 @@ describe("G814: the size line and the printed size", () => {
     expect(pastCapSize(-3, 40)).toBe(false);
     expect(pastCapSize(Number.NaN, 40)).toBe(false);
   });
-  it("reads MPFR's print, an infinity past its range, and nothing else", () => {
-    expect(log10Of("0.654531451734533145881194484698e1575968")).toBeCloseTo(1575967.8159, 3);
-    expect(log10Of("2.00000000000000000000000000000")).toBeCloseTo(Math.log10(2), 12);
+  it("reads MPFR's log10 as a number, an infinity past its range, and nothing else", () => {
+    expect(log10Of("0.157596781593052023218041662096e7")).toBeCloseTo(1575967.8159, 3);
+    expect(log10Of("0.301029995663981195213738894725")).toBeCloseTo(Math.log10(2), 12);
     expect(log10Of("+infinity")).toBe(Infinity);
-    expect(log10Of("0.0")).toBe(-Infinity);
-    expect(log10Of("abs(1.0+x)")).toBeNull();
+    expect(log10Of("-infinity")).toBeNull();
+    expect(log10Of("ln(abs(1.00000000000000000000000000000+x))/ln(10)")).toBeNull();
     expect(log10Of("undef")).toBeNull();
+    expect(log10Of("")).toBeNull();
   });
 });
 
