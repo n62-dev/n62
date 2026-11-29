@@ -124,6 +124,18 @@ describe.skipIf(!giacAvailable())("G814: the size check reduces no angle (real G
     expect(strip("approx(1/3)+approx(cos(exp(factorial(10))))")).toBe("approx(1/3)+(cos(exp(factorial(10))))");
     expect(strip("approx(cos(exp(60)))")).toBe("approx(cos(exp(60)))");
   });
+
+  // G814f1 fix round 1: a stored angle past the cap holds no periodic call in the typed text, but its float is as deaf
+  it("approx of a name that holds an angle past the cap becomes the name, and its float is not asked", () => {
+    giac.eval("g814v:=cos(exp(factorial(10)))");
+    calls.length = 0;
+    expect(withoutHugeFloats(giac, "approx(g814v)", P)).toBe("(g814v)");
+    expect(withoutHugeFloats(giac, "evalf(g814v+1,12)", P)).toBe("(g814v+1)");
+    expect(calls.filter((c) => c.includes("approx(") || c.includes("evalf(g814v") || PERIODIC_CALL.test(c))).toEqual([]);
+    giac.eval("g814e:=exp(60)");
+    expect(withoutHugeFloats(giac, "approx(cos(g814e))", P)).toBe("approx(cos(g814e))");
+    giac.eval("purge(g814v,g814e)");
+  });
 });
 
 describe.skipIf(!giacAvailable())("G814: Home's size check runs nothing twice, and ⚠ 0 stays ⚠ 0 (real Giac)", () => {

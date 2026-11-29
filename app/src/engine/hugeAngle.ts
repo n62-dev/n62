@@ -131,14 +131,16 @@ const FLOAT_CALLS: readonly string[] = ["approx", "evalf"];
 const MAX_FLOAT_CALLS = 16;
 
 /**
- * G814f1: `typed` with each approx or evalf call whose argument holds an angle past the cap (angleTooBig) replaced by
- * that argument, bracketed: Giac's exact run evaluates the float such a call forces, and its reduction is deaf
- * (approx(cos(e^(10!))) took 8 s). Outermost first, so a call inside a replaced one is found again in the new text.
+ * G814f1: `typed` with each approx or evalf call whose argument holds an angle past the cap (angleTooBig), or reads a
+ * stored name that holds one (namedAngleTooBig: approx(g) of a stored cos(e^(10!))), replaced by that argument,
+ * bracketed: Giac's exact run evaluates the float such a call forces, and its reduction is deaf (approx(cos(e^(10!)))
+ * took 8 s). Outermost first, so a call inside a replaced one is found again in the new text.
  */
 export function withoutHugeFloats(giac: Giac, typed: string, P: number, userFn: (name: string) => boolean = notBuiltin(giac)): string {
   let text = typed;
+  const huge = (arg: string): boolean => angleTooBig(giac, arg, P, "typed", userFn) || namedAngleTooBig(giac, arg, P, userFn);
   for (let k = 0; k < MAX_FLOAT_CALLS; k++) {
-    const hit = callsOf(text, FLOAT_CALLS, "typed").find((c) => c.close > c.open && angleTooBig(giac, topLevelArgs(text.slice(c.open + 1, c.close), "typed")[0] ?? "", P, "typed", userFn));
+    const hit = callsOf(text, FLOAT_CALLS, "typed").find((c) => c.close > c.open && huge(topLevelArgs(text.slice(c.open + 1, c.close), "typed")[0] ?? ""));
     if (!hit) return text;
     text = `${text.slice(0, hit.at)}(${topLevelArgs(text.slice(hit.open + 1, hit.close), "typed")[0]})${text.slice(hit.close + 1)}`;
   }
