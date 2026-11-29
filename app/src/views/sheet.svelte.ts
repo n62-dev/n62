@@ -46,6 +46,20 @@ export type CreditBlock = { readonly heading: string } | { readonly text: string
 /** R327: the uncertainty sheet's head (views/uncSheet.ts builds it; only its type here, the code stays in its chunk). */
 export type UncHead = import("./uncSheet.ts").UncHead;
 
+/** R819: a filter chip under the title row (Vars and Memory): `id` is the kind of name it keeps (R818's shape; "" for All). */
+export interface Chip {
+  readonly id: string;
+  readonly label: string;
+  /** What a screen reader says: "Lists, filter". */
+  readonly spoken: string;
+}
+
+/** R875: one crumb of the title path: a level's title and its depth in the stack (1 = the root). */
+export interface Crumb {
+  readonly title: string;
+  readonly depth: number;
+}
+
 /** One level of the stack: the root list or a submenu. */
 export class Level {
   /** Index of the highlighted item in the full list (-1: none, e.g. the filter matches nothing). */
@@ -102,6 +116,10 @@ export class Level {
   readonly note: (() => string | undefined) | undefined;
   /** R188: a stored matrix's grid in place of rows (SubMenu.grid). */
   readonly grid: MatrixGrid | undefined;
+  /** R819: the chips under the title row, read on every draw: All and a chip per kind of name there is; none (an empty list) draws no row. */
+  readonly chips: (() => readonly Chip[]) | undefined;
+  /** R819: the id of the chip tapped (the source reads `chosen`); "" is All. */
+  chip = $state("");
 
   constructor(title: string, source: () => readonly MenuItem[], memo: string, opts?: SheetOptions) {
     this.title = title;
@@ -115,6 +133,7 @@ export class Level {
     this.typed = opts?.typed;
     this.note = opts?.note;
     this.grid = opts?.grid;
+    this.chips = opts?.chips;
     this.search = opts?.search;
     this.textSource = opts?.text;
     this.credits = opts?.credits;
@@ -247,6 +266,18 @@ export class Level {
     this.highlight = next;
   }
 
+  /** R819: the chip that filters now: the one tapped while it is still drawn (a kind whose last name went is All again). */
+  get chosen(): string {
+    return this.chip !== "" && this.chips?.().some((c) => c.id === this.chip) ? this.chip : "";
+  }
+
+  /** R819: a tap on a chip shows only that kind; on All, or on the chosen chip again, everything. The typed letters stay. */
+  pickChip(id: string): void {
+    this.chip = id === this.chosen ? "" : id;
+    this.refresh();
+    this.highlight = this.firstRow();
+  }
+
   /** A search's hits are read again (Memory: a name was deleted). */
   refresh(): void {
     this.found = null;
@@ -300,6 +331,8 @@ export interface SheetOptions {
   loading?: () => Promise<void> | null;
   /** A stored matrix's grid in place of rows (see Level.grid). */
   grid?: MatrixGrid;
+  /** R819: filter chips under the title row (see Level.chips). */
+  chips?: () => readonly Chip[];
   /** R145: where the ⚙ in the title row goes, read when it is tapped: Settings as a level of this sheet, or (before its
    *  code is in) a function that opens the Settings root. Absent: no ⚙. */
   settings?: () => SubMenu | (() => void);
@@ -371,7 +404,13 @@ export class Sheet {
   /** The title with its path, e.g. `Menu › Intersection of F2(x) and`; the last three levels when deeper (the title
    *  row is one line: `Help and about › Parts › GPL-3.0-or-later`). */
   get path(): string {
-    return this.levels.slice(-3).map((l) => l.title).join(" › ");
+    return this.crumbs.map((c) => c.title).join(" › ");
+  }
+  /** R875: the levels the path shows (the last three), each with its depth (1 = the root): the head draws all but the last as
+   *  buttons, and a tap on one is `backTo(depth)`. */
+  get crumbs(): readonly Crumb[] {
+    const n = this.levels.length;
+    return this.levels.slice(-3).map((l, i, shown) => ({ title: l.title, depth: n - shown.length + i + 1 }));
   }
 
   /** Digit keys and taps: the row numbered `n` (1…10; 11 and 12 in a list of at most 12 rows, R780) on screen. A grid has no numbers: a digit does nothing there, but in
@@ -507,7 +546,8 @@ export class Sheet {
     item.adjust(by);
   }
 
-  /** A tap on one of a row's value buttons (R86): the value is set and the sheet closes, as a pick of that value. */
+  /** A tap on one of a row's value buttons (R86): the value is set and the sheet closes, as a pick of that value; a row with `keep`
+   *  (Settings' choice rows, R876) sets it and the sheet stays. */
   pickOption(index: number, optionId: string): Picked {
     this.disarm(); // R857
     const item = this.level.items[index];
@@ -515,6 +555,10 @@ export class Sheet {
     if (!item || item.disabled || !option || option.disabled) return STAY;
     this.level.highlight = index;
     lastPicks.set(this.level.memo, item.id);
+    if (item.keep) {
+      option.run();
+      return STAY;
+    }
     return { kind: "run", item: { id: option.id, label: option.label, run: () => option.run() } };
   }
 
@@ -537,6 +581,16 @@ export class Sheet {
     }
     if (this.levels.length <= 1) return false;
     this.levels = this.levels.slice(0, -1);
+    return true;
+  }
+
+  /** R875: a tap on a crumb: back to the level at `depth`, as ◀ pressed (levels - depth) times; each level below comes back on the
+   *  row it was opened from. False when that is the open level (or none). */
+  backTo(depth: number): boolean {
+    if (depth < 1 || depth >= this.levels.length) return false;
+    this.disarm(); // R857, as back()
+    this.full = false;
+    this.levels = this.levels.slice(0, depth);
     return true;
   }
 

@@ -5,6 +5,7 @@
 export const enSheet = {
   "apps.close": "Close",
   "sheet.back": "Back",
+  "sheet.backTo": "Back to {name}",
   "sheet.count": "{n} items",
   "sheet.stepDown": "Previous value",
   "sheet.stepUp": "Next value",

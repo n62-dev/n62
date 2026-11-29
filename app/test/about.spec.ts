@@ -138,7 +138,7 @@ test.describe("by touch", () => {
   test.beforeEach(async ({ page }) => {
     await open(page);
     await page.getByTestId("chip-format").tap(); // Settings › Mode (R927); ‹ up to Settings
-    await sheet(page).getByRole("button", { name: "Back" }).tap();
+    await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
     await row(page, "help").tap();
   });
 
@@ -152,7 +152,7 @@ test.describe("by touch", () => {
     await text(page).hover();
     await page.mouse.wheel(0, 600);
     await expect.poll(() => text(page).evaluate((e) => e.scrollTop)).toBeGreaterThan(100);
-    await sheet(page).getByRole("button", { name: "Back" }).tap();
+    await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
     await expect(title(page)).toHaveText("Settings › Help and about › Parts");
   });
 

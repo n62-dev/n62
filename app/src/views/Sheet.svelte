@@ -13,9 +13,11 @@
   import Credits from "./Credits.svelte";
   import UncHead from "./UncHead.svelte";
   import SheetCells from "./SheetCells.svelte";
+  import SheetChips from "./SheetChips.svelte";
+  import SheetCrumbs from "./SheetCrumbs.svelte";
   import type { MenuItem } from "../apps/types.ts";
   import { numberFace, type Row, type Sheet } from "./sheet.svelte.ts";
-  import { hasOptions, hasSteps, ROW, rowHeight, showsReason, twoLines } from "./sheetFit.ts";
+  import { dotsUnder, hasOptions, hasSteps, ROW, rowHeight, showsReason, twoLines } from "./sheetFit.ts";
   import { builtRows, keyedById, plainRow, rowKey, sameRows } from "./sheetWindow.ts";
   import { fitRows } from "./rowFit.ts";
   import { rowSwipe } from "./rowGestures.ts";
@@ -239,13 +241,14 @@
     {:else}
       <div class="head">
         {#if sheet.depth > 1}<button type="button" class="icon" use:pressFlag aria-label={sheetText("sheet.back")} onclick={onback}>‹</button>{/if}
-        {#if sheet.icon}<span class="ticon" aria-hidden="true">{@html icon(sheet.icon)}</span>{/if}<span class="title" data-testid="sheet-title">{sheet.path}</span>
+        {#if sheet.icon}<span class="ticon" aria-hidden="true">{@html icon(sheet.icon)}</span>{/if}<SheetCrumbs {sheet} />
         {#if level.filter !== ""}<span class="filter" data-testid="sheet-filter">{level.filter}</span>{/if}
         {#if (cutTop || cutBottom) && level.text === undefined && !level.grid}<span class="count" data-testid="sheet-count">{sheetText("sheet.count", { n: String(rows.length) })}</span>{/if}
         {@render fill()}
         {#if sheet.hasSettings}<button type="button" class="icon gear" use:pressFlag data-testid="sheet-gear" aria-label={t("key.settings")} onclick={ongear}>{@html GEAR}</button>{/if}
         <button type="button" class="icon" use:pressFlag aria-label={sheetText("apps.close")} onclick={onclose}>×</button>
       </div>
+      <SheetChips {level} />
       {#if level.grid}
         <!-- R188: a stored matrix's grid (matrixGrid.svelte.ts), its view a chunk of its own -->
         {@const G = level.grid.C}
@@ -290,7 +293,7 @@
             use:sheetHold={r.item.copy}
             onclick={() => ontap(r.index)}
           >
-            <span class="n">{r.n === undefined ? "" : numberFace(r.n)}</span>{#if r.item.glyph}<span class="tile math" class:small={"text" in r.item.glyph && r.item.glyph.text.length > 1} data-testid="row-glyph" aria-hidden="true">{@html "icon" in r.item.glyph ? HOME : r.item.glyph.text}</span>{/if}<span class="text"><span class="label">{#if r.item.latex}<MathView latex={r.item.latex} label={r.item.label} />{:else}{label}{/if}</span>{#if reason}<span class="reason">{r.item.reason}</span>{:else if r.item.hint}<span class="reason" data-testid="row-hint">{r.item.hint}</span>{:else if r.item.dots && steps}<span class="dots under" data-testid="row-dots" aria-hidden="true">{#each r.item.dots as c}<i style:background={c}></i>{/each}</span>{/if}</span>{#if r.item.dots && !steps}<span class="dots" data-testid="row-dots" aria-hidden="true">{#each r.item.dots as c}<i style:background={c}></i>{/each}</span>{/if}{#if r.item.note}<span class="note" data-testid="row-note">{r.item.note}</span>{/if}{#if options}<span class="seg" data-testid="row-options">{#each options as o (o.id)}<button type="button" class="opt" use:pressFlag data-option={o.id} aria-label={o.spoken} aria-pressed={o.selected} disabled={r.item.disabled || o.disabled} onclick={(e) => { e.stopPropagation(); onoption(r.index, o.id); }}>{o.label}</button>{/each}</span>{/if}{#if steps}<button type="button" class="step" use:pressFlag data-testid="step-down" aria-label={sheetText("sheet.stepDown")} disabled={r.item.disabled} onclick={(e) => { e.stopPropagation(); sheet.adjustAt(r.index, -1); }}>◀</button>{/if}{#if r.item.value !== undefined}<span class="value" data-testid="sheet-value" data-tag={tagOf(r.item)}>{r.item.value}</span>{/if}{#if steps}<button type="button" class="step" use:pressFlag data-testid="step-up" aria-label={sheetText("sheet.stepUp")} disabled={r.item.disabled} onclick={(e) => { e.stopPropagation(); sheet.adjustAt(r.index, 1); }}>▶</button>{/if}{#if r.item.selected !== undefined}<span class="tick" aria-hidden="true">{r.item.selected ? "✓" : ""}</span>{/if}{#if r.item.submenu}<span class="more" aria-hidden="true">›</span>{/if}
+            <span class="n">{r.n === undefined ? "" : numberFace(r.n)}</span>{#if r.item.glyph}<span class="tile math" class:small={"text" in r.item.glyph && r.item.glyph.text.length > 1} data-testid="row-glyph" aria-hidden="true">{@html "icon" in r.item.glyph ? HOME : r.item.glyph.text}</span>{/if}<span class="text"><span class="label">{#if r.item.latex}<MathView latex={r.item.latex} label={r.item.label} />{:else}{label}{/if}</span>{#if reason}<span class="reason">{r.item.reason}</span>{:else if r.item.hint}<span class="reason" data-testid="row-hint">{r.item.hint}</span>{:else if r.item.dots && dotsUnder(r.item)}<span class="dots under" data-testid="row-dots" aria-hidden="true">{#each r.item.dots as c}<i style:background={c}></i>{/each}</span>{/if}</span>{#if r.item.dots && !dotsUnder(r.item)}<span class="dots" data-testid="row-dots" aria-hidden="true">{#each r.item.dots as c}<i style:background={c}></i>{/each}</span>{/if}{#if r.item.note}<span class="note" data-testid="row-note">{r.item.note}</span>{/if}{#if options}<span class="seg" class:dense={r.item.denseOptions} data-testid="row-options">{#each options as o (o.id)}<button type="button" class="opt" use:pressFlag data-option={o.id} aria-label={o.spoken} aria-pressed={o.selected} disabled={r.item.disabled || o.disabled} onclick={(e) => { e.stopPropagation(); onoption(r.index, o.id); }}>{o.label}</button>{/each}</span>{/if}{#if steps}<button type="button" class="step" use:pressFlag data-testid="step-down" aria-label={sheetText("sheet.stepDown")} disabled={r.item.disabled} onclick={(e) => { e.stopPropagation(); sheet.adjustAt(r.index, -1); }}>◀</button>{/if}{#if r.item.value !== undefined}<span class="value" data-testid="sheet-value" data-tag={tagOf(r.item)}>{r.item.value}</span>{/if}{#if steps}<button type="button" class="step" use:pressFlag data-testid="step-up" aria-label={sheetText("sheet.stepUp")} disabled={r.item.disabled} onclick={(e) => { e.stopPropagation(); sheet.adjustAt(r.index, 1); }}>▶</button>{/if}{#if r.item.selected !== undefined}<span class="tick" aria-hidden="true">{r.item.selected ? "✓" : ""}</span>{/if}{#if r.item.submenu}<span class="more" aria-hidden="true">›</span>{/if}
           </div>
           {/if}
         {/each}
@@ -415,13 +418,6 @@
     font-size: var(--fs-note);
     min-height: var(--head-h);
     flex: none;
-  }
-  .title {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .ticon {
     display: inline-flex;
@@ -689,6 +685,11 @@
     color: var(--muted);
     white-space: nowrap;
     cursor: pointer;
+  }
+  /* R876: Uncertainty's three words (σ on tap, Muted, Rounded; `denseOptions`) beside a label at 360 px: tighter buttons, so the label fits; no other row has them */
+  .seg.dense .opt {
+    padding: 0 var(--sp-1);
+    font-size: var(--fs-small);
   }
   .opt + .opt {
     border-left: var(--stroke-thin) solid var(--line);

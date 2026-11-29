@@ -75,13 +75,13 @@ test.describe("by touch", () => {
     expect(await setting(page, "digits")).toBe(20);
   });
 
-  test("a tap on a row's name steps its value forward and the sheet stays; digits keep their ◀ ▶ row", async ({ page }) => {
+  test("a tap on a row's name steps its value forward and the sheet stays; Digits is a go-to row (R876: value ›, no ◀ ▶)", async ({ page }) => {
     await page.getByTestId("chip-format").tap();
     await sheet(page).locator('[data-id="format"] .label').tap();
     expect(await setting(page, "format")).toBe("sci");
     await expect(sheet(page)).toBeVisible();
     await expect(opt(page, "format", "sci")).toHaveAttribute("aria-pressed", "true");
-    await expect(sheet(page).locator('[data-id="digits"]').getByTestId("step-up")).toHaveCount(1);
+    await expect(sheet(page).locator('[data-id="digits"]').getByTestId("step-up")).toHaveCount(0);
     await expect(sheet(page).locator('[data-id="format"]').getByTestId("step-up")).toHaveCount(0);
   });
 });

@@ -9,7 +9,8 @@ app/src/engine/host.test.ts: 909   # last raised by G212
 scripts/pipeline.sh: 1220   # last raised by A256
 scripts/pipeline.test.sh: 2495   # last raised by A256f1
 app/src/input/parse.ts: 925   # last raised by R376f1
-tools/giac-regress/export.mjs: 1228   # last raised by G817 (patch 0075's two patched ids; a split is its own package)
+tools/giac-regress/export.mjs: 1243   # last raised by G622f2 (patch 0076's written inv lines; a split is its own package)
 engine/giac/wasm/api.cc: 823   # last raised by G328
 app/gallery/gallery.spec.ts: 879   # last raised by R821
 app/src/keyboard/Keypad.svelte: 925   # last raised by R781
+app/src/views/Sheet.svelte: 801   # raised by R819 (SheetChips.svelte), lowered by R875 (SheetCrumbs.svelte holds the title path), raised by R876 (the dense value buttons, 5 lines of CSS)

@@ -673,6 +673,8 @@ export const PATCHED_IDS = new Map([
   // G817 (F499): gen.cc pow kept a^(b*c) for (a^b)^c with a complex b outside the cut (after 0018); the g817-keep-* rows pass on
   // stock and stay in the check file
   ...["pow-1904-asin-pi-11.4", "pow-sqrt-10fact-asin-pi-abs10-atan7"].map((k) => [`g817-${k}`, "0075-pow-of-pow-complex-exponent.patch"]),
+  // G817f1: the same for a complex c, which 0018 still rewrote as a^(b*c) (the g817f1-keep-* row passes on stock)
+  ...["pow-1904-asin-pi-i-half", "pow-1904-asin-pi-half-plus-i-half"].map((k) => [`g817f1-${k}`, "0075-pow-of-pow-complex-exponent.patch"]),
 ]);
 // G122: Giac's exact answer is right (patch 0014), but pc()'s evalf of it at Digits 40 cancels the digits of a large k*pi
 // (asin(cos(30!)) = -pi/2+30!-k*pi with k of 32 digits keeps about 7, -pi/2+10^50-k*pi none); Home raises the precision
@@ -1143,6 +1145,19 @@ export function build(cases) {
     ["g806-det-expm-fact-float-40", "[[1,2,3628800],[3,4,2],[1,1,1]]"],
   ]) {
     patched.push("// patch 0071-float-pivot-rounding-decision.patch", `// ${id} (derived: det e^A = e^trace A, never an exact 0)`, `Digits:=40:; pasr:=when(type(det(exp(approx(${m}))))==DOM_FLOAT,1,0):; pc("${id}",'pasr',1,1/10^30);`);
+    nPatched++;
+  }
+  // Patch 0076 (G622f2), written lines: minv and _linsolve took a pivot that is rounding alone (kept within 2^(12-prec) of its column, patch
+  // 0071's window) as one, so A = [[10!,3,0],[5,pi,0.001],[10!+5,3+pi,0.001]] (row 3 = row 1 + row 2) had an inverse of A^2 and a solution of
+  // A^2*x = [3,1,pi] of 1e27 to 1e37 at Digits 40; at Digits 12 the double path inverted a zero pivot (inv(evalf([[1,2],[2,4]])) was infinity
+  // entries). A line passes when the call is an error (pasr 1); stock gives a matrix or a vector. Expected (derived): det A = 0, so no inverse,
+  // and every A*y has entry 3 = entry 1 + entry 2, 3+1 is not pi, so no solution. linsolve has no line: inside a try block (as one text)
+  // it takes its quoted arguments another way and gives a line of solutions at 14 digits; golden g622f2-*linsolve* test it in Home and CAS.
+  for (const [id, digits, input] of [
+    ["g622f2-inv-evalf-square-singular-40", 40, "inv(evalf([[10!,3,0],[5,pi,0.001],[10!+5,3+pi,0.001]])^2)"],
+    ["g622f2-inv-evalf-1224-12", 12, "inv(evalf([[1,2],[2,4]]))"],
+  ]) {
+    patched.push("// patch 0076-float-pivot-lost-not-invertible.patch", `// ${id} (derived: a singular matrix has no inverse)`, `Digits:=${digits}:; pasr:=0:; try { ${input}; } catch (err) { pasr:=1; }:; pc("${id}",'pasr',1,1/10^30);`);
     nPatched++;
   }
   // Patch 0067 (G803, F240), written lines: prog.cc _convert took the list's subtype from a last argument that is no _INT_ (its

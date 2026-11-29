@@ -92,6 +92,12 @@ Digits:=40:; pc("g817-pow-1904-asin-pi-11.4",'((1904^asin(pi))^((114/10^1)))',(5
 // patch 0075-pow-of-pow-complex-exponent.patch
 // g817-pow-sqrt-10fact-asin-pi-abs10-atan7 (home.yaml, oracle)
 Digits:=40:; pc("g817-pow-sqrt-10fact-asin-pi-abs10-atan7",'((sqrt(10!)^asin(pi))^(abs(10)+atan(7)))',(750696426216*10^47)-(131062769655*10^47)*i,5*10^46+5*10^46);
+// patch 0075-pow-of-pow-complex-exponent.patch
+// g817f1-pow-1904-asin-pi-i-half (home.yaml, oracle)
+Digits:=40:; pc("g817f1-pow-1904-asin-pi-i-half",'((1904^asin(pi))^(i/2))',(163815555967/10^11)-(601845964154/10^12)*i,5/10^12+5/10^13);
+// patch 0075-pow-of-pow-complex-exponent.patch
+// g817f1-pow-1904-asin-pi-half-plus-i-half (home.yaml, oracle)
+Digits:=40:; pc("g817f1-pow-1904-asin-pi-half-plus-i-half",'((1904^asin(pi))^(1/2+i/2))',(403888117283/10^9)-(518437436573/10^9)*i,5/10^10+5/10^10);
 // patch 0044-sqrt-complex-real-part-normal.patch
 // g325-asin-sqrt-neg2-1e35 (home.yaml, oracle)
 Digits:=40:; pc("g325-asin-sqrt-neg2-1e35",'(asin(sqrt(-2)-10^35))',-(157079632679/10^11)+(812836254354/10^10)*i,5/10^12+5/10^11);
@@ -1868,6 +1874,12 @@ Digits:=40:; pasr:=when(type(det(exp(approx([[9.81,2,10!],[pi,7,pi],[0.3,pi,2.5]
 // patch 0071-float-pivot-rounding-decision.patch
 // g806-det-expm-fact-float-40 (derived: det e^A = e^trace A, never an exact 0)
 Digits:=40:; pasr:=when(type(det(exp(approx([[1,2,3628800],[3,4,2],[1,1,1]]))))==DOM_FLOAT,1,0):; pc("g806-det-expm-fact-float-40",'pasr',1,1/10^30);
+// patch 0076-float-pivot-lost-not-invertible.patch
+// g622f2-inv-evalf-square-singular-40 (derived: a singular matrix has no inverse)
+Digits:=40:; pasr:=0:; try { inv(evalf([[10!,3,0],[5,pi,0.001],[10!+5,3+pi,0.001]])^2); } catch (err) { pasr:=1; }:; pc("g622f2-inv-evalf-square-singular-40",'pasr',1,1/10^30);
+// patch 0076-float-pivot-lost-not-invertible.patch
+// g622f2-inv-evalf-1224-12 (derived: a singular matrix has no inverse)
+Digits:=12:; pasr:=0:; try { inv(evalf([[1,2],[2,4]])); } catch (err) { pasr:=1; }:; pc("g622f2-inv-evalf-1224-12",'pasr',1,1/10^30);
 // patch 0067-convert-subtype-integer.patch
 // g803-convert-129-2-half-refused (derived: no integer subtype; Parisse, 2026-11-24: "it should probably error")
 Digits:=40:; pasr:=0:; try { convert(129,2,1/2); } catch (err) { pasr:=1; }:; pc("g803-convert-129-2-half-refused",'pasr',1,1/10^30);

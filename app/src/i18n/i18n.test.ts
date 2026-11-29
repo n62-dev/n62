@@ -38,6 +38,7 @@ const FAMILIES: readonly { prefix: string; suffixes: readonly string[] | "any"; 
   { prefix: "fmtSay.", suffixes: ["std", "sci", "eng", "pfx", "fix", "exact"], file: "state/cycleForms.ts" },
   { prefix: "view.", suffixes: ["home", "cas", "symb", "plot", "num"], file: "apps/shellSheets.ts" }, // (R930: the Apps and ☰ sheets, out of shell.svelte.ts)
   { prefix: "tag.", suffixes: ["list", "matrix", "complex", "function", "unit"], file: "find/names.svelte.ts" }, // R818: what a name holds
+  { prefix: "chip.", suffixes: ["list", "matrix", "complex", "function", "unit"], file: "find/names.svelte.ts" }, // R819: a filter chip of Vars and Memory
   { prefix: "angle.", suffixes: ["rad", "deg"], file: "views/modeSheet.ts" },
   { prefix: "status.angle.", suffixes: ["rad", "deg"], file: "views/StatusLine.svelte" }, // R783
   { prefix: "engine.", suffixes: ["blink", "gecko", "webkit", "other"], file: "views/aboutItems.ts" }, // R285
@@ -46,7 +47,7 @@ const FAMILIES: readonly { prefix: string; suffixes: readonly string[] | "any"; 
   { prefix: "entry.", suffixes: ["textbook", "line"], file: "views/modeSheet.ts" },
   { prefix: "settings.fmt.", suffixes: ["std", "sci", "eng", "pfx", "fix"], file: "views/modeSheet.ts" },
   { prefix: "settings.decimalMark.", suffixes: ["point", "comma"], file: "views/modeSheet.ts" },
-  { prefix: "unc.setting.", suffixes: ["sigma", "muted", "round"], file: "views/modeSheet.ts" },
+  { prefix: "unc.setting.", suffixes: ["sigma", "muted", "round", "sigma.short", "muted.short", "round.short"], file: "views/modeSheet.ts" },
   { prefix: "marks.setting.", suffixes: ["muted", "colour", "reason", "muted.spoken", "colour.spoken", "reason.spoken"], file: "views/modeSheet.ts" },
   { prefix: "groups.setting.", suffixes: ["thin", "apos", "comma", "thin.spoken", "apos.spoken", "comma.spoken"], file: "views/modeSheet.ts" }, // R125
   { prefix: "appearance.brightness.", suffixes: ["system", "light", "dark"], file: "views/modeSheet.ts" },

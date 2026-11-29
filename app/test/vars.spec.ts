@@ -342,7 +342,7 @@ test.describe("Your keys", () => {
     await mrow(page, "u3:primary").tap();
     await mrow(page, "cas").tap();
     await expect(mrow(page, "cas")).toHaveAttribute("data-selected", "true");
-    await menu(page).getByRole("button", { name: "Back" }).tap();
+    await menu(page).getByRole("button", { name: "Back", exact: true }).tap();
     await expect(mrow(page, "u3:primary")).toContainText("CAS");
     // U1: Find…, then the constant by touch
     await mrow(page, "u1:primary").tap();

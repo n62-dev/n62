@@ -76,3 +76,8 @@ Moved here as they stood (links adjusted to this folder): decided entries of Opu
 ## Moved 2026-11-28 (Opus pass 261: decisions.md over 39 kB; built, the rules in docs/05 3.5, docs/04 5.5 and docs/06 3b)
 
 - **Touch, keys and Store (owner, 2026-11-10; the keys 2026-11-12):** as built (docs/05 3.5; docs/04 5.5); the keys: [06-keypad-vs-g2.md](../06-keypad-vs-g2.md) section 3b. Archived. Would change if: A139 shows the gestures clash on a real WebView.
+
+## Moved 2026-11-29 (Opus pass 264: decisions.md over 39 kB; built, the rules in code, docs/04 2.4 and 4.3, docs/05)
+
+- **Owner answers of 2026-11-02 (vision; interview with sandra).** A working engineer, phone first; units and constants first; no AI in the app; marks, σ and digit groups each a setting. Archived. Would change if: an outside round shows another first user.
+- **Owner answers of 2026-11-02.** Stored names (R33) get a colour token per theme; the app's switch alone decides key vibration (A9, R112); the splash Dark (A59); the bars follow the look (owner, 2026-11-22, A266). Archived. Would change if: users want the system switch to mute the keys.

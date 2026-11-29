@@ -62,7 +62,9 @@ test("Settings › Numbers › Digit groups › ’: 123456789 is drawn 123’45
   await expect(groupsRow(page).locator(".opt")).toHaveText(["1\u2009234", "1’234", "1,234"]);
   await expect(groupsRow(page).locator('[data-option="thin"]')).toHaveAttribute("aria-pressed", "true");
   await groupsRow(page).locator('[data-option="apos"]').tap();
-  await expect(page.getByTestId("menu")).toBeHidden(); // a button closes the sheet (R86)
+  await expect(groupsRow(page).locator('[data-option="apos"]')).toHaveAttribute("aria-pressed", "true"); // R876: in Settings a button sets it and the sheet stays
+  await tap(page, ["esc", "esc"]);
+  await expect(page.getByTestId("menu")).toBeHidden();
   await tap(page, [...NINE, "enter"]);
   await done(page, 1);
   await expect(lastResult(page)).toHaveAttribute("data-text", "123456789");

@@ -32,15 +32,22 @@ export function showsReason(items: readonly MenuItem[], i: number): boolean {
   return !(next?.disabled && next.reason === item.reason);
 }
 
-/** The row has a second line: its reason (showsReason), its hint (R49), or the colour dots of a row with ◀ ▶ buttons (R50e:
- *  at 360 px the buttons and the name leave no room for them beside the label). */
+/** The row has a value that the ◀ ▶ keys change in place (the Mode sheet, R21a). */
+export const hasValueAdjust = (item: MenuItem): boolean => item.adjust !== undefined && item.value !== undefined;
+
+/** The row's colour dots go under its label, not beside the value (R50e: at 360 px the value and its end leave no room for
+ *  them beside the label): a value row that steps (◀ ▶ buttons) or opens a list (Theme, R876). */
+export const dotsUnder = (item: MenuItem): boolean => item.dots !== undefined && hasValueAdjust(item);
+
+/** The row has a second line: its reason (showsReason), its hint (R49), or its colour dots (dotsUnder). */
 export const twoLines = (items: readonly MenuItem[], i: number): boolean => {
   const item = items[i];
-  return showsReason(items, i) || item?.hint !== undefined || (item !== undefined && item.dots !== undefined && hasSteps(item));
+  return showsReason(items, i) || item?.hint !== undefined || (item !== undefined && dotsUnder(item));
 };
 
 /** The row draws a button per value (R86). */
 export const hasOptions = (item: MenuItem): boolean => item.options !== undefined;
 
-/** The row has a value that ◀ ▶ change in place (the Mode sheet, R21a). */
-export const hasSteps = (item: MenuItem): boolean => item.adjust !== undefined && item.value !== undefined;
+/** The row draws ◀ ▶ buttons round its value (a step row, R21a): not a row that opens a list (a go-to row, R876: value ›, the
+ *  whole row opens; the ◀ ▶ keys still step it, `adjust` stays). */
+export const hasSteps = (item: MenuItem): boolean => hasValueAdjust(item) && item.submenu === undefined;

@@ -5,6 +5,11 @@ History only: read it when a decision is questioned. What still binds is in [../
 
 ## Decided proposals moved here later
 
+### Moved by Opus pass 263 (2026-11-29: decisions.md over 39 kB; built, the rules in code), as they stood
+- **G141: a literal past `MAX_EVAL_DIGITS` makes the value ⚠ unchecked,** a power of ten too; G126's and G153's rows turn ⚠ until S20.
+- **R29: the parser's messages, and a space between two numbers (2026-10-17).** The messages are i18n keys (R52); a space between two numbers is an error ("put × between two numbers", R51), though the G2 gives 6. Archived.
+- **R18f1, R18f2 (2026-10-14): tests.** An exact true/false carries no mark; a test with a float side runs again at 14 and at P digits (true ≈, false ≈, or as typed). Archived. Would change if: a function is audited.
+
 ### Moved by Opus pass 254 (2026-11-27: decisions.md over 39 kB; rules in docs, P19 and P20), as they stood
 - **S8 (owner, 2026-10-20):** every press is counted (R70); Android's backup is off (A23). Archived.
 - **S6 (owner, 2026-10-20; A11, R38a, R38b): the backup** leaves by Android's "Save to" screen and returns by a file picker; restore checks the whole file. Archived. Would change if: a supported WebView has no Save-to screen.
@@ -1476,3 +1481,10 @@ Reset all your keys, Reset the unit pad cells and the three Reset the counter ro
 
 - **R15b (2026-10-17): cluster rows 36 px; APP▾ 36 × 28, every bar target at least 28 × 28 px** (R82f2; owner, 2026-11-20, R782). Archived. Would change if: 36 px keys are mis-tapped on the phone.
 - **The letters stay on the keys (2026-10-14).** Rule: docs/04 5.1 (the letters; the unassigned Shift cells). Would change if: Alpha taps near zero (P7 point 4); a function in the benchmark needs a key and no cell is free.
+
+## Moved 2026-11-29 (Opus pass 264: decisions.md over 39 kB; built, the rules in code, docs/04 2.4 and 4.3, docs/05)
+
+- **R15c Store (owner, 2026-10-19; G2 item 58, device):** Shift + ᴇ (Store ▶) on an empty line after a result starts `Ans ▶`, as + − × ÷ do; built in R15c2.
+- **Prefix entry (owner, 2026-10-31; night review fh-8):** Home has none; a prefix goes in the unit view's prefix cells (P11, docs/05 §7.2), and docs/04 2.7's prefix chip is dropped.
+- **The deep check of 2026-10-19 (G38, G57, G48, G39).** Rule: docs/04 2.4. Archived. **G328 (pass 153):** a name set beside the result takes the facts of what sets it; after a decision on the line, the line's (G48).
+- **The check of 2026-10-19:** a zero term keeps its dimension for the unit check (G35). Would change if: the per-term check costs more than the 5 ms p95 bar.

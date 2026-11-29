@@ -164,11 +164,14 @@ describe("Settings › Appearance (R50e)", () => {
   it("Brightness steps System, Light, Dark; the switches toggle and stay", () => {
     const s = settings(2);
     s.level.highlight = at(s, "brightness");
-    expect(byId(s, "brightness")?.value).toBe("System");
+    expect(byId(s, "brightness")?.options?.map((o) => o.label)).toEqual(["System", "Light", "Dark"]); // R876: a choice row, no value text
+    expect(marked(s)).toBe("system");
     s.right();
     expect(session.settings.look.brightness).toBe("light");
     s.right();
-    expect(byId(s, "brightness")?.value).toBe("Dark");
+    expect(marked(s)).toBe("dark");
+    expect(s.pickOption(at(s, "brightness"), "light")).toEqual({ kind: "stay" }); // a button sets it and the sheet stays
+    s.right();
     expect(s.enter()).toEqual({ kind: "stay" });
     expect(s.pickNumber(3)).toEqual({ kind: "stay" });
     expect(session.settings.look.contrast).toBe(true);
@@ -260,11 +263,12 @@ describe("Settings, a level of the sheet (R49)", () => {
     const s = settings(3);
     expect(s.level.items[0]?.id).toBe("mark"); // the level's first row (the sheet opens on the first ticked row)
     s.level.highlight = at(s, "mark");
-    expect(byId(s, "mark")?.value).toBe("Point");
+    expect(byId(s, "mark")?.options?.map((o) => o.label)).toEqual(["Point", "Comma"]); // R876: a choice row
+    expect(marked(s)).toBe("point");
     expect(session.settings.decimalMark).toBe("point");
     s.right();
     expect(session.settings.decimalMark).toBe("comma");
-    expect(byId(s, "mark")?.value).toBe("Comma");
+    expect(marked(s)).toBe("comma");
     expect(s.left()).toBe(true);
     expect(session.settings.decimalMark).toBe("point");
     expect(s.enter()).toEqual({ kind: "stay" }); // Enter stays in Settings and changes nothing
@@ -291,13 +295,15 @@ describe("Settings, a level of the sheet (R49)", () => {
   it("Uncertainty (R40, R884): Muted digits, σ on tap by default; ◀ ▶ or a tap step it to Muted digits, Rounded to σ and back, and the sheet stays", () => {
     const s = settings(3);
     s.level.highlight = at(s, "uncertainty");
-    expect(byId(s, "uncertainty")?.value).toBe("Muted digits, σ on tap");
+    expect(byId(s, "uncertainty")?.options?.map((o) => o.label)).toEqual(["σ on tap", "Muted", "Rounded"]); // R876: the short words, in ◀ ▶ order
+    expect(byId(s, "uncertainty")?.options?.map((o) => o.spoken)).toEqual(["Muted digits, σ on tap", "Muted digits", "Rounded to σ, σ on tap"]);
+    expect(marked(s)).toBe("sigma");
     s.right();
     expect(session.settings.uncertainty).toBe("muted");
-    expect(byId(s, "uncertainty")?.value).toBe("Muted digits");
+    expect(marked(s)).toBe("muted");
     expect(s.activate(at(s, "uncertainty"))).toEqual({ kind: "stay" });
     expect(session.settings.uncertainty).toBe("round");
-    expect(byId(s, "uncertainty")?.value).toBe("Rounded to σ, σ on tap");
+    expect(marked(s)).toBe("round");
     s.right();
     expect(session.settings.uncertainty).toBe("sigma");
     s.left();
@@ -316,9 +322,7 @@ describe("Settings, a level of the sheet (R49)", () => {
     expect(marked(s)).toBe("muted");
     expect(s.activate(at(s, "marks"))).toEqual({ kind: "stay" });
     expect(session.settings.marks).toBe("colour");
-    const pick = s.pickOption(at(s, "marks"), "reason");
-    expect(pick.kind).toBe("run");
-    if (pick.kind === "run") pick.item.run?.();
+    expect(s.pickOption(at(s, "marks"), "reason")).toEqual({ kind: "stay" }); // R876: a button in Settings sets it and the sheet stays
     expect(session.settings.marks).toBe("reason");
   });
   it("Word (R194): the row says the word and opens its level: the size as four buttons and Signed as a switch, both kept in wordStore.value", () => {
@@ -336,9 +340,7 @@ describe("Settings, a level of the sheet (R49)", () => {
     s.activate(at(s, "signed"));
     expect(wordStore.value).toEqual({ bits: 8, signed: true });
     expect(byId(s, "signed")?.selected).toBe(true);
-    const pick = s.pickOption(at(s, "bits"), "32");
-    expect(pick.kind).toBe("run");
-    if (pick.kind === "run") pick.item.run?.();
+    expect(s.pickOption(at(s, "bits"), "32")).toEqual({ kind: "stay" });
     expect(wordStore.value).toEqual({ bits: 32, signed: true });
   });
   it("Word (R194f1): a stored { 8, signed } shows in the row at once after a relaunch, and a tap on 16 keeps the stored sign", async () => {
@@ -365,9 +367,7 @@ describe("Settings, a level of the sheet (R49)", () => {
     expect(session.settings.groupSep).toBe("comma");
     s.left();
     expect(session.settings.groupSep).toBe("apos");
-    const pick = s.pickOption(at(s, "groups"), "thin");
-    expect(pick.kind).toBe("run");
-    if (pick.kind === "run") pick.item.run?.();
+    expect(s.pickOption(at(s, "groups"), "thin")).toEqual({ kind: "stay" });
     expect(session.settings.groupSep).toBe("thin");
     expect(byId(s, "groups")?.hint).toBeUndefined();
   });

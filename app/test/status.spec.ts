@@ -314,7 +314,7 @@ test("the chip's Mode is a level of Settings (R927): Esc goes up to Settings, on
   await expect(sheet(page)).toBeHidden();
   await page.getByTestId("chip-format").tap(); // by touch: a chip, then up to Settings
   await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Mode");
-  await sheet(page).getByRole("button", { name: "Back" }).tap();
+  await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
   await expect(page.getByTestId("sheet-title")).toHaveText("Settings");
   await expect(sheet(page).locator('[data-active="true"]')).toHaveAttribute("data-id", "mode");
   await sheet(page).locator('[data-id="numbers"]').tap();

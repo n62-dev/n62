@@ -47,7 +47,8 @@ test.describe("the level", () => {
     await expect(sheet(page).getByRole("menuitem")).toHaveCount(8); // (R781: Hand last)
     await expect(row(page, "theme").getByTestId("row-dots").locator("i")).toHaveCount(5);
     await expect(row(page, "theme").getByTestId("sheet-value")).toHaveText("N62");
-    await expect(row(page, "brightness").getByTestId("sheet-value")).toHaveText("System");
+    await expect(row(page, "brightness").locator("[data-option]")).toHaveText(["System", "Light", "Dark"]); // R876: a choice row
+    await expect(row(page, "brightness").locator('[data-option="system"]')).toHaveAttribute("aria-pressed", "true");
     await expect(row(page, "contrast").getByTestId("row-hint")).toHaveText("Text at 7:1, outlined keys");
     await expect(row(page, "plain").getByTestId("row-hint")).toHaveText("No colour coding");
     await expect(row(page, "shadow").getByTestId("row-hint")).toHaveText("A dark line under each key");
@@ -73,7 +74,7 @@ test.describe("the level", () => {
     await tap(page, ["esc"]);
     await expect(title(page)).toHaveText("Settings › Appearance");
     await sheetKey(page, ["down", "right", "right"]); // Brightness: Light, Dark
-    await expect(row(page, "brightness").getByTestId("sheet-value")).toHaveText("Dark");
+    await expect(row(page, "brightness").locator('[data-option="dark"]')).toHaveAttribute("aria-pressed", "true");
     await tap(page, ["d3", "d4"]);
     expect(await look(page)).toEqual({ family: "bw", brightness: "dark", contrast: true, plain: true, shadow: true, pops: true, findFull: false, hand: "right" });
     await expect.poll(() => attrs(page)).toEqual(["bw", "dark", "high", "plain"]); // the lazy CSS is in first
@@ -91,9 +92,10 @@ test.describe("the level", () => {
     await expect(row(page, "bw")).toHaveAttribute("data-selected", "true");
     // the status line above the sheet already wears the theme
     await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--bg").trim())).toBe("#000000");
-    await sheet(page).getByRole("button", { name: "Back" }).tap();
-    await row(page, "brightness").getByTestId("step-up").tap();
+    await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
+    await row(page, "brightness").locator('[data-option="light"]').tap(); // R876: a button per value, the sheet stays
     await expect(root(page)).toHaveAttribute("data-brightness", "light");
+    await expect(title(page)).toHaveText("Settings › Appearance");
     await row(page, "contrast").tap();
     await row(page, "plain").tap();
     await expect(root(page)).toHaveAttribute("data-contrast", "high");
@@ -155,9 +157,10 @@ test.describe("survives a reload", () => {
   test("each of the four values, set by touch", async ({ page }) => {
     await tap(page, ["help"]);
     await row(page, "appearance").tap();
-    await row(page, "theme").getByTestId("step-up").tap();
-    await row(page, "theme").getByTestId("step-up").tap(); // Solarized
-    await row(page, "brightness").getByTestId("step-up").tap(); // Light
+    await row(page, "theme").getByTestId("sheet-value").tap(); // R876: a go-to row: the list, no ◀ ▶ buttons
+    await row(page, "solarized").tap();
+    await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
+    await row(page, "brightness").locator('[data-option="light"]').tap(); // Light
     await row(page, "contrast").tap();
     await row(page, "plain").tap();
     await expect.poll(() => stored(page)).toEqual({ family: "solarized", brightness: "light", contrast: true, plain: true, shadow: true, pops: true, findFull: false, hand: "right" });
@@ -166,7 +169,7 @@ test.describe("survives a reload", () => {
     expect(await attrs(page)).toEqual(["solarized", "light", "high", "plain"]);
     await tap(page, ["help", "d2"]);
     await expect(row(page, "theme").getByTestId("sheet-value")).toHaveText("Solarized");
-    await expect(row(page, "brightness").getByTestId("sheet-value")).toHaveText("Light");
+    await expect(row(page, "brightness").locator('[data-option="light"]')).toHaveAttribute("aria-pressed", "true");
     await expect(row(page, "contrast")).toHaveAttribute("data-selected", "true");
     await expect(row(page, "plain")).toHaveAttribute("data-selected", "true");
   });
