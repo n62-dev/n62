@@ -7,16 +7,21 @@
 #     G307: a power of π or e with a negative integer exponent (POW(PI,mpf('-400')), exp(mpf('-400'))) counts as 10^-d, d its digit
 #     count: the tiny term a rung rounds away (a huge one alone loses nothing, and exp of an int leaf such as 2^31 stays judged).
 #     G363: so does the tiny b^n in 1 ± b^n of edges.ts's fourth form of family 0 (b = ln 2, ln 3, tanh 1).
+#     G813: a tanh past saturation (1 - |tanh x| below the lower rung's digits, tanh(5!) at 60) raises the rungs to its digit count, up to
+#     TANH_CAP (past DPS_CAP: tanh(7!) needs 4378); past that, a value that moves when the saturated tanh is nudged off ±1 is a skip.
 #   {"kind": "matrix", "rows": r, "cols": c, "cells": [{"re", "im"}, …]}   G797: a matrix (rows flattened; cols null for linsolve's list),
 #     each cell agreeing to 1e-45 of itself between the rungs, or below 10^-(hi-10) of the matrix at the higher rung (round-off of an exact 0: 0)
 #   {"kind": "novalue"}   a pole, a non-finite result; G797: inv of a singular matrix, linsolve of a singular system (no unique solution)
 #     G805: a matrix exponential is never singular (det e^a = e^tr a): RANK, DET, INV and LINSOLVE of an EXPM node give n, e^tr a at the
 #     rung's digits, e^-a and e^-a·b, never the SVD's verdict (its cut, 10^(15-dps) of the largest singular value, takes e^-3628800 for 0)
+#     G813: so are a sin or cos of a with no f(λ) 0 over a's eigenvalues: rank n, det ∏ f(λ) (any a), inv and linsolve by LU; an LU that
+#     calls such a matrix singular at both rungs (sin(10^15·M), condition number 10^(1E18)) is a skip
 #   {"kind": "skip", "reason": "..."}   unstable, an infinite intermediate under a finite value (G345), a convention (negative base to a non-integer power, 0^0), complex in DEG, too slow
+#     G116, G813: an argument on a branch cut whose off-cut part is round-off noise (real-axis cuts; asinh's and atan's on the imaginary axis)
 # Run: tests/golden/.venv/bin/python -I tools/probes/sweep/oracle.py < requests.json   (mpmath 1.3.0)
 import json, math, re as _re, signal, sys
 from decimal import Decimal, InvalidOperation
-from mpmath import matrix, inverse, det as mdet, lu_solve, expm, sinm, cosm, svd_r, svd_c, mp, mpf, mpc, sqrt, exp, sinh, cosh, tanh, asinh, acosh, atanh, cbrt, sign, log, pi, e, factorial, fabs, sin, cos, tan, asin, acos, atan, isfinite
+from mpmath import matrix, eig, inverse, det as mdet, lu_solve, expm, sinm, cosm, svd_r, svd_c, mp, mpf, mpc, sqrt, exp, sinh, cosh, tanh, asinh, acosh, atanh, cbrt, sign, log, pi, e, factorial, fabs, sin, cos, tan, asin, acos, atan, isfinite
 
 
 class Skip(Exception):
@@ -118,28 +123,98 @@ def POW(a, b):
     return a ** b
 
 
-def _cut(lo_on_cut):
+def _cut(lo_on_cut, imag_axis=False):
     """G116: a function with a branch cut on the real axis. An argument on the cut whose imaginary part is only working-precision noise
     (at most 10^-(dps-10) of |x|) has no decidable side: cosh(ln(-1/2)) is -5/4 in exact maths, but mpmath carries an imaginary part of
-    about 1E-100 whose sign then picks a side of acos. The oracle skips such an input rather than guess."""
+    about 1E-100 whose sign then picks a side of acos. The oracle skips such an input rather than guess.
+    G813: imag_axis=True for a cut on the imaginary axis (asinh, atan: |Im| > 1), where the noise is a real part: tan(arcsin 12) is
+    -1.0035i in exact maths, mpmath's +4E-64 real part picks a side. An exact real part 0 stays mpmath's side, which is Giac's."""
     def wrap(f):
         def g(*a):
             x = a[0]
-            if isinstance(x, mpc) and x.imag == 0:  # a signed zero (cos of a pure imaginary gives -0.0) must not pick the lower side
+            if not imag_axis and isinstance(x, mpc) and x.imag == 0:  # a signed zero (cos of a pure imaginary gives -0.0) must not pick the lower side
                 x = x.real
                 a = (x, *a[1:])
-            if isinstance(x, mpc) and x.imag != 0 and abs(x.imag) <= abs(x) * mpf(10) ** (10 - mp.dps) and lo_on_cut(x.real):
-                raise Skip("on a branch cut within the noise")
+            if isinstance(x, mpc):
+                noise, along = (x.real, x.imag) if imag_axis else (x.imag, x.real)
+                if noise != 0 and abs(noise) <= abs(x) * mpf(10) ** (10 - mp.dps) and lo_on_cut(along):
+                    raise Skip("on a branch cut within the noise")
             return f(*a)
         return g
     return wrap
 
 
-NS = dict(mpf=mpf, sqrt=sqrt, exp=exp, sinh=sinh, cosh=cosh, tanh=tanh, asinh=asinh, SIN=SIN, COS=COS, TAN=TAN, ASIN=ASIN, ACOS=ACOS,
+class Saturated(Exception):
+    """G813: a tanh whose 1 - |tanh x| lies below the rung's digits; `need` is the rise of the rungs that shows it."""
+
+    def __init__(self, need):
+        super().__init__(need)
+        self.need = need
+
+
+# G813: the rise of the rungs a saturated tanh may take, past DPS_CAP (tanh(7!) needs 4378 digits); higher, the case is a skip
+TANH_CAP = 10000
+TANH_UP = [0]  # the rise the current evaluation runs at
+TANH_PAST = [0]  # the rise a tanh of this evaluation needs past TANH_CAP (0: none)
+TANH_NUDGE = [False]
+
+
+def TANH(x):
+    """G813: tanh(x) is ±1 at every rung below 2|Re x|·log10 e digits (tanh(120) to 60 and 100 digits), so -1+tanh(5!) agreed on 0.
+    When the lower rung (60+up) would keep fewer than 10 of those digits, the rungs rise to the count (Saturated): then 1 - |tanh x|
+    keeps 60 digits at the lower rung. Past TANH_CAP the rungs stay and the case is judged only when nudging the saturated tanh by
+    10^-(dps-10) leaves the value to 1e-45 (_nudged): tanh(10!) alone or as an exponent is 1, but -1+tanh(10!) is a skip."""
+    re = x.real if isinstance(x, mpc) else mpf(x)
+    need = math.ceil(min(float(fabs(re)), 1e300) * 2 * math.log10(math.e))
+    r = tanh(x)
+    if need > TANH_UP[0] + 50:
+        if 250 + need <= TANH_CAP:
+            raise Saturated(need)
+        TANH_PAST[0] = max(TANH_PAST[0], need)
+        if TANH_NUDGE[0]:
+            r = r - (1 if re > 0 else -1) * mpf(10) ** (10 - mp.dps)
+    return r
+
+
+def _past_cap():
+    return Skip(f"tanh saturates: needs {250 + TANH_PAST[0]} digits, past the oracle's cap of {TANH_CAP}")
+
+
+def _nudged(f, expr, hi, same):
+    """G813: after the rungs agreed on a value built on a tanh saturated past TANH_CAP, the value once more at `hi` with that tanh
+    nudged off ±1; a skip unless `same` holds (the value does not depend on the digits the rungs lost)."""
+    if not TANH_PAST[0]:
+        return
+    TANH_NUDGE[0] = True
+    try:
+        n = f(expr, hi)
+    except _NOVALUE:
+        n = None
+    finally:
+        TANH_NUDGE[0] = False
+    if n is None or not same(n):
+        raise _past_cap()
+
+
+def _start(dps):
+    """One evaluation at `dps` digits: the flags of the namespace cleared."""
+    mp.dps = dps
+    INF_STEP[0] = False
+    TANH_PAST[0] = 0
+
+
+def _end_flags():
+    if INF_STEP[0]:
+        raise Skip("an infinite intermediate")
+
+
+NS = dict(mpf=mpf, mpc=mpc, sqrt=sqrt, exp=exp, sinh=sinh, cosh=cosh, tanh=TANH, asinh=asinh, SIN=SIN, COS=COS, TAN=TAN, ASIN=ASIN, ACOS=ACOS,
           ATAN=ATAN, ACOSH=ACOSH, ATANH=ATANH, CBRT=CBRT, LN=LN, LOG10=LOG10, ABS=ABS, DIV=DIV, FACT=FACT, POW=POW)
 for _k, _on in (("sqrt", lambda r: r < 0), ("LN", lambda r: r < 0), ("LOG10", lambda r: r < 0), ("POW", lambda r: r < 0),
                 ("ASIN", lambda r: abs(r) > 1), ("ACOS", lambda r: abs(r) > 1), ("ATANH", lambda r: abs(r) > 1), ("ACOSH", lambda r: r < 1)):
     NS[_k] = _cut(_on)(NS[_k])
+for _k in ("asinh", "ATAN"):
+    NS[_k] = _cut(lambda i: abs(i) > 1, imag_axis=True)(NS[_k])
 
 
 # G345: a function of the namespace whose result is infinite or nan sets this flag. A finite final value built on such a step (mpmath's
@@ -157,7 +232,7 @@ def _finite_or_flag(f):
     return g
 
 
-for _k in [k for k, v in NS.items() if callable(v) and k != "mpf"]:
+for _k in [k for k, v in NS.items() if callable(v) and k not in ("mpf", "mpc")]:
     NS[_k] = _finite_or_flag(NS[_k])
 
 
@@ -218,16 +293,68 @@ def _of(a):
     return getattr(a, "of", None) if isinstance(a, Expm) else None  # an operation that keeps the class makes a new matrix: no `of`
 
 
+class Trigm(matrix):
+    """G813: sin a or cos a, which remember a (in radians) and the scalar function: det f(a) is the product of f(λ) over a's
+    eigenvalues, and f(a) is invertible when no f(λ) is 0 (sin of 10^15·M has singular values from 1E…262 down to 1E…256, whose
+    round-off at 60 digits, 1E…198, RANK's SVD cut read as an exact 0)."""
+
+
+def _trigm(fm, f, a):
+    a = _deg(a)
+    r = Trigm(fm(a))
+    r.of, r.f = a, f
+    return r
+
+
 def SINM(a):
-    return sinm(_deg(a))
+    return _trigm(sinm, sin, a)
 
 
 def COSM(a):
-    return cosm(_deg(a))
+    return _trigm(cosm, cos, a)
+
+
+def _fvals(a):
+    """G813: the f(λ) of a Trigm's argument, 0 where f(λ) is round-off: below 10^-(dps-15) of max(1, max |λ|), RANK's cut. eig's error
+    on every eigenvalue scales with the whole matrix, not with that λ (10^15·[[1,2,3],[4,5,6],[7,8,9]] puts its exact 0 near 1E-45 at
+    60 digits); None for another matrix."""
+    if not isinstance(a, Trigm) or getattr(a, "of", None) is None:
+        return None
+    lams = eig(a.of, left=False, right=False)
+    cut = max([mpf(1)] + [fabs(lam) for lam in lams]) * mpf(10) ** (15 - mp.dps)
+    out = []
+    for lam in lams:
+        v = a.f(lam)
+        out.append(mpf(0) if fabs(v) <= cut else v)
+    return out
+
+
+def _regular(a):
+    """True when a is an e^ or a sin or cos with no f(λ) 0: invertible whatever its singular values say."""
+    if _of(a) is not None:
+        return True
+    fv = _fvals(a)
+    return fv is not None and all(v != 0 for v in fv)
+
+
+class NoDigits(ZeroDivisionError):
+    """G813: an invertible matrix (_regular) that mpmath's LU calls singular at the rung's digits: sin(10^15·M) has singular values
+    from 10^(1E18) down to 3E-3, a condition number no rung holds. When both rungs raise it the case is a skip, never a novalue."""
+
+
+def _solve(f, a, *b):
+    if not _regular(a):
+        if RANK(a) < a.rows:
+            raise ZeroDivisionError
+        return f(a, *b)
+    try:
+        return f(a, *b)
+    except ZeroDivisionError:
+        raise NoDigits
 
 
 def RANK(a):
-    if _of(a) is not None:
+    if _regular(a):
         return mpf(a.rows)
     cplx = any(isinstance(a[i, j], mpc) for i in range(a.rows) for j in range(a.cols))
     sv = svd_c(a, compute_uv=False) if cplx else svd_r(a, compute_uv=False)
@@ -241,6 +368,13 @@ def DET(a):
     m = _of(a)
     if m is not None:
         return exp(sum(m[i, i] for i in range(m.rows)))
+    fv = _fvals(a)
+    if fv is not None:
+        d = mpf(1)
+        for v in fv:
+            d *= v
+        real = not any(isinstance(a.of[i, j], mpc) for i in range(a.rows) for j in range(a.cols))
+        return d.real if real and isinstance(d, mpc) else d  # a real a: its eigenvalues pair up, the product's imaginary part is noise
     return mpf(0) if RANK(a) < a.rows else mdet(a)
 
 
@@ -248,19 +382,15 @@ def INV(a):
     m = _of(a)
     if m is not None:
         return expm(-m)
-    if RANK(a) < a.rows:
-        raise ZeroDivisionError
-    return inverse(a)
+    return _solve(inverse, a)
 
 
 def LINSOLVE(a, b):
     m = _of(a)
     if m is not None:
         x = expm(-m) * b
-    elif RANK(a) < a.rows:
-        raise ZeroDivisionError
     else:
-        x = lu_solve(a, b)
+        x = _solve(lu_solve, a, b)
     return Vec(x[i, 0] for i in range(x.rows))
 
 
@@ -282,8 +412,7 @@ def _parts(v):
 
 def at_cells(expr, dps):
     """G797: a matrix or list value as (rows, cols or None, [(re, im), …]); a scalar as (None, None, [(re, im)])."""
-    mp.dps = dps
-    INF_STEP[0] = False
+    _start(dps)
     ns = dict(NS, PI=+pi, E=+e)
     v = eval(expr, {"__builtins__": {}}, ns)
     if isinstance(v, Vec):
@@ -293,8 +422,7 @@ def at_cells(expr, dps):
     else:
         shape, vals = (None, None), [v]
     cells = [_parts(x) for x in vals]
-    if INF_STEP[0]:
-        raise Skip("an infinite intermediate")
+    _end_flags()
     return shape[0], shape[1], cells
 
 
@@ -327,12 +455,18 @@ def rungs(f, expr, lo, hi):
     ZeroDivisionError (main's novalue) only when both rungs have none: a rank or a cancellation that only the lower rung loses (a
     matrix with a condition number past 10^(lo-15), as [[1,1],[1,tanh 60]] at 60 digits) has a value, and the next pair decides."""
     out = []
+    nodigits = False
     for dps in (lo, hi):
         try:
             out.append(f(expr, dps))
-        except _NOVALUE:
+        except _NOVALUE as x:
+            nodigits = nodigits or isinstance(x, NoDigits)
             out.append(None)
     if out[0] is None and out[1] is None:
+        if nodigits:
+            raise Skip("invertible (no f(λ) is 0), but singular to the rungs' digits")
+        if TANH_PAST[0]:  # G813: 1/(1-tanh(10!)) is finite, the division by zero is the saturation's
+            raise _past_cap()
         raise ZeroDivisionError
     return out
 
@@ -351,6 +485,7 @@ def one_matrix(expr, up):
             continue
         got = agree_cells(a, b, hi)
         if got is not None:
+            _nudged(at_cells, expr, hi, lambda n: n[:2] == (rb, cb) and agree_cells(b, n[2], hi) is not None)
             mp.dps = hi
             return {"kind": "matrix", "rows": rb, "cols": cb, "cells": [{"re": mp.nstr(c[0], 100), "im": mp.nstr(c[1], 100)} for c in got]}
     return _unstable(up)
@@ -360,8 +495,7 @@ _MATRIX_TOP = _re.compile(r"^(MAT|APPROX|MADD|MMUL|SMUL|MDIV|MSQ|TRN|INV|EXPM|SI
 
 
 def at(expr, dps):
-    mp.dps = dps
-    INF_STEP[0] = False
+    _start(dps)
     ns = dict(NS, PI=+pi, E=+e)
     v = eval(expr, {"__builtins__": {}}, ns)
     if isinstance(v, mpc):
@@ -370,8 +504,7 @@ def at(expr, dps):
         re, im = mpf(v), mpf(0)
     if not (isfinite(re) and isfinite(im)):
         raise ZeroDivisionError
-    if INF_STEP[0]:
-        raise Skip("an infinite intermediate")
+    _end_flags()
     if DEG and im != 0:
         raise Skip("complex in DEG")
     return re, im
@@ -425,11 +558,21 @@ def one(expr):
     up = 2 * tens(expr)
     if 250 + up > DPS_CAP:
         return {"kind": "skip", "reason": f"needs {250 + up} digits (10^±{up // 2}), past the oracle's cap of {DPS_CAP}"}
-    if _MATRIX_TOP.match(expr) and not expr.startswith(("DET(", "RANK(")):
-        return one_matrix(expr, up)
+    while True:  # G813: a saturated tanh raises the rungs (its need grows each time: the loop ends)
+        TANH_UP[0] = up
+        try:
+            if _MATRIX_TOP.match(expr) and not expr.startswith(("DET(", "RANK(")):
+                return one_matrix(expr, up)
+            return one_scalar(expr, up)
+        except Saturated as s:
+            up = s.need
+
+
+def one_scalar(expr, up):
     for lo, hi in ((60 + up, 100 + up), (150 + up, 250 + up)):
         a, b = rungs(at, expr, lo, hi)
         if a is not None and b is not None and agree(a, b):
+            _nudged(at, expr, hi, lambda n: agree(b, n))
             mp.dps = hi
             return {"kind": "value", "re": mp.nstr(b[0], 100), "im": mp.nstr(b[1], 100)}
     return _unstable(up)
