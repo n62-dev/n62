@@ -147,12 +147,12 @@ describe("Settings › Data's last row (R96)", () => {
     const again = first.open();
     await vi.waitFor(() => expect(row(again()).hint).toBe("Last backup: 2026-11-03 09:00"));
   });
-  it("Kept, but the browser may delete it, when it does not; no backup: no date", async () => {
+  it("May be deleted by the browser, when it does not; no backup: no date", async () => {
     vi.stubGlobal("navigator", { storage: { persisted: async () => false } });
     await storage.kvSet("view", "cas");
     const { items } = await level();
     await new Promise((r) => setTimeout(r, 20));
-    expect(row(items()).label).toBe("Kept, but the browser may delete it: save a backup");
+    expect(row(items()).label).toBe("May be deleted: save a backup");
     expect(row(items()).hint).toBeUndefined();
   });
   it("Not saved after a write that failed, and after a read that failed", async () => {

@@ -18,7 +18,7 @@
   import SheetRowEnd from "./SheetRowEnd.svelte";
   import type { MenuItem } from "../apps/types.ts";
   import { numberFace, type Row, type Sheet } from "./sheet.svelte.ts";
-  import { dotsUnder, hasOptions, hasSteps, ROW, rowHeight, showsReason, twoLines } from "./sheetFit.ts";
+  import { dotsUnder, hasOptions, hasSteps, hasWrapEnd, ROW, rowHeight, showsReason, twoLines } from "./sheetFit.ts";
   import { builtRows, keyedById, plainRow, rowKey, sameRows } from "./sheetWindow.ts";
   import { fitRows } from "./rowFit.ts";
   import { rowSwipe } from "./rowGestures.ts";
@@ -285,7 +285,9 @@
             data-active={r.index === level.highlight}
             data-id={r.item.id}
             data-count={r.item.count ?? "row"}
-            style:height={px(rowHeight(row, { reason: second, steps, options: r.item.options !== undefined }))}
+            class:wrap={hasWrapEnd(r.item)}
+            style:height={hasWrapEnd(r.item) ? undefined : px(rowHeight(row, { reason: second, steps, options: r.item.options !== undefined }))}
+            style:min-height={hasWrapEnd(r.item) ? px(rowHeight(row, { reason: second, steps, options: r.item.options !== undefined })) : undefined}
             data-swipe={r.item.swipe ? "" : undefined}
             use:swipes={r.item.swipe}
             use:sheetHold={r.item.copy}
@@ -546,6 +548,16 @@
     cursor: pointer;
     flex-shrink: 0;
   }
+  /* R909: a row with value buttons or a value (SheetRowEnd's .end): when the label and the end do not both fit one line, the end
+     wraps under the label, right-aligned, and the row grows (its height is a minimum); the label keeps its whole text */
+  .row.wrap {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .row.wrap > .text {
+    flex: 1 0 auto;
+    max-width: 100%;
+  }
   /* R813: a row that swipes out (rowSwipe.ts): the red strip sits in it past its right edge; a drag down is the list's scroll */
   .row[data-swipe] {
     position: relative;
@@ -595,6 +607,7 @@
     text-overflow: ellipsis;
   }
   .reason {
+    contain: inline-size; /* R909: its length is not the text's width, so it never makes the row's end wrap; it ellipsizes */
     font-size: var(--fs-small);
     line-height: var(--lh-small);
     color: var(--muted);
