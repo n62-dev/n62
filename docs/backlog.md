@@ -69,7 +69,7 @@ Where we are and what is left, one or two lines per open item. Architecture: [04
 - **F460 (G557's report).** `normal((i*sqrt(-2))^(1/3))` is a rootof worth 1.12246204831·i, stock too (right 0.561231024155+0.972080648620·i). Family 5.
 - **F461 (pass 213, code read).** A CAS row that reads a name stored with a unit (G371) has no unit-dropped note; G392's is Home's. Family 12.
 - **F462 (G814).** Home `cos(e^(10^6))` bare ⚠ 0.753258646426, right -0.398201626413 (mpmath): an angle past the cap; `sin(3^(1e6))` is ⚠ no digit now. Family 4.
-- **F480 (G811).** sin, cos, exp of an exact matrix run in doubles (analytic_apply) under ≈ or ⚠ 13: `e^(10^-14*[[π,0.2,2ᴇ3],[0.001,π,1],[9.81,0.1,7]])` [3,2] 5.3E-17, right 1.0E-15 (nightly 259). Family 3.
+- **F480 (G811's rest).** Home RAD 12 `sin(e^[[3.7,10,9.81],[1.5ᴇ3,2.5,5],[π,1,6.02ᴇ-15]])` refuses (right -0.44167507629): at P = 40 the rounded e^M gives an undef sin and Home's ladder stops there (`g811-sin-exp-rad` pending). Family 3.
 - **F484 (R947).** In DEG a CAS exact fraction copies as its text (`-15/2`), which Paste refuses; a list of exact elements copies Giac's text. Family 1.
 - **F492, no package (G403f1's report).** `literalStart` throws RangeError on a power tower `2^2^…^2` of 10000 carets, phase-1 too: giacPrint.ts `operandEnd` recurses (via `powersIn`, `constantPowers`). Fix: a stack, or read as too deep (⚠). Family 6.
 - **F493 (G550).** The unit view refuses `W!` and `factorial(G·1ᴇ11)` ("could not evaluate") where Home carries σ; a true/false of a σ input (`W>700`) gets no ⚠. Families 8, 1.

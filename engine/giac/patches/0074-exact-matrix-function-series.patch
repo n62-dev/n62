@@ -1,0 +1,198 @@
+# Upstream: giac 2.1.0 usual.cc exp, sin, cos, sinh and cosh of a square matrix (backlog F480; G811): an exact matrix (no float entry) goes to analytic_apply, which diagonalises it; for a matrix whose eigenvalues egv does not find exactly (a 3x3 with pi, 37/10, 1500) it finds them in doubles at any Digits, with the Digits and epsilon of the session, and the round-off of the eigenvectors is in every entry: exp(10^-14*[[pi,1/5,2000],[1/1000,pi,1],[981/100,1/10,7]])[2][1] = 5.2976828653e-17 at Digits 30 (right 1.000000000000148808e-15, mpmath expm), sin(exp([[37/10,10,981/100],[1500,5/2,5],[pi,1,602/10^17]]))[0][0] = -0.117918807188 (right -0.44167507629). Now when the answer of analytic_apply holds a float and the entries of the matrix evaluate to numbers, the matrix takes the series of patches 0063 (exp) and 0066 (sin, cos, sinh, cosh) instead, with its entries evaluated from their exact values at the working bits (an angle converted with pi/180 or pi/200 exactly), and the result is rounded to the Digits of the session. An exact answer of analytic_apply (sin([[0,1],[-1,0]]), exp([[1,2],[3,4]]) with sqrt(33)) is kept; a matrix with a free name keeps analytic_apply.
+# Changed by Pascaline contributors, 2026-11-28
+--- a/src/usual.cc
++++ b/src/usual.cc
+@@ -1013,7 +1013,33 @@
+   // precision plus s+16 bits (53 for doubles), each product entry by entry and each scalar a float of those bits, until
+   // the bound of the next term is below 2^-(bits+2); the sum is squared s times and rounded back to the entries'
+   // precision (doubles stay doubles).
+-  static gen numeric_matrix_exp(const gen & e0,GIAC_CONTEXT){
++  // N62 (G811): the entries of an exact numeric matrix m (integers, fractions, pi, exp(1), sqrt(2)) as floats of nbits bits,
++  // each from its exact value: evalf at the Digits of nbits. The scan's floats at Digits 12 are doubles, so 10^10*pi
++  // extended to nbits would keep only its 16 digits, and sin of it none.
++  static gen numeric_matrix_exact_evalf(const gen & m,int nbits,GIAC_CONTEXT){
++    int save=decimal_digits(contextptr);
++    set_decimal_digits(giacmax(bits2digits(nbits)+1,save),contextptr);
++    gen res;
++#ifndef NO_STDEXCEPT
++    try {
++#endif
++      res=evalf(m,1,contextptr);
++#ifndef NO_STDEXCEPT
++    } catch (...) {
++      set_decimal_digits(save,contextptr);
++      throw;
++    }
++#endif
++    set_decimal_digits(save,contextptr);
++#ifdef HAVE_LIBMPFR
++    res=accurate_evalf(res,nbits);
++#endif
++    return res;
++  }
++
++  // N62 (G811): exact true when e0 is an exact numeric matrix (exact_matrix_analytic): the series' entries come from its
++  // exact values at the working bits, not from its floats at Digits.
++  static gen numeric_matrix_exp(const gen & e0,GIAC_CONTEXT,bool exact=false){
+     gen e=evalf(e0,1,contextptr); // pi, which is_fully_numeric admits, to a float ([[pi,pi],[pi,pi]] gave the identity)
+     if (e.type!=_VECT)
+       return gensizeerr(contextptr);
+@@ -1030,8 +1056,11 @@
+     for (;nrm>0.5;++s)
+       nrm/=2;
+     int nbits=giacmax(prec,53)+s+16;
++    if (exact) // N62 (G811)
++      e=numeric_matrix_exact_evalf(e0,nbits,contextptr);
+ #ifdef HAVE_LIBMPFR
+-    e=accurate_evalf(e,nbits);
++    else
++      e=accurate_evalf(e,nbits);
+ #endif
+     // the scalars as floats of nbits: e*inv(gen(j)) has no context and made 1/j a double (Digits 12)
+     if (s)
+@@ -1121,7 +1150,8 @@
+   // (stock's diagonal path gave sinh(evalf([[1,0],[0,10^-20]])) its 1e-20). A matrix whose entries are all exactly 0 gives
+   // the exact identity (cos, cosh) or the exact zero matrix (sin, sinh), as exp does; one whose entries are below the
+   // double range runs the series with a bound from their MPFR exponents.
+-  static gen numeric_matrix_trig(const gen & e0,bool hyp,bool odd,GIAC_CONTEXT){
++  // N62 (G811): exact as for numeric_matrix_exp; the angle is converted exactly (pi/180, pi/200) before the evalf.
++  static gen numeric_matrix_trig(const gen & e0,bool hyp,bool odd,GIAC_CONTEXT,bool exact=false){
+     gen e=evalf(e0,1,contextptr);
+     if (e.type!=_VECT)
+       return gensizeerr(contextptr);
+@@ -1154,8 +1184,17 @@
+       l2nrm=std::log(nrm)/std::log(2.0);
+     }
+     int nbits=giacmax(prec,53)+s+16;
++    if (exact){ // N62 (G811)
++      gen x=e0;
++      if (!hyp && !angle_radian(contextptr))
++	x=x*(cst_pi/(angle_degree(contextptr)?180:200));
++      e=numeric_matrix_exact_evalf(x,nbits,contextptr);
++      if (e.type!=_VECT)
++	return gensizeerr(contextptr);
++    }
+ #ifdef HAVE_LIBMPFR
+-    e=accurate_evalf(e,nbits);
++    else
++      e=accurate_evalf(e,nbits);
+ #endif
+     if (s)
+       e=e*accurate_evalf(inv(pow(plus_two,s),contextptr),nbits);
+@@ -1193,6 +1232,44 @@
+     return res;
+   }
+ 
++  // N62 (G811): a square matrix with no float whose entries evaluate to numbers (integers, fractions, pi, exp(1), sqrt(2)).
++  static bool is_exact_numeric_squarematrix(const gen & e,GIAC_CONTEXT){
++    if (!is_squarematrix(e) || has_num_coeff(e))
++      return false;
++    gen f=evalf(e,1,contextptr);
++    return is_squarematrix(f) && is_fully_numeric(f);
++  }
++  // N62 (G811): analytic_apply(u,e) in res, and true to keep it; false when e is an exact numeric matrix and that answer
++  // holds a float or analytic_apply fails. analytic_apply diagonalises; for an exact matrix whose eigenvalues egv does not
++  // find exactly (a 3x3 with pi, 37/10, 1500) it finds them in doubles at any Digits, with Digits and epsilon of the
++  // session, and the eigenvectors' round-off is in every entry: exp(10^-14*[[pi,1/5,2000],[1/1000,pi,1],
++  // [981/100,1/10,7]])[2][1] = 5.2976828653e-17 at Digits 30 (right 1.000000000000148808e-15, mpmath expm),
++  // sin(exp([[37/10,10,981/100],[1500,5/2,5],[pi,1,602/10^17]]))[0][0] = -0.117918807188 (right -0.44167507629); or it
++  // throws (sin(10^6*pi/180*[[pi,10!,0],[12,exp(1),2],[7!,12,1]]): Bad Argument Value) and leaves complex_mode and
++  // withsqrt set. Such a matrix takes the series of patches 0063 and 0066 instead, from its exact entries at the working
++  // bits; an exact answer (sin([[0,1],[-1,0]]), exp([[1,2],[3,4]]) with sqrt(33)) is kept, and an interruption goes on.
++  static bool exact_matrix_analytic(const unary_function_ptr * u,const gen & e,gen & res,GIAC_CONTEXT){
++    if (!is_exact_numeric_squarematrix(e,contextptr)){
++      res=analytic_apply(u,*e._VECTptr,contextptr);
++      return true;
++    }
++    bool cplx=complex_mode(contextptr),sqrtb=withsqrt(contextptr);
++#ifndef NO_STDEXCEPT
++    try {
++#endif
++      res=analytic_apply(u,*e._VECTptr,contextptr);
++#ifndef NO_STDEXCEPT
++    } catch (std::runtime_error &) {
++      complex_mode(cplx,contextptr);
++      withsqrt(sqrtb,contextptr);
++      if (interrupted || ctrl_c)
++	throw;
++      return false;
++    }
++#endif
++    return !has_num_coeff(res);
++  }
++
+   gen exp(const gen & e0,GIAC_CONTEXT){
+     if (e0.type==_FLOAT_){
+ #ifdef BCD
+@@ -1240,7 +1317,10 @@
+ 	// check for numeric entries -> numeric exp
+ 	if (is_fully_numeric(e))
+ 	  return numeric_matrix_exp(e,contextptr);
+-	return analytic_apply(at_exp,*e._VECTptr,contextptr);
++	gen res;
++	if (exact_matrix_analytic(at_exp,e,res,contextptr))
++	  return res;
++	return numeric_matrix_exp(e,contextptr,true); // N62 (G811)
+       }
+       return apply(e,contextptr,exp);
+     }
+@@ -1967,8 +2047,12 @@
+     }
+     if (is_float_squarematrix(e)) // N62 (G792)
+       return numeric_matrix_trig(e,false,false,contextptr);
+-    if (is_squarematrix(e))
+-      return analytic_apply(at_cos,*e._VECTptr,contextptr);
++    if (is_squarematrix(e)){
++      gen res;
++      if (exact_matrix_analytic(at_cos,e,res,contextptr))
++	return res;
++      return numeric_matrix_trig(e,false,false,contextptr,true); // N62 (G811)
++    }
+     if (e.type==_VECT)
+       return apply(e,cos,contextptr);
+     if (is_zero(e,contextptr))
+@@ -2229,8 +2313,12 @@
+     }
+     if (is_float_squarematrix(e)) // N62 (G792)
+       return numeric_matrix_trig(e,false,true,contextptr);
+-    if (is_squarematrix(e))
+-      return analytic_apply(at_sin,*e._VECTptr,contextptr);
++    if (is_squarematrix(e)){
++      gen res;
++      if (exact_matrix_analytic(at_sin,e,res,contextptr))
++	return res;
++      return numeric_matrix_trig(e,false,true,contextptr,true); // N62 (G811)
++    }
+     if (e.type==_VECT)
+       return apply(e,sin,contextptr);
+     if (is_zero(e,contextptr))
+@@ -3259,8 +3347,12 @@
+     }
+     if (is_float_squarematrix(e)) // N62 (G792)
+       return numeric_matrix_trig(e,true,true,contextptr);
+-    if (is_squarematrix(e))
+-      return analytic_apply(at_sinh,*e._VECTptr,contextptr);
++    if (is_squarematrix(e)){
++      gen res;
++      if (exact_matrix_analytic(at_sinh,e,res,contextptr))
++	return res;
++      return numeric_matrix_trig(e,true,true,contextptr,true); // N62 (G811)
++    }
+     if (e.type==_VECT)
+       return apply(e,sinh,contextptr);
+     if ( is_zero(e,contextptr) || (is_undef(e)) || (is_inf(e)))
+@@ -3331,8 +3423,12 @@
+     }
+     if (is_float_squarematrix(e)) // N62 (G792)
+       return numeric_matrix_trig(e,true,false,contextptr);
+-    if (is_squarematrix(e))
+-      return analytic_apply(at_cosh,*e._VECTptr,contextptr);
++    if (is_squarematrix(e)){
++      gen res;
++      if (exact_matrix_analytic(at_cosh,e,res,contextptr))
++	return res;
++      return numeric_matrix_trig(e,true,false,contextptr,true); // N62 (G811)
++    }
+     if (e.type==_VECT)
+       return apply(e,cosh,contextptr);
+     if (is_zero(e,contextptr))
