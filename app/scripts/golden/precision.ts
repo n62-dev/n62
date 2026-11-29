@@ -39,7 +39,9 @@ export async function stagePrecision(): Promise<void> {
       const timeOnly = c.budgetMs !== undefined && c.mark === undefined;
       if (c.expect === undefined && !(timeOnly && shown.startsWith("error: ")) && lostAnswer(shown, input)) problems.push(`answer is not a number: ${shown}`);
       if (c.mark) {
-        if (!mark || mark.mark !== c.mark) problems.push(`mark ${markText(mark) ?? "none"}, expect ${c.mark}`);
+        // G814: a counted "⚠n" (⚠0: no digit confirmed) is checked with its count, as home.yaml's
+        const want = /^⚠\d+$/.test(c.mark) ? markText(mark) : mark?.mark;
+        if (!mark || want !== c.mark) problems.push(`mark ${markText(mark) ?? "none"}, expect ${c.mark}`);
       }
       return { problems };
     };

@@ -11,7 +11,8 @@
 #   expect      the text shown, in STD at `digits`; for source: oracle, written by tests/golden/oracle.py
 #               (`oracle.py --write precision.yaml`, evaluated at digits+20 and digits+50 and required to agree)
 #   mark        the mark that must precede the result (docs/04 section 2.4): "=", "≈" or "⚠". "=" and "≈" are derived
-#               by oracle.py (exactly equal to the shown text, or rounded); "⚠" is written by hand and needs a note.
+#               by oracle.py (exactly equal to the shown text, or rounded); "⚠" is written by hand and needs a note;
+#               "⚠n" checks the count too ("⚠0": no digit confirmed, G814).
 #   (no expect) a mark-only case: the case checks the mark, and that the answer is still a number (not the input
 #               echoed back). It exists where the true digits are out of reach for Giac's own routine, so the correct
 #               behaviour is the ⚠ and not a value.
@@ -2025,3 +2026,18 @@ cases:
   - { id: "g808-cas-abs-exp-sqrt-neg-pi", kind: "cas", input: "abs(exp(sqrt(-pi)))", expect: "1", mark: "=", source: "derived", note: "F497: re(sqrt(-pi)) = 0, so |e^z| = 1; CAS showed exp(sqrt(-pi))" }
   - { id: "g808-cas-evalf-abs-exp-asin-pi", kind: "cas", input: "evalf(abs(exp(asin(pi))))", oracle: "exp(pi/2)", expect: "4.81047738097", mark: "≈", source: "derived", note: "F497: e^(pi/2); CAS showed -1.14687354654-4.6717634466*i" }
   - { id: "g808-cas-keep-abs-exp-x", kind: "cas", input: "abs(exp(x))", expect: "exp(x)", source: "derived", note: "G808 control: a free name is real-assumed, the abs goes (as before)" }
+  # --- G814 (F145, F462; nightly 259): sin, cos or tan of an angle with 10^5 to 10^8 integer digits. MPFR's reduction modulo 2*pi is deaf to the
+  # interrupt (8 s to minutes) and no digit can be right past MAX_EVAL_DIGITS: Home answers ⚠ with no digit confirmed at once ("⚠0", the count is
+  # checked), never Giac's digits. The size of the angle is taken without reducing it (sizes.test.ts)
+  - { id: "g814-cos-e-10!", input: "cos(exp(factorial(10)))", budgetMs: 1000, mark: "⚠0", source: "derived", note: "e^(10!) has 1575968 integer digits (3628800*log10(e)), past MAX_EVAL_DIGITS: no digit obtainable (mpmath at 1.58M digits did not finish in 600 s). Showed ⚠ -0.35857693255 with 12 digits (why once) after 8.6 s, cos of X rounded to P digits" }
+  - { id: "g814-deg-cos-e-10!", latex: "\\cos\\left(\\exponentialE^{10!}\\right)", settings: { angle: "deg" }, budgetMs: 1000, mark: "⚠0", source: "derived", note: "the angle is e^(10!)*pi/180, 1575966 integer digits: as g814-cos-e-10!; showed ⚠ -0.504066689978 after 8.7 s" }
+  - { id: "g814-tan-3-10!-minus-2", input: "tan(3^factorial(10))-2", budgetMs: 1000, mark: "⚠0", source: "derived", note: "3^(10!) has 1731379 integer digits (3628800*log10(3)); its exact power is past powLimit, so the float path ran: ⚠ -2.93688168541 unchecked after 20 s" }
+  - { id: "g814-cos-e-1e6", input: "cos(exp(10^6))", budgetMs: 1000, mark: "⚠0", source: "derived", note: "e^(10^6) has 434295 integer digits: past the cap. cos(e^(10^6)) = -0.398201626413 (mpmath at two precisions, nightly 259 triage), out of reach at 1000 digits; showed a bare ⚠ 0.753258646426 with 12 wrong digits in 1.8 s, or Stopped, by the clock" }
+  - { id: "g814-cos-cosh-2e8", input: "cos(cosh(2e8))", budgetMs: 1000, mark: "⚠0", source: "derived", note: "cosh(2*10^8) has 86858897 integer digits: no answer in 40 s (the watchdog stopped it in the app)" }
+  - { id: "g814-cos-e-6.02e8-plus-120", input: "cos(exp(6.02e8)+120)", budgetMs: 1000, mark: "⚠0", source: "derived", note: "e^(6.02*10^8)+120 has 261445280 integer digits: the reduction trapped the worker (wasm unreachable)" }
+  - { id: "g814-sin-1e940", input: "sin(10^940)", budgetMs: 1000, mark: "⚠0", source: "derived", note: "941 integer digits: P + 40 more levels pass the cap (G141's rule for a literal), so no level holds the angle; showed ⚠ 1 0.9 (unchecked, a digit P and P + 20 shared by chance)" }
+  - { id: "g814-keep-cos-e-60", input: "cos(exp(60))", budgetMs: 500, oracle: "mp.workdps(mp.dps+40)(lambda: +mp.cos(mp.exp(60)))()", expect: "-0.381525880984", mark: "≈", source: "oracle", note: "guard: 27 integer digits, under the cap: the digits stay" }
+  - { id: "g814-keep-sin-1e30", input: "sin(10^30)", budgetMs: 500, oracle: "sin(10**30)", expect: "-0.0901169019121", mark: "≈", source: "oracle", note: "guard: 31 integer digits, under the cap" }
+  - { id: "g814-keep-cos-e-2000", input: "cos(exp(2000))", budgetMs: 500, oracle: "mp.workdps(mp.dps+900)(lambda: +mp.cos(mp.exp(2000)))()", expect: "0.917084896693", mark: "≈", source: "oracle", note: "guard: 869 integer digits, the largest kind the check still holds (869 + P + 40 is under the cap)" }
+  - { id: "g814-keep-cos-2pi-1e2000", input: "cos(2*pi*10^2000)", budgetMs: 500, expect: "1", mark: "=", source: "derived", note: "guard: a whole number of turns, which Giac reduces exactly before any float: the size of the typed angle is no reason for ⚠" }
+  - { id: "g814-keep-cos-x-e-10!", input: "x+cos(exp(factorial(10)))", budgetMs: 1000, expect: "x+cos(exp(3628800))", source: "derived", note: "guard: a free name, so no number: Giac's text as before" }
