@@ -294,6 +294,9 @@ const CANARIES: [string, string, RegExp, string][] = [
   // G811 (F480), patch 0074: exp (and sin, cos, sinh, cosh) send an exact matrix to analytic_apply, which finds eigenvalues it
   // cannot find exactly in doubles at any Digits (exp(10^-14*[[pi,1/5,2000],[1/1000,pi,1],[981/100,1/10,7]])[2][1] = 5.3e-17 at Digits 30)
   ["0074-exact-matrix-function-series.patch", "giac-2.1.0/src/usual.cc", /if \(is_fully_numeric\(e\)\)\s*return numeric_matrix_exp\(e,epsilon\(contextptr\),contextptr\);\s*return analytic_apply\(at_exp,\*e\._VECTptr,contextptr\);/, "// check for numeric entries -> numeric exp"],
+  // G817 (F499), patch 0075 (after 0018): pow takes (a^b)^c as a^(b*c) for any base with no literal i, a complex b too
+  // ((1904^asin(pi))^(57/5) = 1904^(57/5*asin(pi)), im(b*ln(a)) = -13.68: another branch); the canary is 0018's cause
+  ["0075-pow-of-pow-complex-exponent.patch", "giac-2.1.0/src/gen.cc", /return inv\(pow\(base\._SYMBptr->feuille,exponent,contextptr\),contextptr\);\s*if \(u==at_pow && !has_i\(base\)\)\{/, "if (u==at_inv && base._SYMBptr->feuille.type==_SYMB"],
 ];
 
 const tar = tarball(SOURCES.giac);
