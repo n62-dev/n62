@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { MenuItem } from "../apps/types.ts";
 import { Sheet } from "./sheet.svelte.ts";
-import { OPTIONS, dotsUnder, hasSteps, REASON, rowHeight, showsReason, STEP, twoLines } from "./sheetFit.ts";
+import { OPTIONS, dotsUnder, hasSteps, REASON, rowHeight, showsReason, STEP, twoLines, hasWrapEnd } from "./sheetFit.ts";
 
 
 describe("rowHeight", () => {
@@ -72,5 +72,13 @@ describe("where a sheet goes", () => {
     const long = new Sheet("u", "U", () => Array.from({ length: 14 }, (_, i) => ({ id: `${i}`, label: `${i}` })));
     const grid = new Sheet("tmpl", "Tmpl", () => Array.from({ length: 18 }, (_, i) => ({ id: `${i}`, label: `${i}` })), { columns: 6 });
     expect([short.letters, long.letters, grid.letters]).toEqual([false, true, false]);
+  });
+});
+
+describe("a row whose end gives way (R909)", () => {
+  it("options or a value can wrap under the label; a plain row or a bare label cannot", () => {
+    expect(hasWrapEnd({ id: "a", label: "a", value: "1" })).toBe(true);
+    expect(hasWrapEnd({ id: "a", label: "a", options: [{ id: "x", label: "x", spoken: "x", selected: true, run: () => undefined }] })).toBe(true);
+    expect(hasWrapEnd({ id: "a", label: "a" })).toBe(false);
   });
 });

@@ -72,7 +72,7 @@ export function storeLine(): DataKey {
 
 function storeRow(): MenuItem {
   const hint = backupHint();
-  return { id: "store", label: dataText(storeLine()), keep: true, ...(hint === undefined ? {} : { hint }) };
+  return { id: "store", label: dataText(storeLine()), keep: true, wrapLabel: true, ...(hint === undefined ? {} : { hint }) };
 }
 
 function dataItems(env: SettingsEnv, pick: () => Promise<File | null>): MenuItem[] {

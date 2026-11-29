@@ -13,4 +13,3 @@ tools/giac-regress/export.mjs: 1243   # last raised by G622f2 (patch 0076's writ
 engine/giac/wasm/api.cc: 823   # last raised by G328
 app/gallery/gallery.spec.ts: 879   # last raised by R821
 app/src/keyboard/Keypad.svelte: 925   # last raised by R781
-app/src/views/Sheet.svelte: 801   # raised by R819 (SheetChips.svelte), lowered by R875 (SheetCrumbs.svelte holds the title path), raised by R876 (the dense value buttons, 5 lines of CSS)

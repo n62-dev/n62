@@ -51,3 +51,7 @@ export const hasOptions = (item: MenuItem): boolean => item.options !== undefine
 /** The row draws ◀ ▶ buttons round its value (a step row, R21a): not a row that opens a list (a go-to row, R876: value ›, the
  *  whole row opens; the ◀ ▶ keys still step it, `adjust` stays). */
 export const hasSteps = (item: MenuItem): boolean => hasValueAdjust(item) && item.submenu === undefined;
+
+/** The row has an end that can give way (R909): value buttons or a value. When label and end do not both fit one line, the end
+ *  goes on a second line under the label (CSS wraps it; the row's height is then a minimum), so the label is never cut. */
+export const hasWrapEnd = (item: MenuItem): boolean => item.options !== undefined || item.value !== undefined;
