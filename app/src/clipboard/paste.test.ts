@@ -9,6 +9,20 @@ import { complexText } from "./text.ts";
 const latex = (s: string, o = {}): string | undefined => parsePastedNumber(s, o)?.latex;
 
 describe("parsePastedNumber", () => {
+  it("R950: a bare integer pastes as long as Copy writes it (2^4500's 1355 digits), up to the exact chip's 2 kB; the rest stays at 400", () => {
+    const big = (2n ** 4500n).toString();
+    expect(big).toHaveLength(1355);
+    expect(latex(big)).toBe(big); // the same digits: the exact chip's text
+    expect(latex(`-${big}`)).toBe(`-${big}`);
+    expect(latex(`  ${big} `)).toBe(big);
+    expect(latex("1".repeat(2048))).toBe("1".repeat(2048));
+    expect(latex("1".repeat(2049))).toBeUndefined(); // past the exact chip's 2 kB: refused as before
+    expect(latex(`${"1".repeat(500)}.5`)).toBeUndefined(); // not a bare integer: 400 characters
+    expect(latex(`${"1".repeat(500)}e5`)).toBeUndefined();
+    expect(latex(`{${"1".repeat(500)}}`)).toBeUndefined();
+    expect(latex(`${"1".repeat(399)}.5`)).toBeUndefined(); // 401 characters
+    expect(latex(`${"1".repeat(398)}.5`)).toBe(`${"1".repeat(398)}.5`);
+  });
   it("reads a real number as the keyboard's own LaTeX (the exponent as the mark ᴇ, R14)", () => {
     expect(latex("-1.5")).toBe("-1.5");
     expect(latex("  42 ")).toBe("42");
