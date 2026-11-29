@@ -17,6 +17,7 @@ import { crossRun, nextBox, settle } from "./stops.ts";
 import { GROW_MATRIX, type Grown } from "./matgrow.ts";
 import { atomStart, latexAt } from "./boxes.ts";
 import { termRange } from "./term.ts";
+import { infixForm, isDmsInsert, isPowerInsert, TEN_POW, tenPowAfterDigit, wrapForm, wrapRest } from "./runtimeForms.ts";
 
 export { isInfixWord } from "./boxes.ts"; // R197: for the Help key's chunk (cursorFn.ts FnWords), from the chunk that holds boxes.ts
 
@@ -40,9 +41,6 @@ export function putText(c: EntryController, latex: string, term: boolean | Chip 
   mf.insert(at, { format: "latex", selectionMode: "after" });
   mf.focus();
 }
-
-/** The literal caret of the one-line mode, as MathLive serialises it (the parser reads it as a power). */
-export const CARET = '\\char"5E ';
 
 const FRAC = "\\frac{#@}{#?}";
 /** An atom a bare ^ would not read as raising whole (L8): a fraction or a root. */
@@ -75,16 +73,13 @@ function hasOuterSup(latex: string): boolean {
 
 /** A power key's template (R17): x², xʸ and x⁻¹ (`#@^…`), or the bare caret of the one-line mode. */
 function isPower(a: ActionBody): boolean {
-  return a.kind === "insert" && (a.latex.startsWith("#@^") || a.latex.startsWith(CARET));
+  return a.kind === "insert" && isPowerInsert(a.latex);
 }
 
 /** DMS (Tmpl palette, R27a): its degrees are the key's argument (`#@`), as a power's base is. */
 function isDms(a: ActionBody): boolean {
-  return a.kind === "insert" && a.latex.startsWith("#@\\degree");
+  return a.kind === "insert" && isDmsInsert(a.latex);
 }
-
-/** The 10ˣ key (Shift + LOG). */
-const TEN_POW = "10^{#0}";
 
 /**
  * R68: the atom before the cursor ends no number, so ᴇ starts one: a box's sentinel (""), + − × ÷ ·, a relation, an
@@ -321,7 +316,7 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   if (a.kind === "insert" && a.infix && selectOperand(mf)) {
     // R585 (F365): ∥ right after a value takes it in, par(value, □), the cursor in the second box: 5 ∥ 20 is par(5, 20),
     // not the product 5·par(20). The separator is the `,` key's own (`;` with the decimal comma, R57)
-    apply(mf, { kind: "insert", latex: a.latex.replace("#0", `#0${decimalComma ? ";" : ","}#?`) });
+    apply(mf, { kind: "insert", latex: infixForm(a.latex, decimalComma) });
     mf.focus();
     return;
   }
@@ -334,7 +329,7 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   }
   if (a.kind === "insert" && a.latex === TEN_POW && afterDigit(mf)) {
     // R27a (F22): after a digit its 10 would join the number (5 10ˣ 2 was 510²); the line says 5×10² instead
-    apply(mf, { ...a, latex: `\\times${TEN_POW}` });
+    apply(mf, { ...a, latex: tenPowAfterDigit(TEN_POW) });
     mf.focus();
     return;
   }
@@ -344,13 +339,12 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   if (a.kind === "insert" && (isPower(a) || isDms(a)) && !mf.selectionIsCollapsed) {
     // R17: a selection is the base of a power key, in brackets unless it is one plain term (#@^{2} alone would raise
     // only its last character: 1+2 selected, x² gave 1+2² = 5); the same for DMS's degrees (1+2° is 1 + 2°)
-    const rest = a.latex.startsWith("#@") ? a.latex.slice(2) : a.latex;
+    const rest = wrapRest(a.latex);
     const sel = mf.getValue(mf.selection, "latex");
     // R43b: DMS on one lone □ takes it bare (sin(□°□′□″)), so ▶ out of the degrees goes to the minutes; the power keys bracket it
     // (not on the degrees □ of another DMS: there the bare form reads as a different number, so it keeps the bracket)
     const bare = isPlainTerm(sel) || (isDms(a) && sel.trim() === "\\placeholder{}" && !beforeDegree(mf));
-    const base = bare ? "#@" : "\\left(#@\\right)";
-    apply(mf, { ...a, latex: base + rest });
+    apply(mf, { ...a, latex: wrapForm(rest, bare) });
   } else if (a.kind === "insert" && a.latex.includes("#@") && selectChip(mf)) {
     // a chip is one term: ÷, a/b, x², xʸ, x⁻¹ take all of it, and it draws as one box, so no brackets
     apply(mf, a);
@@ -359,7 +353,7 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
     // R334 (F184): so are i and e, as a letter is (iⁱ, 2i³ raises the i alone)
     apply(mf, a);
   } else if (a.kind === "insert" && a.latex.startsWith("#@^") && selectCompound(mf)) {
-    apply(mf, { ...a, latex: `\\left(#@\\right)${a.latex.slice(2)}` });
+    apply(mf, { ...a, latex: wrapForm(wrapRest(a.latex), false) });
   } else if (isDivide(a) && selectCompound(mf)) {
     // L9: with the term selected, #@ takes all of it as the numerator: \frac{\frac12}{□}
     apply(mf, a);

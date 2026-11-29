@@ -68,7 +68,7 @@ Every Home and CAS number is marked by 2.4's rules; the agreement check runs on 
 | Home float fallback (timeout, error, an exact form past 2 kB whose check ran out of its call's step budget, G180) | `homeEval.ts` | Giac floats at `max(30, digits+10)` | once | by the agreement check |
 | Home non-number (lists, matrices, symbols) | `homeEval.ts` `symbolic()`, `render/tidy.ts` | exact | elements by our formatter | the weakest element's; a symbol with a float `⚠` (2.3 #17) |
 | Solve, Function analysis | `solve.ts`, `analysis.ts` | `max(30, digits+10)`; residual relative ≤ 1e-15 | once | `⚠` when the residual check fails |
-| Function Num, Plot | `analysis.ts` (each cell is Home's), `input/emit-js.ts` | as Home; Plot draws in JS doubles; a stored real value at the engine's value, σ and unit named in a note (R361); user functions are not drawn | as Home | `⚠` only; trace values come from the engine |
+| Function Num, Plot | `analysis.ts` (cell, trace y: Home's with the number for x, G810), `input/emit-js.ts` | as Home; Plot draws in JS doubles; a stored real value at the engine's value, σ and unit named in a note (R361); user functions are not drawn | as Home | `⚠` only |
 | CAS exact; CAS numeric | `host.ts` `cas()` | exact; typed decimals exact (P9) | numbers by our formatter (2.9) | none for exact results; numbers as Home |
 | Unit view | section 4 | Giac, exact factors from the Find index (P15) | our formatter | as Home; never `=` with a σ |
 
@@ -320,7 +320,7 @@ Every press counts 1: a key (Shift, Alpha and Enter too), each letter typed in F
 
 ### 5.5 Decision: the entry line, one key path and one box model
 
-**Decision:** one key path: every key goes through `press()`. One owner per key press (`keyboard/route.ts`: an open sheet, Find, a unit slot, a picked history row or the entry line); the unit view's slots change only through R24a's model via press() (UnitPad.route, unitPad.other). One box model, `entry/boxes.ts`, checked by the cursor and ⌫ grids before any MathLive upgrade merges; a new template brings its parser rule, round trip and, for a new LaTeX shape, a recogniser. **Would change if:** a MathLive upgrade breaks the recognisers twice (then a registry).
+**Decision:** one key path: every key goes through `press()`. One owner per key press (`keyboard/route.ts`: an open sheet, Find, a unit slot, a picked history row or the entry line); the unit view's slots change only through R24a's model. One box model, `entry/boxes.ts` (pairs and powers are boxes.ts nodes too, R943), checked by the cursor and ⌫ grids before a MathLive upgrade merges; a new template brings its parser rule, round trip and, for a new LaTeX shape, a recogniser. **Would change if:** a MathLive upgrade breaks the recognisers twice (then a registry).
 
 **The layer contract (owner, 2026-11-23; R916):** a layer over Home (a sheet, the unit view, a name prompt) owns four channels while it is up: keys, taps on the screen, what follows the focus (hardware keys, paste, typing, cut) and back. Taps, focus, paste and back join the key path's owner: on each channel the layer refuses by default (the dead press) and lets through only a short list written in the layer's own code. The line under a layer is lent: it comes back as it was taken. The net is `app/test/layers.spec.ts`: it fires every channel at the unit view (on a typed line and on a picked row) and holds today's leaks in its known list, each with its F id and the package that removes it.
 

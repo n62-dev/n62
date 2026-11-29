@@ -38,13 +38,13 @@ Where we are and what is left, one or two lines per open item. Architecture: [04
 
 ### Open bugs (everyday reach; order: brief section 0; family n: [bug-patterns.md](research/bug-patterns.md) section 3; each line names its package, which holds the evidence)
 - **Nightly 259, extreme reach:** a flat false plot of `cos(x+2ᴇ22)` (R948); `|acos x|` past 1 not drawn (R949); Paste refuses 2^4500's 1355 digits (R950); Giac's double `cos(1e22)` 0.8367, right 0.5232 (no road reaches it).
-- **F495, F496 (owner's list 5, 11-28; `../drafts/2026-11-28-owner-bugs5/`).** F495 ✓ (R937). F496 ✓ (R938). ⌫ model: R941–R945 (E9 not queued); R942 ✓ (∥'s par is EQ's shape).
+- **F495, F496 (owner's list 5, 11-28; `../drafts/2026-11-28-owner-bugs5/`).** Both ✓ (R937, R938). ⌫ model (its bksp-model.md; E9 not queued): R944 ✓, R945 open (168 grid cases in `app/test/bksp-grid-known.ts`).
 - **F378, F379 (owner's bug list 4, 2026-11-23; `../drafts/2026-11-23-owner-bugs4/`).** A271's double back next (the rest ✓). Hardware Esc and arrows reach nothing in Plot (its line is hidden), so Esc cannot unfold it: no package (pass 247).
-- **F366–F377 (layers study 2026-11-23; `../drafts/2026-11-23-layers-study/`).** All ✓ but F369 (⌄ folds the keys under the view; no package, nothing lost). Net: `layers.spec.ts`.
+- **F366–F377 (layers study 2026-11-23; `../drafts/2026-11-23-layers-study/`).** F369 open (⌄ folds the keys under the view; no package, nothing lost). Net: `layers.spec.ts`.
 - **Owner-style hunt 2026-11-23 (h1, h2; sofia CONFIRMED).** Open: R899, R909–R911; the rest ✓.
 - **F236 (ron, R338).** history-first.spec.ts "engine not ready: the newest five rows" counts 20 renders against 15 under load. Find the extra re-format, then 15 again (G224f1 raised it to 20, da18fc18).
 - **F238 (A139; R340).** Shift + Fmt, dead, has no `aria-disabled`: TalkBack does not say it is dead.
-- **Flaky e2e (reruns pass; find the wait, not a longer timeout):** linetouch.spec.ts "a tap puts the caret…" (5); enginefail.spec.ts "the wasm does not load…" (4); tips.spec.ts "a key press only closes…" (3); benchmark.spec.ts "t07 … in binary" (5, showed 60); foldbar.spec.ts "unfolding from the folded bar…" (6); store.spec.ts "the row bar's Store ▶…" (4); fold.spec.ts "R740: unfolded, Store ▶…" (3), "R740: folded, the sheet's last row…" (3), "folded: a tap picks…" (3), "a layer closed under a sheet…" (3); fit.spec.ts "the Home menu's four rows…" at 412 × 915 (3); findrows.spec.ts "a Find key builds only the rows…" (9); matrixsize.spec.ts "2 adds a column of zeros…" (4), "a 1 × 1 matrix keeps its cell…" (3).
+- **Flaky e2e (reruns pass; find the wait, not a longer timeout):** linetouch.spec.ts "a tap puts the caret…" (5); enginefail.spec.ts "the wasm does not load…" (4); tips.spec.ts "a key press only closes…" (3); benchmark.spec.ts "t07 … in binary" (5, showed 60); foldbar.spec.ts "unfolding from the folded bar…" (6); store.spec.ts "the row bar's Store ▶…" (4); fold.spec.ts "R740: unfolded, Store ▶…" (3), "R740: folded, the sheet's last row…" (3), "folded: a tap picks…" (3), "a layer closed under a sheet…" (3); fit.spec.ts "the Home menu's four rows…" at 412 × 915 (3); matrixsize.spec.ts "2 adds a column of zeros…" (4), "a 1 × 1 matrix keeps its cell…" (3).
 - **F183, no package (G171's report).** `p(A)^2` (`A:=[[1,2,3]]`, `p(M):={local t; t:=M; return t;}`) is ⚠ 14, not refused: a program with a local has no known body. Fix: a `pure(name)` in Bodies (writesThrough false) so its call is evaluated.
 - **F85, no package (G102's Not done; cost only).** A Home input with chips is parsed twice per Enter (G100); the parse is its own bridge-2 call, so G102 could not fold it.
 - **F73 (lists, strings: G172).** A list or matrix element only a double values shows its number with ⚠ (longer than 32 elements: Giac's text). Left: `hasFloat` reads `1..3` as a float. Families 5, 6.
@@ -56,7 +56,7 @@ Where we are and what is left, one or two lines per open item. Architecture: [04
 - **F172, A73f2.** Stored history costs nothing, the rows drawn at start do (bar 1.5 s): a CAS-last cold start is 1507 ms against Home's 1323; A73f2 says where.
 - **F196, G301 built.** CAS DEG reduces a constant's `pi/180` quotient; a free name or Home keeps it, 5+ `sqrt` are slow (open).
 - **F198, no package (named limit).** `1/0`, `tan(90°)` show `infinity` unmarked; `0/0` is refused (G168).
-- **F66 (G810).** At a hole (x/x, x^0, (x+x)/log x at x = 0) Home refuses (G168), Num shows a value (subst simplifies with x free; viewsweep-known.yaml).
+- **F66, Num fixed by G810.** Left: the view sweep's plot reference `evalf(subst(f,x=0))` simplifies x/x to 1 first (its two plot rows in viewsweep-known.yaml).
 - **nr1114-be-2, fixed by G353 (patch 0049).** Left: Giac's weighted forms (misc.cc stddevmean) still sum x² in one pass: stored `L:=approx([1/10,1/10,1/10])`, `variance(L,[1,1,1])` is ⚠ -1E-62, `stddev(L,[1,1,1])` ⚠ 1E-31·i. Family 6.
 - **G353's trace (no package).** Before G353 `stats1(L)` of stored floats was ⚠ alone, ≈ after `linreg(L,…)` (facts.ts inherited's check); cause not traced. Family 2.
 - **G405's trace (no package).** Earlier golden cases change solve: after `g177-cos-half-atan-1+i-30` the pre-G405 engine gave `size(solve(x^3-3*x+2-10^-30=0,x))` 3 at Digits 30, a fresh one 2; not epsilon or Digits. G405's rows run `own: true`. Family 2.
@@ -67,7 +67,7 @@ Where we are and what is left, one or two lines per open item. Architecture: [04
 - **F460 (G557's report).** `normal((i*sqrt(-2))^(1/3))` is a rootof worth 1.12246204831·i, stock too (right 0.561231024155+0.972080648620·i). Family 5.
 - **F461 (pass 213, code read).** A CAS row that reads a name stored with a unit (G371) has no unit-dropped note; G392's is Home's. Family 12.
 - **F462 (G814).** Home `cos(e^(10^6))` bare ⚠ 0.753258646426, right -0.398201626413 (mpmath): an angle past the cap; `sin(3^(1e6))` is ⚠ no digit now. Family 4.
-- **F480 (G811).** sin, cos, exp of an exact matrix run in doubles (analytic_apply) under ≈ or ⚠ 13: `e^(10^-14*[[π,0.2,2ᴇ3],[0.001,π,1],[9.81,0.1,7]])` [3,2] 5.3E-17, right 1.0E-15 (nightly 259). Family 3.
+- **F480 (G811's rest).** Home RAD 12 `sin(e^[[3.7,10,9.81],[1.5ᴇ3,2.5,5],[π,1,6.02ᴇ-15]])` refuses (right -0.44167507629): at P = 40 the rounded e^M gives an undef sin and Home's ladder stops there (`g811-sin-exp-rad` pending). Family 3.
 - **F484 (R947).** In DEG a CAS exact fraction copies as its text (`-15/2`), which Paste refuses; a list of exact elements copies Giac's text. Family 1.
 - **F492, no package (G403f1's report).** `literalStart` throws RangeError on a power tower `2^2^…^2` of 10000 carets, phase-1 too: giacPrint.ts `operandEnd` recurses (via `powersIn`, `constantPowers`). Fix: a stack, or read as too deep (⚠). Family 6.
 - **F493 (G550).** The unit view refuses `W!` and `factorial(G·1ᴇ11)` ("could not evaluate") where Home carries σ; a true/false of a σ input (`W>700`) gets no ⚠. Families 8, 1.

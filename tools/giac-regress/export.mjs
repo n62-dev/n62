@@ -670,6 +670,9 @@ export const PATCHED_IDS = new Map([
   // G808 (F497): gen.cc symb_abs returned exp(z) for abs(exp(z)) when z holds no literal i; the g808-keep-* rows pass on stock and stay
   // in the check file
   ...["abs-exp-sqrt-neg-pi", "abs-exp-acos-pi", "abs-exp-asin-pi", "abs-exp-2asin-pi", "abs-exp-asin-pi-30"].map((k) => [`g808-${k}`, "0073-abs-exp-real-argument.patch"]),
+  // G817 (F499): gen.cc pow kept a^(b*c) for (a^b)^c with a complex b outside the cut (after 0018); the g817-keep-* rows pass on
+  // stock and stay in the check file
+  ...["pow-1904-asin-pi-11.4", "pow-sqrt-10fact-asin-pi-abs10-atan7"].map((k) => [`g817-${k}`, "0075-pow-of-pow-complex-exponent.patch"]),
 ]);
 // G122: Giac's exact answer is right (patch 0014), but pc()'s evalf of it at Digits 40 cancels the digits of a large k*pi
 // (asin(cos(30!)) = -pi/2+30!-k*pi with k of 32 digits keeps about 7, -pi/2+10^50-k*pi none); Home raises the precision
@@ -1154,6 +1157,24 @@ export function build(cases) {
     ["half-after-power", "2^100:; ", "convert(129,2,1/2)"],
   ]) {
     patched.push("// patch 0067-convert-subtype-integer.patch", `// g803-convert-129-2-${k}-refused (derived: no integer subtype; Parisse, 2026-11-24: "it should probably error")`, `Digits:=40:; ${pre}pasr:=0:; try { ${input}; } catch (err) { pasr:=1; }:; pc("g803-convert-129-2-${k}-refused",'pasr',1,1/10^30);`);
+    nPatched++;
+  }
+  // Patch 0074 (G811, F480), written lines: exp, sin, cos, sinh, cosh of an exact matrix (usual.cc; the golden g811-* rows are
+  // matrices, which the export leaves out). Stock's analytic_apply found eigenvalues it cannot find exactly in doubles at any Digits:
+  // exp(10^-14*M)[2][1] = 5.2976828653e-17 at Digits 30, sin(10^10*N)[1][0] 0.0007 at Digits 12, and sin(10^6*pi/180*P) threw
+  // (Bad Argument Value). Expected values: mpmath at 150 digits (expm, sinm, cosm, (expm(A)-expm(-A))/2; oracle), rounded to the
+  // Digits of the line; the tolerance is half a unit of the last digit (inv(sin(...)) loses about 6 digits to its condition, 1.4e6).
+  for (const [id, digits, input, value, tol] of [
+    ["g811-exp-exact-1e-14-21-30", 30, "exp(10^-14*[[pi,1/5,2000],[1/1000,pi,1],[981/100,1/10,7]])[2][1]", "100000000000014880796326828166/10^44", "5/10^45"],
+    ["g811-exp-exact-1e-14-10-30", 30, "exp(10^-14*[[pi,1/5,2000],[1/1000,pi,1],[981/100,1/10,7]])[1][0]", "100000000004908141592653839723/10^46", "5/10^47"],
+    ["g811-sin-exact-1e10-10-12", 12, "sin(10^10*[[pi,12,5040],[981/100,6020,105/100],[5,pi,5/2]])[1][0]", "576672116950/10^15", "5/10^16"],
+    ["g811-sin-exact-1e10-02-40", 40, "sin(10^10*[[pi,12,5040],[981/100,6020,105/100],[5,pi,5/2]])[0][2]", "-16488811585058364250326746099011597833/10^36", "5/10^37"],
+    ["g811-cos-exact-1e10-00-40", 40, "cos(10^10*[[pi,12,5040],[981/100,6020,105/100],[5,pi,5/2]])[0][0]", "81247676553507263508215060550729719271/10^38", "5/10^39"],
+    ["g811-inv-sin-exact-1e6-deg-00-40", 40, "inv(sin(10^6*pi/180*[[pi,3628800,0],[12,exp(1),2],[5040,12,1]]))[0][0]", "-4529325723535555433949905596883/10^30", "5/10^30"],
+    ["g811-sinh-exact-1e-3-10-40", 40, "sinh(10^-3*[[pi,12,5040],[981/100,6020,105/100],[5,pi,5/2]])[1][0]", "33577669399608937415996128769419370997/10^38", "5/10^39"],
+    ["g811-cosh-exact-1e-3-00-40", 40, "cosh(10^-3*[[pi,12,5040],[981/100,6020,105/100],[5,pi,5/2]])[0][0]", "10134314758810021486077672640472177208/10^37", "5/10^38"],
+  ]) {
+    patched.push("// patch 0074-exact-matrix-function-series.patch", `// ${id} (oracle: mpmath)`, `Digits:=${digits}:; pc("${id}",'${input}',${value},${tol});`);
     nPatched++;
   }
   // Patch 0072 (G791, F476), written lines: hamdist of two integers of opposite signs gave a count (mpz_hamdist's largest bit count,
