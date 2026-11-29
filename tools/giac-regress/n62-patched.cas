@@ -1874,6 +1874,30 @@ Digits:=40:; pasr:=0:; try { convert(129,2,g803x); } catch (err) { pasr:=1; }:; 
 // patch 0067-convert-subtype-integer.patch
 // g803-convert-129-2-half-after-power-refused (derived: no integer subtype; Parisse, 2026-11-24: "it should probably error")
 Digits:=40:; 2^100:; pasr:=0:; try { convert(129,2,1/2); } catch (err) { pasr:=1; }:; pc("g803-convert-129-2-half-after-power-refused",'pasr',1,1/10^30);
+// patch 0074-exact-matrix-function-series.patch
+// g811-exp-exact-1e-14-21-30 (oracle: mpmath)
+Digits:=30:; pc("g811-exp-exact-1e-14-21-30",'exp(10^-14*[[pi,1/5,2000],[1/1000,pi,1],[981/100,1/10,7]])[2][1]',100000000000014880796326828166/10^44,5/10^45);
+// patch 0074-exact-matrix-function-series.patch
+// g811-exp-exact-1e-14-10-30 (oracle: mpmath)
+Digits:=30:; pc("g811-exp-exact-1e-14-10-30",'exp(10^-14*[[pi,1/5,2000],[1/1000,pi,1],[981/100,1/10,7]])[1][0]',100000000004908141592653839723/10^46,5/10^47);
+// patch 0074-exact-matrix-function-series.patch
+// g811-sin-exact-1e10-10-12 (oracle: mpmath)
+Digits:=12:; pc("g811-sin-exact-1e10-10-12",'sin(10^10*[[pi,12,5040],[981/100,6020,105/100],[5,pi,5/2]])[1][0]',576672116950/10^15,5/10^16);
+// patch 0074-exact-matrix-function-series.patch
+// g811-sin-exact-1e10-02-40 (oracle: mpmath)
+Digits:=40:; pc("g811-sin-exact-1e10-02-40",'sin(10^10*[[pi,12,5040],[981/100,6020,105/100],[5,pi,5/2]])[0][2]',-16488811585058364250326746099011597833/10^36,5/10^37);
+// patch 0074-exact-matrix-function-series.patch
+// g811-cos-exact-1e10-00-40 (oracle: mpmath)
+Digits:=40:; pc("g811-cos-exact-1e10-00-40",'cos(10^10*[[pi,12,5040],[981/100,6020,105/100],[5,pi,5/2]])[0][0]',81247676553507263508215060550729719271/10^38,5/10^39);
+// patch 0074-exact-matrix-function-series.patch
+// g811-inv-sin-exact-1e6-deg-00-40 (oracle: mpmath)
+Digits:=40:; pc("g811-inv-sin-exact-1e6-deg-00-40",'inv(sin(10^6*pi/180*[[pi,3628800,0],[12,exp(1),2],[5040,12,1]]))[0][0]',-4529325723535555433949905596883/10^30,5/10^30);
+// patch 0074-exact-matrix-function-series.patch
+// g811-sinh-exact-1e-3-10-40 (oracle: mpmath)
+Digits:=40:; pc("g811-sinh-exact-1e-3-10-40",'sinh(10^-3*[[pi,12,5040],[981/100,6020,105/100],[5,pi,5/2]])[1][0]',33577669399608937415996128769419370997/10^38,5/10^39);
+// patch 0074-exact-matrix-function-series.patch
+// g811-cosh-exact-1e-3-00-40 (oracle: mpmath)
+Digits:=40:; pc("g811-cosh-exact-1e-3-00-40",'cosh(10^-3*[[pi,12,5040],[981/100,6020,105/100],[5,pi,5/2]])[0][0]',10134314758810021486077672640472177208/10^37,5/10^38);
 // patch 0072-hamdist-signed-opposite-signs.patch
 // g791-hamdist-neg1-2^40-refused (derived: integers of opposite signs differ in infinitely many bits, two's complement)
 Digits:=40:; pasr:=0:; try { hamdist(-1,2^40); } catch (err) { pasr:=1; }:; pc("g791-hamdist-neg1-2^40-refused",'pasr',1,1/10^30);

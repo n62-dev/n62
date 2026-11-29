@@ -3,9 +3,7 @@
 # judge's check (=, ≈, ⚠n, part, novalue, hang), package = the package whose fix removes the entry. The stage passes when its failures are exactly
 # these; remove an entry when its fix lands. F62 (proposed in decisions.md): sin of a 1.5-million-digit float takes 11 s.
 # G797: the matrix trees (100 of the seed's own stream) and the pinned hunt inputs (gen.ts MATRIX_PINNED) follow, judged entry by entry:
-# G622's singular float matrix rows left with its patch 0068, G792's sin and cos rows with its patch 0066; F480 cos of an exact matrix with entries 10^16 apart (analytic_apply; patch 0066 takes float matrices only).
+# G622's singular float matrix rows left with its patch 0068, G792's sin and cos rows with its patch 0066, G811's F480 rows (cos of an exact matrix with entries 10^16 apart) with its patch 0074.
 known:
   - { id: "rad 30 \\sin\\left(\\cosh\\left(10!\\right)\\right)+\\left(\\exponentialE^{\\cos\\left(7\\right)}\\right)", check: "hang", package: F62 }
   - { id: "deg 30 \\sin\\left(\\cosh\\left(10!\\right)\\right)+\\left(\\exponentialE^{\\cos\\left(7\\right)}\\right)", check: "hang", package: F62 }
-  - { id: "rad 30 \\cos\\left(10^{-7}\\times \\begin{pmatrix}2ᴇ-8&0&0.2\\\\2.5&2&1\\\\2&0.2&6.02ᴇ8\\end{pmatrix}\\right)\\times \\begin{pmatrix}7\\\\3.7\\\\5\\end{pmatrix}", check: "⚠n", package: F480 }
-  - { id: "deg 30 \\cos\\left(10^{-7}\\times \\begin{pmatrix}2ᴇ-8&0&0.2\\\\2.5&2&1\\\\2&0.2&6.02ᴇ8\\end{pmatrix}\\right)\\times \\begin{pmatrix}7\\\\3.7\\\\5\\end{pmatrix}", check: "≈", package: F480 }
