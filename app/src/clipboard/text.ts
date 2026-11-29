@@ -127,11 +127,12 @@ function valueText(i: CopySource, o: TextOptions, v: ComplexValue, r = i.facts?.
   return complexText(v, Math.min(n, s.re), o, Math.min(n, s.im));
 }
 
-/** G796: a warned list or matrix as its full text with each element as valueText; undefined: not one, or an element
- *  without a value (then the engine's text, as before). `.` here: engineText applies the decimal comma to the whole. */
-function warnedItems(i: CopySource, o: TextOptions): string | undefined {
+/** A list or matrix as its full text with each element as valueText (G796: a warned row's cut to its shown digits; R947: an
+ *  exact element as its digits, never Giac's `sqrt(2)`); undefined: not one, or an element without a value (then the
+ *  engine's text, as before). `.` here: engineText applies the decimal comma to the whole. */
+function itemsFull(i: CopySource, o: TextOptions): string | undefined {
   const f = i.facts;
-  if (!f?.items || !cutToShown(i, o)) return undefined;
+  if (!f?.items) return undefined;
   const point = { ...o, decimalComma: false };
   return itemsText(f, (it: PrecisionFacts) => (it.value ? valueText(i, point, it.value, it.reliableDigits) : null)) ?? undefined;
 }
@@ -188,7 +189,10 @@ export function copyExactText(i: CopySource, o: TextOptions = {}, seen?: NameSee
 /** copyFull's number alone, without a unit row's ` ± σ unit`. */
 function valueFull(i: CopySource, o: TextOptions, seen?: NameSeen): string | undefined {
   if (i.status !== "done") return undefined;
-  if (i.drawn !== undefined) return engineText(i.drawn, o, seen); // R100: a list's elements by `;`
+  // R947 (F484): a list of numbers and an exact fraction are written as digits, whatever the DEG drawn text says (Paste refuses it)
+  const items = itemsFull(i, o);
+  if (items !== undefined) return engineText(items, o, seen);
+  if (i.drawn !== undefined && !(i.rational && i.rational.d !== "1" && i.value && isZero(i.value.im))) return engineText(i.drawn, o, seen); // R100: a list's elements by `;`
   const f = i.full;
   if (f !== undefined && /^-?\d+$/.test(f)) return f; // an exact integer, however long
   // A real the engine wrote as digits (CAS floats too): its confirmed digits, in the notation of docs/04 2.6.
@@ -201,7 +205,7 @@ function valueFull(i: CopySource, o: TextOptions, seen?: NameSeen): string | und
     return realText(q, DECIMAL_KEEP, o);
   }
   if (i.value) return valueText(i, o, i.value);
-  return engineText(warnedItems(i, o) ?? f ?? i.text, o, seen); // (R57) a list or an expression the engine wrote
+  return engineText(f ?? i.text, o, seen); // (R57) a list or an expression the engine wrote
 }
 
 import { copyExact } from "./exact.ts";
