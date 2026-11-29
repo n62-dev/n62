@@ -98,7 +98,7 @@ describe("viewsweep-known.yaml (G188)", () => {
 describe("the nightly view sweep in pieces (G188)", () => {
   it("--join reads every part of a seed and count, names a missing one, and sums the pieces", () => {
     const dir = resolve(scratch, "parts");
-    const base = { seed: 20752, count: 300, of: 2, compared: 10, cases: 3, restarts: 1, maxHeap: 2 ** 27, calls: 5000, secs: 60 };
+    const base = { seed: 20752, count: 300, of: 2, skipped: [], compared: 10, cases: 3, restarts: 1, maxHeap: 2 ** 27, calls: 5000, secs: 60 };
     const crash = { id: "rad home 1 x", check: "crash", detail: "RuntimeError: memory access out of bounds" };
     writeViewPart(dir, { ...base, part: 2, failures: [crash] } satisfies ViewPartFile);
     expect(readViewParts(dir, 20752, 300)).toEqual({ ok: false, message: `seed 20752, count 300: parts 1/2 missing in ${dir}` });
@@ -106,7 +106,7 @@ describe("the nightly view sweep in pieces (G188)", () => {
     const got = readViewParts(dir, 20752, 300);
     expect(got.ok).toBe(true);
     if (!got.ok) return;
-    expect(joinViewParts(got.files)).toEqual({ failures: [crash], compared: 20, cases: 6, restarts: 2, maxHeap: 2 ** 27, calls: 10000, secs: 120 });
+    expect(joinViewParts(got.files)).toEqual({ failures: [crash], skipped: [], compared: 20, cases: 6, restarts: 2, maxHeap: 2 ** 27, calls: 10000, secs: 120 });
     expect(readViewParts(dir, 20752, 600)).toMatchObject({ ok: false });
   });
 });
