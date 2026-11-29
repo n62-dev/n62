@@ -74,11 +74,11 @@ for (const [name, key] of [["⌫", BKSP], ["Del", DEL]] as const) {
 
 // ---- ⁿ√: an empty index goes and keeps the radicand (owner's answer ii); a value in it selects first ------------------------
 for (const [name, key] of [["⌫", BKSP], ["Del", DEL]] as const) {
-  test(`3 ÷ 4 Sel Sel ⁿ√ ${name}: the empty index goes, the ¾ is kept, the cursor before it`, async ({ page }) => {
+  test(`3 ÷ 4 Sel Sel ⁿ√ ${name}: the empty index goes, the ¾ is kept, the cursor after it`, async ({ page }) => {
     await tap(page, ["d3", "div", "d4", "select", "select", "shift", "pow"]);
     expect(await entryValue(page)).toBe(`\\sqrt[${PH}]{\\frac34}`);
     const s = await press(page, key);
-    expect([s.line, s.sel, s.pos]).toEqual(["\\frac34", "", 0]);
+    expect([s.line, s.sel, s.pos]).toEqual(["\\frac34", "", s.last]);
   });
 }
 

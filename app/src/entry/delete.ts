@@ -107,9 +107,9 @@ function inLogBase(mf: Field, c: number, dir: -1 | 1): boolean {
 /**
  * Rule 3 (R944; the owner's yes of 2026-11-28, one rule for every node): ⌫ at the start of box `k` of node `n`, or in an
  * empty one, and Del at its end. A bare node (no value in its other boxes, the scripts after it included: boxes.ts `bare`)
- * goes and its main box's content stays, a box it filled shows □ again; the cursor stands where the box was: before the
- * content from a box in front of the main one (or the start of the main one), after it from a box behind it (or the end of
- * the main one). Any other node is selected, and the next press deletes it: no press removes a value the cursor does not
+ * goes and its main box's content stays, a box it filled shows □ again; the cursor goes before the content from the start
+ * of the main box, and after it from any other box (the key took the content as its argument, as `5 xʸ ⌫` gives 5‸: ⌫ goes
+ * on from there). Any other node is selected, and the next press deletes it: no press removes a value the cursor does not
  * stand next to, and none glues two boxes (`5‸23`, `par(520)`). The fraction is no exception. True.
  */
 function atBoxEdge(mf: Field, n: BoxNode, k: number, dir: -1 | 1): true {
@@ -123,8 +123,7 @@ function atBoxEdge(mf: Field, n: BoxNode, k: number, dir: -1 | 1): true {
       mf.selection = { ranges: [[main.e, n.reach]] };
       mf.executeCommand("deleteBackward");
     } else {
-      const before = k < (n.main as number) || (k === n.main && dir < 0);
-      mf.insert(content, { format: "latex", selectionMode: before ? "before" : "after" });
+      mf.insert(content, { format: "latex", selectionMode: k === n.main && dir < 0 ? "before" : "after" });
     }
   } else if (fillsRange(mf, n.start, n.reach)) mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
   else mf.executeCommand("deleteBackward");
