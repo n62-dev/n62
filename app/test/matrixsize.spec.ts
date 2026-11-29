@@ -44,7 +44,9 @@ async function openFirst(page: Page, name: string, cells: number): Promise<void>
 /** M:=[[1,2],[3,4]] stored and its grid open with the highlight on (1,1). */
 async function openM(page: Page): Promise<void> {
   await store(page, "M:=[[1,2],[3,4]]", "M");
-  await openFirst(page, "M", 4);
+  await tap(page, ["shift", "d4"]);
+  await sheetKey(page, ["d0"]);
+  await expect(grid(page).locator("td[data-cell]")).toHaveCount(4);
 }
 
 test("the sheet's order holds with New live: functions 1 to 8, New at 9, the stored matrices from row 10", async ({ page }) => {
@@ -140,7 +142,9 @@ test("2 adds a column of zeros at the end (Enter on the highlighted menu row)", 
 
 test("3 and 4 delete the row and the column under the highlight (a tap on the menu row picks it)", async ({ page }) => {
   await store(page, "M:=[[1,2,3],[4,5,6],[7,8,9]]", "M");
-  await openFirst(page, "M", 9);
+  await tap(page, ["shift", "d4"]);
+  await sheetKey(page, ["d0"]);
+  await expect(grid(page).locator("td[data-cell]")).toHaveCount(9);
   await tap(page, ["down", "right", "@menu"]); // the highlight on (2,2)
   await expect(menu(page).getByRole("menuitem").nth(2)).toHaveAttribute("aria-label", /^3 Delete row 2/);
   await menu(page).locator('[data-id="delRow"]').tap();

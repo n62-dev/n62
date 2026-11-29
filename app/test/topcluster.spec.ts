@@ -172,6 +172,19 @@ test("Home ↔ CAS: the place name and its sheet, by touch and by keys (the shee
   expect(await view(page)).toBe("home");
 });
 
+test("R877: the Apps sheet's rows are plain menu items; the Slot 2 sheet's are radios, the current place checked", async ({ page }) => {
+  await place(page).tap();
+  await expect(appsSheet(page).getByRole("menuitem")).toHaveCount(4); // (no ✓ in this list: not a radio)
+  await expect(appsSheet(page).getByRole("menuitemradio")).toHaveCount(0);
+  await tap(page, ["esc", "@cas"]);
+  await page.getByTestId("tab-slot").tap(); // a second tap on slot 2 while it is the place
+  await expect(page.getByTestId("sheet-title")).toHaveText("Slot 2");
+  const radios = appsSheet(page).getByRole("menuitemradio");
+  await expect(radios).toHaveCount(4);
+  await expect(radios.nth(1)).toHaveAttribute("aria-checked", "true"); // CAS
+  await expect(radios.nth(2)).toHaveAttribute("aria-checked", "false");
+});
+
 test("from an app: the place name opens Apps, whose rows 1 and 2 go to Home and CAS", async ({ page }) => {
   await tap(page, ["@cas", "@plot"]);
   await expect(place(page)).toHaveAttribute("data-view", "plot");

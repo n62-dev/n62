@@ -18,7 +18,7 @@ export const appsSheet = (shell: AppShell, id: string, slot: boolean): Sheet =>
       label: t(p === "home" || p === "cas" ? `view.${p}` : appEntry(p).name),
       glyph: placeGlyph(p),
       disabled: slot && p === "home",
-      selected: slot && shell.barSlot?.() === p,
+      selected: slot ? shell.barSlot?.() === p : undefined,
       run: () => {
         if (slot) shell.setBarSlot?.(p as BarSlot);
         if (p === "home" || p === "cas") shell.goTo?.(p);
