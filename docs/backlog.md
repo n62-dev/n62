@@ -37,7 +37,7 @@ Where we are and what is left, one or two lines per open item. Architecture: [04
 ## Tasks
 
 ### Open bugs (everyday reach; order: brief section 0; family n: [bug-patterns.md](research/bug-patterns.md) section 3; each line names its package, which holds the evidence)
-- **Nightly 259, extreme reach:** a flat false plot of `cos(x+2ᴇ22)` (R948); `|acos x|` past 1 not drawn (R949); Paste refuses 2^4500's 1355 digits (R950); Giac's double `cos(1e22)` 0.8367, right 0.5232 (std::cos, the build's libm; no road reaches it since G812).
+- **Nightly 259, extreme reach:** `|acos x|` past 1 not drawn (R949); Paste refuses 2^4500's 1355 digits (R950); Giac's double `cos(1e22)` 0.8367, right 0.5232 (std::cos, the build's libm; no road reaches it since G812).
 - **F495, F496 (`../drafts/2026-11-28-owner-bugs5/`).** ✓; its bksp-model.md E9 not queued.
 - **F378, F379 (owner's bug list 4, 2026-11-23; `../drafts/2026-11-23-owner-bugs4/`).** A271's double back next (the rest ✓). Hardware Esc cannot unfold Plot (its line is hidden): no package (pass 247).
 - **F366–F377 (layers study 2026-11-23; `../drafts/2026-11-23-layers-study/`).** F369 open (⌄ folds the keys under the view; no package, nothing lost). Net: `layers.spec.ts`.
