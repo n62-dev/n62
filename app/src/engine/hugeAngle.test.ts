@@ -4,7 +4,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { angleTooBig, decidesOnHugeAngle, log10Of, namedAngleTooBig, pastCapSize } from "./hugeAngle.ts";
 import { defaultHomeSettings, homeSetupCommands } from "./homeEval.ts";
-import { giacAvailable, loadNodeGiac } from "./nodeGiac.ts";
+import type { EngineHost } from "./host.ts";
+import { giacAvailable, loadNodeGiac, nodeHost } from "./nodeGiac.ts";
 import { valuePrecision, type Giac } from "./numeric.ts";
 
 describe("G814: the size line and the printed size", () => {
@@ -81,6 +82,16 @@ describe.skipIf(!giacAvailable())("G814: the size check reduces no angle (real G
     expect(check("cos(x*exp(factorial(10)))").big).toBe(false);
   });
 
+  it("an angle that would change state when sized is never sized: a store, a random draw, a user function", () => {
+    giac.eval("g814inc(x):={g814c:=g814c+1;g814c}");
+    for (const text of ["sin(g814inc(1))", "sin(g814c:=g814c+1)", "cos(rand(10)*exp(factorial(10)))", "cos(g814inc(1)*exp(factorial(10)))"]) {
+      const r = check(text);
+      expect(r.big, text).toBe(false);
+      expect(r.asked.filter((c) => c.includes("log10(")), text).toEqual([]);
+    }
+    giac.eval("purge(g814inc)");
+  });
+
   it("a decision is refused only when its own argument holds the angle", () => {
     expect(decidesOnHugeAngle(giac, "floor(cos(exp(factorial(10)))*10)", "", P)).toBe(true);
     expect(decidesOnHugeAngle(giac, "cos(exp(factorial(10)))>0", "", P)).toBe(true);
@@ -96,5 +107,37 @@ describe.skipIf(!giacAvailable())("G814: the size check reduces no angle (real G
     expect(namedAngleTooBig(giac, "g814w+1", P)).toBe(true);
     expect(calls.filter((c) => PERIODIC_CALL.test(c))).toEqual([]);
     giac.eval("purge(g814w)");
+  });
+});
+
+describe.skipIf(!giacAvailable())("G814: Home's size check runs nothing twice, and ⚠ 0 stays ⚠ 0 (real Giac)", () => {
+  let host: EngineHost;
+  beforeAll(async () => {
+    host = await nodeHost();
+  });
+  const home = (input: string) => host.home(input, defaultHomeSettings).result;
+
+  // derived: one increment of 0 (fix round 2: the size check ran inc once more, c was 2)
+  it("c:=0, inc(x):={c:=c+1;c}, then sin(inc(1)) leaves c = 1", () => {
+    home("c:=0");
+    home("inc(x):={c:=c+1;c}");
+    home("sin(inc(1))");
+    expect(home("c").display).toBe("1");
+    home("purge(c,inc)");
+  });
+
+  it("a store inside the angle runs once: c:=0, sin(c:=c+1) leaves c = 1", () => {
+    home("c:=0");
+    home("sin(c:=c+1)");
+    expect(home("c").display).toBe("1");
+    home("purge(c)");
+  });
+
+  // abs(-2)+cos(e^(10!)) lies in [1, 3]: no digit, never the placeholder 0 under a bare ⚠ (fix round 2)
+  it("a once input that rests on a decision beside the angle keeps no digit confirmed", () => {
+    const r = home("abs(-2)+cos(exp(factorial(10)))=>g814u");
+    expect(r.ok).toBe(true);
+    expect(r.facts.reliableDigits).toBe(0);
+    expect(r.facts.why?.decided).toBeUndefined();
   });
 });

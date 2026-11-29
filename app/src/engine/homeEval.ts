@@ -528,8 +528,10 @@ export function homeEval(
   let value: GiacValue = { kind: "error", text: "GIAC_ERROR: not run" };
   // An input of audited functions alone (elementary ones, whose evalf is MPFR's and quick) asks for its value's digits
   // at P and P + 20 in the same call (exactFacts reads them); any other input asks when they are needed.
-  // G814 (F145, F462): an angle past the cap has no digit to confirm and its evalf is deaf (hugeAngle.ts): no value asked (▶ and tests too)
-  const huge = !form.noValue && (angleTooBig(giac, exactBody, P, "typed") || namedAngleTooBig(giac, exactBody, P));
+  // G78: a function of the user's (a program may change globals) stops the walk for an infinity; ours do not.
+  const userFn = ((builtin) => (name: string): boolean => builtin(name) && !(name in ENGINE_DEFINITIONS) && !WORKER_DEFINITION_NAMES.includes(name))(notBuiltin(giac));
+  // G814 (F145, F462): an angle past the cap: no digit to confirm, a deaf evalf, no value asked (▶, tests; hugeAngle.ts)
+  const huge = !form.noValue && (angleTooBig(giac, exactBody, P, "typed", userFn) || namedAngleTooBig(giac, exactBody, P, userFn));
   const at = !huge && isAudited(exactBody, "typed") && complexSafe(exactBody, "typed") === exactBody ? [P, P + 20] : [];
   // G130 (F125): Giac's matrix type becomes plain rows in Ans (matrixType.ts), in the run's Digits
   const exactRun = (e = exactBody): string =>
@@ -542,7 +544,7 @@ export function homeEval(
       return v.cut ? giac.eval(ans) : v.text;
     });
   // G814: a decision Giac would take on it inside its exact run (floor(cos(e^(10!))*10): 8 s) is not run, refused below
-  const hugeDecides = huge && decidesOnHugeAngle(giac, exactBody, "", P);
+  const hugeDecides = huge && decidesOnHugeAngle(giac, exactBody, "", P, userFn);
   let exactOut = hugeDecides ? value.text : exactRun();
   // An == or ≠ test on a side with a float in it (input/emit.ts equalityTest): its true or false is approximate, and
   // decided by its own digits (R18f2): run once more with the verdict set.
@@ -565,7 +567,7 @@ export function homeEval(
   if (!once && !inexactTest && !isError(exactOut) && !hasFloat(exactOut) && restsOnDecision(exactBody, "typed", exactOut, notBuiltin(giac), nonRealArg(giac, P))) {
     decidedBelow = value.at?.[String(P)] === undefined;
     // G814: a decision on an angle past the cap is a guess at every level, and asking one is deaf: refused, as G156's literal
-    const d: Decision = huge && decidesOnHugeAngle(giac, exactBody, exactOut, P) ? { undecided: true, refused: true } : decideTwice(giac, exactBody, exactOut, s.digits, s.digits, value.at?.[String(P)] === null);
+    const d: Decision = huge && decidesOnHugeAngle(giac, exactBody, exactOut, P, userFn) ? { undecided: true, refused: true } : decideTwice(giac, exactBody, exactOut, s.digits, s.digits, value.at?.[String(P)] === null);
     if ("undecided" in d) undecided = true;
     if ("undecided" in d && d.refused) refusedCut = d.branch ? "branch" : true;
     if (!("undecided" in d) && d.from !== undefined) {
@@ -585,9 +587,6 @@ export function homeEval(
   }
   const W = Math.max(s.workDigits, s.digits + 10);
   const late = (): boolean => now() - t0 > HOME_DEADLINE_MS;
-  // G78: a function of the user's (a program may change globals) stops the walk for an infinity; ours do not.
-  const builtin = notBuiltin(giac);
-  const userFn = (name: string): boolean => builtin(name) && !(name in ENGINE_DEFINITIONS) && !WORKER_DEFINITION_NAMES.includes(name);
   const defined = form.defined;
   const store = () => {
     if (asg) giac.eval(`${asg.name}:=${ans}`);
@@ -698,11 +697,12 @@ export function homeEval(
   };
   // G814: Giac kept the call (cos(2*pi*10^2000) is 1) or its exact run failed (3^(10!) past powLimit): ⚠ with no digit at
   // once, Ans and the copy keep the exact text; with a free name Giac's text, no value asked (`asked`: no lostNumber)
-  const hugeOut = huge ? hugeAnswer(giac, ans, exactOut, value, exactBody, Boolean(asg), P) : null;
+  const hugeOut = huge ? hugeAnswer(giac, ans, exactOut, value, exactBody, Boolean(asg), P, userFn) : null;
   if (hugeDecides || (hugeOut && refusedCut)) return refuse("undecided", "exact");
   if (hugeOut === "text") return symbolic(undefined, false);
   const kept = isError(exactOut) || exactOut.length > FULL_EXACT_MAX ? body : exactOut;
   if (hugeOut) {
+    undecided = false; // no digit is the whole answer, never G48's wrap (abs(-2)+cos(e^(10!))=>g drew NO_DIGIT's 0 as a value)
     store();
     return fromBuilt(build([NO_DIGIT], { kind: "scalar" }, s.digits, "exact", true), "exact", true, isError(exactOut) ? undefined : exactOut, kept);
   }

@@ -5,10 +5,12 @@
 // No precision we run (MAX_EVAL_DIGITS) holds such an angle, so no digit can be confirmed: Home answers ⚠ with no digit
 // at once (homeEval.ts). The size is taken as log10 |angle| from the angle alone at 30 digits (MPFR, past the double's
 // range), which reduces no angle: an angle that holds a periodic call itself is sized after that call was (innermost
-// first), and the check stops at the first one past the cap.
-import { callsOf, isError, namesIn, type Quoting } from "./giacPrint.ts";
+// first), and the check stops at the first one past the cap. An angle that runs anything stateful (a store, a random
+// draw, a call of a user function, which may store: inc(x):={c:=c+1;c}) is never sized, since sizing runs it: no reason.
+import { callsOf, functionsIn, isError, namesIn, type Quoting } from "./giacPrint.ts";
 import { LEVELS_ABOVE } from "./literalPrec.ts";
-import { PERIODIC } from "./names.ts";
+import { notBuiltin, PERIODIC } from "./names.ts";
+import { changesState } from "./novalue.ts";
 import type { GiacValue } from "./bridge.ts";
 import { decisionArgs } from "./decisions.ts";
 import { ZERO_VALUE } from "./format.ts";
@@ -57,9 +59,15 @@ function plainlySmall(arg: string, P: number, q: Quoting): boolean {
   return !pastCapSize(arg.length, P);
 }
 
-/** The periodic calls of `text`, innermost first, without those whose angle is plainly small; null for too many or one
- *  that does not close. */
-function anglesOf(text: string, P: number, q: Quoting): Angle[][] | null {
+/** Whether sizing `arg` would change state (rules-core principle 3: a stateful input never runs twice): it stores, draws a
+ *  random number (changesState) or calls a function `userFn` names. */
+function runsState(arg: string, q: Quoting, userFn: (name: string) => boolean): boolean {
+  return changesState(arg, q) || functionsIn(arg, q).some(userFn);
+}
+
+/** The periodic calls of `text`, innermost first, without those whose angle is plainly small or would change state when
+ *  sized (runsState); null for too many or one that does not close. */
+function anglesOf(text: string, P: number, q: Quoting, userFn: (name: string) => boolean): Angle[][] | null {
   const calls = callsOf(text, PERIODIC, q);
   if (calls.length > MAX_CALLS || calls.some((c) => c.close < 0)) return null;
   const all = calls.map((c) => ({ arg: text.slice(c.open + 1, c.close), from: c.open, to: c.close }));
@@ -74,7 +82,7 @@ function anglesOf(text: string, P: number, q: Quoting): Angle[][] | null {
   };
   const levels: Angle[][] = [];
   for (const a of all) {
-    if (plainlySmall(a.arg, P, q)) continue;
+    if (plainlySmall(a.arg, P, q) || runsState(a.arg, q, userFn)) continue;
     (levels[level(a)] ??= []).push(a);
   }
   return levels.filter((l) => l.length);
@@ -95,12 +103,13 @@ function sizes(giac: Giac, angles: Angle[]): (number | null)[] {
 /**
  * G814: whether `text` (Giac text, as typed or as printed) holds a periodic call (sin, cos, tan, sec, csc, cot) whose
  * angle is past the cap at P. The angle in DEG is the typed one times pasdeg, so it is sized in radians as Giac reduces
- * it. An angle that is no real number (a free name) is no reason. Never asks Giac for a periodic call of an angle that
- * was not sized under the cap first (hugeAngle.test.ts).
+ * it. An angle that is no real number (a free name) is no reason, nor one that would change state when sized (`userFn`:
+ * the user's functions; by default every name that is no Giac built-in). Never asks Giac for a periodic call of an angle
+ * that was not sized under the cap first (hugeAngle.test.ts).
  */
-export function angleTooBig(giac: Giac, text: string, P: number, q: Quoting): boolean {
+export function angleTooBig(giac: Giac, text: string, P: number, q: Quoting, userFn: (name: string) => boolean = notBuiltin(giac)): boolean {
   if (!callsOf(text, PERIODIC, q).length) return false;
-  const levels = anglesOf(text, P, q);
+  const levels = anglesOf(text, P, q, userFn);
   if (!levels) return false;
   for (const level of levels) if (sizes(giac, level).some((s) => s !== null && pastCapSize(s, P))) return true;
   return false;
@@ -108,17 +117,17 @@ export function angleTooBig(giac: Giac, text: string, P: number, q: Quoting): bo
 
 /** G814: whether a name `typed` reads (a stored value, Ans) holds a periodic call of an angle past the cap: their values
  *  printed in one call (no evalf), then angleTooBig on that text (a stored cos(e^(10!)) read back). */
-export function namedAngleTooBig(giac: Giac, typed: string, P: number): boolean {
+export function namedAngleTooBig(giac: Giac, typed: string, P: number, userFn: (name: string) => boolean = notBuiltin(giac)): boolean {
   const named = namesIn(typed, "typed").filter((n) => !CONSTANTS.has(n));
   if (!named.length) return false;
   const printed = giac.eval(`[${named.join(",")}]`);
-  return !isError(printed) && angleTooBig(giac, printed, P, "printed");
+  return !isError(printed) && angleTooBig(giac, printed, P, "printed", userFn);
 }
 
 /** G814: a decision of `typed` (decisions.ts decisionArgs; `printed`: Giac's text after the run, "" before it) is taken
  *  on an angle past the cap: a guess at every level (as G156's literal), and Giac's own decision of it deaf. */
-export function decidesOnHugeAngle(giac: Giac, typed: string, printed: string, P: number): boolean {
-  return decisionArgs(typed, printed, () => false).some((a) => angleTooBig(giac, a, P, "typed"));
+export function decidesOnHugeAngle(giac: Giac, typed: string, printed: string, P: number, userFn: (name: string) => boolean = notBuiltin(giac)): boolean {
+  return decisionArgs(typed, printed, () => false).some((a) => angleTooBig(giac, a, P, "typed", userFn));
 }
 
 /** G814: the facts of a number with no digit confirmed (⚠ 0): History draws "no digit confirmed" and no value. */
@@ -132,9 +141,9 @@ export const NO_DIGIT: ElementFacts = { value: { re: ZERO_VALUE, im: ZERO_VALUE 
  * null otherwise: Giac took the call away (cos(2*pi*10^2000) is 1), or any other error, whose message stands
  * (cos(e^(10!))+sqrt(1,2): no number exists to have no digit of).
  */
-export function hugeAnswer(giac: Giac, slot: string, out: string, value: GiacValue, typed: string, assigns: boolean, P: number): "noDigit" | "text" | null {
+export function hugeAnswer(giac: Giac, slot: string, out: string, value: GiacValue, typed: string, assigns: boolean, P: number, userFn: (name: string) => boolean = notBuiltin(giac)): "noDigit" | "text" | null {
   if (isError(out)) return !assigns && out.includes(EXPONENT_OVERFLOW) && namesIn(typed, "typed").every((n) => CONSTANTS.has(n)) ? "noDigit" : null;
-  if (!angleTooBig(giac, out, P, "printed")) return null;
+  if (!angleTooBig(giac, out, P, "printed", userFn)) return null;
   const names = namesOf(giac, slot);
   if (names?.length) return "text";
   return names && shapeOfValue(value)?.kind === "scalar" ? "noDigit" : null;
