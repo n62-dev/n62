@@ -37,7 +37,6 @@ Where we are and what is left, one or two lines per open item. Architecture: [04
 ## Tasks
 
 ### Open bugs (everyday reach; order: brief section 0; family n: [bug-patterns.md](research/bug-patterns.md) section 3; each line names its package, which holds the evidence)
-- **F498 (G809; nightly 259, 11-28; `../drafts/2026-11-28-nightly259/`).** `rank(inv(10^-13*[[3,0],[9.81,0]]))` ⚠14 2: "Not invertible" falls to the double path.
 - **Nightly 259, extreme reach:** a flat false plot of `cos(x+2ᴇ22)` (R948); `|acos x|` past 1 not drawn (R949); Paste refuses 2^4500's 1355 digits (R950); Giac's double `cos(1e22)` 0.8367, right 0.5232 (no road reaches it).
 - **F495, F496 (owner's list 5, 11-28; `../drafts/2026-11-28-owner-bugs5/`).** Both ✓ (R937, R938). ⌫ model (its bksp-model.md; E9 not queued): R944 ✓, R945 ✓ (the grid has no marked case).
 - **F378, F379 (owner's bug list 4, 2026-11-23; `../drafts/2026-11-23-owner-bugs4/`).** A271's double back next (the rest ✓). Hardware Esc and arrows reach nothing in Plot (its line is hidden), so Esc cannot unfold it: no package (pass 247).

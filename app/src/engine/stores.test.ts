@@ -179,6 +179,11 @@ describe.skipIf(!giacAvailable())("G100: the stores of an input, from Giac's tre
     expect(f("purge(c)")).toMatchObject({ stores: true, noValue: true });
     expect(f("assume(x>0)")).toMatchObject({ stores: true, noValue: true });
     expect(f("restart(1)")).toMatchObject({ stores: true });
+    // G809f1: the targets the top-level store sets and its value does not read, from the tree (a non-ASCII name too)
+    expect(f("[θ,b]:=inv([[1,2],[2,4]])").targets).toEqual(["θ", "b"]);
+    expect(f("[θ,b]:=inv(θ)").targets).toEqual(["b"]);
+    expect(f("M:=inv(M)").targets).toEqual([]);
+    expect(f("1+2").targets).toBeUndefined();
     // our test helper's stores are not the user's
     expect(f(`(a_-b_))(sto(1,${EQ_INEXACT_FLAG})+sto(2,${EQ_DIFF}))`).stores).toBe(false);
     expect([isOurStore(EQ_INEXACT_FLAG), isOurStore(EQ_DIFF)]).toEqual([true, true]);
