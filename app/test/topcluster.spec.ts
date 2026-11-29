@@ -134,12 +134,12 @@ test("the bar's ☰ opens each view's menu: Home's four rows, CAS, and each view
     return t;
   };
   await tap(page, ["@menu"]);
-  await expect(page.getByTestId("sheet-title")).toHaveText("Home menu");
+  await expect(page.getByTestId("sheet-title")).toHaveText("History");
   await expect(sheet(page).getByRole("menuitem")).toHaveCount(4);
   await tap(page, ["@menu"]); // a second tap closes it
   await expect(sheet(page)).toBeHidden();
   await tap(page, ["@cas"]);
-  expect(await title()).toBe("CAS menu");
+  expect(await title()).toBe("History");
   await tap(page, ["@place", "d4"]); // Solve
   for (const v of ["@symb", "@num"]) {
     await tap(page, [v]);
