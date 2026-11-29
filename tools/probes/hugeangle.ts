@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Probe (G814, F145, F462): raw Giac calls in Home's settings (its setup commands, Digits and powLimit), each timed, to see
-// where the time of a periodic function of a huge angle goes, and that the size check (sizes.ts) reduces no angle.
+// where the time of a periodic function of a huge angle goes, and that the size check (hugeAngle.ts) reduces no angle.
 //   node tools/probes/hugeangle.ts 'evalf(abs(exp(factorial(10))),30)' 'cos(pasdeg*exp(3628800))'
 //   ANGLE=deg DIGITS=30 node tools/probes/hugeangle.ts '…'      # one process per slow input: a deaf call cannot be stopped
 // Engine: $GIAC_MJS, else $GIAC_OUT/giac.mjs, else engine/giac/_out/gsl (app/src/engine/nodeGiac.ts).

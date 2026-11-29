@@ -14,7 +14,7 @@ import { decisionArgs } from "./decisions.ts";
 import { ZERO_VALUE } from "./format.ts";
 import { namesOf } from "./lname.ts";
 import { MAX_EVAL_DIGITS, shapeOfValue, type ElementFacts, type Giac } from "./numeric.ts";
-import { floatBasePowers } from "./powers.ts";
+import { EXPONENT_OVERFLOW, floatBasePowers } from "./powers.ts";
 
 /** The digits the size is asked at: past DOUBLE_DIGITS, so MPFR's float, whose exponent holds 10^(3·10^8). */
 const SIZE_DIGITS = 30;
@@ -126,12 +126,14 @@ export const NO_DIGIT: ElementFacts = { value: { re: ZERO_VALUE, im: ZERO_VALUE 
 
 /**
  * G814: Home's answer after its exact run (in `slot`, printed `out`) of a `typed` input whose angle was past the cap:
- * "noDigit" when the output still holds such an angle in a number (no free name, a scalar), or the exact run failed (an
- * exponent past powLimit, Giac's 3^(10!)) on a text of calls and constants alone that stores nothing; "text" when it holds
- * one beside a free name (Giac's text, as before); null otherwise (Giac took the call away: cos(2*pi*10^2000) is 1).
+ * "noDigit" when the output still holds such an angle in a number (no free name, a scalar), or the exact run failed on
+ * an exponent past powLimit (Giac's 3^(10!), EXPONENT_OVERFLOW, which the size took from its base's float) on a text of
+ * calls and constants alone that stores nothing; "text" when it holds one beside a free name (Giac's text, as before);
+ * null otherwise: Giac took the call away (cos(2*pi*10^2000) is 1), or any other error, whose message stands
+ * (cos(e^(10!))+sqrt(1,2): no number exists to have no digit of).
  */
 export function hugeAnswer(giac: Giac, slot: string, out: string, value: GiacValue, typed: string, assigns: boolean, P: number): "noDigit" | "text" | null {
-  if (isError(out)) return !assigns && namesIn(typed, "typed").every((n) => CONSTANTS.has(n)) ? "noDigit" : null;
+  if (isError(out)) return !assigns && out.includes(EXPONENT_OVERFLOW) && namesIn(typed, "typed").every((n) => CONSTANTS.has(n)) ? "noDigit" : null;
   if (!angleTooBig(giac, out, P, "printed")) return null;
   const names = namesOf(giac, slot);
   if (names?.length) return "text";

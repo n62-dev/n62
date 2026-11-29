@@ -528,8 +528,8 @@ export function homeEval(
   let value: GiacValue = { kind: "error", text: "GIAC_ERROR: not run" };
   // An input of audited functions alone (elementary ones, whose evalf is MPFR's and quick) asks for its value's digits
   // at P and P + 20 in the same call (exactFacts reads them); any other input asks when they are needed.
-  // G814 (F145, F462): an angle past the cap has no digit to confirm and its evalf is deaf (hugeAngle.ts): no value asked
-  const huge = !once && !test && (angleTooBig(giac, exactBody, P, "typed") || namedAngleTooBig(giac, exactBody, P));
+  // G814 (F145, F462): an angle past the cap has no digit to confirm and its evalf is deaf (hugeAngle.ts): no value asked (▶ and tests too)
+  const huge = !form.noValue && (angleTooBig(giac, exactBody, P, "typed") || namedAngleTooBig(giac, exactBody, P));
   const at = !huge && isAudited(exactBody, "typed") && complexSafe(exactBody, "typed") === exactBody ? [P, P + 20] : [];
   // G130 (F125): Giac's matrix type becomes plain rows in Ans (matrixType.ts), in the run's Digits
   const exactRun = (e = exactBody): string =>
