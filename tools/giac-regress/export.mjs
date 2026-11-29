@@ -1147,6 +1147,19 @@ export function build(cases) {
     patched.push("// patch 0071-float-pivot-rounding-decision.patch", `// ${id} (derived: det e^A = e^trace A, never an exact 0)`, `Digits:=40:; pasr:=when(type(det(exp(approx(${m}))))==DOM_FLOAT,1,0):; pc("${id}",'pasr',1,1/10^30);`);
     nPatched++;
   }
+  // Patch 0076 (G622f2), written lines: minv and _linsolve took a pivot that is rounding alone (kept within 2^(12-prec) of its column, patch
+  // 0071's window) as one, so A = [[10!,3,0],[5,pi,0.001],[10!+5,3+pi,0.001]] (row 3 = row 1 + row 2) had an inverse of A^2 and a solution of
+  // A^2*x = [3,1,pi] of 1e27 to 1e37 at Digits 40; at Digits 12 the double path inverted a zero pivot (inv(evalf([[1,2],[2,4]])) was infinity
+  // entries). A line passes when the call is an error (pasr 1); stock gives a matrix or a vector. Expected (derived): det A = 0, so no inverse,
+  // and every A*y has entry 3 = entry 1 + entry 2, 3+1 is not pi, so no solution. linsolve has no line: inside a try block (as one text)
+  // it takes its quoted arguments another way and gives a line of solutions at 14 digits; golden g622f2-*linsolve* test it in Home and CAS.
+  for (const [id, digits, input] of [
+    ["g622f2-inv-evalf-square-singular-40", 40, "inv(evalf([[10!,3,0],[5,pi,0.001],[10!+5,3+pi,0.001]])^2)"],
+    ["g622f2-inv-evalf-1224-12", 12, "inv(evalf([[1,2],[2,4]]))"],
+  ]) {
+    patched.push("// patch 0076-float-pivot-lost-not-invertible.patch", `// ${id} (derived: a singular matrix has no inverse)`, `Digits:=${digits}:; pasr:=0:; try { ${input}; } catch (err) { pasr:=1; }:; pc("${id}",'pasr',1,1/10^30);`);
+    nPatched++;
+  }
   // Patch 0067 (G803, F240), written lines: prog.cc _convert took the list's subtype from a last argument that is no _INT_ (its
   // pointer's or its double's bits: convert(129,2,1/2) printed [129,1/2], pnt[129,1/2] or gr2d(logo(…)) by the session); now
   // refused, as B. Parisse said it should (2026-11-24). A line passes when the input is an error (pasr 1); stock answers a list.
