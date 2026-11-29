@@ -710,3 +710,11 @@ cases:
     expect: { result: "0.75", mark: "=" }
     value: "3/4"
     source: derived
+
+  - id: c82
+    area: entry
+    title: "2 x² ⌫: the 2 of the key and the bare power go in one press (R945, rule 2): Enter gives 2, never a stuck 2^□"
+    keys: [d2, sq, bksp, enter]
+    expect: { result: "2", mark: "=" }
+    value: "2"
+    source: derived
