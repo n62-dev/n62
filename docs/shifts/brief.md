@@ -62,7 +62,7 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 |---|---|---|---|---|
 | 887d1 | R951 findrows.spec.ts counts after the list shows the query (14 flakes, two lost fix rounds) | ron, Sonnet | `p1/ron-findrowswait` | – |
 | 887e | R944 ⌫ at a box start: a bare node goes, else select | ron, Sonnet | `p1/ron-boxstart` | – |
-| 887f | [R945](packages/R945.md) ⌫ after a structure deletes inside it (x², x⁻¹ in one ⌫) | ron, Sonnet | `p1/ron-afternode` | R944 |
+| 887f | R945 ⌫ after a structure deletes inside it (x², x⁻¹ in one ⌫) | ron, Sonnet | `p1/ron-afternode` | R944 |
 | 888e10 | [R899](packages/R899.md) a typing error keeps the line (waits: owner's G2 check) | ron, Sonnet | `p1/ron-keepline` | – |
 | 916 | [R819](packages/R819.md) filter chips in Vars and Memory (C7) | ron, Sonnet | `p1/ron-namechips` | – |
 | 916a | [R875](packages/R875.md) a sheet title's earlier crumbs are buttons back | ron, Sonnet | `p1/ron-crumbs` | R856, R819, R927 |
