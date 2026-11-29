@@ -32,12 +32,19 @@ const texts = (page: Page): Promise<(string | null)[]> => grid(page).locator("td
 const lastLatex = (page: Page): Promise<string | undefined> => page.evaluate(() => window.n62.session.home.at(-1)?.latex);
 const rowCount = (page: Page): Promise<number> => page.evaluate(() => window.n62.session.home.length);
 
+/** Shift + 4, then key 0 (the first stored matrix's grid) once the sheet is drawn with that matrix's row: a key sent before
+ *  that is not the sheet's (the rows come on the next flush; red once under load, the grid never opened). */
+async function openFirst(page: Page, name: string, cells: number): Promise<void> {
+  await tap(page, ["shift", "d4"]);
+  await expect(sheet(page).locator(`[data-id="matrix:${name}"]`)).toBeVisible();
+  await sheetKey(page, ["d0"]);
+  await expect(grid(page).locator("td[data-cell]")).toHaveCount(cells);
+}
+
 /** M:=[[1,2],[3,4]] stored and its grid open with the highlight on (1,1). */
 async function openM(page: Page): Promise<void> {
   await store(page, "M:=[[1,2],[3,4]]", "M");
-  await tap(page, ["shift", "d4"]);
-  await sheetKey(page, ["d0"]);
-  await expect(grid(page).locator("td[data-cell]")).toHaveCount(4);
+  await openFirst(page, "M", 4);
 }
 
 test("the sheet's order holds with New live: functions 1 to 8, New at 9, the stored matrices from row 10", async ({ page }) => {
@@ -133,9 +140,7 @@ test("2 adds a column of zeros at the end (Enter on the highlighted menu row)", 
 
 test("3 and 4 delete the row and the column under the highlight (a tap on the menu row picks it)", async ({ page }) => {
   await store(page, "M:=[[1,2,3],[4,5,6],[7,8,9]]", "M");
-  await tap(page, ["shift", "d4"]);
-  await sheetKey(page, ["d0"]);
-  await expect(grid(page).locator("td[data-cell]")).toHaveCount(9);
+  await openFirst(page, "M", 9);
   await tap(page, ["down", "right", "@menu"]); // the highlight on (2,2)
   await expect(menu(page).getByRole("menuitem").nth(2)).toHaveAttribute("aria-label", /^3 Delete row 2/);
   await menu(page).locator('[data-id="delRow"]').tap();
@@ -152,8 +157,7 @@ test("3 and 4 delete the row and the column under the highlight (a tap on the me
 
 test("a 1 × 1 matrix keeps its cell: Delete row and Delete column say so and change nothing", async ({ page }) => {
   await store(page, "O:=[[5]]", "O");
-  await tap(page, ["shift", "d4"]);
-  await sheetKey(page, ["d0"]);
+  await openFirst(page, "O", 1);
   await expect.poll(() => texts(page)).toEqual(["5"]);
   const before = await rowCount(page);
   await tap(page, ["@menu"]);
