@@ -23,6 +23,26 @@ export interface Compiled {
   angle: "rad" | "deg";
   /** R361: the stored names it reads, as the engine answered for `giac` (R361f1: host.ts plotValues); absent: none. */
   uses?: readonly string[];
+  /** R948: set when a literal ≥ 2^53 would swallow x in the drawing doubles (cos(x+2ᴇ22)): no `fn`, the slot gets a ⚠ note. */
+  huge?: true;
+}
+
+const TRIG: ReadonlySet<string> = new Set(["Sin", "Cos", "Tan", "Sec", "Csc", "Cot"]);
+const BIG = 2 ** 53;
+const hasX = (e: Json): boolean => e === "x" || (Array.isArray(e) && e.some((a, i) => i > 0 && hasX(a as Json)));
+const isBig = (e: Json): boolean => typeof e === "object" && e !== null && !Array.isArray(e) && "num" in e && Math.abs(Number(e.num)) >= BIG;
+function hasBig(e: Json): boolean {
+  return isBig(e) || (Array.isArray(e) && e.some((a, i) => i > 0 && hasBig(a as Json)));
+}
+/** a literal ≥ 2^53 on its own, in brackets or negated */
+const bigLiteral = (e: Json): boolean => (Array.isArray(e) && (e[0] === "Negate" || e[0] === "Delimiter") ? bigLiteral(e[1] as Json) : isBig(e));
+/** R948: x added to a literal ≥ 2^53, or a literal ≥ 2^53 anywhere in a trig argument that has x: doubles lose x there. */
+function hugeAbsorbsX(e: Json): boolean {
+  if (!Array.isArray(e)) return false;
+  const [head, ...args] = e as [string, ...Json[]];
+  if (TRIG.has(head) && args.some((a) => hasX(a) && hasBig(a))) return true;
+  if ((head === "Add" || head === "Subtract") && args.some(bigLiteral) && args.some(hasX)) return true;
+  return args.some(hugeAbsorbsX);
 }
 
 function renameX(e: Json): Json {
@@ -46,6 +66,7 @@ export function compileDefinition(latex: string, angle: "rad" | "deg" = "rad", v
   if (Array.isArray(json) && typeof json[0] === "string" && /^(Equal|Less|Greater|LessEqual|GreaterEqual|NotEqual)$/.test(json[0]))
     return { giac: "", error: "not a function of x", angle };
   const read = uses?.length ? { uses } : {};
+  if (hugeAbsorbsX(json)) return { giac, error: "", angle, huge: true, ...read };
   try {
     const fn = new Function("x", `return ${jsonToJs(json, ["x"], angle === "deg", values)};`) as (x: number) => number;
     return { giac, fn, error: "", angle, ...read };
