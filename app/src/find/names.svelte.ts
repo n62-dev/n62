@@ -18,7 +18,7 @@ import type { Session } from "../state/session.svelte.ts";
 import { symbol } from "../units/padCells.ts";
 import { OWN_PREFIX } from "../units/factors.ts";
 import type { UnitDef } from "../units/ownRecord.ts";
-import { Sheet } from "../views/sheet.svelte.ts";
+import { Sheet, type Chip, type Level } from "../views/sheet.svelte.ts";
 import type { FindIndex } from "./finder.ts";
 import { entriesOf, restoreDefs, type LoggedDef } from "./undoDefs.ts";
 import { functionInsert, prepare, search } from "./rank.ts";
@@ -204,15 +204,27 @@ export function nameRow(n: UserName, ctx: DisplayContext, id: string, cell: bool
 }
 
 /** The names as a sheet's items (R282): the letters A–Z as the grid, a stored one drawn by `row` (with its value and mark),
- *  a free one by `free`; then the other names, newest first. */
-export function nameItems(names: readonly UserName[], row: (n: UserName, cell: boolean) => MenuItem, free: (letter: string) => MenuItem): MenuItem[] {
+ *  a free one by `free`; then the other names, newest first. R819, `only`: just the cells of the stored names (a filter chip is on). */
+export function nameItems(names: readonly UserName[], row: (n: UserName, cell: boolean) => MenuItem, free: (letter: string) => MenuItem, only = false): MenuItem[] {
   const byName = new Map(names.map((n) => [n.name, n]));
-  const cells = NAME_LETTERS.map((l) => {
+  const cells = NAME_LETTERS.flatMap((l) => {
     const n = byName.get(l);
-    return n ? row(n, true) : free(l);
+    return n ? [row(n, true)] : only ? [] : [free(l)];
   });
   const rest = names.filter((n) => !NAME_LETTERS.includes(n.name)).sort((a, b) => b.time - a.time);
   return [...cells, ...rest.map((n) => row(n, false))];
+}
+
+/** R819: the kinds a chip filters by, in the order the chips come (R818's shapes). */
+const KINDS = ["list", "matrix", "complex", "function", "unit"] as const;
+
+/** R819: the chips of `names`: All and one per kind some name has; none when the names are of one kind only (a plain number is a kind
+ *  here: only lists, or only plain numbers, leave nothing to filter). */
+function chipsOf(names: readonly UserName[]): Chip[] {
+  const has = new Set(names.map((n) => n.shape ?? ""));
+  if (has.size < 2) return [];
+  const one = (id: string, label: string): Chip => ({ id, label, spoken: t("chip.spoken", { label }) });
+  return [one("", t("chip.all")), ...KINDS.filter((k) => has.has(k)).map((k) => one(k, t(`chip.${k}`)))];
 }
 
 /** Whether the clear-all row was pressed once (it clears on the second Enter). Reactive, so the row redraws. */
@@ -222,7 +234,14 @@ const ui = $state({ armed: false, note: "" });
 export function showNames(shell: { sheet: Sheet | null }, entry: EntryController, session: Session, memory: boolean, withClip?: (run: (c: ClipActions) => void) => void): void {
   ui.armed = false;
   ui.note = "";
-  const names = (): readonly UserName[] => session.userNames;
+  const stored = (): readonly UserName[] => session.userNames;
+  /** R819: the level the chips sit on (set below, once the sheet is made). */
+  let me: Level | undefined;
+  /** The names the chosen chip keeps (all of them under All): what the list, the grid and the search show. */
+  const names = (): readonly UserName[] => {
+    const kind = me?.chosen ?? "";
+    return kind === "" ? stored() : stored().filter((n) => n.shape === kind);
+  };
   /** After a deletion: the hits are read again and the highlight stays on a row. */
   const settle = (): void => {
     const level = shell.sheet?.level;
@@ -296,7 +315,7 @@ export function showNames(shell: { sheet: Sheet | null }, entry: EntryController
     run: () => entry.run({ kind: "insert", latex: letter }),
   });
   /** Vars: the grid of letters with their values, then the other names; Memory: every name newest first, then Clear all, then Undo (R314). */
-  const listed = (): MenuItem[] => (memory ? [...all(), ...(names().length ? [clearAll] : []), ...undoRow()] : nameItems(names(), row, free));
+  const listed = (): MenuItem[] => (memory ? [...all(), ...(names().length ? [clearAll] : []), ...undoRow()] : nameItems(names(), row, free, (me?.chosen ?? "") !== ""));
   const newest = (): string | undefined => {
     const last = [...names()].sort((a, b) => b.time - a.time)[0];
     return last && liveItem(last).id;
@@ -348,8 +367,10 @@ export function showNames(shell: { sheet: Sheet | null }, entry: EntryController
   // Vars opens on the newest name, as before; its filter is Find's search over the names (the hits are rows, the grid is for the empty query)
   shell.sheet = new Sheet("find", t(memory ? "memory.title" : "vars.title"), listed, {
     search: found,
+    chips: () => chipsOf(stored()),
     remember: false,
     // R800: a digit key only highlights a Memory row (Enter copies it); it never copies a name or arms Clear all
     ...(memory ? { digitPick: "highlight" as const, note: () => (asked && asks(asked.id) ? memoryText("memory.replaceNote", { name: asked.name }) : undefined) } : { cells: NAME_COLUMNS, ...(newest() ? { at: newest() as string } : {}) }),
   });
+  me = shell.sheet.level;
 }

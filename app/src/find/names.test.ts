@@ -280,3 +280,78 @@ describe("R260: a stand-in shown as the letter typed", () => {
     expect(liveItem(name("A", "var", "2", 0)).title).toBe("A");
   });
 });
+
+// R819: filter chips at the top of Vars and Memory, over R818's shape: All, then a chip per kind a stored name has.
+describe("R819: the filter chips", () => {
+  const open = (memory: boolean, names?: UserName[]) => {
+    const session = new Session(new FakeCalc(), kv());
+    session.userNames = names ?? [
+      { ...name("A", "var", "5", 1), mark: "=" },
+      { ...name("L", "var", "{1,2}", 2), shape: "list" },
+      { ...name("M", "var", "[[1,2],[3,4]]", 3), shape: "matrix" },
+    ];
+    const shell: { sheet: Sheet | null } = { sheet: null };
+    showNames(shell, { run: () => {} } as unknown as EntryController, session, memory);
+    const level = (shell.sheet as Sheet).level;
+    const shown = (): string[] => level.items.filter((i) => !i.id.startsWith("name:") && i.id !== "clearall").map((i) => i.id);
+    return { level, session, shell, shown };
+  };
+  for (const memory of [false, true])
+    describe(memory ? "Memory" : "Vars", () => {
+      it("the chips are All, Lists, Matrices; Lists leaves L, All and a second tap on the chip bring everything back", () => {
+        const { level, shown } = open(memory);
+        expect(level.chips?.().map((c) => c.label)).toEqual(["All", "Lists", "Matrices"]);
+        expect(shown().sort()).toEqual(["var:A", "var:L", "var:M"]);
+        level.pickChip("list");
+        expect(level.chip).toBe("list");
+        expect(shown()).toEqual(["var:L"]);
+        level.pickChip("");
+        expect(shown().sort()).toEqual(["var:A", "var:L", "var:M"]);
+        level.pickChip("matrix");
+        expect(shown()).toEqual(["var:M"]);
+        level.pickChip("matrix"); // the chosen chip again: everything
+        expect(level.chip).toBe("");
+        expect(shown()).toHaveLength(3);
+      });
+      it("typed letters search within the chip's names", () => {
+        const { level, shown } = open(memory);
+        level.pickChip("list");
+        level.type("l");
+        expect(shown()).toEqual(["var:L"]);
+        level.backspace();
+        level.type("m"); // M is a matrix, not in Lists
+        expect(shown()).toEqual([]);
+      });
+      it("each chip has a spoken name, 'Lists, filter'", () => {
+        expect(open(memory).level.chips?.().map((c) => c.spoken)).toEqual(["All, filter", "Lists, filter", "Matrices, filter"]);
+      });
+      it("control: with only plain numbers, or only one kind, there is no chip row", () => {
+        expect(open(memory, [{ ...name("A", "var", "5", 1), mark: "=" }, { ...name("B", "var", "6", 2), mark: "=" }]).level.chips?.()).toEqual([]);
+        expect(open(memory, [{ ...name("L", "var", "{1}", 1), shape: "list" }, { ...name("K", "var", "{2}", 2), shape: "list" }]).level.chips?.()).toEqual([]);
+        expect(open(memory, []).level.chips?.()).toEqual([]);
+      });
+      it("a kind nobody has shows no chip; a function and a complex number are chips when present", () => {
+        const names = [{ ...name("A", "var", "5", 1), mark: "=" as const }, { ...name("z", "var", "3+4i", 2), shape: "complex" as const }, { ...name("f", "fn", "done", 3), shape: "function" as const }];
+        expect(open(memory, names).level.chips?.().map((c) => c.label)).toEqual(["All", "Complex", "Functions"]);
+      });
+      it("a chip whose last name was deleted falls back to All", () => {
+        const { level, session, shown } = open(memory);
+        level.pickChip("list");
+        session.userNames = session.userNames.filter((u) => u.name !== "L");
+        level.refresh();
+        expect(shown().sort()).toEqual(["var:A", "var:M"]);
+      });
+    });
+  it("Vars' grid shows only the cells of the chosen kind; the rest follow", () => {
+    const { level } = open(false, [{ ...name("L", "var", "{1}", 1), shape: "list" }, { ...name("rate", "var", "{2}", 2), shape: "list" }, { ...name("M", "var", "[[1]]", 3), shape: "matrix" }]);
+    level.pickChip("list");
+    expect(level.items.map((i) => i.id)).toEqual(["var:L", "var:rate"]);
+    expect(level.items.map((i) => i.cell === true)).toEqual([true, false]);
+    level.pickChip("list");
+    expect(level.items.filter((i) => i.cell).length).toBe(26);
+  });
+  it("control: the store sheet's names have no chips", async () => {
+    const sheet = new Sheet("find", "Store", () => [], {});
+    expect(sheet.level.chips).toBeUndefined();
+  });
+});

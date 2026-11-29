@@ -13,6 +13,7 @@
   import Credits from "./Credits.svelte";
   import UncHead from "./UncHead.svelte";
   import SheetCells from "./SheetCells.svelte";
+  import SheetChips from "./SheetChips.svelte";
   import type { MenuItem } from "../apps/types.ts";
   import { numberFace, type Row, type Sheet } from "./sheet.svelte.ts";
   import { hasOptions, hasSteps, ROW, rowHeight, showsReason, twoLines } from "./sheetFit.ts";
@@ -246,6 +247,7 @@
         {#if sheet.hasSettings}<button type="button" class="icon gear" use:pressFlag data-testid="sheet-gear" aria-label={t("key.settings")} onclick={ongear}>{@html GEAR}</button>{/if}
         <button type="button" class="icon" use:pressFlag aria-label={sheetText("apps.close")} onclick={onclose}>×</button>
       </div>
+      <SheetChips {level} />
       {#if level.grid}
         <!-- R188: a stored matrix's grid (matrixGrid.svelte.ts), its view a chunk of its own -->
         {@const G = level.grid.C}
