@@ -12,7 +12,6 @@ import type { MathfieldElement } from "mathlive";
 import {
   type Box,
   type BoxNode,
-  type BoxTemplate,
   type PowerNode,
   PLACEHOLDER,
   isName,
@@ -25,7 +24,8 @@ import {
   powerAfter,
   isPowerNode,
   isScript,
-  othersEmpty,
+  bare,
+  templateNode,
   ownerOf,
   locate,
   startsBox,
@@ -50,12 +50,11 @@ type Field = Pick<
 >;
 
 /**
- * ⌫ (dir −1) at the start of a pair's body, or Del (dir +1) at its end. Removes the template and keeps the main
- * box's content, the cursor where the opening (closing) bracket was; an empty template goes whole, and a box it
- * leaves empty shows □ again. When another box holds something (an exponent on the pair), the first press selects
- * the whole template instead and the next one deletes it, so nothing from two boxes is joined. Templates with boxes of
- * their own (fractions, roots, lim, Σ, Π, ∫, tables, the log base, EQ, DMS, evaluate-at) are deleteAtBoxes' first.
- * The pair, its name and its scripts are a node of boxes.ts (nodeAt).
+ * ⌫ and Del at a template. At a box's start (Del: its end) or in an empty box, every node follows rule 3 (atBoxEdge): a
+ * node with no value in its other boxes goes and keeps its main content, any other is selected first. Right after a
+ * node (Del: right before it) the cursor steps in (R945). Templates with boxes of their own (fractions, roots, lim, Σ, Π,
+ * ∫, tables, the log base, EQ, DMS, evaluate-at) are deleteAtBoxes', powers deleteAtPower's, a pair's the rest of this
+ * function's. The pair, its name and its scripts are a node of boxes.ts (nodeAt).
  * True: handled; false: MathLive's own delete applies.
  */
 export function deleteAtTemplate(mf: Field, dir: -1 | 1): boolean {
@@ -69,7 +68,7 @@ export function deleteAtTemplate(mf: Field, dir: -1 | 1): boolean {
   if (deleteAtPower(mf, c, dir)) return true;
   if (deleteAtBoxes(mf, c, dir)) return true;
   const t = dir < 0 ? fromStart(mf, c) : fromEnd(mf, c);
-  if (t) return removeTemplate(mf, t, dir);
+  if (t) return atBoxEdge(mf, t, Math.max(0, t.boxes.findIndex((b) => c >= b.from && c <= b.e)), dir);
   if (!mf.selectionIsCollapsed) return false;
   return stepIn(mf, c, dir) || keepBox(mf, c, dir) || inLogBase(mf, c, dir);
 }
@@ -105,17 +104,29 @@ function inLogBase(mf: Field, c: number, dir: -1 | 1): boolean {
   return true;
 }
 
-/** Remove template `t`, or select it when another box holds something (the R23 rule above). */
-function removeTemplate(mf: Field, t: BoxNode, dir: -1 | 1): boolean {
-  mf.selection = { ranges: [[t.start, t.reach]] };
-  if (!othersEmpty(mf, t)) return true;
-  const main = t.boxes[t.main as number] as Box;
-  const content = mf.getValue(main.s, main.e, "latex");
-  if (content !== "" && content !== PLACEHOLDER) {
-    mf.insert(content, { format: "latex", selectionMode: dir < 0 ? "before" : "after" });
-  } else if (fillsRange(mf, t.start, t.reach)) {
-    mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
-  } else mf.executeCommand("deleteBackward");
+/**
+ * Rule 3 (R944; the owner's yes of 2026-11-28, one rule for every node): ⌫ at the start of box `k` of node `n`, or in an
+ * empty one, and Del at its end. A bare node (no value in its other boxes, the scripts after it included: boxes.ts `bare`)
+ * goes and its main box's content stays, a box it filled shows □ again; the cursor goes before the content from the start
+ * of the main box, and after it from any other box (the key took the content as its argument, as `5 xʸ ⌫` gives 5‸: ⌫ goes
+ * on from there). Any other node is selected, and the next press deletes it: no press removes a value the cursor does not
+ * stand next to, and none glues two boxes (`5‸23`, `par(520)`). The fraction is no exception. True.
+ */
+function atBoxEdge(mf: Field, n: BoxNode, k: number, dir: -1 | 1): true {
+  mf.selection = { ranges: [[n.start, n.reach]] };
+  if (!bare(mf, n)) return true;
+  const main = n.main === undefined ? undefined : (n.boxes[n.main] as Box);
+  const content = main ? mf.getValue(main.s, main.e, "latex") : "";
+  if (main && content !== "" && content !== PLACEHOLDER) {
+    if (n.kind === "power") {
+      // the base stays where it is: only the empty exponent goes, the cursor after the base
+      mf.selection = { ranges: [[main.e, n.reach]] };
+      mf.executeCommand("deleteBackward");
+    } else {
+      mf.insert(content, { format: "latex", selectionMode: k === n.main && dir < 0 ? "before" : "after" });
+    }
+  } else if (fillsRange(mf, n.start, n.reach)) mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
+  else mf.executeCommand("deleteBackward");
   return true;
 }
 
@@ -165,36 +176,31 @@ function keepBox(mf: Field, c: number, dir: -1 | 1): boolean {
   if (!isPair(mf, a + 1) || depthAt(mf, a + 1) !== d - 1 || atomStart(mf, a + 1) + 1 !== s) return false;
   if (latexAt(mf, a) === PLACEHOLDER) {
     const t = dir < 0 ? fromStart(mf, s) : fromEnd(mf, a);
-    return t ? removeTemplate(mf, t, dir) : false;
+    return t ? atBoxEdge(mf, t, 0, dir) : false;
   }
   mf.selection = { ranges: [[s, a]] };
   mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
   return true;
 }
 
-// ---- powers (R26d, F17) --------------------------------------------------------------------------------------------
-// MathLive keeps an exponent as an atom of its own (latex `^…`) right after its base, its box one level deeper:
-// `5^{23}` is 1 `5`, 2 (the exponent's sentinel), 3 `2`, 4 `3`, 5 `^{23}`. Deleting the base leaves the exponent on
-// whatever stands before it, and a box emptied by ⌫ disappears. Points 3, 4 and 6 of "⌫ and Del keep a template
-// whole": ⌫ at the start of the exponent steps to the end of the base (an empty exponent on a typed base goes alone,
-// the owner 2026-10-15); a press that would empty the base leaves □;
-// ⌫ in an empty base removes the power when its exponent is empty or the key's own (x², x⁻¹) and selects it first
-// when the exponent holds typed content. The bases of eˣ and 10ˣ are the key's own marks and go with the exponent.
-// A typed subscript (`x_1`, Shift + ␣ then 1; R117, bu-10) is kept the same way, as a script with typed content: rule 6
-// says "an exponent or a typed subscript stays on its base". evaluate-at's subscript is deleteAtBoxes'.
+// ---- powers (R26d, F17) --------------------------------------------------------------------------------------------------
+// MathLive keeps an exponent as an atom of its own (latex `^…`) right after its base, its box one level deeper: `5^{23}` is 1
+// `5`, 2 (the exponent's sentinel), 3 `2`, 4 `3`, 5 `^{23}`. Deleting the base leaves the exponent on whatever stands before
+// it, and a box emptied by ⌫ disappears. A power is a node of boxes.ts (base: the main box, no left edge; the exponent), and
+// rule 3 reads it as it reads every node (atBoxEdge): at the exponent's start, in an empty exponent or an empty □ base, ⌫ removes
+// a power whose exponent holds no value (the base stays, the cursor after it) and selects any other first; Del is the mirror at
+// the end of the base and of the exponent. A power that went with its exponent never moves it to the base before it (point 6).
+// The bases of eˣ and 10ˣ are marks: the power has no main box and goes whole. A typed subscript (`x_1`, Shift + ␣ then 1; R117,
+// bu-10) is kept the same way. evaluate-at's subscript is deleteAtBoxes'.
 
 /**
  * ⌫ (dir −1) or Del (dir +1) at a power. `c` is the cursor, or the edge of a selected □ (cursor()). True: handled.
  * The atom the press would delete (or the □ it acts on) decides:
- * - the exponent's sentinel: ⌫ at the start of the exponent steps to the end of the base (point 3); Del at the end of
- *   the base steps into the exponent. An empty exponent on a □ base or a mark (eˣ, 10ˣ) is an empty template: it goes
- *   whole; on a typed base ⌫ removes it alone.
- * - the exponent atom: ⌫ right after the power steps into the exponent (point 5); Del at the end of the exponent, its
- *   last box, removes the empty or own exponent (the whole power on a □ base or a mark) and selects a typed one with
- *   its base first (point 4).
- * - the exponent's only atom: □ shows again (point 2); a □ there is the empty exponent (the two cases above).
- * - the base: an emptied base shows □ (point 6); a □ base or a mark removes the power, or selects it first when the
- *   exponent holds typed content (point 4). A digit of a longer number goes alone, so the number is the base.
+ * - the exponent's sentinel: ⌫ at the start of the exponent, Del at the end of the base: rule 3.
+ * - the exponent atom: ⌫ right after the power steps into the exponent (R945); Del at the end of the exponent is rule 3.
+ * - the exponent's only atom: □ shows again; a □ there is the empty exponent: rule 3.
+ * - the base: an emptied base shows □ (point 6); a □ base or a mark is rule 3. A digit of a longer number goes alone, so the
+ *   number is the base.
  */
 function deleteAtPower(mf: Field, c: number, dir: -1 | 1): boolean {
   const sel = !mf.selectionIsCollapsed; // then a □ is selected, and `c` is its edge on the side of the press
@@ -205,29 +211,20 @@ function deleteAtPower(mf: Field, c: number, dir: -1 | 1): boolean {
   // the exponent's sentinel: ⌫ at its start, or Del at the end of the base
   if (!sel && tl === "") {
     const p = nodeOwning(mf, t);
-    if (!isPowerNode(p)) return false;
-    if (p.scriptKind === "empty" && (p.baseKind === "empty" || p.baseKind === "mark")) return removePower(mf, p);
-    if (dir < 0) exponentStart(mf, p);
-    else toExponent(mf, p, "start");
-    return true;
+    return isPowerNode(p) ? atBoxEdge(mf, p, p.script, dir) : false;
   }
   // the exponent atom: ⌫ right after the power, or Del at the end of its exponent
   if (!sel && isScript(mf, t)) {
     const p = nodeAt(mf, t);
     if (!isPowerNode(p)) return false;
     if (dir < 0) toExponent(mf, p, "end");
-    else exponentEnd(mf, p);
+    else atBoxEdge(mf, p, p.script, dir);
     return true;
   }
   // the exponent's only atom
   const box = nodeOwning(mf, t - 1);
   if (isPowerNode(box) && box.end === t + 1 && atomStart(mf, t) === t - 1) {
-    if (tl === PLACEHOLDER) {
-      if (box.scriptKind === "empty" && (box.baseKind === "empty" || box.baseKind === "mark")) return removePower(mf, box);
-      if (dir < 0) exponentStart(mf, box);
-      else exponentEnd(mf, box);
-      return true;
-    }
+    if (tl === PLACEHOLDER) return atBoxEdge(mf, box, box.script, dir);
     if (sel) return false;
     mf.selection = { ranges: [[t - 1, t]] };
     mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
@@ -237,11 +234,7 @@ function deleteAtPower(mf: Field, c: number, dir: -1 | 1): boolean {
   const ten = tl === "1" ? powerAfter(mf, t + 1) : undefined;
   const p = powerAfter(mf, t) ?? (ten?.baseKind === "mark" ? ten : undefined);
   if (!p || p.baseKind === "pair") return false;
-  if (p.baseKind === "empty" || p.baseKind === "mark") {
-    if (p.scriptKind === "empty" || (p.baseKind === "empty" && p.scriptKind === "own")) return removePower(mf, p);
-    mf.selection = { ranges: [[p.start, p.end]] };
-    return true;
-  }
+  if (p.baseKind === "empty" || p.baseKind === "mark") return atBoxEdge(mf, p, p.baseKind === "empty" ? 0 : p.script, dir);
   // (a base with parts of its own, a root or a fraction, follows its own template's rules)
   if (sel || atomStart(mf, t) !== t - 1) return false;
   if (isNumberPart(tl) && numberRunStart(mf, t - 1, depthAt(mf, t)) < t - 1) {
@@ -256,48 +249,11 @@ function deleteAtPower(mf: Field, c: number, dir: -1 | 1): boolean {
   return true;
 }
 
-/** The cursor at the end of the base; a □ base is selected, as after the key. */
-function toBase(mf: Field, p: PowerNode): void {
-  if (p.baseKind === "empty") mf.selection = { ranges: [[p.base - 1, p.base]] };
-  else mf.position = p.base;
-}
-
 /** The cursor at the start or the end of the exponent; an exponent that holds only □ gets it selected. */
 function toExponent(mf: Field, p: PowerNode, at: "start" | "end"): void {
   const s = p.base + 1;
   if (p.end - 1 === s + 1 && latexAt(mf, p.end - 1) === PLACEHOLDER) mf.selection = { ranges: [[s, s + 1]] };
   else mf.position = at === "start" ? s : p.end - 1;
-}
-
-/** Del at the end of the exponent (its last box): see deleteAtPower. */
-function exponentEnd(mf: Field, p: PowerNode): void {
-  if (p.scriptKind === "typed") mf.selection = { ranges: [[p.start, p.end]] };
-  else if (p.baseKind === "empty" || p.baseKind === "mark") removePower(mf, p);
-  else removeExponent(mf, p);
-}
-
-/**
- * ⌫ at the start of the exponent: an empty one on a typed base goes alone, the cursor after the base (the owner,
- * 2026-10-15: `5 xʸ ⌫` gives 5, one ⌫ per key press); any other steps to the end of the base. A bracket base steps
- * too: its pair may be the key's own (the one-line x⁻¹, `\left(#@\right)^{-1}`), and alone it would be a lone mark.
- */
-function exponentStart(mf: Field, p: PowerNode): void {
-  if (p.scriptKind === "empty" && p.baseKind === "typed") removeExponent(mf, p);
-  else toBase(mf, p);
-}
-
-/** Remove the exponent and keep the base, the cursor after it. */
-function removeExponent(mf: Field, p: PowerNode): void {
-  mf.selection = { ranges: [[p.base, p.end]] };
-  mf.executeCommand("deleteBackward");
-}
-
-/** Remove the whole power; a box it filled shows □ again. */
-function removePower(mf: Field, p: PowerNode): true {
-  mf.selection = { ranges: [[p.start, p.end]] };
-  if (fillsRange(mf, p.start, p.end)) mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
-  else mf.executeCommand("deleteBackward");
-  return true;
 }
 
 // ---- templates with boxes (R26e-R26h) ------------------------------------------------------------------------
@@ -311,14 +267,13 @@ function toBox(mf: Field, b: Box, at: "start" | "end"): void {
 }
 
 /**
- * ⌫ (dir −1) or Del (dir +1) at a fraction or a root. `c` is the cursor, or the edge of a selected □. True: handled.
- * - right after (Del: right before) the template: into its last (first) box, nothing deleted (point 5);
- * - at the start of a box but the first (Del: the end of a box but the last): to the end of the box before (the start
- *   of the next one), nothing deleted (point 3), unless only the key's argument holds something: then the template
- *   goes and the argument stays; a plain fraction joins its parts instead, the cursor between them (G2 item 47);
- * - at the start of the first box (Del: the end of the last): the template goes when every box is empty, keeps the
- *   main box's content when only it holds something, and is selected first otherwise (point 4);
- * - on a box's only atom: □ shows again, selected (point 2).
+ * ⌫ (dir −1) or Del (dir +1) at a fraction, a root or any other template with boxes. `c` is the cursor, or the edge of a
+ * selected □. True: handled.
+ * - right after (Del: right before) the template: into its last (first) box, nothing deleted (R945);
+ * - at the start of a box (Del: its end), in an empty box, or at a gap (lim's, ∫'s, evaluate-at's: the start of the box after
+ *   it, Del: the end of the box before it): rule 3, atBoxEdge. A box with no left edge (a mixed number's whole part, DMS's
+ *   degrees) has no start: ⌫ before its digits is on the line;
+ * - on a box's only atom: □ shows again, selected.
  * Anything else (a character inside a box with more than one) is MathLive's own delete.
  */
 function deleteAtBoxes(mf: Field, c: number, dir: -1 | 1): boolean {
@@ -343,24 +298,16 @@ function deleteAtBoxes(mf: Field, c: number, dir: -1 | 1): boolean {
   if (!at) return false;
   const { t, k } = at;
   if (at.gap) {
-    // a position that is no box: as the start of the box after it (⌫) or the end of the box before it (Del)
-    if (sel) return false;
-    toBox(mf, t.boxes[dir < 0 ? k : k + 1] as Box, dir < 0 ? "end" : "start");
-    return true;
+    // a position that is no box: the start of the box after it (⌫) or the end of the box before it (Del)
+    return sel ? false : atBoxEdge(mf, templateNode(mf, t), dir < 0 ? k + 1 : k, dir);
   }
   const b = t.boxes[k] as Box;
-  const n = t.boxes.length;
   const empty = boxEmpty(mf, b);
-  if (dir > 0 && !sel && t.open && k === n - 1 && c === b.e && !endsBox(mf, c)) return false;
+  if (dir > 0 && !sel && t.open && k === t.boxes.length - 1 && c === b.e && !endsBox(mf, c)) return false;
   if (dir < 0 && (c <= b.s || (empty && c <= b.e))) {
     // (a mixed number's typed whole part: the cursor before its digits is on the line, not in a box)
     if (b.edge === false && k === 0 && !empty && !sel) return false;
-    if (k > 0) {
-      if (t.joins) join(mf, t);
-      else if (onlyArg(mf, t)) keep(mf, t, t.arg as number, "after");
-      else toBox(mf, t.boxes[k - 1] as Box, "end");
-    } else firstOrLast(mf, t, "before");
-    return true;
+    return atBoxEdge(mf, templateNode(mf, t), k, dir);
   }
   if (dir > 0 && !sel && !empty && c < b.s) {
     // Del before a ∂ mark acts after it: the mark goes only with its template
@@ -368,68 +315,13 @@ function deleteAtBoxes(mf: Field, c: number, dir: -1 | 1): boolean {
     if (!deleteAtTemplate(mf, 1)) mf.executeCommand("deleteForward");
     return true;
   }
-  if (dir > 0 && (c === b.e || empty)) {
-    if (k < n - 1 && t.joins) join(mf, t);
-    else if (k < n - 1) toBox(mf, t.boxes[k + 1] as Box, "start");
-    else firstOrLast(mf, t, "after");
-    return true;
-  }
+  if (dir > 0 && (c === b.e || empty)) return atBoxEdge(mf, templateNode(mf, t), k, dir);
   // the box's only atom: □ shows again
   if (sel || b.e !== b.s + 1 || atomStart(mf, b.e) !== b.s) return false;
   if (dir < 0 ? c !== b.e : c !== b.s) return false;
   mf.selection = { ranges: [[b.s, b.e]] };
   mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
   return true;
-}
-
-/** True if the key's argument box holds something and every other box is empty. */
-function onlyArg(mf: Field, t: BoxTemplate): boolean {
-  return t.arg !== undefined && t.boxes.every((b, i) => (i === t.arg) !== boxEmpty(mf, b));
-}
-
-/** ⌫ at the start of the first box, or Del at the end of the last (point 4). */
-function firstOrLast(mf: Field, t: BoxTemplate, mode: "before" | "after"): void {
-  const held = t.boxes.map((b) => !boxEmpty(mf, b));
-  if (!held.some(Boolean)) removeBoxes(mf, t);
-  else if (t.main !== undefined && held.every((h, i) => h === (i === t.main))) keep(mf, t, t.main, mode);
-  else mf.selection = { ranges: [[t.start, t.end]] };
-}
-
-/**
- * ⌫ at the start of a fraction's denominator, or Del at the end of its numerator: the fraction goes and its parts
- * stand side by side, the cursor between them (the owner's G2, item 47: 5/23 → 5‸23). An empty part adds nothing;
- * two empty parts remove the fraction (□ again where it filled a box).
- */
-function join(mf: Field, t: BoxTemplate): void {
-  const [num, den] = t.boxes as [Box, Box];
-  const part = (b: Box): string => (boxEmpty(mf, b) ? "" : mf.getValue(b.s, b.e, "latex"));
-  const a = part(num);
-  const b = part(den);
-  if (a === "" && b === "") {
-    removeBoxes(mf, t);
-    return;
-  }
-  // a control word that ends the numerator would take a letter that starts the denominator (\pi + x is not \pix)
-  const gap = /\\[A-Za-z]+$/.test(a) && /^[A-Za-z]/.test(b) ? " " : "";
-  mf.selection = { ranges: [[t.start, t.end]] };
-  mf.insert(a + gap + b, { format: "latex", selectionMode: "after" });
-  // the numerator's atoms keep their count of offsets, so the cursor goes right after them
-  mf.position = t.start + (a === "" ? 0 : num.e - num.s);
-}
-
-/** Replace the template by the content of box `k`, the cursor before or after it. */
-function keep(mf: Field, t: BoxTemplate, k: number, mode: "before" | "after"): void {
-  const b = t.boxes[k] as Box;
-  const content = mf.getValue(b.s, b.e, "latex");
-  mf.selection = { ranges: [[t.start, t.end]] };
-  mf.insert(content, { format: "latex", selectionMode: mode });
-}
-
-/** Remove the whole template; a box it filled shows □ again. */
-function removeBoxes(mf: Field, t: BoxTemplate): void {
-  mf.selection = { ranges: [[t.start, t.end]] };
-  if (fillsRange(mf, t.start, t.end)) mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
-  else mf.executeCommand("deleteBackward");
 }
 
 /**

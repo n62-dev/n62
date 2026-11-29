@@ -4,8 +4,9 @@
 // fraction's numerator). Before R942 the comma was a plain atom: ⌫ at the start of the second box glued the values
 // (`par(520)`, Enter gave 520, not par(5, 20) = 4), ⌫ ⌫ ⌫ ⌫ lost the 5, ⌫ at the start of the body left `5,20`, Del from the line
 // start left `par(,□)`. By real keys. Every press checks the line, the cursor (MathLive's offset) and the selection.
-// Expected values derived from the rule (decisions.md "⌫ and Del keep a template whole", points 1-5, today's
-// deleteAtBoxes; R944 makes the step of point 3 a selection) and par(a, b) = 1/(1/a + 1/b): par(5, 20) = 100/25 = 4.
+// Expected values derived from the rule (decisions.md "⌫ and Del keep a template whole", points 1-4, and R944's rule 3:
+// ⌫ at the start of the second box selects par, as it does any node with a value in another box) and
+// par(a, b) = 1/(1/a + 1/b): par(5, 20) = 100/25 = 4.
 import { expect, test, type Page } from "@playwright/test";
 import { lastResult, open, tap } from "./helpers.ts";
 
@@ -56,7 +57,7 @@ test("5 ∥ ⌫: par(5,□) goes in one press and the 5 stays, the cursor after 
   }
 });
 
-test("5 ∥ 2 0 ◀◀ ⌫: par(5,20) stays, the cursor at the end of the 5, never par(520); Enter still gives 4", async ({ page }) => {
+test("5 ∥ 2 0 ◀◀ ⌫: par(5,20) is selected, never par(520); Enter still gives 4", async ({ page }) => {
   await start(page, true);
   await tap(page, ["d5", ...PAR_KEY, "d2", "d0"]);
   expect(await state(page)).toEqual({ line: par("5", "20"), pos: 10, sel: "" });
@@ -64,13 +65,13 @@ test("5 ∥ 2 0 ◀◀ ⌫: par(5,20) stays, the cursor at the end of the 5, nev
   await tap(page, ["left"]);
   expect(await state(page)).toEqual({ line: par("5", "20"), pos: 8, sel: "" });
   await tap(page, BKSP);
-  expect(await state(page)).toEqual({ line: par("5", "20"), pos: 7, sel: "" });
+  expect(await state(page)).toEqual({ line: par("5", "20"), pos: 11, sel: par("5", "20") });
   await answer(page, "4");
 });
 
-test("⌫ at the start of the body, 20 in the second box: the next ⌫ selects par(5,20), then the line empties", async ({ page }) => {
+test("⌫ at the start of the body, 20 in the second box: par(5,20) is selected, then the line empties", async ({ page }) => {
   await start(page);
-  await tap(page, ["d5", ...PAR_KEY, "d2", "d0", "left", "left", ...BKSP, "left"]);
+  await tap(page, ["d5", ...PAR_KEY, "d2", "d0", "left", "left", "left", "left"]);
   expect(await state(page)).toEqual({ line: par("5", "20"), pos: 6, sel: "" });
   await tap(page, BKSP);
   expect(await state(page)).toEqual({ line: par("5", "20"), pos: 11, sel: par("5", "20") });
@@ -83,13 +84,12 @@ test("5 ∥, then Del from the line start: no par(,□) at any press, the line e
   await tap(page, ["d5", ...PAR_KEY]);
   await cmd(page, "moveToMathfieldStart");
   expect(await state(page)).toEqual({ line: par("5", PH), pos: 0, sel: "" });
-  // Del's steps (point 5 and the mirror of ⌫): into the body; the 5 goes and the first box shows □; on to the second □;
-  // the template holds nothing and goes in one press; further presses leave the empty line.
+  // Del's steps (R945 and the mirror of ⌫): into the body; the 5 goes and the first box shows □; the template then holds
+  // nothing and goes in one press (rule 3, in the empty first box); further presses leave the empty line.
   const empty = { line: par(PH, PH), sel: PH };
   const steps: State[] = [
     { line: par("5", PH), pos: 6, sel: "" },
     { line: empty.line, pos: 7, sel: PH },
-    { line: empty.line, pos: 9, sel: PH },
     { line: "", pos: 0, sel: "" },
     { line: "", pos: 0, sel: "" },
   ];
@@ -129,14 +129,13 @@ test("the same in the CAS view: 5 ∥ 20 gives 4, and after ◀◀ ⌫ still 4",
   await expect(lastResult(page)).toHaveAttribute("data-text", "4");
 });
 
-test("with the decimal comma, par(5;20): ⌫ at the start of the second box keeps both values, Enter gives 4", async ({ page }) => {
+test("with the decimal comma, par(5;20): ⌫ at the start of the second box selects par and keeps both values, Enter gives 4", async ({ page }) => {
   await start(page, true);
   await page.evaluate(() => window.n62.session.setDecimalMark("comma"));
   await page.evaluate(() => window.n62.entry.focus());
   await tap(page, ["d5", ...PAR_KEY, "d2", "d0"]);
   expect(await state(page)).toEqual({ line: par("5", "20", ";"), pos: 10, sel: "" });
   await tap(page, ["left", "left", ...BKSP]);
-  expect(await state(page)).toEqual({ line: par("5", "20", ";"), pos: 7, sel: "" });
-  await tap(page, ["right", "right", "right", "right"]);
+  expect(await state(page)).toEqual({ line: par("5", "20", ";"), pos: 11, sel: par("5", "20", ";") });
   await answer(page, "4");
 });

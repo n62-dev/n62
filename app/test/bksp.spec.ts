@@ -181,14 +181,16 @@ const selected = (page: Page): Promise<string> =>
     return !mf || mf.selectionIsCollapsed ? "" : mf.getValue(mf.selection, "latex");
   });
 
-test("a filled log base: ⌫ at the start of the argument steps into the base; at the start of the base it selects the whole template, then deletes it (nothing from two boxes joins)", async ({ page }) => {
+test("a filled log base: ⌫ at the start of the argument, or of the base, selects the whole template, then deletes it (nothing from two boxes joins)", async ({ page }) => {
   await tmpl(page, "logbase");
   await tap(page, ["d1", "d6", "right", "d2", "left"]);
   expect(await entryValue(page)).toBe("\\log_{16}\\left(2\\right)");
-  // (R26h: the base is a box; point 3 of "⌫ and Del keep a template whole")
+  // (R26h: the base is a box; R944's rule 3: the base holds a value, so the template is selected first)
   expect(await bksp(page)).toBe("\\log_{16}\\left(2\\right)");
-  expect(await selected(page)).toBe("");
-  await tap(page, ["left", "left"]);
+  expect(await selected(page)).toBe("\\log_{16}\\left(2\\right)");
+  expect(await bksp(page)).toBe("");
+  await tmpl(page, "logbase");
+  await tap(page, ["d1", "d6", "right", "d2", "left", "left", "left", "left"]); // the start of the base
   expect(await bksp(page)).toBe("\\log_{16}\\left(2\\right)");
   expect(await selected(page)).toBe("\\log_{16}\\left(2\\right)");
   expect(await bksp(page)).toBe("");
@@ -206,16 +208,14 @@ test("an exponent on a bracket stays on it: ⌫ at the start of (1+2)² selects 
   expect(await bksp(page)).toBe("");
 });
 
-// (R26f: the body is lim's last box, so ⌫ at its start steps back through the bounds, "keep a template whole" point
-// 3; at the start of the first bound, with only the body typed, the body stays, point 4)
-test("lim with empty bounds: ⌫ at the start of its body steps back through the bounds, then keeps the body", async ({ page }) => {
+// (R26f: the body is lim's last box and its main one; R944's rule 3: ⌫ at its start with both bounds empty removes the limit
+// and keeps the body, in one press)
+test("lim with empty bounds: ⌫ at the start of its body removes the limit and keeps the body", async ({ page }) => {
   await tmpl(page, "limit");
   await page.evaluate(() => window.n62.entry.field?.executeCommand("moveToMathfieldEnd"));
   await tap(page, ["left", "d7", "left"]);
   const line = "\\lim_{\\placeholder{}\\to\\placeholder{}}\\left(7\\right)";
   expect(await entryValue(page)).toBe(line);
-  expect(await bksp(page)).toBe(line); // to the target's □
-  expect(await bksp(page)).toBe(line); // to the variable's □
   expect(await bksp(page)).toBe("7");
 });
 

@@ -61,7 +61,7 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | 887d1 | R951 findrows.spec.ts counts after the list shows the query (14 flakes, two lost fix rounds) | ron, Sonnet | `p1/ron-findrowswait` | – |
-| 887e | [R944](packages/R944.md) ⌫ at a box start: a bare node goes, else select | ron, Sonnet | `p1/ron-boxstart` | – |
+| 887e | R944 ⌫ at a box start: a bare node goes, else select | ron, Sonnet | `p1/ron-boxstart` | – |
 | 887f | [R945](packages/R945.md) ⌫ after a structure deletes inside it (x², x⁻¹ in one ⌫) | ron, Sonnet | `p1/ron-afternode` | R944 |
 | 888e10 | [R899](packages/R899.md) a typing error keeps the line (waits: owner's G2 check) | ron, Sonnet | `p1/ron-keepline` | – |
 | 916 | [R819](packages/R819.md) filter chips in Vars and Memory (C7) | ron, Sonnet | `p1/ron-namechips` | – |
@@ -93,9 +93,10 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 | B22 | G808 Giac keeps `abs(exp(z))` (F497: wrong answer, tag) | gorge, Opus | `p1/gorge-absexp` | – |
 | B22a | G817 patch 0018 decides `(a^b)^c` for a complex b (F499: wrong answer, tag) | gorge, Opus | `p1/gorge-powpowcomplex` | – |
 | B23 | [G809](packages/G809.md) "Not invertible" is final, refused in our words (F498: wrong answer, tag) | gorge, Opus | `p1/gorge-notinvertible` | – |
+| B23a | [G809f1](packages/G809f1.md) G809's last audit FIX: assignment targets from the tree, no name regex (F498: wrong answer, tag) | gorge, Opus | `p1/gorge-notinvertible` | – |
 | B24 | G810 Num cells with the number in place: a hole has no value (F66, tag) | gorge, Opus | `p1/gorge-numcells` | – |
 | B25 | G811 sin, cos, exp of an exact matrix at Digits (F480, tag) | gorge, Opus | `p1/gorge-exactmatfun` | – |
-| B26 | [G622f2](packages/G622f2.md) refuse inv, linsolve of a matrix singular at working precision (owner, 2026-11-28) | gorge, Opus | `p1/gorge-singularfloat` | G809 |
+| B26 | [G622f2](packages/G622f2.md) refuse inv, linsolve of a matrix singular at working precision (owner, 2026-11-28) | gorge, Opus | `p1/gorge-singularfloat` | G809f1 |
 | B27 | [G812](packages/G812.md) the view sweep compares against Home (tool: ~13 false rows a night) | gorge, Opus | `p1/gorge-viewref` | – |
 | B28 | [G813](packages/G813.md) the sweep oracle: tanh, imaginary-axis cuts, rank of sin M (tool; F487) | gorge, Opus | `p1/gorge-oraclefix` | – |
 | B29 | [G814](packages/G814.md) no reduction of an angle past the cap: ⚠ no digit at once (F145, F462) | gorge, Opus | `p1/gorge-hugeangle` | – |

@@ -2,8 +2,8 @@
 // R47 (bug F39): ⌫ between a function's name and its bracket. ◀ ▶ never stop in `log‸(100)` (R27b, `isStop`), but a
 // finger tap did, and ⌫ there deleted the name alone: `(100)` with the cursor at the line's start. Two halves:
 // a tap never leaves the cursor where ◀ ▶ cannot stop (it moves on to the next stop, the body's start), and ⌫ at that
-// position acts as at the start of the body (decisions.md "⌫ and Del keep a template whole" point 4: the template goes,
-// its content stays, the cursor where the name was). Del there is point 5's: right before the pair, it steps into the
+// position acts as at the start of the body (decisions.md "⌫ and Del keep a template whole" point 4, R944's rule 3: the
+// template goes when no other box holds a value, its content stays, the cursor where the name was). Del there is point 5's: right before the pair, it steps into the
 // body. Every named function key comes from spec/keyboard.yaml; expected lines are derived from the rule.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -107,22 +107,21 @@ test.describe("⌫ between a name and its bracket, every named function key", ()
     });
 
     if (insert.includes("_{#?}")) {
-      // a name with a box of its own (the log base): the body is its second box, so ⌫ at the body's start steps to the
-      // end of the box before it and deletes nothing (point 3)
+      // a name with a box of its own (the log base): the body is its second box (its main box), so ⌫ at the body's start is
+      // rule 3 (R944): the template goes and keeps the body when the base is empty, and is selected whole when it holds a value
       for (const base of ["3", "\\placeholder{}"]) {
-        test(`${name}: name‸(2) with base ${base} ⌫ steps into the base`, async ({ page }) => {
+        test(`${name}: name‸(2) with base ${base} ⌫ ${base === "3" ? "selects the template" : "removes it and keeps the 2"}`, async ({ page }) => {
           const line = fill(insert, "2", base);
-          const at = await atName(page, line);
+          await atName(page, line);
           const s = await press(page, -1);
-          expect(s.value).toBe(line);
-          const inBase = await page.evaluate(() => {
-            const mf = window.n62.entry.field;
-            if (!mf) throw new Error("no field");
-            const [a, b] = mf.selection.ranges[0] ?? [mf.position, mf.position];
-            return { from: Math.min(a, b), to: Math.max(a, b), depth: mf.getElementInfo(Math.max(a, b))?.depth ?? 0 };
-          });
-          expect(inBase.to).toBe(at - 1); // the base's last atom: the name's parts come right before it
-          expect(inBase.depth).toBe(1);
+          if (base === "3") {
+            expect(s.value).toBe(line);
+            expect(s.collapsed).toBe(false);
+            expect(await page.evaluate(() => window.n62.entry.field?.getValue(window.n62.entry.field.selection, "latex"))).toBe(line);
+          } else {
+            expect(s.value).toBe("2");
+            expect(s.position).toBe(0);
+          }
         });
       }
       continue;

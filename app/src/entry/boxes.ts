@@ -95,16 +95,12 @@ export interface BoxTemplate {
   start: number;
   end: number;
   boxes: Box[];
-  /** The box whose content stays when ⌫ in the first box removes the template (point 4); none for ⁿ√ (brief R26e). */
-  main?: number;
   /**
-   * The box a #@ key took from the line (a fraction's numerator, a mixed number's whole part). When it alone holds
-   * something, ⌫ at the start of any other box removes the template and keeps it: `5 ÷ ⌫` gives 5, one ⌫ per key
-   * press, as an empty exponent on a typed base (the owner, 2026-10-15, R26d).
+   * The main box (R944, one role): the box whose content stays when the template goes with no value in its other boxes
+   * (a fraction's numerator, a mixed number's whole part, DMS's degrees, ⁿ√'s radicand, a body, EQ's and par's a, a power's
+   * base); none for a table, eˣ and 10ˣ.
    */
-  arg?: number;
-  /** A plain fraction (÷, a b/c): ⌫ at the start of its denominator joins the parts, as on the G2 (item 47). */
-  joins?: boolean;
+  main?: number;
   /**
    * Positions inside the template that are no box (lim's between its scripts and its bracket, ∫'s between `\,` and
    * d), each with the index of the box before it: ⌫ there steps to the end of that box, Del to the start of the next.
@@ -155,7 +151,7 @@ export function boxTemplate(mf: Field, q: number): BoxTemplate | undefined {
   if (sentinels.length === 0) return undefined;
   const boxes = sentinels.map((s, i) => ({ from: s, s, e: (sentinels[i + 1] ?? q) - 1 }));
   const t = { start: a, end: q, boxes };
-  if (l.startsWith("\\sqrt")) return boxes.length === 1 ? { ...t, main: 0 } : t;
+  if (l.startsWith("\\sqrt")) return { ...t, main: boxes.length - 1 }; // (ⁿ√'s index comes first, the radicand is the main box)
   // ∂: both parts start with the mark, which belongs to the template
   if (boxes.length === 2 && boxes.every((b) => b.e > b.s && latexAt(mf, b.s + 1) === "\\partial")) {
     for (const b of boxes) b.s += 1;
@@ -167,9 +163,9 @@ export function boxTemplate(mf: Field, q: number): BoxTemplate | undefined {
     if (latexAt(mf, a) === PLACEHOLDER) s = a - 1;
     else while (s > 0 && depthAt(mf, s) === d && DIGIT.test(latexAt(mf, s))) s--;
     // (no whole part at all, as when a mixed number went in on another's □: its whole box is empty, of no width)
-    return { start: s, end: q, boxes: [{ from: s, s, e: a, edge: false }, ...boxes], main: 0, arg: 0 };
+    return { start: s, end: q, boxes: [{ from: s, s, e: a, edge: false }, ...boxes], main: 0 };
   }
-  return { ...t, main: 0, arg: 0, joins: true };
+  return { ...t, main: 0 };
 }
 
 /** The template owning the box sentinel at `o` (the first atom after it that sits higher up). */
@@ -406,7 +402,7 @@ function equation(mf: Field, x: number, q: number): BoxTemplate | undefined {
     { from: body, s: body, e: comma - 1 },
     { from: comma, s: comma, e: q - 1 },
   ];
-  return { start: atomStart(mf, x), end: q, boxes, main: 0, ...(par ? { arg: 0 } : {}) };
+  return { start: atomStart(mf, x), end: q, boxes, main: 0 };
 }
 
 const isEvalPair = (mf: Field, o: number): boolean => {
@@ -485,8 +481,8 @@ function dmsAt(mf: Field, x: number): BoxTemplate | undefined {
       if (m < 0) return undefined;
       const first = degreesOf(mf, x);
       const boxes = [{ ...first, edge: false as const }, { from: x, s: x, e: m - 1 }, { from: m, s: m, e: o - 1 }];
-      // the degrees are the key's argument (#@, R27a): when only they hold something, ⌫ in another box keeps them
-      return { start: first.s, end: o, boxes, arg: 0 };
+      // the degrees are the key's argument (#@, R27a) and the main box: with no value in the others, ⌫ in another box keeps them
+      return { start: first.s, end: o, boxes, main: 0 };
     }
   }
   return undefined;
@@ -595,8 +591,6 @@ export type PowerNode = BoxNode & {
   base: number;
   /** "empty": □; "mark": eˣ's e or 10ˣ's 10; "pair": a bracket pair (its own rules apply); "typed": anything else. */
   baseKind: "empty" | "mark" | "pair" | "typed";
-  /** "empty": □ or nothing; "own": a power key's fixed exponent (2, −1); "typed": anything else. */
-  scriptKind: "empty" | "own" | "typed";
   /** The index of the script's box in `boxes`. */
   script: number;
 };
@@ -638,9 +632,26 @@ export function nodeOwning(mf: NodeField, s: number): BoxNode | undefined {
 
 export const isPowerNode = (n: BoxNode | undefined): n is PowerNode => n?.kind === "power";
 
-/** True if every box of `n` but its main one is empty, the boxes of its scripts included: ⌫ then removes it, else selects it. */
-export const othersEmpty = (mf: Field, n: BoxNode): boolean =>
-  n.boxes.every((b, i) => i === n.main || boxEmpty(mf, b)) && n.scripts.every((b) => boxEmpty(mf, b));
+/** A lone sign: the content of a box that holds no value (R944: − + ±). */
+const LONE_SIGN = /^(?:-|\+|\\pm)$/;
+
+/** True if box `b` holds a value: anything but nothing, a lone □ or one lone sign − + ± (owner, 2026-11-28, answer 2). */
+export function holdsValue(mf: NodeField, b: Box): boolean {
+  if (b.e === b.s) return false;
+  const x = mf.getValue(b.s, b.e, "latex");
+  return x !== "" && x !== PLACEHOLDER && !LONE_SIGN.test(x);
+}
+
+/**
+ * True if node `n` is bare (R944, rule 3): no box of it but its main one holds a value, the boxes of the scripts after it
+ * included (a node that is a power's base counts that power's exponent as one of its extra boxes; a power's own exponent
+ * is its extra box). ⌫ at a box's start then removes the node and keeps its main content, else selects the node first.
+ */
+export const bare = (mf: NodeField, n: BoxNode): boolean =>
+  n.boxes.every((b, i) => i === n.main || !holdsValue(mf, b)) && n.scripts.every((b) => !holdsValue(mf, b));
+
+/** The node of a template `t` that boxTemplate or locate returned, with the scripts after it. */
+export const templateNode = (mf: NodeField, t: BoxTemplate): BoxNode => withScripts(mf, { ...t, kind: "template", reach: t.end, scripts: [] });
 
 /** `n` with the scripts after it (a bracket's evaluate-at bounds, an exponent), and the power that has it as its base. */
 function withScripts(mf: NodeField, n: BoxNode): BoxNode {
@@ -691,7 +702,10 @@ function powerNode(mf: NodeField, q: number): PowerNode | undefined {
   let start = atomStart(mf, b);
   let baseKind: PowerNode["baseKind"] = "typed";
   if (bl === PLACEHOLDER) baseKind = "empty";
-  else if (isPair(mf, b)) baseKind = "pair";
+  else if (isPair(mf, b)) {
+    baseKind = "pair";
+    start = pairNode(mf, b).start; // (a function's name belongs to the base: `\sin(2)^2` is one power)
+  }
   else if (sup && bl === "\\exponentialE") baseKind = "mark";
   else if (sup && bl === "0" && start === b - 1 && b - 1 > 0 && latexAt(mf, b - 1) === "1" && depthAt(mf, b - 1) === d) {
     // 10ˣ, unless a digit stands before the 10: after one the key puts ×10^□ (R27a), so 110² is a typed power of 110,
@@ -702,8 +716,6 @@ function powerNode(mf: NodeField, q: number): PowerNode | undefined {
       start = n;
     }
   }
-  const xl = mf.getValue(b + 1, q - 1, "latex");
-  const scriptKind = xl === "" || xl === PLACEHOLDER ? "empty" : sup && baseKind !== "mark" && /^(?:2|-1|\{-1\})$/.test(xl) ? "own" : "typed";
   const script = { from: b + 1, s: b + 1, e: q - 1 };
   const mark = baseKind === "mark";
   return {
@@ -716,7 +728,6 @@ function powerNode(mf: NodeField, q: number): PowerNode | undefined {
     scripts: [],
     base: b,
     baseKind,
-    scriptKind,
     script: mark ? 0 : 1,
   };
 }
