@@ -11,6 +11,9 @@ export interface PastedNumber {
 }
 
 const MAX_LENGTH = 400;
+/** R950: a bare integer is read as long as Copy writes it, up to the exact chip's 2 kB (homeEval.ts FULL_EXACT_MAX), so a copied
+ *  2^4500 pastes back (P5). */
+const MAX_INTEGER = 2048;
 
 export interface Real {
   neg: boolean;
@@ -39,10 +42,11 @@ export function parseReal(s: string, re: RegExp): Real | null {
   };
 }
 
-/** The clipboard text with its minus signs and spaces made plain, trimmed; null when empty, too long or on several lines. */
+/** The clipboard text with its minus signs and spaces made plain, trimmed; null when empty, on several lines, over 400 characters, or over 2 kB for a bare integer (R950). */
 export function pasteText(clip: string): string | null {
   const s = clip.replace(/[−‒–]/g, "-").replace(/[   ]/g, " ").trim();
-  return s === "" || s.length > MAX_LENGTH || /[\r\n]/.test(s) ? null : s;
+  if (s === "" || /[\r\n]/.test(s)) return null;
+  return s.length <= MAX_LENGTH || (s.length <= MAX_INTEGER && /^-?\d+$/.test(s)) ? s : null;
 }
 
 const isZeroReal = (r: Real): boolean => !/[1-9]/.test(r.int + r.frac);
