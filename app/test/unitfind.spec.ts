@@ -379,7 +379,7 @@ test.describe("a unit picked from Find outside the view (R893)", () => {
   test("control: a constant picked in Home goes on the line as its chip, as before; no unit view", async ({ page }) => {
     await tap(page, ["d3", "math", "tmpl", "enter"]);
     await expect(find(page)).toBeHidden();
-    expect(await page.evaluate(() => window.n62.entry.value)).toBe("3\\const{c}{c}");
+    await expect.poll(() => page.evaluate(() => window.n62.entry.value)).toBe("3\\const{c}{c}"); // the pick lands on the next flush after Find hides
     await page.waitForTimeout(300);
     expect(await page.evaluate(() => window.n62.unitView)).toBeUndefined();
   });

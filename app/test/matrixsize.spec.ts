@@ -163,8 +163,11 @@ test("a 1 × 1 matrix keeps its cell: Delete row and Delete column say so and ch
   await expect(page.getByTestId("matrix-refusal")).toHaveText("A matrix keeps at least one cell");
   await tap(page, ["@menu"]);
   await expect(menu(page)).toBeVisible();
+  // (the refusal is the worker's answer to a pick, drawn after it: the key before it cleared the first one; without this wait the
+  // second check below could be met by the first refusal, and the read of the cells and the rows would run before the second pick's answer)
+  await expect(page.getByTestId("matrix-refusal")).toBeHidden();
   await sheetKey(page, ["d4"]);
-  await expect(page.getByTestId("matrix-refusal")).toBeVisible();
+  await expect(page.getByTestId("matrix-refusal")).toHaveText("A matrix keeps at least one cell");
   expect(await texts(page)).toEqual(["5"]);
   expect(await rowCount(page)).toBe(before); // nothing was written
   await tap(page, ["@menu"]); // it can still grow
