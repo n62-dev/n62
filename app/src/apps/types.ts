@@ -103,6 +103,9 @@ export interface MenuItem {
   readonly keep?: boolean;
   /** R909: a row with no value or buttons whose label may take two lines (an info line, Data's store state) instead of being cut. */
   readonly wrapLabel?: boolean;
+  /** R877: a line of text to read, no value, drawn whole in `--muted` (Data's store state); an info row (sheetFit.ts isInfo) that has a
+   *  value keeps its label in `--text` and only the value muted. Other kept text rows (help lines, hints) are not this. */
+  readonly line?: true;
   /** A row that acts on the selected slot or the entry line alone (R261: Symb's Clear; R278f1: Paste): a view whose rows are all such rows still gets the
    *  row pointing to the view with the analysis rows (R83, shell.svelte.ts). */
   readonly slotRow?: boolean;

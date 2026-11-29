@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { MenuItem } from "../apps/types.ts";
 import { Sheet } from "./sheet.svelte.ts";
-import { OPTIONS, dotsUnder, hasSteps, isInfo, REASON, rowHeight, rowRole, showsReason, STEP, twoLines, hasWrapEnd } from "./sheetFit.ts";
+import { OPTIONS, dotsUnder, hasSteps, infoKind, isInfo, REASON, rowHeight, rowRole, showsReason, STEP, twoLines, hasWrapEnd } from "./sheetFit.ts";
 
 
 describe("rowHeight", () => {
@@ -97,5 +97,13 @@ describe("a row's kind (R877)", () => {
     for (const o of [{ run: () => {} }, { adjust: () => {} }, { selected: true }, { options: [] }, { submenu: { title: "T", items: [] } }, { swipe: () => {} }])
       expect(isInfo(item({ keep: true, value: "1", ...o })), Object.keys(o)[0]).toBe(false);
     expect(isInfo(item({ value: "1" }))).toBe(false); // not kept: a tap picks it and closes the sheet
+  });
+  it("only a row marked `line` has its whole label muted: another kept text row (a help line, a Find hint) keeps its colour", () => {
+    expect(infoKind(item({ keep: true, wrapLabel: true, line: true }))).toBe("line"); // Data's store state
+    expect(infoKind(item({ keep: true, wrapLabel: true }))).toBe("value"); // a kept text row with no value: label stays --text
+    expect(infoKind(item({ keep: true, hint: "a hint" }))).toBe("value");
+    expect(infoKind(item({ keep: true, value: "99", line: true }))).toBe("value"); // a value: only the value is muted
+    expect(infoKind(item({ keep: true, line: true, run: () => {} }))).toBeUndefined();
+    expect(infoKind(item({ value: "1" }))).toBeUndefined();
   });
 });

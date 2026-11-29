@@ -18,7 +18,7 @@
   import SheetRowEnd from "./SheetRowEnd.svelte";
   import type { MenuItem } from "../apps/types.ts";
   import { numberFace, type Row, type Sheet } from "./sheet.svelte.ts";
-  import { dotsUnder, hasOptions, hasSteps, hasWrapEnd, isInfo, ROW, rowHeight, rowRole, showsReason, twoLines } from "./sheetFit.ts";
+  import { dotsUnder, hasOptions, hasSteps, hasWrapEnd, infoKind, ROW, rowHeight, rowRole, showsReason, twoLines } from "./sheetFit.ts";
   import { builtRows, keyedById, plainRow, rowKey, sameRows } from "./sheetWindow.ts";
   import { fitRows } from "./rowFit.ts";
   import { rowSwipe } from "./rowGestures.ts";
@@ -283,7 +283,7 @@
             aria-disabled={r.item.disabled ? "true" : undefined}
             data-selected={r.item.selected}
             data-armed={r.item.id === sheet.armed ? "true" : undefined}
-            data-info={isInfo(r.item) ? (r.item.value === undefined ? "line" : "value") : undefined}
+            data-info={infoKind(r.item)}
             data-active={r.index === level.highlight}
             data-id={r.item.id}
             data-count={r.item.count ?? "row"}

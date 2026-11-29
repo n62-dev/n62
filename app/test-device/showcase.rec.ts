@@ -84,7 +84,7 @@ async function fresh(): Promise<Page> {
 async function untimed(page: Page, steps: Step[]): Promise<void> {
   for (const s of steps) {
     if (typeof s === "object" && "cell" in s) await page.getByTestId("menu").locator(`[data-id="${s.cell}"]`).tap();
-    else if (typeof s === "object" && "row" in s) await page.getByTestId("find").locator(`[role="menuitem"][data-id="${s.row}"]`).tap();
+    else if (typeof s === "object" && "row" in s) await page.getByTestId("find").locator(`[role^="menuitem"][data-id="${s.row}"]`).tap();
     else await replay(page, [s as CoreStep]);
   }
 }
@@ -172,7 +172,7 @@ async function prepare(page: Page, s: Step, prev: Step | undefined): Promise<Tar
       if (/^d\d$/.test(s)) digit = s.slice(1);
     }
   } else if ("cell" in s) sel = `[data-testid="menu"] [data-id="${s.cell}"]`;
-  else if ("row" in s) sel = `[data-testid="find"] [role="menuitem"][data-id="${s.row}"]`;
+  else if ("row" in s) sel = `[data-testid="find"] [role^="menuitem"][data-id="${s.row}"]`;
   else if ("tap" in s && s.tap !== "result:last") sel = s.tap; // a screen element by selector (clip I: the Solve table's x)
   else if ("up" in s) [sel, dy] = [`[data-key="${s.up}"]`, -40];
   else if ("down" in s) [sel, dy] = [`[data-key="${s.down}"]`, 40];

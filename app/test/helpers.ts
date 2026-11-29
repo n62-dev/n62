@@ -29,7 +29,7 @@ async function statusTap(page: Page, id: string): Promise<void> {
       await page.getByTestId("menu-button").tap();
       await page.getByTestId("menu").locator('[role^="menuitem"][data-id="mode"]').tap();
     } else await page.getByTestId("chip-format").tap();
-    await page.getByTestId("menu").getByRole("menuitem").first().waitFor();
+    await page.getByTestId("menu").locator('[role^="menuitem"]').first().waitFor();
     return sheetKey(page, ["up"]);
   }
   const view = id.slice(1);

@@ -93,6 +93,25 @@ for (const [W, H] of [[412, 915], [360, 740]] as const) {
       }
     });
 
+    test("a tap on a switch, a box and a pick in a list counts as screen:row in the press counts (R127)", async ({ page }) => {
+      const rows = (): Promise<number> => page.evaluate(() => window.n62.session.taps.counts.keys["screen:row"] ?? 0);
+      await go(page, ["appearance"]);
+      let n = await rows();
+      await row(page, "plain").locator(".label").tap(); // a switch row (menuitemcheckbox)
+      await expect.poll(rows).toBe(n + 1);
+      await row(page, "theme").locator(".label").tap(); // a go-to row
+      n = await rows();
+      await row(page, "bw").tap(); // a pick in a list (menuitemradio)
+      await expect.poll(rows).toBe(n + 1);
+      await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
+      await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
+      await row(page, "numbers").locator(".label").tap();
+      await row(page, "fmtCycle").locator(".label").tap();
+      n = await rows();
+      await row(page, "eng").tap(); // a box row (menuitemcheckbox)
+      await expect.poll(rows).toBe(n + 1);
+    });
+
     test("Numbers › Word › Signed is a switch", async ({ page }) => {
       await go(page, ["numbers", "word"]);
       const r = row(page, "signed");

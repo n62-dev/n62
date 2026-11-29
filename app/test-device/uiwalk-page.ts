@@ -51,7 +51,7 @@ export function readSig(): Sig {
     folded: ov.includes("fold-slice"),
     unit: n62.unitView !== undefined,
     set: (h >>> 0).toString(36),
-    echo: `${n62.entry.value}|${document.querySelector("[data-testid=notice]")?.textContent ?? ""}|${[...document.querySelectorAll("[data-testid=sheet-filter],[data-testid=sheet-hint],[role=menuitem][data-active=true],[data-testid=sheet-value]")].map((e) => e.textContent ?? e.getAttribute("data-id")).join("/")}`,
+    echo: `${n62.entry.value}|${document.querySelector("[data-testid=notice]")?.textContent ?? ""}|${[...document.querySelectorAll("[data-testid=sheet-filter],[data-testid=sheet-hint],[role^=menuitem][data-active=true],[data-testid=sheet-value]")].map((e) => e.textContent ?? e.getAttribute("data-id")).join("/")}`,
   };
 }
 
@@ -74,7 +74,7 @@ export function inventory(): Target[] {
     const cs = getComputedStyle(el);
     return cs.visibility !== "hidden" && cs.display !== "none" && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth;
   };
-  const SEL = "button,[role=button],[role=menuitem],[role=tab],[role=switch],[role=checkbox],[role=radio],[role=option],a[href],input,select,textarea,[data-testid=result]";
+  const SEL = "button,[role=button],[role^=menuitem],[role=tab],[role=switch],[role=checkbox],[role=radio],[role=option],a[href],input,select,textarea,[data-testid=result]";
   const menus = [...document.querySelectorAll("[role=menu]")].filter(vis);
   const top = menus[menus.length - 1];
   const out: Target[] = [];
@@ -82,7 +82,7 @@ export function inventory(): Target[] {
   for (const el of document.querySelectorAll(SEL)) {
     const inMenu = top?.contains(el) ?? false;
     // a row of a long sheet may sit below the fold: it counts (the walk scrolls it in), other things must show
-    if (!vis(el) && !(inMenu && (el.getAttribute("role") === "menuitem"))) continue;
+    if (!vis(el) && !(inMenu && ((el.getAttribute("role") ?? "").startsWith("menuitem")))) continue;
     if (el.closest("[aria-hidden=true]")) continue;
     const key = el.getAttribute("data-key") ?? undefined;
     const scope = key ? "keys" : inMenu ? "sheet" : el.closest("[data-testid=status]") ? "status" : el.closest("[role=menu]") ? "sheet-under" : el.closest("article") ? "history" : "screen";
@@ -93,7 +93,7 @@ export function inventory(): Target[] {
     const tid = el.getAttribute("data-testid") ?? "";
     const aria = el.getAttribute("aria-label") ?? "";
     const text = (el.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 24);
-    const rowId = el.getAttribute("role") === "menuitem" ? (el.getAttribute("data-id") ?? undefined) : undefined;
+    const rowId = (el.getAttribute("role") ?? "").startsWith("menuitem") ? (el.getAttribute("data-id") ?? undefined) : undefined;
     const desc = key ? `key:${key}` : rowId !== undefined ? `row:${rowId}` : `${scope}|${tid}|${aria}|${tid || aria ? "" : text}`;
     const nth = seen.get(desc) ?? 0;
     seen.set(desc, nth + 1);
@@ -113,7 +113,7 @@ export function locate(t: { desc: string; nth: number }): { x: number; y: number
     const cs = getComputedStyle(el);
     return cs.visibility !== "hidden" && cs.display !== "none";
   };
-  const SEL = "button,[role=button],[role=menuitem],[role=tab],[role=switch],[role=checkbox],[role=radio],[role=option],a[href],input,select,textarea,[data-testid=result]";
+  const SEL = "button,[role=button],[role^=menuitem],[role=tab],[role=switch],[role=checkbox],[role=radio],[role=option],a[href],input,select,textarea,[data-testid=result]";
   const menus = [...document.querySelectorAll("[role=menu]")].filter(vis);
   const top = menus[menus.length - 1];
   let n = 0;
@@ -129,7 +129,7 @@ export function locate(t: { desc: string; nth: number }): { x: number; y: number
     const tid = el.getAttribute("data-testid") ?? "";
     const aria = el.getAttribute("aria-label") ?? "";
     const text = (el.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 24);
-    const rowId = el.getAttribute("role") === "menuitem" ? el.getAttribute("data-id") : null;
+    const rowId = (el.getAttribute("role") ?? "").startsWith("menuitem") ? el.getAttribute("data-id") : null;
     const desc = key ? `key:${key}` : rowId !== null ? `row:${rowId}` : `${scope}|${tid}|${aria}|${tid || aria ? "" : text}`;
     if (desc !== t.desc) continue;
     if (n++ !== t.nth) continue;
@@ -199,7 +199,7 @@ export function audit(): Audit {
     if (cs.textOverflow === "ellipsis" && overW) ellipsed.push(name(el));
     else if (!scroller(el)) clipped.push(`${name(el)} ${overW ? `w ${el.scrollWidth}>${el.clientWidth}` : ""}${overH ? ` h ${el.scrollHeight}>${el.clientHeight}` : ""}`.trim());
   }
-  const SEL = "button,[role=button],[role=menuitem],[role=tab],[role=switch],[role=checkbox],[role=radio],a[href],input,[data-testid=result]";
+  const SEL = "button,[role=button],[role^=menuitem],[role=tab],[role=switch],[role=checkbox],[role=radio],a[href],input,[data-testid=result]";
   const small: Audit["small"] = [];
   const all = [...document.querySelectorAll(SEL)].filter((e) => vis(e) && !e.closest("[aria-hidden=true]"));
   for (const el of all) {
