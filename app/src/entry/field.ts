@@ -7,7 +7,7 @@ import type { ActionBody, TypedCall } from "../keyboard/keyboard.ts";
 import { appAction, appText, lineKind, type Where } from "./appValue.ts";
 import type { Chip, ChipTable } from "../input/chips.ts";
 import type { EntryController } from "./controller.ts";
-import { deleteAtTemplate } from "./delete.ts";
+import { press } from "./delete.ts";
 import { asOneTerm, asPick, isPlainTerm, resultOnLine } from "./oneTerm.ts";
 import { withEntryMacros } from "../render/macros.ts";
 import { EMARK, isChipLatex } from "./macros.ts";
@@ -300,11 +300,10 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
     return;
   }
   if (a.kind === "cmd" && (a.name === "deleteBackward" || a.name === "deleteForward")) {
-    // R23 (F10): ⌫ and Del at a bracket keep the template whole (entry/delete.ts); else MathLive's own delete
-    if (deleteAtTemplate(mf, a.name === "deleteBackward" ? -1 : 1)) {
-      mf.focus();
-      return;
-    }
+    // R945: every ⌫ and Del press on the line is ours (entry/delete.ts, rules 1-4); MathLive's own delete is not reached
+    press(mf, a.name === "deleteBackward" ? -1 : 1);
+    mf.focus();
+    return;
   }
   // R27b (F23): right after piecewise's `if ` MathLive would type text; our keys only ever type maths
   if (a.kind !== "cmd" && mf.mode === "text") mf.mode = "math";

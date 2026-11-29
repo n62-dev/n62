@@ -3,9 +3,9 @@
 // every form field.ts builds from it at run time (entry/runtimeForms.ts: ∥'s `par(#0,#?)`, the power and DMS keys' bracket
 // `\left(#@\right)…`, `\times10^{#0}` after a digit) goes through ten scenarios of ⌫ and Del, and every line they leave is
 // checked against "⌫ and Del keep a template whole" (docs/decisions.md, points 1-8) and the model's rules
-// (sandra's bksp-model.md, 2026-11-28, section 2). No app code: the cases that fail today are marked test.fail() in
-// bksp-grid-known.ts with the package that fixes them (R944: the start of a box; R945: right after a node), so the suite
-// is green and that package removes the marks. The checks are derived from the rule, not from today's output:
+// (sandra's bksp-model.md, 2026-11-28, section 2). No app code. A case that fails is marked test.fail() in bksp-grid-known.ts
+// with the package that fixes it; since R945 nothing is marked (R944: the start of a box; R945: right after a node). The checks
+// are derived from the rule, not from today's output:
 //  (a) a press that leaves the line unchanged and selects no node fails, except at the line's edge (a selected lone □
 //      counts as the caret);
 //  (b) a press removes at most one typed digit, except right after a press that selected;
@@ -132,6 +132,8 @@ function scenariosOf(t: Tmpl): Scenario[] {
 const packageOf = (s: Scenario): string => (AFTER_NODE.includes(s) ? "R945" : "R944");
 
 const DIV = "\\frac{#@}{#?}";
+/** A power inserted in a bracket round its base (the one-line x⁻¹, the wrap of a selection): that bracket is a node of its own. */
+const BRACKET_POWER = /^\\left\(#@\\right\)(?:\^|\\char"5E)/;
 
 function setup(s: Scenario, t: Tmpl): { ops: Op[]; del: "deleteBackward" | "deleteForward" } {
   const ty = (text: string): Op => ({ kind: "type", text });
@@ -148,7 +150,8 @@ function setup(s: Scenario, t: Tmpl): { ops: Op[]; del: "deleteBackward" | "dele
     case "delFromStart": return { ops: [ty("5"), ...ins, ty("2"), c("moveToMathfieldStart")], del: "deleteForward" };
     case "delBeforeClose": return { ops: [...ins, ty("2")], del: "deleteForward" };
     case "nested": return { ops: [...ins, ...ins], del: "deleteBackward" };
-    case "afterNode": return { ops: [ty("5"), ...ins, ty("2"), c("moveToNextChar")], del: "deleteBackward" };
+    // (Shift + 5's matrix grows a column at a tapped ▶ at its end, R185: the line's end is right after it)
+    case "afterNode": return { ops: [ty("5"), ...ins, ty("2"), c(t.name === "d5/shift" ? "moveToMathfieldEnd" : "moveToNextChar")], del: "deleteBackward" };
     // 3 ÷ 4, Select twice (the fraction), then the key itself (field.ts: the power keys bracket it, ÷ divides it, …)
     case "compound": return { ops: [...frac34, { kind: "select" }, key], del: "deleteBackward" };
     // 3 ÷ 4 ▶ (the caret after the fraction), then the key itself (field.ts selectCompound)
@@ -312,7 +315,7 @@ function budgetOf(s: Scenario, t: Tmpl): number {
   const atoms: Record<Scenario, number> = { empty: 0, content: 2, fromEnd: 2, boxStart: 3, delFromStart: 2, delBeforeClose: 1, nested: 0, afterNode: 2, compound: 2, bracketBase: 2 };
   const withKey = s === "compound" || s === "bracketBase";
   // the nodes: the template (twice nested; with the fraction under a compound base), and the bracket a power or DMS key adds
-  const wraps = t.form === "wrap" || (withKey && (isPowerInsert(t.key.latex) || isDmsInsert(t.key.latex)));
+  const wraps = t.form === "wrap" || BRACKET_POWER.test(t.latex) || (withKey && (isPowerInsert(t.key.latex) || isDmsInsert(t.key.latex)));
   const nodes = (s === "nested" ? 2 : 1) + (withKey ? 1 : 0) + (wraps ? 1 : 0);
   return atoms[s] + nodes + 1;
 }
@@ -326,6 +329,9 @@ function check(s: Scenario, tmpl: Tmpl, base: Map<string, number>, baseDigits: n
   // (a compound base's fraction shares \frac with the ÷ key's own marks: that mark is the fraction's there, not the template's)
   const nBase = new Map([...base].map(([k, v]) => [k, v * (s === "nested" ? 2 : 1)]));
   if (withKey) nBase.delete("\\frac");
+  // (R945: the bracket a power key puts round its base is a node of its own: it stays, holding the base, when the power goes with
+  // its empty exponent, so it is no mark of the power: `(5)` after `(5)^{-1}`)
+  if (BRACKET_POWER.test(tmpl.latex)) for (const m of ["\\left(", "\\right)"]) nBase.delete(m);
   // the exponent's base: the text before the first ^ right after the template went in (point 6)
   const prefixOf = (v: string): string | undefined => (v.includes("^") ? v.slice(0, v.indexOf("^")) : undefined);
   const isPower = tmpl.bug === "F17" && !withKey; // (a compound base is edited on its own: its pair, its fraction)

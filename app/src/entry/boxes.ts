@@ -435,7 +435,7 @@ function evalAt(mf: Field, p: number): BoxTemplate | undefined {
 }
 
 /** The pair right after the atom at `x` (on its level), or undefined. */
-function pairAfter(mf: Field, x: number): number | undefined {
+export function pairAfter(mf: Field, x: number): number | undefined {
   const d = depthAt(mf, x);
   let q = x + 1;
   while (q <= mf.lastOffset && depthAt(mf, q) > d) q++;

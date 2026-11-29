@@ -253,9 +253,9 @@ test("hardware Delete is the mirror: sin 2 3 then Delete keeps 23; log log Delet
   expect(await entryValue(page)).toBe("");
 });
 
-// R26c (F15): ⌫ right after a pair steps into its body and deletes nothing (decisions.md "⌫ and Del keep a template
-// whole", point 5); MathLive alone set the closing bracket to `\right.`, and no key types it back. Del right before a
-// function name or an opening bracket is the mirror. An emptied body shows □ (point 2), and the next ⌫ removes the
+// R26c (F15), R945: ⌫ right after a pair deletes the last leaf inside its body in the same press (rule 2, decisions.md "⌫
+// and Del follow one model"); MathLive alone set the closing bracket to `\right.`, and no key types it back. Del right
+// before a function name or an opening bracket is the mirror. An emptied body shows □ (point 2), and the next ⌫ removes the
 // template (R23). G2 item 46 is open: these follow the default.
 const PAIRS: [keys: string[], open: string, close: string][] = [
   [["sin"], "\\sin\\left(", "\\right)"],
@@ -269,47 +269,66 @@ const PAIRS: [keys: string[], open: string, close: string][] = [
   [["shift", "enter"], "\\operatorname{\\mathrm{approx}}\\left(", "\\right)"],
 ];
 
+/** The cursor position (the selection's end). */
+const position = (page: Page): Promise<number> => page.evaluate(() => window.n62.entry.field?.position ?? -1);
+const PH = "\\placeholder{}";
+
+// R945 (rule 2): right after a pair ⌫ deletes the last leaf inside it in the same press; the emptied body shows □, selected
 for (const [keys, open, close] of PAIRS) {
-  test(`${keys.join(" ")} 2 ▶ ⌫ steps into the body; ⌫ ⌫ then empties the line`, async ({ page }) => {
+  test(`${keys.join(" ")} 2 ▶ ⌫ deletes the 2 (□ shows, selected); a 7 fills it; ▶ ⌫ ⌫ then empties the line`, async ({ page }) => {
     await tap(page, [...keys, "d2", "right"]);
     expect(await entryValue(page)).toBe(`${open}2${close}`);
-    expect(await bksp(page)).toBe(`${open}2${close}`);
+    expect(await bksp(page)).toBe(`${open}${PH}${close}`);
+    expect(await selected(page)).toBe(PH);
     await tap(page, ["d7"]);
-    expect(await entryValue(page)).toBe(`${open}27${close}`);
+    expect(await entryValue(page)).toBe(`${open}7${close}`);
+    expect(await selected(page)).toBe("");
     await tap(page, ["right"]);
-    expect(await bksp(page)).toBe(`${open}27${close}`);
+    expect(await bksp(page)).toBe(`${open}${PH}${close}`);
+    expect(await selected(page)).toBe(PH);
+    expect(await bksp(page)).toBe("");
+    expect(await selected(page)).toBe("");
+  });
+
+  test(`${keys.join(" ")} 2 7 ▶ ⌫ takes the 7 only, the cursor after the 2; ⌫ ⌫ then empties the line`, async ({ page }) => {
+    await tap(page, [...keys, "d2"]);
+    const afterTwo = await position(page);
+    await tap(page, ["d7", "right"]);
     expect(await bksp(page)).toBe(`${open}2${close}`);
-    expect(await bksp(page)).toBe(`${open}\\placeholder{}${close}`);
+    expect(await position(page)).toBe(afterTwo);
+    expect(await selected(page)).toBe("");
+    expect(await bksp(page)).toBe(`${open}${PH}${close}`);
     expect(await bksp(page)).toBe("");
   });
 }
 
-test("sin 2 ▶ ⌫ ⌫ 3 gives sin(3), not sin(3 with the bracket gone", async ({ page }) => {
+test("sin 2 ▶ ⌫ 3 gives sin(3): the emptied body shows □, a 3 fills it, the bracket stays", async ({ page }) => {
   await tap(page, ["sin", "d2", "right"]);
-  expect(await bksp(page)).toBe("\\sin\\left(2\\right)");
   expect(await bksp(page)).toBe("\\sin\\left(\\placeholder{}\\right)");
+  expect(await selected(page)).toBe(PH);
   await tap(page, ["d3"]);
   expect(await entryValue(page)).toBe("\\sin\\left(3\\right)");
 });
 
-test("5 |2| ▶ ⌫ keeps both bars; a function inside a sum keeps its pair", async ({ page }) => {
+test("5 |2| ▶ ⌫ keeps both bars with □ between them; a function inside a sum keeps its pair", async ({ page }) => {
   await tap(page, ["d5", "shift", "neg", "d2", "right"]);
-  expect(await bksp(page)).toBe("5\\left|2\\right|");
+  expect(await bksp(page)).toBe(`5\\left|${PH}\\right|`);
+  expect(await selected(page)).toBe(PH);
   await page.evaluate(() => window.n62.entry.clear());
   await tap(page, ["d1", "add", "log", "d2", "right"]);
-  expect(await bksp(page)).toBe("1+\\log\\left(2\\right)");
+  expect(await bksp(page)).toBe(`1+\\log\\left(${PH}\\right)`);
   await tap(page, ["d5"]);
-  expect(await entryValue(page)).toBe("1+\\log\\left(25\\right)");
+  expect(await entryValue(page)).toBe("1+\\log\\left(5\\right)");
 });
 
-test("sin sin 2 ▶ ▶ then ⌫ until the line is empty: one step at a time, no half pair", async ({ page }) => {
+test("sin sin 2 ▶ ▶ then ⌫ until the line is empty: one press per leaf and per emptied pair, no half pair", async ({ page }) => {
   await tap(page, ["sin", "sin", "d2", "right", "right"]);
   const s = (body: string): string => `\\sin\\left(${body}\\right)`;
   expect(await entryValue(page)).toBe(s(s("2")));
-  expect(await bksp(page)).toBe(s(s("2"))); // into the outer body
-  expect(await bksp(page)).toBe(s(s("2"))); // into the inner body
-  expect(await bksp(page)).toBe(s(s("\\placeholder{}")));
-  expect(await bksp(page)).toBe(s("\\placeholder{}"));
+  expect(await bksp(page)).toBe(s(s(PH))); // the 2, through both pairs
+  expect(await selected(page)).toBe(PH);
+  expect(await bksp(page)).toBe(s(PH)); // the inner sin goes, the outer body shows □
+  expect(await selected(page)).toBe(PH);
   expect(await bksp(page)).toBe("");
 });
 
@@ -318,16 +337,16 @@ test("from the end of 5 sin 2, ⌫ reaches the empty line with no half pair", as
   const lines: string[] = [];
   for (let i = 0; i < 5; i++) lines.push(await bksp(page));
   noHalfPair(lines);
-  expect(lines).toEqual(["5\\sin\\left(2\\right)", "5\\sin\\left(\\placeholder{}\\right)", "5", "", ""]);
+  expect(lines).toEqual([`5\\sin\\left(${PH}\\right)`, "5", "", "", ""]);
 });
 
-test("the one-line √: √ 2 ▶ ⌫ steps into the body; the name goes with its pair", async ({ page }) => {
+test("the one-line √: √ 2 ▶ ⌫ deletes the 2; the name goes with its pair", async ({ page }) => {
   await page.evaluate(() => window.n62.session.setEntry("line"));
   await tap(page, ["shift", "sq", "d2", "right"]);
   const open = "\\operatorname{\\mathrm{sqrt}}\\left(";
   expect(await entryValue(page)).toBe(`${open}2\\right)`);
-  expect(await bksp(page)).toBe(`${open}2\\right)`);
-  expect(await bksp(page)).toBe(`${open}\\placeholder{}\\right)`);
+  expect(await bksp(page)).toBe(`${open}${PH}\\right)`);
+  expect(await selected(page)).toBe(PH);
   expect(await bksp(page)).toBe("");
 });
 
@@ -335,45 +354,40 @@ test("the one-line √: √ 2 ▶ ⌫ steps into the body; the name goes with it
 const toStart = (page: Page): Promise<void> =>
   page.evaluate(() => window.n62.entry.field?.executeCommand("moveToMathfieldStart")).then(() => undefined);
 
-test("Del mirror: Del right before a function name steps to the start of its body and deletes nothing", async ({ page }) => {
-  await tap(page, ["sin", "d2"]);
+test("Del mirror: Del right before a function name deletes the first leaf of its body, the cursor stays at the body's start", async ({ page }) => {
+  await tap(page, ["sin", "d2", "d3"]);
   await toStart(page);
-  expect(await del(page)).toBe("\\sin\\left(2\\right)");
+  expect(await del(page)).toBe("\\sin\\left(3\\right)");
+  expect(await selected(page)).toBe("");
   await tap(page, ["d7"]);
-  expect(await entryValue(page)).toBe("\\sin\\left(72\\right)");
+  expect(await entryValue(page)).toBe("\\sin\\left(73\\right)");
   await toStart(page);
-  expect(await del(page)).toBe("\\sin\\left(72\\right)");
-  expect(await del(page)).toBe("\\sin\\left(2\\right)");
-  expect(await del(page)).toBe("\\sin\\left(\\placeholder{}\\right)");
+  expect(await del(page)).toBe("\\sin\\left(3\\right)");
+  expect(await del(page)).toBe(`\\sin\\left(${PH}\\right)`);
+  expect(await selected(page)).toBe(PH);
   expect(await del(page)).toBe("");
 });
 
 test("Del mirror: before an opening bracket, and from the start of 5 sin 2 to the empty line", async ({ page }) => {
   await tap(page, ["d5", "shift", "neg", "d2"]);
   await toStart(page);
-  expect(await del(page)).toBe("\\left|2\\right|");
-  expect(await del(page)).toBe("\\left|2\\right|");
+  expect(await del(page)).toBe("\\left|2\\right|"); // the 5
+  expect(await del(page)).toBe(`\\left|${PH}\\right|`); // right before the bar: the 2 inside
+  expect(await selected(page)).toBe(PH);
   await tap(page, ["d7"]);
-  expect(await entryValue(page)).toBe("\\left|72\\right|");
+  expect(await entryValue(page)).toBe("\\left|7\\right|");
   await page.evaluate(() => window.n62.entry.clear());
   await tap(page, ["d5", "sin", "d2"]);
   await toStart(page);
   const lines: string[] = [];
   for (let i = 0; i < 5; i++) lines.push(await del(page));
   noHalfPair(lines);
-  expect(lines).toEqual([
-    "\\sin\\left(2\\right)",
-    "\\sin\\left(2\\right)",
-    "\\sin\\left(\\placeholder{}\\right)",
-    "",
-    "",
-  ]);
+  expect(lines).toEqual(["\\sin\\left(2\\right)", `\\sin\\left(${PH}\\right)`, "", "", ""]);
 });
 
-test("Undo after sin 2 ▶ ⌫ ⌫ brings the 2 back", async ({ page }) => {
+test("Undo after sin 2 ▶ ⌫ brings the 2 back", async ({ page }) => {
   await tap(page, ["sin", "d2", "right"]);
-  await bksp(page);
-  expect(await bksp(page)).toBe("\\sin\\left(\\placeholder{}\\right)");
+  expect(await bksp(page)).toBe(`\\sin\\left(${PH}\\right)`);
   await tap(page, ["undo"]);
   expect(await entryValue(page)).toBe("\\sin\\left(2\\right)");
 });
@@ -381,9 +395,7 @@ test("Undo after sin 2 ▶ ⌫ ⌫ brings the 2 back", async ({ page }) => {
 test("hardware Backspace right after a closing bracket takes the same path", async ({ page }) => {
   await tap(page, ["sin", "d2", "right"]);
   await page.keyboard.press("Backspace");
-  expect(await entryValue(page)).toBe("\\sin\\left(2\\right)");
-  await page.keyboard.press("Backspace");
-  expect(await entryValue(page)).toBe("\\sin\\left(\\placeholder{}\\right)");
+  expect(await entryValue(page)).toBe(`\\sin\\left(${PH}\\right)`);
   await page.keyboard.press("Backspace");
   expect(await entryValue(page)).toBe("");
 });

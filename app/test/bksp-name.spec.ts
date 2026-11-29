@@ -3,8 +3,7 @@
 // finger tap did, and ⌫ there deleted the name alone: `(100)` with the cursor at the line's start. Two halves:
 // a tap never leaves the cursor where ◀ ▶ cannot stop (it moves on to the next stop, the body's start), and ⌫ at that
 // position acts as at the start of the body (decisions.md "⌫ and Del keep a template whole" point 4, R944's rule 3: the
-// template goes when no other box holds a value, its content stays, the cursor where the name was). Del there is point 5's: right before the pair, it steps into the
-// body. Every named function key comes from spec/keyboard.yaml; expected lines are derived from the rule.
+// template goes when no other box holds a value, its content stays, the cursor where the name was). Del there acts at the start of the body too (R945: it deletes the body's first leaf). Every named function key comes from spec/keyboard.yaml; expected lines are derived from the rule.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -98,12 +97,13 @@ test.describe("⌫ between a name and its bracket, every named function key", ()
   });
 
   for (const { name, insert } of NAMED_KEYS) {
-    test(`${name}: Del at name‸(2) steps into the body and deletes nothing`, async ({ page }) => {
-      const line = fill(insert, "2");
-      const at = await atName(page, line);
+    test(`${name}: Del at name‸(2) acts at the start of the body: the 2 goes, □ shows there, selected`, async ({ page }) => {
+      const at = await atName(page, fill(insert, "2"));
       const s = await press(page, 1);
-      expect(s.value).toBe(line);
-      expect(s.position).toBe(at + 1); // the body's start (its sentinel follows the name)
+      expect(s.value).toBe(fill(insert, "\\placeholder{}"));
+      expect(s.collapsed).toBe(false);
+      expect(await page.evaluate(() => window.n62.entry.field?.getValue(window.n62.entry.field.selection, "latex"))).toBe("\\placeholder{}");
+      expect(s.position).toBe(at + 2); // the □ is the body's only atom (its sentinel follows the name)
     });
 
     if (insert.includes("_{#?}")) {
@@ -300,12 +300,13 @@ test.describe("AND, OR and XOR own no bracket", () => {
       expect(await entryValue(page)).toBe("1\\left(0\\right)");
     });
 
-    test(`1 ${word} ( 0 ▶ ⌫: right after the pair ⌫ steps into it and deletes nothing`, async ({ page }) => {
-      const { line, w } = await typed(page);
+    test(`1 ${word} ( 0 ▶ ⌫: right after the pair ⌫ deletes the 0 inside it; □ shows, selected, and a 7 fills it`, async ({ page }) => {
+      const { w } = await typed(page);
       await tap(page, ["right", "bksp"]);
-      expect(await entryValue(page)).toBe(line);
+      expect(await entryValue(page)).toBe(`1${w}\\left(\\placeholder{}\\right)`);
+      expect(await page.evaluate(() => window.n62.entry.field?.getValue(window.n62.entry.field.selection, "latex"))).toBe("\\placeholder{}");
       await tap(page, ["d7"]);
-      expect(await entryValue(page)).toBe(`1${w}\\left(07\\right)`);
+      expect(await entryValue(page)).toBe(`1${w}\\left(7\\right)`);
     });
   }
 
