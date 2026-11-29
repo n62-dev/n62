@@ -102,6 +102,10 @@ for (const size of SIZES) {
         await expect(option(page, "marks", "colour")).toHaveAttribute("aria-pressed", "true");
         await expect(title(page)).toHaveText("Settings › Numbers");
         await expect(sheet(page)).toBeVisible();
+        // Marks keeps the normal buttons (only Uncertainty's are tighter): the same font and padding as Decimal mark's
+        const look = (id: string, o: string) => option(page, id, o).evaluate((el) => { const c = getComputedStyle(el); return [c.fontSize, c.paddingLeft]; });
+        expect(await look("marks", "colour")).toEqual(await look("mark", "point"));
+        expect(await look("uncertainty", "sigma")).not.toEqual(await look("mark", "point"));
       });
 
       test("Mode: Significant digits and Preset are go-to rows (value ›, no ◀ ▶); a tap on SCI still sets it and closes the sheet", async ({ page }) => {

@@ -409,6 +409,7 @@ export function numbersItems(session: Session, words: WordStore = wordStore): Me
     id: "uncertainty",
     label: uncText("unc.setting"),
     keep: true,
+    denseOptions: true,
     // R876: a button per value, the short words; a screen reader says the long ones. In the order ◀ ▶ step through
     get options() {
       return buttons(UNCERTAINTY_VIEWS, () => s.uncertainty, setUncertainty, (v) => uncText(`unc.setting.${v}.short`), (v) => uncText(`unc.setting.${v}`));
