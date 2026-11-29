@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
   // R952: what follows a sheet row's label (split from Sheet.svelte): the value buttons (R86), ◀ ▶ (R21a), the value, the ✓ and the ›.
-  // It draws no wrapper: its elements are the row's own flex children. The highlighted and disabled row's colours for these
+  // Its one wrapper, .end, is the row's flex child that wraps under the label (R909). The highlighted and disabled row's colours for these
   // classes are Sheet.svelte's (:global there, written once). Nothing here takes focus.
   import { pressFlag } from "../input/pressFlag.ts";
   import { sheetText } from "../i18n/enSheet.ts";
@@ -28,9 +28,20 @@
   const steps = $derived(hasSteps(item));
 </script>
 
-{#if item.options}<span class="seg" class:dense={item.denseOptions} data-testid="row-options">{#each item.options as o (o.id)}<button type="button" class="opt" use:pressFlag data-option={o.id} aria-label={o.spoken} aria-pressed={o.selected} disabled={item.disabled || o.disabled} onclick={(e) => { e.stopPropagation(); onoption(index, o.id); }}>{o.label}</button>{/each}</span>{/if}{#if steps}<button type="button" class="step" use:pressFlag data-testid="step-down" aria-label={sheetText("sheet.stepDown")} disabled={item.disabled} onclick={(e) => { e.stopPropagation(); sheet.adjustAt(index, -1); }}>◀</button>{/if}{#if item.value !== undefined}<span class="value" data-testid="sheet-value" data-tag={tag}>{item.value}</span>{/if}{#if steps}<button type="button" class="step" use:pressFlag data-testid="step-up" aria-label={sheetText("sheet.stepUp")} disabled={item.disabled} onclick={(e) => { e.stopPropagation(); sheet.adjustAt(index, 1); }}>▶</button>{/if}{#if item.selected !== undefined}<span class="tick" aria-hidden="true">{item.selected ? "✓" : ""}</span>{/if}{#if item.submenu}<span class="more" aria-hidden="true">›</span>{/if}
+<span class="end">{#if item.options}<span class="seg" class:dense={item.denseOptions} data-testid="row-options">{#each item.options as o (o.id)}<button type="button" class="opt" use:pressFlag data-option={o.id} aria-label={o.spoken} aria-pressed={o.selected} disabled={item.disabled || o.disabled} onclick={(e) => { e.stopPropagation(); onoption(index, o.id); }}>{o.label}</button>{/each}</span>{/if}{#if steps}<button type="button" class="step" use:pressFlag data-testid="step-down" aria-label={sheetText("sheet.stepDown")} disabled={item.disabled} onclick={(e) => { e.stopPropagation(); sheet.adjustAt(index, -1); }}>◀</button>{/if}{#if item.value !== undefined}<span class="value" data-testid="sheet-value" data-tag={tag}>{item.value}</span>{/if}{#if steps}<button type="button" class="step" use:pressFlag data-testid="step-up" aria-label={sheetText("sheet.stepUp")} disabled={item.disabled} onclick={(e) => { e.stopPropagation(); sheet.adjustAt(index, 1); }}>▶</button>{/if}{#if item.selected !== undefined}<span class="tick" aria-hidden="true">{item.selected ? "✓" : ""}</span>{/if}{#if item.submenu}<span class="more" aria-hidden="true">›</span>{/if}</span>
 
 <style>
+  /* R909: the row's end as one box, so ◀ value ▶ and the buttons wrap together (Sheet.svelte's .row.wrap) */
+  .end {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--sp-3);
+    margin-left: auto;
+  }
+  .end:empty {
+    display: none;
+  }
   .value {
     color: var(--shift);
     font-size: var(--fs-value);
