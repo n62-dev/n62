@@ -697,7 +697,7 @@ cases:
 
   - id: c80
     area: entry
-    title: "5 ∥ 2 0, ◀◀ ⌫ steps to the end of the 5 and keeps par(5,20) (R942): Enter gives 4, never par(520) = 520"
+    title: "5 ∥ 2 0, ◀◀ ⌫ selects par(5,20) and keeps both values (R942, R944): Enter gives 4, never par(520) = 520"
     keys: [d5, shift, paren, d2, d0, left, left, bksp, enter]
     expect: { result: "4", mark: "=" }
     value: "4"
