@@ -308,7 +308,7 @@ test("a pasted {1,5;2,25} is the list 1,5 and 2,25; a pasted {1,5} is refused", 
   await tap(page, ["enter"]);
   await resultIs(page, "{1,5;2,25}", 1);
   await tap(page, COPY);
-  await expect.poll(() => clipboard(page)).toBe("{3/2;9/4}");
+  await expect.poll(() => clipboard(page)).toBe("{1,5;2,25}"); // R947: the elements as digits (docs/04 2.6), not 3/2;9/4, which Paste refuses
   await setClipboard(page, "{1,5}");
   await tap(page, PASTE);
   await expect(page.getByTestId("notice")).toHaveText("Paste: not a number");
