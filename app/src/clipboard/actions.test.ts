@@ -95,7 +95,7 @@ describe("ClipActions row buttons and the hold", () => {
     let clip = "";
     const port: ClipboardPort = { writeText: async (t) => ((clip = t), true), readText: async () => clip, share: async () => false };
     const item = { id: 1, status: "done", latex: "\\frac{1}{3}", full: "1/3", fullExact: true, rational: { n: "1", d: "3" } };
-    const session = { items: [item], display: () => ({ text: "0.333333333333", latex: "0.333333333333" }), mark: () => null, displayContext: () => ({}) } as unknown as Session;
+    const session = { items: [item], display: () => ({ text: "0.333333333333", latex: "0.333333333333" }), mark: () => null, input: (r: { latex: string }) => r.latex, displayContext: () => ({}) } as unknown as Session;
     const menus: { title: string; ids: string[] }[] = [];
     const shell = { app: null, showsEntry: true, showMenu: (title: string, items: { id: string }[]) => void menus.push({ title, ids: items.map((i) => i.id) }) } as unknown as AppShell;
     const entry = { insert() {} } as unknown as EntryController;
@@ -110,9 +110,32 @@ describe("ClipActions row buttons and the hold", () => {
     buttons[1]?.run?.();
     expect(menus).toEqual([{ title: "Copy", ids: ["full", "shown", "exact", "latex", "python"] }]);
   });
-  it("☰ has four rows in this order, Export › the fourth; Store ▶, Copy › and Paste are not rows (R830)", () => {
+  it("☰ has five rows in this order, Export › the fourth, Copy as › the fifth; Store ▶ and Paste are not rows (R830, R939)", () => {
     const { c, item } = make();
-    expect(c.menu(item).map((m) => m.id)).toEqual(["delete", "share", "clear", "export"]);
+    expect(c.menu(item).map((m) => m.id)).toEqual(["delete", "share", "clear", "export", "copy-as"]);
+  });
+  it("R939: row 5 Copy as › opens the five rows of the bar's Copy › (the same ids, labels and reasons)", async () => {
+    const { c, item, clip, port } = make();
+    const five = c.menu(item)[4]!;
+    expect(five).toMatchObject({ id: "copy-as", label: "Copy as", disabled: false });
+    expect(five.submenu?.items.map((i) => [i.id, i.label])).toEqual([["full", "Full value"], ["shown", "As shown"], ["exact", "Exact"], ["latex", "LaTeX"], ["python", "Python"]]);
+    expect(five.submenu?.items.map((i) => [i.disabled, i.reason])).toEqual(c.copyItem(item).submenu?.items.map((i) => [i.disabled, i.reason]));
+    await port.writeText("x");
+    five.submenu?.items[0]?.run?.();
+    await vi.waitFor(() => expect(clip()).toBe("1/3"));
+  });
+  it("R939: with no row at all Copy as › is off, and says nothing on an empty history (Copy ›'s reason)", () => {
+    const empty = new ClipActions({ items: [] } as unknown as Session, { app: null, showsEntry: true } as unknown as AppShell, {} as EntryController, { insert() {} });
+    expect(empty.menu()[4]).toMatchObject({ id: "copy-as", disabled: true, reason: undefined });
+  });
+  it("R939: with the input lit row 5 opens one row, Input, which copies the input as plain text, as a hold does", async () => {
+    const { c, item, clip, acted } = make();
+    const five = c.menu(item, "input")[4]!;
+    expect(five).toMatchObject({ id: "copy-as", label: "Copy as" });
+    expect(five.submenu?.items.map((i) => [i.id, i.label])).toEqual([["input", "Input"]]);
+    five.submenu?.items[0]?.run?.();
+    await vi.waitFor(() => expect(clip()).not.toBe(""));
+    expect(acted).toEqual(["copy"]);
   });
   it("Copy › Full value writes what a hold on the result does and counts as copy (R720)", async () => {
     const { c, item, acted, clip, port } = make();
@@ -223,16 +246,16 @@ describe("ClipActions keyCopy (Shift + Select, R723)", () => {
   });
 });
 
-// R130, R830: ☰ Home/CAS has four rows (their digits are learned); item 4 is Export ›, with the work report in it.
+// R130, R830, R939: ☰ Home/CAS has five rows (their digits are learned); item 4 is Export ›, with the work report in it.
 describe("ClipActions menu: Export › is item 4", () => {
   const menuOf = (items: object[]) => {
     const session = { items } as unknown as Session;
     const shell = { app: null, showsEntry: true } as unknown as AppShell;
     return new ClipActions(session, shell, {} as EntryController, { insert() {} }).menu();
   };
-  it("the four rows keep their ids and order; the fourth opens Export › with the work report", () => {
+  it("the rows keep their ids and order; the fourth opens Export › with the work report", () => {
     const m = menuOf([{ status: "done", latex: "2", text: "2", facts: {} }]);
-    expect(m.map((i) => i.id)).toEqual(["delete", "share", "clear", "export"]);
+    expect(m.map((i) => i.id)).toEqual(["delete", "share", "clear", "export", "copy-as"]);
     const exp = m[3]!;
     expect(exp.label).toBe("Export");
     expect(exp.disabled).toBe(false);

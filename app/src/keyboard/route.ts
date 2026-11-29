@@ -290,7 +290,7 @@ export function historyKey(c: RouteCtx, action: ActionBody): boolean {
     return true;
   }
   if (action.name === "menu" && item) {
-    c.withClip((x) => x.openMenu(item)); // ☰ acts on the picked row (R13)
+    c.withClip((x) => x.openMenu(item, lit)); // ☰ acts on the picked row (R13)
     return true;
   }
   if (action.name === "enter" && item) {

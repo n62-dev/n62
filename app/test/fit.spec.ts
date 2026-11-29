@@ -361,7 +361,7 @@ for (const [width, height] of [[360, 740], [412, 839]] as const)
     expect(g.y + g.height).toBeLessThanOrEqual(height);
     expect(g.x + g.width).toBeLessThanOrEqual(width);
     expect(Math.abs(g.y + g.height / 2 - (head.y + head.height / 2))).toBeLessThanOrEqual(3);
-    expect(await sheet(page).getByRole("menuitem").count()).toBe(4); // R830: item 4 is Export ›
+    expect(await sheet(page).getByRole("menuitem").count()).toBe(5); // R830, R939: item 4 is Export ›, item 5 Copy as ›
     await expect(sheet(page).locator('[data-id="settings"]')).toHaveCount(0);
     await gear.tap();
     await expect(page.getByTestId("sheet-title")).toHaveText("History › Settings");
@@ -377,7 +377,7 @@ test("R145: CAS's ☰ and the ☰ on a picked row have Settings › and no Setti
   await tap(page, ["up", "@menu"]); // a picked row: its menu, with Settings ›
   await expect(page.getByTestId("sheet-gear")).toBeVisible();
   await expect(sheet(page).locator('[data-id="settings"]')).toHaveCount(0);
-  await expect(sheet(page).getByRole("menuitem")).toHaveCount(4); // R830: item 4 is Export ›
+  await expect(sheet(page).getByRole("menuitem")).toHaveCount(5); // R830, R939: item 4 is Export ›, item 5 Copy as ›
   await page.getByTestId("sheet-gear").tap();
   await expect(page.getByTestId("sheet-title")).toHaveText("History › Settings");
   await tap(page, ["esc", "esc"]);
