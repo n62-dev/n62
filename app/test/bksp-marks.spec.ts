@@ -5,8 +5,9 @@
 // a template whole", points 1-4, and R944's rule 3): the comma, ° ′ ″ and the bar are marks of their template; an emptied
 // box shows □; ⌫ at the start of a box or in an empty one (Del: at its end) removes the template when no box but its
 // main box (#0, the degrees) holds a value, and keeps that box, and selects it first otherwise; ⌫ right after a template
-// steps into its last box. In the log base ⌫ deletes one character. By keys; the palette cells by the key path (`run`), as
-// the Tmpl palette inserts them. Expected lines, selections and cursors derived from the rule.
+// (rule 2, R945) deletes the last leaf of its last box in the same press. In the log base ⌫ deletes one
+// character. By keys; the palette cells by the key path (`run`), as the Tmpl palette inserts them. Expected lines,
+// selections and cursors derived from the rule.
 import { expect, test, type Page } from "@playwright/test";
 import { bksp, entryValue, open, tap } from "./helpers.ts";
 

@@ -253,9 +253,9 @@ test("hardware Delete is the mirror: sin 2 3 then Delete keeps 23; log log Delet
   expect(await entryValue(page)).toBe("");
 });
 
-// R26c (F15): ⌫ right after a pair steps into its body and deletes nothing (decisions.md "⌫ and Del keep a template
-// whole", point 5); MathLive alone set the closing bracket to `\right.`, and no key types it back. Del right before a
-// function name or an opening bracket is the mirror. An emptied body shows □ (point 2), and the next ⌫ removes the
+// R26c (F15), R945: ⌫ right after a pair deletes the last leaf inside its body in the same press (rule 2, decisions.md "⌫
+// and Del follow one model"); MathLive alone set the closing bracket to `\right.`, and no key types it back. Del right
+// before a function name or an opening bracket is the mirror. An emptied body shows □ (point 2), and the next ⌫ removes the
 // template (R23). G2 item 46 is open: these follow the default.
 const PAIRS: [keys: string[], open: string, close: string][] = [
   [["sin"], "\\sin\\left(", "\\right)"],

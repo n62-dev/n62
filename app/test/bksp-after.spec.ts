@@ -228,21 +228,60 @@ test("Del before sin(23): takes the 2 inside, the cursor stays before it, then 3
   expect(await walk(page, () => del(page))).toEqual([s("3"), s(PH), ""]);
 });
 
-test("Del before (¾)^{-1}: acts at the start of the bracket; the lines end empty in as many presses as ⌫ from outside", async ({ page }) => {
-  await tap(page, [...FRAC34, "select", "select", ...INV]);
+/** One press's outcome: the line, the LaTeX before the cursor and the selection. */
+interface Step { line: string; before: string; sel: string }
+const stepOf = async (page: Page, key: () => Promise<string>): Promise<Step> => {
+  const line = await key();
+  return { line, before: await before(page), sel: await sel(page) };
+};
+const toStart = async (page: Page): Promise<void> => {
   await page.evaluate(() => window.n62.entry.field?.executeCommand("moveToMathfieldStart"));
-  const lines = await walk(page, () => del(page));
-  expect(lines.at(-1)).toBe("");
-  expect(lines.length).toBeLessThanOrEqual(6);
-  for (const l of lines) expect(l).not.toMatch(/\\right\.|\\left\./);
+};
+
+test("Del before (¾)^{-1}: the mirror of ⌫ from outside: 5 presses, never a half bracket, the cursor and selection after each", async ({ page }) => {
+  await tap(page, [...FRAC34, "select", "select", ...INV]);
+  await toStart(page);
+  const f = (n: string): string => `\\frac{${n}}{4}`;
+  const b = (body: string): string => `\\left(${body}\\right)^{-1}`;
+  const steps: Step[] = [];
+  for (let i = 0; i < 6; i++) {
+    steps.push(await stepOf(page, () => del(page)));
+    if (steps[i]!.line === "") break;
+  }
+  expect(steps).toEqual([
+    // rule 2 mirror: at the start of the bracket's first box, then the fraction's: the 3 goes, □ shows selected
+    { line: b(f(PH)), before: PH, sel: PH },
+    // rule 3 in an empty box: the fraction is not bare, so it is selected
+    { line: b(f(PH)), before: f(PH), sel: f(PH) },
+    // rule 4: the selected fraction goes, its box (the bracket's body) shows □
+    { line: b(PH), before: PH, sel: PH },
+    // rule 3 again: the bracket with its power is selected whole
+    { line: b(PH), before: b(PH), sel: b(PH) },
+    // rule 4: the line is empty
+    { line: "", before: "", sel: "" },
+  ]);
 });
 
-test("Del before 5 eˣ 2... on a bare power with no main: the line before it stays", async ({ page }) => {
+test("Del before 5 eˣ 2, right after the 5: the bare power has no main, so eˣ goes with its 2 in one press and the 5 stays; at the line end Del does nothing", async ({ page }) => {
   await tap(page, ["d5", "shift", "ln", "d2", "right"]);
-  await page.evaluate(() => window.n62.entry.field?.executeCommand("moveToMathfieldStart"));
+  await toStart(page);
   await tap(page, ["right"]); // after the 5, before eˣ
-  const lines = await walk(page, () => del(page));
-  expect(lines[0]).toBe("5");
+  expect(await before(page)).toBe("5");
+  const steps = [await stepOf(page, () => del(page)), await stepOf(page, () => del(page))];
+  expect(steps).toEqual([
+    { line: "5", before: "5", sel: "" },
+    { line: "5", before: "5", sel: "" },
+  ]);
+});
+
+test("Del before 5 eˣ 2 from the line start: the 5, then eˣ with its 2; the cursor stays at the start", async ({ page }) => {
+  await tap(page, ["d5", "shift", "ln", "d2", "right"]);
+  await toStart(page);
+  const steps = [await stepOf(page, () => del(page)), await stepOf(page, () => del(page))];
+  expect(steps).toEqual([
+    { line: "\\exponentialE^2", before: "", sel: "" },
+    { line: "", before: "", sel: "" },
+  ]);
 });
 
 // ---- Home and CAS, the same keys ----------------------------------------------------------------------------------------

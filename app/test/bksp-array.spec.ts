@@ -5,8 +5,8 @@
 // nothing in it) and then nothing more, does nothing at the start of a cell, and deletes a filled table whole from right
 // after it. The rule (decisions.md "⌫ and Del keep a template whole", points 2-4, and R944's rule 3): every cell is a box
 // and none is the main one. An emptied cell keeps its □; ⌫ at the start of a cell or in an empty one (Del: at its end)
-// removes an empty table, and selects a filled one first (the next ⌫ deletes it); ⌫ right after a table steps into its
-// last cell. A row is never removed: the table keeps its shape (the brief's
+// removes an empty table, and selects a filled one first (the next ⌫ deletes it); ⌫ right after a table (rule 2, R945)
+// deletes the last leaf of its last cell in the same press. A row is never removed: the table keeps its shape (the brief's
 // default). By keys; the palette cells by the key path (`run`), as the Tmpl palette inserts them. Expected lines
 // derived from the rule.
 import { expect, test, type Page } from "@playwright/test";
