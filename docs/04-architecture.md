@@ -322,6 +322,12 @@ Every press counts 1: a key (Shift, Alpha and Enter too), each letter typed in F
 
 **Decision:** one key path: every key goes through `press()`. One owner per key press (`keyboard/route.ts`: an open sheet, Find, a unit slot, a picked history row or the entry line); the unit view's slots change only through R24a's model. One box model, `entry/boxes.ts` (pairs and powers are boxes.ts nodes too, R943), checked by the cursor and ⌫ grids before a MathLive upgrade merges; a new template brings its parser rule, round trip and, for a new LaTeX shape, a recogniser. **Would change if:** a MathLive upgrade breaks the recognisers twice (then a registry).
 
+**⌫ and Del (R941–R945; `entry/delete.ts` `press()`, no press only moves):** (1) inside a box ⌫
+deletes the one leaf before the cursor; an emptied box shows □, selected. (2) Right after a node ⌫
+acts at the end of its last box in the same press; an emptied extra box takes a bare node with it.
+(3) At a box's start or in an empty box a bare node goes and its main content stays; any other node
+is selected first. (4) A selection is deleted; a whole box leaves □. Del mirrors all four.
+
 **The layer contract (owner, 2026-11-23; R916):** a layer over Home (a sheet, the unit view, a name prompt) owns four channels while it is up: keys, taps on the screen, what follows the focus (hardware keys, paste, typing, cut) and back. Taps, focus, paste and back join the key path's owner: on each channel the layer refuses by default (the dead press) and lets through only a short list written in the layer's own code. The line under a layer is lent: it comes back as it was taken. The net is `app/test/layers.spec.ts`: it fires every channel at the unit view (on a typed line and on a picked row) and holds today's leaks in its known list, each with its F id and the package that removes it.
 
 **The term under a hold (R277):** what R17, L8 and L9 take as one (`entry/term.ts`): a number with its ᴇ part, a chip, a fraction, a root, a bracket group (with a function's name) or a letter, each with its power; never an operator, relation or separator. A number is `entry/numberRun.ts`'s, the rule of selectENumber, selectCompound and delete.ts (ᴇ part digits only), so a hold selects what x² raises. Touch is `entry/lineTouch.ts`: a capture `pointerdown` on the host ends every touch before MathLive; tap and hold use public calls; the drag scrolls through `field.ts` `scrollLine`, our one shadow-DOM write (decisions.md "R277's line scroll").
