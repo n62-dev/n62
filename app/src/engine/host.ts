@@ -34,6 +34,7 @@ import { assignmentIn, clearingCall, formIn, formOf, functionTarget, mayStore, N
 import { fnFacts, inherited, nameFacts, readsFacts, storedFacts, storeFacts, type FactsHost } from "./facts.ts";
 import { changedPart, changesOf, isOurs, namesOf, readsFrom, statePart, tableOf, type InputReads, type StoredName } from "./stateRead.ts";
 import { shapeOfName } from "./nameShape.ts";
+import { angleTooBig } from "./hugeAngle.ts";
 import { applyDefChanges, keyOf, PREVIEW_MAX, type DefChange, type DefEntry, type NameFacts, type NameShape, type StoredMark } from "./defs.ts";
 import { aloneFacts, resultFacts, sideShown, storedMark } from "./storedMark.ts";
 import { SOLVE_HARD_TIMEOUT_S, solveRequest, unknownsOf } from "./solve.ts";
@@ -733,8 +734,8 @@ export class EngineHost implements FactsHost {
     if (t === "" || t === name || isError(t)) return null;
     const float = hasFloat(t);
     const early = namesIn(t, "printed").some((n) => !CONSTANT_NAMES.has(n));
-    // R818: what the value is, from the engine's own kind of it (nameShape.ts; not from its text)
-    const shape = shapeOfName(this.giac, name);
+    // R818: what the value is, from the engine's own kind of it (nameShape.ts; not from its text); G814: not of an angle past the cap (deaf)
+    const shape = angleTooBig(this.giac, t, DOUBLE_DIGITS, "printed") ? undefined : shapeOfName(this.giac, name);
     return { cmd: `${name}:=(${typedFromPrinted(float ? floatsAsEvalf(t) : t)})`, float, early, ...(shape ? { shape } : {}) };
   }
 

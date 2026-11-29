@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// G814 (F145, F462): the size of a periodic function's angle is taken without reducing the angle. The real Giac cases record
+// every call the check makes: none holds a periodic call of an angle past the cap (it would be MPFR's deaf reduction).
+import { beforeAll, describe, expect, it } from "vitest";
+import { angleTooBig, log10Of, namedAngleTooBig, pastCapSize } from "./hugeAngle.ts";
+import { defaultHomeSettings, homeSetupCommands } from "./homeEval.ts";
+import { giacAvailable, loadNodeGiac } from "./nodeGiac.ts";
+import { valuePrecision, type Giac } from "./numeric.ts";
+
+describe("G814: the size line and the printed size", () => {
+  it("past the cap: n integer digits with n + P + 40 above 1000, as G141's literal (P = 40 at 12 digits)", () => {
+    expect(pastCapSize(919, 40)).toBe(false); // 920 digits: 1000, the top level still holds it
+    expect(pastCapSize(920, 40)).toBe(true);
+    expect(pastCapSize(1575967.8, 40)).toBe(true); // e^(10!)
+    expect(pastCapSize(26.06, 40)).toBe(false); // e^60
+    expect(pastCapSize(-3, 40)).toBe(false);
+    expect(pastCapSize(Number.NaN, 40)).toBe(false);
+  });
+  it("reads MPFR's print, an infinity past its range, and nothing else", () => {
+    expect(log10Of("0.654531451734533145881194484698e1575968")).toBeCloseTo(1575967.8159, 3);
+    expect(log10Of("2.00000000000000000000000000000")).toBeCloseTo(Math.log10(2), 12);
+    expect(log10Of("+infinity")).toBe(Infinity);
+    expect(log10Of("0.0")).toBe(-Infinity);
+    expect(log10Of("abs(1.0+x)")).toBeNull();
+    expect(log10Of("undef")).toBeNull();
+  });
+});
+
+describe.skipIf(!giacAvailable())("G814: the size check reduces no angle (real Giac)", () => {
+  const calls: string[] = [];
+  let giac: Giac;
+  beforeAll(async () => {
+    const L = await loadNodeGiac();
+    for (const c of homeSetupCommands(defaultHomeSettings)) L.giac.eval(c);
+    L.giac.eval(`Digits:=${defaultHomeSettings.digits}`);
+    L.giac.setPowLimit(defaultHomeSettings.powLimit);
+    giac = {
+      eval: (s) => (calls.push(s), L.giac.eval(s)),
+      value: (s, p, t) => (calls.push(s), L.bridge.value(s, p, t)),
+    };
+  });
+  const P = valuePrecision(12);
+  const PERIODIC_CALL = /\b(sin|cos|tan|sec|csc|cot)\(/;
+  const check = (text: string, q: "typed" | "printed" = "typed"): { big: boolean; asked: string[]; ms: number } => {
+    calls.length = 0;
+    const t0 = performance.now();
+    const big = angleTooBig(giac, text, P, q);
+    return { big, asked: [...calls], ms: performance.now() - t0 };
+  };
+
+  // derived: log10 of each angle (e^(10!): 3628800*log10(e) = 1575967.8; 3^(10!): 1731378.6; cosh(2ᴇ8): 86858896.1)
+  for (const text of ["cos(exp(factorial(10)))", "tan(3^factorial(10))-2", "cos(cosh(200000000))", "cos(exp(602000000)+120)", "cos(pasdeg*exp(factorial(10)))", "sin(10^940)"]) {
+    it(`${text}: past the cap, at once, and no call holds a periodic function`, () => {
+      const r = check(text);
+      expect(r.big).toBe(true);
+      expect(r.asked.length).toBeGreaterThan(0);
+      expect(r.asked.filter((c) => PERIODIC_CALL.test(c))).toEqual([]);
+      expect(r.ms).toBeLessThan(500);
+    });
+  }
+
+  it("a nested angle: the inner call is sized first and the outer one is never asked", () => {
+    const r = check("sin(cos(exp(factorial(10)))*2)");
+    expect(r.big).toBe(true);
+    expect(r.asked.filter((c) => PERIODIC_CALL.test(c))).toEqual([]);
+  });
+
+  it("under the cap: an inner call under the cap is evaluated for the outer size, nothing past it", () => {
+    const r = check("sin(cos(1)*10^5)+cos(exp(60))+sin(10^30)+cos(exp(2000))");
+    expect(r.big).toBe(false);
+    expect(r.asked.some((c) => c.includes("cos(1)"))).toBe(true);
+  });
+
+  it("an angle plain from its text asks Giac nothing", () => {
+    expect(check("sin(1)+cos(pasdeg*30)+tan(pi/7)").asked).toEqual([]);
+    expect(check("1+2").asked).toEqual([]);
+  });
+
+  it("a free name is no reason", () => {
+    expect(check("cos(x*exp(factorial(10)))").big).toBe(false);
+  });
+
+  it("Giac's printed text, and a stored value read by its name", () => {
+    expect(check("cos(exp(3628800))", "printed").big).toBe(true);
+    giac.eval("g814w:=cos(exp(factorial(10)))");
+    calls.length = 0;
+    expect(namedAngleTooBig(giac, "g814w+1", P)).toBe(true);
+    expect(calls.filter((c) => PERIODIC_CALL.test(c))).toEqual([]);
+    giac.eval("purge(g814w)");
+  });
+});

@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// G814 (F145, F462): a periodic function of an angle past the cap. Reduced modulo 2*pi, an angle of n integer digits
+// needs its value to n digits before its first fraction digit, and MPFR does that reduction with no look at Giac's
+// interrupt: cos(e^(10!)) (1575968 digits) takes 9 s, cos(cosh(2ᴇ8)) minutes, cos(e^(6.02ᴇ8)+120) traps the worker.
+// No precision we run (MAX_EVAL_DIGITS) holds such an angle, so no digit can be confirmed: Home answers ⚠ with no digit
+// at once (homeEval.ts). The size is taken as log10 |angle| from the angle alone at 30 digits (MPFR, past the double's
+// range), which reduces no angle: an angle that holds a periodic call itself is sized after that call was (innermost
+// first), and the check stops at the first one past the cap.
+import { callsOf, isError, namesIn, type Quoting } from "./giacPrint.ts";
+import { LEVELS_ABOVE } from "./literalPrec.ts";
+import { PERIODIC } from "./names.ts";
+import type { GiacValue } from "./bridge.ts";
+import { ZERO_VALUE } from "./format.ts";
+import { namesOf } from "./lname.ts";
+import { MAX_EVAL_DIGITS, shapeOfValue, type ElementFacts, type Giac } from "./numeric.ts";
+import { floatBasePowers } from "./powers.ts";
+
+/** The digits the size is asked at: past DOUBLE_DIGITS, so MPFR's float, whose exponent holds 10^(3·10^8). */
+const SIZE_DIGITS = 30;
+
+/** More periodic calls than this are not sized (a sum of 30000 sin(1), G403f1): the check is left out, as before G814. */
+const MAX_CALLS = 64;
+
+/** Names an angle may hold that are no stored value: the angle mode's factor and the constants. */
+const CONSTANTS: ReadonlySet<string> = new Set(["pasdeg", "pi", "i", "e"]);
+
+/** A periodic call's angle and where its brackets stand. */
+interface Angle {
+  arg: string;
+  from: number;
+  to: number;
+}
+
+/** Whether an angle of `log10` (log10 of its size) is past the cap at P: its integer digits n with n + P and the levels
+ *  of the check above it past MAX_EVAL_DIGITS, the line G141 draws for a literal (literalPrec.ts literalStart). */
+export function pastCapSize(log10: number, P: number): boolean {
+  if (!(log10 >= 0)) return false;
+  const n = Math.floor(log10) + 1;
+  return n + P + LEVELS_ABOVE > MAX_EVAL_DIGITS;
+}
+
+/** log10 of the size Giac printed at SIZE_DIGITS (`0.6545…e1575968`), Infinity past MPFR's range; null for no real number. */
+export function log10Of(printed: string): number | null {
+  const t = printed.trim();
+  if (/^\+?infinity$/.test(t)) return Infinity;
+  const m = /^\+?(\d+(?:\.\d*)?)(?:e([+-]?\d+))?$/.exec(t);
+  if (!m) return null;
+  const mant = Number(m[1]);
+  if (mant === 0) return -Infinity;
+  return Math.log10(mant) + Number(m[2] ?? 0);
+}
+
+/** An angle whose size is plain from its text, under the cap: no name but the constants and no call, power or
+ *  factorial, so it has at most as many digits as characters (sin(1), cos(pasdeg*30), tan(pi/7) ask Giac nothing). */
+function plainlySmall(arg: string, P: number, q: Quoting): boolean {
+  if (/[\^!]/.test(arg) || namesIn(arg, q).some((n) => !CONSTANTS.has(n))) return false;
+  if (callsOf(arg, undefined, q).length) return false;
+  return !pastCapSize(arg.length, P);
+}
+
+/** The periodic calls of `text`, innermost first, without those whose angle is plainly small; null for too many or one
+ *  that does not close. */
+function anglesOf(text: string, P: number, q: Quoting): Angle[][] | null {
+  const calls = callsOf(text, PERIODIC, q);
+  if (calls.length > MAX_CALLS || calls.some((c) => c.close < 0)) return null;
+  const all = calls.map((c) => ({ arg: text.slice(c.open + 1, c.close), from: c.open, to: c.close }));
+  // the level of a call: 0 when its brackets hold no periodic call, else one more than the deepest inside
+  const memo = new Map<Angle, number>();
+  const level = (a: Angle): number => {
+    const known = memo.get(a);
+    if (known !== undefined) return known;
+    const l = Math.max(-1, ...all.filter((b) => b.from > a.from && b.to < a.to).map(level)) + 1;
+    memo.set(a, l);
+    return l;
+  };
+  const levels: Angle[][] = [];
+  for (const a of all) {
+    if (plainlySmall(a.arg, P, q)) continue;
+    (levels[level(a)] ??= []).push(a);
+  }
+  return levels.filter((l) => l.length);
+}
+
+/** log10 of each angle's size, in one Giac call; an angle past powLimit (Giac's exact 3^(10!)) from its base's float
+ *  (powers.ts, G576), one call each. */
+function sizes(giac: Giac, angles: Angle[]): (number | null)[] {
+  const size = (a: string): string => `evalf(abs(${a}),${SIZE_DIGITS})`;
+  const v = giac.value(`[${angles.map((a) => size(a.arg)).join(",")}]`, []);
+  if (v.kind === "list" && v.elements?.length === angles.length) return v.elements.map(log10Of);
+  return angles.map((a) => {
+    const out = giac.eval(size(a.arg));
+    return log10Of(isError(out) ? giac.eval(size(floatBasePowers(giac, a.arg, out))) : out);
+  });
+}
+
+/**
+ * G814: whether `text` (Giac text, as typed or as printed) holds a periodic call (sin, cos, tan, sec, csc, cot) whose
+ * angle is past the cap at P. The angle in DEG is the typed one times pasdeg, so it is sized in radians as Giac reduces
+ * it. An angle that is no real number (a free name) is no reason. Never asks Giac for a periodic call of an angle that
+ * was not sized under the cap first (hugeAngle.test.ts).
+ */
+export function angleTooBig(giac: Giac, text: string, P: number, q: Quoting): boolean {
+  if (!callsOf(text, PERIODIC, q).length) return false;
+  const levels = anglesOf(text, P, q);
+  if (!levels) return false;
+  for (const level of levels) if (sizes(giac, level).some((s) => s !== null && pastCapSize(s, P))) return true;
+  return false;
+}
+
+/** G814: whether a name `typed` reads (a stored value, Ans) holds a periodic call of an angle past the cap: their values
+ *  printed in one call (no evalf), then angleTooBig on that text (a stored cos(e^(10!)) read back). */
+export function namedAngleTooBig(giac: Giac, typed: string, P: number): boolean {
+  const named = namesIn(typed, "typed").filter((n) => !CONSTANTS.has(n));
+  if (!named.length) return false;
+  const printed = giac.eval(`[${named.join(",")}]`);
+  return !isError(printed) && angleTooBig(giac, printed, P, "printed");
+}
+
+/** G814: the facts of a number with no digit confirmed (⚠ 0): History draws "no digit confirmed" and no value. */
+export const NO_DIGIT: ElementFacts = { value: { re: ZERO_VALUE, im: ZERO_VALUE }, exact: false, reliableDigits: 0, big: false };
+
+/**
+ * G814: Home's answer after its exact run (in `slot`, printed `out`) of a `typed` input whose angle was past the cap:
+ * "noDigit" when the output still holds such an angle in a number (no free name, a scalar), or the exact run failed (an
+ * exponent past powLimit, Giac's 3^(10!)) on a text of calls and constants alone that stores nothing; "text" when it holds
+ * one beside a free name (Giac's text, as before); null otherwise (Giac took the call away: cos(2*pi*10^2000) is 1).
+ */
+export function hugeAnswer(giac: Giac, slot: string, out: string, value: GiacValue, typed: string, assigns: boolean, P: number): "noDigit" | "text" | null {
+  if (isError(out)) return !assigns && namesIn(typed, "typed").every((n) => CONSTANTS.has(n)) ? "noDigit" : null;
+  if (!angleTooBig(giac, out, P, "printed")) return null;
+  const names = namesOf(giac, slot);
+  if (names?.length) return "text";
+  return names && shapeOfValue(value)?.kind === "scalar" ? "noDigit" : null;
+}
