@@ -702,3 +702,11 @@ cases:
     expect: { result: "4", mark: "=" }
     value: "4"
     source: derived
+
+  - id: c81
+    area: entry
+    title: "3 ÷ 4 ▶ xʸ ⌫: the empty exponent goes and the bracket with the ¾ stays (R944, rule 3): Enter gives 0.75, never the stuck (3/4)^□"
+    keys: [d3, div, d4, right, pow, bksp, enter]
+    expect: { result: "0.75", mark: "=" }
+    value: "3/4"
+    source: derived
