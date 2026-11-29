@@ -315,14 +315,17 @@ def COSM(a):
 
 
 def _fvals(a):
-    """G813: the f(λ) of a Trigm's argument, 0 where f(λ) is round-off (below 10^-(dps-15) of max(1, |λ|), RANK's cut); None for
-    another matrix."""
+    """G813: the f(λ) of a Trigm's argument, 0 where f(λ) is round-off: below 10^-(dps-15) of max(1, max |λ|), RANK's cut. eig's error
+    on every eigenvalue scales with the whole matrix, not with that λ (10^15·[[1,2,3],[4,5,6],[7,8,9]] puts its exact 0 near 1E-45 at
+    60 digits); None for another matrix."""
     if not isinstance(a, Trigm) or getattr(a, "of", None) is None:
         return None
+    lams = eig(a.of, left=False, right=False)
+    cut = max([mpf(1)] + [fabs(lam) for lam in lams]) * mpf(10) ** (15 - mp.dps)
     out = []
-    for lam in eig(a.of, left=False, right=False):
+    for lam in lams:
         v = a.f(lam)
-        out.append(mpf(0) if fabs(v) <= max(mpf(1), fabs(lam)) * mpf(10) ** (15 - mp.dps) else v)
+        out.append(mpf(0) if fabs(v) <= cut else v)
     return out
 
 
