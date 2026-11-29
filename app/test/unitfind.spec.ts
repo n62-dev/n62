@@ -23,7 +23,7 @@ const unitsKey = async (page: Page): Promise<void> => {
 };
 const find = (page: Page) => page.getByTestId("find");
 const rows = (page: Page) => find(page).getByRole("menuitem");
-const row = (page: Page, id: string) => find(page).locator(`[role="menuitem"][data-id="${id}"]`);
+const row = (page: Page, id: string) => find(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const slot = (page: Page, id = "u1"): Promise<{ tokens: Tok[]; per?: number } | undefined> =>
   page.evaluate((id) => window.n62.unitView?.view.model(id)?.slot, id);
 const tokens = async (page: Page): Promise<Tok[]> => (await slot(page))?.tokens ?? [];
@@ -254,13 +254,13 @@ test.describe("the user cells", () => {
   test("Settings › Your keys › Unit pad cells sets a leg from Find, empties it, and gives it its default back", async ({ page }) => {
     await tap(page, ["help", "d5"]);
     await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Your keys");
-    await page.locator('[role="menuitem"][data-id="unitcells"]').tap();
+    await page.locator('[role^="menuitem"][data-id="unitcells"]').tap();
     await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Your keys › Unit pad cells");
-    const leg = (id: string) => page.locator(`[role="menuitem"][data-id="${id}"]`);
+    const leg = (id: string) => page.locator(`[role^="menuitem"][data-id="${id}"]`);
     await expect(leg("u1:primary").getByTestId("sheet-value")).toHaveText("dB");
     await expect(leg("u4:shift").getByTestId("sheet-value")).toHaveText("eV");
     await leg("u1:alpha").tap();
-    await page.locator('[role="menuitem"][data-id="find"]').tap();
+    await page.locator('[role^="menuitem"][data-id="find"]').tap();
     await expect(find(page)).toBeVisible();
     await typeFind(page, "kwh");
     await tap(page, ["enter"]);
@@ -275,9 +275,9 @@ test.describe("the user cells", () => {
     // empty the tap in Settings: the cell is a "+" and opens Find
     await tap(page, ["esc"]);
     await tap(page, ["help", "d5"]);
-    await page.locator('[role="menuitem"][data-id="unitcells"]').tap();
+    await page.locator('[role^="menuitem"][data-id="unitcells"]').tap();
     await leg("u1:primary").tap();
-    await page.locator('[role="menuitem"][data-id="empty"]').tap();
+    await page.locator('[role^="menuitem"][data-id="empty"]').tap();
     await page.evaluate(() => window.n62.shell.closeSheet());
     await unitsKey(page);
     await expect(cell(page, "u1").locator(".main")).toHaveText("+");
@@ -291,9 +291,9 @@ test.describe("the user cells", () => {
     // back to the default
     await tap(page, ["esc"]);
     await tap(page, ["help", "d5"]);
-    await page.locator('[role="menuitem"][data-id="unitcells"]').tap();
+    await page.locator('[role^="menuitem"][data-id="unitcells"]').tap();
     await leg("u1:primary").tap();
-    await page.locator('[role="menuitem"][data-id="default"]').tap();
+    await page.locator('[role^="menuitem"][data-id="default"]').tap();
     await page.evaluate(() => window.n62.shell.closeSheet());
     await unitsKey(page);
     await expect(cell(page, "u1").locator(".main")).toHaveText("dB");

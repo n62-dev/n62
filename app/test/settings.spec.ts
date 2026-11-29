@@ -7,9 +7,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { entryValue, open, recordVibrations, sheet, sheetKey, tap, vibrations, tapHistory, closeSheet } from "./helpers.ts";
 
 const title = (page: Page) => page.getByTestId("sheet-title");
-const row = (page: Page, id: string) => sheet(page).locator(`[role="menuitem"][data-id="${id}"]`);
+const row = (page: Page, id: string) => sheet(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const active = (page: Page) => sheet(page).locator('[data-active="true"]');
-const rowIds = (page: Page) => sheet(page).getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
+const rowIds = (page: Page) => sheet(page).locator('[role^="menuitem"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
 const historyLength = (page: Page) => page.evaluate(() => history.length);
 const back = (page: Page) => page.evaluate(() => history.back());
 /** Settings' rows: Mode (R927), then the sections in the fixed order (Appearance is R50e, Your keys R4b, Data R38a). */
@@ -110,7 +110,7 @@ test.describe("by keys", () => {
       expect(before).not.toContain("Settings");
       await tap(page, ["help"]);
       await expect(title(page)).toHaveText(`${before} › Settings`);
-      expect(await any.getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getAttribute("data-id")))).toEqual(SECTIONS);
+      expect(await any.locator('[role^="menuitem"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-id")))).toEqual(SECTIONS);
       await tap(page, ["esc"]);
       await expect(title(page)).toHaveText(before);
       await tap(page, ["esc"]);
@@ -303,8 +303,8 @@ for (const [w, h] of [[360, 740], [372, 767], [412, 915]] as const)
       const m = await sheet(page).locator(".list").evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
       if (m.scroll > m.client) {
         // R770: the sheet is in the viewport (about 250 px), so a level taller than its box scrolls and its last row scrolls into view
-        await sheet(page).getByRole("menuitem").last().scrollIntoViewIfNeeded();
-        const [list, last] = await Promise.all([sheet(page).locator(".list").boundingBox(), sheet(page).getByRole("menuitem").last().boundingBox()]);
+        await sheet(page).locator('[role^="menuitem"]').last().scrollIntoViewIfNeeded();
+        const [list, last] = await Promise.all([sheet(page).locator(".list").boundingBox(), sheet(page).locator('[role^="menuitem"]').last().boundingBox()]);
         expect(last && list && last.y + last.height <= list.y + list.height + 0.5 && last.y >= list.y - 0.5, `${path}: its last row scrolls into view`).toBe(true);
       }
       const hits = await page.evaluate((ids) =>

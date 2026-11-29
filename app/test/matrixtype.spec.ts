@@ -8,7 +8,7 @@ import { flick, open, tap } from "./helpers.ts";
 
 const lastRow = (page: Page) => page.locator('[data-testid="result"]').last();
 const find = (page: Page) => page.getByTestId("find");
-const active = (page: Page) => find(page).locator('[role="menuitem"][data-active="true"]');
+const active = (page: Page) => find(page).locator('[role^="menuitem"][data-active="true"]');
 
 test.beforeEach(async ({ page }) => {
   await open(page, "");

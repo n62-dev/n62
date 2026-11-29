@@ -6,7 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { open, sheet, sheetKey, tap } from "./helpers.ts";
 
 const title = (page: Page) => page.getByTestId("sheet-title");
-const row = (page: Page, id: string) => sheet(page).locator(`[role="menuitem"][data-id="${id}"]`);
+const row = (page: Page, id: string) => sheet(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const root = (page: Page) => page.locator("html");
 const look = (page: Page) => page.evaluate(() => window.n62.session.settings.look);
 const attrs = (page: Page) =>
@@ -44,7 +44,7 @@ test.describe("the level", () => {
   test("Mode, 6, 1: Theme with its dots and name, Brightness, and five switches, four with a line (Key pop-ups: R163; Find opens full screen: R932)", async ({ page }) => {
     await tap(page, ["help", "d2"]);
     await expect(title(page)).toHaveText("Settings › Appearance");
-    await expect(sheet(page).getByRole("menuitem")).toHaveCount(8); // (R781: Hand last)
+    await expect(sheet(page).locator('[role^="menuitem"]')).toHaveCount(8); // (R781: Hand last)
     await expect(row(page, "theme").getByTestId("row-dots").locator("i")).toHaveCount(5);
     await expect(row(page, "theme").getByTestId("sheet-value")).toHaveText("N62");
     await expect(row(page, "brightness").locator("[data-option]")).toHaveText(["System", "Light", "Dark"]); // R876: a choice row
@@ -66,7 +66,7 @@ test.describe("the level", () => {
     await expect(row(page, "theme").getByTestId("sheet-value")).toHaveText("Solarized");
     await tap(page, ["enter"]);
     await expect(title(page)).toHaveText("Settings › Appearance › Theme");
-    await expect(sheet(page).getByRole("menuitem")).toHaveCount(3);
+    await expect(sheet(page).locator('[role^="menuitem"]')).toHaveCount(3);
     await expect(sheet(page).locator('[data-active="true"]')).toHaveAttribute("data-id", "solarized");
     await tap(page, ["d2"]);
     await expect(root(page)).toHaveAttribute("data-family", "bw");
@@ -136,9 +136,9 @@ test.describe("R153: N62 in teal, Black & White, Solarized", () => {
   test("Appearance lists N62, Black & White, Solarized in that order; N62 Dark is the deep teal", async ({ page }) => {
     await tap(page, ["help", "d2", "enter"]);
     await expect(title(page)).toHaveText("Settings › Appearance › Theme");
-    await expect(sheet(page).getByRole("menuitem")).toHaveCount(3);
-    await expect(sheet(page).getByRole("menuitem").locator(".label")).toHaveText(["N62", "Black & White", "Solarized"]);
-    expect(await sheet(page).getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getAttribute("data-id")))).toEqual(["n62", "bw", "solarized"]);
+    await expect(sheet(page).locator('[role^="menuitem"]')).toHaveCount(3);
+    await expect(sheet(page).locator('[role^="menuitem"]').locator(".label")).toHaveText(["N62", "Black & White", "Solarized"]);
+    expect(await sheet(page).locator('[role^="menuitem"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-id")))).toEqual(["n62", "bw", "solarized"]);
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--bg").trim())).toBe("#092726");
   });
   // Plain keys on, so the first frame links n62.css (in the dev server style.css comes with main.ts, which is held here)

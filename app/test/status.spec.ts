@@ -7,7 +7,7 @@ import { entryValue, hwOn, open, sheet, sheetKey, tap, tapHw } from "./helpers.t
 const lastText = (page: Page) => page.locator('[data-testid="result"] .result').last();
 const ready = (page: Page) => page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
 const angle = (page: Page) => page.evaluate(() => window.n62.session.settings.angle);
-const active = (page: Page) => sheet(page).locator('[role="menuitem"][data-active="true"]');
+const active = (page: Page) => sheet(page).locator('[role^="menuitem"][data-active="true"]');
 
 /** The share of the window the calculation viewport (history or view, and the entry line) gets, docs/03 rule 9. */
 /** Measured after R8 (Pixel 7, 412 × 915): 0.3540 with the 28 px status line. A package may not go below it (R722: the bar is
@@ -60,7 +60,7 @@ test("the bar shows the place, the angle unit, the format and digits", async ({ 
   await expect(page.getByTestId("place")).toHaveAttribute("data-app", "function");
   await expect(page.getByTestId("place")).toHaveAccessibleName(/^Place: Function\./);
   await page.getByTestId("place").tap(); // the place name opens Apps (R15c1); Home and CAS are its first rows
-  await page.getByTestId("apps").getByRole("menuitem").nth(1).tap();
+  await page.getByTestId("apps").locator('[role^="menuitem"]').nth(1).tap();
   await expect(page.getByTestId("place")).toHaveAccessibleName(/^Place: CAS\./);
 });
 
@@ -68,7 +68,7 @@ test("a tap on the place name opens the Apps sheet; Home and CAS are its first r
   await open(page);
   await page.getByTestId("place").tap();
   await expect(page.getByTestId("apps")).toBeVisible();
-  await page.getByTestId("apps").getByRole("menuitem").nth(1).tap();
+  await page.getByTestId("apps").locator('[role^="menuitem"]').nth(1).tap();
   await expect(page.getByTestId("place")).toHaveAttribute("data-view", "cas");
   await page.getByTestId("place").tap();
   await tap(page, ["d1"]); // by keys: the first row, Home
@@ -104,7 +104,7 @@ test("the tabs switch the views of Function and Solve, the current one marked; H
 
 test("☰ opens the view's menu and Settings is the ⚙ in its title row (R145); Home's key 4, Export ›, is off with no result", async ({ page }) => {
   await open(page);
-  const rows = sheet(page).getByRole("menuitem");
+  const rows = sheet(page).locator('[role^="menuitem"]');
   const gear = page.getByTestId("sheet-gear");
   await page.getByTestId("menu-button").tap();
   await expect(rows).toHaveCount(4); // R830: Home's four rows, item 4 is Export ›
@@ -132,7 +132,7 @@ test("☰ on a picked history row opens the row's menu (R15c1)", async ({ page }
   await tap(page, ["up"]);
   await page.getByTestId("menu-button").tap();
   await expect(sheet(page)).toBeVisible();
-  await expect(sheet(page).getByRole("menuitem").first()).toContainText("Delete"); // R830: Delete is the first row; Store ▶ is on the picked row's bar
+  await expect(sheet(page).locator('[role^="menuitem"]').first()).toContainText("Delete"); // R830: Delete is the first row; Store ▶ is on the picked row's bar
 });
 
 test("the bar fits at 360 px in an app with the chips and ☰, and the targets keep their size (R15c1, R722)", async ({ page }) => {

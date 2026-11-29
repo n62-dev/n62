@@ -7,7 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { open, sheet, sheetKey, tap } from "./helpers.ts";
 
 const title = (page: Page) => page.getByTestId("sheet-title");
-const row = (page: Page, id: string) => sheet(page).locator(`[role="menuitem"][data-id="${id}"]`);
+const row = (page: Page, id: string) => sheet(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const rows = (page: Page) => sheet(page).getByRole("menuitem");
 const text = (page: Page) => page.getByTestId("sheet-text");
 const version = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version;

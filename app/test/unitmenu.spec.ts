@@ -14,7 +14,7 @@ const unitsKey = async (page: Page): Promise<void> => {
   await up(page);
 };
 const menu = (page: Page) => page.getByTestId("menu");
-const row = (page: Page, id: string) => menu(page).locator(`[role="menuitem"][data-id="${id}"]`);
+const row = (page: Page, id: string) => menu(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const result = (page: Page) => page.getByTestId("unit-result");
 const viewOpen = (page: Page): Promise<boolean> => page.evaluate(() => window.n62.unitView !== undefined && document.querySelector('[data-testid="unit-field"]') !== null);
 const activeId = (page: Page): Promise<string | undefined> => page.evaluate(() => window.n62.unitView?.view.activeId);

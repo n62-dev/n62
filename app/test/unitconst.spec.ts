@@ -12,7 +12,7 @@ const unitsKey = async (page: Page): Promise<void> => {
   await up(page);
 };
 const find = (page: Page) => page.getByTestId("find");
-const row = (page: Page, id: string) => find(page).locator(`[role="menuitem"][data-id="${id}"]`);
+const row = (page: Page, id: string) => find(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const result = (page: Page) => page.getByTestId("unit-result");
 const slot = (page: Page, id: string): Promise<string> =>
   page.evaluate((id) => (window.n62.unitView?.view.model(id)?.slot.tokens ?? []).map((t) => `${t.prefix ?? ""}${t.unit}`).join(" "), id);

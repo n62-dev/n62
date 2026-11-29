@@ -187,6 +187,7 @@ export function settingsSections(session: Session, env: SettingsEnv = {}, modeAt
           id: "haptics",
           label: keyFeelText("settings.haptics"),
           keep: true,
+          kind: "switch",
           get selected() {
             return s.haptics.on;
           },
@@ -239,6 +240,7 @@ export function settingsSections(session: Session, env: SettingsEnv = {}, modeAt
           label: keyFeelText("settings.click"),
           hint: keyFeelText("settings.click.hint"),
           keep: true,
+          kind: "switch",
           get selected() {
             return s.haptics.click;
           },
@@ -316,6 +318,7 @@ function appearanceItems(session: Session): MenuItem[] {
       label: lookText("appearance.contrast"),
       hint: lookText("appearance.contrast.hint"),
       keep: true,
+      kind: "switch",
       get selected() {
         return look().contrast;
       },
@@ -326,6 +329,7 @@ function appearanceItems(session: Session): MenuItem[] {
       label: lookText("appearance.plain"),
       hint: lookText("appearance.plain.hint"),
       keep: true,
+      kind: "switch",
       get selected() {
         return look().plain;
       },
@@ -336,6 +340,7 @@ function appearanceItems(session: Session): MenuItem[] {
       label: lookText("appearance.shadow"),
       hint: lookText("appearance.shadow.hint"),
       keep: true,
+      kind: "switch",
       get selected() {
         return look().shadow;
       },
@@ -346,6 +351,7 @@ function appearanceItems(session: Session): MenuItem[] {
       label: lookText("appearance.pops"),
       hint: lookText("appearance.pops.hint"),
       keep: true,
+      kind: "switch",
       get selected() {
         return look().pops;
       },
@@ -355,18 +361,19 @@ function appearanceItems(session: Session): MenuItem[] {
       id: "findFull",
       label: lookText("appearance.findFull"),
       keep: true,
+      kind: "switch",
       get selected() {
         return look().findFull;
       },
       run: () => setLook({ findFull: !look().findFull }),
     },
     {
-      // R781: Right or Left, a ◀ ▶ value row; Left mirrors the keypad's columns and the bar's order (lookApply.ts)
+      // R781: Right | Left (R877: two buttons, ◀ ▶ still step it); Left mirrors the keypad's columns and the bar's order (lookApply.ts)
       id: "hand",
       label: lookText("appearance.hand"),
       keep: true,
-      get value() {
-        return lookText(`appearance.hand.${look().hand}`);
+      get options() {
+        return buttons(HANDS, () => look().hand, (v) => setLook({ hand: v }), (v) => lookText(`appearance.hand.${v}`)); // R877: a choice row as Brightness
       },
       adjust: (by) => setLook({ hand: stepped(HANDS, look().hand, by) }),
     },
@@ -480,6 +487,7 @@ export function numbersItems(session: Session, words: WordStore = wordStore): Me
     label: wordText("word.signed"),
     hint: wordText("word.signed.hint"),
     keep: true,
+    kind: "switch",
     get selected() {
       return word().signed;
     },
@@ -506,6 +514,7 @@ export function fmtTicks(session: Session, say: FmtSayStore = fmtSay): MenuItem[
     label: fmtSayText("fmtSay.row"),
     keep: true,
     wrapLabel: true, // R909: a long label beside only its ✓ takes two lines at 360 px, never cut
+    kind: "switch",
     get selected() {
       return say.on;
     },
@@ -516,6 +525,7 @@ export function fmtTicks(session: Session, say: FmtSayStore = fmtSay): MenuItem[
     label: modeText(`settings.fmt.${mode}` as ModeKey),
     ...(i === 0 ? { hint: modeText("settings.fmtCycle.hint") } : {}),
     keep: true,
+    kind: "box", // R877: any number of the five may be on
     get selected() {
       return s.fmtCycle.includes(mode);
     },

@@ -55,3 +55,13 @@ export const hasSteps = (item: MenuItem): boolean => hasValueAdjust(item) && ite
 /** The row has an end that can give way (R909): value buttons or a value. When label and end do not both fit one line, the end
  *  goes on a second line under the label (CSS wraps it; the row's height is then a minimum), so the label is never cut. */
 export const hasWrapEnd = (item: MenuItem): boolean => item.options !== undefined || item.value !== undefined;
+
+/** R877: an info row: a value (or a line) to read, no way to change it: `keep` (a tap does nothing) with no run, adjust, submenu,
+ *  options, tick, swipe or copy. Its value is drawn in --muted (orange marks a value you change); a row with no value is a line
+ *  of text, so its label is. */
+export const isInfo = (item: MenuItem): boolean =>
+  item.keep === true && item.run === undefined && item.adjust === undefined && item.submenu === undefined && item.options === undefined && item.selected === undefined && item.swipe === undefined && item.copy === undefined && item.confirm === undefined;
+
+/** R877: the row's ARIA role: a switch or box row is a checkbox, a pick in a list (a ✓) a radio. */
+export const rowRole = (item: MenuItem): "menuitem" | "menuitemcheckbox" | "menuitemradio" =>
+  item.kind !== undefined ? "menuitemcheckbox" : item.selected !== undefined ? "menuitemradio" : "menuitem";

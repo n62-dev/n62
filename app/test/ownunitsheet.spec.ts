@@ -9,7 +9,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { flick, open, sheet, tap } from "./helpers.ts";
 
 const title = (page: Page) => page.getByTestId("sheet-title");
-const row = (page: Page, id: string) => sheet(page).locator(`[role="menuitem"][data-id="${id}"]`);
+const row = (page: Page, id: string) => sheet(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const rowIds = (page: Page) => sheet(page).getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
 const label = (page: Page) => page.getByTestId("entry-label");
 const notice = (page: Page) => page.getByTestId("notice");

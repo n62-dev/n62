@@ -8,8 +8,8 @@ import { entryValue, flick, open, tap } from "./helpers.ts";
 const menu = (page: Page) => page.getByTestId("menu");
 const find = (page: Page) => page.getByTestId("find");
 const title = (page: Page) => page.getByTestId("sheet-title");
-const mactive = (page: Page) => menu(page).locator('[role="menuitem"][data-active="true"]');
-const factive = (page: Page) => find(page).locator('[role="menuitem"][data-active="true"]');
+const mactive = (page: Page) => menu(page).locator('[role^="menuitem"][data-active="true"]');
+const factive = (page: Page) => find(page).locator('[role^="menuitem"][data-active="true"]');
 const count = (page: Page, name: string) => page.evaluate((n) => window.n62.session.taps.counts.keys[n] ?? 0, name);
 
 test.beforeEach(async ({ page }) => {

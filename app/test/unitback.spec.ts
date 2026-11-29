@@ -135,8 +135,8 @@ test.describe("the way back from the unit view (R63)", () => {
     await expect.poll(() => page.evaluate(() => window.n62.unitView?.view.checking)).toBe(true);
     await tap(page, ["math"]); // Find on units
     await expect(find).toBeVisible();
-    await find.locator('[role="menuitem"][data-id="ucat:Ratio"]').tap();
-    await find.locator('[role="menuitem"][data-id="unit:percent"]').tap();
+    await find.locator('[role^="menuitem"][data-id="ucat:Ratio"]').tap();
+    await find.locator('[role^="menuitem"][data-id="unit:percent"]').tap();
     await expect(find).toBeHidden();
     await flick(page, "enter", "up");
     await expect(result(page)).toHaveAttribute("data-text", "0.42");
@@ -170,8 +170,8 @@ test.describe("the way back from the unit view (R63)", () => {
     await expect.poll(() => checking(page)).toBe(true);
     await tap(page, ["math"]);
     await expect(find).toBeVisible();
-    await find.locator('[role="menuitem"][data-id="ucat:Ratio"]').tap();
-    await find.locator('[role="menuitem"][data-id="unit:percent"]').tap();
+    await find.locator('[role^="menuitem"][data-id="ucat:Ratio"]').tap();
+    await find.locator('[role^="menuitem"][data-id="unit:percent"]').tap();
     await expect(find).toBeHidden();
     await flick(page, "enter", "up");
     await expect(result(page)).toHaveAttribute("data-unit", "%");

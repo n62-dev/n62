@@ -75,6 +75,10 @@ export interface MenuItem {
   readonly tag?: string;
   /** In a list of values: this one is the current one (a mark, and the highlight starts on it). Read on every draw. */
   readonly selected?: boolean;
+  /** R877: what `selected` means in the row. Without it: this is the current one of a list (a ✓, role menuitemradio). "switch": the row is an
+   *  on/off setting, drawn as a switch in both states; "box": one of several that may be on (the Fmt cycle's notations), an empty or ticked
+   *  box. Both are role menuitemcheckbox with aria-checked. */
+  readonly kind?: "switch" | "box";
   /** A setting changed in place: ◀ ▶ step it (-1, +1), and a digit key or a tap steps it forward (docs/05 3.4). Enter
    *  does not step it: it picks the item, which closes the sheet (or opens its submenu). */
   adjust?(by: 1 | -1): void;

@@ -102,6 +102,7 @@ function rows(env: SettingsEnv, u: UserKeys, mark: () => DecimalMark): MenuItem[
       label: t("keys.alpha"),
       hint: t("keys.alpha.hint"),
       keep: true,
+      kind: "switch",
       get selected() {
         return u.alphaLayer;
       },

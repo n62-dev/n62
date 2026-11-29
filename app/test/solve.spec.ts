@@ -320,7 +320,7 @@ test("Solve Num: the unknown's button ends before the value cell starts (A144f1)
 });
 
 // R262: Menu › To Home takes the selected answer to Home's line as a chip with its facts (2 presses, not Copy … Paste).
-const menuRow = (page: Page, id: string) => page.getByTestId("menu").locator(`[role="menuitem"][data-id="${id}"]`);
+const menuRow = (page: Page, id: string) => page.getByTestId("menu").locator(`[role^="menuitem"][data-id="${id}"]`);
 const lineChips = (page: Page): Promise<number> => page.evaluate(() => Object.keys(window.n62.entry.chips).length);
 const lastMark = (page: Page) => page.getByTestId("mark").last();
 /** x²=2 solved from x = 1 in Num (the answer's full value kept: the copy code loads on first use). */

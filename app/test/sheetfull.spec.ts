@@ -278,7 +278,7 @@ test("R892: at 360 × 740, Chars, a tap at the ‰ cell's centre-bottom types �
 // On, Math opens Find already full (the button pressed, the box the viewport); the button, Esc or Back returns it to the small
 // window, then the sheet's usual step. Vars, Units, Chars and every other sheet open small either way. Expected values come
 // from the rule.
-const findRow = (page: Page) => sheet(page).locator('[role="menuitem"][data-id="findFull"]');
+const findRow = (page: Page) => sheet(page).locator('[role^="menuitem"][data-id="findFull"]');
 /** Settings › Appearance, the switch toggled by its digit (row 7), and the sheet closed again. */
 async function findFullToggle(page: Page): Promise<void> {
   await tap(page, ["help", "d2", "d7"]);
@@ -314,7 +314,7 @@ async function small(page: Page): Promise<void> {
 test("R932: Appearance has Find opens full screen (before Hand), off at a first start; a tap toggles it and it survives a reload", async ({ page }) => {
   expect(await findFull(page)).toBe(false);
   await tap(page, ["help", "d2"]);
-  const ids = await sheet(page).getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
+  const ids = await sheet(page).locator('[role^="menuitem"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
   expect(ids.at(-2)).toBe("findFull"); // (R781: Hand after it)
   await expect(findRow(page).locator(".label")).toHaveText("Find opens full screen");
   await expect(findRow(page)).toHaveAttribute("data-selected", "false");

@@ -143,6 +143,11 @@
   --icon-h: 14px;
   --fill-icon: 16px; /* R778: the corner button that fills the screen */
   --dot: 10px;
+  /* R877: a settings row's switch (track and knob) and box */
+  --switch-w: 40px;
+  --switch-h: 24px;
+  --switch-knob: 14px;
+  --box-size: 22px;
   /* R328: the uncertainty sheet's rows: the share column, a row's least height, the bar under a share */
   --share-w: 6.5em;
   --share-row-h: 36px;

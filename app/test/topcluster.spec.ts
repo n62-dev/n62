@@ -135,7 +135,7 @@ test("the bar's ☰ opens each view's menu: Home's four rows, CAS, and each view
   };
   await tap(page, ["@menu"]);
   await expect(page.getByTestId("sheet-title")).toHaveText("Home menu");
-  await expect(sheet(page).getByRole("menuitem")).toHaveCount(4);
+  await expect(sheet(page).locator('[role^="menuitem"]')).toHaveCount(4);
   await tap(page, ["@menu"]); // a second tap closes it
   await expect(sheet(page)).toBeHidden();
   await tap(page, ["@cas"]);
@@ -154,10 +154,10 @@ test("the bar's ☰ opens each view's menu: Home's four rows, CAS, and each view
 
 test("Home ↔ CAS: the place name and its sheet, by touch and by keys (the sheet's rows 1 and 2)", async ({ page }) => {
   await place(page).tap();
-  await appsSheet(page).getByRole("menuitem").nth(1).tap();
+  await appsSheet(page).locator('[role^="menuitem"]').nth(1).tap();
   expect(await view(page)).toBe("cas");
   await place(page).tap();
-  await appsSheet(page).getByRole("menuitem").first().tap();
+  await appsSheet(page).locator('[role^="menuitem"]').first().tap();
   expect(await view(page)).toBe("home");
   await place(page).tap(); // R15c1: the name opens the sheet, it does not switch
   await expect(appsSheet(page)).toBeVisible();
@@ -165,7 +165,7 @@ test("Home ↔ CAS: the place name and its sheet, by touch and by keys (the shee
   await expect(appsSheet(page)).toHaveCount(0);
   // the Apps sheet lists Home and CAS first (S2 point 4)
   await place(page).tap();
-  await expect(appsSheet(page).getByRole("menuitem")).toHaveText([/^1\s*Home$/, /^2\s*∫\s*CAS$/, /^3\s*ƒ\s*Function$/, /^4\s*x=\?\s*Solve$/]);
+  await expect(appsSheet(page).locator('[role^="menuitem"]')).toHaveText([/^1\s*Home$/, /^2\s*∫\s*CAS$/, /^3\s*ƒ\s*Function$/, /^4\s*x=\?\s*Solve$/]);
   await tap(page, ["d2"]);
   expect(await view(page)).toBe("cas");
   await tap(page, ["@place", "d1"]);
@@ -177,7 +177,7 @@ test("from an app: the place name opens Apps, whose rows 1 and 2 go to Home and 
   await expect(place(page)).toHaveAttribute("data-view", "plot");
   await place(page).tap();
   await expect(appsSheet(page)).toBeVisible();
-  await appsSheet(page).getByRole("menuitem").nth(1).tap();
+  await appsSheet(page).locator('[role^="menuitem"]').nth(1).tap();
   await expect(place(page)).toHaveAccessibleName(/^Place: CAS\./);
   expect(await app(page)).toBeNull();
   await tap(page, ["@place", "d4"]);
@@ -305,7 +305,7 @@ test("a free key's Alpha slot: a flick down and Alpha + tap fire it, the bubble 
 
 test("an empty free key is no dead press (R705): the key-down pulse, Your keys on its row, nothing typed", async ({ page }) => {
   await page.evaluate(() => window.n62.session.setHaptics({ on: true, ms: 10 }));
-  const active = sheet(page).locator('[role="menuitem"][data-active="true"]');
+  const active = sheet(page).locator('[role^="menuitem"][data-active="true"]');
   for (const id of ["u1", "u6"]) {
     const before = (await vibrations(page)).length;
     await tap(page, [id]);
@@ -354,7 +354,7 @@ test("a status tap while an app's code loads runs at once (decisions.md R8)", as
   await appsSheet(page).locator('[data-id="function"]').tap();
   expect(await page.evaluate(() => window.n62.shell.loading)).toBe("function");
   await place(page).tap(); // the Apps sheet opens at once, and Home is its first row
-  await appsSheet(page).getByRole("menuitem").first().tap();
+  await appsSheet(page).locator('[role^="menuitem"]').first().tap();
   expect(await app(page)).toBeNull();
   await expect(place(page)).toHaveAccessibleName(/^Place: Home\./);
   await page.getByTestId("chip-format").tap(); // a chip opens Mode at once too
