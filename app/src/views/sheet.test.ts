@@ -388,3 +388,48 @@ describe("Sheet: fillable (R778, R931)", () => {
     expect(chars.fillable).toBe(false);
   });
 });
+
+describe("Sheet: crumbs and backTo (R875)", () => {
+  const deep = (): Sheet => {
+    const leaf = [item("leaf")];
+    const l3 = [item("c", { submenu: { title: "D", items: leaf } }), item("c2")];
+    const l2 = [item("b", { submenu: { title: "C", items: l3 } })];
+    const l1 = [item("x"), item("a", { submenu: { title: "B", items: l2 } })];
+    return new Sheet("t", "A", () => l1);
+  };
+  const open = (s: Sheet, ...ids: string[]): void => {
+    for (const id of ids) s.activate(s.level.items.findIndex((i) => i.id === id));
+  };
+
+  it("the crumbs are the last three levels with their depths; path joins their titles", () => {
+    const s = deep();
+    open(s, "a", "b", "c");
+    expect(s.depth).toBe(4);
+    expect(s.crumbs).toEqual([{ title: "B", depth: 2 }, { title: "C", depth: 3 }, { title: "D", depth: 4 }]);
+    expect(s.path).toBe("B › C › D");
+  });
+
+  it("backTo(depth) goes back to that level, each level on the row it was opened from, and is false for the open level", () => {
+    const s = deep();
+    open(s, "a", "b", "c");
+    expect(s.backTo(4)).toBe(false);
+    expect(s.backTo(0)).toBe(false);
+    expect(s.backTo(2)).toBe(true);
+    expect(s.depth).toBe(2);
+    expect(s.path).toBe("A › B");
+    expect(s.level.current?.id).toBe("b");
+    expect(s.backTo(1)).toBe(true);
+    expect(s.path).toBe("A");
+    expect(s.level.current?.id).toBe("a");
+  });
+
+  it("backTo ends a full sheet and disarms, as back() does", () => {
+    const s = deep();
+    open(s, "a");
+    s.full = true;
+    s.armed = "x";
+    expect(s.backTo(1)).toBe(true);
+    expect(s.full).toBe(false);
+    expect(s.armed).toBeNull();
+  });
+});

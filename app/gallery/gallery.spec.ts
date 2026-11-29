@@ -17,7 +17,7 @@ function settingsShots(): Shot[] {
   const levels = [
     { id: "", title: "Settings (R49, R927): the root, Mode its row 1, the top cluster live", keys: [] },
     { id: "-appearance", title: "Settings › Appearance (R50e): Theme with its dots, Brightness, High contrast, Plain keys, Key shadows (R156) and Key pop-ups (R163)", keys: ["d2"] },
-    { id: "-theme", title: "Appearance › Theme: the five families with their dots (a pick keeps the sheet open)", keys: ["d2", "enter"] },
+    { id: "-theme", title: "Settings › Appearance › Theme (R875: Settings and Appearance are crumb buttons, Theme is text): the five families with their dots (a pick keeps the sheet open)", keys: ["d2", "enter"] },
     { id: "-numbers", title: "Settings › Numbers: the Decimal mark (R57), the Fmt cycle (its hint under Standard) and Decimals in Fixed", keys: ["d3"] },
     { id: "-vibration", title: "Settings › Key vibration, switched on (strength disabled with its reason), Try it", keys: ["d4", "d1"] },
     { id: "-data", title: "Settings › Data (R38a, R96): Save a backup, Restore from a file, and the last row that says whether the data is kept", keys: ["d6"] },

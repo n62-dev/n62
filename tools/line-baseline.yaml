@@ -13,4 +13,4 @@ tools/giac-regress/export.mjs: 1230   # last raised by G817f1 (patch 0075's comp
 engine/giac/wasm/api.cc: 823   # last raised by G328
 app/gallery/gallery.spec.ts: 879   # last raised by R821
 app/src/keyboard/Keypad.svelte: 925   # last raised by R781
-app/src/views/Sheet.svelte: 802   # raised by R819 (the import and mount of SheetChips.svelte, which holds the row)
+app/src/views/Sheet.svelte: 796   # raised by R819 (SheetChips.svelte), lowered by R875 (SheetCrumbs.svelte holds the title path)

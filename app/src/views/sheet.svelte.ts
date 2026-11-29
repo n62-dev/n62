@@ -54,6 +54,12 @@ export interface Chip {
   readonly spoken: string;
 }
 
+/** R875: one crumb of the title path: a level's title and its depth in the stack (1 = the root). */
+export interface Crumb {
+  readonly title: string;
+  readonly depth: number;
+}
+
 /** One level of the stack: the root list or a submenu. */
 export class Level {
   /** Index of the highlighted item in the full list (-1: none, e.g. the filter matches nothing). */
@@ -398,7 +404,13 @@ export class Sheet {
   /** The title with its path, e.g. `Menu › Intersection of F2(x) and`; the last three levels when deeper (the title
    *  row is one line: `Help and about › Parts › GPL-3.0-or-later`). */
   get path(): string {
-    return this.levels.slice(-3).map((l) => l.title).join(" › ");
+    return this.crumbs.map((c) => c.title).join(" › ");
+  }
+  /** R875: the levels the path shows (the last three), each with its depth (1 = the root): the head draws all but the last as
+   *  buttons, and a tap on one is `backTo(depth)`. */
+  get crumbs(): readonly Crumb[] {
+    const n = this.levels.length;
+    return this.levels.slice(-3).map((l, i, shown) => ({ title: l.title, depth: n - shown.length + i + 1 }));
   }
 
   /** Digit keys and taps: the row numbered `n` (1…10; 11 and 12 in a list of at most 12 rows, R780) on screen. A grid has no numbers: a digit does nothing there, but in
@@ -564,6 +576,16 @@ export class Sheet {
     }
     if (this.levels.length <= 1) return false;
     this.levels = this.levels.slice(0, -1);
+    return true;
+  }
+
+  /** R875: a tap on a crumb: back to the level at `depth`, as ◀ pressed (levels - depth) times; each level below comes back on the
+   *  row it was opened from. False when that is the open level (or none). */
+  backTo(depth: number): boolean {
+    if (depth < 1 || depth >= this.levels.length) return false;
+    this.disarm(); // R857, as back()
+    this.full = false;
+    this.levels = this.levels.slice(0, depth);
     return true;
   }
 

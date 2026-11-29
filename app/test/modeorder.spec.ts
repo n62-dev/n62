@@ -34,7 +34,7 @@ for (const [w, h] of [[360, 740], [412, 915]] as const)
       await tap(page, ["d1"]);
       await expect(title(page)).toHaveText("Settings › Mode");
       expect(await rowIds(page)).toEqual(MODE);
-      await sheet(page).getByRole("button", { name: "Back" }).tap();
+      await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
       await settingsRoot(page);
       await tap(page, ["d2"]);
       await expect(title(page)).toHaveText("Settings › Appearance");
@@ -50,7 +50,7 @@ for (const [w, h] of [[360, 740], [412, 915]] as const)
 
     // (◀ on a Mode row steps its value, as every value row's ◀ does: each Mode row has one)
     test("the chip opens Settings › Mode on Format; Esc, ‹ or Android back goes to the Settings root on row 1, a second one closes", async ({ page }) => {
-      for (const up of [() => tap(page, ["esc"]), () => page.evaluate(() => history.back()), () => sheet(page).getByRole("button", { name: "Back" }).tap()]) {
+      for (const up of [() => tap(page, ["esc"]), () => page.evaluate(() => history.back()), () => sheet(page).getByRole("button", { name: "Back", exact: true }).tap()]) {
         await page.getByTestId("chip-format").tap();
         await expect(title(page)).toHaveText("Settings › Mode");
         expect(await rowIds(page)).toEqual(MODE);
