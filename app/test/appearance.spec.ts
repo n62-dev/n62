@@ -91,7 +91,7 @@ test.describe("the level", () => {
     await expect(row(page, "bw")).toHaveAttribute("data-selected", "true");
     // the status line above the sheet already wears the theme
     await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--bg").trim())).toBe("#000000");
-    await sheet(page).getByRole("button", { name: "Back" }).tap();
+    await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
     await row(page, "brightness").getByTestId("step-up").tap();
     await expect(root(page)).toHaveAttribute("data-brightness", "light");
     await row(page, "contrast").tap();

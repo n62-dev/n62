@@ -87,6 +87,8 @@ for (const [w, h] of [[412, 915], [360, 740]] as const)
             overlaps: crumbs.flatMap((c) => [...others, { name: "list", r: list }].filter((o) => clash(c.r, o.r)).map((o) => `${c.name} / ${o.name}`)),
             crumbOverlap: clash(crumbs[0]!.r, crumbs[1]!.r),
             others: others.map((o) => o.name),
+            // the crumb's text sits on the same line as the last crumb's (the head's middle)
+            drift: Math.max(...[...el.querySelectorAll(".crumb > span")].map((t) => Math.abs((rect(t).top + rect(t).bottom) / 2 - (rect(el.querySelector(".last")!).top + rect(el.querySelector(".last")!).bottom) / 2))),
           };
         });
         expect(m.names).toEqual(["Back to Settings", "Back to Appearance"]);
@@ -94,6 +96,7 @@ for (const [w, h] of [[412, 915], [360, 740]] as const)
         for (const b of m.below) expect(b).toBeLessThanOrEqual(0.5); // no lower than the head: nothing under it is covered
         expect(m.overlaps).toEqual([]);
         expect(m.crumbOverlap).toBe(false);
+        expect(m.drift).toBeLessThanOrEqual(1);
         expect(m.others).toContain("Back"); // ‹ keeps its name
         await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
         await expect(title(page)).toHaveText("Settings › Appearance");

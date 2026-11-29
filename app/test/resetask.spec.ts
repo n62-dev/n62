@@ -67,11 +67,11 @@ for (const [w, h] of [[412, 915], [360, 740]] as const)
       await row(page, "reset").tap();
       await row(page, "u2:primary").tap();
       await expect(title(page)).toHaveText("Settings › Your keys › U2");
-      await sheet(page).getByRole("button", { name: "Back" }).tap();
+      await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
       await expect(label(page, "reset")).toHaveText("Reset all your keys");
       // ‹ itself: armed, out to Settings and back in
       await row(page, "reset").tap();
-      await sheet(page).getByRole("button", { name: "Back" }).tap();
+      await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
       await expect(title(page)).toHaveText("Settings");
       await tap(page, ["d5"]);
       await expect(label(page, "reset")).toHaveText("Reset all your keys");
@@ -121,7 +121,7 @@ for (const [w, h] of [[412, 915], [360, 740]] as const)
       for (const id of ["u1:primary", "u2:shift"]) {
         await row(page, id).tap();
         await row(page, "empty").tap(); // one tap: emptied (control)
-        await sheet(page).getByRole("button", { name: "Back" }).tap();
+        await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
       }
       await expect(value(page, "u1:primary")).toHaveText("Empty");
       await row(page, "reset").tap();
@@ -165,7 +165,7 @@ for (const [w, h] of [[412, 915], [360, 740]] as const)
       await expect(note(page)).toHaveText(/^Clears the counts since \d{4}-\d\d-\d\d\. Tap again\.$/);
       await row(page, "reset").tap();
       await expect(value(page, "swipe")).toHaveText("0");
-      await sheet(page).getByRole("button", { name: "Back" }).tap();
+      await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
       await row(page, "bar").tap();
       await expect(value(page, "angle")).toHaveText("1");
       await expect(label(page, "reset")).toHaveText("Reset the counter"); // the Results mode's arm did not follow

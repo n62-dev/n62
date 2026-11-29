@@ -14,6 +14,7 @@
   import UncHead from "./UncHead.svelte";
   import SheetCells from "./SheetCells.svelte";
   import SheetChips from "./SheetChips.svelte";
+  import SheetCrumbs from "./SheetCrumbs.svelte";
   import type { MenuItem } from "../apps/types.ts";
   import { numberFace, type Row, type Sheet } from "./sheet.svelte.ts";
   import { hasOptions, hasSteps, ROW, rowHeight, showsReason, twoLines } from "./sheetFit.ts";
@@ -240,7 +241,7 @@
     {:else}
       <div class="head">
         {#if sheet.depth > 1}<button type="button" class="icon" use:pressFlag aria-label={sheetText("sheet.back")} onclick={onback}>‹</button>{/if}
-        {#if sheet.icon}<span class="ticon" aria-hidden="true">{@html icon(sheet.icon)}</span>{/if}<span class="title" data-testid="sheet-title">{sheet.path}</span>
+        {#if sheet.icon}<span class="ticon" aria-hidden="true">{@html icon(sheet.icon)}</span>{/if}<SheetCrumbs {sheet} />
         {#if level.filter !== ""}<span class="filter" data-testid="sheet-filter">{level.filter}</span>{/if}
         {#if (cutTop || cutBottom) && level.text === undefined && !level.grid}<span class="count" data-testid="sheet-count">{sheetText("sheet.count", { n: String(rows.length) })}</span>{/if}
         {@render fill()}
@@ -417,13 +418,6 @@
     font-size: var(--fs-note);
     min-height: var(--head-h);
     flex: none;
-  }
-  .title {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .ticon {
     display: inline-flex;

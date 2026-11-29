@@ -362,7 +362,7 @@ for (const [width, height] of [[360, 740], [412, 839]] as const)
     await expect(sheet(page).locator('[data-id="settings"]')).toHaveCount(0);
     await gear.tap();
     await expect(page.getByTestId("sheet-title")).toHaveText("Home menu › Settings");
-    await sheet(page).getByRole("button", { name: "Back" }).tap();
+    await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
     await expect(page.getByTestId("sheet-title")).toHaveText("Home menu");
   });
 
