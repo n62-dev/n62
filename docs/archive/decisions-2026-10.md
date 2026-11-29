@@ -1488,3 +1488,19 @@ Reset all your keys, Reset the unit pad cells and the three Reset the counter ro
 - **Prefix entry (owner, 2026-10-31; night review fh-8):** Home has none; a prefix goes in the unit view's prefix cells (P11, docs/05 §7.2), and docs/04 2.7's prefix chip is dropped.
 - **The deep check of 2026-10-19 (G38, G57, G48, G39).** Rule: docs/04 2.4. Archived. **G328 (pass 153):** a name set beside the result takes the facts of what sets it; after a decision on the line, the line's (G48).
 - **The check of 2026-10-19:** a zero term keeps its dimension for the unit check (G35). Would change if: the per-term check costs more than the 5 ms p95 bar.
+
+## Moved 2026-11-29 (Opus pass 265: decisions.md over 39 kB; built, the rules in code, docs/05 and spec/keyboard.yaml)
+
+- **Flicks** (R9): arm at 20 px, cancel within 12 px; **Alpha lock:** Alpha twice locks capitals, Shift Alpha Alpha lower case. Archived.
+- **R58: in the CAS view Alpha types lower case.** Archived.
+- **A selection is the argument of the key** (R17); **powers bracket a compound term before the cursor** (L8). Archived.
+- **The exponent mark** (R14): `\emark` drawn `ᴇ`, one number literal; `1ᴇ` on an empty line, after an operator, a bracket or a comma, and at a box's start (G2 item 40); a non-integer exponent is an error.
+- **Tmpl and a b/c** (R10): one toggle per result type; ° and DMS mean degrees in every angle mode. Archived.
+- **Enter during a job:** starts nothing, the line stays (`session.submit`). Would change if: the owner wants it queued.
+- **Sheets** (R7, R8, R21a): the last pick per sheet in memory only; Settings opens on its first row. Archived.
+- **User keys** (R15b): a slot is `{ label, action }` in keyboard.yaml's action form, null empties it, the user's choice wins over a default.
+- **Keypad legends** (R6): a key is dimmed when its layer gives nothing; 4.5:1 contrast. Shift + 4 reads Mat (R187, pass 170). Archived.
+- **The kept line** (R34): `{ view, latex, chips }` under `entry`, written on hide once settled, restored only into its view.
+- **An app's line stays with the app** (R76, R76f1, R262): cleared on the way back to Home or CAS. Archived.
+- **Working… after 150 ms** (F8): the busy line and Cancel are drawn late; Cancel works from 0 ms.
+- **One-line mode:** `^` is literal and the exponent is the next signed factor. **Results are insertable**, bracketed when a sum. **Default angle mode: radians.**

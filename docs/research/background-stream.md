@@ -4,6 +4,7 @@
 **Status: open.** The backlog's "Background stream" lines, moved here as they stood on 2026-11-22 (coord, owner's yes: room in backlog.md's 20 kB). Same rules as the backlog's bug lines: each names its package or "no package"; a fix edits or removes its line here.
 
 - **F231, no package (G340's reach, pass 160).** `normal((1+sqrt(1+2^(1/3)))^(1/3))` runs past Giac's clock, stock and patched: Home stops it, the CAS view waits its 600 s clock (r20 risk 2).
+- **G816's rest, no package (nightly 259 C6; patch 0077 caps it).** Giac's `egv` of a 3×3 of large exact entries runs minutes for some inputs, seconds for neighbours: e^M of `10^-13*[[e,602/10^k,2],[3/10,π,7],[e+3/10,602/10^k+π,9]]`, then sin's eigenvectors, 2.9 s for k = 14 and 16, past 40 s for k = 15 and 17 (raw engine). Patch 0077 gives analytic_apply 10^6 checks, then the series answers; the cause in egv is not found. Family 3.
 - **F195, G220 to G221f2 built.** Left (honest): a non-integer ν in Home `chisquare_cdf`, CAS `student_cdf` (error).
 - **F210, fixed by G341 (run 1088).** Left: an e2e of `pasx` typed in R281's store sheet. Family 9.
 - **F211, no package (pass 125).** Bound names outside G303's form, no capture (probed): `v` in nonsquare.ts shapeCodes, `a_`, `b_`, `d_` in emit.ts equalityTest; statenames.test.ts parses neither. Family 8.
@@ -20,7 +21,6 @@
 - **F187 (G188's view sweep, seed 20752).** Area's `romberg((e_/x^x),x,exact(0),exact(1))` at Digits 30 throws a C++ exception at a 525 MB heap (2 calls); the app's engine dies (G183 restarts it).
 - **F188 (same run).** Area gives no answer in 45 s for e^(π^x), (e^x)^√x, √x^(e+x), x^x−e², e^(x^x).
 - **F138 (G177).** CAS DEG `evalf(cos(atan(2*i)))` shows -1.37121078136E-60-0.57735026919·i after earlier golden cases (right -0.57735026919·i, as a fresh engine gives): state leaks between cases. Row `g177-cas-deg-evalf-cos-atan-2i` (pending). Family 2.
-- **F240, fixed by G803 (patch 0067; G226's census).** Find's `convert(129,2,1/2)` was `pnt[129,1/2]` or `[129,1/2]` by what ran before (prog.cc:9345 took the subtype from the fraction's pointer bits); now `convert` refuses a subtype that is not an integer with Bad Argument Value, as B. Parisse answered on 2026-11-24 ("it should probably error"). Family 2.
 - **F483, no package (G793f1's report; pass 239).** At Digits 40 `lcm(-6,approx(4))` is -24.0 and `gcd(-6,approx(4))` is 1 (an MPFR float's gcd), where Digits 12 gives -12.0; Home shows ⚠ 0 -2E1. Patch 0065 leaves floats alone. Family 3.
 - **F161, fixed by G154 (left, no package).** An underflow whose size Giac cannot state (`exp(-10^30)+exp(-10^31)`: no finite re(lnexpand(ln(e))), e^(10^-1000) is 0) shows ⚠ 0 again, as before G84; was "Underflow". Family 3.
 - **F225, no package (pass 151).** `evalf(sqrt(-2+i/10^330))`, Home and CAS, is ⚠ 0 2E-126+3E-205·i (right 3.53553390593E-331+1.41421356237·i): Giac's evalf of its exact sqrt text cancels as in F224, past the double range. Flagged (the two precisions differ); likely fix: sqrt in contradictedCall (G325f2). Family 4.
