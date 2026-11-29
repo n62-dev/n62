@@ -76,8 +76,10 @@ describe("giac-regress exporter", () => {
     // G804: patch 0070's three written g804-*-30 lines (the sum, the difference, a scalar times a vector at Digits 30)
     // G806: patch 0071's two written g806-det-expm-*-float-40 lines (det of e^M is a float)
     // G791: patch 0072's six written g791-hamdist-*-refused lines (integers of opposite signs)
-    expect([r.nCheck, r.nPatched]).toEqual([5, 182]);
+    // G811: patch 0074's eight written g811-*-exact-* lines (exp, sin, cos, sinh, cosh of an exact matrix)
+    expect([r.nCheck, r.nPatched]).toEqual([5, 190]);
     expect(r.patched.match(/\/\/ patch 0072-hamdist-signed-opposite-signs\.patch\n/g)).toHaveLength(6);
+    expect(r.patched.match(/\/\/ patch 0074-exact-matrix-function-series\.patch\n/g)).toHaveLength(8);
     expect(r.patched).toContain('Digits:=40:; pasr:=0:; try { hamdist(-1,2); } catch (err) { pasr:=1; }:; pc("g791-hamdist-neg1-2-refused",\'pasr\',1,1/10^30);');
     expect(r.patched.match(/\/\/ patch 0069-vector-mpfr-arith-recursion\.patch\n/g)).toHaveLength(5);
     expect(r.patched.match(/\/\/ patch 0070-vector-entry-mpfr-precision\.patch\n/g)).toHaveLength(3);
