@@ -587,7 +587,7 @@ export class ClipActions {
   }
 
   /** The Home/CAS Menu (docs/05 3.3, S2 rule M2; R830, which cut R720's seven): four rows, the same numbers with or without a
-   *  picked row, acting on that row, else on the last result: 1 Delete (what a swipe does, kept for TalkBack), 2 Share session,
+   *  picked row, acting on that row, else on the last result: 1 "Delete the last row", or "Delete the picked row" with a pick (R879; what a swipe does, kept for TalkBack), 2 Share session,
    *  3 Clear history, 4 Export ›, whose submenu R130, R181 and R200 share. Store ▶ and Copy › are the picked row's buttons
    *  (`rowButtons`), Paste is Shift + Deselect; 5 to 9 and 0 are blank, and a new row takes the next digit (the layout lock). */
   menu(row?: HistoryItem): MenuItem[] {
@@ -598,7 +598,7 @@ export class ClipActions {
     return [
       {
         id: "delete",
-        label: tc("clip.delete"),
+        label: tc(row ? "clip.deletePicked" : "clip.deleteLast"),
         disabled: last === undefined || last.status === "pending",
         reason: last === undefined ? undefined : tc("clip.working"),
         run: this.act("delete", () => this.deleteRow(row)),
@@ -621,6 +621,15 @@ export class ClipActions {
         },
       },
     ];
+  }
+
+  /** R879: the title of Home's and CAS's ☰ (its rows act on the history). */
+  menuTitle(): string {
+    return tc("clip.title");
+  }
+  /** R879: the line under ☰'s rows while the history is empty (they are all dead then), else none. */
+  emptyNote(): string | undefined {
+    return this.session.items.length === 0 ? tc("clip.emptyHistory") : undefined;
   }
 
   /** The row buttons above the entry line (R276): Store ▶ and Copy › for the picked row; Copy › opens its five on the

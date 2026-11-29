@@ -65,7 +65,7 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 | 916b1 | R909 setting labels never cut | ron, Sonnet | `p1/ron-labelwhole` | R876, R884 |
 | 916c | [R877](packages/R877.md) setting rows 2: switches, muted read-only rows | ron, Sonnet | `p1/ron-switchrows` | R876 |
 | 916d | [R878](packages/R878.md) setting rows 3: an opening row ends in › | ron, Sonnet | `p1/ron-openmark` | R877 |
-| 916e | [R879](packages/R879.md) ☰ in Home and CAS is the History menu | ron, Sonnet | `p1/ron-historymenu` | R875 |
+| 916e | R879 ☰ in Home and CAS is the History menu | ron, Sonnet | `p1/ron-historymenu` | R875 |
 | 916f | [R880](packages/R880.md) the gear in ☰'s title row becomes "Settings ›" | ron, Sonnet | `p1/ron-settingsword` | R879 |
 | 916g | [R939](packages/R939.md) ☰ 5 "Copy as ›" (owner, 2026-11-28) | ron, Sonnet | `p1/ron-copyasmenu` | R879, R880 |
 | 916h | [R940](packages/R940.md) a picked row shows no Store ▶ · Copy › bar | ron, Sonnet | `p1/ron-nobar` | R939 |
@@ -84,12 +84,8 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B26 | [G622f2](packages/G622f2.md) refuse inv, linsolve of a matrix singular at working precision (owner, 2026-11-28) | gorge, Opus | `p1/gorge-singularfloat` | G809f1 |
-| B27 | G812 the view sweep compares against Home (tool: ~13 false rows a night) | gorge, Opus | `p1/gorge-viewref` | – |
-| B28 | G813 the sweep oracle: tanh, imaginary-axis cuts, rank of sin M (tool; F487) | gorge, Opus | `p1/gorge-oraclefix` | – |
-| B29 | G814 no reduction of an angle past the cap: ⚠ no digit at once (F145, F462) | gorge, Opus | `p1/gorge-hugeangle` | – |
+| B29 | [G814](packages/G814.md) no reduction of an angle past the cap: ⚠ no digit at once (F145, F462) | gorge, Opus | `p1/gorge-hugeangle` | – |
 | B30 | [G815](packages/G815.md) CAS skips lostCas past the cap | gorge, Opus | `p1/gorge-caslostcap` | G814 |
-| B31 | [G816](packages/G816.md) CAS sin(e^M) of a tiny singular 3×3 within budget | gorge, Opus | `p1/gorge-casmatexp` | G811 |
 | B32 | [R947](packages/R947.md) a full-value Copy writes digits (F484) | ron, Sonnet | `p1/ron-copydigits` | – |
 | B33 | [R948](packages/R948.md) Plot: no false curve where a huge literal absorbs x | ron, Sonnet | `p1/ron-plothuge` | – |
 | B34 | [R950](packages/R950.md) Paste reads a bare integer as long as Copy writes it | ron, Sonnet | `p1/ron-pastelong` | R947 |

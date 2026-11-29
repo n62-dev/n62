@@ -120,9 +120,9 @@ test.describe("by keys", () => {
   }
   test("Shift + the ⚙ key (Help, R863) over ☰ stays a dead press: no Settings, the menu stays (R887)", async ({ page }) => {
     await tap(page, ["@menu"]);
-    await expect(title(page)).toHaveText("Home menu");
+    await expect(title(page)).toHaveText("History");
     await tap(page, ["shift", "help"]);
-    await expect(title(page)).toHaveText("Home menu");
+    await expect(title(page)).toHaveText("History");
     await expect(page.locator('[data-key="help"]')).toHaveAttribute("data-dead", "true"); // drawn dead under Shift (a sheet keeps Shift)
   });
   test("the ⚙ key with Settings open in the sheet adds no second Settings level (R887)", async ({ page }) => {
@@ -156,10 +156,10 @@ test.describe("by touch", () => {
     await tap(page, ["@menu"]);
     expect(await rowIds(page)).not.toContain("settings");
     await page.getByTestId("sheet-gear").tap();
-    await expect(title(page)).toHaveText("Home menu › Settings");
+    await expect(title(page)).toHaveText("History › Settings");
     expect(await rowIds(page)).toEqual(SECTIONS);
     await sheetKey(page, ["left"]);
-    await expect(title(page)).toHaveText("Home menu");
+    await expect(title(page)).toHaveText("History");
     await expect(page.getByTestId("sheet-gear")).toBeVisible();
     await tap(page, ["esc"]);
     await tap(page, ["@plot"]);
