@@ -2,7 +2,7 @@
 // G814 (F145, F462): the size of a periodic function's angle is taken without reducing the angle. The real Giac cases record
 // every call the check makes: none holds a periodic call of an angle past the cap (it would be MPFR's deaf reduction).
 import { beforeAll, describe, expect, it } from "vitest";
-import { angleTooBig, decidesOnHugeAngle, log10Of, namedAngleTooBig, pastCapSize } from "./hugeAngle.ts";
+import { angleTooBig, decidesOnHugeAngle, log10Of, namedAngleTooBig, pastCapSize, withoutHugeFloats } from "./hugeAngle.ts";
 import { defaultHomeSettings, homeSetupCommands } from "./homeEval.ts";
 import type { EngineHost } from "./host.ts";
 import { giacAvailable, loadNodeGiac, nodeHost } from "./nodeGiac.ts";
@@ -108,6 +108,22 @@ describe.skipIf(!giacAvailable())("G814: the size check reduces no angle (real G
     expect(calls.filter((c) => PERIODIC_CALL.test(c))).toEqual([]);
     giac.eval("purge(g814w)");
   });
+
+  // G814f1: Giac's exact run evaluates the float an approx or evalf forces, deaf for 8 s on cos(e^(10!))
+  it("approx and evalf of an angle past the cap become their argument; any other stays, and none is asked", () => {
+    const strip = (text: string): string => {
+      calls.length = 0;
+      const out = withoutHugeFloats(giac, text, P);
+      expect(calls.filter((c) => c.includes("approx(") || PERIODIC_CALL.test(c))).toEqual([]);
+      return out;
+    };
+    expect(strip("approx(cos(exp(factorial(10))))")).toBe("(cos(exp(factorial(10))))");
+    expect(strip("evalf(cos(exp(factorial(10))),12)")).toBe("(cos(exp(factorial(10))))");
+    expect(strip("approx(tan(3^factorial(10)))-2")).toBe("(tan(3^factorial(10)))-2");
+    expect(strip("approx(1+evalf(cos(exp(factorial(10)))))")).toBe("(1+(cos(exp(factorial(10)))))");
+    expect(strip("approx(1/3)+approx(cos(exp(factorial(10))))")).toBe("approx(1/3)+(cos(exp(factorial(10))))");
+    expect(strip("approx(cos(exp(60)))")).toBe("approx(cos(exp(60)))");
+  });
 });
 
 describe.skipIf(!giacAvailable())("G814: Home's size check runs nothing twice, and ⚠ 0 stays ⚠ 0 (real Giac)", () => {
@@ -139,5 +155,17 @@ describe.skipIf(!giacAvailable())("G814: Home's size check runs nothing twice, a
     expect(r.ok).toBe(true);
     expect(r.facts.reliableDigits).toBe(0);
     expect(r.facts.why?.decided).toBeUndefined();
+  });
+
+  // G814f1: Ans and the copy keep Giac's exact text; a purge answers the value it removes, sized before it runs
+  it("approx of the angle keeps the exact text; a purge of a stored one answers ⚠ 0 and frees the name", () => {
+    const a = home("approx(cos(exp(factorial(10))))");
+    expect([a.facts.reliableDigits, a.exact, a.full]).toEqual([0, "cos(exp(3628800))", "cos(exp(3628800))"]);
+    home("g814p:=2+cos(exp(factorial(10)))");
+    const t0 = performance.now();
+    const r = home("purge(g814p)");
+    expect(performance.now() - t0).toBeLessThan(1000);
+    expect([r.ok, r.facts.reliableDigits, r.full]).toEqual([true, 0, "2+cos(exp(3628800))"]);
+    expect(home("g814p").display).toBe("g814p");
   });
 });

@@ -7,7 +7,7 @@
 // range), which reduces no angle: an angle that holds a periodic call itself is sized after that call was (innermost
 // first), and the check stops at the first one past the cap. An angle that runs anything stateful (a store, a random
 // draw, a call of a user function, which may store: inc(x):={c:=c+1;c}) is never sized, since sizing runs it: no reason.
-import { callsOf, functionsIn, isError, namesIn, type Quoting } from "./giacPrint.ts";
+import { callsOf, functionsIn, isError, namesIn, topLevelArgs, type Quoting } from "./giacPrint.ts";
 import { LEVELS_ABOVE } from "./literalPrec.ts";
 import { notBuiltin, PERIODIC } from "./names.ts";
 import { changesState } from "./novalue.ts";
@@ -122,6 +122,27 @@ export function namedAngleTooBig(giac: Giac, typed: string, P: number, userFn: (
   if (!named.length) return false;
   const printed = giac.eval(`[${named.join(",")}]`);
   return !isError(printed) && angleTooBig(giac, printed, P, "printed", userFn);
+}
+
+/** The calls that ask a float of their first argument (`approx(e)`, `evalf(e,n)`). */
+const FLOAT_CALLS: readonly string[] = ["approx", "evalf"];
+
+/** More of them than this are left as typed (each one is sized). */
+const MAX_FLOAT_CALLS = 16;
+
+/**
+ * G814f1: `typed` with each approx or evalf call whose argument holds an angle past the cap (angleTooBig) replaced by
+ * that argument, bracketed: Giac's exact run evaluates the float such a call forces, and its reduction is deaf
+ * (approx(cos(e^(10!))) took 8 s). Outermost first, so a call inside a replaced one is found again in the new text.
+ */
+export function withoutHugeFloats(giac: Giac, typed: string, P: number, userFn: (name: string) => boolean = notBuiltin(giac)): string {
+  let text = typed;
+  for (let k = 0; k < MAX_FLOAT_CALLS; k++) {
+    const hit = callsOf(text, FLOAT_CALLS, "typed").find((c) => c.close > c.open && angleTooBig(giac, topLevelArgs(text.slice(c.open + 1, c.close), "typed")[0] ?? "", P, "typed", userFn));
+    if (!hit) return text;
+    text = `${text.slice(0, hit.at)}(${topLevelArgs(text.slice(hit.open + 1, hit.close), "typed")[0]})${text.slice(hit.close + 1)}`;
+  }
+  return text;
 }
 
 /** G814: a decision of `typed` (decisions.ts decisionArgs; `printed`: Giac's text after the run, "" before it) is taken

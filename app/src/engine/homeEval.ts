@@ -43,7 +43,7 @@ import { WORD_DEFINITIONS } from "./wordOps.ts";
 import { defaultHomeSettings } from "./homeDefaults.ts";
 import { EQ_DIFF, EQ_INEXACT_FLAG, EQ_VERDICT } from "./ourNames.ts";
 import { countFacts } from "./counts.ts";
-import { angleTooBig, decidesOnHugeAngle, hugeAnswer, namedAngleTooBig, NO_DIGIT } from "./hugeAngle.ts";
+import { angleTooBig, decidesOnHugeAngle, hugeAnswer, namedAngleTooBig, NO_DIGIT, withoutHugeFloats } from "./hugeAngle.ts";
 
 export type { Giac };
 
@@ -530,8 +530,8 @@ export function homeEval(
   // at P and P + 20 in the same call (exactFacts reads them); any other input asks when they are needed.
   // G78: a function of the user's (a program may change globals) stops the walk for an infinity; ours do not.
   const userFn = ((builtin) => (name: string): boolean => builtin(name) && !(name in ENGINE_DEFINITIONS) && !WORKER_DEFINITION_NAMES.includes(name))(notBuiltin(giac));
-  // G814 (F145, F462): an angle past the cap: no digit to confirm, a deaf evalf, no value asked (▶, tests; hugeAngle.ts)
-  const huge = !form.noValue && (angleTooBig(giac, exactBody, P, "typed", userFn) || namedAngleTooBig(giac, exactBody, P, userFn));
+  // G814 (F145, F462): an angle past the cap: no digit to confirm, a deaf evalf (hugeAngle.ts); G814f1: a purge's value too
+  const huge = form.noValue ? !form.defined && namedAngleTooBig(giac, exactBody, P, userFn) : angleTooBig(giac, exactBody, P, "typed", userFn) || namedAngleTooBig(giac, exactBody, P, userFn);
   const at = !huge && isAudited(exactBody, "typed") && complexSafe(exactBody, "typed") === exactBody ? [P, P + 20] : [];
   // G130 (F125): Giac's matrix type becomes plain rows in Ans (matrixType.ts), in the run's Digits
   const exactRun = (e = exactBody): string =>
@@ -545,7 +545,7 @@ export function homeEval(
     });
   // G814: a decision Giac would take on it inside its exact run (floor(cos(e^(10!))*10): 8 s) is not run, refused below
   const hugeDecides = huge && decidesOnHugeAngle(giac, exactBody, "", P, userFn);
-  let exactOut = hugeDecides ? value.text : exactRun();
+  let exactOut = hugeDecides ? value.text : exactRun(huge ? withoutHugeFloats(giac, exactBody, P, userFn) : exactBody); // G814f1: no float of it
   // An == or ≠ test on a side with a float in it (input/emit.ts equalityTest): its true or false is approximate, and
   // decided by its own digits (R18f2): run once more with the verdict set.
   const inexactTest = test && giac.eval(EQ_INEXACT_FLAG) === "1";
