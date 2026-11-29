@@ -195,6 +195,12 @@ Digits:=40:; pc("cx-cbrt-neg8",'((-8)^(1/3))',1+(173205080757/10^11)*i,5/10^12+5
 Digits:=40:; pc("g808-keep-abs-exp-1+i",'(abs(exp(1+i)))',(271828182846/10^11),5/10^12);
 // g808-keep-abs-exp-asin3 (home.yaml, derived)
 Digits:=40:; pc("g808-keep-abs-exp-asin3",'(abs(exp(asin(3))))',(481047738097/10^11),5/10^12);
+// g817-keep-pow-sqrt2-asin-pi-11.4 (home.yaml, oracle)
+Digits:=40:; pc("g817-keep-pow-sqrt2-asin-pi-11.4",'((sqrt(2)^asin(pi))^((114/10^1)))',(318153134734/10^9)-(380224315691/10^9)*i,5/10^10+5/10^10);
+// g817-keep-pow-1904-asin-pi-half (home.yaml, oracle)
+Digits:=40:; pc("g817-keep-pow-1904-asin-pi-half",'((1904^asin(pi))^(1/2))',(319672969291/10^9)-(199030884601/10^9)*i,5/10^10+5/10^10);
+// g817-keep-pow-2-acosh-neg3-half (home.yaml, oracle)
+Digits:=40:; pc("g817-keep-pow-2-acosh-neg3-half",'((2^acosh(-3))^((5/10^1)))',(853928082175/10^12)+(163225111435/10^11)*i,5/10^13+5/10^12);
 // g325-keep-asin-sqrt-neg2-1e34 (home.yaml, oracle)
 Digits:=40:; pc("g325-keep-asin-sqrt-neg2-1e34",'(asin(sqrt(-2)-10^34))',-(157079632679/10^11)+(789810403424/10^10)*i,5/10^12+5/10^11);
 // g325-keep-asin-2i-1e35 (home.yaml, oracle)
