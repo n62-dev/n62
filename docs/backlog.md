@@ -56,7 +56,6 @@ Where we are and what is left, one or two lines per open item. Architecture: [04
 - **F172, A73f2.** Stored history costs nothing, the rows drawn at start do (bar 1.5 s): a CAS-last cold start is 1507 ms against Home's 1323; A73f2 says where.
 - **F196, G301 built.** CAS DEG reduces a constant's `pi/180` quotient; a free name or Home keeps it, 5+ `sqrt` are slow (open).
 - **F198, no package (named limit).** `1/0`, `tan(90°)` show `infinity` unmarked; `0/0` is refused (G168).
-- **G817's rest (G817f1; pass 263).** `(1904^asin(pi))^(i/2)` ≈ 877.2−322.3·i, right 1.638−0.6018·i: 0018 keeps `a^(b*c)` for a complex c. Family 3.
 - **F66, Num fixed by G810.** Left: the view sweep's plot reference `evalf(subst(f,x=0))` simplifies x/x to 1 first (its two plot rows in viewsweep-known.yaml; G812 removes them).
 - **nr1114-be-2, fixed by G353 (patch 0049).** Left: Giac's weighted forms (misc.cc stddevmean) still sum x² in one pass: stored `L:=approx([1/10,1/10,1/10])`, `variance(L,[1,1,1])` is ⚠ -1E-62, `stddev(L,[1,1,1])` ⚠ 1E-31·i. Family 6.
 - **G353's trace (no package).** Before G353 `stats1(L)` of stored floats was ⚠ alone, ≈ after `linreg(L,…)` (facts.ts inherited's check); cause not traced. Family 2.
