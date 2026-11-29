@@ -84,7 +84,7 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B29 | [G814](packages/G814.md) no reduction of an angle past the cap: ⚠ no digit at once (F145, F462) | gorge, Opus | `p1/gorge-hugeangle` | – |
+| B29 | G814 no reduction of an angle past the cap: ⚠ no digit at once (F145, F462) | gorge, Opus | `p1/gorge-hugeangle` | – |
 | B30 | [G815](packages/G815.md) CAS skips lostCas past the cap | gorge, Opus | `p1/gorge-caslostcap` | G814 |
 | B32 | [R947](packages/R947.md) a full-value Copy writes digits (F484) | ron, Sonnet | `p1/ron-copydigits` | – |
 | B33 | [R948](packages/R948.md) Plot: no false curve where a huge literal absorbs x | ron, Sonnet | `p1/ron-plothuge` | – |
