@@ -91,7 +91,7 @@ export function casErrorAnswer<P extends CasPost>(r: CasRun<P>): CasAnswer {
   const sizes = isDimensionError(text) ? shapeRefusal(r.shapes()) : null;
   if (sizes) return fail(enEngine[`error.${sizes}`], sizes);
   const noLimit = errorRefusal(body, text); // G305 (F182): one-sided limits that differ: no limit, as in Home, nothing stored
-  const refused = noLimit === "notInvertible" ? invertRefusal(giac, body, digitsSet, r.onceRun) : noLimit; // G809: decided at P + 20, as in Home
+  const refused = noLimit === "notInvertible" ? invertRefusal(giac, body, digitsSet, r.onceRun, form.targets) : noLimit; // G809: decided at P + 20, as in Home
   if (refused) return fail(enEngine[`error.${refused}`], refused);
   // G71 (F59): no MPFR value at P (a decision over BesselJ): an expression that stores nothing is decided at the double,
   // with ⚠, as in Home. An assignment keeps the error (its definitions-log entry would hold a double).
