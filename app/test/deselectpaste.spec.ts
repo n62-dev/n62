@@ -43,6 +43,19 @@ test("Home: Shift, Deselect pastes too, and ÷ pressed at once waits for the pas
   await resultIs(page, "3", 1);
 });
 
+test("R950: a copied 2^4500 (1355 digits) pastes back as the same integer; the line stays responsive (timed)", async ({ page }) => {
+  const big = (2n ** 4500n).toString();
+  await setClipboard(page, big);
+  const t0 = Date.now();
+  await tap(page, ["shift", "deselect"]);
+  await expect.poll(() => entryValue(page)).toBe(big);
+  const pasted = Date.now() - t0;
+  await tap(page, ["d1", "enter"]); // a key after the paste: the line takes it at once
+  await expect(page.locator('[data-status="done"]')).toHaveCount(1, { timeout: 15_000 });
+  console.log(`R950 paste of ${big.length} digits: line holds it after ${pasted} ms; next key + result after ${Date.now() - t0} ms`);
+  await expect(lastResult(page)).toHaveAttribute("data-text", /^4\.3149968987\dE1355$/); // 10 × 2^4500 + 1, drawn to 12 digits (2^4500 ≈ 4.3149968987E1354)
+});
+
 test("Solve Symb: the copied result goes on the equation's line, as its ☰ Paste row puts it", async ({ page }) => {
   await tap(page, ["d7", "enter"]);
   await resultIs(page, "7", 1);

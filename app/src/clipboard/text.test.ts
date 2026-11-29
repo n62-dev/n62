@@ -5,6 +5,7 @@ import { decimalFromString, ZERO_VALUE, type ComplexValue } from "../engine/form
 import { decimalFromRational } from "../engine/rational.ts";
 import { complexText, copyExact, copyFull, copyMark, entryText, realText, sessionCsv, sessionLatex, sessionText, tableCsv, withoutMark, type CopySource } from "./text.ts";
 import { markFor, modeOf, renderNumeric, type DisplayContext } from "../state/displayMode.ts";
+import { parsePastedNumber } from "./paste.ts";
 import { unitLatex } from "../input/chipUnit.ts";
 import { muter } from "../render/uncMute.ts";
 
@@ -296,6 +297,34 @@ describe("G46f1: a DEG result copies the text drawn, not the radian full", () =>
   it("without drawn nothing changes (RAD)", () => {
     expect(copyFull({ ...item, drawn: undefined })).toBe("pi/180*cos(pi/180*x)");
     expect(copyExact({ ...item, drawn: undefined })).toBe("pi/180*cos(pi/180*x)");
+  });
+});
+
+describe("R947 (F484): a full-value Copy writes digits, never an exact text Paste refuses", () => {
+  const frac = (n: bigint, d: bigint, drawn?: string): CopySource =>
+    done({ text: drawn ?? `${n}/${d}`, full: `${n}/${d}`, fullExact: true, drawn, value: ratio(n, d), rational: { n: String(n), d: String(d) } });
+  it("a DEG CAS fraction (drawn text, rational) copies its digits and reads back", () => {
+    expect(copyFull(frac(-971n, 20n, "-971/20"))).toBe("-48.55");
+    expect(copyFull(frac(829n, 20n, "829/20"))).toBe("41.45");
+    expect(copyFull(frac(1n, 180n, "1/180"))).toBe("0.00" + "5".repeat(39) + "6");
+    expect(parsePastedNumber(copyFull(frac(-971n, 20n, "-971/20"))!)).not.toBeNull();
+    expect(parsePastedNumber(copyFull(frac(4n, 3n, "4/3"))!)).not.toBeNull();
+  });
+  it("controls: the same fraction in RAD, an integer and a plain number copy as before", () => {
+    expect(copyFull(frac(-971n, 20n))).toBe("-48.55");
+    expect(copyFull(done({ full: "42", fullExact: true, drawn: "42", rational: { n: "42", d: "1" }, value: ratio(42n, 1n) }))).toBe("42");
+    expect(copyFull(done({ full: "1.5", value: re("1.5") }))).toBe("1.5");
+  });
+  it("a Home list of exact irrational elements copies its decimals, a matrix too", () => {
+    const sqrt2 = { exact: true, value: { re: decimalFromString("1.414213562373095048801688724209698078570")!, im: ZERO_VALUE }, reliableDigits: null };
+    const one = { exact: true, value: re("1"), reliableDigits: null };
+    const list = done({ text: "[sqrt(2),1]", full: "[sqrt(2),1]", fullExact: true, facts: { exact: true, reliableDigits: null, items: [sqrt2, one] } });
+    expect(copyFull(list)).toBe("[1.41421356237309504880168872420969807857,1]");
+    const braces = done({ text: "{sqrt(2),1}", full: "{sqrt(2),1}", fullExact: true, facts: { exact: true, reliableDigits: null, braces: true, items: [sqrt2, one] } });
+    expect(copyFull(braces)).toBe("{1.41421356237309504880168872420969807857,1}");
+    expect(parsePastedNumber(copyFull(braces)!)).not.toBeNull();
+    const m = done({ text: "[[sqrt(2),1],[1,sqrt(2)]]", full: "[[sqrt(2),1],[1,sqrt(2)]]", fullExact: true, facts: { exact: true, reliableDigits: null, shape: [2, 2], items: [sqrt2, one, one, sqrt2] } });
+    expect(copyFull(m)).toBe("[[1.41421356237309504880168872420969807857,1],[1,1.41421356237309504880168872420969807857]]");
   });
 });
 
