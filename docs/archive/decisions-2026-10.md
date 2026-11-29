@@ -1463,7 +1463,7 @@ Reset all your keys, Reset the unit pad cells and the three Reset the counter ro
 - **Engine defaults, not G2 copies (owner, 2026-10-19):** a G2 special case stays only for a silent wrong number or a saved keystroke. Archived.
 - **P11 (2026-10-13): back to the G2's flow; milestone 4a before the rest of milestone 4.** Departures sit on top of the G2 way, never instead of it (docs/03 rules 5–13). Archived.
 - **P7 (2026-10-12, revised by P11): keypad gestures.** The arrow keys are one trackpad; flicks on every key. Archived.
-- **R15c1 menus (owner, 2026-10-20): a long menu scrolls** in the viewport (docs/05 3.1); the ⚙ in its title opens Settings (R145). Would change if: the scroll feels slow on the APK.
+- **R15c1 menus (owner, 2026-10-20): a long menu scrolls** in the viewport (docs/05 3.1); Settings › in its title opens Settings (R145; a word since R880, owner 2026-11-22). Would change if: the scroll feels slow on the APK.
 - **M4-2 (owner, 2026-10-20):** the task budgets (t02 9 presses, t04 12, t10 25, t05 4), t09's two deviations, ± on Shift + `,` (R71), the unit result as its mockup (R62). Archived. Your hand timing stays the gate.
 
 ## Moved 2026-11-28 (Opus pass 259: decisions.md over 39 kB; built, the rules in code and docs/04 6.2)
