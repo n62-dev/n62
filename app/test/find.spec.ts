@@ -142,7 +142,7 @@ test.describe("by touch", () => {
     await page.locator('[data-key="math"]').tap();
     await rows(page).nth(8).tap(); // Constants
     await expect(find(page).getByTestId("sheet-title")).toHaveText("Find › Constants");
-    await find(page).getByRole("button", { name: "Back" }).tap();
+    await find(page).getByRole("button", { name: "Back", exact: true }).tap();
     await expect(rows(page)).toHaveCount(12);
     await find(page).getByRole("button", { name: "Close" }).tap();
     await expect(find(page)).toBeHidden();

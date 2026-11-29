@@ -198,7 +198,7 @@ test("touch: a tap on a row picks it, ‹ goes back, a tap beside the sheet clos
   await list(page, "Test", ["plain", { label: "more", sub: { title: "More", items: ["x", "y"] } }]);
   await sheet(page).getByRole("menuitem", { name: "2 more" }).click();
   await expect(title(page)).toHaveText("Test › More");
-  await sheet(page).getByRole("button", { name: "Back" }).click();
+  await sheet(page).getByRole("button", { name: "Back", exact: true }).click();
   await expect(title(page)).toHaveText("Test");
   await sheet(page).getByRole("menuitem", { name: "2 more" }).click();
   await sheet(page).getByRole("menuitem", { name: "2 y" }).click();

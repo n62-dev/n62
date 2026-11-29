@@ -142,11 +142,11 @@ test.describe("by touch", () => {
     await expect(row(page, "mode").locator(".more")).toHaveText("›");
     await row(page, "mode").tap();
     await expect(title(page)).toHaveText("Settings › Mode");
-    await sheet(page).getByRole("button", { name: "Back" }).tap();
+    await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
     await expect(title(page)).toHaveText("Settings");
     await row(page, "counters").tap();
     await expect(title(page)).toHaveText("Settings › Counters");
-    await sheet(page).getByRole("button", { name: "Back" }).tap();
+    await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
     await expect(title(page)).toHaveText("Settings");
     await tapHistory(page);
     await expect(sheet(page)).toHaveCount(0);
