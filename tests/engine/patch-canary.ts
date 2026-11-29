@@ -298,6 +298,10 @@ const CANARIES: [string, string, RegExp, string][] = [
   // ((1904^asin(pi))^(57/5) = 1904^(57/5*asin(pi)), im(b*ln(a)) = -13.68: another branch; G817f1: (1904^asin(pi))^(i/2) =
   // 1904^(i/2*asin(pi))); the canary is 0018's cause
   ["0075-pow-of-pow-complex-exponent.patch", "giac-2.1.0/src/gen.cc", /return inv\(pow\(base\._SYMBptr->feuille,exponent,contextptr\),contextptr\);\s*if \(u==at_pow && !has_i\(base\)\)\{/, "if (u==at_inv && base._SYMBptr->feuille.type==_SYMB"],
+  // G622f2 (nightly 259 C2), patch 0076: minv takes mrref's result whatever its pivots, so a float matrix singular but for its rounding
+  // was inverted through a pivot that is rounding alone (inv(evalf(A)^2), row 3 of A = row 1 + row 2, entries of 1e27 to 1e37), and the
+  // double path's zero pivot gave infinity entries (inv(evalf([[1,2],[2,4]])) at Digits 12); the canary is minv's unchecked return
+  ["0076-float-pivot-lost-not-invertible.patch", "giac-2.1.0/src/vecteur.cc", /2\*256,0,convert_internal,algorithm,0,\s*contextptr\);\s*if \(!ok\)\s*return false;\s*if \(debug_infolevel\)\s*CERR << CLOCK\(\)\*1e-6 << " remove identity"/, "CERR << CLOCK()*1e-6 << \" identity added\""],
 ];
 
 const tar = tarball(SOURCES.giac);
