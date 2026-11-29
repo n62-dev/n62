@@ -5,7 +5,7 @@
 import { engineGiac, type EngineGiac } from "./nodeGiac.ts";
 import { fakeGiac } from "./fakeGiac.ts";
 import { beforeAll, describe, expect, it } from "vitest";
-import { callsIn, errorRefusal, floatBounds, giacPair, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, refusalOf } from "./converge.ts";
+import { callsIn, errorRefusal, floatBounds, giacPair, invertRefusal, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, refusalOf } from "./converge.ts";
 import { EngineHost, type GiacApi } from "./host.ts";
 import type { GiacBridge } from "./bridge.ts";
 import { defaultHomeSettings, precisionFacts } from "./homeEval.ts";
@@ -68,6 +68,50 @@ describe("converge helpers", () => {
     expect(errorRefusal("round(x)", distinct)).toBeNull();
     expect(errorRefusal("mylimit(round(x),x,3/2)", distinct)).toBeNull();
     expect(errorRefusal("limit(round(x),x,3/2,1)", "2")).toBeNull();
+  });
+  it("G809: Giac's Not invertible of a matrix is notInvertible, decided again at P + 20; its modular one keeps Giac's text", () => {
+    const err = "GIAC_ERROR: Not invertible Error: Bad Argument Value";
+    expect(errorRefusal("rank(inv(10^-13*[[3,0],[(981/100),0]]))", err)).toBe("notInvertible");
+    expect(errorRefusal("[[1,2],[2,4]]^-1", err)).toBe("notInvertible");
+    // Giac's modular inverse says the same words: not a matrix
+    expect(errorRefusal("inv(2%4)", err)).toBeNull();
+    expect(errorRefusal("inv(2 mod 4)", err)).toBeNull();
+    expect(errorRefusal("inv([[1,2],[3,4]])", "[[-2,1],[3/2,-1/2]]")).toBeNull();
+    expect(errorRefusal("inv(x)", "GIAC_ERROR: Not invertible for composition Error: Bad Argument Value")).toBeNull();
+    // the second run is at P + 20 = 60 for 12 digits, and the Digits go back to 12
+    const calls: string[] = [];
+    const at60 = (answer: string) => fakeGiac((t) => (calls.push(t), t.startsWith("Digits:=") ? t.slice(8) : answer));
+    expect(invertRefusal(at60(err), "inv(approx([[1,2],[2,4]]))", 12, false)).toBe("notInvertible");
+    expect(calls).toEqual(["Digits:=60", "(inv(approx([[1,2],[2,4]])))", "Digits:=12"]);
+    expect(invertRefusal(at60("[[1E39,-1E39],[-1E39,1E39]]"), "inv(approx([[1,1],[1,1+10^-39]]))", 12, false)).toBe("undecided");
+    expect(invertRefusal(at60("GIAC_ERROR: interrupted"), "inv(approx([[1,1],[1,1+10^-39]]))", 12, false)).toBe("undecided");
+    // fix round 2: an exact matrix's Not invertible is a proof: refused with no second run, an input that runs once too;
+    // a float one that runs once (in it, or in the print of a name it reads, through a function it calls) is undecided
+    const prints: Record<string, string> = { M8: "[[1.0,2.0],[2.0,4.0]]", "θ": "[[1.0,2.0],[3.0,4.0]]", E8: "[[1,2],[2,4]]", f8: " (x)->g8(x)", g8: " (x)->approx(x)" };
+    const lnames: Record<string, string[]> = { "inv(M8)": ["M8"], "inv(E8)": ["E8"], "inv(f8(E8))": ["E8", "f8"], "sto(inv(E8),M8)": ["E8", "M8"], "M8:=inv(E8)": ["E8", "M8"], "[θ,b8]:=inv([[1,2],[2,4]])": ["b8", "θ"], "[θ,b8]:=inv(θ)": ["b8", "θ"], "[a8,b8]:=inv([[1,2],[2,4]])": ["a8", "b8"], "[a8,b8]:=inv(E8)": ["E8", "a8", "b8"], "[a8,b8]:=inv(M8)": ["M8", "a8", "b8"], "[a8,b8]:=inv(f8(E8))": ["E8", "a8", "b8", "f8"], "[a8,b8]:=inv(approx([[1,2],[2,4]]))": ["a8", "b8"], "[a8,b8]:=inv(evalf([[1,2],[2,4]]))": ["a8", "b8"], "(x)->g8(x)": ["g8", "x"], "(x)->approx(x)": ["x"] };
+    const stored = fakeGiac(
+      (t) => {
+        if (t.startsWith("Digits:=") || t.startsWith("(")) throw new Error(`no second run expected: ${t}`);
+        return prints[t] ?? t;
+      },
+      { value: (t) => ({ kind: "list", text: "", elements: lnames[t.slice("lname(quote(".length, -2)] ?? [] }) },
+    );
+    const ab = ["a8", "b8"]; // the tree's targets of [a8,b8]:=… (InputForm.targets)
+    expect(invertRefusal(stored, "[a8,b8]:=inv([[1,2],[2,4]])", 12, true, ab)).toBe("notInvertible");
+    expect(invertRefusal(stored, "inv([[1,2],[2,4]])", 12, false)).toBe("notInvertible");
+    expect(invertRefusal(stored, "[a8,b8]:=inv(E8)", 12, true, ab)).toBe("notInvertible");
+    expect(invertRefusal(stored, "[a8,b8]:=inv(M8)", 12, true, ab)).toBe("undecided");
+    expect(invertRefusal(stored, "[a8,b8]:=inv(f8(E8))", 12, true, ab)).toBe("undecided");
+    expect(invertRefusal(stored, "[a8,b8]:=inv(approx([[1,2],[2,4]]))", 12, true, ab)).toBe("undecided");
+    // the names an assignment stores into are not read (M8 holds a float matrix); a sto's target is (conservative)
+    expect(invertRefusal(stored, "M8:=inv(E8)", 12, true, ["M8"])).toBe("notInvertible");
+    expect(invertRefusal(stored, "M8:=inv(E8)", 12, true)).toBe("undecided");
+    // G809f1: the targets come from the tree (its top names it does not read), not from a regex of the text: a target
+    // named θ that holds a float matrix is not read; one the value reads is (the tree's reads keep it)
+    expect(invertRefusal(stored, "[θ,b8]:=inv([[1,2],[2,4]])", 12, true, ["θ", "b8"])).toBe("notInvertible");
+    expect(invertRefusal(stored, "[θ,b8]:=inv(θ)", 12, true, ["b8"])).toBe("undecided");
+    expect(invertRefusal(stored, "sto(inv(E8),M8)", 12, true)).toBe("undecided");
+    expect(invertRefusal(stored, "[a8,b8]:=inv(evalf([[1,2],[2,4]]))", 12, true, ab)).toBe("undecided");
   });
   it("G90: Giac's exact answer with an integrate(…) left in it is its numeric integration; no Giac call for it", () => {
     const none = fakeGiac((): string => { throw new Error("no call expected"); });
