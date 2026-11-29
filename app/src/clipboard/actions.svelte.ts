@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copy, paste and share as the menus and gestures use them (docs/04 section 2.6): the Home/CAS ☰ menu (four rows, R830; Copy and Paste
+// Copy, paste and share as the menus and gestures use them (docs/04 section 2.6): the Home/CAS ☰ menu (five rows, R830, R939; Copy and Paste
 // have Shift + Select and Shift + Deselect since R723), the picked row's buttons, a hold on a history row's input or result (R276), and the Num table. The texts come from text.ts and paste.ts; the delivery is the
 // ClipboardPort. Every action ends in a short notice, so a refusal is never silent.
 import type { EntryController } from "../entry/controller.ts";
@@ -586,11 +586,25 @@ export class ClipActions {
     return { id: "copy", label: tc("clip.copy"), disabled: none, reason: why, submenu: { title: tc("clip.copy"), items: copies } };
   }
 
-  /** The Home/CAS Menu (docs/05 3.3, S2 rule M2; R830, which cut R720's seven): four rows, the same numbers with or without a
+  /** R939: ☰ row 5 "Copy as ›": the five rows of `copyItem` (the bar's Copy ›, one builder) acting on the picked row, else on the
+   *  last result; with the input lit (R832) one row, Input, its plain text as a hold on it copies. */
+  private copyAsItem(row: HistoryItem | undefined, lit: PickPart): MenuItem {
+    const title = tc("clip.copyAs");
+    if (lit === "input" && row) {
+      const off = row.status === "pending";
+      const reason = this.why();
+      const run = (): void => void this.holdCopy(row, "input", this.inputLatex(row));
+      return { id: "copy-as", label: title, disabled: off, reason, submenu: { title, items: [{ id: "input", label: tc("clip.subInput"), disabled: off, reason, run }] } };
+    }
+    const copy = this.copyItem(row);
+    return { ...copy, id: "copy-as", label: title, submenu: copy.submenu && { ...copy.submenu, title } };
+  }
+
+  /** The Home/CAS Menu (docs/05 3.3, S2 rule M2; R830, which cut R720's seven; R939 added row 5): five rows, the same numbers with or without a
    *  picked row, acting on that row, else on the last result: 1 "Delete the last row", or "Delete the picked row" with a pick (R879; what a swipe does, kept for TalkBack), 2 Share session,
-   *  3 Clear history, 4 Export ›, whose submenu R130, R181 and R200 share. Store ▶ and Copy › are the picked row's buttons
-   *  (`rowButtons`), Paste is Shift + Deselect; 5 to 9 and 0 are blank, and a new row takes the next digit (the layout lock). */
-  menu(row?: HistoryItem): MenuItem[] {
+   *  3 Clear history, 4 Export ›, whose submenu R130, R181 and R200 share, 5 Copy as › (`copyAsItem`). Store ▶ and Copy › are the picked row's buttons
+   *  (`rowButtons`, until R940), Paste is Shift + Deselect; 6 to 9 and 0 are blank, and a new row takes the next digit (the layout lock). */
+  menu(row?: HistoryItem, lit: PickPart = "row"): MenuItem[] {
     const why = this.why();
     const empty = this.session.items.length === 0;
     const last = row ?? this.session.items.at(-1);
@@ -620,6 +634,7 @@ export class ClipActions {
           ],
         },
       },
+      this.copyAsItem(row, lit),
     ];
   }
 
@@ -659,7 +674,7 @@ export class ClipActions {
 
   /** Menu with a picked row (R13): the whole list, acting on that row; ☰ and Menu add the ⚙ for Settings to its title row
    *  (R145). */
-  openMenu(item: HistoryItem): void {
-    this.shell.showMenu(tc("clip.title"), this.menu(item), { remember: false, settings: true });
+  openMenu(item: HistoryItem, lit: PickPart = "row"): void {
+    this.shell.showMenu(tc("clip.title"), this.menu(item, lit), { remember: false, settings: true });
   }
 }

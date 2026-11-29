@@ -116,17 +116,17 @@ test("Store ▶ puts the result and the store arrow on the line, ready for the n
   await expect(page.locator('[data-testid="result"] .result').last()).toHaveAttribute("data-text", "0.25");
 });
 
-test("Menu is one list of four, Export › the fourth (R145: Settings is the ⚙, not a row; R830), the same with or without a picked row", async ({ page }) => {
+test("Menu is one list of five, Export › the fourth, Copy as › the fifth (R145: Settings is the ⚙, not a row; R830, R939), the same with or without a picked row", async ({ page }) => {
   await three(page);
-  const names = (first: string) => [first, "Share session", "Clear history", "Export›"].map((n, i) => `${i + 1}${n}`);
+  const names = (first: string) => [first, "Share session", "Clear history", "Export›", "Copy as›"].map((n, i) => `${i + 1}${n}`);
   await tap(page, ["@menu"]);
   await expect(page.getByTestId("menu").getByRole("menuitem")).toHaveText(names("Delete the last row")); // R879
   await tap(page, ["esc", "up", "@menu"]);
   await expect(page.getByTestId("menu").getByRole("menuitem")).toHaveText(names("Delete the picked row"));
-  // 5 to 9 and 0 are blank: the sheet stays open and nothing runs
-  await tap(page, ["d5", "d8", "d9", "d0"]);
+  // 6 to 9 and 0 are blank: the sheet stays open and nothing runs
+  await tap(page, ["d8", "d9", "d0"]);
   await expect(page.getByTestId("menu")).toBeVisible();
-  await expect(page.getByTestId("menu").getByRole("menuitem")).toHaveCount(4);
+  await expect(page.getByTestId("menu").getByRole("menuitem")).toHaveCount(5);
   expect(await entryValue(page)).toBe("");
   await done(page, 3);
 });
@@ -227,7 +227,7 @@ test("CAS has the same buttons and its own rows", async ({ page }) => {
   await tap(page, ["@home"]);
   await done(page, 1); // Home still has its row
   await tap(page, ["@menu"]);
-  await expect(page.getByTestId("menu").getByRole("menuitem")).toHaveCount(4); // the four (R830)
+  await expect(page.getByTestId("menu").getByRole("menuitem")).toHaveCount(5); // the five (R830, R939)
 });
 
 // R742: zebra rows. Every second row counted from the oldest is --row-alt; the rows run to the history's edges; the picked row is

@@ -397,7 +397,7 @@ const shots: Shot[] = [
       await p.getByTestId("menu").waitFor();
     },
   },
-  { id: "home-menu-empty", group: "Home", title: "Home, ☰ with an empty history: four dead rows and the line that says why (R879)", setup: async (p) => { await tap(p, ["@menu"]); await p.getByTestId("menu").waitFor(); } },
+  { id: "home-menu-empty", group: "Home", title: "Home, ☰ with an empty history: five dead rows and the line that says why (R879)", setup: async (p) => { await tap(p, ["@menu"]); await p.getByTestId("menu").waitFor(); } },
   {
     id: "home-apps",
     group: "Home",

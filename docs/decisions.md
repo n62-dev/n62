@@ -60,7 +60,7 @@ The owner's other open items are in [backlog.md](backlog.md), "Needs the user". 
 - **Find's query takes a hardware / * ^ (pass 259, G402; R946):** in both views a hardware `/`, `*` or `^` types itself, never its key's Alpha letter (`kj/kg` read `kjtkg`); touch keeps docs/04 3.7. Would change if: the owner wants the pad key's letter.
 - **The Ultra terminals' answers (owner, 2026-11-16; T1 to T6):** [the archive](archive/owner-answers-2026-11-16.md); each package file and the brief's rows state the answer they build.
 - **The release key (owner, 2026-11-16):** alias `n62` (`android/release-cert.sha256`) replaces the Pascaline one before any release; the four secrets keep their names.
-- **Home/CAS ☰ of four rows (owner, 2026-11-20, R830):** Delete, Share session, Clear history, Export ›; built; titled History, row 1 names its target (owner, 2026-11-22, R879). Rule: docs/05 3.3, 3.5. Archived ("Moved 2026-11-23"). Would change if: the counters show keys-only users missing Copy or Paste on ☰.
+- **Home/CAS ☰ of five rows (owner, 2026-11-20, R830; row 5 2026-11-28, R939):** Delete, Share session, Clear history, Export ›, Copy as ›; built; titled History, row 1 names its target (owner, 2026-11-22, R879). Rule: docs/05 3.3, 3.5. Archived ("Moved 2026-11-23"). Would change if: the counters show keys-only users missing Copy or Paste on ☰.
 - **User keys: two layers, a switch for the third (owner, 2026-11-20, R821):** U1–U6 have tap and Shift; Alpha (a flick down, its legend bottom left) is Settings › Your keys › Third layer (Alpha), off first, on once when an Alpha slot is stored; a stored slot is kept while off. Rule: docs/05 3.4. Would change if: users set Alpha slots often.
 
 ### Precision, engine and parser

@@ -107,7 +107,7 @@ test("☰ opens the view's menu and Settings is the ⚙ in its title row (R145);
   const rows = sheet(page).getByRole("menuitem");
   const gear = page.getByTestId("sheet-gear");
   await page.getByTestId("menu-button").tap();
-  await expect(rows).toHaveCount(4); // R830: Home's four rows, item 4 is Export ›
+  await expect(rows).toHaveCount(5); // R830, R939: Home's five rows, item 4 is Export ›, item 5 Copy as ›
   await expect(sheet(page).locator('[data-id="settings"]')).toHaveCount(0);
   await expect(gear).toHaveAccessibleName("Settings");
   await page.getByTestId("menu-button").tap(); // closes again

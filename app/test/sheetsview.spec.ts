@@ -93,13 +93,13 @@ for (const size of SIZES) {
       await expect(page.getByTestId("sheet-title")).toHaveText(title ?? "");
       await page.locator('[data-key="esc"]').tap();
       await expect(panel(page)).toHaveCount(0);
-      // criterion 1(b): in a known state (one result on the history) ☰'s rows are Delete, Share, Clear, Export › in that order (R830);
+      // criterion 1(b): in a known state (one result on the history) ☰'s rows are Delete, Share, Clear, Export ›, Copy as › in that order (R830, R939);
       // the digit 1 picks the first by its effect (Delete drops the one history row) and the sheet closes
       const items = (): Promise<number> => page.evaluate(() => window.n62.session.items.length);
       await tap(page, ["@menu"]);
       await expect(rows.first()).toBeVisible();
       const ids = await rows.evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
-      expect(ids).toEqual(["delete", "share", "clear", "export"]);
+      expect(ids).toEqual(["delete", "share", "clear", "export", "copy-as"]);
       await expect(rows.nth(0)).toContainText("Delete");
       expect(await items()).toBe(1);
       const at = async (): Promise<number> => ids.indexOf(await menu.locator('[data-active="true"]').getAttribute("data-id"));

@@ -129,16 +129,16 @@ test.describe("at 412 × 915", () => {
     await lastRowReachable(page);
   });
 
-  // R830: four rows, Export › last as 4: key 4 opens Export › at both phone sizes (R770: the rows scroll in the viewport, none below the floor)
+  // R830, R939: five rows, Export › as 4: key 4 opens Export › at both phone sizes (R770: the rows scroll in the viewport, none below the floor)
   for (const [width, height] of [[412, 915], [360, 740]] as const)
-    test(`the History's four rows keep their floor at ${width} × ${height}, key 4 opens Export › (R830)`, async ({ page }) => {
+    test(`the History's five rows keep their floor at ${width} × ${height}, key 4 opens Export › (R830)`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await open(page);
       await tap(page, ["d1", "add", "d2", "enter"]); // a result, so Export › is on
       await expect(page.locator('[data-testid="result"]')).toHaveCount(1);
       await openSheet(page, "home menu");
       const rows = await sheet(page).getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
-      expect(rows).toHaveLength(4);
+      expect(rows).toHaveLength(5);
       for (const r of rows) expect(r.height).toBeGreaterThanOrEqual(36);
       await tap(page, ["d4"]);
       await expect(page.getByTestId("sheet-title")).toHaveText(/› Export$/);
@@ -361,7 +361,7 @@ for (const [width, height] of [[360, 740], [412, 839]] as const)
     expect(g.y + g.height).toBeLessThanOrEqual(height);
     expect(g.x + g.width).toBeLessThanOrEqual(width);
     expect(Math.abs(g.y + g.height / 2 - (head.y + head.height / 2))).toBeLessThanOrEqual(3);
-    expect(await sheet(page).getByRole("menuitem").count()).toBe(4); // R830: item 4 is Export ›
+    expect(await sheet(page).getByRole("menuitem").count()).toBe(5); // R830, R939: item 4 is Export ›, item 5 Copy as ›
     await expect(sheet(page).locator('[data-id="settings"]')).toHaveCount(0);
     await gear.tap();
     await expect(page.getByTestId("sheet-title")).toHaveText("History › Settings");
@@ -377,7 +377,7 @@ test("R145: CAS's ☰ and the ☰ on a picked row have Settings › and no Setti
   await tap(page, ["up", "@menu"]); // a picked row: its menu, with Settings ›
   await expect(page.getByTestId("sheet-gear")).toBeVisible();
   await expect(sheet(page).locator('[data-id="settings"]')).toHaveCount(0);
-  await expect(sheet(page).getByRole("menuitem")).toHaveCount(4); // R830: item 4 is Export ›
+  await expect(sheet(page).getByRole("menuitem")).toHaveCount(5); // R830, R939: item 4 is Export ›, item 5 Copy as ›
   await page.getByTestId("sheet-gear").tap();
   await expect(page.getByTestId("sheet-title")).toHaveText("History › Settings");
   await tap(page, ["esc", "esc"]);

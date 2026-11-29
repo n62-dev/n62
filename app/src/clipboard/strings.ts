@@ -7,6 +7,8 @@ const clip = {
   "clip.deletePicked": "Delete the picked row",
   "clip.emptyHistory": "Nothing in the history yet: these act on it once there is one.",
   "clip.copy": "Copy",
+  "clip.copyAs": "Copy as", // R939: ☰ row 5
+  "clip.subInput": "Input", // R939: the one row of Copy as › with the input lit
   "clip.asShown": "Copy as shown",
   "clip.exact": "Copy exact",
   "clip.latex": "Copy LaTeX",
