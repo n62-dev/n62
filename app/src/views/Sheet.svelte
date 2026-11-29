@@ -15,6 +15,7 @@
   import SheetCells from "./SheetCells.svelte";
   import SheetChips from "./SheetChips.svelte";
   import SheetCrumbs from "./SheetCrumbs.svelte";
+  import SheetRowEnd from "./SheetRowEnd.svelte";
   import type { MenuItem } from "../apps/types.ts";
   import { numberFace, type Row, type Sheet } from "./sheet.svelte.ts";
   import { dotsUnder, hasOptions, hasSteps, ROW, rowHeight, showsReason, twoLines } from "./sheetFit.ts";
@@ -70,8 +71,6 @@
   const columns = $derived(level.columns);
   /** The line under the list: an armed item's question (R281), the level's own note, else the highlighted item's details. */
   const note = $derived(items.find((x) => x.id === sheet.armed)?.confirm?.note ?? level.note?.() ?? level.current?.preview);
-  /** R818: a name's tag beside its value (CSS draws it, so the value's text stays as it was); not where it repeats the value (a function's). */
-  const tagOf = (i: MenuItem): string | undefined => (i.tag === i.value ? undefined : i.tag);
   /** R818: the highlighted name's tag, after its details line (not after a question or a note, which are not its details). */
   const tag = $derived(note === level.current?.preview ? level.current?.tag : undefined);
   /** The palettes' normal cell height: Tmpl's templates need more than the Shift palettes' one symbol or word. */
@@ -266,12 +265,11 @@
         {#if plain}
         {#each shown as r (rowKey(r, byId))}
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_interactive_supports_focus (the keypad drives the rows; nothing in a sheet takes focus) -->
-          <div role="menuitem" class="row" aria-label={r.item.label} data-active={r.index === level.highlight} data-id={r.item.id} data-count={r.item.count ?? "row"} style:height={px(row)} use:sheetHold={r.item.copy} onclick={() => ontap(r.index)}><span class="n"></span><span class="text"><span class="label">{r.item.label}</span></span>{#if r.item.note}<span class="note" data-testid="row-note">{r.item.note}</span>{/if}{#if r.item.value !== undefined}<span class="value" data-testid="sheet-value" data-tag={tagOf(r.item)}>{r.item.value}</span>{/if}</div>
+          <div role="menuitem" class="row" aria-label={r.item.label} data-active={r.index === level.highlight} data-id={r.item.id} data-count={r.item.count ?? "row"} style:height={px(row)} use:sheetHold={r.item.copy} onclick={() => ontap(r.index)}><span class="n"></span><span class="text"><span class="label">{r.item.label}</span></span>{#if r.item.note}<span class="note" data-testid="row-note">{r.item.note}</span>{/if}<SheetRowEnd item={r.item} index={r.index} {sheet} {onoption} /></div>
         {/each}
         {:else}
         {#each shown as r, i (rowKey(r, byId))}
           {@const steps = hasSteps(r.item)}
-          {@const options = r.item.options}
           {@const reason = showsReason(items, i)}
           {@const second = twoLines(items, i)}
           {@const label = (r.item.id === sheet.armed && r.item.confirm?.label) || r.item.label}
@@ -287,13 +285,13 @@
             data-active={r.index === level.highlight}
             data-id={r.item.id}
             data-count={r.item.count ?? "row"}
-            style:height={px(rowHeight(row, { reason: second, steps, options: options !== undefined }))}
+            style:height={px(rowHeight(row, { reason: second, steps, options: r.item.options !== undefined }))}
             data-swipe={r.item.swipe ? "" : undefined}
             use:swipes={r.item.swipe}
             use:sheetHold={r.item.copy}
             onclick={() => ontap(r.index)}
           >
-            <span class="n">{r.n === undefined ? "" : numberFace(r.n)}</span>{#if r.item.glyph}<span class="tile math" class:small={"text" in r.item.glyph && r.item.glyph.text.length > 1} data-testid="row-glyph" aria-hidden="true">{@html "icon" in r.item.glyph ? HOME : r.item.glyph.text}</span>{/if}<span class="text"><span class="label">{#if r.item.latex}<MathView latex={r.item.latex} label={r.item.label} />{:else}{label}{/if}</span>{#if reason}<span class="reason">{r.item.reason}</span>{:else if r.item.hint}<span class="reason" data-testid="row-hint">{r.item.hint}</span>{:else if r.item.dots && dotsUnder(r.item)}<span class="dots under" data-testid="row-dots" aria-hidden="true">{#each r.item.dots as c}<i style:background={c}></i>{/each}</span>{/if}</span>{#if r.item.dots && !dotsUnder(r.item)}<span class="dots" data-testid="row-dots" aria-hidden="true">{#each r.item.dots as c}<i style:background={c}></i>{/each}</span>{/if}{#if r.item.note}<span class="note" data-testid="row-note">{r.item.note}</span>{/if}{#if options}<span class="seg" class:dense={r.item.denseOptions} data-testid="row-options">{#each options as o (o.id)}<button type="button" class="opt" use:pressFlag data-option={o.id} aria-label={o.spoken} aria-pressed={o.selected} disabled={r.item.disabled || o.disabled} onclick={(e) => { e.stopPropagation(); onoption(r.index, o.id); }}>{o.label}</button>{/each}</span>{/if}{#if steps}<button type="button" class="step" use:pressFlag data-testid="step-down" aria-label={sheetText("sheet.stepDown")} disabled={r.item.disabled} onclick={(e) => { e.stopPropagation(); sheet.adjustAt(r.index, -1); }}>◀</button>{/if}{#if r.item.value !== undefined}<span class="value" data-testid="sheet-value" data-tag={tagOf(r.item)}>{r.item.value}</span>{/if}{#if steps}<button type="button" class="step" use:pressFlag data-testid="step-up" aria-label={sheetText("sheet.stepUp")} disabled={r.item.disabled} onclick={(e) => { e.stopPropagation(); sheet.adjustAt(r.index, 1); }}>▶</button>{/if}{#if r.item.selected !== undefined}<span class="tick" aria-hidden="true">{r.item.selected ? "✓" : ""}</span>{/if}{#if r.item.submenu}<span class="more" aria-hidden="true">›</span>{/if}
+            <span class="n">{r.n === undefined ? "" : numberFace(r.n)}</span>{#if r.item.glyph}<span class="tile math" class:small={"text" in r.item.glyph && r.item.glyph.text.length > 1} data-testid="row-glyph" aria-hidden="true">{@html "icon" in r.item.glyph ? HOME : r.item.glyph.text}</span>{/if}<span class="text"><span class="label">{#if r.item.latex}<MathView latex={r.item.latex} label={r.item.label} />{:else}{label}{/if}</span>{#if reason}<span class="reason">{r.item.reason}</span>{:else if r.item.hint}<span class="reason" data-testid="row-hint">{r.item.hint}</span>{:else if r.item.dots && dotsUnder(r.item)}<span class="dots under" data-testid="row-dots" aria-hidden="true">{#each r.item.dots as c}<i style:background={c}></i>{/each}</span>{/if}</span>{#if r.item.dots && !dotsUnder(r.item)}<span class="dots" data-testid="row-dots" aria-hidden="true">{#each r.item.dots as c}<i style:background={c}></i>{/each}</span>{/if}{#if r.item.note}<span class="note" data-testid="row-note">{r.item.note}</span>{/if}<SheetRowEnd item={r.item} index={r.index} {sheet} {onoption} />
           </div>
           {/if}
         {/each}
@@ -622,97 +620,10 @@
     border-radius: 50%;
     box-shadow: inset 0 0 0 var(--stroke-thin) var(--line);
   }
-  .value {
-    color: var(--shift);
-    font-size: var(--fs-value);
-    white-space: nowrap;
-  }
-  /* R818: what a name holds, before its value in the value's colour (a pseudo-element: no text of its own), a caption size */
-  .value[data-tag]::before {
-    content: attr(data-tag) " ";
-    font-size: var(--fs-caption);
-    opacity: 0.7;
-  }
   .preview[data-tag]::after {
     content: " · " attr(data-tag);
     color: var(--shift);
     opacity: 0.7;
-  }
-  .row[aria-disabled="true"] .value {
-    color: var(--text-dead);
-  }
-  /* ◀ ▶ beside a value, for the thumb (R21a): at least 44 × 44 px */
-  .step {
-    all: unset;
-    box-sizing: border-box;
-    flex: none;
-    width: var(--touch);
-    height: var(--touch);
-    margin: 0 calc(-1 * var(--sp-2));
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: var(--fs-ui);
-    color: var(--muted);
-    cursor: pointer;
-  }
-  .step:global([data-down]) {
-    color: var(--shift);
-  }
-  .step:disabled {
-    color: var(--text-dead);
-    cursor: default;
-  }
-  /* a button per value (R86): the current one marked, each at least 44 × 44 px */
-  .seg {
-    display: flex;
-    flex: none;
-    border: var(--stroke-thin) solid var(--line);
-    border-radius: var(--radius);
-    overflow: hidden;
-    margin-right: calc(-1 * var(--sp-1));
-  }
-  .opt {
-    all: unset;
-    box-sizing: border-box;
-    min-width: var(--touch);
-    height: var(--touch);
-    padding: 0 var(--sp-2);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: var(--fs-note);
-    color: var(--muted);
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  /* R876: Uncertainty's three words (σ on tap, Muted, Rounded; `denseOptions`) beside a label at 360 px: tighter buttons, so the label fits; no other row has them */
-  .seg.dense .opt {
-    padding: 0 var(--sp-1);
-    font-size: var(--fs-small);
-  }
-  .opt + .opt {
-    border-left: var(--stroke-thin) solid var(--line);
-  }
-  .opt[aria-pressed="true"] {
-    background: var(--chip-bg);
-    color: var(--text);
-    font-weight: 700;
-  }
-  .opt:global([data-down]) {
-    color: var(--shift);
-  }
-  .opt:disabled {
-    color: var(--text-dead);
-    cursor: default;
-  }
-  .tick {
-    color: var(--shift);
-    min-width: 1ch;
-  }
-  .more {
-    color: var(--muted);
-    font-size: var(--fs-key);
   }
   .grid {
     display: grid;
@@ -754,11 +665,11 @@
     background: var(--pick);
     box-shadow: inset var(--stroke-thick) 0 0 var(--focus);
   }
-  .row[data-active="true"] :is(.n, .value, .tick),
-  .row[data-active="true"] :is(.step, .opt):global([data-down]) {
+  .row[data-active="true"] :is(.n, :global(.value, .tick)),
+  .row[data-active="true"] :global(:is(.step, .opt)[data-down]) {
     color: var(--text);
   }
-  .row[data-active="true"][aria-disabled="true"] :is(.label, .n, .value, .step) {
+  .row[data-active="true"][aria-disabled="true"] :is(.label, .n, :global(.value, .step)) {
     color: var(--muted);
   }
   /* R857: a reset armed by its first pick (MenuItem.confirm) reads in --error, its label and its number, highlighted or
