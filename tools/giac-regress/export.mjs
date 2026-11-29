@@ -670,6 +670,9 @@ export const PATCHED_IDS = new Map([
   // G808 (F497): gen.cc symb_abs returned exp(z) for abs(exp(z)) when z holds no literal i; the g808-keep-* rows pass on stock and stay
   // in the check file
   ...["abs-exp-sqrt-neg-pi", "abs-exp-acos-pi", "abs-exp-asin-pi", "abs-exp-2asin-pi", "abs-exp-asin-pi-30"].map((k) => [`g808-${k}`, "0073-abs-exp-real-argument.patch"]),
+  // G817 (F499): gen.cc pow kept a^(b*c) for (a^b)^c with a complex b outside the cut (after 0018); the g817-keep-* rows pass on
+  // stock and stay in the check file
+  ...["pow-1904-asin-pi-11.4", "pow-sqrt-10fact-asin-pi-abs10-atan7"].map((k) => [`g817-${k}`, "0075-pow-of-pow-complex-exponent.patch"]),
 ]);
 // G122: Giac's exact answer is right (patch 0014), but pc()'s evalf of it at Digits 40 cancels the digits of a large k*pi
 // (asin(cos(30!)) = -pi/2+30!-k*pi with k of 32 digits keeps about 7, -pi/2+10^50-k*pi none); Home raises the precision
