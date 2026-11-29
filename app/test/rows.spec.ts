@@ -197,6 +197,7 @@ test("with an empty history the actions are disabled; with only an error row the
   await expect(bar(page)).toHaveCount(1);
   await tap(page, KEYSTORE);
   await expect(page.getByTestId("store")).toHaveCount(0);
+  await tap(page, ["up"]); // (the dead press let the pick go: pick the error row again)
   await tap(page, ["@menu"]); // R830: the finished rows include the error row, so Share and Export › are on
   await expect(item(page, /^1 ?Delete the picked row/)).toBeEnabled();
   await expect(item(page, /^2 ?Share session/)).toBeEnabled();

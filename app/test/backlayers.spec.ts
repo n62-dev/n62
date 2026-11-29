@@ -101,6 +101,8 @@ test("(e) stacked: the keypad folded, then Shift armed: Shift, then the fold, th
   await tap(page, ["@menu", "d5"]);
   await expect(sheet(page)).toBeVisible();
   await expect(picked(page)).toHaveCount(0); // (the pick ends when the Menu's row opens its sheet)
+  await page.goBack(); // (Copy as › is a level of ☰'s sheet: back first returns to ☰'s list, then closes it)
+  await expect(page.getByTestId("sheet-title")).toHaveText("History");
   await page.goBack();
   await expect(sheet(page)).toBeHidden();
   stays(page);
