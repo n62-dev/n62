@@ -106,12 +106,12 @@ test("5 eˣ 2 ⌫ ⌫ gives 5: the emptied exponent shows □, then the power go
   expect(await bksp(page)).toBe("5");
 });
 
-test("x² from the end: ⌫ steps into the exponent, the emptied exponent shows □, then the exponent goes alone", async ({ page }) => {
+test("5 x² ⌫ gives 5 in one press (R945: the 2 of the key goes and the bare power with it, the cursor after the 5), then ⌫ empties the line", async ({ page }) => {
   await tap(page, ["d5", "sq"]);
   expect(await entryValue(page)).toBe("5^2");
-  expect(await bksp(page)).toBe("5^2"); // into the exponent
-  expect(await bksp(page)).toBe(`5^{${PH}}`);
   expect(await bksp(page)).toBe("5");
+  expect(await selected(page)).toBe("");
+  expect(await position(page)).toBe(1);
   expect(await bksp(page)).toBe("");
 });
 

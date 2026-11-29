@@ -60,8 +60,8 @@ interface Where {
 /** ⌫ (dir −1) or Del (dir +1) on the line; every press is handled here. */
 export function press(mf: Field, dir: -1 | 1): true {
   if (keepSelectedBox(mf)) return true;
-  if (dir < 0 && mf.selectionIsCollapsed) {
-    const s = nameGap(mf, mf.position);
+  if (mf.selectionIsCollapsed) {
+    const s = nameGap(mf, mf.position, dir);
     if (s !== undefined) mf.position = s;
   }
   const c = cursor(mf, dir);
@@ -74,12 +74,15 @@ const remove = (mf: Field, dir: -1 | 1): void => void mf.executeCommand(dir < 0 
 
 /**
  * R47 (F39): `c` is the gap between a function's name and its pair (`log‸(`), where ◀ ▶ never stop (stops.ts) but a set position or
- * a hardware key can still leave the cursor. ⌫ there acts as at the start of the body: returns the body's sentinel, or undefined.
+ * a hardware key can still leave the cursor. ⌫ and Del there act as at the start of the body: returns the body's sentinel, or undefined.
  */
-function nameGap(mf: Field, c: number): number | undefined {
+function nameGap(mf: Field, c: number, dir: -1 | 1): number | undefined {
   if (c < 1 || !isName(latexAt(mf, c))) return undefined;
   const q = pairAfter(mf, c);
-  return q === undefined ? undefined : c + 1;
+  if (q === undefined) return undefined;
+  // (Del: lim's and Σ's gap between their bounds and the bracket is a place of that template, where())
+  if (dir > 0 && boxTemplate(mf, q)?.gaps?.has(c)) return undefined;
+  return c + 1;
 }
 
 /** One press at `c` (the cursor, or the edge of a selected □ that fills a box): rule 2, rule 3 or rule 1. */
