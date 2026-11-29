@@ -346,9 +346,9 @@ test("flow: a tap on a Tmpl cell closes the sheet, the template goes on the line
   expect(await entryValue(page)).toMatch(/^\\frac\{5\}\{/);
 });
 
-// R145: Settings is the ⚙ in the title row of every ☰ menu, in sight without a scroll; the list holds no Settings row
+// R145, R880: Settings is the word Settings › in the title row of every ☰ menu, in sight without a scroll; the list holds no Settings row
 for (const [width, height] of [[360, 740], [412, 839]] as const)
-  test(`R145: Home's ☰ at ${width} × ${height} has a 48 px ⚙ in its title row, inside the viewport; a tap opens Settings as the next level`, async ({ page }) => {
+  test(`R145: Home's ☰ at ${width} × ${height} has a 48 px Settings › in its title row, inside the viewport; a tap opens Settings as the next level`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await open(page);
     await tap(page, ["@menu"]);
@@ -369,12 +369,12 @@ for (const [width, height] of [[360, 740], [412, 839]] as const)
     await expect(page.getByTestId("sheet-title")).toHaveText("History");
   });
 
-test("R145: CAS's ☰ and the ☰ on a picked row have the ⚙ and no Settings row; a long press has none", async ({ page }) => {
+test("R145: CAS's ☰ and the ☰ on a picked row have Settings › and no Settings row; a long press has none", async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });
   await open(page);
   await tap(page, ["d1", "add", "d2", "enter"]);
   await expect(page.locator('[data-testid="result"]')).toHaveCount(1);
-  await tap(page, ["up", "@menu"]); // a picked row: its menu, with the ⚙
+  await tap(page, ["up", "@menu"]); // a picked row: its menu, with Settings ›
   await expect(page.getByTestId("sheet-gear")).toBeVisible();
   await expect(sheet(page).locator('[data-id="settings"]')).toHaveCount(0);
   await expect(sheet(page).getByRole("menuitem")).toHaveCount(4); // R830: item 4 is Export ›
