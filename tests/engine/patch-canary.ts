@@ -302,6 +302,10 @@ const CANARIES: [string, string, RegExp, string][] = [
   // was inverted through a pivot that is rounding alone (inv(evalf(A)^2), row 3 of A = row 1 + row 2, entries of 1e27 to 1e37), and the
   // double path's zero pivot gave infinity entries (inv(evalf([[1,2],[2,4]])) at Digits 12); the canary is minv's unchecked return
   ["0076-float-pivot-lost-not-invertible.patch", "giac-2.1.0/src/vecteur.cc", /2\*256,0,convert_internal,algorithm,0,\s*contextptr\);\s*if \(!ok\)\s*return false;\s*if \(debug_infolevel\)\s*CERR << CLOCK\(\)\*1e-6 << " remove identity"/, "CERR << CLOCK()*1e-6 << \" identity added\""],
+  // G816 (nightly 259 C6), patch 0077: analytic_apply diagonalises with egv under no budget of its own; egv of exp of an exact
+  // singular 3x3 (10^-13*[[exp(1),602/10^17,2],[3/10,pi,7],[exp(1)+3/10,602/10^17+pi,9]]) for sin ran past Giac's 600 s clock;
+  // the canary is analytic_apply's unbounded egv call
+  ["0077-exact-matrix-analytic-step-budget.patch", "giac-2.1.0/src/vecteur.cc", /complex_mode\(true,contextptr\);\s*withsqrt\(true,contextptr\);\s*if \(!egv\(m,p,d,contextptr,true,false,false\)\)/, "matrice analytic_apply(const gen &ux,const gen & x,const matrice & m,GIAC_CONTEXT){"],
 ];
 
 const tar = tarball(SOURCES.giac);
