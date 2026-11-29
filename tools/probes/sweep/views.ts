@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // G63: the pure half of the view sweep (r16 Appendix B "Plot comparison"). One value is asked of several views (Home, CAS evalf,
-// Num, the plot evaluator, Solve, Slope, Area); each answer becomes a `View`, and two views of the same value must agree within
+// Num, the plot evaluator against Home, Solve, Slope, Area); each answer becomes a `View`, and two views of the same value must agree within
 // the digits they both claim. No engine here, so a test can feed it fixed values.
 import type { ComplexValue, DecimalValue } from "../../../app/src/engine/format.ts";
 
@@ -38,11 +38,15 @@ export function compareViews(a: View, b: View): string | null {
   return Math.abs(a.v - b.v) <= tol * scale ? null : `${fmt(a.v)} against ${fmt(b.v)} (claims ${Math.min(a.claim, b.claim)} digits)`;
 }
 
-/** The plot evaluator against Giac's evalf(…, 20): 10⁻⁹ relative (with an absolute floor of 10⁻¹⁵ for values near 0). Where Giac's value is real; NaN or ±Infinity from the evaluator against a real value is a difference. */
-export function comparePlot(plot: number, giac: number): string | null {
-  if (!Number.isFinite(giac)) return null;
-  if (!Number.isFinite(plot)) return `plot evaluator ${plot} against Giac ${fmt(giac)}`;
-  return Math.abs(plot - giac) <= 1e-9 * Math.abs(giac) + 1e-15 ? null : `plot evaluator ${fmt(plot)} against Giac ${fmt(giac)}`;
+/** The plot evaluator against Home's value at that x (G812; it was Giac's evalf(subst(f,x=x0),20), which keeps typed decimals as doubles
+ *  and simplifies with x free: 1 for x/x at 0): the larger of 10⁻⁹ and Home's claimed digits, relative, with an absolute floor of 10⁻¹⁵ for
+ *  values near 0. Not compared where Home is not a real number (a refusal: one sample at a hole is no visible claim; a complex value) or
+ *  claims no digit; NaN or ±Infinity from the evaluator against a real value is a difference. */
+export function comparePlot(plot: number, home: View): string | null {
+  if (home.kind !== "num" || home.claim === null) return null;
+  if (!Number.isFinite(plot)) return `plot evaluator ${plot} against Home ${fmt(home.v)}`;
+  const tol = Math.max(1e-9, relTol(home.claim));
+  return Math.abs(plot - home.v) <= tol * Math.abs(home.v) + 1e-15 ? null : `plot evaluator ${fmt(plot)} against Home ${fmt(home.v)}`;
 }
 
 /** 14 significant digits, a mantissa's trailing zeros dropped; the exponent stays whole (G326: the old pattern cut 6.31e-30 to 6.31e-3). */
