@@ -40,7 +40,7 @@ Where we are and what is left, one or two lines per open item. Architecture: [04
 - **F499 (G817; nightly 260, pass 261).** `(1904^asin(pi))^(11.4)` ≈ 2.31E58+4.84E58·i, every digit confirmed; right 5.32E58−6.97E57·i: 0018 keeps `a^(b*c)` for a complex b. Family 3.
 - **F498 (G809; nightly 259, 11-28; `../drafts/2026-11-28-nightly259/`).** `rank(inv(10^-13*[[3,0],[9.81,0]]))` ⚠14 2: "Not invertible" falls to the double path.
 - **Nightly 259, extreme reach:** a flat false plot of `cos(x+2ᴇ22)` (R948); `|acos x|` past 1 not drawn (R949); Paste refuses 2^4500's 1355 digits (R950); Giac's double `cos(1e22)` 0.8367, right 0.5232 (no road reaches it).
-- **F495, F496 (owner's list 5, 11-28; `../drafts/2026-11-28-owner-bugs5/`).** Both ✓ (R937, R938). ⌫ model (its bksp-model.md; E9 not queued): R944 ✓, R945 open (168 grid cases in `app/test/bksp-grid-known.ts`).
+- **F495, F496 (owner's list 5, 11-28; `../drafts/2026-11-28-owner-bugs5/`).** Both ✓ (R937, R938). ⌫ model (its bksp-model.md; E9 not queued): R944 ✓, R945 ✓ (the grid has no marked case).
 - **F378, F379 (owner's bug list 4, 2026-11-23; `../drafts/2026-11-23-owner-bugs4/`).** A271's double back next (the rest ✓). Hardware Esc and arrows reach nothing in Plot (its line is hidden), so Esc cannot unfold it: no package (pass 247).
 - **F366–F377 (layers study 2026-11-23; `../drafts/2026-11-23-layers-study/`).** F369 open (⌄ folds the keys under the view; no package, nothing lost). Net: `layers.spec.ts`.
 - **Owner-style hunt 2026-11-23 (h1, h2; sofia CONFIRMED).** Open: R899, R909–R911; the rest ✓.
