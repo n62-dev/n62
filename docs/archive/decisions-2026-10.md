@@ -1481,3 +1481,10 @@ Reset all your keys, Reset the unit pad cells and the three Reset the counter ro
 
 - **R15b (2026-10-17): cluster rows 36 px; APP▾ 36 × 28, every bar target at least 28 × 28 px** (R82f2; owner, 2026-11-20, R782). Archived. Would change if: 36 px keys are mis-tapped on the phone.
 - **The letters stay on the keys (2026-10-14).** Rule: docs/04 5.1 (the letters; the unassigned Shift cells). Would change if: Alpha taps near zero (P7 point 4); a function in the benchmark needs a key and no cell is free.
+
+## Moved 2026-11-29 (Opus pass 264: decisions.md over 39 kB; built, the rules in code, docs/04 2.4 and 4.3, docs/05)
+
+- **R15c Store (owner, 2026-10-19; G2 item 58, device):** Shift + ᴇ (Store ▶) on an empty line after a result starts `Ans ▶`, as + − × ÷ do; built in R15c2.
+- **Prefix entry (owner, 2026-10-31; night review fh-8):** Home has none; a prefix goes in the unit view's prefix cells (P11, docs/05 §7.2), and docs/04 2.7's prefix chip is dropped.
+- **The deep check of 2026-10-19 (G38, G57, G48, G39).** Rule: docs/04 2.4. Archived. **G328 (pass 153):** a name set beside the result takes the facts of what sets it; after a decision on the line, the line's (G48).
+- **The check of 2026-10-19:** a zero term keeps its dimension for the unit check (G35). Would change if: the per-term check costs more than the 5 ms p95 bar.
