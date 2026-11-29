@@ -82,8 +82,8 @@ test.beforeEach(async ({ page }) => {
 test("R781: Appearance ends with Hand, Right at a first start; Left and back to Right are taps on its buttons (R877)", async ({ page }) => {
   expect(await hand(page)).toBe("right");
   await tap(page, ["help", "d2"]);
-  const ids = await sheet(page).getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
-  expect(ids.at(-1)).toBe("hand");
+  const ids = await sheet(page).locator('[role^="menuitem"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
+  expect(ids).toEqual(["theme", "brightness", "contrast", "plain", "shadow", "pops", "findFull", "hand"]);
   await expect(row(page, "hand").locator(".label")).toHaveText("Hand");
   await expect(row(page, "hand").locator("[data-option]")).toHaveText(["Right", "Left"]);
   await expect(row(page, "hand").locator('[data-option="right"]')).toHaveAttribute("aria-pressed", "true");

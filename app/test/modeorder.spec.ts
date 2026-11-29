@@ -8,7 +8,7 @@ import { open, sheet, tap } from "./helpers.ts";
 const title = (page: Page) => page.getByTestId("sheet-title");
 const row = (page: Page, id: string) => sheet(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const active = (page: Page) => sheet(page).locator('[data-active="true"]');
-const rowIds = (page: Page) => sheet(page).getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
+const rowIds = (page: Page) => sheet(page).locator('[role^="menuitem"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
 const SETTINGS = ["mode", "appearance", "numbers", "vibration", "keys", "data", "counters", "help"];
 const MODE = ["preset", "angle", "format", "digits", "entry"];
 

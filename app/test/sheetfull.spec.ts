@@ -197,7 +197,7 @@ test("R931: at 360 × 740, Find shows rows 1 to 5 in the first view; no empty ba
     const list = document.querySelector('[role="menu"] .list')?.getBoundingClientRect();
     if (!list) return -1;
     let n = 0;
-    for (const r of document.querySelectorAll('[role="menu"] .list [role="menuitem"]')) {
+    for (const r of document.querySelectorAll('[role="menu"] .list [role^="menuitem"]')) {
       const c = r.getBoundingClientRect();
       if (c.top >= list.top - 0.5 && c.bottom <= list.bottom + 0.5) n++;
     }
@@ -238,7 +238,7 @@ const under = (page: Page): Promise<string[]> =>
     const s = document.querySelector(sel)?.getBoundingClientRect();
     if (!b || !s) return ["no button or no scroller"];
     const hit: string[] = [];
-    for (const r of document.querySelectorAll('[role="menu"] [role="menuitem"]')) {
+    for (const r of document.querySelectorAll('[role="menu"] [role^="menuitem"]')) {
       const c = r.getBoundingClientRect();
       const w = Math.min(c.right, b.right, s.right) - Math.max(c.left, b.left, s.left);
       const h = Math.min(c.bottom, b.bottom, s.bottom) - Math.max(c.top, b.top, s.top);
