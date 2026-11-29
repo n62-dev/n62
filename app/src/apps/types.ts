@@ -97,6 +97,8 @@ export interface MenuItem {
   paste?(again: boolean, read: () => Promise<{ latex: string; text: string } | null>): Promise<boolean | void> | boolean | void;
   /** Picking the item runs it and the sheet stays open (a switch in a list of switches). */
   readonly keep?: boolean;
+  /** R909: a row with no value or buttons whose label may take two lines (an info line, Data's store state) instead of being cut. */
+  readonly wrapLabel?: boolean;
   /** A row that acts on the selected slot or the entry line alone (R261: Symb's Clear; R278f1: Paste): a view whose rows are all such rows still gets the
    *  row pointing to the view with the analysis rows (R83, shell.svelte.ts). */
   readonly slotRow?: boolean;

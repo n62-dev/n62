@@ -18,7 +18,7 @@ export const enData = {
   "counts.failed": "Could not save the counts",
   // R96: the store's state, the level's last row, with the last backup under it
   "store.kept": "Kept on this device",
-  "store.mayDelete": "May be deleted: save a backup",
+  "store.mayDelete": "Kept, but the browser may delete it: save a backup",
   "store.notSaved": "Not saved: changes are lost when the app closes",
   "store.lastBackup": "Last backup: {date}",
   "store.lastOffered": "Last backup offered: {date}",

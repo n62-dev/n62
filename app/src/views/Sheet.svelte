@@ -286,8 +286,9 @@
             data-id={r.item.id}
             data-count={r.item.count ?? "row"}
             class:wrap={hasWrapEnd(r.item)}
-            style:height={hasWrapEnd(r.item) ? undefined : px(rowHeight(row, { reason: second, steps, options: r.item.options !== undefined }))}
-            style:min-height={hasWrapEnd(r.item) ? px(rowHeight(row, { reason: second, steps, options: r.item.options !== undefined })) : undefined}
+            class:wraplabel={r.item.wrapLabel}
+            style:height={hasWrapEnd(r.item) || r.item.wrapLabel ? undefined : px(rowHeight(row, { reason: second, steps, options: r.item.options !== undefined }))}
+            style:min-height={hasWrapEnd(r.item) || r.item.wrapLabel ? px(rowHeight(row, { reason: second, steps, options: r.item.options !== undefined })) : undefined}
             data-swipe={r.item.swipe ? "" : undefined}
             use:swipes={r.item.swipe}
             use:sheetHold={r.item.copy}
@@ -557,6 +558,10 @@
   .row.wrap > .text {
     flex: 1 0 auto;
     max-width: 100%;
+  }
+  /* R909: an info row (wrapLabel) shows its whole label on two lines; its height is a minimum */
+  .row.wraplabel .label {
+    white-space: normal;
   }
   /* R813: a row that swipes out (rowSwipe.ts): the red strip sits in it past its right edge; a drag down is the list's scroll */
   .row[data-swipe] {
