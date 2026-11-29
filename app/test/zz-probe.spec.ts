@@ -15,6 +15,7 @@ for (const [name, steps] of cases) {
     const out: string[] = [];
     for (const s of steps) {
       if (s[0] === "@tmpl") { await tap(page, ["tmpl"]); await page.getByTestId("menu").locator(`[data-id="${s[1]}"]`).tap(); }
+      else if (s[0] === "@cmd") await page.evaluate((c) => window.n62.entry.field?.executeCommand(c as never), s[1] as string);
       else if (s[0] === "@pos") await page.evaluate((n) => { if (window.n62.entry.field) window.n62.entry.field.position = n; }, Number(s[1]));
       else await tap(page, s);
       out.push(`${s.join(" ")} => ${await snap(page)}`);
