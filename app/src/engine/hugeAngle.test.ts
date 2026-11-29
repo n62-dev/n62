@@ -73,6 +73,17 @@ describe.skipIf(!giacAvailable())("G814: the size check reduces no angle (real G
     expect(r.asked.some((c) => c.includes("cos(1)"))).toBe(true);
   });
 
+  // fix round 2 (sweep seed 1793847172): Giac's exact abs of the outer complex angle runs to its interrupt (about 400 ms,
+  // three times: the list, then the angle again twice), so Home's Enter took 1.5 s and was refused past the deadline under
+  // load. The float's abs is quick: one call per level (the inner angle, then the outer one); the outer one is
+  // |90-10^-6+cos((1-10^-12 i)^pi)| ≈ 90.5 (log10 1.9568), under the cap.
+  it("an angle whose exact abs is slow is sized from its float, one call per level", () => {
+    const r = check("cos(pasdeg*((90-10^(-6))+cos(pasdeg*((1-(1/10^12)*i)^pi))))");
+    expect(r.big).toBe(false);
+    expect(r.asked.length).toBe(2);
+    expect(r.ms).toBeLessThan(200);
+  });
+
   it("an angle plain from its text asks Giac nothing", () => {
     expect(check("sin(1)+cos(pasdeg*30)+tan(pi/7)").asked).toEqual([]);
     expect(check("1+2").asked).toEqual([]);

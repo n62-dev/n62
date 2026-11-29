@@ -89,14 +89,15 @@ function anglesOf(text: string, P: number, q: Quoting, userFn: (name: string) =>
 }
 
 /** log10 of each angle's size (MPFR's log10 of the float, which reduces nothing), in one Giac call; an angle past powLimit (Giac's exact 3^(10!)) from its base's float
- *  (powers.ts, G576), one call each. */
+ *  (powers.ts, G576), one call each. The abs is the float's: Giac's exact abs of a complex angle can run to its interrupt
+ *  (|90-10^-6+cos((1-10^-12 i)^pi)|, 400 ms a call). Only an exponent overflow is asked again; any other error is no size. */
 function sizes(giac: Giac, angles: Angle[]): (number | null)[] {
-  const size = (a: string): string => `log10(evalf(abs(${a}),${SIZE_DIGITS}))`;
+  const size = (a: string): string => `log10(abs(evalf(${a},${SIZE_DIGITS})))`;
   const v = giac.value(`[${angles.map((a) => size(a.arg)).join(",")}]`, []);
   if (v.kind === "list" && v.elements?.length === angles.length) return v.elements.map(log10Of);
   return angles.map((a) => {
     const out = giac.eval(size(a.arg));
-    return log10Of(isError(out) ? giac.eval(size(floatBasePowers(giac, a.arg, out))) : out);
+    return log10Of(isError(out) && out.includes(EXPONENT_OVERFLOW) ? giac.eval(size(floatBasePowers(giac, a.arg, out))) : out);
   });
 }
 
