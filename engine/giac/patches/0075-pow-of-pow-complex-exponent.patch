@@ -1,9 +1,20 @@
-# Upstream: giac 2.1.0 gen.cc pow, after patch 0018 (backlog F499; G817). pow_of_pow_branch returned 1, the old rewrite of (a^b)^c as a^(b*c), when the double of b was not real, and for a real a >= 0; both hold only for a real b. For a complex b, im(b*ln(a)) is im(b)*ln|a|+re(b)*arg(a): (1904^asin(pi))^(57/5) became 1904^(57/5*asin(pi)), about 2.30573233221E58+4.83991369252E58*i (the principal value is 5.31554193071E58-6.97266177089E57*i; im(b*ln(a)) = -1.8115*7.552 = -13.68), and ((720*sqrt(7))^asin(pi))^(10+atan(7)) the same way. Now a b whose double is complex is decided as a real one is: outside (-pi,pi] (with 0018's margin) the power stays as typed and its evalf is the principal value, inside it is a^(b*c). A real a >= 0 keeps the rule only for a real b; a b with no numeric value keeps today's form.
+# Upstream: giac 2.1.0 gen.cc pow, after patch 0018 (backlog F499; G817, G817f1). pow_of_pow_branch returned 1, the old rewrite of (a^b)^c as a^(b*c), when the double of b was not real, when the double of c was not real, and for a real a >= 0; the first and the last hold only for a real b, the second only inside the cut. For a complex b, im(b*ln(a)) is im(b)*ln|a|+re(b)*arg(a): (1904^asin(pi))^(57/5) became 1904^(57/5*asin(pi)), about 2.30573233221E58+4.83991369252E58*i (the principal value is 5.31554193071E58-6.97266177089E57*i; im(b*ln(a)) = -1.8115*7.552 = -13.68), and ((720*sqrt(7))^asin(pi))^(10+atan(7)) the same way; (1904^asin(pi))^(i/2), a complex c, became 1904^(i/2*asin(pi)), about 877.218632657-322.283491716*i (the principal value is 1.63815555967-0.601845964154*i). Now a b whose double is complex is decided as a real one is: outside (-pi,pi] (with 0018's margin) the power stays as typed and its evalf is the principal value, inside it is a^(b*c). A c whose double is complex (two double parts) goes on to the same test as a real c that is not an integer ((2^asin(pi))^(i/2), im(b*ln(a)) = -1.256, is 2^(i/2*asin(pi))). A real a >= 0 keeps the rule only for a real b; a b or c with no numeric value keeps today's form.
 # Changed by Pascaline contributors, 2026-11-29
 --- a/src/gen.cc
 +++ b/src/gen.cc
-@@ -6939,7 +6939,17 @@
-     if (cv.type!=_DOUBLE_ || cv._DOUBLE_val==std::floor(cv._DOUBLE_val))
+@@ -6936,10 +6936,27 @@
+     if (c.type==_INT_ || is_integer(c))
+       return 1;
+     gen cv=evalf_double(c,1,contextptr);
+-    if (cv.type!=_DOUBLE_ || cv._DOUBLE_val==std::floor(cv._DOUBLE_val))
++    // Pascaline patch 0075 (G817, G817f1): a c whose double is complex (two double parts) goes on to the test on
++    // im(b*ln(a)) as a real c that is not an integer does ((1904^asin(pi))^(i/2) was 1904^(i/2*asin(pi))); a c with
++    // no numeric value keeps the rule.
++    if (cv.type==_DOUBLE_){
++      if (cv._DOUBLE_val==std::floor(cv._DOUBLE_val))
++        return 1;
++    }
++    else if (cv.type!=_CPLX || cv._CPLXptr->type!=_DOUBLE_ || (cv._CPLXptr+1)->type!=_DOUBLE_)
        return 1;
      gen av=evalf_double(a,1,contextptr),bv=evalf_double(b,1,contextptr);
 -    if (bv.type!=_DOUBLE_)
@@ -21,7 +32,7 @@
        return 1;
      double re,im;
      if (av.type==_DOUBLE_){
-@@ -6950,13 +6960,14 @@
+@@ -6950,13 +6967,14 @@
      }
      else
        return 1;
