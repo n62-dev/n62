@@ -259,6 +259,35 @@ describe("the oracle's matrices (G797; mpmath matrix, inverse, det, lu_solve, ex
     expect(cells(o[11]!, 50)).toEqual([re(o[12]).slice(0, 50), "0.0", "0.0", re(o[13]).slice(0, 50)]);
     expect(cells(o[14]!, 100).map(Number)).toEqual([1, 0, 0, 1]);
   }, 120_000);
+
+  it("sin M and cos M take rank, det, inv and linsolve from M's eigenvalues (G813; source: derived, det f(A) = ∏ f(λᵢ))", () => {
+    // nightly 259: rank(sin(10^15·B)) is 3 (B's eigenvalues 4.7E18 and −2.4E18 ± 2.4E18·i, none of whose sines is 0); the SVD's cut read
+    // sin's round-off in the third singular value (1E…198 at 60 digits, 1E…157 at 100) as an exact 0 and gave 2
+    const B = "SMUL(POW(mpf('10'),mpf('15')),MAT([[mpf('12'),mpf('2'),FACT(10)],[mpf('1.5e3'),mpf('7'),mpf('10')],[mpf('3'),mpf('10'),mpf('9.81')]]))";
+    const D = "MAT([[mpf('1'),mpf('0')],[mpf('0'),mpf('2')]])";
+    const o = oracle([
+      `RANK(SINM(${B}))`,
+      `RANK(COSM(${B}))`,
+      `RANK(APPROX(${S}))`, // G622: still 2, no sin or cos in it
+      `RANK(SINM(${S}))`, // S's eigenvalues are 0 and (15 ± √297)/2, distinct: sin S has rank 2, det 0, no inverse
+      `DET(SINM(${S}))`,
+      `INV(SINM(${S}))`,
+      `RANK(COSM(${S}))`, // cos 0 = 1: rank 3
+      `DET(SINM(${D}))`, // sin 1 · sin 2
+      "(SIN(mpf('1')))*(SIN(mpf('2')))",
+      `INV(SINM(${B}))`,
+      `LINSOLVE(SINM(${B}),MAT([[mpf('1')],[mpf('2')],[mpf('3')]]))`,
+      `MMUL(INV(SINM(${D})),SINM(${D}))`, // the identity
+    ]);
+    const re = (x: Oracle | undefined): string => (x?.kind === "value" ? x.re : `(${x?.kind})`);
+    expect([0, 1, 2, 3, 6].map((i) => re(o[i]))).toEqual(["3.0", "3.0", "2.0", "2.0", "3.0"]);
+    expect(o[4]).toEqual({ kind: "value", re: "0.0", im: "0.0" });
+    expect(o[5]).toEqual({ kind: "novalue" });
+    expect(re(o[7]).slice(0, 50)).toBe(re(o[8]).slice(0, 50));
+    expect(o[9]).toMatchObject({ kind: "matrix", rows: 3, cols: 3 });
+    expect(o[10]).toMatchObject({ kind: "matrix", rows: 3, cols: null });
+    expect(cells(o[11]!, 100).map(Number)).toEqual([1, 0, 0, 1]);
+  }, 120_000);
 });
 
 const num = (re: string, im?: string): ComplexValue => ({ re: decimalFromString(re) ?? ZERO_VALUE, im: im === undefined ? ZERO_VALUE : (decimalFromString(im) ?? ZERO_VALUE) });
