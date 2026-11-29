@@ -65,7 +65,7 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 | 916b1 | R909 setting labels never cut | ron, Sonnet | `p1/ron-labelwhole` | R876, R884 |
 | 916c | [R877](packages/R877.md) setting rows 2: switches, muted read-only rows | ron, Sonnet | `p1/ron-switchrows` | R876 |
 | 916d | [R878](packages/R878.md) setting rows 3: an opening row ends in › | ron, Sonnet | `p1/ron-openmark` | R877 |
-| 916e | [R879](packages/R879.md) ☰ in Home and CAS is the History menu | ron, Sonnet | `p1/ron-historymenu` | R875 |
+| 916e | R879 ☰ in Home and CAS is the History menu | ron, Sonnet | `p1/ron-historymenu` | R875 |
 | 916f | [R880](packages/R880.md) the gear in ☰'s title row becomes "Settings ›" | ron, Sonnet | `p1/ron-settingsword` | R879 |
 | 916g | [R939](packages/R939.md) ☰ 5 "Copy as ›" (owner, 2026-11-28) | ron, Sonnet | `p1/ron-copyasmenu` | R879, R880 |
 | 916h | [R940](packages/R940.md) a picked row shows no Store ▶ · Copy › bar | ron, Sonnet | `p1/ron-nobar` | R939 |

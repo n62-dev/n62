@@ -38,5 +38,7 @@ export function menuItems(shell: AppShell): readonly MenuItem[] {
 /** Menu key: the open view's menu, titled with the view whose Menu it is and that view's icon. */
 export function menuSheet(shell: AppShell, at?: string): Sheet {
   const v = shell.app === null ? (shell.homeView?.() ?? "home") : shell.view;
-  return new Sheet(`menu:${shell.app === null ? "home" : `${shell.app}:${shell.view}`}`, shellText("menu.title", { view: t(`view.${v}`) }), () => menuItems(shell), { icon: v, at, settings: shell.toSettings });
+  const home = shell.app === null; // R879: Home's and CAS's ☰ is the History menu (its rows act on the history); an empty history says why they are dead
+  const note = home ? () => shell.clip?.emptyNote?.() : undefined; // (both come from the clip chunk, whose texts stay out of the start chunk and this one)
+  return new Sheet(`menu:${home ? "home" : `${shell.app}:${shell.view}`}`, home ? (shell.clip?.menuTitle?.() ?? "") : shellText("menu.title", { view: t(`view.${v}`) }), () => menuItems(shell), { icon: v, at, settings: shell.toSettings, ...(note && { note }) });
 }

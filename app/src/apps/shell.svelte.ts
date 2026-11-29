@@ -83,7 +83,7 @@ export class AppShell {
   prompt = $state.raw<EntryPrompt | null>(null);
 
   /** Copy, paste and share (set by App.svelte); apps reach it through AppHost.copy. */
-  clip: { copyRaw(text: string | undefined, notice?: string): Promise<boolean>; say(message: string): void; pasteHeld(): void } | undefined;
+  clip: { copyRaw(text: string | undefined, notice?: string): Promise<boolean>; say(message: string): void; pasteHeld(): void; menuTitle?(): string; emptyNote?(): string | undefined } | undefined;
   /** The Menu of Home and CAS (set by App.svelte); the apps bring their own. */
   homeMenu: (() => MenuItem[]) | undefined;
   /** Settings as a level of the sheet (set by App.svelte once the Mode code is in; R49): the ⚙ in every Menu's title

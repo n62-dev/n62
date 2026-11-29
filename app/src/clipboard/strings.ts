@@ -2,13 +2,15 @@
 // English strings of Copy, Paste and Share. They sit beside the code, which loads on first use (not in the start
 // chunk, docs/04 section 8.3); the keyboard legends (key.select, key.deselect) stay in i18n/en.ts.
 const clip = {
-  "clip.title": "Menu",
+  "clip.title": "History", // R879: ☰ in Home and CAS acts on the history
+  "clip.deleteLast": "Delete the last row",
+  "clip.deletePicked": "Delete the picked row",
+  "clip.emptyHistory": "Nothing in the history yet: these act on it once there is one.",
   "clip.copy": "Copy",
   "clip.asShown": "Copy as shown",
   "clip.exact": "Copy exact",
   "clip.latex": "Copy LaTeX",
   "clip.store": "Store ▶",
-  "clip.delete": "Delete",
   "clip.subFull": "Full value",
   "clip.subShown": "As shown",
   "clip.subExact": "Exact",

@@ -33,7 +33,7 @@ for (const size of [{ width: 412, height: 915 }, { width: 360, height: 740 }]) {
         await tap(page, ["d1", "enter"]);
         await done(page, 1);
         await tap(page, ["@menu"]);
-        await expect(items(page)).toHaveText(["1Delete", "2Share session", "3Clear history", "4Export›"]);
+        await expect(items(page)).toHaveText(["1Delete the last row", "2Share session", "3Clear history", "4Export›"]);
       });
 
       test("5 picks nothing and the sheet stays; 1 deletes the last row and Undo brings it back", async ({ page }) => {
@@ -65,7 +65,7 @@ for (const size of [{ width: 412, height: 915 }, { width: 360, height: 740 }]) {
         await expect(page.getByTestId("keys")).toHaveAttribute("data-folded", "true");
         await lastResult(page).tap(); // a first tap picks the row
         await page.getByTestId("menu-button").tap();
-        await expect(items(page)).toHaveText(["1Delete", "2Share session", "3Clear history", "4Export›"]);
+        await expect(items(page)).toHaveText(["1Delete the picked row", "2Share session", "3Clear history", "4Export›"]);
         await sheetKey(page, ["d5"]);
         await expect(sheet(page)).toBeVisible();
         await done(page, 3);

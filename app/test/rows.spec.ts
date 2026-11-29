@@ -118,11 +118,11 @@ test("Store ▶ puts the result and the store arrow on the line, ready for the n
 
 test("Menu is one list of four, Export › the fourth (R145: Settings is the ⚙, not a row; R830), the same with or without a picked row", async ({ page }) => {
   await three(page);
-  const names = ["Delete", "Share session", "Clear history", "Export›"];
+  const names = (first: string) => [first, "Share session", "Clear history", "Export›"].map((n, i) => `${i + 1}${n}`);
   await tap(page, ["@menu"]);
-  await expect(page.getByTestId("menu").getByRole("menuitem")).toHaveText(names.map((n, i) => `${i + 1}${n}`));
+  await expect(page.getByTestId("menu").getByRole("menuitem")).toHaveText(names("Delete the last row")); // R879
   await tap(page, ["esc", "up", "@menu"]);
-  await expect(page.getByTestId("menu").getByRole("menuitem")).toHaveText(names.map((n, i) => `${i + 1}${n}`));
+  await expect(page.getByTestId("menu").getByRole("menuitem")).toHaveText(names("Delete the picked row"));
   // 5 to 9 and 0 are blank: the sheet stays open and nothing runs
   await tap(page, ["d5", "d8", "d9", "d0"]);
   await expect(page.getByTestId("menu")).toBeVisible();
@@ -188,7 +188,7 @@ test("a long press (a mouse held) copies that row's result and opens no menu (R2
 
 test("with an empty history the actions are disabled; with only an error row they say why", async ({ page }) => {
   await tap(page, ["@menu"]);
-  await expect(item(page, /^1 ?Delete/)).toBeDisabled();
+  await expect(item(page, /^1 ?Delete the last row/)).toBeDisabled();
   await expect(item(page, /^3 ?Clear history/)).toBeDisabled();
   await tap(page, ["esc", "d1", "emark", "d2", "dot", "d5", "enter"]); // 1ᴇ2.5: an error row: there are rows, but no result
   await expect(page.locator('[data-status="error"]')).toHaveCount(1);
@@ -196,7 +196,7 @@ test("with an empty history the actions are disabled; with only an error row the
   await expect(bar(page).getByRole("button")).toHaveText(["Store ▶", "Copy ›"]);
   for (const b of await bar(page).getByRole("button").all()) await expect(b).toBeDisabled();
   await tap(page, ["@menu"]); // R830: the finished rows include the error row, so Share and Export › are on
-  await expect(item(page, /^1 ?Delete/)).toBeEnabled();
+  await expect(item(page, /^1 ?Delete the picked row/)).toBeEnabled();
   await expect(item(page, /^2 ?Share session/)).toBeEnabled();
 });
 

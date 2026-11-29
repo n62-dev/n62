@@ -21,6 +21,7 @@ function shell(): AppShell {
   const s = new AppShell({} as Calc, kv, line, () => settings);
   s.homeMenu = () => [{ id: "copy", label: "Copy" }];
   s.homeView = () => "home";
+  s.clip = { copyRaw: async () => true, say() {}, pasteHeld() {}, menuTitle: () => "History" };
   return s;
 }
 const ids = (s: AppShell): string[] => (s.sheet?.level.items ?? []).map((i) => i.id);
@@ -34,12 +35,12 @@ describe("R83 the Menu says whose it is", () => {
   it("names Home and CAS", () => {
     const s = shell();
     s.toggleMenu();
-    expect(s.sheet?.path).toBe("Home menu");
+    expect(s.sheet?.path).toBe("History");
     expect(s.sheet?.icon).toBe("home");
     s.closeSheet();
     s.homeView = () => "cas";
     s.toggleMenu();
-    expect(s.sheet?.path).toBe("CAS menu");
+    expect(s.sheet?.path).toBe("History");
   });
 
   it("names every view of Function and Solve", async () => {
@@ -111,11 +112,11 @@ describe("R83 the Menu says whose it is", () => {
     expect(s.sheet?.hasSettings).toBe(true);
     expect(ids(s)).toEqual(["copy"]);
     s.picked(s.sheet!.openSettings());
-    expect(s.sheet?.path).toBe("Home menu › Settings");
+    expect(s.sheet?.path).toBe("History › Settings");
     expect(ids(s)).toEqual(["numbers"]);
     expect(s.sheet?.hasSettings).toBe(false);
     expect(s.sheet?.back()).toBe(true);
-    expect(s.sheet?.path).toBe("Home menu");
+    expect(s.sheet?.path).toBe("History");
   });
 
   it("R145, R927: before the Mode code is in the ⚙ opens the Settings root; a long-press list has no ⚙", () => {
@@ -136,7 +137,7 @@ describe("R83 the Menu says whose it is", () => {
     s.homeMenu = () => [];
     s.settingsMenu = () => ({ title: "Settings", items: [{ id: "numbers", label: "Numbers" }] });
     expect(s.toggleMenu()).toBe(true);
-    expect(s.sheet?.path).toBe("Home menu › Settings");
+    expect(s.sheet?.path).toBe("History › Settings");
     expect(s.sheet?.depth).toBe(2);
   });
 });
