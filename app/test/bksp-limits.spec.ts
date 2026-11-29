@@ -66,15 +66,13 @@ test("5 lim 2 3 ◀ ◀ ⌫ selects the limit, the next ⌫ deletes it, and the 
   expect(await bksp(page)).toBe("5");
 });
 
-test("5 lim 2, ⌫ from the end of the line: into the body, then the limit is selected (the variable holds the 2) and goes", async ({ page }) => {
+test("5 lim 2, ⌫ from the end of the line: the body is empty, so the limit is selected (the variable holds the 2) and goes", async ({ page }) => {
   await tap(page, ["d5"]);
   await insert(page, LIM);
   await tap(page, ["d2"]);
   await cmd(page, "moveToMathfieldEnd");
   const line = `5\\lim_{2\\to${PH}}\\left(${PH}\\right)`;
-  expect(await bksp(page)).toBe(line); // into the body: never the bracket alone (F15)
-  expect(await selected(page)).toBe(PH);
-  expect(await bksp(page)).toBe(line); // rule 3 in the empty body
+  expect(await bksp(page)).toBe(line); // R945: right after the limit the empty body is rule 3 at once (never the bracket alone, F15)
   expect(await selected(page)).toBe(line.slice(1));
   expect(await bksp(page)).toBe("5");
   expect(await bksp(page)).toBe("");
@@ -159,15 +157,13 @@ for (const [name, latex, op] of [["Σ", SUM, "\\sum"], ["Π", PROD, "\\prod"]] a
     expect(await entryValue(page)).toBe("2");
   });
 
-  test(`5 ${name} 2, ⌫ from the end of the line empties it without a lone mark: the body, the template selected, the 5`, async ({ page }) => {
+  test(`5 ${name} 2, ⌫ from the end of the line empties it without a lone mark: the empty body is rule 3 at once, the template selected, the 5`, async ({ page }) => {
     await tap(page, ["d5"]);
     await insert(page, latex);
     await tap(page, ["d2"]);
     await cmd(page, "moveToMathfieldEnd");
     const line = `5${op}_{2=${PH}}^{${PH}}\\left(${PH}\\right)`;
-    expect(await bksp(page)).toBe(line); // into the body: □ selected
-    expect(await selected(page)).toBe(PH);
-    expect(await bksp(page)).toBe(line); // rule 3 in the empty body: the 2 is a value
+    expect(await bksp(page)).toBe(line); // R945: right after the template its empty body is rule 3 (the 2 is a value): selected
     expect(await selected(page)).toBe(line.slice(1));
     expect(await bksp(page)).toBe("5");
     expect(await bksp(page)).toBe("");

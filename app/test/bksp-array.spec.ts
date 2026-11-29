@@ -5,8 +5,8 @@
 // nothing in it) and then nothing more, does nothing at the start of a cell, and deletes a filled table whole from right
 // after it. The rule (decisions.md "⌫ and Del keep a template whole", points 2-4, and R944's rule 3): every cell is a box
 // and none is the main one. An emptied cell keeps its □; ⌫ at the start of a cell or in an empty one (Del: at its end)
-// removes an empty table, and selects a filled one first (the next ⌫ deletes it); ⌫ right after a table steps into its
-// last cell. A row is never removed: the table keeps its shape (the brief's
+// removes an empty table, and selects a filled one first (the next ⌫ deletes it); ⌫ right after a table (rule 2, R945)
+// deletes the last leaf of its last cell in the same press. A row is never removed: the table keeps its shape (the brief's
 // default). By keys; the palette cells by the key path (`run`), as the Tmpl palette inserts them. Expected lines
 // derived from the rule.
 import { expect, test, type Page } from "@playwright/test";
@@ -66,17 +66,16 @@ for (const [name, latex] of [["the 2×2 matrix", MATRIX], ["the row vector", ROW
     expect(await bksp(page)).toBe("");
   });
 
-  test(`5 ${name}, Del from right before it: into the first cell, then the empty table goes`, async ({ page }) => {
+  test(`5 ${name}, Del from right before it: the first cell is empty, so the empty table goes in the same press`, async ({ page }) => {
     await tap(page, ["d5"]);
     await insert(page, latex);
     const line = await entryValue(page);
     await page.evaluate(() => {
       if (window.n62.entry.field) window.n62.entry.field.position = 1; // right after the 5
     });
-    // into the first cell: nothing deleted (R945)
-    expect(await del(page)).toBe(line);
-    expect(await selected(page)).toBe(PH);
-    expect(await del(page)).toBe("5"); // Del in the empty cell: no cell holds a value, so the table goes (rule 3)
+    expect(line).not.toBe("5");
+    // R945: right before the table Del acts at the start of its first cell, which is empty: no cell holds a value, so the table goes (rule 3)
+    expect(await del(page)).toBe("5");
     expect(await selected(page)).toBe("");
   });
 }
@@ -150,26 +149,26 @@ test("5 matrix 2 3 ◀ ◀ ⌫ selects the matrix, the next ⌫ deletes it, and 
   expect(await bksp(page)).toBe("5");
 });
 
-// ---- ⌫ right after a table steps into its last cell (point 5) ---------------------------------------------------------
-test("5, a filled matrix, ⌫ from the end of the line steps into the last cell and deletes nothing", async ({ page }) => {
-  const line = await filledMatrix(page);
+// ---- ⌫ right after a table deletes the last leaf of its last cell (R945, rule 2) ------------------------------------------
+test("5, a filled matrix, ⌫ from the end of the line deletes the last cell's 4 (□ shows, selected); the matrix stays", async ({ page }) => {
+  await filledMatrix(page);
   await cmd(page, "moveToMathfieldEnd");
-  expect(await bksp(page)).toBe(line);
   expect(await bksp(page)).toBe(`5${m22("1", "2", "3", PH)}`);
+  expect(await selected(page)).toBe(PH);
 });
 
-test("5, a filled matrix, Del from before it steps into the first cell and deletes nothing", async ({ page }) => {
-  const line = await filledMatrix(page);
+test("5, a filled matrix, Del from before it deletes the first cell's 1 (□ shows, selected); the matrix stays", async ({ page }) => {
+  await filledMatrix(page);
   await cmd(page, "moveToMathfieldStart");
   await cmd(page, "moveToNextChar");
-  expect(await del(page)).toBe(line);
   expect(await del(page)).toBe(`5${m22(PH, "2", "3", "4")}`);
+  expect(await selected(page)).toBe(PH);
 });
 
-test("5, a filled matrix: repeated ⌫ from the end: into the last cell, its 4 shows □, the matrix is selected and goes, then the 5 (point 8)", async ({ page }) => {
+test("5, a filled matrix: repeated ⌫ from the end: the last cell's 4 shows □, the matrix is selected and goes, then the 5 (point 8)", async ({ page }) => {
   await filledMatrix(page);
   await cmd(page, "moveToMathfieldEnd");
   const seen: string[] = [];
   for (let i = 0; i < 16 && (await entryValue(page)) !== ""; i++) seen.push(await bksp(page));
-  expect(seen).toEqual([`5${m22("1", "2", "3", "4")}`, `5${m22("1", "2", "3", PH)}`, `5${m22("1", "2", "3", PH)}`, "5", ""]);
+  expect(seen).toEqual([`5${m22("1", "2", "3", PH)}`, `5${m22("1", "2", "3", PH)}`, "5", ""]);
 });

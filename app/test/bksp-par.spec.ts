@@ -84,11 +84,11 @@ test("5 ∥, then Del from the line start: no par(,□) at any press, the line e
   await tap(page, ["d5", ...PAR_KEY]);
   await cmd(page, "moveToMathfieldStart");
   expect(await state(page)).toEqual({ line: par("5", PH), pos: 0, sel: "" });
-  // Del's steps (R945 and the mirror of ⌫): into the body; the 5 goes and the first box shows □; the template then holds
-  // nothing and goes in one press (rule 3, in the empty first box); further presses leave the empty line.
+  // Del's steps (R945, the mirror of ⌫): right before the node it acts at the start of its first box: the 5 goes and the first
+  // box shows □; the template then holds nothing and goes in one press (rule 3, in the empty first box); further presses leave
+  // the empty line.
   const empty = { line: par(PH, PH), sel: PH };
   const steps: State[] = [
-    { line: par("5", PH), pos: 6, sel: "" },
     { line: empty.line, pos: 7, sel: PH },
     { line: "", pos: 0, sel: "" },
     { line: "", pos: 0, sel: "" },

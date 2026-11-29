@@ -66,11 +66,9 @@ test("⌫ at the start of ⁿ√'s radicand selects the root (the index holds a 
   expect(await entryValue(page)).toBe("1");
 });
 
-test("⁴√8 ⌫ from the end: into the radicand, □, then the root is selected and goes (the 4 is a value)", async ({ page }) => {
+test("⁴√8 ⌫ from the end: the 8 goes (□ shows, selected), then the root is selected and goes (the 4 is a value)", async ({ page }) => {
   await tap(page, ["shift", "pow", "d4", "right", "d8", "right"]);
-  expect(await bksp(page)).toBe("\\sqrt[4]{8}"); // steps in
-  expect(await position(page)).toBe(4);
-  expect(await bksp(page)).toBe(`\\sqrt[4]{${PH}}`);
+  expect(await bksp(page)).toBe(`\\sqrt[4]{${PH}}`); // R945: the same press deletes the 8
   expect(await selected(page)).toBe(PH);
   expect(await bksp(page)).toBe(`\\sqrt[4]{${PH}}`); // rule 3: the index holds a value
   expect(await selected(page)).toBe(`\\sqrt[4]{${PH}}`);

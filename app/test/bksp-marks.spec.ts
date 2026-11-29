@@ -5,8 +5,9 @@
 // a template whole", points 1-4, and R944's rule 3): the comma, ° ′ ″ and the bar are marks of their template; an emptied
 // box shows □; ⌫ at the start of a box or in an empty one (Del: at its end) removes the template when no box but its
 // main box (#0, the degrees) holds a value, and keeps that box, and selects it first otherwise; ⌫ right after a template
-// steps into its last box. In the log base ⌫ deletes one character. By keys; the palette cells by the key path (`run`), as
-// the Tmpl palette inserts them. Expected lines, selections and cursors derived from the rule.
+// (rule 2, R945) deletes the last leaf of its last box in the same press. In the log base ⌫ deletes one
+// character. By keys; the palette cells by the key path (`run`), as the Tmpl palette inserts them. Expected lines,
+// selections and cursors derived from the rule.
 import { expect, test, type Page } from "@playwright/test";
 import { bksp, entryValue, open, tap } from "./helpers.ts";
 
@@ -116,15 +117,13 @@ test("log base with only the argument typed: ⌫ in the empty base keeps the arg
   expect(await bksp(page)).toBe("81");
 });
 
-test("5 log base 2, ⌫ from the end of the line: into the argument, then the template is selected (the base holds the 2) and goes", async ({ page }) => {
+test("5 log base 2, ⌫ from the end of the line: the empty argument is rule 3 at once, the template is selected (the base holds the 2) and goes", async ({ page }) => {
   await tap(page, ["d5"]);
   await insert(page, LOGB);
   await tap(page, ["d2"]);
   await cmd(page, "moveToMathfieldEnd");
   const line = `5${logb("2", PH)}`;
-  expect(await bksp(page)).toBe(line); // into the argument: never the bracket alone
-  expect(await selected(page)).toBe(PH);
-  expect(await bksp(page)).toBe(line); // rule 3 in the empty argument
+  expect(await bksp(page)).toBe(line); // R945: right after the template the empty argument is rule 3 (never the bracket alone)
   expect(await selected(page)).toBe(logb("2", PH));
   expect(await bksp(page)).toBe("5");
   expect(await bksp(page)).toBe("");
@@ -160,26 +159,25 @@ test("EQ 2 ▶ 3 ◀, ⌫ at the start of the second box selects the template, a
   expect(await entryValue(page)).toBe("7");
 });
 
-test("EQ 2 ▶ 3, ⌫ from the end of the line: into the second box, its 3 shows □, then the template goes and the 2 stays", async ({ page }) => {
+test("EQ 2 ▶ 3, ⌫ from the end of the line: the 3 goes and, the second box being empty, the template with it; the 2 stays", async ({ page }) => {
   await insert(page, EQ);
   await tap(page, ["d2", "right", "d3"]);
   await cmd(page, "moveToMathfieldEnd");
   const line = eq("2", "3");
-  expect(await bksp(page)).toBe(line); // into the second box
-  expect(await bksp(page)).toBe(eq("2", PH));
-  expect(await selected(page)).toBe(PH);
-  expect(await bksp(page)).toBe("2"); // rule 3 in the empty second box: only the main box holds a value
+  expect(await entryValue(page)).toBe(line);
+  expect(await bksp(page)).toBe("2"); // R945: the emptied extra box takes its bare node with it (only the main box holds a value)
+  expect(await selected(page)).toBe("");
+  expect(await position(page)).toBe(1);
   expect(await bksp(page)).toBe("");
 });
 
 // ---- DMS ------------------------------------------------------------------------------------------------------------
-test("DMS 2 3 ▶ 4 ▶ 6, ⌫ from the end of the line: the marks stay, each emptied box shows □, then the template goes", async ({ page }) => {
+test("DMS 2 3 ▶ 4 ▶ 6, ⌫ from the end of the line: the 6 goes, the seconds show □ and the marks stay (the minutes hold the 4), then the template is selected and goes", async ({ page }) => {
   await insert(page, DMS);
   await tap(page, ["d2", "d3", "right", "d4", "right", "d6"]);
   await cmd(page, "moveToMathfieldEnd");
   expect(await entryValue(page)).toBe(dms("23", "4", "6"));
-  expect(await bksp(page)).toBe(dms("23", "4", "6")); // into the seconds
-  expect(await bksp(page)).toBe(dms("23", "4", PH));
+  expect(await bksp(page)).toBe(dms("23", "4", PH)); // R945: the same press deletes the 6
   expect(await selected(page)).toBe(PH);
   expect(await bksp(page)).toBe(dms("23", "4", PH)); // rule 3 in the empty seconds: the minutes hold the 4, selected first
   expect(await selected(page)).toBe(dms("23", "4", PH));
@@ -219,8 +217,7 @@ test("5 evaluate-at 2 ▶ x ▶ 3, ⌫ from the end of the line: the bar and = s
   await tap(page, ["d2", "right", "x", "right", "d3"]);
   await cmd(page, "moveToMathfieldEnd");
   expect(await entryValue(page)).toBe(`5${at("2", "x", "3")}`);
-  expect(await bksp(page)).toBe(`5${at("2", "x", "3")}`); // into the value
-  expect(await bksp(page)).toBe(`5${at("2", "x", PH)}`);
+  expect(await bksp(page)).toBe(`5${at("2", "x", PH)}`); // R945: the same press deletes the 3
   expect(await selected(page)).toBe(PH);
   expect(await bksp(page)).toBe(`5${at("2", "x", PH)}`); // rule 3 in the empty value: the variable holds the x, selected first
   expect(await selected(page)).toBe(at("2", "x", PH));
