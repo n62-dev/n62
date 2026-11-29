@@ -546,7 +546,8 @@ export class Sheet {
     item.adjust(by);
   }
 
-  /** A tap on one of a row's value buttons (R86): the value is set and the sheet closes, as a pick of that value. */
+  /** A tap on one of a row's value buttons (R86): the value is set and the sheet closes, as a pick of that value; a row with `keep`
+   *  (Settings' choice rows, R876) sets it and the sheet stays. */
   pickOption(index: number, optionId: string): Picked {
     this.disarm(); // R857
     const item = this.level.items[index];
@@ -554,6 +555,10 @@ export class Sheet {
     if (!item || item.disabled || !option || option.disabled) return STAY;
     this.level.highlight = index;
     lastPicks.set(this.level.memo, item.id);
+    if (item.keep) {
+      option.run();
+      return STAY;
+    }
     return { kind: "run", item: { id: option.id, label: option.label, run: () => option.run() } };
   }
 

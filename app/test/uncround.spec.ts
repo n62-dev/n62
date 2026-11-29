@@ -23,7 +23,7 @@ const up = (page: Page): Promise<unknown> =>
 /** Settings › Numbers › Uncertainty (row 4) stepped twice by its digit: Rounded to σ, σ on tap; the sheet closed. */
 async function setRounded(page: Page): Promise<void> {
   await tap(page, ["help", "d3", "d4", "d4"]);
-  await expect(page.getByTestId("menu").locator('[data-id="uncertainty"]').getByTestId("sheet-value")).toHaveText("Rounded to σ, σ on tap");
+  await expect(page.getByTestId("menu").locator('[data-id="uncertainty"] [data-option="round"]')).toHaveAttribute("aria-pressed", "true"); // Rounded to σ, σ on tap
   await tap(page, ["esc", "esc", "esc"]);
   await expect(page.getByTestId("menu")).toHaveCount(0);
 }

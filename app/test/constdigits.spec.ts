@@ -118,7 +118,7 @@ test("a tap on the row shows its σ line, a second hides it; with Muted digits a
   await expect(sigma).toHaveCount(0);
   // Settings › Numbers › Uncertainty (row 4): a digit steps the value row to Muted digits
   await tap(page, ["help", "d3", "d4"]);
-  await expect(page.getByTestId("menu").locator('[data-id="uncertainty"]').getByTestId("sheet-value")).toHaveText("Muted digits");
+  await expect(page.getByTestId("menu").locator('[data-id="uncertainty"] [data-option="muted"]')).toHaveAttribute("aria-pressed", "true"); // Muted digits
   await tap(page, ["esc", "esc", "esc"]);
   await expect(page.getByTestId("menu")).toHaveCount(0);
   await lastMark(page).tap();

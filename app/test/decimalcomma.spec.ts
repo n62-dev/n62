@@ -247,12 +247,12 @@ test("max(1,5) in point mode gives 5; after Settings › Numbers › Decimal mar
   await resultIs(page, "5", 1);
   await tap(page, ["help", "d3"]); // ⚙, Numbers (R927: Mode is row 1)
   const mark = page.getByTestId("menu").locator('[role="menuitem"][data-id="mark"]');
-  await expect(mark.getByTestId("sheet-value")).toHaveText("Point");
+  await expect(mark.locator('[data-option="point"]')).toHaveAttribute("aria-pressed", "true");
   const active = page.getByTestId("menu").locator('[data-active="true"]');
   for (let n = 0; n < 8 && (await active.getAttribute("data-id")) !== "mark"; n++) await sheetKey(page, ["up"]);
   await expect(active).toHaveAttribute("data-id", "mark");
   await sheetKey(page, ["right"]);
-  await expect(mark.getByTestId("sheet-value")).toHaveText("Comma");
+  await expect(mark.locator('[data-option="comma"]')).toHaveAttribute("aria-pressed", "true");
   await tap(page, ["esc", "esc", "esc"]);
   await expect(page.getByTestId("menu")).toHaveCount(0);
   expect(await page.evaluate(() => window.n62.session.settings.decimalMark)).toBe("comma");
