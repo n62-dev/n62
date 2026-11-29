@@ -3,9 +3,9 @@
 // every form field.ts builds from it at run time (entry/runtimeForms.ts: ∥'s `par(#0,#?)`, the power and DMS keys' bracket
 // `\left(#@\right)…`, `\times10^{#0}` after a digit) goes through ten scenarios of ⌫ and Del, and every line they leave is
 // checked against "⌫ and Del keep a template whole" (docs/decisions.md, points 1-8) and the model's rules
-// (sandra's bksp-model.md, 2026-11-28, section 2). No app code: the cases that fail today are marked test.fail() in
-// bksp-grid-known.ts with the package that fixes them (R944: the start of a box; R945: right after a node), so the suite
-// is green and that package removes the marks. The checks are derived from the rule, not from today's output:
+// (sandra's bksp-model.md, 2026-11-28, section 2). No app code. A case that fails is marked test.fail() in bksp-grid-known.ts
+// with the package that fixes it; since R945 nothing is marked (R944: the start of a box; R945: right after a node). The checks
+// are derived from the rule, not from today's output:
 //  (a) a press that leaves the line unchanged and selects no node fails, except at the line's edge (a selected lone □
 //      counts as the caret);
 //  (b) a press removes at most one typed digit, except right after a press that selected;
