@@ -7,6 +7,7 @@ Phase 0 (D1–D9, P1, P2): [the archive](archive/phase-0-decisions.md). This fil
 
 The owner's other open items are in [backlog.md](backlog.md), "Needs the user". Once decided, an entry moves to "Decided proposals".
 
+- **R819, the chips' reach:** the row shows when the names are of two kinds or more, a plain number counting as one (only lists: no row), and Memory's Clear all clears the names the chip shows. Recommended: as built; the other reading (a chip whenever a shaped name exists; Clear all always everything) is two small changes. Would change if: the owner wants Clear all to ignore the chip.
 - **docs/06 line 30, user keys (R821):** Recommended: yes, as built (pass 260): "(tap, Shift, Alpha)" → "(tap, Shift; Alpha with a switch, R821)". docs/06 is unchanged until then.
 - **R781, Hand = Left:** every key column mirrors, so the digits read 9 8 7 and Redo stands left of Undo (the pad's ◀ ▶ kept); the bar turns, its track and modes read as before; Appearance has 8 rows. Recommended (pass 254): keep the mirror but keep the reading order inside a run (the digits 7 8 9, Undo then Redo, ⇤ then ⇥), a follow-up R781f1 of about half a day, and confirm the lock and docs/06 3b line.
 - **G784, Paste of a copied name:** Copy writes letters (`2*i`, `β*2`); Paste reads one number, so `2*i` copied from the name i came back as the constant i (principle 3); G784f1 refuses a text copied from a row with a stand-in. Recommended: keep Paste a number reader; reading expressions is its own package (the letter i against the constant i needs a rule first).

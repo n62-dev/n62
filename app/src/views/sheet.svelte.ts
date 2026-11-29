@@ -46,6 +46,14 @@ export type CreditBlock = { readonly heading: string } | { readonly text: string
 /** R327: the uncertainty sheet's head (views/uncSheet.ts builds it; only its type here, the code stays in its chunk). */
 export type UncHead = import("./uncSheet.ts").UncHead;
 
+/** R819: a filter chip under the title row (Vars and Memory): `id` is the kind of name it keeps (R818's shape; "" for All). */
+export interface Chip {
+  readonly id: string;
+  readonly label: string;
+  /** What a screen reader says: "Lists, filter". */
+  readonly spoken: string;
+}
+
 /** One level of the stack: the root list or a submenu. */
 export class Level {
   /** Index of the highlighted item in the full list (-1: none, e.g. the filter matches nothing). */
@@ -102,6 +110,10 @@ export class Level {
   readonly note: (() => string | undefined) | undefined;
   /** R188: a stored matrix's grid in place of rows (SubMenu.grid). */
   readonly grid: MatrixGrid | undefined;
+  /** R819: the chips under the title row, read on every draw: All and a chip per kind of name there is; none (an empty list) draws no row. */
+  readonly chips: (() => readonly Chip[]) | undefined;
+  /** R819: the id of the chip tapped (the source reads `chosen`); "" is All. */
+  chip = $state("");
 
   constructor(title: string, source: () => readonly MenuItem[], memo: string, opts?: SheetOptions) {
     this.title = title;
@@ -115,6 +127,7 @@ export class Level {
     this.typed = opts?.typed;
     this.note = opts?.note;
     this.grid = opts?.grid;
+    this.chips = opts?.chips;
     this.search = opts?.search;
     this.textSource = opts?.text;
     this.credits = opts?.credits;
@@ -247,6 +260,18 @@ export class Level {
     this.highlight = next;
   }
 
+  /** R819: the chip that filters now: the one tapped while it is still drawn (a kind whose last name went is All again). */
+  get chosen(): string {
+    return this.chip !== "" && this.chips?.().some((c) => c.id === this.chip) ? this.chip : "";
+  }
+
+  /** R819: a tap on a chip shows only that kind; on All, or on the chosen chip again, everything. The typed letters stay. */
+  pickChip(id: string): void {
+    this.chip = id === this.chosen ? "" : id;
+    this.refresh();
+    this.highlight = this.firstRow();
+  }
+
   /** A search's hits are read again (Memory: a name was deleted). */
   refresh(): void {
     this.found = null;
@@ -300,6 +325,8 @@ export interface SheetOptions {
   loading?: () => Promise<void> | null;
   /** A stored matrix's grid in place of rows (see Level.grid). */
   grid?: MatrixGrid;
+  /** R819: filter chips under the title row (see Level.chips). */
+  chips?: () => readonly Chip[];
   /** R145: where the ⚙ in the title row goes, read when it is tapped: Settings as a level of this sheet, or (before its
    *  code is in) a function that opens the Settings root. Absent: no ⚙. */
   settings?: () => SubMenu | (() => void);
