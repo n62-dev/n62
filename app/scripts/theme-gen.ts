@@ -416,6 +416,24 @@ function withRing(t: Palette, hc: boolean): Palette {
   throw new Error("theme-gen: no --ring for " + get(t, "bg"));
 }
 
+/**
+ * R840 (owner, 2026-11-20): --sheet-edge, the 2 px edge of every window that pops up. It starts from the family's accent (`edge`
+ * where the data names one, else its Enter, as the family wrote it: Plain keys inverts the drawn Enter), its lightness moved
+ * (hue and saturation kept) away from the screen until it stands 3:1 (4.5:1 in High contrast) from --bg and --panel and
+ * LAYER_APART from --key-shift for normal vision and the three deficiencies: orange is Shift's, a frame in it would read as "Shift is on".
+ * Set last, from the final colours.
+ */
+function withSheetEdge(t: Palette, hc: boolean, from: string): Palette {
+  const sd = lightInk(t);
+  const ok = (c: string): boolean =>
+    ["bg", "panel"].every((b) => cr(c, get(t, b)) >= (hc ? 4.5 : 3)) && SEEN.every((m) => apart(c, get(t, "key-shift"), m) >= LAYER_APART[hc ? "high" : "normal"]);
+  for (const up of [sd, !sd]) {
+    const c = moveUntil(from, up, ok);
+    if (ok(c)) return { ...t, "sheet-edge": c };
+  }
+  throw new Error("theme-gen: no --sheet-edge from " + from);
+}
+
 /** R872: Enter's fill stands at least this far (WCAG non-text) from the keypad's --panel, in every combination. */
 export const ENTER_PANEL = 3;
 /**
@@ -605,7 +623,8 @@ export function theme(c: Combo): { t: Palette; fixes: [string, string, string][]
   if (!c.high && KEY_FILL_LOOKS.includes(`${c.family} ${c.brightness}`)) o = withKeyFills(o);
   if (!c.plain) o = withLayersApart(o, c.high);
   o = withEnter(o, c);
-  return { t: withKeyDisc(withMarkFaint(withKeyEdge(withRing(withOnLayer(withOnError(withRowAlt(withSel(withPfx(withPick(o, c.high), c.high, c.plain), c.high), c.high), dark)), c.high), dark)), c, ctl), fixes };
+  const accent = fam[c.brightness]["edge"] ?? get(fam[c.brightness], "key-enter");
+  return { t: withKeyDisc(withMarkFaint(withKeyEdge(withSheetEdge(withRing(withOnLayer(withOnError(withRowAlt(withSel(withPfx(withPick(o, c.high), c.high, c.plain), c.high), c.high), dark)), c.high), c.high, accent), dark)), c, ctl), fixes };
 }
 
 // --- the audit: every pair the app draws (docs/archive/shifts/2026-10-18-themes-report.md section 2) ---
@@ -650,6 +669,8 @@ export function checks(t: Palette, c: Combo): Check[] {
   add("Entry", "selected text", "on-sel", "sel", T);
   add("Entry", "outline at rest on screen (non-text)", "ring", "bg", D);
   add("Entry", "outline at rest on the entry line (non-text)", "ring", "panel", D);
+  add("Sheet", "window edge on the screen (non-text)", "sheet-edge", "bg", D);
+  add("Sheet", "window edge on the keypad (non-text)", "sheet-edge", "panel", D);
   for (const k of [...KEYS, "key-pfx"]) {
     for (const f of ["text", "shift", "alpha"]) add("Keys", `${f} on ${k}`, keyOf(f), k, T);
     add("Keys", `dead face on ${k}`, "key-text-dead", k, D);

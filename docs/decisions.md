@@ -35,6 +35,7 @@ The owner's other open items are in [backlog.md](backlog.md), "Needs the user". 
 - **Small packages (2026-10-14, the owner's rule).** One concern each, about a day or less, with its own reading list; placed by importance, then dependencies.
 
 ### Feel, keys and screen (milestone 4a)
+- **Window edge (owner, 2026-11-20, R840):** every window that pops up has a 2 px edge in the theme's accent (`--sheet-edge`), not orange (Shift's); would change if the owner asks for orange after seeing it.
 - **The rainbow egg (owner, 2026-11-22, point 18; R881):** rainbow then Enter, for the session only (never stored); typed again, a theme pick or a restart ends it; a stored one-letter name among its letters keeps it a calculation; its turning keypad is an exception to docs/05 rule 6, still under reduced motion. The key texts are grey while it is on (pass 248: the one way found that keeps 4.5:1 at every turn). Rule: docs/05 "Rainbow". Would change if: the owner's look on the phone.
 - **Help explains the highlight (owner, 2026-11-22):** cursor, Find's row, then the unit view; cards from the index only (R869, R870).
 - **Key legends (owner, 2026-11-17, R729):** nothing on a key moves: the face is the tap, the corners their layers; armed a ring, locked a fill on keys and bar; the rest dims (docs/05 3.7, 3.10; [the mockup](mockups/key-legends.html)). Would change if: the 11 px lit legends misread in daily use.

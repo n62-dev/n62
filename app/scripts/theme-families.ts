@@ -31,6 +31,6 @@ export const FAMILIES: readonly Family[] = [
     idea: 'The well-known accents on the owner\'s own grounds: a slate blue dark and a pale yellow paper light, Enter Solarized\'s blue (Dark) or orange (Light; owner, 2026-11-22, R872). Low glare, a little lower contrast by design.',
     dark: { bg: '#2d4056', panel: '#354a61', line: '#566d86', 'key-num': '#3d556f', 'key-op': '#34495f', 'key-fn': '#34495f', 'key-ctl': '#34495f', 'key-nav': '#30445a', 'key-enter': '#4aa3e6', 'on-enter': '#002b36',
       text: '#eef0e6', 'text-dead': '#8b9aab', muted: '#c3ccce', shift: '#f0c040', alpha: '#95cdf7', error: '#ff9f9a', 'chip-bg': '#3f5a77', approx: '#5fd4c8', warn: '#f7a27a', pick: '#22344a', focus: '#f0c040', 'key-on': '#f0c040', 'on-key-on': '#2d4056' },
-    light: { bg: '#ffffd6', panel: '#f4f0c2', line: '#cbc394', 'key-num': '#fffff4', 'key-op': '#f2eec4', 'key-fn': '#f2eec4', 'key-ctl': '#f2eec4', 'key-nav': '#f7f3cc', 'key-enter': '#cb4b16', 'on-enter': '#fffff4',
+    light: { bg: '#ffffd6', panel: '#f4f0c2', line: '#cbc394', 'key-num': '#fffff4', 'key-op': '#f2eec4', 'key-fn': '#f2eec4', 'key-ctl': '#f2eec4', 'key-nav': '#f7f3cc', 'key-enter': '#cb4b16', 'on-enter': '#fffff4', edge: '#1a6aa6',
       text: '#073642', 'text-dead': '#717d7c', muted: '#475c63', shift: '#765800', alpha: '#1a62a0', error: '#b1221e', 'chip-bg': '#ebe5b4', approx: '#166d66', warn: '#a1390b', pick: '#ece6b6', focus: '#1a62a0', 'key-on': '#073642', 'on-key-on': '#ffffd6' } },
 ];

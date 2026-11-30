@@ -425,3 +425,49 @@ describe("R742: --row-alt, the zebra rows' ground", () => {
     expect(css).toContain("--row-alt: #c1dddc;");
   });
 });
+
+// R840 (owner, 2026-11-20, P1: "take the theme's colour that stands out"): --sheet-edge, the 2 px edge of every window that pops up.
+// It takes the family's accent (its `edge` where the data names one, else its Enter), its lightness moved (hue and saturation kept) until it
+// stands 3:1 from --bg and --panel (4.5:1 in High contrast), and it is not Shift's orange: LAYER_APART from --key-shift in every vision.
+describe("R840: --sheet-edge, the edge of every window", () => {
+  const hue = (h: string): number => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number];
+    const mx = Math.max(r, g, b);
+    const d = mx - Math.min(r, g, b);
+    return d === 0 ? 0 : 60 * (mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4);
+  };
+  const chroma = (h: string): number => Math.hypot(oklabOf(h)[1] as number, oklabOf(h)[2] as number);
+  const SEEN = [null, ...Object.values(CVD)];
+  for (const c of combos())
+    it(`${selector(c)}: --sheet-edge ${c.high ? "4.5" : "3"}:1 from --bg and --panel, the hue of its source, apart from --key-shift`, () => {
+      const { t } = theme(c);
+      const e = t["sheet-edge"] ?? "";
+      expect(e, "--sheet-edge").toMatch(/^#[0-9a-f]{6}$/);
+      for (const b of ["bg", "panel"]) expect(cr(e, t[b] as string), `on --${b}`).toBeGreaterThanOrEqual(c.high ? 4.5 : 3);
+      const fam = (FAMILIES.find((f) => f.id === c.family) as (typeof FAMILIES)[number])[c.brightness];
+      const src = fam["edge"] ?? (fam["key-enter"] as string);
+      expect(chroma(src), "the source has a colour").toBeGreaterThanOrEqual(0.03);
+      const d = Math.abs(hue(e) - hue(src));
+      expect(Math.min(d, 360 - d), `hue ${hue(e).toFixed(0)}° of ${e} against ${hue(src).toFixed(0)}° of ${src}`).toBeLessThanOrEqual(10);
+      const k = c.high ? "high" : "normal";
+      for (const m of SEEN) expect(apart(e, t["key-shift"] as string, m), "from --key-shift").toBeGreaterThanOrEqual(LAYER_APART[k]);
+    });
+  it("the family data: Black & White and Solarized Light name the edge their Enter no longer wears", () => {
+    const of = (id: string, b: "dark" | "light"): Record<string, string> => (FAMILIES.find((f) => f.id === id) as (typeof FAMILIES)[number])[b];
+    expect(of("bw", "dark")["edge"]).toBe("#529997");
+    expect(of("bw", "light")["edge"]).toBe("#529997");
+    expect(of("n62", "light")["edge"]).toBe("#529997");
+    expect(of("solarized", "light")["edge"]).toBe("#1a6aa6");
+    expect(of("solarized", "dark")["edge"]).toBeUndefined();
+    expect(of("solarized", "dark")["key-enter"]).toBe("#4aa3e6");
+  });
+  it("N62's two start blocks in style.css carry it", () => {
+    const css = readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
+    for (const b of ["dark", "light"] as const) expect(css).toContain(`--sheet-edge: ${theme({ family: "n62", brightness: b, high: false, plain: false }).t["sheet-edge"]};`);
+  });
+  it("the generator's audit names the edge's floors", () => {
+    const c = { family: "n62", brightness: "dark", high: false, plain: false } as const;
+    const ls = checks(theme(c).t, c).map((x) => x.l);
+    for (const l of ["window edge on the screen (non-text)", "window edge on the keypad (non-text)"]) expect(ls, l).toContain(l);
+  });
+});
