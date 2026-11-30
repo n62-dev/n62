@@ -28,7 +28,8 @@ async function tapGap(page: Page): Promise<void> {
   const row = await page.locator("article.item").first().boundingBox();
   const inp = await inputs(page).first().boundingBox();
   if (!row || !inp) throw new Error("no row");
-  await page.touchscreen.tap(row.x + row.width - 8, inp.y + inp.height / 2);
+  // (R834: 56 px from the right, clear of the row's ✕ and of Chrome's touch adjustment toward it)
+  await page.touchscreen.tap(row.x + row.width - 56, inp.y + inp.height / 2);
 }
 
 /** `2+3` on the line, then a tap on the error row's gap picks it whole. */

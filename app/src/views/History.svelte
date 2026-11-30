@@ -74,8 +74,8 @@
     oncancel: () => void;
     /** R276: a hold (500 ms) on a finished row's input (`latex`: as drawn) or result copies that part (docs/04 2.6). */
     onhold?: (item: HistoryItem, part: "input" | "result", latex: string) => void;
-    /** R276: a swipe left or right slid the row out: delete it (R98's path, so the Undo note row comes); false: nothing
-     *  was deleted, the row comes back. */
+    /** R276: a swipe left or right slid the row out, or R834's ✕ was tapped: delete it (R98's path, so the Undo note row comes);
+     *  false: nothing was deleted, the row comes back. Without it a row has no ✕. */
     onswipe?: (item: HistoryItem) => Promise<boolean>;
     /** R98: what the last Clear history or Delete took, while Undo can bring it back: one note row, a tap on it undoes. */
     undo?: "clear" | "delete" | null;
@@ -109,6 +109,12 @@
       if (at !== selected) sigmaOpen = sigma(item) ? item.id : null; // R40: the picking tap shows the σ line (a move of the light keeps it as it is)
       onpick(at, tapped);
     }
+  }
+  /** R834: a tap on a row's ✕ deletes it as a swipe does (R98's path: the Undo note row comes); it never reaches the row's own tap (no
+   *  pick, no copy). rowSwipe.ts counts it as `row.x` (R70) from its click listener, in the gesture chunk. */
+  function removeRow(e: MouseEvent, item: HistoryItem): void {
+    e.stopPropagation();
+    void onswipe?.(item);
   }
   /** R147: a tap on the history outside every row (its empty part) drops the pick. */
   function tapHistory(e: MouseEvent): void {
@@ -226,6 +232,10 @@
       data-alt={at % 2 === 1 ? "true" : undefined}
       data-selected={at === selected ? "true" : undefined}
       data-part={at === selected ? part : undefined}>
+      {#if onswipe && item.status !== "pending"}
+        <!-- R834: the visible delete (the blind use ☰ Delete, R830: aria-hidden, out of the focus order); a swipe or hold that starts here is the row's -->
+        <button type="button" class="rowx" aria-hidden="true" tabindex="-1" onpointerdown={(e) => e.preventDefault()} onclick={(e) => removeRow(e, item)}>✕</button>
+      {/if}
       <button type="button" class="in" title={t("history.recall")} use:edgeFade use:rowHold={holdInput(item)} onpointerdown={(e) => e.preventDefault()}>
         <Math latex={drawn(item)} />
       </button>
@@ -382,6 +392,35 @@
     background: var(--pick);
     outline: var(--stroke) solid var(--focus);
     outline-offset: calc(-1 * var(--stroke));
+  }
+  /* R834 (owner, 2026-11-20): the ✕ at the row's top right, almost not seen: a 12 px glyph in --text-dead at 60 %, full while the row is
+     hovered, and in --muted at full when it is picked. Its box is 28 px (docs/05 3.2's floor) from the row's top right corner, over the padding (--sp-3 across, --row-pad
+     down) and 28 - --sp-3 into the line, which a long input leaves free (the .in beside it) and a result never reaches (it is on the second line) */
+  .rowx {
+    all: unset;
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: var(--rowx);
+    line-height: var(--rowx);
+    text-align: center;
+    font-size: var(--fs-caption);
+    color: var(--text-dead);
+    opacity: 0.6;
+    cursor: pointer;
+  }
+  /* the picked row's ground (--pick) is not one --text-dead is held 3:1 on: --muted is (style.test.ts) */
+  .item[data-selected="true"] .rowx {
+    color: var(--muted);
+    opacity: 1;
+  }
+  @media (hover: hover) {
+    .rowx:hover {
+      opacity: 1;
+    }
+  }
+  .rowx + .in {
+    max-width: calc(100% - var(--rowx) + var(--sp-3));
   }
   .in {
     all: unset;
