@@ -2,7 +2,7 @@
 // G814 (F145, F462): the size of a periodic function's angle is taken without reducing the angle. The real Giac cases record
 // every call the check makes: none holds a periodic call of an angle past the cap (it would be MPFR's deaf reduction).
 import { beforeAll, describe, expect, it } from "vitest";
-import { angleTooBig, decidesOnHugeAngle, log10Of, namedAngleTooBig, pastCapSize, reachesHugeAngle, withoutHugeFloats } from "./hugeAngle.ts";
+import { angleTooBig, decidesOnHugeAngle, holdHugeDecisions, log10Of, namedAngleTooBig, pastCapSize, reachesHugeAngle, withoutHugeFloats } from "./hugeAngle.ts";
 import { defaultHomeSettings, homeSetupCommands, type HomeResult, type HomeSettings } from "./homeEval.ts";
 import { EngineHost } from "./host.ts";
 import { giacAvailable, loadNodeGiac, nodeHost } from "./nodeGiac.ts";
@@ -153,6 +153,22 @@ describe.skipIf(!giacAvailable())("G814: the size check reduces no angle (real G
     giac.eval("g814e:=exp(60)");
     expect(withoutHugeFloats(giac, "approx(cos(g814e))", P)).toBe("approx(cos(g814e))");
     giac.eval("purge(g814v,g814e)");
+  });
+
+  // G815 fix round 2: Giac's abs of cos(e^(10!)) decided its sign, a guess, deaf for 8 s at P and again at P + 20
+  it("CAS holds an abs over an angle past the cap as Giac's call; anything else that decides on it is left", () => {
+    const hold = (text: string): string | null => {
+      calls.length = 0;
+      const out = holdHugeDecisions(giac, text, P, (e) => giac.eval(`(${e})`));
+      // no abs of the angle's cosine is run, and no float of a periodic call is asked (the size check's evalf holds none)
+      expect(calls.filter((c) => /abs\((cos|sin)\(/.test(c) || (c.includes("evalf(") && PERIODIC_CALL.test(c)))).toEqual([]);
+      return out;
+    };
+    expect(hold("abs(cos(exp(factorial(10))))")).toBe("quote(abs(cos(exp(3628800))))");
+    expect(hold("2+abs(cos(exp(factorial(10))))")).toBe("2+quote(abs(cos(exp(3628800))))");
+    for (const left of ["floor(cos(exp(factorial(10))))", "abs(cos(exp(factorial(10))))>0", "abs(abs(cos(exp(factorial(10)))))", "abs(cos(exp(60)))", "abs(sin(10^2000))", "abs(cos(exp(factorial(10))))+(c815:=1)"]) {
+      expect(hold(left), left).toBeNull();
+    }
   });
 });
 

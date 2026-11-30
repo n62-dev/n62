@@ -52,6 +52,8 @@ export interface CasRun<P extends CasPost> {
   readonly guarded: InputForm["assignment"];
   readonly digitsSet: number;
   readonly body: string;
+  /** G815 fix round 2: the body holds a decision over an angle past the cap (hugeAngle.ts holdHugeDecisions): none is made again. */
+  readonly held: boolean;
   /** The body (or `e`) run at P into pcasans, strict (a syntax error throws). */
   run(e?: string): string;
   ambiguousPower(): boolean;
@@ -134,7 +136,7 @@ export function casDecide<P extends CasPost>(r: CasRun<P>): CasDecided {
   const decisionExpr = asg ? toExactLiterals(asg.rhs) : exactInput;
   // G57: a decision the precisions do not agree on, or a tie Giac cannot prove, is refused as in Home (nothing is stored).
   let refusedCut = false;
-  if (!once && !inexactTest && !hasFloat(r.text) && restsOnDecision(decisionExpr, "typed", r.text, notBuiltin(giac), complexArg)) {
+  if (!once && !inexactTest && !r.held && !hasFloat(r.text) && restsOnDecision(decisionExpr, "typed", r.text, notBuiltin(giac), complexArg)) {
     const d = decideTwice(r.watched, decisionExpr, r.text, digitsSet, digitsSet, mayBeNumbers(r.text)); // G806: Giac's messages (roundedPivot); G404: it climbs as Home's
     if ("undecided" in d) undecided = true;
     if ("undecided" in d && d.refused) refusedCut = true;

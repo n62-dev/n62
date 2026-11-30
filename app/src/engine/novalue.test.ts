@@ -291,6 +291,17 @@ describe.skipIf(!giacAvailable())("G78 on the real engine", () => {
     // guard: an angle under the cap still has its evalf asked (a number: it stays)
     expect(host.cas("cos(exp(60))", defaultCasSettings).result).toMatchObject({ ok: true, text: "cos(exp(60))" });
   });
+  // G815 fix round 2: Giac's abs decided the sign of cos(e^(10!)), a guess, deaf for 8 s at P and at P + 20 (16 s)
+  it("G815: CAS holds abs over an angle past the cap as Giac's call, at once; under the cap abs is decided", () => {
+    for (const s of [defaultCasSettings, { ...defaultCasSettings, digits: 30 }, { ...defaultCasSettings, angle: "deg" as const }]) {
+      const t0 = performance.now();
+      expect(host.cas(rewriteAngles("abs(cos(exp(factorial(10))))", "typed"), s).result).toMatchObject({ ok: true, text: "abs(cos(exp(3628800)))" });
+      expect(performance.now() - t0).toBeLessThan(1000);
+    }
+    // guards: cos(e^60) = -0.38, so abs is -cos(e^60); a literal past the cap stays G156's refusal
+    expect(host.cas("abs(cos(exp(60)))", defaultCasSettings).result).toMatchObject({ ok: true, text: "-cos(exp(60))" });
+    expect(host.cas("abs(sin(10^2000))", defaultCasSettings).result).toMatchObject({ ok: false, error: "undecided" });
+  });
   it("G168f1: a Num cell keeps Giac's undef (it shows NaN, G2 items 19, 22); Home, without the parameter, refuses it", () => {
     const cell = (f: string, x: string) => host.table({ fns: [f], xs: [x] }, defaultHomeSettings)[0]![0]!;
     expect(cell("sin(x)/x", "0")).toMatchObject({ ok: true, display: "undef", path: "exact" });

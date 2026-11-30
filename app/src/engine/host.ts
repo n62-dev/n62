@@ -34,7 +34,7 @@ import { assignmentIn, clearingCall, formIn, formOf, functionTarget, mayStore, N
 import { fnFacts, inherited, nameFacts, readsFacts, storedFacts, storeFacts, type FactsHost } from "./facts.ts";
 import { changedPart, changesOf, isOurs, namesOf, readsFrom, statePart, tableOf, type InputReads, type StoredName } from "./stateRead.ts";
 import { shapeOfName } from "./nameShape.ts";
-import { angleTooBig } from "./hugeAngle.ts";
+import { angleTooBig, holdHugeDecisions } from "./hugeAngle.ts";
 import { applyDefChanges, keyOf, PREVIEW_MAX, type DefChange, type DefEntry, type NameFacts, type NameShape, type StoredMark } from "./defs.ts";
 import { aloneFacts, resultFacts, sideShown, storedMark } from "./storedMark.ts";
 import { SOLVE_HARD_TIMEOUT_S, solveRequest, unknownsOf } from "./solve.ts";
@@ -971,7 +971,10 @@ export class EngineHost implements FactsHost {
     // G38 (docs/04 2.4 rule 2): Giac decides signs, comparisons and floor at Digits, so the evaluation runs at P; the
     // mode's Digits stays the setting, which prints the floats of a non-number.
     const digitsSet = Math.trunc(s.digits);
-    const body = guarded ? guarded.rhs : exactInput;
+    const builtin = notBuiltin(this.giac);
+    const userFn = (name: string): boolean => builtin(name) && !(name in ENGINE_DEFINITIONS) && !WORKER_DEFINITION_NAMES.includes(name);
+    const held = guarded || form.stores ? null : holdHugeDecisions(this.giac, exactInput, valuePrecision(digitsSet), (e) => withDigits(this.giac, valuePrecision(digitsSet), digitsSet, () => this.giac.eval(`(${e})`)), userFn); // G815 fix round 2: an abs over an angle past the cap, held (not in a store, which runs once)
+    const body = held ?? (guarded ? guarded.rhs : exactInput);
     const run = (e = body): string => withDigits(this.giac, valuePrecision(digitsSet), digitsSet, () => this.strict.eval(`pcasans:=(${e})`));
     let text: string;
     let ambiguous: boolean;
@@ -984,13 +987,11 @@ export class EngineHost implements FactsHost {
     }
     // A call to a stored function that stores (inc(x):={c:=c+1;c}) must not run again either, assigned or not (form.once).
     const single = form.stores;
-    const builtin = notBuiltin(this.giac);
-    const userFn = (name: string): boolean => builtin(name) && !(name in ENGINE_DEFINITIONS) && !WORKER_DEFINITION_NAMES.includes(name);
     // G171: an input that ran once too (not a definition); its refused store is purged, so no name keeps Giac's answer
     const onceRun = single && !guarded;
     // G314: the steps are casSteps.ts's; r carries the run and its current answer
     const r: CasRun<AfterInput> = {
-      giac: this.giac, watched: this.watched, host: this, byName: () => this.byName, input, s, t0, exactInput, test, form, asg0, guarded, digitsSet, body, run,
+      giac: this.giac, watched: this.watched, host: this, byName: () => this.byName, input, s, t0, exactInput, test, form, asg0, guarded, digitsSet, body, held: held !== null, run,
       ambiguousPower: this.strict.ambiguousPower, single, onceRun, userFn, text, ambiguous, fail,
       shapes: () => onceRun && form.noValue ? false : nonSquarePower(this.giac, onceRun && asg0 ? asg0.rhs : body, r.text, r.ambiguous, () => false, performance.now() - t0, userFn, this.bodiesFor(input), onceRun, "pcasans"),
       // G65: the call after the input (its checks ran it again; nothing after this does but print the result).
