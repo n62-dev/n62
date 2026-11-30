@@ -13,3 +13,4 @@ tools/giac-regress/export.mjs: 1243   # last raised by G622f2 (patch 0076's writ
 engine/giac/wasm/api.cc: 823   # last raised by G328
 app/gallery/gallery.spec.ts: 880   # last raised by R879
 app/src/keyboard/Keypad.svelte: 925   # last raised by R781
+app/scripts/theme-gen.ts: 866   # raised by R910 (784 before: withFocusOn, withLayersFromText and their audit lines; the split of the later steps is its own package)

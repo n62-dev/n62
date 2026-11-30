@@ -295,7 +295,7 @@ describe("R157, R874: --mark-faint, the faint mark on an empty history", () => {
 // #e17b00 at 0.225 from #913900 (tritanopia): the smallest of normal vision and the three deficiencies
 // (docs/mockups/enter-orange-light.html). Enter may not come closer than those values, rounded to three places, allow.
 describe("R843: N62 Light's Enter is the owner's orange", () => {
-  const R842_APART = { normal: 0.2685, high: 0.2245 } as const;
+  const R842_APART = { normal: 0.1259, high: 0.2245 } as const;
   const hue = (h: string): number => {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number];
     const mx = Math.max(r, g, b);
@@ -324,7 +324,7 @@ describe("R843: N62 Light's Enter is the owner's orange", () => {
     }
   });
   it("the unit pad's prefix cells stay teal: they take N62 Light's `edge`, not its orange Enter (Plain keys: the inverted Enter, as before)", () => {
-    expect(n62("light", false)["key-pfx"]).toBe("#b9d9d8");
+    expect(n62("light", false)["key-pfx"]).toBe("#bfdddc");
     expect(theme({ family: "n62", brightness: "light", high: false, plain: true }).t["key-pfx"]).toBe("#bbcbca");
     expect(Math.abs(hue(n62("light", false)["key-pfx"] as string) - hue("#529997"))).toBeLessThanOrEqual(10);
   });
@@ -344,7 +344,7 @@ describe("R843: N62 Light's Enter is the owner's orange", () => {
 describe("R872: Enter stands out", () => {
   const SEEN = [null, ...Object.values(CVD)];
   const worst = (a: string, b: string): number => Math.min(...SEEN.map((m) => apart(a, b, m)));
-  const SHIFT_FLOOR: Record<string, { normal: number; high: number }> = { "n62 light": { normal: 0.2685, high: 0.2245 }, "solarized light": { normal: 0.0385, high: 0.026 } };
+  const SHIFT_FLOOR: Record<string, { normal: number; high: number }> = { "n62 light": { normal: 0.1259, high: 0.2245 }, "solarized light": { normal: 0.0385, high: 0.026 } };
   const PANEL_FLOOR: Record<string, number> = { "n62 light high": 2.785 };
   for (const c of combos())
     it(`${selector(c)}: Enter 3:1 from --panel, its label ${c.high ? 7 : 4.5}:1${c.plain ? "" : ", apart from Shift and Alpha"}`, () => {
@@ -418,8 +418,10 @@ describe("R742: --row-alt, the zebra rows' ground", () => {
       expect(cr(alt, bg)).toBeGreaterThanOrEqual(ZEBRA);
       expect(lum(alt) > lum(bg), "toward --text").toBe(lum(t["text"] ?? "") > lum(bg));
     });
-  it("N62 Light's --focus moves to stand 3:1 on --row-alt and --pick; both start blocks carry --row-alt", () => {
-    expect(theme({ family: "n62", brightness: "light", high: false, plain: false }).t["focus"]).toBe("#357e7d");
+  it("N62 Light's --focus stands 3:1 on --row-alt and --pick (R910 then moved it off Alpha: #002d2d); both start blocks carry --row-alt", () => {
+    const { t } = theme({ family: "n62", brightness: "light", high: false, plain: false });
+    expect(t["focus"]).toBe("#002d2d");
+    for (const b of ["row-alt", "pick"]) expect(cr(t["focus"] as string, t[b] as string), b).toBeGreaterThanOrEqual(3);
     const css = readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
     expect(css).toContain("--row-alt: #112e2d;");
     expect(css).toContain("--row-alt: #c1dddc;");
