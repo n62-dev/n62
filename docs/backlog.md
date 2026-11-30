@@ -29,6 +29,7 @@ Where we are and what is left, one or two lines per open item. Architecture: [04
 16. **R781** (decisions.md): Hand = Left mirrors the digits (9 8 7) too?
 17. **G315's cycle** (decisions.md): a ron package?
 18. **docs/06 line 30** (decisions.md, R821): Alpha with a switch? Then try it on your phone.
+19. **R834's ✕** (decisions.md): on your phone tap it (deletes, Undo note), tap just left of it (pick or delete?) and swipe from it; keep its ~38 px reach?
 
 ### Upstream reports (owner; drafts in `../outreach/upstream-reports.md`)
 - **MathLive**, filed 2026-10-19: [#3122](https://github.com/arnog/mathlive/issues/3122) (⌫ at `\left…\right`), [#3123](https://github.com/arnog/mathlive/issues/3123) (touch caret), [#3124](https://github.com/arnog/mathlive/issues/3124) (focus restore); [#3125](https://github.com/arnog/mathlive/issues/3125) (Redo after ⌫, 2026-10-20); M5, M7 (`isImplicitArg` takes no matrix, F68, nor i or e, F184) drafted by R75, R334; M6 (no public sideways scroll; text in `../outreach/upstream-reports.md`) drafted by R277.
@@ -56,7 +57,6 @@ Where we are and what is left, one or two lines per open item. Architecture: [04
 - **F172, A73f2.** Stored history costs nothing, the rows drawn at start do (bar 1.5 s): a CAS-last cold start is 1507 ms against Home's 1323; A73f2 says where.
 - **F196, G301 built.** CAS DEG reduces a constant's `pi/180` quotient; a free name or Home keeps it, 5+ `sqrt` are slow (open).
 - **F198, no package (named limit).** `1/0`, `tan(90°)` show `infinity` unmarked; `0/0` is refused (G168).
-- **F66, fixed by G810 and G812.** Num asks the number in place of x (G810); the view sweep's plot reference is Home's value, so x/x at 0 is not compared (G812, its two plot rows gone).
 - **nr1114-be-2, fixed by G353 (patch 0049).** Left: Giac's weighted forms (misc.cc stddevmean) still sum x² in one pass: stored `L:=approx([1/10,1/10,1/10])`, `variance(L,[1,1,1])` is ⚠ -1E-62, `stddev(L,[1,1,1])` ⚠ 1E-31·i. Family 6.
 - **G353's trace (no package).** Before G353 `stats1(L)` of stored floats was ⚠ alone, ≈ after `linreg(L,…)` (facts.ts inherited's check); cause not traced. Family 2.
 - **G405's trace (no package).** Earlier golden cases change solve: after `g177-cos-half-atan-1+i-30` the pre-G405 engine gave `size(solve(x^3-3*x+2-10^-30=0,x))` 3 at Digits 30, a fresh one 2; not epsilon or Digits. G405's rows run `own: true`. Family 2.
