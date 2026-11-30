@@ -67,7 +67,7 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 | 916g | R939 ☰ 5 "Copy as ›" (owner, 2026-11-28) | ron, Sonnet | `p1/ron-copyasmenu` | R879, R880 |
 | 916h | R940 a picked row shows no Store ▶ · Copy › bar | ron, Sonnet | `p1/ron-nobar` | R939 |
 | 921 | R834 a faint ✕ on each history row deletes it (H1b) | ron, Sonnet | `p1/ron-rowx` | R832, R742 |
-| 921a | [R859](packages/R859.md) rows take a tap across the line | ron, Sonnet | `p1/ron-rowbands` | R858, R742, R834 |
+| 921a | R859 rows take a tap across the line | ron, Sonnet | `p1/ron-rowbands` | R858, R742, R834 |
 | 924 | [R836](packages/R836.md) a row shows the value Ans had | ron, Sonnet | `p1/ron-ansvalue` | G642 |
 | 926 | [R840](packages/R840.md) pop-ups get an accent edge (P1) | ron, Sonnet | `p1/ron-sheetedge` | R770, R872 |
 | 926a | [R910](packages/R910.md) theme floors; henri adds `--no-merge` (owner's gallery look) | ron, Sonnet | `p1/ron-themefloors` | R874, R742, R840 |
