@@ -333,8 +333,8 @@ export interface SheetOptions {
   grid?: MatrixGrid;
   /** R819: filter chips under the title row (see Level.chips). */
   chips?: () => readonly Chip[];
-  /** R145: where the ⚙ in the title row goes, read when it is tapped: Settings as a level of this sheet, or (before its
-   *  code is in) a function that opens the Settings root. Absent: no ⚙. */
+  /** R145: where the Settings › button in the title row goes, read when it is tapped: Settings as a level of this sheet, or (before its
+   *  code is in) a function that opens the Settings root. Absent: no button. */
   settings?: () => SubMenu | (() => void);
   /** R870: the Help action closes the sheet, as Esc does (the unit view's Help sheet, units/slotHelp.ts: a second Help). */
   helpCloses?: boolean;
@@ -386,15 +386,15 @@ export class Sheet {
   get depth(): number {
     return this.levels.length;
   }
-  /** R145: the ⚙ stands in the title row of the root level when the sheet was given Settings. */
+  /** R145: the Settings › button stands in the title row of the root level when the sheet was given Settings. */
   get hasSettings(): boolean {
     return this.settings !== undefined && this.levels.length === 1;
   }
-  /** R887: Settings is a level of this sheet already (the head's ⚙ or the ⚙ key opened it), or its root (R927: ⚙, the chip). */
+  /** R887: Settings is a level of this sheet already (the head's button or the ⚙ key opened it), or its root (R927: ⚙, the chip). */
   get settingsOpen(): boolean {
     return this.id === settingsSheet() || this.levels.some((l, i) => i > 0 && l.memo.endsWith("/settings"));
   }
-  /** R145: the ⚙ (or an empty ☰): Settings as the next level, or run what opens it (the run item is never drawn: no label).
+  /** R145: the Settings › button (or an empty ☰): Settings as the next level, or run what opens it (the run item is never drawn: no label).
    *  `to` (R887, the ⚙ key): the shell's Settings, on any sheet and level; by default the head's, on the root of a sheet that has it. */
   openSettings(to = this.hasSettings ? this.settings?.() : undefined): Picked {
     if (typeof to === "function") return { kind: "run", item: { id: "", label: "", run: to } };

@@ -5,7 +5,7 @@
 // second tap stores; any other press disarms. Typed letters (digits after a letter too) and Enter store the typed name;
 // Esc leaves `value ▶` on the line. The real engine.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, lastResult, open, tap } from "./helpers.ts";
+import { entryValue, KEYSTORE, lastResult, open, tap } from "./helpers.ts";
 
 const store = (page: Page) => page.getByTestId("store");
 const cell = (page: Page, letter: string) => store(page).locator(`[data-id="name:${letter}"]`);
@@ -56,11 +56,11 @@ test("a filled letter asks first: the first tap arms it (5 · again?), the secon
   await expect(lastResult(page)).toHaveAttribute("data-text", "9");
 });
 
-test("the row bar's Store ▶ opens it for the picked row; Esc leaves value ▶ on the line", async ({ page }) => {
+test("Shift + ᴇ (Store ▶) opens it for the picked row; Esc leaves value ▶ on the line", async ({ page }) => {
   await tap(page, ["d4", "enter", "d6", "enter"]);
   await expect(done(page)).toHaveCount(2);
   await page.locator('[data-testid="result"] .result').first().tap(); // picks the row of 4
-  await page.getByTestId("row-actions").getByRole("button", { name: "Store ▶" }).tap();
+  await tap(page, KEYSTORE);
   await expect(store(page).getByTestId("sheet-title")).toHaveText("Store = 4 in");
   await tap(page, ["esc"]);
   await expect(store(page)).toBeHidden();
@@ -125,7 +125,7 @@ test("R301: 2+, a picked row of 5, Store ▶: the title names 2+5, A stores 7, a
   await expect(done(page)).toHaveCount(1);
   await tap(page, ["d2", "add"]);
   await page.locator('[data-testid="result"] .result').first().tap(); // picks the row of 5; the line stays (R273)
-  await page.getByTestId("row-actions").getByRole("button", { name: "Store ▶" }).tap();
+  await tap(page, KEYSTORE);
   await expect(store(page).getByTestId("sheet-title")).toHaveText("Store 2+5 in");
   await cell(page, "A").tap();
   await expect(store(page)).toBeHidden();
@@ -135,7 +135,7 @@ test("R301: 2+, a picked row of 5, Store ▶: the title names 2+5, A stores 7, a
   // the picked last row (7) stores the same way (R830: ☰ has no Store row), and the filled A's question repeats the title's text
   await tap(page, ["d2", "add"]);
   await lastResult(page).tap();
-  await page.getByTestId("row-actions").getByRole("button", { name: "Store ▶" }).tap();
+  await tap(page, KEYSTORE);
   await expect(store(page).getByTestId("sheet-title")).toHaveText("Store 2+7 in");
   await cell(page, "A").tap();
   await expect(store(page).getByTestId("find-preview")).toHaveText("A = 7. Tap A again to replace it with 2+7");
@@ -154,7 +154,7 @@ test("R301: Store ▶ on a linreg row opens only Store in, titled with the whole
   const list = (await lastResult(page).getAttribute("data-text")) ?? "";
   expect(list).toMatch(/^\{.*1\.94.*\}$/);
   await page.locator('[data-testid="result"] .result').first().tap();
-  await page.getByTestId("row-actions").getByRole("button", { name: "Store ▶" }).tap();
+  await tap(page, KEYSTORE);
   await expect(store(page).getByTestId("sheet-title")).toContainText("1.94");
   await page.waitForTimeout(500); // (the value sheet opened later and replaced "Store in" before R301)
   await expect(page.getByTestId("menu")).toHaveCount(0);

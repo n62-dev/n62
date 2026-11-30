@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R49 (docs/05 3.4, decisions.md "Settings in the Mode sheet, and presets", "Settings over Mode"): Settings is a pick sheet over the
-// keypad's maths rows, its root opened by the ⚙ key (R927: Mode is its row 1) and a level of the sheet by the ⚙ in every ☰ menu's
+// keypad's maths rows, its root opened by the ⚙ key (R927: Mode is its row 1) and a level of the sheet by the Settings › button in every ☰ menu's
 // title row (R145), with its path in the title.
 // By touch, by keys and by Android back (`history.back()`); the history never grows. The fake engine.
 import { expect, test, type Page } from "@playwright/test";
@@ -99,7 +99,7 @@ test.describe("by keys", () => {
     expect(await entryValue(page)).toBe("");
   });
 
-  // R887: the ⚙ key over an open sheet does what the head's ⚙ does: Settings as the next level of that sheet, and Esc goes back to it
+  // R887: the ⚙ key over an open sheet does what the head's Settings › button does: Settings as the next level of that sheet, and Esc goes back to it
   // (Mode is Settings' row 1 since R927, so ⚙ over it adds nothing: modeorder.spec.ts)
   for (const [name, open] of [["Find", ["math"]], ["Vars", ["vars"]], ["☰", ["@menu"]]] as const) {
     test(`the ⚙ key over ${name}: Settings as the sheet's next level, Esc back to the sheet (R887)`, async ({ page }) => {
@@ -152,7 +152,7 @@ test.describe("by touch", () => {
     await expect(sheet(page)).toHaveCount(0);
   });
 
-  test("the ⚙ in every ☰ menu's title row opens the same level, with that menu in the path; ◀ goes back to the menu", async ({ page }) => {
+  test("the Settings › button in every ☰ menu's title row opens the same level, with that menu in the path; ◀ goes back to the menu", async ({ page }) => {
     await tap(page, ["@menu"]);
     expect(await rowIds(page)).not.toContain("settings");
     await page.getByTestId("sheet-gear").tap();

@@ -110,6 +110,7 @@ test.describe("360 × 740: a sheet that fills the view leaves no history to tap 
   test.use({ viewport: { width: 360, height: 740 } });
   const FULL: Record<string, (page: Page) => Promise<void>> = {
     Mode: (page) => tap(page, ["@mode"]),
+    "Home ☰ (R939: five rows fill the 360 × 740 view; the tap on the history is the 412 × 915 case above)": (page) => tap(page, ["@menu"]),
     Settings: (page) => tap(page, ["help"]),
     "Plot ☰": async (page) => {
       await tap(page, ["@symb", "@plot"]);
@@ -129,14 +130,6 @@ test.describe("360 × 740: a sheet that fills the view leaves no history to tap 
       expect(await entryValue(page)).toBe(line);
     });
   }
-  test("Home ☰ fits on the bar with the line's room (R891): a tap on the history above it closes it", async ({ page }) => {
-    await tap(page, ["@menu"]);
-    await expect(sheet(page)).toBeVisible();
-    const line = await entryValue(page);
-    await tapHistory(page);
-    await expect(sheet(page)).toHaveCount(0);
-    expect(await entryValue(page)).toBe(line);
-  });
   test("a short sheet still closes by a tap on the history", async ({ page }) => {
     await page.evaluate(() => window.n62.shell.showMenu("Test", [{ id: "a", label: "A", run: () => {} }, { id: "b", label: "B", run: () => {} }]));
     await expect(sheet(page)).toBeVisible();
@@ -152,7 +145,7 @@ test("a trackpad drag moves the highlight of an open sheet: it stays open and pi
   await tap(page, ["@menu"]);
   await drag(page, '[data-testid="pad-hub"]', 0, 30);
   await expect(sheet(page)).toBeVisible();
-  await expect(page.getByTestId("row-actions")).toHaveCount(0);
+  await expect(page.locator('[data-selected="true"]')).toHaveCount(0);
 });
 
 test("a held ⌫ over a short sheet leaves it open and the line as it was", async ({ page }) => {

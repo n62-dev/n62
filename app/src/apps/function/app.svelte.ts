@@ -359,7 +359,7 @@ export class FunctionApp implements AppInstance {
    *  anew. Counts the open (`event:plot-open`, a slot on) and a drawing of a stored value (`event:plot-stored`). */
   async readStored(): Promise<void> {
     const on = this.active;
-    const ask = on.filter((i) => !this.compiled[i]?.fn || this.compiled[i]?.uses);
+    const ask = on.filter((i) => (!this.compiled[i]?.fn && !this.compiled[i]?.huge) || this.compiled[i]?.uses);
     if (ask.length) {
       try {
         const { readPlotValues } = await import("../../calc/plotValues.ts");
@@ -380,11 +380,13 @@ export class FunctionApp implements AppInstance {
   get notes(): string[] {
     return this.active.flatMap((i) => {
       const c = this.compiled[i];
-      return (c?.uses ?? []).flatMap((n) => {
+      const huge = c?.huge ? [numText("plot.huge").replace("{slot}", this.slots.names[i] ?? "")] : []; // R948
+      const stored = (c?.uses ?? []).flatMap((n) => {
         const r = this.reads.get(n);
         const t = r && noteOf(this.slots.names[i] ?? "", n, r, c?.fn !== undefined, (s) => this.mark(s), (s) => this.fmtX(s));
         return t ? [t] : [];
       });
+      return [...huge, ...stored];
     });
   }
   select(i: number): void {

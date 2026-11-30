@@ -124,7 +124,7 @@ test.describe("R278, R830: Shift + Deselect (Paste) is how a number comes in fro
   });
 });
 
-test("the bar's ☰ opens each view's menu: Home's four rows, CAS, and each view of Function and Solve", async ({ page }) => {
+test("the bar's ☰ opens each view's menu: Home's five rows, CAS, and each view of Function and Solve", async ({ page }) => {
   const title = async (): Promise<string> => {
     await tap(page, ["@menu"]);
     await expect(sheet(page)).toBeVisible();
@@ -135,7 +135,7 @@ test("the bar's ☰ opens each view's menu: Home's four rows, CAS, and each view
   };
   await tap(page, ["@menu"]);
   await expect(page.getByTestId("sheet-title")).toHaveText("History");
-  await expect(sheet(page).locator('[role^="menuitem"]')).toHaveCount(4);
+  await expect(sheet(page).locator('[role^="menuitem"]')).toHaveCount(5);
   await tap(page, ["@menu"]); // a second tap closes it
   await expect(sheet(page)).toBeHidden();
   await tap(page, ["@cas"]);

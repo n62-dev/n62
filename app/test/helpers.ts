@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { errors, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { errors, expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 
 /** The bar's controls (R15c1, R15c2, R722), for keys that left the cluster: `@place` (Apps ▾, the Apps sheet), `@menu`
  *  (☰), `@symb` / `@plot` / `@num` (the view tab; from Home or CAS the last app is opened first from the Apps sheet, as
@@ -148,10 +148,21 @@ export const KEYPASTE: string[] = ["shift", "deselect"];
 export const COPY: string[] = KEYCOPY;
 export const PASTE: string[] = KEYPASTE;
 
+/** The picked history row (R940: a pick draws no buttons; the lit row is its only sign). */
+export const pickedRow = (page: Page): Locator => page.locator('article.item[data-selected="true"]');
+/** Shift + ᴇ, Store ▶ (R940: the picked row's act is on the key, not on a bar). */
+export const KEYSTORE: string[] = ["shift", "emark"];
+
 /** ☰ and the view's own item `id` (an app's Copy or CSV: the app menus have no numbers a test can rely on). */
 export async function menuItem(page: Page, id: string): Promise<void> {
   await tap(page, ["@menu"]);
   await sheet(page).locator(`[data-id="${id}"]`).tap();
+}
+
+/** ☰ 5 Copy as › (R939, R940: the picked row's, else the last result's; the old bar's Copy › is gone) → the sheet of its rows. */
+export async function openCopyAs(page: Page): Promise<void> {
+  await menuItem(page, "copy-as");
+  await expect(sheet(page)).toBeVisible();
 }
 
 /** A system paste into the entry field (the `paste` event the context menu and Shift+Insert deliver, R114, with the clipboard's

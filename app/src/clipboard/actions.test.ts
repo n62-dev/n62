@@ -88,14 +88,14 @@ describe("ClipActions paste of a given text", () => {
   });
 });
 
-// R276: the picked row's buttons are Store ▶ and Copy › (its five on a sheet; R830: ☰ has neither); a hold copies the input as plain text
+// R276: a pick has no buttons (R940: Store ▶ is Shift + ᴇ, Copy Shift + Select; R830: ☰ has neither); a hold copies the input as plain text
 // or the result as Copy does, each a row action (R53's count).
 describe("ClipActions row buttons and the hold", () => {
   const make = () => {
     let clip = "";
     const port: ClipboardPort = { writeText: async (t) => ((clip = t), true), readText: async () => clip, share: async () => false };
     const item = { id: 1, status: "done", latex: "\\frac{1}{3}", full: "1/3", fullExact: true, rational: { n: "1", d: "3" } };
-    const session = { items: [item], display: () => ({ text: "0.333333333333", latex: "0.333333333333" }), mark: () => null, displayContext: () => ({}) } as unknown as Session;
+    const session = { items: [item], display: () => ({ text: "0.333333333333", latex: "0.333333333333" }), mark: () => null, input: (r: { latex: string }) => r.latex, displayContext: () => ({}) } as unknown as Session;
     const menus: { title: string; ids: string[] }[] = [];
     const shell = { app: null, showsEntry: true, showMenu: (title: string, items: { id: string }[]) => void menus.push({ title, ids: items.map((i) => i.id) }) } as unknown as AppShell;
     const entry = { insert() {} } as unknown as EntryController;
@@ -103,16 +103,44 @@ describe("ClipActions row buttons and the hold", () => {
     const c = new ClipActions(session, shell, entry, { insert() {}, acted: (id) => void acted.push(id) }, port);
     return { c, item: item as never, menus, acted, clip: () => clip, port };
   };
-  it("the bar holds Store ▶ and Copy ›; Copy › opens Full value, As shown, Exact, LaTeX, Python (R181, R720)", () => {
-    const { c, item, menus } = make();
-    const buttons = c.rowButtons(item);
-    expect(buttons.map((b) => [b.id, b.label])).toEqual([["store", "Store ▶"], ["copy", "Copy ›"]]);
-    buttons[1]?.run?.();
-    expect(menus).toEqual([{ title: "Copy", ids: ["full", "shown", "exact", "latex", "python"] }]);
-  });
-  it("☰ has four rows in this order, Export › the fourth; Store ▶, Copy › and Paste are not rows (R830)", () => {
+  it("R940: a picked row has no buttons (no rowButtons, no storeItem); Copy has Full value, As shown, Exact, LaTeX, Python (R181, R720)", () => {
     const { c, item } = make();
-    expect(c.menu(item).map((m) => m.id)).toEqual(["delete", "share", "clear", "export"]);
+    expect("rowButtons" in c || "storeItem" in c).toBe(false);
+    expect(c.copyItem(item).submenu?.items.map((i) => i.id)).toEqual(["full", "shown", "exact", "latex", "python"]);
+  });
+  it("R940: Shift + ᴇ's storeRow counts as the row action `store` (the bar's button did), and a row without a result counts nothing", () => {
+    const { c, item, acted } = make();
+    expect(c.storeRow(item)).toBe(true);
+    expect(acted).toEqual(["store"]);
+    expect(c.storeRow({ status: "pending" } as never)).toBe(false);
+    expect(acted).toEqual(["store"]);
+  });
+  it("☰ has five rows in this order, Export › the fourth, Copy as › the fifth; Store ▶ and Paste are not rows (R830, R939)", () => {
+    const { c, item } = make();
+    expect(c.menu(item).map((m) => m.id)).toEqual(["delete", "share", "clear", "export", "copy-as"]);
+  });
+  it("R939: row 5 Copy as › opens the five rows of Copy (the same ids, labels and reasons)", async () => {
+    const { c, item, clip, port } = make();
+    const five = c.menu(item)[4]!;
+    expect(five).toMatchObject({ id: "copy-as", label: "Copy as", disabled: false });
+    expect(five.submenu?.items.map((i) => [i.id, i.label])).toEqual([["full", "Full value"], ["shown", "As shown"], ["exact", "Exact"], ["latex", "LaTeX"], ["python", "Python"]]);
+    expect(five.submenu?.items.map((i) => [i.disabled, i.reason])).toEqual(c.copyItem(item).submenu?.items.map((i) => [i.disabled, i.reason]));
+    await port.writeText("x");
+    five.submenu?.items[0]?.run?.();
+    await vi.waitFor(() => expect(clip()).toBe("1/3"));
+  });
+  it("R939: with no row at all Copy as › is off, and says nothing on an empty history (Copy ›'s reason)", () => {
+    const empty = new ClipActions({ items: [] } as unknown as Session, { app: null, showsEntry: true } as unknown as AppShell, {} as EntryController, { insert() {} });
+    expect(empty.menu()[4]).toMatchObject({ id: "copy-as", disabled: true, reason: undefined });
+  });
+  it("R939: with the input lit row 5 opens one row, Input, which copies the input as plain text, as a hold does", async () => {
+    const { c, item, clip, acted } = make();
+    const five = c.menu(item, "input")[4]!;
+    expect(five).toMatchObject({ id: "copy-as", label: "Copy as" });
+    expect(five.submenu?.items.map((i) => [i.id, i.label])).toEqual([["input", "Input"]]);
+    five.submenu?.items[0]?.run?.();
+    await vi.waitFor(() => expect(clip()).not.toBe(""));
+    expect(acted).toEqual(["copy"]);
   });
   it("Copy › Full value writes what a hold on the result does and counts as copy (R720)", async () => {
     const { c, item, acted, clip, port } = make();
@@ -223,16 +251,16 @@ describe("ClipActions keyCopy (Shift + Select, R723)", () => {
   });
 });
 
-// R130, R830: ☰ Home/CAS has four rows (their digits are learned); item 4 is Export ›, with the work report in it.
+// R130, R830, R939: ☰ Home/CAS has five rows (their digits are learned); item 4 is Export ›, with the work report in it.
 describe("ClipActions menu: Export › is item 4", () => {
   const menuOf = (items: object[]) => {
     const session = { items } as unknown as Session;
     const shell = { app: null, showsEntry: true } as unknown as AppShell;
     return new ClipActions(session, shell, {} as EntryController, { insert() {} }).menu();
   };
-  it("the four rows keep their ids and order; the fourth opens Export › with the work report", () => {
+  it("the rows keep their ids and order; the fourth opens Export › with the work report", () => {
     const m = menuOf([{ status: "done", latex: "2", text: "2", facts: {} }]);
-    expect(m.map((i) => i.id)).toEqual(["delete", "share", "clear", "export"]);
+    expect(m.map((i) => i.id)).toEqual(["delete", "share", "clear", "export", "copy-as"]);
     const exp = m[3]!;
     expect(exp.label).toBe("Export");
     expect(exp.disabled).toBe(false);

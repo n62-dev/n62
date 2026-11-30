@@ -2,7 +2,7 @@
 // G23: a result with no confirmed digit shows "⚠ no digit confirmed" and no number; ⚠ n with n > 0 is unchanged.
 // sin(10^2000) is out of reach of every evaluation within the budget (oracle: needs about 2000 digits).
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, open, setClipboard } from "./helpers.ts";
+import { entryValue, open, openCopyAs, setClipboard } from "./helpers.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
@@ -60,7 +60,7 @@ test("no-digit row: a hold on the result and Copy › As shown leave the clipboa
   expect(await clip()).toBe("before");
   await expect(notice).toBeHidden({ timeout: 5000 });
   await result.dispatchEvent("click"); // the first tap picks the row (R147)
-  await page.getByTestId("row-actions").getByRole("button", { name: /Copy/ }).tap({ timeout: 5000 });
+  await openCopyAs(page);
   await page.getByRole("menuitem", { name: /^\d As shown$/ }).click();
   await expect(notice).toHaveText("No digit confirmed");
   expect(await clip()).toBe("before");

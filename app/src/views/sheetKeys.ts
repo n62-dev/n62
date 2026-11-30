@@ -398,7 +398,7 @@ export function sheetAct(c: RouteCtx, key: Key, layer: Layer | undefined, mods?:
       const p = key.actions.primary;
       if (p?.kind !== "special" || isSelect(p)) return true; // (R279: Select and Deselect act on the line only)
       if (p.name === "settings") {
-        // R887: as the head's ⚙ (R145): Settings as the next level of the open sheet, on any level, so Esc goes back to it;
+        // R887: as the head's Settings › button (R145): Settings as the next level of the open sheet, on any level, so Esc goes back to it;
         // with Settings already open in the sheet there is nothing to open
         if (sheet.settingsOpen) c.dead();
         else settingsOnSheet(shell);
@@ -411,7 +411,7 @@ export function sheetAct(c: RouteCtx, key: Key, layer: Layer | undefined, mods?:
   }
 }
 
-/** R887: the ⚙ key over the open sheet: Settings as its next level on whatever level is open, as the head's ⚙ (R145), so Esc goes
+/** R887: the ⚙ key over the open sheet: Settings as its next level on whatever level is open, as the head's Settings › button (R145), so Esc goes
  *  back to it. Before the Mode code is in it loads first (Shell.withModeCode); a sheet closed or changed meanwhile gets nothing. */
 function settingsOnSheet(shell: RouteCtx["shell"]): void {
   const s = shell.sheet;

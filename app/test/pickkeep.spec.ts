@@ -4,14 +4,14 @@
 // both recall the row's entry as before (R147), and on a row with a result Enter still inserts the result. 1ᴇ2.5 fails to
 // parse, so its row is an error row with no result.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { entryValue, open, tap } from "./helpers.ts";
+import { entryValue, open, pickedRow, tap } from "./helpers.ts";
 
 test.beforeEach(async ({ page }) => {
   await open(page, "");
   await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
 });
 
-const bar = (page: Page): Locator => page.getByTestId("row-actions");
+const bar = (page: Page): Locator => pickedRow(page); // R940: the lit row is the pick's sign
 const selected = (page: Page): Locator => page.locator('article.item[data-selected="true"]');
 const inputs = (page: Page): Locator => page.locator("article.item .in");
 
@@ -23,12 +23,11 @@ async function errorRow(page: Page): Promise<void> {
   expect(await entryValue(page)).toBe("");
 }
 
-/** A tap on the row itself, right of its input (R832: a tap on the input lights only the input; the gap picks the whole row). */
+/** A tap on the row itself, in its bottom padding (R832, R859: the lines are the input's and the result's; the gap picks the whole row). */
 async function tapGap(page: Page): Promise<void> {
   const row = await page.locator("article.item").first().boundingBox();
-  const inp = await inputs(page).first().boundingBox();
-  if (!row || !inp) throw new Error("no row");
-  await page.touchscreen.tap(row.x + row.width - 8, inp.y + inp.height / 2);
+  if (!row) throw new Error("no row");
+  await page.touchscreen.tap(row.x + row.width / 2, row.y + row.height - 1.5);
 }
 
 /** `2+3` on the line, then a tap on the error row's gap picks it whole. */

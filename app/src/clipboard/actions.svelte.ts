@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copy, paste and share as the menus and gestures use them (docs/04 section 2.6): the Home/CAS ☰ menu (four rows, R830; Copy and Paste
-// have Shift + Select and Shift + Deselect since R723), the picked row's buttons, a hold on a history row's input or result (R276), and the Num table. The texts come from text.ts and paste.ts; the delivery is the
+// Copy, paste and share as the menus and gestures use them (docs/04 section 2.6): the Home/CAS ☰ menu (five rows, R830, R939; Copy and Paste
+// have Shift + Select and Shift + Deselect since R723), the picked row's why line, a hold on a history row's input or result (R276), and the Num table. The texts come from text.ts and paste.ts; the delivery is the
 // ClipboardPort. Every action ends in a short notice, so a refusal is never silent.
 import type { EntryController } from "../entry/controller.ts";
 import { tc } from "./strings.ts";
@@ -20,7 +20,7 @@ import { entryText } from "./plaintext.ts";
 import type { ClipboardPort } from "./port.ts";
 import type { CopySource, NameSeen, TextOptions } from "./text.ts";
 import type { LibrarySource } from "../views/libraryJobs.ts";
-/** The picked row's buttons draw the row actions below, so they come in this chunk, not the start chunk (R147). */
+/** The picked row's why line (R36), so it comes in this chunk, not the start chunk (R147). */
 export { default as RowBar } from "../views/RowBar.svelte";
 
 /** A history item as the copy texts read it: the engine's facts (R3 keeps them in `facts`) on the item itself. */
@@ -493,6 +493,7 @@ export class ClipActions {
     if (lit === "input" && row) return this.storeInput(row);
     const i = this.target(row);
     if (!i || !this.shell.showsEntry) return false;
+    this.ops.acted?.("store"); // R53: a row action while folded (the bar's button counted it, until R940)
     const typed = !this.entry.empty;
     this.ops.insert(i, true, true); // (R740: folded, the keys stay down)
     this.entry.insert("\\blacktriangleright");
@@ -503,6 +504,7 @@ export class ClipActions {
    *  a running row has no input to store yet. */
   private storeInput(row: HistoryItem): boolean {
     if (row.status === "pending" || !this.shell.showsEntry) return false;
+    this.ops.acted?.("store");
     this.ops.putInput?.(row, true); // (folded, the keys stay down, R740)
     this.entry.insert("\\blacktriangleright");
     this.ops.stored?.(); // the line is what is stored
@@ -542,7 +544,7 @@ export class ClipActions {
     return this.session.removeItem(i);
   }
 
-  /** A row action: told to the app first, while the keypad is as the user left it (the row buttons share these items). */
+  /** A row action: told to the app first, while the keypad is as the user left it (the keys and ☰ share these items). */
   private act(id: string, run: () => unknown): () => void {
     return () => {
       this.ops.acted?.(id);
@@ -555,11 +557,6 @@ export class ClipActions {
     return this.session.items.length === 0 ? undefined : tc("clip.noResult");
   }
 
-  /** The picked row's Store ▶ button (R276; not in ☰ since R830). */
-  storeItem(row?: HistoryItem, lit: PickPart = "row"): MenuItem {
-    const none = lit === "input" && row ? row.status === "pending" : this.target(row) === undefined; // (the input of a finished row is there even when it has no result)
-    return { id: "store", label: tc("clip.store"), disabled: none || !this.shell.showsEntry, reason: this.why(), run: this.act("store", () => this.storeRow(row, lit)) };
-  }
   /** Copy › Full value: a row action (R53's count), unless the row has no digit to copy (R832f2: not counted). */
   private copyFullRow(row?: HistoryItem): void {
     if (!this.noNumber(this.target(row))) this.ops.acted?.("copy");
@@ -586,11 +583,25 @@ export class ClipActions {
     return { id: "copy", label: tc("clip.copy"), disabled: none, reason: why, submenu: { title: tc("clip.copy"), items: copies } };
   }
 
-  /** The Home/CAS Menu (docs/05 3.3, S2 rule M2; R830, which cut R720's seven): four rows, the same numbers with or without a
+  /** R939: ☰ row 5 "Copy as ›": the five rows of `copyItem` (the bar's Copy ›, one builder) acting on the picked row, else on the
+   *  last result; with the input lit (R832) one row, Input, its plain text as a hold on it copies. */
+  private copyAsItem(row: HistoryItem | undefined, lit: PickPart): MenuItem {
+    const title = tc("clip.copyAs");
+    if (lit === "input" && row) {
+      const off = row.status === "pending";
+      const reason = this.why();
+      const run = (): void => void this.holdCopy(row, "input", this.inputLatex(row));
+      return { id: "copy-as", label: title, disabled: off, reason, submenu: { title, items: [{ id: "input", label: tc("clip.subInput"), disabled: off, reason, run }] } };
+    }
+    const copy = this.copyItem(row);
+    return { ...copy, id: "copy-as", label: title, submenu: copy.submenu && { ...copy.submenu, title } };
+  }
+
+  /** The Home/CAS Menu (docs/05 3.3, S2 rule M2; R830, which cut R720's seven; R939 added row 5): five rows, the same numbers with or without a
    *  picked row, acting on that row, else on the last result: 1 "Delete the last row", or "Delete the picked row" with a pick (R879; what a swipe does, kept for TalkBack), 2 Share session,
-   *  3 Clear history, 4 Export ›, whose submenu R130, R181 and R200 share. Store ▶ and Copy › are the picked row's buttons
-   *  (`rowButtons`), Paste is Shift + Deselect; 5 to 9 and 0 are blank, and a new row takes the next digit (the layout lock). */
-  menu(row?: HistoryItem): MenuItem[] {
+   *  3 Clear history, 4 Export ›, whose submenu R130, R181 and R200 share, 5 Copy as › (`copyAsItem`). Store ▶ is Shift + ᴇ and Copy Shift + Select (R940: a
+   *  pick draws no buttons), Paste is Shift + Deselect; 6 to 9 and 0 are blank, and a new row takes the next digit (the layout lock). */
+  menu(row?: HistoryItem, lit: PickPart = "row"): MenuItem[] {
     const why = this.why();
     const empty = this.session.items.length === 0;
     const last = row ?? this.session.items.at(-1);
@@ -620,6 +631,7 @@ export class ClipActions {
           ],
         },
       },
+      this.copyAsItem(row, lit),
     ];
   }
 
@@ -630,20 +642,6 @@ export class ClipActions {
   /** R879: the line under ☰'s rows while the history is empty (they are all dead then), else none. */
   emptyNote(): string | undefined {
     return this.session.items.length === 0 ? tc("clip.emptyHistory") : undefined;
-  }
-
-  /** The row buttons above the entry line (R276): Store ▶ and Copy › for the picked row; Copy › opens its five on the
-   *  sheet. The second tap inserts or recalls, a hold copies, a swipe deletes (History.svelte). */
-  rowButtons(row: HistoryItem, lit: PickPart = "row"): MenuItem[] {
-    if (lit === "input") {
-      // R832: the lit input: Store ▶ puts it on the line with ▶; Copy (no ›: it has one form) copies its plain text, as a hold does
-      const run = (): void => void this.holdCopy(row, "input", this.inputLatex(row));
-      return [this.storeItem(row, lit), { id: "copy", label: tc("clip.copy"), disabled: row.status === "pending", reason: this.why(), run }];
-    }
-    const buttons: MenuItem[] = [this.storeItem(row)];
-    const { submenu: sub, ...button } = this.copyItem(row);
-    if (sub) buttons.push({ ...button, label: `${button.label} ›`, run: () => this.shell.showMenu(sub.title, sub.items, { remember: false }) });
-    return buttons;
   }
 
   /** R36: the picked row's reason for its mark, one line; null when it has no mark. R40f1: a row with a σ (Settings ›
@@ -657,9 +655,9 @@ export class ClipActions {
     return sigma ? `${why} · ${sigma}` : why;
   }
 
-  /** Menu with a picked row (R13): the whole list, acting on that row; ☰ and Menu add the ⚙ for Settings to its title row
+  /** Menu with a picked row (R13): the whole list, acting on that row; ☰ and Menu add the Settings › button to its title row
    *  (R145). */
-  openMenu(item: HistoryItem): void {
-    this.shell.showMenu(tc("clip.title"), this.menu(item), { remember: false, settings: true });
+  openMenu(item: HistoryItem, lit: PickPart = "row"): void {
+    this.shell.showMenu(tc("clip.title"), this.menu(item, lit), { remember: false, settings: true });
   }
 }

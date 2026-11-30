@@ -5,7 +5,7 @@
 // derived from the rule: the sheet's box lies inside the screen area and clear of the keypad; ☰'s rows are numbered
 // 1…9, 0 in order (R830: ☰ has four rows, docs/05 3.3). Run at 360 × 740 and 412 × 915.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, open, recordVibrations, tap, vibrations } from "./helpers.ts";
+import { entryValue, open, openCopyAs, recordVibrations, tap, vibrations } from "./helpers.ts";
 
 const LINREG = "\\operatorname{linreg}\\left(\\left\\{1,2,3,4\\right\\},\\left\\{2.1,3.9,6.2,7.8\\right\\}\\right)";
 
@@ -33,7 +33,7 @@ const OPENERS: Record<string, (page: Page) => Promise<void>> = {
   "Shift + 6": (page) => tap(page, ["shift", "d6"]),
   "Copy ›": async (page) => {
     await tap(page, ["up"]); // the picked row's bar (R830: ☰ has no Copy row)
-    await page.getByTestId("row-actions").getByRole("button", { name: /Copy/ }).tap();
+    await openCopyAs(page);
   },
   Base: (page) => tap(page, ["shift", "sub"]),
   "matrix size": (page) => tap(page, ["shift", "d4"]),
@@ -93,13 +93,13 @@ for (const size of SIZES) {
       await expect(page.getByTestId("sheet-title")).toHaveText(title ?? "");
       await page.locator('[data-key="esc"]').tap();
       await expect(panel(page)).toHaveCount(0);
-      // criterion 1(b): in a known state (one result on the history) ☰'s rows are Delete, Share, Clear, Export › in that order (R830);
+      // criterion 1(b): in a known state (one result on the history) ☰'s rows are Delete, Share, Clear, Export ›, Copy as › in that order (R830, R939);
       // the digit 1 picks the first by its effect (Delete drops the one history row) and the sheet closes
       const items = (): Promise<number> => page.evaluate(() => window.n62.session.items.length);
       await tap(page, ["@menu"]);
       await expect(rows.first()).toBeVisible();
       const ids = await rows.evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
-      expect(ids).toEqual(["delete", "share", "clear", "export"]);
+      expect(ids).toEqual(["delete", "share", "clear", "export", "copy-as"]);
       await expect(rows.nth(0)).toContainText("Delete");
       expect(await items()).toBe(1);
       const at = async (): Promise<number> => ids.indexOf(await menu.locator('[data-active="true"]').getAttribute("data-id"));

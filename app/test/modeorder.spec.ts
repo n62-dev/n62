@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R927 (docs/05 3.4, decisions.md "Settings over Mode (owner, 2026-11-24)"): Settings is the top level and Mode its row 1, Preset
-// first in Mode, no Settings row in Mode. ⚙ (the key, a user key that holds Settings, a ☰ menu's ⚙) opens the Settings root; the
+// first in Mode, no Settings row in Mode. ⚙ (the key, a user key that holds Settings, a ☰ menu's Settings › button) opens the Settings root; the
 // `STD 12 ▾` chip opens Settings › Mode on Format, so back walks up the tree. The fake engine.
 import { expect, test, type Page } from "@playwright/test";
 import { open, sheet, tap } from "./helpers.ts";
@@ -71,7 +71,7 @@ for (const [w, h] of [[360, 740], [412, 915]] as const)
       await settingsRoot(page);
     });
 
-    test("☰'s ⚙ and the ⚙ key over Find or Vars: Settings with Mode at row 1 as the sheet's next level; Mode there has no Settings row", async ({ page }) => {
+    test("☰'s Settings › button and the ⚙ key over Find or Vars: Settings with Mode at row 1 as the sheet's next level; Mode there has no Settings row", async ({ page }) => {
       await tap(page, ["@menu"]);
       await page.getByTestId("sheet-gear").tap();
       await expect(title(page)).toHaveText("History › Settings");

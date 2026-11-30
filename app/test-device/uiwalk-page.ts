@@ -32,8 +32,9 @@ export function readSig(): Sig {
     const title = m.querySelector("[data-testid=sheet-title]")?.textContent?.trim() ?? m.getAttribute("aria-label") ?? "";
     return `${tid}:${title}`;
   });
-  const OV = ["tips", "credits", "fold-slice", "row-actions", "matrix-grid", "matrix-menu", "unc-head", "engine-note", "update-note", "writer-note", "browser-note", "find-preview"];
+  const OV = ["tips", "credits", "fold-slice", "matrix-grid", "matrix-menu", "unc-head", "engine-note", "update-note", "writer-note", "browser-note", "find-preview"];
   const ov = OV.filter((id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].some(vis));
+  if (document.querySelector('article.item[data-selected="true"]')) ov.push("row-actions"); // a picked row (R940: no buttons, so the pick's own mark)
   for (const d of document.querySelectorAll("[role=dialog],[role=alertdialog]")) if (vis(d)) ov.push(`dialog:${d.getAttribute("aria-label") ?? d.getAttribute("data-testid") ?? "?"}`);
   const sh = document.querySelector('[data-key="shift"]');
   const al = document.querySelector('[data-key="alpha"]');

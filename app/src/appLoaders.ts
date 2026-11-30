@@ -29,11 +29,11 @@ export interface LoaderDeps {
   readonly hold: (job: Promise<unknown>) => void;
   /** Store ▶ on a row put its result and ▶ on the line (R281: the store sheet opens; no item: the line is stored, R301). */
   readonly stored: (item?: HistoryItem) => void;
-  /** The clipboard code is in, with the picked row's buttons (R147: they load with it). */
+  /** The clipboard code is in, with the picked row's why line (R147: it loads with it). */
   readonly onClip: (clip: ClipActions, rowBar: RowBarView) => void;
 }
 
-/** The picked history row's buttons (views/RowBar.svelte). */
+/** The picked history row's why line (views/RowBar.svelte). */
 export type RowBarView = typeof RowBar;
 
 export function createLoaders(d: LoaderDeps) {

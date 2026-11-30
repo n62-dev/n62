@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R879 (owner, 2026-11-22, S6 point 20, hunt B): ☰ in Home and CAS is the History menu. Its title says so (with or without a picked
-// row), row 1 names its target ("Delete the last row", "Delete the picked row"), and an empty history says why the four rows are dead.
+// row), row 1 names its target ("Delete the last row", "Delete the picked row"), and an empty history says why the five rows are dead.
 // The row numbers and their order stay (R830); an app's ☰ keeps its own title. The fake engine echoes its input.
 import { expect, test, type Page } from "@playwright/test";
 import { entryValue, open, sheet, tap } from "./helpers.ts";
@@ -32,7 +32,7 @@ for (const size of [{ width: 412, height: 915 }, { width: 360, height: 740 }]) {
         await two(page);
         await tap(page, ["@menu"]);
         await expect(title(page)).toHaveText("History");
-        await expect(items(page)).toHaveText(["1Delete the last row", "2Share session", "3Clear history", "4Export›"]);
+        await expect(items(page)).toHaveText(["1Delete the last row", "2Share session", "3Clear history", "4Export›", "5Copy as›"]);
         await expect(page.getByTestId("find-preview")).toHaveCount(0); // a history with rows has no empty note
         await tap(page, ["enter"]);
         await done(page, 1);
@@ -49,21 +49,21 @@ for (const size of [{ width: 412, height: 915 }, { width: 360, height: 740 }]) {
         expect(await texts(page)).toEqual(["2"]);
       });
 
-      test("an empty history: four dead rows and the line that says why; the ⚙ still works", async ({ page }) => {
+      test("an empty history: five dead rows and the line that says why; the Settings › button still works", async ({ page }) => {
         await tap(page, ["@menu"]);
         await expect(title(page)).toHaveText("History");
-        await expect(items(page)).toHaveCount(4);
+        await expect(items(page)).toHaveCount(5);
         for (const r of await items(page).all()) await expect(r).toHaveAttribute("aria-disabled", "true");
         await expect(page.getByTestId("find-preview")).toHaveText(EMPTY);
         await page.getByTestId("sheet-gear").tap();
         await expect(title(page)).toHaveText("History › Settings");
       });
 
-      test("the numbers 1 to 4 keep their rows; 5 to 9 and 0 pick nothing", async ({ page }) => {
+      test("the numbers 1 to 5 keep their rows; 6 to 9 and 0 pick nothing", async ({ page }) => {
         await two(page);
-        await tap(page, ["@menu", "d5", "d6", "d7", "d8", "d9", "d0"]);
+        await tap(page, ["@menu", "d6", "d7", "d8", "d9", "d0"]);
         await expect(sheet(page)).toBeVisible();
-        await expect(items(page)).toHaveCount(4);
+        await expect(items(page)).toHaveCount(5);
         expect(await entryValue(page)).toBe("");
         await done(page, 2);
         await tap(page, ["d4"]); // Export ›
