@@ -17,8 +17,9 @@ import { approxRange, lostCas, mayBeNumbers, throughInfinity } from "./novalue.t
 import { listAsArguments } from "./listargs.ts";
 import { errorRefusal, floatBounds, giacPair, invertRefusal, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, refusalOf } from "./converge.ts";
 import { enEngine } from "../i18n/enEngine.ts";
-import { askedDigits, doubleFormsIn, unauditedIn, floatFacts, hasFloat, integratedFacts, numberLatex, shapeOfValue, valuePrecision, whyOf, withDigits, type Giac } from "./numeric.ts";
+import { askedDigits, DOUBLE_DIGITS, doubleFormsIn, unauditedIn, floatFacts, hasFloat, integratedFacts, numberLatex, shapeOfValue, valuePrecision, whyOf, withDigits, type Giac } from "./numeric.ts";
 import { notBuiltin } from "./names.ts";
+import { angleTooBig } from "./hugeAngle.ts";
 import { isError, isTimeout } from "./giacPrint.ts";
 import { contradictedCall, contradictedFloats, decidedAtDouble, decideTwice, nonRealArg, restsOnDecision } from "./decisions.ts";
 import { inherited, readFacts, type FactsHost } from "./facts.ts";
@@ -187,7 +188,7 @@ export function casRefusals<P extends CasPost>(r: CasRun<P>, d: CasDecided): Cas
   // G168 (F93): Giac's undef, or the call back with no free name (no number comes of it), is refused as in Home; an
   // assignment that ran once puts its name back, as a non-square power's (G171), so no name keeps Giac's word.
   const lostAsked = !pastCap && (!!guarded || !single || (onceRun && !!asg0 && !form.noValue));
-  const lost = lostAsked ? lostCas(giac, "pcasans", asg0 ? asg0.rhs : exactInput, r.text, () => false, userFn, digitsSet, !!guarded || !single) : null;
+  const lost = lostAsked ? lostCas(giac, "pcasans", asg0 ? asg0.rhs : exactInput, r.text, () => false, userFn, digitsSet, !!guarded || !single, (t) => angleTooBig(giac, t, DOUBLE_DIGITS, "printed", userFn)) : null;
   if (lost && onceRun && asg0) giac.eval(logged ? putBack([], [logged]) : `purge(${asg0.name})`);
   if (lost) return fail(enEngine[`error.${lost}`], lost);
   // G320 (arch review N5; owner 2026-11-10, answer 7): an answer with no free name that rests on an infinity inside

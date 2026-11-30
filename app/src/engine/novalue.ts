@@ -19,7 +19,6 @@
 import { callsIn, type Refusal } from "./converge.ts";
 import { DOUBLE_DIGITS, hasFloat, MAX_EVAL_DIGITS, REGROUP_MAX, withDigits, type ElementFacts, type Giac, type Shape } from "./numeric.ts";
 import { namesOf } from "./lname.ts";
-import { angleTooBig } from "./hugeAngle.ts";
 import { callsOf, firstNameIn, functionsIn, isError, isTimeout, LIST_TYPE, names, parsePrinted, topLevelArgs, type PrintedNode, type Quoting, withoutStrings } from "./giacPrint.ts";
 import { decimalFromString, isZero, type DecimalValue } from "./format.ts";
 import type { ParseNode } from "./bridge.ts";
@@ -196,9 +195,10 @@ const OBJECT_HEADS: ReadonlySet<string> = new Set([" .. ", "pnt"]);
  * interval (`1 .. 3`), a geometry object and an answer of any other type are no lost number. An undef inside a larger
  * answer is not looked for here. `evalf` is read through type(), never printed: a geometry object as the value of a call
  * makes Giac draw it ("window is not defined" in the engine). G815: an answer that holds a periodic call of an angle past
- * the cap (hugeAngle.ts angleTooBig: cos(exp(3628800))) is no lost number either, and its evalf is never asked.
+ * the cap (`hugeAngle`, the caller's hugeAngle.ts angleTooBig on the printed text: cos(exp(3628800))) is no lost number
+ * either, and its evalf is never asked; passed in, as hugeAngle.ts imports this module (G315: no import cycle).
  */
-export function lostCas(giac: Giac, slot: string, input: string, output: string, late: () => boolean, userFn: (name: string) => boolean, digits: number, rerun: boolean): NoValue | null {
+export function lostCas(giac: Giac, slot: string, input: string, output: string, late: () => boolean, userFn: (name: string) => boolean, digits: number, rerun: boolean, hugeAngle: (printed: string) => boolean): NoValue | null {
   const out = output.trim();
   if (out === "undef") return undefReason(giac, input, late, 0, userFn);
   // No call in the text (and no `$`, Giac's seq operator): no engine call at all (an exact rational, a name), so most
@@ -211,7 +211,7 @@ export function lostCas(giac: Giac, slot: string, input: string, output: string,
   if (OBJECT_HEADS.has(head) || (head !== "$" && !functionsIn(input, "typed").includes(head))) return null;
   // G815 (F145): an answer that holds a periodic call of an angle past the cap has a value no precision we run reaches,
   // so it is no lost number, and its evalf is MPFR's deaf reduction (cos(exp(3628800)): 7.9 s); sized without it.
-  if (angleTooBig(giac, out, DOUBLE_DIGITS, "printed", userFn)) return null;
+  if (hugeAngle(out)) return null;
   const noNumber = (e: string): boolean => NO_NUMBER.has(withDigits(giac, DOUBLE_DIGITS, digits, () => giac.eval(`type(evalf(${e}))`)).trim());
   return noNumber(slot) && (!rerun || noNumber(input)) ? "noValue" : null;
 }
