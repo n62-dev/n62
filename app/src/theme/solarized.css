@@ -39,6 +39,7 @@
   --on-key-shift: #000000;
   --on-key-alpha: #000000;
   --ring: #d2f3ef;
+  --sheet-edge: #4aa3e6;
   --key-edge: #000000;
   --mark-faint: #3d4f63;
   --key-disc: #435970;
@@ -83,6 +84,7 @@
   --on-key-shift: #000000;
   --on-key-alpha: #000000;
   --ring: #bdc59e;
+  --sheet-edge: #4aa3e6;
   --key-edge: #000000;
   --mark-faint: #3d4f63;
   --key-disc: #435970;
@@ -127,6 +129,7 @@
   --on-key-shift: #000000;
   --on-key-alpha: #000000;
   --ring: #d1f3f0;
+  --sheet-edge: #4aa3e6;
   --key-edge: #38414b;
   --mark-faint: #242a31;
   --key-disc: #2a3642;
@@ -171,6 +174,7 @@
   --on-key-shift: #000000;
   --on-key-alpha: #000000;
   --ring: #bdc59e;
+  --sheet-edge: #4aa3e6;
   --key-edge: #38414b;
   --mark-faint: #242a31;
   --key-disc: #2a3642;
@@ -187,6 +191,7 @@
   --key-nav: #e8e4bd;
   --key-enter: #cb4b16;
   --on-enter: #fffff4;
+  --sheet-accent: #1a6aa6;
   --text: #073642;
   --text-dead: #717d7c;
   --muted: #475c63;
@@ -215,6 +220,7 @@
   --on-key-shift: #ffffff;
   --on-key-alpha: #ffffff;
   --ring: #0e4642;
+  --sheet-edge: #1a6aa6;
   --key-edge: #b3b396;
   --mark-faint: #e2e6c4;
   --key-disc: #dbd7ae;
@@ -231,6 +237,7 @@
   --key-nav: #e8e4bd;
   --key-enter: #073642;
   --on-enter: #ffffd6;
+  --sheet-accent: #1a6aa6;
   --text: #073642;
   --text-dead: #717d7c;
   --muted: #475c63;
@@ -259,6 +266,7 @@
   --on-key-shift: #ffffff;
   --on-key-alpha: #ffffff;
   --ring: #03161b;
+  --sheet-edge: #1a6aa6;
   --key-edge: #b3b396;
   --mark-faint: #e2e6c4;
   --key-disc: #dbd7ae;
@@ -275,6 +283,7 @@
   --key-nav: #fcfaeb;
   --key-enter: #983811;
   --on-enter: #fffff4;
+  --sheet-accent: #1a6aa6;
   --text: #010b0d;
   --text-dead: #697473;
   --muted: #34454a;
@@ -303,6 +312,7 @@
   --on-key-shift: #ffffff;
   --on-key-alpha: #ffffff;
   --ring: #0c3e3a;
+  --sheet-edge: #1a6aa6;
   --key-edge: #b3b3a9;
   --mark-faint: #e4e6da;
   --key-disc: #e1dfce;
@@ -319,6 +329,7 @@
   --key-nav: #fcfaeb;
   --key-enter: #073642;
   --on-enter: #ffffd6;
+  --sheet-accent: #1a6aa6;
   --text: #010b0d;
   --text-dead: #697473;
   --muted: #35444a;
@@ -347,6 +358,7 @@
   --on-key-shift: #ffffff;
   --on-key-alpha: #ffffff;
   --ring: #03161b;
+  --sheet-edge: #1a6aa6;
   --key-edge: #b3b3a9;
   --mark-faint: #e4e6da;
   --key-disc: #e1dfce;

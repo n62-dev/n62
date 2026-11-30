@@ -116,7 +116,7 @@
     flex-direction: column;
     width: 70%;
     background: var(--bg);
-    border: var(--stroke-thin) solid var(--line);
+    border: var(--stroke) solid var(--sheet-edge); /* R840: a window that pops up */
   }
   .item {
     display: flex;
