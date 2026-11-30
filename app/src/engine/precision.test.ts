@@ -50,8 +50,9 @@ describe.skipIf(!giacAvailable())("honest precision (real Giac)", () => {
     const hardMark = markOf(precisionFacts(hard), { format: "STD", digits: 12 });
     expect(hardMark).toMatchObject({ mark: "⚠", n: 0 });
     expect(hardMark?.warn).toBeUndefined();
-    // G166: the 2001-digit literal is past MAX_EVAL_DIGITS (G141), so the check stops at P + 20 (no level holds it)
-    expect(precs).toEqual([40, 60]);
+    // G166: the 2001-digit literal is past MAX_EVAL_DIGITS (G141), so no level holds it; G814: the sine's angle is past
+    // the cap, so no level is asked at all (the size check reads MPFR's exponent at 30 digits, no value)
+    expect(precs).toEqual([]);
     expect(Math.max(...precs)).toBeLessThanOrEqual(MAX_EVAL_DIGITS);
   });
 

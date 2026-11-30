@@ -3,8 +3,8 @@
 # fails when a file grows past its line, or a file not listed passes 800. Raise a line only in the diff that grows the
 # file, with the reason in the package's report (the audit reads it); a split lowers the line (or removes it under 800).
 app/src/engine/numeric.ts: 1075   # last raised by G806
-app/src/engine/host.ts: 1198   # raised by R818 (the shape read where a store is logged); lowered to its size by Opus pass 261
-app/src/engine/homeEval.ts: 874   # last raised by G315
+app/src/engine/host.ts: 1199   # raised by G814 (the import of the angle check that keeps the store's shape read off a deaf evalf); R818 and Opus pass 261 before
+app/src/engine/homeEval.ts: 890   # last raised by G814 (the angle-past-the-cap check before the exact run, its decisions refused and its ⚠ 0 answer; symbolic moved up, unchanged)
 app/src/engine/host.test.ts: 909   # last raised by G212
 scripts/pipeline.sh: 1220   # last raised by A256
 scripts/pipeline.test.sh: 2495   # last raised by A256f1
