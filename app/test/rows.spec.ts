@@ -117,7 +117,7 @@ test("Store ▶ puts the result and the store arrow on the line, ready for the n
   await expect(page.locator('[data-testid="result"] .result').last()).toHaveAttribute("data-text", "0.25");
 });
 
-test("Menu is one list of five, Export › the fourth, Copy as › the fifth (R145: Settings is the ⚙, not a row; R830, R939), the same with or without a picked row", async ({ page }) => {
+test("Menu is one list of five, Export › the fourth, Copy as › the fifth (R145: Settings is the Settings › button, not a row; R830, R939), the same with or without a picked row", async ({ page }) => {
   await three(page);
   const names = (first: string) => [first, "Share session", "Clear history", "Export›", "Copy as›"].map((n, i) => `${i + 1}${n}`);
   await tap(page, ["@menu"]);

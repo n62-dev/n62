@@ -105,7 +105,7 @@ describe("R83 the Menu says whose it is", () => {
     expect(ids(s)).toEqual(["copy"]);
   });
 
-  it("R145: Settings is the ⚙ of the root level, not a row; it opens as the next level, and ‹ goes back", () => {
+  it("R145: Settings is the Settings › button of the root level, not a row; it opens as the next level, and ‹ goes back", () => {
     const s = shell();
     s.settingsMenu = () => ({ title: "Settings", items: [{ id: "numbers", label: "Numbers" }], remember: false });
     s.toggleMenu();
@@ -119,7 +119,7 @@ describe("R83 the Menu says whose it is", () => {
     expect(s.sheet?.path).toBe("History");
   });
 
-  it("R145, R927: before the Mode code is in the ⚙ opens the Settings root; a long-press list has no ⚙", () => {
+  it("R145, R927: before the Mode code is in the Settings › button opens the Settings root; a long-press list has no Settings › button", () => {
     const s = shell();
     let opened = 0;
     s.openSettings = () => void opened++;

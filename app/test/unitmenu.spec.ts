@@ -53,7 +53,7 @@ for (const [w, h] of [[412, 915], [360, 740]] as const) {
       await tap(page, ["@menu"]);
       await expect(menu(page)).toBeVisible();
       await expect(menu(page).getByTestId("sheet-title")).toHaveText("Units");
-      await expect(menu(page).getByTestId("sheet-gear")).toBeVisible(); // the ⚙ every ☰ menu has
+      await expect(menu(page).getByTestId("sheet-gear")).toBeVisible(); // the Settings › button every ☰ menu has
       const ids = await menu(page).locator('[role="menuitem"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
       expect(ids).toEqual([...TOOLS, "ucat:const"]);
       const labels = await menu(page).locator('[role="menuitem"] .label').allTextContents();

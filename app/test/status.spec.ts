@@ -102,7 +102,7 @@ test("the tabs switch the views of Function and Solve, the current one marked; H
   await expect(page.getByTestId("place")).toHaveAccessibleName(/^Place: Solve\./);
 });
 
-test("☰ opens the view's menu and Settings is the ⚙ in its title row (R145); Home's key 4, Export ›, is off with no result", async ({ page }) => {
+test("☰ opens the view's menu and Settings is the Settings › button in its title row (R145); Home's key 4, Export ›, is off with no result", async ({ page }) => {
   await open(page);
   const rows = sheet(page).getByRole("menuitem");
   const gear = page.getByTestId("sheet-gear");

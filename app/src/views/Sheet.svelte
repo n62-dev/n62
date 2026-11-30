@@ -51,7 +51,7 @@
     /** A value button of a row was tapped (R86): the row's index and the option's id. */
     onoption: (index: number, option: string) => void;
     onback: () => void;
-    /** The ⚙ in the root level's title row (R145): Settings as the next level. */
+    /** The Settings › button in the root level's title row (R145): Settings as the next level. */
     ongear: () => void;
     onclose: () => void;
     /** The height of the entry line under the sheet, kept free under a matrix grid level only (R189, R891). */
@@ -192,7 +192,7 @@
   onclick={(e) => e.target === e.currentTarget && onclose()}
 >
   <!-- R778, R931: a sheet with no fixed size (sheet.fillable) fills the whole screen, keypad area included, and back; a touch
-       view. The button sits in the title row, left of × (and of ⚙); a full sheet keeps it there. -->
+       view. The button sits in the title row, left of × (and of Settings ›); a full sheet keeps it there. -->
   {#snippet fill()}
     {#if sheet.fillable || sheet.full}<button type="button" class="fill" use:pressFlag data-sheet-full aria-pressed={sheet.full} aria-label={sheetText(sheet.full ? "sheet.unfill" : "sheet.fill")} onclick={() => (sheet.full = !sheet.full)}>{@html sheet.full ? UNFILL : FILL}</button>{/if}
   {/snippet}

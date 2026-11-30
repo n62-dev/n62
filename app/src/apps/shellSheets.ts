@@ -27,7 +27,7 @@ export const appsSheet = (shell: AppShell, id: string, slot: boolean): Sheet =>
     })),
   );
 
-/** The open view's own Menu items (Home/CAS: the copy actions), or the pointer row (R83). Settings is the ⚙ in the
+/** The open view's own Menu items (Home/CAS: the copy actions), or the pointer row (R83). Settings is the Settings › button in the
  *  title row (R145), not a row. */
 export function menuItems(shell: AppShell): readonly MenuItem[] {
   const own = shell.app === null ? shell.homeMenu?.() : shell.instance?.menu?.(shell.view);
