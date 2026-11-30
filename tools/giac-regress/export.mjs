@@ -674,7 +674,10 @@ export const PATCHED_IDS = new Map([
   // stock and stay in the check file
   ...["pow-1904-asin-pi-11.4", "pow-sqrt-10fact-asin-pi-abs10-atan7"].map((k) => [`g817-${k}`, "0075-pow-of-pow-complex-exponent.patch"]),
   // G817f1: the same for a complex c, which 0018 still rewrote as a^(b*c) (the g817f1-keep-* row passes on stock)
-  ...["pow-1904-asin-pi-i-half", "pow-1904-asin-pi-half-plus-i-half"].map((k) => [`g817f1-${k}`, "0075-pow-of-pow-complex-exponent.patch"]),
+  ...["pow-1904-asin-pi-i-half", "pow-1904-asin-pi-half-plus-i-half"].map((k) => [`g817f1-${k}`, "0075-pow-of-pow-complex-exponent.patch"]),  // G819: subst.cc simplify took pi as the variable of its root substitution (cos(sqrt(pi)) = -1); the g819-deg-* and g819-keep-*
+  // rows pass on stock and stay in the check file
+  ...["tan-sqrt-pi", "cos-sqrt-pi", "sin-sqrt-pi", "cos-cbrt-pi", "cos-sqrt-pi-over-3", "exp-i-sqrt-pi", "exp-i-sqrt-2pi", "cos-sqrt-pi-plus-1", "tan-sqrt-pi-30", "exp-i-sqrt-pi-30"].map((k) => [`g819-simplify-${k}`, "0078-simplify-root-of-pi.patch"]),
+  ["g819-trigsimplify-cos-sqrt-pi", "0078-simplify-root-of-pi.patch"],
 ]);
 // G122: Giac's exact answer is right (patch 0014), but pc()'s evalf of it at Digits 40 cancels the digits of a large k*pi
 // (asin(cos(30!)) = -pi/2+30!-k*pi with k of 32 digits keeps about 7, -pi/2+10^50-k*pi none); Home raises the precision
