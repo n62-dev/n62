@@ -86,10 +86,10 @@ export class AppShell {
   clip: { copyRaw(text: string | undefined, notice?: string): Promise<boolean>; say(message: string): void; pasteHeld(): void; menuTitle?(): string; emptyNote?(): string | undefined } | undefined;
   /** The Menu of Home and CAS (set by App.svelte); the apps bring their own. */
   homeMenu: (() => MenuItem[]) | undefined;
-  /** Settings as a level of the sheet (set by App.svelte once the Mode code is in; R49): the ⚙ in every Menu's title
-   *  row (R145) opens it as the next level. Undefined until then: the ⚙ then opens the Settings root (openSettings; R927). */
+  /** Settings as a level of the sheet (set by App.svelte once the Mode code is in; R49): the Settings › button in every Menu's title
+   *  row (R145) opens it as the next level. Undefined until then: the button then opens the Settings root (openSettings; R927). */
   settingsMenu: (() => SubMenu | undefined) | undefined;
-  /** Opens the Settings root, Mode its row 1 (set by App.svelte; R927): a user key that holds Settings, or the ⚙ before the Mode code is in. */
+  /** Opens the Settings root, Mode its row 1 (set by App.svelte; R927): a user key that holds Settings, or the Settings › button before the Mode code is in. */
   openSettings: (() => void) | undefined;
   /** R785: an app's ☰ › Mode: the Mode sheet on Format, as the bar's chip opens it in Home and CAS (set by App.svelte). */
   openMode: (() => void) | undefined;
@@ -209,7 +209,7 @@ export class AppShell {
     const a = this.instance;
     return !this.entryEdited && (a?.undo?.(this.view) ?? false);
   }
-  /** R145: where a ☰ sheet's ⚙ goes (and the ⚙ key over any sheet, R887): Settings as a level of the sheet (R49), else, before the
+  /** R145: where a ☰ sheet's Settings › button goes (and the ⚙ key over any sheet, R887): Settings as a level of the sheet (R49), else, before the
    *  Mode code is in, the Settings root (openSettings, R927). */
   readonly toSettings = (): SubMenu | (() => void) => this.settingsMenu?.() ?? (() => this.openSettings?.());
 
@@ -254,7 +254,7 @@ export class AppShell {
     return true;
   }
   /** Open a list of items over the view (a long press on a history row): same sheet and keys as the Menu key.
-   *  `settings`: the ⚙ in its title row opens Settings (R145). */
+   *  `settings`: the Settings › button in its title row opens Settings (R145). */
   showMenu(title: string, items: readonly MenuItem[], opts?: { remember?: boolean; filterable?: boolean; at?: string; settings?: boolean; credits?: readonly CreditBlock[]; unc?: UncHead; loading?: () => Promise<void> | null; text?: string; helpCloses?: boolean }): void {
     this.openSheet((m) => new m.Sheet(`list:${title}`, title, () => items, { ...opts, settings: opts?.settings ? this.toSettings : undefined }));
   }
