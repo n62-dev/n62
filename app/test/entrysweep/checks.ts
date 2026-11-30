@@ -88,8 +88,14 @@ export function markProblem(line: string, base: Map<string, number>): string | u
 }
 
 // ---- digits ((b), (c)) ----------------------------------------------------------------------------------------------
-// The one-line caret `\char"5E` has a 5 that is no typed digit.
-export const digitsOf = (line: string): string => line.replace(/\\char"5E/g, "");
+// The one-line caret `\char"5E` has a 5 that is no typed digit. MathLive writes a fraction of one-character boxes without braces
+// (`\frac38`): its boxes get their braces back, so 3 and 8 stay two runs.
+export const digitsOf = (line: string): string =>
+  line
+    .replace(/\\char"5E/g, "")
+    .replace(/\\(t?frac)([0-9A-Za-z])([0-9A-Za-z])/g, "\\$1{$2}{$3}")
+    .replace(/\\(t?frac)([0-9A-Za-z])\{/g, "\\$1{$2}{")
+    .replace(/\\(t?frac)(\{[^{}]*\})([0-9A-Za-z])/g, "\\$1$2{$3}");
 export const nDigits = (line: string): number => count(digitsOf(line), /\d/g);
 
 /** (c): a gap between two digit runs of a line puts them in sibling boxes of one node when it closes a group the first is in
@@ -201,10 +207,12 @@ export function separatorLeft(prev: Snap, now: Snap): string | undefined {
 // ---- b6: one ⌫ per key press ----------------------------------------------------------------------------------------
 /** b6 (owner, 2026-10-15; decisions.md "⌫ and Del follow one model"): a key that inserts (a typed character or a template, one
  *  that takes the term before it too), then ⌫ right after it, leaves the line and the caret as they were before the key. Not
- *  asked when a node was selected before the key (the key took the selection). */
-export function oneBksp(beforeKey: Snap, afterBksp: Snap): string | undefined {
+ *  asked when a node was selected before the key (the key took the selection) or the key left the line as it was. */
+export function oneBksp(beforeKey: Snap, afterKey: Snap, afterBksp: Snap): string | undefined {
   if (selectsNode(beforeKey)) return undefined;
-  if (afterBksp.value === beforeKey.value && (afterBksp.pos === beforeKey.pos || (loneBox(beforeKey) && loneBox(afterBksp)))) return undefined;
+  if (afterKey.value === beforeKey.value && afterKey.pos === beforeKey.pos) return undefined; // (the key put nothing on the line: a space in maths)
+  // (the line as before; the caret where it was, or on an emptied □ shown selected, rule 1)
+  if (afterBksp.value === beforeKey.value && (afterBksp.pos === beforeKey.pos || loneBox(afterBksp))) return undefined;
   return `the key and ⌫ left ${afterBksp.value || "(empty)"} at ${afterBksp.pos}, not ${beforeKey.value || "(empty)"} at ${beforeKey.pos}`;
 }
 

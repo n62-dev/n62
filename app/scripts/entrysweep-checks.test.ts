@@ -60,7 +60,12 @@ describe("b2: at most one typed digit per press", () => {
 
 describe("b3: no digits of two boxes side by side", () => {
   it("fails par(520) (bug list 5: par(5,20) ⌫ at the 2)", () => expect(gluedDigits(PAR("5,20"), PAR("520"))).toMatch(/5 and 20/));
-  it("passes a box emptied", () => expect(gluedDigits("\\frac{5}{2}", "\\frac{5}{\\placeholder{}}")).toBeUndefined());
+  it("passes a box emptied, and MathLive's \\frac38 for \\frac{3}{8} (its one-character boxes lose their braces)", () => {
+    expect(gluedDigits("\\frac{5}{2}", "\\frac{5}{\\placeholder{}}")).toBeUndefined();
+    expect(gluedDigits("\\frac{3}{8\\begin{pmatrix}\\placeholder{}\\end{pmatrix}}", "\\frac38")).toBeUndefined();
+    expect(gluedDigits("\\frac{1}{1\\emark}", "\\frac11")).toBeUndefined();
+    expect(gluedDigits("\\frac{3}{8}", "38")).toMatch(/3 and 8/);
+  });
 });
 
 describe("b4: the presses to the empty line", () => {
@@ -86,12 +91,14 @@ describe("b5: a separator goes only with its node", () => {
 
 describe("b6: one ⌫ per key press", () => {
   it("fails x⁻¹ then ⌫ that keeps the bracket (bug list 5: the bracket base), and one that keeps the 1", () => {
-    expect(oneBksp(at("\\frac34", 5), at("\\left(\\frac34\\right)", 7))).toMatch(/not \\frac34 at 5/);
-    expect(oneBksp(at("5", 1), at("5^{-}", 3))).toMatch(/not 5 at 1/);
+    expect(oneBksp(at("\\frac34", 5), at("\\left(\\frac34\\right)^{-1}", 11), at("\\left(\\frac34\\right)", 7))).toMatch(/not \\frac34 at 5/);
+    expect(oneBksp(at("5", 1), at("5^{-1}", 5), at("5^{-}", 3))).toMatch(/not 5 at 1/);
   });
-  it("passes x² ⌫ back to 5, and a key that took a selection", () => {
-    expect(oneBksp(at("5", 1), at("5", 1))).toBeUndefined();
-    expect(oneBksp(at("12", 2, 2, "12", "[[0,2]]"), at("\\sqrt{\\placeholder{}}", 1))).toBeUndefined();
+  it("passes x² ⌫ back to 5, a key that took a selection, a key that put nothing on the line, and an emptied □ selected", () => {
+    expect(oneBksp(at("5", 1), at("5^2", 4), at("5", 1))).toBeUndefined();
+    expect(oneBksp(at("12", 2, 2, "12", "[[0,2]]"), at("\\sqrt{12}", 3), at("\\sqrt{\\placeholder{}}", 1))).toBeUndefined();
+    expect(oneBksp(at("4", 1), at("4", 1), at("", 0))).toBeUndefined();
+    expect(oneBksp(at("\\placeholder{}^{-1}", 0, 5), at("3^{-1}", 1, 5), at("\\placeholder{}^{-1}", 1, 5, "\\placeholder{}", "[[0,1]]"))).toBeUndefined();
   });
 });
 

@@ -156,7 +156,7 @@ export async function runSequence(r: Runner, seq: Sequence, stopAt?: string): Pr
         ["b5", separatorLeft(prev, now)],
       ] as [string, string | undefined][]) : []),
       ["b3", kind !== "enter" && nDigits(now.value) <= nDigits(prev.value) ? gluedDigits(prev.value, now.value) : undefined],
-      ["b6", kind === "bksp" && (lastKind === "template" || lastKind === "type") && beforeLast ? oneBksp(beforeLast, now) : undefined],
+      ["b6", kind === "bksp" && (lastKind === "template" || lastKind === "type") && beforeLast ? oneBksp(beforeLast, prev, now) : undefined],
     ];
     for (const [check, why] of found) if (why !== undefined) {
       const h = hit(check, index, why, prev, now);
