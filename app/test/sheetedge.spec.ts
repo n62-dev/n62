@@ -4,7 +4,7 @@
 // a full-screen window (R778) has none; a key's pop (a key, not a window) has none. The expected colour is the token's own value,
 // read from the page. At 412 × 915, the real engine for the uncertainty sheet.
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, openCopyAs, sheetKey, tap } from "./helpers.ts";
+import { flick, open, openCopyAs, sheet, sheetKey, tap } from "./helpers.ts";
 
 test.use({ viewport: { width: 412, height: 915 } });
 
@@ -76,6 +76,8 @@ test("the matrix grid's menu has a 2 px edge in --sheet-edge", async ({ page }) 
   await page.evaluate(() => window.n62.session.submit("M:=[[1,2],[3,4]]", "M:=[[1,2],[3,4]]"));
   await page.waitForFunction(() => window.n62.session.userNames.some((u) => u.name === "M"), undefined, { timeout: 20_000 });
   await tap(page, ["shift", "d4"]);
+  // (a key sent before the sheet has drawn its rows is not the sheet's: wait for M's row)
+  await expect(sheet(page).locator('[data-id="matrix:M"]')).toBeVisible();
   await sheetKey(page, ["d0"]);
   await expect(page.getByTestId("matrix-grid").locator("td[data-cell]")).toHaveCount(4);
   await tap(page, ["@menu"]);
