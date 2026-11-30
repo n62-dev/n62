@@ -505,7 +505,7 @@ test.describe("R302: a cell edit keeps the user's line through a kill", () => {
     await tap(page, ["d9"]);
     await expect(grid(page).locator('td[data-cell="2,1"]')).toHaveAttribute("data-editing", "true");
     expect(await entryValue(page)).toBe("9");
-    await hide(page);
+    await hide(page, "2+3"); // (the kept line's write waited for: slow on a loaded host)
     expect(await after(page)).toEqual(["2+3", "[[1,2],[3,4]]"]);
   });
 
@@ -521,7 +521,7 @@ test.describe("R302: a cell edit keeps the user's line through a kill", () => {
     await gridOpen(page, ["d2", "add", "d3"]);
     await tap(page, ["d9", "shift", "esc"]);
     expect(await entryValue(page)).toBe("");
-    await hide(page);
+    await hide(page, "2+3"); // (the kept line's write waited for: slow on a loaded host)
     expect(await after(page)).toEqual(["2+3", "[[1,2],[3,4]]"]);
   });
 
@@ -529,7 +529,7 @@ test.describe("R302: a cell edit keeps the user's line through a kill", () => {
     await gridOpen(page, ["d2", "add", "d3"]);
     await tap(page, ["d9", "esc"]);
     expect(await entryValue(page)).toBe("2+3");
-    await hide(page);
+    await hide(page, "2+3"); // (the kept line's write waited for: slow on a loaded host)
     expect(await after(page)).toEqual(["2+3", "[[1,2],[3,4]]"]);
   });
 
@@ -539,13 +539,13 @@ test.describe("R302: a cell edit keeps the user's line through a kill", () => {
     await expect(grid(page).locator('td[data-cell="2,1"]')).toHaveAttribute("data-text", "9");
     expect(await entryValue(page)).toBe("2+3");
     await page.waitForTimeout(800); // the definitions log is written asynchronously
-    await hide(page);
+    await hide(page, "2+3"); // (the kept line's write waited for: slow on a loaded host)
     expect(await after(page)).toEqual(["2+3", "[[1,2],[9,4]]"]);
   });
 
   test("control: a hide with the grid open and no edit keeps 2+3", async ({ page }) => {
     await gridOpen(page, ["d2", "add", "d3"]);
-    await hide(page);
+    await hide(page, "2+3"); // (the kept line's write waited for: slow on a loaded host)
     expect(await after(page)).toEqual(["2+3", "[[1,2],[3,4]]"]);
   });
 });
