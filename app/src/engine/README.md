@@ -58,6 +58,7 @@ One line per module: what it owns, who calls it. Groups as in docs/04 section 6.
 | `icdf.ts` | G44: inverse distributions polished by substituting back; called by `homeEval.ts`, `numeric.ts` |
 | `eseries.ts` | IEC 60063 E-series as published (G30); called by `homeEval.ts`, `decisions.ts`, `host.ts` |
 | `binary64.ts` | G140: whether a part Giac printed holds only a double's bits (exact BigInt); called by `numeric.ts` |
+| `hugeAngle.ts` | G814: a periodic call whose angle is past the cap, sized by MPFR's log10 without a reduction (`angleTooBig`, `namedAngleTooBig`), a decision on one (`decidesOnHugeAngle`) and Home's ⚠ 0 answer (`hugeAnswer`, `NO_DIGIT`); called by `homeEval.ts`, `host.ts` |
 | `literalPrec.ts` | G141: where the agreement check starts for an input with a long exact literal (its digits plus P); called by `numeric.ts` |
 | `constDouble.ts` | G363: the double value and the log10 magnitude (past the double's range) of a constant expression as `giacPrint.ts` `arithmeticOf` reads it (numbers, `pi`, `euler_gamma`, elementary functions; any other name gives NaN), the magnitude bound of a power of a constant base; called by `literalPrec.ts` |
 | `rootofNoise.ts` | G60's rounding-noise rule for a part of a non-real value; G324: a part 0 in the double and not at P is read at P + 20 and shown as 0 when it is noise; called by `numeric.ts` |

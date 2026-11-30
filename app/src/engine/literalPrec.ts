@@ -16,7 +16,7 @@ import { constantLog10, flatErfc, type Sizes } from "./constDouble.ts";
  *  fewer than this many digits after its cancellation. */
 export const LITERAL_MARGIN = 20;
 /** Levels above the start the agreement check may take before its further steps (S, S+20, S+40). */
-const LEVELS_ABOVE = 40;
+export const LEVELS_ABOVE = 40;
 
 /** `d` without its leading zeros (one 0 is kept). */
 function noLeadingZeros(d: string): string {

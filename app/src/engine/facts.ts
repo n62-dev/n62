@@ -164,10 +164,13 @@ export function inherited(host: FactsHost, r: HomeResult, reads: InputReads, exp
   const moved = used.filter((u) => u.own !== undefined && u.own.reliableDigits !== null).map((u) => ({ name: u.name, n: u.own!.reliableDigits! }));
   const shape = shapeOfResult(r);
   const values = els.map((e) => e.value!);
-  const runs = expr !== null && moved.length > 0 && !isName(expr.trim(), true);
+  // G814f2: a result with no digit confirmed (an angle past the cap through Ans, hugeAngle.ts) has none to lose: no check
+  // runs, since each asks the float the result was refused for (Ans's 8 s, deaf)
+  const none = els.every((e) => e.facts.reliableDigits === 0);
+  const runs = !none && expr !== null && moved.length > 0 && !isName(expr.trim(), true);
   // G179 (F63): the result is the one name's own value (read by its name or through f(t):=t): it keeps that name's digits;
   // the perturbation check still runs, for a line that cannot run again (why.once)
-  const same = used.length === 1 && moved.length === 1 && (runs || els.some((e) => (e.facts.reliableDigits ?? P) < cap)) && holdsValues(host.giac, moved[0]!.name, shape, values, digits, restoreDigits);
+  const same = !none && used.length === 1 && moved.length === 1 && (runs || els.some((e) => (e.facts.reliableDigits ?? P) < cap)) && holdsValues(host.giac, moved[0]!.name, shape, values, digits, restoreDigits);
   let pert: number[] | null | undefined;
   let once = false;
   if (runs) pert = perturbedDigits(host.giac, expr, shape, values, moved, digits, restoreDigits);
