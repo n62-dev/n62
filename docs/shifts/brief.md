@@ -65,7 +65,7 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 | 916d | [R878](packages/R878.md) setting rows 3: an opening row ends in › | ron, Sonnet | `p1/ron-openmark` | R877 |
 | 924 | R836 a row shows the value Ans had | ron, Sonnet | `p1/ron-ansvalue` | G642 |
 | 926 | R840 pop-ups get an accent edge (P1) | ron, Sonnet | `p1/ron-sheetedge` | R770, R872 |
-| 926a | [R910](packages/R910.md) theme floors; henri adds `--no-merge` (owner's gallery look) | ron, Sonnet | `p1/ron-themefloors` | R874, R742, R840 |
+| 926a | R910 theme floors; henri adds `--no-merge` (owner's gallery look) | ron, Sonnet | `p1/ron-themefloors` | R874, R742, R840 |
 | 926b | [R911](packages/R911.md) HC never lowers contrast | ron, Sonnet | `p1/ron-hcfloor` | R910 |
 | 929 | [R847](packages/R847.md) Find for a user-key slot (Y1) | ron, Sonnet | `p1/ron-slotfind` | R811, R821 |
 | 930 | [R848](packages/R848.md) an empty user key opens its slot sheet (Y1) | ron, Sonnet | `p1/ron-keysheet` | R705, R811, R821, R847 |
