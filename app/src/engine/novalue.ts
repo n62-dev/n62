@@ -19,6 +19,7 @@
 import { callsIn, type Refusal } from "./converge.ts";
 import { DOUBLE_DIGITS, hasFloat, MAX_EVAL_DIGITS, REGROUP_MAX, withDigits, type ElementFacts, type Giac, type Shape } from "./numeric.ts";
 import { namesOf } from "./lname.ts";
+import { angleTooBig } from "./hugeAngle.ts";
 import { callsOf, firstNameIn, functionsIn, isError, isTimeout, LIST_TYPE, names, parsePrinted, topLevelArgs, type PrintedNode, type Quoting, withoutStrings } from "./giacPrint.ts";
 import { decimalFromString, isZero, type DecimalValue } from "./format.ts";
 import type { ParseNode } from "./bridge.ts";
@@ -194,7 +195,8 @@ const OBJECT_HEADS: ReadonlySet<string> = new Set([" .. ", "pnt"]);
  * fails only past the numeric range (acos(9007199254740993^9007199254740993)*asin(2), whose top is a product); a name, a list, a string, a test, an
  * interval (`1 .. 3`), a geometry object and an answer of any other type are no lost number. An undef inside a larger
  * answer is not looked for here. `evalf` is read through type(), never printed: a geometry object as the value of a call
- * makes Giac draw it ("window is not defined" in the engine).
+ * makes Giac draw it ("window is not defined" in the engine). G815: an answer that holds a periodic call of an angle past
+ * the cap (hugeAngle.ts angleTooBig: cos(exp(3628800))) is no lost number either, and its evalf is never asked.
  */
 export function lostCas(giac: Giac, slot: string, input: string, output: string, late: () => boolean, userFn: (name: string) => boolean, digits: number, rerun: boolean): NoValue | null {
   const out = output.trim();
@@ -207,6 +209,9 @@ export function lostCas(giac: Giac, slot: string, input: string, output: string,
   if (info?.length !== 3 || info[0] !== '"expression"' || info[1] !== "0") return null;
   const head = info[2]!.slice(2, -2);
   if (OBJECT_HEADS.has(head) || (head !== "$" && !functionsIn(input, "typed").includes(head))) return null;
+  // G815 (F145): an answer that holds a periodic call of an angle past the cap has a value no precision we run reaches,
+  // so it is no lost number, and its evalf is MPFR's deaf reduction (cos(exp(3628800)): 7.9 s); sized without it.
+  if (angleTooBig(giac, out, DOUBLE_DIGITS, "printed", userFn)) return null;
   const noNumber = (e: string): boolean => NO_NUMBER.has(withDigits(giac, DOUBLE_DIGITS, digits, () => giac.eval(`type(evalf(${e}))`)).trim());
   return noNumber(slot) && (!rerun || noNumber(input)) ? "noValue" : null;
 }

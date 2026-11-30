@@ -282,6 +282,15 @@ describe.skipIf(!giacAvailable())("G78 on the real engine", () => {
     expect(cas("1/0")).toMatchObject({ ok: true, text: "infinity" });
     expect(cas("1/(1/2)")).toMatchObject({ ok: true, text: "2" });
   });
+  // G815 (F145): lostCas asked evalf of a periodic call of an angle past the cap, MPFR's deaf reduction: 7.9 s
+  it("G815: CAS answers cos(e^(10!)) as Giac's text at once; a lost number still gets its note", () => {
+    const t0 = performance.now();
+    expect(host.cas("cos(exp(factorial(10)))", defaultCasSettings).result).toMatchObject({ ok: true, text: "cos(exp(3628800))" });
+    expect(performance.now() - t0).toBeLessThan(1000);
+    expect(host.cas("binomial_icdf(4,0.5,3)", defaultCasSettings).result).toMatchObject({ ok: false, error: "noValue" });
+    // guard: an angle under the cap still has its evalf asked (a number: it stays)
+    expect(host.cas("cos(exp(60))", defaultCasSettings).result).toMatchObject({ ok: true, text: "cos(exp(60))" });
+  });
   it("G168f1: a Num cell keeps Giac's undef (it shows NaN, G2 items 19, 22); Home, without the parameter, refuses it", () => {
     const cell = (f: string, x: string) => host.table({ fns: [f], xs: [x] }, defaultHomeSettings)[0]![0]!;
     expect(cell("sin(x)/x", "0")).toMatchObject({ ok: true, display: "undef", path: "exact" });
