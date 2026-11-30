@@ -469,8 +469,7 @@ const shots: Shot[] = [
   ...presetShots(),
   ...markShots(), // R124
   ...groupShots(), // R125
-  ...eiShots(), // R152
-  ...ansShots(), // R836
+  ...eiShots(), ...ansShots(), // R152, R836
   // ---- R15c4: the first-start tips, over a Home with history (opened from Settings › Help and about, as a fresh profile shows them)
   {
     id: "home-tips",
