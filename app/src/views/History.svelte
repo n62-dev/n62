@@ -7,6 +7,7 @@
   import { mathlive } from "../render/mathlive.svelte.ts";
   import { MAX_DRAWN_LATEX } from "../render/longResult.ts";
   import { typedName } from "../render/home.ts";
+  import { spokenInput } from "../clipboard/plaintext.ts";
   import { markText, noDigit as hasNoDigit } from "../state/displayMode.ts";
   import { drawnInput, rowTap, type PickPart } from "../state/pickRows.ts";
   import { edgeFade } from "./edgeFade.ts";
@@ -135,6 +136,11 @@
 
   /** R63: a unit row draws its request with the units in it (the line itself, recalled, has none: Home has no units). */
   const drawn = (item: HistoryItem): string => drawnInput(item, input);
+  /** R836: the input read aloud, only where it holds the value Ans had ("Ans, 5"); else undefined (Math's own label). */
+  const spokenIn = (item: HistoryItem): string | undefined => {
+    const l = drawn(item);
+    return l.includes("\\ansv") ? spokenInput(l, (v) => t("history.ansValue").replace("{value}", v)) : undefined;
+  };
   // F28: the stored values a CAS result read, in one muted line: at most three names, then "+n". When all come from
   // one view it is said once at the end; otherwise after each name. Each name as typed (R260: β, not beta_).
   const USES_SHOWN = 3;
@@ -243,7 +249,7 @@
         <button type="button" class="rowx" aria-hidden="true" tabindex="-1" onpointerdown={noFocus} onclick={(e) => removeRow(e, item)}>✕</button>
       {/if}
       <button type="button" class="in" title={t("history.recall")} use:edgeFade use:rowHold={hold(item, "input", drawn(item))} onpointerdown={noFocus}>
-        <Math latex={drawn(item)} />
+        <Math latex={drawn(item)} label={spokenIn(item)} />
       </button>
       <div class="out" data-testid="result" use:edgeFade={item.status}>
         {#if item.status === "pending"}

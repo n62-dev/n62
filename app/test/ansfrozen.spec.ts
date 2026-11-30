@@ -39,15 +39,8 @@ async function shareSession(page: Page): Promise<string[]> {
   return (await clipboard(page)).split("\n");
 }
 
-// ---- cases that fail today, each with the package that makes it pass (that package deletes its line) ------------------
-const KNOWN_FAIL = new Map<string, string>([
-  ["draws-5", "R836"],
-  ["copies-5", "R836"],
-  ["session-5", "R836"],
-  ["tex-5", "R836"],
-  ["draws-third", "R836"],
-  ["sigma-chip", "R836"],
-]);
+// ---- cases that fail today, each with the package that makes it pass (that package deletes its line); none left since R836 ----
+const KNOWN_FAIL = new Map<string, string>([]);
 const known = (id: string, what: string, fn: (page: Page) => Promise<void>): void => {
   const pkg = KNOWN_FAIL.get(id);
   test(`${pkg ? `${pkg} (known-fail) ` : ""}${what}`, async ({ page }) => {
@@ -95,7 +88,7 @@ async function gTimesM(page: Page): Promise<void> {
   await expect(page.locator('[data-status="done"]')).toHaveCount(1, { timeout: 30_000 });
 }
 
-// ---- known-fail until R836 ----
+// ---- R836: the chip drawn and the text writers (known-fail until it landed) ----
 known("draws-5", "5, then Ans²: the row draws [5]² (a chip whose text is 5) and = 25", async (page) => {
   await ready(page);
   await enter(page, "5", "\\ans^{2}");

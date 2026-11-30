@@ -23,5 +23,46 @@ export const resChip = (k: number, shown: string): string => `\\res{${k}}{${show
 export const constChip = (id: string, symbol: string): string => `\\const{${id}}{${symbol}}`;
 export const ANS_CHIP = "\\ans";
 
+/**
+ * R836 (owner, 2026-11-20, H3): a history row that used Ans draws the value Ans had, `\ansv{shown}` (the number in the chip
+ * box, as a `\res` chip draws it), where the line and a recall keep the live `\ans`. A drawing and text only: never stored in
+ * a row's `latex`, never parsed (the parser refuses it), and a recall puts `\ans` back (thawAns).
+ */
+export const ansvChip = (shown: string): string => `\\ansv{${shown}}`;
+
+/** Every `\ansv{…}` of `latex` (its group may hold braces): where it starts and ends, and the value it holds. */
+export function ansvCalls(latex: string): { start: number; end: number; shown: string }[] {
+  const out: { start: number; end: number; shown: string }[] = [];
+  const head = /\\ansv\{/g;
+  for (let m = head.exec(latex); m; m = head.exec(latex)) {
+    let depth = 1;
+    let at = m.index + m[0].length;
+    for (; at < latex.length && depth > 0; at++) depth += latex[at] === "{" ? 1 : latex[at] === "}" ? -1 : 0;
+    if (depth !== 0) break; // a group that never closes: left as it is
+    out.push({ start: m.index, end: at, shown: latex.slice(m.index + m[0].length, at - 1) });
+    head.lastIndex = at;
+  }
+  return out;
+}
+
+/** `latex` with each `\ansv{…}` written by `f` (its value in, text out). */
+export function mapAnsv(latex: string, f: (shown: string) => string): string {
+  let out = "";
+  let at = 0;
+  for (const c of ansvCalls(latex)) {
+    out += latex.slice(at, c.start) + f(c.shown);
+    at = c.end;
+  }
+  return out + latex.slice(at);
+}
+
+/** A row's input as its history draws it: each `\ans` as `\ansv{shown}` when the row's `ans` snapshot kept what Ans showed
+ *  (G642); a row stored without `shown` keeps the word Ans. */
+export const freezeAns = (latex: string, ans?: { shown?: string }): string =>
+  ans?.shown === undefined ? latex : latex.replace(/\\ans(?![A-Za-z])/g, () => ansvChip(ans.shown as string));
+
+/** The line a recall puts back: every `\ansv{…}` is the live `\ans` again (the row computes with the Ans of that moment). */
+export const thawAns = (latex: string): string => mapAnsv(latex, () => ANS_CHIP);
+
 /** The LaTeX of an atom is one chip (the controller treats it as a whole term before ÷, x², xʸ, x⁻¹). */
 export const isChipLatex = (latex: string): boolean => /^\\(?:res|ans|const|unit|pfx)(?![A-Za-z])/.test(latex);

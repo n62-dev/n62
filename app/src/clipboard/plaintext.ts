@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // An entry's LaTeX as plain text (R134): what a shared session and the why line write for people. Its own module so the
 // why line (in the tidy chunk) does not pull the copy code of text.ts with it.
+import { mapAnsv } from "../entry/macros.ts";
 import type { TextOptions } from "./text.ts";
 
 /** A fraction part or exponent: bare when it is one token (a bound may still be one command, `\pi`), else in brackets. */
@@ -183,12 +184,25 @@ function derivatives(s: string): string {
   return out;
 }
 
+/** R836: a history row's frozen Ans (`\ansv{shown}`) as the value the row showed: its group gaps dropped (`0.333 333` is one number
+ *  in text), and a value that is not a plain unsigned number in brackets, so `^2` after it reads as the row computed it. */
+const noGaps = (shown: string): string => shown.replace(/\\[,;:! ]/g, "").trim();
+const ansValueText = (shown: string): string => {
+  const v = noGaps(shown);
+  return /^\d[\d.]*$/.test(v) ? v : `(${v})`;
+};
+
+/** R836: an input as a screen reader says it: a frozen Ans as `word(value)` ("Ans, 5": the name and the value, so the row still
+ *  says it used Ans), the rest as entryText writes it. */
+export const spokenInput = (latex: string, word: (value: string) => string, o: TextOptions = {}): string =>
+  entryText(mapAnsv(latex, (v) => `\\text{${word(entryText(noGaps(v), o))}}`), o);
+
 /** An entry as plain text for a shared session: the LaTeX as typed (the parser's output is for the engine, not for people).
  *  Wrappers and chips first (a chip's symbol is LaTeX too), then the commands, then `\mathrm`, so `\to\mathrm{m}` is
  *  read as `\to` and `m`, never `\tom`. */
 export function entryText(latex: string, o: TextOptions = {}): string {
   const sep = o.decimalComma === true ? ";" : ","; // the decimal comma setting: `;` between elements, as Copy writes a list (R100)
-  let s = evaluateAt(latex.replace(/\\char"5E\s?/g, "^")); // the one-line caret
+  let s = evaluateAt(mapAnsv(latex, ansValueText).replace(/\\char"5E\s?/g, "^")); // the one-line caret; R836: Ans as the value it had
   s = s.replace(/\\(?:left|right)(?![A-Za-z])/g, "");
   s = environments(s, sep).replace(/\\\{/g, OPEN).replace(/\\\}/g, CLOSE); // a list's braces, R306
   s = s.replace(/(\d)\\tfrac(?![A-Za-z])/g, "$1 \\tfrac"); // the mixed number: `2\tfrac12` is "2 1/2", not "21/2"
@@ -231,7 +245,7 @@ export function entryText(latex: string, o: TextOptions = {}): string {
  *  constant's upright, as the field draws it); `\ans` is `\mathrm{Ans}`, and `\exponentialE`, `\imaginaryI`, `\emark` and
  *  `\blacktriangleright` are their plain forms. */
 export function exportLatex(latex: string): string {
-  let s = unwrap(unwrap(latex, "class", 2, 1), "htmlStyle", 2, 1);
+  let s = unwrap(unwrap(mapAnsv(latex, (v) => (/^\d[\d.\\,;:! ]*$/.test(v) ? v : `\\left(${v}\\right)`)), "class", 2, 1), "htmlStyle", 2, 1); // R836: a frozen Ans as its value
   s = unwrap(unwrap(unwrap(s, "res", 2, 1), "unit", 2, 1), "pfx", 2, 1);
   return unwrap(s, "const", 2, 1, (b) => `\\mathrm{${b}}`)
     .replace(/\\ans(?![A-Za-z])/g, "\\mathrm{Ans}")

@@ -16,6 +16,7 @@ import { tooLongToInsert, tooLongToInsertNote } from "../render/longInsert.ts";
 import { copyExact } from "./exact.ts";
 import { whyLine } from "./whyLine.ts";
 import { copiedNotice, drawnDigits } from "./noticeText.ts";
+import { freezeAns } from "../entry/macros.ts";
 import { entryText } from "./plaintext.ts";
 import type { ClipboardPort } from "./port.ts";
 import type { CopySource, NameSeen, TextOptions } from "./text.ts";
@@ -232,7 +233,7 @@ export class ClipActions {
   }
   /** What a hold on the row's input copies: its plain text, the units in it (R63); the row's own, not Home's recall. */
   private inputLatex(item: HistoryItem): string {
-    return drawnInput(item, (i) => this.session.input(i));
+    return drawnInput(item, (i) => freezeAns(this.session.input(i), i.ans)); // R836: a hold copies the value Ans had
   }
   /** Shift + Select (R723): the entry line's selection (R727) as plain text, else what a hold on the row's result copies, of `row` (the picked one), else of the last finished
    *  row; `dead` (the dead press), and nothing written, when there is no such row or an app is open (its rows are not Home's). */
