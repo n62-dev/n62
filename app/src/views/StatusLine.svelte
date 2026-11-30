@@ -26,8 +26,8 @@
     /** R783: a hardware keyboard is in use (input/hwSeen.svelte.ts): the ⇧ α badge shows with the keys up too. */
     hw?: boolean;
     /** R724: in the folded bar (keyboard/Fold.svelte): the nav lays out as Fold's row (display: contents), and only the
-     *  tabs, the slot, the modes group (R856; hidden while a row is picked) and ☰ show, each at its place in the row (`order`)
-     *  among Fold's ⌃, free stretch and row buttons. */
+     *  tabs, the slot, the modes group (R856) and ☰ show, each at its place in the row (`order`)
+     *  among Fold's ⌃ and free stretch. */
     folded?: boolean;
   } = $props();
 

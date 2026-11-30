@@ -88,7 +88,7 @@ describe("ClipActions paste of a given text", () => {
   });
 });
 
-// R276: the picked row's buttons are Store ▶ and Copy › (its five on a sheet; R830: ☰ has neither); a hold copies the input as plain text
+// R276: a pick has no buttons (R940: Store ▶ is Shift + ᴇ, Copy Shift + Select; R830: ☰ has neither); a hold copies the input as plain text
 // or the result as Copy does, each a row action (R53's count).
 describe("ClipActions row buttons and the hold", () => {
   const make = () => {
@@ -103,18 +103,23 @@ describe("ClipActions row buttons and the hold", () => {
     const c = new ClipActions(session, shell, entry, { insert() {}, acted: (id) => void acted.push(id) }, port);
     return { c, item: item as never, menus, acted, clip: () => clip, port };
   };
-  it("the bar holds Store ▶ and Copy ›; Copy › opens Full value, As shown, Exact, LaTeX, Python (R181, R720)", () => {
-    const { c, item, menus } = make();
-    const buttons = c.rowButtons(item);
-    expect(buttons.map((b) => [b.id, b.label])).toEqual([["store", "Store ▶"], ["copy", "Copy ›"]]);
-    buttons[1]?.run?.();
-    expect(menus).toEqual([{ title: "Copy", ids: ["full", "shown", "exact", "latex", "python"] }]);
+  it("R940: a picked row has no buttons (no rowButtons, no storeItem); Copy has Full value, As shown, Exact, LaTeX, Python (R181, R720)", () => {
+    const { c, item } = make();
+    expect("rowButtons" in c || "storeItem" in c).toBe(false);
+    expect(c.copyItem(item).submenu?.items.map((i) => i.id)).toEqual(["full", "shown", "exact", "latex", "python"]);
+  });
+  it("R940: Shift + ᴇ's storeRow counts as the row action `store` (the bar's button did), and a row without a result counts nothing", () => {
+    const { c, item, acted } = make();
+    expect(c.storeRow(item)).toBe(true);
+    expect(acted).toEqual(["store"]);
+    expect(c.storeRow({ status: "pending" } as never)).toBe(false);
+    expect(acted).toEqual(["store"]);
   });
   it("☰ has five rows in this order, Export › the fourth, Copy as › the fifth; Store ▶ and Paste are not rows (R830, R939)", () => {
     const { c, item } = make();
     expect(c.menu(item).map((m) => m.id)).toEqual(["delete", "share", "clear", "export", "copy-as"]);
   });
-  it("R939: row 5 Copy as › opens the five rows of the bar's Copy › (the same ids, labels and reasons)", async () => {
+  it("R939: row 5 Copy as › opens the five rows of Copy (the same ids, labels and reasons)", async () => {
     const { c, item, clip, port } = make();
     const five = c.menu(item)[4]!;
     expect(five).toMatchObject({ id: "copy-as", label: "Copy as", disabled: false });

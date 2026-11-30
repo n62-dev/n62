@@ -12,7 +12,6 @@ const clip = {
   "clip.asShown": "Copy as shown",
   "clip.exact": "Copy exact",
   "clip.latex": "Copy LaTeX",
-  "clip.store": "Store ▶",
   "clip.subFull": "Full value",
   "clip.subShown": "As shown",
   "clip.subExact": "Exact",
