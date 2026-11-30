@@ -79,6 +79,14 @@ describe("the text writers write the value as shown, each in its own form", () =
     expect(entryText(freezeAns("\\ans^{2}", { shown: "1{,}234{,}567" }))).toBe("1234567^2");
     expect(spokenAns(freezeAns("\\ans", { shown: "12{,}345.6" }), (v) => `Ans, ${v}`)).toBe("Ans, 12345.6");
   });
+  it("point mode: a lone comma group 12{,}345 is dropped (5-6 digits), 0{,}5 stays the decimal mark", () => {
+    expect(entryText(freezeAns("\\ans^{2}", { shown: "12{,}345" }))).toBe("12345^2");
+    expect(entryText(freezeAns("\\ans^{2}", { shown: "123{,}456" }))).toBe("123456^2");
+    expect(entryText(freezeAns("\\ans^{2}", { shown: "0{,}5" }))).toBe("(0,5)^2");
+    expect(spokenAns(freezeAns("\\ans", { shown: "12{,}345" }), (v) => `Ans, ${v}`, false)).toBe("Ans, 12345");
+    expect(spokenAns(freezeAns("\\ans", { shown: "0{,}5" }), (v) => `Ans, ${v}`, false)).toBe("Ans, 0{,}5");
+    expect(spokenAns(freezeAns("\\ans", { shown: "12{,}345" }), (v) => `Ans, ${v}`, true)).toBe("Ans, 12{,}345");
+  });
   it("the decimal comma stays: 0{,}5 is one half, not 05", () => {
     expect(entryText(freezeAns("\\ans^{2}", { shown: "0{,}5" }))).toBe("(0,5)^2");
     expect(entryText(freezeAns("\\ans^{2}", { shown: "12\\text{'}345{,}6" }))).toBe("(12345,6)^2");

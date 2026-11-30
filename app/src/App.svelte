@@ -463,6 +463,7 @@
           reason={(item) => session.reason(item)}
           marks={session.settings.marks}
           angle={session.settings.angle}
+          decimalComma={session.decimalComma}
           onpick={pick}
           onrecall={(item) => tapped(item, true)}
           oninsert={(item) => tapped(item, false)}

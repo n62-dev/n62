@@ -46,12 +46,15 @@ export const isChipLatex = (latex: string): boolean => /^\\(?:res|ans|const|unit
 /** A value without its digit-group separators (`0.333\,333`, `12\text{'}345`, `12{,}345.6` are one number in text and speech): the
  *  thin space and the apostrophe always, the braced comma (render/home.ts GROUP_LATEX) only as a group separator, never as the
  *  decimal mark of `0{,}5`. It is a group when the value has a `.` (then the point is the decimal mark) or holds two of them;
- *  `decimalComma` true (the setting, where the caller knows it) keeps every one. */
+ *  `decimalComma` true (the setting, where the caller knows it) keeps every one; false (point mode, known) also reads a single
+ *  `{,}` between 2-3 digits and exactly 3 digits as a group (the only shape groupDigits makes: 12{,}345); undefined: not known. */
 export const noGapsOf = (shown: string, decimalComma?: boolean): string => {
   const v = shown.replace(/\\[,;:! ]|\\text\{'\}/g, "").trim();
-  return decimalComma || !(v.includes(".") || /\{,\}.*\{,\}/.test(v)) ? v : v.replace(/\{,\}/g, "");
+  if (decimalComma) return v;
+  return v.includes(".") || /\{,\}.*\{,\}/.test(v) || (decimalComma === false && /(?<!\d)\d{2,3}\{,\}\d{3}(?!\d)/.test(v)) ? v.replace(/\{,\}/g, "") : v;
 };
 
 /** R836: an input as a screen reader gets it: each `\ansv{value}` as `word(value)` ("Ans, 5": the name and the value, so the row
  *  still says it used Ans); the rest as it stands. */
-export const spokenAns = (latex: string, word: (value: string) => string): string => latex.replace(ANSV, (m) => word(noGapsOf(m.slice(6, -1))));
+export const spokenAns = (latex: string, word: (value: string) => string, decimalComma?: boolean): string =>
+  latex.replace(ANSV, (m) => word(noGapsOf(m.slice(6, -1), decimalComma)));
