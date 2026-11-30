@@ -223,6 +223,9 @@ describe.skipIf(!giacAvailable())("G814f2: an angle past the cap reached through
   const CASES: { around: string; angle: string; s?: HomeSettings }[] = [
     ...["cos(exp(factorial(10)))", "cos(exp(10^6))", "cos(cosh(2e8))", "cos(exp(6.02e8)+120)", "sin(10^940)"].map((angle) => ({ around: "#", angle })),
     { around: "#", angle: "cos(pasdeg*exp(factorial(10)))", s: DEG },
+    // the gate sweep's F62 tree (sweep-known.yaml held it as a hang): sin(cosh(10!))+e^cos(7), log10 cosh(10!) = 1575967.5 (derived: 3628800*log10(e) - log10(2))
+    { around: "#+exp(cos(7))", angle: "sin(cosh(factorial(10)))" },
+    { around: "#+exp(cos(pasdeg*7))", angle: "sin(pasdeg*cosh(factorial(10)))", s: DEG },
     ...["x+#", "abs(#)", "floor(#*10)", "abs(-2)+#", "#+det([1,2])", "#=>g814s", "abs(-2)+#=>g814u", test("g==0"), test("g\\ne0")].map((around) => ({ around, angle: ANGLE })),
     ...["approx(#)", "evalf(#,12)"].map((around) => ({ around, angle: ANGLE })),
     // G814f2's own: a decision on the name or Ans alone
