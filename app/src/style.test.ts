@@ -271,6 +271,17 @@ describe("the zebra rows (R742)", () => {
     });
 });
 
+// R834: a history row's ✕ (History.svelte .rowx) is a non-text control: at rest --text-dead at 60 % (almost not seen, the owner's wish),
+// hovered at full on --bg and --row-alt, and on the picked row --muted on --pick (--text-dead is held 3:1 on the keys and --panel only;
+// on --pick it reaches 2.46:1 in Solarized Plain keys), each at least 3:1 (WCAG 1.4.11).
+describe("the row's ✕ at full opacity (R834)", () => {
+  for (const [sel, t] of allThemeBlocks())
+    it(`${sel}: --text-dead 3:1 on --bg and --row-alt, --muted 3:1 on --pick`, () => {
+      for (const b of ["bg", "row-alt"]) expect(contrast(t["text-dead"] as string, t[b] as string), `--text-dead on --${b}`).toBeGreaterThanOrEqual(3);
+      expect(contrast(t["muted"] as string, t["pick"] as string), "--muted on --pick").toBeGreaterThanOrEqual(3);
+    });
+});
+
 // R729 (docs/05 3.10): the legends' states in every family, brightness, High contrast and Plain keys. Lit text (a ringed legend in
 // its layer's colour) at least 4.5:1 on every key, a filled one on its fill, a dimmed text at least 3:1; Enter's ring and fill are
 // --on-enter and --key-enter swapped, its dim a mix of the two (Keypad.svelte, 75 % --on-enter: the least that holds 3:1 in Solarized).
