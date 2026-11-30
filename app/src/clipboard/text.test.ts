@@ -354,6 +354,22 @@ describe("R947f1: a list's exact elements are written as the scalar writes them"
   });
 });
 
+describe("R947f2: the elements are read by giacPrint.ts, strings and Giac's type prefixes included", () => {
+  const exactEl = (n: bigint, d = 1n) => ({ exact: true, value: ratio(n, d), reliableDigits: null });
+  const third40 = "0." + "3".repeat(40);
+  it("a string element holding a comma and a bracket beside 2/3: 2/3 still copies 40 digits ending in 7", () => {
+    const str = { exact: false, value: re("1"), reliableDigits: null };
+    const l = done({ text: "", full: 'list["a,]b",2/3]', fullExact: true, facts: { exact: true, reliableDigits: null, braces: true, items: [str, exactEl(2n, 3n)] } });
+    expect(copyFull(l)).toBe("{1,0." + "6".repeat(39) + "7}");
+  });
+  it("a matrix printed with Giac's matrix prefix: 1/3 copies its 40 digits", () => {
+    const m = done({ text: "", full: "matrix[[1/3,2],[3,4]]", fullExact: true, facts: { exact: true, reliableDigits: null, shape: [2, 2], items: [exactEl(1n, 3n), exactEl(2n), exactEl(3n), exactEl(4n)] } });
+    expect(copyFull(m)).toBe(`[[${third40},2],[3,4]]`);
+    const rows = done({ text: "", full: "matrix[list[1/3,2],list[3,4]]", fullExact: true, facts: { exact: true, reliableDigits: null, shape: [2, 2], items: [exactEl(1n, 3n), exactEl(2n), exactEl(3n), exactEl(4n)] } });
+    expect(copyFull(rows)).toBe(`[[${third40},2],[3,4]]`);
+  });
+});
+
 describe("R100 (bu-6 = be-8): a drawn list copies with the decimal comma", () => {
   const list = done({ text: "{1.5,2}", full: "list[1.5,2]", drawn: "{1.5,2}" });
   const exact = done({ text: "{3/2,2}", full: "list[3/2,2]", fullExact: true, drawn: "{3/2,2}" });

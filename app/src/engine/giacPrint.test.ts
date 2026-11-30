@@ -8,6 +8,8 @@ import {
   balanced,
   callsOf,
   closing,
+  exactRational,
+  leafTexts,
   definedName,
   firstNameIn,
   functionsIn,
@@ -189,5 +191,28 @@ describe("powersIn and negated (G348)", () => {
     expect(unbracket("(a)*(b)", "typed")).toBe("(a)*(b)");
     expect(unbracket("(a", "typed")).toBe("(a");
     expect(unbracket('("(")', "typed")).toBe('"("');
+  });
+});
+
+describe("R947f2: leafTexts and exactRational", () => {
+  it("leafTexts: a list, a matrix and Giac's type prefixes, flat and in order", () => {
+    expect(leafTexts("list[97/50,sqrt(2),3]", 3)).toEqual(["97/50", "sqrt(2)", "3"]);
+    expect(leafTexts("[[1/3,2],[3,4]]", 4)).toEqual(["1/3", "2", "3", "4"]);
+    expect(leafTexts("matrix[list[1,2],list[3,4]]", 4)).toEqual(["1", "2", "3", "4"]);
+    expect(leafTexts("matrix[[1,2],[3,4]]", 4)).toEqual(["1", "2", "3", "4"]);
+  });
+  it("leafTexts: a string with a comma, a bracket or `list[` is one element; a wrong count or no text is null", () => {
+    expect(leafTexts('list["a,]b",2/3]', 2)).toEqual(['"a,]b"', "2/3"]);
+    expect(leafTexts('list["list[1,2]",2/3]', 2)).toEqual(['"list[1,2]"', "2/3"]);
+    expect(leafTexts("list[1,2]", 3)).toBeNull();
+    expect(leafTexts(undefined, 1)).toBeNull();
+    expect(leafTexts("1/3", 1)).toBeNull();
+    expect(leafTexts("[1,", 1)).toBeNull();
+  });
+  it("exactRational: an integer or a fraction, else null", () => {
+    expect(exactRational("42")).toEqual({ n: 42n, d: 1n });
+    expect(exactRational("-9409/9450")).toEqual({ n: -9409n, d: 9450n });
+    expect(exactRational("1/0")).toBeNull();
+    for (const t of ["sqrt(2)", "1.5", "pi", '"1/3"', "1/2/3", ""]) expect(exactRational(t)).toBeNull();
   });
 });
