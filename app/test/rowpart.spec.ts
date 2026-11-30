@@ -42,7 +42,9 @@ async function gap(page: Page): Promise<{ x: number; y: number }> {
   const row = await rows(page).last().boundingBox();
   const inp = await inputOf(page).boundingBox();
   if (!row || !inp) throw new Error("no row");
-  const at = { x: row.x + row.width - 8, y: inp.y + inp.height / 2 };
+  // (R834: the row's top right corner, 28 px across, is the ✕, and Chrome's touch adjustment sends a tap within ~ 10 px of a button
+  // to it: the point is 28 px left of the ✕, still right of a short input)
+  const at = { x: row.x + row.width - 56, y: inp.y + inp.height / 2 };
   const onRow = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.matches("article.item") === true, at);
   expect(onRow, "the point is on the row itself").toBe(true);
   return at;
