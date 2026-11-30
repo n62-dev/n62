@@ -60,7 +60,7 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| E1 | [R953](packages/R953.md) entry sweep 1: random key sequences, structure and ⌫ checks (owner, 2026-11-30) | ron, Opus | `p1/ron-entrysweep` | – |
+| E1 | R953 entry sweep 1: random key sequences, structure and ⌫ checks (owner, 2026-11-30) | ron, Opus | `p1/ron-entrysweep` | – |
 | E2 | [R954](packages/R954.md) entry sweep 2: the line shows what is computed; pick and Paste | ron, Opus | `p1/ron-entryvalue` | R953 |
 | 916a | [R834f2](packages/R834f2.md) the gallery's picked-row shot taps the gap, not the ✕ (pass 271) | ron, Sonnet | `p1/ron-gallerypick` | – |
 | 888e10 | [R899](packages/R899.md) a typing error keeps the line (waits: owner's G2 check) | ron, Sonnet | `p1/ron-keepline` | – |
