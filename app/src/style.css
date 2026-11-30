@@ -136,6 +136,7 @@
   --tab-h: 20px;
   --row-tile-w: 36px;
   --row-tile-h: 28px;
+  --rowx: 28px; /* R834: a history row's ✕, its tap target (docs/05 3.2's floor) */
   --menu-w: 36px;
   --angle-w: 44px; /* R856: the angle word RAD or DEG, the bar's one control for the angle (--angle-w-narrow under 400 px wide) */
   --angle-w-narrow: 33px; /* R856: the angle word in the bar under 400 px wide */

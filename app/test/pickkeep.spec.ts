@@ -23,12 +23,11 @@ async function errorRow(page: Page): Promise<void> {
   expect(await entryValue(page)).toBe("");
 }
 
-/** A tap on the row itself, right of its input (R832: a tap on the input lights only the input; the gap picks the whole row). */
+/** A tap on the row itself, in its bottom padding (R832, R859: the lines are the input's and the result's; the gap picks the whole row). */
 async function tapGap(page: Page): Promise<void> {
   const row = await page.locator("article.item").first().boundingBox();
-  const inp = await inputs(page).first().boundingBox();
-  if (!row || !inp) throw new Error("no row");
-  await page.touchscreen.tap(row.x + row.width - 8, inp.y + inp.height / 2);
+  if (!row) throw new Error("no row");
+  await page.touchscreen.tap(row.x + row.width / 2, row.y + row.height - 1.5);
 }
 
 /** `2+3` on the line, then a tap on the error row's gap picks it whole. */

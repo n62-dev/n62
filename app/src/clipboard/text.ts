@@ -20,6 +20,7 @@ import {
 } from "../engine/format.ts";
 import { decimalFromRational } from "../engine/rational.ts";
 import { defaultHomeSettings } from "../engine/homeDefaults.ts";
+import { exactRational, leafTexts } from "../engine/giacPrint.ts";
 import { mapNames } from "../engine/giacPrintStart.ts";
 import { isStandIn, typedName } from "../engine/standIns.ts";
 import type { ChipTable } from "../input/chips.ts";
@@ -127,14 +128,30 @@ function valueText(i: CopySource, o: TextOptions, v: ComplexValue, r = i.facts?.
   return complexText(v, Math.min(n, s.re), o, Math.min(n, s.im));
 }
 
+/** R947f1: an exact element written as valueFull writes a number: an integer whole, a fraction as its 40 digits rounded
+ *  from the 41st (the element's own value kept 40, cut). `t` is the element's exact text (giacPrint.ts leafTexts); null: not
+ *  a plain integer or fraction. */
+function exactElementText(t: string | undefined, o: TextOptions): string | null {
+  const q = t === undefined ? null : exactRational(t);
+  if (!q) return null;
+  return q.d === 1n ? String(q.n) : realText(decimalFromRational(q.n, q.d, DECIMAL_KEEP + 1), DECIMAL_KEEP, o);
+}
+
 /** A list or matrix as its full text with each element as valueText (G796: a warned row's cut to its shown digits; R947: an
- *  exact element as its digits, never Giac's `sqrt(2)`); undefined: not one, or an element without a value (then the
- *  engine's text, as before). `.` here: engineText applies the decimal comma to the whole. */
+ *  exact element as its digits, never Giac's `sqrt(2)`; R947f1: an exact integer or fraction as the scalar writes it, from
+ *  the exact text); undefined: not one, or an element without a value (then the engine's text, as before). `.` here:
+ *  engineText applies the decimal comma to the whole. */
 function itemsFull(i: CopySource, o: TextOptions): string | undefined {
   const f = i.facts;
   if (!f?.items) return undefined;
   const point = { ...o, decimalComma: false };
-  return itemsText(f, (it: PrecisionFacts) => (it.value ? valueText(i, point, it.value, it.reliableDigits) : null)) ?? undefined;
+  const exact = leafTexts(i.full, f.items.length) ?? undefined;
+  let k = 0;
+  return itemsText(f, (it: PrecisionFacts) => {
+    const t = exact?.[k++];
+    if (!it.value) return null;
+    return (it.exact ? exactElementText(t, point) : null) ?? valueText(i, point, it.value, it.reliableDigits);
+  }) ?? undefined;
 }
 
 /**
