@@ -191,7 +191,7 @@
   --key-nav: #e8e4bd;
   --key-enter: #cb4b16;
   --on-enter: #fffff4;
-  --edge: #1a6aa6;
+  --sheet-accent: #1a6aa6;
   --text: #073642;
   --text-dead: #717d7c;
   --muted: #475c63;
@@ -210,7 +210,7 @@
   --key-text-dead: #717d7c;
   --key-shift: #765800;
   --key-alpha: #1a62a0;
-  --key-pfx: #cddee3;
+  --key-pfx: #f3d4bf;
   --sel: #2f78b6;
   --on-sel: #ffffff;
   --row-alt: #f4f6cf;
@@ -237,7 +237,7 @@
   --key-nav: #e8e4bd;
   --key-enter: #073642;
   --on-enter: #ffffd6;
-  --edge: #1a6aa6;
+  --sheet-accent: #1a6aa6;
   --text: #073642;
   --text-dead: #717d7c;
   --muted: #475c63;
@@ -283,7 +283,7 @@
   --key-nav: #fcfaeb;
   --key-enter: #983811;
   --on-enter: #fffff4;
-  --edge: #1a6aa6;
+  --sheet-accent: #1a6aa6;
   --text: #010b0d;
   --text-dead: #697473;
   --muted: #34454a;
@@ -329,7 +329,7 @@
   --key-nav: #fcfaeb;
   --key-enter: #073642;
   --on-enter: #ffffd6;
-  --edge: #1a6aa6;
+  --sheet-accent: #1a6aa6;
   --text: #010b0d;
   --text-dead: #697473;
   --muted: #35444a;

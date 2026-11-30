@@ -445,7 +445,7 @@ describe("R840: --sheet-edge, the edge of every window", () => {
       expect(e, "--sheet-edge").toMatch(/^#[0-9a-f]{6}$/);
       for (const b of ["bg", "panel"]) expect(cr(e, t[b] as string), `on --${b}`).toBeGreaterThanOrEqual(c.high ? 4.5 : 3);
       const fam = (FAMILIES.find((f) => f.id === c.family) as (typeof FAMILIES)[number])[c.brightness];
-      const src = fam["edge"] ?? (fam["key-enter"] as string);
+      const src = fam["sheet-accent"] ?? fam["edge"] ?? (fam["key-enter"] as string);
       expect(chroma(src), "the source has a colour").toBeGreaterThanOrEqual(0.03);
       const d = Math.abs(hue(e) - hue(src));
       expect(Math.min(d, 360 - d), `hue ${hue(e).toFixed(0)}° of ${e} against ${hue(src).toFixed(0)}° of ${src}`).toBeLessThanOrEqual(10);
@@ -457,9 +457,14 @@ describe("R840: --sheet-edge, the edge of every window", () => {
     expect(of("bw", "dark")["edge"]).toBe("#529997");
     expect(of("bw", "light")["edge"]).toBe("#529997");
     expect(of("n62", "light")["edge"]).toBe("#529997");
-    expect(of("solarized", "light")["edge"]).toBe("#1a6aa6");
+    expect(of("solarized", "light")["sheet-accent"]).toBe("#1a6aa6");
+    expect(of("solarized", "light")["edge"]).toBeUndefined(); // `edge` would turn the prefix cells blue (withPfx)
     expect(of("solarized", "dark")["edge"]).toBeUndefined();
+    expect(of("solarized", "dark")["sheet-accent"]).toBeUndefined();
     expect(of("solarized", "dark")["key-enter"]).toBe("#4aa3e6");
+  });
+  it("Solarized Light's unit-pad prefix cells keep their orange tint (the window edge does not feed them)", () => {
+    expect(theme({ family: "solarized", brightness: "light", high: false, plain: false }).t["key-pfx"]).toBe("#f3d4bf");
   });
   it("N62's two start blocks in style.css carry it", () => {
     const css = readFileSync(new URL("../src/style.css", import.meta.url), "utf8");

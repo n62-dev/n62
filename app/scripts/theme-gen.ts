@@ -417,8 +417,8 @@ function withRing(t: Palette, hc: boolean): Palette {
 }
 
 /**
- * R840 (owner, 2026-11-20): --sheet-edge, the 2 px edge of every window that pops up. It starts from the family's accent (`edge`
- * where the data names one, else its Enter, as the family wrote it: Plain keys inverts the drawn Enter), its lightness moved
+ * R840 (owner, 2026-11-20): --sheet-edge, the 2 px edge of every window that pops up. It starts from the family's accent (`sheet-accent`,
+ * else `edge`, where the data names one, else its Enter, as the family wrote it: Plain keys inverts the drawn Enter), its lightness moved
  * (hue and saturation kept) away from the screen until it stands 3:1 (4.5:1 in High contrast) from --bg and --panel and
  * LAYER_APART from --key-shift for normal vision and the three deficiencies: orange is Shift's, a frame in it would read as "Shift is on".
  * Set last, from the final colours.
@@ -623,7 +623,7 @@ export function theme(c: Combo): { t: Palette; fixes: [string, string, string][]
   if (!c.high && KEY_FILL_LOOKS.includes(`${c.family} ${c.brightness}`)) o = withKeyFills(o);
   if (!c.plain) o = withLayersApart(o, c.high);
   o = withEnter(o, c);
-  const accent = fam[c.brightness]["edge"] ?? get(fam[c.brightness], "key-enter");
+  const accent = fam[c.brightness]["sheet-accent"] ?? fam[c.brightness]["edge"] ?? get(fam[c.brightness], "key-enter");
   return { t: withKeyDisc(withMarkFaint(withKeyEdge(withSheetEdge(withRing(withOnLayer(withOnError(withRowAlt(withSel(withPfx(withPick(o, c.high), c.high, c.plain), c.high), c.high), dark)), c.high), c.high, accent), dark)), c, ctl), fixes };
 }
 

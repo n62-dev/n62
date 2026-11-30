@@ -4,7 +4,7 @@
 // a full-screen window (R778) has none; a key's pop (a key, not a window) has none. The expected colour is the token's own value,
 // read from the page. At 412 × 915, the real engine for the uncertainty sheet.
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, openCopyAs, tap } from "./helpers.ts";
+import { flick, open, openCopyAs, sheetKey, tap } from "./helpers.ts";
 
 test.use({ viewport: { width: 412, height: 915 } });
 
@@ -70,6 +70,28 @@ test("the uncertainty sheet has a 2 px edge in --sheet-edge", async ({ page }) =
   await tap(page, ["shift", "d1"]);
   await expect(page.getByTestId("unc-head")).toBeVisible();
   await drawn2px(page);
+});
+
+test("the matrix grid's menu has a 2 px edge in --sheet-edge", async ({ page }) => {
+  await page.evaluate(() => window.n62.session.submit("M:=[[1,2],[3,4]]", "M:=[[1,2],[3,4]]"));
+  await page.waitForFunction(() => window.n62.session.userNames.some((u) => u.name === "M"), undefined, { timeout: 20_000 });
+  await tap(page, ["shift", "d4"]);
+  await sheetKey(page, ["d0"]);
+  await expect(page.getByTestId("matrix-grid").locator("td[data-cell]")).toHaveCount(4);
+  await tap(page, ["@menu"]);
+  const menu = page.getByTestId("matrix-menu");
+  await expect(menu).toBeVisible();
+  const e = await menu.evaluate((el) => {
+    const probe = document.createElement("i");
+    probe.style.color = "var(--sheet-edge)";
+    document.body.append(probe);
+    const token = getComputedStyle(probe).color;
+    probe.remove();
+    const s = getComputedStyle(el);
+    return { token, width: s.borderTopWidth, style: s.borderTopStyle, color: s.borderTopColor };
+  });
+  expect(e.token, "--sheet-edge is set").not.toBe("rgba(0, 0, 0, 0)");
+  expect([e.width, e.style, e.color]).toEqual(["2px", "solid", e.token]);
 });
 
 test("a full-screen window has no edge, and the edge is back when it is small again", async ({ page }) => {
