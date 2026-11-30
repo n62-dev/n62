@@ -92,7 +92,7 @@ export function showUnitFind(env: UnitFindEnv, into?: { key: string; leg: CellLe
 }
 
 /** R862: ☰ in the unit view: a sheet titled "Units" with the Tools rows and Constants ›, the rows Find on units ends
- *  with; its title row has the ⚙ of every ☰ menu. */
+ *  with; its title row has the Settings › button of every ☰ menu. */
 export function showUnitMenu(shell: Pick<AppShell, "showMenu">, index: FindIndex, tools: readonly UnitTool[], constant: (c: ConstPick) => void): void {
   shell.showMenu(unitText("units.menu.title"), unitViewMenu(index, tools, constant), { settings: true });
 }

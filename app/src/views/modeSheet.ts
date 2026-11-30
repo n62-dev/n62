@@ -140,7 +140,7 @@ export function showSettings(shell: AppShell, session: Session, env: SettingsEnv
   if (modeAt !== undefined) shell.sheet?.enterAt("mode");
 }
 
-/** Settings (R49, docs/05 3.4): the next level of the open sheet from the ⚙ in every ☰ menu's title row (AppShell.toSettings,
+/** Settings (R49, docs/05 3.4): the next level of the open sheet from the Settings › button in every ☰ menu's title row (AppShell.toSettings,
  *  R145) and the ⚙ key over a sheet (R887). Its title joins the path (`History › Settings › Numbers`); each section opens on its
  *  first row, Mode on Angle. */
 export function settingsMenu(session: Session, env: SettingsEnv = {}): SubMenu {

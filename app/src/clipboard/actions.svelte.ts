@@ -655,7 +655,7 @@ export class ClipActions {
     return sigma ? `${why} · ${sigma}` : why;
   }
 
-  /** Menu with a picked row (R13): the whole list, acting on that row; ☰ and Menu add the ⚙ for Settings to its title row
+  /** Menu with a picked row (R13): the whole list, acting on that row; ☰ and Menu add the Settings › button to its title row
    *  (R145). */
   openMenu(item: HistoryItem, lit: PickPart = "row"): void {
     this.shell.showMenu(tc("clip.title"), this.menu(item, lit), { remember: false, settings: true });
