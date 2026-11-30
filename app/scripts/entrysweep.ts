@@ -62,7 +62,7 @@ const stop = (): void => {
 let code = 0;
 try {
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ ...devices["Pixel 7"], baseURL: process.env["ENTRYSWEEP_URL"] ?? `http://localhost:${port}` });
+  const ctx = await browser.newContext({ ...devices["Pixel 7"], baseURL: process.env["ENTRYSWEEP_URL"] ?? `http://localhost:${port}`, permissions: ["clipboard-read", "clipboard-write"] });
   const page = await ctx.newPage();
   page.setDefaultTimeout(10_000);
   const r = runnerOf(page);

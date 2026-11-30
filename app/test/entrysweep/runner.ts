@@ -10,10 +10,11 @@ import type { Page } from "@playwright/test";
 import { parse } from "yaml";
 import { tap } from "../helpers.ts";
 import {
-  deadPress, digitsDropped, drainProblem, enterProblem, gluedDigits, hasEmptyBox, lineProblem, nDigits, oneBksp, separatorLeft, sweepTyped,
+  deadPress, drainProblem, enterProblem, gluedDigits, hasEmptyBox, lineProblem, nDigits, oneBksp, pasteGlued, separatorLeft,
+  sweepDigitsDropped,
   type Snap,
 } from "./checks.ts";
-import { keysOf, pressName, tapsOf, type KeyOf, type Kind, type Press, type Sequence } from "./gen.ts";
+import { keysOf, PALETTE, pressName, tapsOf, type KeyOf, type Kind, type Press, type Sequence } from "./gen.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const KNOWN_FILE = join(here, "../../../tests/golden/entrysweep-known.yaml");
@@ -30,6 +31,8 @@ export interface Failure {
   before: string;
   after: string;
   shrunk: Press[];
+  /** The clipboard the sequence started with (gen.ts CLIPS). */
+  clip: string;
   /** What the shrunk presses alone show: the check's words and the line before and after. */
   small: string;
 }
@@ -42,7 +45,11 @@ export interface Known {
   gate?: number;
   note?: string;
 }
-export const idOf = (f: Pick<Failure, "view" | "entry" | "shrunk">): string => `${f.view} ${f.entry}: ${f.shrunk.map(pressName).join(" ")}`;
+/** A failure's id; when its presses paste, the clipboard it started with too (`home textbook, clip 36: d5 mul d5 shift+deselect`). */
+export const idOf = (f: Pick<Failure, "view" | "entry" | "shrunk" | "clip">): string => {
+  const names = f.shrunk.map(pressName);
+  return `${f.view} ${f.entry}${names.includes("shift+deselect") ? `, clip ${f.clip}` : ""}: ${names.join(" ")}`;
+};
 export const loadKnown = (file: string = KNOWN_FILE): Known[] => (parse(readFileSync(file, "utf8")) as { known?: Known[] } | null)?.known ?? [];
 
 interface Seen extends Snap {
@@ -89,25 +96,34 @@ const badLine = async (page: Page, line: string): Promise<boolean> =>
     }
   }, line);
 
-/** Back to an empty line in the sequence's view and entry mode, nothing picked or open, no Shift or Alpha armed, no history and an
- *  empty clipboard: a sequence (and its shrunk presses) runs the same whatever ran before it. */
-async function reset(page: Page, seq: Sequence): Promise<void> {
+/** Back to an empty line in the sequence's view and entry mode, nothing picked or open, no Shift or Alpha armed, no history, and the
+ *  sequence's clipboard (gen.ts CLIPS): a sequence (and its shrunk presses) runs the same whatever ran before it. */
+export async function reset(page: Page, seq: Pick<Sequence, "view" | "entry" | "clip">): Promise<void> {
   for (let i = 0; i < 3; i++) {
     const open = await page.evaluate(() => document.querySelector('[role="menu"], article.item[data-selected="true"]') !== null);
     if (!open) break;
     await tap(page, ["esc"]);
   }
-  await page.evaluate(async ([view, entry]) => {
+  await page.evaluate(async ([view, entry, clip]) => {
     const p = window.n62;
     p.session.home.splice(0);
     p.session.cas.splice(0);
-    await navigator.clipboard.writeText("");
+    await navigator.clipboard.writeText(clip);
     p.session.clearModifiers();
     if (p.session.view !== view) p.session.setView(view);
     p.session.setEntry(entry);
     p.entry.clear();
     p.entry.field?.focus();
-  }, [seq.view, seq.entry] as const);
+  }, [seq.view, seq.entry, seq.clip] as const);
+}
+
+/** Press `p`: its taps (helpers.ts tap); a Tmpl palette cell (gen.ts PALETTE) is Tmpl, then a tap on the cell (the palette closes). */
+export async function pressOn(page: Page, p: Press): Promise<void> {
+  await tap(page, tapsOf(p));
+  if (!p.key.startsWith(PALETTE)) return;
+  const menu = page.getByTestId("menu");
+  await menu.locator(`[data-id="${p.key.slice(PALETTE.length)}"]`).tap({ timeout: 3000 });
+  await menu.waitFor({ state: "hidden", timeout: 3000 });
 }
 
 export interface Runner {
@@ -126,14 +142,15 @@ export async function runSequence(r: Runner, seq: Sequence, stopAt?: string): Pr
   const { page } = r;
   await reset(page, seq);
   const hit = (check: string, index: number, detail: string, before: Snap, after: Snap): Hit | null =>
-    stopAt !== undefined && check !== stopAt ? null : { seq: seq.id, view: seq.view, entry: seq.entry, check, index, detail, before: before.value, after: after.value };
+    stopAt !== undefined && check !== stopAt ? null : { seq: seq.id, view: seq.view, entry: seq.entry, clip: seq.clip, check, index, detail, before: before.value, after: after.value };
   let prev = await snap(page);
   let beforeLast: Seen | undefined; // the line before the press before this one (b6)
   let lastKind: Kind | undefined;
+  let clip = seq.clip; // (what the clipboard holds now: a Copy writes it)
   const one = async (p: Press, index: number, kind: Kind | undefined): Promise<Hit | null> => {
     const errs = r.errors.length;
     const bad = kind === "enter" && prev.value !== "" ? await badLine(page, prev.value) : false;
-    await tap(page, tapsOf(p));
+    await pressOn(page, p);
     if (kind === "enter") {
       await page.waitForFunction(() => !window.n62.session.busy, undefined, { timeout: 8000, polling: 20 }).catch(() => {});
     } else if (kind === "paste" || pressName(p) === "shift+select") {
@@ -145,6 +162,7 @@ export async function runSequence(r: Runner, seq: Sequence, stopAt?: string): Pr
         v = now;
         await page.waitForTimeout(100);
       }
+      if (kind !== "paste") clip = await page.evaluate(() => navigator.clipboard.readText());
     }
     const now = await snap(page);
     const found: [string, string | undefined][] = [
@@ -152,9 +170,10 @@ export async function runSequence(r: Runner, seq: Sequence, stopAt?: string): Pr
       ...(kind === "enter" ? [["s2", enterProblem({ line: prev.value, bad, after: now.value, rows: prev.rows, rowsAfter: now.rows, ...(now.input !== undefined ? { input: now.input } : {}), ...(now.status !== undefined ? { status: now.status } : {}) })] as [string, string | undefined]] : []),
       ...(kind === "bksp" || kind === "del" ? ([
         ["b1", deadPress(prev, now, kind === "bksp" ? "deleteBackward" : "deleteForward")],
-        ["b2", digitsDropped(prev, now, sweepTyped)],
+        ["b2", sweepDigitsDropped(prev, now)],
         ["b5", separatorLeft(prev, now)],
       ] as [string, string | undefined][]) : []),
+      ["s3", kind === "paste" ? pasteGlued(prev.value, now.value, clip) : undefined],
       ["b3", kind !== "enter" && nDigits(now.value) <= nDigits(prev.value) ? gluedDigits(prev.value, now.value) : undefined],
       ["b6", kind === "bksp" && (lastKind === "template" || lastKind === "type") && beforeLast ? oneBksp(beforeLast, prev, now) : undefined],
     ];

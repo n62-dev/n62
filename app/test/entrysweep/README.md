@@ -9,20 +9,25 @@ same rules on every template through ten fixed scenarios; the sweep runs them on
 ## What is generated (`gen.ts`)
 - The keys come from `spec/keyboard.yaml`, so a new key joins by itself: every key and layer whose action types, inserts (Store ▶
   is left out: it opens a name prompt), moves the caret left or right (◀ ▶), deletes (⌫, Del), selects (Select, Deselect), copies
-  (Shift + Select), pastes (Shift + Deselect) or enters. Keys that open a sheet (Find, Tmpl, the palettes, Mode, …), Esc, ▲ ▼ and
-  the user keys are not swept, so the Tmpl palette's templates (DMS among them) are not reached yet.
+  (Shift + Select), pastes (Shift + Deselect) or enters, and every cell of the Tmpl palette (`templates:`, DMS among them),
+  pressed as Tmpl then a tap on the cell (`tmpl:<cell id>`, `runner.ts` `pressOn`). The other keys that open a sheet (Find, the
+  Shift palettes, Mode, …), Esc, ▲ ▼ and the user keys are not swept.
 - A sequence is 3 to 25 presses, in Home or CAS, in textbook or line entry, from the sweep's PRNG (`tools/probes/sweep/gen.ts`
   `lcg`). Weights: templates 34 % (fractions, x², x⁻¹, xʸ, ⁿ√, √, ( ), |x|, the functions, ∥, 10ˣ, eˣ, { }, [ ], ≈), digits 22 %,
   other typed keys 10 %, moves 16 %, ⌫ 10 %, Del 3 %, Enter 3 %, Paste 2 %. After a key that inserts, ⌫ follows at once one time in
   four (b6's pair).
-- Before each sequence (`runner.ts` `reset`) the line, both histories and the clipboard are emptied and nothing is picked or armed,
-  so a sequence, and its shrunk presses, runs the same whatever ran before it.
+- Each sequence starts with a number on the clipboard, drawn from `CLIPS` (Paste's forms: `36`, `-1.5`, `2.5E-3`, `1+2*i`,
+  `{1,16}`, …) by a stream of its own, so every Paste puts something on the line; a Copy then writes what it copies.
+- Before each sequence (`runner.ts` `reset`) the line and both histories are emptied, the clipboard holds the sequence's number
+  and nothing is picked or armed, so a sequence, and its shrunk presses, runs the same whatever ran before it. The specs' clipboard
+  is the context's own (`helpers.ts` `open`, A281), so Paste reads it with no permission.
 
 ## The checks (`checks.ts`), after every press
 | Check | What | Rule |
 |---|---|---|
 | s1 | no page error and no console error; the line's LaTeX parses in MathLive (`validateLatex` with the entry macros; `\exponentialE` and `\imaginaryI`, which the SSR build calls unknown, pass); the caret is inside the line | the field holds only what MathLive reads back |
 | s2 | Enter adds at most one row, and its input is the line; a line with an empty box or one the view's entry step refuses gives no row (the line stays) or an error row, never a result | docs/05 3.10 (R154: the outline after an Enter that made an error row) |
+| s3 | a Paste never makes a number that was neither on the line nor on the clipboard (`5×5`, Paste 36 gave `5×536`); a number the Paste split passes | docs/04 2.6 and R937: what goes on the line is one term; bug list 5 |
 | b1 | no ⌫ or Del that leaves the line unchanged and selects no new node, except at the line's edge | the grid's (a); decisions.md "⌫ and Del follow one model": no press that only moves |
 | b2 | a ⌫ or Del removes at most one typed digit, except right after a press that selected a node (a 10ˣ's own 10 is no typed digit) | the grid's (b); rule 1 |
 | b3 | no press that adds no digit puts the digits of two boxes of one node side by side (`par(520)`) | the grid's (c) |
@@ -43,7 +48,8 @@ is not shrunk again.
 
 ## A failure and a known row
 A failure reads `<view> <entry>: <shrunk presses> [<check>]: <what the shrunk presses show> (first met: <seed>:<index> press <i>, …)`;
-a press is its key id, with `shift+` or `alpha+` for its layer (`shift+div` is x⁻¹). Known failures are rows of
+a press is its key id, with `shift+` or `alpha+` for its layer (`shift+div` is x⁻¹), or `tmpl:<cell id>` for a palette cell; an id
+whose presses paste names the clipboard it started with (`home textbook, clip 36: …`). Known failures are rows of
 `tests/golden/entrysweep-known.yaml`: `id` (the part before ` [`), `check`, `package` (the open backlog id whose fix removes it),
 `gate` (the gate's sequence index that meets it: its chunk asks for it, so a fixed row fails as NOW PASSING; a night's finding has
 none) and a `note`. To list

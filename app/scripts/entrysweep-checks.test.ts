@@ -5,10 +5,10 @@
 // checks.ts: Vitest reads src/ and scripts/, and Playwright would take a *.test.ts under test/ for one of its own.)
 import { describe, expect, it } from "vitest";
 import {
-  deadPress, digitsDropped, drainProblem, enterProblem, gluedDigits, lineProblem, looseSeparators, oneBksp, separatorLeft, sweepTyped,
+  deadPress, digitsDropped, drainProblem, enterProblem, gluedDigits, lineProblem, looseSeparators, oneBksp, pasteGlued, separatorLeft, sweepDigitsDropped, sweepTyped,
   type Snap,
 } from "../test/entrysweep/checks.ts";
-import { generate, keysOf, pressName, pressOf } from "../test/entrysweep/gen.ts";
+import { CLIPS, generate, keysOf, PALETTE, pressName, pressOf, tapsOf } from "../test/entrysweep/gen.ts";
 
 const at = (value: string, pos: number, last = pos, selTex = "", sel = `[[${pos},${pos}]]`): Snap => ({ value, pos, last, sel, selTex });
 const BASE = "\\left(\\frac34\\right)^{-1}";
@@ -56,6 +56,10 @@ describe("b2: at most one typed digit per press", () => {
     expect(digitsDropped(at("123", 3, 3, "123", "[[0,3]]"), at("", 0), sweepTyped)).toBeUndefined();
     expect(digitsDropped(at("5\\times10^{\\placeholder{}}", 6), at("5", 1), sweepTyped)).toBeUndefined();
   });
+  it("in the sweep, passes a 6 typed between 10ˣ's 10 and its power and deleted (106^□ to 10^□), and fails 2 typed digits", () => {
+    expect(sweepDigitsDropped(at("106^{\\placeholder{}}", 3), at("10^{\\placeholder{}}", 2))).toBeUndefined();
+    expect(sweepDigitsDropped(at("5\\times123", 6), at("5\\times1", 4))).toMatch(/2 typed digits/);
+  });
 });
 
 describe("b3: no digits of two boxes side by side", () => {
@@ -94,12 +98,30 @@ describe("b6: one ⌫ per key press", () => {
     expect(oneBksp(at("\\frac34", 5), at("\\left(\\frac34\\right)^{-1}", 11), at("\\left(\\frac34\\right)", 7))).toMatch(/not \\frac34 at 5/);
     expect(oneBksp(at("5", 1), at("5^{-1}", 5), at("5^{-}", 3))).toMatch(/not 5 at 1/);
   });
+  it("passes − typed in a grown matrix cell and ⌫, which leaves the cell's □ (an empty cell and a □ cell are one line)", () => {
+    const M = (c: string): string => `\\begin{pmatrix}1 & ${c}\\end{pmatrix}`;
+    expect(oneBksp(at(M(""), 3), at(M("-"), 4), at(M("\\placeholder{}"), 4))).toBeUndefined();
+    expect(oneBksp(at(M(""), 3), at(M("-"), 4), at(M("2"), 4))).toMatch(/not/);
+  });
   it("passes x² ⌫ back to 5, a key that took a selection, a key that put nothing on the line, and an emptied □ selected", () => {
     expect(oneBksp(at("5", 1), at("5^2", 4), at("5", 1))).toBeUndefined();
     expect(oneBksp(at("12", 2, 2, "12", "[[0,2]]"), at("\\sqrt{12}", 3), at("\\sqrt{\\placeholder{}}", 1))).toBeUndefined();
     expect(oneBksp(at("4", 1), at("4", 1), at("", 0))).toBeUndefined();
     expect(oneBksp(at("\\cos\\left(\\placeholder{}\\right)", 3, 4, "\\placeholder{}", "[[2,3]]"), at("\\cos\\left(\\placeholder{}\\right)", 4), at("", 0))).toBeUndefined();
     expect(oneBksp(at("\\placeholder{}^{-1}", 0, 5), at("3^{-1}", 1, 5), at("\\placeholder{}^{-1}", 1, 5, "\\placeholder{}", "[[0,1]]"))).toBeUndefined();
+  });
+});
+
+describe("s3: a Paste is one term", () => {
+  it("fails bug list 5's 5×5 then Paste 36 that gave 5×536, and 12 Paste 7 that gave 127", () => {
+    expect(pasteGlued("5\\times5", "5\\times536", "36")).toMatch(/made the number 536/);
+    expect(pasteGlued("12", "127", "7")).toMatch(/127/);
+  });
+  it("passes the number as its own term, a list, an E part, and a Paste that splits a number", () => {
+    expect(pasteGlued("5\\times5", "5\\times5\\times36", "36")).toBeUndefined();
+    expect(pasteGlued("", "\\left\\lbrace1,16\\right\\rbrace", "{1,16}")).toBeUndefined();
+    expect(pasteGlued("2+", "2+2.5\\emark-3", "2.5E-3")).toBeUndefined();
+    expect(pasteGlued("1234", "12\\times36\\times34", "36")).toBeUndefined();
   });
 });
 
@@ -112,6 +134,17 @@ describe("the generator", () => {
     }
     expect(names.has("shift+emark"), "Store ▶ opens a prompt: not swept").toBe(false);
     expect(keys.find((k) => pressName(k) === "sq")).toMatchObject({ kind: "template", takes: true });
+  });
+  it("reads the Tmpl palette's cells too, DMS among them, pressed through the palette", () => {
+    const dms = keys.find((k) => k.key === `${PALETTE}dms`);
+    expect(dms).toMatchObject({ kind: "template", takes: true, layer: "primary" });
+    expect(tapsOf(dms!)).toEqual(["tmpl"]);
+    expect(keys.filter((k) => k.key.startsWith(PALETTE)).length).toBeGreaterThan(10);
+  });
+  it("gives each sequence a clipboard from CLIPS, from a stream of its own", () => {
+    const a = generate(7, 60, keys);
+    for (const s of a) expect(CLIPS).toContain(s.clip);
+    expect(new Set(a.map((s) => s.clip)).size).toBeGreaterThan(3);
   });
   it("gives the same sequences for a seed, 3 to 25 presses each, in both views and modes", () => {
     const a = generate(7, 60, keys);

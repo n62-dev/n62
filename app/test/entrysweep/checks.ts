@@ -4,6 +4,7 @@
 // press, derived from the rules, not from today's output (README.md lists each check with its rule):
 //   s1  no page or console error, the line's LaTeX parses in MathLive, the caret is inside the line (lineProblem);
 //   s2  Enter: a row's input is the line; a line with an empty box or a parse error gives no row but an error row (enterProblem);
+//   s3  Paste: the clipboard's number goes on as one term, never joined to a number of the line (pasteGlued);
 //   b1  (the grid's (a)) no dead ⌫ or Del away from the line's edge (deadPress);
 //   b2  (b) at most one typed digit per press, except right after a press that selected (digitsDropped);
 //   b3  (c) no digits of two boxes of one node side by side (gluedDigits);
@@ -159,6 +160,10 @@ export function digitsDropped(prev: Snap, now: Snap, typed: (line: string) => nu
 }
 /** The sweep's typed digits: a 10ˣ's own 10 (`10^`) and the one-line caret's 5 are no typed digit. */
 export const sweepTyped = (line: string): number => nDigits(line.replace(/10\^/g, "^"));
+/** b2 in the sweep: the line cannot tell a 10ˣ's own 10 from a typed one (a 6 typed between the 10 and its power is `106^`), so a
+ *  press fails only when it removes more than one digit counted either way. */
+export const sweepDigitsDropped = (prev: Snap, now: Snap): string | undefined =>
+  digitsDropped(prev, now, nDigits) && digitsDropped(prev, now, sweepTyped);
 
 // ---- b4: the presses to the empty line -------------------------------------------------------------------------------
 /** b4, the grid's (d) for any line: ⌫ from the line's end reaches the empty line in at most `last + 1` presses, `last` being the
@@ -208,11 +213,14 @@ export function separatorLeft(prev: Snap, now: Snap): string | undefined {
 /** b6 (owner, 2026-10-15; decisions.md "⌫ and Del follow one model"): a key that inserts (a typed character or a template, one
  *  that takes the term before it too), then ⌫ right after it, leaves the line and the caret as they were before the key. Not
  *  asked when a node was selected before the key (the key took the selection) or the key left the line as it was. */
+/** A matrix's empty cells written alike: a grown cell holds nothing, a cell ⌫ emptied holds □ (rule 1); the field draws both as □. */
+const emptyCells = (v: string): string => v.replace(/(&|\\\\|\\begin\{[a-z]*matrix\})\s*(?:\\placeholder\{\})?\s*(?=&|\\\\|\\end\{)/g, "$1");
 export function oneBksp(beforeKey: Snap, afterKey: Snap, afterBksp: Snap): string | undefined {
   if (selectsNode(beforeKey)) return undefined;
   if (afterKey.value === beforeKey.value) return undefined; // (the key put nothing on the line: a space in maths only moves the caret)
   // (the line as before; the caret where it was, or on an emptied □ shown selected, rule 1)
   if (afterBksp.value === beforeKey.value && (afterBksp.pos === beforeKey.pos || loneBox(afterBksp))) return undefined;
+  if (afterBksp.value !== beforeKey.value && emptyCells(afterBksp.value) === emptyCells(beforeKey.value)) return undefined; // (the cell's □)
   return `the key and ⌫ left ${afterBksp.value || "(empty)"} at ${afterBksp.pos}, not ${beforeKey.value || "(empty)"} at ${beforeKey.pos}`;
 }
 
@@ -250,3 +258,15 @@ export function enterProblem(e: EnterStep): string | undefined {
 }
 /** The line holds an empty box. */
 export const hasEmptyBox = (line: string): boolean => line.includes(LONE_BOX);
+
+// ---- s3: a Paste is one term ------------------------------------------------------------------------------------------
+const runsOf = (line: string): string[] => digitsOf(line).match(/\d+/g) ?? [];
+/** s3 (docs/04 2.6, R937: what goes on the line is one term; bug list 5: 5×5 then Paste 36 gave 5×536 = 2680): a Paste never
+ *  joins digits into a number that was neither on the line nor on the clipboard. A run of digits after it passes when it stood
+ *  on the line before, is a run of the clipboard's text, or is part of a run that stood before (a number the Paste split). */
+export function pasteGlued(before: string, after: string, clip: string): string | undefined {
+  const had = runsOf(before);
+  const ok = new Set([...had, ...(clip.match(/\d+/g) ?? [])]);
+  const glued = runsOf(after).find((r) => !ok.has(r) && !had.some((h) => h.includes(r)));
+  return glued === undefined ? undefined : `Paste of ${clip} made the number ${glued}, on neither the line nor the clipboard`;
+}
