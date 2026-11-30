@@ -84,9 +84,9 @@
 
   // R276: a hold on the input or the result copies it (apps/longpress.ts swallows the click after the lift, so a hold
   // never picks); a swipe deletes the row (rowSwipe.ts, which swallows a drag's click too). Both come lazily (rowGestures.ts).
-  /** The input's hold: a finished row's (a running one has nothing to copy yet). */
-  const holdInput = (item: HistoryItem): (() => void) | undefined =>
-    onhold && item.status !== "pending" ? () => onhold(item, "input", drawn(item)) : undefined;
+  /** The hold of a part: a finished row's (a running one has nothing to copy yet; a result's button exists only on a finished row). */
+  const hold = (item: HistoryItem, of: "input" | "result", latex: string): (() => void) | undefined =>
+    onhold && item.status !== "pending" ? () => onhold(item, of, latex) : undefined;
   // R832: the whole row takes the tap and reads where it landed (its `.in`, its `.result`, else the row): the first tap lights that
   // part, the next acts on it, moves the light or drops the pick (rowTap). A scroll drag never reaches here: the browser cancels the
   // pointer and sends no click. A hold on the rest of the row picks nothing (rowSwipe.ts swallows its click).
@@ -97,19 +97,26 @@
       return;
     }
     if (target.closest("button.cancel")) return; // Cancel keeps its own tap (D3)
-    const tapped: PickPart = target.closest(".in") ? "input" : target.closest("button.result") ? "result" : "row";
+    // R859: the parts are the row's lines, full width: the input's line (its box's height) is the input, the result's line or lines
+    // (the mark included) the result; the padding between and around the lines, the extra lines and an error's message are the row
+    // (a keyboard click on a button, with no point, is that button's part)
+    const onLine = (sel: string): boolean => {
+      const r = (e.currentTarget as Element).querySelector(sel)?.getBoundingClientRect();
+      return !!r && e.clientY >= r.top && e.clientY <= r.bottom;
+    };
+    const tapped: PickPart = target.closest(".in") || onLine(".in") ? "input" : target.closest(".result") || onLine(".out:has(.result)") ? "result" : "row";
     const next = rowTap(selected, part, at, tapped);
-    if (next === "act") {
-      sigmaOpen = null;
-      (tapped === "input" ? onrecall : oninsert)(item);
-    } else if (next === "drop") {
-      sigmaOpen = null; // R40: the tap that drops the pick hides the σ line
-      onpick(null);
-    } else {
+    if (next === "pick") {
       if (at !== selected) sigmaOpen = sigma(item) ? item.id : null; // R40: the picking tap shows the σ line (a move of the light keeps it as it is)
       onpick(at, tapped);
+      return;
     }
+    sigmaOpen = null; // R40: the tap that acts or drops the pick hides the σ line
+    if (next === "act") (tapped === "input" ? onrecall : oninsert)(item);
+    else onpick(null);
   }
+  /** A press on a row's button keeps the entry line's focus. */
+  const noFocus = (e: Event): void => e.preventDefault();
   /** R834: a tap on a row's ✕ deletes it as a swipe does (R98's path: the Undo note row comes); it never reaches the row's own tap (no
    *  pick, no copy). rowSwipe.ts counts it as `row.x` (R70) from its click listener, in the gesture chunk. */
   function removeRow(e: MouseEvent, item: HistoryItem): void {
@@ -133,10 +140,9 @@
   const USES_SHOWN = 3;
   const viewText = (v: UsedValue["view"]): string => t(v === "home" ? "history.usesHome" : "history.usesCas");
   function usesLine(uses: UsedValue[]): string {
-    const shown = uses.slice(0, USES_SHOWN);
     const once = uses.every((u) => u.view === uses[0]?.view);
-    const names = shown.map((u) => `${typedName(u.name)} = ${u.preview}${once ? "" : ` (${viewText(u.view)})`}`).join(", ");
-    const more = uses.length > shown.length ? ` +${uses.length - shown.length}` : "";
+    const names = uses.slice(0, USES_SHOWN).map((u) => `${typedName(u.name)} = ${u.preview}${once ? "" : ` (${viewText(u.view)})`}`).join(", ");
+    const more = uses.length > USES_SHOWN ? ` +${uses.length - USES_SHOWN}` : "";
     return `${names}${more}${once ? ` · ${viewText(uses[0]!.view)}` : ""}`;
   }
 
@@ -234,9 +240,9 @@
       data-part={at === selected ? part : undefined}>
       {#if onswipe && item.status !== "pending"}
         <!-- R834: the visible delete (the blind use ☰ Delete, R830: aria-hidden, out of the focus order); a swipe or hold that starts here is the row's -->
-        <button type="button" class="rowx" aria-hidden="true" tabindex="-1" onpointerdown={(e) => e.preventDefault()} onclick={(e) => removeRow(e, item)}>✕</button>
+        <button type="button" class="rowx" aria-hidden="true" tabindex="-1" onpointerdown={noFocus} onclick={(e) => removeRow(e, item)}>✕</button>
       {/if}
-      <button type="button" class="in" title={t("history.recall")} use:edgeFade use:rowHold={holdInput(item)} onpointerdown={(e) => e.preventDefault()}>
+      <button type="button" class="in" title={t("history.recall")} use:edgeFade use:rowHold={hold(item, "input", drawn(item))} onpointerdown={noFocus}>
         <Math latex={drawn(item)} />
       </button>
       <div class="out" data-testid="result" use:edgeFade={item.status}>
@@ -256,42 +262,31 @@
           {@const noDigit = hasNoDigit(m)}
           {#if item.readsAngle && item.angle && item.angle !== angle}<span class="angle" data-testid="row-angle">{item.angle.toUpperCase()}</span>{/if}
           {#if m}<span class="mark" data-mark={m.mark} data-testid="mark" title={t(`mark.${m.mark === "=" ? "exact" : m.mark === "≈" ? "approx" : "warn"}`)}>{noDigit ? t("mark.noDigit") : markText(m)}</span>{/if}
-          {#if d.wrap && !noDigit && d.latex.length <= MAX_DRAWN_LATEX}
-            <!-- R158: a plain number: its groups, each unbreakable, wrap at a gap when the row is too narrow for the whole; the mark stays beside the first line -->
-            <button type="button" class="result wrapped" data-text={d.text} title={t("history.insert")}
-              use:rowHold={onhold && (() => onhold(item, "result", d.latex))} onpointerdown={(e) => e.preventDefault()}>
-              <Math latex={d.latex} pieces={d.wrap} gap={d.gap === true} size={d.text.length} />
-            </button>
-          {:else}
-            <button type="button" class="result" data-text={d.latex.length > MAX_DRAWN_LATEX ? "" : d.text} title={t("history.insert")}
-              use:rowHold={onhold && (() => onhold(item, "result", d.latex))} onpointerdown={(e) => e.preventDefault()}>
-              {#if !noDigit}<Math latex={d.latex} size={d.text.length} />{/if}
-            </button>
-          {/if}
+          <!-- R158: a plain number: its groups, each unbreakable, wrap at a gap when the row is too narrow for the whole; the mark stays beside the first line -->
+          {@const wrapped = !!d.wrap && !noDigit && d.latex.length <= MAX_DRAWN_LATEX}
+          <button type="button" class="result" class:wrapped data-text={d.latex.length > MAX_DRAWN_LATEX ? "" : d.text} title={t("history.insert")}
+            use:rowHold={hold(item, "result", d.latex)} onpointerdown={noFocus}>
+            {#if !noDigit}<Math latex={d.latex} pieces={wrapped ? d.wrap : undefined} gap={wrapped && d.gap === true} size={d.text.length} />{/if}
+          </button>
         {/if}
       </div>
       {#if r !== null}<div class="reason" data-testid="mark-reason" data-open={reasonOpen === item.id}>{r || "\u00a0"}</div>{/if}
-      {#if sigmaOpen === item.id && sigma(item)}<div class="uses" data-testid="sigma">{sigma(item)}</div>{/if}
-      {#if item.status === "done" && item.uses?.length}
-        <div class="uses" data-testid="uses">{usesLine(item.uses)}</div>
-      {/if}
-      {#if item.settingReset}
-        <div class="uses" data-testid="setting-reset">{t("history.settingReset")}</div>
-      {/if}
-      {#if item.status === "done" && typeof item.units?.names === "string"}
-        <div class="uses" data-testid="unit-names">{item.units.names}</div>
-      {/if}
-      {#if item.unitDropped}
-        <div class="uses" data-testid="unit-dropped">{t("history.unitDropped")}</div>
-      {/if}
-      {#if item.typedIn}
-        <div class="uses" data-testid="row-angle-note">{t("history.angleNote", { now: (item.angle ?? angle).toUpperCase(), was: item.typedIn.toUpperCase() })}</div>
-      {/if}
+      <!-- the muted lines under a row, in this order: its σ (R40), the stored values it read, a reset setting, the unit's names, a dropped unit, the angle note -->
+      {#each [
+        [sigmaOpen === item.id && sigma(item), "sigma"],
+        [item.status === "done" && !!item.uses?.length && usesLine(item.uses!), "uses"],
+        [item.settingReset && t("history.settingReset"), "setting-reset"],
+        [item.status === "done" && typeof item.units?.names === "string" && item.units.names, "unit-names"],
+        [item.unitDropped && t("history.unitDropped"), "unit-dropped"],
+        [item.typedIn && t("history.angleNote", { now: (item.angle ?? angle).toUpperCase(), was: item.typedIn.toUpperCase() }), "row-angle-note"],
+      ] as [line, id] (id)}
+        {#if line}<div class="uses" data-testid={id}>{line}</div>{/if}
+      {/each}
     </article>
     {/if}
   {/each}
   {#if undo}
-    <button type="button" class="undone" data-testid="undo-note" onpointerdown={(e) => e.preventDefault()} onclick={onundo}>
+    <button type="button" class="undone" data-testid="undo-note" onpointerdown={noFocus} onclick={onundo}>
       {t(undo === "clear" ? "history.cleared" : "history.deleted")}
     </button>
   {/if}
