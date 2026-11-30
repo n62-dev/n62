@@ -1576,7 +1576,7 @@ grep -q '^checks order (auto): docs, typecheck, size' <<<"$out" && grep -q '^pre
 spec_file="$tmp/spec-plain"
 want_for() { want_file="$1"; changed() { printf '%s\n' "$want_file"; }; want_checks; }  # (want_checks has its own local f)
 for f in tests/core/core.yaml tests/core/MORNING.md tests/core/showcase.yaml tests/tasks/tasks.yaml tests/tasks/benchmark.yaml tests/fixtures/update-from-ef857a6.json \
-         tools/probes/library/beams.txt tools/probes/find-cost.mjs tools/probes/unit-presses.mjs tools/trust/wording.mts; do
+         tools/probes/library/beams.txt tools/probes/find-cost.mjs tools/probes/unit-presses.mjs tools/trust/wording.mts tests/golden/entrysweep-known.yaml tools/probes/sweep/gen.ts; do
   [[ ",$(want_for "$f")," == *,e2e,* ]] || fail "A280: a diff of only $f does not plan e2e: $(want_for "$f")"
 done
 for f in spec/keyboard.yaml spec/unit-pad.yaml spec/units-menu.yaml spec/layout-lock.yaml; do

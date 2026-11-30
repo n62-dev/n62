@@ -668,7 +668,8 @@ golden_selected() {
 # fails when one is missing here; docs/backlog.md is the one read left out (core.spec checks the `known:` ids against it, every package ticks it).
 # A280f1: both hold find/ and tools/find-index/, the sources of the Find index (app/src/find/_gen/find-index.json: gitignored, so in no diff),
 # which the app imports (find/finder.ts) and the build holds as an asset; the test's scan maps a generated file to its sources (gen_sources).
-E2E_RE='^(app/|spec/|find/|tests/(core|tasks|fixtures)/|tools/(trust/|find-index/|probes/(library/|find-cost\.mjs$|unit-presses\.mjs$)))'
+# R953: the entry sweep's spec reads its known rows (tests/golden/entrysweep-known.yaml) and the sweep's PRNG (tools/probes/sweep/gen.ts).
+E2E_RE='^(app/|spec/|find/|tests/(core|tasks|fixtures)/|tests/golden/entrysweep-known\.yaml$|tools/(trust/|find-index/|probes/(library/|find-cost\.mjs$|unit-presses\.mjs$|sweep/gen\.ts$)))'
 BUILD_RE='^(app/|spec/|find/|tests/(golden|tasks)/|tools/(trust|third-party|find-index)/|THIRD_PARTY\.md$|LICENSES/|engine/giac/patches/)'
 # e2e_selected, build_selected: succeed when a changed file (one per line, on stdin) plans the e2e or the size check.
 e2e_selected() { grep -qE "$E2E_RE"; }

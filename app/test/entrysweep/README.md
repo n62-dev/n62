@@ -45,6 +45,7 @@ is not shrunk again.
 A failure reads `<view> <entry>: <shrunk presses> [<check>]: <what the shrunk presses show> (first met: <seed>:<index> press <i>, …)`;
 a press is its key id, with `shift+` or `alpha+` for its layer (`shift+div` is x⁻¹). Known failures are rows of
 `tests/golden/entrysweep-known.yaml`: `id` (the part before ` [`), `check`, `package` (the open backlog id whose fix removes it),
-`gate` (the gate's sequence index that meets it: its chunk asks for it, so a fixed row fails as NOW PASSING) and a `note`. To list
+`gate` (the gate's sequence index that meets it: its chunk asks for it, so a fixed row fails as NOW PASSING; a night's finding has
+none) and a `note`. To list
 the gate's failures as rows: `ENTRYSWEEP_OUT=<file> PW_PORT=<port> npx playwright test entrysweep.spec.ts`, then keep one row per
 id and check with the lowest `gate`, and fill in the package.

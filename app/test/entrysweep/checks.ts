@@ -210,7 +210,7 @@ export function separatorLeft(prev: Snap, now: Snap): string | undefined {
  *  asked when a node was selected before the key (the key took the selection) or the key left the line as it was. */
 export function oneBksp(beforeKey: Snap, afterKey: Snap, afterBksp: Snap): string | undefined {
   if (selectsNode(beforeKey)) return undefined;
-  if (afterKey.value === beforeKey.value && afterKey.pos === beforeKey.pos) return undefined; // (the key put nothing on the line: a space in maths)
+  if (afterKey.value === beforeKey.value) return undefined; // (the key put nothing on the line: a space in maths only moves the caret)
   // (the line as before; the caret where it was, or on an emptied □ shown selected, rule 1)
   if (afterBksp.value === beforeKey.value && (afterBksp.pos === beforeKey.pos || loneBox(afterBksp))) return undefined;
   return `the key and ⌫ left ${afterBksp.value || "(empty)"} at ${afterBksp.pos}, not ${beforeKey.value || "(empty)"} at ${beforeKey.pos}`;

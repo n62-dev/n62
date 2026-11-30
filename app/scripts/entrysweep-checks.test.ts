@@ -98,6 +98,7 @@ describe("b6: one ⌫ per key press", () => {
     expect(oneBksp(at("5", 1), at("5^2", 4), at("5", 1))).toBeUndefined();
     expect(oneBksp(at("12", 2, 2, "12", "[[0,2]]"), at("\\sqrt{12}", 3), at("\\sqrt{\\placeholder{}}", 1))).toBeUndefined();
     expect(oneBksp(at("4", 1), at("4", 1), at("", 0))).toBeUndefined();
+    expect(oneBksp(at("\\cos\\left(\\placeholder{}\\right)", 3, 4, "\\placeholder{}", "[[2,3]]"), at("\\cos\\left(\\placeholder{}\\right)", 4), at("", 0))).toBeUndefined();
     expect(oneBksp(at("\\placeholder{}^{-1}", 0, 5), at("3^{-1}", 1, 5), at("\\placeholder{}^{-1}", 1, 5, "\\placeholder{}", "[[0,1]]"))).toBeUndefined();
   });
 });
