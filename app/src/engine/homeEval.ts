@@ -530,8 +530,7 @@ export function homeEval(
   // at P and P + 20 in the same call (exactFacts reads them); any other input asks when they are needed.
   // G78: a function of the user's (a program may change globals) stops the walk for an infinity; ours do not.
   const userFn = ((builtin) => (name: string): boolean => builtin(name) && !(name in ENGINE_DEFINITIONS) && !WORKER_DEFINITION_NAMES.includes(name))(notBuiltin(giac));
-  // G814 (F145, F462): an angle past the cap, typed or through a name or Ans (G814f2): no digit to confirm, a deaf evalf
-  // (hugeAngle.ts); G814f1: a purge's value too (a definition's body is not run)
+  // G814 (F145, F462): an angle past the cap, typed or through a name or Ans (G814f2), a purge's value too (G814f1)
   const huge = !(form.noValue && form.defined) && reachesHugeAngle(giac, exactBody, P, userFn);
   const at = !huge && isAudited(exactBody, "typed") && complexSafe(exactBody, "typed") === exactBody ? [P, P + 20] : [];
   // G130 (F125): Giac's matrix type becomes plain rows in Ans (matrixType.ts), in the run's Digits
