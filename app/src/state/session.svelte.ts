@@ -30,6 +30,7 @@ import { idbKv, type Kv } from "./storage.ts";
 import { Taps } from "./tapsFront.svelte.ts";
 import type { UseCounter, UseKey } from "./uses.svelte.ts";
 import { commaInput } from "../entry/commaInput.ts";
+import { thawAns } from "../entry/macros.ts";
 import { chipOf, HISTORY_LIMIT, rowUid, withUnit } from "./results.ts";
 import { itemsOr, prefetchItems } from "./itemLoad.ts";
 import { targetRow } from "./pickRows.ts";
@@ -105,7 +106,7 @@ export type ItemStatus = "pending" | "done" | "error" | "cancelled" | "note";
 /** G642: what Ans was when a row read it, frozen with the row (owner, 2026-11-20, H3): the chip Ans resolved to at Enter,
  *  the source row's result LaTeX as the screen drew it then (`shown`, in its format and digits) and that row's uid
  *  (`from`, G211). Never in the chip table: a recall resolves Ans again. A row stored before G642 has only `value` and
- *  `exact` (drawn with the word Ans, R836); the store drops a `shown` over FULL_LIMIT (storedItem.ts). */
+ *  `exact` (drawn with the word Ans); a row with `shown` draws and copies it in place of Ans (R836, `\ansv`, freezeAns); the store drops a `shown` over FULL_LIMIT (storedItem.ts). */
 export interface AnsSnapshot extends Chip {
   shown?: string;
   from?: string;
@@ -135,7 +136,7 @@ export interface HistoryItem {
   /** The form the a b/c key chose for this result only (R10); drawn instead of `fmt` until the Format key is pressed. */
   form?: FormStep;
   /** The values of the chips in `latex` (docs/04 3.6), so a recalled entry needs no engine or index. Ans is not kept here
-   *  (a recall resolves it again); `ans` keeps what it was. */
+   *  (a recall resolves it again, R836: it puts `\ans` back); `ans` keeps what it was, and the history draws it. */
   chips?: ChipTable;
   /** The value a \res chip of this result carries (docs/04 2.8): the exact text, or its confirmed decimal (R65). */
   full?: string;
@@ -431,9 +432,10 @@ export class Session {
   get decimalComma(): boolean {
     return this.settings.decimalMark === "comma";
   }
-  /** A row's input as drawn and recalled: `;` for its argument commas in comma mode (R100, display only). */
+  /** A row's input as recalled (and, with freezeAns, drawn): `;` for its argument commas in comma mode (R100, display only); Ans always live `\ans` (R836). */
   input(item: HistoryItem): string {
-    return this.decimalComma ? commaInput(item.latex) : item.latex;
+    const latex = thawAns(item.latex); // R836: never an `\ansv` on the line (a recall resolves Ans again)
+    return this.decimalComma ? commaInput(latex) : latex;
   }
   // setFmtMode and setFixDecimals, which only the Mode sheet calls, are in modeSets.ts (G792: the start chunk's pin)
   setHaptics(h: Partial<HapticsSettings>): void {

@@ -7,6 +7,7 @@
   import { mathlive } from "../render/mathlive.svelte.ts";
   import { MAX_DRAWN_LATEX } from "../render/longResult.ts";
   import { typedName } from "../render/home.ts";
+  import { spokenAns } from "../entry/macros.ts";
   import { markText, noDigit as hasNoDigit } from "../state/displayMode.ts";
   import { drawnInput, rowTap, type PickPart } from "../state/pickRows.ts";
   import { edgeFade } from "./edgeFade.ts";
@@ -25,6 +26,7 @@
     reason = () => null,
     marks = "reason",
     angle = "rad",
+    decimalComma = false,
     onrecall,
     oninsert,
     onpick,
@@ -63,6 +65,8 @@
     marks?: MarkStyle;
     /** R265: the angle mode on show: a row that reads the angle and ran in the other carries its mode as a small tag. */
     angle?: AngleUnit;
+    /** The decimal mark setting (R57): "Ans, 12345" reads a comma group in point mode (R836). */
+    decimalComma?: boolean;
     /** A second tap on the picked row's entry puts it back on the line, with the values of its chips (R147). */
     onrecall: (item: HistoryItem) => void;
     /** L5: a second tap on the picked row's result puts it on the entry line at the cursor, as a chip (docs/04 2.8, R147). */
@@ -135,6 +139,8 @@
 
   /** R63: a unit row draws its request with the units in it (the line itself, recalled, has none: Home has no units). */
   const drawn = (item: HistoryItem): string => drawnInput(item, input);
+  /** R836: the input read aloud: where it holds the value Ans had, "Ans, 5" (the name and the value); else its LaTeX, as Math reads it. */
+  const spokenIn = (item: HistoryItem): string => spokenAns(drawn(item), (v) => t("history.ansValue").replace("{value}", v), decimalComma);
   // F28: the stored values a CAS result read, in one muted line: at most three names, then "+n". When all come from
   // one view it is said once at the end; otherwise after each name. Each name as typed (R260: β, not beta_).
   const USES_SHOWN = 3;
@@ -243,7 +249,7 @@
         <button type="button" class="rowx" aria-hidden="true" tabindex="-1" onpointerdown={noFocus} onclick={(e) => removeRow(e, item)}>✕</button>
       {/if}
       <button type="button" class="in" title={t("history.recall")} use:edgeFade use:rowHold={hold(item, "input", drawn(item))} onpointerdown={noFocus}>
-        <Math latex={drawn(item)} />
+        <Math latex={drawn(item)} label={spokenIn(item)} />
       </button>
       <div class="out" data-testid="result" use:edgeFade={item.status}>
         {#if item.status === "pending"}

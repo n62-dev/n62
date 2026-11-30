@@ -63,7 +63,7 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 | 888e10 | [R899](packages/R899.md) a typing error keeps the line (waits: owner's G2 check) | ron, Sonnet | `p1/ron-keepline` | – |
 | 916c | [R877](packages/R877.md) setting rows 2: switches, muted read-only rows | ron, Sonnet | `p1/ron-switchrows` | R876 |
 | 916d | [R878](packages/R878.md) setting rows 3: an opening row ends in › | ron, Sonnet | `p1/ron-openmark` | R877 |
-| 924 | [R836](packages/R836.md) a row shows the value Ans had | ron, Sonnet | `p1/ron-ansvalue` | G642 |
+| 924 | R836 a row shows the value Ans had | ron, Sonnet | `p1/ron-ansvalue` | G642 |
 | 926 | [R840](packages/R840.md) pop-ups get an accent edge (P1) | ron, Sonnet | `p1/ron-sheetedge` | R770, R872 |
 | 926a | [R910](packages/R910.md) theme floors; henri adds `--no-merge` (owner's gallery look) | ron, Sonnet | `p1/ron-themefloors` | R874, R742, R840 |
 | 926b | [R911](packages/R911.md) HC never lowers contrast | ron, Sonnet | `p1/ron-hcfloor` | R910 |
