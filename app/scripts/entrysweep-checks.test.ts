@@ -9,6 +9,8 @@ import {
   type Snap,
 } from "../test/entrysweep/checks.ts";
 import { CLIPS, generate, keysOf, PALETTE, pressName, pressOf, tapsOf } from "../test/entrysweep/gen.ts";
+import { GATE_SEED } from "../test/entrysweep/gate.ts";
+import { compare, gateScope, shrinkPresses, type Failure, type Known } from "../test/entrysweep/known.ts";
 
 const at = (value: string, pos: number, last = pos, selTex = "", sel = `[[${pos},${pos}]]`): Snap => ({ value, pos, last, sel, selTex });
 const BASE = "\\left(\\frac34\\right)^{-1}";
@@ -152,5 +154,45 @@ describe("the generator", () => {
     for (const s of a) expect(s.presses.length >= 3 && s.presses.length <= 25, s.id).toBe(true);
     expect(new Set(a.map((s) => `${s.view} ${s.entry}`)).size).toBe(4);
     expect(pressOf("shift+div")).toEqual({ key: "div", layer: "shift" });
+  });
+});
+
+describe("the known rows and the shrinker (test/entrysweep/known.ts)", () => {
+  const press = (n: string) => pressOf(n);
+  const fail = (names: string[], check = "b6"): Failure => ({
+    seq: "1:0", view: "home", entry: "textbook", check, index: names.length - 1, detail: "d", before: "", after: "",
+    shrunk: names.map(press), clip: "36", small: "s",
+  });
+  const known: Known[] = [
+    { id: "home textbook: sq bksp", check: "b6", package: "F500", gate: 3 },
+    { id: "home textbook: emark bksp", check: "b6", package: "F501" }, // a night's finding: no gate index
+    { id: "home textbook: pow bksp", check: "b6", package: "F502", gate: 140 },
+  ];
+  it("in gate mode asks only for the rows with a gate index the run reached: a row without one is out of scope", () => {
+    const scope = gateScope(GATE_SEED, GATE_SEED, 150);
+    expect(scope(known[1] as Known)).toBe(false);
+    const v = compare([fail(["sq", "bksp"]), fail(["pow", "bksp"])], known, scope);
+    expect(v.ok, v.lines.join("\n")).toBe(true);
+    // the gate row no failure met any more is NOW PASSING; a gate index past the run, or another seed, is not asked for
+    const gone = compare([fail(["sq", "bksp"])], known, scope);
+    expect(gone.ok).toBe(false);
+    expect(gone.lines.filter((l) => l.startsWith("NOW PASSING"))).toEqual([expect.stringContaining("pow bksp")]);
+    expect(compare([fail(["sq", "bksp"])], known, gateScope(GATE_SEED, GATE_SEED, 100)).ok).toBe(true);
+    expect(compare([], known, gateScope(7, GATE_SEED, 150)).ok).toBe(true);
+  });
+  it("stops shrinking once the deadline has passed, keeping the presses shrunk so far", async () => {
+    const start = ["d5", "mul", "d5", "sq", "bksp"].map(press);
+    let runs = 0;
+    const fails = async (p: unknown[]): Promise<boolean> => (runs++, p.length >= 2);
+    expect(await shrinkPresses(start, fails, performance.now() - 1)).toEqual(start);
+    expect(runs).toBe(0);
+    // the clock passes the deadline during the second run (the tail of two, which fails): that tail is kept, nothing more is run
+    let clock = 0;
+    let calls = 0;
+    const slow = async (p: unknown[]): Promise<boolean> => (calls++, (clock += 10), p.length >= 2);
+    expect(await shrinkPresses(start, slow, 15, () => clock)).toEqual(start.slice(-2));
+    expect(calls).toBe(2);
+    // with time to spare it shrinks as far as the check allows
+    expect(await shrinkPresses(start, fails)).toHaveLength(2);
   });
 });

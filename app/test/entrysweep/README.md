@@ -36,7 +36,8 @@ same rules on every template through ten fixed scenarios; the sweep runs them on
 | b6 | a key that inserts, then ⌫ right after it, leaves the line and caret as before the key (a `#@` template too; not when the key took a selection) | owner, 2026-10-15, "one ⌫ per key press"; decisions.md "⌫ and Del follow one model" |
 
 The first failure ends the sequence. The shrinker then tries the shortest tail of the presses that still fails the same check,
-then drops one press at a time, at most 50 runs; a failure met again in a run (same check, mode and the two presses that met it)
+then drops one press at a time, at most 50 runs and none once the run's time is up (the night's 600 s: what is shrunk by then
+is kept; `known.ts` shrinkPresses); a failure met again in a run (same check, mode and the two presses that met it)
 is not shrunk again.
 
 ## The gate and the night
@@ -45,6 +46,7 @@ is not shrunk again.
 - `app/scripts/entrysweep.ts --nightly`: its own dev server (the engine from `GIAC_OUT`), the real engine, Chromium through
   Playwright's library; as many sequences as fit in 600 s; prints `FINDING` lines, `entrysweep: N runs, K known, M new (seed S)`
   and the `ENTRYSWEEP NIGHTLY:` line `scripts/pipeline.sh nightly` reads (`NIGHTLY_TOOLS`). Repeat a night: `--seed S`.
+  Without `--nightly` it runs the gate's seed and count and asks, as the spec does, only for the rows with a `gate` index.
 
 ## A failure and a known row
 A failure reads `<view> <entry>: <shrunk presses> [<check>]: <what the shrunk presses show> (first met: <seed>:<index> press <i>, …)`;

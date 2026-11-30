@@ -9,7 +9,7 @@
 //                 (pipeline-lib.sh stage_findings), then `entrysweep: N runs, K known, M new (seed S)` and the last line
 //                 `ENTRYSWEEP NIGHTLY: <f> failures (<new> not in the known files); <n> runs of <c> sequences (seed <s>), <t> s`,
 //                 which `scripts/pipeline.sh nightly` logs (NIGHTLY_TOOLS, A273)
-//     without --nightly: the gate's seed (the spec's), exit 1 on a new failure;  --fake: the fake engine (?engine=fake)
+//     without --nightly: the gate's seed (the spec's), exit 1 on a new failure or a row with a `gate` index it ran met no more;  --fake: the fake engine (?engine=fake)
 // Environment: PW_PORT (default: a free port), GIAC_OUT (the engine to serve), ENTRYSWEEP_URL (a server already running: no own server).
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { createServer } from "node:net";
@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 import { chromium, devices } from "@playwright/test";
 import { open } from "../test/helpers.ts";
 import { generate } from "../test/entrysweep/gen.ts";
-import { compare, failureLine, loadKnown, runnerOf, sweep } from "../test/entrysweep/runner.ts";
+import { compare, failureLine, gateScope, loadKnown, runnerOf, sweep } from "../test/entrysweep/runner.ts";
 import { GATE_SEED } from "../test/entrysweep/gate.ts";
 
 const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -74,7 +74,8 @@ try {
   const secs = (performance.now() - t0) / 1000;
   await browser.close();
   const known = loadKnown();
-  const c = compare(failures, known, () => !nightly);
+  // (the gate's seed: the rows whose `gate` index it ran, as the spec asks; a nightly run or another seed asks for none)
+  const c = compare(failures, known, nightly ? () => false : gateScope(seed, GATE_SEED, runs));
   if (nightly) {
     for (const f of c.fresh) console.log(`FINDING ${failureLine(f)}`);
     for (const l of c.lines) if (l.startsWith("NEW")) console.log(`  entrysweep ${l}`);
