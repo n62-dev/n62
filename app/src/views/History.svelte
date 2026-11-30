@@ -76,7 +76,7 @@
     onhold?: (item: HistoryItem, part: "input" | "result", latex: string) => void;
     /** R276: a swipe left or right slid the row out, or R834's ✕ was tapped: delete it (R98's path, so the Undo note row comes);
      *  false: nothing was deleted, the row comes back. Without it a row has no ✕. */
-    onswipe?: (item: HistoryItem) => Promise<boolean>;
+    onswipe?: (item: HistoryItem, x?: boolean) => Promise<boolean>;
     /** R98: what the last Clear history or Delete took, while Undo can bring it back: one note row, a tap on it undoes. */
     undo?: "clear" | "delete" | null;
     onundo?: () => void;
@@ -118,10 +118,10 @@
   /** A press on a row's button keeps the entry line's focus. */
   const noFocus = (e: Event): void => e.preventDefault();
   /** R834: a tap on a row's ✕ deletes it as a swipe does (R98's path: the Undo note row comes); it never reaches the row's own tap (no
-   *  pick, no copy). rowSwipe.ts counts it as `row.x` (R70) from its click listener, in the gesture chunk. */
+   *  pick, no copy). the second argument says it is the ✕, which App counts as `row.x` (R70). */
   function removeRow(e: MouseEvent, item: HistoryItem): void {
     e.stopPropagation();
-    void onswipe?.(item);
+    void onswipe?.(item, true);
   }
   /** R147: a tap on the history outside every row (its empty part) drops the pick. */
   function tapHistory(e: MouseEvent): void {
