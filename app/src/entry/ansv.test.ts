@@ -4,14 +4,14 @@
 // through the menu) are app/test/ansfrozen.spec.ts. Expected values are derived: 5² = 25, 1/3 to 12 digits is 0.333333333333.
 import { convertLatexToMarkup, validateLatex } from "mathlive/ssr";
 import { describe, expect, it } from "vitest";
-import { entryText, exportLatex, spokenInput } from "../clipboard/plaintext.ts";
+import { entryText, exportLatex, mapAnsv } from "../clipboard/plaintext.ts";
 import { sessionLatex, sessionText, type CopySource } from "../clipboard/text.ts";
 import { fakeKv } from "../state/fakeKv.ts";
 import { FakeCalc } from "../calc/fake.ts";
 import { latexToGiac } from "../input/latex-to-giac.ts";
 import { Session, type HistoryItem } from "../state/session.svelte.ts";
 import { CHIP_MACROS, ENTRY_MACROS } from "./macroTable.ts";
-import { ansvCalls, ansvChip, freezeAns, mapAnsv, thawAns } from "./macros.ts";
+import { freezeAns, spokenAns, thawAns } from "./macros.ts";
 import { withEntryMacros } from "../render/macros.ts";
 
 const text = (m: string): string => m.replace(/<[^>]*>/g, "");
@@ -26,11 +26,11 @@ describe("the \\ansv macro (R836)", () => {
     expect(withEntryMacros({} as Parameters<typeof withEntryMacros>[0])).toHaveProperty("ansv");
   });
   it("draws its value on the chip tint, as a result chip does, and the word Ans does not appear", () => {
-    const m = convertLatexToMarkup(`${ansvChip("5")}^{2}`, { macros: ENTRY_MACROS });
+    const m = convertLatexToMarkup(`${"\\ansv{5}"}^{2}`, { macros: ENTRY_MACROS });
     expect(m).toContain("var(--chip-tint)");
     expect(text(m)).toContain("5");
     expect(text(m)).not.toContain("Ans");
-    expect(validateLatex(ansvChip("0.333\\,333"), { macros: ENTRY_MACROS })).toEqual([]);
+    expect(validateLatex("\\ansv{0.333\\,333}", { macros: ENTRY_MACROS })).toEqual([]);
   });
   it("is not a live chip: `\\ans` still draws the word", () => {
     expect(text(convertLatexToMarkup("\\ans", { macros: ENTRY_MACROS }))).toContain("Ans");
@@ -51,7 +51,7 @@ describe("freeze and thaw", () => {
   it("thaw puts the live \\ans back, whatever braces the value holds", () => {
     expect(thawAns("\\ansv{5}^{2}")).toBe("\\ans^{2}");
     expect(thawAns("\\ansv{\\frac{1}{3}}\\times\\ansv{2}")).toBe("\\ans\\times\\ans");
-    expect(ansvCalls("1+\\ansv{\\frac{1}{3}}")).toEqual([{ start: 2, end: 20, shown: "\\frac{1}{3}" }]);
+    expect(mapAnsv("1+\\ansv{\\frac{1}{3}}", (v) => `<${v}>`)).toBe("1+<\\frac{1}{3}>");
     expect(mapAnsv("a\\ansv{b", () => "X")).toBe("a\\ansv{b"); // a group that never closes stays
   });
 });
@@ -94,8 +94,9 @@ describe("the text writers write the value as shown, each in its own form", () =
 describe("spoken", () => {
   const word = (v: string): string => `Ans, ${v}`;
   it("reads the chip as the name and the value: Ans, 5", () => {
-    expect(spokenInput("\\ansv{5}^{2}", word)).toBe("Ans, 5^2");
-    expect(spokenInput(freezeAns("\\ans\\times3", third), word)).toBe("Ans, 0.333333333333×3");
+    expect(spokenAns("\\ansv{5}^{2}", word)).toBe("Ans, 5^{2}");
+    expect(spokenAns(freezeAns("\\ans\\times3", third), word)).toBe("Ans, 0.333333333333\\times3");
+    expect(spokenAns("\\ans^{2}", word)).toBe("\\ans^{2}"); // no snapshot: nothing to say but the word, as before
   });
 });
 

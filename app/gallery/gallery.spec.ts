@@ -8,7 +8,7 @@ import { parse } from "yaml";
 import { entryValue, flick, open, setFontScale, tap, touch } from "../test/helpers.ts";
 import { foldShots } from "./fold.ts";
 import { popShots } from "./keypop.ts";
-import { eiShots, entryShots, groupShots, ringShots, runShots, lookShots, markShots, menuMarkShots, legendShots, wrapShots, creditsShots, logoShots, zebraShots } from "./looks.ts";
+import { ansShots, eiShots, entryShots, groupShots, ringShots, runShots, lookShots, markShots, menuMarkShots, legendShots, wrapShots, creditsShots, logoShots, zebraShots } from "./looks.ts";
 
 const OUT = new URL("../test/gallery/", import.meta.url).pathname, THEMES = ["light", "dark"] as const;
 
@@ -470,6 +470,7 @@ const shots: Shot[] = [
   ...markShots(), // R124
   ...groupShots(), // R125
   ...eiShots(), // R152
+  ...ansShots(), // R836
   // ---- R15c4: the first-start tips, over a Home with history (opened from Settings › Help and about, as a fresh profile shows them)
   {
     id: "home-tips",

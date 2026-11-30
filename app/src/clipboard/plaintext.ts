@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // An entry's LaTeX as plain text (R134): what a shared session and the why line write for people. Its own module so the
 // why line (in the tidy chunk) does not pull the copy code of text.ts with it.
-import { mapAnsv } from "../entry/macros.ts";
+import { noGapsOf } from "../entry/macros.ts";
 import type { TextOptions } from "./text.ts";
 
 /** A fraction part or exponent: bare when it is one token (a bound may still be one command, `\pi`), else in brackets. */
@@ -184,18 +184,16 @@ function derivatives(s: string): string {
   return out;
 }
 
+/** `s` with each `\ansv{…}` (R836) written by `f`: its value in, text out. */
+export const mapAnsv = (s: string, f: (shown: string) => string): string =>
+  macroCalls(s, "ansv", 1).reduceRight((o, c) => o.slice(0, c.start) + f(c.args[0] ?? "") + o.slice(c.end), s);
+
 /** R836: a history row's frozen Ans (`\ansv{shown}`) as the value the row showed: its group gaps dropped (`0.333 333` is one number
  *  in text), and a value that is not a plain unsigned number in brackets, so `^2` after it reads as the row computed it. */
-const noGaps = (shown: string): string => shown.replace(/\\[,;:! ]/g, "").trim();
 const ansValueText = (shown: string): string => {
-  const v = noGaps(shown);
+  const v = noGapsOf(shown);
   return /^\d[\d.]*$/.test(v) ? v : `(${v})`;
 };
-
-/** R836: an input as a screen reader says it: a frozen Ans as `word(value)` ("Ans, 5": the name and the value, so the row still
- *  says it used Ans), the rest as entryText writes it. */
-export const spokenInput = (latex: string, word: (value: string) => string, o: TextOptions = {}): string =>
-  entryText(mapAnsv(latex, (v) => `\\text{${word(entryText(noGaps(v), o))}}`), o);
 
 /** An entry as plain text for a shared session: the LaTeX as typed (the parser's output is for the engine, not for people).
  *  Wrappers and chips first (a chip's symbol is LaTeX too), then the commands, then `\mathrm`, so `\to\mathrm{m}` is
