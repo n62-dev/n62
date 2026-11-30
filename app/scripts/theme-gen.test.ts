@@ -476,3 +476,24 @@ describe("R840: --sheet-edge, the edge of every window", () => {
     for (const l of ["window edge on the screen (non-text)", "window edge on the keypad (non-text)"]) expect(ls, l).toContain(l);
   });
 });
+
+// R910 (owner-style hunt 2026-11-23, h1 #9, #12): the picked row's edge (--focus) and the current tab (--key-on) equalled a layer
+// colour in four of six looks (Solarized Dark both #f0c040 = Shift; Solarized Light's focus = Alpha; Black & White's focus and key-on
+// = Alpha), and N62 Light's Shift stood 0.079 from the key text for the worst colour-vision deficiency (N62 Dark's Alpha 0.078),
+// against the 0.12 the layers already keep from each other. Plain keys draws no coloured layers, so it has nothing to tell apart.
+describe("R910: --focus and --key-on stand apart from the layers, the layers from the key text", () => {
+  const SEEN = [null, ...Object.values(CVD)];
+  const worst = (a: string, b: string): number => Math.min(...SEEN.map((m) => apart(a, b, m)));
+  for (const c of combos().filter((x) => !x.plain))
+    it(`${selector(c)}: --focus and --key-on at least 0.12 from Shift, Alpha and the error colour; Shift and Alpha at least 0.12 from the key text`, () => {
+      const { t } = theme(c);
+      for (const r of ["focus", "key-on"])
+        for (const l of ["shift", "alpha", "error"]) expect(worst(t[r] as string, t[l] as string), `--${r} from --${l}`).toBeGreaterThanOrEqual(0.12);
+      for (const r of ["key-shift", "key-alpha"]) expect(worst(t[r] as string, t["key-text"] as string), `--${r} from --key-text`).toBeGreaterThanOrEqual(0.12);
+    });
+  it("the generator's audit names the new floors (npm run themes refuses a family that breaks them)", () => {
+    const c = { family: "solarized", brightness: "dark", high: false, plain: false } as const;
+    const ls = checks(theme(c).t, c).map((x) => x.l);
+    for (const l of ["the picked row's edge apart from Shift", "the current tab apart from Alpha", "Shift apart from the key text"]) expect(ls, l).toContain(l);
+  });
+});
