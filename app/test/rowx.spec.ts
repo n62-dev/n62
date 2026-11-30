@@ -127,6 +127,33 @@ test("the tap is counted: row.x is 1 after one tap on ✕", async ({ page }) => 
   await expect.poll(() => page.evaluate(async () => (await window.n62.session.uses()).state.counts["row.x"])).toBe(1);
 });
 
+test("the tap is counted with the gesture chunk held back (R834f1): row.x is 1", async ({ page }) => {
+  await page.route(/rowGesturesCode/, async (r) => {
+    await new Promise((done) => setTimeout(done, 4000));
+    await r.continue();
+  });
+  await ready(page, 412);
+  await tap(page, ["d1", "add", "d2", "enter"]);
+  await done(page, 1);
+  await expect(rows(page).last()).not.toHaveAttribute("data-gestures", "");
+  const x = await box(rowx(page));
+  await page.touchscreen.tap(x.x + x.width / 2, x.y + x.height / 2);
+  await expect(rows(page)).toHaveCount(0);
+  await expect.poll(() => page.evaluate(async () => (await window.n62.session.uses()).state.counts["row.x"])).toBe(1);
+});
+
+test("with the gesture chunk in, one tap on ✕ is counted once (R834f1): row.x is 1, not 2", async ({ page }) => {
+  await ready(page, 412);
+  await tap(page, ["d1", "add", "d2", "enter"]);
+  await done(page, 1);
+  await expect(rows(page).last()).toHaveAttribute("data-gestures", "", { timeout: 15_000 });
+  const x = await box(rowx(page));
+  await page.touchscreen.tap(x.x + x.width / 2, x.y + x.height / 2);
+  await expect(rows(page)).toHaveCount(0);
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(async () => (await window.n62.session.uses()).state.counts["row.x"])).toBe(1);
+});
+
 test("a hold on ✕ is the row's hold: nothing is deleted, copied or picked; a swipe left starting on ✕ deletes the row", async ({ page }) => {
   await ready(page, 412);
   await page.evaluate(() => navigator.clipboard.writeText("before"));
