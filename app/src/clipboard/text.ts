@@ -30,6 +30,8 @@ import { commaResult, drawnFormat, markFor, modeOf, renderNumeric, type DisplayC
 /** The part of a history item that Copy reads (HistoryItem in state/session.svelte.ts has all of it). */
 export interface CopySource {
   latex: string;
+  /** G642: what Ans showed when the row read it; its `shown` is the value the row's text writes in place of the word Ans (R836). */
+  ans?: { shown?: string };
   status: string;
   /** The result as LaTeX, as the screen draws it (empty unless done); sessionLatex's result, else the value's text. */
   resultLatex?: string;
@@ -248,6 +250,7 @@ export function copyMark(i: CopySource, ctx: DisplayContext): { mark: Mark; n?: 
 
 const markText = (m: ReturnType<typeof copyMark>): string => (m === undefined ? "=" : m.mark === "⚠" && m.n !== undefined && !m.warn ? `⚠ ${m.n}` : m.mark);
 
+import { freezeAns } from "../entry/macros.ts";
 import { entryText, exportLatex } from "./plaintext.ts";
 import { rowSigma, sigmaLatex } from "./rowSigma.ts";
 import { whyLine } from "./whyLine.ts";
@@ -258,7 +261,7 @@ export { entryText };
  *  the request the line is Home's, the number alone (never `2×π×25 ≈ 0.157 m`). */
 function rowInput(i: CopySource): { input: string; unitRow: boolean } {
   const u = i.units;
-  return u && typeof u.input === "string" && typeof u.text === "string" ? { input: u.input, unitRow: true } : { input: i.latex, unitRow: false };
+  return u && typeof u.input === "string" && typeof u.text === "string" ? { input: freezeAns(u.input, i.ans), unitRow: true } : { input: freezeAns(i.latex, i.ans), unitRow: false };
 }
 
 /** σ of a row drawn as Home's (no unit row) in the row's notation, as LaTeX draws the result: the facts' σ (G400), never a
@@ -275,7 +278,7 @@ export function sessionText(items: readonly CopySource[], o: TextOptions, ctx: D
       const sigma = unitRow ? null : rowSigma({ facts: i.facts }, "sci", !!o.decimalComma); // the value's notation (E), not the row's
       const result = ((unitRow ? copyFull(i, o) : undefined) ?? valueFull(i, o) ?? i.text) + (sigma === null ? "" : ` ± ${sigma}`);
       lines.push(`${entryText(input, o)} ${markText(copyMark(i, ctx))} ${result}`);
-    } else if (i.status === "error") lines.push(`${entryText(i.latex, o)} → ${i.text}`);
+    } else if (i.status === "error") lines.push(`${entryText(freezeAns(i.latex, i.ans), o)} → ${i.text}`);
   }
   return lines.join("\n");
 }
@@ -303,7 +306,7 @@ const str = (x: unknown): string => (typeof x === "string" ? x : "");
  */
 export function sessionCsv(items: readonly CopySource[], o: TextOptions, ctx: DisplayContext): string {
   const rows = exported(items).map((i): string[] => {
-    if (i.status === "error") return [entryText(i.latex, o), i.text, "", "", ""];
+    if (i.status === "error") return [entryText(freezeAns(i.latex, i.ans), o), i.text, "", "", ""];
     const { input } = rowInput(i);
     const sigma = rowSigma(i, "sci", !!o.decimalComma) ?? ""; // as the value column: E, never a PFX prefix (a number cell)
     return [entryText(input, o), valueFull({ ...i, units: undefined }, o) ?? i.text, rowMark(i, ctx).mark, str(i.units?.unit), sigma];
@@ -339,7 +342,7 @@ function drawnLatex(i: CopySource, o: TextOptions, ctx: DisplayContext): string 
 export function sessionLatex(items: readonly CopySource[], o: TextOptions, ctx: DisplayContext, version: string): string {
   const comma = !!(o.decimalComma || ctx.decimalComma);
   const lines = exported(items).map((i) => {
-    if (i.status === "error") return `\\begin{align*}${exportLatex(i.latex)} &\\rightarrow \\text{${latexText(i.text)}}\\end{align*}`;
+    if (i.status === "error") return `\\begin{align*}${exportLatex(freezeAns(i.latex, i.ans))} &\\rightarrow \\text{${latexText(i.text)}}\\end{align*}`;
     const { input, unitRow } = rowInput(i);
     const { mark, info } = rowMark(i, ctx, drawnShown(i));
     const rel = mark === "=" ? "=" : mark === "≈" ? "\\approx" : "\\mathrel{\\triangle}";

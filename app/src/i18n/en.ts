@@ -75,6 +75,8 @@ export const en = {
   "history.unitDropped": "unit dropped: Home has no units",
   /** R265: a recall of a row typed in the other angle mode ran in this one. */
   "history.angleNote": "Ran in {now}; typed in {was}",
+  /** R836: a history row's input read aloud where it used Ans: the name and the value Ans had. */
+  "history.ansValue": "Ans, {value}",
   "history.insert": "Put this result on the entry line",
   "error.syntax": "Syntax error",
   "error.engine": "The calculation failed",

@@ -234,6 +234,43 @@ export function eiShots(): LookShot[] {
   }));
 }
 
+/** R836: a history row that used Ans draws the value Ans had: `[5]² = 25`, and a σ row (G × 5.972ᴇ24, then Ans × 2) with the value
+ *  and σ its source row drew, in the result-chip style (light and dark come with every shot). */
+export function ansShots(): LookShot[] {
+  const done = (n: number) => (p: Page) => p.waitForFunction((k) => document.querySelectorAll('[data-status="done"]').length >= k, n);
+  return [
+    {
+      id: "home-history-ans",
+      group: "Ans in the history (R836)",
+      title: "Home: 5, then Ans² draws [5]² = 25 (the value Ans had, in a chip)",
+      setup: async (p) => {
+        await p.evaluate(() => window.n62.session.submit("5"));
+        await done(1)(p);
+        await p.evaluate(() => window.n62.session.submit("\\ans^{2}"));
+        await done(2)(p);
+        await p.waitForTimeout(250);
+      },
+    },
+    {
+      id: "home-history-ans-sigma",
+      group: "Ans in the history (R836)",
+      title: "Home: G × 5.972ᴇ24, then Ans × 2: the chip is the source row's value with its σ",
+      setup: async (p) => {
+        await p.evaluate(async () => {
+          const url = "/src/find/finder.ts";
+          const f = (await import(/* @vite-ignore */ url)) as { loadIndex(u: boolean): Promise<{ byId: Map<string, unknown> }>; putOnLine(e: unknown, it: unknown): void };
+          f.putOnLine(window.n62.entry, (await f.loadIndex(true)).byId.get("const:G"));
+        });
+        await tap(p, ["mul", "d5", "dot", "d9", "d7", "d2", "emark", "d2", "d4", "enter"]);
+        await done(1)(p);
+        await p.evaluate(() => window.n62.session.submit("\\ans\\times2"));
+        await done(2)(p);
+        await p.waitForTimeout(250);
+      },
+    },
+  ];
+}
+
 /** R729: the key legends in the five states and CAS (N62 at 412 wide; light and dark come with every shot), the keys with the bar, its
  *  ⇧/α sign shown as with a hardware keyboard in use; Shift armed and locked again with Plain keys and with High contrast. */
 export function legendShots(): (LookShot & { viewport: { width: number; height: number } })[] {
