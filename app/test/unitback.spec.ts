@@ -7,7 +7,7 @@
 // chip's unit. Expected values: oracle (mpmath, tasks.yaml t04: 2π·0.025 = 0.1570796326794896619…, so 4π·0.025 =
 // 0.3141592653589793238…) and derived (t10: 12.34·3.2 = 39.488, σ² = 1.548381 by G41, decisions.md R61).
 import { expect, test, type Page } from "@playwright/test";
-import { COPY, entryValue, flick, open, PASTE, savePicker, savedText, tap } from "./helpers.ts";
+import { COPY, entryValue, flick, open, openCopyAs, PASTE, savedText, savePicker, tap } from "./helpers.ts";
 import { DATA_VERSION } from "../src/state/storage.ts";
 
 const up = (page: Page): Promise<unknown> =>
@@ -536,7 +536,7 @@ test.describe("Copy as shown on a unit row (R63f1)", () => {
     await leaveView(page);
     await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "39.488 ± 1.2 m²");
     await lastRow(page).locator(".result").tap(); // a first tap picks the row: its bar, Copy › (R830: ☰ has no Copy row)
-    await page.getByTestId("row-actions").getByRole("button", { name: /Copy/ }).tap({ timeout: 5000 });
+    await openCopyAs(page);
     await expect(page.getByTestId("menu")).toBeVisible();
     await page.getByRole("menuitem", { name: /^\d As shown$/ }).click();
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("39.488 ± 1.2 m²");

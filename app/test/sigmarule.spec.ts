@@ -5,7 +5,7 @@
 // and the view's second line. The real engine. Expected values: derived from the rule (1234567890.12345 ± 0.0001: σ's
 // last digit at 10⁻⁵; (4.7 ± 0.1)·10³ = 4700 ± 100: σ's last digit at 10¹, the value's prefix k).
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { flick, lastResult, open, tap } from "./helpers.ts";
+import { flick, lastResult, open, openCopyAs, tap } from "./helpers.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
@@ -37,8 +37,7 @@ async function leave(page: Page, rows: number): Promise<void> {
 
 /** The picked row's bar → Copy › As shown (the last row picked first). */
 async function copyShown(page: Page): Promise<void> {
-  if ((await page.getByTestId("row-actions").count()) === 0) await tap(page, ["up"]);
-  await page.getByTestId("row-actions").getByRole("button", { name: /Copy/ }).tap({ timeout: 5000 });
+  await openCopyAs(page);
   await expect(page.getByTestId("menu")).toBeVisible();
   await page.getByRole("menuitem", { name: /^\d As shown$/ }).click();
 }
@@ -141,7 +140,7 @@ test.describe("a value with σ is drawn by one rule (R885)", () => {
     await inUnits(page, "1234567890.123456789\\pm0.0001");
     await leave(page, 2);
     await tap(page, ["up"]);
-    await page.getByTestId("row-actions").getByRole("button", { name: /Copy/ }).tap({ timeout: 5000 });
+    await openCopyAs(page);
     await page.getByRole("menuitem", { name: /^\d Full value$/ }).click();
     await expect.poll(() => clipboard(page)).toBe("1234567890.123456789 ± 0.00010 m");
   });

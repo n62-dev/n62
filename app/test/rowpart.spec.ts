@@ -8,7 +8,7 @@
 // (1/3 = 0.333…, 2+3 = 5). Real engine (1/3 to 40 digits); the two phone widths of the app.
 import { expect, test, type Page } from "@playwright/test";
 import { finger, STILL_MS } from "./core-lib.ts";
-import { entryValue, KEYCOPY, open, setClipboard, tap } from "./helpers.ts";
+import { entryValue, KEYCOPY, KEYSTORE, open, pickedRow, setClipboard, tap } from "./helpers.ts";
 import type * as Finder from "../src/find/finder.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
@@ -17,7 +17,7 @@ const clipboard = (page: Page): Promise<string> => page.evaluate(() => navigator
 const rows = (page: Page) => page.locator("article.item[data-status]");
 const picked = (page: Page) => page.locator('[data-selected="true"]');
 const part = (page: Page) => picked(page).getAttribute("data-part");
-const bar = (page: Page) => page.getByTestId("row-actions");
+const bar = pickedRow; // R940: no buttons; the lit row is the pick's sign (its `data-part` says what is lit)
 const notice = (page: Page) => page.getByTestId("notice");
 const done = (page: Page, n: number) => expect(page.locator('[data-status="done"]')).toHaveCount(n);
 const inputOf = (page: Page) => rows(page).last().locator(".in");
@@ -105,12 +105,12 @@ for (const width of [412, 360]) {
       await expect(picked(page)).toHaveCount(0);
     });
 
-    test("a tap right of the input picks the row; the bar shows Store ▶ and Copy ›; then the result inserts, or the input recalls", async ({ page }) => {
+    test("a tap right of the input picks the row; no buttons are drawn; then the result inserts, or the input recalls", async ({ page }) => {
       await enter(page, ["d2", "add", "d3"]);
       await tapGap(page);
       expect(await part(page)).toBe("row");
-      await expect(bar(page).getByRole("button", { name: "Store ▶" })).toBeVisible();
-      await expect(bar(page).getByRole("button", { name: "Copy ›" })).toBeVisible();
+      await expect(bar(page)).toHaveCount(1);
+      await expect(page.getByTestId("row-actions")).toHaveCount(0);
       await resultOf(page).tap(); // whole-picked: the result inserts
       await expect.poll(() => entryValue(page)).not.toBe("");
       await expect(picked(page)).toHaveCount(0);
@@ -126,14 +126,13 @@ for (const width of [412, 360]) {
       expect(await entryValue(page)).toBe("");
     });
 
-    test("input lit: a tap on the result lights it, a second inserts; the bar offers Copy, not Copy ›", async ({ page }) => {
+    test("input lit: a tap on the result lights it, a second inserts; no bar offers Copy", async ({ page }) => {
       await enter(page, ["d2", "add", "d3"]);
       await inputOf(page).tap();
-      await expect(bar(page).getByRole("button", { name: /^Copy$/ })).toBeVisible();
-      await expect(bar(page).getByRole("button", { name: "Copy ›" })).toHaveCount(0);
+      await expect(bar(page)).toHaveAttribute("data-part", "input");
+      await expect(page.getByTestId("row-actions")).toHaveCount(0);
       await resultOf(page).tap();
       expect(await part(page)).toBe("result");
-      await expect(bar(page).getByRole("button", { name: "Copy ›" })).toBeVisible();
       expect(await entryValue(page)).toBe("");
       await resultOf(page).tap();
       await expect.poll(() => entryValue(page)).not.toBe("");
@@ -189,15 +188,15 @@ for (const width of [412, 360]) {
       await expect(page.getByTestId("keys")).toHaveAttribute("data-folded", "false");
     });
 
-    test("input lit: Store ▶ puts the input and ▶ on the line and opens Store in; the bar's Copy copies the input", async ({ page }) => {
+    test("input lit: Shift + ᴇ puts the input and ▶ on the line and opens Store in; Shift + Select copies the input", async ({ page }) => {
       await enter(page, ["d2", "add", "d3"]);
       await setClipboard(page, "before");
       await inputOf(page).tap();
-      await bar(page).getByRole("button", { name: /^Copy$/ }).tap();
+      await tap(page, KEYCOPY);
       await expect.poll(() => clipboard(page)).toBe("2+3");
       await expect(notice(page)).toHaveText("Copied: 2+3");
       await inputOf(page).tap();
-      await bar(page).getByRole("button", { name: "Store ▶" }).tap();
+      await tap(page, KEYSTORE);
       await expect(page.getByTestId("store")).toBeVisible();
       await expect(page.getByTestId("store").getByTestId("sheet-title")).toHaveText("Store 2+3 in");
       const line = await entryValue(page);
@@ -212,7 +211,7 @@ for (const width of [412, 360]) {
       await expect.poll(() => entryValue(page)).toBe("2+3");
       await page.evaluate(() => window.n62.entry.clear());
       await resultOf(page).tap();
-      await bar(page).getByRole("button", { name: "Store ▶" }).tap();
+      await tap(page, KEYSTORE);
       await expect(page.getByTestId("store").getByTestId("sheet-title")).toHaveText("Store = 5 in");
     });
 

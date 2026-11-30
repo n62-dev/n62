@@ -18,7 +18,7 @@
 # with an answer and Solve with an unknown selected, so their last rows are there), stat-linreg and stat-stats1 (R184's sheets),
 # units-menu (the unit Find's category rows), units-cell (its "put on a cell" sheet, U1 to U6), units-view (the unit view's ☰,
 # R862: Tools' six rows, then Constants), bar (the bar's controls left to
-# right, R722), folded-bar (the folded bar's, R724) and folded-bar-app (Plot's, R928): `digit` = the row's id. Rows of stored content (names, matrices) are not pinned.
+# right, R722), folded-bar (the folded bar's, R724; R940: no Store or Copy) and folded-bar-app (Plot's, R928): `digit` = the row's id. Rows of stored content (names, matrices) are not pinned.
 # modifiers (R726): `<key>.<gesture>` = the state it leaves (off, arm, lock, capsLock, lowerLock, lower), built by running a Session.
 # app/src/keyboard/layoutLock.ts LIST_BUILDERS names the files that build each list; a file that opens a new one must be there.
 # Hand (R781; owner's yes 2026-11-20; docs/06 section 3b): Settings › Appearance › Hand = Left draws this layout mirrored, every key's
@@ -445,3 +445,6 @@ moves:
   - { entry: settings/5, from: "data", to: "keys", version: v0.1.0, decision: "Settings over Mode" }
   - { entry: settings/6, from: "counters", to: "data", version: v0.1.0, decision: "Settings over Mode" }
   - { entry: settings/7, from: "help", to: "counters", version: v0.1.0, decision: "Settings over Mode" }
+  - { entry: folded-bar/6, from: "store", to: "menu", version: v0.1.1, decision: "No buttons on a picked row" }
+  - { entry: folded-bar/7, from: "copy", to: "reserved", version: v0.1.1, decision: "No buttons on a picked row" }
+  - { entry: folded-bar/8, from: "menu", to: "reserved", version: v0.1.1, decision: "No buttons on a picked row" }

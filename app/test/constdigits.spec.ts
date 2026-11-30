@@ -170,7 +170,8 @@ test("R40f1: at phone width (400 px) the why-line wraps, so the σ part is not c
   const fit = await why.evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth }));
   expect(fit.sw).toBeLessThanOrEqual(fit.cw);
   expect(await keysTop()).toBe(before); // the keys do not move
-  const bar = await page.getByTestId("row-actions").boundingBox();
+  await expect(page.getByTestId("row-actions")).toHaveCount(0); // R940: no buttons; the why line alone
+  const line = await page.locator(".entry").boundingBox();
   const wb = await why.boundingBox();
-  expect(wb!.y + wb!.height).toBeLessThanOrEqual(bar!.y + 1); // the why-line sits above the bar, no overlap
+  expect(wb!.y + wb!.height).toBeLessThanOrEqual(line!.y + line!.height + 1); // the why-line ends at the entry line's bottom edge
 });

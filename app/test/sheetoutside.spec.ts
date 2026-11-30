@@ -145,7 +145,7 @@ test("a trackpad drag moves the highlight of an open sheet: it stays open and pi
   await tap(page, ["@menu"]);
   await drag(page, '[data-testid="pad-hub"]', 0, 30);
   await expect(sheet(page)).toBeVisible();
-  await expect(page.getByTestId("row-actions")).toHaveCount(0);
+  await expect(page.locator('[data-selected="true"]')).toHaveCount(0);
 });
 
 test("a held ⌫ over a short sheet leaves it open and the line as it was", async ({ page }) => {

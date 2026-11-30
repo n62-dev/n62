@@ -4,14 +4,14 @@
 // both recall the row's entry as before (R147), and on a row with a result Enter still inserts the result. 1ᴇ2.5 fails to
 // parse, so its row is an error row with no result.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { entryValue, open, tap } from "./helpers.ts";
+import { entryValue, open, pickedRow, tap } from "./helpers.ts";
 
 test.beforeEach(async ({ page }) => {
   await open(page, "");
   await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
 });
 
-const bar = (page: Page): Locator => page.getByTestId("row-actions");
+const bar = (page: Page): Locator => pickedRow(page); // R940: the lit row is the pick's sign
 const selected = (page: Page): Locator => page.locator('article.item[data-selected="true"]');
 const inputs = (page: Page): Locator => page.locator("article.item .in");
 

@@ -38,7 +38,7 @@
 
   // The lazy code (appLoaders.ts, R97): the Mode lists, Find with its index, and copy, paste and share. None is in the start chunk.
   let clip = $state.raw<ClipActions | undefined>();
-  /** The picked row's buttons (views/RowBar.svelte), loaded with the clipboard code (R147: not in the start chunk). */
+  /** The picked row's why line (views/RowBar.svelte), loaded with the clipboard code (R147: not in the start chunk). */
   let rowBar = $state.raw<RowBarView | undefined>();
   // svelte-ignore state_referenced_locally (main.ts mounts App once with these three objects; none is ever replaced)
   const loaders = createLoaders({
@@ -480,10 +480,10 @@
       {#if clip?.notice || shell.prompt?.hint}<div class="notice" class:over={!shell.prompt?.hint} class:one={!!clip?.notice && clip.noticeOne} role="status" data-testid={clip?.notice ? "notice" : "prompt-hint"}>{clip?.notice ?? shell.prompt?.hint}</div>{/if}
     </div>
 
-    <!-- R11, R276: the picked row's actions, Store ▶ and Copy › (docs/05 3.3); shown only while a row is picked (RowBar.svelte, with the clipboard code); folded, its why line alone (R724: the buttons are in the folded bar) -->
+    <!-- R36, R940: the picked row's why line (docs/05 3.3); no buttons (RowBar.svelte, with the clipboard code) -->
     {#if clip && rowBar && shell.app === null && picked !== null && session.items[picked]}
       {@const Bar = rowBar}
-      <Bar {clip} {entry} row={session.items[picked]!} part={pickedPart} height={entryHeight} {folded} onaction={() => (picked = null)} />
+      <Bar {clip} {entry} row={session.items[picked]!} {folded} />
     {/if}
 
     <div class="entry" class:hidden={!shell.showsEntry} data-testid="entry" data-ring={ring} data-running={dash} aria-label={t("entry.label")} bind:clientHeight={entryHeight} bind:this={entryBox}>

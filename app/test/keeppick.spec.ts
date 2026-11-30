@@ -32,7 +32,7 @@ test("R901: ▲▲, ⚙, Esc: the first row is still picked, its buttons up", as
   await expect(title(page)).toHaveCount(0);
   await expect(picked(page)).toHaveCount(1);
   await expect(rows(page).nth(0)).toHaveAttribute("data-selected", "true");
-  await expect(page.getByTestId("row-actions")).toBeVisible();
+  await expect(picked(page)).toBeVisible();
 });
 
 test("R901: ▲▲, the Mode chip, Esc Esc: the first row is still picked", async ({ page }) => {
