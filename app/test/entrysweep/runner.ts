@@ -136,7 +136,16 @@ export async function runSequence(r: Runner, seq: Sequence, stopAt?: string): Pr
     await tap(page, tapsOf(p));
     if (kind === "enter") {
       await page.waitForFunction(() => !window.n62.session.busy, undefined, { timeout: 8000, polling: 20 }).catch(() => {});
-    } else if (kind === "paste" || pressName(p) === "shift+select") await page.waitForTimeout(150); // (the clipboard is read and written async)
+    } else if (kind === "paste" || pressName(p) === "shift+select") {
+      // (the clipboard is read and written async, and Paste exposes no promise: wait 150 ms, then until two reads 100 ms apart agree)
+      await page.waitForTimeout(150);
+      for (let i = 0, v = ""; i < 20; i++) {
+        const now = await page.evaluate(() => window.n62.entry.value);
+        if (i > 0 && now === v) break;
+        v = now;
+        await page.waitForTimeout(100);
+      }
+    }
     const now = await snap(page);
     const found: [string, string | undefined][] = [
       ["s1", r.errors.length > errs ? r.errors.slice(errs).join("; ") : lineProblem(now)],
