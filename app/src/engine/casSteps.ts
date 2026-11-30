@@ -52,8 +52,9 @@ export interface CasRun<P extends CasPost> {
   readonly guarded: InputForm["assignment"];
   readonly digitsSet: number;
   readonly body: string;
-  /** G815 fix round 2: the body holds a decision over an angle past the cap (hugeAngle.ts holdHugeDecisions): none is made again. */
-  readonly held: boolean;
+  /** G815f1: the body holds an abs over an angle past the cap as Giac's call (hugeAngle.ts holdHugeDecisions); this is the
+   *  typed input with each held abs as its bare argument, on which casDecide decides the other decisions. Null otherwise. */
+  readonly bare: string | null;
   /** The body (or `e`) run at P into pcasans, strict (a syntax error throws). */
   run(e?: string): string;
   ambiguousPower(): boolean;
@@ -133,14 +134,24 @@ export function casDecide<P extends CasPost>(r: CasRun<P>): CasDecided {
   const once = asg ? form.once : form.stores;
   // G48: an input that runs once and rests on a decision is ⚠, as in Home (it cannot be decided again).
   let undecided = once && !inexactTest && onceUndecided(giac, form, exactInput, r.text);
-  const decisionExpr = asg ? toExactLiterals(asg.rhs) : exactInput;
+  // G815f1: a held abs (r.bare) is decided on the bare text, its P text and P + 20 compared with each other, not with the
+  // held answer; it asks no float of the angle (no climb: finiteLevel's evalf would reduce it, deaf), and a decision it
+  // changes refuses (the held answer holds the P one; the bare one lacks the abs)
+  const { bare } = r;
+  const decisionExpr = bare ?? (asg ? toExactLiterals(asg.rhs) : exactInput);
+  const checked = !once && !inexactTest && !hasFloat(r.text);
+  const decisionText = checked && bare !== null ? withDigits(giac, valuePrecision(digitsSet), digitsSet, () => giac.eval(`(${bare})`)) : r.text;
   // G57: a decision the precisions do not agree on, or a tie Giac cannot prove, is refused as in Home (nothing is stored).
   let refusedCut = false;
-  if (!once && !inexactTest && !r.held && !hasFloat(r.text) && restsOnDecision(decisionExpr, "typed", r.text, notBuiltin(giac), complexArg)) {
-    const d = decideTwice(r.watched, decisionExpr, r.text, digitsSet, digitsSet, mayBeNumbers(r.text)); // G806: Giac's messages (roundedPivot); G404: it climbs as Home's
+  if (checked && isError(decisionText)) undecided = true;
+  else if (checked && restsOnDecision(decisionExpr, "typed", decisionText, notBuiltin(giac), complexArg)) {
+    const d = decideTwice(r.watched, decisionExpr, decisionText, digitsSet, digitsSet, bare === null && mayBeNumbers(r.text)); // G806: Giac's messages (roundedPivot); G404: it climbs as Home's
     if ("undecided" in d) undecided = true;
     if ("undecided" in d && d.refused) refusedCut = true;
-    if (!("undecided" in d) && d.from !== undefined) {
+    if (!("undecided" in d) && d.from !== undefined && bare !== null) {
+      giac.eval(`purge(${d.from})`);
+      [undecided, refusedCut] = [true, true];
+    } else if (!("undecided" in d) && d.from !== undefined) {
       if (giac.eval(`pcasans:=${d.from};purge(${d.from})`).startsWith("GIAC_ERROR")) giac.eval(`purge(${d.from})`);
       if (asg && !guarded) giac.eval(`${asg.name}:=pcasans`);
       r.text = d.text;

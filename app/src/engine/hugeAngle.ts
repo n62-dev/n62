@@ -172,8 +172,10 @@ export function decidesOnHugeAngle(giac: Giac, typed: string, printed: string, P
  * answers at once and floor or sign do not (deaf, a guess). Null when nothing is held or a decision on such an angle is
  * left (a comparison, a floor, one around another), for a text that changes state or calls a function of the user's or
  * holds a literal past the cap (G156: decideTwice refuses it at once, abs(sin(10^2000))), or when an argument's run fails.
+ * G815f1: with `bare`, `typed` with each held abs replaced by its bare argument, which holds no decision that reaches the
+ * angle: casDecide decides the input's other decisions on it (a floor on its cut beside the held abs was Giac's guess).
  */
-export function holdHugeDecisions(giac: Giac, typed: string, P: number, run: (e: string) => string, userFn: (name: string) => boolean = notBuiltin(giac)): string | null {
+export function holdHugeDecisions(giac: Giac, typed: string, P: number, run: (e: string) => string, userFn: (name: string) => boolean = notBuiltin(giac)): { held: string; bare: string } | null {
   if (changesState(typed, "typed") || functionsIn(typed, "typed").some(userFn) || literalPastCap(typed, P, MAX_EVAL_DIGITS, "typed") || !decidesOnHugeAngle(giac, typed, "", P, userFn)) return null;
   const argOf = (c: { open: number; close: number }): string => typed.slice(c.open + 1, c.close);
   const held = callsOf(typed, undefined, "typed").filter((c) => {
@@ -191,11 +193,13 @@ export function holdHugeDecisions(giac: Giac, typed: string, P: number, run: (e:
     }
     return text;
   };
-  if (decidesOnHugeAngle(giac, replaced((c) => `(${argOf(c)})`)!, "", P, userFn)) return null;
-  return replaced((c) => {
+  const bare = replaced((c) => `(${argOf(c)})`)!;
+  if (decidesOnHugeAngle(giac, bare, "", P, userFn)) return null;
+  const quoted = replaced((c) => {
     const a = run(argOf(c));
     return isError(a) ? null : `quote(${c.name}(${a}))`;
   });
+  return quoted === null ? null : { held: quoted, bare };
 }
 
 /** G814: the facts of a number with no digit confirmed (⚠ 0): History draws "no digit confirmed" and no value. */

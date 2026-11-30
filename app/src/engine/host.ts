@@ -974,7 +974,7 @@ export class EngineHost implements FactsHost {
     const builtin = notBuiltin(this.giac);
     const userFn = (name: string): boolean => builtin(name) && !(name in ENGINE_DEFINITIONS) && !WORKER_DEFINITION_NAMES.includes(name);
     const held = guarded || form.stores ? null : holdHugeDecisions(this.giac, exactInput, valuePrecision(digitsSet), (e) => withDigits(this.giac, valuePrecision(digitsSet), digitsSet, () => this.giac.eval(`(${e})`)), userFn); // G815 fix round 2: an abs over an angle past the cap, held (not in a store, which runs once)
-    const body = held ?? (guarded ? guarded.rhs : exactInput);
+    const body = held?.held ?? (guarded ? guarded.rhs : exactInput);
     const run = (e = body): string => withDigits(this.giac, valuePrecision(digitsSet), digitsSet, () => this.strict.eval(`pcasans:=(${e})`));
     let text: string;
     let ambiguous: boolean;
@@ -991,7 +991,7 @@ export class EngineHost implements FactsHost {
     const onceRun = single && !guarded;
     // G314: the steps are casSteps.ts's; r carries the run and its current answer
     const r: CasRun<AfterInput> = {
-      giac: this.giac, watched: this.watched, host: this, byName: () => this.byName, input, s, t0, exactInput, test, form, asg0, guarded, digitsSet, body, held: held !== null, run,
+      giac: this.giac, watched: this.watched, host: this, byName: () => this.byName, input, s, t0, exactInput, test, form, asg0, guarded, digitsSet, body, bare: held?.bare ?? null, run,
       ambiguousPower: this.strict.ambiguousPower, single, onceRun, userFn, text, ambiguous, fail,
       shapes: () => onceRun && form.noValue ? false : nonSquarePower(this.giac, onceRun && asg0 ? asg0.rhs : body, r.text, r.ambiguous, () => false, performance.now() - t0, userFn, this.bodiesFor(input), onceRun, "pcasans"),
       // G65: the call after the input (its checks ran it again; nothing after this does but print the result).
