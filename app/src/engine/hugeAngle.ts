@@ -125,6 +125,13 @@ export function namedAngleTooBig(giac: Giac, typed: string, P: number, userFn: (
   return !isError(printed) && angleTooBig(giac, printed, P, "printed", userFn);
 }
 
+/** G814f2: whether `typed` (Giac text as typed) reaches an angle past the cap, typed (angleTooBig) or through a name it
+ *  reads, a stored value or the Ans chip (namedAngleTooBig): the one check Home's run, withoutHugeFloats and
+ *  decidesOnHugeAngle share (floor(g) after g:=cos(e^(10!)) was decided on g's float, deaf for 8 s). */
+export function reachesHugeAngle(giac: Giac, typed: string, P: number, userFn: (name: string) => boolean = notBuiltin(giac)): boolean {
+  return angleTooBig(giac, typed, P, "typed", userFn) || namedAngleTooBig(giac, typed, P, userFn);
+}
+
 /** The calls that ask a float of their first argument (`approx(e)`, `evalf(e,n)`). */
 const FLOAT_CALLS: readonly string[] = ["approx", "evalf"];
 
@@ -139,7 +146,7 @@ const MAX_FLOAT_CALLS = 16;
  */
 export function withoutHugeFloats(giac: Giac, typed: string, P: number, userFn: (name: string) => boolean = notBuiltin(giac)): string {
   let text = typed;
-  const huge = (arg: string): boolean => angleTooBig(giac, arg, P, "typed", userFn) || namedAngleTooBig(giac, arg, P, userFn);
+  const huge = (arg: string): boolean => reachesHugeAngle(giac, arg, P, userFn);
   for (let k = 0; k < MAX_FLOAT_CALLS; k++) {
     const hit = callsOf(text, FLOAT_CALLS, "typed").find((c) => c.close > c.open && huge(topLevelArgs(text.slice(c.open + 1, c.close), "typed")[0] ?? ""));
     if (!hit) return text;
@@ -149,9 +156,10 @@ export function withoutHugeFloats(giac: Giac, typed: string, P: number, userFn: 
 }
 
 /** G814: a decision of `typed` (decisions.ts decisionArgs; `printed`: Giac's text after the run, "" before it) is taken
- *  on an angle past the cap: a guess at every level (as G156's literal), and Giac's own decision of it deaf. */
+ *  on an angle past the cap, typed or through a name (reachesHugeAngle, G814f2: floor(g), g>0): a guess at every level
+ *  (as G156's literal), and Giac's own decision of it deaf. */
 export function decidesOnHugeAngle(giac: Giac, typed: string, printed: string, P: number, userFn: (name: string) => boolean = notBuiltin(giac)): boolean {
-  return decisionArgs(typed, printed, () => false).some((a) => angleTooBig(giac, a, P, "typed", userFn));
+  return decisionArgs(typed, printed, () => false).some((a) => reachesHugeAngle(giac, a, P, userFn));
 }
 
 /** G814: the facts of a number with no digit confirmed (⚠ 0): History draws "no digit confirmed" and no value. */

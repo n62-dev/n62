@@ -3,10 +3,17 @@
 // every call the check makes: none holds a periodic call of an angle past the cap (it would be MPFR's deaf reduction).
 import { beforeAll, describe, expect, it } from "vitest";
 import { angleTooBig, decidesOnHugeAngle, log10Of, namedAngleTooBig, pastCapSize, withoutHugeFloats } from "./hugeAngle.ts";
-import { defaultHomeSettings, homeSetupCommands } from "./homeEval.ts";
-import type { EngineHost } from "./host.ts";
+import { defaultHomeSettings, homeSetupCommands, type HomeResult, type HomeSettings } from "./homeEval.ts";
+import { EngineHost } from "./host.ts";
 import { giacAvailable, loadNodeGiac, nodeHost } from "./nodeGiac.ts";
 import { valuePrecision, type Giac } from "./numeric.ts";
+import type { ChipFactsTable } from "./chipFacts.ts";
+import { CHIP_ANS, CHIP_PREFIX } from "./ourNames.ts";
+import { latexToGiac } from "../input/latex-to-giac.ts";
+import { giacOfEntry } from "../input/entry.ts";
+import { ANS_KEY } from "../input/chips.ts";
+import { chipOf } from "../state/results.ts";
+import { chipFactsOf, homeItem } from "../state/resultItem.ts";
 
 describe("G814: the size line and the printed size", () => {
   it("past the cap: n integer digits with n + P + 40 above 1000, as G141's literal (P = 40 at 12 digits)", () => {
@@ -191,4 +198,66 @@ describe.skipIf(!giacAvailable())("G814: Home's size check runs nothing twice, a
     expect([r.ok, r.facts.reliableDigits, r.full]).toEqual([true, 0, "2+cos(exp(3628800))"]);
     expect(home("g814p").display).toBe("g814p");
   });
+});
+
+// G814f2: the three G814 audits shared one cause, each check sizing an angle its own way (typed text in one place, stored
+// names in another). Each inline case of G814 and G814f1 (precision.yaml) gets two twins, generated: the angle stored in a
+// name first, and the angle reached through Ans (its chip, as the session builds it). A twin gives the inline answer, in
+// the same budget, and asks Giac no float of the name or the chip. Left out: tan(3^(10!)), whose exact power is past
+// powLimit, so no name and no Ans can hold its value (the inline run fails on it and answers ⚠ 0 from the error).
+describe.skipIf(!giacAvailable())("G814f2: an angle past the cap reached through a stored name or Ans answers as typed (real Giac)", () => {
+  const calls: string[] = [];
+  let host: EngineHost;
+  beforeAll(async () => {
+    const L = await loadNodeGiac();
+    const evalOnce = L.giac.eval.bind(L.giac);
+    L.giac.eval = (text: string) => (calls.push(text), evalOnce(text));
+    const value = L.bridge.value.bind(L.bridge);
+    L.bridge.value = (text, at, tree) => (calls.push(text), value(text, at, tree));
+    host = new EngineHost(L.giac, L.bridge);
+  });
+  const ANGLE = "cos(exp(factorial(10)))";
+  const DEG = { ...defaultHomeSettings, angle: "deg" as const };
+  // `#` stands for the angle; the == and ≠ tests as the parser sends them (emit.ts equalityTest), with g in its place
+  const test = (latex: string): string => latexToGiac(latex).replace(/\bg\b/g, "#");
+  const CASES: { around: string; angle: string; s?: HomeSettings }[] = [
+    ...["cos(exp(factorial(10)))", "cos(exp(10^6))", "cos(cosh(2e8))", "cos(exp(6.02e8)+120)", "sin(10^940)"].map((angle) => ({ around: "#", angle })),
+    { around: "#", angle: "cos(pasdeg*exp(factorial(10)))", s: DEG },
+    ...["x+#", "abs(#)", "floor(#*10)", "abs(-2)+#", "#+det([1,2])", "#=>g814s", "abs(-2)+#=>g814u", test("g==0"), test("g\\ne0")].map((around) => ({ around, angle: ANGLE })),
+    ...["approx(#)", "evalf(#,12)"].map((around) => ({ around, angle: ANGLE })),
+    // G814f2's own: a decision on the name or Ans alone
+    ...["floor(#)", "sign(#)", "round(#)", "#>0"].map((around) => ({ around, angle: ANGLE })),
+  ];
+  const BUDGET_MS = 1000;
+  const answer = (r: HomeResult): unknown[] => [r.ok, r.display, r.facts?.reliableDigits ?? null];
+  const run = (text: string, s: HomeSettings, chips?: ChipFactsTable): { r: HomeResult; ms: number; asked: string[] } => {
+    calls.length = 0;
+    const t0 = performance.now();
+    const r = host.home(text, s, undefined, chips).result;
+    return { r, ms: performance.now() - t0, asked: [...calls] };
+  };
+  // a float of the twin's value: an evalf or approx call, or a decision Giac takes on it, whose text reads the name
+  const floatOf = (asked: string[], name: string): string[] => asked.filter((c) => new RegExp(`\\b${name}\\b`).test(c) && /\b(evalf|approx|floor|sign|round)\(|(?<![=-])[<>]/.test(c));
+
+  for (const c of CASES) {
+    const s = c.s ?? defaultHomeSettings;
+    const inline = c.around.replaceAll("#", c.angle);
+    it(`${inline.length > 60 ? c.around.slice(0, 60) : inline}: a stored name and Ans give the inline answer within ${BUDGET_MS} ms`, () => {
+      const typed = run(inline, s);
+      expect(typed.ms, "inline").toBeLessThan(BUDGET_MS);
+      host.home(`g814n:=${c.angle}`, s);
+      const named = run(c.around.replaceAll("#", "g814n"), s);
+      expect([...answer(named.r), named.ms < BUDGET_MS], "stored name").toEqual([...answer(typed.r), true]);
+      expect(floatOf(named.asked, "g814n"), "stored name").toEqual([]);
+      const first = host.home(c.angle, s).result;
+      const chip = chipOf({ status: "done", ...homeItem(first, false) });
+      expect(chip, "an Ans chip").toBeDefined();
+      const p = giacOfEntry("\\ans", "home", { chips: { [ANS_KEY]: chip! } });
+      const viaAns = run(c.around.replaceAll("#", p.giac), s, p.named && chipFactsOf(p.named));
+      expect([...answer(viaAns.r), viaAns.ms < BUDGET_MS], `Ans (${p.giac})`).toEqual([...answer(typed.r), true]);
+      expect(floatOf(viaAns.asked, `${CHIP_PREFIX}${CHIP_ANS}`), "Ans").toEqual([]);
+      // one name a purge: purge(g814n,g814s) answers a list, which the check leaves out (F462), and its float is deaf
+      for (const n of ["g814n", "g814s", "g814u"]) host.home(`purge(${n})`, s);
+    }, 60000);
+  }
 });
