@@ -72,6 +72,18 @@ describe("the text writers write the value as shown, each in its own form", () =
     expect(entryText(freezeAns("\\ans^{2}", { shown: "-5" }))).toBe("(-5)^2");
     expect(entryText(freezeAns("\\ans^{2}", { shown: "1.2\\times10^{3}" }))).toBe("(1.2×10^3)^2");
   });
+  it("every digit-group form is dropped: the apostrophe and the comma too, so a copied value is 12345.6^2", () => {
+    expect(entryText(freezeAns("\\ans^{2}", { shown: "12\\,345.6" }))).toBe("12345.6^2");
+    expect(entryText(freezeAns("\\ans^{2}", { shown: "12\\text{'}345.6" }))).toBe("12345.6^2");
+    expect(entryText(freezeAns("\\ans^{2}", { shown: "12{,}345.6" }))).toBe("12345.6^2");
+    expect(entryText(freezeAns("\\ans^{2}", { shown: "1{,}234{,}567" }))).toBe("1234567^2");
+    expect(spokenAns(freezeAns("\\ans", { shown: "12{,}345.6" }), (v) => `Ans, ${v}`)).toBe("Ans, 12345.6");
+  });
+  it("the decimal comma stays: 0{,}5 is one half, not 05", () => {
+    expect(entryText(freezeAns("\\ans^{2}", { shown: "0{,}5" }))).toBe("(0,5)^2");
+    expect(entryText(freezeAns("\\ans^{2}", { shown: "12\\text{'}345{,}6" }))).toBe("(12345,6)^2");
+    expect(entryText(freezeAns("\\ans^{2}", { shown: "12{,}345" }), { decimalComma: true })).toBe("(12,345)^2");
+  });
   it("the word Ans stays for a row without a snapshot", () => {
     expect(entryText("\\ans^{2}")).toBe("Ans^2");
   });

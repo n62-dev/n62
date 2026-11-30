@@ -43,8 +43,14 @@ export const thawAns = (latex: string): string => latex.replace(ANSV, ANS_CHIP);
 /** The LaTeX of an atom is one chip (the controller treats it as a whole term before ÷, x², xʸ, x⁻¹). */
 export const isChipLatex = (latex: string): boolean => /^\\(?:res|ans|const|unit|pfx)(?![A-Za-z])/.test(latex);
 
-/** A value without its digit-group gaps (`0.333\,333` is one number in text and speech). */
-export const noGapsOf = (shown: string): string => shown.replace(/\\[,;:! ]/g, "").trim();
+/** A value without its digit-group separators (`0.333\,333`, `12\text{'}345`, `12{,}345.6` are one number in text and speech): the
+ *  thin space and the apostrophe always, the braced comma (render/home.ts GROUP_LATEX) only as a group separator, never as the
+ *  decimal mark of `0{,}5`. It is a group when the value has a `.` (then the point is the decimal mark) or holds two of them;
+ *  `decimalComma` true (the setting, where the caller knows it) keeps every one. */
+export const noGapsOf = (shown: string, decimalComma?: boolean): string => {
+  const v = shown.replace(/\\[,;:! ]|\\text\{'\}/g, "").trim();
+  return decimalComma || !(v.includes(".") || /\{,\}.*\{,\}/.test(v)) ? v : v.replace(/\{,\}/g, "");
+};
 
 /** R836: an input as a screen reader gets it: each `\ansv{value}` as `word(value)` ("Ans, 5": the name and the value, so the row
  *  still says it used Ans); the rest as it stands. */

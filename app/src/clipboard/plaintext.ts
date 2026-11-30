@@ -190,8 +190,8 @@ export const mapAnsv = (s: string, f: (shown: string) => string): string =>
 
 /** R836: a history row's frozen Ans (`\ansv{shown}`) as the value the row showed: its group gaps dropped (`0.333 333` is one number
  *  in text), and a value that is not a plain unsigned number in brackets, so `^2` after it reads as the row computed it. */
-const ansValueText = (shown: string): string => {
-  const v = noGapsOf(shown);
+const ansValueText = (shown: string, decimalComma?: boolean): string => {
+  const v = noGapsOf(shown, decimalComma);
   return /^\d[\d.]*$/.test(v) ? v : `(${v})`;
 };
 
@@ -200,7 +200,7 @@ const ansValueText = (shown: string): string => {
  *  read as `\to` and `m`, never `\tom`. */
 export function entryText(latex: string, o: TextOptions = {}): string {
   const sep = o.decimalComma === true ? ";" : ","; // the decimal comma setting: `;` between elements, as Copy writes a list (R100)
-  let s = evaluateAt(mapAnsv(latex, ansValueText).replace(/\\char"5E\s?/g, "^")); // the one-line caret; R836: Ans as the value it had
+  let s = evaluateAt(mapAnsv(latex, (v) => ansValueText(v, o.decimalComma)).replace(/\\char"5E\s?/g, "^")); // the one-line caret; R836: Ans as the value it had
   s = s.replace(/\\(?:left|right)(?![A-Za-z])/g, "");
   s = environments(s, sep).replace(/\\\{/g, OPEN).replace(/\\\}/g, CLOSE); // a list's braces, R306
   s = s.replace(/(\d)\\tfrac(?![A-Za-z])/g, "$1 \\tfrac"); // the mixed number: `2\tfrac12` is "2 1/2", not "21/2"
