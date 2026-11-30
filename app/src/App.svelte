@@ -249,7 +249,7 @@
     tips: showTips, dead, chooseFor: (id: string, layer: Layer): void => openFind({ id, layer }), data: withClip }; // data: Settings › Data (R38a, R38b; as a hold on a history row: waits for the clipboard and Mode code if the sheet opened before they came; no import of its own in the start chunk)
   /** Settings as the ☰ menus' last row opens it (R49): one per session, its rows read the settings on every draw. */
   let settingsMenu: SubMenu | undefined;
-  /** The ⚙ key, a user key that holds Settings, or a ☰ menu's ⚙ before the Mode code is in: the Settings root, on its row 1, Mode
+  /** The ⚙ key, a user key that holds Settings, or a ☰ menu's Settings › button before the Mode code is in: the Settings root, on its row 1, Mode
    *  (R49, R927, docs/05 3.4). `slot` (R705, an empty free key): Settings › Your keys, on that slot's row; a path of rows (R871). */
   function openSettings(slot?: FindSlot | readonly string[]): void {
     onModeSheet((m) => {

@@ -49,7 +49,7 @@ for (const size of [{ width: 412, height: 915 }, { width: 360, height: 740 }]) {
         expect(await texts(page)).toEqual(["2"]);
       });
 
-      test("an empty history: five dead rows and the line that says why; the ⚙ still works", async ({ page }) => {
+      test("an empty history: five dead rows and the line that says why; the Settings › button still works", async ({ page }) => {
         await tap(page, ["@menu"]);
         await expect(title(page)).toHaveText("History");
         await expect(items(page)).toHaveCount(5);

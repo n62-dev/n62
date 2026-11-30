@@ -179,7 +179,7 @@ test("disabled rows stay in place with their number and say why; picking one doe
   await expect(page.getByTestId("entry-label")).toHaveText("F1(x)=");
   await tap(page, ["@plot", "@menu"]); // no function defined
   const rows = sheet(page).getByRole("menuitem");
-  await expect(rows).toHaveCount(10); // R145: Settings is the ⚙ in the title row, not a row; R785: To Home is off, Mode is the tenth row
+  await expect(rows).toHaveCount(10); // R145: Settings is the Settings › button in the title row, not a row; R785: To Home is off, Mode is the tenth row
   await expect(rows.first()).toBeDisabled();
   // neighbouring rows share their reason, said once under the last of them (R21a, R7 open point 5): the five from Root to
   // Signed area "Define a function first"; Copy, As shown and To Home (R785: always the ninth row) "No result yet"

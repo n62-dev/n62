@@ -99,7 +99,7 @@ test.describe("by keys", () => {
     expect(await entryValue(page)).toBe("");
   });
 
-  // R887: the ⚙ key over an open sheet does what the head's ⚙ does: Settings as the next level of that sheet, and Esc goes back to it
+  // R887: the ⚙ key over an open sheet does what the head's Settings › button does: Settings as the next level of that sheet, and Esc goes back to it
   // (Mode is Settings' row 1 since R927, so ⚙ over it adds nothing: modeorder.spec.ts)
   for (const [name, open] of [["Find", ["math"]], ["Vars", ["vars"]], ["☰", ["@menu"]]] as const) {
     test(`the ⚙ key over ${name}: Settings as the sheet's next level, Esc back to the sheet (R887)`, async ({ page }) => {
