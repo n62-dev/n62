@@ -381,8 +381,9 @@
   }
   /** R276: a row swiped out is deleted (R98's path: the Undo note row comes); the pick drops, as for Delete. Counted
    *  as Delete while folded (R53). */
-  function swiped(item: HistoryItem): Promise<boolean> {
+  function swiped(item: HistoryItem, x = false): Promise<boolean> {
     picked = null;
+    if (x) countUse("row.x"); // R834f1: the ✕'s tap, counted on the path that deletes (the gesture chunk may not be in)
     if (folded) countUse("delete");
     return session.removeItem(item);
   }
