@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// R953: the entry sweep's checks (test/entrysweep/checks.ts) on hand-made before/after pairs, one that must fail and one that must
+// pass per check; the failing ones come from bug list 5 (2026-11-28): `(3/4)⁻¹ ⌫ ⌫ ⌫` dead presses, `par(520)`, x⁻¹ then ⌫. Also the
+// generator (test/entrysweep/gen.ts): the keys come from spec/keyboard.yaml and a seed gives the same sequences. (Here, not beside
+// checks.ts: Vitest reads src/ and scripts/, and Playwright would take a *.test.ts under test/ for one of its own.)
+import { describe, expect, it } from "vitest";
+import {
+  deadPress, digitsDropped, drainProblem, enterProblem, gluedDigits, lineProblem, looseSeparators, oneBksp, separatorLeft, sweepTyped,
+  type Snap,
+} from "../test/entrysweep/checks.ts";
+import { generate, keysOf, pressName, pressOf } from "../test/entrysweep/gen.ts";
+
+const at = (value: string, pos: number, last = pos, selTex = "", sel = `[[${pos},${pos}]]`): Snap => ({ value, pos, last, sel, selTex });
+const BASE = "\\left(\\frac34\\right)^{-1}";
+const PAR = (x: string): string => `\\operatorname{par}\\left(${x}\\right)`;
+
+describe("s1: the line parses in MathLive and the caret is inside it", () => {
+  it("fails on a half pair and on a caret past the end", () => {
+    expect(lineProblem(at("\\left(3", 2))).toMatch(/cannot parse/);
+    expect(lineProblem(at("12", 3, 2))).toMatch(/outside/);
+  });
+  it("passes a line of the keys' own commands (\\exponentialE, which MathLive's SSR build does not know)", () => {
+    expect(lineProblem(at("\\exponentialE^{\\placeholder{}}\\times2\\imaginaryI", 2, 6))).toBeUndefined();
+  });
+});
+
+describe("s2: what Enter adds", () => {
+  const e = { line: "\\sin\\left(\\placeholder{}\\right)", bad: true, after: "", rows: 0, rowsAfter: 1, input: "\\sin\\left(\\placeholder{}\\right)" };
+  it("fails a result for a line with an empty box, and a row whose input is not the line", () => {
+    expect(enterProblem({ ...e, status: "done" })).toMatch(/status done/);
+    expect(enterProblem({ ...e, bad: false, line: "5\\times5", input: "5\\times536", status: "done" })).toMatch(/is not the line/);
+    expect(enterProblem({ ...e, rowsAfter: 0, after: "" })).toMatch(/no row, but the line changed/);
+  });
+  it("passes an error row (R154) and a refusal that keeps the line", () => {
+    expect(enterProblem({ ...e, status: "error" })).toBeUndefined();
+    expect(enterProblem({ ...e, rowsAfter: 0, after: e.line })).toBeUndefined();
+  });
+});
+
+describe("b1: no dead ⌫ away from the line's edge", () => {
+  it("fails the bracket base's stuck ⌫ (bug list 5: (3/4)⁻¹ ⌫ ⌫ ⌫ moved the caret only)", () => {
+    expect(deadPress(at(BASE, 11), at(BASE, 7, 11), "deleteBackward")).toMatch(/only moved/);
+    expect(deadPress(at(BASE, 7, 11), at(BASE, 7, 11), "deleteBackward")).toMatch(/did nothing/);
+  });
+  it("passes a ⌫ that changes the line, one that selects a node, and ⌫ at the line's start", () => {
+    expect(deadPress(at(BASE, 11), at("\\left(\\frac34\\right)", 7), "deleteBackward")).toBeUndefined();
+    expect(deadPress(at(BASE, 11), at(BASE, 11, 11, "\\frac34", "[[1,6]]"), "deleteBackward")).toBeUndefined();
+    expect(deadPress(at("12", 0, 2), at("12", 0, 2), "deleteBackward")).toBeUndefined();
+  });
+});
+
+describe("b2: at most one typed digit per press", () => {
+  it("fails two digits for one ⌫", () => expect(digitsDropped(at("5\\times123", 6), at("5\\times1", 4), sweepTyped)).toMatch(/2 typed digits/));
+  it("passes one digit, a selection deleted, and a 10ˣ's own 10", () => {
+    expect(digitsDropped(at("123", 3), at("12", 2), sweepTyped)).toBeUndefined();
+    expect(digitsDropped(at("123", 3, 3, "123", "[[0,3]]"), at("", 0), sweepTyped)).toBeUndefined();
+    expect(digitsDropped(at("5\\times10^{\\placeholder{}}", 6), at("5", 1), sweepTyped)).toBeUndefined();
+  });
+});
+
+describe("b3: no digits of two boxes side by side", () => {
+  it("fails par(520) (bug list 5: par(5,20) ⌫ at the 2)", () => expect(gluedDigits(PAR("5,20"), PAR("520"))).toMatch(/5 and 20/));
+  it("passes a box emptied", () => expect(gluedDigits("\\frac{5}{2}", "\\frac{5}{\\placeholder{}}")).toBeUndefined());
+});
+
+describe("b4: the presses to the empty line", () => {
+  it("fails more than the last offset + 1, and a line that never empties", () => {
+    expect(drainProblem(9, 5, true)).toMatch(/at most 6/);
+    expect(drainProblem(8, 5, false)).toMatch(/never reached/);
+  });
+  it("passes within the bound", () => expect(drainProblem(6, 5, true)).toBeUndefined());
+});
+
+describe("b5: a separator goes only with its node", () => {
+  it("counts the loose separators", () => {
+    expect(looseSeparators(PAR("5,20"))).toBe(0);
+    expect(looseSeparators(`1,2+${PAR("3;4")}`)).toBe(1);
+    expect(looseSeparators("\\left\\{1,2\\right\\}")).toBe(1);
+  });
+  it("fails par's separator left behind (par(5,20) to 5,20)", () => expect(separatorLeft(at(PAR("5,20"), 3), at("5,20", 1))).toMatch(/left its node/));
+  it("passes a typed comma deleted and par's own kept", () => {
+    expect(separatorLeft(at("1,2", 2), at("1,", 2))).toBeUndefined();
+    expect(separatorLeft(at(PAR("5,20"), 6), at(PAR("5,2"), 5))).toBeUndefined();
+  });
+});
+
+describe("b6: one ⌫ per key press", () => {
+  it("fails x⁻¹ then ⌫ that keeps the bracket (bug list 5: the bracket base), and one that keeps the 1", () => {
+    expect(oneBksp(at("\\frac34", 5), at("\\left(\\frac34\\right)", 7))).toMatch(/not \\frac34 at 5/);
+    expect(oneBksp(at("5", 1), at("5^{-}", 3))).toMatch(/not 5 at 1/);
+  });
+  it("passes x² ⌫ back to 5, and a key that took a selection", () => {
+    expect(oneBksp(at("5", 1), at("5", 1))).toBeUndefined();
+    expect(oneBksp(at("12", 2, 2, "12", "[[0,2]]"), at("\\sqrt{\\placeholder{}}", 1))).toBeUndefined();
+  });
+});
+
+describe("the generator", () => {
+  const keys = keysOf();
+  it("reads the keys from spec/keyboard.yaml: templates, typed keys, the moves, ⌫, Del, Paste, Enter", () => {
+    const names = new Set(keys.map(pressName));
+    for (const n of ["sq", "shift+div", "pow", "shift+pow", "shift+sq", "paren", "shift+paren", "shift+neg", "sin", "shift+log", "div", "left", "right", "select", "shift+select", "bksp", "shift+bksp", "shift+deselect", "enter", "d5", "alpha+x"]) {
+      expect(names.has(n), n).toBe(true);
+    }
+    expect(names.has("shift+emark"), "Store ▶ opens a prompt: not swept").toBe(false);
+    expect(keys.find((k) => pressName(k) === "sq")).toMatchObject({ kind: "template", takes: true });
+  });
+  it("gives the same sequences for a seed, 3 to 25 presses each, in both views and modes", () => {
+    const a = generate(7, 60, keys);
+    expect(generate(7, 60, keys)).toEqual(a);
+    for (const s of a) expect(s.presses.length >= 3 && s.presses.length <= 25, s.id).toBe(true);
+    expect(new Set(a.map((s) => `${s.view} ${s.entry}`)).size).toBe(4);
+    expect(pressOf("shift+div")).toEqual({ key: "div", layer: "shift" });
+  });
+});

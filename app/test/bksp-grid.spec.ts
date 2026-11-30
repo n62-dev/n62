@@ -28,6 +28,7 @@ import { devices, expect, test, type Page } from "@playwright/test";
 import { parse } from "yaml";
 import { infixForm, isDmsInsert, isPowerInsert, TEN_POW, tenPowAfterDigit, wrapForm, wrapRest } from "../src/entry/runtimeForms.ts";
 import { open } from "./helpers.ts";
+import { deadPress, digitsDropped, gluedDigits, lineProblems, markProblem, marksOf, nDigits, type Snap } from "./entrysweep/checks.ts";
 import { KNOWN_R944, KNOWN_R945 } from "./bksp-grid-known.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -159,7 +160,6 @@ function setup(s: Scenario, t: Tmpl): { ops: Op[]; del: "deleteBackward" | "dele
   }
 }
 
-interface Snap { value: string; pos: number; last: number; sel: string; selTex: string; parsed: string }
 interface Run { setup: Snap; steps: Snap[] }
 
 /** Run a scenario in the page: set up, then delete until the line is empty (at most MAX_DELETES presses). */
@@ -208,108 +208,7 @@ async function runScenario(page: Page, tmpl: Tmpl, ops: Op[], del: string): Prom
   );
 }
 
-// ---- the checks -----------------------------------------------------------------------------------------------------
-const MARK_RE = new RegExp(
-  [
-    String.raw`\\left(?:[(|.]|\\\{)`,
-    String.raw`\\right(?:[)|.]|\\\})`,
-    String.raw`\\(?:sin|cos|tan|arcsin|arccos|arctan|ln|log|exponentialE|sqrt|frac|tfrac|partial|lim|int|sum|prod|to|degree|prime|doubleprime|div|operatorname|begin|end)(?![A-Za-z])`,
-    String.raw`\\text\{if \}`,
-    String.raw`\\mathrm\{d\}`,
-    String.raw`\\char"5E`,
-    String.raw`\\\\`,
-    String.raw`[\^_&,;=]`,
-  ].join("|"),
-  "g",
-);
-const marksOf = (line: string): Map<string, number> => {
-  const m = new Map<string, number>();
-  for (const t of line.match(MARK_RE) ?? []) m.set(t, (m.get(t) ?? 0) + 1);
-  return m;
-};
-const count = (line: string, re: RegExp): number => (line.match(re) ?? []).length;
-
-/** Point 1 and 2: what a line must never hold, whatever the template. */
-function lineProblems(raw: string): string[] {
-  const out: string[] = [];
-  const line = raw.replace(/\\placeholder\{\}/g, "□"); // an empty box is a □, not an empty group
-  // no half pair: every \left has its \right; a \left. belongs only to the evaluate-at bar; a \right. to nothing
-  const lefts = count(line, /\\left(?:[(|[.]|\\\{)/g);
-  const rights = count(line, /\\right(?:[)|\].]|\\\})/g);
-  if (lefts !== rights) out.push("half pair");
-  if (count(line, /\\left\./g) > count(line, /\\right\|_/g)) out.push("\\left. without an evaluate-at bar");
-  if (/\\right\./.test(line)) out.push("\\right.");
-  // no exponent or subscript without a base: at the start of the line or of a group, after an operator or a bracket
-  if (/(^|[{+\-=,]|\\times|\\div|\\left(?:[(|.]|\\\{)|&)\s*[\^_]/.test(line)) out.push("^ or _ without a base");
-  // an emptied bracket body keeps its box: \left(\right) with nothing inside is a lost □ (point 2)
-  if (/\\left(?:[(|[.]|\\\{)\s*\\right/.test(line)) out.push("an emptied box without □");
-  // no box deleted: an empty group, an empty slot next to a mark, two marks side by side
-  if (/\{\}/.test(line)) out.push("empty group");
-  if (/[(,;]\s*[,;]|[,;]\s*\\right\)|\\left\(\s*[,;]/.test(line)) out.push("EQ without a box");
-  if (/(\{|\\to|=)\s*(\\to|=|\})/.test(line.replace(/\\to\}/g, "\\to }"))) out.push("a box lost next to →, = or }");
-  // (degrees lost: a ° at the start of the line or a box, or after an operator; a ″ right before a ° is a DMS that fills
-  // another's degrees, as a DMS inserted on its □ leaves it)
-  if (/\\(degree|prime)\s*\\(prime|doubleprime)|(^|[{+\-=,&]|\\times|\\div|\\left[(|.])\s*\\degree/.test(line)) out.push("a DMS box lost");
-  if (/(\\begin\{[a-z]+\}|\\\\|&)\s*(&|\\\\|\\end)/.test(line)) out.push("a matrix or piecewise cell lost");
-  if (/\\text\{if \}\s*(\\\\|\\end)/.test(line)) out.push("piecewise condition lost");
-  if (/\\partial\}|\\mathrm\{d\}\s*$|\\,\s*\\mathrm\{d\}\s*\}/.test(line)) out.push("∂ or d without its box");
-  return out;
-}
-
-/** Point 1, lone marks: the marks of the template are all there (in the same ratio) or all gone. (e): a two-box node's
- *  separator `,` or `;` is one of the marks, so it never stays behind (`par(5,20)` is not `5,20`). */
-function markProblem(line: string, base: Map<string, number>): string | undefined {
-  if (line === "") return undefined;
-  const now = marksOf(line);
-  let ratio: number | undefined;
-  for (const [mark, n] of base) {
-    const r = (now.get(mark) ?? 0) / n;
-    if (ratio === undefined) ratio = r;
-    else if (Math.abs(r - ratio) > 1e-9) return `${mark === "," || mark === ";" ? "separator" : "lone mark"} ${mark}: ${now.get(mark) ?? 0} of ${n}`;
-  }
-  return undefined;
-}
-
-// (b), (c): the digits of a line. The one-line caret `\char"5E` has a 5 that is no typed digit.
-const digitsOf = (line: string): string => line.replace(/\\char"5E/g, "");
-const nDigits = (line: string): number => count(digitsOf(line), /\d/g);
-
-/** (c): a gap between two digit runs of a line puts them in sibling boxes of one node when it closes a group the first is in
- *  and opens one the second is in (`}{` of a fraction, `]{` of a root), or holds a separator (`,` `;` `&` `\\`) beside them
- *  (par's). A gap that only opens (a bare node's main content meeting the box before it: `5\sin(23)`), only closes, or holds a
- *  whole node (`\left(\right)`, `\sin\left(\right)`) is the line's own: the digits around it are not boxes of one node. */
-function partialGap(raw: string): boolean {
-  const gap = raw.replace(/\\(left|right)(?:\\[{}]|[()[\]|.])/g, "\\$1");
-  let depth = 0;
-  let low = 0;
-  for (const m of gap.matchAll(/\\left|\\right|[{[}\]]|\\\\|[,;&]/g)) {
-    const t = m[0];
-    if (t === "\\left" || t === "{" || t === "[") depth++;
-    else if (t === "\\right" || t === "}" || t === "]") low = Math.min(low, --depth);
-    else if (depth === 0) return true;
-  }
-  return low < 0 && depth - low > 0;
-}
-
-/** (c): the digits of two boxes of one node put side by side by a press. */
-function gluedDigits(before: string, after: string): string | undefined {
-  const b = digitsOf(before);
-  const a = digitsOf(after);
-  const runs = [...b.matchAll(/\d+/g)];
-  for (let i = 0; i + 1 < runs.length; i++) {
-    const [x, y] = [runs[i] as RegExpMatchArray, runs[i + 1] as RegExpMatchArray];
-    const joined = x[0] + y[0];
-    const gap = b.slice((x.index as number) + x[0].length, y.index as number);
-    if (partialGap(gap) && a.includes(joined) && !b.includes(joined)) return `the digits ${x[0]} and ${y[0]} of two boxes side by side (${joined})`;
-  }
-  return undefined;
-}
-
-const LONE_BOX = "\\placeholder{}";
-const loneBox = (s: Snap): boolean => s.selTex.trim() === LONE_BOX;
-/** A node is selected: a selection that is not collapsed and not one □ (an emptied box shows its □ selected: the caret). */
-const selectsNode = (s: Snap): boolean => s.selTex !== "" && !loneBox(s);
-
+// ---- the checks (the functions: entrysweep/checks.ts, shared with the entry sweep, R953) ---------------------------
 /** What the scenario types and builds, for (d): the typed digits, and the templates (each node a ⌫ must go through). */
 function budgetOf(s: Scenario, t: Tmpl): number {
   const atoms: Record<Scenario, number> = { empty: 0, content: 2, fromEnd: 2, boxStart: 3, delFromStart: 2, delBeforeClose: 1, nested: 0, afterNode: 2, compound: 2, bracketBase: 2 };
@@ -383,21 +282,12 @@ function check(s: Scenario, tmpl: Tmpl, base: Map<string, number>, baseDigits: n
   const typed = (v: string): number => Math.max(0, nDigits(v) - (aliveIn(v) ? baseDigits * (s === "nested" ? 2 : 1) : 0));
   run.steps.forEach((snap, i) => {
     const prev = i === 0 ? run.setup : (run.steps[i - 1] as Snap);
-    const unchanged = snap.value === prev.value;
     // (a) a press that leaves the line unchanged and selects no node did nothing but move, or nothing: only at the line's edge
-    // may it do nothing (a selected lone □ counts as the caret there)
-    const caret = !prev.selTex || loneBox(prev);
-    const ranges = JSON.parse(prev.sel) as number[][];
-    const lo = Math.min(...ranges.map((r) => Math.min(r[0] as number, r[1] as number)));
-    const hi = Math.max(...ranges.map((r) => Math.max(r[0] as number, r[1] as number)));
-    const atEdge = caret && (del === "deleteBackward" ? lo === 0 : hi === prev.last);
-    if (unchanged && !(selectsNode(snap) && snap.sel !== prev.sel) && !atEdge) {
-      note(i + 1, snap, `${del} ${snap.pos === prev.pos && snap.sel === prev.sel ? "did nothing" : "only moved the caret or the selection"}`);
-    }
+    const dead = deadPress(prev, snap, del as "deleteBackward" | "deleteForward");
+    if (dead !== undefined) note(i + 1, snap, dead);
     // (b) at most one typed digit per press, except right after a press that selected
-    if (!selectsNode(prev) && typed(prev.value) - typed(snap.value) > 1) {
-      note(i + 1, snap, `${typed(prev.value) - typed(snap.value)} typed digits removed by one press`);
-    }
+    const dropped = digitsDropped(prev, snap, typed);
+    if (dropped !== undefined) note(i + 1, snap, dropped);
     // (c) no digits of two boxes of one node side by side
     const glued = gluedDigits(prev.value, snap.value);
     if (glued !== undefined) note(i + 1, snap, glued);
