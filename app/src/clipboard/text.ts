@@ -127,14 +127,53 @@ function valueText(i: CopySource, o: TextOptions, v: ComplexValue, r = i.facts?.
   return complexText(v, Math.min(n, s.re), o, Math.min(n, s.im));
 }
 
+/** The elements of a list or matrix as the exact text (`full`: `list[a,b]`, `[[a,b],[c,d]]`) wrote them, flat and in order;
+ *  undefined when there is no such text or its count is not `n`. Parentheses nest, so `sqrt(2)` is one element. */
+function leafTexts(full: string | undefined, n: number): string[] | undefined {
+  const at = full === undefined ? -1 : full.indexOf("[");
+  if (full === undefined || at < 0) return undefined;
+  const out: string[] = [];
+  let depth = 0;
+  let from = at + 1;
+  for (let k = at + 1; k < full.length; k++) {
+    const c = full[k]!;
+    if (c === "(") depth++;
+    else if (c === ")") depth--;
+    else if (depth === 0 && (c === "," || c === "[" || c === "]")) {
+      const t = full.slice(from, k).trim();
+      if (t !== "") out.push(t);
+      from = k + 1;
+    }
+  }
+  return out.length === n ? out : undefined;
+}
+
+const EXACT_NUMBER = /^(-?\d+)(?:\/(\d+))?$/;
+
+/** R947f1: an exact element written as valueFull writes a number: an integer whole, a fraction as its 40 digits rounded
+ *  from the 41st (the element's own value kept 40, cut). `t` is the element's exact text; null: not a plain integer or fraction. */
+function exactElementText(t: string | undefined, o: TextOptions): string | null {
+  const m = t === undefined ? null : EXACT_NUMBER.exec(t);
+  if (!m || (m[2] !== undefined && BigInt(m[2]) === 0n)) return null;
+  if (m[2] === undefined || BigInt(m[2]) === 1n) return m[1]!;
+  return realText(decimalFromRational(BigInt(m[1]!), BigInt(m[2]), DECIMAL_KEEP + 1), DECIMAL_KEEP, o);
+}
+
 /** A list or matrix as its full text with each element as valueText (G796: a warned row's cut to its shown digits; R947: an
- *  exact element as its digits, never Giac's `sqrt(2)`); undefined: not one, or an element without a value (then the
- *  engine's text, as before). `.` here: engineText applies the decimal comma to the whole. */
+ *  exact element as its digits, never Giac's `sqrt(2)`; R947f1: an exact integer or fraction as the scalar writes it, from
+ *  the exact text); undefined: not one, or an element without a value (then the engine's text, as before). `.` here:
+ *  engineText applies the decimal comma to the whole. */
 function itemsFull(i: CopySource, o: TextOptions): string | undefined {
   const f = i.facts;
   if (!f?.items) return undefined;
   const point = { ...o, decimalComma: false };
-  return itemsText(f, (it: PrecisionFacts) => (it.value ? valueText(i, point, it.value, it.reliableDigits) : null)) ?? undefined;
+  const exact = leafTexts(i.full, f.items.length);
+  let k = 0;
+  return itemsText(f, (it: PrecisionFacts) => {
+    const t = exact?.[k++];
+    if (!it.value) return null;
+    return (it.exact ? exactElementText(t, point) : null) ?? valueText(i, point, it.value, it.reliableDigits);
+  }) ?? undefined;
 }
 
 /**
