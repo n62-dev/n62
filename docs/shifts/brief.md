@@ -62,12 +62,11 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 |---|---|---|---|---|
 | E1 | [R953](packages/R953.md) entry sweep 1: random key sequences, structure and ⌫ checks (owner, 2026-11-30) | ron, Opus | `p1/ron-entrysweep` | – |
 | E2 | [R954](packages/R954.md) entry sweep 2: the line shows what is computed; pick and Paste | ron, Opus | `p1/ron-entryvalue` | R953 |
+| 916a | [R834f2](packages/R834f2.md) the gallery's picked-row shot taps the gap, not the ✕ (pass 271) | ron, Sonnet | `p1/ron-gallerypick` | – |
 | 888e10 | [R899](packages/R899.md) a typing error keeps the line (waits: owner's G2 check) | ron, Sonnet | `p1/ron-keepline` | – |
-| 916c | [R877](packages/R877.md) setting rows 2: switches, muted read-only rows | ron, Sonnet | `p1/ron-switchrows` | R876 |
+| 916c | [R877](packages/R877.md) setting rows 2: a review-only merge (`--no-worker`) of the kept branch at 802d3dca (pass 271: R877f2's reds were the matrixsize and persist R302 flakes; a red again goes to the owner) | ron, Sonnet | `p1/ron-switchrows` | R876 |
 | 916d | [R878](packages/R878.md) setting rows 3: an opening row ends in › | ron, Sonnet | `p1/ron-openmark` | R877 |
-| 924 | R836 a row shows the value Ans had | ron, Sonnet | `p1/ron-ansvalue` | G642 |
-| 926 | R840 pop-ups get an accent edge (P1) | ron, Sonnet | `p1/ron-sheetedge` | R770, R872 |
-| 926a | [R910](packages/R910.md) theme floors; henri adds `--no-merge` (owner's gallery look) | ron, Sonnet | `p1/ron-themefloors` | R874, R742, R840 |
+| 926a | [R910](packages/R910.md) theme floors: built at 28c85592 (run 1811, checks and audit passed); on the owner's yes (backlog Needs the user 20) a review-only merge (`--no-worker`); then a pass writes theme-gen.ts's split (866 lines) | ron, Sonnet | `p1/ron-themefloors` | the owner's yes |
 | 926b | [R911](packages/R911.md) HC never lowers contrast | ron, Sonnet | `p1/ron-hcfloor` | R910 |
 | 929 | [R847](packages/R847.md) Find for a user-key slot (Y1) | ron, Sonnet | `p1/ron-slotfind` | R811, R821 |
 | 930 | [R848](packages/R848.md) an empty user key opens its slot sheet (Y1) | ron, Sonnet | `p1/ron-keysheet` | R705, R811, R821, R847 |
