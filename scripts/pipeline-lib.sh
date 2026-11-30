@@ -433,8 +433,9 @@ _lib_log() { if declare -F log >/dev/null; then log "$*"; fi; }
 # a last line `<TOOL> NIGHTLY: ...` with its runs (`N runs` or `N checked`), failures (`N failures` or `N failed`), the new ones (`N not in the
 # known files` or `; N new` at the end) and `seed S`; G805: viewsweep (G799's checks; its runs are its comparisons) at count 300 (178.5 s on
 # 2026-11-25, seed 20782; its default 600 ran past 600 s with 30 engine hangs and crashes, near the 1200 s limit); G800: unitsweep (round trips,
-# σ against the GUM, one drawing; its runs are its checks) at its default 2000 cases (about 30 s on 2026-11-27).
-NIGHTLY_TOOLS=(sweep:scripts/sweep.ts casback:scripts/casback.ts "viewsweep:scripts/viewsweep.ts --count 300" unitsweep:scripts/unitsweep.ts)
+# σ against the GUM, one drawing; its runs are its checks) at its default 2000 cases (about 30 s on 2026-11-27); R953: entrysweep (random key
+# sequences through the real keypad and line; its runs are its sequences) as many as fit in its own 600 s (app/test/entrysweep/README.md).
+NIGHTLY_TOOLS=(sweep:scripts/sweep.ts casback:scripts/casback.ts "viewsweep:scripts/viewsweep.ts --count 300" unitsweep:scripts/unitsweep.ts entrysweep:scripts/entrysweep.ts)
 # nightly_counts <output file>: "<runs> <known> <new> <seed>" from the tool's last NIGHTLY line (known = failures - new), else fails.
 nightly_counts() {
   local l runs failed new seed
@@ -704,7 +705,8 @@ behaviour_section() {
 # The gate's engine stages, run after golden (A25; app/scripts/gate.ts).
 ENGINE_STAGES=(sweep seqsweep casback viewsweep findcensus unitsweep)
 # stage_findings <log>: prints the lines naming a NEW, NOW PASSING, CHANGED or GONE entry of a stage and succeeds when there are any.
-stage_findings() { grep -E '^ {2}(sweep|seq|casback|viewsweep|findcensus|unitsweep) (NEW|NOW PASSING|CHANGED|GONE)' "$1"; }
+# (R953: entrysweep's lines too, from its nightly run and its gate script)
+stage_findings() { grep -E '^ {2}(sweep|seq|casback|viewsweep|findcensus|unitsweep|entrysweep) (NEW|NOW PASSING|CHANGED|GONE)' "$1"; }
 
 # ---- A47c: night lanes ----
 # lane_tag: "[A] " or "[B] " when N62_LANE (exported by `night.sh --lane`) names a lane, else nothing; every log line of a lane

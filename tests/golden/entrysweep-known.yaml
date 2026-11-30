@@ -3,4 +3,14 @@
 # id = "<view> <entry>: <the shrunk presses>", check = s1 s2 b1..b6 (app/test/entrysweep/README.md), package = the open backlog id
 # whose fix removes the row; gate = the gate's sequence index that meets it (the spec's chunk that runs it asks for it). A row
 # the gate no longer meets fails the spec ("NOW PASSING"); the nightly run (app/scripts/entrysweep.ts --nightly) reads it too.
-known: []
+known:
+  - { id: "home textbook: emark bksp", check: b6, package: F501, gate: 3, note: "ᴇ on an empty line types 1ᴇ; ⌫ leaves 1" }
+  - { id: "home line: shift+pow pow bksp", check: b6, package: F502, gate: 8, note: "line entry: ⁿ√ then xʸ in its empty index, ⌫ leaves \\sqrt[\\char\"5E ]{□}: a caret without its base" }
+  - { id: "cas textbook: sq bksp", check: b6, package: F500, gate: 13, note: "x² on an empty line (no result: □^2), ⌫ leaves □^2" }
+  - { id: "home textbook: sq bksp", check: b6, package: F500, gate: 15, note: "x² on an empty line (no result: □^2), ⌫ leaves □^2" }
+  - { id: "cas line: shift+div bksp", check: b6, package: F500, gate: 17, note: "line entry: x⁻¹ on an empty line, ⌫ leaves (□)^-1" }
+  - { id: "cas line: sq bksp", check: b6, package: F500, gate: 24, note: "line entry: x² on an empty line, ⌫ leaves the caret \\char\"5E alone" }
+  - { id: "home line: shift+div bksp", check: b6, package: F500, gate: 35, note: "line entry: x⁻¹ on an empty line, ⌫ leaves (□)^-1" }
+  - { id: "home line: sq bksp", check: b6, package: F500, gate: 40, note: "line entry: x² on an empty line, ⌫ leaves the caret \\char\"5E alone" }
+  - { id: "home textbook: shift+div bksp", check: b6, package: F500, gate: 61, note: "x⁻¹ on an empty line (no result: □^-1), ⌫ leaves □^-1" }
+  - { id: "cas textbook: shift+div bksp", check: b6, package: F500, gate: 116, note: "x⁻¹ on an empty line (no result: □^-1), ⌫ leaves □^-1" }

@@ -10,8 +10,9 @@
 //                 `ENTRYSWEEP NIGHTLY: <f> failures (<new> not in the known files); <n> runs of <c> sequences (seed <s>), <t> s`,
 //                 which `scripts/pipeline.sh nightly` logs (NIGHTLY_TOOLS, A273)
 //     without --nightly: the gate's seed (the spec's), exit 1 on a new failure;  --fake: the fake engine (?engine=fake)
-// Environment: PW_PORT (default 5181), GIAC_OUT (the engine to serve), ENTRYSWEEP_URL (a server already running: no own server).
+// Environment: PW_PORT (default: a free port), GIAC_OUT (the engine to serve), ENTRYSWEEP_URL (a server already running: no own server).
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { createServer } from "node:net";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, devices } from "@playwright/test";
@@ -30,7 +31,15 @@ const nightly = args.includes("--nightly");
 const seed = flag("--seed") ?? (nightly ? Math.floor(Date.now() / 1000) : GATE_SEED);
 const count = flag("--count") ?? (nightly ? 5000 : 150);
 const seconds = flag("--seconds") ?? (nightly ? 600 : Infinity);
-const port = Number(process.env["PW_PORT"] ?? 5181);
+/** PW_PORT, else a port the system gives free (the nightly step sets none). */
+const port = process.env["PW_PORT"]
+  ? Number(process.env["PW_PORT"])
+  : await new Promise<number>((res, rej) => {
+      const s = createServer().listen(0, () => {
+        const p = (s.address() as { port: number }).port;
+        s.close(() => res(p));
+      }).on("error", rej);
+    });
 
 /** The dev server, as playwright.config.ts starts it; resolves with the process once it answers. */
 async function server(): Promise<ChildProcess | null> {

@@ -89,15 +89,19 @@ const badLine = async (page: Page, line: string): Promise<boolean> =>
     }
   }, line);
 
-/** Back to an empty line in the sequence's view and entry mode, nothing picked or open, no Shift or Alpha armed. */
+/** Back to an empty line in the sequence's view and entry mode, nothing picked or open, no Shift or Alpha armed, no history and an
+ *  empty clipboard: a sequence (and its shrunk presses) runs the same whatever ran before it. */
 async function reset(page: Page, seq: Sequence): Promise<void> {
   for (let i = 0; i < 3; i++) {
     const open = await page.evaluate(() => document.querySelector('[role="menu"], article.item[data-selected="true"]') !== null);
     if (!open) break;
     await tap(page, ["esc"]);
   }
-  await page.evaluate(([view, entry]) => {
+  await page.evaluate(async ([view, entry]) => {
     const p = window.n62;
+    p.session.home.splice(0);
+    p.session.cas.splice(0);
+    await navigator.clipboard.writeText("");
     p.session.clearModifiers();
     if (p.session.view !== view) p.session.setView(view);
     p.session.setEntry(entry);
