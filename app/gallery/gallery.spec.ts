@@ -126,7 +126,19 @@ function presetShots(): Shot[] {
     },
     { id: "picked-tap", title: "A row's result lit by a tap on it (R147, R832): no buttons (R940), the history and the keys unmoved", setup: async (p) => { await someHistory(p); await p.locator('[data-testid="result"] .result').last().tap(); await p.locator('article.item[data-selected="true"]').waitFor(); } },
     { id: "picked-input", title: "R832: a tap on a row's input lights the input alone (the --pick ground and a 2 px --focus outline on its box)", setup: async (p) => { await someHistory(p); await p.locator("article.item .in").last().tap(); await p.locator('article.item[data-selected="true"]').waitFor(); } },
-    { id: "picked-row", title: "R832: a tap on the gap of a row (right of its input) lights the whole row", setup: async (p) => { await someHistory(p); const row = await p.locator("article.item").last().boundingBox(); const inp = await p.locator("article.item .in").last().boundingBox(); if (!row || !inp) throw new Error("no row"); await p.touchscreen.tap(row.x + row.width - 8, inp.y + inp.height / 2); await p.locator('article.item[data-selected="true"]').waitFor(); } },
+    { id: "picked-row", title: "R832: a tap on a row's gap (the padding no line owns, R859, 24 px left of the ✕'s box, R834) lights the whole row", setup: async (p) => {
+      await someHistory(p);
+      const rows = p.locator("article.item");
+      const n = await rows.count();
+      const row = await rows.last().boundingBox();
+      const x = await p.locator("article.item .rowx").last().boundingBox();
+      if (!row || !x) throw new Error("no row");
+      // a tap at the input's height is the input's (R859: its line, full width); the row's own part is its padding, here the bottom edge,
+      // at the ✕'s column less 24 px (Chrome's touch adjustment reaches ~ 10 px past the ✕'s box, decisions.md): the ✕ stays out of it
+      await p.touchscreen.tap(x.x - 24, row.y + row.height - 1.5);
+      await p.locator('article.item[data-selected="true"][data-part="row"]').waitFor({ timeout: 5000 });
+      if ((await rows.count()) !== n) throw new Error("the tap deleted a row (it hit the ✕)");
+    } },
   ];
   const sizes = [
     { tag: "small", group: "Small phone (360 × 740)", viewport: { width: 360, height: 740 } },
