@@ -5,7 +5,7 @@
 // history row, the line `M:=\begin{pmatrix}…\end{pmatrix}`). The sheet's order holds with New live: the functions at
 // rows 1 to 8, New at 9, the stored matrices from row 10. The real engine; expected values by hand.
 import { expect, test, type Page } from "@playwright/test";
-import { open, sheet, sheetKey, tap } from "./helpers.ts";
+import { matrixKey, open, sheet, sheetKey, tap } from "./helpers.ts";
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });
@@ -35,8 +35,7 @@ const rowCount = (page: Page): Promise<number> => page.evaluate(() => window.n62
 /** M:=[[1,2],[3,4]] stored and its grid open with the highlight on (1,1). */
 async function openM(page: Page): Promise<void> {
   await store(page, "M:=[[1,2],[3,4]]", "M");
-  await tap(page, ["shift", "d4"]);
-  await sheetKey(page, ["d0"]);
+  await matrixKey(page, "matrix:M", "d0");
   await expect(grid(page).locator("td[data-cell]")).toHaveCount(4);
 }
 
@@ -76,8 +75,7 @@ test("Shift + 4 › New (key 9): a 2 × 2 of zeros named A, its grid open; the n
 test("New takes the first letter free among the user's names, whatever they hold", async ({ page }) => {
   await store(page, "A:=5", "A");
   await store(page, "C:=[[1]]", "C");
-  await tap(page, ["shift", "d4"]);
-  await sheetKey(page, ["d9"]);
+  await matrixKey(page, "matrix:new", "d9");
   await expect(grid(page)).toHaveAttribute("aria-label", "B");
   await expect.poll(() => texts(page)).toEqual(["0", "0", "0", "0"]);
 });
@@ -133,8 +131,7 @@ test("2 adds a column of zeros at the end (Enter on the highlighted menu row)", 
 
 test("3 and 4 delete the row and the column under the highlight (a tap on the menu row picks it)", async ({ page }) => {
   await store(page, "M:=[[1,2,3],[4,5,6],[7,8,9]]", "M");
-  await tap(page, ["shift", "d4"]);
-  await sheetKey(page, ["d0"]);
+  await matrixKey(page, "matrix:M", "d0");
   await expect(grid(page).locator("td[data-cell]")).toHaveCount(9);
   await tap(page, ["down", "right", "@menu"]); // the highlight on (2,2)
   await expect(menu(page).getByRole("menuitem").nth(2)).toHaveAttribute("aria-label", /^3 Delete row 2/);
@@ -152,8 +149,7 @@ test("3 and 4 delete the row and the column under the highlight (a tap on the me
 
 test("a 1 × 1 matrix keeps its cell: Delete row and Delete column say so and change nothing", async ({ page }) => {
   await store(page, "O:=[[5]]", "O");
-  await tap(page, ["shift", "d4"]);
-  await sheetKey(page, ["d0"]);
+  await matrixKey(page, "matrix:O", "d0");
   await expect.poll(() => texts(page)).toEqual(["5"]);
   const before = await rowCount(page);
   await tap(page, ["@menu"]);
