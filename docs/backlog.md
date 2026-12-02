@@ -30,7 +30,6 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 17. **G315's cycle** (decisions.md): a ron package?
 18. **docs/06 line 30** (decisions.md, R821): Alpha with a switch? Then try it on your phone.
 19. **R834's ✕** (decisions.md): on your phone tap it (deletes, Undo note), tap just left of it (pick or delete?) and swipe from it; keep its ~38 px reach?
-20. **R910** (decisions.md): its colours in the gallery; a yes merges it.
 21. **R953's b6** (decisions.md, after R953): ⌫ after x⁻¹ keeps its bracket?
 
 ### Upstream reports (owner; drafts in `../outreach/upstream-reports.md`)

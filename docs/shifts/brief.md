@@ -52,11 +52,11 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 ### The lanes on the Tab One (owner, 2026-11-07)
 `ANDROID_SERIAL=HA24BZ2Y`, from the phase-1 worktree. The Tab One stays plugged in and unlocked (`tools/stay-awake.sh HA24BZ2Y --restore`, STAY_ON=7). CORE DEVICE after each pass. A new Giac patch takes the next free number after phase-1 is merged into its branch; a clash is a fix round. In "After", "–" is merged; a step whose "After" is not merged is refused by the pipeline (`RESULT #<n> <ID>: WAITS for <ids>`, exit 2, no worker; A127): henri takes the next row and comes back once the After has merged, and a second WAITS of one command with no MERGED since is SKIPPED. Follow each Opus pass as written (rule 3).
 
-### The queue (two lanes from 2026-11-22; owner, 2026-11-17 and 2026-11-22)
-Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA24BZ2Y scripts/night.sh --lane A` and `--lane B`, from the phase-1 worktree; lane A runs ron's UI rows, lane B gorge's maths fixes, wrong answers first; an After may name the other lane's row. The order is [release-0.1.0.md](../release-0.1.0.md)'s freeze row: before the tag only what the layout lock pins. The tag has no date (owner, 2026-11-21): it follows the last UI row and S57. On Max (owner, 2026-11-21) each row runs on the model its row names; `.coord/model-cap` holding `sonnet` caps every worker and pass to Sonnet again (A262); `--audit-model auto` as always.
+### The queue (three lanes from A286; owner, 2026-11-22 and 2026-12-02)
+Two lanes, three once A286 merges and the coordinator restarts them (`--lane A`, `B`, `C`), from the phase-1 worktree; lane A runs the entry rows, then ron's Opus rows, lane B gorge's rows, wrong answers first, lane C ron's Sonnet rows; an After may name another lane's row. Full steam to Sun 12-20 (owner, 2026-12-02; [release-0.1.0.md](../release-0.1.0.md)): no freeze, every open package, those marked for after the tag too; a package's "after the tag" start no longer holds, its other conditions do. Then testing on Pro; the tag has no date. On Max (owner, 2026-11-21) each row runs on the model its row names; `.coord/model-cap` holding `sonnet` caps every worker and pass to Sonnet again (A262); `--audit-model auto` as always.
 
 ### Lane A queue (ron's UI before the tag; owner, 2026-11-17 and 2026-11-21)
-**Released before the tag (owner, 2026-11-21: all UI work first, no time pressure; ron rows on Sonnet to Wed 12-02 07:00 for usage, owner 2026-11-27):** henri takes this table's rows in order; **entry first (owner, 2026-11-30, 2026-12-02; the plan: [docs/entry-sweep.md](../entry-sweep.md)): E0a (what lets E1 merge, passes 276, 277), then E1, E1b and E2 to E5 run before every other row; an entry-sweep failure of kind d (a silent wrong answer) goes in as a FIX ahead of the rest**; a row with an owner condition in its text or After column waits for it. S57 now follows R849 (in lane B since 2026-12-02). The rest of the freeze row's list and the lanes' other rows still open at the stop (R585, R576, R315, R339, R338, R340, R316, R890, R317, R267, R268, G372 to G374, R363 to R366, G617, G387, A73f2, A161, A162) wait in their package files.
+**Released before the tag (owner, 2026-11-21: all UI work first, no time pressure; ron rows on Sonnet to Wed 12-02 07:00 for usage, owner 2026-11-27):** henri takes this table's rows in order; **entry first (owner, 2026-11-30, 2026-12-02; the plan: [docs/entry-sweep.md](../entry-sweep.md)): E0a (what lets E1 merge, passes 276, 277), then E1, E1b and E2 to E5 run before every other row; an entry-sweep failure of kind d (a silent wrong answer) goes in as a FIX ahead of the rest**; a row with an owner condition in its text or After column waits for it. Then N1 onwards (wave 1, owner, 2026-12-02). S57 follows R849 in lane B.
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
@@ -67,25 +67,82 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 | E3 | [R955](packages/R955.md) entry sweep 3: caret and selection, every entry line, the decimal comma, taps | ron, Opus | `p1/ron-entrycaret` | R954 |
 | E4 | [R957](packages/R957.md) ⌫ after a power key the G2 way, one character at a time (owner, 2026-12-02) | ron, Opus | `p1/ron-bkspg2` | R955 |
 | E5 | [R958](packages/R958.md) the structural ⌫ bugs F502, F503, F506–F511 | ron, Opus | `p1/ron-bkspstruct` | R957 |
+| N1 | [R339](packages/R339.md) a kept line is on the field before … | ron, Opus | `p1/ron-keptfirst` | – |
+| N2 | [R363](packages/R363.md) the start's sync never silently … | ron, Opus | `p1/ron-syncdescends` | – |
+| N3 | [R364](packages/R364.md) the sync writes what the chosen … | ron, Opus | `p1/ron-syncfolderfiles` | R363 |
+| N4 | [R518](packages/R518.md) what the entry assumes about … | ron, Opus | `p1/ron-mlcontract` | – |
+| N5 | [R315](packages/R315.md) the unit view reads a stored name … | ron, Opus | `p1/ron-nameslot` | – |
+| N6 | [R316](packages/R316.md) split `app/src/input/parse.ts` under … | ron, Opus | `p1/ron-splitparse` | R550, R366 |
+| N8 | [R330](packages/R330.md) Shift + 7 opens the list sheet | ron, Opus | `p1/ron-listsheet` | – |
+| N9 | [R923](packages/R923.md) the unit view's keys as a pure table … | ron, Opus | `p1/ron-unitkeytable` | – |
+| N10 | [R367](packages/R367.md) a Solve known takes an expression, … | ron, Opus | `p1/ron-solveknowns` | – |
 
 ### Lane B queue (owner, 2026-11-22: gorge's maths fixes, wrong answers first; then G797–G800, the tag's bar)
 
-ron's non-entry rows 916c to 885b moved here from lane A (owner, 2026-12-02), so lane A runs only the entry rows; they run after B31, in this order.
+ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so lane A starts with the entry rows; they run in this order (R811 left the Afters of 929 and 930: it went with super mode, owner 2026-11-22; pass 278).
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B30a | A284 a new test module only its own specs import does not cost other specs their flake rerun (pass 275) | gorge, Sonnet | `p1/gorge-flakeimports` | – |
-| B31 | G819 simplify takes a root of π for π: a review-only merge (`--no-worker`) of the kept branch at 7f05cd32 (pass 274: patch 0078 and its rows right; the audits' one finding, the backlog's Giac line, pass 274 wrote) | gorge, Opus | `p1/gorge-simplifyrootpi` | – |
-| 916c | R877 setting rows 2: a review-only merge (`--no-worker`) of the kept branch at 802d3dca (pass 271: R877f2's reds were the matrixsize and persist R302 flakes; a red again goes to the owner) | ron, Sonnet | `p1/ron-switchrows` | R876 |
-| 916d | [R878](packages/R878.md) setting rows 3: an opening row ends in › | ron, Sonnet | `p1/ron-openmark` | R877 |
-| 926a | [R910](packages/R910.md) theme floors: built at 28c85592 (run 1811, checks and audit passed); on the owner's yes (backlog Needs the user 20) a review-only merge (`--no-worker`); then a pass writes theme-gen.ts's split (866 lines) | ron, Sonnet | `p1/ron-themefloors` | the owner's yes |
+| B32 | [A286](packages/A286.md) a third lane C (owner, 2026-12-02: full steam to Sun 12-20); after its merge the coordinator restarts the lanes | gorge, Opus | `p1/gorge-lanec` | – |
+| 926a | [R910](packages/R910.md) theme floors: built at 28c85592 (run 1811, checks and audit passed); the owner's yes (2026-12-02: merge, he looks later) a review-only merge (`--no-worker`); then a pass writes theme-gen.ts's split (866 lines) | ron, Sonnet | `p1/ron-themefloors` | – |
 | 926b | [R911](packages/R911.md) HC never lowers contrast | ron, Sonnet | `p1/ron-hcfloor` | R910 |
-| 929 | [R847](packages/R847.md) Find for a user-key slot (Y1) | ron, Sonnet | `p1/ron-slotfind` | R811, R821 |
-| 930 | [R848](packages/R848.md) an empty user key opens its slot sheet (Y1) | ron, Sonnet | `p1/ron-keysheet` | R705, R811, R821, R847 |
+| 929 | [R847](packages/R847.md) Find for a user-key slot (Y1) | ron, Sonnet | `p1/ron-slotfind` | R821 |
+| 930 | [R848](packages/R848.md) an empty user key opens its slot sheet (Y1) | ron, Sonnet | `p1/ron-keysheet` | R705, R821, R847 |
 | 931 | [R849](packages/R849.md) Settings › Your keys in one window (owner, 2026-11-22) | ron, Sonnet | `p1/ron-yourkeyswindow` | R848 |
 | 885b | [S57](packages/S57.md) everyday-maths hunt on the new layout (rows R760–R769, G760–G769) | sandra, Opus | `p1/sandra-hunt-maths` | R849, R843 |
+| B33 | [G556](packages/G556.md) σ and its shares are simplified … | gorge, Opus | `p1/gorge-sigmaexact` | – |
+| B34 | [G558](packages/G558.md) the unit view's "value ± σ" line … | gorge, Sonnet | `p1/gorge-shownvalue` | G556 |
+| B35 | [G560](packages/G560.md) a result that is Giac's algebraic … | gorge, Opus | `p1/gorge-algnumread` | – |
+| B36 | [G600](packages/G600.md) Solve's polynomial roots find a … | gorge, Opus | `p1/gorge-polyrepeated` | – |
+| B37 | [G608](packages/G608.md) Solve's polynomial roots polish with … | gorge, Opus | `p1/gorge-polyconstcoef` | G600 |
+| B38 | [G602](packages/G602.md) Solve counts x's own rounding as … | gorge, Opus | `p1/gorge-xnoise` | – |
+| B39 | [G613](packages/G613.md) an integral Giac leaves after a 1/x … | gorge, Opus | `p1/gorge-mobiusrest` | – |
+| B40 | [G614](packages/G614.md) a sum's index keeps no assumption … | gorge, Opus | `p1/gorge-sumassume` | – |
+| B41 | [G615](packages/G615.md) the divergence check of an integral … | gorge, Sonnet | `p1/gorge-checkbound` | – |
+| B42 | [G616](packages/G616.md) a value built from Giac's rootof is … | gorge, Opus | `p1/gorge-rootofcap` | – |
+| B43 | [G619](packages/G619.md) Giac's sum of a rational function: … | gorge, Opus | `p1/gorge-sumabps` | – |
+| B44 | [G601](packages/G601.md) Plot's Extremum names an inflection … | gorge, Sonnet | `p1/gorge-extremumkind` | – |
+| B45 | [G606](packages/G606.md) Plot's Extremum and Intersection show … | gorge, Opus | `p1/gorge-analysiszero` | G601 |
+| B46 | [G604](packages/G604.md) Plot's Area does not call two missed … | gorge, Opus | `p1/gorge-areacheck` | – |
+| B47 | [G605](packages/G605.md) a computed number enters Giac by its … | gorge, Opus | `p1/gorge-noexactsnap` | – |
+| B48 | [G387](packages/G387.md) the formula result: letters with … | gorge, Opus | `p1/gorge-formularesult` | – |
+| B49 | [G578](packages/G578.md) Find knows nPr by its plain names, as … | gorge, Sonnet | `p1/gorge-findperm` | – |
+| B50 | [G510](packages/G510.md) Find's pending query rows for `dot … | gorge, Sonnet | `p1/gorge-pendingqueries` | – |
+| B51 | [G372](packages/G372.md) split `app/src/engine/homeEval.ts` … | gorge, Opus | `p1/gorge-splithomeeval` | – |
+| B52 | [G373](packages/G373.md) split `engine/giac/wasm/api.cc` under … | gorge, Opus | `p1/gorge-splitapi` | – |
+| B53 | [G374](packages/G374.md) split `tools/giac-regress/export.mjs` … | gorge, Opus | `p1/gorge-splitexport` | – |
+| B54 | [G555](packages/G555.md) a list or matrix divided by a matrix … | gorge, Opus | `p1/gorge-matdiv` | – |
+| B55 | [G577](packages/G577.md) 20 °C + 5 K gives 25 °C (and the … | gorge, Opus | `p1/gorge-tempplusdiff` | – |
+| B56 | [G624](packages/G624.md) a CAS answer that holds Giac's rootof … | gorge, Sonnet | `p1/gorge-rootofdecimal` | – |
+| B58 | [A162](packages/A162.md) `build-wasm.sh` names a stock MPFI … | annabell, Sonnet | `p1/annabell-stockvariant` | – |
 
-**Not queue rows** (henri never starts them; a session moves a row in when its condition is met). `../n62-next` ran G389 to R351 and R367 to G407; it merges back after the tag, with `--sync` (A256; its keep-next.sh sync call takes the word after `--no-worker` before it runs again). [A271](packages/A271.md) (pass 240; branch `p1/annabell-backtwice` kept, code done): its device check on the night's device or by day, the Tab One or the Fairphone, whichever is plugged in first; the rerun drops its "Needs the user" line and its report gives the docs/05 text. [R701](packages/R701.md) (pass 252; branch `p1/annabell-folderproxy` kept at 16131af0, code and vitest done): its `folder.rec.ts` device step the same way, by day with A266f1 (backlog "Needs the user" 10). Waiting for the owner: A266f1 (a device; backlog "Needs the user" 10), R225 (the iPhone check), R223 (the measurements), A61 (the Fairphone), A82 (the release candidate on the Fairphone); after the tag S90 and S95 (after A230), then A231, then A240 (after R700, R701, R709). By day A91, then G406 (no lane running); R292 on the release candidate. With no lane running (a stop the owner calls): S33. After the tag (0.2; owner, 2026-11-16), formula then units, in this order: G389, G391, R347, then the name rule (owner, 2026-11-16; R354's file): R354, R355, G393, G394, G395, R356, R357, R358; then R346, G388, R348, R351. After the tag: R882 (hints; then R706 onto it); [R949](packages/R949.md) (plot through a complex value; nightly 259); R923 (after R808, R896). When Parisse publishes a numbered giac_2.1.0-<n> (a session checks his Debian folder): G788, the re-pin. After the tag: R254 then R343 (RPN's keys and stack view; owner, 2026-11-16), A76, A133 to A135, A141 to A143, A154 to A156. After the tag, the night review of 2026-11-16's R367 to R373 and G407 (n62-next; each file's After).
+### Lane C queue (owner, 2026-12-02: a third lane from A286; ron's rows beside lane A's entry rows)
+
+Wave 1 (owner, 2026-12-02). Lane C waits for A286. n62-next is dropped (owner, 2026-12-02): its 15 packages rebuild here as rows.
+
+| Step | What | Agent, model | Branch | After |
+|---|---|---|---|---|
+| C1 | [R366](packages/R366.md) a unit row pasted into an app's line … | ron, Sonnet | `p1/ron-apppaste` | – |
+| C2 | [R550](packages/R550.md) ▶ into π, i, e or ∞ is refused by the … | ron, Sonnet | `p1/ron-storeconst` | – |
+| C3 | [R580](packages/R580.md) CAS draws a series' remainder as … | ron, Sonnet | `p1/ron-bigo` | – |
+| C4 | [R583](packages/R583.md) a unit is drawn as its symbol (ton, … | ron, Sonnet | `p1/ron-unitsymbols` | – |
+| C5 | [R584](packages/R584.md) Share session, CSV and the work … | ron, Sonnet | `p1/ron-sharesqrt` | – |
+| C6 | [R707](packages/R707.md) the status line names the unit view … | ron, Sonnet | `p1/ron-unitplace` | – |
+| C7 | [R708](packages/R708.md) the status line's and the sheet … | ron, Sonnet | `p1/ron-touchboxes` | – |
+| C8 | [R512](packages/R512.md) a dead hardware key in the unit view … | ron, Sonnet | `p1/ron-unitdeadcount` | – |
+| C9 | [R514](packages/R514.md) the results mode's counter chunk is … | ron, Sonnet | `p1/ron-useslazy` | – |
+| C10 | [R501](packages/R501.md) the start chunk's cut 3: Android … | ron, Sonnet | `p1/ron-startcut3` | – |
+| C11 | [R338](packages/R338.md) a stored history's first rows render … | ron, Sonnet | `p1/ron-firstrenders` | – |
+| C12 | [R340](packages/R340.md) a dead key says so to a screen reader | ron, Sonnet | `p1/ron-deadaria` | – |
+| C13 | [R371](packages/R371.md) Plot ☰ › Window: type the x and y … | ron, Sonnet | `p1/ron-plotwindow` | – |
+| C14 | [R505](packages/R505.md) Copy of the uncertainty sheet, as … | ron, Sonnet | `p1/ron-unccopy` | – |
+| C15 | [R552](packages/R552.md) a row whose word op ran in another … | ron, Sonnet | `p1/ron-wordtag` | – |
+| C16 | [R576](packages/R576.md) Shift + Enter (≈) after a typed line … | ron, Sonnet | `p1/ron-approxline` | R954 |
+| C17 | [R578](packages/R578.md) Home draws a matrix result as a grid, … | ron, Sonnet | `p1/ron-homematrixgrid` | – |
+| C18 | [R581](packages/R581.md) Paste reads a grouped number from … | ron, Sonnet | `p1/ron-pastegroups` | R954 |
+| C19 | [A241](packages/A241.md) count the likely mis-taps, so R15b's … | ron, Sonnet | `p1/ron-mistaps` | – |
+
+**Not queue rows** (henri never starts them; a session moves a row in when its condition is met). `../n62-next` is dropped (owner, 2026-12-02: 44 conflicting files; its packages rebuild on phase-1). [A271](packages/A271.md) (pass 240; branch `p1/annabell-backtwice` kept, code done): its device check on the night's device or by day, the Tab One or the Fairphone, whichever is plugged in first; the rerun drops its "Needs the user" line and its report gives the docs/05 text. [R701](packages/R701.md) (pass 252; branch `p1/annabell-folderproxy` kept at 16131af0, code and vitest done): its `folder.rec.ts` device step the same way, by day with A266f1 (backlog "Needs the user" 10). Waiting for the owner: A266f1 (a device; backlog "Needs the user" 10), R225 (the iPhone check), R223 (the measurements), A61 (the Fairphone), A82 (the release candidate on the Fairphone); after the tag S90 and S95 (after A230), then A231, then A240 (after R700, R701, R709). By day A91, then G406 (no lane running); R292 on the release candidate. With no lane running (a stop the owner calls): S33. After the tag (0.2; owner, 2026-11-16), formula then units, in this order: G389, G391, R347, then the name rule (owner, 2026-11-16; R354's file): R354, R355, G393, G394, G395, R356, R357, R358; then R346, G388, R348, R351. After the tag: R882 (hints; then R706 onto it); [R949](packages/R949.md) (plot through a complex value; nightly 259); R923 (after R808, R896). When Parisse publishes a numbered giac_2.1.0-<n> (a session checks his Debian folder): G788, the re-pin. After the tag: R254 then R343 (RPN's keys and stack view; owner, 2026-11-16), A76, A133 to A135, A141 to A143, A154 to A156. After the tag, the night review of 2026-11-16's R367 to R373 and G407 (n62-next; each file's After).
 
 ### The commands henri replies with (one per decision; `scripts/night.sh` runs it)
 - `scripts/pipeline.sh <agent> "<ID>" --model <sonnet|opus|fable> --audit-model auto` (the row's model; a Fable row adds `--audit-model opus`): the next queue step not done (the queue's skip rule above); `--audit-model opus` where its row says "audit Opus".
