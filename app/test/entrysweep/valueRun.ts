@@ -141,15 +141,21 @@ export async function runValue(page: Page, v: Values, seq: ValueSeq, t: ValueTal
     return "ok" in o;
   };
   let copied: string | undefined;
-  for (const p of seq.presses) copied = (await press(page, p)) ?? copied;
+  let beforePick = ""; // (p1: the line before its pick, the last press)
+  for (const [i, p] of seq.presses.entries()) {
+    if (i === seq.presses.length - 1) beforePick = await page.evaluate(() => window.n62.entry.value);
+    copied = (await press(page, p)) ?? copied;
+  }
   if (seq.kind === "p1") {
     const items = await page.evaluate(() => window.n62.session.items.map((i) => ({ status: i.status, giac: i.giac ?? null })));
     const row = items[0];
     if (!row || row.status !== "done" || row.giac === null) return void note("p1", { skip: `the row did not finish: ${row?.status}` }, "", "");
     const now = await lineNow(page);
-    // (Paste takes one number, docs/04 2.6: a CAS row's exact copy, `sqrt(2)`, is refused by design; a copy of the box is F512's)
-    if ((now.refused !== undefined || !now.app) && copied !== undefined && !/placeholder/.test(copied) && !/^-?[\d.]+(?:E-?\d+)?$/.test(copied.trim()))
+    // (Paste takes one number, docs/04 2.6: a CAS row's exact copy, `sqrt(2)`, is refused by design, the line as it was; a copy of the
+    // box is F512's)
+    if (now.latex === beforePick && copied !== undefined && !/placeholder/.test(copied) && !/^-?[\d.]+(?:E-?\d+)?$/.test(copied.trim()))
       return void note("p1", { skip: `Paste takes one number, not the copy: ${copied}` }, now.latex, "");
+    if (now.latex === beforePick && now.app) return void note("p1", { problem: "the pick left the line as it was" }, now.latex, "");
     if (now.refused !== undefined || !now.app) {
       const said = await page.evaluate(() => document.querySelector('[data-testid="notice"]')?.textContent ?? null);
       return void note("p1", { problem: `the line after the pick is refused (${now.refused})${said ? `; the notice said "${said}"` : ""}` }, now.latex, "");

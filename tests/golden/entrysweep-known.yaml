@@ -56,7 +56,9 @@ known:
   - { id: "cas textbook: shift+sq d2 enter sin pick:copy", check: p1, package: F512, gate: 47, note: "Copy in sin's empty box copies the box, not the picked row" }
   - { id: "cas textbook: d2 pow d3 enter d2 pow pick:copy", check: p1, package: F512, gate: 49, note: "Copy in an empty exponent copies the box, not the picked row" }
   - { id: "cas textbook: d3 d6 enter d1 frac pick:copy", check: p1, package: F512, gate: 53, note: "Copy in an empty denominator copies the box, not the picked row" }
-  # met by the nightly run (value seed 1796249397), not by the gate
+  # met by the nightly runs (value seeds 1796249397, 1796252166), not by the gate
   - { id: "home textbook: neg d4 enter d1 frac pick:copy", check: p1, package: F512, note: "Copy in an empty denominator copies the box, not the picked row" }
   - { id: "home textbook: shift+sq d2 enter d2 pow pick:copy", check: p1, package: F512, note: "Copy in an empty exponent copies the box, not the picked row" }
   - { id: "cas textbook: d2 add d3 enter d2 pow pick:copy", check: p1, package: F512, note: "Copy in an empty exponent copies the box, not the picked row" }
+  - { id: "cas textbook: neg d4 enter sin pick:copy", check: p1, package: F512, note: "Copy in sin's empty box copies the box, not the picked row" }
+  - { id: "home textbook: d3 d6 enter d1 frac pick:copy", check: p1, package: F512, note: "Copy in an empty denominator copies the box, not the picked row" }
