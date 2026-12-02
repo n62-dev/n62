@@ -723,22 +723,28 @@ ENGINE_STAGES=(sweep seqsweep casback viewsweep findcensus unitsweep)
 stage_findings() { grep -E '^ {2}(sweep|seq|casback|viewsweep|findcensus|unitsweep|entrysweep) (NEW|NOW PASSING|CHANGED|GONE)' "$1"; }
 
 # ---- A47c: night lanes ----
-# lane_tag: "[A] " or "[B] " when N62_LANE (exported by `night.sh --lane`) names a lane, else nothing; every log line of a lane
+# NIGHT_LANES (A286): the night's lanes, one letter each, in one place: night.sh's checks, lane_tag, henri_input and after_ids read it
+# (as a bracket class, [$NIGHT_LANES]); a lane is one night.sh --lane <letter> with its own table "### Lane <letter> queue".
+NIGHT_LANES=ABC
+# lanes_text [<word>] (A286): the lanes as words, "A, B or C" (with <word> "and": "A, B and C").
+lanes_text() { local w="${1:-or}" s="" i n=${#NIGHT_LANES}; for ((i = 0; i < n; i++)); do s+="${s:+$([[ $i -eq $((n - 1)) ]] && echo " $w " || echo ", ")}${NIGHT_LANES:i:1}"; done; echo "$s"; }
+# lane_tag: "[A] ", "[B] " or "[C] " when N62_LANE (exported by `night.sh --lane`) names a lane, else nothing; every log line of a lane
 # starts with it after the time.
-lane_tag() { if [[ "${N62_LANE:-}" =~ ^[AB]$ ]]; then printf '[%s] ' "$N62_LANE"; fi; }
+lane_tag() { if [[ "${N62_LANE:-}" =~ ^[$NIGHT_LANES]$ ]]; then printf '[%s] ' "$N62_LANE"; fi; }
 # henri_input <log> <lane> [<n>]: henri's stdin in a lane: his lane's lines (its tagged lines with their indented continuation lines,
 # untagged lines and headers) from its newest `Opus pass <k> reply:` line on, at least the last <n> (80) and at most the last 400
-# (A260: a pass per six packages, which 80 lines do not hold), and every MERGED, NOT MERGED or SKIPPED line of the other lane since
+# (A260: a pass per six packages, which 80 lines do not hold), and every MERGED, NOT MERGED or SKIPPED line of the other lanes since
 # the newest night header, in log order. With <lane> empty (a night without lanes) the untagged lines are his.
 henri_input() {
-  awk -v me="$2" -v keep="${3:-80}" -v most=400 '
+  awk -v me="$2" -v keep="${3:-80}" -v most=400 -v tagged="^- [0-9][0-9]:[0-9][0-9] \\\\[[$NIGHT_LANES]\\\\] " \
+    -v passre="^- [0-9][0-9]:[0-9][0-9] (\\\\[[$NIGHT_LANES]\\\\] )?Opus pass [0-9]+ reply:" '
     { line[NR] = $0
       if ($0 ~ /^## .* night/) { night = NR; cur = ""; lane[NR] = "" }
       else if ($0 ~ /^#/) { cur = ""; lane[NR] = "" }
-      else if ($0 ~ /^- [0-9][0-9]:[0-9][0-9] \[[AB]\] /) { cur = substr($0, 10, 1); lane[NR] = cur }
+      else if ($0 ~ tagged) { cur = substr($0, 10, 1); lane[NR] = cur }
       else if ($0 ~ /^- /) { cur = ""; lane[NR] = "" }
       else lane[NR] = cur
-      if (lane[NR] == me && $0 ~ /^- [0-9][0-9]:[0-9][0-9] (\[[AB]\] )?Opus pass [0-9]+ reply:/) pass = NR }
+      if (lane[NR] == me && $0 ~ passre) pass = NR }
     END {
       if (pass) { c = 0; for (i = pass; i <= NR; i++) if (lane[i] == "" || lane[i] == me) c++; if (c > keep) keep = c < most ? c : most }
       k = 0; for (i = NR; i >= 1 && k < keep; i--) if (lane[i] == "" || lane[i] == me) { own[i] = 1; k++ }
@@ -746,18 +752,18 @@ henri_input() {
         if (own[i] || (i > night && lane[i] != "" && lane[i] != me && line[i] ~ /^- / && line[i] ~ /MERGED|SKIPPED/)) print line[i]
     }' "$1"
 }
-# night_section <log>: the report writer's stdin: from the newest night header on (both lanes' lines), never less than the last 400 lines.
+# night_section <log>: the report writer's stdin: from the newest night header on (every lane's lines), never less than the last 400 lines.
 night_section() {
   awk '/^## .* night/ { h = NR } { l[NR] = $0 } END { s = NR - 399; if (h && h < s) s = h; if (s < 1) s = 1; for (i = s; i <= NR; i++) print l[i] }' "$1"
 }
 
 # ---- A127: a row waits for its After ----
 # after_ids <brief file> <package id>: the ids (one a line) in the After column of the package's row in a lane table of brief 0c
-# (the tables under "### Lane A queue", "### Lane B queue", or "### The queue"); a row is the one whose What column starts with the id, bare or as
+# (the tables under "### Lane <X> queue" for each lane of NIGHT_LANES, or "### The queue"); a row is the one whose What column starts with the id, bare or as
 # a link `[ID](...)`. Plain words in the column ("the v0.1.0 tag") and "–" give none; an id with no row gives none.
 after_ids() {
-  awk -F'|' -v id="$2" '
-    /^###? / { lane = ($0 ~ /^### (Lane [AB] queue|The queue)/); next }
+  awk -F'|' -v id="$2" -v tables="^### (Lane [$NIGHT_LANES] queue|The queue)" '
+    /^###? / { lane = ($0 ~ tables); next }
     lane && NF >= 6 {
       w = $3; gsub(/^[ \t]+|[ \t]+$/, "", w)
       if (w ~ ("^\\[?" id "([]) ]|$)")) { a = $(NF - 1); while (match(a, /[AGRS][0-9]+[a-z0-9]*/)) { print substr(a, RSTART, RLENGTH); a = substr(a, RSTART + RLENGTH) } }

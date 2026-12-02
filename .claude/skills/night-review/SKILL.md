@@ -100,13 +100,13 @@ hm() { printf '%(%a %H:%M)T' "$1"; }
 BRIEF=$($G show phase-1:docs/shifts/brief.md)
 sect() { printf '%s\n' "$BRIEF" | awk -v h="$1" 'index($0,h)==1{f=1;next} /^##/{f=0} f'; }
 rows() { sect "$1" | sed -nE 's/^\| *([0-9]+) *\| *\[([A-Z][0-9]+[a-z0-9]*)\].*/\2 (\1)/p' | paste -sd' ' -; }
-LANE_A=$(rows '### Lane A queue'); LANE_B=$(rows '### Lane B queue')
+LANE_A=$(rows '### Lane A queue'); LANE_B=$(rows '### Lane B queue'); LANE_C=$(rows '### Lane C queue')
 DAY=$(sect "### The day's packages" | sed -nE 's/^\| *\[([A-Z][0-9]+[a-z0-9]*)\].*/\1/p' | paste -sd' ' -)
 RUNNING=$(pgrep -af 'pipeline[.]sh' | grep -oE 'pipeline\.sh [a-z]+ [A-Z][0-9]+[a-z0-9]*|--id [A-Z][0-9]+[a-z0-9]*' | awk '{print $NF}' | sort -u | paste -sd' ' -)
 FROM=$(grep -nE '^## ' "$LOG" | tail -1 | cut -d: -f1)
 res() { tail -n +"${FROM:-1}" "$LOG" | sed -nE "s/.*pipeline #[0-9]+ ([A-Z][0-9]+[a-z0-9]*): $1.*/\1/p" | sed -E 's/f[0-9]+$//' | sort -u; }
 NOTM=$(comm -23 <(res 'NOT MERGED') <(res 'MERGED') | paste -sd' ' -)  # a later MERGED of the id or its fix clears it
-EXCLUDE="lane A rows ${LANE_A:-none}; lane B rows ${LANE_B:-none}; by day ${DAY:-none}; running now ${RUNNING:-none}; not merged this night ${NOTM:-none}"
+EXCLUDE="lane A rows ${LANE_A:-none}; lane B rows ${LANE_B:-none}; lane C rows ${LANE_C:-none}; by day ${DAY:-none}; running now ${RUNNING:-none}; not merged this night ${NOTM:-none}"
 # Budgets, with the limits of tools/docs-check.mjs.
 DC=$($G show phase-1:tools/docs-check.mjs)
 st() { if [ "$1" -lt "$2" ]; then echo FULL; elif [ "$1" -lt "$3" ]; then echo tight; else echo ok; fi; }
