@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// R953: the entry sweep's checks (test/entrysweep/checks.ts) on hand-made before/after pairs, one that must fail and one that must
+// pass per check; the failing ones come from bug list 5 (2026-11-28): `(3/4)⁻¹ ⌫ ⌫ ⌫` dead presses, `par(520)`, x⁻¹ then ⌫. Also the
+// generator (test/entrysweep/gen.ts): the keys come from spec/keyboard.yaml and a seed gives the same sequences. (Here, not beside
+// checks.ts: Vitest reads src/ and scripts/, and Playwright would take a *.test.ts under test/ for one of its own.)
+import { describe, expect, it } from "vitest";
+import {
+  deadPress, digitsDropped, drainLimit, drainProblem, enterProblem, gluedDigits, lineProblem, looseSeparators, oneBksp, pasteGlued, separatorLeft, sweepDigitsDropped, sweepTyped,
+  type Snap,
+} from "../test/entrysweep/checks.ts";
+import { CLIPS, generate, keysOf, PALETTE, pressName, pressOf, tapsOf } from "../test/entrysweep/gen.ts";
+import { GATE_SEED } from "../test/entrysweep/gate.ts";
+import { compare, gateScope, shrinkPresses, type Failure, type Known } from "../test/entrysweep/known.ts";
+
+const at = (value: string, pos: number, last = pos, selTex = "", sel = `[[${pos},${pos}]]`): Snap => ({ value, pos, last, sel, selTex });
+const BASE = "\\left(\\frac34\\right)^{-1}";
+const PAR = (x: string): string => `\\operatorname{par}\\left(${x}\\right)`;
+
+describe("s1: the line parses in MathLive and the caret is inside it", () => {
+  it("fails on a half pair and on a caret past the end", () => {
+    expect(lineProblem(at("\\left(3", 2))).toMatch(/cannot parse/);
+    expect(lineProblem(at("12", 3, 2))).toMatch(/outside/);
+  });
+  it("passes a line of the keys' own commands (\\exponentialE, which MathLive's SSR build does not know)", () => {
+    expect(lineProblem(at("\\exponentialE^{\\placeholder{}}\\times2\\imaginaryI", 2, 6))).toBeUndefined();
+  });
+});
+
+describe("s2: what Enter adds", () => {
+  const e = { line: "\\sin\\left(\\placeholder{}\\right)", bad: true, after: "", rows: 0, rowsAfter: 1, input: "\\sin\\left(\\placeholder{}\\right)" };
+  it("fails a result for a line with an empty box, and a row whose input is not the line", () => {
+    expect(enterProblem({ ...e, status: "done" })).toMatch(/status done/);
+    expect(enterProblem({ ...e, bad: false, line: "5\\times5", input: "5\\times536", status: "done" })).toMatch(/is not the line/);
+    expect(enterProblem({ ...e, rowsAfter: 0, after: "" })).toMatch(/no row, but the line changed/);
+  });
+  it("passes an error row (R154) and a refusal that keeps the line", () => {
+    expect(enterProblem({ ...e, status: "error" })).toBeUndefined();
+    expect(enterProblem({ ...e, rowsAfter: 0, after: e.line })).toBeUndefined();
+  });
+});
+
+describe("b1: no dead ⌫ away from the line's edge", () => {
+  it("fails the bracket base's stuck ⌫ (bug list 5: (3/4)⁻¹ ⌫ ⌫ ⌫ moved the caret only)", () => {
+    expect(deadPress(at(BASE, 11), at(BASE, 7, 11), "deleteBackward")).toMatch(/only moved/);
+    expect(deadPress(at(BASE, 7, 11), at(BASE, 7, 11), "deleteBackward")).toMatch(/did nothing/);
+  });
+  it("passes a ⌫ that changes the line, one that selects a node, and ⌫ at the line's start", () => {
+    expect(deadPress(at(BASE, 11), at("\\left(\\frac34\\right)", 7), "deleteBackward")).toBeUndefined();
+    expect(deadPress(at(BASE, 11), at(BASE, 11, 11, "\\frac34", "[[1,6]]"), "deleteBackward")).toBeUndefined();
+    expect(deadPress(at("12", 0, 2), at("12", 0, 2), "deleteBackward")).toBeUndefined();
+  });
+});
+
+describe("b2: at most one typed digit per press", () => {
+  it("fails two digits for one ⌫", () => expect(digitsDropped(at("5\\times123", 6), at("5\\times1", 4), sweepTyped)).toMatch(/2 typed digits/));
+  it("passes one digit, a selection deleted, and a 10ˣ's own 10", () => {
+    expect(digitsDropped(at("123", 3), at("12", 2), sweepTyped)).toBeUndefined();
+    expect(digitsDropped(at("123", 3, 3, "123", "[[0,3]]"), at("", 0), sweepTyped)).toBeUndefined();
+    expect(digitsDropped(at("5\\times10^{\\placeholder{}}", 6), at("5", 1), sweepTyped)).toBeUndefined();
+  });
+  it("in the sweep, passes a 6 typed between 10ˣ's 10 and its power and deleted (106^□ to 10^□), and fails 2 typed digits", () => {
+    expect(sweepDigitsDropped(at("106^{\\placeholder{}}", 3), at("10^{\\placeholder{}}", 2))).toBeUndefined();
+    expect(sweepDigitsDropped(at("5\\times123", 6), at("5\\times1", 4))).toMatch(/2 typed digits/);
+  });
+});
+
+describe("b3: no digits of two boxes side by side", () => {
+  it("fails par(520) (bug list 5: par(5,20) ⌫ at the 2)", () => expect(gluedDigits(PAR("5,20"), PAR("520"))).toMatch(/5 and 20/));
+  it("passes a box emptied, and MathLive's \\frac38 for \\frac{3}{8} (its one-character boxes lose their braces)", () => {
+    expect(gluedDigits("\\frac{5}{2}", "\\frac{5}{\\placeholder{}}")).toBeUndefined();
+    expect(gluedDigits("\\frac{3}{8\\begin{pmatrix}\\placeholder{}\\end{pmatrix}}", "\\frac38")).toBeUndefined();
+    expect(gluedDigits("\\frac{1}{1\\emark}", "\\frac11")).toBeUndefined();
+    expect(gluedDigits("\\frac{3}{8}", "38")).toMatch(/3 and 8/);
+  });
+});
+
+describe("b4: the presses to the empty line", () => {
+  it("fails more than the last offset + 1, and a line that never empties", () => {
+    expect(drainProblem(9, 5, true)).toMatch(/at most 6/);
+    expect(drainProblem(8, 5, false)).toMatch(/never reached/);
+  });
+  it("passes within the bound", () => expect(drainProblem(6, 5, true)).toBeUndefined());
+  it("a long line (last offset 70) gets at least 71 presses, and 71 on an empty line passes", () => {
+    expect(drainLimit(70)).toBeGreaterThanOrEqual(71);
+    expect(drainProblem(71, 70, true)).toBeUndefined();
+  });
+});
+
+describe("b5: a separator goes only with its node", () => {
+  it("counts the loose separators", () => {
+    expect(looseSeparators(PAR("5,20"))).toBe(0);
+    expect(looseSeparators(`1,2+${PAR("3;4")}`)).toBe(1);
+    expect(looseSeparators("\\left\\{1,2\\right\\}")).toBe(1);
+  });
+  it("fails par's separator left behind (par(5,20) to 5,20)", () => expect(separatorLeft(at(PAR("5,20"), 3), at("5,20", 1))).toMatch(/left its node/));
+  it("passes a typed comma deleted and par's own kept", () => {
+    expect(separatorLeft(at("1,2", 2), at("1,", 2))).toBeUndefined();
+    expect(separatorLeft(at(PAR("5,20"), 6), at(PAR("5,2"), 5))).toBeUndefined();
+  });
+});
+
+describe("b6: one ⌫ per key press", () => {
+  it("fails x⁻¹ then ⌫ that keeps the bracket (bug list 5: the bracket base), and one that keeps the 1", () => {
+    expect(oneBksp(at("\\frac34", 5), at("\\left(\\frac34\\right)^{-1}", 11), at("\\left(\\frac34\\right)", 7))).toMatch(/not \\frac34 at 5/);
+    expect(oneBksp(at("5", 1), at("5^{-1}", 5), at("5^{-}", 3))).toMatch(/not 5 at 1/);
+  });
+  it("passes − typed in a grown matrix cell and ⌫, which leaves the cell's □ (an empty cell and a □ cell are one line)", () => {
+    const M = (c: string): string => `\\begin{pmatrix}1 & ${c}\\end{pmatrix}`;
+    expect(oneBksp(at(M(""), 3), at(M("-"), 4), at(M("\\placeholder{}"), 4))).toBeUndefined();
+    expect(oneBksp(at(M(""), 3), at(M("-"), 4), at(M("2"), 4))).toMatch(/not/);
+  });
+  it("passes x² ⌫ back to 5, a key that took a selection, a key that put nothing on the line, and an emptied □ selected", () => {
+    expect(oneBksp(at("5", 1), at("5^2", 4), at("5", 1))).toBeUndefined();
+    expect(oneBksp(at("12", 2, 2, "12", "[[0,2]]"), at("\\sqrt{12}", 3), at("\\sqrt{\\placeholder{}}", 1))).toBeUndefined();
+    expect(oneBksp(at("4", 1), at("4", 1), at("", 0))).toBeUndefined();
+    expect(oneBksp(at("\\cos\\left(\\placeholder{}\\right)", 3, 4, "\\placeholder{}", "[[2,3]]"), at("\\cos\\left(\\placeholder{}\\right)", 4), at("", 0))).toBeUndefined();
+    expect(oneBksp(at("\\placeholder{}^{-1}", 0, 5), at("3^{-1}", 1, 5), at("\\placeholder{}^{-1}", 1, 5, "\\placeholder{}", "[[0,1]]"))).toBeUndefined();
+  });
+});
+
+describe("s3: a Paste is one term", () => {
+  it("fails bug list 5's 5×5 then Paste 36 that gave 5×536, and 12 Paste 7 that gave 127", () => {
+    expect(pasteGlued("5\\times5", "5\\times536", "36")).toMatch(/made the number 536/);
+    expect(pasteGlued("12", "127", "7")).toMatch(/127/);
+  });
+  it("passes the number as its own term, a list, an E part, and a Paste that splits a number", () => {
+    expect(pasteGlued("5\\times5", "5\\times5\\times36", "36")).toBeUndefined();
+    expect(pasteGlued("", "\\left\\lbrace1,16\\right\\rbrace", "{1,16}")).toBeUndefined();
+    expect(pasteGlued("2+", "2+2.5\\emark-3", "2.5E-3")).toBeUndefined();
+    expect(pasteGlued("1234", "12\\times36\\times34", "36")).toBeUndefined();
+  });
+});
+
+describe("the generator", () => {
+  const keys = keysOf();
+  it("reads the keys from spec/keyboard.yaml: templates, typed keys, the moves, ⌫, Del, Paste, Enter", () => {
+    const names = new Set(keys.map(pressName));
+    for (const n of ["sq", "shift+div", "pow", "shift+pow", "shift+sq", "paren", "shift+paren", "shift+neg", "sin", "shift+log", "div", "left", "right", "select", "shift+select", "bksp", "shift+bksp", "shift+deselect", "enter", "d5", "alpha+x"]) {
+      expect(names.has(n), n).toBe(true);
+    }
+    expect(names.has("shift+emark"), "Store ▶ opens a prompt: not swept").toBe(false);
+    expect(keys.find((k) => pressName(k) === "sq")).toMatchObject({ kind: "template", takes: true });
+  });
+  it("reads the Tmpl palette's cells too, DMS among them, pressed through the palette", () => {
+    const dms = keys.find((k) => k.key === `${PALETTE}dms`);
+    expect(dms).toMatchObject({ kind: "template", takes: true, layer: "primary" });
+    expect(tapsOf(dms!)).toEqual(["tmpl"]);
+    expect(keys.filter((k) => k.key.startsWith(PALETTE)).length).toBeGreaterThan(10);
+  });
+  it("gives each sequence a clipboard from CLIPS, from a stream of its own", () => {
+    const a = generate(7, 60, keys);
+    for (const s of a) expect(CLIPS).toContain(s.clip);
+    expect(new Set(a.map((s) => s.clip)).size).toBeGreaterThan(3);
+  });
+  it("gives the same sequences for a seed, 3 to 25 presses each, in both views and modes", () => {
+    const a = generate(7, 60, keys);
+    expect(generate(7, 60, keys)).toEqual(a);
+    for (const s of a) expect(s.presses.length >= 3 && s.presses.length <= 25, s.id).toBe(true);
+    expect(new Set(a.map((s) => `${s.view} ${s.entry}`)).size).toBe(4);
+    expect(pressOf("shift+div")).toEqual({ key: "div", layer: "shift" });
+  });
+});
+
+describe("the known rows and the shrinker (test/entrysweep/known.ts)", () => {
+  const press = (n: string) => pressOf(n);
+  const fail = (names: string[], check = "b6"): Failure => ({
+    seq: "1:0", view: "home", entry: "textbook", check, index: names.length - 1, detail: "d", before: "", after: "",
+    shrunk: names.map(press), clip: "36", small: "s",
+  });
+  const known: Known[] = [
+    { id: "home textbook: sq bksp", check: "b6", package: "F500", gate: 3 },
+    { id: "home textbook: emark bksp", check: "b6", package: "F501" }, // a night's finding: no gate index
+    { id: "home textbook: pow bksp", check: "b6", package: "F502", gate: 140 },
+  ];
+  it("in gate mode asks only for the rows with a gate index the run reached: a row without one is out of scope", () => {
+    const scope = gateScope(GATE_SEED, GATE_SEED, 150);
+    expect(scope(known[1] as Known)).toBe(false);
+    const v = compare([fail(["sq", "bksp"]), fail(["pow", "bksp"])], known, scope);
+    expect(v.ok, v.lines.join("\n")).toBe(true);
+    // the gate row no failure met any more is NOW PASSING; a gate index past the run, or another seed, is not asked for
+    const gone = compare([fail(["sq", "bksp"])], known, scope);
+    expect(gone.ok).toBe(false);
+    expect(gone.lines.filter((l) => l.startsWith("NOW PASSING"))).toEqual([expect.stringContaining("pow bksp")]);
+    expect(compare([fail(["sq", "bksp"])], known, gateScope(GATE_SEED, GATE_SEED, 100)).ok).toBe(true);
+    expect(compare([], known, gateScope(7, GATE_SEED, 150)).ok).toBe(true);
+  });
+  it("stops shrinking once the deadline has passed, keeping the presses shrunk so far", async () => {
+    const start = ["d5", "mul", "d5", "sq", "bksp"].map(press);
+    let runs = 0;
+    const fails = async (p: unknown[]): Promise<boolean> => (runs++, p.length >= 2);
+    expect(await shrinkPresses(start, fails, performance.now() - 1)).toEqual(start);
+    expect(runs).toBe(0);
+    // the clock passes the deadline during the second run (the tail of two, which fails): that tail is kept, nothing more is run
+    let clock = 0;
+    let calls = 0;
+    const slow = async (p: unknown[]): Promise<boolean> => (calls++, (clock += 10), p.length >= 2);
+    expect(await shrinkPresses(start, slow, 15, () => clock)).toEqual(start.slice(-2));
+    expect(calls).toBe(2);
+    // with time to spare it shrinks as far as the check allows
+    expect(await shrinkPresses(start, fails)).toHaveLength(2);
+  });
+});
