@@ -63,6 +63,7 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 | E1 | [R953](packages/R953.md) entry sweep 1: random key sequences, structure and ⌫ checks (owner, 2026-11-30) | ron, Opus | `p1/ron-entrysweep` | – |
 | E2 | [R954](packages/R954.md) entry sweep 2: the line shows what is computed; pick and Paste | ron, Opus | `p1/ron-entryvalue` | R953 |
 | 916a | [R834f2](packages/R834f2.md) the gallery's picked-row shot taps the gap, not the ✕ (pass 271) | ron, Sonnet | `p1/ron-gallerypick` | – |
+| 274a | [R956](packages/R956.md) two e2e races: fontscale's fitted word, sheetsview's Copy on a pending row (pass 274) | ron, Sonnet | `p1/ron-e2eraces` | R840f2 |
 | 888e10 | [R899](packages/R899.md) a typing error keeps the line (waits: owner's G2 check) | ron, Sonnet | `p1/ron-keepline` | – |
 | 916c | [R877](packages/R877.md) setting rows 2: a review-only merge (`--no-worker`) of the kept branch at 802d3dca (pass 271: R877f2's reds were the matrixsize and persist R302 flakes; a red again goes to the owner) | ron, Sonnet | `p1/ron-switchrows` | R876 |
 | 916d | [R878](packages/R878.md) setting rows 3: an opening row ends in › | ron, Sonnet | `p1/ron-openmark` | R877 |
