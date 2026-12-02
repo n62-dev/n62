@@ -43,7 +43,8 @@ export const CONTEXTS: readonly { name: string; presses: string[]; frame: string
   { name: "denominator", presses: ["d1", "frac"], frame: "1/#" },
 ];
 
-/** `count` value sequences from `seed`, v and p1 in turn (even indices v): the same seed gives the same sequences. */
+/** `count` value sequences from `seed`, v and p1 in turn (even indices v): the same seed gives the same sequences. The p1 ones take
+ *  each context with each pick in turn (context first), the row and the view drawn. */
 export function generateValues(seed: number, count: number, keys: KeyOf[] = keysOf()): ValueSeq[] {
   const vs = generate(seed, Math.ceil(count / 2), keys, VALUE_WEIGHTS);
   const r = lcg(seed ^ 0x5bd1e995);
@@ -55,9 +56,11 @@ export function generateValues(seed: number, count: number, keys: KeyOf[] = keys
       out.push({ ...(vs[i / 2] as Sequence), id, kind: "v" });
       continue;
     }
+    // (every context with every pick in turn: the gate's 30 p1 sequences meet all 27 pairs; the row is drawn)
+    const k = (i - 1) / 2;
     const row = pick(ROWS);
-    const ctx = pick(CONTEXTS);
-    const action = pick(PICKS);
+    const ctx = CONTEXTS[k % CONTEXTS.length] as (typeof CONTEXTS)[number];
+    const action = PICKS[Math.floor(k / CONTEXTS.length) % PICKS.length] as Pick;
     const view = r() < 0.5 ? "home" : "cas";
     const presses = [...row, "enter", ...ctx.presses, `${PICK}${action}`].map(pressOf);
     out.push({ id, view, entry: "textbook", presses, clip: pick(CLIPS), kind: "p1", frame: ctx.frame });
