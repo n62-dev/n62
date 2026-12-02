@@ -54,7 +54,7 @@ for (const size of SIZES) {
     test.beforeEach(async ({ page }) => {
       await open(page);
       await tap(page, ["d1", "add", "d1", "enter"]); // one result: Base, Copy › and the row menus have something to act on
-      await expect(page.locator("[data-status]")).toHaveCount(1);
+      await expect(page.locator('[data-status="done"]')).toHaveCount(1);
     });
 
     for (const [name, openSheet] of Object.entries(OPENERS)) {
@@ -72,7 +72,9 @@ for (const size of SIZES) {
       await tap(page, ["enter"]);
       await expect(page.locator('[data-status="done"]')).toHaveCount(1, { timeout: 30_000 });
       const result = page.locator('article.item[data-status] .result').last();
+      await expect(result).toHaveAttribute("data-gestures", "", { timeout: 15_000 }); // (a tap before the row's gesture code is attached is not the row's)
       await result.tap();
+      await expect(page.locator("article.item[data-selected]").last()).toHaveAttribute("data-selected", "true"); // the first tap picked the row
       await result.tap();
       await expect(page.getByTestId("menu")).toContainText("Linear regression");
       await insideScreen(page);
@@ -110,7 +112,7 @@ for (const size of SIZES) {
       expect(await items()).toBe(0); // the first row ran (Delete), not the second (Share) or the fourth (Export ›)
       // ▼ ▼ Enter from the highlighted row (the first) picks the row two below it, the third (Clear history): again a state with one result
       await tap(page, ["d1", "add", "d1", "enter"]);
-      await expect(page.locator("[data-status]")).toHaveCount(1);
+      await expect(page.locator('[data-status="done"]')).toHaveCount(1);
       await tap(page, ["@menu"]);
       await expect(rows.first()).toBeVisible();
       for (let i = await at(); i > 0; i--) await page.locator('[data-key="up"]').tap(); // the sheet opens on the last pick: ▲ to the first row
@@ -175,7 +177,7 @@ test.describe("☰ open: the dead key's pulses", () => {
     await open(page);
     await page.evaluate(() => window.n62.session.setHaptics({ on: true, ms: 10 }));
     await tap(page, ["d1", "add", "d1", "enter", "d7"]);
-    await expect(page.locator("[data-status]")).toHaveCount(1);
+    await expect(page.locator('[data-status="done"]')).toHaveCount(1);
     await tap(page, ["@menu"]);
     await expect(page.getByTestId("menu").getByRole("menuitem").first()).toBeVisible();
   });

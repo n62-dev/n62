@@ -345,7 +345,7 @@
     width: min(calc(100% - var(--sp-4)), var(--sheet-max));
     margin: var(--sp-1) var(--sp-2);
     background: var(--panel);
-    border: var(--stroke-thin) solid var(--line);
+    border: var(--stroke) solid var(--sheet-edge); /* R840: every window's edge, the theme's accent (not Shift's orange); inner lines keep --line */
     border-radius: var(--radius-l);
     padding: var(--sp-1) var(--sp-15) var(--sp-15);
     display: flex;

@@ -203,6 +203,16 @@ Digits:=40:; pc("g817-keep-pow-1904-asin-pi-half",'((1904^asin(pi))^(1/2))',(319
 Digits:=40:; pc("g817-keep-pow-2-acosh-neg3-half",'((2^acosh(-3))^((5/10^1)))',(853928082175/10^12)+(163225111435/10^11)*i,5/10^13+5/10^12);
 // g817f1-keep-pow-2-asin-pi-i-half (home.yaml, oracle)
 Digits:=40:; pc("g817f1-keep-pow-2-asin-pi-i-half",'((2^asin(pi))^(i/2))',(160269698906/10^11)+(970307561811/10^12)*i,5/10^12+5/10^13);
+// g819-keep-cos-pi-squared (home.yaml, oracle)
+Digits:=40:; pc("g819-keep-cos-pi-squared",'(simplify(cos(pi^2)))',-(902685361933/10^12),5/10^13);
+// g819-keep-cos-sqrt-2pi (home.yaml, oracle)
+Digits:=40:; pc("g819-keep-cos-sqrt-2pi",'(simplify(cos(sqrt(2*pi))))',-(805092825563/10^12),5/10^13);
+// g819-keep-cos-pi-sqrt2 (home.yaml, oracle)
+Digits:=40:; pc("g819-keep-cos-pi-sqrt2",'(simplify(cos(pi*sqrt(2))))',-(266255342041/10^12),5/10^13);
+// g819-keep-normal-tan-sqrt-pi (home.yaml, oracle)
+Digits:=40:; pc("g819-keep-normal-tan-sqrt-pi",'(normal(tan(sqrt(pi))))',-(48915003798/10^10),5/10^12);
+// g819-keep-texpand-cos-sqrt-pi (home.yaml, oracle)
+Digits:=40:; pc("g819-keep-texpand-cos-sqrt-pi",'(texpand(cos(sqrt(pi))))',-(200293541123/10^12),5/10^13);
 // g325-keep-asin-sqrt-neg2-1e34 (home.yaml, oracle)
 Digits:=40:; pc("g325-keep-asin-sqrt-neg2-1e34",'(asin(sqrt(-2)-10^34))',-(157079632679/10^11)+(789810403424/10^10)*i,5/10^12+5/10^11);
 // g325-keep-asin-2i-1e35 (home.yaml, oracle)

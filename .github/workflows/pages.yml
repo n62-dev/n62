@@ -57,6 +57,7 @@ jobs:
       - name: One version (a tag run also checks the tag)
         run: |
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then tools/check-version.sh "$GITHUB_REF_NAME"; else tools/check-version.sh; fi
+      # A283: on this runner the golden gate's wall-clock bars (units' p95, invariants' seconds, per-case limits) report "TIMING (GitHub runner, not gated)" and do not fail; values, marks and hangs still fail (scripts/golden/clock.ts).
       # A52f1: a kill run skips the golden gate: its tag passed it already, and a slow runner (the units stage's p95 bar) must not block the switch-off.
       - name: Golden gate on the release engine
         if: ${{ inputs.kill != true }}

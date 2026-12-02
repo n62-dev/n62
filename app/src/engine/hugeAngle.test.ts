@@ -2,7 +2,7 @@
 // G814 (F145, F462): the size of a periodic function's angle is taken without reducing the angle. The real Giac cases record
 // every call the check makes: none holds a periodic call of an angle past the cap (it would be MPFR's deaf reduction).
 import { beforeAll, describe, expect, it } from "vitest";
-import { angleTooBig, decidesOnHugeAngle, log10Of, namedAngleTooBig, pastCapSize, reachesHugeAngle, withoutHugeFloats } from "./hugeAngle.ts";
+import { angleTooBig, decidesOnHugeAngle, holdHugeDecisions, log10Of, namedAngleTooBig, pastCapSize, reachesHugeAngle, withoutHugeFloats } from "./hugeAngle.ts";
 import { defaultHomeSettings, homeSetupCommands, type HomeResult, type HomeSettings } from "./homeEval.ts";
 import { EngineHost } from "./host.ts";
 import { giacAvailable, loadNodeGiac, nodeHost } from "./nodeGiac.ts";
@@ -14,6 +14,7 @@ import { giacOfEntry } from "../input/entry.ts";
 import { ANS_KEY } from "../input/chips.ts";
 import { chipOf } from "../state/results.ts";
 import { chipFactsOf, homeItem } from "../state/resultItem.ts";
+import { defaultCasSettings, type CasResult } from "./types.ts";
 
 describe("G814: the size line and the printed size", () => {
   it("past the cap: n integer digits with n + P + 40 above 1000, as G141's literal (P = 40 at 12 digits)", () => {
@@ -154,6 +155,22 @@ describe.skipIf(!giacAvailable())("G814: the size check reduces no angle (real G
     expect(withoutHugeFloats(giac, "approx(cos(g814e))", P)).toBe("approx(cos(g814e))");
     giac.eval("purge(g814v,g814e)");
   });
+
+  // G815 fix round 2: Giac's abs of cos(e^(10!)) decided its sign, a guess, deaf for 8 s at P and again at P + 20
+  it("CAS holds an abs over an angle past the cap as Giac's call; anything else that decides on it is left", () => {
+    const hold = (text: string): ReturnType<typeof holdHugeDecisions> => {
+      calls.length = 0;
+      const out = holdHugeDecisions(giac, text, P, (e) => giac.eval(`(${e})`));
+      // no abs of the angle's cosine is run, and no float of a periodic call is asked (the size check's evalf holds none)
+      expect(calls.filter((c) => /abs\((cos|sin)\(/.test(c) || (c.includes("evalf(") && PERIODIC_CALL.test(c)))).toEqual([]);
+      return out;
+    };
+    expect(hold("abs(cos(exp(factorial(10))))")).toEqual({ held: "quote(abs(cos(exp(3628800))))", bare: "(cos(exp(factorial(10))))" });
+    expect(hold("2+abs(cos(exp(factorial(10))))")).toEqual({ held: "2+quote(abs(cos(exp(3628800))))", bare: "2+(cos(exp(factorial(10))))" });
+    for (const left of ["floor(cos(exp(factorial(10))))", "abs(cos(exp(factorial(10))))>0", "abs(abs(cos(exp(factorial(10)))))", "abs(cos(exp(60)))", "abs(sin(10^2000))", "abs(cos(exp(factorial(10))))+(c815:=1)"]) {
+      expect(hold(left), left).toBeNull();
+    }
+  });
 });
 
 describe.skipIf(!giacAvailable())("G814: Home's size check runs nothing twice, and ⚠ 0 stays ⚠ 0 (real Giac)", () => {
@@ -253,6 +270,32 @@ describe.skipIf(!giacAvailable())("G814f2: an angle past the cap reached through
   };
   // a float of the twin's value: an evalf or approx call, or a decision Giac takes on it, whose text reads the name
   const floatOf = (asked: string[], name: string): string[] => asked.filter((c) => new RegExp(`\\b${name}\\b`).test(c) && /\b(evalf|approx|floor|sign|round)\(|(?<![=-])[<>]/.test(c));
+
+  // G815f1: beside a held abs the CAS double check decides the other decisions on the bare text (a floor of exactly 1
+  // showed 0), and asks no float of the angle (finiteLevel's climb evalf would reduce it, deaf) nor Giac's abs of it
+  it("CAS decides the rest beside a held abs, with no float of the angle asked", () => {
+    const FLOOR_1 = "floor(cos(pi/7)-cos(2*pi/7)+cos(3*pi/7)+1/2)";
+    const cas = (text: string): { r: CasResult; ms: number; asked: string[] } => {
+      calls.length = 0;
+      const t0 = performance.now();
+      const r = host.cas(text, defaultCasSettings).result;
+      return { r, ms: performance.now() - t0, asked: [...calls] };
+    };
+    // the size check's evalf of the angle itself (log10 of exp(10!)) holds no periodic call: it stays
+    const deaf = (asked: string[]): string[] =>
+      asked.filter((c) => /exp\((factorial\(10\)|3628800)\)/.test(c) && ((/\b(evalf|approx)\(/.test(c) && /\b(sin|cos|tan|sec|csc|cot)\(/.test(c)) || /(?<!quote\()abs\((cos|sin)\(/.test(c)));
+    for (const [text, want] of [
+      [`abs(${ANGLE})+${FLOOR_1}`, { ok: false, error: "undecided" }],
+      [`[abs(${ANGLE}),${FLOOR_1}]`, { ok: false, error: "undecided" }],
+      [`abs(${ANGLE})+floor(7/2)`, { ok: true, text: "abs(cos(exp(3628800)))+3" }],
+      [`abs(${ANGLE})`, { ok: true, text: "abs(cos(exp(3628800)))" }],
+    ] as const) {
+      const out = cas(text);
+      expect(out.r, text).toMatchObject(want);
+      expect(out.ms, text).toBeLessThan(BUDGET_MS);
+      expect(deaf(out.asked), text).toEqual([]);
+    }
+  }, 60000);
 
   for (const c of CASES) {
     const s = c.s ?? defaultHomeSettings;

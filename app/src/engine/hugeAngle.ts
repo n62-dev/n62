@@ -8,11 +8,12 @@
 // first), and the check stops at the first one past the cap. An angle that runs anything stateful (a store, a random
 // draw, a call of a user function, which may store: inc(x):={c:=c+1;c}) is never sized, since sizing runs it: no reason.
 import { callsOf, functionsIn, isError, namesIn, topLevelArgs, type Quoting } from "./giacPrint.ts";
-import { LEVELS_ABOVE } from "./literalPrec.ts";
+import { LEVELS_ABOVE, literalPastCap } from "./literalPrec.ts";
 import { notBuiltin, PERIODIC } from "./names.ts";
 import { changesState } from "./novalue.ts";
 import type { GiacValue } from "./bridge.ts";
 import { decisionArgs } from "./decisions.ts";
+import { decisionName } from "./decisionAlias.ts";
 import { ZERO_VALUE } from "./format.ts";
 import { namesOf } from "./lname.ts";
 import { MAX_EVAL_DIGITS, shapeOfValue, type ElementFacts, type Giac } from "./numeric.ts";
@@ -160,6 +161,45 @@ export function withoutHugeFloats(giac: Giac, typed: string, P: number, userFn: 
  *  (as G156's literal), and Giac's own decision of it deaf. */
 export function decidesOnHugeAngle(giac: Giac, typed: string, printed: string, P: number, userFn: (name: string) => boolean = notBuiltin(giac)): boolean {
   return decisionArgs(typed, printed, () => false).some((a) => reachesHugeAngle(giac, a, P, userFn));
+}
+
+/**
+ * G815 fix round 2: `typed` (CAS's exact body) with each abs whose one argument reaches an angle past the cap, and decides
+ * on none itself, replaced by quote(abs(a)), `a` Giac's exact text of the argument (`run`, at P): Giac keeps the call as
+ * it stands and decides nothing (abs(cos(exp(3628800)))), where its own sign of the angle's cosine is a guess at every
+ * precision we run, deaf for 8 s at P and again at P + 20 (abs(cos(e^(10!))) showed -cos(exp(3628800)) after 16 s, or
+ * the 10 s timeout). abs alone: the view's regroup evaluates the held call again, which abs of an evaluated argument
+ * answers at once and floor or sign do not (deaf, a guess). Null when nothing is held or a decision on such an angle is
+ * left (a comparison, a floor, one around another), for a text that changes state or calls a function of the user's or
+ * holds a literal past the cap (G156: decideTwice refuses it at once, abs(sin(10^2000))), or when an argument's run fails.
+ * G815f1: with `bare`, `typed` with each held abs replaced by its bare argument, which holds no decision that reaches the
+ * angle: casDecide decides the input's other decisions on it (a floor on its cut beside the held abs was Giac's guess).
+ */
+export function holdHugeDecisions(giac: Giac, typed: string, P: number, run: (e: string) => string, userFn: (name: string) => boolean = notBuiltin(giac)): { held: string; bare: string } | null {
+  if (changesState(typed, "typed") || functionsIn(typed, "typed").some(userFn) || literalPastCap(typed, P, MAX_EVAL_DIGITS, "typed") || !decidesOnHugeAngle(giac, typed, "", P, userFn)) return null;
+  const argOf = (c: { open: number; close: number }): string => typed.slice(c.open + 1, c.close);
+  const held = callsOf(typed, undefined, "typed").filter((c) => {
+    const a = argOf(c);
+    return c.close > c.open && decisionName(c.name) === "abs" && topLevelArgs(a, "typed").length === 1 && reachesHugeAngle(giac, a, P, userFn) && !decidesOnHugeAngle(giac, a, "", P, userFn);
+  });
+  if (!held.length) return null;
+  // the held calls are apart (one inside another would decide on the angle), so each is replaced from the last
+  const replaced = (part: (c: (typeof held)[number]) => string | null): string | null => {
+    let text = typed;
+    for (const c of [...held].sort((x, y) => y.at - x.at)) {
+      const p = part(c);
+      if (p === null) return null;
+      text = `${text.slice(0, c.at)}${p}${text.slice(c.close + 1)}`;
+    }
+    return text;
+  };
+  const bare = replaced((c) => `(${argOf(c)})`)!;
+  if (decidesOnHugeAngle(giac, bare, "", P, userFn)) return null;
+  const quoted = replaced((c) => {
+    const a = run(argOf(c));
+    return isError(a) ? null : `quote(${c.name}(${a}))`;
+  });
+  return quoted === null ? null : { held: quoted, bare };
 }
 
 /** G814: the facts of a number with no digit confirmed (⚠ 0): History draws "no digit confirmed" and no value. */

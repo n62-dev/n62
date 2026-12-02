@@ -60,7 +60,8 @@ export function chipKeysIn(latex: string): Set<string> {
 }
 
 /** Only the entries of `table` that `latex` refers to. Ans is resolved at Enter and never kept in a table (a recall
- *  resolves it again); the row keeps what it was apart, in HistoryItem.ans (G642). */
+ *  resolves it again, R836: the line and a recall keep the live `\ans`); the row keeps what it was apart, in HistoryItem.ans (G642),
+ *  and its history draws that as `\ansv{shown}`. */
 export function pruneChips(table: ChipTable, latex: string): ChipTable {
   const used = chipKeysIn(latex);
   const out: ChipTable = {};

@@ -87,3 +87,8 @@ Moved here as they stood (links adjusted to this folder): decided entries of Opu
 - **Grouped by Opus pass 265 (October entry and keys, built):** R9 flicks arm at 20 px; Alpha twice locks capitals; R58 CAS Alpha is lower case; R17 a selection is the key's argument, L8 a power brackets the term before it; R14 `ᴇ` is one number literal, its exponent an integer; R10 one toggle per result type; Enter during a job starts nothing; R7, R8, R21a; R15b a slot is `{ label, action }`; R6 dimmed legends, 4.5:1; R34 the kept line per view; R76 an app's line stays with the app; F8 Working… after 150 ms; one-line `^`, radians by default. Full text: [archive](decisions-2026-10.md).
 - **Honest precision** (G2): rule: docs/04 2.4 rules 2–3; assignments evaluated once. **G44, G23:** the inverse distributions are solved against our MPFR forward functions, every fallback keeps ⚠. Archived. Would change if: a G2 user types Giac's aliases.
 - **G18:** ± is `pasupm(value,sigma)`, each an independent standard uncertainty in the slot's unit; ± inside sin, cos, tan works. **G25:** a typed product is kept when at most one token carries a prefix or its factor is 1 (N·m, kW·h), else SI with a prefix.
+
+## Moved 2026-11-30 (Opus pass 271: decisions.md over 39 kB; built, the rules in docs/05 3.1 "Scroll, no shrinking" and in input/emit.ts, emit-js.ts and their tests)
+
+- **A sheet that cannot fit at its floor scrolls, at 360 × 740 too** (R148f1; docs/05 3.1). Archived.
+- **R39 (Function, Solve; S12):** a literal fraction exponent is reduced first (`(-8)^(2/6)` = −2); the root template stays the real root in every view.

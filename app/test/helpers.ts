@@ -45,6 +45,14 @@ export async function sheetKey(page: Page, ids: string[]): Promise<void> {
   for (const id of ids) await page.evaluate((id) => window.n62.entry.onKey(id, undefined as never, false), id);
 }
 
+/** R956: Shift + 4 (the matrix sheet), wait until the sheet has drawn the row `rowId` (`matrix:M`, `matrix:new`, `fn:inv`), then
+ *  send `key` as the sheet's. A key sent before its rows are drawn is not the sheet's (under load it types, or does nothing). */
+export async function matrixKey(page: Page, rowId: string, key: string): Promise<void> {
+  await tap(page, ["shift", "d4"]);
+  await expect(sheet(page).locator(`[data-id="${rowId}"]`)).toBeVisible();
+  await sheetKey(page, [key]);
+}
+
 /** How long `tap` waits for a running row before an Enter (R934). */
 export const ENTER_WAIT_MS = 5000;
 

@@ -5,6 +5,19 @@
 import type { Page } from "@playwright/test";
 import { hwOn, sheetKey, tap } from "../test/helpers.ts";
 
+/** A tap at the row's bottom edge, at the ✕'s column less 24 px: the row's own part (R859: the padding no line owns), and clear of the ✕, which
+ *  Chrome's touch adjustment reaches ~ 10 px past its box (decisions.md). Waits for the whole row lit and checks nothing was deleted. */
+export async function tapRowGap(p: Page): Promise<void> {
+  const rows = p.locator("article.item");
+  const n = await rows.count();
+  const row = await rows.last().boundingBox();
+  const x = await p.locator("article.item .rowx").last().boundingBox();
+  if (!row || !x) throw new Error("no row");
+  await p.touchscreen.tap(x.x - 24, row.y + row.height - 1.5);
+  await p.locator('article.item[data-selected="true"][data-part="row"]').waitFor({ timeout: 5000 });
+  if ((await rows.count()) !== n) throw new Error("the tap deleted a row (it hit the ✕)");
+}
+
 export interface LookShot {
   readonly id: string;
   readonly group: string;
@@ -232,6 +245,43 @@ export function eiShots(): LookShot[] {
       await p.waitForTimeout(250);
     },
   }));
+}
+
+/** R836: a history row that used Ans draws the value Ans had: `[5]² = 25`, and a σ row (G × 5.972ᴇ24, then Ans × 2) with the value
+ *  and σ its source row drew, in the result-chip style (light and dark come with every shot). */
+export function ansShots(): LookShot[] {
+  const done = (n: number) => (p: Page) => p.waitForFunction((k) => document.querySelectorAll('[data-status="done"]').length >= k, n);
+  return [
+    {
+      id: "home-history-ans",
+      group: "Ans in the history (R836)",
+      title: "Home: 5, then Ans² draws [5]² = 25 (the value Ans had, in a chip)",
+      setup: async (p) => {
+        await p.evaluate(() => window.n62.session.submit("5"));
+        await done(1)(p);
+        await p.evaluate(() => window.n62.session.submit("\\ans^{2}"));
+        await done(2)(p);
+        await p.waitForTimeout(250);
+      },
+    },
+    {
+      id: "home-history-ans-sigma",
+      group: "Ans in the history (R836)",
+      title: "Home: G × 5.972ᴇ24, then Ans × 2: the chip is the source row's value with its σ",
+      setup: async (p) => {
+        await p.evaluate(async () => {
+          const url = "/src/find/finder.ts";
+          const f = (await import(/* @vite-ignore */ url)) as { loadIndex(u: boolean): Promise<{ byId: Map<string, unknown> }>; putOnLine(e: unknown, it: unknown): void };
+          f.putOnLine(window.n62.entry, (await f.loadIndex(true)).byId.get("const:G"));
+        });
+        await tap(p, ["mul", "d5", "dot", "d9", "d7", "d2", "emark", "d2", "d4", "enter"]);
+        await done(1)(p);
+        await p.evaluate(() => window.n62.session.submit("\\ans\\times2"));
+        await done(2)(p);
+        await p.waitForTimeout(250);
+      },
+    },
+  ];
 }
 
 /** R729: the key legends in the five states and CAS (N62 at 412 wide; light and dark come with every shot), the keys with the bar, its

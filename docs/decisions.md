@@ -7,6 +7,7 @@ Phase 0 (D1–D9, P1, P2): [the archive](archive/phase-0-decisions.md). This fil
 
 The owner's other open items are in [backlog.md](backlog.md), "Needs the user". Once decided, an entry moves to "Decided proposals".
 
+- **R910, the picked row's edge and the current tab (gallery look):** N62's two looks keep their one hue, so lightness alone must find room between Alpha, Shift and the error colour: N62 Dark's edge is a near-white teal (#eff5f5), N62 Light's a near-black one (#002d2d, also its current tab). Also N62 Light's Enter stands 0.126 from its Shift (was 0.269 beside the dark-brown #5b2400, 0.079 from the key text). Recommended: keep, unless the gallery shows an edge too like the text; then N62's accent hue may bend for these two roles.
 - **R834, the ✕'s reach (phone check):** Chrome's touch adjustment sends a tap within ~ 10 px left of the ✕'s 28 px box to the ✕ (measured: a tap 8 px left of it deleted the row, 22 px left picked it), so the row's right edge is a delete zone ~ 38 px wide, which sandra warned of. Recommended: keep it and read `row.x` against Undo; if mis-taps show, shrink the box to 24 px or move the ✕ to the row's top edge. Owner: look at it on the phone.
 - **docs/06 line 30, user keys (R821):** Recommended: yes, as built (pass 260): "(tap, Shift, Alpha)" → "(tap, Shift; Alpha with a switch, R821)". docs/06 is unchanged until then.
 - **R781, Hand = Left:** every key column mirrors, so the digits read 9 8 7 and Redo stands left of Undo (the pad's ◀ ▶ kept); the bar turns, its track and modes read as before; Appearance has 8 rows. Recommended (pass 254): keep the mirror but keep the reading order inside a run (the digits 7 8 9, Undo then Redo, ⇤ then ⇥), a follow-up R781f1 of about half a day, and confirm the lock and docs/06 3b line.
@@ -35,6 +36,7 @@ The owner's other open items are in [backlog.md](backlog.md), "Needs the user". 
 - **Small packages (2026-10-14, the owner's rule).** One concern each, about a day or less, with its own reading list; placed by importance, then dependencies.
 
 ### Feel, keys and screen (milestone 4a)
+- **Window edge (owner, 2026-11-20, R840):** every window that pops up has a 2 px edge in the theme's accent (`--sheet-edge`), not orange (Shift's); would change if the owner asks for orange after seeing it.
 - **The rainbow egg (owner, 2026-11-22, point 18; R881):** rainbow then Enter, for the session only (never stored); typed again, a theme pick or a restart ends it; a stored one-letter name among its letters keeps it a calculation; its turning keypad is an exception to docs/05 rule 6, still under reduced motion. The key texts are grey while it is on (pass 248: the one way found that keeps 4.5:1 at every turn). Rule: docs/05 "Rainbow". Would change if: the owner's look on the phone.
 - **Help explains the highlight (owner, 2026-11-22):** cursor, Find's row, then the unit view; cards from the index only (R869, R870).
 - **Key legends (owner, 2026-11-17, R729):** nothing on a key moves: the face is the tap, the corners their layers; armed a ring, locked a fill on keys and bar; the rest dims (docs/05 3.7, 3.10; [the mockup](mockups/key-legends.html)). Would change if: the 11 px lit legends misread in daily use.
@@ -119,7 +121,6 @@ The defaults that bind code and tests, one line each. A default changes when its
 - **N62 Light's Enter orange (owner, 2026-11-20, R843):** #c26a00 with a black label (his pick A from R842's page, 2026-11-22); Dark keeps #529997. The family's `edge` (#529997) keeps the unit pad's prefix cells teal (and R840's window edge). Would change if: users press Shift for Enter (or the reverse) in Light.
 - **R795, Plain keys (owner K3, 2026-11-20):** the keys keep their family's fills (Black & White its two neutral tones, unchanged); only the legends' colour coding goes (it reverses R50's "one neutral tone"). Would change if: the owner's look on his phone.
 - **The tips' text stops at 17 px** (R171, R722): seven cards (R352) fit 360 × 740 at scale 2.0 with a 6 px gap, 8 px padding. Would change if: the owner wants them to scroll.
-- **A sheet that cannot fit at its floor scrolls, at 360 × 740 too** (R148f1; docs/05 3.1). Archived.
   - **Under 1000 px tall with R722's 43 px rows too (R722's question):** Plot's ☰ after a Root, Mode › Digits, Numbers and Appearance scroll at their floor at 412 × 915 and on the Fairphone 6. Would change if: the owner's look at the beta wants them whole (a 32 px floor, measured by R722, brings back Plot's ☰ and Digits).
 
 **Engine, precision and formats**
@@ -128,7 +129,6 @@ The defaults that bind code and tests, one line each. A default changes when its
 - **G307 past the cap:** a huge `pi^n` or `exp(n)` past `MAX_EVAL_DIGITS` counts for the value only in a small value or an argument read modulo 2π (G348); then ⚠; a decision always counts it. Archived. Would change if: S20.
 - **Built, archived ("2026-11-17, the fix lane"):** G22, G26, G371; G92, G93; The angle mode, route R (S14, R64, G46); R18; Home number formats; Solve and Plot; Function app; Parser (L6); Discrete distributions (G113, G113f1); G140; R55; R36f1; t06 and Find (R221); G158; Unequal shapes are refused.
 - **Home and CAS share one Giac context, each with its own Ans** (`pasans`, `pcasans`). Would change if: G2 item 52 shows separate variables.
-- **R39 (Function, Solve; S12):** a literal fraction exponent is reduced first (`(-8)^(2/6)` = −2); the root template stays the real root in every view.
 - **G5:** a list's mark: docs/04 2.4. **Chips and Ans** (R2): rule: docs/04 2.8; a chip has two arguments (key, shown); an operator on an empty line starts with Ans only when the view has a result.
 - **Time limits:** CAS 10 s soft budget, Giac's 600 s net; Solve and analysis 30 s; Home and units a 4 s watchdog from engine-ready (G185); Cancel replays the definitions only. Archived.
 
@@ -138,13 +138,11 @@ The defaults that bind code and tests, one line each. A default changes when its
 - **G806's float pivots (pass 249):** det or rank of a float matrix is ⚠ without a count when patch 0071 warns, a singular typed one too: `rank(approx([[0.1,0.3],[0.2,0.6]]))` is ⚠ 1 (its doubles are exactly singular, 0.2 = 2·0.1, 0.6 = 2·0.3, but equal inexact products look like a coincidence; the golden row's note is wrong there); `rank(approx([[1,1],[1,1]]))` stays =. Would change if: the patch proves a product pair equal.
 - **G622f2's linsolve (pass 265):** a float `linsolve` whose reduction lost a pivot to the rounding (patch 0076) is refused with inv's words, "The matrix has no inverse", also where the typed system has no solution (`linsolve(approx(A),[3,1,pi])` was `[]`): the owner's "refuse" (2026-11-28). Would change if: the owner wants words of its own for a system (a new i18n string, ron's).
 - **G404's climb (pass 249):** its top level is CLIMB_TOP = 980 (the check's second run at MAX_EVAL_DIGITS); infinite at every level is ⚠ past the cap when its stated size is within MPFR's range, else an overflow; CAS approx and evalf climb as Home's; a list element past reach leaves Giac's text. Would change if: a value finite only from 981 digits.
-- **Built, archived (Opus pass 253):** G19, R87, G116 in archive/decisions-2026-10.md, G212, G232 in archive/decisions-2026-11.md; their rules stand in code.
-- **Archived (Opus pass 254; rules in docs, P19, P20):** S1, S4, S6, S8, S13, S14, P12, G58, G59, G34's check in [archive/decisions-2026-10.md](archive/decisions-2026-10.md), R98 in [archive/decisions-2026-11.md](archive/decisions-2026-11.md).
+- **Archived (Opus passes 253, 254; rules in code, docs, P19, P20):** G19, R87, G116, S1, S4, S6, S8, S13, S14, P12, G58, G59, G34's check in [archive/decisions-2026-10.md](archive/decisions-2026-10.md); G212, G232, R98 in [archive/decisions-2026-11.md](archive/decisions-2026-11.md).
 
 **Units**
-- **Built, archived ("2026-11-17, the fix lane"):** G17; G13, G7; R24a, R24af1; R61; R63; R92; The deep check of 2026-10-19 (G41).
+- **Built, archived ("2026-11-17, the fix lane"):** G17; G13, G7; R24a, R24af1; R61; R63; R92; The deep check of 2026-10-19 (G41). **("2026-11-16, Ultra"):** G161; G143: σ through a step function.
 - **R28:** rule: docs/04 4.3 (slot order, the end slot, there only after → Check, R349; a formula with no number keeps it and hides the button: Enter has no other slot); a slot only right after a number literal; σ is a number literal, `n %` of the value (R104) or a result chip (R271, R271f1; both docs/04 4.2); a product with a slot keeps its brackets.
-- **Built, archived ("2026-11-16, Ultra"):** G161; G143: σ through a step function.
 - **R60:** the alternatives row (units/alternatives.ts) takes a temperature's three units (absolute K, °C, °F; interval K, Δ°C, Δ°F) and no target; Δ°C is K's Find alias, so its tap shows K. Would change if: R62 labels the alias.
 - **G392's note:** "unit dropped" rides in the row, never in Copy as shown (R325). Archived.
 - **R201, R353:** Made of is typed text; a unit is not renamed; Store ▶'s title keeps the mark. Archived. Would change if: the owner, after his try on the phone.

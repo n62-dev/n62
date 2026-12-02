@@ -39,6 +39,7 @@
   --on-alpha: #000000;
   --on-key-shift: #000000;
   --on-key-alpha: #000000;
+  --sheet-edge: #529997;
   --key-edge: #000000;
   --mark-faint: #1a3837;
   --key-disc: #1b403e;
@@ -83,6 +84,7 @@
   --on-alpha: #000000;
   --on-key-shift: #000000;
   --on-key-alpha: #000000;
+  --sheet-edge: #529997;
   --key-edge: #293837;
   --mark-faint: #182625;
   --key-disc: #192d2c;
@@ -127,6 +129,7 @@
   --on-alpha: #000000;
   --on-key-shift: #000000;
   --on-key-alpha: #000000;
+  --sheet-edge: #529997;
   --key-edge: #293837;
   --mark-faint: #182625;
   --key-disc: #192d2c;
@@ -172,6 +175,7 @@
   --on-alpha: #ffffff;
   --on-key-shift: #ffffff;
   --on-key-alpha: #ffffff;
+  --sheet-edge: #4a8a88;
   --key-edge: #8da1a0;
   --mark-faint: #b3cfce;
   --key-disc: #c4dcdb;
@@ -217,6 +221,7 @@
   --on-alpha: #ffffff;
   --on-key-shift: #ffffff;
   --on-key-alpha: #ffffff;
+  --sheet-edge: #417978;
   --key-edge: #a5acac;
   --mark-faint: #d2dede;
   --key-disc: #d6e0df;
@@ -262,6 +267,7 @@
   --on-alpha: #ffffff;
   --on-key-shift: #ffffff;
   --on-key-alpha: #ffffff;
+  --sheet-edge: #417978;
   --key-edge: #a5acac;
   --mark-faint: #d2dede;
   --key-disc: #d6e0df;
