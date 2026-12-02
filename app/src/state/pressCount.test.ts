@@ -5,6 +5,16 @@ import { counted } from "./tapsFront.svelte.ts";
 import { HW_KINDS, hwKind, isScreenTap, screenKind, touchKey, touchPresses } from "./pressCount.ts";
 
 const key = { id: "d7" };
+/** A stand-in with one ARIA role, matching a selector the way the browser does: `[role=x]` exact, `[role^=x]` by prefix. */
+const realRole = (role: string) => ({
+  closest: (sel: string) =>
+    sel.split(",").some((part) => {
+      const m = /\[role(\^?)=(\w+)\]/.exec(part);
+      return m !== null && (m[1] === "^" ? role.startsWith(m[2] as string) : role === m[2]);
+    })
+      ? {}
+      : null,
+});
 /** A stand-in element that answers `closest` for the selectors it is given. */
 const el = (...inside: string[]) => ({ closest: (sel: string) => (inside.some((s) => sel.includes(s)) ? {} : null) });
 
@@ -29,7 +39,12 @@ describe("a touch on the keypad (docs/04 5.2)", () => {
 describe("a tap on the screen (docs/04 5.2)", () => {
   it("a button, a menu row or a chip counts 1", () => {
     expect(isScreenTap(el("button"))).toBe(true);
-    expect(isScreenTap(el("[role=menuitem]"))).toBe(true);
+    expect(isScreenTap(realRole("menuitem"))).toBe(true);
+  });
+  it("a switch, box or radio row (R877: menuitemcheckbox, menuitemradio) counts as a row too", () => {
+    for (const role of ["menuitemcheckbox", "menuitemradio"]) expect(isScreenTap(realRole(role)), role).toBe(true);
+    expect(isScreenTap(realRole("menuitem"))).toBe(true);
+    expect(isScreenTap(realRole("menu"))).toBe(false);
   });
   it("a key of the keypad is counted by its own gesture, not twice", () => expect(isScreenTap(el("button", "[data-key]"))).toBe(false));
   it("text, or nothing, is not a press", () => {

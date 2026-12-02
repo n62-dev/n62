@@ -18,7 +18,7 @@
   import SheetRowEnd from "./SheetRowEnd.svelte";
   import type { MenuItem } from "../apps/types.ts";
   import { numberFace, type Row, type Sheet } from "./sheet.svelte.ts";
-  import { dotsUnder, hasOptions, hasSteps, hasWrapEnd, ROW, rowHeight, showsReason, twoLines } from "./sheetFit.ts";
+  import { dotsUnder, hasOptions, hasSteps, hasWrapEnd, infoKind, ROW, rowHeight, rowRole, showsReason, twoLines } from "./sheetFit.ts";
   import { builtRows, keyedById, plainRow, rowKey, sameRows } from "./sheetWindow.ts";
   import { fitRows } from "./rowFit.ts";
   import { rowSwipe } from "./rowGestures.ts";
@@ -271,12 +271,14 @@
           {#if !r.item.cell}
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_interactive_supports_focus (the keypad drives the rows; nothing in a sheet takes focus) -->
           <div
-            role="menuitem"
+            role={rowRole(r.item)}
+            aria-checked={r.item.selected === undefined ? undefined : r.item.selected}
             class="row"
             aria-label={`${r.n === undefined ? "" : r.n === 11 ? sheetText("sheet.row11") : r.n === 12 ? sheetText("sheet.row12") : numberFace(r.n)} ${label}`.trim()}
             aria-disabled={r.item.disabled ? "true" : undefined}
             data-selected={r.item.selected}
             data-armed={r.item.id === sheet.armed ? "true" : undefined}
+            data-info={infoKind(r.item)}
             data-active={r.index === level.highlight}
             data-id={r.item.id}
             data-count={r.item.count ?? "row"}
@@ -701,6 +703,11 @@
   }
   /* R857: a reset armed by its first pick (MenuItem.confirm) reads in --error, its label and its number, highlighted or
      not (after the highlighted row's rules, which it overrides) */
+  /* R877: an info row's value is --muted (SheetRowEnd's .value.info), highlighted too; a line with no value reads --muted whole */
+  .row[data-active="true"] :global(.value.info),
+  .row[data-info="line"] .label {
+    color: var(--muted);
+  }
   .row[data-armed="true"] :is(.label, .n) {
     color: var(--error);
   }

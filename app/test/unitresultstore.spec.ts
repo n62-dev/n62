@@ -89,8 +89,8 @@ test.describe("Store ▶ in the unit view (R353)", () => {
     await fiveKm(page);
     await tap(page, ["math"]);
     await expect(find(page)).toBeVisible();
-    await find(page).locator('[role="menuitem"][data-id="ucat:tools"]').tap();
-    const row = find(page).locator('[role="menuitem"][data-id="utool:store"]');
+    await find(page).locator('[role^="menuitem"][data-id="ucat:tools"]').tap();
+    const row = find(page).locator('[role^="menuitem"][data-id="utool:store"]');
     await expect(row).toContainText("Store in a name");
     await row.tap();
     await storesX(page);
@@ -128,8 +128,8 @@ test.describe("Store ▶ in the unit view (R353)", () => {
     // Tools › Store in a name needs a result too
     await tap(page, ["math"]);
     await expect(find(page)).toBeVisible();
-    await find(page).locator('[role="menuitem"][data-id="ucat:tools"]').tap();
-    await expect(find(page).locator('[role="menuitem"][data-id="utool:store"]')).toHaveAttribute("aria-disabled", "true");
+    await find(page).locator('[role^="menuitem"][data-id="ucat:tools"]').tap();
+    await expect(find(page).locator('[role^="menuitem"][data-id="utool:store"]')).toHaveAttribute("aria-disabled", "true");
   });
 
   test("after a refusal (5 m + 3 s): Store ▶ is dead with Eval first, the refusal stays", async ({ page }) => {
@@ -158,8 +158,8 @@ test.describe("Store ▶ in the unit view (R353)", () => {
     await expect(note(page)).toHaveText(NO_UNIT);
     await tap(page, ["math"]);
     await expect(find(page)).toBeVisible();
-    await find(page).locator('[role="menuitem"][data-id="ucat:tools"]').tap();
-    const row = find(page).locator('[role="menuitem"][data-id="utool:store"]');
+    await find(page).locator('[role^="menuitem"][data-id="ucat:tools"]').tap();
+    const row = find(page).locator('[role^="menuitem"][data-id="utool:store"]');
     await expect(row).toHaveAttribute("aria-disabled", "true");
     await expect(row).toContainText(NO_UNIT);
     await tap(page, ["esc", "esc"]);
@@ -176,8 +176,8 @@ test.describe("Store ▶ in the unit view (R353)", () => {
     await expect.poll(() => page.evaluate(() => window.n62.unitView?.view.checking)).toBe(true);
     await tap(page, ["math"]);
     await expect(find(page)).toBeVisible();
-    await find(page).locator('[role="menuitem"][data-id="ucat:Ratio"]').tap();
-    await find(page).locator('[role="menuitem"][data-id="unit:percent"]').tap();
+    await find(page).locator('[role^="menuitem"][data-id="ucat:Ratio"]').tap();
+    await find(page).locator('[role^="menuitem"][data-id="unit:percent"]').tap();
     await expect(find(page)).toBeHidden();
     await flick(page, "enter", "up");
     await expect(result(page)).toHaveAttribute("data-unit", "%");

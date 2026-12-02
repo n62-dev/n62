@@ -59,7 +59,7 @@ test("beams.txt through the picker: beam_M is in Find with its description, and 
   const find = page.getByTestId("find");
   await expect(find.getByTestId("sheet-filter")).toHaveText("beam");
   await expect(find.locator('[role="menuitem"]').first()).toHaveAttribute("data-id", "userfn:beam_M");
-  await expect(find.locator('[role="menuitem"][data-id="userfn:beam_w"]')).toBeVisible();
+  await expect(find.locator('[role^="menuitem"][data-id="userfn:beam_w"]')).toBeVisible();
   await expect(find.getByTestId("find-preview")).toHaveText("beam_M(…) · Maximum bending moment of a simply supported beam under a uniform load q over span L: q·L²/8");
   await tap(page, ["esc"]);
 
@@ -141,7 +141,7 @@ test("R258: a library value of more than one letter: Vars puts it on the line as
   await tap(page, ["esc"]);
   await tap(page, ["vars"]);
   const find = page.getByTestId("find");
-  await expect(find.locator('[role="menuitem"][data-active="true"]')).toHaveAttribute("data-id", "var:rate");
+  await expect(find.locator('[role^="menuitem"][data-active="true"]')).toHaveAttribute("data-id", "var:rate");
   await tap(page, ["enter"]);
   await expect(find).toBeHidden();
   expect(await entryValue(page)).toMatch(/^\\operatorname\{(\\mathrm\{)?rate\}?\}$/);

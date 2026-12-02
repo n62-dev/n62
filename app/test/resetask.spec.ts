@@ -7,7 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { open, sheet, sheetKey, tap } from "./helpers.ts";
 
 const title = (page: Page) => page.getByTestId("sheet-title");
-const row = (page: Page, id: string) => sheet(page).locator(`[role="menuitem"][data-id="${id}"]`);
+const row = (page: Page, id: string) => sheet(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const label = (page: Page, id: string) => row(page, id).locator(".label");
 const value = (page: Page, id: string) => row(page, id).getByTestId("sheet-value");
 const note = (page: Page) => page.getByTestId("find-preview");

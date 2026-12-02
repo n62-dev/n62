@@ -9,9 +9,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { entryValue, open, sheet, sheetKey, tap } from "./helpers.ts";
 
 const title = (page: Page) => page.getByTestId("sheet-title");
-const row = (page: Page, id: string) => sheet(page).locator(`[role="menuitem"][data-id="${id}"]`);
+const row = (page: Page, id: string) => sheet(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const active = (page: Page) => sheet(page).locator('[data-active="true"]');
-const rowIds = (page: Page) => sheet(page).getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
+const rowIds = (page: Page) => sheet(page).locator('[role^="menuitem"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
 const notice = (page: Page) => page.getByTestId("notice");
 const label = (page: Page) => page.getByTestId("entry-label");
 const face = (page: Page, id: string) => page.locator(`[data-key="${id}"] .main`);
@@ -268,7 +268,7 @@ for (const [w, h] of [[360, 740], [372, 767]] as const)
     await tap(page, ["@mode"]);
     expect(await rowIds(page)).toEqual(["preset", "angle", "format", "digits", "entry"]);
     // R770: the sheet is in the viewport (about 250 px): the five rows scroll inside its box, the last scrolls into view
-    const last = sheet(page).getByRole("menuitem").last();
+    const last = sheet(page).locator('[role^="menuitem"]').last();
     await last.scrollIntoViewIfNeeded();
     const [list, end] = await Promise.all([sheet(page).locator(".list").boundingBox(), last.boundingBox()]);
     expect(end && list && end.y + end.height <= list.y + list.height + 0.5 && end.y >= list.y - 0.5).toBe(true);

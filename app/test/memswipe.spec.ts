@@ -7,7 +7,7 @@ import { finger, STILL_MS } from "./core-lib.ts";
 import { lastResult, open, tap } from "./helpers.ts";
 
 const find = (page: Page) => page.getByTestId("find");
-const row = (page: Page, id: string) => find(page).locator(`[role="menuitem"][data-id="${id}"]`);
+const row = (page: Page, id: string) => find(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const names = (page: Page) => page.evaluate(() => window.n62.session.userNames.map((u) => u.name).sort());
 
 async function start(page: Page): Promise<void> {
@@ -20,7 +20,7 @@ async function store(page: Page, digit: string, letterKey: "vars" | "math", coun
 }
 /** A swipe across `share` of the row's width (+ right, - left), slowly and lifted at rest: no fling. */
 async function swipe(page: Page, id: string, share: number): Promise<void> {
-  const css = `[data-testid="find"] [role="menuitem"][data-id="${id}"]`;
+  const css = `[data-testid="find"] [role^="menuitem"][data-id="${id}"]`;
   const width = (await row(page, id).boundingBox())?.width ?? 0;
   await expect(row(page, id).locator('[data-testid="swipe-del"]')).toHaveCount(1, { timeout: 15_000 }); // the gesture's chunk is in
   await finger(page, css, { dx: share * width, steps: 12, still: STILL_MS });

@@ -7,7 +7,7 @@ import { flick, open, tap } from "./helpers.ts";
 const up = (page: Page): Promise<unknown> =>
   page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
 const find = (page: Page) => page.getByTestId("find");
-const row = (page: Page, id: string) => find(page).locator(`[role="menuitem"][data-id="${id}"]`);
+const row = (page: Page, id: string) => find(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const result = (page: Page) => page.getByTestId("unit-result");
 
 test.describe("a constant's own unit (G801)", () => {

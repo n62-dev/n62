@@ -202,7 +202,7 @@ test("☰, the place name and a view tab keep their jobs over an open sheet", as
   await tap(page, ["tmpl"]);
   await page.getByTestId("place").tap(); // the place name opens the Apps sheet in its place
   await expect(page.getByTestId("apps")).toBeVisible();
-  await page.locator('[data-testid="apps"] [role="menuitem"][data-id="function"]').tap();
+  await page.locator('[data-testid="apps"] [role^="menuitem"][data-id="function"]').tap();
   await expect(page.getByTestId("place")).toHaveAttribute("data-app", "function");
   await tap(page, ["tmpl"]);
   await page.getByTestId("tab-plot").tap(); // a view tab closes the sheet and goes there

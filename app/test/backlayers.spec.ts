@@ -145,7 +145,7 @@ test("control: back with nothing open leaves; a typed line does not stop it", as
 // starts (R776): one back ends both, as Esc would; the line is what it was, Alpha is off, the app stays, and no entry is
 // left for a second back to use up.
 const label = (p: Page) => p.getByTestId("entry-label");
-const menuRow = (p: Page, id: string) => sheet(p).locator(`[role="menuitem"][data-id="${id}"]`);
+const menuRow = (p: Page, id: string) => sheet(p).locator(`[role^="menuitem"][data-id="${id}"]`);
 async function backEnds(p: Page, name: string, after?: () => Promise<void>): Promise<void> {
   await expect(label(p)).toHaveText(name);
   await expect.poll(async () => (await mods(p)).al).toBe(true);

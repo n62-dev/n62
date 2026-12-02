@@ -126,13 +126,13 @@ test("a tap on the row shows its σ line, a second hides it; with Muted digits a
   await expect(sigma).toHaveCount(0);
   // a preset holds it (Numbers): saved with Muted digits, applied after a change back
   await tap(page, ["@mode", "d1"]);
-  await page.getByTestId("menu").locator('[role="menuitem"][data-id="save"]').tap();
+  await page.getByTestId("menu").locator('[role^="menuitem"][data-id="save"]').tap();
   await expect(page.getByTestId("entry-label")).toHaveText("Preset name");
   await tap(page, ["emark", "enter"]); // the name "p" (the ᴇ key's Alpha letter, locked in lower case, R776)
   await expect(page.getByTestId("notice")).toHaveText("Saved p");
   await page.evaluate(() => (window.n62.session.settings.uncertainty = "sigma"));
   await tap(page, ["@mode", "d1"]);
-  await page.getByTestId("menu").locator('[role="menuitem"][data-id="p1"]').tap();
+  await page.getByTestId("menu").locator('[role^="menuitem"][data-id="p1"]').tap();
   await expect.poll(() => page.evaluate(() => window.n62.session.settings.uncertainty)).toBe("muted");
   await page.waitForTimeout(800); // the store write is debounced
   await page.reload();

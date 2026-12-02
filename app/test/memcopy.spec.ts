@@ -10,7 +10,7 @@ import { entryValue, flick, KEYCOPY, open, setClipboard, tap } from "./helpers.t
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
 const find = (page: Page) => page.getByTestId("find");
-const row = (page: Page, id: string) => find(page).locator(`[role="menuitem"][data-id="${id}"]`);
+const row = (page: Page, id: string) => find(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const names = (page: Page) => page.evaluate(() => window.n62.session.userNames.map((u) => u.name).sort());
 const clipboard = (page: Page): Promise<string> => page.evaluate(() => navigator.clipboard.readText());
 const done = (page: Page, n: number) => expect(page.locator('[data-status="done"]')).toHaveCount(n);

@@ -6,7 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { open, tap } from "./helpers.ts";
 
 const find = (page: Page) => page.getByTestId("find");
-const row = (page: Page, id: string) => find(page).locator(`[role="menuitem"][data-id="${id}"]`);
+const row = (page: Page, id: string) => find(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const names = (page: Page) => page.evaluate(() => window.n62.session.userNames.map((u) => u.name).sort());
 
 async function start(page: Page): Promise<void> {
@@ -51,7 +51,7 @@ test("the hardware Delete does the same, and the highlight stays on a row", asyn
   await expect(row(page, "var:B")).toHaveCount(0);
   await expect(row(page, "undo")).toContainText("B deleted · Undo");
   await expect.poll(() => names(page)).toEqual(["A"]);
-  await expect(find(page).locator('[role="menuitem"][data-active="true"]')).toHaveCount(1);
+  await expect(find(page).locator('[role^="menuitem"][data-active="true"]')).toHaveCount(1);
   await row(page, "undo").tap();
   await expect.poll(() => names(page)).toEqual(["A", "B"]);
 });
