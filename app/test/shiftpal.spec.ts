@@ -276,7 +276,7 @@ test("& and Å are refused with a message, never read as something else", async 
   await tapCell(page, "d9", "amp");
   await tap(page, ["d2", "enter"]);
   await expect(lastRow(page).getByRole("alert")).toContainText("& has no meaning here yet");
-  await tap(page, ["d5"]);
+  await tap(page, ["esc", "d5"]); // (R899: the refused line stays; Esc clears it)
   await tapCell(page, "d9", "aring");
   // R791: the line draws Å, never the raw \AA in MathLive's red error style; its value stays \AA for the parser
   await expect(page.locator("math-field").first().locator(".ML__error")).toHaveCount(0);

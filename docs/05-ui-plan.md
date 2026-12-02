@@ -151,7 +151,7 @@ The layout stays. Only the drawing changes:
 ### 3.8 Errors and empty states
 
 - Every empty state says what to do next in one line and never covers content: Plot with no function shows its hint in a box above the axes.
-- Error messages name the problem and the fix: "Units don't match: L vs T", "Angle is in degrees; result uses DEG". No error codes. An Enter that makes an error row leaves the entry field's outline `--error` until the next key (R154).
+- Error messages name the problem and the fix: "Units don't match: L vs T", "Angle is in degrees; result uses DEG". No error codes. An Enter that makes an error row leaves the entry field's outline `--error` until the next key (R154). A line the parser refuses (`2+`) makes its error row and stays on the line, the caret where it was, and a second Enter on it unchanged makes no second row; an engine error clears the line as every result does (R899).
 - An empty history shows the N62 mark faintly above the hint (`--mark-h` 128 px, a mask of `app/public/n62-mark.svg` in the generated role `--mark-faint`: the faint mark in the hint's colour, `--muted` mixed into `bg` at 1.25:1, never above 1.3:1); decoration for a screen reader; it takes no tap (R924, owner 2026-11-23; the credits are N62 then Enter).
 
 ### 3.9 Tablet and landscape
