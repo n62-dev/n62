@@ -59,7 +59,7 @@ export const enFind = {
   "keys.none": "None set",
   "keys.some": "{n} set",
   "keys.empty": "Empty",
-  "keys.find": "Find…",
+  "keys.find": "Find",
   "keys.menu": "Menu",
   "keys.emptyDo": "Empty this slot",
   "keys.reset": "Reset all your keys",

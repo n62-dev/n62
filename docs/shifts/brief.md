@@ -61,7 +61,7 @@ Two lanes, three once A286 merges and the coordinator restarts them (`--lane A`,
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | E0a | A285 phase-1's A136 shell check green again (the GOLDEN_RE line of R953's f27ddeac, cherry-picked byte for byte) and the golden check compares GOLDEN_RE with the closure (pass 276) | gorge, Sonnet | `p1/gorge-goldenre` | – |
-| E1 | [R953](packages/R953.md) entry sweep 1: a review-only merge (`--no-worker`) of the kept branch at f27ddeac (passes 275, 276: code and audit done; run 1832 went red only on A136, a phase-1 fault A285 fixes with the same line, so the merge of phase-1 drops it from the diff) | ron, Opus | `p1/ron-entrysweep` | A285 |
+| E1 | R953 entry sweep 1: a review-only merge (`--no-worker`) of the kept branch at f27ddeac (passes 275, 276: code and audit done; run 1832 went red only on A136, a phase-1 fault A285 fixes with the same line, so the merge of phase-1 drops it from the diff) | ron, Opus | `p1/ron-entrysweep` | A285 |
 | E1b | [R899](packages/R899.md) a typing error keeps the line (owner's G2 check, 2026-12-02: `2+` Enter gives a syntax error and keeps the line; after E1, as it changes the sweep's s2) | ron, Sonnet | `p1/ron-keepline` | R953 |
 | E2 | [R954](packages/R954.md) entry sweep 2: the line shows what is computed; pick and Paste | ron, Opus | `p1/ron-entryvalue` | R953 |
 | E3 | [R955](packages/R955.md) entry sweep 3: caret and selection, every entry line, the decimal comma, taps | ron, Opus | `p1/ron-entrycaret` | R954 |
@@ -86,7 +86,7 @@ ron's non-entry rows 916c to 885b moved here from lane A (owner, 2026-12-02), so
 | B30a | A284 a new test module only its own specs import does not cost other specs their flake rerun (pass 275) | gorge, Sonnet | `p1/gorge-flakeimports` | – |
 | B31 | G819 simplify takes a root of π for π: a review-only merge (`--no-worker`) of the kept branch at 7f05cd32 (pass 274: patch 0078 and its rows right; the audits' one finding, the backlog's Giac line, pass 274 wrote) | gorge, Opus | `p1/gorge-simplifyrootpi` | – |
 | 916c | R877 setting rows 2: a review-only merge (`--no-worker`) of the kept branch at 802d3dca (pass 271: R877f2's reds were the matrixsize and persist R302 flakes; a red again goes to the owner) | ron, Sonnet | `p1/ron-switchrows` | R876 |
-| 916d | [R878](packages/R878.md) setting rows 3: an opening row ends in › | ron, Sonnet | `p1/ron-openmark` | R877 |
+| 916d | R878 setting rows 3: an opening row ends in › | ron, Sonnet | `p1/ron-openmark` | R877 |
 | B32 | [A286](packages/A286.md) a third lane C (owner, 2026-12-02: full steam to Sun 12-20); after its merge the coordinator restarts the lanes | gorge, Opus | `p1/gorge-lanec` | – |
 | 926a | [R910](packages/R910.md) theme floors: built at 28c85592 (run 1811, checks and audit passed); the owner's yes (2026-12-02: merge, he looks later) a review-only merge (`--no-worker`); then a pass writes theme-gen.ts's split (866 lines) | ron, Sonnet | `p1/ron-themefloors` | – |
 | 926b | [R911](packages/R911.md) HC never lowers contrast | ron, Sonnet | `p1/ron-hcfloor` | R910 |

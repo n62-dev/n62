@@ -62,7 +62,8 @@ describe("R83 the Menu says whose it is", () => {
       (s.instance as FunctionApp).define(0, "x^2");
       s.toggleMenu();
       expect(ids(s)).toEqual(["clear", "paste", "mode", "in-plot"]); // R261: Clear is a slot row, so the pointer stays (R278f1: Paste too; R785: Mode too, a slot row)
-      expect(s.sheet?.level.items[3]?.label).toBe("Root, extremum … in Plot");
+      expect(s.sheet?.level.items[3]?.label).toBe("Root, extremum in Plot");
+      expect(s.sheet?.level.items.map((x) => x.opens === true)).toEqual([false, false, true, true]); // R878: Mode and the pointer open a sheet by run: › (Clear, Paste act at once)
       if (pick === "digit") expect(s.pick(4)).toBe(true);
       else {
         for (let i = 0; i < 3; i++) s.sheet!.level.move(1);
@@ -83,7 +84,7 @@ describe("R83 the Menu says whose it is", () => {
     s.toggleMenu();
     expect(ids(s)).toEqual(["clear", "paste", "mode", "in-num"]);
     expect(s.sheet?.level.items[0]?.disabled).toBe(true); // R261: E1 is empty, nothing to clear
-    expect(s.sheet?.level.items[3]?.label).toBe("Solve, polynomial roots … in Num");
+    expect(s.sheet?.level.items[3]?.label).toBe("Solve, polynomial roots in Num");
     s.pick(4);
     await Promise.resolve();
     await Promise.resolve();

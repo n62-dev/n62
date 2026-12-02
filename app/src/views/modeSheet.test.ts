@@ -608,8 +608,10 @@ describe("Settings › Your keys (R4b)", () => {
     expect(ids.slice(0, 4)).toEqual(["u1:primary", "u1:shift", "u2:primary", "u2:shift"]);
     expect(byId(s, "u2:shift")?.label).toBe("U2 ⇧");
     expect(byId(s, "u1:primary")?.value).toBe("Empty");
-    s.pickNumber(1); // U1's level: Find…, the six places, Empty this slot
+    s.pickNumber(1); // U1's level: Find, the six places, Empty this slot
     expect(s.level.items.map((x) => x.id)).toEqual(["find", "home", "cas", "apps", "menu", "mode", "settings", "empty"]);
+    expect(s.level.items.map((x) => x.opens === true)).toEqual([true, false, false, false, false, false, false, false]); // R878: Find opens Find: ›, "Find" with no …
+    expect(s.level.items[0]?.label).toBe("Find");
     expect(s.pickNumber(3)).toEqual({ kind: "stay" }); // CAS: set, the sheet stays
     expect(userKeys.placeOf("u1", "primary")).toBe("cas");
     expect(byId(s, "cas")?.selected).toBe(true);
