@@ -112,6 +112,9 @@ export interface MenuItem {
   /** Picking the item runs it, or opens this follow-up list in place of the menu (e.g. Intersection: with which?). */
   run?(): void;
   readonly submenu?: SubMenu;
+  /** R878: picking the item opens another page or sheet by `run` (Mode, Find, a view's Menu): it draws › as a `submenu` does, and its label has no "…".
+   *  A row that acts at once has neither. */
+  readonly opens?: true;
   /** In the apps list: the place's glyph tile, drawn between the row's number and its name (R84). */
   readonly glyph?: Glyph;
   /** In a grid sheet (the Tmpl palette): the cell drawn as math; `label` is then its spoken name. In a list (R197, the
