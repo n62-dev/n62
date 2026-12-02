@@ -5,11 +5,12 @@
 //   node app/scripts/pipeline-logs.ts files <vitest|e2e|golden> <log>   # the failing files, sorted, unique
 //   node app/scripts/pipeline-logs.ts timing <vitest|e2e|golden> <log>  # exit 0 when every failing item is a timing test
 //   node app/scripts/pipeline-logs.ts mismatch <vitest|e2e> <log>      # prints the message, exit 0, when the parsed count differs from the runner's own
-//   <changed files, one per line on stdin> | node app/scripts/pipeline-logs.ts rerunnable e2e <log>   # A129: exit 0 when the failures may be flakes
+//   <changed files, one per line on stdin> | node app/scripts/pipeline-logs.ts rerunnable e2e <log> [<worktree>]   # A129: exit 0 when the failures may be flakes (A284: the worktree's specs say which changed test modules they import)
 //   node app/scripts/pipeline-logs.ts flakelines e2e <log>             # A129: one "<spec> › <title>" per failing test, cut to 200 characters
 //   node app/scripts/pipeline-logs.ts names <vitest|e2e|golden> <log>  # A130: line 1 the log line's text, line 2 every failing test; exit 1, no output, when none is parsed
 // Only erasable TypeScript syntax (Node runs this file).
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { join, posix } from "node:path";
 
 export type Check = "vitest" | "e2e" | "golden";
 export interface Item {
@@ -191,16 +192,67 @@ export function onlyTiming(check: Check, log: string): boolean {
 /** A129: the most failing e2e tests that still get one rerun. */
 export const FLAKE_CAP = 5;
 
+/** A284: the files under app/test/ the Playwright run itself loads, whatever a spec imports (the config's reporter). */
+const TEST_ALWAYS = new Set(["app/test/core-reporter.ts"]);
+
+/** A284: a spec's imports. The repo paths (app/test/...) of the spec and of every file under app/test/ it reaches through static
+ *  `import ... from "./x"`, `export ... from`, `import "./x"` and `import("./x")` with a literal relative path (read from `root`, the
+ *  worktree; `file` as the log gives it, relative to app/test/). Bare packages, absolute paths (a browser `import("/src/...")`),
+ *  paths out of app/test/ and a dynamic import of a variable with `@vite-ignore` (the app's modules, loaded in the page) are not
+ *  test files and are left out. Null when it cannot tell: the spec is missing, a relative path under app/test/ does not resolve to a
+ *  file, or a dynamic import of a variable has no `@vite-ignore`. */
+export function testImports(root: string, file: string): string[] | null {
+  const seen = new Set<string>();
+  const todo = [posix.join("app/test", file)];
+  const isFile = (rel: string): boolean => existsSync(join(root, rel)) && statSync(join(root, rel)).isFile();
+  while (todo.length > 0) {
+    const cur = todo.pop()!;
+    if (seen.has(cur)) continue;
+    if (!isFile(cur)) return null;
+    seen.add(cur);
+    const text = readFileSync(join(root, cur), "utf8");
+    const specs = [
+      ...[...text.matchAll(/\b(?:import|export)\b[^'"`;]*?\bfrom\s*(['"])([^'"\n]+)\1/g)].map((m) => m[2]!),
+      ...[...text.matchAll(/\bimport\s*(['"])([^'"\n]+)\1/g)].map((m) => m[2]!),
+      ...[...text.matchAll(/\bimport\s*\(\s*(?:\/\*.*?\*\/\s*)?(['"])([^'"\n]+)\1/g)].map((m) => m[2]!),
+    ];
+    for (const m of text.matchAll(/\bimport\s*\(([^)]*)/g)) {
+      const arg = m[1]!.replace(/^\s*\/\*.*?\*\/\s*/, "").trimStart();
+      if (!/^['"]/.test(arg) && !/@vite-ignore/.test(m[1]!)) return null;
+    }
+    for (const sp of specs) {
+      if (!sp.startsWith("./") && !sp.startsWith("../")) continue;
+      const target = posix.join(posix.dirname(cur), sp);
+      if (!target.startsWith("app/test/")) continue;
+      const found = [target, `${target}.ts`, `${target}/index.ts`, target.replace(/\.js$/, ".ts")].find(isFile);
+      if (found === undefined) return null;
+      todo.push(found);
+    }
+  }
+  return [...seen];
+}
+
 /** A129: an e2e failure the branch cannot have written, worth one rerun before a fix round: 1 to FLAKE_CAP parsed failing
  *  tests that agree with Playwright's own count, nothing interrupted or left unrun, no failing test's spec in `changed`
- *  (the branch's diff against phase-1, repo paths), and no file under app/test/ that is not a spec (a shared helper or
- *  fixture) nor the Playwright config in it. */
-export function rerunnable(check: Check, log: string, changed: string[]): boolean {
+ *  (the branch's diff against phase-1, repo paths), and not the Playwright config in it. A284: a changed file under app/test/
+ *  that is not a spec blocks the rerun only when a failing spec imports it (`imports`: testImports on the worktree, one call per
+ *  failing spec file); a changed file that is not a .ts module (a fixture, a page), the config's reporter, a spec whose imports
+ *  `imports` cannot tell, or no `imports` at all: it blocks as before. */
+export function rerunnable(check: Check, log: string, changed: string[], imports?: (file: string) => string[] | null): boolean {
   if (check !== "e2e") return false;
   const items = failedItems(check, log);
   if (items.length < 1 || items.length > FLAKE_CAP || countMismatch(check, log) !== null) return false;
   if (/^\s*\d+ (?:interrupted|did not run)\s*$/m.test(stripAnsi(log))) return false;
-  if (changed.some((p) => (p.startsWith("app/test/") && !p.endsWith(".spec.ts")) || p === "app/playwright.config.ts")) return false;
+  if (changed.includes("app/playwright.config.ts")) return false;
+  const shared = changed.filter((p) => p.startsWith("app/test/") && !p.endsWith(".spec.ts"));
+  if (shared.some((p) => !p.endsWith(".ts") || TEST_ALWAYS.has(p))) return false;
+  if (shared.length > 0) {
+    if (!imports) return false;
+    for (const f of new Set(items.map((i) => i.file))) {
+      const reach = imports(f);
+      if (reach === null || shared.some((p) => reach.includes(p))) return false;
+    }
+  }
   return !items.some((i) => changed.some((p) => p === `app/test/${i.file}` || p.endsWith(`/${i.file}`)));
 }
 
@@ -243,14 +295,14 @@ export function failNames(check: Check, log: string): { head: string; list: stri
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
-  const [cmd, check, path] = process.argv.slice(2);
+  const [cmd, check, path, root] = process.argv.slice(2);
   if (!cmd || !path || !["vitest", "e2e", "golden"].includes(check ?? "")) {
-    console.error("usage: pipeline-logs.ts items|files|timing|mismatch|rerunnable|flakelines|names <vitest|e2e|golden> <log>");
+    console.error("usage: pipeline-logs.ts items|files|timing|mismatch|rerunnable|flakelines|names <vitest|e2e|golden> <log> [<worktree>]");
     process.exit(2);
   }
   const log = readFileSync(path, "utf8");
   const c = check as Check;
-  if (cmd === "rerunnable") process.exit(rerunnable(c, log, readFileSync(0, "utf8").split(/\r?\n/).filter(Boolean)) ? 0 : 1);
+  if (cmd === "rerunnable") process.exit(rerunnable(c, log, readFileSync(0, "utf8").split(/\r?\n/).filter(Boolean), root ? (f) => testImports(root, f) : undefined) ? 0 : 1);
   if (cmd === "names") { const r = failNames(c, log); if (r) console.log(`${r.head}\n${r.list}`); process.exit(r ? 0 : 1); }
   if (cmd === "flakelines") { for (const l of flakeLines(c, log)) console.log(l); process.exit(0); }
   if (cmd === "mismatch") { const m = countMismatch(c, log); if (m !== null) console.log(m); process.exit(m !== null ? 0 : 1); }

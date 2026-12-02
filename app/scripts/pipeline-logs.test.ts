@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The failing-file logic of scripts/pipeline.sh, on a real coloured vitest log of run 15 (2026-10-18).
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { invariantsLine } from "./golden/invariants.ts";
-import { countMismatch, E2E_TIMING, E2E_TIMING_GREP, failedItems, FLAKE_CAP, failNames, flakeLines, isTiming, NAMES_CHARS, NAMES_MAX, onlyTiming, rerunnable } from "./pipeline-logs.ts";
+import { countMismatch, E2E_TIMING, E2E_TIMING_GREP, failedItems, FLAKE_CAP, failNames, flakeLines, isTiming, NAMES_CHARS, NAMES_MAX, onlyTiming, rerunnable, testImports } from "./pipeline-logs.ts";
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), "../../tests/fixtures/pipeline");
 const colour = readFileSync(join(dir, "vitest-find-timing.log"), "utf8");
@@ -324,5 +326,78 @@ describe("the failing tests of the log line (A130)", () => {
     const c = failNames("e2e", long)!;
     expect(c.list.replace(/ \(and \d+ more\)$/, "").length).toBeLessThanOrEqual(NAMES_CHARS);
     expect(c.list).toMatch(/\(and \d+ more\)$/);
+  });
+});
+
+// A284: a changed file under app/test/ that is not a spec costs a failing spec its rerun only when that spec imports it (R953f1, run 1823,
+// lost two fix rounds to flakes in specs that import nothing of app/test/entrysweep/)
+describe("rerunnable: a changed test module and the failing spec's imports (A284)", () => {
+  const root = mkdtempSync(join(tmpdir(), "a284-"));
+  const put = (rel: string, text: string): void => {
+    mkdirSync(dirname(join(root, rel)), { recursive: true });
+    writeFileSync(join(root, rel), text);
+  };
+  put("app/test/helpers.ts", 'import { expect } from "@playwright/test";\nexport const x = expect;\nconst u = "/src/a.ts"; export const f = async () => await import(/* @vite-ignore */ u);\n');
+  put("app/test/entrysweep/checks.ts", 'import { x } from "../helpers.ts";\nexport const c = x;\n');
+  put("app/test/unitfind.spec.ts", 'import { test } from "@playwright/test";\nimport { x } from "./helpers.ts";\nimport { s } from "../src/a.ts";\n');
+  put("app/test/bksp-grid.spec.ts", 'import {\n  c,\n} from "./entrysweep/checks.ts";\nimport { k } from "./bksp-grid-known.ts";\n');
+  put("app/test/bksp-grid-known.ts", "export const k = 1;\n");
+  put("app/test/viaspec.spec.ts", 'import { m } from "./mid.ts";\n');
+  put("app/test/mid.ts", 'export { d } from "./deep/deep.ts";\n');
+  put("app/test/deep/deep.ts", "export const d = 1;\n");
+  put("app/test/lazy.spec.ts", 'const { touch } = await import( "./later.ts" );\n');
+  put("app/test/later.ts", "export const touch = 1;\n");
+  put("app/test/broken.spec.ts", 'import { q } from "./nowhere.ts";\n');
+  put("app/test/computed.spec.ts", "const m = await import(name);\n");
+  put("app/test/cycle.spec.ts", 'import "./cy1.ts";\n');
+  put("app/test/cy1.ts", 'import "./cy2.ts";\n');
+  put("app/test/cy2.ts", 'import "./cy1.ts";\n');
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+  const read = (spec: string): string[] | null => testImports(root, spec);
+  const fail = (spec: string) => `  1) [chromium-phone] › test/${spec}:12:1 › case ────────────\n\n  1 failed\n  300 passed\n`;
+  const checks = ["app/test/entrysweep/checks.ts", "app/src/x.ts"];
+
+  it("a failing spec that does not import the changed module is rerunnable; one that does is not", () => {
+    expect(rerunnable("e2e", fail("unitfind.spec.ts"), checks, read)).toBe(true);
+    expect(rerunnable("e2e", fail("bksp-grid.spec.ts"), checks, read)).toBe(false);
+  });
+  it("a shared helper keeps blocking the specs that import it, and the module that imports it too", () => {
+    expect(rerunnable("e2e", fail("unitfind.spec.ts"), ["app/test/helpers.ts"], read)).toBe(false);
+    expect(rerunnable("e2e", fail("bksp-grid.spec.ts"), ["app/test/helpers.ts"], read)).toBe(false); // through entrysweep/checks.ts
+    expect(rerunnable("e2e", fail("viaspec.spec.ts"), ["app/test/helpers.ts"], read)).toBe(true);
+  });
+  it("a module imported through a second module blocks", () => {
+    expect(rerunnable("e2e", fail("viaspec.spec.ts"), ["app/test/deep/deep.ts"], read)).toBe(false);
+    expect(rerunnable("e2e", fail("unitfind.spec.ts"), ["app/test/deep/deep.ts"], read)).toBe(true);
+    expect(rerunnable("e2e", fail("lazy.spec.ts"), ["app/test/later.ts"], read)).toBe(false); // a literal dynamic import is followed
+  });
+  it("a spec whose imports cannot be read, a file that is not importable and the config keep the old rule", () => {
+    expect(rerunnable("e2e", fail("broken.spec.ts"), checks, read)).toBe(false); // ./nowhere.ts does not resolve
+    expect(rerunnable("e2e", fail("computed.spec.ts"), checks, read)).toBe(false); // import(name)
+    expect(rerunnable("e2e", fail("gone.spec.ts"), checks, read)).toBe(false); // no such spec in the worktree
+    expect(rerunnable("e2e", fail("unitfind.spec.ts"), ["app/test/gallery/index.html"], read)).toBe(false);
+    expect(rerunnable("e2e", fail("unitfind.spec.ts"), ["app/test/core-reporter.ts"], read)).toBe(false); // the config's reporter
+    expect(rerunnable("e2e", fail("unitfind.spec.ts"), ["app/playwright.config.ts"], read)).toBe(false);
+    expect(rerunnable("e2e", fail("unitfind.spec.ts"), ["app/test/unitfind.spec.ts"], read)).toBe(false);
+    expect(rerunnable("e2e", fail("unitfind.spec.ts"), checks)).toBe(false); // no reader: any such file blocks
+  });
+  it("testImports: the spec and its closure under app/test/ (repo paths), cycles ended, src and packages left out; null when unreadable", () => {
+    expect(read("unitfind.spec.ts")?.sort()).toEqual(["app/test/helpers.ts", "app/test/unitfind.spec.ts"]);
+    expect(read("bksp-grid.spec.ts")?.sort()).toEqual(["app/test/bksp-grid-known.ts", "app/test/bksp-grid.spec.ts", "app/test/entrysweep/checks.ts", "app/test/helpers.ts"]);
+    expect(read("cycle.spec.ts")?.sort()).toEqual(["app/test/cy1.ts", "app/test/cy2.ts", "app/test/cycle.spec.ts"]);
+    expect(read("broken.spec.ts")).toBeNull();
+    expect(read("computed.spec.ts")).toBeNull();
+    expect(read("nope.spec.ts")).toBeNull();
+  });
+  it("the CLI reads the worktree given as its fourth argument", () => {
+    const run = (spec: string, changed: string): number => {
+      const dir = mkdtempSync(join(tmpdir(), "a284log-"));
+      writeFileSync(join(dir, "e2e.log"), fail(spec));
+      const r = spawnSync("node", [join(dirname(fileURLToPath(import.meta.url)), "pipeline-logs.ts"), "rerunnable", "e2e", join(dir, "e2e.log"), root], { input: changed, encoding: "utf8" });
+      rmSync(dir, { recursive: true, force: true });
+      return r.status ?? -1;
+    };
+    expect(run("unitfind.spec.ts", "app/test/entrysweep/checks.ts\n")).toBe(0);
+    expect(run("bksp-grid.spec.ts", "app/test/entrysweep/checks.ts\n")).toBe(1);
   });
 });
