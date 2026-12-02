@@ -56,7 +56,7 @@ fraction `(a)/(b)` is one atom, a term beside a term is a product, `-2^2` is −
 base b, `root(n)(x)` the real root. What ascii-math writes without its structure, or what the reader does not take, is not read and is
 counted with its reason: a chip, Ans, a unit or constant (`\htmlStyle`), ᴇ (`undefined`), the one-line caret (`\char`, so most of line
 entry), a term beside a fraction (`2(5)/(6)`: the mixed number and the product read alike), a power on a function's bracket
-(`sin (30)^2`), a name, a list, `%`, `°′″`, `±`, `=`. Values come from a Giac of the test's own in Node (`GIAC_OUT`), at 30 digits, in
+(`sin (30)^2`), a name, a letter e or i (ascii-math writes them as ℯ and i; the line's LaTeX tells), a list, `%`, `°′″`, `±`, `=`. Values come from a Giac of the test's own in Node (`GIAC_OUT`), at 30 digits, in
 RAD and in DEG: the reading in Giac's own angle mode; the app's text in radians with `pasdeg` as the engine host sets it (R64), the
 engine's definitions loaded and the line's chips by name given their values.
 
@@ -64,7 +64,7 @@ engine's definitions loaded and the line's chips by name given their values.
 |---|---|---|
 | v1 | a line Enter accepts (no empty box; the view's entry step takes it, as Enter sends it: `giacOfEntry` in the page, then the row's own job text): its reading and the app's text give the same value (both errors, or numbers within 1e-12 relative); else **kind d** | release-0.1.0.md point 3: what the line shows is what is computed |
 | v2 | the new row's drawn input (its MathPrint LaTeX, `data-latex`) read the same way gives the value the line was sent with; else kind d | the row shows what was computed (a row `5×536` for `5×5×36` fails) |
-| p1 | after the pick, the line as the app sends it is worth its context's frame (the line with `#` at the caret) with the row's value put in as one bracketed term; else kind d. A line the pick leaves refused fails p1 too (not kind d) | owner, 2026-11-28; decisions.md "Pick and Paste as one term"; `src/entry/oneTerm.ts` (R937) |
+| p1 | after the pick, the line as the app sends it is worth its context's frame (the line with `#` at the caret) with the row's value put in as one bracketed term; else kind d. A line the pick leaves refused fails p1 too (not kind d), except a Paste of a copy that is no plain number (`sqrt(2)`: Paste takes one number, docs/04 2.6), which is not read | owner, 2026-11-28; decisions.md "Pick and Paste as one term"; `src/entry/oneTerm.ts` (R937) |
 
 A value failure is not shrunk (a run takes seconds): its id is the whole sequence. Each run prints, per check, how many passed, failed
 (of them kind d) and were not read, with the reasons; the failures come kind d first.
