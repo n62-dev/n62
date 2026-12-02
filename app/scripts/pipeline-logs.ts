@@ -97,9 +97,9 @@ function flagsItems(title: string): Item[] | null {
 
 /** Golden steps cases that differ between the real clock and the 8× fast one only under load: Home's 300 ms budget (the
  *  agreement run of chisquare_icdf, the doubling of sin(10^2000)) is read from performance.now (A51, 3 runs at load 20-30). */
-const STEPS_LOAD_ITEMS = new Set(["precision/prec-g44f2f1-chisquare_icdf-1-0.95-12", "precision/prec-G23-sin-1e2000"]);
+export const STEPS_LOAD_ITEMS = new Set(["precision/prec-g44f2f1-chisquare_icdf-1-0.95-12", "precision/prec-G23-sin-1e2000"]);
 /** Golden flags sub-tests that run out of golden/engine.ts's spawnSync timeout under load: 40 gunzips of the Giac tarball. */
-const FLAGS_LOAD_ITEMS = /^(?:patch-canary\.ts|canaries\.mjs): timed out after \d+ s$/;
+export const FLAGS_LOAD_ITEMS = /^(?:patch-canary\.ts|canaries\.mjs): timed out after \d+ s$/;
 /** Golden precision cases of factorial(10^6) that miss their budgetMs under load (G153f1: 2119 ms against 2000 at load,
  *  well inside it alone): the miss, and at most the stop it gives ("got error: Stopped: it took too long, expect ..."). */
 const PRECISION_LOAD_ITEMS = /^g58-factorial-\S+: took \d+ ms > budgetMs \d+(?:; got error: Stopped: it took too long, expect [^;]*)?$/;
