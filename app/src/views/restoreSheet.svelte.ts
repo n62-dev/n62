@@ -54,6 +54,7 @@ export function restoreItems(b: CheckedBackup, say: Say, ops: RestoreOps = live)
         id: k,
         label: partName(k),
         keep: true,
+        kind: "box", // R877
         ...(value === undefined ? {} : { value }),
         get selected() {
           return ticked[k] === true;

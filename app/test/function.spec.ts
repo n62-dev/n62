@@ -365,7 +365,7 @@ test("Function Symb: Menu › Clear empties F1, Undo brings it back (R261)", asy
 });
 
 // R262: Plot's Menu › To Home takes the readout's answer to Home's line as a chip with its facts.
-const menuRow = (page: Page, id: string) => page.getByTestId("menu").locator(`[role="menuitem"][data-id="${id}"]`);
+const menuRow = (page: Page, id: string) => page.getByTestId("menu").locator(`[role^="menuitem"][data-id="${id}"]`);
 test("Function: a Root readout, Menu › To Home: one chip on Home's line; ×2 gives 2.82842712475 ≈ (R262, oracle)", async ({ page }) => {
   await tap(page, ["@symb"]);
   await expect(page.getByTestId("entry-label")).toHaveText("F1(x)=");

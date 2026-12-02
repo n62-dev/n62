@@ -8,7 +8,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { entryValue, open, tap } from "./helpers.ts";
 
 const help = (page: Page) => page.getByTestId("menu");
-const row = (page: Page, id: string) => help(page).locator(`[role="menuitem"][data-id="${id}"]`);
+const row = (page: Page, id: string) => help(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const keys = (page: Page): Promise<Record<string, number>> => page.evaluate(() => ({ ...window.n62.session.taps.counts.keys }));
 
 test.beforeEach(async ({ page }) => {

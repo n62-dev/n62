@@ -31,10 +31,10 @@ for (const [w, h] of [[360, 740], [372, 767], [412, 915]] as const)
     const cuts: string[] = [];
     for (const { keys, rows: taps = [], title } of LEVELS) {
       await tap(page, keys);
-      for (const id of taps) await sheet(page).locator(`[role="menuitem"][data-id="${id}"]`).tap();
+      for (const id of taps) await sheet(page).locator(`[role^="menuitem"][data-id="${id}"]`).tap();
       const path = await page.getByTestId("sheet-title").innerText();
       await expect(page.getByTestId("sheet-title")).toHaveText(title);
-      const rows = sheet(page).getByRole("menuitem");
+      const rows = sheet(page).locator('[role^="menuitem"]');
       const n = await rows.count();
       for (let i = 0; i < n; i++) {
         await rows.nth(i).scrollIntoViewIfNeeded();

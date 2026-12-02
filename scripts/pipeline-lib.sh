@@ -415,10 +415,10 @@ quiet_wait() {
 }
 # rerun_kind (A129) <check> <log>: prints why the failing check runs once more before a fix round, "timing" (every failing item is a
 # wall-clock test, timing_only) or "flake" (e2e only: 1 to 5 failing tests whose specs the branch did not change, no shared test
-# helper changed, nothing interrupted, rerunnable in pipeline-logs.ts; `changed` is the branch's diff); 1 for neither.
+# helper the failing specs import changed (A284), nothing interrupted, rerunnable in pipeline-logs.ts; `changed` is the branch's diff); 1 for neither.
 rerun_kind() {
   if timing_only "$1" "$2"; then echo timing
-  elif [[ "$1" == e2e ]] && changed | node "$wt/app/scripts/pipeline-logs.ts" rerunnable e2e "$2"; then echo flake
+  elif [[ "$1" == e2e ]] && changed | node "$wt/app/scripts/pipeline-logs.ts" rerunnable e2e "$2" "$wt"; then echo flake
   else return 1; fi
 }
 # flake_log (A129) <kind> <log>: after a rerun of kind "flake" that passed, one log line per test that failed first; the failing
@@ -634,7 +634,7 @@ head_is() {  # <dir> <sha>
 # the golden gate or its engine stages run (golden.ts and golden/, golden-*.ts, invariants, calls-budget, behaviour-diff, the sweeps and their
 # known/parts files), and the app modules outside those directories that the gate or a stage imports (A136: what a mark, a chip and a Copy are
 # built from; A277: apps/function/compile.ts, which casback and viewsweep compile plots with); scripts/pipeline.test.sh walks the import closure
-# of all of them (tools/golden-closure.mjs: golden.ts, the six stages and behaviour-diff.ts) and fails when one is missing here.
+# of all of them (tools/golden-closure.mjs: golden.ts, the six stages and behaviour-diff.ts) and fails when one is missing here (A285: golden_closure_missing, which the golden check of pipeline.sh runs on every branch and fails the round on).
 # A277: app/src/input/ and app/src/units/ are not listed whole: a file there plans golden only when it is in that closure (golden_selected
 # runs the tool once per plan) or is a data file (.yaml, .json: GOLDEN_DATA_RE); a tool that fails plans golden for both folders.
 # A277f1: what the gate starts as a child process or reads by a path (tools/giac-regress/, run by engine.ts; spec/keyboard.yaml and
@@ -659,6 +659,19 @@ golden_selected() {
   fi
   while IFS= read -r f; do grep -qxF "$f" <<<"$closure" && return 0; done <<<"$dirs"
   return 1
+}
+
+# golden_closure_missing (A285): the files of the golden closure (tools/golden-closure.mjs, or GOLDEN_CLOSURE_LIST) that golden_selected does not
+# select, one per line; nothing when GOLDEN_RE covers them all. The golden check of pipeline.sh fails a round on any (A136), pipeline.test.sh calls it
+# too. A tool failure is printed on stderr and fails (exit 1); the golden check logs it and runs the gate.
+golden_closure_missing() {
+  local closure f
+  closure="${GOLDEN_CLOSURE_LIST:-}"
+  [[ -n "$closure" ]] || closure="$(node "$golden_lib_dir/../tools/golden-closure.mjs")" || { echo "golden_closure_missing: tools/golden-closure.mjs failed" >&2; return 1; }
+  while IFS= read -r f; do
+    printf '%s\n' "$f" | GOLDEN_CLOSURE_LIST="$closure" golden_selected || printf '%s\n' "$f"
+  done <<<"$closure"
+  return 0
 }
 
 # A280: the paths outside the engine and golden list whose change plans e2e or size, though no file under app/ changed. E2E_RE: app/, the

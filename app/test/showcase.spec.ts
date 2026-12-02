@@ -33,7 +33,7 @@ const timesOf = (c: Clip): number[] => c.blocks.flatMap((b) => beats.filter((e) 
 async function press(page: Page, s: Step): Promise<void> {
   if (typeof s === "string") await tap(page, [s]);
   else if ("cell" in s) await page.getByTestId("menu").locator(`[data-id="${s.cell}"]`).tap();
-  else if ("row" in s) await page.getByTestId("find").locator(`[role="menuitem"][data-id="${s.row}"]`).tap();
+  else if ("row" in s) await page.getByTestId("find").locator(`[role^="menuitem"][data-id="${s.row}"]`).tap();
   else if ("up" in s) await flick(page, s.up, "up");
   else if ("down" in s) await flick(page, s.down, "down");
   else await replay(page, [s]);

@@ -368,8 +368,19 @@ printf '%s\n' app/src/ui/foo.ts app/scripts/gate.ts docs/backlog.md | golden_sel
 grep -q 'golden_selected' "$here/pipeline.sh" || fail "A25: pipeline.sh does not use golden_selected for the golden check"
 # A136: every module the golden gate runs (the value-import closure of app/scripts/golden.ts) is selected; a file outside it is not
 clo="$(node "$here/../tools/golden-closure.mjs")"  # (A277: one walk; golden_selected reads it from GOLDEN_CLOSURE_LIST)
-miss="$(while IFS= read -r f; do printf '%s\n' "$f" | GOLDEN_CLOSURE_LIST="$clo" golden_selected || printf '%s ' "$f"; done <<<"$clo")"
+miss="$(GOLDEN_CLOSURE_LIST="$clo" golden_closure_missing | paste -sd' ' -)"  # A285: the function the golden check runs on a branch
 [[ -z "$miss" ]] || fail "A136: modules the golden gate runs are not in GOLDEN_RE: $miss"
+[[ "$(GOLDEN_CLOSURE_LIST=$'app/src/x/new.ts\napp/scripts/golden.ts' golden_closure_missing)" == app/src/x/new.ts ]] || fail "A285: golden_closure_missing does not print only the closure file GOLDEN_RE misses (app/src/x/new.ts)"
+[[ -z "$(golden_closure_missing)" ]] || fail "A285: golden_closure_missing on the real closure prints: $(golden_closure_missing | paste -sd' ' -)"
+grep -qF 'golden_missing_in' "$here/pipeline.sh" && grep -qF 'A136: modules the golden gate runs are not in GOLDEN_RE: ' "$here/pipeline.sh" || fail "A285: the golden check of pipeline.sh does not run golden_closure_missing and fail with the A136 line"
+# A285: a golden round whose branch has a closure file GOLDEN_RE misses fails with the A136 line (a sandbox whose app/scripts imports app/src/x/new.ts)
+sg="$tmp/sg"; mkdir -p "$sg/bin" "$sg/tools" "$sg/docs/shifts" "$sg/app/node_modules/x" "$sg/app/scripts" "$sg/app/src/x"; git init -q -b main "$sg"
+cp "$sb/tools/devlock.sh" "$sg/tools/"; cp "$sb/bin/claude" "$sb/bin/npm" "$sg/bin/"; : > "$sg/docs/shifts/brief.md"; echo t > "$sg/app/keep"
+for e in golden casback sweep seqsweep viewsweep findcensus unitsweep behaviour-diff; do echo "// $e" > "$sg/app/scripts/$e.ts"; done
+echo 'import "../src/x/new.ts";' > "$sg/app/scripts/golden.ts"; echo 'export const x = 1;' > "$sg/app/src/x/new.ts"
+git -C "$sg" add -A; gc "$sg" init; git -C "$sg" branch phase-1
+out="$(cd "$sg" && PATH="$sg/bin:$PATH" GIAC_OUT="$sg/engine" "$script" ron "sandbox task" --id T4 --branch p1/t4 --checks golden 2>&1)"
+grep -qE 'A136: modules the golden gate runs are not in GOLDEN_RE: app/src/x/new\.ts$' "$sg"/.tasks/*/fail-*.txt 2>/dev/null || fail "A285: a golden round with app/src/x/new.ts in the closure does not fail with the A136 line: $(cat "$sg"/.tasks/*/fail-*.txt 2>/dev/null | head -n 5) $out"
 [[ "$(wc -l <<<"$clo")" -gt 50 ]] || fail "A136: the golden closure walk found fewer than 50 modules"
 printf '%s\n' app/src/keyboard/Keypad.svelte | golden_selected && fail "A136: a file outside the golden closure (Keypad.svelte) plans the golden check"
 # A277: app/src/input/ and app/src/units/ plan golden by the closure, not by folder; data files and the other folders stay selected
@@ -2115,6 +2126,7 @@ case "\$*" in
           echo "  1) [chromium-phone] › test/s1.spec.ts:12:1 › case one ────────"; echo "  2) [chromium-phone] › test/s2.spec.ts:12:1 › case two ────────"; printf '\n  2 failed\n  1 skipped\n';;
        many) for i in 1 2 3 4 5 6; do echo "  \$i) [chromium-phone] › test/s\$i.spec.ts:12:1 › case \$i ────────"; done; printf '\n  6 failed\n';;
        mismatch) echo "  1) [chromium-phone] › test/s1.spec.ts:12:1 › case 1 ────────"; printf '\n  3 failed\n';;
+       imp) echo "  1) [chromium-phone] › test/s9.spec.ts:12:1 › case nine ────────"; printf '\n  1 failed\n  300 passed\n';;
        *) echo "  1) [chromium-phone] › test/s1.spec.ts:12:1 › case one ────────"; printf '\n  1 failed\n  300 passed\n';;
      esac; exit 1;;
 esac
@@ -2136,6 +2148,8 @@ case "\$*" in
 Tests: none."; echo done;;
 esac
 STUB
+# A284: s9.spec.ts imports shared.ts and nothing else of app/test/ (a module another run changes is read from the worktree)
+mkdir -p "$fl/app/test"; echo 'import "./shared.ts";' > "$fl/app/test/s9.spec.ts"; echo 'export {};' > "$fl/app/test/shared.ts"
 chmod +x "$fl/bin/"* "$fl/tools/devlock.sh"; git -C "$fl" add -A; gc "$fl" init; git -C "$fl" branch phase-1
 flrun() {  # <id> <FL_FAIL> <FL_RERUN> <FL_WORKER>: the run's output; $fl/npx.log lists the reruns
   rm -f "$fl/npx.log"; local id="$1"
@@ -2151,12 +2165,16 @@ grep -q 're-run (flake) passed' "$fl"/.tasks/*-fl1/run.log || fail "A129: the ru
 out="$(flrun FL2 one fail app/src/x.ts)"
 grep -q '^RESULT #[0-9]* FL2: MERGED' <<<"$out" && flfix FL2 && [[ "$(wc -l < "$fl/npx.log")" -eq 1 ]] || fail "A129: a failure that fails again on the rerun is not one fix round after one rerun: $out"
 grep -q 'FL2: FLAKE' "$fl/.coord/log.md" && fail "A129: a rerun that failed again logged a FLAKE line"
-for c in "FL3|one|app/test/s1.spec.ts|a changed spec" "FL4|many|app/src/x.ts|more than 5 failures" "FL5|none|app/src/x.ts|no parsed test" "FL6|mismatch|app/src/x.ts|a count mismatch" "FL7|one|app/test/helpers.ts|a changed shared test helper"; do
+for c in "FL3|one|app/test/s1.spec.ts|a changed spec" "FL4|many|app/src/x.ts|more than 5 failures" "FL5|none|app/src/x.ts|no parsed test" "FL6|mismatch|app/src/x.ts|a count mismatch" "FL7|imp|app/test/shared.ts|a changed test module the failing spec imports"; do
   IFS='|' read -r fid ffail fwork what <<<"$c"
   out="$(flrun "$fid" "$ffail" pass "$fwork")"
   [[ ! -s "$fl/npx.log" ]] && flfix "$fid" || fail "A129: $what: the e2e failure was rerun or got no fix round: $(cat "$fl/npx.log" 2>/dev/null)"
   grep -q "$fid: FLAKE" "$fl/.coord/log.md" && fail "A129: $what: a FLAKE line was logged"
 done
+# A284: a changed test module that no failing spec imports does not cost the rerun (run 1823: R953f1's entry-sweep modules, flakes in other specs)
+out="$(flrun FL9 imp pass app/test/entrysweep/checks.ts)"
+grep -q '^RESULT #[0-9]* FL9: MERGED' <<<"$out" && ! flfix FL9 && [[ "$(wc -l < "$fl/npx.log" 2>/dev/null)" -eq 1 ]] || fail "A284: a changed test module the failing spec does not import costs a fix round or is not merged: $out"
+grep -qE 'pipeline #[0-9]+ FL9: FLAKE s9.spec.ts › case nine$' "$fl/.coord/log.md" || fail "A284: no FLAKE line for the unrelated test module: $(grep FL9 "$fl/.coord/log.md")"
 ! grep -q 'retries' "$here/../app/playwright.config.ts" || fail "A129: playwright.config.ts sets retries"
 # A130 behaviour: two failing e2e tests next to a skipped line with × (the changed spec s1 gets no rerun): the "checks failed" line names the first
 # real failure, one indented line names both tests, and the fix round's input starts with that list

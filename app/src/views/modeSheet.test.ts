@@ -193,19 +193,17 @@ describe("Settings › Appearance (R50e)", () => {
     expect(session.settings.look.pops).toBe(true);
     expect(pops).toEqual([false, true]);
   });
-  it("R781: Hand is the last row, a value Right by default; ▶ makes it Left, ◀ Right again, round the ends; the sheet stays", () => {
+  it("R781, R877: Hand is the last row, a choice row Right | Left; ▶ makes it Left, ◀ Right again, round the ends; a tap on a button sets it", () => {
     const s = settings(2);
     const seen: string[] = [];
     session.onLook = (l) => void seen.push(l.hand);
+    const marked = () => byId(s, "hand")?.options?.find((o) => o.selected)?.label;
     expect(s.level.items.map((x) => x.id).at(-1)).toBe("hand");
-    expect(byId(s, "hand")).toMatchObject({ label: "Hand", value: "Right" });
-    expect(byId(s, "hand")?.selected).toBeUndefined(); // a value, not a switch
-    for (const [by, want] of [[1, "Left"], [1, "Right"], [-1, "Left"]] as const) {
-      byId(s, "hand")?.adjust?.(by);
-      expect(byId(s, "hand")?.value).toBe(want);
-    }
-    expect(seen).toEqual(["left", "right", "left"]);
-    expect(s.path).toBe("Settings › Appearance");
+    expect(byId(s, "hand")?.options?.map((o) => o.label)).toEqual(["Right", "Left"]);
+    expect([byId(s, "hand")?.value, byId(s, "hand")?.selected, marked()]).toEqual([undefined, undefined, "Right"]);
+    for (const [by, want] of [[1, "Left"], [1, "Right"], [-1, "Left"]] as const) (byId(s, "hand")?.adjust?.(by), expect(marked()).toBe(want));
+    expect(s.pickOption(s.level.items.findIndex((x) => x.id === "hand"), "right")).toEqual({ kind: "stay" });
+    expect([marked(), seen, s.path]).toEqual(["Right", ["left", "right", "left", "right"], "Settings › Appearance"]);
   });
   it("R932: Find opens full screen is the seventh row, a switch off by default; a digit, Enter or a tap toggles it and stays", () => {
     const s = settings(2);

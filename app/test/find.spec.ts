@@ -7,7 +7,7 @@ import { closeSheet, entryValue, flick, open, tap } from "./helpers.ts";
 
 const find = (page: Page) => page.getByTestId("find");
 const rows = (page: Page) => find(page).getByRole("menuitem");
-const active = (page: Page) => find(page).locator('[role="menuitem"][data-active="true"]');
+const active = (page: Page) => find(page).locator('[role^="menuitem"][data-active="true"]');
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });

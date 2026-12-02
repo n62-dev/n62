@@ -29,7 +29,7 @@ async function list(page: Page, title: string, items: (string | Spec)[]): Promis
   await expect(sheet(page)).toBeVisible();
 }
 const ran = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { ran: string[] }).ran);
-const active = (page: Page) => sheet(page).locator('[role="menuitem"][data-active="true"]');
+const active = (page: Page) => sheet(page).locator('[role^="menuitem"][data-active="true"]');
 const title = (page: Page) => page.getByTestId("sheet-title");
 const FIVE = ["one", "two", "three", "four", "five"];
 const TWELVE = Array.from({ length: 12 }, (_, i) => `item ${i + 1}`);

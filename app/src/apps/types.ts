@@ -75,6 +75,10 @@ export interface MenuItem {
   readonly tag?: string;
   /** In a list of values: this one is the current one (a mark, and the highlight starts on it). Read on every draw. */
   readonly selected?: boolean;
+  /** R877: what `selected` means in the row. Without it: this is the current one of a list (a ✓, role menuitemradio). "switch": the row is an
+   *  on/off setting, drawn as a switch in both states; "box": one of several that may be on (the Fmt cycle's notations), an empty or ticked
+   *  box. Both are role menuitemcheckbox with aria-checked. */
+  readonly kind?: "switch" | "box";
   /** A setting changed in place: ◀ ▶ step it (-1, +1), and a digit key or a tap steps it forward (docs/05 3.4). Enter
    *  does not step it: it picks the item, which closes the sheet (or opens its submenu). */
   adjust?(by: 1 | -1): void;
@@ -99,6 +103,9 @@ export interface MenuItem {
   readonly keep?: boolean;
   /** R909: a row with no value or buttons whose label may take two lines (an info line, Data's store state) instead of being cut. */
   readonly wrapLabel?: boolean;
+  /** R877: a line of text to read, no value, drawn whole in `--muted` (Data's store state); an info row (sheetFit.ts isInfo) that has a
+   *  value keeps its label in `--text` and only the value muted. Other kept text rows (help lines, hints) are not this. */
+  readonly line?: true;
   /** A row that acts on the selected slot or the entry line alone (R261: Symb's Clear; R278f1: Paste): a view whose rows are all such rows still gets the
    *  row pointing to the view with the analysis rows (R83, shell.svelte.ts). */
   readonly slotRow?: boolean;

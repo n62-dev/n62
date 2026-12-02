@@ -79,7 +79,7 @@ test("STD 12 ▾ is one target and opens Mode on Format (R722, R785, R856)", asy
   await expect(page.getByTestId("chip-format").locator("button")).toHaveCount(0);
   await expect(page.getByTestId("chip-format")).toHaveText("STD 12 ▾"); // its ▾ inside the one target
   await page.getByTestId("chip-format").tap();
-  await expect(sheet(page).locator('[role="menuitem"][data-active="true"]')).toHaveAttribute("data-id", "format");
+  await expect(sheet(page).locator('[role^="menuitem"][data-active="true"]')).toHaveAttribute("data-id", "format");
   await tap(page, ["esc", "esc"]); // (R927: up to Settings, then closed)
   await expect(sheet(page)).toBeHidden();
 });
@@ -273,7 +273,7 @@ test("Home's glyph is a house drawn in currentColor, on the bar's tab and in the
   expect(tab!.stroke).toBe(tab!.color); // currentColor
   await expect(page.getByTestId("place").locator(".tile.grid i")).toHaveCount(4); // ⊞▾: the four boxes
   await page.getByTestId("place").tap();
-  const row = await house('[data-testid="apps"] [role="menuitem"][data-id="home"] [data-testid="row-glyph"]');
+  const row = await house('[data-testid="apps"] [role^="menuitem"][data-id="home"] [data-testid="row-glyph"]');
   expect(row, "the Apps row's house").not.toBeNull();
   expect(row!.img).toBe(0);
   expect(row!.d).toBe(tab!.d); // one house
@@ -350,7 +350,7 @@ test("taps: the word switches RAD ↔ DEG in one tap and counts bar.angle; STD 1
   expect(await angle(page)).toBe("deg");
   await expect.poll(() => page.evaluate(() => window.n62.session.useCounters["bar-uses"]?.get("bar.angle") ?? 0)).toBe(1);
   await page.getByTestId("chip-format").tap();
-  await expect(sheet(page).locator('[role="menuitem"][data-active="true"]')).toHaveAttribute("data-id", "format");
+  await expect(sheet(page).locator('[role^="menuitem"][data-active="true"]')).toHaveAttribute("data-id", "format");
 });
 
 /** WCAG contrast of two rgb() colours. */

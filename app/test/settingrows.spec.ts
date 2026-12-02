@@ -7,7 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { open, sheet, sheetKey, tap } from "./helpers.ts";
 
 const title = (page: Page) => page.getByTestId("sheet-title");
-const row = (page: Page, id: string) => sheet(page).locator(`[role="menuitem"][data-id="${id}"]`);
+const row = (page: Page, id: string) => sheet(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const root = (page: Page) => page.locator("html");
 const option = (page: Page, id: string, o: string) => row(page, id).locator(`[data-option="${o}"]`);
 
@@ -49,7 +49,7 @@ for (const size of SIZES) {
         await nothingCut(page, "theme");
         await row(page, "theme").getByTestId("sheet-value").tap();
         await expect(title(page)).toHaveText("Settings › Appearance › Theme");
-        await expect(sheet(page).getByRole("menuitem")).toHaveCount(3);
+        await expect(sheet(page).locator('[role^="menuitem"]')).toHaveCount(3);
         await expect(sheet(page).locator("[data-testid=row-dots]")).toHaveCount(3);
         await expect(row(page, "n62")).toHaveAttribute("data-selected", "true");
         await expect(row(page, "bw")).toHaveAttribute("data-selected", "false");

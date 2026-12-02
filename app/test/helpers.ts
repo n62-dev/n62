@@ -11,7 +11,7 @@ async function statusTap(page: Page, id: string): Promise<void> {
   const apps = page.getByTestId("apps");
   const fromApps = async (row: string): Promise<void> => {
     if (!(await apps.isVisible())) await page.getByTestId("place").tap();
-    await apps.locator(`[role="menuitem"][data-id="${row}"]`).tap();
+    await apps.locator(`[role^="menuitem"][data-id="${row}"]`).tap();
   };
   if (id === "@place") return page.getByTestId("place").tap();
   if (id === "@menu") return page.getByTestId("menu-button").tap();
@@ -27,9 +27,9 @@ async function statusTap(page: Page, id: string): Promise<void> {
     // R785: in Home and CAS the format and digits chip; in an app (no chip) ☰ and its Mode row
     if (await page.evaluate(() => window.n62.shell.app !== null)) {
       await page.getByTestId("menu-button").tap();
-      await page.getByTestId("menu").locator('[role="menuitem"][data-id="mode"]').tap();
+      await page.getByTestId("menu").locator('[role^="menuitem"][data-id="mode"]').tap();
     } else await page.getByTestId("chip-format").tap();
-    await page.getByTestId("menu").getByRole("menuitem").first().waitFor();
+    await page.getByTestId("menu").locator('[role^="menuitem"]').first().waitFor();
     return sheetKey(page, ["up"]);
   }
   const view = id.slice(1);

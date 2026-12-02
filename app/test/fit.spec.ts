@@ -75,7 +75,7 @@ test.beforeEach(async ({ page }) => {
 /** The sheet's last row can be scrolled into the box of its list or grid and lies inside it then. */
 async function lastRowReachable(page: Page): Promise<void> {
   const box = sheet(page).locator(".list, .grid");
-  const last = sheet(page).getByRole("menuitem").last();
+  const last = sheet(page).locator('[role^="menuitem"]').last();
   await last.scrollIntoViewIfNeeded();
   const [list, row] = await Promise.all([box.boundingBox(), last.boundingBox()]);
   expect(row && list && row.y + row.height <= list.y + list.height + 0.5 && row.y >= list.y - 0.5).toBe(true);
@@ -137,7 +137,7 @@ test.describe("at 412 × 915", () => {
       await tap(page, ["d1", "add", "d2", "enter"]); // a result, so Export › is on
       await expect(page.locator('[data-testid="result"]')).toHaveCount(1);
       await openSheet(page, "home menu");
-      const rows = await sheet(page).getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
+      const rows = await sheet(page).locator('[role^="menuitem"]').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
       expect(rows).toHaveLength(5);
       for (const r of rows) expect(r.height).toBeGreaterThanOrEqual(36);
       await tap(page, ["d4"]);
@@ -146,7 +146,7 @@ test.describe("at 412 × 915", () => {
 
   test("a list row never goes below the floor of 36 px, and a step row's ◀ ▶ buttons are at least 44 × 44 px (R876: Mode has none, Digits and Preset open a list; Key vibration's Strength and Length have them)", async ({ page }) => {
     await openSheet(page, "mode digits");
-    for (const b of await sheet(page).getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height)))
+    for (const b of await sheet(page).locator('[role^="menuitem"]').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height)))
       expect(b).toBeGreaterThanOrEqual(36);
     await tap(page, ["esc"]);
     const buttons = sheet(page).locator('[data-testid="step-down"], [data-testid="step-up"]');
@@ -361,7 +361,7 @@ for (const [width, height] of [[360, 740], [412, 839]] as const)
     expect(g.y + g.height).toBeLessThanOrEqual(height);
     expect(g.x + g.width).toBeLessThanOrEqual(width);
     expect(Math.abs(g.y + g.height / 2 - (head.y + head.height / 2))).toBeLessThanOrEqual(3);
-    expect(await sheet(page).getByRole("menuitem").count()).toBe(5); // R830, R939: item 4 is Export ›, item 5 Copy as ›
+    expect(await sheet(page).locator('[role^="menuitem"]').count()).toBe(5); // R830, R939: item 4 is Export ›, item 5 Copy as ›
     await expect(sheet(page).locator('[data-id="settings"]')).toHaveCount(0);
     await gear.tap();
     await expect(page.getByTestId("sheet-title")).toHaveText("History › Settings");
@@ -377,7 +377,7 @@ test("R145: CAS's ☰ and the ☰ on a picked row have Settings › and no Setti
   await tap(page, ["up", "@menu"]); // a picked row: its menu, with Settings ›
   await expect(page.getByTestId("sheet-gear")).toBeVisible();
   await expect(sheet(page).locator('[data-id="settings"]')).toHaveCount(0);
-  await expect(sheet(page).getByRole("menuitem")).toHaveCount(5); // R830, R939: item 4 is Export ›, item 5 Copy as ›
+  await expect(sheet(page).locator('[role^="menuitem"]')).toHaveCount(5); // R830, R939: item 4 is Export ›, item 5 Copy as ›
   await page.getByTestId("sheet-gear").tap();
   await expect(page.getByTestId("sheet-title")).toHaveText("History › Settings");
   await tap(page, ["esc", "esc"]);

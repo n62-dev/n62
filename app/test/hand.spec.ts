@@ -12,7 +12,7 @@ const W = 360;
 const H = 740;
 type Box = { x: number; y: number; w: number; h: number };
 type Boxes = Record<string, Box>;
-const row = (page: Page, id: string) => sheet(page).locator(`[role="menuitem"][data-id="${id}"]`);
+const row = (page: Page, id: string) => sheet(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const hand = (page: Page) => page.evaluate(() => (window.n62.session.settings.look as unknown as { hand?: unknown }).hand);
 
 /** Every key, the round pad, the bar's controls (or the folded row's), the entry line and the history, by a name. */
@@ -65,10 +65,10 @@ function mirrored(right: Boxes, left: Boxes): string[] {
   return bad;
 }
 
-/** Settings › Appearance › Hand stepped by its ▶ (or ◀) button, then the sheet closed again. */
+/** Settings › Appearance › Hand set by a tap on its Left (or Right) button (R877), then the sheet closed again. */
 async function stepHand(page: Page, dir: "step-up" | "step-down"): Promise<void> {
   await tap(page, ["help", "d2"]);
-  await row(page, "hand").getByTestId(dir).tap();
+  await row(page, "hand").locator(`[data-option="${dir === "step-up" ? "left" : "right"}"]`).tap();
   for (let i = 0; i < 4 && (await sheet(page).count()) > 0; i++) await tap(page, ["esc"]);
   await expect(sheet(page)).toHaveCount(0);
 }
@@ -79,19 +79,20 @@ test.beforeEach(async ({ page }) => {
   await open(page);
 });
 
-test("R781: Appearance ends with Hand, Right at a first start; Left and back to Right are value steps", async ({ page }) => {
+test("R781: Appearance ends with Hand, Right at a first start; Left and back to Right are taps on its buttons (R877)", async ({ page }) => {
   expect(await hand(page)).toBe("right");
   await tap(page, ["help", "d2"]);
-  const ids = await sheet(page).getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
-  expect(ids.at(-1)).toBe("hand");
+  const ids = await sheet(page).locator('[role^="menuitem"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
+  expect(ids).toEqual(["theme", "brightness", "contrast", "plain", "shadow", "pops", "findFull", "hand"]);
   await expect(row(page, "hand").locator(".label")).toHaveText("Hand");
-  await expect(row(page, "hand").getByTestId("sheet-value")).toHaveText("Right");
-  await row(page, "hand").getByTestId("step-up").tap();
-  await expect(row(page, "hand").getByTestId("sheet-value")).toHaveText("Left");
+  await expect(row(page, "hand").locator("[data-option]")).toHaveText(["Right", "Left"]);
+  await expect(row(page, "hand").locator('[data-option="right"]')).toHaveAttribute("aria-pressed", "true");
+  await row(page, "hand").locator('[data-option="left"]').tap();
+  await expect(row(page, "hand").locator('[data-option="left"]')).toHaveAttribute("aria-pressed", "true");
   expect(await hand(page)).toBe("left");
   await expect(page.locator("html")).toHaveAttribute("data-hand", "left");
-  await row(page, "hand").getByTestId("step-down").tap();
-  await expect(row(page, "hand").getByTestId("sheet-value")).toHaveText("Right");
+  await row(page, "hand").locator('[data-option="right"]').tap();
+  await expect(row(page, "hand").locator('[data-option="right"]')).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("html")).not.toHaveAttribute("data-hand", /./);
 });
 
