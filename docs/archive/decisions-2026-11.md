@@ -92,3 +92,8 @@ Moved here as they stood (links adjusted to this folder): decided entries of Opu
 
 - **A sheet that cannot fit at its floor scrolls, at 360 × 740 too** (R148f1; docs/05 3.1). Archived.
 - **R39 (Function, Solve; S12):** a literal fraction exponent is reduced first (`(-8)^(2/6)` = −2); the root template stays the real root in every view.
+
+## Moved 2026-12-02 (Opus pass 278: decisions.md over 39 kB; the rules stand in must-have.md, release-0.1.0.md, brief section 0c and the package files)
+
+- **Owner answers of 2026-11-15, evening:** RPN (mh-D1) before the freeze, with units and ± on the stack; Geometry and a second keypad not planned; the test nights one lane, fixes only: [must-have.md](../must-have.md) sections A, D and E, [release-0.1.0.md](../release-0.1.0.md).
+- **The Ultra terminals' answers (owner, 2026-11-16; T1 to T6):** [the archive](owner-answers-2026-11-16.md); each package file and the brief's rows state the answer they build.
