@@ -33,13 +33,19 @@ function levels(items: readonly MenuItem[], path = "", depth = 0): { path: strin
   return out;
 }
 
+const findFetch = vi.fn(async () => new Response("[]"));
 let all: { path: string; items: readonly MenuItem[] }[];
 beforeAll(async () => {
   // (the walk reads Your units' level, which starts its load: Find's index is fetched; an empty one answers, so no read is left failing when the file ends)
-  vi.stubGlobal("fetch", async () => new Response("[]"));
+  vi.stubGlobal("fetch", findFetch);
   await import("../entry/hwkeys.ts"); // (Help's desktop-keys level starts this import; awaited here, so none is left running when the file ends)
 });
-afterAll(() => void vi.unstubAllGlobals());
+afterAll(async () => {
+  // (the load reads the stored units first, then fetches: wait for that fetch, so it is answered by the stub and not left for the real one)
+  await vi.waitFor(() => expect(findFetch).toHaveBeenCalled(), { timeout: 3000 }).catch(() => undefined);
+  await new Promise((r) => setTimeout(r, 20));
+  vi.unstubAllGlobals();
+});
 beforeEach(() => {
   lastPicks.clear();
   const session = new Session(new FakeCalc(), fakeKv());
