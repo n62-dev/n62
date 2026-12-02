@@ -50,7 +50,7 @@ test("Find has a 2 px edge in --sheet-edge", async ({ page }) => {
 
 test("Copy › has a 2 px edge in --sheet-edge", async ({ page }) => {
   await tap(page, ["d1", "add", "d1", "enter"]);
-  await expect(page.locator("[data-status]")).toHaveCount(1);
+  await expect(page.locator('[data-status="done"]')).toHaveCount(1);
   await tap(page, ["up"]);
   await openCopyAs(page);
   await drawn2px(page);
