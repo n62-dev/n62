@@ -107,10 +107,13 @@ for (const [family, brightness] of LOOKS)
     await tap(page, ["d1"]);
     await at("ring", "rest");
     // nothing moves: the box and its text are where they were
-    for (const [name, o] of [["shift", shift], ["alpha", alpha], ["error", error]] as const) {
+    for (const [name, o] of [["shift", shift], ["alpha", alpha]] as const) {
       expect(o.box, `${name}: the field's box`).toEqual(rest.box);
       expect(o.text, `${name}: the text`).toEqual(rest.text);
     }
+    // R899: the refused line stays, so the error state's field holds text (its height may differ by a pixel): its place and width are the same
+    expect([error.box[0], error.box[2]], "error: the field's left edge and width").toEqual([rest.box[0], rest.box[2]]);
+    expect(error.text?.[0], "error: the text's left edge").toBe(rest.text?.[0]);
   });
 
 // A character MathLive types itself (hwkeys.ts leaves é, µ and π to it) edits the line too: the error outline goes.
@@ -129,6 +132,7 @@ test("the error outline goes when MathLive types a native-only character", async
   });
   const before = await colour();
   expect(before.now, "error outline after Enter").toBe(before.err);
+  await page.evaluate(() => window.n62.entry.clear()); // R899: the refused line stayed; π goes on an empty line
   await page.locator(".entry math-field").click();
   await page.keyboard.type("π");
   await expect.poll(async () => (await colour()).now).not.toBe(before.err);

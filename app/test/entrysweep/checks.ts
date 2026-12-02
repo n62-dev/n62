@@ -3,7 +3,7 @@
 // (test/entrysweep.spec.ts, scripts/entrysweep.ts). Plain functions of the line's LaTeX, caret and selection before and after a
 // press, derived from the rules, not from today's output (README.md lists each check with its rule):
 //   s1  no page or console error, the line's LaTeX parses in MathLive, the caret is inside the line (lineProblem);
-//   s2  Enter: a row's input is the line; a line with an empty box or a parse error gives no row but an error row (enterProblem);
+//   s2  Enter: a row's input is the line; a line with an empty box or a parse error gives an error row and the line stays, R899 (enterProblem);
 //   s3  Paste: the clipboard's number goes on as one term, never joined to a number of the line (pasteGlued);
 //   b1  (the grid's (a)) no dead ⌫ or Del away from the line's edge (deadPress);
 //   b2  (b) at most one typed digit per press, except right after a press that selected (digitsDropped);
@@ -249,13 +249,14 @@ export interface EnterStep {
   status?: string;
 }
 /** s2: Enter never adds a row whose input differs from the line, nor more than one; a line with an empty box or a parse error
- *  is refused (the line stays, no row) or gives an error row (R154: the outline says the last Enter made one), never a result. */
+ *  is refused (the line stays, no row) or gives an error row and the line stays (R899; R154: the outline says the last Enter made one), never a result. */
 export function enterProblem(e: EnterStep): string | undefined {
   const added = e.rowsAfter - e.rows;
   if (added === 0) return e.after === e.line || e.line === "" ? undefined : `no row, but the line changed to ${e.after || "(empty)"}`;
   if (added !== 1) return `${added} rows for one Enter`;
   if (e.input !== e.line) return `the row's input ${e.input} is not the line ${e.line}`;
   if (e.bad && e.status !== "error") return `a line with an empty box or a parse error gave a row with status ${e.status}`;
+  if (e.bad && e.after !== e.line) return `a parse error gave its error row but the line changed to ${e.after || "(empty)"}, not kept (R899)`; // R899
   return undefined;
 }
 /** The line holds an empty box. */

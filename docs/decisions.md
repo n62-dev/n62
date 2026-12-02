@@ -42,6 +42,7 @@ The owner's other open items are in [backlog.md](backlog.md), "Needs the user". 
 - **Help explains the highlight (owner, 2026-11-22):** cursor, Find's row, then the unit view; cards from the index only (R869, R870).
 - **Key legends (owner, 2026-11-17, R729):** nothing on a key moves: the face is the tap, the corners their layers; armed a ring, locked a fill on keys and bar; the rest dims (docs/05 3.7, 3.10; [the mockup](mockups/key-legends.html)). Would change if: the 11 px lit legends misread in daily use.
 - **Template letters italic (owner, 2026-11-22, R864):** R142 also covers the letter that stands for the operand (x², xʸ, ⁿ√, |x|, x⁻¹, eˣ, 10ˣ, the unit pad's powers) and the Alpha key's a and A; a b/c stays upright (docs/05 3.10). Would change if: a legend becomes hard to read at 360 px.
+- **A typing error keeps the line (owner, 2026-11-23, R899; G2 check 2026-12-02):** Enter on a line the parser refuses makes the error row and leaves the line; a second Enter on it unchanged makes no row. Rule: docs/05 3.8. Would change if: his phone.
 - **Enter's rule (owner, 2026-11-22, R872):** docs/05 3.10; values: theme-gen.test.ts. Would change if: his phone.
 - **Round pad and key line floors (owner, 2026-11-22, R873):** docs/05 3.10; values: theme-gen.test.ts. Would change if: his phone.
 - **Super mode dropped (owner, 2026-11-22):** no super mode; Select then ⌫ deletes a block; the unit view's slot buttons (R853), Your keys one window (R849, R848), N62 Light's Enter (R843). Built; full text: [archive/decisions-2026-11.md](archive/decisions-2026-11.md).
