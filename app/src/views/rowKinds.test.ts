@@ -3,7 +3,7 @@
 // `kind` would silently become one, so this walks Settings (Mode, Appearance, Numbers, Key vibration, Your keys, Data, Counters,
 // Help) and checks every ticked row: one that toggles itself (a `keep` row whose run flips its own tick) has a `kind`; the radio
 // lists, where one row is the current one, are named here, and a list not named that holds a ticked row without a `kind` fails.
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MenuItem } from "../apps/types.ts";
 import { FakeCalc } from "../calc/fake.ts";
 import { UserKeys } from "../keyboard/userKeys.svelte.ts";
@@ -35,8 +35,11 @@ function levels(items: readonly MenuItem[], path = "", depth = 0): { path: strin
 
 let all: { path: string; items: readonly MenuItem[] }[];
 beforeAll(async () => {
+  // (the walk reads Your units' level, which starts its load: Find's index is fetched; an empty one answers, so no read is left failing when the file ends)
+  vi.stubGlobal("fetch", async () => new Response("[]"));
   await import("../entry/hwkeys.ts"); // (Help's desktop-keys level starts this import; awaited here, so none is left running when the file ends)
 });
+afterAll(() => void vi.unstubAllGlobals());
 beforeEach(() => {
   lastPicks.clear();
   const session = new Session(new FakeCalc(), fakeKv());
