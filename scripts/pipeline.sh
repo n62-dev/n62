@@ -56,8 +56,8 @@
 # "RESULT -: NOT STARTED (why)" before a run number exists). Exit 0 merged, 1 not merged, 2 not started
 # or failed early, 75 usage limit (henri stops, night.sh waits).
 # Environment: N62_DL_DIR and N62_QALC_DL_DIR (tarball caches, default: the main checkout's
-# engine/giac/_downloads and engine/qalc/_downloads), GIAC_OUT, N62_LANE (A or B, set by night.sh --lane: each log line
-# this script writes starts with [A] or [B] after its time, A47c).
+# engine/giac/_downloads and engine/qalc/_downloads), GIAC_OUT, N62_LANE (A, B or C, set by night.sh --lane: each log line
+# this script writes starts with [A], [B] or [C] after its time, A47c, A286).
 # Jobs apart (A47a): a run, a pass, a flake census, a device step and a report take their number from .tasks/counter under
 # flock; PW_PORT=$((5200 + number % 100)) for every kind, exported to the worker, the fix rounds and the checks, so jobs alive
 # together never share a dev server. A run holds the lock branch-<branch> (its pid) for its whole life and writes <run>/pid

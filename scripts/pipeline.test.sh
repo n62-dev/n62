@@ -1515,7 +1515,7 @@ out="$(sb10run annabell "task text" --id probe-h1 --branch p1/annabell-h1 --chec
 unset SB_SLEEP N62_HEARTBEAT_SECONDS
 hb="$(grep -E 'pipeline #[0-9]+ probe-h1: worker alive ' "$sb10/.coord/log.md")"
 [[ "$(wc -l <<<"$hb")" -ge 2 && -n "$hb" ]] || fail "A147: a worker running 6 s with a 2 s heartbeat logs fewer than 2 'worker alive' lines: $hb"
-grep -qvE '^- [0-9:]+ (\[[AB]\] )?pipeline #[0-9]+ probe-h1: worker alive [0-9]+ min; last commit ([0-9a-f]+ [0-9]+ min ago|none); reply [0-9]+ kB$' <<<"$hb" && fail "A147: a 'worker alive' line has the wrong form: $hb"
+grep -qvE '^- [0-9:]+ (\[[ABC]\] )?pipeline #[0-9]+ probe-h1: worker alive [0-9]+ min; last commit ([0-9a-f]+ [0-9]+ min ago|none); reply [0-9]+ kB$' <<<"$hb" && fail "A147: a 'worker alive' line has the wrong form: $hb"
 echo "$hb" | head -n1 | sed 's/^/    heartbeat line from the sandbox: /' >&2
 ha="$(grep -n 'probe-h1: worker alive ' "$sb10/.coord/log.md" | tail -n1 | cut -d: -f1)"; hd="$(grep -n 'probe-h1: worker done' "$sb10/.coord/log.md" | cut -d: -f1)"
 [[ -n "$ha" && -n "$hd" && "$ha" -lt "$hd" ]] || fail "A147: a 'worker alive' line comes after the worker ended ($ha, done $hd)"
@@ -2179,7 +2179,7 @@ grep -qE 'pipeline #[0-9]+ FL9: FLAKE s9.spec.ts › case nine$' "$fl/.coord/log
 # A130 behaviour: two failing e2e tests next to a skipped line with × (the changed spec s1 gets no rerun): the "checks failed" line names the first
 # real failure, one indented line names both tests, and the fix round's input starts with that list
 out="$(flrun FL8 two pass app/test/s1.spec.ts)"
-grep -qE '^- [0-9:]+ (\[[AB]\] )?pipeline #[0-9]+ FL8: checks failed \(round 0\): ## e2e failed \(full log: [^)]*\): 2 failing: case one$' "$fl/.coord/log.md" || fail "A130: the checks-failed line does not name the first failing test: $(grep 'FL8: checks failed' "$fl/.coord/log.md")"
+grep -qE '^- [0-9:]+ (\[[ABC]\] )?pipeline #[0-9]+ FL8: checks failed \(round 0\): ## e2e failed \(full log: [^)]*\): 2 failing: case one$' "$fl/.coord/log.md" || fail "A130: the checks-failed line does not name the first failing test: $(grep 'FL8: checks failed' "$fl/.coord/log.md")"
 grep -qxF '    s1.spec.ts › case one; s2.spec.ts › case two' "$fl/.coord/log.md" || fail "A130: no continuation line naming both failing tests in the log"
 grep -q 'FL8.*kg × g₀' "$fl/.coord/log.md" && fail "A130: the log names the skipped test"
 [[ "$(sed -n 3p "$fl"/.tasks/*-fl8/fix-1.in 2>/dev/null)" == 'Failing tests (every one, once each): s1.spec.ts › case one; s2.spec.ts › case two' ]] || fail "A130: the fix round's input does not start with the failing tests: $(sed -n 1,4p "$fl"/.tasks/*-fl8/fix-1.in 2>/dev/null)"

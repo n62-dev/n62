@@ -183,6 +183,7 @@ case "$1" in
   device) echo "RESULT device $2: DEVICE SKIPPED (stub)";;
   report) echo "RESULT report: abc1234";;
   *) case "$2" in W*) echo "RESULT #1 $2: WAITS for X9"; exit 2;; esac   # A127: an id starting with W waits
+     case "$2" in X*) echo "- 00:00 [B] pipeline #99 OTHER: MERGED abc" >> "$SBN_LOG"; echo "RESULT #1 $2: NOT MERGED (x)"; exit 1;; esac   # A286: another lane merges meanwhile
      if [ "$2" = "$SBN_STOP_ON" ]; then "$SBN_NIGHT" --stop "$SBN_STOP_LANE" >> "$SBN_CALLS" 2>&1; sleep 1; echo "finished $2" >> "$SBN_CALLS"; fi
      echo "RESULT #1 $2: MERGED abc";;
 esac
@@ -216,7 +217,7 @@ sbnight() {
   local k="$1"; shift; : > "$tmp/$k.calls"; : > "$tmp/$k.asked"; [[ -f "$tmp/$k.replies" ]] || : > "$tmp/$k.replies"
   (cd "$sb" && unset N62_COORD N62_LANE && PATH="$sb/bin:$PATH" N62_NIGHT_INHIBITED=1 N62_NIGHT_POLL=1 \
     SBN_CALLS="$tmp/$k.calls" SBN_ASKED="$tmp/$k.asked" SBN_IN="$tmp/$k.in" SBN_REPLIES="$tmp/$k.replies" SBN_NIGHT="$night" \
-    SBN_DF_KB="${SBN_DF_KB:-}" SBN_LIMITS="$tmp/$k.limits" SBN_STOP_ON="${SBN_STOP_ON:-}" SBN_STOP_LANE="${SBN_STOP_LANE:-}" timeout -k 5 60 "$night" "$@")
+    SBN_DF_KB="${SBN_DF_KB:-}" SBN_LIMITS="$tmp/$k.limits" SBN_STOP_ON="${SBN_STOP_ON:-}" SBN_STOP_LANE="${SBN_STOP_LANE:-}" SBN_LOG="$sb/.coord/log.md" timeout -k 5 60 "$night" "$@")
 }
 lg="$sb/.coord/log.md"
 # the guard: a running lane A refuses a second --lane A and a start without --lane, not --lane B
@@ -414,6 +415,10 @@ printf '%s\n' "$W1" "$W1" > "$tmp/w3.replies"; lcase
 out="$(sbnight w3 2>&1)"; rc=$?
 [[ "$(newlog | grep -c 'SKIPPED.*"W1".*WAITS twice')" -eq 1 ]] || fail "WAITS: the same command twice in a row is not SKIPPED once: $(newlog)"
 newlog | grep -q 'NOT MERGED' && fail "WAITS: a wait is logged as NOT MERGED: $(newlog)"
+# A286: in lane C, a MERGED line of another lane ([B]) between two WAITS of one command resets the count as an untagged one does
+printf '%s\n' "$W1" 'scripts/pipeline.sh ron "X1" --model sonnet' "$W1" > "$tmp/w4.replies"; lcase
+out="$(sbnight w4 --lane C 2>&1)"; rc=$?
+[[ "$(grep -c ' W1 ' "$tmp/w4.calls")" -eq 2 ]] && ! newlog | grep -q 'SKIPPED' || fail "A286: lane C: another lane's MERGED line between two WAITS did not reset the count: $(newlog)"
 grep -qF 'A step whose log line says WAITS is not finished: take the next row whose After is met and come back to it' "$night" || fail "WAITS: henri's prompt does not say a WAITS step is not finished"
 # LIMIT_RE: the CLI's words
 for t in "You've hit your 5-hour limit" "You've hit your weekly limit" "You're out of usage credits" "You're out of extra usage" "Claude usage limit reached" "API Error: 429"; do
