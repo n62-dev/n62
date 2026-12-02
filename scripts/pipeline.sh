@@ -56,8 +56,8 @@
 # "RESULT -: NOT STARTED (why)" before a run number exists). Exit 0 merged, 1 not merged, 2 not started
 # or failed early, 75 usage limit (henri stops, night.sh waits).
 # Environment: N62_DL_DIR and N62_QALC_DL_DIR (tarball caches, default: the main checkout's
-# engine/giac/_downloads and engine/qalc/_downloads), GIAC_OUT, N62_LANE (A or B, set by night.sh --lane: each log line
-# this script writes starts with [A] or [B] after its time, A47c).
+# engine/giac/_downloads and engine/qalc/_downloads), GIAC_OUT, N62_LANE (A, B or C, set by night.sh --lane: each log line
+# this script writes starts with [A], [B] or [C] after its time, A47c, A286).
 # Jobs apart (A47a): a run, a pass, a flake census, a device step and a report take their number from .tasks/counter under
 # flock; PW_PORT=$((5200 + number % 100)) for every kind, exported to the worker, the fix rounds and the checks, so jobs alive
 # together never share a dev server. A run holds the lock branch-<branch> (its pid) for its whole life and writes <run>/pid
@@ -482,7 +482,7 @@ if [[ "${1:-}" == "report" ]]; then
   integ_take report "Shift report:" || die "report: integ lock busy for 7200 s"
   integ_clean "$integ" || die "report: phase-1 worktree $integ is not clean"
   log "Shift report (job $job): spawned sonnet writer; waiting."
-  prompt="Write the shift report of docs/shifts/brief.md section 0c (\"Shift report\") for the night section of .coord/log.md (the log is on stdin; a line with [A] or [B] after its time belongs to that night lane: report both lanes). You run in the phase-1 worktree $integ: commit the report there with git commit -s and the Sonnet trailer. The pipeline holds the integration lock (integ) for you: do not take or release it yourself. Never push. Reply with the commit hash only."
+  prompt="Write the shift report of docs/shifts/brief.md section 0c (\"Shift report\") for the night section of .coord/log.md (the log is on stdin; a line with $(lanes_text or | sed -E 's/\b([A-Z])\b/[\1]/g') after its time belongs to that night lane: report every lane). You run in the phase-1 worktree $integ: commit the report there with git commit -s and the Sonnet trailer. The pipeline holds the integration lock (integ) for you: do not take or release it yourself. Never push. Reply with the commit hash only."
   night_section "$coord/log.md" > "$run/input.txt"
   rm -f "$run/tokens.tsv"  # A259: a report run again the same day (after a limit) counts its own call
   report_tools=(); [[ "$(model_cap "$coord")" != sonnet ]] || report_tools=(--disallowedTools Agent)  # A262
