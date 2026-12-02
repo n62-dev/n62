@@ -482,7 +482,7 @@ if [[ "${1:-}" == "report" ]]; then
   integ_take report "Shift report:" || die "report: integ lock busy for 7200 s"
   integ_clean "$integ" || die "report: phase-1 worktree $integ is not clean"
   log "Shift report (job $job): spawned sonnet writer; waiting."
-  prompt="Write the shift report of docs/shifts/brief.md section 0c (\"Shift report\") for the night section of .coord/log.md (the log is on stdin; a line with [A] or [B] after its time belongs to that night lane: report both lanes). You run in the phase-1 worktree $integ: commit the report there with git commit -s and the Sonnet trailer. The pipeline holds the integration lock (integ) for you: do not take or release it yourself. Never push. Reply with the commit hash only."
+  prompt="Write the shift report of docs/shifts/brief.md section 0c (\"Shift report\") for the night section of .coord/log.md (the log is on stdin; a line with $(lanes_text or | sed -E 's/\b([A-Z])\b/[\1]/g') after its time belongs to that night lane: report every lane). You run in the phase-1 worktree $integ: commit the report there with git commit -s and the Sonnet trailer. The pipeline holds the integration lock (integ) for you: do not take or release it yourself. Never push. Reply with the commit hash only."
   night_section "$coord/log.md" > "$run/input.txt"
   rm -f "$run/tokens.tsv"  # A259: a report run again the same day (after a limit) counts its own call
   report_tools=(); [[ "$(model_cap "$coord")" != sonnet ]] || report_tools=(--disallowedTools Agent)  # A262

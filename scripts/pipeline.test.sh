@@ -982,7 +982,7 @@ case "\$*" in
        limit) echo "Claude usage limit reached" >&2; exit 1;;
      esac
      owner > "$mq/pass-end"; jout "\$*" "\$(printf 'My preface.\nOPUS PASS 1\nVERDICT: old\n\nOPUS PASS 2\nVERDICT: last\nNOTES: n')";;
-  *"Write the shift report"*) owner > "$mq/report-owner"
+  *"Write the shift report"*) owner > "$mq/report-owner"; printf '%s\n' "\$*" > "$mq/report-args"
      case "\$MQ_REPORT" in limit) jout "\$*" "You've hit your 5-hour limit" err; exit 1;; limittext) echo "You've hit your 5-hour limit"; exit 1;; fail) echo "something broke"; exit 1;; esac
      jout "\$*" abc1234;;
   *"--agent sofia"*) echo "\$br \$(owner)" >> "$mq/audits"; sleep 2
@@ -1154,6 +1154,8 @@ grep -qF "tools/devlock.sh acquire pass pass-9 9000" <<<"$out" || fail "A86 (e):
 [[ ! -e "$plk" && ! -e "$mq/.tasks/pass-9" ]] || fail "A86 (e): the pass dry run took the lock or a pass number"
 out="$(mqrun "$script" report 2>&1)"
 [[ "$(cat "$mq/report-owner" 2>/dev/null)" == report ]] && [[ ! -e "$mq/.coord/locks/integ" ]] || fail "A47b: the report does not hold integ for its run: $(cat "$mq/report-owner" 2>&1): $out"
+# A286: the report writer is told every lane of NIGHT_LANES, [C] too, and to report every lane
+grep -qF 'a line with [A], [B] or [C] after its time belongs to that night lane: report every lane' "$mq/report-args" 2>/dev/null || fail "A286: the report prompt does not name lane C ([C]) or every lane: $(grep -o 'a line with[^)]*' "$mq/report-args" 2>&1)"
 grep -q 'acquire integ' <<<"$(sed -n '/subcommand: report/,/subcommand: selftest/p' "$here/pipeline.sh" | grep 'prompt=')" && fail "A47b: the report prompt still takes integ"
 # A121: a report whose claude exits 1 with the CLI's limit text is a LIMIT (exit 75, integ released); other text keeps today's result
 out="$(MQ_REPORT=limit mqrun "$script" report 2>/dev/null)"; rc=$?

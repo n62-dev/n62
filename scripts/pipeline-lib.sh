@@ -752,7 +752,7 @@ henri_input() {
         if (own[i] || (i > night && lane[i] != "" && lane[i] != me && line[i] ~ /^- / && line[i] ~ /MERGED|SKIPPED/)) print line[i]
     }' "$1"
 }
-# night_section <log>: the report writer's stdin: from the newest night header on (both lanes' lines), never less than the last 400 lines.
+# night_section <log>: the report writer's stdin: from the newest night header on (every lane's lines), never less than the last 400 lines.
 night_section() {
   awk '/^## .* night/ { h = NR } { l[NR] = $0 } END { s = NR - 399; if (h && h < s) s = h; if (s < 1) s = 1; for (i = s; i <= NR; i++) print l[i] }' "$1"
 }
