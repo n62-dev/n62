@@ -10,6 +10,9 @@
 //                 `ENTRYSWEEP NIGHTLY: <f> failures (<new> not in the known files); <n> runs of <c> sequences (seed <s>), <t> s`,
 //                 which `scripts/pipeline.sh nightly` logs (NIGHTLY_TOOLS, A273)
 //     without --nightly: the gate's seed (the spec's), exit 1 on a new failure or a row with a `gate` index it ran met no more;  --fake: the fake engine (?engine=fake)
+//     R954: then the value sequences (test/entrysweep/valueGen.ts; v1 v2 p1), not with --fake: --values N of them (nightly: --count / 5,
+//     seed + 1, in the last third of --seconds; else the gate's VALUE_SEED and VALUE_COUNT), on a Giac of the script's own (GIAC_OUT);
+//     one `entryvalues v1: …` line per check (passed, failed, kind d, not read and why), and every value failure, kind d first
 // Environment: PW_PORT (default: a free port), GIAC_OUT (the engine to serve), ENTRYSWEEP_URL (a server already running: no own server).
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { createServer } from "node:net";
@@ -18,8 +21,11 @@ import { fileURLToPath } from "node:url";
 import { chromium, devices } from "@playwright/test";
 import { open } from "../test/helpers.ts";
 import { generate } from "../test/entrysweep/gen.ts";
-import { compare, failureLine, gateScope, loadKnown, runnerOf, sweep } from "../test/entrysweep/runner.ts";
-import { GATE_SEED } from "../test/entrysweep/gate.ts";
+import { compare, failureLine, gateScope, loadKnown, runnerOf, sweep, type Failure, type Known } from "../test/entrysweep/runner.ts";
+import { GATE_SEED, VALUE_COUNT, VALUE_SEED } from "../test/entrysweep/gate.ts";
+import { Values } from "../test/entrysweep/value.ts";
+import { generateValues } from "../test/entrysweep/valueGen.ts";
+import { emptyTally, kindDFirst, sweepValues, tallyLines, VALUE_CHECKS } from "../test/entrysweep/valueRun.ts";
 
 const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -31,6 +37,9 @@ const nightly = args.includes("--nightly");
 const seed = flag("--seed") ?? (nightly ? Math.floor(Date.now() / 1000) : GATE_SEED);
 const count = flag("--count") ?? (nightly ? 5000 : 150);
 const seconds = flag("--seconds") ?? (nightly ? 600 : Infinity);
+const fake = args.includes("--fake");
+const valueCount = fake ? 0 : (flag("--values") ?? (nightly ? Math.ceil(count / 5) : VALUE_COUNT));
+const valueSeed = nightly ? seed + 1 : VALUE_SEED;
 /** PW_PORT, else a port the system gives free (the nightly step sets none). */
 const port = process.env["PW_PORT"]
   ? Number(process.env["PW_PORT"])
@@ -66,25 +75,39 @@ try {
   const page = await ctx.newPage();
   page.setDefaultTimeout(10_000);
   const r = runnerOf(page);
-  await open(page, args.includes("--fake") ? "engine=fake" : "");
+  await open(page, fake ? "engine=fake" : "");
   if (nightly) console.log(`ENTRYSWEEP SEED ${seed} (repeat: node scripts/entrysweep.ts --nightly --seed ${seed} --count ${count})`);
   const seqs = generate(seed, count);
   const t0 = performance.now();
-  const { failures, runs } = await sweep(r, seqs, nightly ? undefined : (f) => console.log(`  ${failureLine(f)}`), t0 + seconds * 1000);
+  const say = nightly ? undefined : (f: Failure): void => console.log(`  ${failureLine(f)}`);
+  const lineEnd = t0 + seconds * 1000 * (valueCount > 0 ? 2 / 3 : 1); // (the values get the last third of a night)
+  const { failures, runs } = await sweep(r, seqs, say, lineEnd);
+  let tally = emptyTally();
+  if (valueCount > 0) {
+    await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 30_000 });
+    tally = await sweepValues(page, await Values.load(), generateValues(valueSeed, valueCount), t0 + seconds * 1000, say);
+  }
   const secs = (performance.now() - t0) / 1000;
   await browser.close();
   const known = loadKnown();
   // (the gate's seed: the rows whose `gate` index it ran, as the spec asks; a nightly run or another seed asks for none)
-  const c = compare(failures, known, nightly ? () => false : gateScope(seed, GATE_SEED, runs));
+  const lineScope = nightly ? () => false : (k: Known): boolean => !VALUE_CHECKS.has(k.check) && gateScope(seed, GATE_SEED, runs)(k);
+  const valueScope = (k: Known): boolean => !nightly && valueSeed === VALUE_SEED && VALUE_CHECKS.has(k.check) && k.gate !== undefined && k.gate < tally.runs;
+  const c = compare(failures, known, lineScope);
+  const cv = compare(kindDFirst(tally.failures), known, valueScope);
+  for (const l of tallyLines(tally)) console.log(`entryvalues ${l}`);
+  const kindD = tally.failures.filter((f) => f.detail.startsWith("kind d")).length;
+  const values = valueCount > 0 ? `; values: ${tally.runs} runs (seed ${valueSeed}), ${tally.failures.length} failures, ${kindD} kind d (${cv.fresh.length} new)` : "";
   if (nightly) {
-    for (const f of c.fresh) console.log(`FINDING ${failureLine(f)}`);
-    for (const l of c.lines) if (l.startsWith("NEW")) console.log(`  entrysweep ${l}`);
-    console.log(`entrysweep: ${runs} runs, ${c.still} known, ${c.fresh.length} new (seed ${seed})`);
-    console.log(`ENTRYSWEEP NIGHTLY: ${failures.length} failures (${c.fresh.length} not in the known files); ${runs} runs of ${seqs.length} sequences (seed ${seed}), ${secs.toFixed(1)} s`);
+    for (const f of [...cv.fresh, ...c.fresh]) console.log(`FINDING ${failureLine(f)}`); // (kind d first: cv's are sorted so)
+    for (const l of [...cv.lines, ...c.lines]) if (l.startsWith("NEW")) console.log(`  entrysweep ${l}`);
+    console.log(`entrysweep: ${runs} runs, ${c.still + cv.still} known, ${c.fresh.length + cv.fresh.length} new (seed ${seed})`);
+    console.log(`ENTRYSWEEP NIGHTLY: ${failures.length + tally.failures.length} failures (${c.fresh.length + cv.fresh.length} not in the known files); ${runs} runs of ${seqs.length} sequences (seed ${seed})${values}, ${secs.toFixed(1)} s`);
   } else {
-    for (const l of c.lines) console.log(`  entrysweep ${l}`);
-    console.log(`${c.ok ? "ENTRYSWEEP PASSED" : "ENTRYSWEEP FAILED"}: ${runs} runs of ${seqs.length} sequences (seed ${seed}), ${secs.toFixed(1)} s; ${c.still} known, ${c.fresh.length} new`);
-    code = c.ok ? 0 : 1;
+    for (const l of [...cv.lines, ...c.lines]) console.log(`  entrysweep ${l}`);
+    const ok = c.ok && cv.ok;
+    console.log(`${ok ? "ENTRYSWEEP PASSED" : "ENTRYSWEEP FAILED"}: ${runs} runs of ${seqs.length} sequences (seed ${seed})${values}, ${secs.toFixed(1)} s; ${c.still + cv.still} known, ${c.fresh.length + cv.fresh.length} new`);
+    code = ok ? 0 : 1;
   }
 } catch (e) {
   console.log(`ENTRYSWEEP FAILED: ${(e as Error).message}`);

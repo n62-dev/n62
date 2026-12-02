@@ -72,21 +72,22 @@ export function keysOf(yamlText: string = readFileSync(join(here, "../../../spec
 }
 
 /** The weight of each kind (out of 100): the templates and the moves first, then digits and the other typed keys. */
-const WEIGHTS: [Kind | "digit", number][] = [["template", 34], ["digit", 22], ["type", 10], ["move", 16], ["bksp", 10], ["del", 3], ["paste", 2], ["enter", 3]];
+export type Weights = [Kind | "digit", number][];
+export const WEIGHTS: Weights = [["template", 34], ["digit", 22], ["type", 10], ["move", 16], ["bksp", 10], ["del", 3], ["paste", 2], ["enter", 3]];
 
-/** `count` sequences from `seed`: the same seed gives the same sequences. */
-export function generate(seed: number, count: number, keys: KeyOf[] = keysOf()): Sequence[] {
+/** `count` sequences from `seed`: the same seed gives the same sequences. `weights`: another mix (R954's value sequences). */
+export function generate(seed: number, count: number, keys: KeyOf[] = keysOf(), weights: Weights = WEIGHTS): Sequence[] {
   const r = lcg(seed);
   const rc = lcg(seed ^ 0x2545f491); // (the clipboard's own stream: the presses do not depend on it)
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)] as T;
   const isDigit = (k: KeyOf): boolean => /^d\d$/.test(k.key) && k.layer === "primary";
   const pools = new Map<Kind | "digit", KeyOf[]>();
-  for (const [kind] of WEIGHTS) pools.set(kind, keys.filter((k) => (kind === "digit" ? isDigit(k) : k.kind === kind && !(kind === "type" && isDigit(k)))));
-  const total = WEIGHTS.reduce((s, [k, w]) => s + ((pools.get(k)?.length ?? 0) > 0 ? w : 0), 0);
+  for (const [kind] of weights) pools.set(kind, keys.filter((k) => (kind === "digit" ? isDigit(k) : k.kind === kind && !(kind === "type" && isDigit(k)))));
+  const total = weights.reduce((s, [k, w]) => s + ((pools.get(k)?.length ?? 0) > 0 ? w : 0), 0);
   const bksp = keys.find((k) => k.kind === "bksp") as KeyOf;
   const draw = (): KeyOf => {
     let x = r() * total;
-    for (const [kind, w] of WEIGHTS) {
+    for (const [kind, w] of weights) {
       const pool = pools.get(kind) ?? [];
       if (pool.length === 0) continue;
       if ((x -= w) < 0) return pick(pool);

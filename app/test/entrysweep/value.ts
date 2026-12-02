@@ -33,7 +33,10 @@ export function kindOf(text: string, messages = ""): Value["kind"] {
 }
 
 export class Values {
-  constructor(private readonly g: Evaluator) {}
+  private readonly g: Evaluator;
+  constructor(g: Evaluator) {
+    this.g = g;
+  }
   /** A Giac of its own in Node ($GIAC_OUT), with the engine's definitions. */
   static async load(): Promise<Values> {
     const L = await loadNodeGiac();

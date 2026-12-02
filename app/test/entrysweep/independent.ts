@@ -32,11 +32,12 @@ const DROPPED: [RegExp, string][] = [
   [/\\htmlStyle/, "a chip (a result, Ans, a constant or a unit)"],
   [/undefined/, "ᴇ (ascii-math writes `undefined`)"],
   [/\\char/, "the one-line caret ^ (ascii-math drops it)"],
-  [/\\/, "a LaTeX command ascii-math left as it is"],
 ];
 
 function tokens(s: string): Tok[] {
   for (const [re, why] of DROPPED) if (re.test(s)) skip(why);
+  const cmd = /\\[A-Za-z]+/.exec(s)?.[0];
+  if (cmd !== undefined) skip(`the LaTeX command ${cmd} (ascii-math left it as it is)`);
   const out: Tok[] = [];
   let i = 0;
   while (i < s.length) {
@@ -86,7 +87,10 @@ type Node = { g: string; k: "num" | "frac" | "call" | "other" };
 class Reader {
   private i = 0;
   private abs = 0;
-  constructor(private readonly ts: Tok[]) {}
+  private readonly ts: Tok[];
+  constructor(ts: Tok[]) {
+    this.ts = ts;
+  }
   private peek(): Tok | undefined {
     return this.ts[this.i];
   }
