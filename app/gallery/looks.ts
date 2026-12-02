@@ -5,6 +5,19 @@
 import type { Page } from "@playwright/test";
 import { hwOn, sheetKey, tap } from "../test/helpers.ts";
 
+/** A tap at the row's bottom edge, at the ✕'s column less 24 px: the row's own part (R859: the padding no line owns), and clear of the ✕, which
+ *  Chrome's touch adjustment reaches ~ 10 px past its box (decisions.md). Waits for the whole row lit and checks nothing was deleted. */
+export async function tapRowGap(p: Page): Promise<void> {
+  const rows = p.locator("article.item");
+  const n = await rows.count();
+  const row = await rows.last().boundingBox();
+  const x = await p.locator("article.item .rowx").last().boundingBox();
+  if (!row || !x) throw new Error("no row");
+  await p.touchscreen.tap(x.x - 24, row.y + row.height - 1.5);
+  await p.locator('article.item[data-selected="true"][data-part="row"]').waitFor({ timeout: 5000 });
+  if ((await rows.count()) !== n) throw new Error("the tap deleted a row (it hit the ✕)");
+}
+
 export interface LookShot {
   readonly id: string;
   readonly group: string;
