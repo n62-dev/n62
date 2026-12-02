@@ -140,7 +140,7 @@
   }
   $effect(() => {
     // (a browser without requestIdleCallback loads it on the first use)
-    if (session.engineState === "ready" && "requestIdleCallback" in window) requestIdleCallback(() => void loadClip(), { timeout: 3000 });
+    if (session.engineState === "ready" && "requestIdleCallback" in window) requestIdleCallback(() => (session.preloadEntry(), void loadClip()), { timeout: 3000 });
   });
   $effect(() => {
     if (session.engineState !== "ready" || !("requestIdleCallback" in window) || loaders.findLoading) return;
@@ -159,9 +159,12 @@
     if (refused !== null && entry.value === refused) return void (edited = false); // R899: the refused line again, unchanged: no second error row until it changes
     refused = null;
     const sent = entry.value;
+    let refusedNow = false; // R899: told during submit when the entry step is in (a refusal is known before the line is cleared)
     if (egg) entry.clear();
-    // R899: a line the parser refuses stays (its error row is made, the outline says so); any other is cleared as soon as the parser has taken it
-    else if (!session.submit(sent, undefined, entry.chips, typedIn, (no) => (no ? (refused = sent) : entry.value === sent && entry.clear()))) return;
+    // a line the parser refuses stays (its error row is made, the outline says so); any other is cleared at once. A first Enter before the entry step is in clears as before
+    else if (!session.submit(sent, undefined, entry.chips, typedIn, (no) => (refusedNow = no))) return;
+    else if (refusedNow) refused = sent;
+    else entry.clear();
     edited = false; // an error outline (ringState) stays until the next key
     if (egg) onFind(finder().then((f) => f.loadEgg(egg)), (show) => { picked = null; show(shell, withClip); }); // the credits sheet (R149) or the rainbow (R881)
   }

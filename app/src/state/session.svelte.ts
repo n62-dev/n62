@@ -278,6 +278,13 @@ export class Session {
   /** Settles once the stored names were first read (or the engine failed): a parse waits for it, so a function from
    *  before a relaunch is a call from the first Enter on (R56). */
   private readonly namesRead: Promise<void>;
+  /** R899: the entry step once loaded and the names once read: an Enter then parses at once, so its caller knows a refusal before it returns. */
+  private entryMod: Awaited<ReturnType<typeof loadEntry>> | null = null;
+  private namesDone = false;
+  /** R899: load the entry step ahead (the App does it when the browser is idle after the engine is ready), so an Enter parses at once. */
+  preloadEntry(): void {
+    void loadEntry().then((m) => (this.entryMod = m), () => {});
+  }
 
   private readonly kv: Kv;
   /** Put a look on the page (main.ts: theme/lookApply.ts); called when it changes and once the settings are read. */
@@ -309,7 +316,7 @@ export class Session {
       (info) => {
         if (info?.safeStart) this.note(t("engine.safeStart"));
         this.engineState = "ready";
-        return this.refreshNames();
+        return this.refreshNames().then(() => void (this.namesDone = true));
       },
       (e: unknown) => {
         // G315: the port's kind, never engine/types.ts
@@ -541,7 +548,9 @@ export class Session {
     try {
       if (giacOverride !== undefined) giac = giacOverride;
       else {
-        const [entry] = await Promise.all([loadEntry().catch(() => null), this.namesRead]); // (a failed load: the next Enter imports again, R263)
+        // (R899: with both in already, no await: the parse, and `say`, happen before submit returns)
+        const entry = this.entryMod && this.namesDone ? this.entryMod : (await Promise.all([loadEntry().catch(() => null), this.namesRead]))[0]; // (a failed load: the next Enter imports again, R263)
+        this.entryMod = entry ?? this.entryMod;
         if (live.status !== "pending") return; // Cancel came while the parser chunk or the names were loading
         if (!entry) return void ((live.status = "error"), (live.text = t("error.engine"))); // R263, G183: our own line, as for the item chunk
         // R56, R258: the user's names (Home and CAS share them) make their functions calls and spell out their values.
