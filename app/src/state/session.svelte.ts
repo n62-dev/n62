@@ -449,7 +449,7 @@ export class Session {
    * line, or a job is running); otherwise the history item exists at once and the promise settles when
    * the job has finished, failed or been cancelled.
    */
-  submit(latex: string, giacOverride?: string, chips: ChipTable = {}, typedIn?: AngleUnit): Promise<void> | undefined {
+  submit(latex: string, giacOverride?: string, chips: ChipTable = {}, typedIn?: AngleUnit, parsed?: (refused: boolean) => void): Promise<void> | undefined {
     if (latex.trim() === "" || this.busy || this.engineState === "failed") return undefined; // (R284: nothing would answer)
     const view = this.view;
     if (this.undoCopy) {
@@ -491,9 +491,10 @@ export class Session {
       live.text = t("error.ansTooLong");
       live.at = Date.now();
       this.saveHistory();
+      parsed?.(false);
       return Promise.resolve();
     }
-    return this.finish(live, view, latex, table, giacOverride).finally(() => {
+    return this.finish(live, view, latex, table, giacOverride, parsed).finally(() => {
       live.at = Date.now(); // G211: when it finished
       this.saveHistory();
       if (live.status === "done") void this.refreshNames();
@@ -521,7 +522,17 @@ export class Session {
     return item && this.chipFor(item);
   }
 
-  private async finish(live: HistoryItem, view: View, latex: string, chips: ChipTable, giacOverride?: string): Promise<void> {
+  private async finish(live: HistoryItem, view: View, latex: string, chips: ChipTable, giacOverride?: string, parsed?: (refused: boolean) => void): Promise<void> {
+    let said = false; // R899: `parsed` is told once, as soon as the parser has taken the line or refused it
+    const say = (refused: boolean): void => void (said || ((said = true), parsed?.(refused)));
+    try {
+      await this.run(live, view, latex, chips, giacOverride, say);
+    } finally {
+      say(false); // (any other way out: a cancel, a failed chunk, the engine's own answer: the line goes as before)
+    }
+  }
+
+  private async run(live: HistoryItem, view: View, latex: string, chips: ChipTable, giacOverride: string | undefined, say: (refused: boolean) => void): Promise<void> {
     let giac: string;
     let defines: string | undefined;
     let named: ChipTable | undefined;
@@ -543,9 +554,11 @@ export class Session {
         named = p.named; // (G211: its facts are read in the item chunk, resultItem.ts chipFactsOf)
         consts = p.consts; // R40: G26's uncDigits (and σ) come back for them
       }
+      say(false);
     } catch (e) {
       live.status = "error";
       live.text = parseFailText(e);
+      say(true); // R899: the parser refused the line: its error row, and the line stays
       return;
     }
     let m: Awaited<typeof items>;

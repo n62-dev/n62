@@ -156,12 +156,17 @@
     }
     const egg = eggOf(entry.value, session.userNames, entry.chips); // R149, R881: N62 or rainbow then Enter, an easter egg (a lazy chunk reached through the Find chunk), submits nothing
     const typedIn = entry.recalledIn !== null && entry.recalledIn !== session.settings.angle ? entry.recalledIn : undefined; // R265: an unchanged recall of a row typed in the other mode
-    if (egg || session.submit(entry.value, undefined, entry.chips, typedIn)) {
-      entry.clear();
-      edited = false; // the line is empty again: an error outline (ringState) stays until the next key
-      if (egg) onFind(finder().then((f) => f.loadEgg(egg)), (show) => { picked = null; show(shell, withClip); }); // the credits sheet (R149) or the rainbow (R881)
-    }
+    if (refused !== null && entry.value === refused) return void (edited = false); // R899: the refused line again, unchanged: no second error row until it changes
+    refused = null;
+    const sent = entry.value;
+    if (egg) entry.clear();
+    // R899: a line the parser refuses stays (its error row is made, the outline says so); any other is cleared as soon as the parser has taken it
+    else if (!session.submit(sent, undefined, entry.chips, typedIn, (no) => (no ? (refused = sent) : entry.value === sent && entry.clear()))) return;
+    edited = false; // an error outline (ringState) stays until the next key
+    if (egg) onFind(finder().then((f) => f.loadEgg(egg)), (show) => { picked = null; show(shell, withClip); }); // the credits sheet (R149) or the rainbow (R881)
   }
+  /** R899: the line the parser refused at the last Enter, while it stays unchanged (a second Enter on it does nothing). */
+  let refused: string | null = null;
 
   /** R154: a key was pressed or the line edited since the last Enter (an error outline lasts until then). Enter itself
    *  counts, and enter() above takes it back when the line was submitted. */
@@ -420,6 +425,7 @@
   };
   const press = (key: Key, layer?: Layer): void => {
     edited = true;
+    if (key.id !== "enter") refused = null; // R899: any other key ends the refused line's hold
     route.press(ctx, key, layer);
   };
   const typeLetter = (ch: string): void => {
