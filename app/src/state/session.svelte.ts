@@ -278,13 +278,9 @@ export class Session {
   /** Settles once the stored names were first read (or the engine failed): a parse waits for it, so a function from
    *  before a relaunch is a call from the first Enter on (R56). */
   private readonly namesRead: Promise<void>;
-  /** R899: the entry step once loaded and the names once read: an Enter then parses at once, so its caller knows a refusal before it returns. */
+  /** R899: the entry step once loaded (as the engine is ready, or at the first Enter) and the names once read: an Enter then parses at once, so its caller knows a refusal before it returns. */
   private entryMod: Awaited<ReturnType<typeof loadEntry>> | null = null;
   private namesDone = false;
-  /** R899: load the entry step ahead (the App does it when the browser is idle after the engine is ready), so an Enter parses at once. */
-  preloadEntry(): void {
-    loadEntry().then((m) => (this.entryMod = m), () => {});
-  }
 
   private readonly kv: Kv;
   /** Put a look on the page (main.ts: theme/lookApply.ts); called when it changes and once the settings are read. */
@@ -316,6 +312,7 @@ export class Session {
       (info) => {
         if (info?.safeStart) this.note(t("engine.safeStart"));
         this.engineState = "ready";
+        loadEntry().then((m) => (this.entryMod = m), () => {}); // R899: loaded ahead, so an Enter parses at once (a refused line stays without a flash)
         return this.refreshNames().then(() => void (this.namesDone = true));
       },
       (e: unknown) => {
@@ -456,7 +453,7 @@ export class Session {
    * line, or a job is running); otherwise the history item exists at once and the promise settles when
    * the job has finished, failed or been cancelled.
    */
-  submit(latex: string, giacOverride?: string, chips: ChipTable = {}, typedIn?: AngleUnit, parsed?: (refused: boolean) => void): Promise<void> | undefined {
+  submit(latex: string, giacOverride?: string, chips: ChipTable = {}, typedIn?: AngleUnit, refused?: () => void): Promise<void> | undefined {
     if (latex.trim() === "" || this.busy || this.engineState === "failed") return undefined; // (R284: nothing would answer)
     const view = this.view;
     if (this.undoCopy) {
@@ -500,7 +497,7 @@ export class Session {
       this.saveHistory();
       return Promise.resolve();
     }
-    return this.finish(live, view, latex, table, giacOverride, parsed).finally(() => {
+    return this.finish(live, view, latex, table, giacOverride, refused).finally(() => {
       live.at = Date.now(); // G211: when it finished
       this.saveHistory();
       if (live.status === "done") void this.refreshNames();
@@ -528,7 +525,7 @@ export class Session {
     return item && this.chipFor(item);
   }
 
-  private async finish(live: HistoryItem, view: View, latex: string, chips: ChipTable, giacOverride?: string, parsed?: (refused: boolean) => void): Promise<void> {
+  private async finish(live: HistoryItem, view: View, latex: string, chips: ChipTable, giacOverride?: string, refused?: () => void): Promise<void> {
     let giac: string;
     let defines: string | undefined;
     let named: ChipTable | undefined;
@@ -537,8 +534,9 @@ export class Session {
     try {
       if (giacOverride !== undefined) giac = giacOverride;
       else {
-        // (R899: with both in already, no await: the parse and `parsed` happen before submit returns)
+        // (R899: with both in already, no await: the parse and `refused` happen before submit returns)
         const entry = this.namesDone && this.entryMod ? this.entryMod : (await Promise.all([loadEntry().catch(() => null), this.namesRead]))[0]; // (a failed load: the next Enter imports again, R263)
+        if (entry) this.entryMod = entry;
         if (live.status !== "pending") return; // Cancel came while the parser chunk or the names were loading
         if (!entry) return void ((live.status = "error"), (live.text = t("error.engine"))); // R263, G183: our own line, as for the item chunk
         // R56, R258: the user's names (Home and CAS share them) make their functions calls and spell out their values.
@@ -551,11 +549,10 @@ export class Session {
         named = p.named; // (G211: its facts are read in the item chunk, resultItem.ts chipFactsOf)
         consts = p.consts; // R40: G26's uncDigits (and σ) come back for them
       }
-      parsed?.(false); // R899: told before submit returns when the entry step is in; never for a line that is not parsed
     } catch (e) {
       live.status = "error";
       live.text = parseFailText(e);
-      parsed?.(true); // R899: the parser refused the line: its error row, and the line stays
+      refused?.(); // R899: the parser refused the line: its error row is made, and the caller keeps the line (before submit returns when the entry step is in, else after)
       return;
     }
     let m: Awaited<typeof items>;

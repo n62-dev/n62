@@ -35,3 +35,36 @@ test("an engine error (1/0) clears the line as before", async ({ page }) => {
   await expect(page.getByTestId("result").last()).toBeVisible();
   expect(await entryValue(page)).toBe("");
 });
+
+test("the entry step still on its way: the refused line is put back and a second Enter adds no row", async ({ page }) => {
+  await page.route("**/src/input/entry.ts*", async (route) => {
+    await new Promise((r) => setTimeout(r, 1500)); // (a first Enter in the first seconds, or a browser that never preloads)
+    await route.continue();
+  });
+  await open(page, "engine=fake");
+  await tap(page, ["d2", "add", "enter"]);
+  await expect(page.locator('[data-status="error"]')).toHaveCount(1, { timeout: 10_000 });
+  await expect.poll(() => entryValue(page)).toBe("2+");
+  const c = await caret(page);
+  expect(c.pos).toBe(c.last);
+  await tap(page, ["enter"]);
+  await page.waitForTimeout(300);
+  await expect(page.locator('[data-status="error"]')).toHaveCount(1);
+  expect(await entryValue(page)).toBe("2+");
+});
+
+test("an edit away and back (MathLive's own typing) lets the next Enter make a new row", async ({ page }) => {
+  await open(page, "engine=fake");
+  await tap(page, ["d2", "add", "enter"]);
+  await expect(page.locator('[data-status="error"]')).toHaveCount(1);
+  expect(await entryValue(page)).toBe("2+");
+  await page.evaluate(() => {
+    const f = window.n62.entry.field;
+    if (!f) throw new Error("no field");
+    f.executeCommand("deleteBackward"); // the line is 2, then 2+ again: not by a key of the keypad
+    f.executeCommand(["insert", "+"]);
+  });
+  expect(await entryValue(page)).toBe("2+");
+  await tap(page, ["enter"]);
+  await expect(page.locator('[data-status="error"]')).toHaveCount(2);
+});

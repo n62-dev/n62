@@ -104,16 +104,15 @@ for (const [family, brightness] of LOOKS)
     await tap(page, ["d1", "emark", "d2", "dot", "d5", "enter"]); // 1ᴇ2.5: an error row (1/0 is a result, ∞)
     await expect(page.locator('[data-status="error"]')).toHaveCount(1);
     const error = await at("error", "on");
-    await tap(page, ["d1"]);
-    await at("ring", "rest");
+    await tap(page, ["bksp", "d5"]); // R899: the refused line stays: the same line again, now at rest, is what the error state is measured against
+    const same = await at("ring", "rest");
     // nothing moves: the box and its text are where they were
     for (const [name, o] of [["shift", shift], ["alpha", alpha]] as const) {
       expect(o.box, `${name}: the field's box`).toEqual(rest.box);
       expect(o.text, `${name}: the text`).toEqual(rest.text);
     }
-    // R899: the refused line stays, so the error state's field holds text (its height may differ by a pixel): its place and width are the same
-    expect([error.box[0], error.box[2]], "error: the field's left edge and width").toEqual([rest.box[0], rest.box[2]]);
-    expect(error.text?.[0], "error: the text's left edge").toBe(rest.text?.[0]);
+    expect(error.box, "error: the field's box").toEqual(same.box);
+    expect(error.text, "error: the text").toEqual(same.text);
   });
 
 // A character MathLive types itself (hwkeys.ts leaves é, µ and π to it) edits the line too: the error outline goes.
