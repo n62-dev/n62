@@ -283,7 +283,7 @@ export class Session {
   private namesDone = false;
   /** R899: load the entry step ahead (the App does it when the browser is idle after the engine is ready), so an Enter parses at once. */
   preloadEntry(): void {
-    void loadEntry().then((m) => (this.entryMod = m), () => {});
+    loadEntry().then((m) => (this.entryMod = m), () => {});
   }
 
   private readonly kv: Kv;
@@ -498,7 +498,6 @@ export class Session {
       live.text = t("error.ansTooLong");
       live.at = Date.now();
       this.saveHistory();
-      parsed?.(false);
       return Promise.resolve();
     }
     return this.finish(live, view, latex, table, giacOverride, parsed).finally(() => {
@@ -530,16 +529,6 @@ export class Session {
   }
 
   private async finish(live: HistoryItem, view: View, latex: string, chips: ChipTable, giacOverride?: string, parsed?: (refused: boolean) => void): Promise<void> {
-    let said = false; // R899: `parsed` is told once, as soon as the parser has taken the line or refused it
-    const say = (refused: boolean): void => void (said || ((said = true), parsed?.(refused)));
-    try {
-      await this.run(live, view, latex, chips, giacOverride, say);
-    } finally {
-      say(false); // (any other way out: a cancel, a failed chunk, the engine's own answer: the line goes as before)
-    }
-  }
-
-  private async run(live: HistoryItem, view: View, latex: string, chips: ChipTable, giacOverride: string | undefined, say: (refused: boolean) => void): Promise<void> {
     let giac: string;
     let defines: string | undefined;
     let named: ChipTable | undefined;
@@ -548,9 +537,8 @@ export class Session {
     try {
       if (giacOverride !== undefined) giac = giacOverride;
       else {
-        // (R899: with both in already, no await: the parse, and `say`, happen before submit returns)
-        const entry = this.entryMod && this.namesDone ? this.entryMod : (await Promise.all([loadEntry().catch(() => null), this.namesRead]))[0]; // (a failed load: the next Enter imports again, R263)
-        this.entryMod = entry ?? this.entryMod;
+        // (R899: with both in already, no await: the parse and `parsed` happen before submit returns)
+        const entry = this.namesDone && this.entryMod ? this.entryMod : (await Promise.all([loadEntry().catch(() => null), this.namesRead]))[0]; // (a failed load: the next Enter imports again, R263)
         if (live.status !== "pending") return; // Cancel came while the parser chunk or the names were loading
         if (!entry) return void ((live.status = "error"), (live.text = t("error.engine"))); // R263, G183: our own line, as for the item chunk
         // R56, R258: the user's names (Home and CAS share them) make their functions calls and spell out their values.
@@ -563,11 +551,11 @@ export class Session {
         named = p.named; // (G211: its facts are read in the item chunk, resultItem.ts chipFactsOf)
         consts = p.consts; // R40: G26's uncDigits (and σ) come back for them
       }
-      say(false);
+      parsed?.(false); // R899: told before submit returns when the entry step is in; never for a line that is not parsed
     } catch (e) {
       live.status = "error";
       live.text = parseFailText(e);
-      say(true); // R899: the parser refused the line: its error row, and the line stays
+      parsed?.(true); // R899: the parser refused the line: its error row, and the line stays
       return;
     }
     let m: Awaited<typeof items>;

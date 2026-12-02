@@ -157,14 +157,10 @@
     const egg = eggOf(entry.value, session.userNames, entry.chips); // R149, R881: N62 or rainbow then Enter, an easter egg (a lazy chunk reached through the Find chunk), submits nothing
     const typedIn = entry.recalledIn !== null && entry.recalledIn !== session.settings.angle ? entry.recalledIn : undefined; // R265: an unchanged recall of a row typed in the other mode
     if (refused !== null && entry.value === refused) return void (edited = false); // R899: the refused line again, unchanged: no second error row until it changes
-    refused = null;
     const sent = entry.value;
-    let refusedNow = false; // R899: told during submit when the entry step is in (a refusal is known before the line is cleared)
-    if (egg) entry.clear();
-    // a line the parser refuses stays (its error row is made, the outline says so); any other is cleared at once. A first Enter before the entry step is in clears as before
-    else if (!session.submit(sent, undefined, entry.chips, typedIn, (no) => (refusedNow = no))) return;
-    else if (refusedNow) refused = sent;
-    else entry.clear();
+    let no = false; // R899: the entry step's answer, told during submit when it is in; a line the parser refuses stays (its error row is made), any other is cleared at once (a first Enter before the step is in clears as before)
+    if (!egg && !session.submit(sent, undefined, entry.chips, typedIn, (r) => (no = r))) return;
+    if (!(refused = no ? sent : null)) entry.clear();
     edited = false; // an error outline (ringState) stays until the next key
     if (egg) onFind(finder().then((f) => f.loadEgg(egg)), (show) => { picked = null; show(shell, withClip); }); // the credits sheet (R149) or the rainbow (R881)
   }
