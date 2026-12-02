@@ -7,7 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { open, tap, flick } from "./helpers.ts";
 
 const find = (page: Page) => page.getByTestId("find");
-const row = (page: Page, id: string) => find(page).locator(`[role="menuitem"][data-id="${id}"]`);
+const row = (page: Page, id: string) => find(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const done = (page: Page) => page.locator('[data-status="done"]');
 
 const up = (page: Page): Promise<unknown> =>

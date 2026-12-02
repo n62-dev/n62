@@ -487,6 +487,8 @@ test.describe("R302: a cell edit keeps the user's line through a kill", () => {
     await p.waitForFunction(() => window.n62.session.userNames.some((u) => u.name === "M"), undefined, { timeout: 20_000 });
     if (draft.length > 0) await tap(p, draft);
     await tap(p, ["shift", "d4"]);
+    // (a key sent before the sheet has drawn its rows is not the sheet's: wait for M's row)
+    await expect(sheet(p).locator('[data-id="matrix:M"]')).toBeVisible();
     await sheetKey(p, ["d0"]);
     await expect(grid(p).locator("td[data-cell]")).toHaveCount(4);
     await tap(p, ["down"]);

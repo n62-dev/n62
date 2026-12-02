@@ -402,7 +402,7 @@ const CYCLE = "Settings › Numbers › Fmt key cycle";
 const SAY = "fmtSay";
 const title = (page: Page) => page.getByTestId("sheet-title");
 const notice = (page: Page) => page.getByTestId("notice");
-const rowIds = (page: Page) => sheet(page).locator('[role="menuitem"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
+const rowIds = (page: Page) => sheet(page).locator('[role^="menuitem"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
 /** Shift + Fmt: the Fmt key cycle's page. */
 async function cyclePage(page: Page): Promise<void> {
   await tap(page, ["shift", "fmt"]);

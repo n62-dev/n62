@@ -246,7 +246,7 @@ test("max(1,5) in point mode gives 5; after Settings › Numbers › Decimal mar
   await tap(page, ["enter"]);
   await resultIs(page, "5", 1);
   await tap(page, ["help", "d3"]); // ⚙, Numbers (R927: Mode is row 1)
-  const mark = page.getByTestId("menu").locator('[role="menuitem"][data-id="mark"]');
+  const mark = page.getByTestId("menu").locator('[role^="menuitem"][data-id="mark"]');
   await expect(mark.locator('[data-option="point"]')).toHaveAttribute("aria-pressed", "true");
   const active = page.getByTestId("menu").locator('[data-active="true"]');
   for (let n = 0; n < 8 && (await active.getAttribute("data-id")) !== "mark"; n++) await sheetKey(page, ["up"]);

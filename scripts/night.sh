@@ -5,26 +5,29 @@
 # tail and replies with the next command; this script runs it (scripts/pipeline.sh only), then asks
 # again. No session lives longer than one decision, so no context grows and nothing compacts.
 #
-#   scripts/night.sh [--lane A|B] [--until HH:MM] [--max-steps N] [--limit-wait SECONDS] [--dry-run [--dry-step MIN]]
+#   scripts/night.sh [--lane A|B|C] [--until HH:MM] [--max-steps N] [--limit-wait SECONDS] [--dry-run [--dry-step MIN]]
 #                                                       (defaults: no lane, no --until, 40 steps, 900 s)
-#   scripts/night.sh --stop A|B|all                     (the owner's stop: logs `STOPPED night.sh (lane A): by the owner`)
+#   scripts/night.sh --stop A|B|C|all                   (the owner's stop: logs `STOPPED night.sh (lane A): by the owner`)
 #
-# Lanes (A47c): --lane A|B exports N62_LANE, so every log line of the lane (night.sh's and the pipeline's) starts with [A]
-# or [B] after its time; henri runs the table "### Lane X queue" and reads his lane's lines from its newest Opus pass reply on (80 to
-# 400 lines) plus the other lane's MERGED, NOT MERGED and SKIPPED lines since the newest night header (henri_input). Without --lane:
-# one queue, "The queue", and the untagged lines read the same way. An Opus pass after every PASS_EVERY (6) finished packages (A260).
-# The guard: one night.sh per lane, a pid file each (.coord/night-A.pid, night-B.pid; night-all.pid without --lane), checked with
-# kill -0 and the command line; a lane refuses to start while it or a night without lanes runs, a night without lanes while any
-# runs (exit 3, logged); a stale pid file is replaced and logged. The first of two lanes writes the night header, the second none.
+# Lanes (A47c, A286: three, NIGHT_LANES in pipeline-lib.sh): --lane A|B|C exports N62_LANE, so every log line of the lane (night.sh's
+# and the pipeline's) starts with [A], [B] or [C] after its time; henri runs the table "### Lane X queue" and reads his lane's lines from
+# its newest Opus pass reply on (80 to 400 lines) plus the other lanes' MERGED, NOT MERGED and SKIPPED lines since the newest night
+# header (henri_input). Without --lane: one queue, "The queue", and the untagged lines read the same way. An Opus pass after every
+# PASS_EVERY (6) finished packages of the lane (A260).
+# The guard: one night.sh per lane, a pid file each (.coord/night-A.pid, night-B.pid, night-C.pid; night-all.pid without --lane),
+# checked with kill -0 and the command line; a lane refuses to start while it or a night without lanes runs, a night without lanes
+# while any runs (exit 3, logged); a stale pid file is replaced and logged. The first lane to start writes the night header; a lane
+# started while any other lane runs writes none.
 # --stop writes the STOPPED line and a stop file (.coord/night-<lane>.stop), read before each step: the lane ends after its running
 # step and never kills a running pipeline.
 # The end (A17): from --until (the next HH:MM after the start, so 07:30 started at 23:00 is tomorrow's) or at step
 # N - 2, whichever comes first, the night closes with two steps: henri is asked only for the last Opus pass (or
 # NO PASS when no package finished since the last one), then night.sh runs `scripts/pipeline.sh report` and stops.
-# In lanes, --until is per lane; lane B's closing runs its last pass and no report; lane A's report waits for lane B's
-# night.sh to end (at most 5 h, N62_NIGHT_LANE_WAIT), so the writer reads both lanes' lines.
-# After every pass night.sh runs `scripts/pipeline.sh device <p>` with p from the pass's RESULT line (A47a may move it), then
-# `scripts/pipeline.sh nightly <p>` (A273: the family tests' --nightly runs; the next pass reads their NIGHTLY lines).
+# In lanes, --until is per lane; the closing of lanes B and C runs their last pass and no report; lane A's report waits for the
+# night.sh of each other lane that runs to end (each at most 5 h, N62_NIGHT_LANE_WAIT), so the writer reads every lane's lines.
+# After every pass night.sh runs `scripts/pipeline.sh device <p>` with p from the pass's RESULT line (A47a may move it), then, in lane
+# A or a night without lanes only (A286: three lanes would triple the sweeps), `scripts/pipeline.sh nightly <p>` (A273: the family
+# tests' --nightly runs; the next pass reads their NIGHTLY lines); lanes B and C log that they leave it to lane A.
 # A usage limit (a pipeline step at rc 75, or henri's claude call, also in the closing steps) waits and asks or runs the same step again,
 # and costs no step (A121).
 # Disk (A69): before each step (the closing ones too) it needs NIGHT_MIN_FREE_GB (default 5) free on the file system of the phase-1
@@ -39,29 +42,33 @@
 set -euo pipefail
 orig_args=("$@")
 max_steps=40; limit_wait=900; until_hm=""; dry=0; dry_step=30; lane=""; stop=""
-usage() { echo "usage: scripts/night.sh [--lane A|B] [--until HH:MM] [--max-steps N] [--limit-wait S] [--dry-run [--dry-step MIN]] | --stop A|B|all" >&2; exit 2; }
+usage() { echo "usage: scripts/night.sh [--lane A|B|C] [--until HH:MM] [--max-steps N] [--limit-wait S] [--dry-run [--dry-step MIN]] | --stop A|B|C|all" >&2; exit 2; }
 while [[ $# -gt 0 ]]; do case "$1" in
   --max-steps) max_steps="$2"; shift 2;; --limit-wait) limit_wait="$2"; shift 2;; --until) until_hm="$2"; shift 2;;
   --lane) lane="${2:-}"; shift 2;; --stop) stop="${2:-}"; shift 2;;
   --dry-run) dry=1; shift;; --dry-step) dry_step="$2"; shift 2;; *) usage;; esac; done
-[[ -z "$lane" || "$lane" =~ ^[AB]$ ]] || { echo "night.sh: --lane takes A or B" >&2; exit 2; }
-[[ -z "$stop" || ( "$stop" =~ ^(A|B|all)$ && -z "$lane" && $dry -eq 0 ) ]] || { echo "night.sh: --stop takes A, B or all, and no other option but --until/--max-steps" >&2; exit 2; }
-[[ "$max_steps" =~ ^[0-9]+$ && "$max_steps" -ge 2 ]] || { echo "night.sh: --max-steps needs at least 2 (the closing steps)" >&2; exit 2; }
-[[ -z "$until_hm" || "$until_hm" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || { echo "night.sh: --until takes HH:MM" >&2; exit 2; }
 self="$(readlink -f "$0")"
-main="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"; cd "$main"
-coord="${N62_COORD:-$main/.coord}"; tasks="$main/.tasks"
 # shellcheck source=scripts/pipeline-lib.sh
 source "$(dirname "$self")/pipeline-lib.sh"
 source "$(dirname "$self")/pipeline-tokens.sh"
+[[ -z "$lane" || "$lane" =~ ^[$NIGHT_LANES]$ ]] || { echo "night.sh: --lane takes $(lanes_text)" >&2; exit 2; }
+[[ -z "$stop" || ( "$stop" =~ ^([$NIGHT_LANES]|all)$ && -z "$lane" && $dry -eq 0 ) ]] || { echo "night.sh: --stop takes $(sed 's/./&, /g; s/, $//' <<<"$NIGHT_LANES") or all, and no other option but --until/--max-steps" >&2; exit 2; }
+[[ "$max_steps" =~ ^[0-9]+$ && "$max_steps" -ge 2 ]] || { echo "night.sh: --max-steps needs at least 2 (the closing steps)" >&2; exit 2; }
+[[ -z "$until_hm" || "$until_hm" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || { echo "night.sh: --until takes HH:MM" >&2; exit 2; }
+main="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"; cd "$main"
+coord="${N62_COORD:-$main/.coord}"; tasks="$main/.tasks"
 poll="${N62_NIGHT_POLL:-60}"
 
-# A47c: the lane, its pid file, its stop file
-key="${lane:-all}"; other=""; lane_text="${lane:+ (lane $lane)}"
-if [[ -n "$lane" ]]; then export N62_LANE="$lane"; other="$([[ "$lane" == A ]] && echo B || echo A)"; else unset N62_LANE; fi
+# A47c: the lane, its pid file, its stop file; A286: others, the other lanes (a list), and their words ("A and B", "[A] or [B]")
+key="${lane:-all}"; others=(); lane_text="${lane:+ (lane $lane)}"
+if [[ -n "$lane" ]]; then export N62_LANE="$lane"; for ((i = 0; i < ${#NIGHT_LANES}; i++)); do [[ "${NIGHT_LANES:i:1}" == "$lane" ]] || others+=("${NIGHT_LANES:i:1}"); done
+else unset N62_LANE; fi
+others_text="$(NIGHT_LANES="$(printf '%s' "${others[@]}")" lanes_text and)"
+others_marks="$(NIGHT_LANES="$(printf '%s' "${others[@]}")" lanes_text or | sed -E 's/\b([A-Z])\b/[\1]/g')"
+lane_is() { if (( ${#others[@]} == 1 )); then echo "lane $others_text"; else echo "lanes $others_text"; fi; }
 tag="$(lane_tag)"; pidf="$coord/night-$key.pid"; stopf="$coord/night-$key.stop"
 what() { if [[ "$1" == all ]]; then echo "a night without lanes"; else echo "lane $1"; fi; }
-night_alive() {  # <A|B|all>: prints the pid of a running night.sh of that lane (kill -0 and its command line), else fails
+night_alive() {  # <A|B|C|all>: prints the pid of a running night.sh of that lane (kill -0 and its command line), else fails
   local p; p="$(cat "$coord/night-$1.pid" 2>/dev/null || true)"
   [[ "$p" =~ ^[0-9]+$ && "$p" != "$$" ]] && kill -0 "$p" 2>/dev/null && tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -q 'night\.sh' && echo "$p"
 }
@@ -99,21 +106,22 @@ if [[ $dry -eq 1 ]]; then
   log() { :; }
   say() { printf '%s %s\n' "$(hm)" "$*"; }
   say "DRY RUN: night.sh${lane:+ --lane $lane} (max $max_steps steps$until_text); starts no henri, runs nothing, writes no log"
-  if [[ -n "$other" ]] && p="$(night_alive "$other")"; then say "header: none (lane $other runs, pid $p: its night header stands)"
-  else say "header: ## $(date -d "@$(now)" +%F) night, $(hm)$lane_text"; fi
+  hdr="## $(date -d "@$(now)" +%F) night, $(hm)$lane_text"
+  for o in "${others[@]}"; do if p="$(night_alive "$o")"; then hdr="none (lane $o runs, pid $p: its night header stands)"; break; fi; done
+  say "header: $hdr"
 else
   mkdir -p "$tasks" "$coord"
   # A47c: the guard, under a flock so two starts in the same second do not both pass
   exec {gfd}>>"$coord/night.lock"
   flock -w 60 "$gfd" || { echo "night.sh$lane_text: refused: $coord/night.lock is busy" >&2; exit 3; }
-  if [[ -z "$lane" ]]; then rivals=(all A B); else rivals=("$lane" all); fi
+  if [[ -z "$lane" ]]; then rivals=(all $(sed 's/./& /g' <<<"$NIGHT_LANES")); else rivals=("$lane" all); fi
   for k in "${rivals[@]}"; do
     if p="$(night_alive "$k")"; then
       msg="night.sh$lane_text: refused: $(what "$k") runs (pid $p, $coord/night-$k.pid)"; logline "$tag" "$msg"; echo "$msg" >&2; exit 3
     fi
   done
   stale="$(cat "$pidf" 2>/dev/null || true)"; echo $$ > "$pidf"
-  first=1; if [[ -n "$other" ]] && night_alive "$other" >/dev/null; then first=0; fi
+  first=1; for o in "${others[@]}"; do if night_alive "$o" >/dev/null; then first=0; fi; done
   flock -u "$gfd"; exec {gfd}>&-
   henri_rec="$tasks/night-$key-$$.tokens"; rm -f "$henri_rec" "$henri_rec.n"   # A259: henri's calls (records of claude_unwrap, one line per call in .n)
   night_exit() {
@@ -127,7 +135,7 @@ else
   log() { logline "$tag" "$*"; }
   say() { printf '%s %s\n' "$(date +%H:%M)" "$*" | tee -a "$out"; }
   # every start writes its own header, so a second start on the same date gets its own section (and report); a lane started
-  # while the other lane runs writes none: the night is the first lane's
+  # while any other lane runs writes none: the night is the first lane's
   [[ $first -eq 0 ]] || printf '\n## %s night, %s%s\n' "$(date +%F)" "$(date +%H:%M)" "$lane_text" >> "$coord/log.md"
   [[ -z "$stale" ]] || log "night.sh: stale pid file night-$key.pid (pid $stale, not running) replaced"
   [[ ! -f "$stopf" ]] || { rm -f "$stopf"; log "night.sh: an old stop file night-$key.stop removed at the start"; }
@@ -151,9 +159,9 @@ closing_prompt='You are henri, the night coordinator. The night is closing (nigh
   NO PASS   (no package finished since the last Opus pass)
 Start no queue step and no FIX package. Use no backtick and no dollar sign.'
 if [[ -n "$lane" ]]; then  # A47c: henri's lane
-  lane_prompt="In this night you run lane $lane: your table is \`### Lane $lane queue\` in section 0c (not \"The queue\" and not lane $other's table). The log on stdin holds your lane's lines (marked [$lane] after the time), lines without a mark, and lane $other's finished steps since the night started (marked [$other]), which an After of yours may name. Count the $PASS_EVERY finished packages for an Opus pass, and the IDs of a pass, in your lane only; never run a lane $other step or one of its FIX lines."
-  if [[ "$lane" == B ]]; then lane_prompt+=" Lane B never runs the report: after your last pass, its device step and its FIX packages, answer SHIFT DONE (lane A's night.sh writes the report)."
-  else lane_prompt+=" Before the report, night.sh waits for lane B to end."; fi
+  lane_prompt="In this night you run lane $lane: your table is \`### Lane $lane queue\` in section 0c (not \"The queue\" and not the tables of $(lane_is)). The log on stdin holds your lane's lines (marked [$lane] after the time), lines without a mark, and the finished steps of $(lane_is) since the night started (marked $others_marks), which an After of yours may name. Count the $PASS_EVERY finished packages for an Opus pass, and the IDs of a pass, in your lane only; never run a step of $(lane_is) or one of their FIX lines."
+  if [[ "$lane" != A ]]; then lane_prompt+=" Lane $lane never runs the report: after your last pass, its device step and its FIX packages, answer SHIFT DONE (lane A's night.sh writes the report)."
+  else lane_prompt+=" Before the report, night.sh waits for $(lane_is) to end."; fi
   henri_prompt+=$'\n'"$lane_prompt"
   closing_prompt="${closing_prompt/and night.sh runs the report after it/and $([[ "$lane" == A ]] && echo "night.sh runs the report after it" || echo "lane A's night.sh writes the report")}"$'\n'"$lane_prompt"
 fi
@@ -239,7 +247,7 @@ run_cmd() {  # <cmd>: run one pipeline line; returns its exit code (75: usage li
 step_waits() {  # <cmd> (A127): a WAITS result is no finish; the same command's second WAITS with no MERGED line since is SKIPPED, in any order of commands
   local mark
   if [[ "$result_line" == *": WAITS for "* ]]; then
-    mark="$(grep -cE '^- [0-9:]+ (\[[AB]\] )?pipeline #[0-9]+ [^ ]+: MERGED ' "$coord/log.md" 2>/dev/null || true)"; mark=$((merges + ${mark:-0}))
+    mark="$(grep -cE "^- [0-9:]+ (\\[[$NIGHT_LANES]\\] )?pipeline #[0-9]+ [^ ]+: MERGED " "$coord/log.md" 2>/dev/null || true)"; mark=$((merges + ${mark:-0}))
     if [[ "${waited_at[$1]:-}" == "$mark" ]]; then log "RESULT -: SKIPPED ($1: WAITS twice with no MERGED since); do not repeat it"
     else waited_at["$1"]=$mark; fi
   elif [[ "$result_line" =~ ^RESULT\ [^:]*:\ MERGED ]]; then merges=$((merges + 1)); fi
@@ -267,10 +275,17 @@ check_stop() {  # A47c: the owner's --stop, read before each step and in every w
 pause() { local end=$((SECONDS + $1)); while (( SECONDS < end )); do check_stop; sleep "$(( end - SECONDS < poll ? end - SECONDS : poll ))"; done; }
 pass_device() {  # A41, A47c: the device step after a pass, numbered from the pass's RESULT line (A47a may give another number)
   local pn; pn="$(sed -nE 's/^RESULT pass ([0-9]+):.*/\1/p' <<<"$result_line")"
-  if [[ -n "$pn" ]]; then run_cmd "scripts/pipeline.sh device $pn" || true; run_cmd "scripts/pipeline.sh nightly $pn" || true  # A273: then the family tests
-  else log "night.sh: the pass gave no RESULT pass line (${result_line:-none}); no device step"; fi
+  if [[ -z "$pn" ]]; then log "night.sh: the pass gave no RESULT pass line (${result_line:-none}); no device step"; return 0; fi
+  run_cmd "scripts/pipeline.sh device $pn" || true
+  if [[ -z "$lane" || "$lane" == A ]]; then run_cmd "scripts/pipeline.sh nightly $pn" || true  # A273: then the family tests
+  else  # A286: under host-cpu; one lane runs them, so three lanes do not triple the sweeps
+    log "night.sh: the nightly tools after pass $pn are lane A's; lane $lane leaves them to it"; [[ $dry -eq 0 ]] || say "the nightly tools after pass $pn: lane A's, not run in lane $lane"
+  fi
 }
-wait_lane() {  # <lane>: lane A's report waits for lane B's night.sh to end (both lanes' lines in the report), at most 5 h
+wait_others() {  # A286: lane A's report waits for each other lane that runs, one after the other, each at most N62_NIGHT_LANE_WAIT
+  local o; for o in "${others[@]}"; do wait_lane "$o"; done
+}
+wait_lane() {  # <lane>: lane A's report waits for that lane's night.sh to end (its lines in the report), at most 5 h; a lane not running is not waited for
   local l="$1" p t0=$SECONDS cap="${N62_NIGHT_LANE_WAIT:-18000}"
   if [[ $dry -eq 1 ]]; then say "the report waits for lane $l to end first (night-$l.pid; at most $cap s)"; return 0; fi
   p="$(night_alive "$l")" || return 0
@@ -288,7 +303,7 @@ while :; do
     if [[ -n "$deadline" ]] && (( $(now) >= deadline )); then why="--until $until_hm reached"
     elif (( steps >= max_steps - 2 )); then why="step cap $max_steps minus the two closing steps"; fi
     if [[ -n "$why" ]]; then
-      then_what="then the report"; [[ "$lane" != B ]] || then_what="no report (lane A's)"
+      then_what="then the report"; [[ -z "$lane" || "$lane" == A ]] || then_what="no report (lane A's)"
       closing=1; log "night.sh: closing ($why): the last Opus pass, $then_what"; say "closing ($why): the last Opus pass, $then_what"
     fi
   fi
@@ -307,14 +322,14 @@ while :; do
     else log "night.sh: no Opus pass line in closing ($cmd); going to the report"; fi
     closing=2; tick; continue
   fi
-  if (( closing == 2 )); then  # closing step 2: the report, a fixed line (lane B: none, lane A's closing writes it)
-    if [[ "$lane" == B ]]; then
+  if (( closing == 2 )); then  # closing step 2: the report, a fixed line (lanes B and C: none, lane A's closing writes it)
+    if [[ -n "$lane" && "$lane" != A ]]; then
       say "night.sh #$n (closing 2 of 2): no report (lane A's closing writes it)"; log "night.sh #$n (closing 2 of 2): no report (lane A's closing writes it)"
-      tick; log "SHIFT DONE (night.sh, lane B, closed after $steps steps)"; say "done"; exit 0
+      tick; log "SHIFT DONE (night.sh, lane $lane, closed after $steps steps)"; say "done"; exit 0
     fi
     cmd="scripts/pipeline.sh report"
     say "night.sh #$n (closing 2 of 2): $cmd"; log "night.sh #$n (closing 2 of 2): $cmd"
-    [[ "$lane" != A ]] || wait_lane B
+    [[ "$lane" != A ]] || wait_others
     rc=0; run_cmd "$cmd" || rc=$?
     (( rc == 75 )) && continue
     tick; log "SHIFT DONE (night.sh$lane_text, closed after $steps steps)"; say "done"; exit 0
@@ -322,7 +337,7 @@ while :; do
 
   if [[ $dry -eq 1 && -n "$lane" && $steps -eq 0 ]]; then  # A47c: what henri would get, once
     say "henri prompt (lane $lane): $lane_prompt"
-    say "henri input (lane $lane's lines since its last Opus pass, 80 to 400, and lane $other's finished steps since the night header; $coord/log.md):"
+    say "henri input (lane $lane's lines since its last Opus pass, 80 to 400, and the finished steps of $(lane_is) since the night header; $coord/log.md):"
     [[ ! -f "$coord/log.md" ]] || henri_input "$coord/log.md" "$lane" | sed 's/^/  | /'
   fi
   cmd="$(ask_henri "$n" "$henri_prompt")"
@@ -339,8 +354,8 @@ while :; do
     scripts/pipeline.sh\ *)
       if unsafe "$cmd"; then bad=$((bad + 1)); log "night.sh: refused command with shell metacharacters"; (( bad >= 2 )) && { log "STOPPED night.sh$lane_text: henri's reply refused twice"; say "STOPPED night.sh$lane_text: henri's reply refused twice"; exit 1; }; tick; continue; fi
       bad=0
-      if [[ "$cmd" == "scripts/pipeline.sh report" && "$lane" == B ]]; then log "night.sh: lane B runs no report (lane A's closing writes it); not run"; tick; continue; fi
-      [[ "$cmd" != "scripts/pipeline.sh report" || "$lane" != A ]] || wait_lane B
+      if [[ "$cmd" == "scripts/pipeline.sh report" && -n "$lane" && "$lane" != A ]]; then log "night.sh: lane $lane runs no report (lane A's closing writes it); not run"; tick; continue; fi
+      [[ "$cmd" != "scripts/pipeline.sh report" || "$lane" != A ]] || wait_others
       # henri's package commands audit with auto (brief 0c: the pipeline raises gorge packages and Opus workers); pass and report take no such option
       [[ "$cmd" == scripts/pipeline.sh\ pass\ * || "$cmd" == scripts/pipeline.sh\ device\ * || "$cmd" == "scripts/pipeline.sh report" || "$cmd" == *--audit-model* ]] || cmd="$cmd --audit-model auto"
       rc=0; run_cmd "$cmd" || rc=$?

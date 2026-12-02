@@ -10,7 +10,7 @@ import { KEYPASTE, open, setClipboard, tap } from "./helpers.ts";
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
 const find = (page: Page) => page.getByTestId("find");
-const row = (page: Page, id: string) => find(page).locator(`[role="menuitem"][data-id="${id}"]`);
+const row = (page: Page, id: string) => find(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const valueOfA = (page: Page): Promise<string | undefined> => page.evaluate(() => window.n62.session.userNames.find((u) => u.name === "A")?.preview);
 const inputs = (page: Page): Promise<string[]> => page.evaluate(() => window.n62.session.items.map((i) => i.latex));
 const done = (page: Page, n: number) => expect(page.locator('[data-status="done"]')).toHaveCount(n);

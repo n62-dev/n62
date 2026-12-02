@@ -26,7 +26,7 @@ clips:
       expect: { result: "1.41421356237309504880168872421", mark: "≈" } }                      # √2 at 30 digits (c18's oracle value)
   - { id: K, blocks: [6, 7], title: "π, then e^(π√163), at 30 digits",
       # (the setup taps the 30 row: the nine-row Digits list scrolls at 412 × 839, so 9 picks a row out of view there)
-      setup: [help, d2, d1, d1, esc, esc, esc, {tap: '[data-testid="chip-format"]'}, d4, {tap: '[data-testid="menu"] [role="menuitem"][data-id="30"]'}],
+      setup: [help, d2, d1, d1, esc, esc, esc, {tap: '[data-testid="chip-format"]'}, d4, {tap: '[data-testid="menu"] [role^="menuitem"][data-id="30"]'}],
       presses: [shift, d3, enter, shift, ln, shift, d3, shift, sq, d1, d6, d3, right], eval: enter,
       expect: { result: "262537412640768743.999999999999", mark: "≈" } }                      # e^(π√163) = 262537412640768743.99999999999925…
   # HP Prime key layout

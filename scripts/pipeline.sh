@@ -32,7 +32,7 @@
 #                           A33: the core list on the night's device ($ANDROID_SERIAL): test APK of phase-1's HEAD, install, tools/core-device.sh;
 #                           logs `CORE DEVICE <p>/<a> (known <k>, new <ids or none>) on <sha>`; skips (DEVICE SKIPPED), never fails
 #   scripts/pipeline.sh nightly <n> [--dry-run]
-#                           A273: the family tests' nightly runs (NIGHTLY_TOOLS: sweep, casback, viewsweep, unitsweep) on phase-1's engine under host-cpu, each at most 20 min;
+#                           A273: the family tests' nightly runs (NIGHTLY_TOOLS: sweep, casback, viewsweep, unitsweep, entrysweep) on phase-1's engine under host-cpu, each at most 20 min;
 #                           logs `NIGHTLY <n> <tool>: <runs> runs, <known> known, <new> new (seed <s>)` or `NIGHTLY <n> <tool>: FAILED (<first line>)`,
 #                           `NIGHTLY <n>: SKIPPED (host-cpu)`; report .tasks/nightly-<date>-<n>.md; never fails
 #   scripts/pipeline.sh flakes <n> [--dry-run]
@@ -56,8 +56,8 @@
 # "RESULT -: NOT STARTED (why)" before a run number exists). Exit 0 merged, 1 not merged, 2 not started
 # or failed early, 75 usage limit (henri stops, night.sh waits).
 # Environment: N62_DL_DIR and N62_QALC_DL_DIR (tarball caches, default: the main checkout's
-# engine/giac/_downloads and engine/qalc/_downloads), GIAC_OUT, N62_LANE (A or B, set by night.sh --lane: each log line
-# this script writes starts with [A] or [B] after its time, A47c).
+# engine/giac/_downloads and engine/qalc/_downloads), GIAC_OUT, N62_LANE (A, B or C, set by night.sh --lane: each log line
+# this script writes starts with [A], [B] or [C] after its time, A47c, A286).
 # Jobs apart (A47a): a run, a pass, a flake census, a device step and a report take their number from .tasks/counter under
 # flock; PW_PORT=$((5200 + number % 100)) for every kind, exported to the worker, the fix rounds and the checks, so jobs alive
 # together never share a dev server. A run holds the lock branch-<branch> (its pid) for its whole life and writes <run>/pid
@@ -482,7 +482,7 @@ if [[ "${1:-}" == "report" ]]; then
   integ_take report "Shift report:" || die "report: integ lock busy for 7200 s"
   integ_clean "$integ" || die "report: phase-1 worktree $integ is not clean"
   log "Shift report (job $job): spawned sonnet writer; waiting."
-  prompt="Write the shift report of docs/shifts/brief.md section 0c (\"Shift report\") for the night section of .coord/log.md (the log is on stdin; a line with [A] or [B] after its time belongs to that night lane: report both lanes). You run in the phase-1 worktree $integ: commit the report there with git commit -s and the Sonnet trailer. The pipeline holds the integration lock (integ) for you: do not take or release it yourself. Never push. Reply with the commit hash only."
+  prompt="Write the shift report of docs/shifts/brief.md section 0c (\"Shift report\") for the night section of .coord/log.md (the log is on stdin; a line with $(lanes_text or | sed -E 's/\b([A-Z])\b/[\1]/g') after its time belongs to that night lane: report every lane). You run in the phase-1 worktree $integ: commit the report there with git commit -s and the Sonnet trailer. The pipeline holds the integration lock (integ) for you: do not take or release it yourself. Never push. Reply with the commit hash only."
   night_section "$coord/log.md" > "$run/input.txt"
   rm -f "$run/tokens.tsv"  # A259: a report run again the same day (after a limit) counts its own call
   report_tools=(); [[ "$(model_cap "$coord")" != sonnet ]] || report_tools=(--disallowedTools Agent)  # A262
@@ -839,6 +839,12 @@ rerun_timing() {  # <check> <log>: only the failing files, output appended to th
 }
 # A83: the cheap checks' commands, for run_checks and the pre-flight; size runs `npm run index` first (vite build imports the Find
 # index, which vitest used to generate before size ran).
+# golden_missing_in <worktree> (A285): golden_closure_missing on the worktree's tree, with the worktree's own pipeline-lib.sh (a branch that fixes GOLDEN_RE
+# is checked against its fix; the pipeline's own copy when the tree has none).
+golden_missing_in() {
+  local lib="$1/scripts/pipeline-lib.sh"; [[ -f "$lib" ]] || lib="$self_dir/pipeline-lib.sh"
+  GOLDEN_CLOSURE_ROOT="$1" timeout 120 bash -c 'source "$1" && golden_closure_missing' _ "$lib"
+}
 cheap_check() {  # <docs|trust|typecheck|size> <log>
   case "$1" in
     docs)      own_sh 'cd "$1" && timeout 300 node tools/docs-check.mjs && timeout 120 node tools/docs-check.test.mjs' "$wt" > "$2" 2>&1 < /dev/null;;
@@ -913,7 +919,11 @@ run_checks() {  # <round>; returns 1 and writes fail-<round>.txt on failure; onc
       typecheck|size|docs|trust) cheap_check "$name" "$out" || rc=1;;  # A83
       vitest)    own_sh 'cd "$1" && timeout 1800 npm run -s index && FORCE_COLOR=0 NO_COLOR=1 FIND_INDEX=required timeout 1800 npm run -s test' "$wt/app" > "$out" 2>&1 < /dev/null || rc=1;;
       e2e)       own_sh 'cd "$1" && FORCE_COLOR=0 timeout 2700 npm run -s test:e2e' "$wt/app" > "$out" 2>&1 < /dev/null || rc=1;;
-      golden)    own_sh 'cd "$1" && timeout 2700 npm run -s golden' "$wt/app" > "$out" 2>&1 < /dev/null || rc=1;;
+      golden)    # A285 (A136): a module the golden gate runs that GOLDEN_RE misses fails the round before the gate runs
+                 local gm="" gerr="$out.gm"  # a failing tool (golden_selected's own fallback) is logged and the gate runs
+                 gm="$(golden_missing_in "$wt" 2> "$gerr")" || { runlog "A136: the closure check failed, GOLDEN_RE is unchecked: $(head -n 2 "$gerr" | tr '\n' ' ')"; gm=""; }
+                 if [[ -n "$gm" ]]; then rc=1; echo "A136: modules the golden gate runs are not in GOLDEN_RE: $(paste -sd' ' - <<<"$gm")" > "$out"
+                 else own_sh 'cd "$1" && timeout 2700 npm run -s golden' "$wt/app" > "$out" 2>&1 < /dev/null || rc=1; fi;;
       stages)    : > "$out"; local st sc=0
                  for st in "${ENGINE_STAGES[@]}"; do
                    [[ $checks_stopped -eq 0 ]] || break  # A276

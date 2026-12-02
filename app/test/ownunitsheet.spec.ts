@@ -9,7 +9,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { flick, open, sheet, tap } from "./helpers.ts";
 
 const title = (page: Page) => page.getByTestId("sheet-title");
-const row = (page: Page, id: string) => sheet(page).locator(`[role="menuitem"][data-id="${id}"]`);
+const row = (page: Page, id: string) => sheet(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const rowIds = (page: Page) => sheet(page).getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
 const label = (page: Page) => page.getByTestId("entry-label");
 const notice = (page: Page) => page.getByTestId("notice");
@@ -105,4 +105,24 @@ test("Your units: New makes myfurlong (201.168 m), a name Find has is refused wi
   await yourUnits(page);
   expect(await rowIds(page)).toEqual(["new"]);
   await expect(label(page)).toHaveCount(0); // no name is still being typed
+});
+
+test("Your units: New and a stored unit's row each end in one › mark, and a tap still opens the form", async ({ page }) => {
+  test.setTimeout(120_000);
+  await yourUnits(page);
+  const more = (id: string) => row(page, id).locator(".more");
+  await expect(more("new")).toHaveCount(1);
+  await row(page, "new").tap();
+  await expect(title(page)).toHaveText("New unit");
+  await fill(page, "name", "Unit name", "mypace", "New unit");
+  await fill(page, "factor", "Factor", "0.75", "New unit");
+  await fill(page, "of", "Made of", "m", "New unit");
+  await row(page, "save").tap();
+  await expect(notice(page)).toHaveText("Saved mypace");
+  await yourUnits(page);
+  await expect(more("new")).toHaveCount(1);
+  await expect(more("u:mypace")).toHaveCount(1);
+  await expect(more("u:mypace")).toHaveAttribute("aria-hidden", "true");
+  await row(page, "u:mypace").tap();
+  await expect(title(page)).toHaveText("mypace");
 });

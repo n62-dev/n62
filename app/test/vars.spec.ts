@@ -9,15 +9,15 @@ import { entryValue, flick, lastResult, open, tap } from "./helpers.ts";
 
 const find = (page: Page) => page.getByTestId("find");
 const menu = (page: Page) => page.getByTestId("menu");
-const rows = (page: Page) => find(page).getByRole("menuitem");
+const rows = (page: Page) => find(page).locator('[role^="menuitem"]');
 /** Vars' stored names (R282: the grid also holds a free cell for every letter, `name:B`). */
 const vrows = (page: Page) => find(page).locator('[role="menuitem"]:not([data-id^="name:"])');
 /** Memory's names and Clear all (R314: its Undo row, `undo`, comes after a delete). */
 const nrows = (page: Page) => find(page).locator('[role="menuitem"]:not([data-id="undo"])');
-const row = (page: Page, id: string) => find(page).locator(`[role="menuitem"][data-id="${id}"]`);
-const mrow = (page: Page, id: string) => menu(page).locator(`[role="menuitem"][data-id="${id}"]`);
-const active = (page: Page) => find(page).locator('[role="menuitem"][data-active="true"]');
-const mactive = (page: Page) => menu(page).locator('[role="menuitem"][data-active="true"]');
+const row = (page: Page, id: string) => find(page).locator(`[role^="menuitem"][data-id="${id}"]`);
+const mrow = (page: Page, id: string) => menu(page).locator(`[role^="menuitem"][data-id="${id}"]`);
+const active = (page: Page) => find(page).locator('[role^="menuitem"][data-active="true"]');
+const mactive = (page: Page) => menu(page).locator('[role^="menuitem"][data-active="true"]');
 const title = (page: Page) => page.getByTestId("sheet-title");
 const names = (page: Page) => page.evaluate(() => window.n62.session.userNames.map((u) => u.name).sort());
 
@@ -32,7 +32,7 @@ async function store(page: Page, digit: string, letterKey: "vars" | "math", coun
 }
 /** R813: a swipe left across 60 % of the name's row (slowly, lifted at rest: no fling) deletes it, once the gesture's chunk is in. */
 async function swipeOut(page: Page, id: string): Promise<void> {
-  const css = `[data-testid="find"] [role="menuitem"][data-id="${id}"]`;
+  const css = `[data-testid="find"] [role^="menuitem"][data-id="${id}"]`;
   const width = (await row(page, id).boundingBox())?.width ?? 0;
   await expect(row(page, id).locator('[data-testid="swipe-del"]')).toHaveCount(1, { timeout: 15_000 });
   await finger(page, css, { dx: -0.6 * width, steps: 12, still: STILL_MS });
@@ -261,7 +261,7 @@ test.describe("Your keys", () => {
     await open(page);
     await tap(page, ["help", "d5"]);
     await expect(title(page)).toHaveText("Settings › Your keys");
-    await expect(menu(page).getByRole("menuitem")).toHaveCount(16); // 12 slots (R821: tap and Shift), Unit pad cells (R24d), Your units (R201), the Alpha switch and Reset all
+    await expect(menu(page).locator('[role^="menuitem"]')).toHaveCount(16); // 12 slots (R821: tap and Shift), Unit pad cells (R24d), Your units (R201), the Alpha switch and Reset all
     await expect(mrow(page, "u1:primary")).toContainText("Empty");
     await tap(page, ["u3"]);
     await expect(mactive(page)).toHaveAttribute("data-id", "u3:primary");

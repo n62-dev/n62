@@ -11,8 +11,8 @@ import { flick, open, tap } from "./helpers.ts";
 
 const find = (page: Page) => page.getByTestId("find");
 const title = (page: Page) => find(page).getByTestId("sheet-title");
-const row = (page: Page, id: string) => find(page).locator(`[role="menuitem"][data-id="${id}"]`);
-const active = (page: Page) => find(page).locator('[role="menuitem"][data-active="true"]');
+const row = (page: Page, id: string) => find(page).locator(`[role^="menuitem"][data-id="${id}"]`);
+const active = (page: Page) => find(page).locator('[role^="menuitem"][data-active="true"]');
 const keys = (page: Page): Promise<Record<string, number>> => page.evaluate(() => ({ ...window.n62.session.taps.counts.keys }));
 const HELP = ["shift", "help"];
 

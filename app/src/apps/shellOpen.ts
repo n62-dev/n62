@@ -115,10 +115,11 @@ export function pointer(s: AppShell): MenuItem[] {
     if (rows.length === 0) continue;
     const [x, y] = rows;
     const low = (w: string): string => (/^\p{Lu}\p{Ll}/u.test(w) ? w.charAt(0).toLowerCase() + w.slice(1) : w);
-    const labels = `${x?.label ?? ""}${y ? `, ${low(y.label)}` : ""} …`;
+    const labels = `${x?.label ?? ""}${y ? `, ${low(y.label)}` : ""}`;
     return [
       {
         id: `in-${v}`,
+        opens: true, // R878: it switches view and opens that Menu: › and no …
         label: shellText("menu.inView", { labels, view: t(`view.${v}`) }),
         run: () => void s.setView(v).then(() => s.toggleMenu({ at: x?.id })),
       },

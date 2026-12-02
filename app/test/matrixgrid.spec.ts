@@ -3,7 +3,7 @@
 // live since R190); picking one shows it in a grid of rows and columns, its values through the Home formatter, read
 // from the engine. ▲ ▼ ◀ ▶ move the highlight, Esc closes the grid. The real engine.
 import { expect, test, type Page } from "@playwright/test";
-import { open, sheet, sheetKey, tap } from "./helpers.ts";
+import { matrixKey, open, sheet, sheetKey, tap } from "./helpers.ts";
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });
@@ -59,8 +59,7 @@ test("a stored matrix is listed after New, and its grid shows its values; the ar
 test("the grid's numbers go through the Home formatter (the decimal comma)", async ({ page }) => {
   await store(page, "N:=[[1.5,2],[3,4.25]]", "N");
   await page.evaluate(() => window.n62.session.setDecimalMark("comma"));
-  await tap(page, ["shift", "d4"]);
-  await sheetKey(page, ["d0"]);
+  await matrixKey(page, "matrix:N", "d0");
   const cells = grid(page).locator("td[data-cell]");
   await expect(cells).toHaveCount(4);
   expect(await cells.evaluateAll((els) => els.map((e) => e.getAttribute("data-text")))).toEqual(["1,5", "2", "3", "4,25"]);
@@ -68,8 +67,7 @@ test("the grid's numbers go through the Home formatter (the decimal comma)", asy
 
 test("a value shown rounded keeps Home's ≈ (fix round 1: 1/3 showed 0.333333333333 with no mark)", async ({ page }) => {
   await store(page, "M:=[[1/3,2],[3,4]]", "M");
-  await tap(page, ["shift", "d4"]);
-  await sheetKey(page, ["d0"]);
+  await matrixKey(page, "matrix:M", "d0");
   const cells = grid(page).locator("td[data-cell]");
   await expect(cells).toHaveCount(4);
   expect(await cells.evaluateAll((els) => els.map((e) => e.getAttribute("data-text")))).toEqual(["0.333333333333", "2", "3", "4"]);
@@ -80,8 +78,7 @@ test("a value shown rounded keeps Home's ≈ (fix round 1: 1/3 showed 0.33333333
 test("a matrix that holds a symbol: its numbers in the app's digits (Digits 4) with Home's marks, read through the bridge", async ({ page }) => {
   await store(page, "S:=[[x,1.23456789012],[evalf(sqrt(2)),y]]", "S");
   await page.evaluate(() => window.n62.session.setDigits(4));
-  await tap(page, ["shift", "d4"]);
-  await sheetKey(page, ["d0"]);
+  await matrixKey(page, "matrix:S", "d0");
   const cells = grid(page).locator("td[data-cell]");
   await expect(cells).toHaveCount(4);
   // 1.23456789012 is read as the exact rational it typed (≈ when rounded); evalf's float beside a symbol is unchecked (⚠)

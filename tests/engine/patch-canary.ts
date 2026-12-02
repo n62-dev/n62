@@ -306,6 +306,9 @@ const CANARIES: [string, string, RegExp, string][] = [
   // singular 3x3 (10^-13*[[exp(1),602/10^17,2],[3/10,pi,7],[exp(1)+3/10,602/10^17+pi,9]]) for sin ran past Giac's 600 s clock;
   // the canary is analytic_apply's unbounded egv call
   ["0077-exact-matrix-analytic-step-budget.patch", "giac-2.1.0/src/vecteur.cc", /complex_mode\(true,contextptr\);\s*withsqrt\(true,contextptr\);\s*if \(!egv\(m,p,d,contextptr,true,false,false\)\)/, "matrice analytic_apply(const gen &ux,const gen & x,const matrice & m,GIAC_CONTEXT){"],
+  // G819 (casback nightly 268, 269), patch 0078: simplify's root substitution takes any identifier of a root's base as its variable, pi
+  // too: pi -> pi^2, sqrt(pi) -> pi, and the evaluation made cos(sqrt(pi)) the constant cos(pi) (simplify(tan(sqrt(pi))) = 0)
+  ["0078-simplify-root-of-pi.patch", "giac-2.1.0/src/subst.cc", /if \(var\.type==_IDNT && is_linear_wrt\(vbase,var,a,b,contextptr\) && !is_zero\(a=ratnormal\(a,contextptr\)\)\)\{/, "// first check for a fractional power -> substitution"],
 ];
 
 const tar = tarball(SOURCES.giac);

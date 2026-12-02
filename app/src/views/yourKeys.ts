@@ -75,7 +75,7 @@ function rows(env: SettingsEnv, u: UserKeys, mark: () => DecimalMark): MenuItem[
       submenu: {
         title: name,
         items: [
-          { id: "find", label: t("keys.find"), run: () => env.chooseFor?.(id, layer) },
+          { id: "find", label: t("keys.find"), opens: true, run: () => env.chooseFor?.(id, layer) },
           ...PLACES.map(
             (p): MenuItem => ({
               id: p.name,
@@ -102,6 +102,7 @@ function rows(env: SettingsEnv, u: UserKeys, mark: () => DecimalMark): MenuItem[
       label: t("keys.alpha"),
       hint: t("keys.alpha.hint"),
       keep: true,
+      kind: "switch",
       get selected() {
         return u.alphaLayer;
       },
@@ -151,7 +152,7 @@ function unitCellsItem(env: SettingsEnv): MenuItem {
       submenu: {
         title: name,
         items: [
-          { id: "find", label: t("keys.find"), run: () => env.chooseFor?.(`${CELL_PREFIX}${key}`, layer) },
+          { id: "find", label: t("keys.find"), opens: true, run: () => env.chooseFor?.(`${CELL_PREFIX}${key}`, layer) },
           { id: "default", label: t("keys.default"), keep: true, run: () => unitCells.reset(key, l) },
           { id: "empty", label: t("keys.emptyDo"), keep: true, run: () => unitCells.set(key, l, null) },
         ],

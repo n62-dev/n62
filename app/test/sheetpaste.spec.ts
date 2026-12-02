@@ -11,7 +11,7 @@ test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
 const store = (page: Page) => page.getByTestId("store");
 const find = (page: Page) => page.getByTestId("find");
-const active = (page: Page) => find(page).locator('[role="menuitem"][data-active="true"]');
+const active = (page: Page) => find(page).locator('[role^="menuitem"][data-active="true"]');
 const names = (page: Page) => page.evaluate(() => window.n62.session.userNames.map((u) => u.name).sort());
 /** The dead press after `before`: the double pulse (R777). `read`: Paste in a sheet reads the clipboard after finger-down, so the
  *  key gets its own press pulse first, then the double one (3); a key known dead at finger-down gets the double pulse alone (2). */

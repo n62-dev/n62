@@ -8,7 +8,7 @@ import { parse } from "yaml";
 import { entryValue, flick, open, setFontScale, tap, touch } from "../test/helpers.ts";
 import { foldShots } from "./fold.ts";
 import { popShots } from "./keypop.ts";
-import { ansShots, eiShots, entryShots, groupShots, ringShots, runShots, lookShots, markShots, menuMarkShots, legendShots, wrapShots, creditsShots, logoShots, zebraShots } from "./looks.ts";
+import { tapRowGap, ansShots, eiShots, entryShots, groupShots, ringShots, runShots, lookShots, markShots, menuMarkShots, legendShots, wrapShots, creditsShots, logoShots, zebraShots } from "./looks.ts";
 
 const OUT = new URL("../test/gallery/", import.meta.url).pathname, THEMES = ["light", "dark"] as const;
 
@@ -126,7 +126,7 @@ function presetShots(): Shot[] {
     },
     { id: "picked-tap", title: "A row's result lit by a tap on it (R147, R832): no buttons (R940), the history and the keys unmoved", setup: async (p) => { await someHistory(p); await p.locator('[data-testid="result"] .result').last().tap(); await p.locator('article.item[data-selected="true"]').waitFor(); } },
     { id: "picked-input", title: "R832: a tap on a row's input lights the input alone (the --pick ground and a 2 px --focus outline on its box)", setup: async (p) => { await someHistory(p); await p.locator("article.item .in").last().tap(); await p.locator('article.item[data-selected="true"]').waitFor(); } },
-    { id: "picked-row", title: "R832: a tap on the gap of a row (right of its input) lights the whole row", setup: async (p) => { await someHistory(p); const row = await p.locator("article.item").last().boundingBox(); const inp = await p.locator("article.item .in").last().boundingBox(); if (!row || !inp) throw new Error("no row"); await p.touchscreen.tap(row.x + row.width - 8, inp.y + inp.height / 2); await p.locator('article.item[data-selected="true"]').waitFor(); } },
+    { id: "picked-row", title: "R832: a tap on a row's gap (the padding no line owns, R859, 24 px left of the ✕'s box, R834) lights the whole row", setup: async (p) => { await someHistory(p); await tapRowGap(p); } },
   ];
   const sizes = [
     { tag: "small", group: "Small phone (360 × 740)", viewport: { width: 360, height: 740 } },

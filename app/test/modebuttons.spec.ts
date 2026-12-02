@@ -121,7 +121,7 @@ for (const [w, h] of [
     for (const b of await buttons.evaluateAll((els) => els.map((e) => e.getBoundingClientRect())))
       expect(b.width >= 44 && b.height >= 44).toBe(true);
     // R770: the sheet is in the viewport (about 250 px at 360 × 767): the list scrolls inside its box and its last row scrolls into view
-    const last = sheet(page).getByRole("menuitem").last();
+    const last = sheet(page).locator('[role^="menuitem"]').last();
     await last.scrollIntoViewIfNeeded();
     const [list, row] = await Promise.all([sheet(page).locator(".list").boundingBox(), last.boundingBox()]);
     expect(row && list && row.y + row.height <= list.y + list.height + 0.5 && row.y >= list.y - 0.5).toBe(true);

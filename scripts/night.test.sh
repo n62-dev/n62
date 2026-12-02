@@ -51,7 +51,19 @@ grep -q 'henri #1: scripts/pipeline.sh annabell' <<<"$inp" && ! grep -q 'lane-a-
 grep -q 'closing 2 of 2' <<<"$out" && ! grep -q 'run: scripts/pipeline.sh report\|(closing 2 of 2): scripts/pipeline.sh report' <<<"$out" || fail "--lane B: the closing runs a report: $out"
 out="$(N62_COORD="$c" N62_NIGHT_NOW=07:00 "$night" --dry-run --max-steps 4 2>&1)"
 grep -qi 'lane' <<<"$out" && fail "no --lane: the dry run talks of lanes: $out"
-"$night" --lane C --dry-run >/dev/null 2>&1 && fail "--lane C is accepted"
+# A286: a third lane, C: its dry run, the refusal of any other letter
+out="$(N62_COORD="$c" N62_NIGHT_NOW=07:00 "$night" --lane C --dry-run --max-steps 4 2>&1)"; rc=$?
+[[ $rc -eq 0 ]] || fail "A286: --lane C --dry-run: exit $rc: $out"
+grep -qF 'you run lane C: your table is `### Lane C queue`' <<<"$out" || fail "A286: the henri prompt does not name lane C's table: $out"
+grep -qF 'not "The queue" and not the tables of lanes A and B' <<<"$out" || fail "A286: lane C's prompt does not name the other lanes' tables: $out"
+grep -q 'Lane C never runs the report' <<<"$out" && grep -q 'closing 2 of 2' <<<"$out" && ! grep -q 'run: scripts/pipeline.sh report\|(closing 2 of 2): scripts/pipeline.sh report' <<<"$out" || fail "A286: lane C's closing runs a report: $out"
+out="$("$night" --lane D --dry-run 2>&1)"; rc=$?
+[[ $rc -eq 2 ]] && grep -qF -- '--lane takes A, B or C' <<<"$out" || fail "A286: --lane D is not refused with '--lane takes A, B or C' (rc $rc): $out"
+out="$("$night" --stop D 2>&1)"; rc=$?
+[[ $rc -eq 2 ]] && grep -qF -- '--stop takes A, B, C or all' <<<"$out" || fail "A286: --stop D is not refused with '--stop takes A, B, C or all' (rc $rc): $out"
+out="$(N62_COORD="$c" N62_NIGHT_NOW=07:00 "$night" --lane A --dry-run --max-steps 4 2>&1)"
+grep -q 'waits for lane B' <<<"$out" && grep -q 'waits for lane C' <<<"$out" || fail "A286: lane A's closing report does not wait for lanes B and C: $out"
+grep -qF 'not "The queue" and not the tables of lanes B and C' <<<"$out" || fail "A286: lane A's prompt does not name lanes B and C: $out"
 # A260: a pass per six packages: henri's input keeps the lane's lines from its newest Opus pass reply on (80 to 400 lines)
 hi() { (source "$dir/pipeline-lib.sh"; henri_input "$@"); }
 pkg() {  # <lane> <id> <lines>: one finished package of <lines> log lines, its MERGED line last
@@ -101,6 +113,39 @@ grep -qF "(after every '\"\$PASS_EVERY\"' finished packages since the last pass"
 out="$(N62_COORD="$c" N62_NIGHT_NOW=07:00 "$night" --lane A --dry-run --max-steps 4 2>&1)"
 grep -qF 'Count the 6 finished packages for an Opus pass' <<<"$out" || fail "A260: the lane prompt does not count 6 packages: $out"
 grep -qi 'three packages\|every 3 finished' "$night" && fail "A260: night.sh still names three packages per pass"
+# A286: henri's input in three lanes: lane C's own lines, and lanes A's and B's finished steps since the night header; the others see C's
+{
+  echo "## 2026-12-01 night, 07:00"
+  echo "- 06:01 [A] pipeline #2 OLDA: MERGED x"
+  echo; echo "## 2026-12-02 night, 07:00 (lane A)"
+  echo "- 07:00 [A] night.sh started (lane A)"
+  echo "- 07:01 [C] night.sh started (lane C)"
+  echo "- 07:02 [C] henri #1: c-henri-line"
+  echo "- 07:30 [C] pipeline #10 G1: MERGED c1"
+  echo "- 07:31 [A] pipeline #11 R1: MERGED a1"
+  echo "- 07:32 [A] henri #2: a-not-finished"
+  echo "- 07:33 [B] pipeline #12 S1: NOT MERGED (b-not-merged)"
+  echo "- 07:34 [B] RESULT -: SKIPPED (b-skip)"
+  echo "- 07:35 [B] henri #3: b-not-finished"
+  echo "- 07:36 [C] Opus pass 5 reply:"; echo "    VERDICT: c-pass-body"
+  echo "- 07:37 [C] c-own-line"
+} > "$tmp/three.md"
+inp="$(hi "$tmp/three.md" C)"
+grep -q 'c-henri-line' <<<"$inp" && grep -q 'c-pass-body' <<<"$inp" && grep -q 'c-own-line' <<<"$inp" && grep -q 'G1: MERGED c1' <<<"$inp" || fail "A286: lane C's input lacks its own lines: $inp"
+grep -q 'R1: MERGED a1' <<<"$inp" && grep -q 'S1: NOT MERGED (b-not-merged)' <<<"$inp" && grep -q 'SKIPPED (b-skip)' <<<"$inp" || fail "A286: lane C's input lacks lanes A's and B's finished steps: $inp"
+grep -qE 'a-not-finished|b-not-finished|OLDA|started \(lane A\)' <<<"$inp" && fail "A286: lane C's input holds other lines of lanes A and B: $inp"
+for l in A B; do
+  inp="$(hi "$tmp/three.md" "$l")"
+  grep -q 'G1: MERGED c1' <<<"$inp" || fail "A286: lane $l's input lacks lane C's finished step: $inp"
+  grep -qE 'c-henri-line|c-pass-body|c-own-line|Opus pass 5' <<<"$inp" && fail "A286: lane $l's input holds lane C lines that are not finished steps: $inp"
+done
+# A286: one list of lanes in pipeline-lib.sh; lane_tag and the queue parser read lane C
+grep -qE '^NIGHT_LANES=' "$dir/pipeline-lib.sh" || fail "A286: pipeline-lib.sh has no NIGHT_LANES"
+[[ "$(source "$dir/pipeline-lib.sh"; N62_LANE=C lane_tag)" == "[C] " && -z "$(source "$dir/pipeline-lib.sh"; N62_LANE=D lane_tag)" ]] || fail "A286: lane_tag does not give [C] for lane C only"
+{ echo '### Lane C queue'; echo; echo '| Step | What | Agent, model | Branch | After |'; echo '|---|---|---|---|---|'
+  echo '| 1 | [G901](packages/G901.md) a lane C row | gorge, Opus | `p1/g901` | R900, A12 |'; } > "$tmp/brief-c.md"
+[[ "$(source "$dir/pipeline-lib.sh"; after_ids "$tmp/brief-c.md" G901 | paste -sd' ' -)" == "R900 A12" ]] || fail "A286: the queue parser does not read a '### Lane C queue' table"
+grep -qF '[AB]' "$dir/night.sh" "$dir/pipeline-lib.sh" && fail "A286: night.sh or pipeline-lib.sh still names the lanes A and B alone: $(grep -nF '[AB]' "$dir/night.sh" "$dir/pipeline-lib.sh")"
 
 # ---- 2. the pipeline starts each log line with the lane ----
 pl="$tmp/pl"; mkdir -p "$pl"; git init -q -b main "$pl"; gc "$pl" init
@@ -109,6 +154,8 @@ printf '#!/bin/sh\necho ok\n' > "$tmp/ok.sh"; chmod +x "$tmp/ok.sh"
 (cd "$pl" && unset N62_COORD N62_LANE && N62_SELFTEST_TESTS="$tmp/ok.sh" "$dir/pipeline.sh" selftest >/dev/null 2>&1)
 grep -qE '^- [0-9]{2}:[0-9]{2} \[B\] pipeline selftest: PASSED' "$pl/.coord/log.md" && grep -qE '^- [0-9]{2}:[0-9]{2} pipeline selftest: PASSED' "$pl/.coord/log.md" \
   || fail "pipeline.sh: N62_LANE=B does not start its log line with [B], or no lane adds a tag: $(cat "$pl/.coord/log.md" 2>&1)"
+(cd "$pl" && unset N62_COORD && N62_LANE=C N62_SELFTEST_TESTS="$tmp/ok.sh" "$dir/pipeline.sh" selftest >/dev/null 2>&1)
+grep -qE '^- [0-9]{2}:[0-9]{2} \[C\] pipeline selftest: PASSED' "$pl/.coord/log.md" || fail "A286: pipeline.sh with N62_LANE=C does not start its log line with [C]: $(cat "$pl/.coord/log.md" 2>&1)"
 grep -qF 'echo "- $(date +%H:%M) $(lane_tag)Opus pass $n reply:"' "$dir/pipeline.sh" || fail "pipeline.sh: the pass reply line has no lane tag"
 # the report reads the night from its header (both lanes), never less than the last 400 lines
 printf 'old\n## 2026-10-30 night, 07:00 (lane A)\n- 07:00 [A] a\n- 07:01 [B] b\n' > "$tmp/sec.md"
@@ -136,6 +183,7 @@ case "$1" in
   device) echo "RESULT device $2: DEVICE SKIPPED (stub)";;
   report) echo "RESULT report: abc1234";;
   *) case "$2" in W*) echo "RESULT #1 $2: WAITS for X9"; exit 2;; esac   # A127: an id starting with W waits
+     case "$2" in X*) echo "- 00:00 [B] pipeline #99 OTHER: MERGED abc" >> "$SBN_LOG"; echo "RESULT #1 $2: NOT MERGED (x)"; exit 1;; esac   # A286: another lane merges meanwhile
      if [ "$2" = "$SBN_STOP_ON" ]; then "$SBN_NIGHT" --stop "$SBN_STOP_LANE" >> "$SBN_CALLS" 2>&1; sleep 1; echo "finished $2" >> "$SBN_CALLS"; fi
      echo "RESULT #1 $2: MERGED abc";;
 esac
@@ -169,7 +217,7 @@ sbnight() {
   local k="$1"; shift; : > "$tmp/$k.calls"; : > "$tmp/$k.asked"; [[ -f "$tmp/$k.replies" ]] || : > "$tmp/$k.replies"
   (cd "$sb" && unset N62_COORD N62_LANE && PATH="$sb/bin:$PATH" N62_NIGHT_INHIBITED=1 N62_NIGHT_POLL=1 \
     SBN_CALLS="$tmp/$k.calls" SBN_ASKED="$tmp/$k.asked" SBN_IN="$tmp/$k.in" SBN_REPLIES="$tmp/$k.replies" SBN_NIGHT="$night" \
-    SBN_DF_KB="${SBN_DF_KB:-}" SBN_LIMITS="$tmp/$k.limits" SBN_STOP_ON="${SBN_STOP_ON:-}" SBN_STOP_LANE="${SBN_STOP_LANE:-}" timeout -k 5 60 "$night" "$@")
+    SBN_DF_KB="${SBN_DF_KB:-}" SBN_LIMITS="$tmp/$k.limits" SBN_STOP_ON="${SBN_STOP_ON:-}" SBN_STOP_LANE="${SBN_STOP_LANE:-}" SBN_LOG="$sb/.coord/log.md" timeout -k 5 60 "$night" "$@")
 }
 lg="$sb/.coord/log.md"
 # the guard: a running lane A refuses a second --lane A and a start without --lane, not --lane B
@@ -220,6 +268,29 @@ grep -q 'R2' "$tmp/s1.calls" && fail "--stop A: lane A started another step afte
 [[ ! -e "$sb/.coord/night-A.pid" && ! -e "$sb/.coord/night-A.stop" ]] || fail "--stop A: the pid or stop file is left"
 grep -q 'lane=A ron R1' "$tmp/s1.calls" || fail "the pipeline does not get N62_LANE=A: $(cat "$tmp/s1.calls")"
 
+# A286: lane C: a second lane C is refused; the header is the first lane's; --stop C; every log line of the lane starts with [C]
+pc="$(fake_night 60)"; echo "$pc" > "$sb/.coord/night-C.pid"
+out="$(sbnight k1 --lane C 2>&1)"; rc=$?
+[[ $rc -eq 3 ]] && grep -q "refused.*lane C runs (pid $pc" <<<"$out" || fail "A286: a second --lane C start is not refused (rc $rc): $out"
+h0="$(grep -c '^## .* night' "$lg")"
+out="$(sbnight k2 --lane A 2>&1)"; rc=$?
+[[ $rc -eq 0 && "$(grep -c '^## .* night' "$lg")" -eq "$h0" ]] || fail "A286: lane A started while lane C runs wrote a night header (rc $rc): $out"
+out="$(sbnight k3 --stop C 2>&1)"; rc=$?
+[[ $rc -eq 0 && -e "$sb/.coord/night-C.stop" ]] && grep -qE '^- [0-9:]+ \[C\] STOPPED night.sh \(lane C\): by the owner$' "$lg" || fail "A286: --stop C wrote no night-C.stop or no STOPPED line (rc $rc): $out"
+rm -f "$sb/.coord/night-C.stop"; kill "$pc" 2>/dev/null; wait "$pc" 2>/dev/null
+pb="$(fake_night 60)"; echo "$pb" > "$sb/.coord/night-B.pid"; h0="$(grep -c '^## .* night' "$lg")"
+out="$(sbnight k4 --lane C 2>&1)"; rc=$?
+[[ $rc -eq 0 && "$(grep -c '^## .* night' "$lg")" -eq "$h0" ]] || fail "A286: lane C started while lane B runs wrote a night header (rc $rc): $out"
+kill "$pb" 2>/dev/null; wait "$pb" 2>/dev/null
+printf '%s\n' 'scripts/pipeline.sh ron "R1" --model sonnet' 'scripts/pipeline.sh ron "R2" --model sonnet' > "$tmp/k5.replies"; l0="$(wc -l < "$lg")"
+out="$(SBN_STOP_ON=R1 SBN_STOP_LANE=C sbnight k5 --lane C 2>&1)"; rc=$?
+nl="$(tail -n +$((l0 + 1)) "$lg")"
+[[ $rc -eq 0 ]] && grep -q '^## .* night, .* (lane C)$' <<<"$nl" || fail "A286: lane C started alone wrote no night header (rc $rc): $nl"
+grep -qE '^- [0-9:]+ \[C\] STOPPED night.sh \(lane C\): by the owner$' <<<"$nl" && grep -q 'finished R1' "$tmp/k5.calls" && ! grep -q 'R2' "$tmp/k5.calls" || fail "A286: --stop C did not end lane C after its running step: $nl"
+grep -q 'lane=C ron R1' "$tmp/k5.calls" || fail "A286: the pipeline does not get N62_LANE=C: $(cat "$tmp/k5.calls")"
+grep -vE '^$|^## ' <<<"$nl" | grep -vqE '^- [0-9:]+ \[C\] ' && fail "A286: a log line of lane C has no [C]: $nl"
+[[ ! -e "$sb/.coord/night-C.pid" && ! -e "$sb/.coord/night-C.stop" ]] || fail "A286: lane C left its pid or stop file"
+
 # A69: under NIGHT_MIN_FREE_GB (default 5) free, the lane stops before asking henri and starts no step; at the limit it runs
 printf '%s\n' 'scripts/pipeline.sh ron "R1" --model sonnet' > "$tmp/d1.replies"
 out="$(SBN_DF_KB=3145728 sbnight d1 --lane A 2>&1)"; rc=$?
@@ -238,12 +309,35 @@ out="$(sbnight c1 --lane B --max-steps 3 2>&1)"; rc=$?
 [[ $rc -eq 0 ]] || fail "lane B closing: rc $rc: $out"
 grep -q 'lane=B pass 7 ' "$tmp/c1.calls" && grep -qx 'lane=B device 9' "$tmp/c1.calls" || fail "lane B closing: no pass, or the device step does not take the pass's RESULT number (9): $(cat "$tmp/c1.calls")"
 grep -q ' report' "$tmp/c1.calls" && fail "lane B closing ran the report: $(cat "$tmp/c1.calls")"
+grep -q ' nightly' "$tmp/c1.calls" && fail "A286: lane B ran the nightly tools after its pass: $(cat "$tmp/c1.calls")"
+grep -qE '^- [0-9:]+ \[B\] night.sh: the nightly tools after pass 9 are lane A.s; lane B leaves them to it$' "$lg" || fail "A286: lane B does not log that it leaves the nightly tools to lane A: $(tail -n 6 "$lg")"
+# A286: lane C closes as lane B: its last pass, its device step, no nightly tools, no report, SHIFT DONE
+printf '%s\n' 'scripts/pipeline.sh ron "R1" --model sonnet' 'scripts/pipeline.sh pass 7 "R1" "none"' > "$tmp/c5.replies"
+out="$(sbnight c5 --lane C --max-steps 3 2>&1)"; rc=$?
+[[ $rc -eq 0 ]] && grep -q 'lane=C pass 7 ' "$tmp/c5.calls" && grep -qx 'lane=C device 9' "$tmp/c5.calls" || fail "A286: lane C closing: no pass or no device 9 (rc $rc): $(cat "$tmp/c5.calls")"
+grep -qE ' report| nightly' "$tmp/c5.calls" && fail "A286: lane C's closing ran the report or the nightly tools: $(cat "$tmp/c5.calls")"
+grep -qE '^- [0-9:]+ \[C\] SHIFT DONE \(night.sh, lane C, closed after 3 steps\)$' "$lg" && grep -q '\[C\] night.sh: the nightly tools after pass 9 are lane A.s; lane C leaves them to it' "$lg" || fail "A286: lane C's closing: no SHIFT DONE or no nightly line: $(tail -n 6 "$lg")"
 # lane A's closing waits for lane B to end, then runs the report
 printf '%s\n' 'scripts/pipeline.sh ron "R1" --model sonnet' 'scripts/pipeline.sh pass 7 "R1" "none"' > "$tmp/c2.replies"
 pb="$(fake_night 3)"; echo "$pb" > "$sb/.coord/night-B.pid"
 out="$(sbnight c2 --lane A --max-steps 3 2>&1)"; rc=$?
 [[ $rc -eq 0 ]] && grep -qx 'lane=A report' "$tmp/c2.calls" && grep -qx 'lane=A device 9' "$tmp/c2.calls" || fail "lane A closing: no report or no device 9 (rc $rc): $(cat "$tmp/c2.calls")"
 grep -q '\[A\] night.sh: waiting for lane B to end before the report' "$lg" && grep -q '\[A\] night.sh: lane B ended after' "$lg" || fail "lane A closing: no wait for lane B: $(tail -n 8 "$lg")"
+grep -qx 'lane=A nightly 9' "$tmp/c2.calls" || fail "A286: lane A does not run the nightly tools after its pass: $(cat "$tmp/c2.calls")"
+# A286: only lanes A and C run: lane A's report waits for lane C, not for lane B (not running)
+printf '%s\n' 'scripts/pipeline.sh ron "R1" --model sonnet' 'scripts/pipeline.sh pass 7 "R1" "none"' > "$tmp/c6.replies"
+pc="$(fake_night 3)"; echo "$pc" > "$sb/.coord/night-C.pid"; l0="$(wc -l < "$lg")"
+out="$(sbnight c6 --lane A --max-steps 3 2>&1)"; rc=$?; nl="$(tail -n +$((l0 + 1)) "$lg")"
+[[ $rc -eq 0 ]] && grep -qx 'lane=A report' "$tmp/c6.calls" || fail "A286: lanes A and C: no report (rc $rc): $(cat "$tmp/c6.calls")"
+grep -q '\[A\] night.sh: waiting for lane C to end before the report' <<<"$nl" && grep -q '\[A\] night.sh: lane C ended after' <<<"$nl" || fail "A286: lanes A and C: lane A's report does not wait for lane C: $nl"
+grep -q 'lane B' <<<"$nl" && fail "A286: lanes A and C: lane A's report waits for lane B, which does not run: $nl"
+# A286: lanes B and C both still run: each is waited for at most N62_NIGHT_LANE_WAIT, then the report
+printf '%s\n' 'scripts/pipeline.sh ron "R1" --model sonnet' 'scripts/pipeline.sh pass 7 "R1" "none"' > "$tmp/c7.replies"
+pb="$(fake_night 60)"; echo "$pb" > "$sb/.coord/night-B.pid"; pc="$(fake_night 60)"; echo "$pc" > "$sb/.coord/night-C.pid"; l0="$(wc -l < "$lg")"
+out="$(N62_NIGHT_LANE_WAIT=2 sbnight c7 --lane A --max-steps 3 2>&1)"; rc=$?; nl="$(tail -n +$((l0 + 1)) "$lg")"
+[[ $rc -eq 0 ]] && grep -qx 'lane=A report' "$tmp/c7.calls" || fail "A286: lanes B and C running: no report (rc $rc): $(cat "$tmp/c7.calls")"
+grep -q '\[A\] night.sh: lane B still runs after [0-9]* s: the report now' <<<"$nl" && grep -q '\[A\] night.sh: lane C still runs after [0-9]* s: the report now' <<<"$nl" || fail "A286: lane A's report does not wait for each of lanes B and C: $nl"
+kill "$pb" "$pc" 2>/dev/null; wait "$pb" "$pc" 2>/dev/null
 # a henri pass line in the middle of the night: the device step takes the RESULT's number too
 printf '%s\n' 'scripts/pipeline.sh pass 3 "R1" "none"' > "$tmp/c3.replies"
 sbnight c3 >/dev/null 2>&1
@@ -321,6 +415,10 @@ printf '%s\n' "$W1" "$W1" > "$tmp/w3.replies"; lcase
 out="$(sbnight w3 2>&1)"; rc=$?
 [[ "$(newlog | grep -c 'SKIPPED.*"W1".*WAITS twice')" -eq 1 ]] || fail "WAITS: the same command twice in a row is not SKIPPED once: $(newlog)"
 newlog | grep -q 'NOT MERGED' && fail "WAITS: a wait is logged as NOT MERGED: $(newlog)"
+# A286: in lane C, a MERGED line of another lane ([B]) between two WAITS of one command resets the count as an untagged one does
+printf '%s\n' "$W1" 'scripts/pipeline.sh ron "X1" --model sonnet' "$W1" > "$tmp/w4.replies"; lcase
+out="$(sbnight w4 --lane C 2>&1)"; rc=$?
+[[ "$(grep -c ' W1 ' "$tmp/w4.calls")" -eq 2 ]] && ! newlog | grep -q 'SKIPPED' || fail "A286: lane C: another lane's MERGED line between two WAITS did not reset the count: $(newlog)"
 grep -qF 'A step whose log line says WAITS is not finished: take the next row whose After is met and come back to it' "$night" || fail "WAITS: henri's prompt does not say a WAITS step is not finished"
 # LIMIT_RE: the CLI's words
 for t in "You've hit your 5-hour limit" "You've hit your weekly limit" "You're out of usage credits" "You're out of extra usage" "Claude usage limit reached" "API Error: 429"; do

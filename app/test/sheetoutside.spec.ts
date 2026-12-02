@@ -12,7 +12,7 @@ import { drag, entryValue, open, sheet, tap, touch, closeSheet, historyPoint, ta
 test.beforeEach(async ({ page }) => {
   await open(page);
   await tap(page, ["d1", "add", "d1", "enter", "d7", "d8"]); // one history row, and 78 on the line
-  await expect(page.locator("[data-status]")).toHaveCount(1);
+  await expect(page.locator('[data-status="done"]')).toHaveCount(1);
   expect(await entryValue(page)).toBe("78");
 });
 
@@ -202,7 +202,7 @@ test("☰, the place name and a view tab keep their jobs over an open sheet", as
   await tap(page, ["tmpl"]);
   await page.getByTestId("place").tap(); // the place name opens the Apps sheet in its place
   await expect(page.getByTestId("apps")).toBeVisible();
-  await page.locator('[data-testid="apps"] [role="menuitem"][data-id="function"]').tap();
+  await page.locator('[data-testid="apps"] [role^="menuitem"][data-id="function"]').tap();
   await expect(page.getByTestId("place")).toHaveAttribute("data-app", "function");
   await tap(page, ["tmpl"]);
   await page.getByTestId("tab-plot").tap(); // a view tab closes the sheet and goes there

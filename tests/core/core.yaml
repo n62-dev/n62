@@ -579,8 +579,8 @@ cases:
 
   - id: c64
     area: entry
-    title: "an error, then the line fixed: 2+ Enter is an error row; ▲ Enter brings 2+ back, 3 Enter gives 5"
-    keys: [d2, add, enter, up, enter, d3, enter]
+    title: "an error, then the line fixed: 2+ Enter is an error row and the line stays (R899); a second Enter adds no row; 3 Enter gives 5"
+    keys: [d2, add, enter, enter, d3, enter]
     expect: { rows: [{ status: error }, { result: "5", mark: "=", status: done }] }
     value: "5"
     source: derived
