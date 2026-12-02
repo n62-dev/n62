@@ -62,7 +62,7 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 |---|---|---|---|---|
 | E0a | A285 phase-1's A136 shell check green again (the GOLDEN_RE line of R953's f27ddeac, cherry-picked byte for byte) and the golden check compares GOLDEN_RE with the closure (pass 276) | gorge, Sonnet | `p1/gorge-goldenre` | – |
 | E1 | R953 entry sweep 1: a review-only merge (`--no-worker`) of the kept branch at f27ddeac (passes 275, 276: code and audit done; run 1832 went red only on A136, a phase-1 fault A285 fixes with the same line, so the merge of phase-1 drops it from the diff) | ron, Opus | `p1/ron-entrysweep` | A285 |
-| E1b | [R899](packages/R899.md) a typing error keeps the line (owner's G2 check, 2026-12-02: `2+` Enter gives a syntax error and keeps the line; after E1, as it changes the sweep's s2) | ron, Sonnet | `p1/ron-keepline` | R953 |
+| E1b | R899 a typing error keeps the line (owner's G2 check, 2026-12-02: `2+` Enter gives a syntax error and keeps the line; after E1, as it changes the sweep's s2) | ron, Sonnet | `p1/ron-keepline` | R953 |
 | E2 | [R954](packages/R954.md) entry sweep 2: the line shows what is computed; pick and Paste | ron, Opus | `p1/ron-entryvalue` | R953 |
 | E3 | [R955](packages/R955.md) entry sweep 3: caret and selection, every entry line, the decimal comma, taps | ron, Opus | `p1/ron-entrycaret` | R954 |
 | E4 | [R957](packages/R957.md) ⌫ after a power key the G2 way, one character at a time (owner, 2026-12-02) | ron, Opus | `p1/ron-bkspg2` | R955 |
