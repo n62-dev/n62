@@ -60,7 +60,7 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| 274a | [R956](packages/R956.md) four e2e races: fontscale's fitted word, sheetsview's Copy, unitfind's R893 control, a key to the matrix sheet (passes 274, 275; first, as two of them kept R953 out) | ron, Sonnet | `p1/ron-e2eraces` | – |
+| 274a | R956 four e2e races: fontscale's fitted word, sheetsview's Copy, unitfind's R893 control, a key to the matrix sheet (passes 274, 275; first, as two of them kept R953 out) | ron, Sonnet | `p1/ron-e2eraces` | – |
 | E1 | [R953](packages/R953.md) entry sweep 1: a review-only merge (`--no-worker`) of the kept branch at 36326ffc (pass 275: code and audit done; R953f1's reds were R956's flakes, with no rerun as its branch changes test modules, A284) | ron, Opus | `p1/ron-entrysweep` | R956 |
 | E2 | [R954](packages/R954.md) entry sweep 2: the line shows what is computed; pick and Paste | ron, Opus | `p1/ron-entryvalue` | R953 |
 | E3 | [R955](packages/R955.md) entry sweep 3: caret and selection, every entry line, the decimal comma, taps | ron, Opus | `p1/ron-entrycaret` | R954 |

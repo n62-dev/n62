@@ -12,7 +12,7 @@ import { drag, entryValue, open, sheet, tap, touch, closeSheet, historyPoint, ta
 test.beforeEach(async ({ page }) => {
   await open(page);
   await tap(page, ["d1", "add", "d1", "enter", "d7", "d8"]); // one history row, and 78 on the line
-  await expect(page.locator("[data-status]")).toHaveCount(1);
+  await expect(page.locator('[data-status="done"]')).toHaveCount(1);
   expect(await entryValue(page)).toBe("78");
 });
 
