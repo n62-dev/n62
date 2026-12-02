@@ -79,19 +79,15 @@ Two lanes, three once A286 merges and the coordinator restarts them (`--lane A`,
 
 ### Lane B queue (owner, 2026-11-22: gorge's maths fixes, wrong answers first; then G797–G800, the tag's bar)
 
-ron's non-entry rows 916c to 885b moved here from lane A (owner, 2026-12-02), so lane A starts with the entry rows; they run after B31, in this order.
+ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so lane A starts with the entry rows; they run in this order (R811 left the Afters of 929 and 930: it went with super mode, owner 2026-11-22; pass 278).
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B30a | A284 a new test module only its own specs import does not cost other specs their flake rerun (pass 275) | gorge, Sonnet | `p1/gorge-flakeimports` | – |
-| B31 | G819 simplify takes a root of π for π: a review-only merge (`--no-worker`) of the kept branch at 7f05cd32 (pass 274: patch 0078 and its rows right; the audits' one finding, the backlog's Giac line, pass 274 wrote) | gorge, Opus | `p1/gorge-simplifyrootpi` | – |
-| 916c | R877 setting rows 2: a review-only merge (`--no-worker`) of the kept branch at 802d3dca (pass 271: R877f2's reds were the matrixsize and persist R302 flakes; a red again goes to the owner) | ron, Sonnet | `p1/ron-switchrows` | R876 |
-| 916d | R878 setting rows 3: an opening row ends in › | ron, Sonnet | `p1/ron-openmark` | R877 |
 | B32 | [A286](packages/A286.md) a third lane C (owner, 2026-12-02: full steam to Sun 12-20); after its merge the coordinator restarts the lanes | gorge, Opus | `p1/gorge-lanec` | – |
 | 926a | [R910](packages/R910.md) theme floors: built at 28c85592 (run 1811, checks and audit passed); the owner's yes (2026-12-02: merge, he looks later) a review-only merge (`--no-worker`); then a pass writes theme-gen.ts's split (866 lines) | ron, Sonnet | `p1/ron-themefloors` | – |
 | 926b | [R911](packages/R911.md) HC never lowers contrast | ron, Sonnet | `p1/ron-hcfloor` | R910 |
-| 929 | [R847](packages/R847.md) Find for a user-key slot (Y1) | ron, Sonnet | `p1/ron-slotfind` | R811, R821 |
-| 930 | [R848](packages/R848.md) an empty user key opens its slot sheet (Y1) | ron, Sonnet | `p1/ron-keysheet` | R705, R811, R821, R847 |
+| 929 | [R847](packages/R847.md) Find for a user-key slot (Y1) | ron, Sonnet | `p1/ron-slotfind` | R821 |
+| 930 | [R848](packages/R848.md) an empty user key opens its slot sheet (Y1) | ron, Sonnet | `p1/ron-keysheet` | R705, R821, R847 |
 | 931 | [R849](packages/R849.md) Settings › Your keys in one window (owner, 2026-11-22) | ron, Sonnet | `p1/ron-yourkeyswindow` | R848 |
 | 885b | [S57](packages/S57.md) everyday-maths hunt on the new layout (rows R760–R769, G760–G769) | sandra, Opus | `p1/sandra-hunt-maths` | R849, R843 |
 | B33 | [G556](packages/G556.md) σ and its shares are simplified … | gorge, Opus | `p1/gorge-sigmaexact` | – |
