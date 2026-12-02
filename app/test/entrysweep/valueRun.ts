@@ -152,8 +152,10 @@ export async function runValue(page: Page, v: Values, seq: ValueSeq, t: ValueTal
   const now = await lineNow(page);
   if (now.latex === "") return void note("v1", { skip: "an empty line" }, "", "");
   if (hasEmptyBox(now.latex) || now.refused !== undefined || !now.app) return void note("v1", { skip: `Enter refuses the line: ${now.refused ?? "an empty box"}` }, now.latex, "");
+  const rowsBefore = await page.evaluate(() => window.n62.session.items.length);
   await tap(page, ["enter"]);
   await idle(page);
+  if ((await page.evaluate(() => window.n62.session.items.length)) !== rowsBefore + 1) return void note("v1", { skip: "Enter made no row" }, now.latex, "");
   const row = await newestRow(page);
   const sent: AppText = row?.giac ? { giac: row.giac, names: now.app.names ?? {} } : now.app; // (as Enter sent it: the row's job's text)
   const v1 = lineValue(v, now.ascii, sent);

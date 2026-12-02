@@ -76,7 +76,7 @@ function tokens(s: string): Tok[] {
       i++;
       continue;
     }
-    skip(`the sign ${c}`);
+    skip(`the sign ${c === "\\" ? s.slice(i, i + 2) : c}`); // (a backslash with what it escapes: \{, \,)
   }
   return out;
 }
