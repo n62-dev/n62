@@ -197,7 +197,7 @@ const TEST_ALWAYS = new Set(["app/test/core-reporter.ts"]);
 
 /** A284: a spec's imports. The repo paths (app/test/...) of the spec and of every file under app/test/ it reaches through static
  *  `import ... from "./x"`, `export ... from`, `import "./x"` and `import("./x")` with a literal relative path (read from `root`, the
- *  worktree; `file` as the log gives it, relative to app/test/). Bare packages, absolute paths (a browser `import("/src/...")`),
+ *  worktree; `file` as the log gives it, relative to app/test/). Bare packages, absolute paths (the browser-side loads of the app's modules),
  *  paths out of app/test/ and a dynamic import of a variable with `@vite-ignore` (the app's modules, loaded in the page) are not
  *  test files and are left out. Null when it cannot tell: the spec is missing, a relative path under app/test/ does not resolve to a
  *  file, or a dynamic import of a variable has no `@vite-ignore`. */
