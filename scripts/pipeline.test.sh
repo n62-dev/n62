@@ -409,6 +409,14 @@ for f in app/scripts/unitsweep.ts app/scripts/unitsweep-checks.ts app/scripts/un
   printf '%s\n' "$f" | golden_selected || fail "G800: a diff touching only $f does not plan the golden check"
 done
 printf '  unitsweep NEW PFX 12 x [form]: y\nUNITSWEEP FAILED: 1\n' > "$tmp/st3.log"; stage_findings "$tmp/st3.log" >/dev/null || fail "G800: a NEW unitsweep line is not a stage finding"
+# R953: entrysweep is a nightly tool, its NEW and NOW PASSING lines are findings, a known one is not
+printf '%s\n' "${NIGHTLY_TOOLS[@]}" | grep -qx 'entrysweep:scripts/entrysweep.ts' || fail "R953: entrysweep is not in NIGHTLY_TOOLS"
+for f in app/scripts/entrysweep.ts app/test/entrysweep.spec.ts app/test/entrysweep/checks.ts app/test/entrysweep/gen.ts app/test/entrysweep/runner.ts tests/golden/entrysweep-known.yaml; do
+  [[ -f "$here/../$f" ]] || fail "R953: $f is missing"
+done
+printf '  entrysweep NEW home line: sq bksp [b6]: y\n' > "$tmp/st4.log"; stage_findings "$tmp/st4.log" >/dev/null || fail "R953: a NEW entrysweep line is not a stage finding"
+printf '  entrysweep NOW PASSING home line: sq bksp [b6]: y\n' > "$tmp/st5.log"; stage_findings "$tmp/st5.log" >/dev/null || fail "R953: a NOW PASSING entrysweep line is not a stage finding"
+printf '  entrysweep known (F500) home line: sq bksp [b6]: y\n' > "$tmp/st6.log"; stage_findings "$tmp/st6.log" >/dev/null && fail "R953: a known entrysweep line is a stage finding"
 printf '%s\n' app/src/units/open.ts app/src/units/build.ts | golden_selected || fail "A277: a diff with one closure file and one outside does not plan the golden check"
 for f in engine/giac/x.patch tests/golden/x.yaml find/x.yaml tools/find-index/x.mjs app/src/units/x.yaml app/src/units/x.json app/src/input/x.yaml app/src/input/x.json; do
   printf '%s\n' "$f" | golden_selected || fail "A277: a diff touching only $f does not plan the golden check"
@@ -506,7 +514,7 @@ printf 'a\tt\na\tt\n' > "$tmp/d1"; : > "$tmp/d2"
 [[ -z "$(flaky_items 2 "$tmp/d1" "$tmp/d1")" ]] || fail "A37: a duplicate line in two runs is not always failing"
 
 # A273: `nightly <n>` runs each family tool (NIGHTLY_TOOLS) once under host-cpu and logs one NIGHTLY line per tool; a failing tool is a
-# FAILED line and the step goes on; a busy host-cpu is SKIPPED. Sandbox with fake sweep.ts, casback.ts, viewsweep.ts (G805) and unitsweep.ts (G800) in the phase-1 tree.
+# FAILED line and the step goes on; a busy host-cpu is SKIPPED. Sandbox with fake sweep.ts, casback.ts, viewsweep.ts (G805) and unitsweep.ts (G800) and entrysweep.ts (R953) in the phase-1 tree.
 out="$("$script" nightly 3 --dry-run 2>&1)"; rc=$?
 [[ $rc -eq 0 ]] || fail "A273: nightly --dry-run: exit $rc: $out"
 for want in 'host-cpu' 'sweep' 'casback' '--nightly' '.tasks/nightly-' '1200 s' 'NIGHTLY 3 <tool>: <runs> runs, <known> known, <new> new (seed <s>)' 'NIGHTLY 3: SKIPPED (host-cpu)'; do
@@ -547,6 +555,15 @@ console.log("UNITSWEEP SEED 31 (repeat: node scripts/unitsweep.ts --nightly --se
 console.log("FINDING PFX 12 pasupm(4.7,0.1)*{k:m} [form]: v");
 console.log("UNITSWEEP NIGHTLY: 2 failures (1 not in the known files); 11000 runs of 2000 cases (seed 31), 30.0 s");
 STUB
+# R953: entrysweep's nightly lines as entrysweep.ts prints them
+cat > "$nt/app/scripts/entrysweep.ts" <<'STUB'
+import { appendFileSync } from "node:fs";
+appendFileSync(process.env["NT_CALLS"] ?? "/dev/null", `entrysweep ${process.argv.slice(2).join(" ")} in ${process.cwd()} giac ${process.env["GIAC_OUT"]}\n`);
+console.log("FINDING home textbook: d5 sq bksp [b6]: u");
+console.log("  entrysweep NEW home textbook: d5 sq bksp [b6]: u");
+console.log("entrysweep: 480 runs, 3 known, 1 new (seed 77)");
+console.log("ENTRYSWEEP NIGHTLY: 4 failures (1 not in the known files); 480 runs of 5000 sequences (seed 77), 600.2 s");
+STUB
 # G805: viewsweep runs at the count NIGHTLY_TOOLS gives it (a whole run at its default 600 passes the 1200 s limit), after --nightly
 vs_count="$(printf '%s\n' "${NIGHTLY_TOOLS[@]}" | sed -n 's/^viewsweep:scripts\/viewsweep\.ts --count \([0-9][0-9]*\)$/\1/p')"
 [[ -n "$vs_count" && "$vs_count" -lt 600 ]] || fail "G805: NIGHTLY_TOOLS does not run viewsweep with a --count under 600: ${NIGHTLY_TOOLS[*]}"
@@ -555,11 +572,11 @@ git -C "$nt" add -A; gc "$nt" init; git -C "$nt" branch phase-1
 ntrun() { (cd "$nt" && PATH="$sb/bin:$PATH" GIAC_OUT="$nt/engine" NT_CALLS="$nt/calls" N62_NIGHTLY_WAIT=2 "$@" "$script" nightly 7 2>&1); }
 out="$(ntrun env)"; rc=$?
 [[ $rc -eq 0 ]] || fail "A273: nightly: exit $rc: $out"
-for want in 'NIGHTLY 7 sweep: 25000 runs, 2 known, 1 new (seed 42)' 'NIGHTLY 7 casback: 1100 runs, 2 known, 0 new (seed 9)' 'NIGHTLY 7 viewsweep: 1180 runs, 1 known, 2 new (seed 20417)' 'NIGHTLY 7 unitsweep: 11000 runs, 1 known, 1 new (seed 31)'; do
+for want in 'NIGHTLY 7 sweep: 25000 runs, 2 known, 1 new (seed 42)' 'NIGHTLY 7 casback: 1100 runs, 2 known, 0 new (seed 9)' 'NIGHTLY 7 viewsweep: 1180 runs, 1 known, 2 new (seed 20417)' 'NIGHTLY 7 unitsweep: 11000 runs, 1 known, 1 new (seed 31)' 'NIGHTLY 7 entrysweep: 480 runs, 3 known, 1 new (seed 77)'; do
   grep -qF -- "$want" "$nt/.coord/log.md" || fail "A273: the log lacks '$want': $(cat "$nt/.coord/log.md")"
   grep -qF -- "$want" <<<"$out" || fail "A273: the RESULT line lacks '$want': $out"
 done
-[[ "$(wc -l < "$nt/calls")" -eq 4 && "$(grep -c '^unitsweep --nightly in .*/app giac ' "$nt/calls")" -eq 1 && "$(grep -c '^sweep --nightly in .*/app giac ' "$nt/calls")" -eq 1 && "$(grep -c '^casback --nightly in .*/app giac ' "$nt/calls")" -eq 1 && "$(grep -c "^viewsweep --nightly --count $vs_count in .*/app giac " "$nt/calls")" -eq 1 ]] || fail "A273: each tool is not run once with --nightly in the phase-1 tree's app: $(cat "$nt/calls")"
+[[ "$(wc -l < "$nt/calls")" -eq 5 && "$(grep -c '^entrysweep --nightly in .*/app giac ' "$nt/calls")" -eq 1 && "$(grep -c '^unitsweep --nightly in .*/app giac ' "$nt/calls")" -eq 1 && "$(grep -c '^sweep --nightly in .*/app giac ' "$nt/calls")" -eq 1 && "$(grep -c '^casback --nightly in .*/app giac ' "$nt/calls")" -eq 1 && "$(grep -c "^viewsweep --nightly --count $vs_count in .*/app giac " "$nt/calls")" -eq 1 ]] || fail "A273: each tool is not run once with --nightly in the phase-1 tree's app: $(cat "$nt/calls")"
 grep -q "giac $nt/engine\$" <<<"$(head -n1 "$nt/calls")" || fail "A273: the tools do not get the shared GIAC_OUT: $(cat "$nt/calls")"
 nrep="$(ls "$nt"/.tasks/nightly-*-7.md 2>/dev/null | head -n1)"
 [[ -n "$nrep" ]] && grep -q 'FINDING angle 12' "$nrep" && ! grep -q 'known (G79' "$nrep" || fail "A273: .tasks/nightly-<date>-7.md is missing or does not hold the findings that are not known rows: $(cat "$nrep" 2>/dev/null)"
@@ -1570,7 +1587,7 @@ grep -q '^checks order (auto): docs, typecheck, size' <<<"$out" && grep -q '^pre
 spec_file="$tmp/spec-plain"
 want_for() { want_file="$1"; changed() { printf '%s\n' "$want_file"; }; want_checks; }  # (want_checks has its own local f)
 for f in tests/core/core.yaml tests/core/MORNING.md tests/core/showcase.yaml tests/tasks/tasks.yaml tests/tasks/benchmark.yaml tests/fixtures/update-from-ef857a6.json \
-         tools/probes/library/beams.txt tools/probes/find-cost.mjs tools/probes/unit-presses.mjs tools/trust/wording.mts; do
+         tools/probes/library/beams.txt tools/probes/find-cost.mjs tools/probes/unit-presses.mjs tools/trust/wording.mts tests/golden/entrysweep-known.yaml tools/probes/sweep/gen.ts; do
   [[ ",$(want_for "$f")," == *,e2e,* ]] || fail "A280: a diff of only $f does not plan e2e: $(want_for "$f")"
 done
 for f in spec/keyboard.yaml spec/unit-pad.yaml spec/units-menu.yaml spec/layout-lock.yaml; do
