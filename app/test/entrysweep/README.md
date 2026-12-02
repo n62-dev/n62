@@ -47,7 +47,7 @@ engine; no line check runs between their presses):
 - **v** sequences: R953's presses with more digits and fewer templates and letters (`VALUE_WEIGHTS`); each box left empty gets a digit.
 - **p1** sequences (textbook entry): a row made by Enter (`ROWS`: 36, 1/3, 2+3, 2−7, 1.5, 2², −4, √2, 2³), a line with the caret in one
   place (`CONTEXTS`: an empty line; the end, start and middle of a line with text; after +; an empty box; an exponent, empty and after
-  text; a denominator), then a pick (`pick:input`: the input lit and Enter, R832; `pick:result`: the result tapped twice; `pick:copy`:
+  text; a denominator), then a pick (each context with each pick in turn, so 27 p1 sequences meet every pair; the row is drawn) (`pick:input`: the input lit and Enter, R832; `pick:result`: the result tapped twice; `pick:copy`:
   the result lit, Copy, Paste).
 
 The second reading is MathLive's own serializer, the field's `getValue("ascii-math")` (`plain-text` gives the very same text, so it
