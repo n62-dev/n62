@@ -492,6 +492,8 @@ describe("R910: --focus and --key-on stand apart from the layers, the layers fro
       for (const r of ["focus", "key-on"])
         for (const l of ["shift", "alpha", "error"]) expect(worst(t[r] as string, t[l] as string), `--${r} from --${l}`).toBeGreaterThanOrEqual(0.12);
       for (const r of ["key-shift", "key-alpha"]) expect(worst(t[r] as string, t["key-text"] as string), `--${r} from --key-text`).toBeGreaterThanOrEqual(0.12);
+      // the switch that is on is drawn in --key-on on the picked row (switchrows.spec.ts): moving --key-on off a layer must not sink it there
+      expect(cr(t["key-on"] as string, t["pick"] as string), "--key-on on --pick").toBeGreaterThanOrEqual(3);
     });
   it("the generator's audit names the new floors (npm run themes refuses a family that breaks them)", () => {
     const c = { family: "solarized", brightness: "dark", high: false, plain: false } as const;

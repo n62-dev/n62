@@ -443,7 +443,7 @@ function firstFit<V>(from: string, ok: (c: string) => V | undefined): { c: strin
  * FOCUS_APART (worstApart) from all three. Else, as R154 finds --ring: from the family's ring, its ≈ colour, its own value, its Enter
  * and its muted colour, the lightness moves (hue and saturation kept: N62 is one hue, R153) to the nearest step that stands apart; the
  * source that needs the fewest steps wins, the earlier one on a tie. --key-on also keeps its label (the family's, else black or white)
- * at 4.5:1 (7:1 in High contrast), and both stand 3:1 (4.5:1) on --bg and --panel. Plain keys is left alone: it draws no coloured layers.
+ * at 4.5:1 (7:1 in High contrast) and 3:1 on --pick (a switch that is on, drawn in it on a picked row), and both stand 3:1 (4.5:1) on --bg and --panel. Plain keys is left alone: it draws no coloured layers.
  */
 function withFocusOn(t: Palette, hc: boolean): Palette {
   const T = hc ? 4.5 : 3;
@@ -461,7 +461,7 @@ function withFocusOn(t: Palette, hc: boolean): Palette {
   };
   const focus = pick(get(t, "focus"), (c) => (fits(c) && ["row-alt", "pick"].every((g) => cr(c, get(t, g)) >= 3) ? c : undefined));
   const label = get(t, "on-key-on");
-  const keyOn = pick(get(t, "key-on"), (c) => (fits(c) ? [label, lum(label) < 0.5 ? "#000000" : "#ffffff"].find((l) => cr(l, c) >= (hc ? 7 : 4.5)) : undefined));
+  const keyOn = pick(get(t, "key-on"), (c) => (fits(c) && cr(c, get(t, "pick")) >= 3 ? [label, lum(label) < 0.5 ? "#000000" : "#ffffff"].find((l) => cr(l, c) >= (hc ? 7 : 4.5)) : undefined));
   return { ...t, focus: focus.c, "key-on": keyOn.c, "on-key-on": keyOn.v };
 }
 
@@ -761,6 +761,7 @@ export function checks(t: Palette, c: Combo): Check[] {
   add("Keys", "key line on the keypad (non-text)", "key-edge", "panel", KEY_EDGE_APART);
   out.push({ g: "Keys", l: "arrows on the round pad", f: "key-text", b: "key-disc", min: padArrowsFloor(c), v: cr(mix(get(t, "key-disc"), get(t, "key-text"), PAD_ARROWS), get(t, "key-disc")) });
   add("Keys", "label of a key that is on", "on-key-on", "key-on", T);
+  if (!c.plain) add("Keys", "a switch that is on, on the picked row (non-text)", "key-on", "pick", 3); // R910: the Mode sheet's switches draw --key-on on --pick
   // R910: the picked row's edge and the current tab stand out from the layers and the error colour, the layers from the key text (not Plain keys: it draws no coloured layers)
   if (!c.plain) {
     for (const [r, l] of [["focus", "the picked row's edge"], ["key-on", "the current tab"]] as const)
