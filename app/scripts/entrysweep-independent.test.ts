@@ -35,6 +35,11 @@ describe("the reader (ascii-math → Giac text)", () => {
     expect(giacOfAscii("\\htmlStyle")).toEqual({ skip: "a chip (a result, Ans, a constant or a unit)" }); // the field's of \res{1}{36}
     expect(giacOfAscii("2\\char3+1")).toEqual({ skip: "the one-line caret ^ (ascii-math drops it)" });
     expect(asciiOf("5\\times536")).toBe("5 * 536");
+    // nightly 2026-12-02: a CAS line's letter e (the name e_) and ℯ both write `e`; the letter is not read (it was, as ℯ: a false kind d)
+    expect(asciiOf("5e")).toBe(asciiOf("5\\exponentialE"));
+    expect(why("5e")).toMatch(/letter e or i/);
+    expect(why("5\\exponentialE")).toBe("read as (5)*(exp(1))");
+    expect(why("2\\imaginaryI")).toBe("read as (2)*(i)");
   });
   it("tells a result text's kind", () => {
     expect(kindOf("0.500000000000000000000000000000")).toBe("value");

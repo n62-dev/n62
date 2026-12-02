@@ -70,9 +70,10 @@ async function settled(page: Page): Promise<void> {
 }
 
 /** A pick of the newest row (valueGen.ts PICKS): its input lit and Enter (R832), its result tapped twice (R147), or its result lit,
- *  Copy (Shift + Select) and Paste (Shift + Deselect). */
-async function pickOn(page: Page, action: string): Promise<void> {
+ *  Copy (Shift + Select) and Paste (Shift + Deselect); for the last, what Copy wrote. */
+async function pickOn(page: Page, action: string): Promise<string | undefined> {
   const row = page.locator("article.item[data-status]").last();
+  let copied: string | undefined; // (Copy then Paste: what Copy wrote)
   if (action === "input") {
     await row.locator(".in").tap();
     await tap(page, ["enter"]);
@@ -81,16 +82,20 @@ async function pickOn(page: Page, action: string): Promise<void> {
     await row.locator(".result").tap();
     await tap(page, KEYCOPY);
     await page.waitForTimeout(150);
+    copied = await page.evaluate(() => navigator.clipboard.readText());
     await tap(page, KEYPASTE);
   }
   await settled(page);
+  return copied;
 }
 
-async function press(page: Page, p: Press): Promise<void> {
+/** A press; a pick gives what its Copy wrote. */
+async function press(page: Page, p: Press): Promise<string | undefined> {
   if (p.key.startsWith(PICK)) return pickOn(page, p.key.slice(PICK.length));
   await pressOn(page, p);
   if (p.key === "enter") await idle(page);
   else if (pressName(p) === "shift+deselect" || pressName(p) === "shift+select") await settled(page);
+  return undefined;
 }
 
 /** v: a digit in each box left empty (at most 6), the caret then at the line's end. */
@@ -135,12 +140,16 @@ export async function runValue(page: Page, v: Values, seq: ValueSeq, t: ValueTal
     }
     return "ok" in o;
   };
-  for (const p of seq.presses) await press(page, p);
+  let copied: string | undefined;
+  for (const p of seq.presses) copied = (await press(page, p)) ?? copied;
   if (seq.kind === "p1") {
     const items = await page.evaluate(() => window.n62.session.items.map((i) => ({ status: i.status, giac: i.giac ?? null })));
     const row = items[0];
     if (!row || row.status !== "done" || row.giac === null) return void note("p1", { skip: `the row did not finish: ${row?.status}` }, "", "");
     const now = await lineNow(page);
+    // (Paste takes one number, docs/04 2.6: a CAS row's exact copy, `sqrt(2)`, is refused by design; a copy of the box is F512's)
+    if ((now.refused !== undefined || !now.app) && copied !== undefined && !/placeholder/.test(copied) && !/^-?[\d.]+(?:E-?\d+)?$/.test(copied.trim()))
+      return void note("p1", { skip: `Paste takes one number, not the copy: ${copied}` }, now.latex, "");
     if (now.refused !== undefined || !now.app) {
       const said = await page.evaluate(() => document.querySelector('[data-testid="notice"]')?.textContent ?? null);
       return void note("p1", { problem: `the line after the pick is refused (${now.refused})${said ? `; the notice said "${said}"` : ""}` }, now.latex, "");
@@ -158,7 +167,7 @@ export async function runValue(page: Page, v: Values, seq: ValueSeq, t: ValueTal
   if ((await page.evaluate(() => window.n62.session.items.length)) !== rowsBefore + 1) return void note("v1", { skip: "Enter made no row" }, now.latex, "");
   const row = await newestRow(page);
   const sent: AppText = row?.giac ? { giac: row.giac, names: now.app.names ?? {} } : now.app; // (as Enter sent it: the row's job's text)
-  const v1 = lineValue(v, now.ascii, sent);
+  const v1 = lineValue(v, now.ascii, sent, now.latex);
   if (!note("v1", v1, now.latex, sent.giac) || !v1.app) return;
   if (!row?.drawn) return void note("v2", { skip: "the row draws no input" }, now.latex, "");
   note("v2", rowValue(v, row.drawn, v1.app), row.drawn, sent.giac);

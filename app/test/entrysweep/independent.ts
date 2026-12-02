@@ -213,9 +213,15 @@ class Reader {
   }
 }
 
-/** ascii-math (the field's getValue("ascii-math")) as Giac text, or why it is not read. */
-export function giacOfAscii(ascii: string): Reading {
+/** A letter e or i of the LaTeX itself (not of a command): ascii-math writes the letter e as it writes ℯ (`\exponentialE`), and the
+ *  letter i as `\imaginaryI` (a CAS line's typed e is the name e_, nightly 2026-12-02). */
+const LETTER_EI = (latex: string): boolean => /[ei]/.test(latex.replace(/\\[A-Za-z]+/g, ""));
+
+/** ascii-math (the field's getValue("ascii-math")) as Giac text, or why it is not read. `latex`: the line's own LaTeX, read only to
+ *  say a letter e or i is no constant (no value is read from it). */
+export function giacOfAscii(ascii: string, latex = ""): Reading {
   try {
+    if (LETTER_EI(latex)) skip("the letter e or i (ascii-math writes it as ℯ or i)");
     return { giac: new Reader(tokens(ascii)).read() };
   } catch (e) {
     if (e instanceof Skip) return { skip: e.message };
@@ -225,4 +231,4 @@ export function giacOfAscii(ascii: string): Reading {
 
 /** A LaTeX text (a history row's drawn input) read the same way: MathLive's serializer, then the reader. */
 export const asciiOf = (latex: string): string => convertLatexToAsciiMath(latex);
-export const readLatex = (latex: string): Reading => giacOfAscii(asciiOf(latex));
+export const readLatex = (latex: string): Reading => giacOfAscii(asciiOf(latex), latex);

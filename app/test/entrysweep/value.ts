@@ -108,10 +108,10 @@ function against(v: Values, r: Reading, app: AppValues, what: string): Outcome {
   return { ok: true };
 }
 
-/** v1: the line's ascii-math (independent.ts) against the app's text, as Enter sends it. */
-export function lineValue(v: Values, ascii: string, app: AppText): Outcome & { app?: AppValues } {
+/** v1: the line's ascii-math (independent.ts) against the app's text, as Enter sends it; `latex`: the line's (independent.ts LETTER_EI). */
+export function lineValue(v: Values, ascii: string, app: AppText, latex = ""): Outcome & { app?: AppValues } {
   const vals = appValues(v, app);
-  const o = against(v, giacOfAscii(ascii), vals, "the line");
+  const o = against(v, giacOfAscii(ascii, latex), vals, "the line");
   return "problem" in o ? { problem: `${o.problem} (${app.giac})` } : { ...o, app: vals };
 }
 
