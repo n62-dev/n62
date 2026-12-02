@@ -14,12 +14,12 @@ known:
   - { id: "home line: shift+div bksp", check: b6, package: F500, gate: 40, note: "line entry: x⁻¹ on an empty line, ⌫ leaves (□)^-1" }
   - { id: "cas textbook: sq bksp", check: b6, package: F500, gate: 50, note: "x² on an empty line (no result: □^2), ⌫ leaves □^2" }
   - { id: "home textbook: shift+div bksp", check: b6, package: F500, gate: 67, note: "x⁻¹ on an empty line (no result: □^-1), ⌫ leaves □^-1" }
-  - { id: "cas textbook: pow tmpl:dms bksp", check: b6, package: F508, gate: 69, note: "DMS on an empty □^□ makes □°□′□″^□; ⌫ empties the whole line" }
   - { id: "cas line: tmpl:mixed tmpl:sum bksp", check: b6, package: F509, gate: 72, note: "line entry: Σ in the mixed number's empty whole part; ⌫ takes the box too (□ ᵃ⁄ᵦ becomes ᵃ⁄ᵦ)" }
   - { id: "cas line: shift+div bksp", check: b6, package: F500, gate: 77, note: "line entry: x⁻¹ on an empty line, ⌫ leaves (□)^-1" }
   - { id: "home line: sq bksp", check: b6, package: F500, gate: 114, note: "line entry: x² on an empty line, ⌫ leaves the caret \\char\"5E alone" }
   # met by an earlier gate (before the Tmpl cells and the clipboard joined the sequences) or by the nightly run (seed 1796049067,
   # the real engine), not by today's gate
+  - { id: "cas textbook: pow tmpl:dms bksp", check: b6, package: F508, note: "DMS on an empty □^□ makes □°□′□″^□; ⌫ empties the whole line" }
   - { id: "home line: shift+pow pow bksp", check: b6, package: F502, note: "line entry: ⁿ√ then xʸ in its empty index, ⌫ leaves \\sqrt[\\char\"5E ]{□}: a caret without its base" }
   - { id: "home textbook: sq bksp", check: b6, package: F500, note: "x² on an empty line (no result: □^2), ⌫ leaves □^2" }
   - { id: "cas line: sq bksp", check: b6, package: F500, note: "line entry: x² on an empty line, ⌫ leaves the caret \\char\"5E alone" }
