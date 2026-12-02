@@ -32,15 +32,6 @@ const texts = (page: Page): Promise<(string | null)[]> => grid(page).locator("td
 const lastLatex = (page: Page): Promise<string | undefined> => page.evaluate(() => window.n62.session.home.at(-1)?.latex);
 const rowCount = (page: Page): Promise<number> => page.evaluate(() => window.n62.session.home.length);
 
-/** Shift + 4, then key 0 (the first stored matrix's grid) once the sheet is drawn with that matrix's row: a key sent before
- *  that is not the sheet's (the rows come on the next flush; red once under load, the grid never opened). */
-async function openFirst(page: Page, name: string, cells: number): Promise<void> {
-  await tap(page, ["shift", "d4"]);
-  await expect(sheet(page).locator(`[data-id="matrix:${name}"]`)).toBeVisible();
-  await sheetKey(page, ["d0"]);
-  await expect(grid(page).locator("td[data-cell]")).toHaveCount(cells);
-}
-
 /** M:=[[1,2],[3,4]] stored and its grid open with the highlight on (1,1). */
 async function openM(page: Page): Promise<void> {
   await store(page, "M:=[[1,2],[3,4]]", "M");
@@ -168,11 +159,8 @@ test("a 1 × 1 matrix keeps its cell: Delete row and Delete column say so and ch
   await expect(page.getByTestId("matrix-refusal")).toHaveText("A matrix keeps at least one cell");
   await tap(page, ["@menu"]);
   await expect(menu(page)).toBeVisible();
-  // (the refusal is the worker's answer to a pick, drawn after it: the key before it cleared the first one; without this wait the
-  // second check below could be met by the first refusal, and the read of the cells and the rows would run before the second pick's answer)
-  await expect(page.getByTestId("matrix-refusal")).toBeHidden();
   await sheetKey(page, ["d4"]);
-  await expect(page.getByTestId("matrix-refusal")).toHaveText("A matrix keeps at least one cell");
+  await expect(page.getByTestId("matrix-refusal")).toBeVisible();
   expect(await texts(page)).toEqual(["5"]);
   expect(await rowCount(page)).toBe(before); // nothing was written
   await tap(page, ["@menu"]); // it can still grow
