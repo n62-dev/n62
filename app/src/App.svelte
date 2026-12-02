@@ -99,15 +99,17 @@
     shell.settingsMenu = () => (loaders.modeSheet ? (settingsMenu ??= loaders.modeSheet.settingsMenu(session, settingsEnv)) : undefined); // (R49)
     shell.homeView = () => (session.view === "cas" ? "cas" : "home"); // the last row of every Menu
     entry.onSymbol = counted(hwOther("symbol"), (ch) => {
-      edited = true;
+      touch();
       picked = null; // a key that types drops the pick (R147: its buttons may lie over the line)
       entry.run({ kind: "insert", latex: ch });
     });
-    entry.onEdit = () => (edited = true); // R154: MathLive's own typing (é, µ, π), a row menu's recall or insert
+    entry.onEdit = touch; // R154: MathLive's own typing (é, µ, π), a row menu's recall or insert
+    const keeperClear = entry.onClear;
+    entry.onClear = () => (refused = null, keeperClear()); // R899: a cleared line is no refused line
     entry.onDead = counted(hwOther("dead"), dead);
     entry.onPress = counted(hwOther("other"), () => {}); // R107f1: a leaving ) or | is a press that needs nothing more
     entry.onPaste = (text) => {
-      edited = true;
+      touch();
       picked = null; // a paste types too: it drops the pick (R147), so its buttons never cover the pasted text
       route.pasteText(ctx, text); // R114: Ctrl+V and every system paste take Paste's own path
     };
@@ -156,12 +158,20 @@
     }
     const egg = eggOf(entry.value, session.userNames, entry.chips); // R149, R881: N62 or rainbow then Enter, an easter egg (a lazy chunk reached through the Find chunk), submits nothing
     const typedIn = entry.recalledIn !== null && entry.recalledIn !== session.settings.angle ? entry.recalledIn : undefined; // R265: an unchanged recall of a row typed in the other mode
-    if (egg || session.submit(entry.value, undefined, entry.chips, typedIn)) {
-      entry.clear();
-      edited = false; // the line is empty again: an error outline (ringState) stays until the next key
-      if (egg) onFind(finder().then((f) => f.loadEgg(egg)), (show) => { picked = null; show(shell, withClip); }); // the credits sheet (R149) or the rainbow (R881)
-    }
+    if (refused !== null && entry.value === refused) return void (edited = false); // R899: the refused line again, unchanged: no second error row until it changes
+    const sent = entry.value;
+    refused = null;
+    // R899: a line the parser refuses stays (its error row is made): told during submit when the entry step is in, else later, when the line is put back if still empty
+    const refuse = (): void => void (entry.empty && (entry.set(sent), (edited = false)), (refused = sent));
+    if (!egg && !session.submit(sent, undefined, entry.chips, typedIn, refuse)) return;
+    if (refused === null) entry.clear();
+    edited = false; // an error outline (ringState) stays until the next key
+    if (egg) onFind(finder().then((f) => f.loadEgg(egg)), (show) => { picked = null; show(shell, withClip); }); // the credits sheet (R149) or the rainbow (R881)
   }
+  /** R899: the line the parser refused at the last Enter, while it stays unchanged (a second Enter on it does nothing). */
+  let refused: string | null = null;
+  /** R154: the line was edited or a key pressed; R899: that ends a refused line's hold (Enter itself keeps it). */
+  const touch = (keep = false): void => void ((edited = true), keep || (refused = null));
 
   /** R154: a key was pressed or the line edited since the last Enter (an error outline lasts until then). Enter itself
    *  counts, and enter() above takes it back when the line was submitted. */
@@ -419,11 +429,11 @@
     unfold,
   };
   const press = (key: Key, layer?: Layer): void => {
-    edited = true;
+    touch(key.id === "enter");
     route.press(ctx, key, layer);
   };
   const typeLetter = (ch: string): void => {
-    edited = true;
+    touch();
     route.typeLetter(ctx, ch);
   };
   const cancel = (): Promise<void> => route.escape(ctx);

@@ -33,9 +33,12 @@ describe("s2: what Enter adds", () => {
     expect(enterProblem({ ...e, bad: false, line: "5\\times5", input: "5\\times536", status: "done" })).toMatch(/is not the line/);
     expect(enterProblem({ ...e, rowsAfter: 0, after: "" })).toMatch(/no row, but the line changed/);
   });
-  it("passes an error row (R154) and a refusal that keeps the line", () => {
-    expect(enterProblem({ ...e, status: "error" })).toBeUndefined();
+  it("passes an error row that keeps the line (R154, R899) and a refusal that keeps the line", () => {
+    expect(enterProblem({ ...e, status: "error", after: e.line })).toBeUndefined();
     expect(enterProblem({ ...e, rowsAfter: 0, after: e.line })).toBeUndefined();
+  });
+  it("fails an error row whose line was emptied (R899)", () => {
+    expect(enterProblem({ ...e, status: "error" })).toMatch(/not kept/);
   });
 });
 

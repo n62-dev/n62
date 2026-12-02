@@ -193,6 +193,7 @@ test("with an empty history the actions are disabled; with only an error row the
   await expect(item(page, /^3 ?Clear history/)).toBeDisabled();
   await tap(page, ["esc", "d1", "emark", "d2", "dot", "d5", "enter"]); // 1ᴇ2.5: an error row: there are rows, but no result
   await expect(page.locator('[data-status="error"]')).toHaveCount(1);
+  await tap(page, ["esc"]); // R899: the refused line stays: Esc clears it, so ▲ picks the row
   await tap(page, ["up"]); // the error row is picked: Shift + ᴇ has no result to store (a dead press)
   await expect(bar(page)).toHaveCount(1);
   await tap(page, KEYSTORE);
