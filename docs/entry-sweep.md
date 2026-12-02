@@ -15,13 +15,13 @@ A bug the owner finds in entry gets two things: its fix package, and a check or 
 | 4 | Every entry line | the unit view, Function, Solve, matrix cells and Plot have their own paths | R955 runs every check on every line | R955 queued |
 | 5 | Settings that change entry | the decimal comma (`;` for ∥ and lists); textbook against line entry; DEG and RAD | textbook and line: R953; DEG/RAD: R954; the comma: R955 | partly |
 | 6 | Taps into the line | the caret lands away from the tapped glyph (MathLive #3123) | R955 t1 | R955 queued |
-| 7 | ⌫ and Del | dead presses, orphan `^` or `□`, a whole template gone in one press, "one ⌫ per key press" | R953 b1–b6, bksp-grid | checked; F500–F511 open; the ⌫ model after a power key waits for the owner (Needs the user 21) |
+| 7 | ⌫ and Del | dead presses, orphan `^` or `□`, a whole template gone in one press, "one ⌫ per key press" | R953 b1–b6, bksp-grid | checked; owner 2026-12-02: the G2 way, one character at a time, Undo takes back a whole key (R957, lane A E4); F502, F503, F506–F511 are bugs under any model (R958, E5) |
 | 8 | The line's structure and Enter | a page error, a caret outside the line, Enter on a broken line | R953 s1, s2 (Enter on an empty box: R154's error row, owner 2026-12-02) | checked |
 | 9 | Results shown and copied | MathPrint, the marks, Copy | viewsweep, G799 (marks and Copy agree across views), nightly | checked |
 | 10 | A hardware keyboard | typed keys take another path (`hwkeys.spec.ts`) | not in the sweep | after the beta |
 
 ## The order of work
-1. R953 (merging through R953f1), R954, R955 on lane A, before every other lane A row.
+1. R953 (merging through R953f1), R954, R955, then R957 and R958 (⌫) on lane A, before every other lane A row.
 2. Their findings as fix packages, in this order: kind d (a wrong value), then a line left wrong (orphans, a key in the wrong box), then feel (dead presses, extra presses). Each fix removes its rows from the known file.
 3. The beta bar (release-0.1.0.md point 3): five nights in a row with no new kind-d failure.
 4. After the beta: area 10, and the owner's device feel (TalkBack, the Fairphone's touch) stays his hand check.
