@@ -74,7 +74,7 @@ ron's non-entry rows 916c to 885b moved here from lane A (owner, 2026-12-02), so
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B30a | [A284](packages/A284.md) a new test module only its own specs import does not cost other specs their flake rerun (pass 275) | gorge, Sonnet | `p1/gorge-flakeimports` | – |
+| B30a | A284 a new test module only its own specs import does not cost other specs their flake rerun (pass 275) | gorge, Sonnet | `p1/gorge-flakeimports` | – |
 | B31 | G819 simplify takes a root of π for π: a review-only merge (`--no-worker`) of the kept branch at 7f05cd32 (pass 274: patch 0078 and its rows right; the audits' one finding, the backlog's Giac line, pass 274 wrote) | gorge, Opus | `p1/gorge-simplifyrootpi` | – |
 | 916c | [R877](packages/R877.md) setting rows 2: a review-only merge (`--no-worker`) of the kept branch at 802d3dca (pass 271: R877f2's reds were the matrixsize and persist R302 flakes; a red again goes to the owner) | ron, Sonnet | `p1/ron-switchrows` | R876 |
 | 916d | [R878](packages/R878.md) setting rows 3: an opening row ends in › | ron, Sonnet | `p1/ron-openmark` | R877 |
