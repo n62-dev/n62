@@ -166,6 +166,8 @@ export const sweepDigitsDropped = (prev: Snap, now: Snap): string | undefined =>
   digitsDropped(prev, now, nDigits) && digitsDropped(prev, now, sweepTyped);
 
 // ---- b4: the presses to the empty line -------------------------------------------------------------------------------
+/** The most ⌫ presses b4 makes: the line's last offset + 3 (two past the bound, so a line that misses it shows as never empty). */
+export const drainLimit = (last: number): number => last + 3;
 /** b4, the grid's (d) for any line: ⌫ from the line's end reaches the empty line in at most `last + 1` presses, `last` being the
  *  line's last offset when the presses start (one press per caret place; a node's branches are caret places of their own, so
  *  the press that selects a node first is inside the bound). `ends` is false when the line never got empty. */

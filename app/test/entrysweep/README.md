@@ -35,6 +35,8 @@ same rules on every template through ten fixed scenarios; the sweep runs them on
 | b5 | a ⌫ or Del never leaves a separator (`,` `;`) outside its node: the separators outside `par( )` never grow | the grid's (e); rule 4 |
 | b6 | a key that inserts, then ⌫ right after it, leaves the line and caret as before the key (a `#@` template too; not when the key took a selection) | owner, 2026-10-15, "one ⌫ per key press"; decisions.md "⌫ and Del follow one model" |
 
+s2 accepts an emptied line or a kept one after an Enter until R899 merges and tightens it.
+
 The first failure ends the sequence. The shrinker then tries the shortest tail of the presses that still fails the same check,
 then drops one press at a time, at most 50 runs and none once the run's time is up (the night's 600 s: what is shrunk by then
 is kept; `known.ts` shrinkPresses); a failure met again in a run (same check, mode and the two presses that met it)

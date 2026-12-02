@@ -6,7 +6,7 @@
 import type { Page } from "@playwright/test";
 import { tap } from "../helpers.ts";
 import {
-  deadPress, drainProblem, enterProblem, gluedDigits, hasEmptyBox, lineProblem, nDigits, oneBksp, pasteGlued, separatorLeft,
+  deadPress, drainLimit, drainProblem, enterProblem, gluedDigits, hasEmptyBox, lineProblem, nDigits, oneBksp, pasteGlued, separatorLeft,
   sweepDigitsDropped,
   type Snap,
 } from "./checks.ts";
@@ -97,7 +97,6 @@ export interface Runner {
 export const runnerOf = (page: Page): Runner => ({ page, errors: watchErrors(page), kinds: new Map(keysOf().map((k) => [pressName(k), k])) });
 
 type Hit = Omit<Failure, "shrunk" | "small">;
-const MAX_DRAIN = 60;
 
 /** Press `seq` and check every press; the first failure, or null. `stopAt`: only that check counts as a failure (the shrinker). */
 export async function runSequence(r: Runner, seq: Sequence, stopAt?: string): Promise<Hit | null> {
@@ -158,7 +157,7 @@ export async function runSequence(r: Runner, seq: Sequence, stopAt?: string): Pr
   lastKind = undefined;
   const start = prev;
   let n = 0;
-  while (prev.value !== "" && n < Math.min(MAX_DRAIN, start.last + 3)) {
+  while (prev.value !== "" && n < drainLimit(start.last)) {
     n++;
     const h = await one({ key: "bksp", layer: "primary" }, seq.presses.length, "bksp");
     if (h) return h;

@@ -5,7 +5,7 @@
 // checks.ts: Vitest reads src/ and scripts/, and Playwright would take a *.test.ts under test/ for one of its own.)
 import { describe, expect, it } from "vitest";
 import {
-  deadPress, digitsDropped, drainProblem, enterProblem, gluedDigits, lineProblem, looseSeparators, oneBksp, pasteGlued, separatorLeft, sweepDigitsDropped, sweepTyped,
+  deadPress, digitsDropped, drainLimit, drainProblem, enterProblem, gluedDigits, lineProblem, looseSeparators, oneBksp, pasteGlued, separatorLeft, sweepDigitsDropped, sweepTyped,
   type Snap,
 } from "../test/entrysweep/checks.ts";
 import { CLIPS, generate, keysOf, PALETTE, pressName, pressOf, tapsOf } from "../test/entrysweep/gen.ts";
@@ -80,6 +80,10 @@ describe("b4: the presses to the empty line", () => {
     expect(drainProblem(8, 5, false)).toMatch(/never reached/);
   });
   it("passes within the bound", () => expect(drainProblem(6, 5, true)).toBeUndefined());
+  it("a long line (last offset 70) gets at least 71 presses, and 71 on an empty line passes", () => {
+    expect(drainLimit(70)).toBeGreaterThanOrEqual(71);
+    expect(drainProblem(71, 70, true)).toBeUndefined();
+  });
 });
 
 describe("b5: a separator goes only with its node", () => {
