@@ -54,7 +54,7 @@ for (const size of SIZES) {
     test.beforeEach(async ({ page }) => {
       await open(page);
       await tap(page, ["d1", "add", "d1", "enter"]); // one result: Base, Copy › and the row menus have something to act on
-      await expect(page.locator("[data-status]")).toHaveCount(1);
+      await expect(page.locator('[data-status="done"]')).toHaveCount(1); // done, not pending: a pending row has no Copy as yet (R956)
     });
 
     for (const [name, openSheet] of Object.entries(OPENERS)) {
