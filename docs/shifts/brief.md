@@ -75,6 +75,7 @@ Two lanes, three once A286 merges and the coordinator restarts them (`--lane A`,
 | N6 | [R316](packages/R316.md) split `app/src/input/parse.ts` under … | ron, Opus | `p1/ron-splitparse` | R550, R366 |
 | N8 | [R330](packages/R330.md) Shift + 7 opens the list sheet | ron, Opus | `p1/ron-listsheet` | – |
 | N9 | [R923](packages/R923.md) the unit view's keys as a pure table … | ron, Opus | `p1/ron-unitkeytable` | – |
+| N10 | [R367](packages/R367.md) a Solve known takes an expression, … | ron, Opus | `p1/ron-solveknowns` | – |
 
 ### Lane B queue (owner, 2026-11-22: gorge's maths fixes, wrong answers first; then G797–G800, the tag's bar)
 
@@ -121,7 +122,7 @@ ron's non-entry rows 916c to 885b moved here from lane A (owner, 2026-12-02), so
 
 ### Lane C queue (owner, 2026-12-02: a third lane from A286; ron's rows beside lane A's entry rows)
 
-Wave 1 (owner, 2026-12-02). Lane C waits for A286; R367, R371, R512 and R514 are built on n62-next and come with its sync.
+Wave 1 (owner, 2026-12-02). Lane C waits for A286. n62-next is dropped (owner, 2026-12-02): its 15 packages rebuild here as rows.
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
@@ -132,9 +133,12 @@ Wave 1 (owner, 2026-12-02). Lane C waits for A286; R367, R371, R512 and R514 are
 | C5 | [R584](packages/R584.md) Share session, CSV and the work … | ron, Sonnet | `p1/ron-sharesqrt` | – |
 | C6 | [R707](packages/R707.md) the status line names the unit view … | ron, Sonnet | `p1/ron-unitplace` | – |
 | C7 | [R708](packages/R708.md) the status line's and the sheet … | ron, Sonnet | `p1/ron-touchboxes` | – |
+| C8 | [R512](packages/R512.md) a dead hardware key in the unit view … | ron, Sonnet | `p1/ron-unitdeadcount` | – |
+| C9 | [R514](packages/R514.md) the results mode's counter chunk is … | ron, Sonnet | `p1/ron-useslazy` | – |
 | C10 | [R501](packages/R501.md) the start chunk's cut 3: Android … | ron, Sonnet | `p1/ron-startcut3` | – |
 | C11 | [R338](packages/R338.md) a stored history's first rows render … | ron, Sonnet | `p1/ron-firstrenders` | – |
 | C12 | [R340](packages/R340.md) a dead key says so to a screen reader | ron, Sonnet | `p1/ron-deadaria` | – |
+| C13 | [R371](packages/R371.md) Plot ☰ › Window: type the x and y … | ron, Sonnet | `p1/ron-plotwindow` | – |
 | C14 | [R505](packages/R505.md) Copy of the uncertainty sheet, as … | ron, Sonnet | `p1/ron-unccopy` | – |
 | C15 | [R552](packages/R552.md) a row whose word op ran in another … | ron, Sonnet | `p1/ron-wordtag` | – |
 | C16 | [R576](packages/R576.md) Shift + Enter (≈) after a typed line … | ron, Sonnet | `p1/ron-approxline` | R954 |
