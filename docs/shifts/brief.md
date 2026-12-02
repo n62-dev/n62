@@ -60,13 +60,12 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| E1 | R953 entry sweep 1: random key sequences, structure and ⌫ checks (owner, 2026-11-30) | ron, Opus | `p1/ron-entrysweep` | – |
+| 274a | R956 four e2e races: fontscale's fitted word, sheetsview's Copy, unitfind's R893 control, a key to the matrix sheet (passes 274, 275; first, as two of them kept R953 out) | ron, Sonnet | `p1/ron-e2eraces` | – |
+| E1 | [R953](packages/R953.md) entry sweep 1: a review-only merge (`--no-worker`) of the kept branch at 36326ffc (pass 275: code and audit done; R953f1's reds were R956's flakes, with no rerun as its branch changes test modules, A284) | ron, Opus | `p1/ron-entrysweep` | R956 |
 | E2 | [R954](packages/R954.md) entry sweep 2: the line shows what is computed; pick and Paste | ron, Opus | `p1/ron-entryvalue` | R953 |
 | E3 | [R955](packages/R955.md) entry sweep 3: caret and selection, every entry line, the decimal comma, taps | ron, Opus | `p1/ron-entrycaret` | R954 |
 | E4 | [R957](packages/R957.md) ⌫ after a power key the G2 way, one character at a time (owner, 2026-12-02) | ron, Opus | `p1/ron-bkspg2` | R955 |
 | E5 | [R958](packages/R958.md) the structural ⌫ bugs F502, F503, F506–F511 | ron, Opus | `p1/ron-bkspstruct` | R957 |
-| 916a | [R834f2](packages/R834f2.md) the gallery's picked-row shot taps the gap, not the ✕ (pass 271) | ron, Sonnet | `p1/ron-gallerypick` | – |
-| 274a | [R956](packages/R956.md) two e2e races: fontscale's fitted word, sheetsview's Copy on a pending row (pass 274) | ron, Sonnet | `p1/ron-e2eraces` | R840f2 |
 | 888e10 | [R899](packages/R899.md) a typing error keeps the line (waits: owner's G2 check) | ron, Sonnet | `p1/ron-keepline` | – |
 | 916c | [R877](packages/R877.md) setting rows 2: a review-only merge (`--no-worker`) of the kept branch at 802d3dca (pass 271: R877f2's reds were the matrixsize and persist R302 flakes; a red again goes to the owner) | ron, Sonnet | `p1/ron-switchrows` | R876 |
 | 916d | [R878](packages/R878.md) setting rows 3: an opening row ends in › | ron, Sonnet | `p1/ron-openmark` | R877 |
@@ -81,6 +80,7 @@ Two lanes on the Tab One (owner, 2026-11-22: usage has room): `ANDROID_SERIAL=HA
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
+| B30a | [A284](packages/A284.md) a new test module only its own specs import does not cost other specs their flake rerun (pass 275) | gorge, Sonnet | `p1/gorge-flakeimports` | – |
 | B31 | G819 simplify takes a root of π for π: a review-only merge (`--no-worker`) of the kept branch at 7f05cd32 (pass 274: patch 0078 and its rows right; the audits' one finding, the backlog's Giac line, pass 274 wrote) | gorge, Opus | `p1/gorge-simplifyrootpi` | – |
 
 **Not queue rows** (henri never starts them; a session moves a row in when its condition is met). `../n62-next` ran G389 to R351 and R367 to G407; it merges back after the tag, with `--sync` (A256; its keep-next.sh sync call takes the word after `--no-worker` before it runs again). [A271](packages/A271.md) (pass 240; branch `p1/annabell-backtwice` kept, code done): its device check on the night's device or by day, the Tab One or the Fairphone, whichever is plugged in first; the rerun drops its "Needs the user" line and its report gives the docs/05 text. [R701](packages/R701.md) (pass 252; branch `p1/annabell-folderproxy` kept at 16131af0, code and vitest done): its `folder.rec.ts` device step the same way, by day with A266f1 (backlog "Needs the user" 10). Waiting for the owner: A266f1 (a device; backlog "Needs the user" 10), R225 (the iPhone check), R223 (the measurements), A61 (the Fairphone), A82 (the release candidate on the Fairphone); after the tag S90 and S95 (after A230), then A231, then A240 (after R700, R701, R709). By day A91, then G406 (no lane running); R292 on the release candidate. With no lane running (a stop the owner calls): S33. After the tag (0.2; owner, 2026-11-16), formula then units, in this order: G389, G391, R347, then the name rule (owner, 2026-11-16; R354's file): R354, R355, G393, G394, G395, R356, R357, R358; then R346, G388, R348, R351. After the tag: R882 (hints; then R706 onto it); [R949](packages/R949.md) (plot through a complex value; nightly 259); R923 (after R808, R896). When Parisse publishes a numbered giac_2.1.0-<n> (a session checks his Debian folder): G788, the re-pin. After the tag: R254 then R343 (RPN's keys and stack view; owner, 2026-11-16), A76, A133 to A135, A141 to A143, A154 to A156. After the tag, the night review of 2026-11-16's R367 to R373 and G407 (n62-next; each file's After).

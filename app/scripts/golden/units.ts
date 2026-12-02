@@ -18,6 +18,7 @@ import type { IndexItem } from "../../src/find/types.ts";
 import { findNames, mergedTable, validateDef, type FindNames, type UnitDef } from "../../src/units/userUnits.ts";
 import { latexToGiacInfo } from "../../src/input/latex-to-giac.ts";
 import { requestOf, slotOf } from "../unit-case.ts";
+import { clockBar, clockLimit } from "./clock.ts";
 import { root, ROUNDS, want, cases, median, freshHost, report, str, same } from "./lib.ts";
 
 const UNIT_P95_MS = 5;
@@ -132,9 +133,11 @@ export async function stageUnits(): Promise<void> {
   const times = [...best.values()];
   const sorted = [...times].sort((a, b) => a - b);
   const p95 = sorted[Math.min(sorted.length - 1, Math.ceil(0.95 * sorted.length) - 1)] ?? 0;
+  const limit = clockLimit(process.env, UNIT_P95_MS);
+  const slow = clockBar(process.env, "units p95", p95, limit, "ms"); // A283
   report(
     "units",
-    pass === cs.length && p95 <= UNIT_P95_MS,
-    `${pass}/${cs.length} match (value, mark, exact, dimension, or the refusal), rounds ${ROUNDS}; desktop warm (best of 5) median ${median(times).toFixed(2)} ms, p95 ${p95.toFixed(2)} ms (≤ ${UNIT_P95_MS}), max ${(sorted.at(-1) ?? 0).toFixed(2)} ms`,
+    pass === cs.length && !slow,
+    `${pass}/${cs.length} match (value, mark, exact, dimension, or the refusal), rounds ${ROUNDS}; desktop warm (best of 5) median ${median(times).toFixed(2)} ms, p95 ${p95.toFixed(2)} ms (≤ ${Number(limit.toFixed(2))}), max ${(sorted.at(-1) ?? 0).toFixed(2)} ms`,
   );
 }

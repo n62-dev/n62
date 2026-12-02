@@ -70,7 +70,7 @@ for (const [width, height] of SIZES)
         await open(page);
         await page.emulateMedia({ reducedMotion: "reduce" });
         await tap(page, ["d1", "add", "d1", "enter"]); // a history row to tap
-        await expect(page.locator("[data-status]")).toHaveCount(1);
+        await expect(page.locator('[data-status="done"]')).toHaveCount(1);
         if (folded) {
           const f = await touch(page, '[data-testid="entry"]');
           await f.move(0, 40, 4);
