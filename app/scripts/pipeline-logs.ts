@@ -115,8 +115,10 @@ export const E2E_TIMING: readonly { file: string; title: RegExp }[] = [
   { file: "working.spec.ts", title: /Esc stops a job before Working… shows|a job shows Working… and Cancel only after 150 ms/ },
   { file: "solve.spec.ts", title: /equations and values are stored|kept across a reload/ },
   { file: "copy.spec.ts", title: /copy → paste gives the value back/ },
-  // the kept line read under EntryController.load's 1 s cap (A281f1: F30 lost its line once at 16 workers; not the cap's own test)
-  { file: "persist.spec.ts", title: /survives a kill \(F30\)|Home and CAS share one line|keys typed while the kept line loads|a hide while the field still loads after a kill|R255: a kept 5|R255f1: 5 then the units key/ },
+  // the kept line read under EntryController.load's 1 s cap (A281f1: F30 lost its line once at 16 workers; not the cap's own test).
+  // R840f2: the six R302 tests too (a cell edit, a hide, a kill): at 16 workers the read outlasted the cap and the relaunch showed
+  // an empty line, twice on R840f1; a branch that touches persist.spec.ts gets no flake rerun, so they run in the quiet project
+  { file: "persist.spec.ts", title: /survives a kill \(F30\)|Home and CAS share one line|keys typed while the kept line loads|a hide while the field still loads after a kill|R255: a kept 5|R255f1: 5 then the units key|R302: a cell edit keeps the user's line through a kill/ },
   { file: "unittap.spec.ts", title: /a tap on the reading, then the hardware key m, still types into the slot/ },
   { file: "entrydash.spec.ts", title: /a job under 50 ms never shows the dash/ },
   { file: "library.spec.ts", title: /from the clipboard: beams\.txt imports/ },

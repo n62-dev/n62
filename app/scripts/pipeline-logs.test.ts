@@ -170,6 +170,9 @@ describe("golden and e2e logs", () => {
     expect(grep("chromium-phone-quiet unittap.spec.ts R801: a tap on a unit slot, 360 × 740 a tap on the reading, then the hardware key m, still types into the slot")).toBe(true);
     expect(grep(" persist.spec.ts R255: a kept 5, then + 3 Enter before the field: 8, no Ans")).toBe(true);
     expect(grep(" rows.spec.ts a job under 50 ms never shows the dash")).toBe(false);
+    // R840f2: the R302 describe's tests run quiet; another describe of persist.spec.ts does not
+    expect(grep("chromium-phone-quiet persist.spec.ts R302: a cell edit keeps the user's line through a kill a hide with the grid open and no edit keeps 2+3")).toBe(true);
+    expect(grep("chromium-phone persist.spec.ts R298: inserts before the field a cell edit keeps the user's line")).toBe(false);
     expect(grep(" mypersist.spec.ts R255: a kept 5, then + 3 Enter before the field: 8, no Ans")).toBe(false);
     expect(E2E_TIMING_GREP).toHaveLength(E2E_TIMING.length);
     for (const t of E2E_TIMING) expect(() => readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../test", t.file)), t.file).not.toThrow();
