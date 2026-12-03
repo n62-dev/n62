@@ -191,6 +191,38 @@ export function highContrast(t: Palette): Palette {
   return o;
 }
 
+/**
+ * R911: High contrast never lowers a contrast. The normal look can move a legend further from its grounds than High contrast's
+ * 7:1 start from the family's own colour (N62 Light's Shift: R140's #5b2400, 11.6:1 on the digit keys; High contrast's #913900, 7.3:1).
+ * Shift and Alpha (the legends whose normal value moves after the floor: R140, R910) and their key twins take the darker (Light)
+ * or lighter (Dark) of the two values; the grounds of the keys and the keypad only move away from the ink in High contrast, so the
+ * contrast on them can only rise. Text, muted and the dead face have the same floor-driven value in both looks, High contrast's
+ * the stronger one, and are left to their own floors (muted on a picked or zebra row needs High contrast's own 7:1 move). Set before the layers' own moves.
+ */
+function noWeaker(hc: Palette, normal: Palette): Palette {
+  const o: Palette = { ...hc };
+  for (const r of ["shift", "alpha"])
+    for (const [role, up] of [[r, lightInk(hc)], [keyOf(r), lightKeyInk(hc)]] as const) {
+      const [a, b] = [get(hc, role), get(normal, role)];
+      if (a !== b && (up ? lum(b) > lum(a) : lum(b) < lum(a))) o[role] = b;
+    }
+  return o;
+}
+
+/**
+ * R911, the rest: --pick (and with it --muted's contrast on the picked row) is only settled by withPick, after noWeaker. In High contrast
+ * the screen's roles are held, last, at least as far from --bg, --panel and --pick as in the normal look (lightness only moves, away from the grounds).
+ */
+function screenNoWeaker(hc: Palette, normal: Palette): Palette {
+  const o: Palette = { ...hc };
+  const sd = lightInk(hc);
+  for (const r of ["text", "muted", "shift", "alpha", "approx", "warn", "error"]) {
+    for (const g of ["bg", "panel", "pick"]) o[r] = ensure(get(o, r), [get(o, g)], cr(get(normal, r), get(normal, g)) - 1e-6, sd);
+    if (TWINS.includes(r as (typeof TWINS)[number]) && !isSplit(hc, r)) o[keyOf(r)] = get(o, r);
+  }
+  return o;
+}
+
 // --- Plain keys: no colour coding of the legends. Every key keeps its family's fill (R795, owner 2026-11-20: the keys
 // are not greyed), legends in the text colour (Shift bold, Alpha italic), Enter inverted. ⚠ and errors keep their colour.
 // The key legends use `key-text`, the screen's marks `text`.
@@ -699,14 +731,16 @@ export function theme(c: Combo): { t: Palette; fixes: [string, string, string][]
   const { t, fixes } = base(fam, c.brightness);
   let o = t;
   if (c.plain) o = plain(o, PLAIN_TWO_TONE.includes(c.family));
-  if (c.high) o = highContrast(o);
+  if (c.high) o = noWeaker(highContrast(o), theme({ ...c, high: false }).t);
   // R933: the round pad keeps the fill R873 gave it, from --key-ctl before the move
   const ctl = get(o, "key-ctl");
   if (!c.high && KEY_FILL_LOOKS.includes(`${c.family} ${c.brightness}`)) o = withKeyFills(o);
   if (!c.plain) o = withLayersApart(o, c.high, `${c.family} ${c.brightness}`);
   o = withEnter(o, c);
+  const pickedAll = withPick(o, c.high);
+  const picked = c.high ? screenNoWeaker(pickedAll, theme({ ...c, high: false }).t) : pickedAll;
   const accent = fam[c.brightness]["sheet-accent"] ?? fam[c.brightness]["edge"] ?? get(fam[c.brightness], "key-enter");
-  return { t: withKeyDisc(withMarkFaint(withKeyEdge(withSheetEdge(withRing(withOnLayer(withOnError(c.plain ? withRowAlt(withSel(withPfx(withPick(o, c.high), c.high, c.plain), c.high), c.high) : withFocusOn(withRowAlt(withSel(withPfx(withPick(o, c.high), c.high, c.plain), c.high), c.high), c.high), dark)), c.high), c.high, accent), dark)), c, ctl), fixes };
+  return { t: withKeyDisc(withMarkFaint(withKeyEdge(withSheetEdge(withRing(withOnLayer(withOnError(c.plain ? withRowAlt(withSel(withPfx(picked, c.high, c.plain), c.high), c.high) : withFocusOn(withRowAlt(withSel(withPfx(picked, c.high, c.plain), c.high), c.high), c.high), dark)), c.high), c.high, accent), dark)), c, ctl), fixes };
 }
 
 // --- the audit: every pair the app draws (docs/archive/shifts/2026-10-18-themes-report.md section 2) ---

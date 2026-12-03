@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FAMILIES } from "./theme-families.ts";
 import { apart, CVD, oklabOf, type Mat } from "./cvd.ts";
-import { LAYER_APART, SHIFT_TEXT_APART, WARN_APART, ZEBRA, block, checks, combos, cr, dimmedOk, expected, familyPath, lum, outOfDate, selector, styleFile, theme } from "./theme-gen.ts";
+import { KEYS, LAYER_APART, SHIFT_TEXT_APART, WARN_APART, ZEBRA, block, checks, combos, cr, dimmedOk, expected, familyPath, lum, outOfDate, selector, styleFile, theme } from "./theme-gen.ts";
 
 describe("generated theme files", () => {
   it("are up to date (run npm run themes)", () => {
@@ -503,4 +503,23 @@ describe("R910: --focus and --key-on stand apart from the layers, the layers fro
     const ls = checks(theme(c).t, c).map((x) => x.l);
     for (const l of ["the picked row's edge apart from Shift", "the current tab apart from Alpha", "Shift apart from the key text"]) expect(ls, l).toContain(l);
   });
+});
+
+// R911: High contrast never lowers a contrast. R153 moved N62 Light's Shift to #5b2400 in the normal look only; High contrast started again from the family's #a03f00 and stopped at 7:1 (#913900).
+describe("R911: High contrast never lowers a legend's contrast on a key", () => {
+  const KEY_GROUNDS = [...KEYS, "key-pfx"];
+  for (const c of combos().filter((x) => !x.high))
+    it(`${selector(c)}: every legend on every key is at least as strong in High contrast as in the normal look`, () => {
+      const n = theme(c).t;
+      const h = theme({ ...c, high: true }).t;
+      for (const r of ["key-text", "key-muted", "key-shift", "key-alpha", "key-text-dead"])
+        for (const g of KEY_GROUNDS) expect(cr(h[r] as string, h[g] as string), `--${r} on --${g} (${n[r]} → ${h[r]})`).toBeGreaterThanOrEqual(cr(n[r] as string, n[g] as string) - 1e-9);
+    });
+  for (const c of combos().filter((x) => !x.high))
+    it(`${selector(c)}: every role on the screen is at least as strong in High contrast as in the normal look`, () => {
+      const n = theme(c).t;
+      const h = theme({ ...c, high: true }).t;
+      for (const r of ["text", "muted", "shift", "alpha", "approx", "warn", "error"])
+        for (const g of ["bg", "panel", "pick"]) expect(cr(h[r] as string, h[g] as string), `--${r} on --${g} (${n[r]} → ${h[r]})`).toBeGreaterThanOrEqual(cr(n[r] as string, n[g] as string) - 1e-9);
+    });
 });

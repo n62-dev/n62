@@ -7,6 +7,8 @@
 //   1. Inside a box, ⌫ deletes the one leaf before the cursor, never a mark; a box it empties shows □, selected.
 //   2. Right after a node, ⌫ acts at the end of its last box in the same press (rule 1, or rule 3 if that box is empty): it never
 //      only moves. An extra box (not the main one) it leaves without a value (□ or a lone sign) takes a bare node with it.
+//      A power is the one exception (R957, the G2 way; A1 to A5 of decisions.md "⌫ and Del follow one model"): ⌫ right after
+//      it only goes into its exponent's end; then one character a press, and the emptied exponent on the next press.
 //   3. At the start of a box, or in an empty one: a bare node goes and its main content stays (a box it filled shows □); any
 //      other node is selected, and the next press deletes it. A box with no left edge has no start: that position is the line's.
 //   4. A selection is deleted; one that is all of a box leaves □.
@@ -110,6 +112,9 @@ function act(mf: Field, c: number, dir: -1 | 1): void {
 function into(mf: Field, n: BoxNode, dir: -1 | 1): void {
   const k = dir < 0 ? n.boxes.length - 1 : 0;
   const b = n.boxes[k] as Box;
+  // A1 (R957; the owner, 2026-12-02, the G2 way): ⌫ right after a power only goes into its exponent's end, an empty one's □
+  // selected; from there each ⌫ takes one character (rule 1) and the emptied exponent goes on the next (rule 3)
+  if (dir < 0 && isPowerNode(n) && latexAt(mf, n.end).startsWith("^")) return enterEnd(mf, b);
   if (boxEmpty(mf, b)) return atBoxEdge(mf, n, k, dir);
   act(mf, dir < 0 ? b.e : b.s, dir);
   if (k === n.main) return;
@@ -120,6 +125,12 @@ function into(mf: Field, n: BoxNode, dir: -1 | 1): void {
   if (!at || !m || at.gap || at.k !== k || m.start !== n.start || m.kind !== n.kind) return;
   if (holdsValue(mf, m.boxes[k] as Box) || !bare(mf, m)) return;
   atBoxEdge(mf, m, k, dir, dir < 0 ? "after" : "before");
+}
+
+/** The caret at the end of box `b`; an empty box's □ selected, as a box rule 1 emptied shows it. */
+function enterEnd(mf: Field, b: Box): void {
+  if (b.e > b.s && boxEmpty(mf, b)) mf.selection = { ranges: [[b.s, b.e]] };
+  else mf.position = b.e;
 }
 
 /**

@@ -6,7 +6,8 @@
 import type { Page } from "@playwright/test";
 import { flick, tap } from "../helpers.ts";
 import {
-  deadPress, drainLimit, drainProblem, enterProblem, gluedDigits, hasEmptyBox, lineProblem, nDigits, oneBksp, pasteGlued, separatorLeft,
+  deadPress, drainLimit, drainProblem, enterProblem, g2Walk, gluedDigits, hasEmptyBox, lineProblem, nDigits, pasteGlued, separatorLeft,
+  walkAsked, walkBack, walkLimit,
   sweepDigitsDropped,
   type Snap,
 } from "./checks.ts";
@@ -37,19 +38,30 @@ export function watchErrors(page: Page): string[] {
  *  `entry.field`) while it is open, else the shared entry line (Home, CAS, Function's and Solve's Symb, a matrix cell's edit). */
 export const FIELD_SRC = "(window.n62.unitView?.field ?? window.n62.entry.field)";
 
+/** R957: the caret, or a selected lone □, stands at the end of an exponent (A1's place: the next atom is the exponent's own `^`,
+ *  one level up). Plain JS for the page (Snap.expEnd); the grid (bksp-grid.spec.ts) has its own copy. */
+const EXP_END_SRC = `(mf) => {
+  const r = mf.selection.ranges[0] ?? [mf.position, mf.position];
+  const p = mf.selectionIsCollapsed ? mf.position : Math.max(r[0], r[1]);
+  const at = (o) => mf.getElementInfo(o);
+  return p < mf.lastOffset && /^\\^/.test(at(p + 1)?.latex ?? "") && (at(p + 1)?.depth ?? 0) < (at(p)?.depth ?? 0);
+}`;
+
 const snap = (page: Page): Promise<Seen> =>
-  page.evaluate(([fieldSrc, treeSrc]) => {
+  page.evaluate(([fieldSrc, treeSrc, expEndSrc]) => {
     const mf = (0, eval)(fieldSrc) as typeof window.n62.entry.field;
     if (!mf) throw new Error("no field");
+    const expEndOf = (0, eval)(`(${expEndSrc})`) as (m: typeof mf) => boolean;
     const items = window.n62.session.items;
     const last = items.at(-1);
     return {
       value: mf.value, pos: mf.position, last: mf.lastOffset, sel: JSON.stringify(mf.selection.ranges),
       selTex: mf.selectionIsCollapsed ? "" : mf.getValue(mf.selection, "latex"),
+      expEnd: expEndOf(mf),
       rows: items.length, ...(last ? { input: last.latex, status: last.status } : {}),
       tree: (0, eval)(`(${treeSrc})`)(mf) as Tree,
     };
-  }, [FIELD_SRC, TREE_SRC] as const);
+  }, [FIELD_SRC, TREE_SRC, EXP_END_SRC] as const);
 
 /** The line holds an empty box or the view's entry step refuses it (input/entry.ts giacOfEntry with the line's chips and the
  *  stored names, read in the page from the dev server; Ans, resolved only at Enter, read as 1). */
@@ -155,13 +167,24 @@ export async function runSequence(r: Runner, seq: Sequence, stopAt?: string): Pr
   const hit = (check: string, index: number, detail: string, before: Snap, after: Snap): Hit | null =>
     stopAt !== undefined && check !== stopAt ? null : { seq: seq.id, view: seq.view, entry: seq.entry, clip: seq.clip, ...(seq.comma ? { comma: true } : {}), check, index, detail, before: before.value, after: after.value };
   let prev = await snap(page);
-  let beforeLast: Seen | undefined; // the line before the press before this one (b6)
+  let beforeLast: Seen | undefined; // the line before the press before this one (b6g)
   let lastKind: Kind | undefined;
+  let walk: { before: Snap; key: Snap; steps: Snap[] } | undefined; // (b6g: the ⌫s since the last key that inserted)
   let clip = seq.clip; // (what the clipboard holds now: a Copy writes it)
   let chain: { sel?: Tree["sel"]; pos: number }[] = []; // (c4: what each Select grew from, for Deselect)
   // (the unit view's field is read-only: its caret is a mark the view draws, \class{pas-caret}, and the unit pad is on the keys;
   // MathLive's caret is not the user's there, so its checks of the caret and of ⌫ at the caret are not asked: c1-c4, t1, b1, b4)
   const caretLine = seq.view !== "unit";
+  /** b6g: a ⌫ right after a key that inserts starts a walk, each ⌫ after it goes on with it; any other press ends it. */
+  const b6g = (kind: Kind | undefined, now: Seen): string | undefined => {
+    if (kind !== "bksp") return void (walk = undefined);
+    if (!walk && (lastKind === "template" || lastKind === "type") && beforeLast && walkAsked(beforeLast, prev)) walk = { before: beforeLast, key: prev, steps: [] };
+    if (!walk) return undefined;
+    walk.steps.push(now);
+    const why = g2Walk(walk.before, walk.key, walk.steps);
+    if (walkBack(walk.before, now)) walk = undefined;
+    return why;
+  };
   const one = async (p: Press, index: number, kind: Kind | undefined): Promise<Hit | null> => {
     const errs = r.errors.length;
     if (kind === "act") {
@@ -175,6 +198,7 @@ export async function runSequence(r: Runner, seq: Sequence, stopAt?: string): Pr
       lastKind = kind;
       prev = now;
       chain = [];
+      walk = undefined;
       return null;
     }
     const bad = kind === "enter" && prev.value !== "" ? await badLine(page, prev.value) : false;
@@ -205,7 +229,7 @@ export async function runSequence(r: Runner, seq: Sequence, stopAt?: string): Pr
       ] as [string, string | undefined][]) : []),
       ["s3", kind === "paste" ? pasteGlued(prev.value, now.value, clip) : undefined],
       ["b3", kind !== "enter" && nDigits(now.value) <= nDigits(prev.value) ? gluedDigits(prev.value, now.value) : undefined],
-      ["b6", kind === "bksp" && (lastKind === "template" || lastKind === "type") && beforeLast ? oneBksp(beforeLast, prev, now) : undefined],
+      ["b6g", b6g(kind, now)],
       ...caretFound,
     ];
     for (const [check, why] of found) if (why !== undefined) {
@@ -224,6 +248,13 @@ export async function runSequence(r: Runner, seq: Sequence, stopAt?: string): Pr
     const h = await one(p, i, isAction(p) ? "act" : r.kinds.get(pressName(p))?.kind);
     if (h) return h;
   }
+  // b6g: a walk the sequence left open goes on to its end, the line back or its bound (each ⌫ checked as any other)
+  const bksp: Press = { key: "bksp", layer: "primary" };
+  while (walk && walk.steps.length < walkLimit(walk.before, walk.key)) {
+    const h = await one(bksp, seq.presses.length, "bksp");
+    if (h) return h;
+  }
+  walk = undefined;
   // b4: ⇥ then ⌫ until the line is empty (the ⌫s are checked as any other)
   if (!caretLine) return null;
   await tap(page, ["shift", "redo"]);
@@ -233,7 +264,7 @@ export async function runSequence(r: Runner, seq: Sequence, stopAt?: string): Pr
   let n = 0;
   while (prev.value !== "" && n < drainLimit(start.last)) {
     n++;
-    const h = await one({ key: "bksp", layer: "primary" }, seq.presses.length, "bksp");
+    const h = await one(bksp, seq.presses.length, "bksp");
     if (h) return h;
   }
   const why = start.value === "" ? undefined : drainProblem(n, start.last, prev.value === "");
@@ -276,7 +307,7 @@ const walkIn = (page: Page): Promise<{ right: Step[]; left: Step[]; boxes: numbe
     const left = [right.at(-1) as Step];
     while (left.length < last + 4 && (left.at(-1) as Step).pos !== 0) left.push(await key("left", "primary"));
     return { right, left, boxes: tree(mf).boxes.length, last };
-  }, [FIELD_SRC, TREE_SRC] as const);
+  }, [FIELD_SRC, TREE_SRC, EXP_END_SRC] as const);
 
 /** One finger tap at (x, y), as linetouch.spec.ts's `finger` (CDP touch events), past MathLive's double-tap time. */
 async function touchAt(page: Page, x: number, y: number): Promise<void> {
