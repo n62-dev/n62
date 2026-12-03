@@ -74,6 +74,55 @@ async function pickLast(page: Page): Promise<void> {
   await expect.poll(() => entryValue(page)).toMatch(/^\\res\{\d+\}/);
 }
 
+// R512: a dead hardware key in the unit view is a press (docs/04 5.2), as on the entry line (tasks.spec.ts, R107f1); a held key counts once
+test.describe("a dead hardware key in the unit view counts (R512)", () => {
+  test.beforeEach(async ({ page }) => {
+    await open(page, "");
+    await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
+  });
+  const pressed = (page: Page): Promise<number> => page.evaluate(() => window.n62.session.taps.counts.presses);
+  /** A hardware key on the open view; `repeat`: a second keydown before the keyup, an auto-repeat. */
+  const press = async (page: Page, key: string, repeat = false): Promise<void> => {
+    await page.keyboard.down(key);
+    if (repeat) await page.keyboard.down(key);
+    await page.keyboard.up(key);
+  };
+
+  /** The unit view open on a 5, and the counter's value then. */
+  const inView = async (page: Page): Promise<number> => {
+    await tap(page, ["d5"]);
+    await unitsKey(page);
+    return pressed(page);
+  };
+
+  test("$ (no keypad key) counts 1 and its repeat 0", async ({ page }) => {
+    const base = await inView(page);
+    await press(page, "$");
+    expect(await pressed(page), "$ in the unit view").toBe(base + 1);
+    await press(page, "$", true);
+    expect(await pressed(page), "$ held: the first down counts 1, the repeat 0").toBe(base + 2);
+  });
+
+  test("Ctrl+Q (a chord the table does not hold) counts 1", async ({ page }) => {
+    const base = await inView(page);
+    await page.keyboard.down("Control");
+    await press(page, "q");
+    await page.keyboard.up("Control");
+    expect(await pressed(page), "Ctrl+Q in the unit view").toBe(base + 1);
+  });
+
+  test("controls: a digit counts 1 in the unit view, and $ on Home's line counts 1", async ({ page }) => {
+    await page.locator("math-field").focus();
+    const home = await pressed(page);
+    await press(page, "$");
+    expect(await pressed(page), "$ on Home's line").toBe(home + 1);
+    await page.evaluate(() => window.n62.entry.clear());
+    const base = await inView(page);
+    await press(page, "4");
+    expect(await pressed(page), "a digit in the unit view").toBe(base + 1);
+  });
+});
+
 test.describe("the way back from the unit view (R63)", () => {
   test.beforeEach(async ({ page }) => {
     await open(page, "");

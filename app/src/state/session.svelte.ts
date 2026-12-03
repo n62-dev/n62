@@ -29,6 +29,7 @@ import { defaultLook, validLook, type Look } from "../theme/look.ts";
 import { idbKv, type Kv } from "./storage.ts";
 import { Taps } from "./tapsFront.svelte.ts";
 import type { UseCounter, UseKey } from "./uses.svelte.ts";
+import { loadUses } from "./usesLoad.ts";
 import { commaInput } from "../entry/commaInput.ts";
 import { thawAns } from "../entry/macros.ts";
 import { chipOf, HISTORY_LIMIT, rowUid, withUnit } from "./results.ts";
@@ -261,7 +262,6 @@ export class Session {
   readonly taps: Taps;
   /** The use counters by key (uses.svelte.ts, its own chunk), once uses() loaded them: `uses` results mode's (R53), `bar-uses` the bar's (R722). */
   useCounters = $state.raw<Partial<Record<UseKey, UseCounter>>>({});
-  private usesLoad: Partial<Record<UseKey, Promise<UseCounter>>> = {};
   settings = $state<Settings>(structuredClone(defaultSettings));
   home = $state<HistoryItem[]>([]);
   cas = $state<HistoryItem[]>([]);
@@ -300,8 +300,8 @@ export class Session {
   private settingsNewer = false;
 
   uses(key: UseKey = "uses"): Promise<UseCounter> {
-    const add = (c: UseCounter): UseCounter => ((this.useCounters = { ...this.useCounters, [key]: c }), c);
-    return (this.usesLoad[key] ??= import("./uses.svelte.ts").then((m) => add(new m.UseCounter(this.kv, undefined, key))));
+    // one counter per key, however many calls; a failed chunk load is tried again (usesLoad.ts)
+    return loadUses().then((m) => this.useCounters[key] || (this.useCounters = { ...this.useCounters, [key]: new m.UseCounter(this.kv, undefined, key) })[key]!);
   }
 
   constructor(calc: Calc, kv: Kv = idbKv) {
