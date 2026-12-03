@@ -81,12 +81,14 @@ export async function tap(page: Page, ids: string[], opts: TapOptions = {}): Pro
     if (id.startsWith("@")) await statusTap(page, id);
     else {
       if (id === "enter" && i > 0 && opts.busyEnter !== true) await rowsIdle(page);
-      const key = page.locator(`[data-key="${id}"]`);
-      // R340: a dead key is aria-disabled, which Playwright will not tap; a press on it is a real test case (the dead press)
-      const dead = await key.evaluate((el) => el.getAttribute("aria-disabled") === "true", undefined, { timeout: 3000 });
-      await key.tap({ timeout: 3000, force: dead });
+      await page.locator(`[data-key="${id}"]`).tap({ timeout: 3000 });
     }
   }
+}
+
+/** A press on a key that is drawn dead (R340: it is `aria-disabled`, which Playwright will not tap without `force`). */
+export async function deadTap(page: Page, id: string): Promise<void> {
+  await page.locator(`[data-key="${id}"]`).tap({ timeout: 3000, force: true });
 }
 
 /** R783: a hardware keyboard is in use (input/hwSeen.svelte.ts): the ⇧ α badge shows on the unfolded bar too. A touch on the

@@ -7,7 +7,7 @@
 // keypad; in Settings › Your keys a free key still goes to its row (R4b); the status line's ☰, place and view tabs keep
 // their jobs. Expected values derived from the rule.
 import { expect, test, type Page } from "@playwright/test";
-import { drag, entryValue, open, sheet, tap, touch, closeSheet, historyPoint, tapHistory } from "./helpers.ts";
+import { deadTap, drag, entryValue, open, sheet, tap, touch, closeSheet, historyPoint, tapHistory } from "./helpers.ts";
 
 test.beforeEach(async ({ page }) => {
   await open(page);
@@ -25,20 +25,20 @@ const OPENERS: Record<string, (page: Page) => Promise<void>> = {
 };
 /** An on-screen tap on a key the sheet does not use. */
 const DEAD: Record<string, (page: Page) => Promise<void>> = {
-  Undo: (page) => page.locator('[data-key="undo"]').tap(),
-  "Settings (the ⚙ key's tap, R863)": (page) => page.locator('[data-key="help"]').tap(),
+  Undo: (page) => deadTap(page, "undo"),
+  "Settings (the ⚙ key's tap, R863)": (page) => deadTap(page, "help"),
   "Help (Shift, the ⚙ key; R723, R863)": async (page) => {
     await tap(page, ["shift"]);
-    await page.locator('[data-key="help"]').tap();
+    await deadTap(page, "help");
   },
-  Select: (page) => page.locator('[data-key="select"]').tap(),
-  Deselect: (page) => page.locator('[data-key="deselect"]').tap(),
+  Select: (page) => deadTap(page, "select"),
+  Deselect: (page) => deadTap(page, "deselect"),
   "⇤ (Shift, Undo)": async (page) => {
     await tap(page, ["shift"]);
-    await page.locator('[data-key="undo"]').tap();
+    await deadTap(page, "undo");
   },
-  U1: (page) => page.locator('[data-key="u1"]').tap(),
-  sin: (page) => page.locator('[data-key="sin"]').tap(),
+  U1: (page) => deadTap(page, "u1"),
+  sin: (page) => deadTap(page, "sin"),
 };
 
 /** What a closing tap must leave as it was: the line, the history and every setting. */

@@ -5,7 +5,7 @@
 // derived from the rule: the sheet's box lies inside the screen area and clear of the keypad; ☰'s rows are numbered
 // 1…9, 0 in order (R830: ☰ has four rows, docs/05 3.3). Run at 360 × 740 and 412 × 915.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, open, openCopyAs, recordVibrations, tap, vibrations } from "./helpers.ts";
+import { deadTap, entryValue, open, openCopyAs, recordVibrations, tap, vibrations } from "./helpers.ts";
 
 const LINREG = "\\operatorname{linreg}\\left(\\left\\{1,2,3,4\\right\\},\\left\\{2.1,3.9,6.2,7.8\\right\\}\\right)";
 
@@ -86,7 +86,7 @@ for (const size of SIZES) {
       const rows = menu.getByRole("menuitem");
       await expect(rows.first()).toBeVisible();
       const title = await page.getByTestId("sheet-title").textContent();
-      await page.locator('[data-key="sin"]').tap();
+      await deadTap(page, "sin");
       await expect(panel(page)).toBeVisible(); // a key beside the sheet is dead: the sheet stays, nothing typed
       expect(await entryValue(page)).toBe("");
       await page.locator('[data-key="d4"]').tap(); // 4 picks the fourth row (Export ›, R830)
@@ -197,11 +197,11 @@ test.describe("☰ open: the dead key's pulses", () => {
     await stays(page);
   });
   test("a tap on sin (drawn dead) gives the dead pulses alone, and nothing else happens", async ({ page }) => {
-    expect(await pulses(page, () => page.locator('[data-key="sin"]').tap())).toBe(2); // R777: no key pulse on a key drawn dead
+    expect(await pulses(page, () => deadTap(page, "sin"))).toBe(2); // R777: no key pulse on a key drawn dead
     await stays(page);
   });
   test("a tap on Undo (drawn dead) gives the dead pulses alone, and nothing else happens", async ({ page }) => {
-    expect(await pulses(page, () => page.locator('[data-key="undo"]').tap())).toBe(2);
+    expect(await pulses(page, () => deadTap(page, "undo"))).toBe(2);
     await stays(page);
   });
   test("⌫ with an empty filter gives the dead pulses alone (R777); the sheet stays and the line is unchanged", async ({ page }) => {
