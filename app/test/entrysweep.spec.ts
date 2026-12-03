@@ -8,12 +8,12 @@
 // read two ways (v1), the row's drawn input (v2), a pick at the caret (p1); entrysweep/valueRun.ts. Their known rows are those of
 // check v1, v2 or p1, their `gate` the value sequence's index.
 // R955: CARET_PER_LINE sequences of CARET_SEED on each gate line (entrysweep/gen.ts GATE_LINES: Home, CAS, Function's and Solve's
-// Symb; the matrix cell at night only), about half with the decimal comma, with the actions (walk, turn, touch): c1-c4, t1 and R953's
-// checks (entrysweep/caret.ts), one test a line. Their known rows carry `caret`, the sequence's index on its line.
+// Symb; R959: the unit view's formula line, through its dev hook, entrysweep/unitRun.ts; the matrix cell at night only), about half with
+// the decimal comma, with the actions (walk, turn, touch): c1-c4, t1 and R953's checks (entrysweep/caret.ts), one test a line. Their known rows carry `caret`, the sequence's index on its line.
 // Env: ENTRYSWEEP_OUT=<file> appends a yaml row for every failure (id, check, gate; the package to fill in by hand).
 import { appendFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { open } from "./helpers.ts";
+import { open, tap } from "./helpers.ts";
 import { CARET_PER_LINE, CARET_SEED, CHUNKS, GATE_COUNT, GATE_SEED, VALUE_CHUNKS, VALUE_COUNT, VALUE_SEED } from "./entrysweep/gate.ts";
 import { GATE_LINES, generate, generateLines, pressOf } from "./entrysweep/gen.ts";
 import { askedLines, compare, idOf, loadKnown, pressOn, reset, runnerOf, runSequence, sweep, type Failure } from "./entrysweep/runner.ts";
@@ -63,6 +63,27 @@ test("the sweep's Paste puts the sequence's clipboard on the line, and a Copy th
   expect((await lines(page, "", ["d5", "tmpl:dms"])).at(-1)).toMatch(/^5\\degree/);
   // and the runner meets s3 on a glued Paste: none here
   expect(await runSequence(runnerOf(page), { id: "hand:0", view: "home", entry: "textbook", clip: "36", presses: ["d5", "mul", "d5", "shift+deselect"].map(pressOf) })).toBeNull();
+});
+
+test("R959: the unit line's hook reads the view's caret: the units key on an empty Home line, a unit then ◀, the caret before it", async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page);
+  // (`2` is the µ prefix on the unit pad: it arms, and ◀ is refused while it is armed; the metre cell, d9, puts a unit)
+  await reset(page, { view: "unit", entry: "textbook", clip: "" });
+  const caret = (): Promise<unknown> => page.evaluate(() => window.n62.unitView?.line?.caret());
+  expect(await caret()).toMatchObject({ slot: "u1", side: "num", i: 0, pos: 0, last: 0, armed: [], held: false });
+  await tap(page, ["d9"]);
+  await expect.poll(caret).toMatchObject({ i: 1, pos: 1, boxes: [{ slot: "u1", side: "num", toks: ["m"] }] });
+  await tap(page, ["left"]);
+  await expect.poll(caret).toMatchObject({ slot: "u1", side: "num", i: 0, box: 0, pos: 0, last: 1 });
+  expect(await page.evaluate(() => window.n62.unitView?.line?.line())).toBe("1\\mathrm{m}");
+  expect(await page.evaluate(() => window.n62.unitView?.field.value)).toMatch(/pas-caret/); // (the field draws the caret; the hook's line has none)
+  // the reset: the next open of the empty line is a fresh one (no kept m)
+  await reset(page, { view: "unit", entry: "textbook", clip: "" });
+  expect(await caret()).toMatchObject({ i: 0, last: 0, boxes: [{ slot: "u1", side: "num", toks: [] }] });
+  // a hand sequence on the unit line passes every check: km ÷ h, ◀, ⌫ (a factor before the caret), a walk and a turn
+  const presses = ["d4", "d9", "div", "d3", "shift+d3", "left", "bksp", "walk", "turn", "select"].map(pressOf);
+  expect(await runSequence(runnerOf(page), { id: "hand:1", view: "unit", entry: "textbook", clip: "36", presses })).toBeNull();
 });
 
 for (let c = 0; c < CHUNKS; c++) {

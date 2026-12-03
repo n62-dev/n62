@@ -28,11 +28,11 @@ export interface KeyOf extends Press {
  *  and Solve's equation line (Symb), and a matrix cell (the grid's cell edit, R189: the real engine stores the matrix first). */
 export type Line = "home" | "cas" | "unit" | "function" | "solve" | "matrix";
 export const LINES: readonly Line[] = ["home", "cas", "unit", "function", "solve", "matrix"];
-/** The lines the sweep runs: not the unit view's yet (its field is read-only with a caret the view draws, and its slots keep the last
- *  formula's units over a close and an open, so a sequence cannot start on an empty line; README.md). The gate's: these without the
- *  matrix cell, whose grid needs the real engine and did not open in 7 of 20 resets (the nightly run counts them `not started`). */
-export const SWEPT_LINES: readonly Line[] = ["home", "cas", "function", "solve", "matrix"];
-export const GATE_LINES: readonly Line[] = ["home", "cas", "function", "solve"];
+/** The lines the sweep runs (R959: the unit view's too, read through its dev hook, units/lineHook.ts; last, so the other lines'
+ *  sequences and their comma and touch draws stay as they were). The gate's: these without the matrix cell, whose grid needs the real
+ *  engine and did not open in 7 of 20 resets (the nightly run counts them `not started`). */
+export const SWEPT_LINES: readonly Line[] = ["home", "cas", "function", "solve", "matrix", "unit"];
+export const GATE_LINES: readonly Line[] = ["home", "cas", "function", "solve", "unit"];
 export interface Sequence {
   /** `<seed>:<index>`. */
   id: string;
@@ -138,7 +138,8 @@ export function generateLines(seed: number, count: number, lines: readonly Line[
   const all = [...keys, ...actKeys()];
   return lines.flatMap((line) => {
     const w = line === "home" || line === "cas" ? CARET_WEIGHTS : CARET_WEIGHTS.filter(([k]) => k !== "enter");
-    return generate(seed + LINES.indexOf(line), Math.ceil(count / lines.length), all, w).map((q) => ({
+    const [ks, ws] = line === "unit" ? [[...unitKeysOf(undefined, keys), ...actKeys().filter((a) => a.key !== "touch")], UNIT_WEIGHTS] : [all, w];
+    return generate(seed + LINES.indexOf(line), Math.ceil(count / lines.length), ks, ws).map((q) => ({
       ...q,
       view: line,
       comma: rt() < 0.5,
@@ -146,6 +147,40 @@ export function generateLines(seed: number, count: number, lines: readonly Line[
     }));
   }).slice(0, count);
 }
+
+/** R959: a press of the unit line, with what its cell puts in the slot (c3): a unit's id, or a prefix's id it arms. */
+export interface UnitKeyOf extends KeyOf {
+  unit?: string;
+  prefix?: string;
+}
+interface Cell { key: string; tap?: string; up?: string; down?: string; does?: string }
+/** R959: the unit line's presses: every leg of the unit pad's cells (spec/unit-pad.yaml, as keysOf reads spec/keyboard.yaml: its units,
+ *  prefixes, ops and user cells; up is Shift then the cell, down Alpha then the cell), its ⌫ and Enter (Shift + Enter evaluates), and
+ *  the keypad's moves (◀ ▶, Select, Deselect, Copy) and Paste, which the view takes as no cell (`keys`, keysOf's). Not Math (Find on
+ *  units opens a sheet) nor Shift and Alpha alone. Kinds: a unit and a prefix are `type` (a prefix's tap on a digit key is in the
+ *  digit pool); ÷ and √ (a box opened, √ armed) `template`; a power and × (they change the factor before the caret, or nothing) `move`. */
+export function unitKeysOf(yamlText: string = readFileSync(join(here, "../../../spec/unit-pad.yaml"), "utf8"), keys: KeyOf[] = keysOf()): UnitKeyOf[] {
+  const doc = parse(yamlText) as { keep: Cell[]; ops: Cell[]; prefixes: Cell[]; units: Cell[]; user: Cell[] };
+  const LAYER = { tap: "primary", up: "shift", down: "alpha" } as const;
+  const out: UnitKeyOf[] = keys.filter((k) => k.kind === "move" || k.kind === "paste");
+  for (const c of doc.keep) {
+    if (c.does === "delete") out.push({ key: c.key, layer: "primary", kind: "bksp", takes: false });
+    if (c.does === "next") out.push({ key: c.key, layer: "primary", kind: "enter", takes: false }, { key: c.key, layer: "shift", kind: "enter", takes: false });
+  }
+  const legs = (c: Cell, f: (id: string) => Omit<UnitKeyOf, "key" | "layer" | "takes">): void => {
+    for (const leg of ["tap", "up", "down"] as const) {
+      const id = c[leg];
+      if (id !== undefined) out.push({ key: c.key, layer: LAYER[leg], takes: false, ...f(id) });
+    }
+  };
+  for (const c of doc.ops) legs(c, (id) => ({ kind: id === "per" || id === "sqrt" ? "template" : "move" }));
+  for (const c of doc.prefixes) legs(c, (id) => ({ kind: "type", prefix: id }));
+  for (const c of [...doc.units, ...doc.user]) legs(c, (id) => ({ kind: "type", unit: id }));
+  return out;
+}
+/** R959: the unit line's mix: mostly units, then the moves and ⌫, prefixes, ÷ and √, the actions (walk and turn: a tap on the line
+ *  only makes a slot active, so no touch), a few Enters (the next slot, or the result: one Home row) and Pastes (refused there). */
+export const UNIT_WEIGHTS: Weights = [["type", 32], ["digit", 10], ["template", 8], ["move", 18], ["bksp", 12], ["paste", 2], ["enter", 4], ["act", 14]];
 
 /** A press as written in a failure and the known file: `d5`, `shift+div`, `alpha+x`. */
 export const pressName = (p: Press): string => (p.layer === "primary" ? p.key : `${p.layer}+${p.key}`);

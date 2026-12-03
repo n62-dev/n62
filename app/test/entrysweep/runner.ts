@@ -15,6 +15,7 @@ import { caretOnly, selectsNode } from "./checks.ts";
 import { emptyBoxes, growProblem, landProblem, replaceProblem, shrinkProblem, tapProblem, termProblem, TREE_SRC, turnProblem, walkProblem, type Step, type Tree } from "./caret.ts";
 import { isAction, keysOf, PALETTE, pressName, tapsOf, type KeyOf, type Kind, type Line, type Press, type Sequence } from "./gen.ts";
 import { seenOf, shrinkPresses, type Failure } from "./known.ts";
+import { unitSequence } from "./unitRun.ts";
 
 export { compare, failureLine, gateScope, idOf, KNOWN_FILE, loadKnown, type Failure, type Known } from "./known.ts";
 
@@ -94,6 +95,7 @@ export async function reset(page: Page, seq: Pick<Sequence, "view" | "entry" | "
   const line: Line = seq.view;
   await page.evaluate(async ([line, entry, clip, comma]) => {
     const p = window.n62;
+    p.unitView?.line?.reset(); // R959: the view keeps no slots for the empty line, so the next open is a fresh one
     p.unitView?.close();
     p.session.home.splice(0);
     p.session.cas.splice(0);
@@ -111,7 +113,7 @@ export async function reset(page: Page, seq: Pick<Sequence, "view" | "entry" | "
   }, [line, seq.entry, seq.clip, seq.comma === true] as const);
   if (line === "unit") {
     await flick(page, "tmpl", "up");
-    await page.waitForFunction(() => window.n62.unitView !== undefined, undefined, { timeout: 5000 });
+    await page.waitForFunction(() => window.n62.unitView?.line !== undefined && document.querySelector('[data-pad="unit"]') !== null, undefined, { timeout: 30_000 }); // (the first open loads its chunk and Find's index)
   } else if (line === "matrix") return matrixCell(page).then(() => true, () => false);
   return true;
 }
@@ -164,6 +166,8 @@ export async function runSequence(r: Runner, seq: Sequence, stopAt?: string): Pr
     return null;
   }
   if (stopAt === undefined) count(r, `${seq.view} runs`);
+  // R959: the unit view's line is read through its hook, with the unit pad's presses and checks of its own (unitRun.ts)
+  if (seq.view === "unit") return unitSequence({ page, errors: r.errors, asked: (c) => count(r, `unit ${c}`), press: pressOn }, seq, stopAt);
   const hit = (check: string, index: number, detail: string, before: Snap, after: Snap): Hit | null =>
     stopAt !== undefined && check !== stopAt ? null : { seq: seq.id, view: seq.view, entry: seq.entry, clip: seq.clip, ...(seq.comma ? { comma: true } : {}), check, index, detail, before: before.value, after: after.value };
   let prev = await snap(page);
@@ -172,9 +176,6 @@ export async function runSequence(r: Runner, seq: Sequence, stopAt?: string): Pr
   let walk: { before: Snap; key: Snap; steps: Snap[] } | undefined; // (b6g: the ⌫s since the last key that inserted)
   let clip = seq.clip; // (what the clipboard holds now: a Copy writes it)
   let chain: { sel?: Tree["sel"]; pos: number }[] = []; // (c4: what each Select grew from, for Deselect)
-  // (the unit view's field is read-only: its caret is a mark the view draws, \class{pas-caret}, and the unit pad is on the keys;
-  // MathLive's caret is not the user's there, so its checks of the caret and of ⌫ at the caret are not asked: c1-c4, t1, b1, b4)
-  const caretLine = seq.view !== "unit";
   /** b6g: a ⌫ right after a key that inserts starts a walk, each ⌫ after it goes on with it; any other press ends it. */
   const b6g = (kind: Kind | undefined, now: Seen): string | undefined => {
     if (kind !== "bksp") return void (walk = undefined);
@@ -188,7 +189,7 @@ export async function runSequence(r: Runner, seq: Sequence, stopAt?: string): Pr
   const one = async (p: Press, index: number, kind: Kind | undefined): Promise<Hit | null> => {
     const errs = r.errors.length;
     if (kind === "act") {
-      const got = caretLine ? await act(r, p, prev) : null;
+      const got = await act(r, p, prev);
       if (got?.asked && stopAt === undefined) count(r, `${seq.view} ${got.asked}`);
       const now = await snap(page);
       const why = r.errors.length > errs ? r.errors.slice(errs).join("; ") : lineProblem(now);
@@ -217,13 +218,13 @@ export async function runSequence(r: Runner, seq: Sequence, stopAt?: string): Pr
       if (kind !== "paste") clip = await page.evaluate(() => navigator.clipboard.readText());
     }
     const now = await snap(page);
-    const caretFound = caretLine ? caretChecks(pressName(p), prev, now, chain) : [];
+    const caretFound = caretChecks(pressName(p), prev, now, chain);
     if (stopAt === undefined) for (const [c] of caretFound) count(r, `${seq.view} ${c}`);
     const found: [string, string | undefined][] = [
       ["s1", r.errors.length > errs ? r.errors.slice(errs).join("; ") : lineProblem(now)],
       ...(kind === "enter" && (seq.view === "home" || seq.view === "cas") ? [["s2", enterProblem({ line: prev.value, bad, after: now.value, rows: prev.rows, rowsAfter: now.rows, ...(now.input !== undefined ? { input: now.input } : {}), ...(now.status !== undefined ? { status: now.status } : {}) })] as [string, string | undefined]] : []),
       ...(kind === "bksp" || kind === "del" ? ([
-        ["b1", caretLine ? deadPress(prev, now, kind === "bksp" ? "deleteBackward" : "deleteForward") : undefined],
+        ["b1", deadPress(prev, now, kind === "bksp" ? "deleteBackward" : "deleteForward")],
         ["b2", sweepDigitsDropped(prev, now)],
         ["b5", separatorLeft(prev, now)],
         ["b7", strayLeft(prev, now)],
@@ -257,7 +258,6 @@ export async function runSequence(r: Runner, seq: Sequence, stopAt?: string): Pr
   }
   walk = undefined;
   // b4: ⇥ then ⌫ until the line is empty (the ⌫s are checked as any other)
-  if (!caretLine) return null;
   await tap(page, ["shift", "redo"]);
   prev = await snap(page);
   lastKind = undefined;
