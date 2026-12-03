@@ -12,7 +12,7 @@ import { appEntry } from "../apps/registry.ts";
 import { appsSheet } from "../apps/shellSheets.ts";
 import { shellText } from "../i18n/enShell.ts";
 import { KeyPick } from "./keyPick.svelte.ts";
-import { SLOT_SHEET, type AppShell } from "../apps/shell.svelte.ts";
+import type { AppShell } from "../apps/shell.svelte.ts";
 import type { ClipActions } from "../clipboard/actions.svelte.ts";
 import { findText as t, type FindMessageKey } from "../i18n/enFind.ts";
 import { legend, t as ui } from "../i18n/index.ts";
@@ -135,7 +135,7 @@ function slotCell(env: SettingsEnv): MenuItem {
     run: () => {
       const shell = env.shell as AppShell | undefined; // (the app's shell: a test's fake has no sheet and opens nothing)
       const back = shell?.sheet;
-      if (shell && back) shell.sheet = appsSheet(shell, SLOT_SHEET, true, back);
+      if (shell && back) shell.sheet = appsSheet(shell, "apps:slot", true, back) /* (shell.svelte.ts SLOT_SHEET: the status line knows the sheet by this id) */;
     },
   };
 }
