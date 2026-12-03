@@ -49,6 +49,9 @@ async function slow(page: Page, glob: string, ms: number): Promise<{ done: Promi
   return { done };
 }
 
+// Why the cases delay these chunks and not the settings read (the package asked for that one): restore() awaits the settings read
+// before it reads the history (session.svelte.ts), so no row is on screen when the settings are applied, and Object.assign of the
+// same values fires no $state update; the settings read cannot redraw a row. The re-draws seen under load came from the chunks.
 // The rows drawn while the engine starts were drawn again when the Format keys' code (cycleForms) and the tidy chunk came in
 // after MathLive: the display function's new object, with the same LaTeX, redrew each result once per chunk (10, then 15, then 20).
 // The delays below put the chunks after MathLive, or MathLive after them; both orders draw 5 rows, input and result each: 10 renders.
@@ -63,7 +66,8 @@ for (const order of ["the chunks after MathLive", "MathLive after the chunks"]) 
         slow(page, "**/node_modules/.vite/deps/mathlive.js*", late ? 0 : 1500),
       ]);
     });
-    await Promise.all(lazy.map((l) => l.done));
+    // (bounded: a glob that never matches, a chunk the dev server already holds, must end in the count check below, not a timeout)
+    await Promise.all(lazy.map((l) => Promise.race([l.done, new Promise((r) => setTimeout(r, 8000))])));
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); // (the draws after the last chunk)
     expect(await page.evaluate(() => window.n62.session.engineState)).toBe("starting");
     await expect(page.locator("article.item")).toHaveCount(5);
