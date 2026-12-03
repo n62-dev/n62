@@ -71,7 +71,7 @@ describe("key names (R41)", () => {
     expect(keyLabels(withDecimalMark(keyboard.byId.get("dot") as Key), false, false, false)).toEqual({ label: "Decimal comma", description: "Shift: Equals" });
     expect(keyLabels(withDecimalMark(keyboard.byId.get("comma") as Key), false, false, false).label).toBe("Semicolon");
     const u1 = keyboard.byId.get("u1") as Key;
-    expect(keyLabels(u1, false, false, false)).toEqual({ label: "Free key 1, empty: tap to set it", description: "" });
+    expect(keyLabels(u1, false, false, false)).toEqual({ label: "U1, empty: double-tap to set it", description: "" });
     const set: Key = { ...u1, label: { primary: "kN" }, actions: { primary: { kind: "type", text: "kN" } } };
     expect(keyLabels(set, false, false, false)).toEqual({ label: "kN", description: "" });
   });
@@ -89,7 +89,7 @@ describe("key names (R41)", () => {
     expect(keyLabels(cell("paren"), false, true, false).label).toBe("Ton of refrigeration, TR");
     // an empty user cell ("+"): the free key's own name
     const empty = new UnitPad({}).key(keyboard.byId.get("u1") as Key, null) as Key;
-    expect(keyLabels(empty, false, false, false).label).toBe("Free key 1, empty: tap to set it");
+    expect(keyLabels(empty, false, false, false).label).toBe("U1, empty: double-tap to set it");
   });
 
   it("R821: a free key announces and describes its Alpha layer only while the switch is on", () => {

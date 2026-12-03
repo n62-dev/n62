@@ -130,6 +130,7 @@ export const UNPINNED_LISTS: Readonly<Record<string, string>> = {
   "units/slotHelp.ts": "the factors of the unit view's active slot, each with its size (content: the units typed, R870)",
   "views/uncSheet.ts": "no rows: the head is text (R327); R328's rows are the result's inputs (content)",
   "find/finder.ts": "an empty placeholder while the matrix sheet loads",
+  "views/yourKeys.ts": "a free key's own sheet (R848): one row per layer, Tap, Shift ⇧, then Alpha α with the switch on; the layer order is the key's own",
 };
 
 /** A palette's cells, `row,col` → id, in reading order. */
