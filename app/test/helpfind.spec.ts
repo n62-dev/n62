@@ -35,7 +35,7 @@ async function downTo(page: Page, id: string): Promise<void> {
 async function deadHelp(page: Page): Promise<void> {
   await tap(page, ["shift"]);
   await expect(page.locator('[data-key="help"]')).toHaveAttribute("data-dead", "true");
-  await deadTap(page, "help"); // drawn dead, though over Find the sheet may still take it (the foot's card)
+  await deadTap(page, "help");
 }
 async function shot(page: Page, name: string): Promise<void> {
   const dir = process.env["N62_SHOTS"];

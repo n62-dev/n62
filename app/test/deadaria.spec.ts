@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R340 (F238): a key that does nothing in the current layer says so to a screen reader: aria-disabled="true" beside data-dead,
-// on exactly the same keys; a live key never has it; a dead key still does nothing when pressed.
+// on the keys that do nothing; a live key never has it, nor a key the open sheet still takes (drawn dead, it acts); a dead key still does nothing when pressed.
 import { expect, test, type Page } from "@playwright/test";
 import { deadTap, entryValue, open, sheet, tap } from "./helpers.ts";
 
@@ -57,4 +57,12 @@ test("in the store sheet aria-disabled follows data-dead on every key (7 before 
   await expect(key(page, "d7")).toHaveAttribute("data-dead", "true");
   await expect(key(page, "d7")).toHaveAttribute("aria-disabled", "true");
   expect(await mismatch(page)).toEqual([]);
+});
+
+test("a key the open sheet still takes is not aria-disabled, though it is drawn dead: the palette's mul picks a row", async ({ page }) => {
+  await tap(page, ["d2", "shift", "d6"]);
+  await expect(key(page, "mul")).toHaveAttribute("data-dead", "true");
+  await expect(key(page, "mul")).not.toHaveAttribute("aria-disabled", /.*/);
+  await tap(page, ["mul"]);
+  expect(await entryValue(page)).toBe("2\\operatorname{\\mathrm{OR}}");
 });

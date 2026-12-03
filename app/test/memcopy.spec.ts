@@ -5,7 +5,7 @@
 // sheet: a Vars row (its tap still inserts the name, the sheet stays open on a hold) and a constant's row in Find. The delete has its
 // swipe (R813) and Shift + ⌫ (R814). The real engine; expected values derived: 1/3 = 0.333… (40 digits), A = 7.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { entryValue, flick, KEYCOPY, open, setClipboard, tap } from "./helpers.ts";
+import { deadTap, entryValue, flick, KEYCOPY, open, setClipboard, tap } from "./helpers.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
@@ -91,7 +91,8 @@ test.describe("Memory copies", () => {
     await tap(page, ["down", ...KEYCOPY]);
     await expect.poll(() => clipboard(page)).toBe(THIRD);
     await setClipboard(page, "sentinel");
-    await tap(page, ["down", ...KEYCOPY]); // Clear all: nothing to copy
+    await tap(page, ["down", "shift"]);
+    await deadTap(page, "select"); // Clear all: nothing to copy (drawn dead)
     expect(await clipboard(page)).toBe("sentinel");
     await expect(find(page)).toBeVisible();
     expect(await names(page)).toEqual(["A", "C"]);
