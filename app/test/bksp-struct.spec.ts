@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// R958: the structural ⌫ bugs the entry sweep found (F502, F503, F506 to F511; sandra's ⌫ report of 2026-12-02, section 5): each
+// left a half template, lost a box or lost a value, wrong under any ⌫ model. Each case presses its shrunk key sequence (as the
+// sweep's known row had it) through the sweep's runner (entrysweep/runner.ts: every check after every press, the G2 walk b6g, then
+// ⇥ and ⌫ to the empty line, b4) and asks for no failure; then the same presses by hand, with the line each press must leave.
+import { expect, test, type Page } from "@playwright/test";
+import { bksp, entryValue, open } from "./helpers.ts";
+import { pressOf, type Line } from "./entrysweep/gen.ts";
+import { pressOn, reset, runnerOf, runSequence, type Runner } from "./entrysweep/runner.ts";
+
+test.use({ viewport: { width: 412, height: 915 }, permissions: ["clipboard-read", "clipboard-write"] });
+
+/** A known row's id: `<view> <entry>: <presses>`. */
+function sequenceOf(id: string): { view: Line; entry: "textbook" | "line"; presses: ReturnType<typeof pressOf>[] } {
+  const m = /^(\w+) (textbook|line): (.+)$/.exec(id);
+  if (!m) throw new Error(`not an id: ${id}`);
+  return { view: m[1] as Line, entry: m[2] as "textbook" | "line", presses: (m[3] as string).split(" ").map(pressOf) };
+}
+
+/** The sequence's presses on a fresh line; the line after each. */
+async function lines(page: Page, id: string): Promise<string[]> {
+  const s = sequenceOf(id);
+  await reset(page, { ...s, clip: "" });
+  const out: string[] = [];
+  for (const p of s.presses) {
+    await pressOn(page, p);
+    out.push(await entryValue(page));
+  }
+  return out;
+}
+
+const PH = "\\placeholder{}";
+const ROWS: [string, string][] = [
+  ["F502", "home line: sin pow bksp"],
+  ["F502", "home line: ln pow bksp"],
+  ["F502", "home line: shift+cos sq bksp"],
+  ["F502", "home line: shift+cos pow bksp"],
+  ["F502", "cas line: tmpl:dms pow bksp"],
+  ["F502", "home line: shift+pow pow bksp"],
+  ["F502", "home line: tmpl:logbase sq bksp"],
+  ["F502", "cas line: shift+neg shift+enter d7 bksp pow bksp"],
+  ["F503", "cas textbook: shift+space bksp"],
+  ["F503", "home line: shift+space bksp"],
+  ["F503", "home textbook: shift+space bksp"],
+  ["F506", "cas line: shift+log shift+paren shift+bksp left shift+add bksp"],
+  ["F506", "cas line: shift+div d2 bksp bksp log right shift+comma bksp"],
+  ["F506", "home textbook: shift+div d8 alpha+x bksp"],
+  ["F506", "home textbook: pow d3 shift+mul bksp"],
+  ["F507", "cas textbook: paren right shift+paren bksp"],
+  ["F508", "home textbook: pow pow bksp"],
+  ["F508", "cas textbook: pow tmpl:dms bksp"],
+  ["F508", "cas textbook: tmpl:dms shift+sq bksp add bksp"],
+  ["F509", "cas line: tmpl:mixed tmpl:sum bksp"],
+  ["F509", "home line: tmpl:mixed tmpl:product bksp"],
+  ["F509", "home textbook: tmpl:mixed alpha+emark bksp"],
+  ["F509", "solve textbook: tmpl:dms d7 bksp tmpl:sum bksp"],
+  ["F510", "home line: tmpl:integral d6 d9 select select log"],
+  ["F511", "cas textbook: shift+ln left tan bksp"],
+  ["F511", "home textbook: shift+log left d6 shift+paren bksp"],
+];
+
+let r: Runner;
+test.beforeEach(async ({ page }) => {
+  await open(page);
+  r = runnerOf(page);
+});
+
+for (const [bug, id] of ROWS) {
+  test(`${bug}: the sweep finds nothing on ${id}`, async ({ page }) => {
+    const s = sequenceOf(id);
+    const hit = await runSequence(r, { id: `r958:${bug}`, ...s, clip: "" });
+    const shown = process.env["STRUCT_PROBE"] !== undefined ? ` (lines: ${(await lines(page, id)).join(" | ")})` : "";
+    expect(hit === null ? "" : `[${hit.check}] press ${hit.index}: ${hit.detail}; ${hit.before || "(empty)"} → ${hit.after || "(empty)"}${shown}`).toBe("");
+  });
+}
+
+// ---- the rules, line by line ------------------------------------------------------------------------------------------
+test("F502: line entry, xʸ in sin's empty box then ⌫: no ^ without its base", async ({ page }) => {
+  await lines(page, "home line: sin pow bksp");
+  expect(await entryValue(page)).not.toMatch(/\(\s*\\char"5E|\(\s*\^/);
+});
