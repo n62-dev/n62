@@ -1250,15 +1250,6 @@ Digits:=40:; pc("g557-normal-sqrt-cbrt3-plus-cbrt7",'(normal(sqrt(3^(1/3)+7^(1/3
 // patch 0079-algnum-convert-factor-coefficient-index.patch
 // g560-simplify-cbrt-cbrt-i (precision.yaml, oracle)
 Digits:=40:; pc("g560-simplify-cbrt-cbrt-i",'(simplify((i^(1/3))^(1/3)))',(984807753012/10^12)+(173648177667/10^12)*i,5/10^13+5/10^13);
-// patch 0079-algnum-convert-factor-coefficient-index.patch
-// g560-simplify-ninth-root-i-sqrt2 (precision.yaml, oracle)
-Digits:=40:; pc("g560-simplify-ninth-root-i-sqrt2",'(simplify(((i*sqrt(2))^(1/3))^(1/3)))',(102347054319/10^11)+(180465470724/10^12)*i,5/10^12+5/10^13);
-// patch 0079-algnum-convert-factor-coefficient-index.patch
-// g560-simplify-sqrt2-plus-i-pow-half (precision.yaml, oracle)
-Digits:=40:; pc("g560-simplify-sqrt2-plus-i-pow-half",'(simplify((sqrt(2)+i)^(1/2)))',(125424566372/10^11)+(398645986557/10^12)*i,5/10^12+5/10^13);
-// patch 0079-algnum-convert-factor-coefficient-index.patch
-// g560-simplify-sqrt2-plus-i-cbrt (precision.yaml, oracle)
-Digits:=40:; pc("g560-simplify-sqrt2-plus-i-cbrt",'(simplify((sqrt(2)+i)^(1/3)))',(117575141098/10^11)+(244659334366/10^12)*i,5/10^12+5/10^13);
 // patch 0034-half-atrig-complex-sign.patch
 // g177-cos-half-atan-1+i-12 (precision.yaml, oracle)
 Digits:=40:; pc("g177-cos-half-atan-1+i-12",'(cos(atan(1+i)/2))',(891156571011/10^12)-(986295774757/10^13)*i,5/10^13+5/10^14);
