@@ -191,6 +191,24 @@ export function highContrast(t: Palette): Palette {
   return o;
 }
 
+/**
+ * R911: High contrast never lowers a contrast. The normal look can move a legend further from its grounds than High contrast's
+ * 7:1 start from the family's own colour (N62 Light's Shift: R140's #5b2400, 11.6:1 on the digit keys; High contrast's #913900, 7.3:1).
+ * Shift and Alpha (the legends whose normal value moves after the floor: R140, R910) and their key twins take the darker (Light)
+ * or lighter (Dark) of the two values; the grounds of the keys and the keypad only move away from the ink in High contrast, so the
+ * contrast on them can only rise. Text, muted and the dead face have the same floor-driven value in both looks, High contrast's
+ * the stronger one, and are left to their own floors (muted on a picked or zebra row needs High contrast's own 7:1 move). Set before the layers' own moves.
+ */
+function noWeaker(hc: Palette, normal: Palette): Palette {
+  const o: Palette = { ...hc };
+  for (const r of ["shift", "alpha"])
+    for (const [role, up] of [[r, lightInk(hc)], [keyOf(r), lightKeyInk(hc)]] as const) {
+      const [a, b] = [get(hc, role), get(normal, role)];
+      if (a !== b && (up ? lum(b) > lum(a) : lum(b) < lum(a))) o[role] = b;
+    }
+  return o;
+}
+
 // --- Plain keys: no colour coding of the legends. Every key keeps its family's fill (R795, owner 2026-11-20: the keys
 // are not greyed), legends in the text colour (Shift bold, Alpha italic), Enter inverted. ⚠ and errors keep their colour.
 // The key legends use `key-text`, the screen's marks `text`.
@@ -699,7 +717,7 @@ export function theme(c: Combo): { t: Palette; fixes: [string, string, string][]
   const { t, fixes } = base(fam, c.brightness);
   let o = t;
   if (c.plain) o = plain(o, PLAIN_TWO_TONE.includes(c.family));
-  if (c.high) o = highContrast(o);
+  if (c.high) o = noWeaker(highContrast(o), theme({ ...c, high: false }).t);
   // R933: the round pad keeps the fill R873 gave it, from --key-ctl before the move
   const ctl = get(o, "key-ctl");
   if (!c.high && KEY_FILL_LOOKS.includes(`${c.family} ${c.brightness}`)) o = withKeyFills(o);
