@@ -15,7 +15,7 @@ same rules on every template through ten fixed scenarios; the sweep runs them on
 - A sequence is 3 to 25 presses, in Home or CAS, in textbook or line entry, from the sweep's PRNG (`tools/probes/sweep/gen.ts`
   `lcg`). Weights: templates 34 % (fractions, x², x⁻¹, xʸ, ⁿ√, √, ( ), |x|, the functions, ∥, 10ˣ, eˣ, { }, [ ], ≈), digits 22 %,
   other typed keys 10 %, moves 16 %, ⌫ 10 %, Del 3 %, Enter 3 %, Paste 2 %. After a key that inserts, ⌫ follows at once one time in
-  four (b6's pair).
+  four (b6g's walk).
 - Each sequence starts with a number on the clipboard, drawn from `CLIPS` (Paste's forms: `36`, `-1.5`, `2.5E-3`, `1+2*i`,
   `{1,16}`, …) by a stream of its own, so every Paste puts something on the line; a Copy then writes what it copies.
 - Before each sequence (`runner.ts` `reset`) the line and both histories are emptied, the clipboard holds the sequence's number
@@ -28,12 +28,12 @@ same rules on every template through ten fixed scenarios; the sweep runs them on
 | s1 | no page error and no console error; the line's LaTeX parses in MathLive (`validateLatex` with the entry macros; `\exponentialE` and `\imaginaryI`, which the SSR build calls unknown, pass); the caret is inside the line | the field holds only what MathLive reads back |
 | s2 | Enter adds at most one row, and its input is the line; a line with an empty box or one the view's entry step refuses gives no row or an error row, and the line stays (R899), never a result | docs/05 3.10 (R154: the outline after an Enter that made an error row) |
 | s3 | a Paste never makes a number that was neither on the line nor on the clipboard (`5×5`, Paste 36 gave `5×536`); a number the Paste split passes | docs/04 2.6 and R937: what goes on the line is one term; bug list 5 |
-| b1 | no ⌫ or Del that leaves the line unchanged and selects no new node, except at the line's edge | the grid's (a); decisions.md "⌫ and Del follow one model": no press that only moves |
+| b1 | no ⌫ or Del that leaves the line unchanged and selects no new node, except at the line's edge and A1's press (⌫ right after a power goes into its exponent's end, R957) | the grid's (a); decisions.md "⌫ and Del follow one model": no press that only moves |
 | b2 | a ⌫ or Del removes at most one typed digit, except right after a press that selected a node (a 10ˣ's own 10 is no typed digit) | the grid's (b); rule 1 |
 | b3 | no press that adds no digit puts the digits of two boxes of one node side by side (`par(520)`) | the grid's (c) |
 | b4 | after the sequence, ⇥ then ⌫ reach the empty line in at most the line's last offset + 1 presses | the grid's (d), with the caret places as its count |
 | b5 | a ⌫ or Del never leaves a separator (`,` `;`) outside its node: the separators outside `par( )` never grow | the grid's (e); rule 4 |
-| b6 | a key that inserts, then ⌫ right after it, leaves the line and caret as before the key (a `#@` template too; not when the key took a selection) | owner, 2026-10-15, "one ⌫ per key press"; decisions.md "⌫ and Del follow one model" |
+| b6g | after a key that inserts, repeated ⌫ brings the line back to before the key (the bracket a power key put round its base may stay, A4) within the key's atoms (its last offset's growth) + 2 presses, never through an orphan the key's line did not have (lineProblems, a one-line caret ^ with no base, an exponent on an emptied base) and never deleting what stood before the key (its digits, letters, operators, scripts); not when the key took a selection. A walk the sequence leaves open goes on with ⌫ to its end before b4 | the owner, 2026-12-02, the G2 way (R957; it replaced b6, "one ⌫ per key press"); decisions.md "⌫ and Del follow one model", A1 to A5 |
 
 The first failure ends the sequence. The shrinker then tries the shortest tail of the presses that still fails the same check,
 then drops one press at a time, at most 50 runs and none once the run's time is up (the night's 600 s: what is shrunk by then

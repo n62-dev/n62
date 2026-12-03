@@ -3,7 +3,7 @@
 // layer whose action types, inserts (not Store ▶, which opens a name prompt), moves the caret left or right, deletes, selects,
 // copies, pastes or enters, and every cell of the Tmpl palette (`templates:`, R10; DMS among them), pressed through the palette. A sequence is 3 to 25 presses in Home or CAS, in textbook or line entry, drawn by the sweep's PRNG
 // (tools/probes/sweep/gen.ts lcg), weighted towards the templates and the moves; after a key that inserts, ⌫ follows at once
-// one time in four (b6's pair). Each sequence starts with a number on the clipboard (CLIPS), so a Paste press puts it on the line.
+// one time in four (b6g's walk). Each sequence starts with a number on the clipboard (CLIPS), so a Paste press puts it on the line.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
