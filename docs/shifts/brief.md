@@ -60,8 +60,8 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| E3 | [R955](packages/R955.md) entry sweep 3: a review-only merge (`--no-worker`) of the kept branch at 7db31d68 (pass 279: built but for the unit view, now R959; the night's entrysweep step gives the counts) | ron, Opus | `p1/ron-entrycaret` | R954 |
-| E4 | [R957](packages/R957.md) ⌫ after a power key the G2 way, one character at a time (owner, 2026-12-02) | ron, Opus | `p1/ron-bkspg2` | R955 |
+| E3 | R955 entry sweep 3: a review-only merge (`--no-worker`) of the kept branch at 7db31d68 (pass 279: built but for the unit view, now R959; the night's entrysweep step gives the counts) | ron, Opus | `p1/ron-entrycaret` | R954 |
+| E4 | R957 ⌫ after a power key the G2 way, one character at a time (owner, 2026-12-02) | ron, Opus | `p1/ron-bkspg2` | R955 |
 | E5 | [R958](packages/R958.md) the structural ⌫ bugs F502, F503, F506–F511 | ron, Opus | `p1/ron-bkspstruct` | R957 |
 | E6 | [R959](packages/R959.md) the entry sweep on the unit view's line: a dev-only hook for its line and caret (pass 279, from R955) | ron, Opus | `p1/ron-unitsweep` | R958 |
 | N2 | [R363](packages/R363.md) the start's sync never silently … | ron, Opus | `p1/ron-syncdescends` | – |
@@ -79,8 +79,6 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| 926a | [R910](packages/R910.md) theme floors: at c332b303 (run 1848: checks passed; the round-2 audit's FIX asked for the old Enter–Shift floor 0.2685, which the owner's yes let go: R910.md now says so, pass 280); the owner's yes (2026-12-02: merge, he looks later) a review-only merge (`--no-worker`); then a pass writes theme-gen.ts's split (867 lines) | ron, Sonnet | `p1/ron-themefloors` | – |
-| 926b | [R911](packages/R911.md) HC never lowers contrast | ron, Sonnet | `p1/ron-hcfloor` | R910 |
 | 885b | [S57](packages/S57.md) everyday-maths hunt on the new layout (rows R760–R769, G760–G769) | sandra, Opus | `p1/sandra-hunt-maths` | R849, R843 |
 | B32b | [G820](packages/G820.md) the nightly casback ends inside its step: a time budget, SLOW lines, the hang found (no output 273–278; pass 279) | gorge, Sonnet | `p1/gorge-casbackhang` | – |
 | B33 | [G556](packages/G556.md) σ and its shares are simplified … | gorge, Opus | `p1/gorge-sigmaexact` | – |
@@ -118,8 +116,8 @@ Wave 1 (owner, 2026-12-02). Lane C waits for A286. n62-next is dropped (owner, 2
 | C1 | R366 a unit row pasted into an app's line … | ron, Sonnet | `p1/ron-apppaste` | – |
 | C2 | R550 ▶ into π, i, e or ∞ is refused by the … | ron, Sonnet | `p1/ron-storeconst` | – |
 | C3 | R580 CAS draws a series' remainder as … | ron, Sonnet | `p1/ron-bigo` | – |
-| C4 | [R583](packages/R583.md) a unit is drawn as its symbol (ton, … | ron, Sonnet | `p1/ron-unitsymbols` | – |
-| C5 | [R584](packages/R584.md) Share session, CSV and the work … | ron, Sonnet | `p1/ron-sharesqrt` | – |
+| C4 | R583 a unit is drawn as its symbol (ton, … | ron, Sonnet | `p1/ron-unitsymbols` | – |
+| C5 | R584 Share session, CSV and the work … | ron, Sonnet | `p1/ron-sharesqrt` | – |
 | C6 | [R707](packages/R707.md) the status line names the unit view … | ron, Sonnet | `p1/ron-unitplace` | – |
 | C7 | [R708](packages/R708.md) the status line's and the sheet … | ron, Sonnet | `p1/ron-touchboxes` | – |
 | C8 | [R512](packages/R512.md) a dead hardware key in the unit view … | ron, Sonnet | `p1/ron-unitdeadcount` | – |

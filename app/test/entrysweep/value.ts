@@ -108,15 +108,16 @@ function against(v: Values, r: Reading, app: AppValues, what: string): Outcome {
   return { ok: true };
 }
 
-/** v1: the line's ascii-math (independent.ts) against the app's text, as Enter sends it; `latex`: the line's (independent.ts LETTER_EI). */
-export function lineValue(v: Values, ascii: string, app: AppText, latex = ""): Outcome & { app?: AppValues } {
+/** v1: the line's ascii-math (independent.ts) against the app's text, as Enter sends it; `latex`: the line's (independent.ts LETTER_EI);
+ *  `comma`: the decimal comma is on (R955). */
+export function lineValue(v: Values, ascii: string, app: AppText, latex = "", comma = false): Outcome & { app?: AppValues } {
   const vals = appValues(v, app);
-  const o = against(v, giacOfAscii(ascii, latex), vals, "the line");
+  const o = against(v, giacOfAscii(ascii, latex, comma), vals, "the line");
   return "problem" in o ? { problem: `${o.problem} (${app.giac})` } : { ...o, app: vals };
 }
 
 /** v2: the history row's drawn input (its MathPrint LaTeX) read the same way gives the line's value as the app sent it. */
-export const rowValue = (v: Values, drawn: string, app: AppValues): Outcome => against(v, readLatex(drawn), app, "the row's input");
+export const rowValue = (v: Values, drawn: string, app: AppValues, comma = false): Outcome => against(v, readLatex(drawn, comma), app, "the row's input");
 
 /** p1 (R937, the one-term rule): after a pick, the line's value is the frame's (the line with `#` at the caret, in the app's Giac
  *  with `pasdeg`) with the item's value put in bracketed. `item`: the picked row as the app sent it. */

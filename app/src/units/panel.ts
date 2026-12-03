@@ -10,6 +10,7 @@ import "./panel.css";
 import { longpress } from "../apps/longpress.ts";
 import { unitText, type UnitMessageKey } from "../i18n/enUnits.ts";
 import type { UnitShown } from "./result.ts";
+import { unitRuns } from "./symbol.ts";
 import type { UnitView } from "./view.ts";
 import type { MarkStyle } from "../state/session.svelte.ts";
 
@@ -95,7 +96,12 @@ function resultRows(s: UnitShown, v: UnitView, fit: (row: HTMLElement) => void, 
   if (s.warn) value.append(el("span", "warn", "unit-warn", "⚠"));
   if (s.sigma) value.append(s.sigma.tail);
   r.append(mark, value);
-  if (s.unit) r.append(el("span", "unit", "unit-unit", s.unit));
+  if (s.unit) {
+    // R583: the unit as its symbol (ton, gal with US lowered), never qalc's id (s_ton, gal_US)
+    const u = el("span", "unit", "unit-unit");
+    u.append(...unitRuns(s.unit).map((x) => (x.sub ? el("sub", "", "", x.t) : x.t)));
+    r.append(u);
+  }
   if (s.dim) r.append(el("span", "dim", "unit-dim", s.dim));
   // R353: Store ▶ beside the result (the key's job: the result's chip into "Store in")
   if (store) r.append(tapped(el("button", "store", "unit-store", unitText("units.store.button")), store));

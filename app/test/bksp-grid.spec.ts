@@ -7,11 +7,12 @@
 // with the package that fixes it; since R945 nothing is marked (R944: the start of a box; R945: right after a node). The checks
 // are derived from the rule, not from today's output:
 //  (a) a press that leaves the line unchanged and selects no node fails, except at the line's edge (a selected lone □
-//      counts as the caret);
+//      counts as the caret) and R957's A1 (⌫ right after a power goes into its exponent's end);
 //  (b) a press removes at most one typed digit, except right after a press that selected;
 //  (c) no press puts digits of two boxes of one node side by side (`par(520)`, `5‸23`); a bare node's main content
 //      meeting the box around it passes (`5 ( ) 2 ◀ ⌫` is `52`);
-//  (d) the presses to the empty line are at most the typed atoms plus the templates plus 1;
+//  (d) the presses to the empty line are at most the typed atoms plus the templates plus 1, plus a power's press into its exponent
+//      and its key's own exponent characters (R957, the G2 way: x² ⌫ goes into the exponent, then one character a press);
 //  (e) a two-box node's separator (EQ's, par's `,` or `;`) is a mark: it goes only with its node;
 // beside the older checks (no half pair, no exponent without base, the 5 before the template kept, the line ends empty).
 //
@@ -184,7 +185,12 @@ async function runScenario(page: Page, tmpl: Tmpl, ops: Op[], del: string): Prom
           parsed = `parser: ${(e as Error).message}`;
         }
         const selTex = mf.selectionIsCollapsed ? "" : mf.getValue(mf.selection, "latex");
-        return { value: mf.value, pos: mf.position, last: mf.lastOffset, sel: JSON.stringify(mf.selection.ranges), selTex, parsed };
+        // (R957: the caret, or a selected lone □, at the end of an exponent: A1's place; entrysweep/runner.ts EXP_END_SRC)
+        const r = mf.selection.ranges[0] ?? [mf.position, mf.position];
+        const at = mf.selectionIsCollapsed ? mf.position : Math.max(r[0], r[1]);
+        const info = (o: number): { latex?: string; depth?: number } | undefined => mf.getElementInfo(o);
+        const expEnd = at < mf.lastOffset && /^\^/.test(info(at + 1)?.latex ?? "") && (info(at + 1)?.depth ?? 0) < (info(at)?.depth ?? 0);
+        return { value: mf.value, pos: mf.position, last: mf.lastOffset, sel: JSON.stringify(mf.selection.ranges), selTex, parsed, expEnd };
       };
       for (const o of opsIn as { kind: string }[]) {
         if (o.kind === "select") {
@@ -216,7 +222,16 @@ function budgetOf(s: Scenario, t: Tmpl): number {
   // the nodes: the template (twice nested; with the fraction under a compound base), and the bracket a power or DMS key adds
   const wraps = t.form === "wrap" || BRACKET_POWER.test(t.latex) || (withKey && (isPowerInsert(t.key.latex) || isDmsInsert(t.key.latex)));
   const nodes = (s === "nested" ? 2 : 1) + (withKey ? 1 : 0) + (wraps ? 1 : 0);
-  return atoms[s] + nodes + 1;
+  return atoms[s] + nodes + 1 + powerPresses(withKey ? t.key.latex : t.latex) * (s === "nested" ? 2 : 1);
+}
+
+/** R957 (the G2 way): a power's presses beyond its node: the press into its exponent (A1) and one per character of the key's own
+ *  exponent (A2: x²'s 2, x⁻¹'s − and 1). None for the one-line caret `\char"5E`, which is typed characters. */
+function powerPresses(latex: string): number {
+  const m = /\^(?:\{([^{}]*)\}|(.))/.exec(latex);
+  if (!m) return 0;
+  const own = (m[1] ?? m[2] ?? "").replace(/#[?0@]|\\placeholder\{\}/g, "");
+  return 1 + (own.match(/\\[A-Za-z]+|./g) ?? []).length;
 }
 
 function check(s: Scenario, tmpl: Tmpl, base: Map<string, number>, baseDigits: number, run: Run, del: string): string[] {

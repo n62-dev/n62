@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-# The entry sweep (R953)
+# The entry sweep (R953, R954, R955)
 
 Every other nightly tool (sweep, casback, viewsweep, unitsweep, seqsweep) types text into the engine; this one presses keys. It
 presses random key sequences through the real keypad (`helpers.ts` `tap`, Shift or Alpha first) and the real entry line, reads
@@ -15,7 +15,7 @@ same rules on every template through ten fixed scenarios; the sweep runs them on
 - A sequence is 3 to 25 presses, in Home or CAS, in textbook or line entry, from the sweep's PRNG (`tools/probes/sweep/gen.ts`
   `lcg`). Weights: templates 34 % (fractions, x², x⁻¹, xʸ, ⁿ√, √, ( ), |x|, the functions, ∥, 10ˣ, eˣ, { }, [ ], ≈), digits 22 %,
   other typed keys 10 %, moves 16 %, ⌫ 10 %, Del 3 %, Enter 3 %, Paste 2 %. After a key that inserts, ⌫ follows at once one time in
-  four (b6's pair).
+  four (b6g's walk).
 - Each sequence starts with a number on the clipboard, drawn from `CLIPS` (Paste's forms: `36`, `-1.5`, `2.5E-3`, `1+2*i`,
   `{1,16}`, …) by a stream of its own, so every Paste puts something on the line; a Copy then writes what it copies.
 - Before each sequence (`runner.ts` `reset`) the line and both histories are emptied, the clipboard holds the sequence's number
@@ -28,12 +28,12 @@ same rules on every template through ten fixed scenarios; the sweep runs them on
 | s1 | no page error and no console error; the line's LaTeX parses in MathLive (`validateLatex` with the entry macros; `\exponentialE` and `\imaginaryI`, which the SSR build calls unknown, pass); the caret is inside the line | the field holds only what MathLive reads back |
 | s2 | Enter adds at most one row, and its input is the line; a line with an empty box or one the view's entry step refuses gives no row or an error row, and the line stays (R899), never a result | docs/05 3.10 (R154: the outline after an Enter that made an error row) |
 | s3 | a Paste never makes a number that was neither on the line nor on the clipboard (`5×5`, Paste 36 gave `5×536`); a number the Paste split passes | docs/04 2.6 and R937: what goes on the line is one term; bug list 5 |
-| b1 | no ⌫ or Del that leaves the line unchanged and selects no new node, except at the line's edge | the grid's (a); decisions.md "⌫ and Del follow one model": no press that only moves |
+| b1 | no ⌫ or Del that leaves the line unchanged and selects no new node, except at the line's edge and A1's press (⌫ right after a power goes into its exponent's end, R957) | the grid's (a); decisions.md "⌫ and Del follow one model": no press that only moves |
 | b2 | a ⌫ or Del removes at most one typed digit, except right after a press that selected a node (a 10ˣ's own 10 is no typed digit) | the grid's (b); rule 1 |
 | b3 | no press that adds no digit puts the digits of two boxes of one node side by side (`par(520)`) | the grid's (c) |
 | b4 | after the sequence, ⇥ then ⌫ reach the empty line in at most the line's last offset + 1 presses | the grid's (d), with the caret places as its count |
 | b5 | a ⌫ or Del never leaves a separator (`,` `;`) outside its node: the separators outside `par( )` never grow | the grid's (e); rule 4 |
-| b6 | a key that inserts, then ⌫ right after it, leaves the line and caret as before the key (a `#@` template too; not when the key took a selection) | owner, 2026-10-15, "one ⌫ per key press"; decisions.md "⌫ and Del follow one model" |
+| b6g | after a key that inserts, repeated ⌫ brings the line back to before the key (the bracket a power key put round its base may stay, A4) within the key's atoms (its last offset's growth) + 2 presses, never through an orphan the key's line did not have (lineProblems, a one-line caret ^ with no base, an exponent on an emptied base) and never deleting what stood before the key (its digits, letters, operators, scripts); not when the key took a selection. A walk the sequence leaves open goes on with ⌫ to its end before b4 | the owner, 2026-12-02, the G2 way (R957; it replaced b6, "one ⌫ per key press"); decisions.md "⌫ and Del follow one model", A1 to A5 |
 
 The first failure ends the sequence. The shrinker then tries the shortest tail of the presses that still fails the same check,
 then drops one press at a time, at most 50 runs and none once the run's time is up (the night's 600 s: what is shrunk by then
@@ -69,16 +69,43 @@ engine's definitions loaded and the line's chips by name given their values.
 A value failure is not shrunk (a run takes seconds): its id is the whole sequence. Each run prints, per check, how many passed, failed
 (of them kind d) and were not read, with the reasons; the failures come kind d first.
 
+## The caret, the selection, every line, the comma and taps (R955: `caret.ts`, `gen.ts` generateLines)
+Where a key lands is read from MathLive's own model (`caret.ts` treeIn, run in the page; nothing from `app/src/entry/`): the line as
+boxes in reading order (each branch of an atom: a numerator, an exponent, a bracket's body, a cell; a function's name and a chip are
+one token), the caret's box and the selection's box and span. The caret sequences run on every entry line (`SWEPT_LINES`): Home, CAS,
+Function's f(x) line and Solve's equation line (Symb, opened through `shell.open`), a matrix cell (Shift + 4, New, a 1 typed starts
+the cell's edit; the real engine); about half with the decimal comma on (`setDecimalMark`: `.` types `{,}`, `,` types `;`). They add
+the actions (9 %): `walk` (⇤, ▶ to the end, ◀ back, sent through `entry.onKey`, the keypad's own route, in one page call), `turn`
+(▶ ◀ and ◀ ▶) and `touch:<p><l|r>` (a CDP touch on the left or right quarter of a glyph p % along the line's glyphs, MathLive's own
+bounds). No Enter outside Home and CAS (it ends the line under test), so s2 runs there only.
+
+| Check | What | Rule |
+|---|---|---|
+| c1 | `walk`: no press stays put before the end, ▶ ends at the line's end, ◀ at its start; on a line without □ ▶ enters every box in reading order and ◀ goes through the same boxes back; with a □ on the line ▶ reaches every box with a □ and ◀ every box | docs/05 3.x; R27b (the caret stops only at a box); R10 (▶ goes on to the next □: entry/stops.ts) |
+| c2 | `turn`: ▶ then ◀, ◀ then ▶ come back, except at an edge; not asked while a □ is on the line (R10's jump comes back one step short by design) | owner, 2026-12-02 |
+| c3 | a digit typed at the caret: the caret's box gains exactly that digit (a □ takes it), no other box changes | bug list 5: `3÷4 ▶ xʸ 2 3 ◀◀ ⌫ 7` |
+| c4 | Select from a caret takes a whole term (one box, no number cut, not an operator alone); Select again holds it; Deselect goes back; a digit on a selection replaces exactly it | R279, R17, R26e's select step |
+| t1 | `touch`: the left half of a glyph puts the caret before it, the right half after it (not a glyph of a name, a chip, piecewise's `if ` or ∫'s d: no caret place beside them) | R277, R42; MathLive #3123 |
+
+Not yet: the unit view's line. Its field is read-only, its caret a mark the view draws (`\class{pas-caret}`), the unit pad on the keys,
+and its slots keep the last formula's units over a close and an open, so a sequence cannot start on an empty line; it needs a test hook
+for its line and caret. The matrix cell's grid did not open in 7 of 20 resets: a reset that fails counts `not started`. The value
+sequences of a night have the comma on every other one (`independent.ts` reads `,` as the mark then).
+
 ## The gate and the night
 - `../entrysweep.spec.ts`: seed `GATE_SEED`, `GATE_COUNT` (150) sequences, the fake engine, Pixel 7 (412 × 915), in `CHUNKS` (6)
   tests side by side (`gate.ts`), each about 30 s. It is an e2e file, so every merge that touches the app runs it. R954 adds
   `VALUE_COUNT` (60) value sequences of `VALUE_SEED`, half v and half p1, with the real engine, in `VALUE_CHUNKS` (3) tests, each about
-  30 s; their known rows have check v1, v2 or p1 and the value sequence's index as `gate`.
+  30 s; their known rows have check v1, v2 or p1 and the value sequence's index as `gate`. R955 adds `CARET_PER_LINE` (20) caret
+  sequences of `CARET_SEED` on each of `GATE_LINES` (Home, CAS, Function, Solve; the fake engine), one test a line, about 40 s each;
+  their known rows carry `caret`, the sequence's index on its line (the id's first word), and print `entry caret <line>: N runs; c1 …`.
 - `app/scripts/entrysweep.ts --nightly`: its own dev server (the engine from `GIAC_OUT`), the real engine, Chromium through
   Playwright's library; as many sequences as fit in 600 s; prints `FINDING` lines, `entrysweep: N runs, K known, M new (seed S)`
   and the `ENTRYSWEEP NIGHTLY:` line `scripts/pipeline.sh nightly` reads (`NIGHTLY_TOOLS`). Repeat a night: `--seed S`. R954: then
   `--count / 5` value sequences of seed S + 1 in the last third of the time (`--values N`; none with `--fake`), an `entryvalues` line
-  per check, and their `FINDING` lines first, kind d first.
+  per check, and their `FINDING` lines first, kind d first. R955: `--count / 2` caret sequences of seed S + 2 on `SWEPT_LINES` in
+  the middle third (`--caret N`), an `entrycaret <line>:` line each; the findings in the order kind d, a line left wrong, then feel
+  (c1, c2, t1).
   Without `--nightly` it runs the gate's seed and count and asks, as the spec does, only for the rows with a `gate` index.
 
 ## A failure and a known row

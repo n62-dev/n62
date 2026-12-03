@@ -11,11 +11,11 @@ A bug the owner finds in entry gets two things: its fix package, and a check or 
 |---|---|---|---|---|
 | 1 | The line's value | the line shows one thing and computes another (a silent wrong answer, kind d) | R954 v1, v2: the line read a second way, independent of `app/src/input/`, and the history row's input | R954 queued (lane A E2) |
 | 2 | Pick and Paste into a line | an item glues onto its neighbour (5×5, Paste 36 → 5×536) | R954 p1: the one-term rule (decisions.md "Pick and Paste as one term") | R954 queued |
-| 3 | Where a key lands | a key goes into a neighbour box; the caret skips or sticks; Sel selects the wrong span | R955 c1–c4 | R955 queued (lane A E3) |
-| 4 | Every entry line | the unit view, Function, Solve, matrix cells and Plot have their own paths | R955 runs every check on every line | R955 queued |
-| 5 | Settings that change entry | the decimal comma (`;` for ∥ and lists); textbook against line entry; DEG and RAD | textbook and line: R953; DEG/RAD: R954; the comma: R955 | partly |
-| 6 | Taps into the line | the caret lands away from the tapped glyph (MathLive #3123) | R955 t1 | R955 queued |
-| 7 | ⌫ and Del | dead presses, orphan `^` or `□`, a whole template gone in one press, "one ⌫ per key press" | R953 b1–b6, bksp-grid | checked; owner 2026-12-02: the G2 way, one character at a time, Undo takes back a whole key (R957, lane A E4); F502, F503, F506–F511 are bugs under any model (R958, E5) |
+| 3 | Where a key lands | a key goes into a neighbour box; the caret skips or sticks; Sel selects the wrong span | R955 c1–c4 | checked (R955; first gate run: c1 10, c2 5, c3 188, c4 19 asked on 80 sequences; no c failure) |
+| 4 | Every entry line | the unit view, Function, Solve, matrix cells and Plot have their own paths | R955 runs every check on every line | checked: Home, CAS, Function, Solve (gate), a matrix cell (night); not the unit view (no clean start, its own caret) nor Plot (no entry line) |
+| 5 | Settings that change entry | the decimal comma (`;` for ∥ and lists); textbook against line entry; DEG and RAD | textbook and line: R953; DEG/RAD: R954; the comma: R955 | checked |
+| 6 | Taps into the line | the caret lands away from the tapped glyph (MathLive #3123) | R955 t1 | checked (first gate run: t1 22 asked, no failure) |
+| 7 | ⌫ and Del | dead presses, orphan `^` or `□`, a whole template gone in one press, a key ⌫ cannot walk back | R953 b1–b5, R957 b6g (the G2 walk), bksp-grid | checked; the G2 way built (R957, owner 2026-12-02: ⌫ goes into the exponent, then one character a press; Undo takes back a whole key): F500, F501, F504, F505 are intended; F502, F503, F506–F511 are bugs under any model (R958, E5) |
 | 8 | The line's structure and Enter | a page error, a caret outside the line, Enter on a broken line | R953 s1, s2 (Enter on an empty box: R154's error row, owner 2026-12-02) | checked |
 | 9 | Results shown and copied | MathPrint, the marks, Copy | viewsweep, G799 (marks and Copy agree across views), nightly | checked |
 | 10 | A hardware keyboard | typed keys take another path (`hwkeys.spec.ts`) | not in the sweep | after the beta |

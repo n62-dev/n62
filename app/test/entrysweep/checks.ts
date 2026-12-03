@@ -10,7 +10,8 @@
 //   b3  (c) no digits of two boxes of one node side by side (gluedDigits);
 //   b4  (d) the presses to the empty line are bounded (drainProblem);
 //   b5  (e) a two-box node's separator goes only with its node (separatorLeft; the grid: markProblem);
-//   b6  one ⌫ per key press: a key that inserts, then ⌫ right after it, leaves the line and caret as before the key (oneBksp).
+//   b6g ⌫ after a key, the G2 way (R957): repeated ⌫ brings the line back to before the key within the key's atoms + 2 presses, never
+//       through an orphan and never deleting what stood before the key (g2Walk).
 import { validateLatex } from "mathlive/ssr";
 import { ENTRY_MACROS } from "../../src/entry/macroTable.ts";
 
@@ -23,6 +24,8 @@ export interface Snap {
   sel: string;
   selTex: string;
   parsed?: string;
+  /** The caret (or a selected lone □) stands at the end of an exponent: where A1 puts it (R957). */
+  expEnd?: boolean;
 }
 
 // ---- marks (point 1, (e)) -------------------------------------------------------------------------------------------
@@ -142,9 +145,11 @@ export const caretOnly = (s: Snap): boolean => !s.selTex || loneBox(s);
 export type Del = "deleteBackward" | "deleteForward";
 
 /** b1, the grid's (a): a ⌫ or Del that leaves the line unchanged and selects no new node did nothing but move, or nothing: only
- *  at the line's edge (its start for ⌫, its end for Del) may it do nothing (a selected lone □ counts as the caret there). */
+ *  at the line's edge (its start for ⌫, its end for Del) may it do nothing (a selected lone □ counts as the caret there). The one
+ *  press that only moves is A1's (R957, the G2 way): ⌫ right after a power goes back into its exponent's end. */
 export function deadPress(prev: Snap, now: Snap, del: Del): string | undefined {
   if (now.value !== prev.value || (selectsNode(now) && now.sel !== prev.sel)) return undefined;
+  if (del === "deleteBackward" && now.expEnd === true && caretOnly(now) && now.pos < prev.pos) return undefined;
   const ranges = JSON.parse(prev.sel) as number[][];
   const lo = Math.min(...ranges.map((r) => Math.min(r[0] as number, r[1] as number)));
   const hi = Math.max(...ranges.map((r) => Math.max(r[0] as number, r[1] as number)));
@@ -211,19 +216,72 @@ export function separatorLeft(prev: Snap, now: Snap): string | undefined {
   return a > b ? `a separator left its node (${b} loose before, ${a} after)` : undefined;
 }
 
-// ---- b6: one ⌫ per key press ----------------------------------------------------------------------------------------
-/** b6 (owner, 2026-10-15; decisions.md "⌫ and Del follow one model"): a key that inserts (a typed character or a template, one
- *  that takes the term before it too), then ⌫ right after it, leaves the line and the caret as they were before the key. Not
- *  asked when a node was selected before the key (the key took the selection) or the key left the line as it was. */
+// ---- b6g: ⌫ after a key, the G2 way (R957) --------------------------------------------------------------------------
 /** A matrix's empty cells written alike: a grown cell holds nothing, a cell ⌫ emptied holds □ (rule 1); the field draws both as □. */
 const emptyCells = (v: string): string => v.replace(/(&|\\\\|\\begin\{[a-z]*matrix\})\s*(?:\\placeholder\{\})?\s*(?=&|\\\\|\\end\{)/g, "$1");
-export function oneBksp(beforeKey: Snap, afterKey: Snap, afterBksp: Snap): string | undefined {
-  if (selectsNode(beforeKey)) return undefined;
-  if (afterKey.value === beforeKey.value) return undefined; // (the key put nothing on the line: a space in maths only moves the caret)
-  // (the line as before; the caret where it was, or on an emptied □ shown selected, rule 1)
-  if (afterBksp.value === beforeKey.value && (afterBksp.pos === beforeKey.pos || loneBox(afterBksp))) return undefined;
-  if (afterBksp.value !== beforeKey.value && emptyCells(afterBksp.value) === emptyCells(beforeKey.value)) return undefined; // (the cell's □)
-  return `the key and ⌫ left ${afterBksp.value || "(empty)"} at ${afterBksp.pos}, not ${beforeKey.value || "(empty)"} at ${beforeKey.pos}`;
+/** A4: `line` is `before` with one bracket pair added round a part of it (the bracket a power key put round its base, which stays as a
+ *  typed one does: the code cannot tell them apart, and stripping one could change the value, `3×(1+2)²`). */
+export function bracketKept(before: string, line: string): boolean {
+  const opens: number[] = [];
+  for (const m of line.matchAll(/\\left\(|\\right\)/g)) {
+    if (m[0] === "\\left(") opens.push(m.index as number);
+    else {
+      const o = opens.pop();
+      if (o === undefined) return false;
+      const c = m.index as number;
+      if (line.slice(0, o) + line.slice(o + 6, c) + line.slice(c + 7) === before) return true;
+    }
+  }
+  return false;
+}
+/** b6g: the walk is back: the line as before the key (a matrix's □ cell as an empty one), or with the key's bracket kept (A4). */
+export const walkBack = (beforeKey: Snap, now: Snap): boolean =>
+  emptyCells(now.value) === emptyCells(beforeKey.value) || bracketKept(beforeKey.value, now.value);
+/** b6g's bound: the atoms the key put on the line (its last offset's growth, at least 1) + 2: the press into an exponent (A1)
+ *  and the press that removes the emptied exponent (A3). */
+export const walkLimit = (beforeKey: Snap, afterKey: Snap): number => Math.max(1, afterKey.last - beforeKey.last) + 2;
+/** b6g asks after this key: a key that inserts, with no node selected before it (a key that took a selection replaces it), and
+ *  that changed the line (a space in maths only moves the caret). */
+export const walkAsked = (beforeKey: Snap, afterKey: Snap): boolean => !selectsNode(beforeKey) && afterKey.value !== beforeKey.value;
+/** What a line must never hold, as words: lineProblems, a one-line caret ^ with no base, and each □ base under an exponent. */
+export function orphansOf(line: string): string[] {
+  const out = lineProblems(line);
+  if (/(^|[{+\-=,]|\\times|\\div|\\left(?:[(|.]|\\\{)|&)\s*\\char"5E/.test(line)) out.push("a caret ^ without a base");
+  for (let i = count(line, /\\placeholder\{\}\s*(?:\^|\\char"5E)/g); i > 0; i--) out.push(`an exponent on a □ base (${i})`);
+  return out;
+}
+/** The line's content as a list of tokens (digits, letters, operators, commands, a bracket's delimiters, a script's ^ or _, the
+ *  one-line caret as ^), without its boxes' □ and braces: what a ⌫ deletes. */
+const tokensOf = (v: string): string[] =>
+  emptyCells(v).replace(/\\placeholder\{\}/g, "").replace(/\\char"5E/g, "^").replace(/\\(?:left|right)(?![A-Za-z])/g, "").match(/\\[A-Za-z]+|\\.|[^\s{}]/g) ?? [];
+/** The tokens of `a` that `b` lacks (a multiset difference). */
+function lacks(a: string[], b: string[]): string[] {
+  const have = new Map<string, number>();
+  for (const t of b) have.set(t, (have.get(t) ?? 0) + 1);
+  return a.filter((t) => {
+    const n = have.get(t) ?? 0;
+    have.set(t, n - 1);
+    return n <= 0;
+  });
+}
+/** b6g (owner, 2026-12-02, the G2 way; decisions.md "⌫ and Del follow one model", A1 to A5; it replaces R953's b6, "one ⌫ per key
+ *  press"): after a key, repeated ⌫ brings the line back to its state before the key (walkBack) within walkLimit presses, never
+ *  through a line with an orphan the key's line did not have (orphansOf), and never deleting what stood on the line before the key
+ *  and stayed through it. `steps`: the line after each ⌫ since the key, the last one checked. Undefined while the walk is on its
+ *  way and once it is back. */
+export function g2Walk(beforeKey: Snap, afterKey: Snap, steps: readonly Snap[]): string | undefined {
+  const now = steps.at(-1);
+  if (!now || !walkAsked(beforeKey, afterKey) || walkBack(beforeKey, now)) return undefined;
+  const had = orphansOf(afterKey.value);
+  const orphan = orphansOf(now.value).find((o) => !had.includes(o));
+  if (orphan !== undefined) return `⌫ ${steps.length} after the key left ${now.value || "(empty)"}: ${orphan}`;
+  const before = tokensOf(beforeKey.value);
+  const kept = lacks(before, lacks(before, tokensOf(afterKey.value))); // (what stood before the key and is still on its line)
+  const lost = lacks(kept, tokensOf(now.value));
+  if (lost.length > 0) return `⌫ ${steps.length} after the key deleted ${lost.join(" ")}, which stood before the key: ${now.value || "(empty)"}`;
+  const limit = walkLimit(beforeKey, afterKey);
+  if (steps.length >= limit) return `${steps.length} ⌫ after the key left ${now.value || "(empty)"} at ${now.pos}, not back to ${beforeKey.value || "(empty)"} (at most ${limit} presses)`;
+  return undefined;
 }
 
 // ---- s1, s2 ---------------------------------------------------------------------------------------------------------
