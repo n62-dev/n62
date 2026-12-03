@@ -1,15 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Settings › Your keys (R4b, docs/05 3.4, docs/archive/mockups/settings.html section 3 frame 4): the free keys U1–U6 with their
-// Shift and (R821, with its switch on) Alpha layers, twelve or eighteen slots. A row per slot opens Find for it (R847: the pick sets the slot; Places inside Find
-// are Home, CAS, Apps, Menu, Mode and Settings, find/slotPlaces.ts); a set slot has an Empty button on its row. Pressing a free key while the list is open highlights its
-// row (route.ts, Sheet.goKey). The slots are in the stamped store under USER_KEYS (keyboard/userKeys.svelte.ts).
+// Settings › Your keys (R4b, docs/05 3.4): one window (R849, the owner 2026-11-22). The bar's slot 2 and the free keys U1–U6 sit in their
+// keypad places as a grid of cells (each with its face, its Shift legend and, R821 with its switch on, its Alpha legend; a set key has the set edge, an
+// empty one is a +); the picked key has a ring and its slots as rows under the grid: Tap, Shift ⇧ and, with the switch on, Alpha α. A tap on a cell, its digit
+// 1–6 or the real key on the keypad picks it (route.ts, Sheet.goKey); the window stays open. A slot row opens Find for it (R847: the pick sets the slot and comes
+// back here; Places inside Find are Home, CAS, Apps, Menu, Mode and Settings, find/slotPlaces.ts); a set slot has an Empty button on its row, and Clear empties the
+// whole key. Under the rows: Unit pad cells, Your units, the Alpha switch, Reset. The slots are in the stamped store under USER_KEYS (keyboard/userKeys.svelte.ts).
 import type { PresetsHost } from "./presetsView.svelte.ts";
 import { ownUnitsItem } from "./ownUnitsRow.svelte.ts";
-import type { MenuItem } from "../apps/types.ts";
-import type { AppShell } from "../apps/shell.svelte.ts";
+import type { MenuItem, SubMenu } from "../apps/types.ts";
+import { appEntry } from "../apps/registry.ts";
+import { appsSheet } from "../apps/shellSheets.ts";
+import { shellText } from "../i18n/enShell.ts";
+import { KeyPick } from "./keyPick.svelte.ts";
+import { SLOT_SHEET, type AppShell } from "../apps/shell.svelte.ts";
 import type { ClipActions } from "../clipboard/actions.svelte.ts";
 import { findText as t, type FindMessageKey } from "../i18n/enFind.ts";
-import { legend } from "../i18n/index.ts";
+import { legend, t as ui } from "../i18n/index.ts";
 import type { Layer } from "../keyboard/keyboard.ts";
 import type { DecimalMark } from "../state/session.svelte.ts";
 import { USER_KEY_IDS, USER_LAYERS, type UserKeys } from "../keyboard/userKeys.svelte.ts";
@@ -19,7 +25,7 @@ import { CELL_KEYS, LEG_OF, unitCells } from "../units/userCells.svelte.ts";
 export interface SettingsEnv extends PresetsHost {
   readonly userKeys?: UserKeys;
   /** The shell also opens a sheet of its own and closes it (R201: the form that makes a unit; absent in tests that pass less). */
-  readonly shell?: NonNullable<PresetsHost["shell"]> & Partial<Pick<AppShell, "showMenu" | "closeSheet">>;
+  readonly shell?: NonNullable<PresetsHost["shell"]> & Partial<Pick<AppShell, "showMenu" | "closeSheet" | "barSlot" | "setBarSlot">>;
   chooseFor?(id: string, layer: Layer): void;
   /** Settings › Data (R38a, R38b): runs a backup action on the clipboard code, which shows its notice and opens the
    *  restore sheet (App.svelte's withClip: it waits for that code when the sheet opened before it came). */
@@ -43,12 +49,110 @@ export function yourKeysItems(env: SettingsEnv, mark: () => DecimalMark = () => 
 }
 
 /** The section's rows, built once: the function gives the rows that show now (the level reads it on every draw, so the switch
- *  adds and drops the Alpha rows with the sheet open, R821). */
-export function yourKeysRows(env: SettingsEnv, mark: () => DecimalMark = () => "point"): () => MenuItem[] {
+ *  adds and drops the Alpha rows with the sheet open, R821, and a pick of another key refills the key's rows, R849). `pick`: the key
+ *  whose slots show (a window of its own by default). */
+export function yourKeysRows(env: SettingsEnv, mark: () => DecimalMark = () => "point", pick = new KeyPick()): () => MenuItem[] {
   const u = env.userKeys;
   if (!u) return () => [];
-  const all = rows(env, u, mark);
-  return () => all.filter((x) => x.slot?.layer !== "alpha" || u.alphaLayer);
+  const cells: MenuItem[] = [...(env.shell?.setBarSlot ? [slotCell(env)] : []), ...USER_KEY_IDS.map((id, i) => keyCell(u, pick, id, i + 1))];
+  const own = new Map(USER_KEY_IDS.map((id) => [id, [...USER_LAYERS.map((layer) => slotRow(env, u, id, layer, t(SLOT_LABEL[layer]))), clearRow(u, id)]]));
+  const under = rows(env, u, mark);
+  return () => [
+    ...cells,
+    ...(own.get(pick.id) ?? []).filter((x) => (x.slot?.layer !== "alpha" || u.alphaLayer) && (x.id !== `${pick.id}:clear` || isSet(u, pick.id))),
+    ...under,
+  ];
+}
+
+/** R849: Settings' row Your keys, as one window: the cells in a grid of two columns (the cluster's left two columns), the first key picked each time it opens. */
+export function yourKeysSection(env: SettingsEnv, mark: () => DecimalMark = () => "point"): MenuItem {
+  const pick = new KeyPick();
+  const items = yourKeysRows(env, mark, pick);
+  return {
+    id: "keys",
+    label: t("keys.title"),
+    get value() {
+      return yourKeysValue(env);
+    },
+    submenu: {
+      title: t("keys.title"),
+      get items() {
+        return items();
+      },
+      remember: false,
+      at: `${USER_KEY_IDS[0]}:primary`,
+      window: { cells: 2 },
+      onOpen: () => void (pick.id = USER_KEY_IDS[0] as string),
+    },
+  } satisfies MenuItem & { submenu: SubMenu };
+}
+
+/** The legends of the key's stored slots, an Alpha slot kept while its switch is off too (labelOf hides it then): what Clear empties. */
+const heldBy = (u: UserKeys, id: string): string[] =>
+  USER_LAYERS.flatMap((l) => u.slots(id)[l] ?? []).map((b) => legend(b.label.startsWith("$") ? `$${b.label}` : b.label));
+const isSet = (u: UserKeys, id: string): boolean => heldBy(u, id).length > 0;
+
+/** R849: a free key as a cell of the window: drawn as on the keypad (`keyCell`), a tap, its digit or the real key picks it. */
+function keyCell(u: UserKeys, pick: KeyPick, id: string, n: number): MenuItem {
+  const name = `U${n}`;
+  const text = (l: Layer): string | undefined => {
+    const v = u.labelOf(id, l);
+    return v === undefined ? undefined : legend(v);
+  };
+  return {
+    id: `key:${id}`,
+    cell: true,
+    slot: { key: id, layer: "primary" },
+    keep: true,
+    get label() {
+      return text("primary") ?? "+";
+    },
+    get keyCell() {
+      const [tap, shift, alpha] = [text("primary"), text("shift"), text("alpha")];
+      const said = [tap && tap, shift && `${t("keys.shiftWord")} ${shift}`, u.alphaLayer && alpha ? `${t("keys.alphaWord")} ${alpha}` : undefined].filter((x) => x);
+      return { set: isSet(u, id), picked: pick.id === id, shift: shift ?? "", ...(u.alphaLayer ? { alpha: alpha ?? "" } : {}), spoken: [name, said.length > 0 ? said.join(", ") : t("keys.emptyKey")].join(", ") };
+    },
+    run: () => void (pick.id = id),
+  };
+}
+
+/** R849 (owner, 2026-11-23): the bar's slot 2, above U1–U6 where it sits on the keypad: a tap opens the Slot 2 sheet, whose pick sets the place and
+ *  returns here (appsSheet's `back`). */
+function slotCell(env: SettingsEnv): MenuItem {
+  const place = (): string => {
+    const p = env.shell?.barSlot?.() ?? "cas";
+    return ui(p === "cas" ? "view.cas" : appEntry(p).name);
+  };
+  return {
+    id: "slot2",
+    cell: true,
+    wide: true,
+    keep: true,
+    label: shellText("apps.slot"),
+    get value() {
+      return place();
+    },
+    run: () => {
+      const shell = env.shell as AppShell | undefined; // (the app's shell: a test's fake has no sheet and opens nothing)
+      const back = shell?.sheet;
+      if (shell && back) shell.sheet = appsSheet(shell, SLOT_SHEET, true, back);
+    },
+  };
+}
+
+/** R849: Clear U3 (a row under the key's slot rows, only while the key holds something, its Alpha slot included): empties every slot of the key, asking once
+ *  with the legends that go ("Clear U3: nCr, nPr?"), as Reset all does. */
+function clearRow(u: UserKeys, id: string): MenuItem {
+  const name = `U${USER_KEY_IDS.indexOf(id) + 1}`;
+  return {
+    id: `${id}:clear`,
+    label: t("keys.clear", { name }),
+    keep: true,
+    get confirm() {
+      return { cell: "", label: t("keys.clear.armed", { name, what: heldBy(u, id).join(", ") }), note: t("keys.clear.note", { name }) };
+    },
+    run: () => u.reset(id),
+  };
 }
 
 /** R848: the one builder of a slot's row (Settings › Your keys' list, and a free key's own sheet below): `label` names the row, its
@@ -92,9 +196,7 @@ export function showKey(shell: AppShell, env: SettingsEnv, slot: { id: string; l
 }
 
 function rows(env: SettingsEnv, u: UserKeys, mark: () => DecimalMark): MenuItem[] {
-  const slot = (id: string, n: number, layer: Layer): MenuItem => slotRow(env, u, id, layer, `U${n}${MARK[layer]}`);
   return [
-    ...USER_KEY_IDS.flatMap((id, i) => USER_LAYERS.map((layer) => slot(id, i + 1, layer))),
     unitCellsItem(env),
     ownUnitsItem(env, mark), // R201
     {

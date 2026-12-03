@@ -17,7 +17,7 @@ type ShellOpen = typeof ShellOpenCode;
 type SheetModel = typeof import("../views/sheet.svelte.ts");
 
 /** R782: the Apps sheet of a second tap on the bar's slot 2 (a sheet id of its own, so APP▾'s and the slot's toggle apart). */
-const SLOT_SHEET = "apps:slot";
+export const SLOT_SHEET = "apps:slot";
 
 /** The entry line as the shell sees it (EntryController in the app, a stub in tests). */
 export interface EntryLine {
