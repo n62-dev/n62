@@ -80,7 +80,7 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | B32 | A286 a third lane C (owner, 2026-12-02: full steam to Sun 12-20); after its merge the coordinator restarts the lanes | gorge, Opus | `p1/gorge-lanec` | – |
-| 926a | [R910](packages/R910.md) theme floors: built at 28c85592 (run 1811, checks and audit passed); the owner's yes (2026-12-02: merge, he looks later) a review-only merge (`--no-worker`); then a pass writes theme-gen.ts's split (866 lines) | ron, Sonnet | `p1/ron-themefloors` | – |
+| 926a | R910 theme floors: built at 28c85592 (run 1811, checks and audit passed); the owner's yes (2026-12-02: merge, he looks later) a review-only merge (`--no-worker`); then a pass writes theme-gen.ts's split (866 lines) | ron, Sonnet | `p1/ron-themefloors` | – |
 | 926b | [R911](packages/R911.md) HC never lowers contrast | ron, Sonnet | `p1/ron-hcfloor` | R910 |
 | 929 | R847 Find for a user-key slot (Y1) | ron, Sonnet | `p1/ron-slotfind` | R821 |
 | 930 | R848 an empty user key opens its slot sheet (Y1) | ron, Sonnet | `p1/ron-keysheet` | R705, R821, R847 |
@@ -122,8 +122,8 @@ Wave 1 (owner, 2026-12-02). Lane C waits for A286. n62-next is dropped (owner, 2
 | C1 | R366 a unit row pasted into an app's line … | ron, Sonnet | `p1/ron-apppaste` | – |
 | C2 | R550 ▶ into π, i, e or ∞ is refused by the … | ron, Sonnet | `p1/ron-storeconst` | – |
 | C3 | R580 CAS draws a series' remainder as … | ron, Sonnet | `p1/ron-bigo` | – |
-| C4 | [R583](packages/R583.md) a unit is drawn as its symbol (ton, … | ron, Sonnet | `p1/ron-unitsymbols` | – |
-| C5 | [R584](packages/R584.md) Share session, CSV and the work … | ron, Sonnet | `p1/ron-sharesqrt` | – |
+| C4 | R583 a unit is drawn as its symbol (ton, … | ron, Sonnet | `p1/ron-unitsymbols` | – |
+| C5 | R584 Share session, CSV and the work … | ron, Sonnet | `p1/ron-sharesqrt` | – |
 | C6 | [R707](packages/R707.md) the status line names the unit view … | ron, Sonnet | `p1/ron-unitplace` | – |
 | C7 | [R708](packages/R708.md) the status line's and the sheet … | ron, Sonnet | `p1/ron-touchboxes` | – |
 | C8 | [R512](packages/R512.md) a dead hardware key in the unit view … | ron, Sonnet | `p1/ron-unitdeadcount` | – |

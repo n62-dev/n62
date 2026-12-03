@@ -298,9 +298,9 @@ describe("the reading in words (r7 5.4 guards 2 and 3)", () => {
 });
 
 describe("the LaTeX shown", () => {
-  it("uses the symbol of the chip, with the degree without its 1 and _ escaped", () => {
+  it("uses the symbol of the chip, with the degree without its 1 and a variant suffix drawn as a subscript (R583)", () => {
     expect(typed([U("deg")]).latex).toBe("\\mathrm{°}");
-    expect(typed([U("s_ton")]).latex).toBe("\\mathrm{s\\_ton}");
+    expect(typed([U("s_ton")]).latex).toBe("\\mathrm{ton}");
     expect(typed([P("k"), U("Wh")]).latex).toBe("\\mathrm{k}\\mathrm{W\\cdot\\,h}");
     expect(typed([P("u"), U("m")]).latex).toBe("\\mathrm{µ}\\mathrm{m}");
   });

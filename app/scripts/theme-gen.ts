@@ -376,7 +376,7 @@ function moveUntil(fg: string, dark: boolean, ok: (c: string) => boolean): strin
  * from the keys until they do not; the same for ⚠ against Shift. Plain keys draws Shift and Alpha in the text colour on
  * purpose and is left alone.
  */
-function withLayersApart(t: Palette, high: boolean): Palette {
+function withLayersApart(t: Palette, high: boolean, id: string): Palette {
   const k = high ? "high" : "normal";
   const sd = lightInk(t);
   const kd = lightKeyInk(t);
@@ -386,8 +386,91 @@ function withLayersApart(t: Palette, high: boolean): Palette {
   o["shift"] = away(get(t, "alpha"), sd, get(t, "shift"));
   // R150: the keys' own Shift and Alpha (R150's Teal; no family since R153) are held apart the same way; without a twin they follow the screen's
   o["key-shift"] = isSplit(t, "shift") || isSplit(t, "alpha") ? away(get(t, "key-alpha"), kd, get(t, "key-shift")) : get(o, "shift");
+  if (!isSplit(t, "shift") && !isSplit(t, "alpha")) Object.assign(o, withLayersFromText(t, o, high, id));
   o["warn"] = moveUntil(get(t, "warn"), sd, (c) => apart(c, get(o, "shift")) >= WARN_APART[k]);
   return o;
+}
+
+/** R910: Shift and Alpha stand this far from the key legends' --key-text (OKLab, normal vision and the three deficiencies; cvd.ts), as R140 holds them from each other. */
+export const LAYER_TEXT_APART = 0.12;
+/** R910: N62 Light's Shift, held from its pinned orange Enter (ENTER_SHIFT_APART), cannot reach LAYER_TEXT_APART from its key text: held to its measure (R140's #5b2400: 0.0787, rounded down; High contrast keeps the 0.12). decisions.md, "Needs the user". */
+export const SHIFT_TEXT_APART: Readonly<Record<string, { normal: number; high: number }>> = { "n62 light": { normal: 0.078, high: LAYER_TEXT_APART } };
+/** The worst OKLab distance of two colours for normal vision and the three deficiencies (cvd.ts). */
+const worstApart = (a: string, b: string): number => Math.min(...SEEN.map((m) => apart(a, b, m)));
+/** `from` with its lightness moved (hue and saturation kept) by whole steps, 0 first, then 1 step toward `first`, 1 step the other way, 2 steps, and so on. */
+function* steps(from: string, first: 1 | -1): Generator<string> {
+  const [h, s, l0] = rgb2hsl(from);
+  yield from;
+  for (let i = 1; i <= 200; i++) for (const d of [first, -first]) if (l0 + d * i * 0.005 >= 0 && l0 + d * i * 0.005 <= 1) yield hsl2hex([h, s, l0 + d * i * 0.005]);
+}
+/**
+ * R910: where Shift (`o`, after R140's move) or Alpha comes nearer than LAYER_TEXT_APART to --key-text for any of the four ways of
+ * seeing (N62 Dark's Alpha was 0.078 from it), the layer's lightness moves, either way, as little as its floors allow: 4.5:1 (7:1 in High
+ * contrast) on the keypad and every key, and R140's LAYER_APART from the other layer. The pair with the fewest steps in all wins; each
+ * moves from the family's own value, not from R140's. Where the owner's orange Enter is pinned (ENTER_SHIFT_APART: N62 Light's #c26a00,
+ * Solarized Light's #cb4b16) Shift may not come nearer to it than its floor; N62 Light's Shift then has no colour that is also 0.12 from
+ * its key text #062424 (no orange does; only blues), so it stays where R140 put it and is held to SHIFT_TEXT_APART, its measure.
+ * A look where neither is near the key text keeps R140's result byte for byte.
+ */
+function withLayersFromText(t: Palette, o: Palette, high: boolean, id: string): Palette {
+  const [text, k, floor] = [get(o, "key-text"), high ? "high" : "normal", high ? 7 : 4.5] as const;
+  const [shift, alpha] = [get(o, "shift"), get(o, "alpha")];
+  const owed = (c: string): boolean => worstApart(c, text) >= (SHIFT_TEXT_APART[id]?.[k] ?? LAYER_TEXT_APART);
+  if (owed(shift) && worstApart(alpha, text) >= LAYER_TEXT_APART) return o;
+  const grounds = getAll(o, ["panel", ...KEYS]);
+  const ground = (c: string): boolean => grounds.every((g) => cr(c, g) >= floor);
+  const enterAt = ENTER_SHIFT_APART[id]?.[k];
+  const enterOk = (c: string): boolean => enterAt === undefined || worstApart(c, get(o, "key-enter")) >= enterAt;
+  const sd = lightInk(t) ? 1 : -1;
+  const near = (from: string, ok: (c: string) => boolean): { c: string; n: number }[] => [...steps(from, sd)].map((c, n) => ({ c, n: Math.ceil(n / 2) })).filter((x) => ground(x.c) && ok(x.c));
+  const [ns, na] = [near(get(t, "shift"), (c) => owed(c) && enterOk(c)), near(get(t, "alpha"), (c) => worstApart(c, text) >= LAYER_TEXT_APART)];
+  let best: { s: string; a: string; cost: number } | undefined;
+  for (const a of na)
+    for (const s of ns.length > 0 ? ns : [{ c: shift, n: 0 }]) {
+      const cost = a.n + s.n + (a.n > 0 ? 1e-3 * a.n : 0);
+      if ((best === undefined || cost < best.cost) && Math.min(...Object.values(CVD).map((m) => apart(s.c, a.c, m))) >= LAYER_APART[k]) best = { s: s.c, a: a.c, cost };
+    }
+  return best === undefined ? o : { ...o, shift: best.s, alpha: best.a, "key-shift": best.s, "key-alpha": best.a };
+}
+
+/** R910: --focus (the picked row's edge, the unit and matrix highlights) and --key-on (the current tab) stand this far from Shift, Alpha and the error colour (worstApart). */
+export const FOCUS_APART = 0.12;
+/** R910: `from` itself, else its lightness moved (hue and saturation kept, the nearest step either way; steps()) to the first colour for which `ok` returns something; `n` counts the steps. */
+function firstFit<V>(from: string, ok: (c: string) => V | undefined): { c: string; v: V; n: number } | undefined {
+  let n = 0;
+  for (const c of steps(from, 1)) {
+    const v = ok(c);
+    if (v !== undefined) return { c, v, n: Math.ceil(n / 2) };
+    n++;
+  }
+  return undefined;
+}
+/**
+ * R910: --focus and --key-on, set after the zebra's step (which holds --focus at 3:1 on --bg, --panel, --row-alt and --pick; 4.5:1 on the
+ * first two in High contrast) from the final Shift, Alpha and error colours. The family's own value stays where it already stands
+ * FOCUS_APART (worstApart) from all three. Else, as R154 finds --ring: from the family's ring, its ≈ colour, its own value, its Enter
+ * and its muted colour, the lightness moves (hue and saturation kept: N62 is one hue, R153) to the nearest step that stands apart; the
+ * source that needs the fewest steps wins, the earlier one on a tie. --key-on also keeps its label (the family's, else black or white)
+ * at 4.5:1 (7:1 in High contrast) and 3:1 on --pick (a switch that is on, drawn in it on a picked row), and both stand 3:1 (4.5:1) on --bg and --panel. Plain keys is left alone: it draws no coloured layers.
+ */
+function withFocusOn(t: Palette, hc: boolean): Palette {
+  const T = hc ? 4.5 : 3;
+  const layers = getAll(t, ["key-shift", "key-alpha", "error"]);
+  const fits = (c: string): boolean => layers.every((l) => worstApart(c, l) >= FOCUS_APART) && ["bg", "panel"].every((g) => cr(c, get(t, g)) >= T);
+  const pick = <V>(own: string, ok: (c: string) => V | undefined): { c: string; v: V } => {
+    let best: { c: string; v: V; n: number } | undefined;
+    for (const from of [own, ...["ring", "approx", "focus", "key-enter", "muted"].map((r) => t[r])]) {
+      const r = from === undefined ? undefined : firstFit(from, ok);
+      if (r !== undefined && (best === undefined || r.n < best.n)) best = r;
+      if (r !== undefined && r.n === 0) break;
+    }
+    if (best === undefined) throw new Error(`theme-gen: no --focus or --key-on near ${own} on ${get(t, "bg")}`);
+    return best;
+  };
+  const focus = pick(get(t, "focus"), (c) => (fits(c) && ["row-alt", "pick"].every((g) => cr(c, get(t, g)) >= 3) ? c : undefined));
+  const label = get(t, "on-key-on");
+  const keyOn = pick(get(t, "key-on"), (c) => (fits(c) && cr(c, get(t, "pick")) >= 3 ? [label, lum(label) < 0.5 ? "#000000" : "#ffffff"].find((l) => cr(l, c) >= (hc ? 7 : 4.5)) : undefined));
+  return { ...t, focus: focus.c, "key-on": keyOn.c, "on-key-on": keyOn.v };
 }
 
 /** R154: --ring (the entry field's outline at rest) stands this far (OKLab, cvd.ts) from --shift, --alpha and --error. */
@@ -439,7 +522,8 @@ export const ENTER_PANEL = 3;
 /**
  * R872: the owner's two orange Enters sit nearer their Shift than LAYER_APART; each is held to its measured value, the worst of
  * normal vision and the three deficiencies rounded down: N62 Light's R842 values (R843), Solarized Light's #cb4b16 beside #765800
- * (owner, 2026-11-22). Every other Enter keeps LAYER_APART from Shift, and every Enter from Alpha.
+ * (owner, 2026-11-22). Every
+ * other Enter keeps LAYER_APART from Shift, and every Enter from Alpha.
  */
 export const ENTER_SHIFT_APART: Readonly<Record<string, { normal: number; high: number }>> = {
   "n62 light": { normal: 0.2685, high: 0.2245 },
@@ -456,8 +540,6 @@ export function enterFloors(c: Combo): { panel: number; shift: number; alpha: nu
   const k = c.high ? "high" : "normal";
   return { panel: (c.high ? ENTER_PANEL_HIGH[id] : undefined) ?? ENTER_PANEL, shift: ENTER_SHIFT_APART[id]?.[k] ?? LAYER_APART[k], alpha: LAYER_APART[k] };
 }
-/** The worst OKLab distance of two colours for normal vision and the three deficiencies (cvd.ts). */
-const worstApart = (a: string, b: string): number => Math.min(...SEEN.map((m) => apart(a, b, m)));
 /**
  * R872: Enter stands out. When its fill or label misses a floor of enterFloors (or the label its 4.5:1, 7:1 in High contrast),
  * the fill's lightness moves (hue and saturation kept, as withRing moves --ring), the nearest step first; at each step the family's
@@ -621,10 +703,10 @@ export function theme(c: Combo): { t: Palette; fixes: [string, string, string][]
   // R933: the round pad keeps the fill R873 gave it, from --key-ctl before the move
   const ctl = get(o, "key-ctl");
   if (!c.high && KEY_FILL_LOOKS.includes(`${c.family} ${c.brightness}`)) o = withKeyFills(o);
-  if (!c.plain) o = withLayersApart(o, c.high);
+  if (!c.plain) o = withLayersApart(o, c.high, `${c.family} ${c.brightness}`);
   o = withEnter(o, c);
   const accent = fam[c.brightness]["sheet-accent"] ?? fam[c.brightness]["edge"] ?? get(fam[c.brightness], "key-enter");
-  return { t: withKeyDisc(withMarkFaint(withKeyEdge(withSheetEdge(withRing(withOnLayer(withOnError(withRowAlt(withSel(withPfx(withPick(o, c.high), c.high, c.plain), c.high), c.high), dark)), c.high), c.high, accent), dark)), c, ctl), fixes };
+  return { t: withKeyDisc(withMarkFaint(withKeyEdge(withSheetEdge(withRing(withOnLayer(withOnError(c.plain ? withRowAlt(withSel(withPfx(withPick(o, c.high), c.high, c.plain), c.high), c.high) : withFocusOn(withRowAlt(withSel(withPfx(withPick(o, c.high), c.high, c.plain), c.high), c.high), c.high), dark)), c.high), c.high, accent), dark)), c, ctl), fixes };
 }
 
 // --- the audit: every pair the app draws (docs/archive/shifts/2026-10-18-themes-report.md section 2) ---
@@ -687,6 +769,15 @@ export function checks(t: Palette, c: Combo): Check[] {
   add("Keys", "key line on the keypad (non-text)", "key-edge", "panel", KEY_EDGE_APART);
   out.push({ g: "Keys", l: "arrows on the round pad", f: "key-text", b: "key-disc", min: padArrowsFloor(c), v: cr(mix(get(t, "key-disc"), get(t, "key-text"), PAD_ARROWS), get(t, "key-disc")) });
   add("Keys", "label of a key that is on", "on-key-on", "key-on", T);
+  if (!c.plain) add("Keys", "a switch that is on, on the picked row (non-text)", "key-on", "pick", 3); // R910: the Mode sheet's switches draw --key-on on --pick
+  // R910: the picked row's edge and the current tab stand out from the layers and the error colour, the layers from the key text (not Plain keys: it draws no coloured layers)
+  if (!c.plain) {
+    for (const [r, l] of [["focus", "the picked row's edge"], ["key-on", "the current tab"]] as const)
+      for (const [o, n] of [["key-shift", "Shift"], ["key-alpha", "Alpha"], ["error", "the error colour"]] as const)
+        out.push({ g: "Keys", l: `${l} apart from ${n}`, f: r, b: o, min: FOCUS_APART, v: worstApart(get(t, r), get(t, o)) });
+    for (const [r, n] of [["key-shift", "Shift"], ["key-alpha", "Alpha"]] as const)
+      out.push({ g: "Keys", l: `${n} apart from the key text`, f: r, b: "key-text", min: (r === "key-shift" ? SHIFT_TEXT_APART[`${c.family} ${c.brightness}`]?.[c.high ? "high" : "normal"] : undefined) ?? LAYER_TEXT_APART, v: worstApart(get(t, r), get(t, "key-text")) });
+  }
   add("Screen", "label on an error ground (Cancel)", "on-error", "error", 4.5);
   add("Keys", "label of the armed Shift key", "on-shift", "shift", 4.5);
   add("Keys", "label of the armed Alpha key", "on-alpha", "alpha", 4.5);
