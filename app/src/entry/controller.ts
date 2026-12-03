@@ -11,6 +11,10 @@ import type { Where } from "./appValue.ts";
 import { ANS_CHIP, constChip, resChip } from "./macros.ts";
 import { dropLeft } from "../units/kept.ts"; // R902: an edit or clear drops the unit view's left line
 
+/** R339: how long from load the field waits for the kept line's read (R34) while a key waits for the field; with none
+ *  waiting, 1 s. The worst read of R339's measurement (16 workers) with room. */
+export const KEPT_WAIT_MS = 5000;
+
 /** How an insert goes on the field (R746): as given (false), a result as drawn (true), or an exact result's chip (entry/oneTerm.ts resultOnLine). */
 type Term = boolean | Chip | "pick";
 
@@ -44,7 +48,7 @@ export class EntryController {
   /** R34: the line was set or cleared before the field was up, so a line kept from before a kill no longer applies. */
   private keptStale = false;
   /**
-   * R34: the line on the field is the user's to store: the kept-line read answered within the 1 s cap (the kept line,
+   * R34: the line on the field is the user's to store: the kept-line read answered within its cap (load; the kept line,
    * if any, went on the field), or the line was typed or set since start.
    */
   touched = false;
@@ -83,7 +87,7 @@ export class EntryController {
   /** R265: the line is an unchanged recall of a row that reads the angle: the mode that row ran in. Dropped by anything that
    *  edits or clears the line, so the same text typed again by hand is a new entry (not a recall). Read only outside. */
   recalledIn: AngleUnit | null = null;
-  /** R255: 1 while the kept line (R34) is being read, 2 once it was read with text. */
+  /** R255: 1 while the kept line (R34) is being read and may still go on the field, 2 once it was read with text. */
   private kept = 0;
   /** R255: true until the field is up with the queued keys on it, or will never come (MathLive did not load). Read only. */
   fieldPending = true;
@@ -99,15 +103,21 @@ export class EntryController {
   /**
    * Start loading MathLive; safe to call once. `kept` is the line kept from before a kill (R34): it goes on the line
    * before the queued keys are replayed, unless the line was set or cleared meanwhile. A store that never answers
-   * delays the field by at most a second; its line then stays stored for the next start (`settled`).
+   * delays the field by at most a second, or by KEPT_WAIT_MS when a key waits for the field (R339: a key never runs
+   * before the kept line); its line then stays stored for the next start (`settled`).
    */
   load(kept?: Promise<{ latex: string; chips: ChipTable } | undefined>): Promise<void> {
     if (this.started) return this.ready;
     this.started = true;
-    const line = Promise.race([kept, new Promise<null>((resolve) => setTimeout(resolve, 1000, null))]).catch(() => null);
     this.kept = 1;
-    void line.then((l) => (this.kept = l?.latex ? 2 : 0));
-    this.ready = Promise.all([mathlive.load(), import("./fieldUp.ts"), import("./hwkeys.ts"), line]).then(([m, f, h, l]) => {
+    // the read's answer (null: it failed), and the answer if it comes within `ms` of now (else null); both caps run from here
+    const answer = Promise.resolve(kept).then((l) => (this.kept === 1 && (this.kept = l?.latex ? 2 : 0), l), () => ((this.kept = 0), null));
+    const within = (ms: number): Promise<Awaited<typeof kept> | null> => Promise.race([answer, new Promise<null>((r) => setTimeout(r, ms, null))]);
+    const late = within(KEPT_WAIT_MS);
+    this.ready = Promise.all([mathlive.load(), import("./fieldUp.ts"), import("./hwkeys.ts"), within(1000)]).then(async ([m, f, h, l]) => {
+      // R339: a key that waits for the field goes on after the kept line, so the field waits for the read up to the longer cap
+      if (l === null && this.queue.length > 0 && !this.keptStale) l = await late;
+      if (l === null) this.kept = 0;
       this.onField = f.runOnField;
       this.chain = new f.SelectChain();
       this.grown = new f.Grown();
