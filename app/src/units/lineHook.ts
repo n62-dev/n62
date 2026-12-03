@@ -52,12 +52,14 @@ const tok = (f: Factor): string => `${f.root ? "√" : ""}${f.prefix ?? ""}${f.u
 export function unitLineOf(view: UnitView): UnitLineHook {
   const state = (id: string): State | undefined => view.model(id)?.snapshot() as State | undefined;
   return {
-    line: () =>
-      view.fieldLatex.replace(/\\placeholder\[([^\]]+)\]\{\}/g, (all, id: string) => {
+    line: () => {
+      let latex = view.fieldLatex;
+      for (const id of view.ids) {
         const m = view.model(id);
-        if (!m) return all;
-        return m.empty ? "\\placeholder{}" : m.latex;
-      }),
+        if (m) latex = latex.replace(`\\placeholder[${id}]{}`, () => (m.empty ? "\\placeholder{}" : m.latex));
+      }
+      return latex;
+    },
     caret: () => {
       const boxes: UnitLineBox[] = [];
       let box = -1;
