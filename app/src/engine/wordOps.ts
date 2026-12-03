@@ -69,9 +69,11 @@ export const WORD_DEFINITIONS: Readonly<Record<string, string>> = {
   bnot: wordOp("bnot", false, "pasr_:=pasm_-1-pasu_; "),
 };
 
-/** R552: the names of these operations (shl, shr, rotl, rotr, bnot): a row whose Giac text calls one rests on the word in force
- *  (state/resultItem.ts readsWordOf). */
+/** R552: the names of these operations (shl, shr, rotl, rotr, bnot) and how many arguments each takes at most (x, the count n for
+ *  all but bnot, then the word size and the sign): a call with fewer takes the word or its sign from the settings, so its value
+ *  rests on the word in force (state/resultItem.ts readsWordOf). */
 export const WORD_OP_NAMES: readonly string[] = Object.keys(WORD_DEFINITIONS);
+export const wordOpArgs = (name: string): number => (name === "bnot" ? 3 : 4);
 
 /** The refusal a definition of this file threw in Giac's error text `output`; null for any other text. */
 export function wordRefusal(output: string): WordRefusal | null {
