@@ -10,7 +10,6 @@
 // the digits from there on are uncertain. Synchronous, UI-free. Only erasable TypeScript syntax.
 import { confirmedDigits, decimalFromString, decimalToString, isZero, roundSignificant, type DecimalValue } from "./format.ts";
 import { toExactLiterals } from "./exactLiterals.ts";
-import { literalStart } from "./literalPrec.ts";
 import type { HomeResult } from "./homeEval.ts";
 import type { Giac } from "./numeric.ts";
 import { isTimeout, mapNames, names, splitList } from "./giacPrint.ts";
@@ -178,6 +177,10 @@ export const SIGMA_MAX_DIGITS = 1000;
 const SIGMA_STEP = 20;
 const SIGMA_CONFIRMED = 6;
 
+/** G556: where σ's evaluation starts for the text `valued` (f with its inputs at their values) when σ wants `p` digits,
+ *  at most `cap`: the host's literalPrec.ts literalStart (not imported: it would move modules between the app's chunks). */
+export type SigmaStart = (valued: string, p: number, cap: number) => number;
+
 /** G550: |a·b| of two decimals, exactly (the relative σ times the value, which no double holds past 1E308). */
 function timesAbs(a: DecimalValue, b: DecimalValue): DecimalValue {
   if (isZero(a) || isZero(b)) return { ...a, digits: "" };
@@ -191,7 +194,7 @@ function timesAbs(a: DecimalValue, b: DecimalValue): DecimalValue {
  * the result is no number (a symbolic value, an error), or when σ is zero. G550: `lost` when σ inputs went in and σ
  * cannot be carried: the result is a list or not real, Giac cannot differentiate a function at the point (max, a call
  * left unevaluated), the budget ran out, or no free name for one of ours. σ is evaluated at 20 digits (G556: more where the
- * value's literals need more, literalPrec.ts literalStart); when that is no
+ * value's literals need more, `start`); when that is no
  * decimal (Giac leaves Psi of a multiprecision float unevaluated) the same text once more at double precision (σ shows
  * two digits), and then its relative form (sigmaParts) times |value|, for a value past the double's range (W!). No
  * text is read for which function failed (P20): any result that is not a decimal falls back.
@@ -208,6 +211,7 @@ export function constUncDigits(
   digits: number,
   extra: readonly SigmaInput[] = [],
   taken: (name: string) => boolean = () => false,
+  start: SigmaStart = (_, p) => p,
 ): SigmaOutcome | undefined {
   const ids = inexactConstsIn(body, table);
   if ((!ids.length && !extra.length) || !r.ok || (!r.value && !r.items)) return undefined;
@@ -215,8 +219,8 @@ export function constUncDigits(
   const value = r.value.re;
   let got: { sigma: DecimalValue; terms?: UncTerm[] } | null | undefined;
   const exact = sigmaParts(body, table, ids, extra);
-  // G556: from 20 digits, or as many more as the value's literals ask for (literalStart, G363: G^20 beside 1 needs 204)
-  const p = literalStart(exact.valued, SIGMA_DIGITS, SIGMA_MAX_DIGITS, "typed").at;
+  // G556: from 20 digits, or as many more as the value's literals ask for (host.ts: literalStart, G363: G^20 beside 1 needs 204)
+  const p = Math.min(Math.max(SIGMA_DIGITS, start(exact.valued, SIGMA_DIGITS, SIGMA_MAX_DIGITS)), SIGMA_MAX_DIGITS - SIGMA_STEP);
   const tries: ("exact" | "double" | "relative")[] = ["exact", "double", ...(isZero(value) ? [] : ["relative" as const])];
   for (const t of tries) {
     const relative = t === "relative";
