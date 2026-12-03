@@ -259,6 +259,50 @@
     align-items: center;
     justify-content: center;
     min-width: var(--bar-h);
+    --ra: calc(0 * var(--sp-1));
+    --rb: calc(0 * var(--sp-1));
+  }
+  /* R708: each control takes touches in a box at least 48 px wide where the line allows, and the line's height; nothing drawn
+     changes. The box is the button's ::after, reaching --ra toward the bar's start and --rb toward its end past the drawn
+     control, into the room the faces leave (an empty cell, the gap, the free stretch, a neighbour's blank margin); a later
+     control wins an overlap (--rz lifts an earlier one over the track's padding). No box covers another control's face (the tabs', ☰'s edges 2 px in stay theirs: statusfit.spec.ts).
+     Hand = Left swaps the sides. Not in the folded bar (Fold's own row). */
+  .bar:not(.folded) :is(.place, .ptab, .angle, .menubtn)::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: calc(-1 * var(--ra));
+    right: calc(-1 * var(--rb));
+    z-index: var(--rz, auto);
+  }
+  .bar :is(.place, .menubtn) {
+    position: relative;
+  }
+  /* wide: the place over the empty or ⌄'s blank cell and a blank margin of ⌄; Slot to the views; the angle over the format's
+     blank margin (an app has none: the free stretch); ☰ over the angle's blank end */
+  .bar:not(.folded) .place {
+    --ra: calc(var(--sp-2) + var(--stroke-thin));
+    --rb: calc(var(--sp-1) + var(--stroke-thin));
+    --rz: 1; /* over the track's own 2 px (it comes later in the row) */
+  }
+  .bar:not(.folded) .ptab:first-child {
+    --rb: var(--sp-05);
+  }
+  .bar:not(.folded) .ptab:last-child {
+    --rb: calc(var(--sp-1) - var(--sp-05));
+  }
+  .bar:not(.folded) .angle {
+    --ra: var(--sp-2);
+  }
+  .bar:not(.folded).inapp .angle {
+    --ra: var(--sp-4);
+  }
+  .bar:not(.folded) .menubtn {
+    --ra: calc(var(--sp-3) - var(--stroke-thin));
+  }
+  :global(:root[data-hand="left"]) .bar:not(.folded) :is(.place, .ptab, .angle, .menubtn)::after {
+    left: calc(-1 * var(--rb));
+    right: calc(-1 * var(--ra));
   }
   /* the icons come from ICONS through {@html}, outside the component's scope */
   .bar :global(svg) {
@@ -566,6 +610,18 @@
     }
     .menubtn {
       width: var(--view-w);
+    }
+    .bar:not(.folded) .place {
+      --rb: calc(var(--sp-05) + var(--stroke-thin));
+    }
+    .bar:not(.folded) .angle {
+      --ra: calc(var(--sp-2) - var(--stroke-thin));
+    }
+    .bar:not(.folded).inapp .angle {
+      --ra: var(--sp-3);
+    }
+    .bar:not(.folded) .menubtn {
+      --ra: var(--sp-1);
     }
   }
 </style>
