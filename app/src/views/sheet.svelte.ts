@@ -362,6 +362,8 @@ export class Sheet {
     return this.rootLetters || this.level.grid !== undefined;
   }
   private readonly rootLetters: boolean;
+  /** R847 (Find for a slot, find/finder.ts): what ‹, ◀, Back and Esc do at the root: go back to the sheet it was opened from. */
+  toParent: (() => void) | undefined;
   /** The icon before the title, if any. */
   readonly icon: IconId | undefined;
   private readonly settings: SheetOptions["settings"];
@@ -383,8 +385,9 @@ export class Sheet {
   get level(): Level {
     return this.levels[this.levels.length - 1] as Level;
   }
+  /** The levels, and (R847, Find for a slot) the sheet it was opened from as one more: ‹ is drawn from depth 2. */
   get depth(): number {
-    return this.levels.length;
+    return this.levels.length + (this.toParent ? 1 : 0);
   }
   /** R145: the Settings › button stands in the title row of the root level when the sheet was given Settings. */
   get hasSettings(): boolean {
@@ -579,7 +582,7 @@ export class Sheet {
       this.full = false;
       return true;
     }
-    if (this.levels.length <= 1) return false;
+    if (this.levels.length <= 1) return this.toParent !== undefined && (this.toParent(), true); // R847: Find for a slot: to the sheet it was opened from, on its row
     this.levels = this.levels.slice(0, -1);
     return true;
   }
