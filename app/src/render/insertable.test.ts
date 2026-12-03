@@ -66,3 +66,18 @@ describe("exactMaths", () => {
     });
   for (const drawn of chip) it(`${drawn} stays a chip`, () => expect(exactMaths(drawn)).toBeUndefined());
 });
+
+// R580: a tapped series goes back on the line as Giac's text, which Giac reads back (drawn: O(x⁷); latex() of series(sin(x)/x,x,0,6) and taylor(exp(x),x,0,4))
+describe("a series' remainder on the line (R580)", () => {
+  const rawX = "1-\\frac{1}{6} \\cdot x^{2}+x^{7} \\mathrm{order\\_size}\\left(x\\right)";
+  const rawAt4 = "e^{4}+\\left(x-4\\right)^{6} \\mathrm{order\\_size}\\left(x-4\\right)";
+  it("x^7 order_size(x) comes back as itself", () => {
+    expect(latexToGiac(resultToEntry(tidyGiacLatex(rawX)))).toBe("(1-(1/6)*x^2+x^7*order_size(x))");
+  });
+  it("an expansion about 4 comes back as itself", () => {
+    expect(latexToGiac(resultToEntry(tidyGiacLatex(rawAt4)))).toContain("(x-4)^6*order_size(x-4)");
+  });
+  it("control: a letter O of the user's before a bracket is left as it is", () => {
+    expect(resultToEntry("2+\\mathrm{PO}\\left(x\\right)")).toBe("\\left(2+\\mathrm{PO}\\left(x\\right)\\right)");
+  });
+});

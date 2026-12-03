@@ -81,6 +81,31 @@ describe("tidyGiacLatex", () => {
   });
 });
 
+// R580: Giac's series remainder is the term O(xⁿ) (latex() of series(sin(x)/x,x,0,6), taylor(exp(x),x=0,4) and
+// taylor(exp(x),x,0,4); engine build of 2026-11-16), never the name order_size
+describe("tidyGiacLatex: the series remainder (R580)", () => {
+  const order: [string, string][] = [
+    [
+      "1-\\frac{1}{6} \\cdot x^{2}+\\frac{1}{120} \\cdot x^{4}-\\frac{1}{5040} \\cdot x^{6}+x^{7} \\mathrm{order\\_size}\\left(x\\right)",
+      "1-\\frac{1}{6}x^{2}+\\frac{1}{120}x^{4}-\\frac{1}{5040}x^{6}+O\\left(x^{7}\\right)",
+    ],
+    [
+      "1+x+\\frac{1}{2} \\cdot x^{2}+\\frac{1}{24} \\cdot x^{4}+x^{5} \\mathrm{order\\_size}\\left(x\\right)",
+      "1+x+\\frac{1}{2}x^{2}+\\frac{1}{24}x^{4}+O\\left(x^{5}\\right)",
+    ],
+    [
+      "e^{4}+e^{4}\\cdot (x-4)+\\frac{e^{4}}{120} \\cdot \\left(x-4\\right)^{5}+\\left(x-4\\right)^{6} \\mathrm{order\\_size}\\left(x-4\\right)",
+      "\\mathrm{e}^{4}+\\mathrm{e}^{4}\\left(x-4\\right)+\\frac{\\mathrm{e}^{4}}{120}\\left(x-4\\right)^{5}+O\\left(\\left(x-4\\right)^{6}\\right)",
+    ],
+    ["1+2 \\cdot x^{3} \\mathrm{order\\_size}\\left(x\\right)", "1+O\\left(x^{3}\\right)"], // a coefficient is absorbed
+    ["1+x \\mathrm{order\\_size}\\left(x\\right)", "1+O\\left(x\\right)"],
+    // control: a name typed by hand outside the shape is not rewritten
+    ["y^{3} \\mathrm{order\\_size}\\left(x\\right)", "y^{3} \\mathrm{order}_{size}\\left(x\\right)"],
+    ["\\mathrm{order\\_size}\\left(x\\right)", "\\mathrm{order}_{size}\\left(x\\right)"],
+  ];
+  for (const [raw, want] of order) it(raw, () => expect(tidyGiacLatex(raw)).toBe(want));
+});
+
 describe("homeResultToLatex", () => {
   it("draws subscripted names with a braced subscript (L1)", () => {
     expect(homeResultToLatex("2*x_12+y_1")).toBe("2\\cdot x_{12}+y_{1}");

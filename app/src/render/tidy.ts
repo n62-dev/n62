@@ -191,6 +191,37 @@ function notEqualCalls(s: string): string {
   return s;
 }
 
+/**
+ * R580: a series ends in Giac's remainder `x^{7} \mathrm{order\_size}\left(x\right)`, the term O(x⁷); drawn so
+ * (`O\left(x^{7}\right)`). The base is the argument (a bare x, or `\left(x-4\right)^{6}` for an expansion about 4);
+ * a coefficient before it goes: O absorbs it. Any other use of the name order_size is left as it is. Runs on the
+ * sized brackets, before the products rule.
+ */
+function orderTerms(s: string): string {
+  const head = "\\mathrm{order}_{size}\\left("; // as subscriptNames has drawn the name
+  for (let at = s.indexOf(head); at >= 0; at = s.indexOf(head, at + 1)) {
+    let depth = 1;
+    let i = at + head.length;
+    for (; i < s.length && depth > 0; i++) {
+      if (s.startsWith("\\left(", i)) depth++;
+      else if (s.startsWith("\\right)", i) && --depth === 0) break;
+    }
+    if (depth !== 0) continue;
+    const arg = s.slice(at + head.length, i);
+    const esc = arg.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const base = /^[A-Za-z]$/.test(arg) ? esc : `\\\\left\\(${esc}\\\\right\\)`;
+    const coeff = String.raw`(?:(?:\d+(?:\.\d+)?|\\frac\{[^{}]*\}\{[^{}]*\})\s*(?:\\cdot|\*)?\s*)?`;
+    const m = new RegExp(`(?<![A-Za-z0-9.\\\\])${coeff}(${base})(?:\\^\\{([^{}]*)\\})?\\s*(?:\\\\cdot|\\*)?\\s*$`).exec(s.slice(0, at));
+    if (!m) continue;
+    const b = m[1] as string;
+    const o = `O\\left(${m[2] ? `${b}^{${m[2]}}` : b}\\right)`;
+    const end = i + "\\right)".length;
+    s = `${s.slice(0, m.index)}${o}${s.slice(end)}`;
+    at = m.index;
+  }
+  return s;
+}
+
 export function tidyGiacLatex(raw: string): string {
   let s = raw.trim();
   s = constantsAndLetters(s);
@@ -203,6 +234,7 @@ export function tidyGiacLatex(raw: string): string {
   s = s.replace(/\\mathrm\{(asin|acos|atan|asinh|acosh|atanh)\}/g, (_, f: string) => GIAC_FUNCS[f] as string);
   s = s.replace(/\\mathrm\{factorial\}\\left\(([^()]*)\\right\)/g, "\\left($1\\right)!");
   s = sizeBrackets(s);
+  s = orderTerms(s);
   s = equalitySides(s);
   s = stripFracParens(s);
   s = s.replace(/\*/g, "\\cdot ");
