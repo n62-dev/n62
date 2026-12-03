@@ -250,10 +250,10 @@ export function orphansOf(line: string): string[] {
   for (let i = count(line, /\\placeholder\{\}\s*(?:\^|\\char"5E)/g); i > 0; i--) out.push(`an exponent on a □ base (${i})`);
   return out;
 }
-/** The line's content as a list of tokens (digits, letters, operators, commands, a bracket's delimiters), without its boxes' □,
- *  braces and scripts' marks: what a ⌫ deletes. */
+/** The line's content as a list of tokens (digits, letters, operators, commands, a bracket's delimiters, a script's ^ or _, the
+ *  one-line caret as ^), without its boxes' □ and braces: what a ⌫ deletes. */
 const tokensOf = (v: string): string[] =>
-  emptyCells(v).replace(/\\placeholder\{\}|\\char"5E/g, "").replace(/\\(?:left|right)(?![A-Za-z])/g, "").match(/\\[A-Za-z]+|\\.|[^\s{}^_]/g) ?? [];
+  emptyCells(v).replace(/\\placeholder\{\}/g, "").replace(/\\char"5E/g, "^").replace(/\\(?:left|right)(?![A-Za-z])/g, "").match(/\\[A-Za-z]+|\\.|[^\s{}]/g) ?? [];
 /** The tokens of `a` that `b` lacks (a multiset difference). */
 function lacks(a: string[], b: string[]): string[] {
   const have = new Map<string, number>();

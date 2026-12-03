@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R953: the entry sweep's gate (test/entrysweep/README.md). GATE_COUNT random key sequences of GATE_SEED (entrysweep/gen.ts) pressed
 // through the real keypad at 412 × 915 (Pixel 7) with the fake engine, the line checked after every press (entrysweep/checks.ts:
-// s1, s2, s3, b1–b6) and each failure shrunk (entrysweep/runner.ts). The sequences run in CHUNKS tests side by side, each on a page of
+// s1, s2, s3, b1–b5, b6g) and each failure shrunk (entrysweep/runner.ts). The sequences run in CHUNKS tests side by side, each on a page of
 // its own. A chunk passes when each failure is a row of tests/golden/entrysweep-known.yaml and each row whose `gate` index is in
 // the chunk is met again (a row met no more: "NOW PASSING", remove it).
 // R954: VALUE_COUNT value sequences of VALUE_SEED (entrysweep/valueGen.ts) with the real engine, in VALUE_CHUNKS tests: the line's value

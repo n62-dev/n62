@@ -124,6 +124,7 @@ describe("b6g: ⌫ after a key, the G2 way (R957)", () => {
     expect(walk(at("5", 1), at("5\\char\"5E 2", 3), at("5\\char\"5E", 2), at("\\char\"5E", 1))).toMatch(/caret \^ without a base/);
     expect(walk(at("5", 1), at("5^2", 4), at(`${PH}^2`, 1, 4, PH, "[[0,1]]"))).toMatch(/exponent on a □ base/);
     expect(walk(at("5", 1), at("5^2", 4), at("5^2", 3), at(`5^{${PH}}`, 3, 4, PH, "[[2,3]]"), at("", 0))).toMatch(/deleted 5/);
+    expect(walk(at(`${PH}^{${PH}}`, 3, 4, PH, "[[2,3]]"), at(`\\left(${PH}\\right)^{${PH}}^{${PH}}`, 9), at("", 0))).toMatch(/deleted \^/);
     expect(walk(at("5", 1), at("5^2", 4), ...Array.from({ length: 5 }, () => at("5^2", 3)))).toMatch(/5 ⌫ after the key left 5\^2 .*at most 5 presses/);
   });
   it("is not asked after a key that took a selection or left the line as it was, and keeps a matrix's □ cell as an empty one", () => {

@@ -1,57 +1,40 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # R953: the failures the entry sweep (app/test/entrysweep.spec.ts, seed 20261130, 150 sequences, the fake engine) finds today.
 # id = "<view> <entry>[, clip <the clipboard it started with, when it pastes>]: <the shrunk presses>" (a Tmpl palette cell is
-# tmpl:<cell id>), check = s1 s2 s3 b1..b6, R954's v1 v2 p1 or R955's c1..c4 t1 (app/test/entrysweep/README.md), package = the open backlog id whose fix removes the row;
+# tmpl:<cell id>), check = s1 s2 s3 b1..b5 b6g (R957: the G2 walk; it replaced b6, "one ⌫ per key press"), R954's v1 v2 p1 or R955's c1..c4 t1 (app/test/entrysweep/README.md), package = the open backlog id whose fix removes the row;
 # gate = the gate's sequence index that meets it (the spec's chunk that runs it asks for it; for v1 v2 p1 the value sequence's of VALUE_SEED). A row the gate no longer meets fails
 # the spec ("NOW PASSING"); the nightly run (app/scripts/entrysweep.ts --nightly) reads it too. A row
 # without `gate` is a nightly finding the gate does not meet: it only keeps the night's FINDING lines to the new ones.
 # R955: `caret` = the index on its line of the caret chunk's sequence (seed 20261203; the line is the id's first word, `comma` after
 # the entry mode when the decimal comma was on); its line's chunk asks for it.
 known:
-  - { id: "home textbook: emark bksp", check: b6, package: F501, gate: 3, note: "ᴇ on an empty line types 1ᴇ; ⌫ leaves 1" }
-  - { id: "cas line: tmpl:dms pow bksp", check: b6, package: F502, gate: 5, note: "line entry: xʸ on DMS's empty degrees gives (□)^; ⌫ leaves ^ without its base" }
-  - { id: "home line: sin pow bksp", check: b6, package: F502, gate: 8, note: "line entry: xʸ in sin's empty box gives (□)^; ⌫ leaves sin(^)" }
-  - { id: "cas textbook: shift+div bksp", check: b6, package: F500, gate: 13, note: "x⁻¹ on an empty line (no result: □^-1), ⌫ leaves □^-1" }
-  - { id: "home textbook: pow pow bksp", check: b6, package: F508, gate: 30, note: "xʸ on an empty □^□ makes (□)^□^□; ⌫ empties the whole line" }
-  - { id: "home line: shift+div bksp", check: b6, package: F500, gate: 40, note: "line entry: x⁻¹ on an empty line, ⌫ leaves (□)^-1" }
-  - { id: "cas textbook: sq bksp", check: b6, package: F500, gate: 50, note: "x² on an empty line (no result: □^2), ⌫ leaves □^2" }
-  - { id: "home textbook: shift+div bksp", check: b6, package: F500, gate: 67, note: "x⁻¹ on an empty line (no result: □^-1), ⌫ leaves □^-1" }
-  - { id: "cas line: tmpl:mixed tmpl:sum bksp", check: b6, package: F509, gate: 72, note: "line entry: Σ in the mixed number's empty whole part; ⌫ takes the box too (□ ᵃ⁄ᵦ becomes ᵃ⁄ᵦ)" }
-  - { id: "cas line: shift+div bksp", check: b6, package: F500, gate: 77, caret: 12, note: "line entry: x⁻¹ on an empty line, ⌫ leaves (□)^-1" }
-  - { id: "home line: sq bksp", check: b6, package: F500, gate: 114, caret: 19, note: "line entry: x² on an empty line, ⌫ leaves the caret \\char\"5E alone" }
+  - { id: "cas line: tmpl:dms pow bksp", check: b6g, package: F502, gate: 5, note: "line entry: xʸ on DMS's empty degrees gives (□)^; ⌫ leaves ^ without its base" }
+  - { id: "home line: sin pow bksp", check: b6g, package: F502, gate: 8, note: "line entry: xʸ in sin's empty box gives (□)^; ⌫ leaves sin(^)" }
+  - { id: "home line: shift+cos sq bksp", check: b6g, package: F502, gate: 114, note: "line entry: x² in arccos's empty box gives ((□)^2); ⌫ leaves arccos(^2), a caret without its base" }
+  - { id: "home textbook: pow pow bksp", check: b6g, package: F508, gate: 30, note: "xʸ on an empty □^□ makes (□)^□^□; ⌫ empties the whole line" }
+  - { id: "cas line: tmpl:mixed tmpl:sum bksp", check: b6g, package: F509, gate: 72, note: "line entry: Σ in the mixed number's empty whole part; ⌫ takes the box too (□ ᵃ⁄ᵦ becomes ᵃ⁄ᵦ)" }
   # met by an earlier gate (before the Tmpl cells and the clipboard joined the sequences) or by the nightly run (seed 1796049067,
   # the real engine), not by today's gate
-  - { id: "cas textbook: pow tmpl:dms bksp", check: b6, package: F508, note: "DMS on an empty □^□ makes □°□′□″^□; ⌫ empties the whole line" }
-  - { id: "home line: shift+pow pow bksp", check: b6, package: F502, note: "line entry: ⁿ√ then xʸ in its empty index, ⌫ leaves \\sqrt[\\char\"5E ]{□}: a caret without its base" }
-  - { id: "home textbook: sq bksp", check: b6, package: F500, note: "x² on an empty line (no result: □^2), ⌫ leaves □^2" }
-  - { id: "cas line: sq bksp", check: b6, package: F500, note: "line entry: x² on an empty line, ⌫ leaves the caret \\char\"5E alone" }
-  - { id: "cas textbook: emark bksp", check: b6, package: F501, note: "ᴇ on an empty line types 1ᴇ; ⌫ leaves 1" }
-  - { id: "cas line: shift+neg shift+enter d7 bksp pow bksp", check: b6, package: F502, note: "line entry: xʸ on an empty box gives (□)^; ⌫ leaves ^ without its base" }
-  - { id: "home line: shift+cos pow bksp", check: b6, package: F502, note: "line entry: xʸ on an empty box gives (□)^; ⌫ leaves ^ without its base" }
-  - { id: "cas textbook: shift+space bksp", check: b6, package: F503, note: "_ types an empty subscript _{} that ⌫ does not remove" }
-  - { id: "home line: shift+space bksp", check: b6, package: F503, note: "_ types an empty subscript _{} that ⌫ does not remove" }
+  - { id: "cas textbook: pow tmpl:dms bksp", check: b6g, package: F508, note: "DMS on an empty □^□ makes □°□′□″^□; ⌫ empties the whole line" }
+  - { id: "home line: shift+pow pow bksp", check: b6g, package: F502, note: "line entry: ⁿ√ then xʸ in its empty index, ⌫ leaves \\sqrt[\\char\"5E ]{□}: a caret without its base" }
+  - { id: "cas line: shift+neg shift+enter d7 bksp pow bksp", check: b6g, package: F502, note: "line entry: xʸ on an empty box gives (□)^; ⌫ leaves ^ without its base" }
+  - { id: "home line: shift+cos pow bksp", check: b6g, package: F502, note: "line entry: xʸ on an empty box gives (□)^; ⌫ leaves ^ without its base" }
+  - { id: "cas textbook: shift+space bksp", check: b6g, package: F503, note: "_ types an empty subscript _{} that ⌫ does not remove" }
+  - { id: "home line: shift+space bksp", check: b6g, package: F503, note: "_ types an empty subscript _{} that ⌫ does not remove" }
   - { id: "home textbook: shift+space bksp", check: b1, package: F503, note: "_ types an empty subscript _{} that ⌫ does not remove" }
-  - { id: "cas textbook: d7 shift+log bksp", check: b6, package: F504, note: "10ˣ after a digit puts ×10^□; ⌫ leaves 7×" }
-  - { id: "home line: d4 shift+log bksp", check: b6, package: F504, note: "10ˣ after a digit puts ×10^□; ⌫ leaves 4×" }
-  - { id: "cas line: d3 shift+log bksp", check: b6, package: F504, note: "10ˣ after a digit puts ×10^□; ⌫ leaves 3×" }
-  - { id: "home textbook: d5 d1 alpha+frac d4 alpha+d2 bksp", check: b6, package: F505, note: "a letter typed after 51E4 (Alpha E) turns it into 51×10^4" }
-  - { id: "cas line: shift+log shift+paren shift+bksp left shift+add bksp", check: b6, package: F506, note: "⌫ of the last atom of a power's base leaves □ beside the rest (10□^□)" }
-  - { id: "cas line: shift+div d2 bksp bksp log right shift+comma bksp", check: b6, package: F506, note: "⌫ of the last atom of a power's base leaves □ beside the rest" }
-  - { id: "home textbook: shift+div d8 alpha+x bksp", check: b6, package: F506, note: "⌫ of the last atom of a power's base leaves □ beside the rest (8□^-1)" }
-  - { id: "home textbook: pow d3 shift+mul bksp", check: b6, package: F506, note: "⌫ of the last atom of a power's base leaves □ beside the rest (3□^□)" }
-  - { id: "cas textbook: paren right shift+paren bksp", check: b6, package: F507, note: "∥ after a value gives par(value,□); ⌫ drops the value and keeps par(□,□)" }
+  - { id: "cas line: shift+log shift+paren shift+bksp left shift+add bksp", check: b6g, package: F506, note: "⌫ of the last atom of a power's base leaves □ beside the rest (10□^□)" }
+  - { id: "cas line: shift+div d2 bksp bksp log right shift+comma bksp", check: b6g, package: F506, note: "⌫ of the last atom of a power's base leaves □ beside the rest" }
+  - { id: "home textbook: shift+div d8 alpha+x bksp", check: b6g, package: F506, note: "⌫ of the last atom of a power's base leaves □ beside the rest (8□^-1)" }
+  - { id: "home textbook: pow d3 shift+mul bksp", check: b6g, package: F506, note: "⌫ of the last atom of a power's base leaves □ beside the rest (3□^□)" }
+  - { id: "cas textbook: paren right shift+paren bksp", check: b6g, package: F507, note: "∥ after a value gives par(value,□); ⌫ drops the value and keeps par(□,□)" }
   # met by the nightly run of this fix round (seed 1796049067, the real engine, with the Tmpl cells and the clipboard)
-  - { id: "cas line: d4 shift+log bksp", check: b6, package: F504, note: "10ˣ after a digit puts ×10^□; ⌫ leaves 4×" }
-  - { id: "cas textbook: d3 shift+log bksp", check: b6, package: F504, note: "10ˣ after a digit puts ×10^□; ⌫ leaves 3×" }
-  - { id: "home line: d5 d0 shift+d8 bksp shift+tan left shift+log bksp", check: b6, package: F504, note: "10ˣ after a digit puts ×10^□; ⌫ leaves 50×" }
-  - { id: "home line: ln pow bksp", check: b6, package: F502, note: "line entry: xʸ in ln's empty box gives (□)^; ⌫ leaves ln(^)" }
-  - { id: "cas textbook: x enter div bksp", check: b6, package: F500, note: "÷ on an empty line after a result inserts Ans÷□; ⌫ leaves Ans" }
-  - { id: "cas textbook: tmpl:dms shift+sq bksp add bksp", check: b6, package: F508, note: "+ typed in DMS's empty degrees (+°□′□″); ⌫ drops the DMS and keeps +" }
-  - { id: "home line: tmpl:mixed tmpl:product bksp", check: b6, package: F509, note: "line entry: Π in the mixed number's empty whole part; ⌫ takes the box too" }
-  - { id: "home textbook: tmpl:mixed alpha+emark bksp", check: b6, package: F509, note: "P typed in the mixed number's whole part; ⌫ deletes the fraction and keeps P" }
+  - { id: "home line: ln pow bksp", check: b6g, package: F502, note: "line entry: xʸ in ln's empty box gives (□)^; ⌫ leaves ln(^)" }
+  - { id: "cas textbook: tmpl:dms shift+sq bksp add bksp", check: b6g, package: F508, note: "+ typed in DMS's empty degrees (+°□′□″); ⌫ drops the DMS and keeps +" }
+  - { id: "home line: tmpl:mixed tmpl:product bksp", check: b6g, package: F509, note: "line entry: Π in the mixed number's empty whole part; ⌫ takes the box too" }
+  - { id: "home textbook: tmpl:mixed alpha+emark bksp", check: b6g, package: F509, note: "P typed in the mixed number's whole part; ⌫ deletes the fraction and keeps P" }
   - { id: "home line: tmpl:integral d6 d9 select select log", check: b2, package: F510, note: "log on a selected ∫ with bounds 69; ⇥ then ⌫ deletes the whole ∫ with its 69 in one press" }
-  - { id: "cas textbook: shift+ln left tan bksp", check: b6, package: F511, note: "tan typed between eˣ's e and its power (e tan(□)^□); ⌫ takes the power too, leaves e" }
-  - { id: "home textbook: shift+log left d6 shift+paren bksp", check: b6, package: F511, note: "∥ typed between 10ˣ's 106 and its power (106 par(□)^□); ⌫ takes the power too, leaves 106" }
+  - { id: "cas textbook: shift+ln left tan bksp", check: b6g, package: F511, note: "tan typed between eˣ's e and its power (e tan(□)^□); ⌫ takes the power too, leaves e" }
+  - { id: "home textbook: shift+log left d6 shift+paren bksp", check: b6g, package: F511, note: "∥ typed between 10ˣ's 106 and its power (106 par(□)^□); ⌫ takes the power too, leaves 106" }
   # R954's value checks (seed 20261202, 60 value sequences, the real engine): a p1 pick:copy into an empty box. MathLive selects the
   # empty box, so Copy (Shift + Select) copies the line's "selection": the clipboard gets \placeholder ("Copied: \placeholder"), not the
   # picked row, and Paste refuses it ("Paste: not a number"); the box stays empty.
@@ -65,12 +48,6 @@ known:
   - { id: "cas textbook: neg d4 enter sin pick:copy", check: p1, package: F512, note: "Copy in sin's empty box copies the box, not the picked row" }
   - { id: "home textbook: d3 d6 enter d1 frac pick:copy", check: p1, package: F512, note: "Copy in an empty denominator copies the box, not the picked row" }
   # R955's caret chunks (seed 20261203, 20 sequences a line, the fake engine; Function's and Solve's Symb, the decimal comma)
-  - { id: "function textbook comma: shift+div bksp", check: b6, package: F500, caret: 1, note: "x⁻¹ on Function's empty line (□^-1), ⌫ leaves □^-1" }
-  - { id: "solve line: sq bksp", check: b6, package: F500, caret: 6, note: "line entry: x² on Solve's empty line, ⌫ leaves the caret \\char\"5E alone" }
-  - { id: "solve line comma: d7 shift+log bksp", check: b6, package: F504, caret: 10, note: "10ˣ after a digit puts ×10^□; ⌫ leaves 7×" }
   - { id: "home textbook, clip 2.5E-3: d6 pow left sq tmpl:evalat left shift+deselect", check: s3, package: F513, caret: 12, note: "6^2 then the evaluate-at template and Paste 2.5E-3 in its box: s3 reads a number 22 that neither had (to triage: a Paste glued to a box, or the check reading the exponent beside the box)" }
-  - { id: "solve textbook: tmpl:dms d7 bksp tmpl:sum bksp", check: b6, package: F509, caret: 19, note: "Σ in DMS's emptied degrees; ⌫ takes the box too (□°□′□″ becomes °□′□″)" }
-  # met by R955's nightly matrix cell (the real engine), not by the gate
-  - { id: "matrix textbook comma: shift+log bksp", check: b6, package: F504, note: "a cell's 1, 10ˣ puts 1×10^□; ⌫ leaves 1×" }
-  - { id: "matrix line comma: shift+div bksp", check: b6, package: F514, note: "line entry: x⁻¹ after a cell's 1 brackets it, (1)^-1; ⌫ leaves (1)" }
-  - { id: "matrix textbook: shift+sq sq bksp", check: b6, package: F514, note: "x² in √'s empty radicand gives √((□)^2); ⌫ leaves the bracket (□)" }
+  - { id: "home line: tmpl:logbase sq bksp", check: b6g, package: F502, caret: 19, note: "line entry: x² in the log's empty base gives log_((□)^2); ⌫ leaves log_(^2), a caret without its base" }
+  - { id: "solve textbook: tmpl:dms d7 bksp tmpl:sum bksp", check: b6g, package: F509, caret: 19, note: "Σ in DMS's emptied degrees; ⌫ takes the box too (□°□′□″ becomes °□′□″)" }
