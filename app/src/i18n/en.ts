@@ -75,8 +75,6 @@ export const en = {
   "history.unitDropped": "unit dropped: Home has no units",
   /** R265: a recall of a row typed in the other angle mode ran in this one. */
   "history.angleNote": "Ran in {now}; typed in {was}",
-  /** R552: the tag of a row whose word op ran in another word than the one in force ("8s": 8 bits, signed; "64u": 64 bits, unsigned). */
-  "history.wordTag": "Ran in this word size and sign (bits; s signed, u unsigned)",
   /** R836: a history row's input read aloud where it used Ans: the name and the value Ans had. */
   "history.ansValue": "Ans, {value}",
   "history.insert": "Put this result on the entry line",

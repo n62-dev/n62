@@ -41,7 +41,7 @@ export { loadTidy } from "./tidyLoad.ts";
 import type { Copies, RemovedKind, RemovedRows } from "./removedRows.ts";
 import type { UnitRow } from "../units/types.ts";
 import { takeLeft } from "../units/kept.ts";
-import { DEFAULT_WORD, type WordSetting } from "./wordSetting.ts";
+import type { WordSetting } from "./wordSetting.ts";
 import { isBarSlot, type BarSlot } from "../apps/registry.ts";
 
 export type View = "home" | "cas";
@@ -582,10 +582,9 @@ export class Session {
     return true;
   }
 
-  /** R552: the word in force (Settings › Numbers › Word; 64 bits, unsigned until set); undefined until the forms' code is in
-   *  (its store holds the setting), so a row's word tag never flashes. */
-  get wordNow(): WordSetting | undefined {
-    return formsCode ? (formsCode.wordStore.value ?? DEFAULT_WORD) : undefined;
+  /** R552: the tag of a row whose word op ran in another word than the one in force ("8s"; wordTag.ts); null: none, or the forms' code is not in yet. */
+  wordTag(item: HistoryItem): string | null {
+    return formsCode?.wordTagOf(item) ?? null;
   }
 
   /** What the history shows for a finished item: Home numbers follow the current digits and format, or the mode
