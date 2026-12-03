@@ -214,6 +214,40 @@ test("Menu: Share session opens the share sheet where the platform has one", asy
   expect(await page.evaluate(() => (window as unknown as { __shared: { text: string }[] }).__shared[0]?.text)).toBe("12 = 12");
 });
 
+// R584 (F364): the √ key then 2 is MathLive's `\\sqrt2`, no braces; every text route writes it sqrt(2), none leaves a backslash
+test("R584: √2 by keys: Share session, the work report and the CSV write sqrt(2), no backslash", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as unknown as { __shared: unknown[] }).__shared = [];
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: (d: unknown) => ((window as unknown as { __shared: unknown[] }).__shared.push(d), Promise.resolve()),
+    });
+  });
+  await savePicker(page, "fake");
+  await open(page, "");
+  await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
+  await tap(page, ["shift", "sq", "d2", "enter"]);
+  await done(page, 1);
+  await pickMenu(page, "Share session");
+  await expect(page.getByTestId("notice")).toHaveText("Shared");
+  const shared = await page.evaluate(() => (window as unknown as { __shared: { text: string }[] }).__shared[0]?.text);
+  expect(shared).toMatch(/^sqrt\(2\) ≈ 1\.41421356237309504880/);
+  expect(shared).not.toContain("\\");
+  await tap(page, ["@menu", "d4"]);
+  await expect(page.getByTestId("sheet-title")).toHaveText(/› Export$/);
+  await page.getByTestId("menu").locator('[data-id="csv"]').tap();
+  await expect(page.getByTestId("notice")).toHaveText("CSV saved");
+  const csv = await savedText(page);
+  expect(csv?.text.split("\r\n")[1]).toMatch(/^sqrt\(2\),1\.41421356237309504880/);
+  expect(csv?.text).not.toContain("\\");
+  await tap(page, ["@menu", "d4"]);
+  await page.getByRole("menuitem", { name: /^\d Work report$/ }).click();
+  await expect(page.getByTestId("notice")).toHaveText("Work report saved");
+  const report = await savedText(page);
+  expect(report?.text).toContain("- Input: `sqrt(2)`");
+  expect(report?.text).not.toContain("\\");
+});
+
 test("Menu: Clear history empties the view", async ({ page }) => {
   await thirds(page);
   await pickMenu(page, "Clear history");
