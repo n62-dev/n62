@@ -74,8 +74,25 @@ for (const [bug, id] of ROWS) {
   });
 }
 
-// ---- the rules, line by line ------------------------------------------------------------------------------------------
-test("F502: line entry, xʸ in sin's empty box then ⌫: no ^ without its base", async ({ page }) => {
-  await lines(page, "home line: sin pow bksp");
-  expect(await entryValue(page)).not.toMatch(/\(\s*\\char"5E|\(\s*\^/);
-});
+// ---- the rules, line by line: the line the last press leaves, derived from each rule ----------------------------------------
+const LINES: [string, string, string][] = [
+  ["F502 a ^ never stands without its base: ⌫ that empties the base takes it", "home line: sin pow bksp", `\\sin\\left(${PH}\\right)`],
+  ["F502 an exponent after it makes a node with a value: selected first", "home line: shift+cos sq bksp", `\\arccos\\left(\\left(${PH}\\right)\\char"5E 2\\right)`],
+  ["F502 ⁿ√'s index", "home line: shift+pow pow bksp", `\\sqrt[${PH}]{${PH}}`],
+  ["F503 an empty subscript goes on one ⌫", "home textbook: shift+space bksp", ""],
+  ["F506 the base box closes on its remaining atoms", "home textbook: shift+div d8 alpha+x bksp", "8^{-1}"],
+  ["F507 ⌫ in ∥'s empty second box keeps the value", "cas textbook: paren right shift+paren bksp", `\\left(${PH}\\right)`],
+  ["F508 a power typed on an empty base fills that box", "home textbook: pow pow", `\\left(${PH}^{${PH}}\\right)^{${PH}}`],
+  ["F508 ⌫ removes only what was typed last", "home textbook: pow pow bksp", `\\left(${PH}\\right)^{${PH}}`],
+  ["F508 ⌫ after + typed in DMS's degrees removes the +", "cas textbook: tmpl:dms shift+sq bksp add bksp", `${PH}\\degree${PH}\\prime${PH}\\doubleprime`],
+  ["F509 ⌫ never removes a box of a template it did not empty", "home line: tmpl:mixed tmpl:product bksp", `${PH}\\tfrac{${PH}}{${PH}}`],
+  ["F509 a letter in the whole part goes alone", "home textbook: tmpl:mixed alpha+emark bksp", `${PH}\\tfrac{${PH}}{${PH}}`],
+  ["F510 a key on a selected ∫ takes all of it", "home line: tmpl:integral d6 d9 select select log", `\\log\\left(\\int_{69}^{${PH}}${PH}\\,\\mathrm{d}${PH}\\right)`],
+  ["F511 ⌫ removes only the typed function", "cas textbook: shift+ln left tan bksp", `\\exponentialE^{${PH}}`],
+  ["F511 (10ˣ, ∥)", "home textbook: shift+log left d6 shift+paren bksp", `106^{${PH}}`],
+];
+for (const [rule, id, line] of LINES) {
+  test(`${rule}: ${id} leaves ${line || "(empty)"}`, async ({ page }) => {
+    expect((await lines(page, id)).at(-1)).toBe(line);
+  });
+}

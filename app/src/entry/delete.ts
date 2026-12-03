@@ -99,6 +99,10 @@ function act(mf: Field, c: number, dir: -1 | 1): void {
     const p = dir > 0 ? nodeOwning(mf, c + 1) : undefined;
     if (isPowerNode(p)) return atBoxEdge(mf, p, p.script, dir);
   }
+  // (R958, F508: a selected □ that is a power's empty base is that power's, the innermost node, before the start of the box around
+  // it: `(□^{□})^{□}` ⌫ there removes the inner power, typed last)
+  const inner = sel && dir < 0 ? powerAfter(mf, c + 1) : undefined;
+  if (inner?.baseKind === "empty") return atBoxEdge(mf, inner, 0, dir);
   const at = where(mf, c, dir < 0 && !sel);
   if (at && edge(mf, at, c, dir, sel)) return;
   if (sel) {
@@ -150,6 +154,12 @@ function atBoxEdge(mf: Field, n: BoxNode, k: number, dir: -1 | 1, side?: "before
   mf.selection = { ranges: [[n.start, n.reach]] };
   if (!bare(mf, n)) return;
   const content = main ? mf.getValue(main.s, main.e, "latex") : "";
+  if (n.kind !== "power" && n.scriptOf && (content === "" || content === PLACEHOLDER) && valueAt(mf, n.start, depthAt(mf, n.end))) {
+    // R958 (F511): a node typed between a base and its exponent (`e tan(□)^□`) goes alone: the exponent closes on the value before it
+    mf.selection = { ranges: [[n.start, n.end]] };
+    mf.executeCommand("deleteBackward");
+    return;
+  }
   if (main && content !== "" && content !== PLACEHOLDER) {
     if (n.kind === "power") {
       // the base stays where it is: only the empty exponent goes, the cursor after the base
@@ -158,7 +168,7 @@ function atBoxEdge(mf: Field, n: BoxNode, k: number, dir: -1 | 1, side?: "before
     } else {
       mf.insert(content, { format: "latex", selectionMode: side ?? (k === n.main && dir < 0 ? "before" : "after") });
     }
-  } else if (fillsRange(mf, n.start, n.reach)) mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
+  } else if (holeAt(mf, n.start, n.reach)) mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
   else mf.executeCommand("deleteBackward");
 }
 
@@ -181,6 +191,8 @@ function edge(mf: Field, at: Where, c: number, dir: -1 | 1, sel: boolean): boole
   if (dir < 0 && (c <= b.s || (empty && c <= b.e))) {
     // (a mixed number's typed whole part: the cursor before its digits is on the line, not in a box)
     if (b.edge === false && k === 0 && !empty && !sel) return false;
+    // (R958, F508, F509: an atom typed in an edge-less box's □, `P\tfrac{□}{□}`, `+°□′□″`, leaves it of no width: ⌫ takes that atom)
+    if (b.edge === false && k === 0 && b.e === b.s && c === b.s && !sel && c > 0 && depthAt(mf, c) === depthAt(mf, n.end) && latexAt(mf, c) !== "") return false;
     atBoxEdge(mf, n, k, dir);
     return true;
   }
@@ -215,7 +227,9 @@ function leaf(mf: Field, c: number, dir: -1 | 1, at: Where | undefined): void {
   const closes = latexAt(mf, p?.end ?? 0).startsWith("^") && valueAt(mf, r0, d);
   const base = p?.baseKind === "typed" && !(isNumberPart(latexAt(mf, r1)) && numberRunStart(mf, r0, d) < r0) && !closes;
   mf.selection = { ranges: [[r0, r1]] };
-  if (sole || base) mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
+  // (R958, F510: a big operator cut from its template, its bounds filled, `\int_{69}^{□}`, is selected first, as a filled node is)
+  if (filledOp(mf, r0, r1)) return;
+  if (sole || base || (latexAt(mf, r1) !== PLACEHOLDER && edgeHole(mf, r0, r1))) mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
   else mf.executeCommand("deleteBackward");
 }
 
@@ -252,14 +266,34 @@ function caretBase(mf: Field, start: number, caret: number): void {
   while (isNumberPart(at(e + 1))) [e, digits] = [e + 1, true];
   mf.selection = { ranges: [[start, e]] };
   if (digits) return;
-  if (fillsRange(mf, start, e) || emptiesDegrees(mf, start, e)) mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
+  if (holeAt(mf, start, e)) mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
   else mf.executeCommand("deleteBackward");
 }
 
-/** True if removing `start`‥`end` leaves a DMS with no degrees: its ° right after `end`, nothing that can be degrees before `start`. */
-function emptiesDegrees(mf: Field, start: number, end: number): boolean {
-  if (end >= mf.lastOffset || latexAt(mf, end + 1) !== "\\degree" || dmsMark(mf, end + 1) === undefined) return false;
-  return !valueAt(mf, start, depthAt(mf, end + 1)) || dmsMark(mf, start) !== undefined;
+/**
+ * True if removing `start`‥`end` leaves a box without its □ (R958, F509: rule 3 never removes a box of a template it did not
+ * empty): all of a box (fillsRange), or the degrees of a DMS (its ° right after `end`) or the whole part of a mixed number (its
+ * fraction right after `end`) with nothing before `start` that can be one.
+ */
+const holeAt = (mf: Field, start: number, end: number): boolean => fillsRange(mf, start, end) || edgeHole(mf, start, end);
+
+/** holeAt's boxes with no left edge: DMS's degrees and a mixed number's whole part. */
+function edgeHole(mf: Field, start: number, end: number): boolean {
+  const q = atomAfter(mf, end);
+  if (q === 0 || depthAt(mf, start) > depthAt(mf, q) && latexAt(mf, start) !== "") return false;
+  const l = latexAt(mf, q);
+  if (l === "\\degree" && dmsMark(mf, q) !== undefined) return !valueAt(mf, start, depthAt(mf, q)) || dmsMark(mf, start) !== undefined;
+  return /^\\tfrac(?![A-Za-z])/.test(l) && !/^(?:\d|\\placeholder\{\})$/.test(depthAt(mf, start) === depthAt(mf, q) ? latexAt(mf, start) : "");
+}
+
+/** F510: the atom `r0`‥`r1` is a big operator (∫ Σ Π lim) on its own, a bound of it holding a value. */
+function filledOp(mf: Field, r0: number, r1: number): boolean {
+  if (!/^\\(?:int|sum|prod|lim)(?![A-Za-z])/.test(latexAt(mf, r1))) return false;
+  for (let o = r0 + 1; o < r1; o++) {
+    const l = latexAt(mf, o);
+    if (depthAt(mf, o) > depthAt(mf, r1) && l !== "" && l !== PLACEHOLDER && !/^(?:=|\\to)$/.test(l)) return true;
+  }
+  return false;
 }
 
 /**
@@ -329,6 +363,15 @@ function cursor(mf: Field, dir: -1 | 1): number | undefined {
   return dir < 0 ? a : b;
 }
 
+/** R958 (F510): the ∫ whose `\,` or d is at `o` lies wholly in the selection `a`‥`b` (its marks are then no cut through it). */
+function intWithin(mf: Field, o: number, a: number, b: number): boolean {
+  const d = depthAt(mf, o);
+  let x = o - 1;
+  while (x > a && !(depthAt(mf, x) === d && /^\\int(?![A-Za-z])/.test(latexAt(mf, x)))) x--;
+  const t = x > a ? boxTemplate(mf, x) : undefined;
+  return t !== undefined && t.start >= a && t.end <= b;
+}
+
 /**
  * A selection that is all of a box below the line (a node the first press selected inside a bracket body, an exponent or a
  * fraction's part): ⌫ and Del leave □ there, selected (rule 4). MathLive's own delete of such a selection can take the box's owner
@@ -347,7 +390,7 @@ function keepSelectedBox(mf: Field): boolean {
   // (one box only: no mark of lim, Σ, Π, ∫, evaluate-at or EQ inside the selection, nor one of a DMS it cuts through)
   for (let o = a + 1; o <= b; o++) {
     if (depthAt(mf, o) !== d) continue;
-    if (boxMark(mf, o) || isIntMark(mf, o)) return false;
+    if (boxMark(mf, o) || (isIntMark(mf, o) && !intWithin(mf, o, a, b))) return false;
     const m = dmsMark(mf, o);
     if (m && (m.start < a || m.end > b)) return false;
   }

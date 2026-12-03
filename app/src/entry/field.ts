@@ -15,9 +15,9 @@ import { lineTouch } from "./lineTouch.ts";
 import { eNumberStart, isNumberLatex, numberRunStart } from "./numberRun.ts";
 import { crossRun, nextBox, settle } from "./stops.ts";
 import { GROW_MATRIX, type Grown } from "./matgrow.ts";
-import { PLACEHOLDER, atomStart, depthAt, isPair, latexAt } from "./boxes.ts";
+import { PLACEHOLDER, atomStart, boxTemplate, depthAt, isPair, latexAt } from "./boxes.ts";
 import { termRange } from "./term.ts";
-import { infixForm, isDmsInsert, isPowerInsert, TEN_POW, tenPowAfterDigit, wrapForm, wrapRest } from "./runtimeForms.ts";
+import { baseForm, infixForm, isDmsInsert, isPowerInsert, TEN_POW, tenPowAfterDigit, wrapForm, wrapRest } from "./runtimeForms.ts";
 
 export { isInfixWord } from "./boxes.ts"; // R197: for the Help key's chunk (cursorFn.ts FnWords), from the chunk that holds boxes.ts
 
@@ -307,6 +307,7 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   }
   // R27b (F23): right after piecewise's `if ` MathLive would type text; our keys only ever type maths
   if (a.kind !== "cmd" && mf.mode === "text") mf.mode = "math";
+  if (a.kind === "insert" || a.kind === "type") wholeOp(mf);
   if (a.kind === "insert" && a.call) {
     typedCall(mf, a.latex, a.call);
     mf.focus();
@@ -345,7 +346,7 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
     // R43b: DMS on one lone □ takes it bare (sin(□°□′□″)), so ▶ out of the degrees goes to the minutes; the power keys bracket it
     // (not on the degrees □ of another DMS: there the bare form reads as a different number, so it keeps the bracket)
     const bare = isPlainTerm(sel) || (isDms(a) && sel.trim() === "\\placeholder{}" && !beforeDegree(mf));
-    apply(mf, { ...a, latex: wrapForm(rest, bare) });
+    apply(mf, { ...a, latex: sel.trim() === PLACEHOLDER && beforeScript(mf) ? baseForm(rest) : wrapForm(rest, bare) });
   } else if (a.kind === "insert" && a.latex.includes("#@") && selectChip(mf)) {
     // a chip is one term: ÷, a/b, x², xʸ, x⁻¹ take all of it, and it draws as one box, so no brackets
     apply(mf, a);
@@ -417,6 +418,27 @@ function secondBox(mf: MathfieldElement, from: number): void {
   const sep = q - 2;
   if (q > mf.lastOffset || sep < 1 || depthAt(mf, sep) !== d + 1 || !/^[,;]$/.test(latexAt(mf, sep)) || latexAt(mf, q - 1) !== PLACEHOLDER) return;
   mf.selection = { ranges: [[sep, q - 1]] };
+}
+
+/**
+ * R958 (F510): a selection that ends on a big operator's atom (∫ Σ Π lim with its bounds, where Select stops) takes the rest of its
+ * template, so a key that takes the selection takes all of it: log on a selected ∫ left `\,d□` behind, a template cut in two.
+ */
+function wholeOp(mf: MathfieldElement): void {
+  const [a, b] = mf.selection.ranges[0] ?? [mf.position, mf.position];
+  const [lo, hi] = [Math.min(a, b), Math.max(a, b)];
+  if (lo === hi || !/^\\(?:int|sum|prod|lim)(?![A-Za-z])/.test(latexAt(mf, hi))) return;
+  const t = boxTemplate(mf, hi);
+  if (t && t.end > hi && t.start >= lo) mf.selection = { ranges: [[lo, t.end]] };
+}
+
+/** R958 (F508): true if the selection is a power's base (an exponent's atom right after it, on its level). */
+function beforeScript(mf: MathfieldElement): boolean {
+  const [a, b] = mf.selection.ranges[0] ?? [mf.position, mf.position];
+  const e = Math.max(a, b);
+  let q = e + 1;
+  while (q <= mf.lastOffset && depthAt(mf, q) > depthAt(mf, e)) q++;
+  return q <= mf.lastOffset && depthAt(mf, q) === depthAt(mf, e) && latexAt(mf, q).startsWith("^");
 }
 
 /** True if the selection is followed by a ° (it is the degrees box of a DMS). */
