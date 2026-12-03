@@ -219,7 +219,7 @@ No usage boost (P11), so the same query always gives the same order (docs/03 rul
 - Functions insert `\operatorname{name}\left(#0\right)` (`#0`: a selection becomes the argument); templates insert their LaTeX, each with a parser rule and round-trip case.
 
 ### 3.7 Keys inside Find
-Every key types its Alpha letter in lower case (no Alpha press); a hardware `/`, `*` or `^` types itself (R946); Shift + key types the key's primary character (digits, `.`); the space key types a space; ⌫ deletes; ▲▼ and the trackpad move the selection; Enter inserts; Esc closes. Vars opens the same sheet on the user's variables and functions (no index needed); Shift + Math, Memory: its copies, deletes and Undo are docs/05 3.6's, the last row clears all (Enter twice); plain ⌫ stays the search's. A digit picks the numbered row while the query is empty and types itself after a letter (`g0`, `log10`, `e24`); in Memory a digit only highlights the row (R800), Enter copies it. Help shows the highlighted item's help (R869): R197's rows for a function, a card from the index for a unit, prefix or constant, as a level over Find; a row that is no index item is a dead press.
+Every key types its Alpha letter in lower case (no Alpha press); a hardware `/`, `*` or `^` types itself (R946); Shift + key types the key's primary character (digits, `.`); the space key types a space; ⌫ deletes; ▲▼ and the trackpad move the selection; Enter inserts; Esc closes. Vars, Memory, a digit and Help in the sheet: [archive](archive/04-built-2026-11.md) section 32.
 **Keystroke budget:** an item used before: Math, first letter, Enter (3 presses); a new one: Math, the letters, Enter. Benchmark task 5 checks it.
 
 ### 3.8 The query test
