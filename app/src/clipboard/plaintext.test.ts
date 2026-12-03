@@ -209,6 +209,9 @@ describe("plain text of what is shared (R134)", () => {
       ["\\sqrt\\pi", "sqrt(π)"],
       ["\\frac{\\sqrt2}{3}", "sqrt(2)/3"],
       ["\\sqrt2+\\sqrt{3}", "sqrt(2)+sqrt(3)"],
+      ["\\sqrt\\imaginaryI", "sqrt(i)"],
+      ["\\sqrt\\exponentialE", "sqrt(e)"],
+      ["\\sqrt\\ans", "sqrt(Ans)"],
       ["\\sqrt[3]{27}", "root(3, 27)"],
     ];
     for (const [latex, text] of cases) expect(entryText(latex), latex).toBe(text);
