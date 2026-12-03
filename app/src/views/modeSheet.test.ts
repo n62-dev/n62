@@ -598,8 +598,8 @@ describe("Settings › Your keys (R4b)", () => {
     expect(settings().level.items.map((x) => x.id)).not.toContain("keys");
   });
 
-  it("lists U1–U6 in three layers and Reset all; a place sets a slot, Empty this slot gives it back", () => {
-    const { s, userKeys } = withKeys();
+  it("lists U1–U6 in three layers and Reset all; a slot row opens Find (R847), a set slot has an Empty button", () => {
+    const { s, userKeys, chosen } = withKeys();
     expect(byId(s, "keys")?.value).toBe("None set");
     s.pickNumber(5);
     const ids = s.level.items.map((x) => x.id);
@@ -608,25 +608,22 @@ describe("Settings › Your keys (R4b)", () => {
     expect(ids.slice(0, 4)).toEqual(["u1:primary", "u1:shift", "u2:primary", "u2:shift"]);
     expect(byId(s, "u2:shift")?.label).toBe("U2 ⇧");
     expect(byId(s, "u1:primary")?.value).toBe("Empty");
-    s.pickNumber(1); // U1's level: Find, the six places, Empty this slot
-    expect(s.level.items.map((x) => x.id)).toEqual(["find", "home", "cas", "apps", "menu", "mode", "settings", "empty"]);
-    expect(s.level.items.map((x) => x.opens === true)).toEqual([true, false, false, false, false, false, false, false]); // R878: Find opens Find: ›, "Find" with no …
-    expect(s.level.items[0]?.label).toBe("Find");
-    expect(s.pickNumber(3)).toEqual({ kind: "stay" }); // CAS: set, the sheet stays
-    expect(userKeys.placeOf("u1", "primary")).toBe("cas");
-    expect(byId(s, "cas")?.selected).toBe(true);
-    s.pickNumber(4);
-    expect(byId(s, "cas")?.selected).toBe(false);
-    s.pickNumber(8);
+    expect(byId(s, "u1:primary")?.opens).toBe(true); // R878: › and no level of its own (R847)
+    expect(byId(s, "u1:primary")?.submenu).toBeUndefined();
+    expect(byId(s, "u1:primary")?.options).toBeUndefined();
+    expect(s.pickNumber(1)).toEqual({ kind: "stay" }); // Find opens over the sheet, which stays under it as its parent
+    expect(chosen).toEqual(["u1:primary"]);
+    expect(s.path).toBe("Settings › Your keys");
+    userKeys.set("u1", "primary", { label: "Home", action: { special: "home" } });
+    expect(byId(s, "u1:primary")?.options?.map((o) => o.id)).toEqual(["empty"]);
+    expect(s.pickOption(0, "empty")).toEqual({ kind: "stay" });
     expect(userKeys.labelOf("u1", "primary")).toBeUndefined();
   });
 
-  it("Find… hands the slot to the app", () => {
+  it("a slot row hands the slot to the app", () => {
     const { s, chosen } = withKeys();
     s.pickNumber(5);
-    s.pickNumber(4); // U2 ⇧ (R821: two layers while the Alpha switch is off)
-    const p = s.pickNumber(1);
-    if (p.kind === "run") p.item.run?.();
+    expect(s.pickNumber(4)).toEqual({ kind: "stay" }); // U2 ⇧ (R821: two layers while the Alpha switch is off)
     expect(chosen).toEqual(["u2:shift"]);
   });
 
