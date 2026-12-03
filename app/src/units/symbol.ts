@@ -33,15 +33,13 @@ export function unitRuns(text: string): SymbolRun[] {
 }
 
 /** The symbol of a Find chip (`s_ton`, `gal_US`, `m_e\cdot c^{2}`: the inside of its `\mathrm{…}`) as LaTeX for that
- *  place: the inside of a `\mathrm{…}`, no `\_` in it. A symbol with no `_` is unchanged. */
+ *  place: the inside of a `\mathrm{…}`, no `\_` in it, each symbol in it drawn by `symbolRuns`. A symbol with no `_` is unchanged. */
 export function unitSymbolLatex(sym: string): string {
-  const s = sym.replace(/\\_/g, "_");
-  const named = NAMED[s];
-  if (named !== undefined) return named.replace(/ /g, "\\ ");
-  if (!s.includes("_")) return s;
-  const runs = /^[^\s\\{}^_]+(?:_[^\s\\{}^_]+)*$/.test(s) ? symbolRuns(s) : undefined;
-  if (runs?.length === 2) return `\\mathrm{${runs[0]?.t.replace(/ /g, "\\ ")}}_{\\mathrm{${runs[1]?.t}}}`;
-  return s.replace(/_([^\s\\{}^_,()]+)/g, "_{\\mathrm{$1}}"); // (a compound: m_e\cdot c^{2})
+  return sym.replace(/\\_/g, "_").replace(/[^\s\\{}^,()]+/g, (tok) => {
+    const [a, b] = symbolRuns(tok);
+    const base = (a?.t ?? tok).replace(/ /g, "\\ ");
+    return b ? `\\mathrm{${base}}_{\\mathrm{${b.t}}}` : base;
+  });
 }
 
 /** A unit's text in LaTeX text mode, the pieces joined for `\text{…}` (chipUnit.ts unitLatex gives each its escapes): the

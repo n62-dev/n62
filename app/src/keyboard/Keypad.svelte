@@ -7,7 +7,7 @@
   import { keyNames, loadKeyNames } from "./keyNamesLoader.svelte.ts";
   import { actionFor, alphaLower, gridPlace, keyboard, labelFor, type Key, type Layer } from "./keyboard.ts";
   import { opensSheet } from "./opens.ts";
-  import { legendRuns, typesVariable, varLayers } from "./variable.ts";
+  import { parts, typesVariable, varLayers } from "./variable.ts";
   import { createPressFlag } from "../input/pressFlag.ts";
   import type { FinishedTouch } from "../state/pressCount.ts";
   import { sheetChunk } from "../views/sheetView.svelte.ts";
@@ -79,9 +79,9 @@
     return t === " " ? "␣" : t;
   };
   /** R864: a face or legend drawn as its runs (variable.ts parts): a template's letter an <i>, in the variable face (raised: class
-   *  r); a user's own legend (a free key, a user cell) as typed; R583: a unit cell's variant (gal_US) lowered (variable.ts legendRuns). An attachment: it redraws when the text changes. */
+   *  r); a user's own legend (a free key, a user cell) as typed; R583: a unit cell's variant (gal_US) lowered (units/pad.ts legend). An attachment: it redraws when the text changes. */
   const runs = (s: string, k: Key) => (el: HTMLElement): void =>
-    el.replaceChildren(...legendRuns(s, k));
+    el.replaceChildren(...(sheetChunk.pad?.legend(s, k) ?? parts(s, !k.user && k.pad !== "user").map((p) => (p.v ? Object.assign(document.createElement("i"), { textContent: p.t, className: p.r ? "r" : "" }) : p.t))));
   const face = (k: Key): string => typed(k) ?? legend(k.label.primary || "");
   /** What a press types in the current layer (the key pop, R162): the active layer's label, or the tap where it has none. */
   const pressText = (k: Key): string => typed(k) ?? legend(labelFor(k, shift, alpha, cas) || k.label.primary || "");

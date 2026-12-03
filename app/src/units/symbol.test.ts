@@ -20,7 +20,7 @@ describe("unitSymbolLatex: the inside of a chip's \\mathrm", () => {
   });
   it("keeps a plain symbol and a compound's structure", () => {
     for (const s of ["kg", "°C", "N·m", "W\\cdot\\,h", "m^{2}"]) expect(unitSymbolLatex(s)).toBe(s);
-    expect(unitSymbolLatex("m_e\\cdot c^{2}")).toBe("m_{\\mathrm{e}}\\cdot c^{2}");
+    expect(unitSymbolLatex("m_e\\cdot c^{2}")).toBe("\\mathrm{m}_{\\mathrm{e}}\\cdot c^{2}");
   });
 });
 
