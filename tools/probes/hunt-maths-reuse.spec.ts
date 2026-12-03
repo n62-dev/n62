@@ -193,3 +193,33 @@ test("what a Home row keeps for its chip: √2, 1/3, π, 2^0.5, ln 2", async ({ 
     await report(page, `${l} chip² −(${l})² | kept ${it}`, ["sq", "enter"]);
   }
 });
+test("angle mode: a DEG chip used in RAD, a DEG input recalled in RAD", async ({ page }) => {
+  await ready(page);
+  await page.evaluate(() => window.n62.session.setAngle("deg"));
+  await submit(page, "\\arcsin\\left(0.5\\right)");
+  console.log(`PROBE | DEG asin(0.5) | ${await state(rows(page).last())}`);
+  await submit(page, "\\sin\\left(30\\right)");
+  await page.evaluate(() => window.n62.session.setAngle("rad"));
+  await pick(page, 0);
+  await pick(page, 0);
+  await report(page, "RAD: DEG asin chip ×1", ["mul", "d1", "enter"]);
+  await page.evaluate(() => window.n62.entry.clear());
+  await pick(page, 1, "in");
+  await report(page, "RAD: recall of DEG sin(30)", ["enter"]);
+  console.log(`PROBE | its row | ${(await rows(page).last().textContent())?.replace(/\s+/g, " ").trim()}`);
+});
+test("decimal comma: 1/3, Copy, Paste, ×3−1; chip ×3−1", async ({ page }) => {
+  await ready(page);
+  await page.evaluate(() => window.n62.session.setDecimalMark("comma"));
+  await keys(page, third);
+  console.log(`PROBE | comma source | ${await state(rows(page).last())}`);
+  await rows(page).nth(0).locator(".result").tap();
+  await tap(page, ["shift", "select"]);
+  await page.waitForTimeout(400);
+  console.log(`PROBE | comma clipboard | ${await page.evaluate(() => navigator.clipboard.readText())}`);
+  await tap(page, ["shift", "deselect"]);
+  await page.waitForTimeout(300);
+  await report(page, "comma paste ×3−1", ["mul", "d3", "sub", "d1", "enter"]);
+  await pick(page, 0);
+  await report(page, "comma chip ×3−1", ["mul", "d3", "sub", "d1", "enter"]);
+});
