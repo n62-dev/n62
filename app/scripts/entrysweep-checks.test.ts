@@ -5,7 +5,7 @@
 // checks.ts: Vitest reads src/ and scripts/, and Playwright would take a *.test.ts under test/ for one of its own.)
 import { describe, expect, it } from "vitest";
 import {
-  deadPress, digitsDropped, drainLimit, drainProblem, enterProblem, g2Walk, bracketKept, gluedDigits, lineProblem, looseSeparators, pasteGlued, separatorLeft, sweepDigitsDropped, sweepTyped,
+  deadPress, digitsDropped, drainLimit, drainProblem, enterProblem, g2Walk, bracketKept, gluedDigits, lineProblem, looseSeparators, pasteGlued, separatorLeft, strayLeft, straysOf, sweepDigitsDropped, sweepTyped,
   type Snap,
 } from "../test/entrysweep/checks.ts";
 import { CLIPS, generate, keysOf, PALETTE, pressName, pressOf, tapsOf } from "../test/entrysweep/gen.ts";
@@ -100,6 +100,22 @@ describe("b5: a separator goes only with its node", () => {
   it("passes a typed comma deleted and par's own kept", () => {
     expect(separatorLeft(at("1,2", 2), at("1,", 2))).toBeUndefined();
     expect(separatorLeft(at(PAR("5,20"), 6), at(PAR("5,2"), 5))).toBeUndefined();
+  });
+});
+
+describe("b7: no stray left by a ⌫ (R958)", () => {
+  it("reads a □ base beside a filled one (F506) and a caret without its base (F502)", () => {
+    for (const l of [`8${PH}^{-1}`, `10\\ans${PH}^{${PH}}`, `\\log\\left(\\left(${PH}\\right)${PH}^{-1}\\right)`]) expect(straysOf(l)).toContain("a □ base beside a filled one");
+    expect(straysOf(`\\sin\\left(\\char"5E \\right)`)).toContain("a caret ^ without a base");
+  });
+  it("passes a □ base after an operator, a box's start or an empty box", () => {
+    for (const l of [`2\\cdot${PH}^{2}`, `2+${PH}^{2}`, `\\left|${PH}^{2}\\right|`, `\\frac{1}{${PH}}^{2}`, `${PH}^{${PH}}`, `${PH}${PH}^{2}`]) expect(straysOf(l)).toEqual([]);
+  });
+  it("fails only a stray the line before did not have", () => {
+    expect(strayLeft(at("8D^{-1}", 2), at(`8${PH}^{-1}`, 2))).toMatch(/beside a filled one/);
+    expect(strayLeft(at(`\\sin\\left(\\left(${PH}\\right)\\char"5E \\right)`, 4), at(`\\sin\\left(\\char"5E \\right)`, 2))).toMatch(/caret/);
+    expect(strayLeft(at(`8${PH}^{-1}`, 2), at(`8${PH}^{-1}`, 1))).toBeUndefined();
+    expect(strayLeft(at("8D^{-1}", 2), at("8^{-1}", 1))).toBeUndefined();
   });
 });
 

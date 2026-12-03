@@ -34,3 +34,9 @@ export function wrapForm(rest: string, bare: boolean): string {
 export function tenPowAfterDigit(latex: string = TEN_POW): string {
   return `\\times${latex}`;
 }
+
+/** R958 (F508): a power or DMS key on a power's empty base □ fills that box: the key's whole template, in the bracket a power's
+ *  base needs (`□^{□}` then xʸ is `(□^{□})^{□}`, not the double script `(□)^{□}^{□}`). */
+export function baseForm(rest: string): string {
+  return `\\left(#@${rest}\\right)`;
+}

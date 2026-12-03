@@ -253,14 +253,15 @@ test("a typed exponent selects its power: 5 xʸ 2 ◀ ⌫ selects 5^2, the next 
   expect(await bksp(page)).toBe("");
 });
 
-test("an exponent stays on a letter: 2 L x², ⌫ after the L leaves 2□², not 2²", async ({ page }) => {
+// (R958, F506: the base box closes on its remaining atoms, no □ beside a filled base: 2L² ⌫ after the L is 2², as 12³ gives 1³)
+test("a letter base closes on the atom before it: 2 L x², ⌫ after the L leaves 2², not 2□²", async ({ page }) => {
   await tap(page, ["d2", "alpha", "sq", "sq"]);
   expect(await entryValue(page)).toBe("2L^2");
   await page.evaluate(() => {
     const mf = window.n62.entry.field;
     if (mf) mf.position = 2; // right after the L
   });
-  expect(await bksp(page)).toBe(`2${PH}^2`);
+  expect(await bksp(page)).toBe("2^2");
 });
 
 test("a number base shrinks digit by digit: 1 2 xʸ 3, ⌫ after the 2 gives 1^{3}", async ({ page }) => {
