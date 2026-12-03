@@ -81,7 +81,7 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 |---|---|---|---|---|
 | 885b | S57 everyday-maths hunt on the new layout (rows R760–R769, G760–G769) | sandra, Opus | `p1/sandra-hunt-maths` | R849, R843 |
 | B32b | G820 the nightly casback ends inside its step: a time budget, SLOW lines, the hang found (no output 273–278; pass 279) | gorge, Sonnet | `p1/gorge-casbackhang` | – |
-| B32c | [A287](packages/A287.md) the shared docs keep their books on phase-1; budgets bind at the Opus pass (owner, 2026-12-03) | gorge, Opus | `p1/gorge-docsbooks` | – |
+| B32c | A287 the shared docs keep their books on phase-1; budgets bind at the Opus pass (owner, 2026-12-03) | gorge, Opus | `p1/gorge-docsbooks` | – |
 | B33 | [G556](packages/G556.md) σ and its shares are simplified … | gorge, Opus | `p1/gorge-sigmaexact` | – |
 | B34 | [G558](packages/G558.md) the unit view's "value ± σ" line … | gorge, Sonnet | `p1/gorge-shownvalue` | G556 |
 | B35 | [G560](packages/G560.md) a result that is Giac's algebraic … | gorge, Opus | `p1/gorge-algnumread` | – |
