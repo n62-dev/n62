@@ -13,4 +13,4 @@ tools/giac-regress/export.mjs: 1246   # last raised by G819 (patch 0078's PATCHE
 engine/giac/wasm/api.cc: 823   # last raised by G328
 app/gallery/gallery.spec.ts: 880   # last raised by R879
 app/src/keyboard/Keypad.svelte: 925   # last raised by R781
-app/scripts/theme-gen.ts: 893   # raised by R910 (784 before: withFocusOn, withLayersFromText, their pinned-Enter and Shift-text floors and audit lines) and R911 (875 before: noWeaker, 18 lines; the split of the later steps is its own package)
+app/scripts/theme-gen.ts: 909   # raised by R910 (784 before: withFocusOn, withLayersFromText, their pinned-Enter and Shift-text floors and audit lines) and R911 (875 before: noWeaker and screenNoWeaker, 34 lines; the split of the later steps is its own package)

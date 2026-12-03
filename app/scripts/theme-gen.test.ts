@@ -512,7 +512,14 @@ describe("R911: High contrast never lowers a legend's contrast on a key", () => 
     it(`${selector(c)}: every legend on every key is at least as strong in High contrast as in the normal look`, () => {
       const n = theme(c).t;
       const h = theme({ ...c, high: true }).t;
-      for (const r of ["key-text", "key-shift", "key-alpha", "key-text-dead"])
+      for (const r of ["key-text", "key-muted", "key-shift", "key-alpha", "key-text-dead"])
         for (const g of KEY_GROUNDS) expect(cr(h[r] as string, h[g] as string), `--${r} on --${g} (${n[r]} → ${h[r]})`).toBeGreaterThanOrEqual(cr(n[r] as string, n[g] as string) - 1e-9);
+    });
+  for (const c of combos().filter((x) => !x.high))
+    it(`${selector(c)}: every role on the screen is at least as strong in High contrast as in the normal look`, () => {
+      const n = theme(c).t;
+      const h = theme({ ...c, high: true }).t;
+      for (const r of ["text", "muted", "shift", "alpha", "approx", "warn", "error"])
+        for (const g of ["bg", "panel", "pick"]) expect(cr(h[r] as string, h[g] as string), `--${r} on --${g} (${n[r]} → ${h[r]})`).toBeGreaterThanOrEqual(cr(n[r] as string, n[g] as string) - 1e-9);
     });
 });

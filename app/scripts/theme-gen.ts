@@ -209,6 +209,20 @@ function noWeaker(hc: Palette, normal: Palette): Palette {
   return o;
 }
 
+/**
+ * R911, the rest: --pick (and with it --muted's contrast on the picked row) is only settled by withPick, after noWeaker. In High contrast
+ * the screen's roles are held, last, at least as far from --bg, --panel and --pick as in the normal look (lightness only moves, away from the grounds).
+ */
+function screenNoWeaker(hc: Palette, normal: Palette): Palette {
+  const o: Palette = { ...hc };
+  const sd = lightInk(hc);
+  for (const r of ["text", "muted", "shift", "alpha", "approx", "warn", "error"]) {
+    for (const g of ["bg", "panel", "pick"]) o[r] = ensure(get(o, r), [get(o, g)], cr(get(normal, r), get(normal, g)) - 1e-6, sd);
+    if (TWINS.includes(r as (typeof TWINS)[number]) && !isSplit(hc, r)) o[keyOf(r)] = get(o, r);
+  }
+  return o;
+}
+
 // --- Plain keys: no colour coding of the legends. Every key keeps its family's fill (R795, owner 2026-11-20: the keys
 // are not greyed), legends in the text colour (Shift bold, Alpha italic), Enter inverted. ⚠ and errors keep their colour.
 // The key legends use `key-text`, the screen's marks `text`.
@@ -723,8 +737,10 @@ export function theme(c: Combo): { t: Palette; fixes: [string, string, string][]
   if (!c.high && KEY_FILL_LOOKS.includes(`${c.family} ${c.brightness}`)) o = withKeyFills(o);
   if (!c.plain) o = withLayersApart(o, c.high, `${c.family} ${c.brightness}`);
   o = withEnter(o, c);
+  const pickedAll = withPick(o, c.high);
+  const picked = c.high ? screenNoWeaker(pickedAll, theme({ ...c, high: false }).t) : pickedAll;
   const accent = fam[c.brightness]["sheet-accent"] ?? fam[c.brightness]["edge"] ?? get(fam[c.brightness], "key-enter");
-  return { t: withKeyDisc(withMarkFaint(withKeyEdge(withSheetEdge(withRing(withOnLayer(withOnError(c.plain ? withRowAlt(withSel(withPfx(withPick(o, c.high), c.high, c.plain), c.high), c.high) : withFocusOn(withRowAlt(withSel(withPfx(withPick(o, c.high), c.high, c.plain), c.high), c.high), c.high), dark)), c.high), c.high, accent), dark)), c, ctl), fixes };
+  return { t: withKeyDisc(withMarkFaint(withKeyEdge(withSheetEdge(withRing(withOnLayer(withOnError(c.plain ? withRowAlt(withSel(withPfx(picked, c.high, c.plain), c.high), c.high) : withFocusOn(withRowAlt(withSel(withPfx(picked, c.high, c.plain), c.high), c.high), c.high), dark)), c.high), c.high, accent), dark)), c, ctl), fixes };
 }
 
 // --- the audit: every pair the app draws (docs/archive/shifts/2026-10-18-themes-report.md section 2) ---
