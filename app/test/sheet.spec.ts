@@ -188,7 +188,7 @@ test("disabled rows stay in place with their number and say why; picking one doe
   await expect(rows.nth(8).locator(".reason")).toHaveText("No result yet");
   await expect(rows.nth(6).locator(".reason")).toHaveCount(0);
   await expect(rows.nth(7).locator(".reason")).toHaveCount(0);
-  await expect(sheet(page).getByRole("menuitem", { name: "6 Default window" })).toBeEnabled();
+  await expect(sheet(page).getByRole("menuitem", { name: /^6 Window/ })).toBeEnabled();
   await expect(active(page)).toHaveAttribute("data-id", "default"); // the highlight starts on the first live row
   await tap(page, ["d1"]);
   await expect(sheet(page)).toBeVisible();

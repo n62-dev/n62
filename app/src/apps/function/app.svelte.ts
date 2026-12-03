@@ -17,6 +17,7 @@ import { slotNames, SlotsState, type SlotsJson } from "../slots.svelte.ts";
 import { answerChip, answerShown } from "../toHome.ts";
 import type { AppHost, AppInstance, MenuItem, NavDir, SubMenu, ViewId } from "../types.ts";
 import { compileDefinition, definitionAt, type Compiled } from "./compile.ts";
+import { editLabelKey, fitRange, holding, sampleXs, type PlotEdit } from "./plotWindow.ts";
 import { drawValues, nameRead, noteOf, usesOf, type NameRead } from "./stored.ts";
 import type { AnalysisOutcome, AnalysisRequest, Cell } from "./engineApi.ts";
 
@@ -81,6 +82,10 @@ export class FunctionApp implements AppInstance {
   readout = $state<Readout | undefined>(undefined);
   /** Start of a signed area, waiting for the end position (Enter). */
   areaStart = $state<string | undefined>(undefined);
+  /** R371: Plot ☰ › Window is asking for a typed value on the entry line (`kind`; for a range, `min` is the first value typed). */
+  plotEdit = $state<PlotEdit | undefined>(undefined);
+  /** R371: bumped when the app, not the user's hand, sets the window: Plot then moves the board to `win`. */
+  winSeq = $state(0);
 
   num = $state({ start: "0", step: "0.1", top: 0, rows: 12, edit: "start" as "start" | "step" });
   numXs = $state.raw<string[]>([]);
@@ -144,10 +149,12 @@ export class FunctionApp implements AppInstance {
   entryLabel(view: ViewId): string | undefined {
     if (view === "symb") return `${this.slots.names[this.slots.selected]}(x)=`;
     if (view === "num") return this.num.edit === "start" ? numText("num.start") : numText("num.step");
-    return undefined;
+    const e = view === "plot" ? this.plotEdit : undefined;
+    return e ? numText(editLabelKey(e)) : undefined;
   }
 
   show(view: ViewId): void {
+    this.plotEdit = undefined;
     if (view === "symb") this.host.setEntry(this.slots.latex[this.slots.selected] ?? "");
     if (view === "num") void this.refreshNum();
     if (view === "plot") {
@@ -177,6 +184,8 @@ export class FunctionApp implements AppInstance {
       this.host.setEntry("");
       this.save();
       void this.refreshNum();
+    } else if (view === "plot" && this.plotEdit) {
+      this.enterPlot(latex);
     } else if (view === "plot" && this.areaStart !== undefined) {
       void this.finishArea();
     }
@@ -196,6 +205,8 @@ export class FunctionApp implements AppInstance {
       return true;
     }
     if (view === "plot") {
+      if (this.plotEdit && edited) return false; // typing a window value: the arrows move in the line
+      this.plotEdit = undefined; // an arrow leaves an untouched Window line (as Esc, then an arrow)
       if (dir === "left" || dir === "right") this.moveTrace(dir === "left" ? -1 : 1);
       else this.cycleTrace(dir === "up" ? -1 : 1);
       return true;
@@ -213,7 +224,7 @@ export class FunctionApp implements AppInstance {
         { id: "intersection", label: numText("fcn.intersection"), disabled: none, reason: why, submenu: this.intersectionMenu() },
         { id: "slope", label: numText("fcn.slope"), disabled: none, reason: why, run: () => void this.analyze("slope") },
         { id: "area", label: numText("fcn.area"), disabled: none, reason: why, run: () => this.startArea() },
-        { id: "default", label: numText("plot.defaultWindow"), run: () => this.defaultWindow() },
+        { id: "default", label: numText("plot.window"), submenu: this.windowMenu() }, // R371: the id and the sixth place stay (layout lock)
         { id: "copy", label: tc("clip.copy"), disabled: !this.copyLine(), reason: tc("clip.noResult"), run: () => void this.copyReadout(this.copyLine()) },
         { id: "shown", label: tc("clip.asShown"), disabled: !this.copyLine(), reason: tc("clip.noResult"), run: () => void this.copyReadout(this.copyLine(), true) },
         // R785 and pass 222 replace R262's rule of a ninth row only with an answer: To Home is always the ninth row, off with its reason
@@ -514,6 +525,85 @@ export class FunctionApp implements AppInstance {
     this.win = null;
     this.marks = [];
     this.save();
+  }
+  /** R371: Plot ☰ › Window. x range, y range and Go to x ask on the entry line under a label (as Num's Start and Step). */
+  private windowMenu(): SubMenu {
+    const none = this.active.length === 0;
+    return {
+      title: numText("plot.window"),
+      items: [
+        { id: "xrange", label: numText("plot.xRange"), run: () => this.askPlot({ kind: "x" }) },
+        { id: "yrange", label: numText("plot.yRange"), run: () => this.askPlot({ kind: "y" }) },
+        { id: "fit", label: numText("plot.fitY"), disabled: none, reason: numText("why.noFunction"), run: () => void this.fitY() },
+        { id: "goto", label: numText("plot.goTo"), run: () => this.askPlot({ kind: "goto" }) },
+        { id: "reset", label: numText("plot.defaultWindow"), run: () => this.defaultWindow() },
+      ],
+    };
+  }
+  private askPlot(e: PlotEdit): void {
+    this.plotEdit = e;
+    this.host.setEntry("");
+  }
+  /** R371: the value typed for the asked Window row; an empty line leaves the edit, a refused value says why and asks again. */
+  private enterPlot(latex: string): void {
+    const e = this.plotEdit;
+    if (!e) return;
+    if (latex === "") {
+      this.plotEdit = undefined;
+      return;
+    }
+    const s = plainNumber(latex);
+    const d = s === undefined ? undefined : parseDec(s);
+    if (!d) return this.host.notice(numText("num.notNumber"));
+    const v = decToNumber(d);
+    if (e.kind === "goto") {
+      this.plotEdit = undefined;
+      this.host.setEntry("");
+      this.goToX(d);
+      return;
+    }
+    if (!e.max) {
+      this.plotEdit = { ...e, max: true, min: v };
+      this.host.setEntry("");
+      return;
+    }
+    if (!(v > (e.min as number))) return this.host.notice(numText("plot.notAbove"));
+    this.plotEdit = undefined;
+    this.host.setEntry("");
+    this.applyWindow({ ...this.baseWindow(), ...(e.kind === "x" ? { xmin: e.min as number, xmax: v } : { ymin: e.min as number, ymax: v }) });
+  }
+  /** The window as it is; a Plot not drawn yet has none (x the default, y the same size). */
+  private baseWindow = (): PlotWindow => this.win ?? { xmin: DEFAULT_X[0], xmax: DEFAULT_X[1], ymin: DEFAULT_X[0], ymax: DEFAULT_X[1] };
+  /** A window set by a Window row: kept, and Plot moves its board to it (winSeq). */
+  private applyWindow(w: PlotWindow): void {
+    this.marks = [];
+    this.winSeq++;
+    this.setWindow(w);
+  }
+  /** Fit y: y from the least to the greatest value the functions that are on take over the x range, the engine's values
+   *  (D7: the drawing evaluator only draws), with a margin (plotWindow.ts fitRange). */
+  async fitY(): Promise<void> {
+    const w = this.baseWindow();
+    const slots = this.active;
+    if (slots.length === 0) return;
+    const xs = sampleXs(w.xmin, w.xmax, 200);
+    const fns = slots.map((i) => this.compiled[i]?.giac ?? "");
+    const cells = xs.map((x) => slots.map((i) => this.cellAt(i, x)));
+    const r = await this.fresh("fit", () => this.fc.table({ fns, xs, cells }, this.host.settings));
+    if (!r) return;
+    const y = fitRange(r, cellNumber);
+    if (!y) return this.host.notice(numText("plot.noValues"));
+    this.applyWindow({ ...this.baseWindow(), ...y });
+  }
+  /** Go to x: the trace is at the typed x itself (no snap to the trace step); a window that does not hold it moves to it. */
+  private goToX(d: Dec): void {
+    this.trace.x = decText(d);
+    this.readout = undefined;
+    const w = this.win;
+    const moved = w ? holding(w, decToNumber(d)) : undefined;
+    if (moved && moved !== w) this.applyWindow(moved);
+    else this.save();
+    void this.refreshTrace();
   }
   /** 0.1 at the default window, as on the reference (G2 item 24); a 1-2-5 step for other widths (assumed). */
   get traceStep(): Dec {
