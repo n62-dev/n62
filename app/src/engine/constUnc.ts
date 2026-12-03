@@ -8,7 +8,7 @@
 // exactly 1) and σ is taken over the leaves; any other constant is an input of its own with its value, as before.
 // `uncDigits` is the number of significant digits of the shown value before the digit position of σ's first digit:
 // the digits from there on are uncertain. Synchronous, UI-free. Only erasable TypeScript syntax.
-import { decimalFromString, decimalToString, isZero, roundSignificant, type DecimalValue } from "./format.ts";
+import { confirmedDigits, decimalFromString, decimalToString, isZero, roundSignificant, type DecimalValue } from "./format.ts";
 import { toExactLiterals } from "./exactLiterals.ts";
 import type { HomeResult } from "./homeEval.ts";
 import type { Giac } from "./numeric.ts";
@@ -121,15 +121,20 @@ function sigmaInputs(table: ConstTable, ids: readonly string[]): { keep: Set<str
 /** The first-order σ of `body` as its inputs and, for each, the Giac text of `∂f/∂xᵢ · σᵢ` (decimals as exact rationals):
  *  over the constants themselves, or over their leaves where they share one (G81). `ids` are `body`'s (inexactConstsIn).
  *  `extra` (R61): more independent inputs whose names `body` holds (a chip's σ). `relative` (G550): `∂ln f/∂xᵢ · σᵢ`
- *  instead, after `normal` (σᵢ over f: Psi·Gamma/Gamma is Psi, which a double evaluates where Gamma overflows it). */
-function sigmaParts(body: string, table: ConstTable, ids: readonly string[], extra: readonly SigmaInput[], relative = false): { inputs: SigmaInput[]; shares: string[] } {
+ *  instead, after `normal` (σᵢ over f: Psi·Gamma/Gamma is Psi, which a double evaluates where Gamma overflows it).
+ *  G556: each derivative at the point goes through `normal` before it is evaluated: `subst` leaves a sum of large exact
+ *  rationals ((x+1)³ − x³ − 3x² at x ≈ 1.2ᴇ11) or of terms that cancel exactly (Z₀/μ₀ is c), which evalf cancels into
+ *  noise. `valued` is f with every input at its value, whose literals set σ's precision (constUncDigits). */
+function sigmaParts(body: string, table: ConstTable, ids: readonly string[], extra: readonly SigmaInput[], relative = false): { inputs: SigmaInput[]; shares: string[]; valued: string } {
   const { keep, inputs: own } = sigmaInputs(table, ids);
   const inputs = [...own, ...extra];
-  if (!inputs.length) return { inputs, shares: [] };
+  if (!inputs.length) return { inputs, shares: [], valued: "" };
   const f = toExactLiterals(withConstValues(body, table, keep, "names"));
   const at = `[${inputs.map((v) => `${v.name}=(${toExactLiterals(v.value)})`).join(",")}]`;
   const d = (v: SigmaInput): string => (relative ? `normal(diff(ln(${f}),${v.name}))` : `diff(${f},${v.name})`);
-  return { inputs, shares: inputs.map((v) => `(subst(${d(v)},${at})*(${toExactLiterals(v.unc)}))`) };
+  const value = new Map(inputs.map((v) => [v.name, `(${toExactLiterals(v.value)})`]));
+  const valued = mapNames(f, ({ name, call }) => (call ? null : (value.get(name) ?? null)), "typed");
+  return { inputs, shares: inputs.map((v) => `(normal(subst(${d(v)},${at}))*(${toExactLiterals(v.unc)}))`), valued };
 }
 
 /** The Giac text of the first-order σ of `body` over the inexact constants `ids` (see sigmaParts). */
@@ -164,6 +169,17 @@ export type SigmaOutcome = { uncDigits: number; uncSigma: string; uncTerms?: Unc
 /** G550: the digits of σ's second try: Giac evaluates at 14 digits or fewer in doubles (numeric.ts DOUBLE_DIGITS, not
  *  imported: units/row.ts reads this module in the unit view's chunk). */
 const DOUBLE_DIGITS = 14;
+/** G556: σ's own digits, and the most it is evaluated at (numeric.ts MAX_EVAL_DIGITS, not imported for the same reason). */
+const SIGMA_DIGITS = 20;
+export const SIGMA_MAX_DIGITS = 1000;
+/** G556: the second level's distance above the first, and the digits two levels must confirm of each other (σ shows two,
+ *  a share is read to 0.1 %). */
+const SIGMA_STEP = 20;
+const SIGMA_CONFIRMED = 6;
+
+/** G556: where σ's evaluation starts for the text `valued` (f with its inputs at their values) when σ wants `p` digits,
+ *  at most `cap`: the host's literalPrec.ts literalStart (not imported: it would move modules between the app's chunks). */
+export type SigmaStart = (valued: string, p: number, cap: number) => number;
 
 /** G550: |a·b| of two decimals, exactly (the relative σ times the value, which no double holds past 1E308). */
 function timesAbs(a: DecimalValue, b: DecimalValue): DecimalValue {
@@ -177,7 +193,8 @@ function timesAbs(a: DecimalValue, b: DecimalValue): DecimalValue {
  * `uncSigma` (R40: the σ line): absent when no inexact constant of `table` is in it (nor an `extra` input, R61), when
  * the result is no number (a symbolic value, an error), or when σ is zero. G550: `lost` when σ inputs went in and σ
  * cannot be carried: the result is a list or not real, Giac cannot differentiate a function at the point (max, a call
- * left unevaluated), the budget ran out, or no free name for one of ours. σ is evaluated at 20 digits; when that is no
+ * left unevaluated), the budget ran out, or no free name for one of ours. σ is evaluated at 20 digits (G556: more where the
+ * value's literals need more, `start`); when that is no
  * decimal (Giac leaves Psi of a multiprecision float unevaluated) the same text once more at double precision (σ shows
  * two digits), and then its relative form (sigmaParts) times |value|, for a value past the double's range (W!). No
  * text is read for which function failed (P20): any result that is not a decimal falls back.
@@ -194,15 +211,20 @@ export function constUncDigits(
   digits: number,
   extra: readonly SigmaInput[] = [],
   taken: (name: string) => boolean = () => false,
+  start: SigmaStart = (_, p) => p,
 ): SigmaOutcome | undefined {
   const ids = inexactConstsIn(body, table);
   if ((!ids.length && !extra.length) || !r.ok || (!r.value && !r.items)) return undefined;
   if (!r.value || r.items || !isZero(r.value.im)) return { lost: true };
   const value = r.value.re;
   let got: { sigma: DecimalValue; terms?: UncTerm[] } | null | undefined;
-  const tries: [boolean, number, number][] = [[false, 20, 30], [false, DOUBLE_DIGITS, DOUBLE_DIGITS], ...(isZero(value) ? [] : [[true, DOUBLE_DIGITS, DOUBLE_DIGITS] as [boolean, number, number]])];
-  for (const [relative, p, q] of tries) {
-    got = sigmaAt(giac, sigmaParts(body, table, ids, extra, relative), p, q, taken);
+  const exact = sigmaParts(body, table, ids, extra);
+  // G556: from 20 digits, or as many more as the value's literals ask for (host.ts: literalStart, G363: G^20 beside 1 needs 204)
+  const p = Math.min(Math.max(SIGMA_DIGITS, start(exact.valued, SIGMA_DIGITS, SIGMA_MAX_DIGITS)), SIGMA_MAX_DIGITS - SIGMA_STEP);
+  const tries: ("exact" | "double" | "relative")[] = ["exact", "double", ...(isZero(value) ? [] : ["relative" as const])];
+  for (const t of tries) {
+    const relative = t === "relative";
+    got = t === "exact" ? sigmaConfirmed(giac, exact, p, taken) : sigmaAt(giac, relative ? sigmaParts(body, table, ids, extra, true) : exact, [DOUBLE_DIGITS], DOUBLE_DIGITS, taken);
     if (got === undefined) return { lost: true };
     if (!got) continue;
     if (relative) got = { sigma: timesAbs(got.sigma, value), ...(got.terms ? { terms: got.terms.map((t) => scaledTerm(t, value)) } : {}) };
@@ -221,14 +243,42 @@ function scaledTerm(t: UncTerm, v: DecimalValue): UncTerm {
   return { key: t.key, t: decimalToString(timesAbs(timesAbs(decimalFromString(t.t)!, v), v)), uy: decimalToString(uy) };
 }
 
-/** σ of the shares `parts` evaluated with σ at `p` digits and G274's terms at `q` (none when they are not decimals): null
- *  when Giac gives no decimal σ (or an error), undefined when it timed out or one of our names has no free name. */
-function sigmaAt(giac: Giac, parts: { inputs: SigmaInput[]; shares: string[] }, p: number, q: number, taken: (name: string) => boolean): { sigma: DecimalValue; terms?: UncTerm[] } | null | undefined {
+/** G556: σ of the exact shares `parts` at two levels, from `p` and `p` + SIGMA_STEP digits up (twice the lower level each
+ *  time, to SIGMA_MAX_DIGITS), until they confirm SIGMA_CONFIRMED digits of each other: an exact share can still cancel at
+ *  a level (after normal, G^20 beside 1 is a difference of two 317-digit terms; at 224 digits it is noise). As sigmaAt,
+ *  and undefined (σ lost) when no two levels up to the cap confirm each other. */
+function sigmaConfirmed(giac: Giac, parts: { inputs: SigmaInput[]; shares: string[] }, p: number, taken: (name: string) => boolean): { sigma: DecimalValue; terms?: UncTerm[] } | null | undefined {
+  for (let a = p; ; a = Math.min(2 * a, SIGMA_MAX_DIGITS - SIGMA_STEP)) {
+    const got = sigmaAt(giac, parts, [a, a + SIGMA_STEP], a + SIGMA_STEP + 10, taken);
+    // σ as phase-1 stored it, at SIGMA_DIGITS (the higher level's print is longer)
+    if (got?.confirmed) return { ...got, sigma: significant(got.sigma, SIGMA_DIGITS) };
+    if (!got) return got;
+    if (a >= SIGMA_MAX_DIGITS - SIGMA_STEP) return undefined;
+  }
+}
+
+/** `v` rounded to `n` significant digits. */
+function significant(v: DecimalValue, n: number): DecimalValue {
+  if (isZero(v)) return v;
+  const r = roundSignificant(v, n);
+  return decimalFromString(`${r.neg ? "-" : ""}0.${r.digits}e${r.exp + 1}`)!;
+}
+
+/** σ of the shares `parts` evaluated with σ at the `levels` (one or two digit counts) and G274's terms at `q` (none when
+ *  they are not decimals): σ is the last level's, `confirmed` when two levels confirm SIGMA_CONFIRMED digits of each
+ *  other (format.ts confirmedDigits); null when Giac gives no decimal σ (or an error), undefined when it timed out or
+ *  one of our names has no free name. */
+function sigmaAt(giac: Giac, parts: { inputs: SigmaInput[]; shares: string[] }, levels: readonly number[], q: number, taken: (name: string) => boolean): { sigma: DecimalValue; terms?: UncTerm[]; confirmed?: boolean } | null | undefined {
   const { inputs, shares } = parts;
   // G274: two or more inputs: one call gives σ from the exact sum (as one input's) and each share's t and uy, the
   // shares evaluated once; one input says nothing a σ does not
   const many = shares.length > 1;
-  const raw = !shares.length ? "0" : many ? `(pasL_->[evalf(sqrt(add(map(pasL_,pasx_->pasx_^2))),${p}),map(pasL_,pasx_->[evalf(pasx_^2,${q}),evalf(abs(pasx_),${q})])])([${shares.join(",")}])` : `sqrt(${shares[0]}^2)`;
+  const at = (x: string): string => levels.map((p) => `evalf(${x},${p})`).join(",");
+  const raw = !shares.length
+    ? `[${at("0")}]`
+    : many
+      ? `(pasL_->[${at("sqrt(add(map(pasL_,pasx_->pasx_^2)))")},map(pasL_,pasx_->[evalf(pasx_^2,${q}),evalf(abs(pasx_),${q})])])([${shares.join(",")}])`
+      : `(pasx_->[${at("pasx_")}])(sqrt(${shares[0]}^2))`;
   const used = new Set([...names(raw, "typed")].map((n) => n.name));
   let stuck = false;
   const expr = mapNames(raw, ({ name }) => {
@@ -238,16 +288,19 @@ function sigmaAt(giac: Giac, parts: { inputs: SigmaInput[]; shares: string[] }, 
     return m ?? name;
   }, "typed");
   if (stuck) return undefined;
-  const out = giac.eval(many ? expr : `evalf(${expr},${p})`);
+  const out = giac.eval(expr);
   // a time-out is not tried again (each try would wait for Home's clock): σ is lost
   if (isTimeout(out)) return undefined;
   if (out.startsWith("GIAC_ERROR")) return null;
-  const list = many ? splitList(out) : [out];
-  const sigma = list?.length === 2 || !many ? decimalFromString(list![0]!) : null;
-  if (!sigma) return null;
-  if (!many) return { sigma };
-  const terms = termsOf(inputs, list![1]!);
-  return terms ? { sigma, terms } : { sigma };
+  const list = splitList(out);
+  if (list?.length !== levels.length + (many ? 1 : 0)) return null;
+  const sigmas = list.slice(0, levels.length).map((x) => decimalFromString(x));
+  if (!sigmas.every((x) => x !== null)) return null;
+  const sigma = sigmas.at(-1)!;
+  const confirmed = levels.length === 2 && confirmedDigits(sigmas[0]!, sigma, levels[0]!) >= SIGMA_CONFIRMED;
+  if (!many) return { sigma, confirmed };
+  const terms = termsOf(inputs, list.at(-1)!);
+  return terms ? { sigma, terms, confirmed } : { sigma, confirmed };
 }
 
 /** G274: `[[t, uy], …]` as Giac printed it, one pair per input, each a decimal, as terms keyed by the input's key; undefined

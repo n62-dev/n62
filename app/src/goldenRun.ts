@@ -110,6 +110,9 @@ export interface Case {
   /** units.yaml, G41: the why-line of a σ shown with ⚠ (the text the user reads); a σ with one and a case without it
    *  fails, and the other way round. */
   unc_why?: string;
+  /** units.yaml, G556: each input's term t of σ² (G271) at 2 significant digits in input order, then the second-order
+   *  part's ("0" for an exact 0): σ 0 has every one 0, never evalf's noise. */
+  unc_terms?: string[];
   /** units.yaml, G40: the note the result carries (the text the user reads); a result with a note and a case without
    *  one fails, and the other way round. */
   notice?: string;
