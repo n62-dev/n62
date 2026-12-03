@@ -139,6 +139,12 @@ export interface MenuItem {
   /** A letter cell drawn in the grid above the level's list (the store sheet, R281; SheetOptions.cells): `label` is its
    *  letter, `value` the line under it. */
   readonly cell?: true;
+  /** R849 (Settings › Your keys' window, views/yourKeys.ts): the cell is a free key drawn as on the keypad: its face is `label` ("+" while
+   *  empty), `shift` and `alpha` its legends, `set` the set edge, `picked` the ring (the key whose slots show below); `spoken` is its screen-reader
+   *  name ("U3, nCr, Shift nPr"). Read on every draw. */
+  readonly keyCell?: { readonly set: boolean; readonly picked: boolean; readonly shift: string; readonly alpha?: string; readonly spoken: string };
+  /** R849: a cell that takes the grid's whole width (the bar's slot 2, over U1–U6). */
+  readonly wide?: true;
   /** R281: picking the item arms it first and a second pick runs it; any other press disarms (Sheet.armed). `cell`
    *  stands in the cell's value line while armed (`5 · again?`), `note` under the list, `label` (R857) for a row's label
    *  while armed (already translated). */
@@ -166,6 +172,12 @@ export interface SubMenu {
   /** R188: the level is a stored matrix's grid (views/matrixGrid.svelte.ts) instead of rows: it reads the matrix when it
    *  opens, ▲ ▼ ◀ ▶ move its highlight, and keys wait while it reads. `items` is empty. */
   readonly grid?: MatrixGrid;
+  /** R849: the level is a window (Settings › Your keys): its `cell` items are keys drawn in a grid of this many columns, a digit picks the
+   *  n-th key (the cells carrying `keyCell`), a pick keeps the sheet and refills the rows under the grid, ▲ ▼ walk the rows (not the cells)
+   *  and ◀ goes back. The letters do not filter it. */
+  readonly window?: { readonly cells: number };
+  /** R849: run each time the level opens (Your keys: the first key is picked again). */
+  readonly onOpen?: () => void;
 }
 
 export interface AppInstance {

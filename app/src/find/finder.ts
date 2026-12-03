@@ -194,14 +194,15 @@ export function showFind(c: RouteCtx, index: FindIndex, slot?: SlotTarget): void
   const { shell, entry } = c;
   // R24d: a unit pad cell ("cell:u1", Settings › Your keys › Unit pad cells): Find on units, the pick sets that leg
   if (slot?.id.startsWith("cell:")) return void import("../units/find.ts").then((m) => m.showCellFind(shell, index, slot.id.slice(5), LEG[slot.layer]));
+  const parent = slot ? shell.sheet : null; // Your keys, still open under the slot's Find (its row keeps the sheet): ‹, ◀, Back and Esc return to it
+  const back = (): void => void (parent?.settingsOpen && (shell.sheet = parent)); // R849: from Settings › Your keys a pick comes back to the window, the same key picked (a free key's own sheet, R848, closes)
   const pick = (it: FindItem): void => {
-    if (slot) return slot.userKeys.set(slot.id, slot.layer, bindingOf(it));
+    if (slot) return slot.userKeys.set(slot.id, slot.layer, bindingOf(it)), back();
     if ((it.kind === "unit" || it.kind === "pfx") && shell.app === null) return lazy(c, import("../units/open.ts").then((m) => m.openUnits(c, undefined, it)));
     putOnLine(entry, it);
   };
   const copy = (it: FindItem): void => c.withClip((x) => void (it.value !== undefined && x.copyValue(it.value))); // R815: a hold on a constant's row copies its value
-  const { categories, search } = findMenu(index, pick, copy, slot && placeRows(slot.userKeys, slot.id, slot.layer));
-  const parent = slot ? shell.sheet : null; // Your keys, still open under the slot's Find (its row keeps the sheet): ‹, ◀, Back and Esc return to it
+  const { categories, search } = findMenu(index, pick, copy, slot && placeRows(slot.userKeys, slot.id, slot.layer).map((r) => ({ ...r, run: () => (r.run?.(), back()) })));
   shell.showFind(slot ? t("slot.title", { name: slotName(slot.id, slot.layer) }) : t("title"), categories, search);
   if (parent && shell.sheet?.id === "find") shell.sheet.toParent = () => void (shell.sheet = parent); // R847
   // R932, Settings › Appearance › Find opens full screen: the sheet opens filling the screen. It is open now: every caller

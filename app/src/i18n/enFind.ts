@@ -67,6 +67,13 @@ export const enFind = {
   "keys.tap": "Tap",
   "keys.shiftSlot": "Shift ⇧",
   "keys.alphaSlot": "Alpha α",
+  /** R849: the window's key cells (a screen reader's name: "U3, nCr, Shift nPr") and Clear. */
+  "keys.shiftWord": "Shift",
+  "keys.alphaWord": "Alpha",
+  "keys.emptyKey": "empty",
+  "keys.clear": "Clear {name}",
+  "keys.clear.armed": "Clear {name}: {what}?",
+  "keys.clear.note": "Empties every slot of {name}. Tap again.",
   "keys.reset": "Reset all your keys",
   /** R821 (owner, 2026-11-20): the switch for the free keys' third layer. */
   "keys.alpha": "Third layer (Alpha)",

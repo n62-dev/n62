@@ -110,6 +110,8 @@ export class Level {
   /** R281: the items marked `cell` are drawn as a grid of this many columns above the list (the store sheet's letters);
    *  ▲ ▼ move a row of the grid, ◀ ▶ one cell, and no row has a number (a digit types into the name). */
   readonly cells: number | undefined;
+  /** R849: Settings › Your keys is a window (SubMenu.window): the cells are keys picked by a digit or a tap, the rows under them walk with ▲ ▼. */
+  readonly window: boolean;
   /** R281: Enter with letters typed runs this item for them (the store sheet stores the typed name, a new one too). */
   readonly typed: ((name: string) => MenuItem) | undefined;
   /** R281: the line under the list, read on every draw, before the highlighted item's preview. */
@@ -130,6 +132,7 @@ export class Level {
     this.digits = memo === CHARS_SHEET && opts?.columns !== undefined;
     this.digitPick = opts?.digitPick;
     this.cells = opts?.cells;
+    this.window = opts?.window === true;
     this.typed = opts?.typed;
     this.note = opts?.note;
     this.grid = opts?.grid;
@@ -162,10 +165,11 @@ export class Level {
   get rows(): Row[] {
     if (this.searching) return this.items.map((item, index) => ({ item, index, n: undefined }));
     const out: Row[] = [];
+    let keys = 0; // R849: a window numbers its key cells 1…6, nothing else
     this.items.forEach((item, index) => {
       if (!matches(item.label, this.filter)) return;
       const k = out.length + 1;
-      out.push({ item, index, n: k <= this.numberCap && this.cells === undefined ? k : undefined });
+      out.push({ item, index, n: this.window ? (item.keyCell ? ++keys : undefined) : k <= this.numberCap && this.cells === undefined ? k : undefined });
     });
     return out;
   }
@@ -218,13 +222,13 @@ export class Level {
     }
     if (this.grid) return this.grid.move(by, 0);
     if (this.columns !== undefined) return this.gridMove(by * this.columns, true);
-    const rows = this.rows;
+    const rows = this.window ? this.rows.filter((r) => !r.item.cell) : this.rows; // R849: ▲ ▼ walk the rows under a window's keys
     if (rows.length === 0) return;
     const at = rows.findIndex((r) => r.index === this.highlight);
     let next = at < 0 ? (by > 0 ? 0 : rows.length - 1) : (at + by + rows.length) % rows.length;
     // R281: in the letter grid (its cells come first) ▲ ▼ go a row of cells; past the grid's last row ▼ goes on to the
     // list below it (none: round to the column's top), above its first ▲ to the list's end
-    const cols = this.cells;
+    const cols = this.window ? undefined : this.cells;
     if (cols !== undefined && at >= 0 && rows[at]?.item.cell) {
       const cells = rows.filter((r) => r.item.cell).length;
       next = at + by * cols;
@@ -307,6 +311,8 @@ export interface SheetOptions {
   at?: string;
   /** A grid of this many columns (see Level.columns). */
   columns?: number;
+  /** R849: the level is a window (see Level.window; with `cells`). */
+  window?: true;
   /** The icon drawn before the title (views/icons.ts; R83: the Menu's view). */
   icon?: IconId;
   /** Find (R4a): letters search with this instead of filtering the labels (see Level.search). */
@@ -443,17 +449,37 @@ export class Sheet {
 
   /** The open level's row of a free key's slot in a layer; R821: with the Alpha switch off there is no Alpha row, and Alpha + the key is its tap. */
   private slotRow(keyId: string, layer: string): number {
-    const at = (l: string): number => this.level.items.findIndex((x) => x.slot?.key === keyId && x.slot.layer === l);
+    const at = (l: string): number => this.level.items.findIndex((x) => x.slot?.key === keyId && x.slot.layer === l && !x.cell);
     return at(layer) < 0 && layer === "alpha" ? at("primary") : at(layer);
   }
 
   /** A free key pressed while its slots are listed (Settings › Your keys, R4b): the highlight goes to that key's row in
    *  that layer. False when the open level lists no such slot, so the key does its usual sheet job. */
   goKey(keyId: string, layer: string): boolean {
+    const cell = this.keyCell(keyId);
+    if (cell >= 0) {
+      this.pickCell(cell, layer); // R849: a window picks the key, the highlight on the row of the layer pressed (Alpha with its switch off: the tap's)
+      return true;
+    }
     const i = this.slotRow(keyId, layer);
     if (i < 0) return false;
     this.level.highlight = i;
     return true;
+  }
+
+  /** R849: the open window's cell of the free key `keyId`, else -1. */
+  private keyCell(keyId: string): number {
+    return this.level.window ? this.level.items.findIndex((x) => x.keyCell !== undefined && x.slot?.key === keyId) : -1;
+  }
+
+  /** R849: pick the key cell at `index` (it runs, and the sheet stays): the highlight goes to the picked key's row of `layer` if the key was pressed, else its
+   *  first row (the first under the grid), so the ring is the cell's alone. */
+  private pickCell(index: number, layer?: string): void {
+    const level = this.level;
+    const item = level.items[index];
+    item?.run?.();
+    const row = item?.slot && layer !== undefined ? this.slotRow(item.slot.key, layer) : -1;
+    level.highlight = row >= 0 ? row : Math.max(level.items.findIndex((x) => !x.cell), 0);
   }
 
   /** R705: open the submenu of the open level's row `id` (Settings › Your keys for an empty free key). False: no such row. */
@@ -467,7 +493,7 @@ export class Sheet {
    *  cells (R189), a free key's slot it lists (goKey), a key at a grid cell's place (pickKey)? Asked without acting. `layer`: the keypad's. */
   takes(key: Key, layer: string): boolean {
     const l = this.level;
-    return !!l.grid || (!!key.user && this.slotRow(key.id, layer) >= 0) || (l.columns !== undefined && !l.digits && l.items.some((x) => x.pick?.key === key.id));
+    return !!l.grid || (!!key.user && (this.keyCell(key.id) >= 0 || this.slotRow(key.id, layer) >= 0)) || (l.columns !== undefined && !l.digits && l.items.some((x) => x.pick?.key === key.id));
   }
 
   /** R777 (route.ts deadPress): is a tap on this key a dead press here, without acting: ⌫ with nothing typed (R770) in a list that
@@ -500,7 +526,7 @@ export class Sheet {
       this.level.grid.move(0, 1);
       return STAY;
     }
-    if (this.level.cells !== undefined) {
+    if (this.level.cells !== undefined && !this.level.window) {
       this.level.stepRow(1);
       return STAY;
     }
@@ -526,7 +552,7 @@ export class Sheet {
       this.level.grid.move(0, -1);
       return true;
     }
-    if (this.level.cells !== undefined) {
+    if (this.level.cells !== undefined && !this.level.window) {
       this.level.stepRow(-1);
       return true;
     }
@@ -613,6 +639,10 @@ export class Sheet {
       item.adjust(1);
       return STAY;
     }
+    if (item.keep && level.window && item.keyCell) {
+      this.pickCell(index); // R849: a tap on a key of Your keys' window
+      return STAY;
+    }
     if (item.keep) {
       item.run?.();
       // R821: a switch can add or drop rows above itself (Your keys: the Alpha rows): the highlight follows the row by id
@@ -637,7 +667,8 @@ export class Sheet {
   private push(level: Level, id: string, sub: SubMenu): void {
     this.disarm(); // R857: an armed id stays with its level
     const base: SheetOptions = sub.search ? { search: sub.search, remember: false } : { remember: sub.remember ?? true };
-    const opts: SheetOptions = { ...base, ...(sub.text === undefined ? {} : { text: sub.text }), ...(sub.longPreview ? { longPreview: true } : {}), ...(sub.loading ? { loading: sub.loading } : {}), ...(sub.at === undefined ? {} : { at: sub.at }), ...(sub.grid ? { grid: sub.grid } : {}), ...(sub.note ? { note: sub.note } : {}) };
+    const opts: SheetOptions = { ...base, ...(sub.text === undefined ? {} : { text: sub.text }), ...(sub.longPreview ? { longPreview: true } : {}), ...(sub.loading ? { loading: sub.loading } : {}), ...(sub.at === undefined ? {} : { at: sub.at }), ...(sub.grid ? { grid: sub.grid } : {}), ...(sub.note ? { note: sub.note } : {}), ...(sub.window ? { window: true, cells: sub.window.cells, filterable: false } : {}) };
+    sub.onOpen?.(); // R849
     sub.grid?.open(); // R188: the matrix is read (again) each time its grid opens
     this.levels = [...this.levels, new Level(sub.title, () => sub.items, `${level.memo}/${id}`, opts)];
   }
