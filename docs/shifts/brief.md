@@ -123,7 +123,7 @@ Wave 1 (owner, 2026-12-02). Lane C waits for A286. n62-next is dropped (owner, 2
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | C1 | R366 a unit row pasted into an app's line … | ron, Sonnet | `p1/ron-apppaste` | – |
-| C2 | [R550](packages/R550.md) ▶ into π, i, e or ∞ is refused by the … | ron, Sonnet | `p1/ron-storeconst` | – |
+| C2 | R550 ▶ into π, i, e or ∞ is refused by the … | ron, Sonnet | `p1/ron-storeconst` | – |
 | C3 | [R580](packages/R580.md) CAS draws a series' remainder as … | ron, Sonnet | `p1/ron-bigo` | – |
 | C4 | [R583](packages/R583.md) a unit is drawn as its symbol (ton, … | ron, Sonnet | `p1/ron-unitsymbols` | – |
 | C5 | [R584](packages/R584.md) Share session, CSV and the work … | ron, Sonnet | `p1/ron-sharesqrt` | – |
