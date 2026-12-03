@@ -67,7 +67,7 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 | E3 | [R955](packages/R955.md) entry sweep 3: caret and selection, every entry line, the decimal comma, taps | ron, Opus | `p1/ron-entrycaret` | R954 |
 | E4 | [R957](packages/R957.md) ⌫ after a power key the G2 way, one character at a time (owner, 2026-12-02) | ron, Opus | `p1/ron-bkspg2` | R955 |
 | E5 | [R958](packages/R958.md) the structural ⌫ bugs F502, F503, F506–F511 | ron, Opus | `p1/ron-bkspstruct` | R957 |
-| N1 | [R339](packages/R339.md) a kept line is on the field before … | ron, Opus | `p1/ron-keptfirst` | – |
+| N1 | R339 a kept line is on the field before … | ron, Opus | `p1/ron-keptfirst` | – |
 | N2 | [R363](packages/R363.md) the start's sync never silently … | ron, Opus | `p1/ron-syncdescends` | – |
 | N3 | [R364](packages/R364.md) the sync writes what the chosen … | ron, Opus | `p1/ron-syncfolderfiles` | R363 |
 | N4 | [R518](packages/R518.md) what the entry assumes about … | ron, Opus | `p1/ron-mlcontract` | – |
