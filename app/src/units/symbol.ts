@@ -10,40 +10,49 @@ const NAMED: Readonly<Record<string, string>> = { s_ton: "ton", l_ton: "l ton", 
 /** A run of a drawn symbol: plain text, or `sub` text (the variant, upright and lowered). */
 export interface SymbolRun { readonly t: string; readonly sub?: true }
 
+/** `text` cut into pieces: each maximal run of characters outside `seps` is a symbol (`sym` true), what lies between is not. */
+function pieces(text: string, seps: string): { s: string; sym: boolean }[] {
+  const out: { s: string; sym: boolean }[] = [];
+  for (const ch of text) {
+    const sym = !seps.includes(ch);
+    if (out.at(-1)?.sym === sym) out.at(-1)!.s += ch;
+    else out.push({ s: ch, sym });
+  }
+  return out;
+}
+
 /** One symbol (no operator, space or power in it) as runs: the named ones whole, `base_X` as the base (an inner `_` a
  *  space: `fl_oz_UK` is "fl oz" with UK), anything else as it is. */
 export function symbolRuns(sym: string): SymbolRun[] {
   const name = NAMED[sym];
   if (name !== undefined) return [{ t: name }];
-  const i = sym.lastIndexOf("_");
+  let i = -1;
+  for (let j = 0; j < sym.length; j++) if (sym[j] === "_") i = j; // (no pattern, G88: the last `_`)
   if (i < 1 || i === sym.length - 1) return [{ t: sym }];
-  return [{ t: sym.slice(0, i).replace(/_/g, " ") }, { t: sym.slice(i + 1), sub: true }];
+  return [{ t: sym.slice(0, i).replaceAll("_", " ") }, { t: sym.slice(i + 1), sub: true }];
 }
 
 /** A unit's text ("gal_US/min", "N·m", "s_ton") as runs: each symbol in it drawn by `symbolRuns`, what lies between them
  *  (spaces, · / ( ) and powers) as it is. */
 export function unitRuns(text: string): SymbolRun[] {
-  const out: SymbolRun[] = [];
-  for (const [i, part] of text.split(/([^\s·⋅/∕()×*⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)/).entries()) {
-    if (part === "") continue;
-    if (i % 2) out.push(...symbolRuns(part));
-    else out.push({ t: part });
-  }
-  return out;
+  return pieces(text, " ·⋅/∕()×*⁰¹²³⁴⁵⁶⁷⁸⁹⁻").flatMap((p) => (p.sym ? symbolRuns(p.s) : [{ t: p.s }]));
 }
 
 /** The symbol of a Find chip (`s_ton`, `gal_US`, `m_e\cdot c^{2}`: the inside of its `\mathrm{…}`) as LaTeX for that
  *  place: the inside of a `\mathrm{…}`, no `\_` in it, each symbol in it drawn by `symbolRuns`. A symbol with no `_` is unchanged. */
 export function unitSymbolLatex(sym: string): string {
-  return sym.replace(/\\_/g, "_").replace(/[^\s\\{}^,()]+/g, (tok) => {
-    const [a, b] = symbolRuns(tok);
-    const base = (a?.t ?? tok).replace(/ /g, "\\ ");
-    return b ? `\\mathrm{${base}}_{\\mathrm{${b.t}}}` : base;
-  });
+  return pieces(sym.replaceAll("\\_", "_"), " \t\n\\{}^,()")
+    .map((p) => {
+      if (!p.sym) return p.s;
+      const [a, b] = symbolRuns(p.s);
+      const base = (a?.t ?? p.s).replaceAll(" ", "\\ ");
+      return b ? `\\mathrm{${base}}_{\\mathrm{${b.t}}}` : base;
+    })
+    .join("");
 }
 
 /** A unit's text in LaTeX text mode, the pieces joined for `\text{…}` (chipUnit.ts unitLatex gives each its escapes): the
  *  runs as `\text{base}_{\text{X}}\text{rest}`. `esc` escapes one run's LaTeX specials. */
 export function unitTextLatex(text: string, esc: (s: string) => string): string {
-  return unitRuns(text).map((r) => (r.sub ? `}_{\\text{${esc(r.t)}}}\\text{` : esc(r.t))).join("").replace(/\\text\{\}/g, "");
+  return unitRuns(text).map((r) => (r.sub ? `}_{\\text{${esc(r.t)}}}\\text{` : esc(r.t))).join("").replaceAll("\\text{}", "");
 }
