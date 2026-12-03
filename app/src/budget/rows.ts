@@ -55,9 +55,11 @@ const isTerm = (x: unknown): x is { key?: string; t: string; uy: string } => {
 };
 
 /** What the model is made from: a unit row's terms and second-order part (G273), else a Home row's terms (G274). Both
- *  are read back unchecked from the history: a bad shape is no table. */
+ *  are read back unchecked from the history: a bad shape is no table. G556: a unit row with σ 0 has no budget, whatever
+ *  terms it stored (a row from before G556 kept evalf's noise, μ₀·ε₀·c²'s 5E-80, as a term of 100 %). */
 function inputOf(item: HistoryItem): (BudgetInput & { unit: string; home: boolean }) | null {
   const unc = item.units?.unc;
+  if (unc && typeof unc.text === "string" && parseDecimal(unc.text)?.m === 0n) return null;
   const terms: unknown = unc ? unc.terms : (item.uncTerms ?? alone(item));
   if (!Array.isArray(terms) || !terms.length || !terms.every(isTerm)) return null;
   if (unc && unc.second !== undefined && typeof unc.second !== "string") return null;
