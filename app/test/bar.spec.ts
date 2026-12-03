@@ -192,7 +192,12 @@ const overflow = (page: Page): Promise<string[]> =>
     const bar = document.querySelector<HTMLElement>('[data-testid="folded-bar"]') ?? document.querySelector<HTMLElement>('[data-testid="bar"]')!;
     for (const b of bar.querySelectorAll<HTMLElement>("button")) {
       if (!b.checkVisibility({ visibilityProperty: true })) continue;
-      if (b.scrollWidth > b.clientWidth) out.push(`${b.dataset["testid"] ?? b.textContent}: ${b.scrollWidth} > ${b.clientWidth}`);
+      // what is drawn in the button, not its touch box (R708: a transparent ::after past the button counts in scrollWidth)
+      const range = document.createRange();
+      range.selectNodeContents(b);
+      const c = range.getBoundingClientRect();
+      const r = b.getBoundingClientRect();
+      if (c.width > 0 && (c.left < r.left - 0.5 || c.right > r.right + 0.5)) out.push(`${b.dataset["testid"] ?? b.textContent}: ${c.width.toFixed(1)} > ${r.width.toFixed(1)}`);
     }
     if (bar.scrollWidth > bar.clientWidth) out.push(`bar: ${bar.scrollWidth} > ${bar.clientWidth}`);
     const right = bar.getBoundingClientRect().right;
@@ -333,7 +338,9 @@ test("the modes are one outlined group: STD 12 ▾, a divider, the word RAD or D
     });
     const cs = getComputedStyle(document.querySelector('[data-testid="chip-angle"]')!);
     const ms = getComputedStyle(document.querySelector('[data-testid="menu-button"]')!);
-    const after = getComputedStyle(document.querySelector('[data-testid="chip-angle"]')!, "::after").content;
+    // R708: the word's ::after is its touch box, drawn with nothing: no divider, no fill, no border
+    const aa = getComputedStyle(document.querySelector('[data-testid="chip-angle"]')!, "::after");
+    const after = aa.content === "none" || (aa.backgroundColor === "rgba(0, 0, 0, 0)" && aa.borderLeftWidth === "0px" && aa.boxShadow === "none") ? "none" : aa.content;
     return { between: between.length, borders: [cs.borderLeftWidth, cs.borderRightWidth, ms.borderLeftWidth], after };
   });
   expect(gap).toEqual({ between: 0, borders: ["0px", "0px", "0px"], after: "none" });

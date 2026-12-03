@@ -300,6 +300,10 @@
   .bar:not(.folded) .menubtn {
     --ra: calc(var(--sp-3) - var(--stroke-thin));
   }
+  /* the ⇧ α sign (a hardware keyboard in use) stands in the 16 px between the views and the word: no box reaches it */
+  .bar.bar:not(.folded).inapp:has(.mod) .angle {
+    --ra: 0;
+  }
   :global(:root[data-hand="left"]) .bar:not(.folded) :is(.place, .ptab, .angle, .menubtn)::after {
     left: calc(-1 * var(--rb));
     right: calc(-1 * var(--ra));

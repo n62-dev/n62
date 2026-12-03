@@ -66,6 +66,10 @@
   :global(.bar:not(.folded)) .tab:last-child {
     --rb: calc(var(--sp-5) - var(--sp-05));
   }
+  /* the ⇧ α sign (a hardware keyboard in use) stands after the last view: no box reaches it */
+  :global(.bar:not(.folded):has(.mod)) .tab:last-child {
+    --rb: 0;
+  }
   :global(:root[data-hand="left"] .bar:not(.folded)) .tab::after {
     left: calc(-1 * var(--rb));
     right: calc(-1 * var(--ra));

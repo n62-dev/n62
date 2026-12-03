@@ -291,8 +291,13 @@ async function viewSeen(page: Page, view: string): Promise<void> {
     const s = await seen(page, sel);
     if (s !== "") return s;
     return page.evaluate((q) => {
+      // what is drawn in the tab, not its touch box (R708: a transparent ::after past the tab counts in scrollWidth)
       const el = document.querySelector(q) as HTMLElement;
-      return el.scrollWidth > el.clientWidth ? `cut (${el.scrollWidth} > ${el.clientWidth} px)` : "";
+      const box = el.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const c = range.getBoundingClientRect();
+      return c.width > 0 && (c.left < box.left - 0.5 || c.right > box.right + 0.5) ? `cut (${Math.round(c.width)} > ${Math.round(box.width)} px)` : "";
     }, sel);
   };
   await expect.poll(async () => (why = await check()), { message: `view tab ${view} on screen and uncovered`, timeout: 2000 }).toBe("").catch(() => {
