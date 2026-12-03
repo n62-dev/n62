@@ -1,0 +1,64 @@
+# Upstream: giac 2.1.0 gen.cc gen::re, gen::im and gen::conj of an algebraic number (_EXT; G560, T2 bug hunt F321) apply re, im or conj to its coefficient vector and keep the generator, which is right only when the generator is real: re(%%{[1,0]:[1,0,1]%%}) (i) was the number itself, im 0 and conj itself, so Home took such a value as real, showed i as an exact 0, 1+i as 1 and %%{[1,0]:P%%} (P of degree 12, value 3.70166631359+1.34729635533*i) as 3.70166631359. Giac's arithmetic over an extension calls those C++ functions for the coefficient-wise parts (with the test in gen::re, or in usual.cc re(), simplify((i^(1/3))^(1/3)) ran for minutes), so the test is in the commands re, im and conj alone: for an _EXT whose generator's evalf is not a real double they return re(…), im(…), conj(…) unevaluated, whose evalf is the part of the value. A real generator keeps the coefficient-wise parts (re(%%{[1,0]:[1,0,-2]%%}) = itself, im 0). Giac folds a sum or a product with an _EXT into one _EXT, which the test sees (re(sqrt(3)+%%{[1,0]:[1,0,1]%%}) = re(%%{poly1[1,sqrt(3)]:[1,0,1]%%}), evalf 1.73205080757).
+# Changed by Pascaline contributors, 2026-12-03
+--- a/src/usual.cc
++++ b/src/usual.cc
+@@ -3945,6 +3945,17 @@
+ #endif
+   define_unary_function_ptr5( at_order_size ,alias_at_order_size,&__order_size,0,true);
+ 
++  // N62 patch 0080 (G560): the commands re, im and conj of an algebraic number (_EXT) take its coefficients' parts, the
++  // value's only when its generator is real: re(%%{[1,0]:[1,0,1]%%}) (i) was itself and im 0. For a generator with a
++  // complex value they stay symbolic. The commands only: Giac's arithmetic over an extension calls the C++ re, im and conj
++  // for the coefficient-wise parts (simplify((i^(1/3))^(1/3)) ran for minutes with the test there)
++  static bool ext_complex_generator(const gen & e,GIAC_CONTEXT){
++    if (e.type!=_EXT)
++      return false;
++    gen g=evalf_double(algebraic_EXTension(makevecteur(1,0),*(e._EXTptr+1)),1,contextptr);
++    return g.type!=_DOUBLE_;
++  }
++
+   gen re(const gen & a,GIAC_CONTEXT){
+     if (is_equal(a))
+       return apply_to_equal(a,re,contextptr);
+@@ -3957,7 +3968,12 @@
+   static string texprintasre(const gen & g,const char * s,GIAC_CONTEXT){
+     return "\\Re("+gen2tex(g,contextptr)+")";
+   }
+-  static define_unary_function_eval4 (__re,(const gen_op_context)re,_re_s,0,&texprintasre);
++  static gen re_command(const gen & a,GIAC_CONTEXT){
++    if (ext_complex_generator(a,contextptr))
++      return symbolic(at_re,a);
++    return re(a,contextptr);
++  }
++  static define_unary_function_eval4 (__re,(const gen_op_context)re_command,_re_s,0,&texprintasre);
+   define_unary_function_ptr5( at_re ,alias_at_re,&__re,0,true);
+ 
+   gen im(const gen & a,GIAC_CONTEXT){
+@@ -3972,7 +3988,12 @@
+   static string texprintasim(const gen & g,const char * s,GIAC_CONTEXT){
+     return "\\Im("+gen2tex(g,contextptr)+")";
+   }
+-  static define_unary_function_eval4 (__im,(const gen_op_context)im,_im_s,0,&texprintasim);
++  static gen im_command(const gen & a,GIAC_CONTEXT){
++    if (ext_complex_generator(a,contextptr))
++      return symbolic(at_im,a);
++    return im(a,contextptr);
++  }
++  static define_unary_function_eval4 (__im,(const gen_op_context)im_command,_im_s,0,&texprintasim);
+   define_unary_function_ptr5( at_im ,alias_at_im,&__im,0,true);
+ 
+   symbolic symb_conj(const gen & e){  
+@@ -3990,7 +4011,12 @@
+   static string texprintasconj(const gen & g,const char * s,GIAC_CONTEXT){
+     return "\\overline{"+gen2tex(g,contextptr)+"}";
+   }
+-  static define_unary_function_eval4 (__conj,(const gen_op_context)conj,_conj_s,0,&texprintasconj);
++  static gen conj_command(const gen & a,GIAC_CONTEXT){
++    if (ext_complex_generator(a,contextptr))
++      return symbolic(at_conj,a);
++    return conj(a,contextptr);
++  }
++  static define_unary_function_eval4 (__conj,(const gen_op_context)conj_command,_conj_s,0,&texprintasconj);
+   define_unary_function_ptr5( at_conj ,alias_at_conj,&__conj,0,true);
+ 
+   static gen taylor_sign (const gen & lim_point,const int ordre,const unary_function_ptr & f, int direction,gen & shift_coeff,GIAC_CONTEXT){

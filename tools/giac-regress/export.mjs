@@ -678,6 +678,9 @@ export const PATCHED_IDS = new Map([
   // G819: subst.cc simplify took pi as the variable of its root substitution (cos(sqrt(pi)) = -1); g819-keep-* pass on stock (check file)
   ...["tan-sqrt-pi", "cos-sqrt-pi", "sin-sqrt-pi", "cos-cbrt-pi", "cos-sqrt-pi-over-3", "exp-i-sqrt-pi", "exp-i-sqrt-2pi", "cos-sqrt-pi-plus-1", "tan-sqrt-pi-30", "exp-i-sqrt-pi-30"].map((k) => [`g819-simplify-${k}`, "0078-simplify-root-of-pi.patch"]),
   ["g819-trigsimplify-cos-sqrt-pi", "0078-simplify-root-of-pi.patch"],
+  // G560 (F321): sym2poly.cc algnum_convert read past the end of vars (a hidden loop index), and simplify of a root of a complex
+  // value trapped the engine (its other inputs are in app/src/engine/algnumTrap.test.ts); the g560-keep-* rows pass on stock (check file)
+  ["g560-simplify-cbrt-cbrt-i", "0079-algnum-convert-factor-coefficient-index.patch"],
 ]);
 // G122: Giac's exact answer is right (patch 0014), but pc()'s evalf of it at Digits 40 cancels the digits of a large k*pi
 // (asin(cos(30!)) = -pi/2+30!-k*pi with k of 32 digits keeps about 7, -pi/2+10^50-k*pi none); Home raises the precision

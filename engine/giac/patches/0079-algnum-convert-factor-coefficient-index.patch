@@ -1,0 +1,23 @@
+# Upstream: giac 2.1.0 sym2poly.cc algnum_convert, the branch after ext_factor that rewrites the last equation of the system with the factor it selected ("replace syst.back() using curP", marked "code not tested, needs an example"; G560, T2 bug hunt F321): its loop over the factor's coefficients is `for (int i=0;...)`, which hides the variable index i of the enclosing loop, so `vecteur(vars.begin(),vars.begin()+i)` (the variables before this one, for horner_rur) read past the end of vars once the factor's degree passed the number of variables, and copied memory that is no gen. simplify((sqrt(2)+i)^(1/3)), simplify((sqrt(2)+i)^(1/2)), simplify((i^(1/3))^(1/3)) and simplify((1+i*sqrt(2))^(1/5)) trapped the WASM engine (RuntimeError: unreachable, from std::terminate in ~gen when algnum_convert returned, or null function or function signature mismatch in operator== under horner_rur, e2r, sym2r), and the module was dead after it. Now the coefficient index is k; the variable index i is the one the enclosing loop and the r2e after the loop use (the branch that eliminates a variable, above it, passes the same range). simplify((sqrt(2)+i)^(1/3)) = (2*sqrt(2)*rootof([[-8,0,-54,0,-39],P])+rootof([[3,0,77,0,201,0],P]))/6, P = [1,0,-6,0,27,0,234,0,513,0,-1944,0,1296], whose evalf at 30 digits is 1.17575141097733379783366854570+0.244659334365597217610373612807*i (mpmath 1.17575141097733379783366854514+0.244659334365597217610373610421*i).
+# Changed by Pascaline contributors, 2026-12-03
+--- a/src/sym2poly.cc
++++ b/src/sym2poly.cc
+@@ -4941,13 +4941,15 @@
+           } // end variable can be eliminated
+           // replace syst.back() using curP
+           // code not tested, needs an example
+-          for (int i=0;i<curP.size();++i){
+-            fxnd(curP[i],ggn,ggd);
++          // N62 patch 0079 (G560): the coefficient index is k, not i, which hid the variable's index: vars.begin()+i read past
++          // the end of vars for a factor of degree past the number of variables (simplify((sqrt(2)+i)^(1/3)) trapped the engine)
++          for (int k=0;k<curP.size();++k){
++            fxnd(curP[k],ggn,ggd);
+             if (ggn.type==_EXT && ggn._EXTptr->type==_VECT){
+               // vars[i] will be replaced using sep
+               //gen dep=horner(*ggn._EXTptr->_VECTptr,sep)/ggd;
+               gen dep=horner_rur(*ggn._EXTptr->_VECTptr,sep,vecteur(syst.begin(),syst.end()-1),vecteur(vars.begin(),vars.begin()+i),contextptr,ggd);
+-              curP[i]=dep;
++              curP[k]=dep;
+             }
+           }
+           syst.back()=r2e(curP,vars[i],contextptr);
