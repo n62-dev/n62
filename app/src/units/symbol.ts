@@ -7,6 +7,11 @@
 /** Symbols whose suffix is a name, not a variant, as the pad's legends spell them (spec/unit-pad.yaml `label`). */
 const NAMED: Readonly<Record<string, string>> = { s_ton: "ton", l_ton: "l ton", l_cwt: "l cwt" };
 
+/** The names of the user's own units (units/slot.ts slotCatalogue sets them from the Find items under OWN_PREFIX): drawn as
+ *  typed, never cut at an inner `_` (`bag_of_rice` is one name, not "bag of" with "rice"). Only a unit's own name can be here. */
+let OWN = new Set<string>();
+export const keepSymbols = (names: Iterable<string>): void => void (OWN = new Set(names));
+
 /** A run of a drawn symbol: plain text, or `sub` text (the variant, upright and lowered). */
 export interface SymbolRun { readonly t: string; readonly sub?: true }
 
@@ -25,6 +30,7 @@ function pieces(text: string, seps: string): { s: string; sym: boolean }[] {
  *  space: `fl_oz_UK` is "fl oz" with UK), anything else as it is. */
 export function symbolRuns(sym: string): SymbolRun[] {
   const name = NAMED[sym];
+  if (OWN.has(sym)) return [{ t: sym }];
   if (name !== undefined) return [{ t: name }];
   let i = -1;
   for (let j = 0; j < sym.length; j++) if (sym[j] === "_") i = j; // (no pattern, G88: the last `_`)
