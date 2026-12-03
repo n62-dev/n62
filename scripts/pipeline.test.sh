@@ -968,6 +968,12 @@ cat > "$mq/bin/claude" <<STUB
 . "\$JOUT"
 br=\$(git rev-parse --abbrev-ref HEAD 2>/dev/null | tr / -)
 case "\$*" in
+  *"a merge of phase-1 is in progress"*) echo "\$(git rev-parse --abbrev-ref HEAD)" >> "$mq/pass-resolves"  # A287: a pass's resolve round
+     if [ -n "\$MQ_RESOLVE" ]; then for f in \$(git diff --name-only --diff-filter=U); do git checkout -q --ours "\$f"; git add "\$f"; done; git -c user.name=t -c user.email=t@t commit -q --no-edit; fi
+     jout "\$*" resolved;;
+  *"Room round for pass-"*) echo "\$(git rev-parse --abbrev-ref HEAD)" >> "$mq/pass-rooms"  # A287: a pass's room round
+     if [ -n "\$MQ_ROOM" ]; then echo mended > docs/pass-note.md; git add docs/pass-note.md; git -c user.name=t -c user.email=t@t commit -qm "docs: room"; fi
+     jout "\$*" room;;
   *"Opus pass "*) owner > "$mq/pass-start"; echo "\$(pwd) \$(git rev-parse --abbrev-ref HEAD) \$(git rev-parse --short=9 HEAD)" > "$mq/pass-where"
      { cat "$mq/.coord/locks/pass/owner" 2>/dev/null || echo free; } > "$mq/passlock-start"  # A86: who holds the pass lock while sofia runs
      case "\$MQ_PASS" in  # A85: what sofia commits; edit and conflict also let another lane merge into phase-1 meanwhile
@@ -1097,6 +1103,17 @@ r="$(mqpass dirty 10)"; pn="$(pass_at "$r")"
 grep -q "^RESULT pass $pn: done (exit 0; NOT MERGED (uncommitted changes in $mq/.claude/worktrees/pass-$pn: " <<<"$r" && [[ "$(git -C "$mq" rev-parse phase-1)" == "$p1before" ]] || fail "A85f: a pass with uncommitted edits is not NOT MERGED (uncommitted changes ...) or changed phase-1: $(cat "$tmp/pass-dirty.out")"
 grep -q 'uncommitted' "$mq/.claude/worktrees/pass-$pn/tracked" 2>/dev/null && [[ -f "$mq/.claude/worktrees/pass-$pn/docs/untracked-note.md" ]] && git -C "$mq" show-ref --verify --quiet "refs/heads/p1/pass-$pn" || fail "A85f: a pass's uncommitted edits (tracked or untracked) were deleted, or its branch"
 grep -q "Opus pass $pn: NOT MERGED (uncommitted changes in .*untracked-note.md" "$mq/.coord/log.md" || fail "A85f: the untracked doc is not named in the log"
+# A287: a pass's conflict gets one resolve round (the runs' prompt), a failing docs check one room round, before NOT MERGED; above, both
+# rounds ran and mended nothing (6 and 7 stayed NOT MERGED); here they mend it and the pass merges
+grep -qx 'p1/pass-6' "$mq/pass-resolves" 2>/dev/null && grep -qx 'p1/pass-7' "$mq/pass-rooms" 2>/dev/null || fail "A287: the NOT MERGED passes had no resolve or room round: $(cat "$mq/pass-resolves" "$mq/pass-rooms" 2>&1)"
+r="$(MQ_RESOLVE=1 mqpass conflict 11)"; pn="$(pass_at "$r")"
+grep -qE "^RESULT pass $pn: done \(exit 0; MERGED [0-9a-f]+\)" <<<"$r" && [[ "$(git -C "$mq" show phase-1:tracked)" == "mine pass-$pn" ]] || fail "A287: a pass whose resolve round finished the merge did not merge: $(cat "$tmp/pass-conflict.out")"
+grep -q "Opus pass $pn: conflict merging phase-1 into p1/pass-$pn (tracked): one resolve round (sofia)" "$mq/.coord/log.md" && grep -q "Opus pass $pn: conflicts with phase-1 resolved by sofia" "$mq/.coord/log.md" || fail "A287: the pass's resolve round is not logged"
+grep -qF 'tracked' "$mq/.tasks/pass-$pn/resolve.txt" || fail "A287: the pass's resolve round got no conflict list"
+r="$(MQ_ROOM=1 mqpass bad 12)"; pn="$(pass_at "$r")"
+grep -qE "^RESULT pass $pn: done \(exit 0; MERGED [0-9a-f]+\)" <<<"$r" && [[ "$(git -C "$mq" show phase-1:docs/pass-note.md)" == mended ]] || fail "A287: a pass whose room round mended the docs check did not merge: $(cat "$tmp/pass-bad.out")"
+grep -q "Opus pass $pn: the room round mended the docs check" "$mq/.coord/log.md" || fail "A287: the room round is not logged"
+grep -q 'docs: a broken link' "$mq/.tasks/pass-$pn/room.txt" && grep -q 'The docs budgets stay' "$mq/.tasks/pass-$pn/room.txt" && grep -q 'rules.md section 10' "$mq/.tasks/pass-$pn/room.txt" || fail "A287: the room round's input lacks the failing lines, the budget rule or the archive rules: $(cat "$mq/.tasks/pass-$pn/room.txt" 2>&1)"
 # A86: one pass at a time: the pass lock, taken before the pass number and the branch and held to the end; runs and integ go on meanwhile.
 plk="$mq/.coord/locks/pass"
 lock_cycle() {  # <requested n> <what>: the pass held the lock pass-<n> while sofia ran, and released it on its exit
@@ -1723,18 +1740,16 @@ out="$(docs_step_lint "$dsd" "$(dspec "$free")")"; rc=$?
 free2='Docs: one clause in docs/05 3.4. The report names docs/04 too.'
 out="$(docs_step_lint "$dsd" "$(dspec "$free2")")"
 grep -q 'docs/04' <<<"$out" && fail "A275: a name after the Docs sentence's end is required: $out"
-# the way out: a report line for that file, for that file only
+# A287: no way out: a report line 'Docs not changed: <path>: at its budget' covers no file, budgeted or not (a run's docs check only warns
+# on a full file, so the run writes its fact in its doc)
 git -C "$dsd" checkout -q -b p1/f phase-1; dwork docs/05-ui-plan.md
 dreport 'Docs not changed: docs/decisions.md: at its budget (brief section 2).'
-out="$(docs_step_lint "$dsd" "$(dspec "$step2")")" || fail "A275: a 'Docs not changed: docs/decisions.md: <reason>' line does not cover decisions.md: $out"
-out="$(docs_step_lint "$dsd" "$(dspec '3. **Docs:** docs/04 2.6; decisions.md: a line.')")"; rc=$?
-[[ $rc -ne 0 && "$out" == 'lint: the Docs step names docs/04-architecture.md and the branch does not change it' ]] || fail "A275: the way out for decisions.md covered docs/04 as well (rc $rc): $out"
-git -C "$dsd" checkout -q -b p1/g phase-1; dwork src.txt; dreport 'Docs not changed: docs/decisions.md'
-docs_step_lint "$dsd" "$(dspec '3. **Docs:** decisions.md: a line.')" >/dev/null && fail "A275: a 'Docs not changed:' line with no reason covers a file"
-# A275f1: the way out only for a file with a docs-check budget (read from tools/docs-check.mjs), its reason starting "at its budget"
+out="$(docs_step_lint "$dsd" "$(dspec "$step2")")"; rc=$?
+[[ $rc -ne 0 && "$out" == 'lint: the Docs step names docs/decisions.md and the branch does not change it' ]] || fail "A287: 'Docs not changed: docs/decisions.md: at its budget' still covers decisions.md (rc $rc): $out"
 git -C "$dsd" checkout -q -b p1/g2 phase-1; dwork docs/05-ui-plan.md
 dreport 'Docs not changed: docs/04-architecture.md: at its budget'
-out="$(docs_step_lint "$dsd" "$(dspec '3. **Docs:** docs/05 3.1; docs/04 2.6.')")" || fail "A275f1: 'Docs not changed: docs/04-architecture.md: at its budget' does not cover docs/04 (a budgeted file): $out"
+out="$(docs_step_lint "$dsd" "$(dspec '3. **Docs:** docs/05 3.1; docs/04 2.6.')")"; rc=$?
+[[ $rc -ne 0 && "$out" == 'lint: the Docs step names docs/04-architecture.md and the branch does not change it' ]] || fail "A287: 'at its budget' still covers docs/04 (rc $rc): $out"
 git -C "$dsd" checkout -q -b p1/g3 phase-1; dwork src.txt
 dreport 'Docs not changed: docs/05-ui-plan.md: at its budget'
 out="$(docs_step_lint "$dsd" "$(dspec '3. **Docs:** docs/05 3.1.')")"; rc=$?
@@ -1750,9 +1765,6 @@ out="$(docs_step_lint "$dsd" "$(dspec '3. **Docs:** decisions.md: a line.')")"; 
 git -C "$dsd" checkout -q -b p1/g6 phase-1; dwork src.txt
 dreport 'Docs not changed: docs/decisions.md: the file is at its budget'
 docs_step_lint "$dsd" "$(dspec '3. **Docs:** decisions.md: a line.')" >/dev/null && fail "A275f1: 'the file is at its budget' (not starting at its budget) covers decisions.md"
-(source "$here/pipeline-lib.sh"; docs_budget_files) > "$tmp/bf" 2>/dev/null
-for f in docs/decisions.md docs/04-architecture.md docs/shifts/brief.md docs/backlog.md; do grep -qxF "$f" "$tmp/bf" || fail "A275f1: docs_budget_files lacks $f: $(cat "$tmp/bf")"; done
-grep -qxF docs/05-ui-plan.md "$tmp/bf" && fail "A275f1: docs_budget_files holds docs/05-ui-plan.md"
 # A275f1 (the prompts hold the backticks escaped, as source): the worker prompt and the fix round's prompt let the worker change the Docs step's files and ask for npm run size
 for pv in worker_prompt fix_prompt; do
   pl="$(grep -m1 "^ *$pv=" "$here/pipeline.sh")"
@@ -1761,7 +1773,8 @@ for pv in worker_prompt fix_prompt; do
 done
 grep -m1 '^worker_prompt=' "$here/pipeline.sh" | grep -qF 'change no other shared file.' && fail "A275f1: the worker prompt still says 'change no other shared file.'"
 out="$("$script" ron "$ron_pkg" --dry-run 2>&1)"
-grep -qF 'at its budget' <<<"$(grep '^pre-flight' <<<"$out")" || fail "A275f1: the dry run's pre-flight line does not say the way out is for a file at its budget"
+grep -qF 'at its budget' <<<"$(grep '^pre-flight' <<<"$out")" && fail "A287: the dry run's pre-flight line still offers the 'at its budget' way out"
+grep -qF 'docs (--budgets warn' <<<"$(grep '^pre-flight' <<<"$out")" && grep -qF 'node tools/docs-check.mjs --budgets warn &&' "$here/pipeline.sh" || fail "A287: the run's docs check (pre-flight and queue) does not pass --budgets warn"
 # backlog.md is never required; a name that is no file is ignored; a file named with a :line or 's
 git -C "$dsd" checkout -q -b p1/h phase-1; dwork src.txt; dreport ""
 out="$(docs_step_lint "$dsd" "$(dspec '3. **Docs:** docs/backlog.md: tick the line; backlog.md again; docs/99 and docs/nothing.md do not exist.')")" || fail "A275: backlog.md or a name that is no file is required: $out"
@@ -2189,38 +2202,7 @@ grep -qxF '    s1.spec.ts › case one; s2.spec.ts › case two' "$fl/.coord/log
 grep -q 'FL8.*kg × g₀' "$fl/.coord/log.md" && fail "A130: the log names the skipped test"
 [[ "$(sed -n 3p "$fl"/.tasks/*-fl8/fix-1.in 2>/dev/null)" == 'Failing tests (every one, once each): s1.spec.ts › case one; s2.spec.ts › case two' ]] || fail "A130: the fix round's input does not start with the failing tests: $(sed -n 1,4p "$fl"/.tasks/*-fl8/fix-1.in 2>/dev/null)"
 
-# A75: a run of a package deletes its package file on the branch, in a commit of its own before the queue, so the audited tree and
-# the merge have it gone; a FIX id and a task text delete nothing; a run that ends unmerged leaves phase-1's file in place
-pk="$tmp/pk"; mkdir -p "$pk/bin" "$pk/tools" "$pk/docs/shifts/packages" "$pk/app/node_modules/x"; git init -q -b main "$pk"
-cp "$sb/tools/devlock.sh" "$here/../tools/docs-check.mjs" "$here/../tools/docs-check.test.mjs" "$pk/tools/"; cp "$sb/bin/claude" "$sb/bin/npm" "$pk/bin/"; echo t > "$pk/app/keep"
-# fix round 1: the brief links each queued package's file (docs-check fails on a link to a missing file), so the delete unlinks it
-printf '| 1 | [X1](packages/X1.md) one | ron |\n| 2 | [X1f1](packages/X1f1.md) fix |\n| 3 | [X4](packages/X4.md) four |\n' > "$pk/docs/shifts/brief.md"
-printf 'see [the X1 text](shifts/packages/X1.md#why)\n' > "$pk/docs/notes.md"
-for p in X1 X1f1 X3 X4; do printf '### ron, %s: a sandbox package, branch `p1/%s`\nbody\n' "$p" "${p,,}" > "$pk/docs/shifts/packages/$p.md"; done
-git -C "$pk" add -A; gc "$pk" init; git -C "$pk" branch phase-1
-pkrun() { (cd "$pk" && env -u SB_DIRTY PATH="$pk/bin:$PATH" GIAC_OUT="$pk/engine" "$script" "$@" 2>&1); }
-p1has() { [[ "$(git -C "$pk" cat-file -t "phase-1:docs/shifts/packages/$1.md" 2>/dev/null)" == blob ]]; }
-out="$(pkrun ron X1 --checks docs)"
-grep -q '^RESULT #[0-9]* X1: MERGED' <<<"$out" || fail "A75: the package run did not merge: $out"
-p1has X1 && fail "A75: phase-1 still has docs/shifts/packages/X1.md after the run merged"
-dc="$(git -C "$pk" log -1 --format=%H --diff-filter=D phase-1^2 -- docs/shifts/packages/X1.md 2>/dev/null)"
-[[ -n "$dc" && "$(git -C "$pk" show --name-only --format= "$dc" | sort | paste -sd' ' -)" == "docs/notes.md docs/shifts/brief.md docs/shifts/packages/X1.md" ]] || fail "A75: no commit of its own on p1/x1 deletes the package file and its links: $(git -C "$pk" log --stat --format=%s phase-1^2 -3)"
-[[ "$(git -C "$pk" show phase-1:docs/shifts/brief.md)" == $'| 1 | X1 one | ron |\n| 2 | [X1f1](packages/X1f1.md) fix |\n| 3 | [X4](packages/X4.md) four |' ]] || fail "A75: the brief's row of X1 is gone or still links, or another row changed: $(git -C "$pk" show phase-1:docs/shifts/brief.md)"
-[[ "$(git -C "$pk" show phase-1:docs/notes.md)" == "see the X1 text" ]] || fail "A75: a link from another folder (with an anchor) still points to the deleted file: $(git -C "$pk" show phase-1:docs/notes.md)"
-(cd "$pk/.claude/worktrees/phase-1" && node tools/docs-check.mjs >/dev/null 2>&1) || fail "A75: docs-check fails on phase-1 after the X1 merge"
-[[ "$(git -C "$pk" cat-file -t phase-1^2:docs/shifts/packages/X1.md 2>/dev/null)" != blob ]] || fail "A75: the audited commit (the merge's second parent) still has the package file"
-p1has X1f1 && p1has X3 && p1has X4 || fail "A75: the X1 run deleted another package's file"
-git -C "$pk" show phase-1^1:docs/shifts/packages/X1.md >/dev/null 2>&1 || fail "A75: the merge's first parent lacks the package file (night review reads it there)"
-lq="$(grep -n 'X1: in the queue' "$pk/.coord/log.md" | head -n1 | cut -d: -f1)"; ld="$(grep -n 'X1: package file .* deleted' "$pk/.coord/log.md" | head -n1 | cut -d: -f1)"
-[[ -n "$ld" && -n "$lq" && "$ld" -lt "$lq" ]] || fail "A75: the delete is not logged before the queue: $(grep X1 "$pk/.coord/log.md")"
-out="$(pkrun ron X1f1 --checks none)"
-grep -q '^RESULT #[0-9]* X1f1: MERGED' <<<"$out" && p1has X1f1 || fail "A75: a FIX id's run deleted its file or did not merge: $out"
-out="$(pkrun ron "a sandbox task" --id X3 --branch p1/x3 --checks none)"
-grep -q '^RESULT #[0-9]* X3: MERGED' <<<"$out" && p1has X3 || fail "A75: a task text's run deleted the package file of its id or did not merge: $out"
-out="$(pkrun ron X4 --checks none --no-merge)"
-grep -q '^RESULT #[0-9]* X4: APPROVED, not merged' <<<"$out" && p1has X4 || fail "A75: an unmerged run took phase-1's package file away: $out"
-grep -qE 'package file.* deleted on' <<<"$("$script" ron "$ron_pkg" --dry-run 2>&1)" || fail "A75: the dry run does not show the package file's delete"
-
+# A75 gave way to A287 (the books after the merge): scripts/pipeline-books.test.sh.
 # A140: after every merge of phase-1 into a branch, no link to a missing docs/shifts/packages/*.md is left, for any id (R274f1's flow:
 # a kept branch edits its row, phase-1 deleted that row, its neighbours and their files, the merge is resolved with the branch's side,
 # then a FIX run on it); a link to a file that exists stays, and a run with no dead link makes no commit
