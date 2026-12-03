@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { validName, type FolderFile, type ReadResult, type WriteResult } from "../clipboard/folder.ts";
 import { BACKUP_KEYS, LEFT_OUT, makeBackup } from "../state/backup.ts";
 import { countsText } from "../state/countsFile.ts";
+import { HISTORY_LIMIT } from "../state/results.ts";
 import { DATA_VERSION } from "../state/storage.ts";
 import type { RawRecord } from "../state/storageRaw.ts";
 import type { TapCounts } from "../state/taps.svelte.ts";
@@ -13,6 +14,7 @@ import { deviceSlug, newDeviceName, renameDevice } from "./device.ts";
 import { memKv } from "./fakeFolder.ts";
 import { leaveNotice } from "./live.ts";
 import { readSync, SYNC_KEY } from "./record.ts";
+import { partSummary } from "../views/restoreSheet.svelte.ts";
 
 interface Folder extends FolderPort {
   files: Map<string, { text: string; modified: number }>;
@@ -273,6 +275,107 @@ describe("on start, against this device's own file (R128f1)", () => {
     dir.files.set(OTHER, { text: JSON.stringify({ ...mine, made: "2026-11-11T08:00:00.000Z" }), modified: 9 });
     expect(await new SyncFolder(h).onStart(u)).toBe("none");
     expect(u.shown).toEqual([]);
+  });
+});
+
+describe("Restore silently only over rows the file has seen (R363)", () => {
+  const T0 = Date.UTC(2026, 10, 1, 8); // A's first row: 2026-11-01 08:00; its rows a minute apart
+  const row = (ms: number, id: number) => ({ id, uid: `${ms.toString(36)}-${id}`, view: "home", latex: `${id}+1`, status: "done", text: `${id + 1}`, approximate: false });
+  const rows = (n: number, from = T0, id0 = 1) => Array.from({ length: n }, (_, i) => row(from + i * 60_000, id0 + i));
+  type Row = ReturnType<typeof row>;
+  const store = (home: Row[], digits = 12) => new Map([["settings", rec({ digits })], ["history", rec({ home, cas: [] })]]);
+  const homeOf = (s: Map<string, RawRecord>): Row[] => (s.get("history")?.value as { home: Row[] }).home;
+
+  /** A: used, Restore silently, left at 2026-11-09 12:00 (its own file current). */
+  async function deviceA(home: Row[], mode: "silent" | "offer" = "silent") {
+    const dir = folder();
+    const a = host(dir, store(home));
+    await a.kv.set(SYNC_KEY, { mode });
+    await new SyncFolder(a).leave();
+    return { dir, a };
+  }
+  /** B: another device on the same folder; its leave is made an hour after A's. */
+  const deviceB = (dir: Folder, s: Map<string, RawRecord>) => host({ ...dir, model: async () => "Tab S9" }, s, { now: () => new Date("2026-11-09T13:00:00Z") });
+  /** The start's outcome as live.ts shows it: an offer (with the sheet's part summary), or the parts written over A's. */
+  function shown(a: ReturnType<typeof host>) {
+    const said: string[] = [];
+    const u: StartUi = {
+      offer: (f, checked) => void said.push(`offer ${f.device}: ${partSummary("history", checked.parts["history"])}`),
+      apply: async (f, checked) => {
+        said.push(`apply ${f.device}`);
+        for (const [k, v] of Object.entries(checked.parts)) a.store.set(k, rec(v));
+      },
+      refused: (f, why) => void said.push(`refused ${f.device}: ${why}`),
+    };
+    return { said, u };
+  }
+
+  it("(a) a fresh device's first leave is offered, never applied over A's history", async () => {
+    const { dir, a } = await deviceA(rows(2));
+    await new SyncFolder(deviceB(dir, new Map([["settings", rec({ digits: 12 })], ["history", rec({ home: [], cas: [] })]]))).leave();
+    const { said, u } = shown(a);
+    expect(await new SyncFolder(a).onStart(u)).toBe("offered");
+    expect(said).toEqual(["offer Tab-S9-0ae1: Home 0 · CAS 0 rows"]);
+    expect(homeOf(a.store)).toEqual(rows(2));
+  });
+  it("(b) a newer file with rows of its own that A never had is offered", async () => {
+    const { dir, a } = await deviceA(rows(3));
+    await new SyncFolder(deviceB(dir, store(rows(4, Date.UTC(2026, 9, 20), 50), 10))).leave(); // B's own rows, from 2026-10-20
+    const { said, u } = shown(a);
+    expect(await new SyncFolder(a).onStart(u)).toBe("offered");
+    expect(said).toEqual(["offer Tab-S9-0ae1: Home 4 · CAS 0 rows"]);
+    expect(homeOf(a.store)).toEqual(rows(3));
+  });
+  it("(c) a file that restored A's backup and added a row and a setting is applied silently", async () => {
+    const { dir, a } = await deviceA(rows(3));
+    const more = [...rows(3), row(Date.UTC(2026, 10, 9, 12, 30), 1)]; // B's own row: its id 1, its own clock
+    await new SyncFolder(deviceB(dir, store(more, 10))).leave();
+    const { said, u } = shown(a);
+    expect(await new SyncFolder(a).onStart(u)).toBe("applied");
+    expect(said).toEqual(["apply Tab-S9-0ae1"]);
+    expect(homeOf(a.store)).toEqual(more);
+  });
+  it("(d) Offer: the fresh device's file is still offered, the sheet saying it holds no rows", async () => {
+    const { dir, a } = await deviceA(rows(2), "offer");
+    await new SyncFolder(deviceB(dir, new Map([["settings", rec({ digits: 12 })], ["history", rec({ home: [], cas: [] })]]))).leave();
+    const { said, u } = shown(a);
+    expect(await new SyncFolder(a).onStart(u)).toBe("offered");
+    expect(said).toEqual(["offer Tab-S9-0ae1: Home 0 · CAS 0 rows"]);
+  });
+  it("(e) at the cap: the file dropped A's oldest row for its own and is applied silently", async () => {
+    const full = rows(HISTORY_LIMIT);
+    const { dir, a } = await deviceA(full);
+    const more = [...full.slice(1), row(Date.UTC(2026, 10, 9, 12, 30), 1)];
+    await new SyncFolder(deviceB(dir, store(more, 10))).leave();
+    const { said, u } = shown(a);
+    expect(await new SyncFolder(a).onStart(u)).toBe("applied");
+    expect(said).toEqual(["apply Tab-S9-0ae1"]);
+  });
+  it("(f) a device that never restored A, with rows all newer than A's, is offered", async () => {
+    const { dir, a } = await deviceA(rows(3));
+    const b = deviceB(dir, new Map([["settings", rec({ digits: 12 })]]));
+    const nb = shown(b);
+    expect(await new SyncFolder(b).onStart(nb.u)).toBe("offered"); // B's start: A's file offered; Not now
+    b.store.set("history", rec({ home: rows(5, Date.UTC(2026, 10, 9, 12, 10), 1), cas: [] }));
+    await new SyncFolder(b).leave();
+    const { said, u } = shown(a);
+    expect(await new SyncFolder(a).onStart(u)).toBe("offered");
+    expect(said).toEqual(["offer Tab-S9-0ae1: Home 5 · CAS 0 rows"]);
+    expect(homeOf(a.store)).toEqual(rows(3));
+  });
+  it("per view, and a row with no readable time counts as old", async () => {
+    // A's CAS rows only; the file holds them and Home rows of its own: seen
+    const cas = rows(2).map((r) => ({ ...r, view: "cas" }));
+    const { dir, a } = await deviceA([]);
+    a.store.set("history", rec({ home: [], cas }));
+    await new SyncFolder(a).leave();
+    const b = deviceB(dir, new Map([["settings", rec({ digits: 10 })], ["history", rec({ home: rows(1, Date.UTC(2026, 10, 9, 12, 30)), cas })]]));
+    await new SyncFolder(b).leave();
+    expect(await new SyncFolder(a).onStart(shown(a).u)).toBe("applied");
+    // an old row without a time the file lacks: A's newest and every row from the file's oldest are in it
+    const { dir: d2, a: a2 } = await deviceA([{ ...row(T0, 9), uid: "old" }, ...rows(2, T0 + 3_600_000)]);
+    await new SyncFolder(deviceB(d2, store([...rows(2, T0 + 3_600_000), row(Date.UTC(2026, 10, 9, 12, 30), 1)], 10))).leave();
+    expect(await new SyncFolder(a2).onStart(shown(a2).u)).toBe("applied");
   });
 });
 
