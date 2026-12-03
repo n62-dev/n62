@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R945 (owner's bug list 5 point 4, "one ⌫ per key press"; sandra's bksp-model.md, rule 2): ⌫ right after a structure acts at
+// R945 (owner's bug list 5 point 4; sandra's bksp-model.md, rule 2; R957 for a power, below): ⌫ right after a structure acts at
 // the end of its last box in the same press: it deletes the last leaf inside, never a press that only moves, and the cursor
 // goes where that leaf was. A press that leaves an extra box without a value (□ or a lone sign) on a bare node takes the node
 // with it, its main content staying; an emptied main box shows □. Del is the mirror (right before a structure, at the start
@@ -48,35 +48,39 @@ test.beforeEach(async ({ page }) => {
   await open(page);
 });
 
-// ---- the key's own power: x², x⁻¹ and xʸ with a typed −1 are one structure -----------------------------------------------
+// ---- a power: R957 (the owner, 2026-12-02, the G2 way) replaces rule 2 there: ⌫ right after a power only goes into its
+// exponent's end (A1), then one character a press, the key's own 2 and −1 too (A2), and the emptied exponent goes on the next
+// press (A3). The lone-sign shortcut is gone: a − left in the exponent is deleted as a character. -------------------------
 
-test("2 x² ⌫ → 2: the 2 of the key goes and the bare power with it; the cursor is after the 2", async ({ page }) => {
+test("R957: 2 x² ⌫ goes into the exponent (the cursor after the key's 2); ⌫ ⌫ then give 2^□ and 2, the cursor after the 2", async ({ page }) => {
   await tap(page, ["d2", "sq"]);
   expect(await entryValue(page)).toBe("2^2");
+  expect(await bksp(page)).toBe("2^2");
+  expect(await sel(page)).toBe("");
+  expect(await pos(page)).toBe(3);
+  expect(await bksp(page)).toBe(`2^{${PH}}`);
+  expect(await sel(page)).toBe(PH);
   expect(await bksp(page)).toBe("2");
   expect(await sel(page)).toBe("");
   expect(await before(page)).toBe("2");
 });
 
-test("2 x⁻¹ ⌫ → 2", async ({ page }) => {
+test("R957: 2 x⁻¹ ⌫ ⌫ ⌫ ⌫ → 2^{-1} (into), 2^{-}, 2^□, 2", async ({ page }) => {
   await tap(page, ["d2", ...INV]);
   expect(await entryValue(page)).toBe("2^{-1}");
-  expect(await bksp(page)).toBe("2");
-  expect(await sel(page)).toBe("");
-  expect(await before(page)).toBe("2");
+  expect(await bkspWalk(page)).toEqual(["2^{-1}", "2^{-}", `2^{${PH}}`, "2", ""]);
 });
 
-test("2 xʸ (−) 1 ▶ ⌫ → 2: typed −1 is the same structure as the x⁻¹ key", async ({ page }) => {
+test("R957: 2 xʸ (−) 1 ▶ ⌫ walks as the x⁻¹ key: typed −1 is the same structure", async ({ page }) => {
   await tap(page, ["d2", "pow", "neg", "d1", "right"]);
   expect(await entryValue(page)).toBe("2^{-1}");
-  expect(await bksp(page)).toBe("2");
-  expect(await sel(page)).toBe("");
-  expect(await before(page)).toBe("2");
+  expect(await bkspWalk(page)).toEqual(["2^{-1}", "2^{-}", `2^{${PH}}`, "2", ""]);
 });
 
-test("2 xʸ (−) 5 ▶ ⌫ → 2: from outside the − goes with the 5 (a lone sign holds no value)", async ({ page }) => {
+test("R957: 2 xʸ (−) 5 ▶ ⌫ ⌫: into the exponent, then the 5 alone (the − stays, a character of its own)", async ({ page }) => {
   await tap(page, ["d2", "pow", "neg", "d5", "right"]);
-  expect(await bksp(page)).toBe("2");
+  expect(await bksp(page)).toBe("2^{-5}");
+  expect(await bksp(page)).toBe("2^{-}");
 });
 
 test("2 xʸ (−) 5, the cursor inside: ⌫ takes the 5 and keeps the −, shown in the exponent; then ⌫ takes the power", async ({ page }) => {
@@ -87,17 +91,18 @@ test("2 xʸ (−) 5, the cursor inside: ⌫ takes the 5 and keeps the −, shown
   expect(await bksp(page)).toBe("2");
 });
 
-test("5 eˣ 2 ⌫ → 5", async ({ page }) => {
+test("R957: 5 eˣ 2 ▶ ⌫ ⌫ ⌫ → into the exponent, e^□, 5 (the e is a mark of the power)", async ({ page }) => {
   await tap(page, ["d5", "shift", "ln", "d2", "right"]);
-  expect(await bksp(page)).toBe("5");
-  expect(await before(page)).toBe("5");
+  expect(await bkspWalk(page)).toEqual(["5\\exponentialE^2", `5\\exponentialE^{${PH}}`, "5", ""]);
 });
 
-test("x xʸ 2 3 ▶ ⌫⌫⌫ → x^2, x^{□}, x", async ({ page }) => {
+test("R957: x xʸ 2 3 ▶ ⌫⌫⌫⌫ → into the exponent, x^2, x^{□}, x", async ({ page }) => {
   await tap(page, ["x", "pow", "d2"]);
   const afterTwo = await pos(page);
   await tap(page, ["d3", "right"]);
   expect(await entryValue(page)).toBe("x^{23}");
+  expect(await bksp(page)).toBe("x^{23}");
+  expect(await pos(page)).toBe(afterTwo + 1); // after the 3, inside the exponent
   expect(await bksp(page)).toBe("x^2");
   expect(await sel(page)).toBe("");
   expect(await pos(page)).toBe(afterTwo); // the cursor stays in the exponent, where the 3 was
@@ -108,7 +113,7 @@ test("x xʸ 2 3 ▶ ⌫⌫⌫ → x^2, x^{□}, x", async ({ page }) => {
   expect(await before(page)).toBe("x");
 });
 
-test("x xʸ 2 3, the cursor still inside after the 3: ⌫⌫⌫ gives the same three lines", async ({ page }) => {
+test("x xʸ 2 3, the cursor still inside after the 3: ⌫⌫⌫ gives x^2, x^{□}, x", async ({ page }) => {
   await tap(page, ["x", "pow", "d2", "d3"]);
   expect(await bksp(page)).toBe("x^2");
   expect(await sel(page)).toBe("");
@@ -118,11 +123,11 @@ test("x xʸ 2 3, the cursor still inside after the 3: ⌫⌫⌫ gives the same t
   expect(await sel(page)).toBe("");
 });
 
-test("2 x² then a 3 typed after ⌫ goes after the 2 (the power is gone)", async ({ page }) => {
+test("R957: 2 x² ⌫ then a 3 goes into the exponent, where the first ⌫ put the cursor", async ({ page }) => {
   await tap(page, ["d2", "sq"]);
   await bksp(page);
   await tap(page, ["d3"]);
-  expect(await entryValue(page)).toBe("23");
+  expect(await entryValue(page)).toBe("2^{23}");
 });
 
 // ---- fractions, roots, brackets, functions ----------------------------------------------------------------------------
@@ -146,10 +151,11 @@ test("sin 2 3 ▶ ⌫ → sin(2), the cursor after the 2", async ({ page }) => {
   expect(await entryValue(page)).toBe("\\sin\\left(27\\right)");
 });
 
-test("3÷4 Sel Sel x⁻¹ takes 4 presses: (¾), (3), (□), the empty line", async ({ page }) => {
+test("R957: 3÷4 Sel Sel x⁻¹ takes 7 presses: into the exponent, (¾)^−, (¾)^□, (¾), (3), (□), the empty line", async ({ page }) => {
   await tap(page, [...FRAC34, "select", "select", ...INV]);
-  expect(await entryValue(page)).toBe("\\left(\\frac34\\right)^{-1}");
-  expect(await bkspWalk(page)).toEqual(["\\left(\\frac34\\right)", "\\left(3\\right)", `\\left(${PH}\\right)`, ""]);
+  const P = "\\left(\\frac34\\right)";
+  expect(await entryValue(page)).toBe(`${P}^{-1}`);
+  expect(await bkspWalk(page)).toEqual([`${P}^{-1}`, `${P}^{-}`, `${P}^{${PH}}`, P, "\\left(3\\right)", `\\left(${PH}\\right)`, ""]);
 });
 
 for (const [name, keys, wrap] of [
@@ -165,23 +171,30 @@ for (const [name, keys, wrap] of [
   });
 }
 
-test("2 x² x² takes 4 presses", async ({ page }) => {
+test("R957: 2 x² x² takes 8 presses: each power is gone into, emptied and removed; ⌫ after the bracket goes into the inner exponent", async ({ page }) => {
   await tap(page, ["d2", "sq", "sq"]);
-  expect(await entryValue(page)).toBe("\\left(2^2\\right)^2");
-  expect(await bkspWalk(page)).toEqual(["\\left(2^2\\right)", "\\left(2\\right)", `\\left(${PH}\\right)`, ""]);
+  const P = "\\left(2^2\\right)";
+  expect(await entryValue(page)).toBe(`${P}^2`);
+  expect(await bkspWalk(page)).toEqual([`${P}^2`, `${P}^{${PH}}`, P, P, `\\left(2^{${PH}}\\right)`, "\\left(2\\right)", `\\left(${PH}\\right)`, ""]);
 });
 
-test("2 x⁻¹ x⁻¹ takes 4 presses", async ({ page }) => {
+test("R957: 2 x⁻¹ x⁻¹ takes 10 presses", async ({ page }) => {
   await tap(page, ["d2", ...INV, ...INV]);
-  expect(await entryValue(page)).toBe("\\left(2^{-1}\\right)^{-1}");
-  expect(await bkspWalk(page)).toEqual(["\\left(2^{-1}\\right)", "\\left(2\\right)", `\\left(${PH}\\right)`, ""]);
+  const P = "\\left(2^{-1}\\right)";
+  expect(await entryValue(page)).toBe(`${P}^{-1}`);
+  expect(await bkspWalk(page)).toEqual([
+    `${P}^{-1}`, `${P}^{-}`, `${P}^{${PH}}`, P, P, "\\left(2^{-}\\right)", `\\left(2^{${PH}}\\right)`, "\\left(2\\right)", `\\left(${PH}\\right)`, "",
+  ]);
 });
 
-test("3÷(1+2 ▶ x⁻¹ takes 7 presses", async ({ page }) => {
+test("R957: 3÷(1+2 ▶ x⁻¹ takes 10 presses", async ({ page }) => {
   await tap(page, ["d3", "div", "paren", "d1", "add", "d2", "right", ...INV]);
   const f = (d: string): string => `\\frac{3}{${d}}`;
   expect(await entryValue(page)).toBe(f("\\left(1+2\\right)^{-1}"));
   expect(await bkspWalk(page)).toEqual([
+    f("\\left(1+2\\right)^{-1}"),
+    f("\\left(1+2\\right)^{-}"),
+    f(`\\left(1+2\\right)^{${PH}}`),
     f("\\left(1+2\\right)"),
     f("\\left(1+\\right)"),
     f("\\left(1\\right)"),
@@ -192,11 +205,12 @@ test("3÷(1+2 ▶ x⁻¹ takes 7 presses", async ({ page }) => {
   ]);
 });
 
-test("one-line 2 x⁻¹ takes 3 presses: (2), (□), the empty line", async ({ page }) => {
+test("R957: one-line 2 x⁻¹ takes 6 presses: into the exponent, (2)^−, (2)^□, (2), (□), the empty line", async ({ page }) => {
   await page.evaluate(() => window.n62.session.setEntry("line"));
   await tap(page, ["d2", ...INV]);
-  expect(await entryValue(page)).toBe("\\left(2\\right)^{-1}");
-  expect(await bkspWalk(page)).toEqual(["\\left(2\\right)", `\\left(${PH}\\right)`, ""]);
+  const P = "\\left(2\\right)";
+  expect(await entryValue(page)).toBe(`${P}^{-1}`);
+  expect(await bkspWalk(page)).toEqual([`${P}^{-1}`, `${P}^{-}`, `${P}^{${PH}}`, P, `\\left(${PH}\\right)`, ""]);
 });
 
 test("one-line sin 2 3 ▶ ⌫ → sin(2): the name goes with the pair only when the body is emptied from its start", async ({ page }) => {
@@ -287,9 +301,11 @@ test("Del before 5 eˣ 2 from the line start: the 5, then eˣ with its 2; the cu
 // ---- Home and CAS, the same keys ----------------------------------------------------------------------------------------
 
 for (const view of ["home", "cas"] as const) {
-  test(`${view}: 2 x² ⌫ → 2 and 3÷4 ▶ ⌫ → 3`, async ({ page }) => {
+  test(`${view}: 2 x² ⌫ ⌫ ⌫ → 2 (R957) and 3÷4 ▶ ⌫ → 3`, async ({ page }) => {
     await tap(page, [`@${view}`]);
     await tap(page, ["d2", "sq"]);
+    expect(await bksp(page)).toBe("2^2");
+    expect(await bksp(page)).toBe(`2^{${PH}}`);
     expect(await bksp(page)).toBe("2");
     await page.evaluate(() => window.n62.entry.clear());
     await tap(page, [...FRAC34, "right"]);

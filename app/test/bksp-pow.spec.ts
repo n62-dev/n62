@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R26d (bug F17), R944: ⌫ and Del at a power. MathLive keeps an exponent as an atom of its own after its base: ⌫ that
+// R26d (bug F17), R944, R957: ⌫ and Del at a power. MathLive keeps an exponent as an atom of its own after its base: ⌫ that
 // deletes the base leaves the exponent on whatever stands before it (`2 + x² ⌫ ⌫` gave 2², `5 eˣ 2 3 ◀ ◀ ⌫ ⌫` gave
 // 5²³). The rule (decisions.md "⌫ and Del keep a template whole", points 3, 4 and 6; R944's rule 3): ⌫ at the start of an
 // exponent, or in an empty one or an empty base, removes the power when its exponent holds no value (the base stays) and
@@ -106,14 +106,129 @@ test("5 eˣ 2 ⌫ ⌫ gives 5: the emptied exponent shows □, then the power go
   expect(await bksp(page)).toBe("5");
 });
 
-test("5 x² ⌫ gives 5 in one press (R945: the 2 of the key goes and the bare power with it, the cursor after the 5), then ⌫ empties the line", async ({ page }) => {
+// ---- R957: ⌫ after a power key, the G2 way (the owner, 2026-12-02; decisions.md "⌫ and Del follow one model", A1 to A5) ------
+// A1 ⌫ right after a power only goes into its exponent's end; A2 then one character a press, the key's own 2 and −1 (1, then −)
+// too; A3 the emptied exponent shows □, selected, and the next ⌫ removes the power, the base staying; A4 the bracket a power key
+// put round its base stays; A5 ᴇ's 1, 10ˣ's ×, a template's boxes go one by one. Each case: the line after every press, and
+// where the caret is (the LaTeX before it) or what is selected. These replace R945's one-press removal (`5 x² ⌫` gave 5).
+/** The caret's offset, or -1 while something is selected (the selection says where). */
+const caret = (page: Page): Promise<number> =>
+  page.evaluate(() => {
+    const mf = window.n62.entry.field;
+    return !mf || !mf.selectionIsCollapsed ? -1 : mf.position;
+  });
+/** ⌫ presses, each step's [line, caret, selection]. Offsets: `5^{12}` is 1 `5`, 2 (the exponent's start), 3 `1`, 4 `2`, 5 the power. */
+async function walk(page: Page, n: number): Promise<[string, number, string][]> {
+  const out: [string, number, string][] = [];
+  for (let i = 0; i < n; i++) out.push([await bksp(page), await caret(page), await selected(page)]);
+  return out;
+}
+
+test("R957: 5 x² ⌫ ⌫ ⌫ ⌫: into the exponent (the caret after the 2), the 2 (□ selected), the power, the 5", async ({ page }) => {
   await tap(page, ["d5", "sq"]);
   expect(await entryValue(page)).toBe("5^2");
-  expect(await bksp(page)).toBe("5");
-  expect(await selected(page)).toBe("");
-  expect(await position(page)).toBe(1);
-  expect(await bksp(page)).toBe("");
+  expect(await walk(page, 4)).toEqual([
+    ["5^2", 3, ""],
+    [`5^{${PH}}`, -1, PH],
+    ["5", 1, ""],
+    ["", 0, ""],
+  ]);
 });
+
+test("R957: 5 x⁻¹ ⌫ ×5: into the exponent, the 1, the − (no lone-sign shortcut), the power, the 5", async ({ page }) => {
+  await tap(page, ["d5", "shift", "div"]);
+  expect(await entryValue(page)).toBe("5^{-1}");
+  expect(await walk(page, 5)).toEqual([
+    ["5^{-1}", 4, ""],
+    ["5^{-}", 3, ""],
+    [`5^{${PH}}`, -1, PH],
+    ["5", 1, ""],
+    ["", 0, ""],
+  ]);
+});
+
+test("R957: 5 xʸ 1 2, the caret still in the exponent: ⌫ takes the 2, the 1, the power, the 5 (no move first)", async ({ page }) => {
+  await tap(page, ["d5", "pow", "d1", "d2"]);
+  expect(await walk(page, 4)).toEqual([
+    ["5^1", 3, ""],
+    [`5^{${PH}}`, -1, PH],
+    ["5", 1, ""],
+    ["", 0, ""],
+  ]);
+});
+
+test("R957: 5 xʸ 1 2 ▶ (the caret after the power): ⌫ goes into the exponent first, then the same four", async ({ page }) => {
+  await tap(page, ["d5", "pow", "d1", "d2", "right"]);
+  expect(await walk(page, 5)).toEqual([
+    ["5^{12}", 4, ""],
+    ["5^1", 3, ""],
+    [`5^{${PH}}`, -1, PH],
+    ["5", 1, ""],
+    ["", 0, ""],
+  ]);
+});
+
+test("R957: 1+2 Sel Sel x²: the exponent one by one, then the key's bracket stays (A4) and empties as a typed one", async ({ page }) => {
+  await tap(page, ["d1", "add", "d2", "select", "select", "sq"]);
+  const P = (x: string): string => `\\left(${x}\\right)`;
+  expect(await entryValue(page)).toBe(`${P("1+2")}^2`);
+  const lines = (await walk(page, 7)).map(([l]) => l);
+  expect(lines).toEqual([`${P("1+2")}^2`, `${P("1+2")}^{${PH}}`, P("1+2"), P("1+"), P("1"), P(PH), ""]);
+});
+
+test("R957: 3÷4 Sel Sel x⁻¹: into the exponent, 1, −, the power; the bracket with ¾ stays, then 4, □, the line", async ({ page }) => {
+  await tap(page, ["d3", "div", "d4", "select", "select", "shift", "div"]);
+  const P = (x: string): string => `\\left(${x}\\right)`;
+  expect(await entryValue(page)).toBe(`${P("\\frac34")}^{-1}`);
+  const lines = (await walk(page, 7)).map(([l]) => l);
+  expect(lines).toEqual([`${P("\\frac34")}^{-1}`, `${P("\\frac34")}^{-}`, `${P("\\frac34")}^{${PH}}`, P("\\frac34"), P("3"), P(PH), ""]);
+});
+
+test("R957: ᴇ on an empty line types 1ᴇ; ⌫ takes the ᴇ, then the key's 1 (A5)", async ({ page }) => {
+  await tap(page, ["emark"]);
+  expect(await entryValue(page)).toBe("1\\emark");
+  expect((await walk(page, 2)).map(([l]) => l)).toEqual(["1", ""]);
+});
+
+test("R957: 7 10ˣ puts ×10^□; ⌫ takes the power with its 10 (a mark), then the key's ×, then the 7 (A5)", async ({ page }) => {
+  await tap(page, ["d7", "shift", "log"]);
+  expect(await entryValue(page)).toBe(`7\\times10^{${PH}}`);
+  expect(await walk(page, 3)).toEqual([
+    ["7\\times", 2, ""],
+    ["7", 1, ""],
+    ["", 0, ""],
+  ]);
+});
+
+test("R957: line entry 5 x⁻¹ is (5)^-1: into the exponent, 1, −, the power, then the bracket stays as typed (A4)", async ({ page }) => {
+  await page.evaluate(() => window.n62.session.setEntry("line"));
+  await tap(page, ["d5", "shift", "div"]);
+  const P = (x: string): string => `\\left(${x}\\right)`;
+  expect(await entryValue(page)).toBe(`${P("5")}^{-1}`);
+  const lines = (await walk(page, 6)).map(([l]) => l);
+  expect(lines).toEqual([`${P("5")}^{-1}`, `${P("5")}^{-}`, `${P("5")}^{${PH}}`, P("5"), P(PH), ""]);
+});
+
+test("R957: a digit after the first ⌫ goes into the exponent (the caret is there): 5 x² ⌫ 3 gives 5^{23}", async ({ page }) => {
+  await tap(page, ["d5", "sq", "bksp", "d3"]);
+  expect(await entryValue(page)).toBe("5^{23}");
+});
+
+// Undo takes back a whole key in one step (the owner, 2026-12-02: a wrong key press as a whole is Undo's, not ⌫'s)
+for (const [name, keys, line] of [
+  ["x²", ["sq"], "5^2"],
+  ["x⁻¹", ["shift", "div"], "5^{-1}"],
+  ["xʸ", ["pow"], `5^{${PH}}`],
+  ["10ˣ", ["shift", "log"], `5\\times10^{${PH}}`],
+  ["eˣ", ["shift", "ln"], `5\\exponentialE^{${PH}}`],
+] as const) {
+  test(`R957: 5 ${name} then Undo gives 5 in one step`, async ({ page }) => {
+    await tap(page, ["d5", ...keys]);
+    expect(await entryValue(page)).toBe(line);
+    await tap(page, ["undo"]);
+    expect(await entryValue(page)).toBe("5");
+  });
+}
 
 // the owner, 2026-10-15: an empty exponent on a typed base goes alone in one ⌫ (one ⌫ per key press)
 test("5 xʸ ⌫ gives 5: an empty exponent on a typed base goes alone, the cursor after the 5", async ({ page }) => {
