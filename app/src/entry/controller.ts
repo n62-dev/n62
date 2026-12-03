@@ -11,10 +11,6 @@ import type { Where } from "./appValue.ts";
 import { ANS_CHIP, constChip, resChip } from "./macros.ts";
 import { dropLeft } from "../units/kept.ts"; // R902: an edit or clear drops the unit view's left line
 
-/** R339: how long from load the field waits for the kept line's read (R34) while a key waits for the field; with none
- *  waiting, 1 s. The worst read of R339's measurement (16 workers) with room. */
-export const KEPT_WAIT_MS = 5000;
-
 /** How an insert goes on the field (R746): as given (false), a result as drawn (true), or an exact result's chip (entry/oneTerm.ts resultOnLine). */
 type Term = boolean | Chip | "pick";
 
@@ -45,8 +41,8 @@ export class EntryController {
   stored: string[] = [];
   /** The line set() put before the field was up (a recall, the kept line); what is typed or inserted meanwhile waits in `queue`. */
   pendingValue: string | undefined;
-  /** R34: the line was set or cleared before the field was up, so a line kept from before a kill no longer applies. */
-  private keptStale = false;
+  /** R34: the line was set or cleared before the field was up, so a line kept from before a kill no longer applies. Read only outside. */
+  keptStale = false;
   /**
    * R34: the line on the field is the user's to store: the kept-line read answered within its cap (load; the kept line,
    * if any, went on the field), or the line was typed or set since start.
@@ -103,29 +99,22 @@ export class EntryController {
   /**
    * Start loading MathLive; safe to call once. `kept` is the line kept from before a kill (R34): it goes on the line
    * before the queued keys are replayed, unless the line was set or cleared meanwhile. A store that never answers
-   * delays the field by at most a second, or by KEPT_WAIT_MS when a key waits for the field (R339: a key never runs
-   * before the kept line); its line then stays stored for the next start (`settled`).
+   * delays the field by at most a second, or (R339: a key never runs before the kept line) by KEPT_WAIT_MS when a key
+   * waits for the field (fieldUp.ts keptLate); its line then stays stored for the next start (`settled`).
    */
-  load(kept?: Promise<{ latex: string; chips: ChipTable } | undefined>): Promise<void> {
+  load(kept: Promise<{ latex: string; chips: ChipTable } | undefined>): Promise<void> {
     if (this.started) return this.ready;
     this.started = true;
     this.kept = 1;
-    // the read's answer (null: it failed), and the answer if it comes within `ms` of now (else null); both caps run from here
-    const answer = Promise.resolve(kept).then((l) => (this.kept === 1 && (this.kept = l?.latex ? 2 : 0), l), () => ((this.kept = 0), null));
-    const within = (ms: number): Promise<Awaited<typeof kept> | null> => Promise.race([answer, new Promise<null>((r) => setTimeout(r, ms, null))]);
-    const late = within(KEPT_WAIT_MS);
-    this.ready = Promise.all([mathlive.load(), import("./fieldUp.ts"), import("./hwkeys.ts"), within(1000)]).then(async ([m, f, h, l]) => {
-      // R339: a key that waits for the field goes on after the kept line, so the field waits for the read up to the longer cap
-      if (l === null && this.queue.length > 0 && !this.keptStale) l = await late;
-      if (l === null) this.kept = 0;
+    // the read's answer (null: it failed); the field waits for it 1 s, longer while a key waits (R339, fieldUp.ts keptLate)
+    const answer = kept.catch(() => null).then((l) => ((this.kept = l?.latex ? 2 : 0), l));
+    this.ready = Promise.all([mathlive.load(), import("./fieldUp.ts"), import("./hwkeys.ts"), Promise.race([answer, new Promise<null>((r) => setTimeout(r, 1000, null))])]).then(([m, f, h, l]) => {
       this.onField = f.runOnField;
       this.chain = new f.SelectChain();
       this.grown = new f.Grown();
       this.onLine = f.putText;
       this.hwKey = h.hardwareKey;
-      if (l !== null) this.touched = true;
-      if (l && !this.keptStale) this.pendingValue = this.adopt(l.latex, l.chips); // (only set() writes pendingValue, and it marks the kept line stale)
-      return f.fieldFor(this, m.MathfieldElement, this.host); // (R930: the field's set-up and the replay of the queue are fieldUp.ts's)
+      return f.fieldFor(this, m.MathfieldElement, this.host, answer, l); // (R930: the kept line's wait and adoption, the field's set-up and the replay of the queue are fieldUp.ts's)
     });
     void this.ready.catch(() => {}).then(() => {
       this.fieldPending = false;
@@ -195,8 +184,8 @@ export class EntryController {
     this.mf.focus();
     this.mf.executeCommand("moveToMathfieldEnd");
   }
-  /** Take a line's chips into the table; returns the line with any renumbered result chips. */
-  private adopt(latex: string, chips: ChipTable): string {
+  /** Take a line's chips into the table; returns the line with any renumbered result chips. Called only from entry/. */
+  adopt(latex: string, chips: ChipTable): string {
     // R16: a result key that already holds another value (an entry an undo can still bring back) is never
     // overwritten: the recalled chip gets a fresh number, in the LaTeX and in the table.
     const top = Math.max(0, ...Object.keys(chips).map((k) => (k.startsWith("res:") ? Number(k.slice(4)) : 0)));

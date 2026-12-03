@@ -39,10 +39,10 @@ vi.mock("./hwkeys.ts", () => ({ hardwareKey: () => false }));
 vi.mock("./namemarks.ts", () => ({ NameMarks: class { setNames(): void {} } }));
 vi.mock("../units/kept.ts", () => ({ dropLeft: () => {} }));
 
-const { EntryController, KEPT_WAIT_MS } = await import("./controller.ts");
+const { EntryController } = await import("./controller.ts");
 const route = await import("../keyboard/route.ts");
 const { keyboard } = await import("../keyboard/keyboard.ts");
-await import("./fieldUp.ts"); // (loaded once here, so load()'s import of it is settled by the fake timers' flushes)
+const { KEPT_WAIT_MS } = await import("./fieldUp.ts"); // (loaded here first, so load()'s import of it is settled by the fake timers' flushes)
 
 type Line = { latex: string; chips: ChipTable } | undefined;
 /** The store's read of the kept line: answers `line` after `ms`, or never (`ms` undefined). */
