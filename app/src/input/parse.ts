@@ -9,7 +9,7 @@ import { pureChip } from "./ratioChip.ts";
 import type { Json } from "./emit.ts";
 import { CAS_ANS, isOurName } from "../engine/ourNames.ts";
 import { bigOp, integral, limit, matrix, tryDerivative, tryPartial, type CalcParser } from "./parseCalculus.ts";
-import { ABS_LIKE, BASE_PREFIX, CONSTS, FACTOR_CMDS, FUNCS, GREEK, INVERSE, LOGIC_FUNCS, NAMED_FUNCS, RELATION, letterName, refuseStore,
+import { ABS_LIKE, BASE_PREFIX, CONSTS, FACTOR_CMDS, FUNCS, GREEK, INVERSE, LOGIC_FUNCS, NAMED_FUNCS, RELATION, letterName, refuseConstTarget, refuseStore,
   type ParseInfo, type ParseOptions, type UnitsInfo } from "./parseTables.ts";
 import { negateUncertain, percentSigma } from "./pmPercent.ts";
 import { APPROX, ARING, CARET, EMARK, LOGIC, MICRO, PERMILLE, promptId, tokenize, type Tok } from "./tokenize.ts";
@@ -133,11 +133,11 @@ class Parser implements CalcParser {
       this.pos++;
       const name = this.storeName() ?? this.additive();
       if (typeof name !== "string") this.fail("parse.expectedAName");
-      return ["Assign", name, left];
+      return ["Assign", refuseConstTarget(name), left]; // R550: π, i, e and ∞ are our atoms, Giac keeps them
     }
     if (this.isCh(":") && this.isCh("=", 1)) {
       this.pos += 2;
-      return ["Assign", left, this.relation()];
+      return ["Assign", refuseConstTarget(left), this.relation()];
     }
     return left;
   }

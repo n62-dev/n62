@@ -78,3 +78,32 @@ describe("G341: a typed name that starts with pas is refused with the reason", (
     expect(u).toContain("pasupm(");
   });
 });
+
+describe("R550: π, i, e and ∞ are no targets of ▶ or :=, the parser refuses at once", () => {
+  const cases: [string, string][] = [
+    ["\\pi", "π"],
+    ["\\imaginaryI", "i"],
+    ["\\exponentialE", "e"],
+    ["\\infty", "∞"],
+  ];
+  for (const [cmd, shown] of cases) {
+    it(`3 ▶ ${shown}`, () => {
+      expect(() => latexToGiac(`3\\blacktriangleright${cmd}`)).toThrow(`${shown} is a built-in name: store into another name`);
+      try {
+        latexToGiac(`3\\blacktriangleright${cmd}`);
+      } catch (e) {
+        expect(e).toMatchObject({ key: "parse.builtInName", vars: { name: shown } });
+      }
+    });
+  }
+  it("π := 3 and i := 3 are refused too", () => {
+    expect(() => latexToGiac("\\pi:=3")).toThrow(/^π is a built-in name/);
+    expect(() => latexToGiac("\\imaginaryI:=3")).toThrow(/^i is a built-in name/);
+  });
+  it("controls: x, the letter e (e_), E and θ store as before", () => {
+    expect(latexToGiac("3\\blacktriangleright x")).toBe("x:=3");
+    expect(latexToGiac("3\\blacktriangleright e")).toBe("e_:=3");
+    expect(latexToGiac("3\\blacktriangleright E")).toBe("E:=3");
+    expect(latexToGiac("3\\blacktriangleright\\theta")).toBe("theta:=3");
+  });
+});
