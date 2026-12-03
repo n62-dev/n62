@@ -112,3 +112,8 @@ Moved here as they stood (links adjusted to this folder): decided entries of Opu
 ## Moved 2026-12-03 (Opus pass 279: decisions.md over 39 kB; the release's rules stand in release-0.1.0.md and brief section 0c, "full steam to 12-20")
 
 - **v0.1.0 (owner, 2026-11-12 and 2026-11-17):** the beta after the layout rows and R744, the release candidate Mon 11-23, the tag Tue 11-24, no history rewrite; before the tag only what the layout lock pins, the rest in v0.1.1; the bar and what v0.1.0 keeps for good (point 7): [release-0.1.0.md](../release-0.1.0.md).
+
+## Moved 2026-12-03 (Opus pass 280: decisions.md over 39 kB; the rule stands in docs/05 3.1, "Chars")
+
+- **Chars on Shift + Vars (owner, 2026-11-17, R725):** a sheet of Greek letters and an engineer's symbols over the view, the digit keys uncovered (docs/05 3.1); a cell the parser refuses (≈, Å; µ on a maths line) types nothing and the notice gives the parser's message; in a name prompt every cell types. Would change if: under 10 picks in four weeks (`vars:shift`; the sheet goes and the cell is reserved again).
+  - **Its questions:** the unit view's pad keeps yd on Shift + Vars (a typed µ is the prefix there, Ω the ohm); ± from the sheet in an app inserts and the parser says why. Would change if: the owner wants Chars on the pad.
