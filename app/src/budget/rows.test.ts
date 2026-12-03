@@ -11,6 +11,7 @@ import { decimalFromString, type DecimalValue } from "../engine/format.ts";
 import { latexToGiacInfo } from "../input/latex-to-giac.ts";
 import { slotFormula } from "../input/unitFormula.ts";
 import { typedInputs, uncRows } from "./rows.ts";
+import { uncHead } from "../views/uncSheet.ts";
 
 const dec = (s: string): DecimalValue => decimalFromString(s) as DecimalValue;
 const row = (x: Partial<HistoryItem>): HistoryItem => ({
@@ -195,6 +196,20 @@ describe("R328: the uncertainty sheet's rows (variant A)", () => {
       const labels = typedInputs(line, false).map((l) => Number(l.split(" ± ")[0]!.replace("−", "-").replace("ᴇ", "e")));
       expect(labels, line).toEqual(typed);
     }
+  });
+
+  // G556: μ₀·ε₀·c² as a unit row stored before G556: σ 0 (exact, oracle 1 ± 0) beside the terms evalf made of noise
+  // (F308: the sheet listed fine structure at 100.0 % and the second order); σ 0 has no budget, and the head says σ is 0
+  it("σ 0: no table, whatever terms the row stored, and the head's σ is 0", () => {
+    const noise = unitRow("\\const{mu_0}{\\mu_0}\\cdot\\const{epsilon_0}{\\varepsilon_0}\\cdot\\const{c}{c}^2", "", "", {
+      text: "0",
+      shown: "1 ± 0",
+      terms: [{ key: "pasl_fine_structure", t: "0.520760079699207248009773409257e-79", uy: "0.228201682662334295069504839365e-39" }],
+      second: "0.653680848831693850198356459140e-98",
+    });
+    expect(uncRows(noise, false)).toBeNull();
+    const head = uncHead(noise, { mark: "≈", shown: "1", mode: "std", comma: false, digits: 12 });
+    expect(head?.rows.find((r) => r.id === "sigma")?.value).toBe("0");
   });
 
   it("controls: one input alone shows its single row at 100.0 %, never an empty table; no terms (a row before G273) no table", () => {
