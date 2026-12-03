@@ -8,6 +8,7 @@ import { UserKeys } from "../keyboard/userKeys.svelte.ts";
 import { fakeKv } from "../state/fakeKv.ts";
 import { unitCells } from "../units/userCells.svelte.ts";
 import { Sheet } from "./sheet.svelte.ts";
+import { slotName } from "../find/slotPlaces.ts";
 import { yourKeysItems } from "./yourKeys.ts";
 
 const byId = (items: readonly MenuItem[], id: string): MenuItem | undefined => items.find((x) => x.id === id);
@@ -75,5 +76,42 @@ describe("Your keys' resets (R857)", () => {
     s.activate(i);
     expect(unitCells.isSet("u1", "tap")).toBe(false);
     expect(unitCells.isSet("u2", "up")).toBe(false);
+  });
+});
+
+describe("a slot row opens Find (R847)", () => {
+  it("a slot row opens Find itself: no level of its own, ›, and the sheet stays until Find is on top", () => {
+    const chosen: string[] = [];
+    const userKeys = new UserKeys(fakeKv());
+    const s = new Sheet("keys", "Your keys", () => yourKeysItems({ userKeys, chooseFor: (id, layer) => void chosen.push(`${id}:${layer}`) }), { remember: false });
+    const i = s.level.items.findIndex((x) => x.id === "u1:shift");
+    const row = s.level.items[i] as MenuItem;
+    expect(row.submenu).toBeUndefined();
+    expect(row.opens).toBe(true);
+    expect(s.activate(i)).toEqual({ kind: "stay" });
+    expect(s.depth).toBe(1);
+    expect(chosen).toEqual(["u1:shift"]);
+  });
+
+  it("the Empty option is there only on a set slot, and clears it", () => {
+    const userKeys = new UserKeys(fakeKv());
+    const s = new Sheet("keys", "Your keys", () => yourKeysItems({ userKeys }), { remember: false });
+    const row = () => byId(s.level.items, "u2:shift") as MenuItem;
+    expect(row().options).toBeUndefined();
+    userKeys.set("u2", "shift", { label: "Home", action: { special: "home" } });
+    expect(row().options?.map((o) => o.id)).toEqual(["empty"]);
+    expect(s.pickOption(s.level.items.findIndex((x) => x.id === "u2:shift"), "empty")).toEqual({ kind: "stay" });
+    expect(userKeys.labelOf("u2", "shift")).toBeUndefined();
+    expect(row().options).toBeUndefined();
+  });
+
+  it("the rows follow layers(): the Alpha rows with the switch, each named U<n>, U<n> ⇧, U<n> α", () => {
+    const userKeys = new UserKeys(fakeKv());
+    const ids = () => yourKeysItems({ userKeys }).filter((x) => x.slot !== undefined).map((x) => x.id);
+    expect(ids().slice(0, 4)).toEqual(["u1:primary", "u1:shift", "u2:primary", "u2:shift"]);
+    userKeys.setAlphaLayer(true);
+    expect(ids().slice(0, 4)).toEqual(["u1:primary", "u1:shift", "u1:alpha", "u2:primary"]);
+    expect(yourKeysItems({ userKeys }).filter((x) => x.slot !== undefined).slice(0, 3).map((x) => x.label)).toEqual(["U1", "U1 ⇧", "U1 α"]);
+    expect([slotName("u3", "primary"), slotName("u3", "shift"), slotName("u6", "alpha")]).toEqual(["U3", "U3 ⇧", "U6 α"]);
   });
 });

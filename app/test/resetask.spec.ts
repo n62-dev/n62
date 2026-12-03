@@ -2,7 +2,7 @@
 // R857 (owner, 2026-11-22): the bulk resets in Settings ask once before they wipe. Reset all your keys, Reset the unit pad
 // cells and the three Reset the counter rows (Counters, Removal tests › Results mode, › Angle chip) arm on the first pick
 // (R281's `confirm`): the label turns to its armed text, the row to --error, the note under the list says what goes; the
-// second pick clears; any other press disarms. "Empty this slot" still clears on one tap. The fake engine.
+// second pick clears; any other press disarms. A slot's Empty button still clears on one tap (R847). The fake engine.
 import { expect, test, type Page } from "@playwright/test";
 import { open, sheet, sheetKey, tap } from "./helpers.ts";
 
@@ -65,8 +65,8 @@ for (const [w, h] of [[412, 915], [360, 740]] as const)
       await yourKeys(page);
       // another row (it opens its level; ‹ comes back)
       await row(page, "reset").tap();
-      await row(page, "u2:primary").tap();
-      await expect(title(page)).toHaveText("Settings › Your keys › U2");
+      await row(page, "unitcells").tap();
+      await expect(title(page)).toHaveText("Settings › Your keys › Unit pad cells");
       await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
       await expect(label(page, "reset")).toHaveText("Reset all your keys");
       // ‹ itself: armed, out to Settings and back in
@@ -106,8 +106,7 @@ for (const [w, h] of [[412, 915], [360, 740]] as const)
 
     test("Empty this slot still clears on one tap (control)", async ({ page }) => {
       await yourKeys(page);
-      await row(page, "u1:primary").tap();
-      await row(page, "empty").tap();
+      await row(page, "u1:primary").locator('[data-option="empty"]').tap(); // R847: the slot's own button
       expect(await placeOf(page, "u1")).toBe(null);
       expect(await placeOf(page, "u3")).toBe("cas");
     });

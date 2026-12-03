@@ -239,3 +239,13 @@ test("R822 (Home): 7 ▶ then a tap on Vars still stores A", async ({ page }) =>
   await tap(page, ["alpha", "vars", "enter"]);
   await expect(lastResult(page)).toHaveAttribute("data-text", "7");
 });
+
+test("R550: Store ▶ then the π key: the row is the refusal, π is still π", async ({ page }) => {
+  await tap(page, ["d3", "shift", "emark", "esc", "shift", "d3", "enter"]);
+  const row = page.locator('[data-status="error"]').last();
+  await expect(row).toContainText("π is a built-in name: store into another name");
+  await expect(row).not.toContainText("GIAC_ERROR");
+  await tap(page, ["esc", "d2", "shift", "d3", "enter"]);
+  await expect(done(page)).toHaveCount(1);
+  await expect(lastResult(page)).toHaveAttribute("data-text", "6.28318530718");
+});

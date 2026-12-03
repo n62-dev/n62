@@ -54,7 +54,8 @@ export const enFind = {
   "chip.function": "Functions",
   "chip.unit": "Units",
   "chip.spoken": "{label}, filter",
-  "slot.title": "Your key",
+  "slot.title": "{name}",
+  "cat.places": "Places",
   "keys.title": "Your keys",
   "keys.none": "None set",
   "keys.some": "{n} set",
@@ -62,6 +63,10 @@ export const enFind = {
   "keys.find": "Find",
   "keys.menu": "Menu",
   "keys.emptyDo": "Empty this slot",
+  /** R848: the row names of a free key's own sheet. */
+  "keys.tap": "Tap",
+  "keys.shiftSlot": "Shift ⇧",
+  "keys.alphaSlot": "Alpha α",
   "keys.reset": "Reset all your keys",
   /** R821 (owner, 2026-11-20): the switch for the free keys' third layer. */
   "keys.alpha": "Third layer (Alpha)",

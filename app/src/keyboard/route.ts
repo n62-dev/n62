@@ -42,9 +42,10 @@ export interface RouteCtx {
   recallRow(item: HistoryItem): void;
   goTo(view: View): void;
   clearKey(): void;
-  /** The Settings root (R927: Mode is its row 1); `at` a free key's slot (R705): its Your keys level, on that slot's row; a path
-   *  of row ids (R871): those levels, one in the other. */
-  openSettings(at?: { id: string; layer: Layer } | readonly string[]): void;
+  /** The Settings root (R927: Mode is its row 1); `at` a path of row ids (R871): those levels, one in the other. */
+  openSettings(at?: readonly string[]): void;
+  /** R848: a free key's own sheet (its slots as rows, the pressed `layer`'s lit), for a press on an empty slot. */
+  openKey(slot: { id: string; layer: Layer }): void;
   openMode(at?: string): void;
   openShiftPalette(id: "tmpl" | "rel" | "sym" | "chars"): void;
   /** Math (R4a): open Find (inside Find, Math types b; docs/04 3.7). */
@@ -497,9 +498,9 @@ export function run(c: RouteCtx, key: Key, mods: Mods): void {
   const cell = shell.sheet?.level.grid?.editing != null;
   // R279: any other key ends the chain of Select presses
   if (!isSelect(action)) entry.endSelect();
-  // R705 (docs/05 3.4): a free key's empty slot (its tap, or a Shift slot it lacks; Alpha falls back to the tap, docs/04 5.1) opens
-  // Settings › Your keys on that slot's row, no dead press; a name prompt keeps its own reading
-  if (key.user && (!action || (action.kind === "special" && action.name === "none")) && !shell.prompt) return c.openSettings({ id: key.id, layer: layerOf(mods) });
+  // R848 (docs/05 3.4; R705 before it): a free key's empty slot (its tap, or a Shift slot it lacks; Alpha falls back to the tap, docs/04 5.1)
+  // opens that key's own sheet on the slot's row, no dead press; a name prompt keeps its own reading
+  if (key.user && (!action || (action.kind === "special" && action.name === "none")) && !shell.prompt) return c.openKey({ id: key.id, layer: layerOf(mods) });
   if (!action) return c.dead();
   if (shell.prompt?.key(action)) return; // a name on the line (R89)
   // R775: Fmt and a b/c on an empty line act on the picked row and keep the pick (Session.formKey), so the next press goes on round on the same row

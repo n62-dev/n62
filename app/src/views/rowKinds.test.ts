@@ -18,7 +18,6 @@ const RADIO_LISTS: readonly string[] = [
   "mode/digits", // Digits' values
   "mode/preset", // the presets (the active one)
   "appearance/theme", // the theme list
-  "keys/*:*", // a key's slot: its places (Home, CAS, Apps, Menu, Mode, Settings)
 ];
 const matches = (path: string, pattern: string): boolean => new RegExp(`^${pattern.replace(/\*/g, "[^/]*").replace(/\//g, "\\/")}$`).test(path);
 
@@ -79,7 +78,6 @@ describe("a ticked row's kind (R877)", () => {
       const found = all.filter((l) => matches(l.path, p));
       if (p === "mode/preset") continue; // the presets load from the store: no list in a bare session
       expect(found.length, p).toBeGreaterThan(0);
-      if (p.startsWith("keys/")) continue; // a bare slot holds nothing: no place is ticked
       expect(found.some((l) => l.items.some((i) => i.selected === true)), p).toBe(true);
     }
   });

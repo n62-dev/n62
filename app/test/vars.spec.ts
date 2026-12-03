@@ -275,9 +275,9 @@ test.describe("Your keys", () => {
 
   test("by keys: a constant picked from Find sits on U1 and fires after a reload", async ({ page }) => {
     await start(page);
-    await tap(page, ["help", "d5", "d1", "d1"]); // Settings, Your keys, U1, Find…
+    await tap(page, ["help", "d5", "d1"]); // Settings, Your keys, U1 (R847: the row opens Find)
     await expect(find(page)).toBeVisible();
-    await expect(title(page)).toHaveText("Your key");
+    await expect(title(page)).toHaveText("U1");
     await tap(page, ["tmpl"]); // c
     await expect(active(page)).toHaveAttribute("data-id", "const:c");
     await tap(page, ["enter"]);
@@ -295,17 +295,21 @@ test.describe("Your keys", () => {
 
   test("by keys: a place sits on a tap slot and opens; a function sits on a Shift slot and fires with Shift", async ({ page }) => {
     await start(page);
-    await tap(page, ["help", "d5", "d3", "d3", "d3"]); // Your keys, U2 (R821: row 3, two layers a key), CAS (Find…, Home, CAS)
-    await expect(mrow(page, "cas")).toHaveAttribute("data-selected", "true");
-    await tap(page, ["esc"]);
+    await tap(page, ["help", "d5", "d3"]); // Your keys, U2 (R821: row 3, two layers a key): Find for it (R847)
+    await expect(title(page)).toHaveText("U2");
+    await row(page, "cat:places").tap();
+    await row(page, "place:cas").tap(); // a pick closes every sheet
+    await expect(menu(page)).toHaveCount(0);
+    await tap(page, ["help", "d5"]);
     await expect(mrow(page, "u2:primary")).toContainText("CAS");
     await tap(page, ["esc", "esc"]); // the Settings root, closed (R927: no Mode level above it)
     await expect(menu(page)).toHaveCount(0);
     await tap(page, ["u2"]);
     await expect(page.getByTestId("place")).toHaveAttribute("data-view", "cas");
     // U2's Shift slot: abs by Find (a and b are the Vars and Math keys, s a flick down on 9)
-    await tap(page, ["help", "d5", "d4", "d1"]); // U2 ⇧ (row 4), Find…
+    await tap(page, ["help", "d5", "d4"]); // U2 ⇧ (row 4): Find
     await expect(find(page)).toBeVisible();
+    await expect(title(page)).toHaveText("U2 ⇧");
     await tap(page, ["vars", "math"]);
     await flick(page, "d9", "down");
     await expect(find(page).getByTestId("sheet-filter")).toHaveText("abs");
@@ -316,19 +320,16 @@ test.describe("Your keys", () => {
     expect(await entryValue(page)).toMatch(/abs/);
   });
 
-  test("by keys: Empty this slot and Reset all give the slots back", async ({ page }) => {
+  test("by keys: a slot's Empty button and Reset all give the slots back", async ({ page }) => {
     await open(page);
-    await tap(page, ["help", "d5", "d1", "d3", "d2"]); // U1, Home (row 2)
-    await expect(mrow(page, "home")).toHaveAttribute("data-selected", "true");
-    await tap(page, ["d3", "d4"]); // CAS (row 3), then Apps (row 4): the tick moves
-    await expect(mrow(page, "apps")).toHaveAttribute("data-selected", "true");
-    await expect(mrow(page, "cas")).toHaveAttribute("data-selected", "false");
-    await tap(page, ["esc"]);
+    await page.evaluate(() => {
+      window.n62.userKeys.set("u1", "primary", { label: "Apps", action: { special: "apps" } });
+      window.n62.userKeys.set("u1", "shift", { label: "Home", action: { special: "home" } });
+    });
+    await tap(page, ["help", "d5"]);
     await expect(mrow(page, "u1:primary")).toContainText("Apps");
-    await tap(page, ["d1", "d8"]); // U1's level again; Empty this slot is row 8
-    await tap(page, ["esc"]);
+    await mrow(page, "u1:primary").locator('[data-option="empty"]').tap(); // R847: Empty is a button on the slot's row
     await expect(mrow(page, "u1:primary")).toContainText("Empty");
-    await tap(page, ["d2", "d2", "esc"]); // U1 ⇧, Home, back
     await expect(mrow(page, "u1:shift")).toContainText("Home");
     await mrow(page, "reset").tap(); // R857: the first tap arms, the second clears
     await mrow(page, "reset").tap();
@@ -339,14 +340,14 @@ test.describe("Your keys", () => {
     await start(page);
     await tap(page, ["help"]); // the Settings root (R927)
     await mrow(page, "keys").tap();
-    await mrow(page, "u3:primary").tap();
-    await mrow(page, "cas").tap();
-    await expect(mrow(page, "cas")).toHaveAttribute("data-selected", "true");
-    await menu(page).getByRole("button", { name: "Back", exact: true }).tap();
+    await mrow(page, "u3:primary").tap(); // R847: Find for U3, its Places category
+    await row(page, "cat:places").tap();
+    await row(page, "place:cas").tap();
+    await expect(menu(page)).toHaveCount(0);
+    await tap(page, ["help", "d5"]);
     await expect(mrow(page, "u3:primary")).toContainText("CAS");
-    // U1: Find…, then the constant by touch
+    // U1: Find, then the constant by touch
     await mrow(page, "u1:primary").tap();
-    await mrow(page, "find").tap();
     await expect(find(page)).toBeVisible();
     await tap(page, ["tmpl"]); // c
     await row(page, "const:c").tap();
