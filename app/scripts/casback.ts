@@ -12,7 +12,7 @@
 //   node scripts/casback.ts                       # the gate stage: fixed seed, CASBACK_COUNT generated questions (default 120), 6 law matrices, exit 1 on a new failure or past 30 s
 //   node scripts/casback.ts --nightly [--seed N] [--count N] [--laws N] [--seconds S] [--trace]   # rotating seed, default 1200 questions and 60 law matrices, report only (FINDING: not a known row)
 // G820: --seconds S (nightly, default 900): past it no new law or question starts and the last line says `stopped at the time budget after N of M`
-// beside its counts (the step's own limit is 1200 s); a law or question over 20 s prints `  casback SLOW <id> <seconds> s` at once (every mode); --trace prints `  casback AT <id>` before each one (the last such line of a killed run names the hang).
+// beside its counts (the step's own limit is 1200 s); a law or question over 20 s prints `  casback SLOW <id> <seconds> s` at once (every mode); `  casback AT <id>` before each one, always in --nightly (the last such line of a killed run names the hang), else with --trace.
 // Known failures: tests/golden/casback-known.yaml (id = the question or the law, check = its kind or `law`, package = the open backlog id). Environment: GIAC_OUT.
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -47,7 +47,7 @@ const count = flag("--count") ?? (nightly ? 1200 : Number(process.env["CASBACK_C
 const lawMatrices = flag("--laws") ?? (nightly ? 60 : 6);
 const BUDGET_S = 30;
 const SLOW_S = 20;
-const clock = casbackClock(flag("--seconds") ?? (nightly ? 900 : Infinity), SLOW_S, (l) => console.log(l), undefined, args.includes("--trace"));
+const clock = casbackClock(flag("--seconds") ?? (nightly ? 900 : Infinity), SLOW_S, (l) => console.log(l), undefined, nightly || args.includes("--trace"));
 const t0 = performance.now();
 setGiacHostGlobals();
 const loaded = await loadNodeGiac();

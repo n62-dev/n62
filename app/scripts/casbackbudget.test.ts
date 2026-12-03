@@ -55,4 +55,16 @@ describe.skipIf(!giacAvailable())("casback --nightly --seconds (G820)", () => {
     const last = r.stdout.trim().split("\n").at(-1)!;
     expect(last).toMatch(/^CASBACK NIGHTLY: \d+ questions and \d+ laws \(seed 5\): 0 checked, \d+ skipped as not checkable, 0 failed, total [\d.]+ s; stopped at the time budget after 0 of \d+; 0 new$/);
   }, 300_000);
+  it("--nightly prints an AT line before each law and question (a killed step names the one that hung)", () => {
+    const run = (extra: string[]): string[] =>
+      spawnSync(process.execPath, ["scripts/casback.ts", ...extra, "--seed", "5", "--count", "3", "--laws", "0", "--seconds", "60"], { cwd: app, encoding: "utf8", timeout: 240_000 }).stdout.split("\n");
+    const lines = run(["--nightly"]);
+    const at = lines.filter((l) => l.startsWith("  casback AT "));
+    expect(at.length).toBeGreaterThan(0);
+    const last = lines.findIndex((l) => l.startsWith("CASBACK NIGHTLY: "));
+    expect(last).toBeGreaterThan(lines.findIndex((l) => l.startsWith("  casback AT ")));
+    expect(at[0]).toMatch(/^  casback AT (product|det|inv|rank|linsolve|lcm|gcd|division|hamdist) d\d+: /);
+    const m = /after (\d+) of/.exec(lines[last]!);
+    if (m) expect(at.length).toBeLessThanOrEqual(Number(m[1]));
+  }, 300_000);
 });
