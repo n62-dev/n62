@@ -23,7 +23,7 @@ import { findText } from "../i18n/enFind.ts";
 import { dataSection } from "./dataSection.svelte.ts";
 import { BRIGHTNESS, validLook, type Hand, type Look } from "../theme/look.ts";
 import { familyOf, FAMILIES, stepped } from "../theme/lookView.ts";
-import { yourKeysRows, yourKeysValue, type SettingsEnv } from "./yourKeys.ts";
+import { yourKeysSection, type SettingsEnv } from "./yourKeys.ts";
 import { presetRow, switchedRow } from "./presetsView.svelte.ts";
 import type { AppShell } from "../apps/shell.svelte.ts";
 import { wordStore } from "../state/cycleForms.ts";
@@ -247,7 +247,7 @@ export function settingsSections(session: Session, env: SettingsEnv = {}, modeAt
       () => keyFeelText(s.haptics.on ? "settings.on" : "settings.off"),
     ),
     // Your keys (R4b, views/yourKeys.ts): only where the app gives the slots
-    ...(env.userKeys ? [section("keys", findText("keys.title"), yourKeysRows(env, () => session.settings.decimalMark), () => yourKeysValue(env))] : []),
+    ...(env.userKeys ? [yourKeysSection(env, () => session.settings.decimalMark)] : []),
     // Data (R38a, R38b: views/dataSection.svelte.ts; R59 adds the library): only where the app gives the backup
     ...(env.data ? [dataSection(env)] : []),
     section("counters", keyFeelText("settings.counters"), tapsItems(session, env), () => {
