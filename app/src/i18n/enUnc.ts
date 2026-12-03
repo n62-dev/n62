@@ -22,6 +22,8 @@ export const enUnc = {
   "unc.sheet.relative": "relative σ",
   "unc.sheet.percent": "{p} %",
   "unc.sheet.zero": "none: the value is 0",
+  // R505: the sheet's last item, a plain-text copy of the sheet
+  "unc.copy": "Copy",
   // R328: the sheet's rows, each input's share of σ² (the mockup's sections 2 to 4, variant A)
   "unc.rows.input": "Input",
   "unc.rows.uy": "uᵢ",
