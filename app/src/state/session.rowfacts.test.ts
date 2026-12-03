@@ -146,8 +146,10 @@ describe("R552: a row whose word op ran in another word keeps readsWord and its 
     await s.submit("2+3", "2+3");
     await s.submit("bnot(5)", "bnot(5)");
     await s.submit("x", "bshl(1,2)+myshl(1)"); // other names: not a word op
+    await s.submit("x", '"shl(1,7)"'); // a string: its text reads no word
+    await s.submit("x", "shl (1,7)"); // a space before the bracket is still a call
     wordStore.set({ bits: 64, signed: false });
-    const [a, b, c, d] = s.home as [HistoryItem, HistoryItem, HistoryItem, HistoryItem];
+    const [a, b, c, d, e, f] = s.home as [HistoryItem, HistoryItem, HistoryItem, HistoryItem, HistoryItem, HistoryItem];
     expect(a.readsWord).toBe(true);
     expect(rowWordTag(a, { bits: 64, signed: false })).toBe("8s");
     expect(rowWordTag(a, { bits: 8, signed: true })).toBeNull(); // the word in force: no tag
@@ -155,6 +157,8 @@ describe("R552: a row whose word op ran in another word keeps readsWord and its 
     expect(rowWordTag(b, { bits: 64, signed: false })).toBeNull();
     expect(c.readsWord).toBe(true);
     expect("readsWord" in d).toBe(false);
+    expect("readsWord" in e).toBe(false);
+    expect(f.readsWord).toBe(true);
   });
 
   it("is stored only as true and survives a reload", async () => {

@@ -5,7 +5,7 @@
 import { decimalFromString } from "../engine/format.ts";
 import { decimalFromRational } from "../engine/rational.ts";
 import { PASDEG } from "../engine/pasdeg.ts";
-import { bracesOf } from "../engine/giacPrint.ts";
+import { bracesOf, callsOf } from "../engine/giacPrint.ts";
 import { WORD_OP_NAMES } from "../engine/wordOps.ts";
 import { FULL_LIMIT, ITEMS_LIMIT, rationalOf, rowUid, type CasIn, type FactsSource, type HomeIn, type ItemResult } from "./results.ts";
 import type { ResultFacts } from "./displayMode.ts";
@@ -32,7 +32,7 @@ export const readsAngleOf = (giac?: string): boolean => giac?.includes(PASDEG) =
 
 /** R552: whether a row of the Giac text `giac` calls a word op (shl, shr, rotl, rotr, bnot) by its name, not as part of a longer one:
  *  its value rests on the word in force, so the row keeps the word it ran in (`word`) and is tagged when another is in force. */
-export const readsWordOf = (giac?: string): boolean => (giac?.match(/[A-Za-z_][A-Za-z0-9_]*(?=\s*\()/g) ?? []).some((name) => WORD_OP_NAMES.includes(name));
+export const readsWordOf = (giac?: string): boolean => giac !== undefined && callsOf(giac, WORD_OP_NAMES, "typed").length > 0;
 
 /** G211: what a row keeps of its job: the Giac text sent (none over FULL_LIMIT, as `full`), the angle and digits it ran
  *  in (`s`, the settings at job time), and the word the port says the request carried. Absent ones are not set. */
