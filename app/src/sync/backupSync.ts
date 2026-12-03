@@ -5,9 +5,12 @@
 // never write one name, and a device never writes a name it did not make. On start the other devices' backups are
 // looked at, the newest by the envelope's `made`; one newer than the last one read, newer than this device's own file
 // there and not holding this device's own parts (R128f1: else it is marked read and nothing shows), is offered (the
-// default), or with "Restore silently" applied whole, but only while this device's own backup in the folder holds its state as it is (the
-// last leave wrote it), so what it replaces is in the folder and in `backup.undo`; else it is offered. A file the check
-// refuses is never applied and the notice says why. Nothing writes while no folder is chosen; there is no reminder.
+// default), or with "Restore silently" applied whole, but only while this device's own backup in the folder holds its
+// state as it is (the last leave wrote it) and the file has seen this device's rows (R363, `sawRows`: it holds the newest
+// and lacks none but those older than its own oldest, the cap's trim); else it is offered, so a fresh device's empty
+// history or rows made apart never replace this device's rows unasked. What a silent restore replaces is kept in `backup.undo` until the
+// next restore; this device's next leave rewrites its own file with the restored state. A file the check refuses
+// is never applied and the notice says why. Nothing writes while no folder is chosen; there is no reminder.
 // Pure but for its port (live.ts gives the real one). Lazy: never in the start chunk.
 import type { FolderFile, ReadResult, Unavailable, WriteResult } from "../clipboard/folder.ts";
 import { checkBackup, makeBackup, MAX_BACKUP_BYTES, type CheckedBackup, type RawReader } from "../state/backup.ts";
@@ -159,7 +162,8 @@ export class SyncFolder {
     const mine = await this.ownBackup(own, list);
     // R128f1: made no later than this device's own file: older than the work it left there; never over it
     if (mine?.made !== undefined && Date.parse(newest.made) <= Date.parse(mine.made)) return "none";
-    const now = JSON.stringify((await makeBackup(this.host.raw, this.host.now())).parts);
+    const ours = (await makeBackup(this.host.raw, this.host.now())).parts;
+    const now = JSON.stringify(ours);
     if (partsKey(newest.text) === now) return "none"; // R128f1: this device's own parts (another device restored them)
     const checked = checkBackup(new TextEncoder().encode(newest.text));
     const from: OtherBackup = { name: newest.name, device: newest.device, made: newest.made };
@@ -167,7 +171,7 @@ export class SyncFolder {
       ui.refused(from, checked.message);
       return "refused";
     }
-    if ((await readMode(kv)) === "silent" && mine?.key === now) {
+    if ((await readMode(kv)) === "silent" && mine?.key === now && sawRows(ours["history"]?.value, checked.parts["history"])) {
       await ui.apply(from, checked);
       return "applied";
     }
@@ -190,6 +194,34 @@ export class SyncFolder {
     const key = partsKey(r.text);
     return { ...(typeof made === "string" && !Number.isNaN(Date.parse(made)) ? { made } : {}), ...(key !== undefined ? { key } : {}) };
   }
+}
+
+/** A row's making time from its uid (state/results.ts rowUid: the clock in base 36, a hyphen, the id); a uid with no
+ *  readable time counts as old. */
+function uidTime(uid: unknown): number {
+  const m = typeof uid === "string" ? /^([0-9a-z]+)-/.exec(uid) : null;
+  const t = m?.[1] === undefined ? NaN : parseInt(m[1], 36);
+  return Number.isFinite(t) ? t : -Infinity;
+}
+
+/** R363: whether a backup's history (`file`) has seen this store's (`store`), so a silent restore loses none of its rows:
+ *  per view where the store has rows, the file holds the store's newest row and every store row not older than the
+ *  file's oldest (by uid). A file with no row there has seen none; one whose rows are all newer misses the newest. */
+export function sawRows(store: unknown, file: unknown): boolean {
+  const rows = (h: unknown, view: string): readonly { uid?: unknown }[] => {
+    const xs = typeof h === "object" && h !== null ? (h as Record<string, unknown>)[view] : undefined;
+    return Array.isArray(xs) ? xs.filter((x): x is { uid?: unknown } => typeof x === "object" && x !== null) : [];
+  };
+  return ["home", "cas"].every((view) => {
+    const mine = rows(store, view);
+    if (mine.length === 0) return true;
+    const theirs = rows(file, view);
+    const uids = new Set(theirs.map((r) => r.uid).filter((u) => typeof u === "string"));
+    const has = (r: { uid?: unknown }): boolean => typeof r.uid === "string" && uids.has(r.uid);
+    const oldest = theirs.reduce((t, r) => Math.min(t, uidTime(r.uid)), Infinity);
+    const newest = mine.reduce((a, r) => (uidTime(r.uid) >= uidTime(a.uid) ? r : a));
+    return has(newest) && mine.every((r) => uidTime(r.uid) < oldest || has(r));
+  });
 }
 
 /** Another device's backup file: its name, the device part of it and the envelope's `made`. */
