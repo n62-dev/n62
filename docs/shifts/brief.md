@@ -74,7 +74,6 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B35 | [G560](packages/G560.md) a result that is Giac's algebraic … | gorge, Opus | `p1/gorge-algnumread` | – |
 | B36 | [G600](packages/G600.md) Solve's polynomial roots find a … | gorge, Opus | `p1/gorge-polyrepeated` | – |
 | B37 | [G608](packages/G608.md) Solve's polynomial roots polish with … | gorge, Opus | `p1/gorge-polyconstcoef` | G600 |
 | B38 | [G602](packages/G602.md) Solve counts x's own rounding as … | gorge, Opus | `p1/gorge-xnoise` | – |
@@ -105,7 +104,6 @@ Wave 1 (owner, 2026-12-02). Lane C waits for A286. n62-next is dropped (owner, 2
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | C13 | [R371](packages/R371.md) Plot ☰ › Window: type the x and y … | ron, Sonnet | `p1/ron-plotwindow` | – |
-| C15 | [R552](packages/R552.md) a row whose word op ran in another … | ron, Sonnet | `p1/ron-wordtag` | – |
 | C16 | [R576](packages/R576.md) Shift + Enter (≈) after a typed line … | ron, Sonnet | `p1/ron-approxline` | R954 |
 | C17 | [R578](packages/R578.md) Home draws a matrix result as a grid, … | ron, Sonnet | `p1/ron-homematrixgrid` | – |
 | C18 | [R581](packages/R581.md) Paste reads a grouped number from … | ron, Sonnet | `p1/ron-pastegroups` | R954 |
