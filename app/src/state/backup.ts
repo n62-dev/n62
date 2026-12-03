@@ -112,8 +112,15 @@ export async function saveBackup(now: Date = new Date()): Promise<string> {
 
 /** The file format this app reads (the envelope's own number; the parts carry their own stamps). */
 export const BACKUP_FORMAT = 1;
-/** A restore refuses a larger file: twice the worst case of r11 section 3.3, so a wrong pick (a video) is never read. */
-export const MAX_BACKUP_BYTES = 4 * 1024 * 1024;
+/** A restore refuses a larger file, so a wrong pick (a video) is never read: twice today's worst case, rounded up to
+ *  whole MiB (R364). `node tools/probes/backup-file.mjs --size`: 200 + 200 history rows with every text at its cap,
+ *  `giac`, `ans` and one `reads` entry at FULL_LIMIT each, and 500 definitions at theirs: 4,531,699 B (history
+ *  4,248,797, defs 281,772); 2 × 4,531,699 = 9,063,398 ≤ 9 MiB = 9,437,184. (r11 section 3.3's 1.98 MB knew no
+ *  `giac`, `ans` or `reads`.) A row that reads many stored names (`reads`, up to 40) can pass it: not a row the cap
+ *  is set on. */
+export const MAX_BACKUP_BYTES = 9 * 1024 * 1024;
+/** The refusal of a file over MAX_BACKUP_BYTES, the cap in MB in its words. */
+export const tooBig = (): string => dataText("refuse.size", { mb: MAX_BACKUP_BYTES / (1024 * 1024) });
 const FORMAT = "n62-backup";
 const STAMP = "@n62";
 /** The envelope's marker and the parts' stamp field before the name N62 (R138): a file that holds them reads the same
@@ -279,7 +286,7 @@ export function checkBackup(bytes: Uint8Array, validators: Validators = VALIDATO
     message: dataText(key, { ...vars, ...(part === undefined ? {} : { part: partName(part) }) }),
     ...(part === undefined ? {} : { part }),
   });
-  if (bytes.length > MAX_BACKUP_BYTES) return no("refuse.size");
+  if (bytes.length > MAX_BACKUP_BYTES) return { ok: false, message: tooBig() };
   let source: string;
   try {
     source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);

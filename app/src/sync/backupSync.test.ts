@@ -3,13 +3,14 @@
 // start's offer and the silent restore.
 import { describe, expect, it } from "vitest";
 import { validName, type FolderFile, type ReadResult, type WriteResult } from "../clipboard/folder.ts";
-import { BACKUP_KEYS, LEFT_OUT, makeBackup } from "../state/backup.ts";
+import { readFileSync } from "node:fs";
+import { BACKUP_KEYS, LEFT_OUT, makeBackup, MAX_BACKUP_BYTES } from "../state/backup.ts";
 import { countsText } from "../state/countsFile.ts";
 import { HISTORY_LIMIT } from "../state/results.ts";
 import { DATA_VERSION } from "../state/storage.ts";
 import type { RawRecord } from "../state/storageRaw.ts";
 import type { TapCounts } from "../state/taps.svelte.ts";
-import { SyncFolder, type FolderPort, type OtherBackup, type StartUi, type SyncHost } from "./backupSync.ts";
+import { SyncFolder, type FolderPort, type OtherBackup, type SkippedBackup, type StartUi, type SyncHost } from "./backupSync.ts";
 import { deviceSlug, newDeviceName, renameDevice } from "./device.ts";
 import { memKv } from "./fakeFolder.ts";
 import { leaveNotice } from "./live.ts";
@@ -81,6 +82,7 @@ function ui(): StartUi & { shown: string[] } {
     offer: (f: OtherBackup) => void shown.push(`offer ${f.device} ${f.made}`),
     apply: async (f: OtherBackup) => void shown.push(`apply ${f.device} ${f.made}`),
     refused: (f: OtherBackup, why: string) => void shown.push(`refused ${f.device}: ${why}`),
+    skipped: (f: SkippedBackup, why: string) => void shown.push(`skipped ${f.device}: ${why}`),
   };
 }
 
@@ -306,6 +308,7 @@ describe("Restore silently only over rows the file has seen (R363)", () => {
         for (const [k, v] of Object.entries(checked.parts)) a.store.set(k, rec(v));
       },
       refused: (f, why) => void said.push(`refused ${f.device}: ${why}`),
+      skipped: (f, why) => void said.push(`skipped ${f.device}: ${why}`),
     };
     return { said, u };
   }
@@ -376,6 +379,64 @@ describe("Restore silently only over rows the file has seen (R363)", () => {
     const { dir: d2, a: a2 } = await deviceA([{ ...row(T0, 9), uid: "old" }, ...rows(2, T0 + 3_600_000)]);
     await new SyncFolder(deviceB(d2, store([...rows(2, T0 + 3_600_000), row(Date.UTC(2026, 10, 9, 12, 30), 1)], 10))).leave();
     expect(await new SyncFolder(a2).onStart(shown(a2).u)).toBe("applied");
+  });
+});
+
+describe("the folder's own files decide what a leave writes, never the page's map (R364)", () => {
+  /** One port over two folders, swapped under the same SyncFolder as Choose folder swaps the plugin's folder. */
+  function two(): { port: FolderPort; x: Folder; y: Folder; choose(f: Folder): void } {
+    const x = folder();
+    const y = folder();
+    let at = x;
+    const port: FolderPort = { name: () => at.name(), list: () => at.list(), read: (n) => at.read(n), write: (n, t) => at.write(n, t), model: () => at.model() };
+    return { port, x, y, choose: (f) => void (at = f) };
+  }
+  const MINE = ["n62-Pixel-7-0ae1-backup.json", "n62-Pixel-7-0ae1-counts.json", "n62-Pixel-7-0ae1-library.txt"];
+  it("folder X, then folder Y in the same page: the leave into Y writes every file there", async () => {
+    const d = two();
+    const s = new SyncFolder(host(d.x, undefined, { folder: d.port }));
+    expect(await s.leave()).toEqual({ written: 3 });
+    d.choose(d.y);
+    expect(await s.leave()).toEqual({ written: 3 });
+    expect([...d.y.files.keys()].sort()).toEqual(MINE);
+    expect(await s.leave()).toBe("unchanged"); // then Write now: Y holds them
+  });
+  it("a file deleted from the folder by hand is written again at the next leave", async () => {
+    const dir = folder();
+    const s = new SyncFolder(host(dir));
+    await s.leave();
+    dir.files.delete("n62-Pixel-7-0ae1-library.txt");
+    expect(await s.leave()).toEqual({ written: 1 });
+    expect([...dir.files.keys()].sort()).toEqual(MINE);
+  });
+});
+
+describe("a backup too big to read, on start (R364)", () => {
+  it("is never read and never silent: the look names it, then goes on with the others", async () => {
+    const dir = folder();
+    const big = await other("2026-11-14T08:00:00Z");
+    dir.files.set("n62-Tab-1234-backup.json", { text: big.replace(/\}$/, `,"pad":"${"x".repeat(MAX_BACKUP_BYTES)}"}`), modified: 9 });
+    dir.files.set(OTHER, { text: await other("2026-11-10T08:00:00Z"), modified: 9 });
+    const u = ui();
+    expect(await new SyncFolder(host(dir)).onStart(u)).toBe("offered");
+    expect(u.shown).toEqual([`skipped Tab-1234: too big to read (over ${MAX_BACKUP_BYTES / 2 ** 20} MB)`, "offer SM-A546B-77aa 2026-11-10T08:00:00.000Z"]);
+    expect(dir.reads).not.toContain("n62-Tab-1234-backup.json");
+  });
+  it("a read that fails (the plugin's cap, an I/O fault) is named too, then the others are looked at", async () => {
+    const dir = folder();
+    dir.files.set("n62-Tab-1234-backup.json", { text: await other("2026-11-14T08:00:00Z"), modified: 9 });
+    dir.files.set(OTHER, { text: await other("2026-11-10T08:00:00Z"), modified: 9 });
+    const read = dir.read;
+    dir.read = async (name) => (name === "n62-Tab-1234-backup.json" ? "failed" : read(name));
+    const u = ui();
+    expect(await new SyncFolder(host(dir)).onStart(u)).toBe("offered");
+    expect(u.shown).toEqual(["skipped Tab-1234: the file could not be read", "offer SM-A546B-77aa 2026-11-10T08:00:00.000Z"]);
+  });
+  it("the Android plugin reads every file up to the cap: its READ_MAX is MAX_BACKUP_BYTES", () => {
+    const java = readFileSync(new URL("../../../android/app/src/main/java/dev/n62/calc/N62FilesPlugin.java", import.meta.url), "utf8");
+    const m = /static final int READ_MAX = ([\d *]+);/.exec(java);
+    expect(m).not.toBeNull();
+    expect((m?.[1] ?? "0").split("*").reduce((p, x) => p * Number(x.trim()), 1)).toBe(MAX_BACKUP_BYTES);
   });
 });
 

@@ -50,8 +50,9 @@ import java.util.Locale;
 public class N62FilesPlugin extends Plugin {
     private static final String PREFS = "n62.files";
     private static final String KEY_TREE = "tree";
-    /** A read refuses a file over this size (the backup's own cap, docs/archive/r11-files.md section 3.3). */
-    static final int READ_MAX = 4 * 1024 * 1024;
+    /** A read refuses a file over this size: the backup's own cap, MAX_BACKUP_BYTES in app/src/state/backup.ts (R364;
+     *  app/src/sync/backupSync.test.ts checks that the two agree). */
+    static final int READ_MAX = 9 * 1024 * 1024;
     private static final int GRANT = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
 
     @PluginMethod

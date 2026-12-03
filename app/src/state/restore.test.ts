@@ -123,7 +123,7 @@ describe("checkBackup (r11 section 3.4)", () => {
 
   // one bad file per refusal, in the order of r11 section 3.4
   it("1. over 4 MB, before anything is decoded", () => {
-    expect(refused(new Uint8Array(MAX_BACKUP_BYTES + 1)).message).toBe(dataText("refuse.size"));
+    expect(refused(new Uint8Array(MAX_BACKUP_BYTES + 1)).message).toBe(dataText("refuse.size", { mb: MAX_BACKUP_BYTES / 2 ** 20 }));
   });
   it("1. not UTF-8", () => {
     expect(refused(new Uint8Array([0x7b, 0xff, 0x7d])).message).toBe(dataText("refuse.utf8"));
