@@ -198,4 +198,19 @@ describe("plain text of what is shared (R134)", () => {
     expect(read("\\left|-3\\right|")).toBe("|-3|");
     expect(read("30\\degree15\\prime36\\doubleprime")).toBe("30°15′36″");
   });
+
+  it("a root with no braces, as MathLive writes the √ key's one-token radicand, reads sqrt(…) (R584, F364)", () => {
+    const cases: [string, string][] = [
+      ["\\sqrt2", "sqrt(2)"],
+      ["2\\sqrt3", "2sqrt(3)"],
+      ["2\\sqrt{3}", "2sqrt(3)"],
+      ["\\sqrt x", "sqrt(x)"],
+      ["\\sqrt{x}", "sqrt(x)"],
+      ["\\sqrt\\pi", "sqrt(π)"],
+      ["\\frac{\\sqrt2}{3}", "sqrt(2)/3"],
+      ["\\sqrt2+\\sqrt{3}", "sqrt(2)+sqrt(3)"],
+      ["\\sqrt[3]{27}", "root(3, 27)"],
+    ];
+    for (const [latex, text] of cases) expect(entryText(latex), latex).toBe(text);
+  });
 });

@@ -211,6 +211,7 @@ export function entryText(latex: string, o: TextOptions = {}): string {
   // \mathrm after the commands (so `\to\mathrm{m}` is not `\tom`); a symbol like `deg^{2}` holds braces
   s = unwrap(unwrap(unwrap(s, "mathrm", 1, 0), "operatorname", 1, 0), "text", 1, 0);
   s = s.replace(/\\(?:t|d)?frac(?!\{)(\w)(\w)/g, "\\frac{$1}{$2}"); // MathLive writes \frac13 for 1/3
+  s = s.replace(/\\sqrt\s*(\w|[^\x00-\x7F])/g, "\\sqrt{$1}"); // and \sqrt2 for √2 (R584): one token is the group
   // the groups with no brace inside, innermost first: repeated, so `\frac{\mathrm{M}m^{2}}{s}` gets its exponent first
   for (let n = 0; n < 6; n++) {
     const was = s;
