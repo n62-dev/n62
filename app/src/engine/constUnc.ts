@@ -125,7 +125,7 @@ function sigmaInputs(table: ConstTable, ids: readonly string[]): { keep: Set<str
  *  instead, after `normal` (σᵢ over f: Psi·Gamma/Gamma is Psi, which a double evaluates where Gamma overflows it).
  *  G556: each derivative at the point goes through `normal` before it is evaluated: `subst` leaves a sum of large exact
  *  rationals ((x+1)³ − x³ − 3x² at x ≈ 1.2ᴇ11) or of terms that cancel exactly (Z₀/μ₀ is c), which evalf cancels into
- *  noise. `valued` is f with every input at its value, whose literals set σ's precision (sigmaDigits). */
+ *  noise. `valued` is f with every input at its value, whose literals set σ's precision (constUncDigits). */
 function sigmaParts(body: string, table: ConstTable, ids: readonly string[], extra: readonly SigmaInput[], relative = false): { inputs: SigmaInput[]; shares: string[]; valued: string } {
   const { keep, inputs: own } = sigmaInputs(table, ids);
   const inputs = [...own, ...extra];
@@ -246,9 +246,18 @@ function scaledTerm(t: UncTerm, v: DecimalValue): UncTerm {
 function sigmaConfirmed(giac: Giac, parts: { inputs: SigmaInput[]; shares: string[] }, p: number, taken: (name: string) => boolean): { sigma: DecimalValue; terms?: UncTerm[] } | null | undefined {
   for (let a = p; ; a = Math.min(2 * a, SIGMA_MAX_DIGITS - SIGMA_STEP)) {
     const got = sigmaAt(giac, parts, [a, a + SIGMA_STEP], a + SIGMA_STEP + 10, taken);
-    if (!got || got.confirmed) return got;
+    // σ as phase-1 stored it, at SIGMA_DIGITS (the higher level's print is longer)
+    if (got?.confirmed) return { ...got, sigma: significant(got.sigma, SIGMA_DIGITS) };
+    if (!got) return got;
     if (a >= SIGMA_MAX_DIGITS - SIGMA_STEP) return undefined;
   }
+}
+
+/** `v` rounded to `n` significant digits. */
+function significant(v: DecimalValue, n: number): DecimalValue {
+  if (isZero(v)) return v;
+  const r = roundSignificant(v, n);
+  return decimalFromString(`${r.neg ? "-" : ""}0.${r.digits}e${r.exp + 1}`)!;
 }
 
 /** σ of the shares `parts` evaluated with σ at the `levels` (one or two digit counts) and G274's terms at `q` (none when
