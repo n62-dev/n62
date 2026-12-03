@@ -31,6 +31,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 18. **docs/06 line 30** (decisions.md, R821): Alpha with a switch? Then try it on your phone.
 19. **R834's ✕** (decisions.md): on your phone tap it (deletes, Undo note), tap just left of it (pick or delete?) and swipe from it; keep its ~38 px reach?
 21. **R955's c1** (decisions.md, after R955): ▶ stops at every place, or R10's jump stays?
+22. **R910** (decisions.md): N62 Light's Shift 0.079 from its key text, or Enter nearer Shift?
 
 ### Upstream reports (owner; drafts in `../outreach/upstream-reports.md`)
 - **MathLive**, filed 2026-10-19: [#3122](https://github.com/arnog/mathlive/issues/3122) (⌫ at `\left…\right`), [#3123](https://github.com/arnog/mathlive/issues/3123) (touch caret), [#3124](https://github.com/arnog/mathlive/issues/3124) (focus restore); [#3125](https://github.com/arnog/mathlive/issues/3125) (Redo after ⌫, 2026-10-20); M5, M7 (`isImplicitArg` takes no matrix, F68, nor i or e, F184) drafted by R75, R334; M6 (no public sideways scroll) drafted by R277.

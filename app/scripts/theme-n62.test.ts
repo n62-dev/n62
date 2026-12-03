@@ -24,11 +24,11 @@ const TABLE = {
   dark: { bg: "#092726", "key-num": "#194241", "key-fn": "#123736", "key-enter": "#529997", text: "#ebf6f6", shift: "#ffa800", alpha: "#6ae5e2" },
   light: { bg: "#cae6e5", "key-num": "#eefaf9", "key-fn": "#d7efee", "key-enter": "#c26a00", text: "#062424", shift: "#a03f00", alpha: "#005b5a" },
 } as const;
-/** The generator's moves of the table's roles above (theme-gen.ts): R910 holds Shift and Alpha 0.12 from the key text (OKLab, the worst of
- *  normal vision and the three deficiencies; R140 holds them 0.12 from each other). N62 Dark's Alpha #6ae5e2 stood 0.078 from #ebf6f6 and
- *  darkens to #26d8d3; N62 Light's Shift #a03f00 and Alpha #005b5a stood 0.099 apart (R140 moved Shift to #5b2400, 0.079 from the text
- *  #062424), so Alpha lightens to #006867 and Shift moves 3 steps to #9d3e00. The family data keeps the table's value. */
-const MOVED: Record<"dark" | "light", Record<string, string>> = { dark: { alpha: "#26d8d3" }, light: { shift: "#9d3e00", alpha: "#006867" } };
+/** The generator's moves of the table's roles above (theme-gen.ts): R910 holds Alpha 0.12 from the key text (OKLab, the worst of normal vision
+ *  and the three deficiencies; R140 holds Shift and Alpha 0.12 from each other). N62 Dark's Alpha #6ae5e2 stood 0.078 from #ebf6f6 and darkens
+ *  to #26d8d3. N62 Light's Shift #a03f00 and Alpha #005b5a were 0.099 apart (R140 moved Shift to #5b2400, 0.2685 from its orange Enter and
+ *  0.079 from the text #062424: no orange is 0.12 from it and that far from Enter, so R910 leaves it). The family data keeps the table's value. */
+const MOVED: Record<"dark" | "light", Record<string, string>> = { dark: { alpha: "#26d8d3" }, light: { shift: "#5b2400" } };
 
 /** Phase-1's N62 start blocks (style.css before R153): Black & White must draw exactly these, but for Enter (R872: the one white key in Dark, black in Light). */
 const OLD_N62 = {

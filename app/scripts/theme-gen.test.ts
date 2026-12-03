@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FAMILIES } from "./theme-families.ts";
 import { apart, CVD, oklabOf, type Mat } from "./cvd.ts";
-import { LAYER_APART, WARN_APART, ZEBRA, block, checks, combos, cr, dimmedOk, expected, familyPath, lum, outOfDate, selector, styleFile, theme } from "./theme-gen.ts";
+import { LAYER_APART, SHIFT_TEXT_APART, WARN_APART, ZEBRA, block, checks, combos, cr, dimmedOk, expected, familyPath, lum, outOfDate, selector, styleFile, theme } from "./theme-gen.ts";
 
 describe("generated theme files", () => {
   it("are up to date (run npm run themes)", () => {
@@ -295,7 +295,7 @@ describe("R157, R874: --mark-faint, the faint mark on an empty history", () => {
 // #e17b00 at 0.225 from #913900 (tritanopia): the smallest of normal vision and the three deficiencies
 // (docs/mockups/enter-orange-light.html). Enter may not come closer than those values, rounded to three places, allow.
 describe("R843: N62 Light's Enter is the owner's orange", () => {
-  const R842_APART = { normal: 0.1259, high: 0.2245 } as const;
+  const R842_APART = { normal: 0.2685, high: 0.2245 } as const;
   const hue = (h: string): number => {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number];
     const mx = Math.max(r, g, b);
@@ -324,7 +324,7 @@ describe("R843: N62 Light's Enter is the owner's orange", () => {
     }
   });
   it("the unit pad's prefix cells stay teal: they take N62 Light's `edge`, not its orange Enter (Plain keys: the inverted Enter, as before)", () => {
-    expect(n62("light", false)["key-pfx"]).toBe("#bfdddc");
+    expect(n62("light", false)["key-pfx"]).toBe("#b9d9d8");
     expect(theme({ family: "n62", brightness: "light", high: false, plain: true }).t["key-pfx"]).toBe("#bbcbca");
     expect(Math.abs(hue(n62("light", false)["key-pfx"] as string) - hue("#529997"))).toBeLessThanOrEqual(10);
   });
@@ -344,7 +344,7 @@ describe("R843: N62 Light's Enter is the owner's orange", () => {
 describe("R872: Enter stands out", () => {
   const SEEN = [null, ...Object.values(CVD)];
   const worst = (a: string, b: string): number => Math.min(...SEEN.map((m) => apart(a, b, m)));
-  const SHIFT_FLOOR: Record<string, { normal: number; high: number }> = { "n62 light": { normal: 0.1259, high: 0.2245 }, "solarized light": { normal: 0.0385, high: 0.026 } };
+  const SHIFT_FLOOR: Record<string, { normal: number; high: number }> = { "n62 light": { normal: 0.2685, high: 0.2245 }, "solarized light": { normal: 0.0385, high: 0.026 } };
   const PANEL_FLOOR: Record<string, number> = { "n62 light high": 2.785 };
   for (const c of combos())
     it(`${selector(c)}: Enter 3:1 from --panel, its label ${c.high ? 7 : 4.5}:1${c.plain ? "" : ", apart from Shift and Alpha"}`, () => {
@@ -418,9 +418,9 @@ describe("R742: --row-alt, the zebra rows' ground", () => {
       expect(cr(alt, bg)).toBeGreaterThanOrEqual(ZEBRA);
       expect(lum(alt) > lum(bg), "toward --text").toBe(lum(t["text"] ?? "") > lum(bg));
     });
-  it("N62 Light's --focus stands 3:1 on --row-alt and --pick (R910 then moved it off Alpha: #002d2d); both start blocks carry --row-alt", () => {
+  it("N62 Light's --focus stands 3:1 on --row-alt and --pick (R910 then moved it off Alpha: #001616); both start blocks carry --row-alt", () => {
     const { t } = theme({ family: "n62", brightness: "light", high: false, plain: false });
-    expect(t["focus"]).toBe("#002d2d");
+    expect(t["focus"]).toBe("#001616");
     for (const b of ["row-alt", "pick"]) expect(cr(t["focus"] as string, t[b] as string), b).toBeGreaterThanOrEqual(3);
     const css = readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
     expect(css).toContain("--row-alt: #112e2d;");
@@ -491,7 +491,10 @@ describe("R910: --focus and --key-on stand apart from the layers, the layers fro
       const { t } = theme(c);
       for (const r of ["focus", "key-on"])
         for (const l of ["shift", "alpha", "error"]) expect(worst(t[r] as string, t[l] as string), `--${r} from --${l}`).toBeGreaterThanOrEqual(0.12);
-      for (const r of ["key-shift", "key-alpha"]) expect(worst(t[r] as string, t["key-text"] as string), `--${r} from --key-text`).toBeGreaterThanOrEqual(0.12);
+      // N62 Light's Shift keeps R843's 0.2685 from its orange Enter, and no orange does that and stands 0.12 from #062424: it is held to its measure
+      const own = SHIFT_TEXT_APART[`${c.family} ${c.brightness}`]?.[c.high ? "high" : "normal"];
+      expect(worst(t["key-shift"] as string, t["key-text"] as string), "--key-shift from --key-text").toBeGreaterThanOrEqual(own ?? 0.12);
+      expect(worst(t["key-alpha"] as string, t["key-text"] as string), "--key-alpha from --key-text").toBeGreaterThanOrEqual(0.12);
       // the switch that is on is drawn in --key-on on the picked row (switchrows.spec.ts): moving --key-on off a layer must not sink it there
       expect(cr(t["key-on"] as string, t["pick"] as string), "--key-on on --pick").toBeGreaterThanOrEqual(3);
     });
