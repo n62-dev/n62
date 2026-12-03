@@ -6,6 +6,7 @@ import { decimalFromString } from "../engine/format.ts";
 import { decimalFromRational } from "../engine/rational.ts";
 import { PASDEG } from "../engine/pasdeg.ts";
 import { bracesOf } from "../engine/giacPrint.ts";
+import { callsWordOp } from "../engine/wordOps.ts";
 import { FULL_LIMIT, ITEMS_LIMIT, rationalOf, rowUid, type CasIn, type FactsSource, type HomeIn, type ItemResult } from "./results.ts";
 import type { ResultFacts } from "./displayMode.ts";
 import type { CalcSettings } from "../calc/port.ts";
@@ -36,6 +37,7 @@ function withJob(out: ItemResult, r: Pick<ItemResult, "word" | "reads">, giac?: 
   if (s) Object.assign(out, { angle: s.angle, digits: s.digits });
   if (readsAngleOf(giac)) out.readsAngle = true; // R265: not tied to the stored text's length
   if (r.word) out.word = r.word;
+  if (giac !== undefined && callsWordOp(giac)) out.readsWord = true; // R552: the word it ran in is `word`, tagged when another is in force
   if (Array.isArray(r.reads)) out.reads = r.reads.filter((d) => d.value.length <= FULL_LIMIT); // G213f1: as `full`, a longer one not kept
   return out;
 }

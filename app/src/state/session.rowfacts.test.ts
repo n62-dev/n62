@@ -14,6 +14,7 @@ import { fakeKv, type FakeKv } from "./fakeKv.ts";
 import { FULL_LIMIT } from "./results.ts";
 import { MAX_DIGITS, Session, type HistoryItem } from "./session.svelte.ts";
 import { sessionLine } from "./sessionLine.ts";
+import { rowWordTag } from "./wordTag.ts";
 import { restoredItem } from "./storedItem.ts";
 import { wordStore } from "./wordStore.svelte.ts";
 
@@ -127,6 +128,51 @@ describe("the word in force at job time (G211, R194)", () => {
       expect(sessionLine(item, { t: new Date(T0), app: "0" })).toContain(`"digits":12,"word":{"bits":8,"signed":true}`);
     }
     wordStore.set({ bits: 64, signed: false });
+  });
+});
+
+describe("R552: a row whose word op ran in another word keeps readsWord and its word's tag", () => {
+  const engineCalc = (): EngineCalc =>
+    new EngineCalc({
+      ready: () => Promise.resolve({ instantiateMs: 0, initMs: 0, replayMs: 0, readyMs: 0 }),
+      home: (g: string) => Promise.resolve({ ok: true, display: g, path: "exact", approximate: false, exactMs: 0, totalMs: 0, ...safePrecision(g) }),
+      cas: (g: string) => Promise.resolve({ ok: true, text: g, latex: g, facts: { exact: true, reliableDigits: null } }),
+    } as unknown as MathEngine);
+
+  it("shl(1,7) under Word 8 signed has readsWord and the tag 8s once the word is 64 unsigned; 2+3 has neither", async () => {
+    wordStore.set({ bits: 8, signed: true });
+    const s = new Session(engineCalc(), fakeKv());
+    await s.submit("shl(1,7)", "shl(1,7)");
+    await s.submit("2+3", "2+3");
+    await s.submit("bnot(5)", "bnot(5)");
+    await s.submit("x", "bshl(1,2)+myshl(1)"); // other names: not a word op
+    wordStore.set({ bits: 64, signed: false });
+    const [a, b, c, d] = s.home as [HistoryItem, HistoryItem, HistoryItem, HistoryItem];
+    expect(a.readsWord).toBe(true);
+    expect(rowWordTag(a, { bits: 64, signed: false })).toBe("8s");
+    expect(rowWordTag(a, { bits: 8, signed: true })).toBeNull(); // the word in force: no tag
+    expect("readsWord" in b).toBe(false);
+    expect(rowWordTag(b, { bits: 64, signed: false })).toBeNull();
+    expect(c.readsWord).toBe(true);
+    expect("readsWord" in d).toBe(false);
+  });
+
+  it("is stored only as true and survives a reload", async () => {
+    wordStore.set({ bits: 16, signed: false });
+    const kv = fakeKv();
+    const a = new Session(engineCalc(), kv);
+    await a.restoreHistory();
+    await a.submit("shr(256,4)", "shr(256,4)");
+    wordStore.set({ bits: 64, signed: false });
+    a.flushHistory();
+    await new Promise((r) => setTimeout(r, 0));
+    const b = new Session(engineCalc(), kv);
+    await b.restoreHistory();
+    expect(b.home[0]?.readsWord).toBe(true);
+    expect(b.home[0]?.word).toEqual({ bits: 16, signed: false });
+    const base = { id: 3, view: "home", latex: "1", status: "done", resultLatex: "1", text: "1", approximate: false, startedAt: 0 } as const;
+    expect("readsWord" in restoredItem({ ...base, readsWord: false } as unknown as HistoryItem, 1)).toBe(false);
+    expect("readsWord" in restoredItem({ ...base, readsWord: "yes" } as unknown as HistoryItem, 1)).toBe(false);
   });
 });
 

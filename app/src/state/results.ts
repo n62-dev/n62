@@ -81,6 +81,8 @@ export interface ItemResult {
   angle?: AngleUnit;
   /** R265: the Giac text holds the degree factor (HistoryItem.readsAngle). */
   readsAngle?: true;
+  /** R552: the Giac text calls a word op (HistoryItem.readsWord). */
+  readsWord?: true;
   digits?: number;
   word?: WordSetting;
   /** G213f1: the stored names the input read, with their values (HistoryItem). */

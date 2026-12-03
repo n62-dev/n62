@@ -177,6 +177,19 @@ describe("R130: the work report", () => {
     expect(lines(sin30("rad"), deg).slice(0, 4)).toEqual(["", "", "- Input: `sin(30)`", "- Angle: Radians"]);
   });
 
+  it("R552: a step whose word op ran in another word than the head's has a Word line; a row of 2+3 and a row in the head's word have none", () => {
+    const op = (word?: WordSetting): HistoryItem =>
+      row({ latex: "\\operatorname{shl}\\left(1,7\\right)", text: "-128", value: num("-128"), rational: { n: "-128", d: "1" }, full: "-128", fullExact: true, facts: { exact: true, reliableDigits: null }, readsWord: true, ...(word ? { word } : {}) });
+    const plain = row({ latex: "2+3", text: "5", value: num("5"), rational: { n: "5", d: "1" }, full: "5", fullExact: true, facts: { exact: true, reliableDigits: null }, word: { bits: 8, signed: true } });
+    const text = workReport([op({ bits: 8, signed: true }), op({ bits: 64, signed: false }), plain], session(), head);
+    const [, one, two, three] = text.split("\n## Step ");
+    expect(one).toContain("- Word: 8-bit signed\n");
+    expect(two).not.toContain("- Word");
+    expect(three).not.toContain("- Word");
+    const same = workReport([op({ bits: 8, signed: true })], session(), { ...head, word: { bits: 8, signed: true } });
+    expect(same.split("\n## Step 1")[1]).not.toContain("- Word"); // the head's word
+  });
+
   it("is empty when no row is a step", () => {
     expect(workReport([row({ status: "note", text: "x" })], session(), head)).toBe("");
   });

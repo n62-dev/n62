@@ -41,7 +41,7 @@ export { loadTidy } from "./tidyLoad.ts";
 import type { Copies, RemovedKind, RemovedRows } from "./removedRows.ts";
 import type { UnitRow } from "../units/types.ts";
 import { takeLeft } from "../units/kept.ts";
-import type { WordSetting } from "./wordSetting.ts";
+import { DEFAULT_WORD, type WordSetting } from "./wordSetting.ts";
 import { isBarSlot, type BarSlot } from "../apps/registry.ts";
 
 export type View = "home" | "cas";
@@ -170,6 +170,9 @@ export interface HistoryItem {
   typedIn?: AngleUnit;
   /** R265: the row's input reads the angle (its Giac text holds the degree factor, set where the row's job is kept, resultItem.ts): the tag and the recall note are for these rows only. */
   readsAngle?: true;
+  /** R552: the row's Giac text calls a word op (engine/wordOps.ts): its value rests on `word`, and the history tags it when the
+   *  word in force is another one (state/wordTag.ts). Set at the row's creation, as readsAngle. */
+  readsWord?: true;
   digits?: number;
   word?: WordSetting;
   at?: number;
@@ -577,6 +580,12 @@ export class Session {
     this.saveHistory();
     await this.calc.cancel();
     return true;
+  }
+
+  /** R552: the word in force (Settings › Numbers › Word; 64 bits, unsigned until set); undefined until the forms' code is in
+   *  (its store holds the setting), so a row's word tag never flashes. */
+  get wordNow(): WordSetting | undefined {
+    return formsCode ? (formsCode.wordStore.value ?? DEFAULT_WORD) : undefined;
   }
 
   /** What the history shows for a finished item: Home numbers follow the current digits and format, or the mode

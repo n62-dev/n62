@@ -15,6 +15,8 @@
   import type { MarkInfo } from "../engine/format.ts";
   import type { Drawn } from "../state/displayMode.ts";
   import type { AngleUnit } from "../calc/port.ts";
+  import { rowWordTag } from "../state/wordTag.ts";
+  import type { WordSetting } from "../state/wordSetting.ts";
   import type { HistoryItem, MarkStyle, UsedValue } from "../state/session.svelte.ts";
 
   let {
@@ -26,6 +28,7 @@
     reason = () => null,
     marks = "reason",
     angle = "rad",
+    word,
     decimalComma = false,
     onrecall,
     oninsert,
@@ -65,6 +68,8 @@
     marks?: MarkStyle;
     /** R265: the angle mode on show: a row that reads the angle and ran in the other carries its mode as a small tag. */
     angle?: AngleUnit;
+    /** R552: the word in force (Settings › Numbers › Word), undefined until known: a row whose word op ran in another word carries its word as a small tag ("8s"). */
+    word?: WordSetting;
     /** The decimal mark setting (R57): "Ans, 12345" reads a comma group in point mode (R836). */
     decimalComma?: boolean;
     /** A second tap on the picked row's entry puts it back on the line, with the values of its chips (R147). */
@@ -267,6 +272,8 @@
           {@const m = mark(item)}
           {@const noDigit = hasNoDigit(m)}
           {#if item.readsAngle && item.angle && item.angle !== angle}<span class="angle" data-testid="row-angle">{item.angle.toUpperCase()}</span>{/if}
+          {@const wt = rowWordTag(item, word)}
+          {#if wt}<span class="angle" data-testid="row-word" title={t("history.wordTag")}>{wt}</span>{/if}
           {#if m}<span class="mark" data-mark={m.mark} data-testid="mark" title={t(`mark.${m.mark === "=" ? "exact" : m.mark === "≈" ? "approx" : "warn"}`)}>{noDigit ? t("mark.noDigit") : markText(m)}</span>{/if}
           <!-- R158: a plain number: its groups, each unbreakable, wrap at a gap when the row is too narrow for the whole; the mark stays beside the first line -->
           {@const wrapped = !!d.wrap && !noDigit && d.latex.length <= MAX_DRAWN_LATEX}

@@ -14,6 +14,7 @@ import { typedName } from "../render/home.ts";
 import { commaResult, modeOf } from "../state/displayMode.ts";
 import type { HistoryItem, Settings } from "../state/session.svelte.ts";
 import { DEFAULT_WORD, type WordSetting } from "../state/wordSetting.ts";
+import { sameWord } from "../state/wordTag.ts";
 import type { SaveResult } from "./files.ts";
 import { freezeAns } from "../entry/macros.ts";
 import { entryText } from "./plaintext.ts";
@@ -110,11 +111,13 @@ function valueOf(item: HistoryItem, look: ReportLook, based: { any: boolean }): 
 const angleName = (a: AngleUnit): string => tc(a === "deg" ? "report.deg" : "report.rad");
 
 /** The block of one step; null for a row that is no step (running, cancelled, a note). */
-function step(item: HistoryItem, n: number, look: ReportLook, based: { any: boolean }): string[] | null {
+function step(item: HistoryItem, n: number, look: ReportLook, based: { any: boolean }, word: WordSetting): string[] | null {
   if (item.status !== "done" && item.status !== "error") return null;
   const out = [`## ${tc("report.step")} ${n}`, "", field(tc("report.input"), code(line(inputOf(item, look))))];
   // R130f1: rows are not re-evaluated when the mode changes, so a step computed in another mode says which (principle 3)
   if (item.angle !== look.settings.angle) out.push(field(tc("report.angle"), item.angle ? angleName(item.angle) : tc("report.notRecorded")));
+  // R552: a word op's value rests on the word it ran in; the head names the word in force, so a step run in another says which
+  if (item.readsWord && item.word && !sameWord(item.word, word)) out.push(field(tc("report.word"), wordName(item.word)));
   if (item.status === "error") {
     out.push(field(tc("report.error"), line(item.text)));
     return out;
@@ -140,8 +143,9 @@ const wordName = (w: WordSetting): string => tc(w.signed ? "report.wordSigned" :
 export function workReport(items: readonly HistoryItem[], look: ReportLook, head: ReportHead): string {
   const blocks: string[][] = [];
   const based = { any: false };
+  const word = head.word ?? DEFAULT_WORD;
   for (const item of items) {
-    const b = step(item, blocks.length + 1, look, based);
+    const b = step(item, blocks.length + 1, look, based, word);
     if (b) blocks.push(b);
   }
   if (blocks.length === 0) return "";
@@ -156,7 +160,7 @@ export function workReport(items: readonly HistoryItem[], look: ReportLook, head
     field(tc("report.exportAngle"), angleName(s.angle)),
     field(tc("report.digits"), String(s.digits)),
     field(tc("report.format"), t(`format.${s.format}`)),
-    ...(based.any ? [field(tc("report.word"), wordName(head.word ?? DEFAULT_WORD))] : []),
+    ...(based.any ? [field(tc("report.word"), wordName(word))] : []),
     field(tc("report.decimalMark"), tc(s.decimalMark === "comma" ? "report.comma" : "report.point")),
     "",
     reportAbout(),

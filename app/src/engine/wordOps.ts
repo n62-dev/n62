@@ -69,6 +69,10 @@ export const WORD_DEFINITIONS: Readonly<Record<string, string>> = {
   bnot: wordOp("bnot", false, "pasr_:=pasm_-1-pasu_; "),
 };
 
+/** R552: whether the Giac text `giac` calls one of these operations (shl, shr, rotl, rotr, bnot) by its name, not as part
+ *  of a longer name: its value rests on the word in force. */
+export const callsWordOp = (giac: string): boolean => new RegExp(`(?<![A-Za-z0-9_])(?:${Object.keys(WORD_DEFINITIONS).join("|")})\\s*\\(`).test(giac);
+
 /** The refusal a definition of this file threw in Giac's error text `output`; null for any other text. */
 export function wordRefusal(output: string): WordRefusal | null {
   return WORD_REFUSALS.find((code) => output.includes(`"${REFUSAL_MARK}${code}"`)) ?? null;
