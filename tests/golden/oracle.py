@@ -59,7 +59,7 @@ NOT_CASES = {"g2.yaml", "corpus.yaml"}  # corpus.yaml (G55) is inputs with no id
 SOURCES = {"oracle", "derived", "device", "virtual-calc", "reference", "assumed"}
 KEYS = ["id", "kind", "input", "define", "to", "tap", "target", "latex", "eq", "var", "guess", "f", "g", "x0", "lo", "hi", "a", "b", "xs", "settings", "budgetMs", "oracle",
         "options", "formula", "slots", "before", "beforeCas", "beforeHome", "relaunch", "own", "uses", "steps", "rpn", "consts", "code", "file", "home", "expect", "error", "chips",
-        "deg", "mark", "exact", "dim", "unit", "dimtext", "si", "si_oracle", "unc", "unc_oracle", "uncDigits", "shown", "unc_why", "notice", "message", "source", "g2",
+        "deg", "mark", "exact", "dim", "unit", "dimtext", "si", "si_oracle", "unc", "unc_oracle", "uncDigits", "shown", "unc_why", "unc_terms", "notice", "message", "source", "g2",
         "status", "group", "cat", "note"]
 CASE_LINE = re.compile(r"^\s*- (\{.*\})\s*$")
 
@@ -96,6 +96,7 @@ def namespace(digits=None):
     ns["diff"] = mpmath.diff
     ns["sortroots"] = sortroots
     ns["D200"] = at200
+    ns["D1000"] = lambda f: at200(f, 1000)  # G556: σ of (1+G^20)^(G^-20) cancels 2·204 digits in its derivative
     ns.update(WORD_OPS)  # G229
     ns["S"] = lambda label: Label(label)
     ns["Braces"] = lambda *xs: Label("{" + ",".join(display(x, digits) for x in xs) + "}")  # G169: a `{ }` list as the app shows it (the case's digits, G322)
@@ -104,10 +105,10 @@ def namespace(digits=None):
     return ns
 
 
-def at200(f):
+def at200(f, digits=200):
     """f() evaluated at 200 digits (G38: sin(10**50) needs its argument exactly, and a floor of it the value to well
-    past the integer). Constants inside f must be mp.pi, mp.e: the namespace's pi is fixed at the outer precision."""
-    with mp.workdps(200):
+    past the integer), or at `digits`. Constants inside f must be mp.pi, mp.e: the namespace's pi is fixed at the outer precision."""
+    with mp.workdps(digits):
         v = f()
         return v if isinstance(v, (int, Fraction)) else +v
 
