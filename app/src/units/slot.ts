@@ -7,6 +7,7 @@
 import type { IndexItem } from "../find/types.ts";
 import { unitText, type UnitMessageKey } from "../i18n/enUnits.ts";
 import { isOwnId, OWN_PREFIX } from "./factors.ts";
+import { unitSymbolLatex } from "./symbol.ts";
 import type { UnitSlot, UnitToken } from "./types.ts";
 
 /** A press on the unit pad, as R24b hands it on. `power` -1 is ⁻¹; `delete` is ⌫. × has no action: units in a row
@@ -61,12 +62,12 @@ export interface Reading {
   marked: boolean;
 }
 
-/** The symbol of a chip (`\unit{oC}{\mathrm{°C}}` → `°C`) as LaTeX inside \mathrm: `_` escaped, and the degree
- *  without the 1 its chip carries (`1°`, so that ° does not stand alone in Home). */
+/** The symbol of a chip (`\unit{oC}{\mathrm{°C}}` → `°C`) as LaTeX inside \mathrm: a variant suffix a subscript, ton
+ *  and l ton by name (symbol.ts, R583), and the degree without the 1 its chip carries (`1°`, so that ° does not stand alone in Home). */
 function symbolLatex(it: IndexItem): string {
   const m = /\{\\mathrm\{(.+)\}\}$/.exec(it.insert ?? "");
   const s = m?.[1] ?? it.names[0] ?? it.id.slice(it.id.indexOf(":") + 1);
-  return s.replace(/^1(?=\D)/, "").replace(/(?<!\\)_/g, "\\_");
+  return unitSymbolLatex(s.replace(/^1(?=\D)/, ""));
 }
 
 /** Words of a unit's name that keep their capital: names of people and calendars. */

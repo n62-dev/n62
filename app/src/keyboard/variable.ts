@@ -7,6 +7,7 @@
 // pair (spec/keyboard.yaml's header, units/pad.ts OPS), and the Alpha key's corners a and A (R729's K4), the letters its
 // layers type; its face stays upright.
 import type { ActionBody, Key } from "./keyboard.ts";
+import { unitRuns } from "../units/symbol.ts";
 
 const LETTER = /^\p{L}$/u;
 
@@ -35,3 +36,15 @@ export const parts = (s: string, own = true): Part[] =>
     const n = t.normalize("NFKC");
     return i % 2 ? { t: n, v: true, r: n !== t } : { t };
   });
+
+const lowered = (text: string): HTMLElement =>
+  Object.assign(document.createElement("sub"), { textContent: text, style: "font-size:0.7em;line-height:0;vertical-align:baseline;position:relative;bottom:-0.25em" });
+
+/** A face or legend as the nodes it is drawn with: `parts`' runs (a template's letter an <i>), and R583's: a unit cell's legend with a
+ *  variant (gal_US) as the symbol, gal with US lowered, as the slot and the result draw it (units/symbol.ts). `k.pad` is the unit pad's
+ *  cell kind; `k.user` a free key or user cell, whose legend is as typed. */
+export function legendRuns(s: string, k: { pad?: string | undefined; user?: unknown }): (string | HTMLElement)[] {
+  const unit = k.pad === "unit" || k.pad === "user" ? unitRuns(s) : [];
+  if (unit.some((r) => r.sub)) return unit.map((r) => (r.sub ? lowered(r.t) : r.t));
+  return parts(s, !k.user && k.pad !== "user").map((p) => (p.v ? Object.assign(document.createElement("i"), { textContent: p.t, className: p.r ? "r" : "" }) : p.t));
+}
