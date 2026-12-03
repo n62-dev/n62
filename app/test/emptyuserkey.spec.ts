@@ -44,7 +44,7 @@ test("(b) a flick up on an empty U6 opens its Shift row too", async ({ page }) =
 test("(c) a set key is untouched: U1 set to sin from Find types sin( on a tap; Alpha + U1 (no Alpha slot) is the tap", async ({ page }) => {
   await tap(page, ["u1"]); // R705: straight to U1's row
   await expect(mactive(page)).toHaveAttribute("data-id", "u1:primary");
-  await tap(page, ["enter", "d1"]); // U1's level, Find…
+  await tap(page, ["enter"]); // R847: the row opens Find for U1
   await expect(find(page)).toBeVisible();
   await flick(page, "d9", "down"); // s
   await tap(page, ["tan", "paren"]); // i n

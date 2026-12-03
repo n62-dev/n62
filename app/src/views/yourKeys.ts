@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Settings › Your keys (R4b, docs/05 3.4, docs/archive/mockups/settings.html section 3 frame 4): the free keys U1–U6 with their
-// Shift and (R821, with its switch on) Alpha layers, twelve or eighteen slots. A row per slot opens its level: Find (the pick sets the slot), a place or a
-// sheet (Home, CAS, Apps, Menu, Mode, Settings), or empty. Pressing a free key while the list is open highlights its
+// Shift and (R821, with its switch on) Alpha layers, twelve or eighteen slots. A row per slot opens Find for it (R847: the pick sets the slot; Places inside Find
+// are Home, CAS, Apps, Menu, Mode and Settings, find/slotPlaces.ts); a set slot has an Empty button on its row. Pressing a free key while the list is open highlights its
 // row (route.ts, Sheet.goKey). The slots are in the stamped store under USER_KEYS (keyboard/userKeys.svelte.ts).
 import type { PresetsHost } from "./presetsView.svelte.ts";
 import { ownUnitsItem } from "./ownUnitsRow.svelte.ts";
@@ -9,9 +9,8 @@ import type { MenuItem } from "../apps/types.ts";
 import type { AppShell } from "../apps/shell.svelte.ts";
 import type { ClipActions } from "../clipboard/actions.svelte.ts";
 import { findText as t, type FindMessageKey } from "../i18n/enFind.ts";
-import { legend, t as tr } from "../i18n/index.ts";
-import { shellText } from "../i18n/enShell.ts";
-import type { Layer, Special } from "../keyboard/keyboard.ts";
+import { legend } from "../i18n/index.ts";
+import type { Layer } from "../keyboard/keyboard.ts";
 import type { DecimalMark } from "../state/session.svelte.ts";
 import { USER_KEY_IDS, USER_LAYERS, type UserKeys } from "../keyboard/userKeys.svelte.ts";
 import { CELL_KEYS, LEG_OF, unitCells } from "../units/userCells.svelte.ts";
@@ -29,16 +28,7 @@ export interface SettingsEnv extends PresetsHost {
   tips?(): void;
 }
 
-/** The places and sheets a slot can hold. */
-const PLACES: readonly { name: Special; label: () => string }[] = [
-  { name: "home", label: () => tr("view.home") },
-  { name: "cas", label: () => tr("view.cas") },
-  { name: "apps", label: () => shellText("apps.title") },
-  { name: "menu", label: () => t("keys.menu") },
-  { name: "mode", label: () => tr("mode.title") },
-  { name: "settings", label: () => tr("key.settings") },
-];
-const MARK: Record<Layer, string> = { primary: "", shift: " ⇧", alpha: " α" };
+const MARK: Record<Layer, string> = { primary: "", shift: " ⇧", alpha: " α" }; // (the slot's sign after its name; Find's title says it the same, find/slotPlaces.ts)
 /** A unit pad cell's three legs, as the layers that reach them. */
 const LAYERS = ["primary", "shift", "alpha"] as const;
 
@@ -72,24 +62,13 @@ function rows(env: SettingsEnv, u: UserKeys, mark: () => DecimalMark): MenuItem[
         return l === undefined ? t("keys.empty") : legend(l);
       },
       slot: { key: id, layer },
-      submenu: {
-        title: name,
-        items: [
-          { id: "find", label: t("keys.find"), opens: true, run: () => env.chooseFor?.(id, layer) },
-          ...PLACES.map(
-            (p): MenuItem => ({
-              id: p.name,
-              label: p.label(),
-              keep: true,
-              get selected() {
-                return u.placeOf(id, layer) === p.name;
-              },
-              run: () => u.set(id, layer, { label: p.label(), action: { special: p.name } }),
-            }),
-          ),
-          { id: "empty", label: t("keys.emptyDo"), keep: true, run: () => u.reset(id, layer) },
-        ],
+      // R847: the row opens Find for the slot (the Your keys sheet stays under it: Find's parent); a set slot has an Empty button
+      opens: true,
+      keep: true,
+      get options() {
+        return u.labelOf(id, layer) === undefined ? undefined : [{ id: "empty", label: t("keys.empty"), spoken: t("keys.emptyDo"), selected: false, run: () => u.reset(id, layer) }];
       },
+      run: () => env.chooseFor?.(id, layer),
     };
   };
   return [
