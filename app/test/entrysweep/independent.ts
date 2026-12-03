@@ -218,11 +218,12 @@ class Reader {
 const LETTER_EI = (latex: string): boolean => /[ei]/.test(latex.replace(/\\[A-Za-z]+/g, ""));
 
 /** ascii-math (the field's getValue("ascii-math")) as Giac text, or why it is not read. `latex`: the line's own LaTeX, read only to
- *  say a letter e or i is no constant (no value is read from it). */
-export function giacOfAscii(ascii: string, latex = ""): Reading {
+ *  say a letter e or i is no constant (no value is read from it). `comma` (R955): the decimal comma is on, so a `,` is the decimal
+ *  mark (MathLive's `3{,}5` is ascii-math's `3,5`; the `,` key types `;` then, the argument separator, runtimeForms.ts infixForm). */
+export function giacOfAscii(ascii: string, latex = "", comma = false): Reading {
   try {
     if (LETTER_EI(latex)) skip("the letter e or i (ascii-math writes it as ℯ or i)");
-    return { giac: new Reader(tokens(ascii)).read() };
+    return { giac: new Reader(tokens(comma ? ascii.replace(/,/g, ".") : ascii)).read() };
   } catch (e) {
     if (e instanceof Skip) return { skip: e.message };
     throw e;
@@ -231,4 +232,4 @@ export function giacOfAscii(ascii: string, latex = ""): Reading {
 
 /** A LaTeX text (a history row's drawn input) read the same way: MathLive's serializer, then the reader. */
 export const asciiOf = (latex: string): string => convertLatexToAsciiMath(latex);
-export const readLatex = (latex: string): Reading => giacOfAscii(asciiOf(latex), latex);
+export const readLatex = (latex: string, comma = false): Reading => giacOfAscii(asciiOf(latex), latex, comma);

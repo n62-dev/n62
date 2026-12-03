@@ -173,10 +173,10 @@ export async function runValue(page: Page, v: Values, seq: ValueSeq, t: ValueTal
   if ((await page.evaluate(() => window.n62.session.items.length)) !== rowsBefore + 1) return void note("v1", { skip: "Enter made no row" }, now.latex, "");
   const row = await newestRow(page);
   const sent: AppText = row?.giac ? { giac: row.giac, names: now.app.names ?? {} } : now.app; // (as Enter sent it: the row's job's text)
-  const v1 = lineValue(v, now.ascii, sent, now.latex);
+  const v1 = lineValue(v, now.ascii, sent, now.latex, seq.comma === true);
   if (!note("v1", v1, now.latex, sent.giac) || !v1.app) return;
   if (!row?.drawn) return void note("v2", { skip: "the row draws no input" }, now.latex, "");
-  note("v2", rowValue(v, row.drawn, v1.app), row.drawn, sent.giac);
+  note("v2", rowValue(v, row.drawn, v1.app, seq.comma === true), row.drawn, sent.giac);
 }
 
 /** Run the value sequences until `deadline`; the tally. */
