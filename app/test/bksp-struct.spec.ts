@@ -88,12 +88,40 @@ const LINES: [string, string, string][] = [
   ["F509 ⌫ never removes a box of a template it did not empty", "home line: tmpl:mixed tmpl:product bksp", `${PH}\\tfrac{${PH}}{${PH}}`],
   ["F509 a letter in the whole part goes alone", "home textbook: tmpl:mixed alpha+emark bksp", `${PH}\\tfrac{${PH}}{${PH}}`],
   ["F510 a key on a selected ∫ takes all of it", "home line: tmpl:integral d6 d9 select select log", `\\log\\left(\\int_{69}^{${PH}}${PH}\\,\\mathrm{d}${PH}\\right)`],
-  ["F510 ⌫ on a Select that stopped on ∫'s bounds takes the whole ∫ (rule 4), no `\\,d□` left", "home line: tmpl:integral d6 d9 select select bksp", ""],
   ["F511 ⌫ removes only the typed function", "cas textbook: shift+ln left tan bksp", `\\exponentialE^{${PH}}`],
   ["F511 (10ˣ, ∥)", "home textbook: shift+log left d6 shift+paren bksp", `106^{${PH}}`],
 ];
 for (const [rule, id, line] of LINES) {
   test(`${rule}: ${id} leaves ${line || "(empty)"}`, async ({ page }) => {
     expect((await lines(page, id)).at(-1)).toBe(line);
+  });
+}
+
+// ---- F510: a filled template goes in one ⌫ only after a press that selected it -------------------------------------------
+/** The line and its selection's LaTeX after each press. */
+async function shown(page: Page, id: string): Promise<[string, string][]> {
+  const s = sequenceOf(id);
+  await reset(page, { ...s, clip: "" });
+  const out: [string, string][] = [];
+  for (const p of s.presses) {
+    await pressOn(page, p);
+    out.push(await page.evaluate(() => {
+      const mf = window.n62.entry.field;
+      return [mf?.value ?? "", mf && !mf.selectionIsCollapsed ? mf.getValue(mf.selection, "latex") : ""] as [string, string];
+    }));
+  }
+  return out;
+}
+const INT69 = `\\int_{69}^{${PH}}`;
+for (const [what, id, body] of [
+  ["an empty integrand", "home line: tmpl:integral d6 d9 select select bksp bksp", `${PH}\\,\\mathrm{d}${PH}`],
+  ["x in the integrand", "home line: tmpl:integral right right x left left left d6 d9 select select bksp bksp", `x\\,\\mathrm{d}${PH}`],
+] as const) {
+  test(`F510: ⌫ on a Select that stopped on ∫'s bounds selects the whole ∫ (${what}), the next ⌫ deletes it`, async ({ page }) => {
+    const all = await shown(page, id);
+    if (process.env["STRUCT_PROBE"] !== undefined) console.log(all.map(([v, t]) => `${v} [${t}]`).join("\n"));
+    const [first, second] = all.slice(-2) as [[string, string], [string, string]];
+    expect(first).toEqual([`${INT69}${body}`, `${INT69}${body}`]);
+    expect(second[0]).toBe("");
   });
 }

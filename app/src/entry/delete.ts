@@ -63,7 +63,8 @@ interface Where {
 
 /** ⌫ (dir −1) or Del (dir +1) on the line; every press is handled here. */
 export function press(mf: Field, dir: -1 | 1): true {
-  wholeOp(mf);
+  // (F510: a Select that stopped on a big operator's atom grows to its whole template, shown: the next press deletes it)
+  if (wholeOp(mf)) return true;
   if (keepSelectedBox(mf)) return true;
   if (mf.selectionIsCollapsed) {
     const s = nameGap(mf, mf.position, dir);
@@ -235,15 +236,18 @@ function leaf(mf: Field, c: number, dir: -1 | 1, at: Where | undefined): void {
 }
 
 /**
- * R958 (F510): a selection that ends on a big operator's atom (∫ Σ Π lim with its bounds, where Select stops) takes the rest of its
- * template, so a key that takes the selection, and ⌫ or Del, take all of it: log on a selected ∫ left `\,d□` behind, a template cut in two.
+ * R958 (F510): a selection that ends on a big operator's atom (∫ Σ Π lim with its bounds, where Select stops) grows to the rest of
+ * its template, so a key that takes the selection takes all of it (log on a selected ∫ left `\,d□` behind, a template cut in two).
+ * ⌫ and Del stop at the grown selection: a filled template goes only after a press that showed it selected. True: it grew.
  */
-export function wholeOp(mf: Pick<Field, "selection" | "position" | "getElementInfo" | "lastOffset">): void {
+export function wholeOp(mf: Pick<Field, "selection" | "position" | "getElementInfo" | "lastOffset">): boolean {
   const [a, b] = mf.selection.ranges[0] ?? [mf.position, mf.position];
   const [lo, hi] = [Math.min(a, b), Math.max(a, b)];
-  if (lo === hi || !/^\\(?:int|sum|prod|lim)(?![A-Za-z])/.test(latexAt(mf, hi))) return;
+  if (lo === hi || !/^\\(?:int|sum|prod|lim)(?![A-Za-z])/.test(latexAt(mf, hi))) return false;
   const t = boxTemplate(mf, hi);
-  if (t && t.end > hi && t.start >= lo) mf.selection = { ranges: [[lo, t.end]] };
+  if (!t || t.end <= hi || t.start < lo) return false;
+  mf.selection = { ranges: [[lo, t.end]] };
+  return true;
 }
 
 // ---- R958: a ^ or _ never stands without a base ----------------------------------------------------------------------
