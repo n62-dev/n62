@@ -7,15 +7,15 @@
 // R954: VALUE_COUNT value sequences of VALUE_SEED (entrysweep/valueGen.ts) with the real engine, in VALUE_CHUNKS tests: the line's value
 // read two ways (v1), the row's drawn input (v2), a pick at the caret (p1); entrysweep/valueRun.ts. Their known rows are those of
 // check v1, v2 or p1, their `gate` the value sequence's index.
-// R955: CARET_PER_LINE sequences of CARET_SEED on each entry line (entrysweep/gen.ts generateLines: Home, CAS, the unit view, Function's
-// and Solve's Symb, a matrix cell), about half with the decimal comma, with the actions (walk, turn, touch): c1-c4, t1 and R953's
+// R955: CARET_PER_LINE sequences of CARET_SEED on each gate line (entrysweep/gen.ts GATE_LINES: Home, CAS, Function's and Solve's
+// Symb; the matrix cell at night only), about half with the decimal comma, with the actions (walk, turn, touch): c1-c4, t1 and R953's
 // checks (entrysweep/caret.ts), one test a line. Their known rows carry `caret`, the sequence's index on its line.
 // Env: ENTRYSWEEP_OUT=<file> appends a yaml row for every failure (id, check, gate; the package to fill in by hand).
 import { appendFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { open } from "./helpers.ts";
 import { CARET_PER_LINE, CARET_SEED, CHUNKS, GATE_COUNT, GATE_SEED, VALUE_CHUNKS, VALUE_COUNT, VALUE_SEED } from "./entrysweep/gate.ts";
-import { generate, generateLines, LINES, pressOf } from "./entrysweep/gen.ts";
+import { GATE_LINES, generate, generateLines, pressOf } from "./entrysweep/gen.ts";
 import { askedLines, compare, idOf, loadKnown, pressOn, reset, runnerOf, runSequence, sweep, type Failure } from "./entrysweep/runner.ts";
 import { Values } from "./entrysweep/value.ts";
 import { generateValues } from "./entrysweep/valueGen.ts";
@@ -95,12 +95,12 @@ for (let c = 0; c < VALUE_CHUNKS; c++) {
   });
 }
 
-const CSEQS = generateLines(CARET_SEED, CARET_PER_LINE * LINES.length, LINES);
-for (const line of LINES) {
+const CSEQS = generateLines(CARET_SEED, CARET_PER_LINE * GATE_LINES.length, GATE_LINES);
+for (const line of GATE_LINES) {
   test(`entry sweep R955 (c1-c4, t1), the ${line} line: ${CARET_PER_LINE} sequences of seed ${CARET_SEED}`, async ({ page }) => {
     test.setTimeout(180_000);
     const r = runnerOf(page);
-    await open(page, line === "matrix" ? "" : "engine=fake"); // (a matrix cell's grid stores its matrix: the real engine)
+    await open(page);
     const { failures } = await sweep(r, CSEQS.filter((q) => q.view === line));
     rows(failures, "caret");
     for (const l of askedLines(r)) console.log(`  entry caret ${l}`);

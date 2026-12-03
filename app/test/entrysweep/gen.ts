@@ -28,6 +28,11 @@ export interface KeyOf extends Press {
  *  and Solve's equation line (Symb), and a matrix cell (the grid's cell edit, R189: the real engine stores the matrix first). */
 export type Line = "home" | "cas" | "unit" | "function" | "solve" | "matrix";
 export const LINES: readonly Line[] = ["home", "cas", "unit", "function", "solve", "matrix"];
+/** The lines the sweep runs: not the unit view's yet (its field is read-only with a caret the view draws, and its slots keep the last
+ *  formula's units over a close and an open, so a sequence cannot start on an empty line; README.md). The gate's: these without the
+ *  matrix cell, whose grid needs the real engine and did not open in 7 of 20 resets (the nightly run counts them `not started`). */
+export const SWEPT_LINES: readonly Line[] = ["home", "cas", "function", "solve", "matrix"];
+export const GATE_LINES: readonly Line[] = ["home", "cas", "function", "solve"];
 export interface Sequence {
   /** `<seed>:<index>`. */
   id: string;
@@ -125,15 +130,15 @@ export const CARET_WEIGHTS: Weights = [["template", 30], ["digit", 24], ["type",
 /** The action presses (kind `act`), for keysOf's list. */
 const actKeys = (): KeyOf[] => ACTIONS.map((key) => ({ key, layer: "primary", kind: "act", takes: false }));
 
-/** R955: `count` sequences on the entry lines `lines`, a block of count / n per line (line k's are `generate(seed + k)`'s, ids
- *  `<seed + k>:<i>`), with the actions; the decimal comma on about half of them and a touch's glyph and half from a stream of their
+/** R955: `count` sequences on the entry lines `lines`, a block of count / n per line (line L's are `generate(seed + k)`'s, k its
+ *  place in LINES, ids `<seed + k>:<i>`: a line's sequences do not change with the other lines), with the actions; the decimal comma on about half of them and a touch's glyph and half from a stream of their
  *  own (so the presses do not depend on them). */
 export function generateLines(seed: number, count: number, lines: readonly Line[], keys: KeyOf[] = keysOf()): Sequence[] {
   const rt = lcg(seed ^ 0x5bd1e995); // (the touches' and the comma's stream)
   const all = [...keys, ...actKeys()];
-  return lines.flatMap((line, li) => {
+  return lines.flatMap((line) => {
     const w = line === "home" || line === "cas" ? CARET_WEIGHTS : CARET_WEIGHTS.filter(([k]) => k !== "enter");
-    return generate(seed + li, Math.ceil(count / lines.length), all, w).map((q) => ({
+    return generate(seed + LINES.indexOf(line), Math.ceil(count / lines.length), all, w).map((q) => ({
       ...q,
       view: line,
       comma: rt() < 0.5,

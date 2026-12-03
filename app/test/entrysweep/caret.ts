@@ -138,7 +138,7 @@ const runs = (w: readonly Step[]): number[] => w.map((s) => s.box).filter((b, i,
  *  box count, `last` its last offset, `empty` the boxes that hold an empty box □ in the reading order of their □s (emptyBoxes). No press stays put before the walk's end, ▶ ends
  *  at the line's end and ◀ at its start. On a line without an empty box ▶ enters every box in reading order and ◀ goes through the
  *  same boxes back. While an empty box is ahead ▶ goes on to it (R10, entry/stops.ts nextBox), so there ▶ must reach every empty
- *  box, in the order of their □s, and ◀ (which has no such jump) every box. */
+ *  box and ◀ (which has no such jump) every box (the order is not asked: the walk starts in the line's own box, wherever its □ is). */
 export function walkProblem(right: readonly Step[], left: readonly Step[], boxes: number, last: number, empty: readonly number[] = []): string | undefined {
   for (const [w, key, end] of [[right, "▶", last], [left, "◀", 0]] as const) {
     for (let i = 1; i < w.length; i++) if ((w[i] as Step).pos === (w[i - 1] as Step).pos) return `${key} stayed at ${(w[i] as Step).pos}, not at the line's ${key === "▶" ? "end" : "start"}`;
@@ -151,8 +151,6 @@ export function walkProblem(right: readonly Step[], left: readonly Step[], boxes
   if (empty.length > 0) {
     const m = missed(order, empty);
     if (m.length > 0) return say("▶", m, "empty box");
-    const firsts = order.filter((b) => empty.includes(b));
-    if (firsts.join() !== empty.join()) return `▶ reached the empty boxes in the order ${firsts.join(", ")}, not in reading order`;
     const l = missed(entered(left), all);
     return l.length > 0 ? say("◀", l) : undefined;
   }
@@ -185,7 +183,7 @@ export function termProblem(t: Tree): string | undefined {
   const toks = t.boxes[s.box]?.toks ?? [];
   const part = toks.slice(s.from, s.to);
   if (part.length === 0) return "Select's selection is empty";
-  if (part.every((x) => OPERATOR.test(x))) return `Select took only the operator ${part.join(" ")}`;
+  if (part.every((x) => OPERATOR.test(x)) && !toks.every((x) => OPERATOR.test(x))) return `Select took only the operator ${part.join(" ")}`; // (a box of operators alone, arctan(±): nothing else to take)
   const cut = (k: number): boolean => k > 0 && k < toks.length && NUMERIC.test(toks[k - 1] as string) && NUMERIC.test(toks[k] as string);
   if (cut(s.from) || cut(s.to)) return `Select cut a number: [${part.join(" ")}] of [${toks.join(" ")}]`;
   return undefined;

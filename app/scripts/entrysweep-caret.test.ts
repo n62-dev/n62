@@ -69,7 +69,6 @@ describe("c1 with an empty box ahead (R10: ▶ goes on to it)", () => {
   it("passes ▶ that skips a filled box's start to reach the empty ones in order, with ◀ through every box", () => expect(walkProblem(R, L, 7, 13, [2, 3, 1, 5])).toBeUndefined());
   it("fails ▶ that skips an empty box, and ◀ that skips a box", () => {
     expect(walkProblem(R.filter((s) => s.box !== 5), L, 7, 13, [2, 3, 1, 5])).toMatch(/skipped the empty box 5/);
-    expect(walkProblem(R, L, 7, 13, [3, 2, 1, 5])).toMatch(/order 2, 3, 1, 5, not in reading order/);
     expect(walkProblem(R, L.filter((s) => s.box !== 4), 7, 13, [2, 3, 1, 5])).toMatch(/◀ skipped the box 4/);
   });
 });

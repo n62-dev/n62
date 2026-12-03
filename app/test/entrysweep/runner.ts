@@ -71,8 +71,9 @@ const badLine = async (page: Page, line: string): Promise<boolean> =>
 /** Back to an empty line in the sequence's view and entry mode, nothing picked or open, no Shift or Alpha armed, no history, and the
  *  sequence's clipboard (gen.ts CLIPS): a sequence (and its shrunk presses) runs the same whatever ran before it. R955: the
  *  sequence's decimal mark, and its line: Home's or CAS's; Function's or Solve's Symb (the app opened, its line emptied); the unit
- *  view opened anew from an empty Home line (the units key, Shift + Tmpl's flick); a matrix cell (matrixCell). */
-export async function reset(page: Page, seq: Pick<Sequence, "view" | "entry" | "clip" | "comma">): Promise<void> {
+ *  view opened anew from an empty Home line (the units key, Shift + Tmpl's flick); a matrix cell (matrixCell). False when the
+ *  line could not be opened (a matrix cell whose grid did not come within its time): the sequence is not run, and counted so. */
+export async function reset(page: Page, seq: Pick<Sequence, "view" | "entry" | "clip" | "comma">): Promise<boolean> {
   for (let i = 0; i < 3; i++) {
     const open = await page.evaluate(() => document.querySelector('[role="menu"], article.item[data-selected="true"], [data-testid="matrix-grid"]') !== null);
     if (!open) break;
@@ -99,7 +100,8 @@ export async function reset(page: Page, seq: Pick<Sequence, "view" | "entry" | "
   if (line === "unit") {
     await flick(page, "tmpl", "up");
     await page.waitForFunction(() => window.n62.unitView !== undefined, undefined, { timeout: 5000 });
-  } else if (line === "matrix") await matrixCell(page);
+  } else if (line === "matrix") return matrixCell(page).then(() => true, () => false);
+  return true;
 }
 
 /** A matrix cell's edit (R189): Shift + 4's sheet, a new 2 × 2 matrix's grid, its cell (1,1), and a 1 typed there starts the edit on
@@ -138,14 +140,17 @@ const count = (r: Runner, key: string): void => void r.asked.set(key, (r.asked.g
 /** R955: the tally as lines, one per line: `<line>: N runs; c1 a, c2 b, c3 c, c4 d, t1 e asked`. */
 export const askedLines = (r: Runner): string[] =>
   [...new Set([...r.asked.keys()].map((k) => k.split(" ")[0] as string))].map((line) =>
-    `${line}: ${r.asked.get(`${line} runs`) ?? 0} runs; ${["c1", "c2", "c3", "c4", "t1"].map((c) => `${c} ${r.asked.get(`${line} ${c}`) ?? 0}`).join(", ")} asked`);
+    `${line}: ${r.asked.get(`${line} runs`) ?? 0} runs${r.asked.has(`${line} not started`) ? ` (${r.asked.get(`${line} not started`)} not started: the line did not open)` : ""}; ${["c1", "c2", "c3", "c4", "t1"].map((c) => `${c} ${r.asked.get(`${line} ${c}`) ?? 0}`).join(", ")} asked`);
 
 type Hit = Omit<Failure, "shrunk" | "small">;
 
 /** Press `seq` and check every press; the first failure, or null. `stopAt`: only that check counts as a failure (the shrinker). */
 export async function runSequence(r: Runner, seq: Sequence, stopAt?: string): Promise<Hit | null> {
   const { page } = r;
-  await reset(page, seq);
+  if (!(await reset(page, seq))) {
+    if (stopAt === undefined) count(r, `${seq.view} not started`);
+    return null;
+  }
   if (stopAt === undefined) count(r, `${seq.view} runs`);
   const hit = (check: string, index: number, detail: string, before: Snap, after: Snap): Hit | null =>
     stopAt !== undefined && check !== stopAt ? null : { seq: seq.id, view: seq.view, entry: seq.entry, clip: seq.clip, ...(seq.comma ? { comma: true } : {}), check, index, detail, before: before.value, after: after.value };
@@ -290,13 +295,14 @@ const glyphs = (page: Page): Promise<{ k: number; glyph: string; left: number; r
     const mf = (0, eval)(fieldSrc) as NonNullable<typeof window.n62.entry.field>;
     mf.minFontScale = mf.minFontScale; // (a render: MathLive keeps bounds from one, linetouch.spec.ts boxOf)
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    type A = { type: string; value?: string; command?: string; captureSelection?: boolean; branches: unknown[]; branch: (b: unknown) => unknown[] | undefined; parent?: A };
+    type A = { type: string; mode?: string; value?: string; command?: string; captureSelection?: boolean; branches: unknown[]; branch: (b: unknown) => unknown[] | undefined; parent?: A };
     const model = (mf as unknown as { _mathfield: { model: { at: (o: number) => A } } })._mathfield.model;
     const f = mf.getBoundingClientRect();
     const out = [];
     for (let k = 1; k <= mf.lastOffset; k++) {
       const a = model.at(k);
       if (a.type === "first" || a.type === "placeholder" || a.captureSelection || a.branches.some((b) => (a.branch(b) ?? []).length > 0)) continue;
+      if (model.at(k - 1).type === "spacing" || a.mode === "text") continue; // (∫'s d after its thin space, piecewise's `if `: no caret place beside them, R27b)
       let up = a.parent; // (a glyph in a chip or a function's name: no caret place beside it, R27b)
       while (up && !up.captureSelection && up.command !== "\\operatorname") up = up.parent;
       if (up) continue;
@@ -319,7 +325,8 @@ async function act(r: Runner, p: Press, prev: Seen): Promise<{ check: string; wh
     return fail("c1", walkProblem(w.right, w.left, w.boxes, w.last, emptyBoxes(prev.tree)));
   }
   if (p.key === "turn") {
-    if (!caretOnly(prev) || prev.value === "") return null;
+    // (not while an empty box is on the line: ▶ goes on to it, R10, so ▶ ◀ comes back one step short by design)
+    if (!caretOnly(prev) || prev.value === "" || emptyBoxes(prev.tree).length > 0) return null;
     const m1 = await press1(page, "right");
     const b1 = await press1(page, "left");
     const why = turnProblem(prev.pos, m1.pos, b1.pos, "▶◀", prev.last);
