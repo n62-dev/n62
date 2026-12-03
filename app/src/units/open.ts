@@ -25,7 +25,7 @@ import { openLayer } from "../input/backLayer.ts";
 import { userValuesOf } from "../input/latex-to-giac.ts";
 import { unitText } from "../i18n/enUnits.ts";
 import { idbKv } from "../state/storage.ts";
-import { loadSheetView } from "../views/sheetView.svelte.ts";
+import { loadSheetView, sheetChunk } from "../views/sheetView.svelte.ts";
 import { guardTaps } from "../input/tapGuard.ts";
 import { alternatives, readTargets, writeTarget } from "./alternatives.ts";
 import { storeChip } from "./chip.ts";
@@ -145,6 +145,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
     shown?.remove();
     fieldEl.style.display = "";
     window.n62.unitView = undefined;
+    sheetChunk.units = null;
     if (c.entry.value !== line) {
       console.warn("R917: the line given back", c.entry.value);
       c.entry.set(line, chips);
@@ -160,13 +161,14 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
     void unitFind().catch(() => undefined);
     // MathLive comes with the entry line (its field is up once `ready`): the class is taken from the element registry
     // G234: your units are Find's items in the slot too (the store is read first: the list is as it was left)
-    const [, { finder, index }, hw, , , pf] = await Promise.all([
+    const [, { finder, index }, hw, , , pf, place] = await Promise.all([
       c.entry.ready,
       Promise.all([import("../find/finder.ts"), ownUnits.restore()]).then(async ([m]) => ({ finder: m, index: m.withOwnUnits(await m.loadIndex(true), ownUnits.list()) })),
       import("../entry/hwkeys.ts"),
       unitCells.restore(),
       hooks()?.hold?.(),
       unit && unitFind(),
+      import("../views/UnitPlace.svelte").then((m) => m.default), // R707: the bar's segment, a chunk of its own
     ]);
     const Field = customElements.get("math-field") as typeof MathfieldElement | undefined;
     if (!Field) return c.dead();
@@ -317,6 +319,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
     current = { view, field: mf, element, close };
     layer();
     window.n62.unitView = current;
+    sheetChunk.units = place; // R707: the bar names the view
     // every press keeps the focus on the view (as the entry line's keys keep it on the line), for the hardware keys
     const keep = (): void => element.focus({ preventScroll: true });
     /** R801: a tap on the screen while the view is up (no sheet over it): on a slot's box it makes that slot the active one

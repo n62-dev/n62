@@ -9,19 +9,21 @@ import { lazyOnce } from "../lazyOnce.ts";
 import type { UnitPad } from "../units/pad.ts";
 
 type SheetComponent = (typeof import("./Sheet.svelte"))["default"];
+type PlaceComponent = (typeof import("./UnitPlace.svelte"))["default"];
 type SheetModel = typeof import("./sheet.svelte.ts");
 
 /** `C` is null until the chunk is in. `keys` and `palette` (R91: the sheet's keys, sheetKeys.ts, and the palette cells,
  *  tmplSheet.ts) come with it and are set before it; a sheet is open only after that, but a long press
  *  can open a sheet before. `pad` (R24b): the unit pad's cells while it is up on the keys, set by units/padView; the keypad
- *  draws and routes through it. `model` (R151): the sheet's model, sheet.svelte.ts (loadSheetModel), in before `C`.
+ *  draws and routes through it. `units` (R707): the bar's segment that names the unit view, set while the view is open (units/open.ts; its code stays in the units chunk). `model` (R151): the sheet's model, sheet.svelte.ts (loadSheetModel), in before `C`.
  *  (Module objects and class instances are not proxied by $state, so they stay whole.) */
-export const sheetChunk: { C: SheetComponent | null; model: SheetModel | null; keys: typeof import("./sheetKeys.ts") | null; palette: typeof import("./tmplSheet.ts") | null; pad: UnitPad | null } = $state({
+export const sheetChunk: { C: SheetComponent | null; model: SheetModel | null; keys: typeof import("./sheetKeys.ts") | null; palette: typeof import("./tmplSheet.ts") | null; pad: UnitPad | null; units: PlaceComponent | null } = $state({
   C: null,
   model: null,
   keys: null,
   palette: null,
   pad: null,
+  units: null,
 });
 
 /** The sheet's model alone (R151): what the shell needs to open a sheet; the view draws it once loadSheetView is in.
