@@ -42,7 +42,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **Nightly 259, extreme reach:** `|acos x|` past 1 not drawn (R949); `cos(x+10^22)` and a stored 2ᴇ22 still plot flat: R948 flags literals only; Giac's double `cos(1e22)` 0.8367, right 0.5232 (std::cos, the build's libm; no road reaches it since G812).
 - **Casback 268 (seed 20787):** inv, linsolve of a near-singular float matrix ×10^±7, ±13 break the scaling law at ⚠ 14 (G809). Casback 273–276 (seed 20789): no output in 1200 s (20787: 614 s); find the hang.
 - **E9 of `../drafts/2026-11-28-owner-bugs5/bksp-model.md`** (F495, F496 ✓): not queued.
-- **F500–F511 (R953; keys and lines: `tests/golden/entrysweep-known.yaml`).** One ⌫ per key press fails (family 7); no package.
+- **F500–F512 (R953, R954; keys and lines: `tests/golden/entrysweep-known.yaml`).** One ⌫ per key press fails (family 7); F512: Copy in an empty box copies the box, not the picked row; no package.
 - **F378, F379 (`../drafts/2026-11-23-owner-bugs4/`).** A271's double back next (the rest ✓). Hardware Esc cannot unfold Plot (its line is hidden; pass 247).
 - **F366–F377 (layers study 2026-11-23; `../drafts/2026-11-23-layers-study/`).** F369 open (⌄ folds the keys under the view; no package, nothing lost). Net: `layers.spec.ts`.
 - **Owner-style hunt 2026-11-23 (h1, h2; sofia CONFIRMED).** Open: R910, R911.
