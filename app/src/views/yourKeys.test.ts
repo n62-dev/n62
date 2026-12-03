@@ -2,7 +2,7 @@
 // R857: Settings › Your keys' bulk resets ask once (R281's `confirm`): Reset all your keys and Reset the unit pad cells arm
 // on the first pick, name what goes under the list and clear on the second; a slot's "Empty this slot" and a cell's "Back
 // to the default" clear one slot at once.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MenuItem } from "../apps/types.ts";
 import { UserKeys } from "../keyboard/userKeys.svelte.ts";
 import { fakeKv } from "../state/fakeKv.ts";
@@ -215,7 +215,7 @@ describe("Your keys is one window (R849)", () => {
     expect(userKeys.labelOf("u4", "alpha")).toBe("nCr");
   });
 
-  it("the bar's slot 2 is the first cell where the app gives it; a tap opens its sheet, and a pick sets the slot and returns to the window", () => {
+  it("the bar's slot 2 is the first cell where the app gives it; a tap opens its sheet, and a pick sets the slot and returns to the window", async () => {
     const userKeys = new UserKeys(fakeKv());
     let slot = "cas";
     const shell = { sheet: null as Sheet | null, barSlot: () => slot, setBarSlot: (p: string) => void (slot = p) };
@@ -226,6 +226,7 @@ describe("Your keys is one window (R849)", () => {
     expect(byId(s.level.items, "slot2")).toMatchObject({ label: "Slot 2", value: "CAS", wide: true });
     expect(s.level.rows.find((r) => r.n === 1)?.item.id).toBe("key:u1"); // (the digits stay U1–U6)
     expect(s.activate(0)).toEqual({ kind: "stay" });
+    await vi.waitFor(() => expect(shell.sheet).not.toBe(s));
     const slots = shell.sheet as Sheet;
     expect(slots).not.toBe(s);
     expect(slots.depth).toBe(2); // ‹ is drawn: Back returns

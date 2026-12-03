@@ -9,7 +9,6 @@ import type { PresetsHost } from "./presetsView.svelte.ts";
 import { ownUnitsItem } from "./ownUnitsRow.svelte.ts";
 import type { MenuItem, SubMenu } from "../apps/types.ts";
 import { appEntry } from "../apps/registry.ts";
-import { appsSheet } from "../apps/shellSheets.ts";
 import { shellText } from "../i18n/enShell.ts";
 import { KeyPick } from "./keyPick.svelte.ts";
 import type { AppShell } from "../apps/shell.svelte.ts";
@@ -135,7 +134,8 @@ function slotCell(env: SettingsEnv): MenuItem {
     run: () => {
       const shell = env.shell as AppShell | undefined; // (the app's shell: a test's fake has no sheet and opens nothing)
       const back = shell?.sheet;
-      if (shell && back) shell.sheet = appsSheet(shell, "apps:slot", true, back) /* (shell.svelte.ts SLOT_SHEET: the status line knows the sheet by this id) */;
+      // (the sheet model's chunk is in already, Settings is a sheet: shell.svelte.ts SLOT_SHEET is the id the status line knows the sheet by)
+      if (shell && back) void import("../apps/shellSheets.ts").then((m) => void (shell.sheet === back && (shell.sheet = m.appsSheet(shell, "apps:slot", true, back))));
     },
   };
 }
