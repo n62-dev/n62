@@ -5,7 +5,7 @@
 // checks.ts: Vitest reads src/ and scripts/, and Playwright would take a *.test.ts under test/ for one of its own.)
 import { describe, expect, it } from "vitest";
 import {
-  deadPress, digitsDropped, drainLimit, drainProblem, enterProblem, gluedDigits, lineProblem, looseSeparators, oneBksp, pasteGlued, separatorLeft, sweepDigitsDropped, sweepTyped,
+  deadPress, digitsDropped, drainLimit, drainProblem, enterProblem, g2Walk, bracketKept, gluedDigits, lineProblem, looseSeparators, pasteGlued, separatorLeft, sweepDigitsDropped, sweepTyped,
   type Snap,
 } from "../test/entrysweep/checks.ts";
 import { CLIPS, generate, keysOf, PALETTE, pressName, pressOf, tapsOf } from "../test/entrysweep/gen.ts";
@@ -13,6 +13,7 @@ import { GATE_SEED } from "../test/entrysweep/gate.ts";
 import { compare, gateScope, shrinkPresses, type Failure, type Known } from "../test/entrysweep/known.ts";
 
 const at = (value: string, pos: number, last = pos, selTex = "", sel = `[[${pos},${pos}]]`): Snap => ({ value, pos, last, sel, selTex });
+const PH = "\\placeholder{}";
 const BASE = "\\left(\\frac34\\right)^{-1}";
 const PAR = (x: string): string => `\\operatorname{par}\\left(${x}\\right)`;
 
@@ -102,22 +103,46 @@ describe("b5: a separator goes only with its node", () => {
   });
 });
 
-describe("b6: one ⌫ per key press", () => {
-  it("fails x⁻¹ then ⌫ that keeps the bracket (bug list 5: the bracket base), and one that keeps the 1", () => {
-    expect(oneBksp(at("\\frac34", 5), at("\\left(\\frac34\\right)^{-1}", 11), at("\\left(\\frac34\\right)", 7))).toMatch(/not \\frac34 at 5/);
-    expect(oneBksp(at("5", 1), at("5^{-1}", 5), at("5^{-}", 3))).toMatch(/not 5 at 1/);
+describe("b6g: ⌫ after a key, the G2 way (R957)", () => {
+  /** A walk: the lines after each ⌫, all checked in turn; the first failure. */
+  const walk = (before: Snap, key: Snap, ...steps: Snap[]): string | undefined => {
+    for (let i = 1; i <= steps.length; i++) {
+      const why = g2Walk(before, key, steps.slice(0, i));
+      if (why !== undefined) return why;
+    }
+    return undefined;
+  };
+  it("passes the G2 walks: 5 x² (into the exponent, 2, □, 5), 5 x⁻¹ (1, then −), 7 10ˣ (the power, then ×), ᴇ, line entry 5 x⁻¹ (the key's bracket stays, A4)", () => {
+    expect(walk(at("5", 1), at("5^2", 4), at("5^2", 3), at(`5^{${PH}}`, 3, 4, PH, "[[2,3]]"), at("5", 1))).toBeUndefined();
+    expect(walk(at("5", 1), at("5^{-1}", 5), at("5^{-1}", 4), at("5^{-}", 3), at(`5^{${PH}}`, 3, 4, PH, "[[2,3]]"), at("5", 1))).toBeUndefined();
+    expect(walk(at("7", 1), at(`7\\times10^{${PH}}`, 5, 6, PH, "[[4,5]]"), at("7\\times", 2), at("7", 1))).toBeUndefined();
+    expect(walk(at("", 0), at("1\\emark", 2), at("1", 1), at("", 0))).toBeUndefined();
+    expect(walk(at("5", 1), at("\\left(5\\right)^{-1}", 7), at("\\left(5\\right)^{-1}", 6), at("\\left(5\\right)^{-}", 5), at(`\\left(5\\right)^{${PH}}`, 5, 6, PH, "[[4,5]]"), at("\\left(5\\right)", 3))).toBeUndefined();
   });
-  it("passes − typed in a grown matrix cell and ⌫, which leaves the cell's □ (an empty cell and a □ cell are one line)", () => {
+  it("fails a forged orphan step (an exponent left with no base, a caret ^ alone), a deleted 5 that stood before the key, and a walk past its bound", () => {
+    expect(walk(at("5", 1), at("5^2", 4), at("^2", 2))).toMatch(/without a base/);
+    expect(walk(at("5", 1), at("5\\char\"5E 2", 3), at("5\\char\"5E", 2), at("\\char\"5E", 1))).toMatch(/caret \^ without a base/);
+    expect(walk(at("5", 1), at("5^2", 4), at(`${PH}^2`, 1, 4, PH, "[[0,1]]"))).toMatch(/exponent on a □ base/);
+    expect(walk(at("5", 1), at("5^2", 4), at("5^2", 3), at(`5^{${PH}}`, 3, 4, PH, "[[2,3]]"), at("", 0))).toMatch(/deleted 5/);
+    expect(walk(at("5", 1), at("5^2", 4), ...Array.from({ length: 5 }, () => at("5^2", 3)))).toMatch(/5 ⌫ after the key left 5\^2 .*at most 5 presses/);
+  });
+  it("is not asked after a key that took a selection or left the line as it was, and keeps a matrix's □ cell as an empty one", () => {
+    expect(walk(at("\\frac34", 5, 5, "\\frac34", "[[0,5]]"), at("\\left(\\frac34\\right)^{-1}", 11), at("\\left(3\\right)", 3))).toBeUndefined();
+    expect(walk(at("4", 1), at("4", 1), at("", 0))).toBeUndefined();
     const M = (c: string): string => `\\begin{pmatrix}1 & ${c}\\end{pmatrix}`;
-    expect(oneBksp(at(M(""), 3), at(M("-"), 4), at(M("\\placeholder{}"), 4))).toBeUndefined();
-    expect(oneBksp(at(M(""), 3), at(M("-"), 4), at(M("2"), 4))).toMatch(/not/);
+    expect(walk(at(M(""), 3), at(M("-"), 4), at(M(PH), 4))).toBeUndefined();
   });
-  it("passes x² ⌫ back to 5, a key that took a selection, a key that put nothing on the line, and an emptied □ selected", () => {
-    expect(oneBksp(at("5", 1), at("5^2", 4), at("5", 1))).toBeUndefined();
-    expect(oneBksp(at("12", 2, 2, "12", "[[0,2]]"), at("\\sqrt{12}", 3), at("\\sqrt{\\placeholder{}}", 1))).toBeUndefined();
-    expect(oneBksp(at("4", 1), at("4", 1), at("", 0))).toBeUndefined();
-    expect(oneBksp(at("\\cos\\left(\\placeholder{}\\right)", 3, 4, "\\placeholder{}", "[[2,3]]"), at("\\cos\\left(\\placeholder{}\\right)", 4), at("", 0))).toBeUndefined();
-    expect(oneBksp(at("\\placeholder{}^{-1}", 0, 5), at("3^{-1}", 1, 5), at("\\placeholder{}^{-1}", 1, 5, "\\placeholder{}", "[[0,1]]"))).toBeUndefined();
+  it("bracketKept: the key's bracket round a part of the line, never a bracket that changes what stood there", () => {
+    expect(bracketKept("3\\times1+2", "3\\times\\left(1+2\\right)")).toBe(true);
+    expect(bracketKept("3\\times\\left(1+2\\right)", "3\\times1+2")).toBe(false);
+  });
+});
+
+describe("b1 and A1: the one press that only moves", () => {
+  it("passes ⌫ right after a power that puts the caret at its exponent's end (A1), fails the same move anywhere else", () => {
+    expect(deadPress(at("5^2", 4, 4), { ...at("5^2", 3, 4), expEnd: true }, "deleteBackward")).toBeUndefined();
+    expect(deadPress(at("5^2", 4, 4), at("5^2", 3, 4), "deleteBackward")).toMatch(/only moved/);
+    expect(deadPress(at("5^2", 3, 4), { ...at("5^2", 3, 4), expEnd: true }, "deleteBackward")).toMatch(/did nothing/);
   });
 });
 
