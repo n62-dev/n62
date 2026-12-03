@@ -10,9 +10,14 @@
 // and lacks none but those older than its own oldest, the cap's trim); else it is offered, so a fresh device's empty
 // history or rows made apart never replace this device's rows unasked. What a silent restore replaces is kept in `backup.undo` until the
 // next restore; this device's next leave rewrites its own file with the restored state. A file the check refuses
-// is never applied and the notice says why. Nothing writes while no folder is chosen; there is no reminder.
+// is never applied and the notice says why; a file too big to read is named, never read (R364). Nothing writes while
+// no folder is chosen; there is no reminder.
+// `written` (R364) is a cache of what the chosen folder holds, never the truth: a name the folder's listing lacks is
+// written whatever the cache says (a file deleted by hand, a new folder), and a SyncFolder serves one folder: Choose
+// folder and Stop syncing drop the page's one (live.ts), so a new folder starts with an empty cache.
 // Pure but for its port (live.ts gives the real one). Lazy: never in the start chunk.
 import type { FolderFile, ReadResult, Unavailable, WriteResult } from "../clipboard/folder.ts";
+import { dataText } from "../i18n/enData.ts";
 import { checkBackup, makeBackup, MAX_BACKUP_BYTES, type CheckedBackup, type RawReader } from "../state/backup.ts";
 import { countsText } from "../state/countsFile.ts";
 import type { Kv } from "../state/storage.ts";
@@ -59,9 +64,10 @@ function partsKey(text: string): string | undefined {
   }
 }
 
-/** One device's writes and start look; live.ts keeps one per page. */
+/** One device's writes and start look in one folder; live.ts keeps one per page and chosen folder. */
 export class SyncFolder {
-  /** Per file name: the compare key of the text this page last wrote there, or found there. */
+  /** Per file name: the compare key of the text this page last wrote there, or found there; a cache of the folder,
+   *  trusted only for a name the folder's listing holds (R364). */
   private readonly written = new Map<string, string>();
   private running: Promise<LeaveResult> | undefined;
   private readonly host: SyncHost;
@@ -114,14 +120,16 @@ export class SyncFolder {
       const t = await texts[part]();
       if (!t) continue;
       const name = fileOf(device, part);
-      if (!this.written.has(name) && there.has(name)) {
-        const r = await folder.read(name);
-        if (typeof r === "object") {
-          const key = part === "backup.json" ? partsKey(r.text) : r.text;
-          if (key !== undefined) this.written.set(name, key);
+      if (there.has(name)) {
+        if (!this.written.has(name)) {
+          const r = await folder.read(name);
+          if (typeof r === "object") {
+            const key = part === "backup.json" ? partsKey(r.text) : r.text;
+            if (key !== undefined) this.written.set(name, key);
+          }
         }
-      }
-      if (this.written.get(name) === t.key) continue;
+        if (this.written.get(name) === t.key) continue;
+      } // else the folder lacks it (deleted by hand, another folder): written whatever the cache says (R364)
       const w = await folder.write(name, t.text);
       if (w === "unavailable") return "unavailable";
       if (w === "failed") return "failed";
@@ -142,9 +150,19 @@ export class SyncFolder {
     let newest: { name: string; device: string; made: string; text: string } | undefined;
     for (const f of list) {
       const m = BACKUP_FILE.exec(f.name);
-      if (!m || f.name === own || f.size > MAX_BACKUP_BYTES) continue; // a file too big for the check is never read
+      if (!m || f.name === own) continue;
+      if (f.size > MAX_BACKUP_BYTES) {
+        // never read (the check would refuse it), never silent (R364): named at each look, then the others are looked at
+        ui.skipped({ name: f.name, device: m[1] as string }, dataText("sync.tooBig", { mb: MAX_BACKUP_BYTES / (1024 * 1024) }));
+        continue;
+      }
       const r = await folder.read(f.name);
-      if (typeof r !== "object") continue;
+      if (r === "failed") {
+        // a read error (the plugin's own cap, an I/O fault): named as the size is, never dropped silently (R364)
+        ui.skipped({ name: f.name, device: m[1] as string }, dataText("sync.unreadable"));
+        continue;
+      }
+      if (typeof r !== "object") continue; // gone since the listing, or the folder went away
       let made: unknown;
       try {
         made = (JSON.parse(r.text) as { made?: unknown }).made;
@@ -224,16 +242,21 @@ export function sawRows(store: unknown, file: unknown): boolean {
   });
 }
 
-/** Another device's backup file: its name, the device part of it and the envelope's `made`. */
-export interface OtherBackup {
+/** Another device's backup file not read (too big, or its read failed): its name and the device part of it. */
+export interface SkippedBackup {
   readonly name: string;
   readonly device: string;
+}
+/** Another device's backup file: its name, the device part of it and the envelope's `made`. */
+export interface OtherBackup extends SkippedBackup {
   readonly made: string;
 }
 export type StartResult = "none" | "offered" | "applied" | "refused";
-/** How the start's outcome shows: the notice with Restore and Not now, the silent restore, a refusal's notice. */
+/** How the start's outcome shows: the notice with Restore and Not now, the silent restore, a refusal's notice, and
+ *  the notice of a file too big to read or whose read failed (R364; `why` holds the words). */
 export interface StartUi {
   offer(from: OtherBackup, checked: CheckedBackup): void;
   apply(from: OtherBackup, checked: CheckedBackup): Promise<void>;
   refused(from: OtherBackup, message: string): void;
+  skipped(from: SkippedBackup, why: string): void;
 }

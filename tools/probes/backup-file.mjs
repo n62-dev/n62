@@ -4,7 +4,8 @@
 //   node tools/probes/backup-file.mjs --size     # sizes and the restore checks only (no browser)
 // 1. Size: a backup in r11's format with every stored key at its limit (200 history rows per view, 500 definitions),
 //    "typical" (rows as the app writes them for everyday inputs) and "worst" (every text field at its cap: full 2 kB,
-//    preview 200, desc 120). The caps are read from the sources, not copied here.
+//    preview 200, desc 120; since R364 also a row's `giac` (G211), `ans` (G213f1) and one `reads` entry (G213f1), each at
+//    FULL_LIMIT, as tools/probes/review-1116/bu/backup-size.probe.ts). The caps are read from the sources, not copied here.
 // 2. Restore checks: the reference checker of r11 section 3.4 on a good file and on one bad file per refusal.
 // 3. Chromium (Playwright's, headless, desktop Linux): `<a download>` of a Blob (does a download start, with the name
 //    and the bytes?), `<input type="file">` (the bytes come back; what has focus afterwards), `navigator.share`,
@@ -43,9 +44,10 @@ const FULL_LIMIT = num('app/src/state/results.ts', /export const FULL_LIMIT = (\
 const MAX_DEFS = num('app/src/engine/defs.ts', /export const MAX_DEFS = (\d+);/);
 const PREVIEW_MAX = num('app/src/engine/defs.ts', /export const PREVIEW_MAX = (\d+);/);
 const DESC_MAX = num('app/src/engine/defs.ts', /export const DESC_MAX = (\d+);/);
-const LIB_MAX_BYTES = num('app/src/engine/library.ts', /export const LIB_MAX_BYTES = ([\d *]+);/);
-const STAMP = '@pascaline';
-const FORMAT = 'pascaline-backup';
+const LIB_MAX_BYTES = num('app/src/engine/libraryHeader.ts', /export const LIB_MAX_BYTES = ([\d *]+);/);
+const MAX_BACKUP_BYTES = num('app/src/state/backup.ts', /export const MAX_BACKUP_BYTES = ([\d *]+);/);
+const STAMP = '@n62';
+const FORMAT = 'n62-backup';
 const FORMAT_VERSION = 1;
 /** The keys a backup holds (app/src/state/backup.ts BACKUP_KEYS, docs/04 6.2); the per-install keys stay out. */
 const KEYS = ['settings', 'view', 'place', 'entry', 'history', 'defs', 'userKeys', 'unitPadCells', 'taps', 'presets', 'app.function', 'app.solve', 'units.targets'];
@@ -66,6 +68,11 @@ function historyItem(i, view, worst) {
     base.fullExact = false;
     base.chips = { a: { text: pad('3', 200), exact: true } };
     base.uses = [{ name: 'a', preview: pad('3', PREVIEW_MAX), view }];
+    // R364: the fields a row gained after r11, each at its cap (resultItem.ts withJob, session.svelte.ts submit)
+    base.uid = `${t.toString(36)}-${i}`;
+    base.giac = pad('evalf(', FULL_LIMIT);
+    base.ans = { value: pad('7', FULL_LIMIT), exact: false };
+    base.reads = [{ name: 'M', value: pad('[[1,2]', FULL_LIMIT), exact: true }];
   } else {
     base.full = '5.09263906496340';
   }
@@ -104,7 +111,7 @@ function backup(worst) {
 
 /** r11 section 3.4: the checks a restore runs before it writes anything; the first failure refuses the whole file. */
 function check(bytes) {
-  if (bytes.length > 4 * 1024 * 1024) return 'over 4 MB';
+  if (bytes.length > MAX_BACKUP_BYTES) return `over ${MAX_BACKUP_BYTES} bytes`;
   let text;
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
@@ -132,12 +139,12 @@ function check(bytes) {
 }
 
 function sizes() {
-  console.log(`caps (from the sources): DATA_VERSION ${DATA_VERSION}, HISTORY_LIMIT ${HISTORY_LIMIT}, FULL_LIMIT ${FULL_LIMIT}, MAX_DEFS ${MAX_DEFS}, PREVIEW_MAX ${PREVIEW_MAX}, DESC_MAX ${DESC_MAX}, LIB_MAX_BYTES ${LIB_MAX_BYTES}`);
+  console.log(`caps (from the sources): DATA_VERSION ${DATA_VERSION}, HISTORY_LIMIT ${HISTORY_LIMIT}, FULL_LIMIT ${FULL_LIMIT}, MAX_DEFS ${MAX_DEFS}, PREVIEW_MAX ${PREVIEW_MAX}, DESC_MAX ${DESC_MAX}, LIB_MAX_BYTES ${LIB_MAX_BYTES}, MAX_BACKUP_BYTES ${MAX_BACKUP_BYTES}`);
   for (const worst of [false, true]) {
     const b = backup(worst);
     const s = Buffer.from(JSON.stringify(b));
     const per = Object.entries(b.parts).map(([k, v]) => `${k} ${(JSON.stringify(v).length / 1024).toFixed(1)}`).join(', ');
-    console.log(`${worst ? 'worst  ' : 'typical'}: ${(s.length / 1024).toFixed(0)} kB, gzip ${(gzipSync(s).length / 1024).toFixed(0)} kB; parts kB: ${per}`);
+    console.log(`${worst ? 'worst  ' : 'typical'}: ${s.length} B, ${(s.length / 1024).toFixed(0)} kB, gzip ${(gzipSync(s).length / 1024).toFixed(0)} kB; parts kB: ${per}`);
   }
   console.log('restore checks:');
   const good = backup(false);
