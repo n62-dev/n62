@@ -117,7 +117,7 @@ Wave 1 (owner, 2026-12-02). Lane C waits for A286. n62-next is dropped (owner, 2
 | C7 | R708 the status line's and the sheet … | ron, Sonnet | `p1/ron-touchboxes` | – |
 | C8 | R512 a dead hardware key in the unit view … | ron, Sonnet | `p1/ron-unitdeadcount` | – |
 | C9 | R514 the results mode's counter chunk is … | ron, Sonnet | `p1/ron-useslazy` | – |
-| C11 | [R338](packages/R338.md) a stored history's first rows render … | ron, Sonnet | `p1/ron-firstrenders` | – |
+| C11 | R338 a stored history's first rows render … | ron, Sonnet | `p1/ron-firstrenders` | – |
 | C12 | [R340](packages/R340.md) a dead key says so to a screen reader | ron, Sonnet | `p1/ron-deadaria` | – |
 | C13 | [R371](packages/R371.md) Plot ☰ › Window: type the x and y … | ron, Sonnet | `p1/ron-plotwindow` | – |
 | C14 | [R505](packages/R505.md) Copy of the uncertainty sheet, as … | ron, Sonnet | `p1/ron-unccopy` | – |
