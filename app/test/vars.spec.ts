@@ -261,9 +261,9 @@ test.describe("Your keys", () => {
     await open(page);
     await tap(page, ["help", "d5"]);
     await expect(title(page)).toHaveText("Settings › Your keys");
-    await expect(menu(page).locator('[role^="menuitem"]')).toHaveCount(16); // 12 slots (R821: tap and Shift), Unit pad cells (R24d), Your units (R201), the Alpha switch and Reset all
+    await expect(menu(page).locator('[role^="menuitem"]')).toHaveCount(12); // R849: six key cells, U1's two rows (R821: tap and Shift), Unit pad cells (R24d), Your units (R201), the Alpha switch and Reset all
     await expect(mrow(page, "u1:primary")).toContainText("Empty");
-    await tap(page, ["u3"]);
+    await tap(page, ["u3"]); // R849: the key is picked, its rows come in
     await expect(mactive(page)).toHaveAttribute("data-id", "u3:primary");
     await flick(page, "u3", "up");
     await expect(mactive(page)).toHaveAttribute("data-id", "u3:shift");
@@ -275,7 +275,7 @@ test.describe("Your keys", () => {
 
   test("by keys: a constant picked from Find sits on U1 and fires after a reload", async ({ page }) => {
     await start(page);
-    await tap(page, ["help", "d5", "d1"]); // Settings, Your keys, U1 (R847: the row opens Find)
+    await tap(page, ["help", "d5", "enter"]); // Settings, Your keys, U1's tap row, which has the highlight (R847: the row opens Find)
     await expect(find(page)).toBeVisible();
     await expect(title(page)).toHaveText("U1");
     await tap(page, ["tmpl"]); // c
@@ -295,19 +295,18 @@ test.describe("Your keys", () => {
 
   test("by keys: a place sits on a tap slot and opens; a function sits on a Shift slot and fires with Shift", async ({ page }) => {
     await start(page);
-    await tap(page, ["help", "d5", "d3"]); // Your keys, U2 (R821: row 3, two layers a key): Find for it (R847)
+    await tap(page, ["help", "d5", "d2", "enter"]); // Your keys, the digit 2 picks U2 (R849), Enter opens Find for its tap (R847)
     await expect(title(page)).toHaveText("U2");
     await row(page, "cat:places").tap();
-    await row(page, "place:cas").tap(); // a pick closes every sheet
-    await expect(menu(page)).toHaveCount(0);
-    await tap(page, ["help", "d5"]);
+    await row(page, "place:cas").tap(); // a pick comes back to the window (R849)
+    await expect(title(page)).toHaveText("Settings › Your keys");
     await expect(mrow(page, "u2:primary")).toContainText("CAS");
     await tap(page, ["esc", "esc"]); // the Settings root, closed (R927: no Mode level above it)
     await expect(menu(page)).toHaveCount(0);
     await tap(page, ["u2"]);
     await expect(page.getByTestId("place")).toHaveAttribute("data-view", "cas");
     // U2's Shift slot: abs by Find (a and b are the Vars and Math keys, s a flick down on 9)
-    await tap(page, ["help", "d5", "d4"]); // U2 ⇧ (row 4): Find
+    await tap(page, ["help", "d5", "d2", "down", "enter"]); // U2 ⇧: Find
     await expect(find(page)).toBeVisible();
     await expect(title(page)).toHaveText("U2 ⇧");
     await tap(page, ["vars", "math"]);
@@ -340,13 +339,14 @@ test.describe("Your keys", () => {
     await start(page);
     await tap(page, ["help"]); // the Settings root (R927)
     await mrow(page, "keys").tap();
+    await mrow(page, "key:u3").tap(); // R849: U3 picked
     await mrow(page, "u3:primary").tap(); // R847: Find for U3, its Places category
     await row(page, "cat:places").tap();
     await row(page, "place:cas").tap();
-    await expect(menu(page)).toHaveCount(0);
-    await tap(page, ["help", "d5"]);
+    await expect(title(page)).toHaveText("Settings › Your keys"); // the pick came back to the window
     await expect(mrow(page, "u3:primary")).toContainText("CAS");
     // U1: Find, then the constant by touch
+    await mrow(page, "key:u1").tap();
     await mrow(page, "u1:primary").tap();
     await expect(find(page)).toBeVisible();
     await tap(page, ["tmpl"]); // c
