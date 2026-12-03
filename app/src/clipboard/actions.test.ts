@@ -88,6 +88,37 @@ describe("ClipActions paste of a given text", () => {
   });
 });
 
+// R366: a unit row pasted into an app's line is refused at once (an app's Enter reads the LaTeX alone, so a result chip would be a
+// parse error at Enter); a plain number still goes in, and Home still takes the unit row as a chip (R325).
+describe("ClipActions paste of a unit row into an app", () => {
+  const make = (app: string | null) => {
+    const inserted: string[] = [];
+    const chips: string[] = [];
+    const port: ClipboardPort = { writeText: async () => true, readText: async () => "", share: async () => false };
+    const shell = { app, showsEntry: true } as unknown as AppShell;
+    const entry = { insert: (l: string) => void inserted.push(l), insertResult: (l: string) => void chips.push(l) } as unknown as EntryController;
+    const c = new ClipActions({ items: [] } as unknown as Session, shell, entry, { insert() {} }, port);
+    return { c, inserted, chips };
+  };
+  it.each(["function", "solve"])("refuses 20 m/s in %s with the way named, and inserts nothing", async (app) => {
+    const m = make(app);
+    expect(await m.c.paste("20 m/s")).toBe(false);
+    expect(m.c.notice).toBe("Paste: a unit goes to Home's line");
+    expect(m.inserted).toEqual([]);
+    expect(m.chips).toEqual([]);
+  });
+  it("still inserts a plain 20 in an app", async () => {
+    const m = make("function");
+    expect(await m.c.paste("20")).toBe(true);
+    expect(m.inserted).toEqual(["20"]);
+  });
+  it("Home does not refuse a unit row with that notice (R325 reads it against the catalogue)", async () => {
+    const m = make(null);
+    await m.c.paste("20 m/s");
+    expect(m.c.notice).not.toBe("Paste: a unit goes to Home's line");
+  });
+});
+
 // R276: a pick has no buttons (R940: Store ▶ is Shift + ᴇ, Copy Shift + Select; R830: ☰ has neither); a hold copies the input as plain text
 // or the result as Copy does, each a row action (R53's count).
 describe("ClipActions row buttons and the hold", () => {

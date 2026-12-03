@@ -372,12 +372,18 @@ export class ClipActions {
     return true;
   }
   /** R325: a unit row's Copy text (`39.488 ± 1.2 m²`) as R61's result chip, its unit read against the Find index, which
-   *  Paste then waits for (hurried, as Help does); a unit the index does not hold is refused, named. */
+   *  Paste then waits for (hurried, as Help does); a unit the index does not hold is refused, named; in an app (R366) any unit is refused. */
   private async pasteQuantity(clip: string): Promise<boolean> {
     const u = await pasteUnit();
     const q = u.quantityText(clip, this.opts);
     if (!q) {
       this.say(tc("clip.notNumber"));
+      return false;
+    }
+    if (this.shell.app !== null) {
+      // R366: an app's Enter reads the LaTeX alone, so a result chip there is a parse error at Enter; refused now, nothing inserted
+      // (the bare number would be a wrong value in a formula that meant m/s)
+      this.say(tc("clip.unitToHome"));
       return false;
     }
     // (an index that does not load holds no unit: refused as one it lacks)

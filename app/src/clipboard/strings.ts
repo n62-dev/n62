@@ -33,6 +33,7 @@ const clip = {
   "clip.noResult": "No result yet",
   "clip.notNumber": "Paste: not a number",
   "clip.copiedName": "Paste: the copy holds a name, not a number",
+  "clip.unitToHome": "Paste: a unit goes to Home's line", // R366
   "clip.unknownUnit": "Paste: unit {unit} not found",
   "clip.unavailable": "The clipboard is not available",
   "clip.shared": "Shared",
