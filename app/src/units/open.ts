@@ -43,6 +43,7 @@ import type { ConstPick } from "./menu.ts";
 import { unitTools, type UnitTool } from "./tools.ts";
 import { HwTyping } from "./typed.ts";
 import { SLOT_MARKS, UnitView, carry, type Shown, type ViewHost } from "./view.ts";
+import { unitLineOf, type UnitLineHook } from "./lineHook.ts";
 
 /** The open unit view (window.n62.unitView in the e2e). */
 export interface OpenUnitView {
@@ -52,6 +53,8 @@ export interface OpenUnitView {
   readonly element: HTMLElement;
   /** Leave; the line keeps its slots. */
   close(): void;
+  /** R959: the entry sweep's hook on the formula line (its LaTeX, the caret as the view holds it, a reset), on the dev server only. */
+  readonly line?: UnitLineHook;
 }
 
 let current: OpenUnitView | null = null;
@@ -318,7 +321,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
     };
     current = { view, field: mf, element, close };
     layer();
-    window.n62.unitView = current;
+    window.n62.unitView = import.meta.env.DEV ? { ...current, line: unitLineOf(view) } : current; // R959: no byte in a build
     sheetChunk.units = place; // R707: the bar names the view
     // every press keeps the focus on the view (as the entry line's keys keep it on the line), for the hardware keys
     const keep = (): void => element.focus({ preventScroll: true });
