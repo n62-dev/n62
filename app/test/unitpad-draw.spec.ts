@@ -178,11 +178,11 @@ test("every unit and prefix face has one size before fitting, in all three layer
   }
   // control (R729: gal_US is Shift's legend in every layer, no longer a face under Shift): fit.ts draws it whole in its key
   const gal = await page.evaluate(() => {
-    const el = [...document.querySelectorAll<HTMLElement>(".pad .shiftlegend")].find((e) => e.textContent === "gal_US");
+    const el = [...document.querySelectorAll<HTMLElement>(".pad .shiftlegend")].find((e) => e.textContent === "galUS" && e.querySelector("sub")?.textContent === "US"); // R583: gal with US lowered
     const key = el?.closest<HTMLElement>(".key");
     return el && key ? el.getBoundingClientRect().right <= key.getBoundingClientRect().right + 0.5 : null;
   });
-  expect(gal, "gal_US whole in its key").toBe(true);
+  expect(gal, "gal with US lowered, whole in its key").toBe(true);
 });
 
 // R803: the power keys read x², √x, x³, x⁴, ÷ and x⁻¹ (the legend upright, as the main keypad's x²; its x italic, R864: the test below), whole at both phone widths

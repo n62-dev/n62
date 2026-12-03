@@ -7,6 +7,7 @@
 import type { IndexItem } from "../find/types.ts";
 import { unitText, type UnitMessageKey } from "../i18n/enUnits.ts";
 import { isOwnId, OWN_PREFIX } from "./factors.ts";
+import { keepSymbols, unitSymbolLatex } from "./symbol.ts";
 import type { UnitSlot, UnitToken } from "./types.ts";
 
 /** A press on the unit pad, as R24b hands it on. `power` -1 is ⁻¹; `delete` is ⌫. × has no action: units in a row
@@ -61,12 +62,13 @@ export interface Reading {
   marked: boolean;
 }
 
-/** The symbol of a chip (`\unit{oC}{\mathrm{°C}}` → `°C`) as LaTeX inside \mathrm: `_` escaped, and the degree
- *  without the 1 its chip carries (`1°`, so that ° does not stand alone in Home). */
+/** The symbol of a chip (`\unit{oC}{\mathrm{°C}}` → `°C`) as LaTeX inside \mathrm: a variant suffix a subscript, ton
+ *  and l ton by name (symbol.ts, R583), and the degree without the 1 its chip carries (`1°`, so that ° does not stand alone in Home). */
 function symbolLatex(it: IndexItem): string {
   const m = /\{\\mathrm\{(.+)\}\}$/.exec(it.insert ?? "");
-  const s = m?.[1] ?? it.names[0] ?? it.id.slice(it.id.indexOf(":") + 1);
-  return s.replace(/^1(?=\D)/, "").replace(/(?<!\\)_/g, "\\_");
+  const id = it.id.slice(it.id.indexOf(":") + 1);
+  const s = m?.[1] ?? it.names[0] ?? id;
+  return isOwnId(id) ? s.replaceAll("_", "\\_") : unitSymbolLatex(s.replace(/^1(?=\D)/, "")); // (your own unit: its name as typed, `_` and all)
 }
 
 /** Words of a unit's name that keep their capital: names of people and calendars. */
@@ -151,10 +153,12 @@ export function slotCatalogue(items: readonly IndexItem[]): SlotCatalogue {
   const units = new Map<string, SlotName>();
   const prefixes = new Map<string, SlotName>();
   const symbols = { units: new Map<string, string>(), prefixes: new Map<string, string>() };
+  const own: string[] = [];
   const ranked = [...items].sort((a, b) => (a.tier ?? 0) - (b.tier ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   for (const it of ranked) {
     if (it.kind !== "unit" && it.kind !== "pfx") continue;
     const id = it.id.slice(it.id.indexOf(":") + 1);
+    if (it.kind === "unit" && isOwnId(id)) own.push(bareName(id));
     (it.kind === "unit" ? units : prefixes).set(id, {
       latex: symbolLatex(it), words: titleWords(it.title),
       ...(it.si !== undefined ? { si: it.si } : {}), ...(it.dim !== undefined ? { dim: it.dim } : {}),
@@ -162,6 +166,7 @@ export function slotCatalogue(items: readonly IndexItem[]): SlotCatalogue {
     const to = it.kind === "unit" ? symbols.units : symbols.prefixes;
     for (const n of it.names) if (isLetters(n) && !to.has(n)) to.set(n, id);
   }
+  keepSymbols(own);
   return { units, prefixes, symbols };
 }
 
