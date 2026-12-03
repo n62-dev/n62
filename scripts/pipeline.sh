@@ -44,11 +44,12 @@
 #                           A47a: the shell tests (SELFTESTS in scripts/pipeline-lib.sh: pipeline, night, gc, devlock, release-guard, ...); logs and
 #                           prints `RESULT selftest: PASSED` or `RESULT selftest: FAILED (<test>: <first failing line>)`
 #
-# Lifecycle: bundle → worker (own worktree from phase-1) → the package's own file deleted on the branch in a commit of its own (A75; not
-# for a FIX id or a task text) → the merge queue (A47b): the run takes integ, merges phase-1 into
+# Lifecycle: bundle → worker (own worktree from phase-1; the branch never deletes its package file nor edits its queue row, A287) →
+# the merge queue (A47b): the run takes integ, merges phase-1 into
 # the branch (a conflict is a resolve round), runs the cheap checks, then sofia's audit of `git diff -U5 phase-1...<branch>` plus
 # the acceptance criteria beside the long checks (A84: the round waits for both), and on APPROVED `git merge --no-ff --signoff
-# <the audited sha>` into phase-1 (NOT MERGED when the branch is not at that sha), promotes the engine and releases integ; so a merge commit's
+# <the audited sha>` into phase-1 (NOT MERGED when the branch is not at that sha), keeps the books (A287: the next commit on phase-1 deletes
+# the package file, its links and its brief 0c row; pipeline-books.sh), promotes the engine and releases integ; so a merge commit's
 # tree is the tree the checks and the audit read. A failed check or a FIX releases integ, the fix round (the failing output, then the
 # findings) runs outside it and the run queues again (at most two fix rounds, plus two free ones for docs or size alone, A124) → worktree and branch removed.
 # Progress goes to .tasks/<n>-<id>/run.log and one line per step to .coord/log.md; stdout gets
@@ -78,6 +79,7 @@ self_dir="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"  # before the cd belo
 # shellcheck source=scripts/pipeline-lib.sh
 source "$self_dir/pipeline-lib.sh"
 source "$self_dir/pipeline-tokens.sh"; source "$self_dir/pipeline-redfirst.sh"  # A274: red_first and the stock engine build
+source "$self_dir/pipeline-books.sh"  # A287: the books after a merge, the resolve round's brief and prompt, the pass's two rounds
 own_traps  # A54: TERM, HUP and INT end the child sessions first (owned_kill), then the job (its EXIT trap drops the locks)
 
 main="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"
@@ -219,7 +221,7 @@ if [[ "${1:-}" == "pass" ]]; then
     [[ "$open" == "--dry-run" ]] && open=none
     export PW_PORT="$(job_port "$(peek_number "$tasks")")"
     integ="$(integ_dir)"; : "${integ:=$main/.claude/worktrees/phase-1}"  # shown, never created
-    echo "DRY RUN: Opus pass $n on: $ids; open questions: $open; PW_PORT=$PW_PORT; first tools/devlock.sh acquire pass pass-$n ${N62_PASS_WAIT:-9000} (A86: one pass at a time; a wait is logged once, past it: RESULT pass $n: NOT RUN (pass lock busy for <s> s), no number, branch or worktree taken), held to the end; worktree $main/.claude/worktrees/pass-$n on branch p1/pass-$n from phase-1 (A85: no integ while sofia runs); then under integ: phase-1 merged into the branch, node tools/docs-check.mjs, git -C $integ merge --no-ff --signoff (nothing when no file changed); starts nothing"; echo "RESULT pass $n: DRY RUN"; exit 0
+    echo "DRY RUN: Opus pass $n on: $ids; open questions: $open; PW_PORT=$PW_PORT; first tools/devlock.sh acquire pass pass-$n ${N62_PASS_WAIT:-9000} (A86: one pass at a time; a wait is logged once, past it: RESULT pass $n: NOT RUN (pass lock busy for <s> s), no number, branch or worktree taken), held to the end; worktree $main/.claude/worktrees/pass-$n on branch p1/pass-$n from phase-1 (A85: no integ while sofia runs); then under integ: phase-1 merged into the branch (a conflict: one resolve round by sofia, the runs' prompt, A287), node tools/docs-check.mjs with the hard budgets (a failure: one room round by a fresh sofia with the failing lines, decisions.md The docs budgets stay and the archive rules, A287), git -C $integ merge --no-ff --signoff (nothing when no file changed); starts nothing"; echo "RESULT pass $n: DRY RUN"; exit 0
   fi
   need_jq >/dev/null || die "$(need_jq)"  # A259: the replies are JSON
   ensure_integ
@@ -272,16 +274,22 @@ if [[ "${1:-}" == "pass" ]]; then
     integ_take "pass-$n" "Opus pass $n:" || { pass_kept "integ lock busy for 7200 s"; return 0; }
     integ_clean "$integ" || { pass_kept "phase-1 worktree not clean"; return 0; }
     if [[ "$(git -C "$wt" rev-parse --abbrev-ref HEAD)" != "$pbranch" ]]; then pass_kept "the worktree is not on $pbranch"; return 0; fi
-    if ! git -C "$wt" merge --no-edit --signoff phase-1 > "$run/premerge.log" 2>&1; then
-      files="$(git -C "$wt" diff --name-only --diff-filter=U | paste -sd' ' -)"
-      git -C "$wt" merge --abort >/dev/null 2>&1 || true
-      if [[ -n "$files" ]]; then pass_kept "conflict merging phase-1 into $pbranch: $files"
-      else pass_kept "merge of phase-1 into $pbranch failed: $(tail -n 1 "$run/premerge.log" | cut -c1-160)"; fi
-      return 0
+    if ! git -C "$wt" merge --no-edit --signoff phase-1 > "$run/premerge.log" 2>&1; then  # A287: a conflict gets one resolve round first
+      files="$(git -C "$wt" diff --name-only --diff-filter=U)"
+      if [[ -z "$files" ]] || ! pass_resolve "$files"; then
+        merge_unfinished "$wt" && git -C "$wt" merge --abort >/dev/null 2>&1 || true
+        if [[ -n "$files" ]]; then pass_kept "conflict merging phase-1 into $pbranch: $(paste -sd' ' - <<<"$files")"
+        else pass_kept "merge of phase-1 into $pbranch failed: $(tail -n 1 "$run/premerge.log" | cut -c1-160)"; fi
+        return 0
+      fi
+      log "Opus pass $n: conflicts with phase-1 resolved by sofia"
     fi
-    if ! own_sh 'cd "$1" && timeout -k 10 300 node tools/docs-check.mjs' "$wt" > "$run/docs-check.log" 2>&1 < /dev/null; then
+    if ! own_sh 'cd "$1" && timeout -k 10 300 node tools/docs-check.mjs' "$wt" > "$run/docs-check.log" 2>&1 < /dev/null; then  # the hard budgets
       l="$(grep -m1 -vE '^[[:space:]]*$' "$run/docs-check.log" | cut -c1-160)"
-      pass_kept "docs check failed: ${l:-no output}"; return 0
+      if ! pass_room "$run/docs-check.log" || ! own_sh 'cd "$1" && timeout -k 10 300 node tools/docs-check.mjs' "$wt" > "$run/docs-check-2.log" 2>&1 < /dev/null; then
+        pass_kept "docs check failed: ${l:-no output}; one room round did not mend it"; return 0
+      fi
+      log "Opus pass $n: the room round mended the docs check ($(git -C "$wt" log -1 --format=%h))"
     fi
     tip="$(git -C "$wt" rev-parse HEAD)"
     if git -C "$integ" merge --no-ff --signoff -m "Merge $pbranch: Opus pass $n" "$tip" > "$run/merge.log" 2>&1; then
@@ -534,7 +542,7 @@ if [[ "$task" =~ ^[A-Z][0-9]+[a-z0-9]*$ ]]; then
   id="${id:-$task}"
   pkg="docs/shifts/packages/$task.md"
   p1file "$pkg" || die "package $task has no package file $pkg on phase-1"
-  ! package_shaped "$task" || pkg_drop="$pkg"  # A75: a package's own file goes with its merge; a FIX id's file stays
+  ! package_shaped "$task" || pkg_drop="$pkg"  # A75, A287: a package's own file goes in the books after its merge; a FIX id's stays
   ! package_shaped "$task" || after_wait="$(after_waits "$brief" "$task" phase-1)" || true  # A127: its row's After names an id not merged
   git show "phase-1:$pkg" > "$spec_file"
   heading="$(head -n1 "$spec_file")"
@@ -680,10 +688,9 @@ if [[ $dry -eq 1 ]]; then
   echo "checks: $checks; merge: $merge; audit model: $audit_model; no-worker: $nowork"
   echo "checks: docs,typecheck,vitest always; + trust when a file under tests/golden/, README.md, engine/giac/patches/ or tools/trust/ changed (TRUST_RE, A279); + size when app/ or a file the build reads changed, e2e when app/ or a file the e2e specs read changed (E2E_RE, BUILD_RE: spec/, tests/core/, tests/tasks/, ...; A280); + redfirst when the package says its tests fail on phase-1 or the stock build; + golden and its stages when engine or parser changed; + shell when scripts/ or tools/*.sh changed"
   echo "checks order (auto): docs, typecheck, size, redfirst, vitest, golden, stages, e2e, shell (A83: the cheap ones first); every queue round runs the whole list; trust follows docs when a file trust reads changed (A279)"
-  if [[ -n "$pkg_drop" ]]; then echo "package file: $pkg_drop deleted on $branch in a commit of its own before each queue entry (A75; phase-1 keeps it until the merge, so <merge>^1 has it)"
-  else echo "package file: none deleted (a FIX id or a task text)"; fi
+  books_dry "$id" "$branch" "$pkg_drop" "$integ"
   echo "dead links (A140): after every merge of phase-1 into the branch (a resumed worker start, the queue entry, review-only) every link in tracked Markdown to a missing docs/shifts/packages/*.md, any id, is unlinked in a commit of its own: chore($id): drop links to deleted package files (A140)"
-  echo "pre-flight (auto; after the worker and after each fix round, before the queue, in $wt without integ): lint (a new engine/giac/patches/NNNN-*.patch has its README row; a report commit), the Docs step (each docs file the task's Docs step names is changed on the branch or has a report line 'Docs not changed: <path>: at its budget', and only a file with a docs-check budget may use it, A275f1), docs, trust (npm run trust:check, only when a file under tests/golden/, README.md, engine/giac/patches/ or tools/trust/ changed, TRUST_RE, A279; a stale count says to run npm run trust:refresh from app/), typecheck, size when app/ or a file the build reads changed (BUILD_RE; under host-cpu); a failure is a fix round (one of the two; free when only docs, the Docs step, trust or size failed, A124) and never enters the queue"
+  echo "pre-flight (auto; after the worker and after each fix round, before the queue, in $wt without integ): lint (a new engine/giac/patches/NNNN-*.patch has its README row; a report commit), the Docs step (each docs file the task's Docs step names is changed on the branch, A275f1; no way out, A287), docs (--budgets warn: a full shared file warns, A287), trust (npm run trust:check, only when a file under tests/golden/, README.md, engine/giac/patches/ or tools/trust/ changed, TRUST_RE, A279; a stale count says to run npm run trust:refresh from app/), typecheck, size when app/ or a file the build reads changed (BUILD_RE; under host-cpu); a failure is a fix round (one of the two; free when only docs, the Docs step, trust or size failed, A124) and never enters the queue"
   if git show-ref --verify --quiet "refs/heads/$branch"; then changed() { git diff --name-only "phase-1...$branch"; }; echo "checks for $branch as it is now: $(want_checks)"; fi
   echo "stray check (A88): before the worker and each fix or resolve round the top level of $(dirname "$main") and $main/.claude/worktrees is listed; afterwards one log line per new entry: pipeline #<n> $id: WARN new file outside the worktree: <path> (a worktree git knows is not new; warns only)"
   echo "locks: $branch_lock for the whole run (a second run on $branch is refused); integ and host-cpu wait up to 7200 s each; lock order integ before host-cpu"
@@ -847,7 +854,7 @@ golden_missing_in() {
 }
 cheap_check() {  # <docs|trust|typecheck|size> <log>
   case "$1" in
-    docs)      own_sh 'cd "$1" && timeout 300 node tools/docs-check.mjs && timeout 120 node tools/docs-check.test.mjs' "$wt" > "$2" 2>&1 < /dev/null;;
+    docs)      own_sh 'cd "$1" && timeout 300 node tools/docs-check.mjs --budgets warn && timeout 120 node tools/docs-check.test.mjs' "$wt" > "$2" 2>&1 < /dev/null;;  # A287: budgets bind at the pass
     trust)     # A279: the counts of README.md and tests/golden/README.md against the files; a stale one says how to refresh it
                own_sh 'cd "$1" && timeout 120 npm run -s trust:check' "$wt/app" > "$2" 2>&1 < /dev/null || {
                  echo 'trust: run `npm run trust:refresh` from app/ (needs the oracle venv) and commit what it rewrites: README.md and tests/golden/README.md' >> "$2"; return 1; };;
@@ -993,9 +1000,9 @@ resolve_audit_model() {
 
 # Round 0: the worker (with --no-worker, none: the queue's merge of phase-1 is its first step).
 rounds=0; resolves=0; counted=0; free_used=0  # A124: rounds numbers every fix round (file names); counted holds those that use up one of two
-# A140: after a merge of phase-1 into the branch (the Opus pass deleted merged rows and their package files there; a conflict resolved with
-# the branch's side, or the branch's own edit of its row, brings a link to one back): every link in tracked Markdown whose target is a
-# missing docs/shifts/packages/*.md, for any id, becomes its text, in one commit of its own. A75's own-file drop stays as it is.
+# A140: after a merge of phase-1 into the branch (the books of other runs, A287, or a pass deleted package files there; a conflict resolved
+# with the branch's side, or the branch's own edit of a row, brings a link to one back): every link in tracked Markdown whose target is a
+# missing docs/shifts/packages/*.md, for any id, becomes its text, in one commit of its own: the net under the books.
 dead_links_drop() {
   local f c total=0 files=()
   while IFS= read -r f; do
@@ -1015,17 +1022,16 @@ merge_phase1() {
   git -C "$wt" merge-base --is-ancestor phase-1 HEAD && return 0
   log "pipeline #$n $id: merging phase-1 into $branch"
   if ! git -C "$wt" merge --no-edit --signoff phase-1 > "$run/premerge.log" 2>&1; then
-    local conflicts r marks f; conflicts="$(git -C "$wt" diff --name-only --diff-filter=U)"
+    local conflicts r; conflicts="$(git -C "$wt" diff --name-only --diff-filter=U)"
     if [[ -z "$conflicts" ]]; then
       git -C "$wt" merge --abort >/dev/null 2>&1 || true
       die "merge of phase-1 into $branch failed without conflicts: $(tail -n 1 "$run/premerge.log")"
     fi
     resolves=$((resolves + 1)); r="$run/resolve-$resolves"
-    { echo "## merging phase-1 into $branch conflicts in:"; echo "$conflicts"; echo  # a file without markers (modify/delete) makes grep exit 1: never the run's end
-      while IFS= read -r f; do echo "### $f"; marks="$(grep -nE '^(<<<<<<<|=======|>>>>>>>)' "$wt/$f" 2>/dev/null | head -n 40 || true)"; echo "${marks:-no conflict markers: a modify/delete conflict (one side deleted the file, the other changed it); keep the file (git add) or delete it (git rm)}"; done <<<"$conflicts"; } > "$r.txt"
+    resolve_brief "$wt" "$branch" "$conflicts" > "$r.txt"
     merge_conflicts=1
-    run_agent "resolve-$n-$resolves" "$r.log" "$agent" "$model" "$effort" "$r.txt" "You are $agent on branch $branch in your own worktree, a merge of phase-1 is in progress with conflicts (files and conflict markers on stdin) for package $id. Resolve every conflict keeping both sides' intent, git add the files and finish the merge with git commit -s (and your model's trailer). Run the typecheck. Reply in at most three lines." "${worker_tools[@]}"
-    if git -C "$wt" rev-parse -q --verify MERGE_HEAD >/dev/null || [[ -n "$(git -C "$wt" diff --name-only --diff-filter=U)" ]]; then
+    run_agent "resolve-$n-$resolves" "$r.log" "$agent" "$model" "$effort" "$r.txt" "$(resolve_prompt "$agent" "$branch" "$id")" "${worker_tools[@]}"
+    if merge_unfinished "$wt"; then
       git -C "$wt" merge --abort >/dev/null 2>&1 || true
       die "conflicts merging phase-1 into $branch not resolved (files: $(tr '\n' ' ' <<<"$conflicts"); worktree $wt kept)"
     fi
@@ -1057,25 +1063,6 @@ if [[ $worker_ran -eq 1 ]]; then
   runlog "limit-resume marker $limit_marker: $(cat "$limit_marker")"
 fi
 
-# A75: the package's own file is deleted on its branch, in a commit of its own, before each queue entry and again after the queue's
-# merge of phase-1 (a branch older than the file gets it from there), so the audited tree and the merge have it gone; phase-1 keeps
-# it until the merge, so the night review reads it at <merge>^1, and a run that ends unmerged leaves it in place. A FIX id and a task
-# text delete nothing (pkg_drop is empty). The same commit unlinks it in every tracked Markdown file (`[R156](packages/R156.md)` becomes
-# `R156`: docs-check fails on a link to a missing file); the row stays for the Opus pass.
-package_file_drop() {
-  [[ -n "$pkg_drop" ]] && git -C "$wt" cat-file -e "HEAD:$pkg_drop" 2>/dev/null || return 0
-  local f unlinked=()
-  while IFS= read -r f; do
-    [[ -n "$f" && "$f" != "$pkg_drop" ]] || continue
-    package_link_strip "$wt/$f" "$f" "$pkg_drop" >/dev/null && unlinked+=("$f")
-  done < <(git -C "$wt" grep -lF "$(basename "$pkg_drop")" -- '*.md' 2>/dev/null || true)
-  if ! { git -C "$wt" rm -q -- "$pkg_drop" && { [[ ${#unlinked[@]} -eq 0 ]] || git -C "$wt" add -- "${unlinked[@]}"; } &&
-         git -C "$wt" commit -q -s -m "chore($id): delete its package file and the links to it, merged with the package (A75)" -- "$pkg_drop" "${unlinked[@]}"; } > "$run/pkg-drop.log" 2>&1; then
-    die "could not delete $pkg_drop on $branch: $(tail -n 1 "$run/pkg-drop.log" | cut -c1-160)"
-  fi
-  log "pipeline #$n $id: package file $pkg_drop deleted on $branch ($(git -C "$wt" log -1 --format=%h))"
-}
-
 # A47b: the merge queue. The run takes integ (waits up to 7200 s, logged); while it holds it nothing else merges into phase-1, so
 # the checks and the audit read the branch with today's phase-1 merged in, and that is what merges. A stop ends the run.
 queue_stop() {  # <why>: leaves the queue and ends the run, the branch and the worktree kept
@@ -1093,7 +1080,6 @@ queue_enter() {
   in_queue=1
   integ_clean "$integ" || dirty_stop
   merge_phase1
-  package_file_drop  # A75: a merge of phase-1 into a branch older than the package file brings it back
   queue_node_modules  # the merge may have brought a new dependency
   [[ $nowork -eq 0 || $first_entry -eq 0 ]] || { rounds=$((rounds + merge_conflicts)); counted=$((counted + merge_conflicts)); }  # review-only: its first resolve round is a fix round (A10), the only one the new counter takes (A124)
   first_entry=0
@@ -1144,7 +1130,6 @@ verdict=""; audited=""
 while :; do
   select_engine  # a branch with its own engine key builds it before it queues (host-cpu only)
   verdict=""; audit_pid=""; audit_ran=0; crc=0
-  package_file_drop  # A75: before the pre-flight, so the docs check and the audit read the tree that merges
   if ! preflight "$rounds"; then  # A83: the cheap checks before the queue, without integ
     log "pipeline #$n $id: pre-flight failed (round $rounds): $(fail_line "$run/preflight-$rounds.txt")"
     reason="the pre-flight failed"; feedback="$run/preflight-$rounds.txt"; afix=0
@@ -1204,6 +1189,10 @@ if git -C "$integ" merge --no-ff --signoff -m "Merge $branch: $id (pipeline run 
   log "pipeline #$n $id: MERGED $mc (audited ${audited:0:9})"
   result="RESULT #$n $id: MERGED $mc"
   rc=0
+  # A287: the books, the next commit on phase-1, still under integ; a failure resets phase-1 to the merge and never changes the RESULT
+  if books_after_merge "$integ" "$(git -C "$integ" rev-parse HEAD)" "$id" "$branch" "$pkg_drop"; then runlog "books: $books_note"
+    [[ "$books_note" == none* || "$books_note" == nothing* ]] || log "pipeline #$n $id: books kept ($books_note)"
+  else log "pipeline #$n $id: WARN books not kept: $books_note"; fi
 else
   why="$(merge_failure_reason "$integ" "$run/merge.log")"
   git -C "$integ" merge --abort >/dev/null 2>&1 || true

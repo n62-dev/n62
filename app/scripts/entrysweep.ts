@@ -82,7 +82,8 @@ try {
   const ctx = await browser.newContext({ ...devices["Pixel 7"], baseURL: process.env["ENTRYSWEEP_URL"] ?? `http://localhost:${port}`, permissions: ["clipboard-read", "clipboard-write"] });
   const page = await ctx.newPage();
   page.setDefaultTimeout(10_000);
-  const r = runnerOf(page);
+  const giac = fake ? undefined : await Values.load(); // (R954's value sequences and R959's v1 on the unit line)
+  const r = runnerOf(page, giac);
   await open(page, fake ? "engine=fake" : "");
   if (nightly) console.log(`ENTRYSWEEP SEED ${seed} (repeat: node scripts/entrysweep.ts --nightly --seed ${seed} --count ${count})`);
   const seqs = generate(seed, count);
@@ -108,7 +109,7 @@ try {
   if (valueCount > 0) {
     await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 30_000 });
     const vseqs = generateValues(valueSeed, valueCount).map((q, i) => (nightly && i % 2 === 1 ? { ...q, comma: true } : q));
-    tally = await sweepValues(page, await Values.load(), vseqs, t0 + seconds * 1000, say);
+    tally = await sweepValues(page, giac ?? (await Values.load()), vseqs, t0 + seconds * 1000, say);
   }
   const secs = (performance.now() - t0) / 1000;
   await browser.close();
