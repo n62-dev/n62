@@ -97,3 +97,7 @@ Moved here as they stood (links adjusted to this folder): decided entries of Opu
 
 - **Owner answers of 2026-11-15, evening:** RPN (mh-D1) before the freeze, with units and ± on the stack; Geometry and a second keypad not planned; the test nights one lane, fixes only: [must-have.md](../must-have.md) sections A, D and E, [release-0.1.0.md](../release-0.1.0.md).
 - **The Ultra terminals' answers (owner, 2026-11-16; T1 to T6):** [the archive](owner-answers-2026-11-16.md); each package file and the brief's rows state the answer they build.
+
+## Moved 2026-12-03 (Opus pass 279: decisions.md over 39 kB; the release's rules stand in release-0.1.0.md and brief section 0c, "full steam to 12-20")
+
+- **v0.1.0 (owner, 2026-11-12 and 2026-11-17):** the beta after the layout rows and R744, the release candidate Mon 11-23, the tag Tue 11-24, no history rewrite; before the tag only what the layout lock pins, the rest in v0.1.1; the bar and what v0.1.0 keeps for good (point 7): [release-0.1.0.md](../release-0.1.0.md).

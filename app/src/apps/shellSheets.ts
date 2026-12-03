@@ -10,9 +10,10 @@ import type { AppShell } from "./shell.svelte.ts";
 import type { MenuItem } from "./types.ts";
 
 /** Apps key: the Apps sheet (1 Home, 2 CAS, then the apps). `slot` (R782, a second tap on the current slot-2 place): the same
- *  sheet titled "Slot 2", where a pick puts that place in slot 2 and opens it, Home's row is dead and the CAS row puts CAS back. */
-export const appsSheet = (shell: AppShell, id: string, slot: boolean): Sheet =>
-  new Sheet(id, shellText(slot ? "apps.slot" : "apps.title"), () =>
+ *  sheet titled "Slot 2", where a pick puts that place in slot 2 and opens it, Home's row is dead and the CAS row puts CAS back. `back` (R849,
+ *  Settings › Your keys' slot 2 cell): the sheet it was opened from; a pick only sets the slot and returns to it. */
+export const appsSheet = (shell: AppShell, id: string, slot: boolean, back?: Sheet): Sheet => {
+  const sheet = new Sheet(id, shellText(slot ? "apps.slot" : "apps.title"), () =>
     (["home", "cas", ...APPS.map((a) => a.id)] as const).map((p) => ({
       id: p,
       label: t(p === "home" || p === "cas" ? `view.${p}` : appEntry(p).name),
@@ -21,11 +22,15 @@ export const appsSheet = (shell: AppShell, id: string, slot: boolean): Sheet =>
       selected: slot ? shell.barSlot?.() === p : undefined,
       run: () => {
         if (slot) shell.setBarSlot?.(p as BarSlot);
-        if (p === "home" || p === "cas") shell.goTo?.(p);
+        if (back) shell.sheet = back; // R849: from Settings › Your keys: the pick sets the slot and Settings stays open
+        else if (p === "home" || p === "cas") shell.goTo?.(p);
         else void shell.open(p);
       },
     })),
   );
+  if (back) sheet.toParent = () => void (shell.sheet = back); // R849: Back, ◀ and Esc return to it
+  return sheet;
+};
 
 /** The open view's own Menu items (Home/CAS: the copy actions), or the pointer row (R83). Settings is the Settings › button in the
  *  title row (R145), not a row. */
