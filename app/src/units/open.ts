@@ -469,7 +469,7 @@ function setUp(mf: MathfieldElement, element: HTMLElement, c: RouteCtx, hw: Hw, 
     if (c.shell.sheet === null && typing.key(ev)) {
       ev.preventDefault();
       ev.stopPropagation();
-    } else hw.unitViewKey(ev, c.entry, c.shell.sheet !== null, (paste) => (paste ? refusePaste(c) : c.dead())); // (R303: in hwkeys.ts)
+    } else hw.unitViewKey(ev, c.entry, c.shell.sheet !== null, () => refusePaste(c)); // (R303: in hwkeys.ts)
   }, { capture: true });
   const stop = (ev: Event): void => {
     if (ev.type === "beforeinput" && !ev.isTrusted) return;

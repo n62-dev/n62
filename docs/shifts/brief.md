@@ -62,7 +62,7 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 |---|---|---|---|---|
 | E3 | R955 entry sweep 3: a review-only merge (`--no-worker`) of the kept branch at 7db31d68 (pass 279: built but for the unit view, now R959; the night's entrysweep step gives the counts) | ron, Opus | `p1/ron-entrycaret` | R954 |
 | E4 | R957 ⌫ after a power key the G2 way, one character at a time (owner, 2026-12-02) | ron, Opus | `p1/ron-bkspg2` | R955 |
-| E5 | [R958](packages/R958.md) the structural ⌫ bugs F502, F503, F506–F511 | ron, Opus | `p1/ron-bkspstruct` | R957 |
+| E5 | R958 the structural ⌫ bugs F502, F503, F506–F511 | ron, Opus | `p1/ron-bkspstruct` | R957 |
 | E6 | [R959](packages/R959.md) the entry sweep on the unit view's line: a dev-only hook for its line and caret (pass 279, from R955) | ron, Opus | `p1/ron-unitsweep` | R958 |
 | N2 | [R363](packages/R363.md) the start's sync never silently … | ron, Opus | `p1/ron-syncdescends` | – |
 | N3 | [R364](packages/R364.md) the sync writes what the chosen … | ron, Opus | `p1/ron-syncfolderfiles` | R363 |
@@ -79,12 +79,6 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B32 | A286 a third lane C (owner, 2026-12-02: full steam to Sun 12-20); after its merge the coordinator restarts the lanes | gorge, Opus | `p1/gorge-lanec` | – |
-| 926a | R910 theme floors: built at 28c85592 (run 1811, checks and audit passed); the owner's yes (2026-12-02: merge, he looks later) a review-only merge (`--no-worker`); then a pass writes theme-gen.ts's split (866 lines) | ron, Sonnet | `p1/ron-themefloors` | – |
-| 926b | R911 HC never lowers contrast | ron, Sonnet | `p1/ron-hcfloor` | R910 |
-| 929 | R847 Find for a user-key slot (Y1) | ron, Sonnet | `p1/ron-slotfind` | R821 |
-| 930 | R848 an empty user key opens its slot sheet (Y1) | ron, Sonnet | `p1/ron-keysheet` | R705, R821, R847 |
-| 931 | R849 Settings › Your keys in one window (owner, 2026-11-22) | ron, Sonnet | `p1/ron-yourkeyswindow` | R848 |
 | 885b | S57 everyday-maths hunt on the new layout (rows R760–R769, G760–G769) | sandra, Opus | `p1/sandra-hunt-maths` | R849, R843 |
 | B32b | G820 the nightly casback ends inside its step: a time budget, SLOW lines, the hang found (no output 273–278; pass 279) | gorge, Sonnet | `p1/gorge-casbackhang` | – |
 | B32c | [A287](packages/A287.md) the shared docs keep their books on phase-1; budgets bind at the Opus pass (owner, 2026-12-03) | gorge, Opus | `p1/gorge-docsbooks` | – |
@@ -120,8 +114,8 @@ Wave 1 (owner, 2026-12-02). Lane C waits for A286. n62-next is dropped (owner, 2
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C7 | [R708](packages/R708.md) the status line's and the sheet … | ron, Sonnet | `p1/ron-touchboxes` | – |
-| C8 | [R512](packages/R512.md) a dead hardware key in the unit view … | ron, Sonnet | `p1/ron-unitdeadcount` | – |
+| C7 | R708 the status line's and the sheet … | ron, Sonnet | `p1/ron-touchboxes` | – |
+| C8 | R512 a dead hardware key in the unit view … | ron, Sonnet | `p1/ron-unitdeadcount` | – |
 | C9 | [R514](packages/R514.md) the results mode's counter chunk is … | ron, Sonnet | `p1/ron-useslazy` | – |
 | C10 | [R501](packages/R501.md) the start chunk's cut 3: Android … | ron, Sonnet | `p1/ron-startcut3` | – |
 | C11 | [R338](packages/R338.md) a stored history's first rows render … | ron, Sonnet | `p1/ron-firstrenders` | – |

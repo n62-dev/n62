@@ -502,6 +502,33 @@
     padding: var(--sp-05) var(--sp-2);
     cursor: pointer;
     color: var(--text);
+    position: relative;
+  }
+  /* R708: × and ‹ take touches in a box at least 48 px wide and the head's height, the drawn glyph and padding unchanged: over the
+     head's and the sheet's padding at the edge and the room the title leaves, less where a neighbour button stands (the fill's
+     blank margin, the Settings pill). The glyph is at the head's centre: the box reaches the head's height (--head-h) from it. */
+  .icon:not(.gear)::after {
+    content: "";
+    position: absolute;
+    inset-block: calc(-1 * var(--hv, calc(var(--sp-05) + var(--stroke-thin))));
+    left: calc(-1 * var(--hl, var(--sp-5)));
+    right: calc(-1 * var(--hr, var(--sp-1)));
+  }
+  .icon:last-child {
+    --hl: var(--sp-5);
+    --hr: calc(var(--sp-25));
+  }
+  .fill + .icon:last-child {
+    --hl: var(--sp-35);
+  }
+  /* beside the Settings pill the head is 4 px taller (the pill's 48 px target) */
+  .gear + .icon:last-child {
+    --hl: var(--sp-25);
+    --hv: calc(var(--sp-1) + var(--stroke-thin));
+  }
+  .head > .icon:first-child {
+    --hl: var(--sp-35);
+    --hr: var(--sp-3);
   }
   /* R145, R880: the word "Settings ›" as a pill (32 px tall, outlined) in a 48 px tall target; the title gives way to it, never the
      other way round (flex: none) */

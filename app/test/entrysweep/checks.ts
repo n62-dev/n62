@@ -11,7 +11,9 @@
 //   b4  (d) the presses to the empty line are bounded (drainProblem);
 //   b5  (e) a two-box node's separator goes only with its node (separatorLeft; the grid: markProblem);
 //   b6g ⌫ after a key, the G2 way (R957): repeated ⌫ brings the line back to before the key within the key's atoms + 2 presses, never
-//       through an orphan and never deleting what stood before the key (g2Walk).
+//       through an orphan and never deleting what stood before the key (g2Walk);
+//   b7  (R958) a ⌫ or Del never leaves a stray the line before it did not have: a half template, a ^ or _ without its base, a □
+//       base beside a filled one (strayLeft).
 import { validateLatex } from "mathlive/ssr";
 import { ENTRY_MACROS } from "../../src/entry/macroTable.ts";
 
@@ -243,10 +245,24 @@ export const walkLimit = (beforeKey: Snap, afterKey: Snap): number => Math.max(1
 /** b6g asks after this key: a key that inserts, with no node selected before it (a key that took a selection replaces it), and
  *  that changed the line (a space in maths only moves the caret). */
 export const walkAsked = (beforeKey: Snap, afterKey: Snap): boolean => !selectsNode(beforeKey) && afterKey.value !== beforeKey.value;
-/** What a line must never hold, as words: lineProblems, a one-line caret ^ with no base, and each □ base under an exponent. */
-export function orphansOf(line: string): string[] {
+/** R958 (F506): a □ base right after a filled one (`8□^{-1}`, `10□^{□}`): the base box closes on its atoms, no □ stands beside them. */
+const BESIDE_BASE = /(?:(?<!\\[A-Za-z]*)[0-9A-Za-z]|\\right[)|]|(?<!\\placeholder\{)\}|\\(?:ans|exponentialE|imaginaryI|pi)(?![A-Za-z]))\s*\\placeholder\{\}\s*(?:\^|\\char"5E)/;
+/** What no line a ⌫ or Del leaves may hold, as words: lineProblems, a one-line caret ^ with no base (F502), a □ base beside a filled one. */
+export function straysOf(line: string): string[] {
   const out = lineProblems(line);
   if (/(^|[{+\-=,]|\\times|\\div|\\left(?:[(|.]|\\\{)|&)\s*\\char"5E/.test(line)) out.push("a caret ^ without a base");
+  if (BESIDE_BASE.test(line)) out.push("a □ base beside a filled one");
+  return out;
+}
+/** b7 (R958): a ⌫ or Del never leaves a stray (straysOf) that the line before it did not have. */
+export function strayLeft(prev: Snap, now: Snap): string | undefined {
+  const had = straysOf(prev.value);
+  const s = straysOf(now.value).find((o) => !had.includes(o));
+  return s === undefined ? undefined : `the press left ${s}: ${now.value || "(empty)"}`;
+}
+/** What a line must never hold, as words: straysOf, and each □ base under an exponent. */
+export function orphansOf(line: string): string[] {
+  const out = straysOf(line);
   for (let i = count(line, /\\placeholder\{\}\s*(?:\^|\\char"5E)/g); i > 0; i--) out.push(`an exponent on a □ base (${i})`);
   return out;
 }

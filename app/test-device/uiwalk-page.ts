@@ -204,7 +204,20 @@ export function audit(): Audit {
   const small: Audit["small"] = [];
   const all = [...document.querySelectorAll(SEL)].filter((e) => vis(e) && !e.closest("[aria-hidden=true]"));
   for (const el of all) {
-    const r = el.getBoundingClientRect();
+    const r0 = el.getBoundingClientRect();
+    // R708: the box that takes a touch is read as a finger finds it (a control may take touches past its drawn box, in a ::after):
+    // the points around its centre that land on it, at most 48 px each way
+    const own = (x: number, y: number): boolean => {
+      const at = document.elementFromPoint(x, y);
+      return at !== null && (at === el || el.contains(at));
+    };
+    const cx = r0.x + r0.width / 2, cy = r0.y + r0.height / 2;
+    let hl = 0, hr = 0, hu = 0, hd = 0;
+    while (hl < 48 && own(cx - hl - 0.5, cy)) hl++;
+    while (hr < 48 && own(cx + hr + 0.5, cy)) hr++;
+    while (hu < 48 && own(cx, cy - hu - 0.5)) hu++;
+    while (hd < 48 && own(cx, cy + hd + 0.5)) hd++;
+    const r = { width: Math.max(r0.width, hl + hr), height: Math.max(r0.height, hu + hd), left: r0.left, right: r0.right, top: r0.top, bottom: r0.bottom };
     if (r.width >= 48 && r.height >= 48) continue;
     // the pitch: the box grown to the nearest neighbour's edge on each side (a gap counts, as Material's target area does)
     let left = 0, right = W, up = 0, down = H;
