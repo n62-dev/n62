@@ -27,7 +27,7 @@ test("under Shift the dead cells (7, a b/c) are aria-disabled; with Shift off no
   }
   for (const id of ["fmt", "sin", "enter"]) await expect(key(page, id), id).not.toHaveAttribute("aria-disabled", /.*/);
   expect(await mismatch(page)).toEqual([]);
-  await tap(page, ["shift"]); // off again
+  await tap(page, ["d7"]); // a dead press: it does nothing and uses up the one-shot Shift
   await expect(key(page, "d7")).not.toHaveAttribute("aria-disabled", /.*/);
   expect(await mismatch(page)).toEqual([]);
 });

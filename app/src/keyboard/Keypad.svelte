@@ -443,7 +443,7 @@
       data-locked={locked(key) ? "true" : undefined}
       style:grid-row={key.row + 1}
       style:grid-column={`${place.start} / span ${place.span}`}
-      data-dead={dead(key) ? "true" : undefined}
+      data-dead={dead(key) ? "true" : undefined} aria-disabled={dead(key) ? "true" : undefined}
       data-fallback={fallsBack(key) ? "true" : undefined}
       data-zone={isPadKey(key) ? "true" : undefined}
       data-mod={isMod(key) || undefined}
