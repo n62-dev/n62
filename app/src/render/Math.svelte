@@ -23,9 +23,12 @@
       return null;
     }
   }
+  // R338: what draws is the strings, not the objects they came in: a row's `display` gives a new object whenever the lazy code
+  // it reads comes in (the Format keys', the tidy chunk) or a setting is read again, with the same LaTeX; the (pieces of the)
+  // LaTeX are one string here, so MathLive is called again only for a LaTeX that changed. null: over the cut
+  const parts = $derived(pieces ? pieces.join("\0") : latex);
   const markups = $derived.by((): (string | null)[] | null => {
-    if (latex.length > MAX_DRAWN_LATEX) return null;
-    const out = (pieces ?? [latex]).map(draw);
+    const out = parts.length > MAX_DRAWN_LATEX ? [null] : parts.split("\0").map(draw);
     return out.includes(null) ? null : out;
   });
   const note = $derived(markups === null ? tooLongNote(size ?? latex.length) : "");
