@@ -88,6 +88,7 @@ const LINES: [string, string, string][] = [
   ["F509 ⌫ never removes a box of a template it did not empty", "home line: tmpl:mixed tmpl:product bksp", `${PH}\\tfrac{${PH}}{${PH}}`],
   ["F509 a letter in the whole part goes alone", "home textbook: tmpl:mixed alpha+emark bksp", `${PH}\\tfrac{${PH}}{${PH}}`],
   ["F510 a key on a selected ∫ takes all of it", "home line: tmpl:integral d6 d9 select select log", `\\log\\left(\\int_{69}^{${PH}}${PH}\\,\\mathrm{d}${PH}\\right)`],
+  ["F510 ⌫ on a Select that stopped on ∫'s bounds takes the whole ∫ (rule 4), no `\\,d□` left", "home line: tmpl:integral d6 d9 select select bksp", ""],
   ["F511 ⌫ removes only the typed function", "cas textbook: shift+ln left tan bksp", `\\exponentialE^{${PH}}`],
   ["F511 (10ˣ, ∥)", "home textbook: shift+log left d6 shift+paren bksp", `106^{${PH}}`],
 ];

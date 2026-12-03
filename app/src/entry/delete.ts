@@ -63,6 +63,7 @@ interface Where {
 
 /** ⌫ (dir −1) or Del (dir +1) on the line; every press is handled here. */
 export function press(mf: Field, dir: -1 | 1): true {
+  wholeOp(mf);
   if (keepSelectedBox(mf)) return true;
   if (mf.selectionIsCollapsed) {
     const s = nameGap(mf, mf.position, dir);
@@ -231,6 +232,18 @@ function leaf(mf: Field, c: number, dir: -1 | 1, at: Where | undefined): void {
   if (filledOp(mf, r0, r1)) return;
   if (sole || base || (latexAt(mf, r1) !== PLACEHOLDER && edgeHole(mf, r0, r1))) mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
   else mf.executeCommand("deleteBackward");
+}
+
+/**
+ * R958 (F510): a selection that ends on a big operator's atom (∫ Σ Π lim with its bounds, where Select stops) takes the rest of its
+ * template, so a key that takes the selection, and ⌫ or Del, take all of it: log on a selected ∫ left `\,d□` behind, a template cut in two.
+ */
+export function wholeOp(mf: Pick<Field, "selection" | "position" | "getElementInfo" | "lastOffset">): void {
+  const [a, b] = mf.selection.ranges[0] ?? [mf.position, mf.position];
+  const [lo, hi] = [Math.min(a, b), Math.max(a, b)];
+  if (lo === hi || !/^\\(?:int|sum|prod|lim)(?![A-Za-z])/.test(latexAt(mf, hi))) return;
+  const t = boxTemplate(mf, hi);
+  if (t && t.end > hi && t.start >= lo) mf.selection = { ranges: [[lo, t.end]] };
 }
 
 // ---- R958: a ^ or _ never stands without a base ----------------------------------------------------------------------
