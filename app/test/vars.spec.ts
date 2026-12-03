@@ -261,7 +261,7 @@ test.describe("Your keys", () => {
     await open(page);
     await tap(page, ["help", "d5"]);
     await expect(title(page)).toHaveText("Settings › Your keys");
-    await expect(menu(page).locator('[role^="menuitem"]')).toHaveCount(12); // R849: six key cells, U1's two rows (R821: tap and Shift), Unit pad cells (R24d), Your units (R201), the Alpha switch and Reset all
+    await expect(menu(page).locator('[role^="menuitem"]')).toHaveCount(13); // R849: slot 2 and six key cells, U1's two rows (R821: tap and Shift), Unit pad cells (R24d), Your units (R201), the Alpha switch and Reset all
     await expect(mrow(page, "u1:primary")).toContainText("Empty");
     await tap(page, ["u3"]); // R849: the key is picked, its rows come in
     await expect(mactive(page)).toHaveAttribute("data-id", "u3:primary");
@@ -315,6 +315,7 @@ test.describe("Your keys", () => {
     await expect(active(page)).toHaveAttribute("data-id", "fn:abs");
     await tap(page, ["enter"]);
     await expect(find(page)).toBeHidden();
+    await tap(page, ["esc", "esc"]); // the pick came back to the window (R849); Settings closed, the key fires
     await tap(page, ["shift", "u2"]);
     expect(await entryValue(page)).toMatch(/abs/);
   });

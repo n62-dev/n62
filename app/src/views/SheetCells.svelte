@@ -89,7 +89,7 @@
     color: var(--text);
   }
   .kl {
-    min-height: 1em;
+    min-height: var(--legend-h);
     font-size: var(--fs-legend);
     color: var(--muted);
     white-space: nowrap;
