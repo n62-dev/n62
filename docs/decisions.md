@@ -142,6 +142,8 @@ The defaults that bind code and tests, one line each. A default changes when its
 - **Built, archived ("2026-11-16, Ultra"):** A47b; A45; R38b, R88; G119; G172; A101.
 - **G798, what a law's side claims:** `=` its exact value, `≈` every shown digit, `⚠ n` n digits (as the sweep's judge reads it), a bare `⚠` or `⚠ 0` nothing; so G622's inverse with ⚠ 14 on a wrong matrix fails its law. Would change if: the owner reads "with ⚠ on either side it passes" as every ⚠.
 - **G798's det rows (pass 239):** F479's rows join G622; patch 0068 fixed them (seed 20781: 3 → 0). Would change if: they return.
+- **G820, the casback hang's bound (pass 284):** a Giac call cannot be interrupted; the nightly casback is bounded by `tooCostly`, its 900 s budget and its AT and SLOW lines, not a worker-thread engine (about a day). Would change if: a nightly casback is killed again with no summary.
+- **A287, a FIX id's books (pass 284):** they delete the base id's row, not its package file; the next pass deletes that from gc's list. Would change if: base files outlive a pass.
 - **Start chunk room (owner, 2026-11-09):** a package over the pin raises it as docs/04 8.3 says; one over the 63 kB budget gets a cut, never an allowance. Would change if: the owner moves the budget.
 - **R918, the unit view's entries budget (owner, 2026-11-24):** 42.6 kB, for the history-tap guard (0.59 kB). Would change if: the owner wants it cut.
 - **R872, R873 contrast (owner, 2026-11-24):** N62 Light HC Enter stays 2.79:1 (its label 7:1); Solarized's pad arrows stay 4.03 and 4.28:1. Would change if: the owner's look on the phone says otherwise.

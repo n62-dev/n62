@@ -398,6 +398,15 @@ function numberOf(giac: Giac, name: string, rerun: string, s: HomeSettings, inex
   return facts && result(facts, float ? undefined : text, s, inexact, float);
 }
 
+/** G558: the value's decimal at the digits its facts confirm (all it holds when it is exact or nothing is confirmed), as
+ *  text Giac reads; null when the result has no number. */
+function confirmedText(r: HomeResult): string | null {
+  const re = r.value?.re;
+  if (!re) return null;
+  const n = r.facts.reliableDigits;
+  return decimalToString(n === null || n < 1 || re.digits.length <= n ? re : { ...roundSignificant(re, n), sticky: false });
+}
+
 /**
  * G18, G41: the uncertainty of the stored result, over the uncertain inputs (taken as independent), exactly with Giac's
  * diff at the inputs' values (GUM 5.1.2 with its note): σ² = Σᵢ (∂f/∂xᵢ)² uᵢ² + Σᵢ Σⱼ [½ (∂²f/∂xᵢ∂xⱼ)² +
@@ -406,10 +415,11 @@ function numberOf(giac: Giac, name: string, rerun: string, s: HomeSettings, inex
  * x ± 2uᵢ reaches a jump of a step function in f (G143: floor, round, sign, …, whose derivative is 0 off the jumps; G159:
  * a condition of piecewise or when), else
  * a real point where ∂f/∂xᵢ is not defined (Giac's singular(), the other inputs at their values), else when the
- * second-order part is more than 10 % of σ². `valueExpr` is Giac text of the value as shown, `shownValue` its
- * display (kept for a σ of 0). Never "=": the facts of σ carry the approximation.
+ * second-order part is more than 10 % of σ². `shown0` is the value as shown: its confirmed digits (G558:
+ * `confirmedText`, never a second evalf of the formula, which cancels to 0 where exp(x) − 1 loses every digit) are the
+ * number of "value ± σ", its display is kept for a σ of 0. Never "=": the facts of σ carry the approximation.
  */
-function uncertainty(giac: Giac, job: UnitJob, src: Checked, dst: { num: string }, valueExpr: string, shownValue: string, dimension: string | null, s: HomeSettings): Uncertainty | UnitError {
+function uncertainty(giac: Giac, job: UnitJob, src: Checked, dst: { num: string }, shown0: HomeResult, dimension: string | null, s: HomeSettings): Uncertainty | UnitError {
   const u = job.unc!;
   const lit = toExactLiterals;
   const F = withAngles(lit(u.expr));
@@ -433,11 +443,11 @@ function uncertainty(giac: Giac, job: UnitJob, src: Checked, dst: { num: string 
   const set = giac.eval(`pasus:=normal(${q.kind === "term" ? q.num : "0"})`);
   if (isError(set)) return { error: "engine", detail: set };
   const value = numberOf(giac, "pasus", "pasus", s, true);
-  const plain = giac.eval(`evalf(${valueExpr},30)`);
+  const plain = confirmedText(shown0);
   const sig = giac.eval("evalf(pasus,30)");
   const text = isError(sig) ? null : uncertaintyText(sig);
-  const shown = isError(plain) || isError(sig) ? null : shownWithUncertainty(plain, sig, shownValue);
-  if (!value || text === null || shown === null) return { error: "engine", detail: `uncertainty not a number: ${sig}` };
+  const shown = plain === null || isError(sig) ? null : shownWithUncertainty(plain, sig, shown0.display);
+  if (!value || plain === null || text === null || shown === null) return { error: "engine", detail: `uncertainty not a number: ${sig}` };
   const share = Number(parts?.[1]);
   const big = (Number.isFinite(share) ? share : Number(giac.eval("evalf(pasuW[1])"))) > ORDER2_SHARE;
   const flag = parts?.[2]?.trim();
@@ -619,8 +629,8 @@ export function unitEval(giac: Giac, job: UnitJob, s: HomeSettings): Quantity | 
   }
   // The end slot as shown: the one given, or the unit chosen for the result (σ is scaled by this one, like the value).
   const shownDst = dst;
-  const done = (value: HomeResult, valueExpr: string): Quantity | UnitError => {
-    let unc = job.unc ? uncertainty(giac, job, src, shownDst, valueExpr, value.display, dimension, s) : null;
+  const done = (value: HomeResult): Quantity | UnitError => {
+    let unc = job.unc ? uncertainty(giac, job, src, shownDst, value, dimension, s) : null;
     if (unc && isUnitError(unc)) return unc;
     // R271f1: σ's mark decided once: a σ from a result chip limits the value's facts (its confirmed digits, its ⚠), so
     // the view, the Home row, Copy and the chip read one fact (units/sigmaFacts.ts); R286: at σ's last confirmed decade
@@ -645,7 +655,7 @@ export function unitEval(giac: Giac, job: UnitJob, s: HomeSettings): Quantity | 
   if (exact !== null) {
     const r = rationalValue(exact, valuePrecision(Math.trunc(s.digits)))!;
     const big = [r.p, r.q].some((x) => (x < 0n ? -x : x).toString().length > s.maxExactDigits);
-    return done(result([{ value: { re: r.v, im: rationalValue("0")!.v }, exact: true, reliableDigits: null, big }], exact, s, job.inexact, false), exact);
+    return done(result([{ value: { re: r.v, im: rationalValue("0")!.v }, exact: true, reliableDigits: null, big }], exact, s, job.inexact, false));
   }
   if (job.endLog !== undefined) {
     // The level of a ratio at or below 0 is not a real number: refuse it before taking the log.
@@ -657,7 +667,7 @@ export function unitEval(giac: Giac, job: UnitJob, s: HomeSettings): Quantity | 
   const level = (r: string): string => job.endLog!.replace(/pasux/g, `(${r})`);
   giac.eval(job.endLog !== undefined ? `pasuv:=pasul(${level(ratio)})` : `pasuv:=normal(${ratio})`);
   const value = numberOf(giac, "pasuv", job.endLog !== undefined ? `pasul(${level(rerun)})` : rerun, s, job.inexact);
-  if (value) return done(value, "pasuv");
+  if (value) return done(value);
   // G319: Giac's text with no free name where a number was asked for (Home's lostNumber): Home's reason.
   const lost = lostNumber(giac, "pasuv", n, giac.eval("pasuv"), late, exactMs, userFn);
   if (lost) return { error: "refused", code: lost };
