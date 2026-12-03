@@ -66,7 +66,7 @@ In the brief's table form. The steps are left for the owner to number. "Fix" row
 | – | R709 every control has a spoken name that says what it is (fix, F384) | ron, Sonnet | `p1/ron-spokennames` | – |
 | – | R702 Store ▶ with nothing to store is a dead press; a lone ▶ says what it needs (fix, F382) | ron, Sonnet | `p1/ron-storeempty` | – |
 | – | R703 the keypad, the status line and Mode fit at font scale 1.5 and 2.0 on a real WebView (fix, F383) | ron, Opus | `p1/ron-textzoom` | R700 |
-| – | [R708](../../shifts/packages/R708.md) the small controls get 48 dp touch boxes without changing their look | ron, Sonnet | `p1/ron-touchboxes` | – |
+| – | R708 the small controls get 48 dp touch boxes without changing their look | ron, Sonnet | `p1/ron-touchboxes` | – |
 | – | R705 a tap on an empty user key opens Your keys on its row | ron, Sonnet | `p1/ron-emptyuserkey` | – |
 | – | R707 the status line names the unit view while it is open | ron, Sonnet | `p1/ron-unitplace` | R700 |
 | – | [R704](../../shifts/packages/R704.md) a sheet opened at a deep level closes on Back and Esc (the owner's yes) | ron, Sonnet | `p1/ron-deepback` | R700 |

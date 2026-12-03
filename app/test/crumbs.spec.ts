@@ -114,7 +114,8 @@ for (const [w, h] of [[412, 915], [360, 740]] as const)
           const head = el.parentElement!;
           const hb = head.getBoundingClientRect();
           return {
-            scroll: head.scrollWidth - head.clientWidth,
+            // what the head holds, not the × touch box (R708: a transparent ::after past the head's edge counts in scrollWidth)
+            scroll: Math.max(0, ...[...head.children].map((c) => c.getBoundingClientRect().right - hb.right)),
             out: [...el.querySelectorAll("button")].map((b) => b.getBoundingClientRect()).filter((r) => r.left < hb.left - 0.5 || r.right > hb.right + 0.5).length,
             title: el.scrollWidth - el.clientWidth,
             names: [...el.querySelectorAll("button")].map((b) => b.getAttribute("aria-label")),

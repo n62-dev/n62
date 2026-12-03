@@ -55,7 +55,7 @@ There is no hold-and-drag (P11); the sheet keys never mention it.
 
 ### 3.2 The bar on the keypad
 
-The bar (R722; owner, 2026-11-17; `views/StatusLine.svelte`) sits on the keypad's top edge, between the entry line and the keys: one line, 28 px (`--bar-h`, docs/03 rule 9), every target its full height and at least 28 × 28 px. Its controls stand in the layout lock's order (`spec/layout-lock.yaml` `bar:`, `views/barItems.ts`), left to right; under Settings › Appearance › Hand = Left right to left, open and folded, the track and the modes group each read as before (R781):
+The bar (R722; owner, 2026-11-17; `views/StatusLine.svelte`) sits on the keypad's top edge, between the entry line and the keys: one line, 28 px (`--bar-h`, docs/03 rule 9), every target its full height and at least 28 × 28 px; each control takes touches in a box at least 48 px wide and the line's height where its neighbours' faces leave the room (R708: a transparent `::after` past the drawn control, no box covering another face, nothing drawn changes; the place, the angle word and ☰ at 360 px and three views of 30 px faces fall short, see decisions.md). Its controls stand in the layout lock's order (`spec/layout-lock.yaml` `bar:`, `views/barItems.ts`), left to right; under Settings › Appearance › Hand = Left right to left, open and folded, the track and the modes group each read as before (R781):
 
 ```
  ⌄ ⊞▾ [⌂ Home|∫ CAS◢]                [STD 12 ▾│RAD] ☰

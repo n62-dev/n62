@@ -78,6 +78,19 @@
     border: var(--stroke) solid var(--c);
     background: transparent;
   }
+  /* R708: the toggle takes touches in a box 48 px tall (the row's height) and 48 px wide, over the list's and the row's padding
+     to its left and the start of the name's button to its right; the drawn 22 px square is unchanged (the box is measured from
+     the padding box inside its 2 px border) */
+  .toggle {
+    position: relative;
+  }
+  .toggle::after {
+    content: "";
+    position: absolute;
+    inset-block: calc(-1 * (var(--touch-big) - var(--tile-h) + 2 * var(--stroke)) / 2);
+    left: calc(-1 * (var(--sp-2) + var(--sp-15) + 2 * var(--stroke-thin) + var(--stroke)));
+    right: calc(-1 * (var(--sp-25) + var(--stroke)));
+  }
   .toggle[aria-checked="true"] {
     background: var(--c);
   }
