@@ -29,8 +29,9 @@ export const CONSTS: Record<string, string> = {
 /** R550: the constants as the key draws them, by their MathJSON atom: no store target (Giac keeps pi, i, exp(1) and inf). */
 export const CONST_TARGETS: Readonly<Record<string, string>> = { Pi: "π", ImaginaryUnit: "i", ExponentialE: "e", PositiveInfinity: "∞" };
 /** The refusal for a ▶ or := target that is one of those atoms (read from the tree the parser built, not from text). */
-export const refuseConstTarget = (target: unknown): void => {
+export const refuseConstTarget = (target: Json): Json => {
   if (typeof target === "string" && Object.hasOwn(CONST_TARGETS, target)) throw parseError("parse.builtInName", { name: CONST_TARGETS[target] as string });
+  return target;
 };
 /** LaTeX function command -> MathJSON head. */
 export const FUNCS: Record<string, string> = {

@@ -133,13 +133,11 @@ class Parser implements CalcParser {
       this.pos++;
       const name = this.storeName() ?? this.additive();
       if (typeof name !== "string") this.fail("parse.expectedAName");
-      refuseConstTarget(name); // R550: π, i, e and ∞ are our atoms, Giac keeps them
-      return ["Assign", name, left];
+      return ["Assign", refuseConstTarget(name), left]; // R550: π, i, e and ∞ are our atoms, Giac keeps them
     }
     if (this.isCh(":") && this.isCh("=", 1)) {
       this.pos += 2;
-      refuseConstTarget(left);
-      return ["Assign", left, this.relation()];
+      return ["Assign", refuseConstTarget(left), this.relation()];
     }
     return left;
   }
