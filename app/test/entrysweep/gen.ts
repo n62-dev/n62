@@ -18,20 +18,26 @@ export interface Press {
 }
 /** The kind of a press, for the weights and the checks: a template insert, any other insert or typed character, a move
  *  (◀ ▶ Select Deselect Copy), ⌫, Del, Paste, Enter. */
-export type Kind = "template" | "type" | "move" | "bksp" | "del" | "paste" | "enter";
+export type Kind = "template" | "type" | "move" | "bksp" | "del" | "paste" | "enter" | "act";
 export interface KeyOf extends Press {
   kind: Kind;
   /** The key's insert takes the term before it (`#@`). */
   takes: boolean;
 }
+/** R955: the entry lines the sweep presses keys into: Home's and CAS's line, the unit view's formula line, Function's f(x) line
+ *  and Solve's equation line (Symb), and a matrix cell (the grid's cell edit, R189: the real engine stores the matrix first). */
+export type Line = "home" | "cas" | "unit" | "function" | "solve" | "matrix";
+export const LINES: readonly Line[] = ["home", "cas", "unit", "function", "solve", "matrix"];
 export interface Sequence {
   /** `<seed>:<index>`. */
   id: string;
-  view: "home" | "cas";
+  view: Line;
   entry: "textbook" | "line";
   presses: Press[];
   /** What the clipboard holds when the sequence starts (runner.ts reset). */
   clip: string;
+  /** R955: the decimal comma on (Settings › Numbers): `.` types `{,}`, `,` types `;` (runtimeForms.ts infixForm). */
+  comma?: boolean;
 }
 
 /** A press of a Tmpl palette cell: its key is `tmpl:<cell id>` (the runner taps Tmpl, then the cell). */
@@ -110,6 +116,32 @@ export function generate(seed: number, count: number, keys: KeyOf[] = keysOf(), 
   return out;
 }
 
+/** R955: the actions that are no key (runner.ts act): `walk` (⇤, then ▶ to the line's end and ◀ back: c1), `turn` (▶ ◀ and ◀ ▶ at
+ *  the caret: c2), `touch:<p><l|r>` (a tap on the left or right half of the glyph p % along the line's glyphs: t1). */
+export const ACTIONS = ["walk", "turn", "touch"] as const;
+/** R955's mix: R953's with the actions (`act`) in; no Enter outside Home and CAS (it ends the line under test: the unit view's
+ *  result goes to Home, Function's and Solve's Enter store the slot and move on, a cell's Enter writes the matrix). */
+export const CARET_WEIGHTS: Weights = [["template", 30], ["digit", 24], ["type", 8], ["move", 14], ["bksp", 8], ["del", 2], ["paste", 2], ["enter", 3], ["act", 9]];
+/** The action presses (kind `act`), for keysOf's list. */
+const actKeys = (): KeyOf[] => ACTIONS.map((key) => ({ key, layer: "primary", kind: "act", takes: false }));
+
+/** R955: `count` sequences on the entry lines `lines`, a block of count / n per line (line k's are `generate(seed + k)`'s, ids
+ *  `<seed + k>:<i>`), with the actions; the decimal comma on about half of them and a touch's glyph and half from a stream of their
+ *  own (so the presses do not depend on them). */
+export function generateLines(seed: number, count: number, lines: readonly Line[], keys: KeyOf[] = keysOf()): Sequence[] {
+  const rt = lcg(seed ^ 0x5bd1e995); // (the touches' and the comma's stream)
+  const all = [...keys, ...actKeys()];
+  return lines.flatMap((line, li) => {
+    const w = line === "home" || line === "cas" ? CARET_WEIGHTS : CARET_WEIGHTS.filter(([k]) => k !== "enter");
+    return generate(seed + li, Math.ceil(count / lines.length), all, w).map((q) => ({
+      ...q,
+      view: line,
+      comma: rt() < 0.5,
+      presses: q.presses.map((p) => (p.key === "touch" ? { ...p, key: `touch:${Math.floor(rt() * 100)}${rt() < 0.5 ? "l" : "r"}` } : p)),
+    }));
+  }).slice(0, count);
+}
+
 /** A press as written in a failure and the known file: `d5`, `shift+div`, `alpha+x`. */
 export const pressName = (p: Press): string => (p.layer === "primary" ? p.key : `${p.layer}+${p.key}`);
 /** A press read back from its name. */
@@ -118,4 +150,7 @@ export const pressOf = (name: string): Press => {
   return b === undefined ? { key: a as string, layer: "primary" } : { key: b, layer: a as Layer };
 };
 /** The taps of a press (helpers.ts tap): the layer's key first; a palette cell's is Tmpl (the runner taps the cell). */
-export const tapsOf = (p: Press): string[] => (p.key.startsWith(PALETTE) ? ["tmpl"] : p.layer === "primary" ? [p.key] : [p.layer, p.key]);
+export const tapsOf = (p: Press): string[] =>
+  isAction(p) ? [] : p.key.startsWith(PALETTE) ? ["tmpl"] : p.layer === "primary" ? [p.key] : [p.layer, p.key];
+/** An action press (R955), no key. */
+export const isAction = (p: Press): boolean => /^(?:walk|turn|touch)(?::|$)/.test(p.key);

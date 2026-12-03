@@ -62,6 +62,18 @@ describe("c1: ▶ visits every box in reading order, ◀ walks them back", () =>
   });
 });
 
+describe("c1 with an empty box ahead (R10: ▶ goes on to it)", () => {
+  // \left(\int_{□}^{□}□\,d□\right)^{-1} as the dev server walks it: ▶ jumps from the line's start into ∫'s lower limit (box 2)
+  const R: Step[] = [[0, 0], [2, 2], [3, 3], [4, 1], [5, 4], [6, 1], [8, 5], [9, 0], [10, 6], [11, 6], [12, 6], [13, 0]].map(([pos, box]) => ({ pos, box }) as Step);
+  const L: Step[] = [[13, 0], [12, 6], [11, 6], [10, 6], [9, 0], [8, 5], [7, 1], [6, 1], [5, 4], [4, 1], [3, 3], [2, 2], [1, 1], [0, 0]].map(([pos, box]) => ({ pos, box }) as Step);
+  it("passes ▶ that skips a filled box's start to reach the empty ones in order, with ◀ through every box", () => expect(walkProblem(R, L, 7, 13, [2, 3, 1, 5])).toBeUndefined());
+  it("fails ▶ that skips an empty box, and ◀ that skips a box", () => {
+    expect(walkProblem(R.filter((s) => s.box !== 5), L, 7, 13, [2, 3, 1, 5])).toMatch(/skipped the empty box 5/);
+    expect(walkProblem(R, L, 7, 13, [3, 2, 1, 5])).toMatch(/order 2, 3, 1, 5, not in reading order/);
+    expect(walkProblem(R, L.filter((s) => s.box !== 4), 7, 13, [2, 3, 1, 5])).toMatch(/◀ skipped the box 4/);
+  });
+});
+
 describe("c2: ▶ then ◀ comes back", () => {
   it("fails ◀ that does not come back, and ▶ that stays away from the end", () => {
     expect(turnProblem(7, 8, 6, "▶◀", 11)).toMatch(/7 → 8 → 6, not back to 7/);

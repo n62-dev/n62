@@ -20,6 +20,8 @@ export interface Box {
  *  (its box and the tokens [from, to) it holds; `box` -1 when its ends are in two boxes). */
 export interface Tree {
   boxes: Box[];
+  /** The boxes of the line's empty boxes □, in reading order (MathLive's offsets: ∫'s limits before its integrand), each once. */
+  holes?: number[];
   caret: { box: number; at: number };
   sel?: { box: number; from: number; to: number };
 }
@@ -30,40 +32,52 @@ export interface Tree {
 export function treeIn(field: unknown): Tree {
   type A = {
     type: string; command?: string; value?: string; captureSelection?: boolean; parent?: A; parentBranch?: unknown;
-    branches: unknown[]; branch: (b: unknown) => A[] | undefined;
+    branches: unknown[]; branch: (b: unknown) => A[] | undefined; _rows?: unknown[][];
   };
-  const model = (field as { _mathfield: { model: { root: A; at: (o: number) => A; position: number; selection: { ranges: [number, number][] } } } })._mathfield.model;
+  /** An atom's branches; an array's (a matrix, cases) are its cells `[row, col]`, which `branches` leaves out. */
+  const branchesOf = (a: A): unknown[] => (a.type === "array" ? (a._rows ?? []).flatMap((row, r) => row.map((_, c) => [r, c])) : a.branches);
+  const model = (field as { _mathfield: { model: { root: A; at: (o: number) => A; position: number; lastOffset: number; selection: { ranges: [number, number][] } } } })._mathfield.model;
   const boxes: Box[] = [];
-  const where = new Map<A[], number>(); // a branch's atoms → its box index
+  const where = new Map<string, number>(); // `<atom number>|<branch>` → its box index (a cell's branch() is a new array each time)
+  const ids = new Map<A, number>();
+  const key = (a: A | undefined, b: unknown): string => {
+    if (a && !ids.has(a)) ids.set(a, ids.size);
+    return `${a ? ids.get(a) : -1}|${name(b)}`;
+  };
   const leaf = (a: A): string => (a.type === "placeholder" ? "□" : a.command?.startsWith("\\") ? a.command : a.value || a.command || a.type);
   /** A name (`\operatorname{par}`, R27b: the caret skips it) or a chip is one token: nothing inside it is a box. */
   const closed = (a: A): boolean => a.captureSelection === true || a.command === "\\operatorname" || a.command === "\\operatorname*";
   const name = (b: unknown): string => (typeof b === "string" ? b : JSON.stringify(b));
-  const walk = (atoms: A[], path: string): void => {
+  const walk = (atoms: A[], path: string, owner: A, b: unknown): void => {
     const box: Box = { path, toks: [] };
-    where.set(atoms, boxes.length);
+    where.set(key(owner, b), boxes.length);
     boxes.push(box);
     const kids: [A, number][] = [];
     for (const a of atoms) {
       if (a.type === "first") continue;
-      const own = closed(a) ? [] : a.branches.filter((b) => (a.branch(b) ?? []).length > 0);
+      const own = closed(a) ? [] : branchesOf(a).filter((b) => (a.branch(b) ?? []).length > 0);
       box.toks.push(own.length > 0 ? `${leaf(a)}[${own.map(name).join(",")}]` : leaf(a));
       if (own.length > 0) kids.push([a, box.toks.length - 1]);
     }
-    for (const [a, i] of kids) for (const b of a.branches) {
+    for (const [a, i] of kids) for (const b of branchesOf(a)) {
       const atomsOf = a.branch(b);
-      if (atomsOf && atomsOf.length > 0) walk(atomsOf, `${path}/${i}.${name(b)}`);
+      if (atomsOf && atomsOf.length > 0) walk(atomsOf, `${path}/${i}.${name(b)}`, a, b);
     }
   };
-  walk(model.root.branch("body") ?? [], "");
+  walk(model.root.branch("body") ?? [], "", model.root, "body");
   /** The box of the atom at `offset` and its index there (0: the box's start). */
   const spot = (offset: number): { box: number; at: number } => {
     const a = model.at(offset);
     const sib = a.parent?.branch(a.parentBranch) ?? [];
-    const box = where.get(sib);
+    const box = where.get(key(a.parent, a.parentBranch));
     return box === undefined ? { box: -1, at: -1 } : { box, at: sib.indexOf(a) };
   };
-  const tree: Tree = { boxes, caret: spot(model.position) };
+  const holes: number[] = [];
+  for (let o = 0; o <= model.lastOffset; o++) {
+    const b = model.at(o).type === "placeholder" ? spot(o).box : -1;
+    if (b >= 0 && !holes.includes(b)) holes.push(b);
+  }
+  const tree: Tree = { boxes, caret: spot(model.position), ...(holes.length > 0 ? { holes } : {}) };
   const r = model.selection.ranges[0];
   if (r && r[0] !== r[1]) {
     const [lo, hi] = [spot(Math.min(r[0], r[1])), spot(Math.max(r[0], r[1]))];
@@ -77,7 +91,7 @@ export const TREE_SRC = treeIn.toString();
 
 const show = (b: Box | undefined): string => (b ? `${b.path || "the line"} [${b.toks.join(" ")}]` : "(none)");
 /** A box's text with its empty-box marks dropped (a digit typed into an empty box takes the □'s place). */
-const own = (b: Box): string => b.toks.join(" ").replace(/□/g, "");
+const own = (b: Box): string => b.toks.map((t) => t.replace(/^□/, "")).filter((t) => t !== "").join(" ");
 /** The boxes inside the tokens [from, to) of box `i` (their paths start with its path and a token index in the range). */
 const inside = (t: Tree, i: number, from: number, to: number): Set<number> => {
   const p = t.boxes[i]?.path ?? "";
@@ -121,22 +135,36 @@ const entered = (w: readonly Step[]): number[] => {
 };
 const runs = (w: readonly Step[]): number[] => w.map((s) => s.box).filter((b, i, a) => i === 0 || a[i - 1] !== b);
 /** c1: `right` is the walk ▶ by ▶ from the line's start (offset 0) to its end, `left` ◀ by ◀ back from there; `boxes` the line's
- *  box count, `last` its last offset. ▶ enters every box in reading order, no press stays put before the end, the walk ends at the
- *  line's end; ◀ goes through the same boxes in the opposite order and ends at the start. */
-export function walkProblem(right: readonly Step[], left: readonly Step[], boxes: number, last: number): string | undefined {
+ *  box count, `last` its last offset, `empty` the boxes that hold an empty box □ in the reading order of their □s (emptyBoxes). No press stays put before the walk's end, ▶ ends
+ *  at the line's end and ◀ at its start. On a line without an empty box ▶ enters every box in reading order and ◀ goes through the
+ *  same boxes back. While an empty box is ahead ▶ goes on to it (R10, entry/stops.ts nextBox), so there ▶ must reach every empty
+ *  box, in the order of their □s, and ◀ (which has no such jump) every box. */
+export function walkProblem(right: readonly Step[], left: readonly Step[], boxes: number, last: number, empty: readonly number[] = []): string | undefined {
   for (const [w, key, end] of [[right, "▶", last], [left, "◀", 0]] as const) {
     for (let i = 1; i < w.length; i++) if ((w[i] as Step).pos === (w[i - 1] as Step).pos) return `${key} stayed at ${(w[i] as Step).pos}, not at the line's ${key === "▶" ? "end" : "start"}`;
     if ((w.at(-1) as Step).pos !== end) return `${key} stopped at ${(w.at(-1) as Step).pos}, not at the line's ${key === "▶" ? "end" : "start"} ${end}`;
   }
   const order = entered(right);
   const all = Array.from({ length: boxes }, (_, i) => i);
-  const skipped = all.filter((b) => !order.includes(b));
-  if (skipped.length > 0) return `▶ skipped the box${skipped.length > 1 ? "es" : ""} ${skipped.join(", ")} (of ${boxes})`;
+  const missed = (w: readonly number[], want: readonly number[]): number[] => want.filter((b) => !w.includes(b));
+  const say = (key: string, xs: number[], what = "box"): string => `${key} skipped the ${what}${xs.length > 1 ? "es" : ""} ${xs.join(", ")} (of ${boxes})`;
+  if (empty.length > 0) {
+    const m = missed(order, empty);
+    if (m.length > 0) return say("▶", m, "empty box");
+    const firsts = order.filter((b) => empty.includes(b));
+    if (firsts.join() !== empty.join()) return `▶ reached the empty boxes in the order ${firsts.join(", ")}, not in reading order`;
+    const l = missed(entered(left), all);
+    return l.length > 0 ? say("◀", l) : undefined;
+  }
+  const skipped = missed(order, all);
+  if (skipped.length > 0) return say("▶", skipped);
   if (order.join() !== all.join()) return `▶ entered the boxes in the order ${order.join(", ")}, not in reading order`;
   const [r, l] = [runs(right), runs(left)];
   if (r.join() !== [...l].reverse().join()) return `◀ walked the boxes ${l.join(" ")}, not ▶'s ${r.join(" ")} back`;
   return undefined;
 }
+/** The boxes of a tree that hold an empty box (□), in the reading order of their □s. */
+export const emptyBoxes = (t: Tree): number[] => t.holes ?? [];
 
 /** c2: from `at`, a key then its opposite came back to `back`; `moved` where the first key put the caret. Not asked at the edge
  *  the first key goes to (it cannot move). */
