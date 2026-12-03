@@ -40,6 +40,9 @@ const FORMATS: { name: string; format: string; digits: number; fix?: number; fra
   { name: "SCI12", format: "sci", digits: 12 },
   { name: "ENG8", format: "eng", digits: 8 },
   { name: "FRAC12", format: "std", digits: 12, frac: true },
+  { name: "STD30", format: "std", digits: 30 },
+  { name: "FIX0", format: "fix", digits: 12, fix: 0 },
+  { name: "SCI3", format: "sci", digits: 3 },
 ];
 
 test.setTimeout(300_000);
