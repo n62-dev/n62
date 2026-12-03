@@ -79,7 +79,7 @@ g0:=980665/100000
 The backup is one JSON file. It holds the app's own stored records, so you write only the three parts below and leave every other part out (`settings`, `history`, `defs` and the rest belong to the app). The user restores the file under Settings › Data › Restore from a file. The app checks the whole file first and refuses all of it at the first problem, naming the part; a restore that passes first keeps what it replaces, for one Undo.
 
 ### The envelope
-- Strict JSON, UTF-8, at most 4 MB.
+- Strict JSON, UTF-8, at most 9 MB.
 - `"n62-backup"`: the whole number `1`.
 - `"dataVersion"` (`{version}`) and `"made"` (an ISO date-time) are information; write them.
 - `"parts"`: an object with any of `userKeys`, `unitPadCells`, `presets`. A file with only one of them is a valid backup. Any other part name is accepted only if the app writes it itself; do not write one.
@@ -114,7 +114,7 @@ The backup is one JSON file. It holds the app's own stored records, so you write
 - `keys`: `userKeys` and `unitPadCells`, each exactly the `value` of the part of that name above, and `alphaLayer` = true or false (the Third layer (Alpha) switch of Your keys; a preset without it leaves the switch alone). Applying the preset puts those slots and cells on the keys.
 
 ### What refuses a file
-- Not JSON, not UTF-8, over 4 MB, no `"n62-backup"`, or a format number above 1.
+- Not JSON, not UTF-8, over 9 MB, no `"n62-backup"`, or a format number above 1.
 - A part name the app does not know, a part without `"@n62"` or `"value"`, or a stamp that is not a whole number from 0 to {version}.
 - A key id other than `u1` … `u6`, a layer other than `primary`, `shift` and `alpha`, a leg other than `tap`, `up` and `down`.
 - A slot with an empty label or an action the keypad does not know; a leg without a non-empty `unit`; an empty `prefix` or `label`.
