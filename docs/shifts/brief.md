@@ -74,7 +74,6 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B33 | [G556](packages/G556.md) σ and its shares are simplified … | gorge, Opus | `p1/gorge-sigmaexact` | – |
 | B34 | [G558](packages/G558.md) the unit view's "value ± σ" line … | gorge, Sonnet | `p1/gorge-shownvalue` | G556 |
 | B35 | [G560](packages/G560.md) a result that is Giac's algebraic … | gorge, Opus | `p1/gorge-algnumread` | – |
 | B36 | [G600](packages/G600.md) Solve's polynomial roots find a … | gorge, Opus | `p1/gorge-polyrepeated` | – |

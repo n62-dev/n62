@@ -6,11 +6,16 @@
 // nothing: an entry stored before G371 has neither. Synchronous, UI-free. Only erasable TypeScript syntax.
 import type { DefChange, DefEntry, NameUnit } from "./defs.ts";
 import type { ChipFactsTable } from "./chipFacts.ts";
-import type { SigmaInput } from "./constUnc.ts";
+import type { SigmaInput, SigmaStart } from "./constUnc.ts";
 import type { StoredRead, ValueFacts } from "./types.ts";
 import { isZeroText } from "./constBasis.ts";
 import { isName, mapNames } from "./giacPrint.ts";
 import { CHIP_PREFIX } from "./ourNames.ts";
+import { literalStart } from "./literalPrec.ts";
+
+/** G556: where σ's evaluation starts (constUnc.ts SigmaStart): where the value's own agreement check would (G141, G363),
+ *  from the literals of f at its inputs' values; here, in the worker's modules only. */
+export const sigmaStart: SigmaStart = (valued, p, cap) => literalStart(valued, p, cap, "typed").at;
 
 /** The free symbol a stored name with σ is in the σ expression (its own name holds its value during the run). */
 const SIGMA_PREFIX = "pasn_";

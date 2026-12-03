@@ -99,7 +99,8 @@ const BOOL = "['<','<=','>','>=','==','=','!=','and','or','not','xor','piecewise
  *   equations v=x; Q is g as typed, unevaluated, G159): pasuo's
  *   [σ, share] and 2 when an input's x ± 2u reaches a jump of a step function in g (G143), else 1 when it reaches a
  *   singular point of ∂g/∂v (the other inputs at their values, the dimension symbols 1), else 0; G271: then each input's
- *   term [(∂g/∂v·u)², |∂g/∂v·u|] and the second-order part, the dimension symbols 1, as 30-digit decimals. Each
+ *   term [(∂g/∂v·u)², |∂g/∂v·u|] and the second-order part, the dimension symbols 1, as 30-digit decimals, each after
+ *   normal (G556: subst leaves terms that cancel exactly, μ₀·ε₀·c² has σ 0, which evalf made 5E-80). Each
  *   derivative is taken once.
  */
 export const UNIT_DEFINITIONS: readonly string[] = [
@@ -166,14 +167,14 @@ export const UNIT_DEFINITIONS: readonly string[] = [
     `for (pasj_:=0;pasj_<size(pasR_);pasj_++) { if (!has(pasR_[pasj_],past_)) { pasp_:=evalf(pasR_[pasj_]); if (im(pasp_)==0 and abs(pasp_-pasa_)<=2*pass_) { pasP_:=append(pasP_,pasR_[pasj_]); } } } } ` +
     `pasV_:=map(pasP_,pasp_->normal(subst(pasq_,past_,pasp_))); for (pasj_:=0;pasj_<size(pasV_);pasj_++) { if (has(pasV_[pasj_],undef) or has(pasV_[pasj_],infinity) or im(evalf(pasV_[pasj_]))!=0) { return 1; } } ` +
     `paslo_:=min(pasV_); pashi_:=max(pasV_); if (pasc_==1) { return paslo_<=0 and pashi_>=0; } if (pasc_==2) { paslo_:=paslo_-1/2; pashi_:=pashi_-1/2; } return ceil(paslo_)<=pashi_; }`,
-  `pasuu(pasg_,pasv_,pasx_,pasu_,pasw_,pasQ_):={local pasn_,pask_,pasm_,pash_,pasf_,pasd_,pass1_,pass2_,pasz_,pasL_,pasi_,pasT_; pasn_:=size(pasv_); pass1_:=0; pass2_:=0; pasz_:=0; pasT_:=[]; ` +
+  `pasuu(pasg_,pasv_,pasx_,pasu_,pasw_,pasQ_):={local pasn_,pask_,pasm_,pash_,pasf_,pasd_,pase_,pass1_,pass2_,pasz_,pasL_,pasi_,pasT_; pasn_:=size(pasv_); pass1_:=0; pass2_:=0; pasz_:=0; pasT_:=[]; ` +
     `pasL_:=concat(pasujl(subst(pasg_,${S},${ONES}),0),subst(pasujl(pasQ_,1),${S},${ONES})); ` +
     `for (pask_:=0;pask_<pasn_;pask_++) { pash_:=diff(pasg_,pasv_[pask_]); pasd_:=subst(pash_,pasw_); pass1_:=pass1_+pasd_^2*pasu_[pask_]^2; ` +
-    `pasT_:=append(pasT_,[evalf(subst(pasd_^2*pasu_[pask_]^2,${S},${ONES}),30),evalf(abs(subst(pasd_*pasu_[pask_],${S},${ONES})),30)]); ` +
+    `pase_:=normal(subst(pasd_*pasu_[pask_],${S},${ONES})); pasT_:=append(pasT_,[evalf(pase_^2,30),evalf(abs(pase_),30)]); ` +
     `for (pasm_:=0;pasm_<pasn_;pasm_++) { pasf_:=diff(pash_,pasv_[pasm_]); pass2_:=pass2_+(1/2*subst(pasf_,pasw_)^2+pasd_*subst(diff(pasf_,pasv_[pasm_]),pasw_))*pasu_[pask_]^2*pasu_[pasm_]^2; } ` +
     `for (pasi_:=0;pasi_<size(pasL_) and pasz_==0;pasi_:=pasi_+2) { if (pasujr(pasL_[pasi_],subst(pasL_[pasi_+1],suppress(pasw_,pask_)),pasv_[pask_],pasx_[pask_],pasu_[pask_])) { pasz_:=2; } } ` +
     `if (pasz_==0 and has(pash_,pasv_[pask_]) and pasusg(subst(subst(pash_,suppress(pasw_,pask_)),${S},${ONES}),pasv_[pask_],pasx_[pask_],pasu_[pask_])==1) pasz_:=1; } ` +
-    `return [op(pasuo(normal(pass1_),normal(pass2_))),pasz_,pasT_,evalf(subst(pass2_,${S},${ONES}),30)]; }`,
+    `return [op(pasuo(normal(pass1_),normal(pass2_))),pasz_,pasT_,evalf(normal(subst(pass2_,${S},${ONES})),30)]; }`,
 ];
 
 /** G319: our unit functions (UNIT_DEFINITIONS, pasup of a level too) start with it: they change nothing the user stored,
