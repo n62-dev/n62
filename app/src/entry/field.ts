@@ -7,7 +7,7 @@ import type { ActionBody, TypedCall } from "../keyboard/keyboard.ts";
 import { appAction, appText, lineKind, type Where } from "./appValue.ts";
 import type { Chip, ChipTable } from "../input/chips.ts";
 import type { EntryController } from "./controller.ts";
-import { press } from "./delete.ts";
+import { press, wholeOp } from "./delete.ts";
 import { asOneTerm, asPick, isPlainTerm, resultOnLine } from "./oneTerm.ts";
 import { withEntryMacros } from "../render/macros.ts";
 import { EMARK, isChipLatex } from "./macros.ts";
@@ -15,9 +15,9 @@ import { lineTouch } from "./lineTouch.ts";
 import { eNumberStart, isNumberLatex, numberRunStart } from "./numberRun.ts";
 import { crossRun, nextBox, settle } from "./stops.ts";
 import { GROW_MATRIX, type Grown } from "./matgrow.ts";
-import { atomStart, latexAt } from "./boxes.ts";
+import { PLACEHOLDER, atomStart, depthAt, isPair, latexAt } from "./boxes.ts";
 import { termRange } from "./term.ts";
-import { infixForm, isDmsInsert, isPowerInsert, TEN_POW, tenPowAfterDigit, wrapForm, wrapRest } from "./runtimeForms.ts";
+import { baseForm, infixForm, isDmsInsert, isPowerInsert, TEN_POW, tenPowAfterDigit, wrapForm, wrapRest } from "./runtimeForms.ts";
 
 export { isInfixWord } from "./boxes.ts"; // R197: for the Help key's chunk (cursorFn.ts FnWords), from the chunk that holds boxes.ts
 
@@ -307,6 +307,7 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   }
   // R27b (F23): right after piecewise's `if ` MathLive would type text; our keys only ever type maths
   if (a.kind !== "cmd" && mf.mode === "text") mf.mode = "math";
+  if (a.kind === "insert" || a.kind === "type") wholeOp(mf);
   if (a.kind === "insert" && a.call) {
     typedCall(mf, a.latex, a.call);
     mf.focus();
@@ -315,7 +316,9 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   if (a.kind === "insert" && a.infix && selectOperand(mf)) {
     // R585 (F365): ∥ right after a value takes it in, par(value, □), the cursor in the second box: 5 ∥ 20 is par(5, 20),
     // not the product 5·par(20). The separator is the `,` key's own (`;` with the decimal comma, R57)
+    const from = Math.min(...(mf.selection.ranges[0] ?? [mf.position]));
     apply(mf, { kind: "insert", latex: infixForm(a.latex, decimalComma) });
+    secondBox(mf, from);
     mf.focus();
     return;
   }
@@ -343,7 +346,7 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
     // R43b: DMS on one lone □ takes it bare (sin(□°□′□″)), so ▶ out of the degrees goes to the minutes; the power keys bracket it
     // (not on the degrees □ of another DMS: there the bare form reads as a different number, so it keeps the bracket)
     const bare = isPlainTerm(sel) || (isDms(a) && sel.trim() === "\\placeholder{}" && !beforeDegree(mf));
-    apply(mf, { ...a, latex: wrapForm(rest, bare) });
+    apply(mf, { ...a, latex: sel.trim() === PLACEHOLDER && beforeScript(mf) ? baseForm(rest) : wrapForm(rest, bare) });
   } else if (a.kind === "insert" && a.latex.includes("#@") && selectChip(mf)) {
     // a chip is one term: ÷, a/b, x², xʸ, x⁻¹ take all of it, and it draws as one box, so no brackets
     apply(mf, a);
@@ -402,6 +405,28 @@ function selectOperand(mf: MathfieldElement): boolean {
   if (!r || r[1] !== o) return false;
   mf.selection = { ranges: [[r[0], end]] };
   return true;
+}
+
+/**
+ * R958 (F507): after ∥ took the value from position `from`, its second box's □ selected. MathLive selects the first □ it inserted,
+ * which is the value's own when it holds one (`(□) ∥` selected the bracket's □, and ⌫ there emptied the value).
+ */
+function secondBox(mf: MathfieldElement, from: number): void {
+  const d = depthAt(mf, from);
+  let q = from + 1;
+  while (q <= mf.lastOffset && !(depthAt(mf, q) === d && isPair(mf, q))) q++;
+  const sep = q - 2;
+  if (q > mf.lastOffset || sep < 1 || depthAt(mf, sep) !== d + 1 || !/^[,;]$/.test(latexAt(mf, sep)) || latexAt(mf, q - 1) !== PLACEHOLDER) return;
+  mf.selection = { ranges: [[sep, q - 1]] };
+}
+
+/** R958 (F508): true if the selection is a power's base (an exponent's atom right after it, on its level). */
+function beforeScript(mf: MathfieldElement): boolean {
+  const [a, b] = mf.selection.ranges[0] ?? [mf.position, mf.position];
+  const e = Math.max(a, b);
+  let q = e + 1;
+  while (q <= mf.lastOffset && depthAt(mf, q) > depthAt(mf, e)) q++;
+  return q <= mf.lastOffset && depthAt(mf, q) === depthAt(mf, e) && latexAt(mf, q).startsWith("^");
 }
 
 /** True if the selection is followed by a ° (it is the degrees box of a DMS). */
