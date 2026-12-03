@@ -87,6 +87,9 @@ export class EntryController {
   private kept = 0;
   /** R255: true until the field is up with the queued keys on it, or will never come (MathLive did not load). Read only. */
   fieldPending = true;
+  /** R339: a key waits for the field in route.ts (Enter, the units key and those after them; route.ts wait): it goes on
+   *  after the kept line too, as the queued ones do (fieldUp.ts keptLate). (declared: no byte in the start chunk) */
+  declare keyWaits?: boolean;
   private up = (): void => {};
   /** R255: resolves when `fieldPending` turns false (route.ts holds Enter and the keys after it for this). */
   readonly fieldUp = new Promise<void>((r) => (this.up = r));

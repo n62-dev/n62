@@ -113,6 +113,18 @@ describe("keys queued before the field go after the kept line, however slow its 
     await after(0);
     expect(sent).toEqual(["5+3"]);
   });
+  test("the read answers 5 after 1.5 s, Enter alone at 0.1 s (it waits in route's queue, not the entry's): Enter sends 5", async () => {
+    const { entry, press, sent } = ctx();
+    void entry.load(store(five, 1500));
+    await after(100);
+    press("enter");
+    await after(1300); // 1.4 s: past the 1 s cap, the read not in yet: the field waits for it
+    expect(entry.field).toBeUndefined();
+    await after(200);
+    await entry.ready;
+    await after(0);
+    expect(sent).toEqual(["5"]);
+  });
   test("MathLive slow, the 1 s cap passed with no key, + 3 at 1.2 s, the read at 1.5 s: the line is 5+3", async () => {
     let release = (): void => {};
     mathlive = new Promise((r) => (release = () => r({ MathfieldElement: FakeField })));

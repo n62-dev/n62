@@ -13,12 +13,12 @@ type Kept = { latex: string; chips: ChipTable } | undefined;
 /** R339: how long the field waits for the kept line's read (R34) in all while a key waits for it (with none, 1 s): the worst
  *  read of R339's measurement at 16 workers (2.8 s) with room. */
 export const KEPT_WAIT_MS = 5000;
-/** R339: the kept line's read answered nothing within the field's 1 s cap (`l` null): while a key waits for the field it goes on
- *  after the kept line, so the field waits for the read up to KEPT_WAIT_MS in all (from the 1 s cap on: longer if MathLive
- *  was slower); past it, or with no key waiting, or the line set or cleared meanwhile, it comes without (the line stays stored:
- *  `touched` stays as it is). */
+/** R339: the kept line's read answered nothing within the field's 1 s cap (`l` null): while a key waits for the field (in its
+ *  queue, or in route.ts's: Enter, the units key and the keys after them, `keyWaits`) it goes on after the kept line, so the
+ *  field waits for the read up to KEPT_WAIT_MS in all (from the 1 s cap on: longer if MathLive was slower); past it, or with
+ *  no key waiting, or the line set or cleared meanwhile, it comes without (the line stays stored: `touched` stays as it is). */
 async function keptLate(c: EntryController, answer: Promise<Kept | null>, l: Kept | null): Promise<Kept | null> {
-  if (l === null && c.queue.length > 0 && !c.keptStale) l = await Promise.race([answer, new Promise<null>((r) => setTimeout(r, KEPT_WAIT_MS - 1000, null))]);
+  if (l === null && (c.queue.length > 0 || c.keyWaits) && !c.keptStale) l = await Promise.race([answer, new Promise<null>((r) => setTimeout(r, KEPT_WAIT_MS - 1000, null))]);
   if (l !== null) c.touched = true; // R34: the read answered in time, so the line on the field is the user's to store
   return l;
 }
