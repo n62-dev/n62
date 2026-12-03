@@ -763,7 +763,7 @@ after_ids() {
     }' "$1"
 }
 # id_merged <id> <git ref>: succeeds when the id counts as merged on the ref: a merge subject `: <id> (pipeline run` or `: <id>f<k> (pipeline run`,
-# or a package-shaped id (no f<k> suffix) with no package file on the ref (merged before the subjects, or its file deleted by A75).
+# or a package-shaped id (no f<k> suffix) with no package file on the ref (merged before the subjects, or its file deleted by the books after its merge, A287).
 id_merged() {
   local s; s="$(git log "$2" --format=%s 2>/dev/null)"  # captured first: grep -q would SIGPIPE git log under pipefail (a long history)
   ! grep -qE ": $1(f[0-9]+)? \(pipeline run" <<<"$s" || return 0

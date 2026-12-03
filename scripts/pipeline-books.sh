@@ -89,12 +89,14 @@ merge_unfinished() { git -C "$1" rev-parse -q --verify MERGE_HEAD >/dev/null || 
 # ---- the Opus pass's rounds before NOT MERGED (A287); main shell only, in the pass block of pipeline.sh (wt, run, n, pbranch, pass_model,
 # pass_tools, claude_common, coord) ----
 # pass_round <name> <stdin file> <prompt>: one fresh sofia in the pass's worktree, 30 minutes at most; her reply in $run/<name>.md.
+# shellcheck disable=SC2154  # wt, run, n, pass_model, pass_tools, claude_common: the pass block of pipeline.sh
 pass_round() {
   own_sh 'cd "$1" && shift && timeout -k 60 1800 claude "$@"' "$wt" -p --agent sofia --model "$pass_model" --effort high "${claude_common[@]}" ${pass_tools[@]+"${pass_tools[@]}"} -n "pass-$n-$1" "$3" < "$2" > "$run/$1.md" 2> "$run/$1.err" || true
   claude_unwrap "$run/$1.md" sofia "$run/tokens.tsv"
 }
 # pass_resolve <conflicting files>: one resolve round (the runs' brief and prompt) on the pass's merge of phase-1; succeeds when the merge
 # is finished and nothing is left uncommitted.
+# shellcheck disable=SC2154  # pbranch: the pass block of pipeline.sh
 pass_resolve() {
   resolve_brief "$wt" "$pbranch" "$1" > "$run/resolve.txt"
   log "Opus pass $n: conflict merging phase-1 into $pbranch ($(paste -sd' ' - <<<"$1")): one resolve round (sofia)"
