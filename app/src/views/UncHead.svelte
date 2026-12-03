@@ -7,6 +7,8 @@
   import type { Level, UncHead } from "./sheet.svelte.ts";
 
   let { head, level, ontap }: { head: UncHead; level: Level; ontap: (index: number) => void } = $props();
+  const copyAt = $derived(head.table?.rows.length ?? 0);
+  const copy = $derived(level.items[copyAt]);
   let box: HTMLDivElement | undefined = $state();
   // the highlighted row stays in sight as ▲ ▼ move it
   $effect(() => {
@@ -41,6 +43,13 @@
     </div>
   {/if}
   {#if head.table.lines.length}<div class="lines" data-testid="unc-lines">{#each head.table.lines as l}<p>{l}</p>{/each}</div>{/if}
+{/if}
+<!-- R505: the last item copies the sheet as plain text (views/uncSheet.ts); its number follows the rows' -->
+{#if copy}
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_interactive_supports_focus (the keypad drives the rows; nothing in a sheet takes focus) -->
+  <div role="menuitem" class="r copy" aria-label={copy.label} data-id={copy.id} data-active={copyAt === level.highlight} data-testid="unc-copy" onclick={() => ontap(copyAt)}>
+    <span class="in"><span class="i">{copyAt + 1}</span><span>{copy.label}</span></span>
+  </div>
 {/if}
 </div>
 
@@ -133,6 +142,9 @@
     display: block;
     color: var(--muted);
     font-size: var(--fs-note);
+  }
+  .copy {
+    grid-template-columns: 1fr;
   }
   .second .in {
     color: var(--muted);
