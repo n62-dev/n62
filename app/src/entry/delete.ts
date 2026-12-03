@@ -44,6 +44,8 @@ import {
   latexAt,
   atomStart,
   isPair,
+  isScript,
+  isOperator,
 } from "./boxes.ts";
 import { numberRunStart } from "./numberRun.ts";
 
@@ -105,6 +107,7 @@ function act(mf: Field, c: number, dir: -1 | 1): void {
     if (p?.baseKind === "empty") return atBoxEdge(mf, p, 0, dir);
     return remove(mf, dir);
   }
+  if (!at && dir < 0 && baselessScript(mf, c)) return;
   leaf(mf, c, dir, at);
 }
 
@@ -141,9 +144,11 @@ function enterEnd(mf: Field, b: Box): void {
  * `5 xʸ ⌫` gives 5‸: ⌫ goes on from there); `side` says it where the press does (rule 2).
  */
 function atBoxEdge(mf: Field, n: BoxNode, k: number, dir: -1 | 1, side?: "before" | "after"): void {
+  const main = n.main === undefined ? undefined : (n.boxes[n.main] as Box);
+  const caret = caretAfter(mf, n);
+  if (caret !== undefined && main && k === n.main && bare(mf, n) && !holdsValue(mf, main)) return caretBase(mf, n.start, caret);
   mf.selection = { ranges: [[n.start, n.reach]] };
   if (!bare(mf, n)) return;
-  const main = n.main === undefined ? undefined : (n.boxes[n.main] as Box);
   const content = main ? mf.getValue(main.s, main.e, "latex") : "";
   if (main && content !== "" && content !== PLACEHOLDER) {
     if (n.kind === "power") {
@@ -205,10 +210,71 @@ function leaf(mf: Field, c: number, dir: -1 | 1, at: Where | undefined): void {
   if (p?.baseKind === "empty" || p?.baseKind === "mark") return atBoxEdge(mf, p, p.baseKind === "empty" ? 0 : p.script, dir);
   const b = at && !at.gap ? (at.n.boxes[at.k] as Box) : undefined;
   const sole = b !== undefined && b.s === r0 && b.e === r1;
-  const base = p?.baseKind === "typed" && !(isNumberPart(latexAt(mf, r1)) && numberRunStart(mf, r0, d) < r0);
+  // (R958, F506: an exponent's base box closes on the atoms before it, `8D^{-1}` ⌫ is 8^{-1}; □ only where no base would be
+  // left. A typed subscript is part of a name, `x_1`: its emptied base shows □)
+  const closes = latexAt(mf, p?.end ?? 0).startsWith("^") && valueAt(mf, r0, d);
+  const base = p?.baseKind === "typed" && !(isNumberPart(latexAt(mf, r1)) && numberRunStart(mf, r0, d) < r0) && !closes;
   mf.selection = { ranges: [[r0, r1]] };
   if (sole || base) mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
   else mf.executeCommand("deleteBackward");
+}
+
+// ---- R958: a ^ or _ never stands without a base ----------------------------------------------------------------------
+
+/** The one-line mode's caret `^` (a typed character, not a script). */
+const LINE_CARET = /^\\char"5E/;
+
+/** True if the atom at `o`, on level `d`, can be a power's base: a value, not a box's start, an operator, a script or a mark. */
+function valueAt(mf: Field, o: number, d: number): boolean {
+  if (o < 1 || depthAt(mf, o) !== d) return false;
+  const l = latexAt(mf, o);
+  if (l === "" || isOperator(l) || isName(l) || /^(?:[_^]|\\char"5E|\\(?:degree|prime|doubleprime|,)$)/.test(l)) return false;
+  return !isIntMark(mf, o) && !boxMark(mf, o) && dmsMark(mf, o) === undefined;
+}
+
+/** F502: the one-line caret right after node `n` on its level (`(□)^`, as xʸ makes it on an empty box in line entry), or undefined. */
+function caretAfter(mf: Field, n: BoxNode): number | undefined {
+  const o = n.reach + 1;
+  return o <= mf.lastOffset && depthAt(mf, o) === depthAt(mf, n.end) && LINE_CARET.test(latexAt(mf, o)) ? o : undefined;
+}
+
+/**
+ * F502: rule 3 at the empty base `start`‥ of a one-line caret at `caret`: the `^` never stands without its base. An exponent after
+ * it (a sign and a number: the key's 2, −1) makes it a node with a value, selected, the next press deleting it (as a textbook
+ * power with an empty base); else the base goes with its `^` in this press, and a box it filled shows □ again.
+ */
+function caretBase(mf: Field, start: number, caret: number): void {
+  const d = depthAt(mf, caret);
+  const at = (o: number): string => (o <= mf.lastOffset && depthAt(mf, o) === d ? latexAt(mf, o) : "");
+  let e = caret;
+  if (/^(?:-|\+|\\pm)$/.test(at(e + 1))) e++;
+  let digits = false;
+  while (isNumberPart(at(e + 1))) [e, digits] = [e + 1, true];
+  mf.selection = { ranges: [[start, e]] };
+  if (digits) return;
+  if (fillsRange(mf, start, e) || emptiesDegrees(mf, start, e)) mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
+  else mf.executeCommand("deleteBackward");
+}
+
+/** True if removing `start`‥`end` leaves a DMS with no degrees: its ° right after `end`, nothing that can be degrees before `start`. */
+function emptiesDegrees(mf: Field, start: number, end: number): boolean {
+  if (end >= mf.lastOffset || latexAt(mf, end + 1) !== "\\degree" || dmsMark(mf, end + 1) === undefined) return false;
+  return !valueAt(mf, start, depthAt(mf, end + 1)) || dmsMark(mf, start) !== undefined;
+}
+
+/**
+ * F503: ⌫ in the empty box of a script with no base (`_` typed by Shift + Space at a box's start: `_{}`) removes the script, as an
+ * emptied exponent goes (A3); a box it filled shows □. True: handled.
+ */
+function baselessScript(mf: Field, c: number): boolean {
+  const d = depthAt(mf, c);
+  const q = c + 1;
+  if (d === 0 || latexAt(mf, c) !== "" || q > mf.lastOffset || depthAt(mf, q) !== d - 1 || !isScript(mf, q) || nodeAt(mf, q)) return false;
+  const s = atomStart(mf, q);
+  mf.selection = { ranges: [[s, q]] };
+  if (fillsRange(mf, s, q)) mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
+  else mf.executeCommand("deleteBackward");
+  return true;
 }
 
 // ---- where the cursor is -------------------------------------------------------------------------------------------------
