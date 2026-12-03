@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-# The entry sweep (R953, R954, R955)
+# The entry sweep (R953, R954, R955, R959)
 
 Every other nightly tool (sweep, casback, viewsweep, unitsweep, seqsweep) types text into the engine; this one presses keys. It
 presses random key sequences through the real keypad (`helpers.ts` `tap`, Shift or Alpha first) and the real entry line, reads
@@ -88,10 +88,39 @@ bounds). No Enter outside Home and CAS (it ends the line under test), so s2 runs
 | c4 | Select from a caret takes a whole term (one box, no number cut, not an operator alone); Select again holds it; Deselect goes back; a digit on a selection replaces exactly it | R279, R17, R26e's select step |
 | t1 | `touch`: the left half of a glyph puts the caret before it, the right half after it (not a glyph of a name, a chip, piecewise's `if ` or ∫'s d: no caret place beside them) | R277, R42; MathLive #3123 |
 
-Not yet: the unit view's line. Its field is read-only, its caret a mark the view draws (`\class{pas-caret}`), the unit pad on the keys,
-and its slots keep the last formula's units over a close and an open, so a sequence cannot start on an empty line; it needs a test hook
-for its line and caret. The matrix cell's grid did not open in 7 of 20 resets: a reset that fails counts `not started`. The value
-sequences of a night have the comma on every other one (`independent.ts` reads `,` as the mark then).
+The matrix cell's grid did not open in 7 of 20 resets: a reset that fails counts `not started`. The value sequences of a night have
+the comma on every other one (`independent.ts` reads `,` as the mark then).
+
+## The unit view's line (R959: `unitRun.ts`, `unitChecks.ts`; the hook `src/units/lineHook.ts`)
+The unit view's field is read-only, its caret a mark the view draws (`\class{pas-caret}`), not MathLive's, and the unit pad is on the
+keys, so MathLive's offsets and `caret.ts` treeIn mean nothing there. On the dev server the open view carries a hook
+(`window.n62.unitView.line`, set under `import.meta.env.DEV` in `units/open.ts`: no byte in a build): `line()`, the line's LaTeX as
+drawn without the caret mark and the active slot's highlight (an empty slot `\placeholder{}`); `caret()`, the caret as the view holds it:
+its slot, the numerator or denominator (`side`), the factors before it (`i`), the line's boxes (each slot's numerator, then its
+denominator once a ÷ is pressed) with their factors, `pos` and `last` (the caret places in reading order, so ◀ ▶ move `pos` by one),
+what is `armed` (a prefix, √) and `held` (the slot cannot be left: ◀ ▶ refused by design); `reset()`, every slot empty. The runner's
+reset calls it before it closes the view, so the view keeps no slots for the empty Home line and the units key (Shift + Tmpl's flick)
+opens a fresh `1□`, one slot.
+
+The presses (`gen.ts` unitKeysOf) are the unit pad's, read from `spec/unit-pad.yaml` as keysOf reads `spec/keyboard.yaml`: every leg of
+its units, prefixes, ops and user cells (up is Shift then the cell, down Alpha then the cell; a user cell's empty leg, which opens Find,
+is left out), its ⌫ and Enter (Shift + Enter evaluates), and the keypad's ◀ ▶, Select, Deselect, Copy and Paste; mix `UNIT_WEIGHTS`,
+with walk and turn (no touch). The checks after every press:
+
+| Check | On the unit line |
+|---|---|
+| s1, b2, b3, b5, b7, s3 | as on any line, on the hook's LaTeX; s1 also asks that the caret stands in a box, inside its factors |
+| s2 | Enter adds one Home row at most (a later result takes the visit's row's place) and changes no slot |
+| b1 | a ⌫ with something armed or a factor before the caret changes the line; at a box's start it may do nothing (an empty slot's ⌫ goes to the slot before; R808's refusals at a denominator's start with units and before a numerator's factors) |
+| b4 | after the sequence: ⌫ what holds the slot, ▶ to the line's end, then ⌫ to a fresh open's line in at most the last place + 1 presses |
+| b6u | one ⌫ right after a unit, a prefix or √ armed, or a ÷ takes it back; not asked when something was armed before the key (a unit takes the armed prefix, and ⌫ removes the factor whole, R808) |
+| c1, c2 | walk (◀ to the start, ▶ to the end, ◀ back: every box in reading order, never stays put) and turn, on the hook's places; not while the slot is held |
+| c3 | a unit cell puts its unit (with the prefix and √ armed) at the caret in the caret's box and the caret after it, no other box changes, nothing stays armed; a prefix cell arms (the same one again disarms) and moves nothing |
+| c4 | Select and Deselect are no cells in the view (it has no selection): they change neither the line nor the caret |
+| v1 | after the last press (before b4), when the line holds no unit (no factor in any slot or the end slot, no ÷, nothing armed, no constant): the hook's line with its empty slots dropped, read on its own (`independent.ts`), against the view's request as Enter there sends it (`UnitView.request`, its Giac text), in RAD and DEG (`value.ts` lineValue); else not read, with its reason. The tally line ends `; v1 a read, b not read (<n> <why>; …)`. It needs a Giac of the test's own (`GIAC_OUT`, `runnerOf(page, values)`): the gate's unit test loads one, the night's without `--fake` |
+
+t1 is not asked there: a tap on the line only makes a slot the active one with its caret at the slot's end (R801), never beside a glyph,
+and a fresh open from an empty line has one slot.
 
 ## The gate and the night
 - `../entrysweep.spec.ts`: seed `GATE_SEED`, `GATE_COUNT` (150) sequences, the fake engine, Pixel 7 (412 × 915), in `CHUNKS` (6)
@@ -100,6 +129,7 @@ sequences of a night have the comma on every other one (`independent.ts` reads `
   30 s; their known rows have check v1, v2 or p1 and the value sequence's index as `gate`. R955 adds `CARET_PER_LINE` (20) caret
   sequences of `CARET_SEED` on each of `GATE_LINES` (Home, CAS, Function, Solve; the fake engine), one test a line, about 40 s each;
   their known rows carry `caret`, the sequence's index on its line (the id's first word), and print `entry caret <line>: N runs; c1 …`.
+  R959 adds the unit line to `GATE_LINES` (last, so the other lines' sequences stay as they were), 20 sequences in one test.
 - `app/scripts/entrysweep.ts --nightly`: its own dev server (the engine from `GIAC_OUT`), the real engine, Chromium through
   Playwright's library; as many sequences as fit in 600 s; prints `FINDING` lines, `entrysweep: N runs, K known, M new (seed S)`
   and the `ENTRYSWEEP NIGHTLY:` line `scripts/pipeline.sh nightly` reads (`NIGHTLY_TOOLS`). Repeat a night: `--seed S`. R954: then

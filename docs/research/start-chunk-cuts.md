@@ -75,4 +75,4 @@ Listed, these three would fail the gate with "is not a dynamic chunk: it is in t
 - Then add the other three.
 
 ## Order
-Cut 2 first (done, R320). Then cut 1 with cut 4 (done, R362), then cut 3. Write the first one before the next row that would take the pin past about 62.8 kB, so it is not done under time pressure at the wall.
+Cut 2 first (done, R320). Then cut 1 with cut 4 (done, R362), then cut 3 (done, R782).
