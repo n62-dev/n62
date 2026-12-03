@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Cell } from "./engineApi.ts";
 import { editLabelKey, fitRange, holding, sampleXs } from "./plotWindow.ts";
 
-const cell = (v: number | undefined, over: Partial<Cell> = {}): Cell => ({ ok: true, display: String(v), value: v === undefined ? undefined : ({ v } as never), ...over }) as Cell;
+const cell = (v: number | undefined, over: Partial<Cell> = {}): Cell => ({ ok: true, display: String(v), value: v === undefined ? undefined : ({ v, im: { digits: "" } } as never), ...over }) as Cell;
 const num = (c: Cell | undefined): number | undefined => (c?.value as unknown as { v: number } | undefined)?.v;
 
 describe("plotWindow (R371)", () => {
@@ -27,6 +27,11 @@ describe("plotWindow (R371)", () => {
     expect(fitRange([[cell(0), cell(9, { ok: false })], [cell(2, { kind: "undef" } as never)], [cell(4)]], num)).toEqual({ ymin: -0.2, ymax: 4.2 });
     expect(fitRange([[cell(3)], [cell(3)]], num)).toEqual({ ymin: 3 - 1, ymax: 3 + 1 }); // flat: ±max(5 % of 3, 1)
     expect(fitRange([[cell(undefined)]], num)).toBeUndefined();
+  });
+  it("fit: a complex value is no y (sqrt(x-20) over x < 20 has none; ln of a negative x leaves its real part out)", () => {
+    const complex = (v: number): Cell => cell(v, { value: { v, im: { digits: "1", exp: 0, neg: false } } as never });
+    expect(fitRange([[complex(0)], [complex(0)]], num)).toBeUndefined();
+    expect(fitRange([[cell(0)], [complex(50)], [cell(4)]], num)).toEqual({ ymin: -0.2, ymax: 4.2 });
   });
   it("holding: a window that holds x stays; another moves sideways to centre on it, its width kept", () => {
     const w = { xmin: -10, xmax: 10, ymin: -5, ymax: 5 };

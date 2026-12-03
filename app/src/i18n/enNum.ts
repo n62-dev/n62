@@ -60,6 +60,7 @@ export const enNum = {
   "plot.ymax": "y max:",
   "plot.goToLabel": "Go to x:",
   "plot.notAbove": "The max must be above the min",
+  "plot.tooBig": "That number is too large for the plot",
   "plot.noValues": "No values to fit y to",
   "fcn.root": "Root",
   "fcn.extremum": "Extremum",

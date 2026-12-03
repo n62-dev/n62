@@ -20,14 +20,16 @@ export const editLabelKey = (e: PlotEdit): "plot.goToLabel" | "plot.xmin" | "plo
 export const sampleXs = (xmin: number, xmax: number, n: number): string[] =>
   Array.from({ length: n + 1 }, (_, k) => decText(parseDec(String(Number((xmin + ((xmax - xmin) * k) / n).toPrecision(12)))) as Dec));
 
-/** y from the least to the greatest finite value (the engine's cells, `value` as a number) with a margin of 5 % of the span on each side
+/** y from the least to the greatest finite value (the engine's cells, `value` as a number; a complex value or a pole counts for none) with a margin of 5 % of the span on each side
  *  (a flat curve: 5 % of its height, at least 1); undefined when no cell holds a number. */
 export function fitRange(rows: readonly (readonly Cell[])[], num: (c: Cell | undefined) => number | undefined): { ymin: number; ymax: number } | undefined {
   let lo = Infinity;
   let hi = -Infinity;
   for (const row of rows)
     for (const c of row) {
-      const y = c.ok && !c.kind ? num(c) : undefined;
+      // a complex value is not drawn (the plot has real y only), so its real part is no y
+      const real = c.ok && !c.kind && (c.value?.im.digits ?? "") === "";
+      const y = real ? num(c) : undefined;
       if (y !== undefined && Number.isFinite(y)) {
         lo = Math.min(lo, y);
         hi = Math.max(hi, y);
@@ -44,3 +46,20 @@ export function holding(w: PlotWindow, x: number): PlotWindow {
   const half = (w.xmax - w.xmin) / 2;
   return { ...w, xmin: x - half, xmax: x + half };
 }
+
+/** Why a typed number cannot be this edit's value (the i18n key of the notice), or undefined: it is a double the board can hold, a
+ *  range's max is above its min with a span that is a double, and Go to x leaves a window whose edges are doubles. */
+export function typedProblem(e: PlotEdit, v: number, win: PlotWindow | null): "plot.tooBig" | "plot.notAbove" | undefined {
+  if (!Number.isFinite(v)) return "plot.tooBig"; // (1e999 is Infinity as a number)
+  if (e.kind === "goto") {
+    const moved = win ? holding(win, v) : undefined;
+    return moved && !(Number.isFinite(moved.xmin) && Number.isFinite(moved.xmax)) ? "plot.tooBig" : undefined;
+  }
+  if (!e.max) return undefined;
+  const min = e.min as number;
+  return !(v > min) ? "plot.notAbove" : Number.isFinite(v - min) ? undefined : "plot.tooBig";
+}
+
+/** The window of a board's bounding box [x1, ytop, x2, ybottom], undefined when it is missing or not finite. */
+export const boxWindow = (b: readonly number[] | undefined): PlotWindow | undefined =>
+  b && b.length >= 4 && b.every(Number.isFinite) ? { xmin: b[0] as number, xmax: b[2] as number, ymin: b[3] as number, ymax: b[1] as number } : undefined;

@@ -13,6 +13,8 @@ export function parseDec(s: string): Dec | undefined {
   const t = s.trim();
   const r = /^([+-]?)(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(t);
   if (!r || (r[2] === "" && (r[3] ?? "") === "")) return undefined;
+  // an exponent past four digits is no number anyone means (and 10n ** BigInt(…) would hang on it)
+  if ((r[4] ?? "").replace(/^[+-]/, "").replace(/^0+/, "").length > 4) return undefined;
   const frac = r[3] ?? "";
   let m = BigInt(`${r[2] || "0"}${frac}`);
   let scale = frac.length - Number(r[4] ?? 0);

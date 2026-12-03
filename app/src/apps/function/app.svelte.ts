@@ -17,7 +17,8 @@ import { slotNames, SlotsState, type SlotsJson } from "../slots.svelte.ts";
 import { answerChip, answerShown } from "../toHome.ts";
 import type { AppHost, AppInstance, MenuItem, NavDir, SubMenu, ViewId } from "../types.ts";
 import { compileDefinition, definitionAt, type Compiled } from "./compile.ts";
-import { editLabelKey, fitRange, holding, sampleXs, type PlotEdit } from "./plotWindow.ts";
+import { plotHook } from "./plotHook.ts";
+import { editLabelKey, fitRange, holding, sampleXs, typedProblem, boxWindow, type PlotEdit } from "./plotWindow.ts";
 import { drawValues, nameRead, noteOf, usesOf, type NameRead } from "./stored.ts";
 import type { AnalysisOutcome, AnalysisRequest, Cell } from "./engineApi.ts";
 
@@ -548,14 +549,13 @@ export class FunctionApp implements AppInstance {
   private enterPlot(latex: string): void {
     const e = this.plotEdit;
     if (!e) return;
-    if (latex === "") {
-      this.plotEdit = undefined;
-      return;
-    }
+    if (latex === "") return void (this.plotEdit = undefined);
     const s = plainNumber(latex);
     const d = s === undefined ? undefined : parseDec(s);
     if (!d) return this.host.notice(numText("num.notNumber"));
     const v = decToNumber(d);
+    const bad = typedProblem(e, v, this.win);
+    if (bad) return this.host.notice(numText(bad));
     if (e.kind === "goto") {
       this.plotEdit = undefined;
       this.host.setEntry("");
@@ -567,13 +567,13 @@ export class FunctionApp implements AppInstance {
       this.host.setEntry("");
       return;
     }
-    if (!(v > (e.min as number))) return this.host.notice(numText("plot.notAbove"));
     this.plotEdit = undefined;
     this.host.setEntry("");
     this.applyWindow({ ...this.baseWindow(), ...(e.kind === "x" ? { xmin: e.min as number, xmax: v } : { ymin: e.min as number, ymax: v }) });
   }
-  /** The window as it is; a Plot not drawn yet has none (x the default, y the same size). */
-  private baseWindow = (): PlotWindow => this.win ?? { xmin: DEFAULT_X[0], xmax: DEFAULT_X[1], ymin: DEFAULT_X[0], ymax: DEFAULT_X[1] };
+  /** The window as it is; with none stored (Plot's board not drawn yet, or just reset) the board's box as it is now, so y keeps
+   *  following the board's aspect (FunctionPlot's defaultWindow); only without a board the default x and a square y. */
+  private baseWindow = (): PlotWindow => this.win ?? boxWindow(plotHook.board?.getBoundingBox()) ?? { xmin: DEFAULT_X[0], xmax: DEFAULT_X[1], ymin: DEFAULT_X[0], ymax: DEFAULT_X[1] };
   /** A window set by a Window row: kept, and Plot moves its board to it (winSeq). */
   private applyWindow(w: PlotWindow): void {
     this.marks = [];
