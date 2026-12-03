@@ -327,10 +327,10 @@ describe("R131: % and the desktop keys", () => {
   describe("R303: unitViewKey, the unit view's hardware keys", () => {
     /** What ran, and whether the view stopped each event (left to the browser and MathLive when not). */
     const view = (sheet: boolean, ...evs: KeyboardEvent[]): { got: string[]; stopped: boolean[] } => {
-      const { t, got } = target();
+      const { t, got } = target(); // R512: a dead press goes through the target's onDead (counted), as on the entry line
       const stopped = evs.map((e) => {
         let stop = false;
-        unitViewKey({ ...(e as object), getModifierState: e.getModifierState, preventDefault: () => void (stop = true), stopPropagation: () => {} } as unknown as KeyboardEvent, t, sheet, () => void got.push("dead"));
+        unitViewKey({ ...(e as object), getModifierState: e.getModifierState, preventDefault: () => void (stop = true), stopPropagation: () => {} } as unknown as KeyboardEvent, t, sheet, () => {});
         return stop;
       });
       return { got, stopped };
