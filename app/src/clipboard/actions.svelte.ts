@@ -17,6 +17,7 @@ import { copyExact } from "./exact.ts";
 import { whyLine } from "./whyLine.ts";
 import { copiedNotice, drawnDigits } from "./noticeText.ts";
 import { freezeAns } from "../entry/macros.ts";
+import { PLACEHOLDER } from "../entry/boxes.ts";
 import { entryText } from "./plaintext.ts";
 import type { ClipboardPort } from "./port.ts";
 import type { CopySource, NameSeen, TextOptions } from "./text.ts";
@@ -235,12 +236,13 @@ export class ClipActions {
   private inputLatex(item: HistoryItem): string {
     return drawnInput(item, (i) => freezeAns(this.session.input(i), i.ans)); // R836: a hold copies the value Ans had
   }
-  /** Shift + Select (R723): the entry line's selection (R727) as plain text, else what a hold on the row's result copies, of `row` (the picked one), else of the last finished
+  /** Shift + Select (R723): the entry line's selection (R727) as plain text (with `row` picked, not a lone □: R960), else what a hold on the row's result copies, of `row` (the picked one), else of the last finished
    *  row; `dead` (the dead press), and nothing written, when there is no such row or an app is open (its rows are not Home's). */
   keyCopy(dead: () => void, row?: HistoryItem, letGo?: () => void, lit: PickPart = "row"): void {
     const mf = this.shell.app === null || this.shell.showsEntry ? this.entry.field : null;
     const selection = mf && !mf.selectionIsCollapsed ? mf.getValue(mf.selection, "latex") : "";
-    if (selection) return void this.lineCopy(selection);
+    // R960 (F512): the caret in an empty box shows its □ selected; with a pick that is the caret, and the keys take what is lit
+    if (selection && !(row && selection.trim() === PLACEHOLDER)) return void this.lineCopy(selection);
     letGo?.(); // no selection: the picked row is let go (R723)
     if (lit === "input" && row && row.status !== "pending" && this.shell.app === null) return void this.holdCopy(row, "input", this.inputLatex(row)); // R832: the lit input, as a hold on it
     const i = this.shell.app === null ? this.target(row) : undefined;
