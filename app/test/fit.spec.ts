@@ -3,7 +3,7 @@
 // viewport scrolls inside its box with its last row reachable. Where each sheet sits is sheetsview.spec.ts. The fake engine,
 // except for the Tmpl flow.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, open, setFontScale, sheetKey, tap, tapHistory } from "./helpers.ts";
+import { deadTap, entryValue, open, setFontScale, sheetKey, tap, tapHistory } from "./helpers.ts";
 
 // Not helpers.sheet: this one is every element with role menu, not the `menu` test id.
 const sheet = (page: Page) => page.locator('[role="menu"]');
@@ -182,7 +182,8 @@ test.describe("at 412 × 915", () => {
 
   test("a key the sheet does not use is dead: the Apps sheet stays and nothing types into the line (R770)", async ({ page }) => {
     await openSheet(page, "apps");
-    await tap(page, ["sq", "sin"]); // neither has a job in a short list
+    await deadTap(page, "sq"); // neither has a job in a short list
+    await deadTap(page, "sin");
     await expect(sheet(page)).toBeVisible();
     expect(await entryValue(page)).toBe("");
     await tap(page, ["tmpl"]); // Tmpl keeps its job: it opens its palette in place of Apps

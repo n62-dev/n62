@@ -7,7 +7,7 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, recordVibrations, tap, vibrations } from "./helpers.ts";
+import { deadTap, flick, open, recordVibrations, tap, vibrations } from "./helpers.ts";
 
 type Tok = { prefix?: string; unit: string; power?: string };
 /** The view is up once its pad is on the keys and its field has the focus (it loads with its first open). */
@@ -333,9 +333,10 @@ test("⌫ on an empty slot steps back to the slot before (as ⌫ at the start of
   await tap(page, ["d4", "d9", "enter"]);
   expect(await activeId(page)).toBe("u2");
   /** The pulses `keys` give: one per key down, two more for a dead one; a key drawn dead gives only the two (R777). */
-  const pulses = async (keys: string[]): Promise<number> => {
+  const pulses = async (keys: string[], dead = false): Promise<number> => {
     const before = (await vibrations(page)).length;
-    await tap(page, keys);
+    if (dead) await deadTap(page, keys[0] as string);
+    else await tap(page, keys);
     await page.waitForTimeout(150);
     return (await vibrations(page)).length - before;
   };
@@ -349,7 +350,7 @@ test("⌫ on an empty slot steps back to the slot before (as ⌫ at the start of
   expect(await activeId(page)).toBe("u1");
   await tap(page, ["d9", "enter"]);
   await tap(page, ["shift"]);
-  expect(await pulses(["bksp"]), "Shift + ⌫ (Del): a slot has nothing after its last token").toBe(2);
+  expect(await pulses(["bksp"], true), "Shift + ⌫ (Del): a slot has nothing after its last token").toBe(2);
   expect(await activeId(page)).toBe("u2");
   await expect(shown(page)).toBeVisible();
 });

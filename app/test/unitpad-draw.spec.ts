@@ -4,7 +4,7 @@
 // keypad's own gesture code; a user cell emits its unit; the cells are drawn in the keys' faces and legends, and every
 // legend fits its key at 360 px.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, flick, open, tap } from "./helpers.ts";
+import { anyTap, entryValue, flick, open, tap } from "./helpers.ts";
 
 type Emit = { do: string; [k: string]: unknown };
 interface Cell { key: string; kind: string; tap?: { emit: Emit }; up?: { emit: Emit }; down?: { emit: Emit } }
@@ -29,8 +29,11 @@ const ways: Record<string, Reach> = {
     if (layer !== "primary") await onKey(p, layer);
     await onKey(p, id);
   },
-  "by touch, tap and flicks": async (p, id, layer) => (layer === "primary" ? tap(p, [id]) : flick(p, id, layer === "shift" ? "up" : "down")),
-  "by touch, Shift or Alpha then the cell": async (p, id, layer) => tap(p, layer === "primary" ? [id] : [layer, id]),
+  "by touch, tap and flicks": async (p, id, layer) => (layer === "primary" ? anyTap(p, id) : flick(p, id, layer === "shift" ? "up" : "down")),
+  "by touch, Shift or Alpha then the cell": async (p, id, layer) => {
+    if (layer !== "primary") await tap(p, [layer]);
+    await anyTap(p, id);
+  },
 };
 
 for (const [name, reach] of Object.entries(ways))

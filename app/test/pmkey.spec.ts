@@ -3,7 +3,7 @@
 // of Home and CAS, the line the unit view reads (units mode, R28); in an app, with the unit view open or in a sheet the
 // cell is dimmed and types nothing. The hardware keyboard is unchanged. Expected: G18, ± is pasupm(value, σ).
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, flick, open, tap } from "./helpers.ts";
+import { deadTap, entryValue, flick, open, tap } from "./helpers.ts";
 
 const key = (page: Page, id: string) => page.locator(`[data-key="${id}"]`);
 
@@ -40,7 +40,7 @@ test.describe("± on Shift + ,", () => {
     await page.waitForFunction(() => window.n62.shell.loading === null);
     await tap(page, ["shift"]);
     await expect(key(page, "comma")).toHaveAttribute("data-dead", "true");
-    await tap(page, ["comma"]);
+    await deadTap(page, "comma");
     expect(await entryValue(page)).toBe("");
     await page.evaluate(() => window.n62.shell.close());
     await tap(page, ["d2"]);
