@@ -13,12 +13,7 @@ import type { DesktopMap } from "../keyboard/desktopKeys.ts";
 
 /** R131: the desktop key map, from hwkeys.ts's chunk (loaded with MathLive at start, so in by the time Settings opens). */
 let desktopMap: DesktopMap | undefined;
-// (A load that fails, or that lands after its page is gone, leaves the map unset: the text says "Loading…" and the next look tries again.)
-const desktopLoad = (): Promise<void> =>
-  import("../entry/hwkeys.ts").then(
-    (m) => void (desktopMap = m.desktop),
-    () => undefined,
-  );
+const desktopLoad = (): Promise<void> => import("../entry/hwkeys.ts").then((m) => void (desktopMap = m.desktop));
 
 export const REPO_URL = "https://github.com/n62-dev/n62";
 const LICENCE = "GPL-3.0-or-later";
