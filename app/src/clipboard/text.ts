@@ -196,7 +196,7 @@ function engineText(t: string, o: TextOptions, seen?: NameSeen): string {
 
 /** Copy as shown (docs/04 2.6): the row's display text without its mark, the stand-ins as their letters (G784). */
 export function copyShownText(shown: string, seen?: NameSeen): string {
-  return lettersOf(orderText(withoutMark(shown)), seen); // R580: x^7*order_size(x) is O(x^7)
+  return lettersOf(withoutMark(shown), seen);
 }
 
 /** Copy exact: Giac's exact text (exact.ts), the stand-ins as their letters (G784), `;` in a list with the decimal comma. */
@@ -254,7 +254,6 @@ import { freezeAns } from "../entry/macros.ts";
 import { entryText, exportLatex } from "./plaintext.ts";
 import { rowSigma, sigmaLatex } from "./rowSigma.ts";
 import { whyLine } from "./whyLine.ts";
-import { orderText } from "../render/orderText.ts";
 export { entryText };
 
 /** A unit-view row's request, else the row's entry (LaTeX); and whether it is a unit row. R63f2: a unit row's latex is the
