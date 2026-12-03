@@ -31,6 +31,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 18. **docs/06 line 30** (decisions.md, R821): Alpha with a switch? Then try it on your phone.
 19. **R834's ✕** (decisions.md): on your phone tap it (deletes, Undo note), tap just left of it (pick or delete?) and swipe from it; keep its ~38 px reach?
 21. **R955's c1** (decisions.md, after R955): ▶ stops at every place, or R10's jump stays?
+22. **R910** (decisions.md): N62 Light's Shift 0.079 from its key text, or Enter nearer Shift?
 
 ### Upstream reports (owner; drafts in `../outreach/upstream-reports.md`)
 - **MathLive**, filed 2026-10-19: [#3122](https://github.com/arnog/mathlive/issues/3122) (⌫ at `\left…\right`), [#3123](https://github.com/arnog/mathlive/issues/3123) (touch caret), [#3124](https://github.com/arnog/mathlive/issues/3124) (focus restore); [#3125](https://github.com/arnog/mathlive/issues/3125) (Redo after ⌫, 2026-10-20); M5, M7 (`isImplicitArg` takes no matrix, F68, nor i or e, F184) drafted by R75, R334; M6 (no public sideways scroll) drafted by R277.
@@ -45,7 +46,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F500–F514 (R953–R955; keys and lines: `tests/golden/entrysweep-known.yaml`).** One ⌫ per key press fails (family 7); F512: Copy in an empty box copies the box, not the picked row; no package.
 - **F378, F379 (`../drafts/2026-11-23-owner-bugs4/`).** A271's double back next (the rest ✓). Hardware Esc cannot unfold Plot (its line is hidden; pass 247).
 - **F366–F377 (layers study 2026-11-23; `../drafts/2026-11-23-layers-study/`).** F369 open (⌄ folds the keys under the view; no package, nothing lost). Net: `layers.spec.ts`.
-- **Owner-style hunt 2026-11-23 (h1, h2; sofia CONFIRMED).** Open: R910, R911.
+- **Owner-style hunt 2026-11-23 (h1, h2; sofia CONFIRMED).** Open: R911.
 - **F236 (ron, R338).** history-first.spec.ts "engine not ready: the newest five rows" counts 20 renders against 15 under load. Find the extra re-format, then 15 again (G224f1).
 - **F238 (A139; R340).** Shift + Fmt, dead, has no `aria-disabled`: TalkBack does not say it is dead.
 - **Flaky e2e (reruns pass; find the wait, not a longer timeout):** linetouch.spec.ts "a tap puts the caret…" (5); enginefail.spec.ts "the wasm does not load…" (4); tips.spec.ts "a key press only closes…" (3); benchmark.spec.ts "t07 … in binary" (7); sheetsview.spec.ts "(a) … in the history area" (3); foldbar.spec.ts "unfolding from the folded bar…" (6); store.spec.ts "the row bar's Store ▶…" (4); fold.spec.ts "R740: unfolded, Store ▶…" (3), "R740: folded, the sheet's last row…" (3), "folded: a tap picks…" (3), "a layer closed under a sheet…" (3); fit.spec.ts "the Home menu's four rows…" at 412 × 915 (7); matrixsize.spec.ts "2 adds a column of zeros…" (7; red in R877f1, f2), "a 1 × 1 matrix keeps its cell…" (5; red in R729, R945f1, R877), "3 and 4 delete the row…" (4); matrixedit.spec.ts "a tall matrix keeps the line in sight…" (3); unittap.spec.ts "R801: … the hardware key m, still types into the slot" (14); entrydash.spec.ts "a job under 50 ms never shows the dash" (5).

@@ -21,9 +21,9 @@
   --approx: #5fd4c8;
   --warn: #f7a27a;
   --pick: #22394a;
-  --focus: #f0c040;
-  --key-on: #f0c040;
-  --on-key-on: #2d4056;
+  --focus: #4aa3e6;
+  --key-on: #4aa3e6;
+  --on-key-on: #000000;
   --key-text: #eef0e6;
   --key-muted: #c3ccce;
   --key-text-dead: #97a4b4;
@@ -111,9 +111,9 @@
   --approx: #75dad0;
   --warn: #f9bb9e;
   --pick: #233b4c;
-  --focus: #f0c040;
-  --key-on: #f4cf6d;
-  --on-key-on: #2d4056;
+  --focus: #4ca4e7;
+  --key-on: #4ca4e7;
+  --on-key-on: #000000;
   --key-text: #fcfcfa;
   --key-muted: #c3ccce;
   --key-text-dead: #97a4b4;
@@ -202,8 +202,8 @@
   --approx: #14625c;
   --warn: #9c370b;
   --pick: #b6d3ec;
-  --focus: #1a62a0;
-  --key-on: #073642;
+  --focus: #114069;
+  --key-on: #06303b;
   --on-key-on: #ffffd6;
   --key-text: #073642;
   --key-muted: #475c63;
@@ -294,8 +294,8 @@
   --approx: #0f4b46;
   --warn: #762a08;
   --pick: #c6dcf0;
-  --focus: #1a62a0;
-  --key-on: #073642;
+  --focus: #051a18;
+  --key-on: #041c22;
   --on-key-on: #ffffd6;
   --key-text: #010b0d;
   --key-muted: #34454a;

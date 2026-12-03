@@ -80,7 +80,7 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | B32 | A286 a third lane C (owner, 2026-12-02: full steam to Sun 12-20); after its merge the coordinator restarts the lanes | gorge, Opus | `p1/gorge-lanec` | – |
-| 926a | [R910](packages/R910.md) theme floors: built at 28c85592 (run 1811, checks and audit passed); the owner's yes (2026-12-02: merge, he looks later) a review-only merge (`--no-worker`); then a pass writes theme-gen.ts's split (866 lines) | ron, Sonnet | `p1/ron-themefloors` | – |
+| 926a | R910 theme floors: built at 28c85592 (run 1811, checks and audit passed); the owner's yes (2026-12-02: merge, he looks later) a review-only merge (`--no-worker`); then a pass writes theme-gen.ts's split (866 lines) | ron, Sonnet | `p1/ron-themefloors` | – |
 | 926b | [R911](packages/R911.md) HC never lowers contrast | ron, Sonnet | `p1/ron-hcfloor` | R910 |
 | 929 | R847 Find for a user-key slot (Y1) | ron, Sonnet | `p1/ron-slotfind` | R821 |
 | 930 | R848 an empty user key opens its slot sheet (Y1) | ron, Sonnet | `p1/ron-keysheet` | R705, R821, R847 |
