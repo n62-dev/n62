@@ -114,7 +114,7 @@ Wave 1 (owner, 2026-12-02). Lane C waits for A286. n62-next is dropped (owner, 2
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C7 | [R708](packages/R708.md) the status line's and the sheet … | ron, Sonnet | `p1/ron-touchboxes` | – |
+| C7 | R708 the status line's and the sheet … | ron, Sonnet | `p1/ron-touchboxes` | – |
 | C8 | [R512](packages/R512.md) a dead hardware key in the unit view … | ron, Sonnet | `p1/ron-unitdeadcount` | – |
 | C9 | [R514](packages/R514.md) the results mode's counter chunk is … | ron, Sonnet | `p1/ron-useslazy` | – |
 | C10 | [R501](packages/R501.md) the start chunk's cut 3: Android … | ron, Sonnet | `p1/ron-startcut3` | – |
