@@ -12,7 +12,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 ## Needs the user
 0. **The core list (P23):** cut or extend [tests/core/core.yaml](../tests/core/core.yaml); do the [hand check](../tests/core/MORNING.md) before a release tag (P25; about 10 minutes, 15 cases; tell the next session what failed); keep the automatic runs' device plugged in, unlocked and on the charger (A32, A33). The one-time checks: [ONE-TIME.md](../tests/core/ONE-TIME.md).
 1. Your outreach steps: none open.
-2. **G2 questions:** item 77 open in `tests/golden/G2-CHECKLIST.md` (R726: Shift twice, Alpha twice on the Virtual Calculator; no code waits on it; 78 answered 2026-12-02, R957) (2026-11-19; the G2 answers keys and flow only, decisions.md P5); spot checks of keys and flow (SPOT-CHECK.md items 1–3; maths follows Giac, P5).
+2. **G2 questions:** item 77 open in `tests/golden/G2-CHECKLIST.md` (R726: Shift twice, Alpha twice on the Virtual Calculator; no code waits on it) (2026-11-19; the G2 answers keys and flow only, decisions.md P5); spot checks of keys and flow (SPOT-CHECK.md items 1–3; maths follows Giac, P5).
 3. **From daily use:** the key sequence that left ⌫ stuck "at log" (F39); feel R112 (one pulse per touch) on the next build; more points into [feedback.md](feedback.md).
 4. **The new application id** (`dev.n62.calc`, A77): N62 installs as a new app beside the old app Pascaline; on a phone of your own copy what you need, then uninstall Pascaline (the test devices hold only N62, A77). Android's own backup is off (A23).
 5. **Tap "Allow USB debugging"** on a device when it shows `unauthorized`.
@@ -43,7 +43,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **Nightly 259, extreme reach:** `|acos x|` past 1 not drawn (R949); `cos(x+10^22)` and a stored 2ᴇ22 still plot flat: R948 flags literals only; Giac's double `cos(1e22)` 0.8367, right 0.5232 (std::cos, the build's libm; no road reaches it since G812).
 - **Casback 268 (seed 20787):** inv, linsolve of a near-singular float matrix ×10^±7, ±13 break the scaling law at ⚠ 14 (G809). Casback 273–278: no output in 1200 s (20787: 614 s): G820.
 - **E9 of `../drafts/2026-11-28-owner-bugs5/bksp-model.md`** (F495, F496 ✓): not queued.
-- **F500–F514 (R953–R955; keys and lines: `tests/golden/entrysweep-known.yaml`).** F500, F501, F504, F505, F514 ✓ (R957: intended under the G2 way); F502, F503, F506–F511: R958 (family 7); F512: Copy in an empty box copies the box, not the picked row; no package.
+- **F500–F514 (R953–R955; keys and lines: `tests/golden/entrysweep-known.yaml`).** F500, F501, F504, F505, F514 ✓ (R957: the G2 way); F502, F503, F506–F511: R958 (family 7); F512: Copy in an empty box copies the box, not the picked row; no package.
 - **F378, F379 (`../drafts/2026-11-23-owner-bugs4/`).** A271's double back next (the rest ✓). Hardware Esc cannot unfold Plot (its line is hidden; pass 247).
 - **F366–F377 (layers study 2026-11-23; `../drafts/2026-11-23-layers-study/`).** F369 open (⌄ folds the keys under the view; no package, nothing lost). Net: `layers.spec.ts`.
 - **Owner-style hunt 2026-11-23 (h1, h2; sofia CONFIRMED).** Open: R911.
