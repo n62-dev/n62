@@ -118,6 +118,9 @@ grep -q 'from_opus_pass "$run/reply.md" | sed' "$here/pipeline.sh" || fail "pipe
 # A85 (e): a reply with three OPUS PASS blocks (pass 91's reply.md) is printed once, from its last block
 printf 'OPUS PASS 91\nVERDICT: a\n\nOPUS PASS 91\nVERDICT: b\nOPUS PASS 91\nVERDICT: c\nNOTES: n\n' > "$tmp/reply3.md"
 [[ "$(from_opus_pass "$tmp/reply3.md")" == $'OPUS PASS 91\nVERDICT: c\nNOTES: n' ]] || fail "A85 (e): from_opus_pass does not print the last block only: $(from_opus_pass "$tmp/reply3.md")"
+# G820: casback's nightly line with the time budget's words beside its counts still parses (runs, known = failed - new, new, seed)
+printf 'CASBACK NIGHTLY: 1200 questions and 780 laws (seed 20789): 700 checked, 90 skipped as not checkable, 3 failed, total 905.2 s; stopped at the time budget after 811 of 1980; 1 new\n' > "$tmp/cb.out"
+[[ "$(nightly_counts "$tmp/cb.out")" == "700 2 1 20789" ]] || fail "G820: nightly_counts does not parse casback's budget line: $(nightly_counts "$tmp/cb.out")"
 # point 4: no stray waits in the worker prompt
 grep -q 'no_wait="Never start a background loop that waits on a process: pgrep -f' "$here/pipeline.sh" && grep -q '$no_wait Reply in at most five lines: last commit, done' "$here/pipeline.sh" || fail "the worker prompt does not forbid a background wait loop"
 # point 2: night.sh closes with the last pass and the report, at --until (across midnight) and at the cap - 2
