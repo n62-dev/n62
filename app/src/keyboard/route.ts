@@ -399,6 +399,7 @@ const forLine = (c: RouteCtx, w: Waiting): boolean =>
 const readsLine = (a?: ActionBody): boolean => a?.kind === "special" && (a.name === "enter" || a.name === "units");
 function wait(c: RouteCtx, w: Waiting): void {
   c.waiting.push(w);
+  if (forLine(c, w)) c.entry.keyWaits = true; // R339: the field waits for the kept line's read for it too (fieldUp.ts keptLate)
   if (c.waiting.length === 1) void Promise.all([c.shell.opening, c.shell.sheetPending, c.sheetLoad, forLine(c, w) && c.entry.fieldUp]).then(() => replay(c));
 }
 function replay(c: RouteCtx): void {
