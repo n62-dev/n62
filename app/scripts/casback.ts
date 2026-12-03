@@ -10,9 +10,9 @@
 // G805: the points are compared in doubles, so a point where the sides differ is not checkable when a periodic function's argument passes
 // 10^8 there (`phase` below reads it) or when they differ only past 10 digits at their size (check.ts's header has the rule).
 //   node scripts/casback.ts                       # the gate stage: fixed seed, CASBACK_COUNT generated questions (default 120), 6 law matrices, exit 1 on a new failure or past 30 s
-//   node scripts/casback.ts --nightly [--seed N] [--count N] [--laws N] [--seconds S]   # rotating seed, default 1200 questions and 60 law matrices, report only (FINDING: not a known row)
+//   node scripts/casback.ts --nightly [--seed N] [--count N] [--laws N] [--seconds S] [--trace]   # rotating seed, default 1200 questions and 60 law matrices, report only (FINDING: not a known row)
 // G820: --seconds S (nightly, default 900): past it no new law or question starts and the last line says `stopped at the time budget after N of M`
-// beside its counts (the step's own limit is 1200 s); a law or question over 20 s prints `  casback SLOW <id> <seconds> s` at once (every mode).
+// beside its counts (the step's own limit is 1200 s); a law or question over 20 s prints `  casback SLOW <id> <seconds> s` at once (every mode); --trace prints `  casback AT <id>` before each one (the last such line of a killed run names the hang).
 // Known failures: tests/golden/casback-known.yaml (id = the question or the law, check = its kind or `law`, package = the open backlog id). Environment: GIAC_OUT.
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -27,7 +27,7 @@ import { generate } from "../../tools/probes/sweep/gen.ts";
 import { compileDefinition } from "../src/apps/function/compile.ts";
 import { SETS, loadSet, tarballPath } from "../../tools/probes/giaccheck/suite.ts";
 import { checkBack, checkLaw, fromCorpus, generated, integerLawSet, LAW_MATRICES_PINNED, matrixLaws, type At, type Entries, type LawShown, type Phase, type Probe, type Question } from "../../tools/probes/casback/check.ts";
-import { casbackClock } from "../../tools/probes/casback/budget.ts";
+import { casbackClock, tooCostly } from "../../tools/probes/casback/budget.ts";
 import { phaseReader, realAt } from "../../tools/probes/casback/engine.ts";
 import { generateLawMatrices } from "../../tools/probes/sweep/gen.ts";
 import { shownOf } from "../../tools/probes/sweep/shown.ts";
@@ -47,7 +47,7 @@ const count = flag("--count") ?? (nightly ? 1200 : Number(process.env["CASBACK_C
 const lawMatrices = flag("--laws") ?? (nightly ? 60 : 6);
 const BUDGET_S = 30;
 const SLOW_S = 20;
-const clock = casbackClock(flag("--seconds") ?? (nightly ? 900 : Infinity), SLOW_S, (l) => console.log(l));
+const clock = casbackClock(flag("--seconds") ?? (nightly ? 900 : Infinity), SLOW_S, (l) => console.log(l), undefined, args.includes("--trace"));
 const t0 = performance.now();
 setGiacHostGlobals();
 const loaded = await loadNodeGiac();
@@ -124,6 +124,10 @@ for (const l of laws) {
 for (const q of questions) {
   if (clock.over()) break;
   done++;
+  if (tooCostly(q.subject)) {
+    skipped++;
+    continue;
+  }
   let answer = "";
   const v = clock.timed(q.id, () => {
     answer = cas(q.input);

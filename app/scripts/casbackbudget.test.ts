@@ -5,7 +5,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { giacAvailable } from "../src/engine/nodeGiac.ts";
-import { casbackClock } from "../../tools/probes/casback/budget.ts";
+import { casbackClock, tooCostly } from "../../tools/probes/casback/budget.ts";
 
 describe("the casback clock (G820)", () => {
   it("is over once the budget has passed, and not before", () => {
@@ -33,6 +33,17 @@ describe("the casback clock (G820)", () => {
     const c = casbackClock(900, 20, (l) => said.push(l), () => t);
     expect(() => c.timed("boom", () => { t += 30_000; throw new Error("x"); })).toThrow("x");
     expect(said).toEqual(["  casback SLOW boom 30.0 s"]);
+  });
+});
+
+describe("the cost cap (G820)", () => {
+  it("does not ask a power beside a big factorial (seed 20789's 9.81^(10!)/e^0.3), and asks the rest", () => {
+    expect(tooCostly("9.81^factorial(10)/exp(0.3)")).toMatch(/^a power beside factorial\(10\)/);
+    expect(tooCostly("9.81^factorial(9)")).not.toBeNull();
+    expect(tooCostly("x^2*factorial(12)")).not.toBeNull();
+    expect(tooCostly("9.81^factorial(7)")).toBeNull();
+    expect(tooCostly("factorial(10)+sin(x)")).toBeNull();
+    expect(tooCostly("x^3+2*x")).toBeNull();
   });
 });
 
