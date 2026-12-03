@@ -157,7 +157,12 @@ export class SyncFolder {
         continue;
       }
       const r = await folder.read(f.name);
-      if (typeof r !== "object") continue;
+      if (r === "failed") {
+        // a read error (the plugin's own cap, an I/O fault): named as the size is, never dropped silently (R364)
+        ui.skipped({ name: f.name, device: m[1] as string }, dataText("sync.unreadable"));
+        continue;
+      }
+      if (typeof r !== "object") continue; // gone since the listing, or the folder went away
       let made: unknown;
       try {
         made = (JSON.parse(r.text) as { made?: unknown }).made;
@@ -237,7 +242,7 @@ export function sawRows(store: unknown, file: unknown): boolean {
   });
 }
 
-/** Another device's backup file not read (too big): its name and the device part of it. */
+/** Another device's backup file not read (too big, or its read failed): its name and the device part of it. */
 export interface SkippedBackup {
   readonly name: string;
   readonly device: string;
@@ -248,7 +253,7 @@ export interface OtherBackup extends SkippedBackup {
 }
 export type StartResult = "none" | "offered" | "applied" | "refused";
 /** How the start's outcome shows: the notice with Restore and Not now, the silent restore, a refusal's notice, and
- *  the notice of a file too big to read (R364; `why` holds the size words). */
+ *  the notice of a file too big to read or whose read failed (R364; `why` holds the words). */
 export interface StartUi {
   offer(from: OtherBackup, checked: CheckedBackup): void;
   apply(from: OtherBackup, checked: CheckedBackup): Promise<void>;

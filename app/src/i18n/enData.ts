@@ -102,6 +102,7 @@ export const enData = {
   "sync.notNow": "Not now",
   "sync.refused": "The backup from {device} was not restored: {why}",
   "sync.tooBig": "too big to read (over {mb} MB)", // R364: a file the start's look does not read (sync.refused's {why})
+  "sync.unreadable": "the file could not be read", // R364: a read that failed in the start's look (sync.refused's {why})
   "sync.restored": "Restored the backup from {device}, made {made}, from the sync folder (Settings › Data: Undo the restore)",
   // R59: Settings › Data › Library (decisions.md S4, archive/r10-connector.md)
   "library": "Library",

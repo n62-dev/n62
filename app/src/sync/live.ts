@@ -91,7 +91,7 @@ function startUi(session: Session, shell: Shell, kept: Kept): StartUi {
       location.reload();
     },
     refused: (from, why) => say(dataText("sync.refused", { device: from.device, why })),
-    skipped: (from, why) => say(dataText("sync.refused", { device: from.device, why })), // R364: too big to read
+    skipped: (from, why) => say(dataText("sync.refused", { device: from.device, why })), // R364: too big to read, or its read failed
   };
 }
 

@@ -3,6 +3,7 @@
 // start's offer and the silent restore.
 import { describe, expect, it } from "vitest";
 import { validName, type FolderFile, type ReadResult, type WriteResult } from "../clipboard/folder.ts";
+import { readFileSync } from "node:fs";
 import { BACKUP_KEYS, LEFT_OUT, makeBackup, MAX_BACKUP_BYTES } from "../state/backup.ts";
 import { countsText } from "../state/countsFile.ts";
 import { HISTORY_LIMIT } from "../state/results.ts";
@@ -420,6 +421,22 @@ describe("a backup too big to read, on start (R364)", () => {
     expect(await new SyncFolder(host(dir)).onStart(u)).toBe("offered");
     expect(u.shown).toEqual([`skipped Tab-1234: too big to read (over ${MAX_BACKUP_BYTES / 2 ** 20} MB)`, "offer SM-A546B-77aa 2026-11-10T08:00:00.000Z"]);
     expect(dir.reads).not.toContain("n62-Tab-1234-backup.json");
+  });
+  it("a read that fails (the plugin's cap, an I/O fault) is named too, then the others are looked at", async () => {
+    const dir = folder();
+    dir.files.set("n62-Tab-1234-backup.json", { text: await other("2026-11-14T08:00:00Z"), modified: 9 });
+    dir.files.set(OTHER, { text: await other("2026-11-10T08:00:00Z"), modified: 9 });
+    const read = dir.read;
+    dir.read = async (name) => (name === "n62-Tab-1234-backup.json" ? "failed" : read(name));
+    const u = ui();
+    expect(await new SyncFolder(host(dir)).onStart(u)).toBe("offered");
+    expect(u.shown).toEqual(["skipped Tab-1234: the file could not be read", "offer SM-A546B-77aa 2026-11-10T08:00:00.000Z"]);
+  });
+  it("the Android plugin reads every file up to the cap: its READ_MAX is MAX_BACKUP_BYTES", () => {
+    const java = readFileSync(new URL("../../../android/app/src/main/java/dev/n62/calc/N62FilesPlugin.java", import.meta.url), "utf8");
+    const m = /static final int READ_MAX = ([\d *]+);/.exec(java);
+    expect(m).not.toBeNull();
+    expect((m?.[1] ?? "0").split("*").reduce((p, x) => p * Number(x.trim()), 1)).toBe(MAX_BACKUP_BYTES);
   });
 });
 
