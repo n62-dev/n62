@@ -117,6 +117,7 @@ with walk and turn (no touch). The checks after every press:
 | c1, c2 | walk (◀ to the start, ▶ to the end, ◀ back: every box in reading order, never stays put) and turn, on the hook's places; not while the slot is held |
 | c3 | a unit cell puts its unit (with the prefix and √ armed) at the caret in the caret's box and the caret after it, no other box changes, nothing stays armed; a prefix cell arms (the same one again disarms) and moves nothing |
 | c4 | Select and Deselect are no cells in the view (it has no selection): they change neither the line nor the caret |
+| v1 | after the last press (before b4), when the line holds no unit (no factor in any slot or the end slot, no ÷, nothing armed, no constant): the hook's line with its empty slots dropped, read on its own (`independent.ts`), against the view's request as Enter there sends it (`UnitView.request`, its Giac text), in RAD and DEG (`value.ts` lineValue); else not read, with its reason. The tally line ends `; v1 a read, b not read (<n> <why>; …)`. It needs a Giac of the test's own (`GIAC_OUT`, `runnerOf(page, values)`): the gate's unit test loads one, the night's without `--fake` |
 
 t1 is not asked there: a tap on the line only makes a slot the active one with its caret at the slot's end (R801), never beside a glyph,
 and a fresh open from an empty line has one slot.

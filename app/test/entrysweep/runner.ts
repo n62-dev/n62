@@ -16,6 +16,7 @@ import { emptyBoxes, growProblem, landProblem, replaceProblem, shrinkProblem, ta
 import { isAction, keysOf, PALETTE, pressName, tapsOf, type KeyOf, type Kind, type Line, type Press, type Sequence } from "./gen.ts";
 import { seenOf, shrinkPresses, type Failure } from "./known.ts";
 import { unitSequence } from "./unitRun.ts";
+import type { Values } from "./value.ts";
 
 export { compare, failureLine, gateScope, idOf, KNOWN_FILE, loadKnown, type Failure, type Known } from "./known.ts";
 
@@ -146,15 +147,24 @@ export interface Runner {
   page: Page;
   errors: string[];
   kinds: Map<string, KeyOf>;
-  /** R955: how often each of c1-c4 and t1 was asked, per line (`<line> <check>`), and the runs per line (`<line> runs`). */
+  /** R955: how often each of c1-c4 and t1 was asked, per line (`<line> <check>`), and the runs per line (`<line> runs`). R959: the unit
+   *  line's v1 too (`unit v1`, `unit v1 not read`, `unit v1 not read: <why>`). */
   asked: Map<string, number>;
+  /** R959: R954's Giac of the test's own (value.ts), for v1 on the unit line; without it v1 is not read there. */
+  values?: Values;
 }
-export const runnerOf = (page: Page): Runner => ({ page, errors: watchErrors(page), kinds: new Map(keysOf().map((k) => [pressName(k), k])), asked: new Map() });
+export const runnerOf = (page: Page, values?: Values): Runner => ({ page, errors: watchErrors(page), kinds: new Map(keysOf().map((k) => [pressName(k), k])), asked: new Map(), ...(values ? { values } : {}) });
 const count = (r: Runner, key: string): void => void r.asked.set(key, (r.asked.get(key) ?? 0) + 1);
-/** R955: the tally as lines, one per line: `<line>: N runs; c1 a, c2 b, c3 c, c4 d, t1 e asked`. */
+/** R955: the tally as lines, one per line: `<line>: N runs; c1 a, c2 b, c3 c, c4 d, t1 e asked`; R959: on the unit line then
+ *  `; v1 a read, b not read (<n> <why>; …)`. */
 export const askedLines = (r: Runner): string[] =>
   [...new Set([...r.asked.keys()].map((k) => k.split(" ")[0] as string))].map((line) =>
-    `${line}: ${r.asked.get(`${line} runs`) ?? 0} runs${r.asked.has(`${line} not started`) ? ` (${r.asked.get(`${line} not started`)} not started: the line did not open)` : ""}; ${["c1", "c2", "c3", "c4", "t1"].map((c) => `${c} ${r.asked.get(`${line} ${c}`) ?? 0}`).join(", ")} asked`);
+    `${line}: ${r.asked.get(`${line} runs`) ?? 0} runs${r.asked.has(`${line} not started`) ? ` (${r.asked.get(`${line} not started`)} not started: the line did not open)` : ""}; ${["c1", "c2", "c3", "c4", "t1"].map((c) => `${c} ${r.asked.get(`${line} ${c}`) ?? 0}`).join(", ")} asked${v1Tally(r, line)}`);
+const v1Tally = (r: Runner, line: string): string => {
+  if (!r.asked.has(`${line} v1`) && !r.asked.has(`${line} v1 not read`)) return "";
+  const why = [...r.asked].filter(([k]) => k.startsWith(`${line} v1 not read: `)).map(([k, n]) => `${n} ${k.slice(`${line} v1 not read: `.length)}`);
+  return `; v1 ${r.asked.get(`${line} v1`) ?? 0} read, ${r.asked.get(`${line} v1 not read`) ?? 0} not read${why.length ? ` (${why.join("; ")})` : ""}`;
+};
 
 type Hit = Omit<Failure, "shrunk" | "small">;
 
@@ -167,7 +177,7 @@ export async function runSequence(r: Runner, seq: Sequence, stopAt?: string): Pr
   }
   if (stopAt === undefined) count(r, `${seq.view} runs`);
   // R959: the unit view's line is read through its hook, with the unit pad's presses and checks of its own (unitRun.ts)
-  if (seq.view === "unit") return unitSequence({ page, errors: r.errors, asked: (c) => count(r, `unit ${c}`), press: pressOn }, seq, stopAt);
+  if (seq.view === "unit") return unitSequence({ page, errors: r.errors, asked: (c) => count(r, `unit ${c}`), press: pressOn, ...(r.values ? { values: r.values } : {}) }, seq, stopAt);
   const hit = (check: string, index: number, detail: string, before: Snap, after: Snap): Hit | null =>
     stopAt !== undefined && check !== stopAt ? null : { seq: seq.id, view: seq.view, entry: seq.entry, clip: seq.clip, ...(seq.comma ? { comma: true } : {}), check, index, detail, before: before.value, after: after.value };
   let prev = await snap(page);

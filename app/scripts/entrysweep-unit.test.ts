@@ -3,7 +3,7 @@
 // one that must fail and one that must pass per check, and the unit pad's presses (gen.ts unitKeysOf, from spec/unit-pad.yaml).
 import { describe, expect, it } from "vitest";
 import { GATE_LINES, generateLines, pressName, SWEPT_LINES, unitKeysOf } from "../test/entrysweep/gen.ts";
-import { unitCaretProblem, unitDeadPress, unitDrained, unitEnterProblem, unitLandProblem, unitStillProblem, unitWalkProblem, type UnitSnap } from "../test/entrysweep/unitChecks.ts";
+import { unitCaretProblem, unitDeadPress, unitDrained, unitEnterProblem, unitLandProblem, unitStillProblem, unitV1Line, unitWalkProblem, type UnitSnap } from "../test/entrysweep/unitChecks.ts";
 
 /** A one-slot line `1·<num>/<den>` with the caret at `i` of `side`, as the hook reads it. */
 function line(num: string[], den: string[] | undefined, side: "num" | "den", i: number, armed: string[] = [], rows = 0): UnitSnap {
@@ -67,6 +67,20 @@ describe("the unit line's checks (R959)", () => {
     expect(unitDrained(line([], undefined, "num", 0))).toBe(true);
     expect(unitDrained(line([], [], "den", 0))).toBe(false);
     expect(unitDrained(line([], undefined, "num", 0, ["k"]))).toBe(false);
+  });
+
+  it("v1: the line is read when it holds no unit, its empty slots and end slot dropped; else why not", () => {
+    expect(unitV1Line(line([], undefined, "num", 0))).toEqual({ latex: "1" });
+    const checking = line([], undefined, "num", 0);
+    checking.value = "72\\placeholder{}\\to\\placeholder{}";
+    checking.caret.boxes.push({ slot: "end", side: "num", toks: [] });
+    expect(unitV1Line(checking)).toEqual({ latex: "72" });
+    expect(unitV1Line(line(["m"], undefined, "num", 1))).toEqual({ skip: "a unit on the line" });
+    expect(unitV1Line(line([], [], "den", 0))).toEqual({ skip: "a ÷ in a slot" });
+    expect(unitV1Line(line([], undefined, "num", 0, ["k"]))).toEqual({ skip: "something armed" });
+    const constant = line([], undefined, "num", 0);
+    constant.value = "2\\const{h}\\placeholder{}";
+    expect(unitV1Line(constant)).toEqual({ skip: "a constant on the line" });
   });
 });
 

@@ -4,14 +4,17 @@
 // the view draws, so MathLive's offsets mean nothing there. The presses are the unit pad's (gen.ts unitKeysOf), each pressed through
 // the real keypad (runner.ts pressOn), and the line checked after each: s1, s2, s3, b1–b3, b5, b7 as on any line, and the unit line's
 // own (unitChecks.ts): c3 (a unit lands at the caret, a prefix arms), c4 (Select and Deselect are dead there), b6u (one ⌫ takes back
-// the key), the actions walk (c1) and turn (c2), and after the last press b4 (▶ to the line's end, then ⌫ to the fresh line).
+// the key), the actions walk (c1) and turn (c2); after the last press R954's v1 when the line holds no unit (the hook's line read on
+// its own against the view's request, value.ts lineValue), then b4 (▶ to the line's end, then ⌫ to the fresh line).
 import type { Page } from "@playwright/test";
 import { tap } from "../helpers.ts";
 import { drainLimit, drainProblem, gluedDigits, lineProblem, nDigits, pasteGlued, separatorLeft, strayLeft, sweepDigitsDropped } from "./checks.ts";
 import { turnProblem, walkProblem, type Step } from "./caret.ts";
 import { pressName, unitKeysOf, type Press, type Sequence, type UnitKeyOf } from "./gen.ts";
 import type { Failure } from "./known.ts";
-import { unitCaretProblem, unitDeadPress, unitDrained, unitEnterProblem, unitLandProblem, unitStillProblem, unitWalkProblem, type UnitSnap } from "./unitChecks.ts";
+import { unitCaretProblem, unitDeadPress, unitDrained, unitEnterProblem, unitLandProblem, unitStillProblem, unitV1Line, unitWalkProblem, type UnitSnap } from "./unitChecks.ts";
+import { asciiOf } from "./independent.ts";
+import { lineValue, type Values } from "./value.ts";
 
 type Hit = Omit<Failure, "shrunk" | "small">;
 export interface UnitCtx {
@@ -20,6 +23,8 @@ export interface UnitCtx {
   /** Count a check asked (runner.ts's tally, `unit <check>`); not while shrinking. */
   asked: (check: string) => void;
   press: (page: Page, p: Press) => Promise<void>;
+  /** R954's Giac of the test's own (value.ts) for v1; without it v1 is not read. */
+  values?: Values;
 }
 
 let cells: Map<string, UnitKeyOf> | undefined;
@@ -141,6 +146,13 @@ export async function unitSequence(x: UnitCtx, seq: Sequence, stopAt?: string): 
     const h = await one(p, i);
     if (h) return h;
   }
+  const v1 = await unitV1(x, prev, seq.comma === true);
+  ask(v1.skip === undefined ? "v1" : "v1 not read");
+  if (v1.skip !== undefined) ask(`v1 not read: ${v1.skip}`);
+  if (v1.problem !== undefined) {
+    const h = hit("v1", seq.presses.length, v1.problem, prev, prev);
+    if (h) return h;
+  }
   // b4: ⌫ what is armed or a bare ÷ (the slot is held: ◀ ▶ refused), ▶ to the line's end, then ⌫ until the line is a fresh open's
   const bksp: Press = { key: "bksp", layer: "primary" };
   const end = seq.presses.length;
@@ -159,4 +171,25 @@ export async function unitSequence(x: UnitCtx, seq: Sequence, stopAt?: string): 
   }
   const why = unitDrained(start) ? undefined : drainProblem(n, start.last, unitDrained(prev));
   return why === undefined ? null : hit("b4", end, why, start, prev);
+}
+
+/** v1 on the unit line (R954): when the line holds no unit (unitChecks.ts unitV1Line), its LaTeX read on its own (independent.ts) against
+ *  the view's request as Enter there sends it (UnitView.request, its Giac text; it reads no slot here), in RAD and DEG; else why not. */
+async function unitV1(x: UnitCtx, now: UnitSnap, comma: boolean): Promise<{ skip?: string; problem?: string }> {
+  const line = unitV1Line(now);
+  if ("skip" in line) return line;
+  if (!x.values) return { skip: "no Giac of the test's own" };
+  const sent = await x.page.evaluate(() => {
+    const u = window.n62.unitView;
+    if (!u) return { refused: "the view is closed" };
+    try {
+      const r = u.view.request();
+      return r.slots.length > 0 || (r.consts?.length ?? 0) > 0 || r.end ? { refused: "the request holds a unit" } : { giac: r.formula };
+    } catch (e) {
+      return { refused: `the view refuses the line (${String(e)})` };
+    }
+  });
+  if (sent.giac === undefined) return { skip: sent.refused ?? "no request" };
+  const o = lineValue(x.values, asciiOf(line.latex), { giac: sent.giac }, line.latex, comma);
+  return "skip" in o ? { skip: o.skip.replace(/: .*$/, "") } : "problem" in o ? { problem: o.problem } : {};
 }

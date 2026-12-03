@@ -84,6 +84,11 @@ test("R959: the unit line's hook reads the view's caret: the units key on an emp
   // a hand sequence on the unit line passes every check: km ÷ h, ◀, ⌫ (a factor before the caret), a walk and a turn
   const presses = ["d4", "d9", "div", "d3", "shift+d3", "left", "bksp", "walk", "turn", "select"].map(pressOf);
   expect(await runSequence(runnerOf(page), { id: "hand:1", view: "unit", entry: "textbook", clip: "36", presses })).toBeNull();
+  // R954's v1 reads the line when it holds no unit (m then ⌫: the fresh 1□, the view's request `1`), and counts the rest as not read
+  const r = runnerOf(page, await Values.load());
+  expect(await runSequence(r, { id: "hand:2", view: "unit", entry: "textbook", clip: "36", presses: ["d9", "bksp"].map(pressOf) })).toBeNull();
+  expect(await runSequence(r, { id: "hand:3", view: "unit", entry: "textbook", clip: "36", presses: ["d9"].map(pressOf) })).toBeNull();
+  expect(askedLines(r).join("\n")).toMatch(/^unit: 2 runs; .*; v1 1 read, 1 not read \(1 a unit on the line\)$/);
 });
 
 for (let c = 0; c < CHUNKS; c++) {
@@ -120,7 +125,7 @@ const CSEQS = generateLines(CARET_SEED, CARET_PER_LINE * GATE_LINES.length, GATE
 for (const line of GATE_LINES) {
   test(`entry sweep R955 (c1-c4, t1), the ${line} line: ${CARET_PER_LINE} sequences of seed ${CARET_SEED}`, async ({ page }) => {
     test.setTimeout(180_000);
-    const r = runnerOf(page);
+    const r = runnerOf(page, line === "unit" ? await Values.load() : undefined); // (R959: v1 on the unit line, a Giac of the test's own)
     await open(page);
     const { failures } = await sweep(r, CSEQS.filter((q) => q.view === line));
     rows(failures, "caret");

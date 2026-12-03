@@ -88,3 +88,15 @@ export function unitWalkProblem(beforeKey: UnitSnap, afterKey: UnitSnap, now: Un
 
 /** b4 on the unit line: the line as a fresh open draws it (every slot empty, no ÷, nothing armed). */
 export const unitDrained = (s: UnitSnap): boolean => s.caret.armed.length === 0 && s.caret.boxes.every((b) => b.side === "num" && b.toks.length === 0);
+
+/** v1 on the unit line (R954's, README.md): the line is read only when it holds no unit (no slot or end slot has a factor, no ÷, nothing
+ *  armed, no constant); its empty slots dropped as the view's request drops them (an empty slot means no unit, `\to□` the end slot
+ *  left empty). Else why it is not read. */
+export function unitV1Line(s: UnitSnap): { latex: string } | { skip: string } {
+  const c = s.caret;
+  if (c.boxes.some((b) => b.toks.length > 0)) return { skip: "a unit on the line" };
+  if (c.boxes.some((b) => b.side === "den")) return { skip: "a ÷ in a slot" };
+  if (c.armed.length > 0) return { skip: "something armed" };
+  if (/\\const(?![A-Za-z])/.test(s.value)) return { skip: "a constant on the line" };
+  return { latex: s.value.replaceAll("\\to\\placeholder{}", "").replaceAll("\\placeholder{}", "") };
+}
