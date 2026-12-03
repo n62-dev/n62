@@ -8,6 +8,7 @@
   import type { Session } from "../state/session.svelte.ts";
   import { pressFlag } from "../input/pressFlag.ts";
   import { HOUSE } from "./house.ts";
+  import { sheetChunk } from "./sheetView.svelte.ts";
 
   // R97, R722: the bar on the keypad's top edge, out of App.svelte. Props in, events out; no store of its own.
   let { session, shell, busy, cas, onpress, onmode, onfold, hw = false, folded = false }: {
@@ -151,6 +152,9 @@
       {/each}
     </span>
     <span class="sep" aria-hidden="true"></span>
+    <!-- R707: while the unit view is open (units/open.ts; it stands in Home, from CAS too) its segment names it in the views' place;
+         its code is the units chunk's, not the start chunk's; not in the folded bar -->
+    {#if sheetChunk.units && !folded}<sheetChunk.units {onpress} />{/if}
     <!-- the bay's view icons in an app (R362, R782): a part of the shell's app-opening chunk, drawn once it is in -->
     {#if shell.app !== null && shell.code}<shell.code.AppViews {shell} {onpress} />{/if}
     {#if folded || hw}

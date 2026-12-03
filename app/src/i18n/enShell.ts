@@ -3,6 +3,9 @@
 // Apps and ☰ sheets (apps/shellSheets.ts, the sheet model's chunk; R871's cut): a table of its own, so the start chunk does not
 // carry them (it is pinned, size-check.ts; R862, G399). English only so far.
 export const enShell = {
+  /** R707: the bar's segment while the unit view is open (views/UnitPlace.svelte): its spoken name and its word. */
+  "status.units": "Units view. Tap to close.",
+  "status.unitsName": "Units",
   "apps.title": "Apps",
   /** R782: the Apps sheet a second tap on the current slot-2 place opens. */
   "apps.slot": "Slot 2",
