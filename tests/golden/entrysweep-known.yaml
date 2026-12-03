@@ -66,11 +66,10 @@ known:
   - { id: "home textbook: d3 d6 enter d1 frac pick:copy", check: p1, package: F512, note: "Copy in an empty denominator copies the box, not the picked row" }
   # R955's caret chunks (seed 20261203, 20 sequences a line, the fake engine; Function's and Solve's Symb, the decimal comma)
   - { id: "function textbook comma: shift+div bksp", check: b6, package: F500, caret: 1, note: "x⁻¹ on Function's empty line (□^-1), ⌫ leaves □^-1" }
-  - { id: "solve line: sq bksp", check: b6, package: F500, caret: 9, note: "line entry: x² on Solve's empty line, ⌫ leaves the caret \\char\"5E alone" }
-  - { id: "solve line comma: sq bksp", check: b6, package: F500, caret: 6, note: "line entry: x² on Solve's empty line, ⌫ leaves the caret \\char\"5E alone" }
+  - { id: "solve line: sq bksp", check: b6, package: F500, caret: 6, note: "line entry: x² on Solve's empty line, ⌫ leaves the caret \\char\"5E alone" }
   - { id: "solve line comma: d7 shift+log bksp", check: b6, package: F504, caret: 10, note: "10ˣ after a digit puts ×10^□; ⌫ leaves 7×" }
   - { id: "home textbook, clip 2.5E-3: d6 pow left sq tmpl:evalat left shift+deselect", check: s3, package: F513, caret: 12, note: "6^2 then the evaluate-at template and Paste 2.5E-3 in its box: s3 reads a number 22 that neither had (to triage: a Paste glued to a box, or the check reading the exponent beside the box)" }
-  - { id: "solve textbook: tmpl:dms d7 bksp tmpl:sum bksp", check: b6, package: F509, caret: 16, note: "Σ in DMS's emptied degrees; ⌫ takes the box too (□°□′□″ becomes °□′□″)" }
+  - { id: "solve textbook: tmpl:dms d7 bksp tmpl:sum bksp", check: b6, package: F509, caret: 19, note: "Σ in DMS's emptied degrees; ⌫ takes the box too (□°□′□″ becomes °□′□″)" }
   # met by R955's nightly matrix cell (the real engine), not by the gate
   - { id: "matrix textbook comma: shift+log bksp", check: b6, package: F504, note: "a cell's 1, 10ˣ puts 1×10^□; ⌫ leaves 1×" }
   - { id: "matrix line comma: shift+div bksp", check: b6, package: F514, note: "line entry: x⁻¹ after a cell's 1 brackets it, (1)^-1; ⌫ leaves (1)" }
