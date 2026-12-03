@@ -41,6 +41,11 @@ describe("the reader (ascii-math → Giac text)", () => {
     expect(why("5\\exponentialE")).toBe("read as (5)*(exp(1))");
     expect(why("2\\imaginaryI")).toBe("read as (2)*(i)");
   });
+  it("R955: reads the decimal comma when it is on (3{,}5 is 3.5, {,}5 is .5), and not when it is off", () => {
+    expect(readLatex("3{,}5\\times2", true)).toEqual({ giac: "(3.5)*(2)" });
+    expect(readLatex("\\frac{{,}5}{2}", true)).toEqual({ giac: "(0.5)/(2)" });
+    expect(readLatex("3{,}5\\times2")).toHaveProperty("skip");
+  });
   it("tells a result text's kind", () => {
     expect(kindOf("0.500000000000000000000000000000")).toBe("value");
     expect(kindOf("1.0+2.0*i")).toBe("value");

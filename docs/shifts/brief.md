@@ -60,7 +60,7 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| E3 | [R955](packages/R955.md) entry sweep 3: a review-only merge (`--no-worker`) of the kept branch at 7db31d68 (pass 279: built but for the unit view, now R959; the night's entrysweep step gives the counts) | ron, Opus | `p1/ron-entrycaret` | R954 |
+| E3 | R955 entry sweep 3: a review-only merge (`--no-worker`) of the kept branch at 7db31d68 (pass 279: built but for the unit view, now R959; the night's entrysweep step gives the counts) | ron, Opus | `p1/ron-entrycaret` | R954 |
 | E4 | [R957](packages/R957.md) ⌫ after a power key the G2 way, one character at a time (owner, 2026-12-02) | ron, Opus | `p1/ron-bkspg2` | R955 |
 | E5 | [R958](packages/R958.md) the structural ⌫ bugs F502, F503, F506–F511 | ron, Opus | `p1/ron-bkspstruct` | R957 |
 | E6 | [R959](packages/R959.md) the entry sweep on the unit view's line: a dev-only hook for its line and caret (pass 279, from R955) | ron, Opus | `p1/ron-unitsweep` | R958 |

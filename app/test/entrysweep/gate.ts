@@ -7,3 +7,8 @@ export const CHUNKS = 6;
 export const VALUE_SEED = 20261202;
 export const VALUE_COUNT = 60;
 export const VALUE_CHUNKS = 3;
+// R955: the caret chunks (c1-c4, t1, and R953's checks on every entry line): CARET_PER_LINE sequences of CARET_SEED on each line
+// (gen.ts generateLines, LINES), one test a line; the matrix cell's with the real engine (its grid stores the matrix), the rest with
+// the fake one. Their known rows carry `caret`: the sequence's index on its line.
+export const CARET_SEED = 20261203;
+export const CARET_PER_LINE = 20;
