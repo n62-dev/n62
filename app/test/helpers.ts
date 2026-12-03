@@ -86,6 +86,17 @@ export async function tap(page: Page, ids: string[], opts: TapOptions = {}): Pro
   }
 }
 
+/** A press on a key that is drawn dead (R340: it is `aria-disabled`, which Playwright will not tap without `force`). */
+export async function deadTap(page: Page, id: string): Promise<void> {
+  await page.locator(`[data-key="${id}"]`).tap({ timeout: 3000, force: true });
+}
+
+/** A press on key `id` whatever its state, for a sweep over every key: `deadTap` where it is `aria-disabled`, else a plain tap. */
+export async function anyTap(page: Page, id: string): Promise<void> {
+  if ((await page.locator(`[data-key="${id}"]`).getAttribute("aria-disabled")) === "true") await deadTap(page, id);
+  else await tap(page, [id]);
+}
+
 /** R783: a hardware keyboard is in use (input/hwSeen.svelte.ts): the ⇧ α badge shows on the unfolded bar too. A touch on the
  *  screen turns it off again, so a test that taps keys and reads the badge uses `tapHw`. */
 export async function hwOn(page: Page, on = true): Promise<void> {

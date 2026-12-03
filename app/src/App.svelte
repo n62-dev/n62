@@ -471,6 +471,7 @@
           reason={(item) => session.reason(item)}
           marks={session.settings.marks}
           angle={session.settings.angle}
+          wordTag={(item) => session.wordTag(item)}
           decimalComma={session.decimalComma}
           onpick={pick}
           onrecall={(item) => tapped(item, true)}

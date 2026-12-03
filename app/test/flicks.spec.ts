@@ -3,7 +3,7 @@
 // the lock flicks on Shift and Alpha, the bubble, one motion with no wait, two thumbs, the tap counter, and
 // keys typed while an app loads keeping their layer. Synthetic touches through CDP, as in gestures.spec.ts.
 import { expect, test, type CDPSession, type Page } from "@playwright/test";
-import { entryValue, flick, hwOn, open, recordVibrations, tap, touch, vibrations } from "./helpers.ts";
+import { deadTap, entryValue, flick, hwOn, open, recordVibrations, tap, touch, vibrations } from "./helpers.ts";
 
 test.beforeEach(async ({ page }) => {
   await recordVibrations(page);
@@ -52,8 +52,12 @@ test("the removed layers are dead: ◀ and ▶ have no shift layer, 0 has no quo
   await f.move(0, 35);
   await expect(bubble(page)).toHaveText("✕");
   await f.end();
-  await tap(page, ["shift", "left", "shift", "right"]); // |◀ and ▶| are gone: the arrows stay one step
-  await tap(page, ["alpha", "d0"]); // alpha does not fall back to 0 either
+  await tap(page, ["shift"]);
+  await deadTap(page, "left");
+  await tap(page, ["shift"]);
+  await deadTap(page, "right"); // |◀ and ▶| are gone: the arrows stay one step
+  await tap(page, ["alpha"]);
+  await deadTap(page, "d0"); // alpha does not fall back to 0 either
   expect(await entryValue(page)).toBe("");
   await expect(page.locator('[data-key="left"][data-dead="true"]')).toHaveCount(0); // dim only in the shifted layer
   await tap(page, ["shift"]);

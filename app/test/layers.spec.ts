@@ -10,7 +10,7 @@
 // a line comes out with the package that removes it (red first: the case must then pass); a case that leaks and is not listed
 // fails, and so does a listed case that no longer leaks. Real engine (Enter must file a unit row), 412 × 915.
 import { expect, test, type Page } from "@playwright/test";
-import { historyPoint, open, tap } from "./helpers.ts";
+import { anyTap, historyPoint, open, tap } from "./helpers.ts";
 
 /** Today's failures: the case, its finding and the package that removes it. F368 (the angle word, R915) has no line: R915
  *  closed it, and the picked test checks it. F370 F371 (R917): a tap waits for the units load, Esc gives the lent line back
@@ -525,7 +525,7 @@ test.describe("R921: every input channel against the sheets and the name prompt"
       // keys: every key of the keypad, one press each (Esc last, as a leave)
       const ids = await page.locator("[data-key]").evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute("data-key") ?? ""))]);
       expect(ids.length).toBeGreaterThan(40);
-      for (const id of ids.filter((k) => k !== "esc")) await s.fire(`key:${id}`, () => tap(page, [id]), def.acts(id) ? "list" : "stay");
+      for (const id of ids.filter((k) => k !== "esc")) await s.fire(`key:${id}`, () => anyTap(page, id), def.acts(id) ? "list" : "stay");
 
       // taps: the line under the layer, the bar's controls, the history row (outside the layer: it closes, nothing else)
       // (the line where the layer leaves it uncovered: under a sheet a tap there is the sheet's)

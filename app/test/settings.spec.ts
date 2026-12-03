@@ -4,7 +4,7 @@
 // title row (R145), with its path in the title.
 // By touch, by keys and by Android back (`history.back()`); the history never grows. The fake engine.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, open, recordVibrations, sheet, sheetKey, tap, vibrations, tapHistory, closeSheet } from "./helpers.ts";
+import { deadTap, entryValue, open, recordVibrations, sheet, sheetKey, tap, vibrations, tapHistory, closeSheet } from "./helpers.ts";
 
 const title = (page: Page) => page.getByTestId("sheet-title");
 const row = (page: Page, id: string) => sheet(page).locator(`[role^="menuitem"][data-id="${id}"]`);
@@ -121,7 +121,8 @@ test.describe("by keys", () => {
   test("Shift + the ⚙ key (Help, R863) over ☰ stays a dead press: no Settings, the menu stays (R887)", async ({ page }) => {
     await tap(page, ["@menu"]);
     await expect(title(page)).toHaveText("History");
-    await tap(page, ["shift", "help"]);
+    await tap(page, ["shift"]);
+    await deadTap(page, "help");
     await expect(title(page)).toHaveText("History");
     await expect(page.locator('[data-key="help"]')).toHaveAttribute("data-dead", "true"); // drawn dead under Shift (a sheet keeps Shift)
   });

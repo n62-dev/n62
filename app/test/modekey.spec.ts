@@ -4,7 +4,7 @@
 // A reserved cell (docs/06 section 3b; Shift + 7 since R871 filled Shift + Fmt): no legend, dimmed in the Shift layer only, a dead
 // press that counts (R127). The Fmt key's tap is unchanged (fmt.spec.ts), and so is Deselect's (selectgrow.spec.ts).
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, flick, open, recordVibrations, sheet, sheetKey, tap, vibrations } from "./helpers.ts";
+import { deadTap, entryValue, flick, open, recordVibrations, sheet, sheetKey, tap, vibrations } from "./helpers.ts";
 
 const title = (page: Page) => page.getByTestId("sheet-title");
 const angle = (page: Page) => page.evaluate(() => window.n62.session.settings.angle);
@@ -72,7 +72,7 @@ test("Shift + 7 is reserved (R871: Shift + Fmt was, until it opened its page): d
   await expect(seven).toHaveAttribute("data-dead", "true");
   await expect(page.locator('[data-key="deselect"]')).not.toHaveAttribute("data-dead", "true"); // Paste is live there
   const v1 = (await vibrations(page)).length;
-  await tap(page, ["d7"]); // Shift + 7: reserved
+  await deadTap(page, "d7"); // Shift + 7: reserved
   await expect.poll(async () => (await vibrations(page)).length - v1).toBe(2); // drawn dead (R777): the double pulse alone, no key pulse
   await expect(sheet(page)).toHaveCount(0);
   await flick(page, "d7", "up");
