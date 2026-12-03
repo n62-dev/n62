@@ -21,6 +21,9 @@ export const RPN_NOT_UNARY: Readonly<Record<string, string>> = {
   "d5.shift": "[ ]: a matrix typed into it",
 };
 
+/** ≈ (Shift + Enter, special approxLine since R576) as the stack reads it: approx of level 1. */
+const RPN_APPROX: ActionBody = { kind: "insert", latex: "\\operatorname{approx}\\left(#0\\right)" };
+
 /** An operation's row: its line, the chips the line holds, and whether it goes to the unit view (`units`). */
 export interface Composed {
   latex: string;
@@ -56,6 +59,7 @@ function unary(a: ActionBody, B: string): string | null {
  * takes no levels (arity 0), the stack holds too few, or the action has no form for its arity.
  */
 export function compose(levels: readonly RpnLevel[], keyId: string, layer: Layer, action: ActionBody): Composed | null {
+  if (action.kind === "special" && action.name === "approxLine") action = RPN_APPROX; // R576: ≈ is no template any more; on the stack it is approx of level 1
   const n = arityOf(keyId, layer);
   if (n === 0 || levels.length < n) return null;
   const ops = levels.slice(0, n).reverse();

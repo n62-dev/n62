@@ -73,7 +73,7 @@ export interface GridMenuRow {
 const GRID_CMDS: readonly string[] = ["moveUp", "moveDown", "moveToPreviousChar", "moveToNextChar", "deleteBackward", "deleteForward"];
 /** While a cell is edited, the specials that act on the line (Clear is the grid's own: the cell's line only); any other
  *  (a sheet, a place, Format, units) does nothing, so the edit is not lost under it. */
-const ON_LINE: readonly Special[] = ["selectGrow", "selectShrink"];
+const ON_LINE: readonly Special[] = ["selectGrow", "selectShrink", "approxLine"]; // (≈ goes in as approx( ), R576: route.ts approxLine enters nothing under a sheet)
 /** Store ▶'s LaTeX (Shift + ᴇ, spec/keyboard.yaml): an insert that types no cell (it would store, R281). */
 const STORE_ARROW = "\\blacktriangleright";
 

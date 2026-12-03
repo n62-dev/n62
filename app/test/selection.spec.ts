@@ -164,7 +164,7 @@ const ROWS: Row[] = [
   ["sin", "shift", "\\arcsin\\left(1+2\\right)", "4+\\arcsin\\left(2\\right)", `4+2\\arcsin\\left(${BOX}\\right)`],
   ["ln", "shift", "\\exponentialE^{1+2}", "4+\\exponentialE^2", `4+2\\exponentialE^{${BOX}}`],
   ["log", "shift", "10^{1+2}", "4+10^2", `4+2\\times10^{${BOX}}`],
-  ["enter", "shift", "\\operatorname{approx}\\left(1+2\\right)", "4+\\operatorname{approx}\\left(2\\right)", `4+2\\operatorname{\\mathrm{approx}}\\left(${BOX}\\right)`],
+  // (Shift + Enter, R576: with nothing selected it wraps the whole line and enters it: test/approxline.spec.ts)
   ["sq", "primary", "\\left(1+2\\right)^2", "4+2^2", "4+2^2"],
   ["pow", "primary", `\\left(1+2\\right)^{${BOX}}`, `4+2^{${BOX}}`, `4+2^{${BOX}}`],
   ["div", "shift", "\\left(1+2\\right)^{-1}", "4+2^{-1}", "4+2^{-1}"],

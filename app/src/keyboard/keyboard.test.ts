@@ -132,7 +132,7 @@ describe("keyboard spec", () => {
     expect(at("log", "shift")).toMatchObject({ latex: "10^{#0}" });
     expect(at("div", "shift")).toMatchObject({ latex: "#@^{-1}" });
     expect(at("dot", "shift")).toEqual({ kind: "type", text: "=" });
-    expect(at("enter", "shift")).toMatchObject({ latex: "\\operatorname{approx}\\left(#0\\right)" });
+    expect(at("enter", "shift")).toEqual({ kind: "special", name: "approxLine" }); // R576: the whole line, entered
     expect(at("pow", "shift")).toMatchObject({ latex: "\\sqrt[#?]{#0}" });
     expect(at("sq", "shift")).toMatchObject({ latex: "\\sqrt{#0}" });
     expect(at("neg", "primary")).toEqual({ kind: "type", text: "-" });

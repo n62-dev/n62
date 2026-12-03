@@ -42,6 +42,21 @@ export function putText(c: EntryController, latex: string, term: boolean | Chip 
   mf.focus();
 }
 
+/** Shift + Enter, ≈ (R576, F353): Home or CAS with no sheet open, and nothing selected, a line with text is wrapped whole in approx(…), and an
+ *  empty line in a view with a result (`result`) is approx(Ans); true then: Enter goes on it. A selection, an empty line with no result and
+ *  an app's or a sheet's line (a matrix cell's) get the template at the cursor (approx(selection), approx(□)), as the key did before. */
+export function approxLine(c: EntryController, result: boolean): boolean {
+  const mf = c.field;
+  const plain = !!(c.shell?.app || c.shell?.sheet);
+  if (!mf) return false;
+  const wrap: ActionBody = { kind: "insert", latex: "\\operatorname{approx}\\left(#0\\right)" };
+  if (plain || !mf.selectionIsCollapsed || (!mf.value && !result)) return c.run(wrap), false;
+  if (!mf.value) c.insertAns(); // docs/04 2.8: Ans is the line
+  mf.executeCommand("selectAll");
+  c.run(wrap); // #0 takes the whole line
+  return true;
+}
+
 const FRAC = "\\frac{#@}{#?}";
 /** An atom a bare ^ would not read as raising whole (L8): a fraction or a root. */
 const COMPOUND = /^\\(?:[dt]?frac|sqrt)(?![A-Za-z])/;
