@@ -98,6 +98,17 @@ Moved here as they stood (links adjusted to this folder): decided entries of Opu
 - **Owner answers of 2026-11-15, evening:** RPN (mh-D1) before the freeze, with units and ± on the stack; Geometry and a second keypad not planned; the test nights one lane, fixes only: [must-have.md](../must-have.md) sections A, D and E, [release-0.1.0.md](../release-0.1.0.md).
 - **The Ultra terminals' answers (owner, 2026-11-16; T1 to T6):** [the archive](owner-answers-2026-11-16.md); each package file and the brief's rows state the answer they build.
 
+## Moved 2026-12-03 (Opus pass 281: decisions.md over 39 kB; built, the rules in docs/04 1.1 P3 and 2.4 (G524, G618), docs/05 (R224, R201, G392), must-have.md (R198), input/parse.ts (R58b) and scripts/golden/rpn.ts (G302))
+
+- **G524:** after a rejected pole the search goes on, so a real root found may not be the nearest; "no root found" only when no bracket holds one. Archived. Would change if: the owner wants the nearest root.
+- **G618 (run 1361):** Σ to ∞ is checked against its terms only for a term rational in k, or (−1)^k times one, poles left of start + 100. Archived. Would change if: the owner wants every term estimated.
+- **R224's wide layout:** the keypad in a 42 % column of 400–560 px (`--keys-wide`). Archived. Would change if: the owner's look on the Tab One.
+- **R201, R353:** Made of is typed text; a unit is not renamed; Store ▶'s title keeps the mark. Archived. Would change if: the owner, after his try on the phone.
+- **G392's note:** "unit dropped" rides in the row, never in Copy as shown (R325). Archived.
+- **R58b (2026-10-19; built by R67): a letter typed with Alpha is always a name,** in CAS too; e and i come only from their keys. Archived.
+- **R198's typed names:** a typed FUNCS or Find function name before `(` is the function, drawn by name; Giac's program words stay letters (R198f1). Archived.
+- **`full` of a result that is not exact (G302):** the rpn stage compares it by value, an exact one as text. Archived. Would change if: a user sees the two forms differ.
+
 ## Moved 2026-12-03 (Opus pass 279: decisions.md over 39 kB; the release's rules stand in release-0.1.0.md and brief section 0c, "full steam to 12-20")
 
 - **v0.1.0 (owner, 2026-11-12 and 2026-11-17):** the beta after the layout rows and R744, the release candidate Mon 11-23, the tag Tue 11-24, no history rewrite; before the tag only what the layout lock pins, the rest in v0.1.1; the bar and what v0.1.0 keeps for good (point 7): [release-0.1.0.md](../release-0.1.0.md).
