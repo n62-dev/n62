@@ -5,7 +5,7 @@
 // A set key keeps typing (a tap, a flick, a hold). The press is counted under its key and layer (R127). Inside Your keys a free
 // key still goes to its row.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, flick, open, tap, touch } from "./helpers.ts";
+import { deadTap, entryValue, flick, open, tap, touch } from "./helpers.ts";
 
 const menu = (page: Page) => page.getByTestId("menu");
 const find = (page: Page) => page.getByTestId("find");
@@ -132,7 +132,8 @@ test("(e) the press is counted under its key and layer, as before (R127)", async
 
 test("(f) the sheet's own keys: a free key pressed over it goes to its row in that sheet's key", async ({ page }) => {
   await tap(page, ["u3"]);
-  await tap(page, ["shift", "u3"]);
+  await tap(page, ["shift"]);
+  await deadTap(page, "u3"); // drawn dead in the sheet, which still takes it for its row
   await expect(title(page)).toHaveText("U3");
   await expect(mactive(page)).toHaveAttribute("data-id", "u3:shift");
 });
@@ -146,13 +147,14 @@ test.describe("controls", () => {
     await page.evaluate(() => window.n62.userKeys.set("u1", "primary", { label: "Home", action: { special: "home" } }));
     await tap(page, ["help", "d5"]); // ⚙: Settings, Your keys
     await expect(title(page)).toHaveText("Settings › Your keys");
-    await tap(page, ["u3"]);
+    await deadTap(page, "u3"); // (drawn dead here; the sheet takes it for its row)
     await expect(mactive(page)).toHaveAttribute("data-id", "u3:primary");
-    await tap(page, ["u1"]);
+    await deadTap(page, "u1");
     await expect(mactive(page)).toHaveAttribute("data-id", "u1:primary");
-    await tap(page, ["u2"]); // R705's control
+    await deadTap(page, "u2"); // R705's control
     await expect(mactive(page)).toHaveAttribute("data-id", "u2:primary");
-    await tap(page, ["shift", "u4"]);
+    await tap(page, ["shift"]);
+    await deadTap(page, "u4");
     await expect(mactive(page)).toHaveAttribute("data-id", "u4:shift");
     await expect(title(page)).toHaveText("Settings › Your keys"); // no level pushed, nothing reached the line
     expect(await entryValue(page)).toBe("");

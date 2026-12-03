@@ -5,7 +5,7 @@
 // Find took it as a dead press. Controls: Memory's Paste (nothing typed into a filter; R816 asks on a name, mempaste.spec.ts), Paste on the line.
 // The real engine; the expected values are the typed names themselves.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, open, recordVibrations, setClipboard, tap, vibrations } from "./helpers.ts";
+import { deadTap, entryValue, open, recordVibrations, setClipboard, tap, vibrations } from "./helpers.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
@@ -121,7 +121,7 @@ test("controls: Memory's Paste types nothing into a filter and is a dead press o
   await tap(page, ["shift"]);
   await expect(page.locator('[data-key="deselect"]')).toHaveAttribute("data-dead", "true"); // no name highlighted: dimmed, dead
   const v = (await vibrations(page)).length;
-  await tap(page, ["deselect"]);
+  await deadTap(page, "deselect");
   await deadAfter(page, v, false);
   await expect(find(page)).toBeVisible();
   await expect(find(page).getByTestId("sheet-filter")).toHaveCount(0);

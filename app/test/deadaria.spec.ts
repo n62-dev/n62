@@ -2,7 +2,7 @@
 // R340 (F238): a key that does nothing in the current layer says so to a screen reader: aria-disabled="true" beside data-dead,
 // on exactly the same keys; a live key never has it; a dead key still does nothing when pressed.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, open, sheet, tap } from "./helpers.ts";
+import { deadTap, entryValue, open, sheet, tap } from "./helpers.ts";
 
 test.beforeEach(async ({ page }) => {
   await open(page);
@@ -27,7 +27,7 @@ test("under Shift the dead cells (7, a b/c) are aria-disabled; with Shift off no
   }
   for (const id of ["fmt", "sin", "enter"]) await expect(key(page, id), id).not.toHaveAttribute("aria-disabled", /.*/);
   expect(await mismatch(page)).toEqual([]);
-  await tap(page, ["d7"]); // a dead press: it does nothing and uses up the one-shot Shift
+  await deadTap(page, "d7"); // a dead press: it does nothing and uses up the one-shot Shift
   await expect(key(page, "d7")).not.toHaveAttribute("aria-disabled", /.*/);
   expect(await mismatch(page)).toEqual([]);
 });
@@ -35,7 +35,7 @@ test("under Shift the dead cells (7, a b/c) are aria-disabled; with Shift off no
 test("a dead key still does nothing when pressed, and is drawn dead until then", async ({ page }) => {
   await tap(page, ["shift"]);
   await expect(key(page, "d7")).toHaveAttribute("data-dead", "true");
-  await tap(page, ["d7"]);
+  await deadTap(page, "d7");
   expect(await entryValue(page)).toBe("");
 });
 

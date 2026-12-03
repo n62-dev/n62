@@ -189,7 +189,7 @@ test("Find and Vars keep typing letters from the keypad (Tmpl is c, Vars is a)",
 test("Settings › Your keys: an on-screen U1 goes to its row, the sheet stays", async ({ page }) => {
   await tap(page, ["help", "d5"]);
   await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Your keys");
-  await page.locator('[data-key="u1"]').tap();
+  await deadTap(page, "u1"); // drawn dead (aria-disabled), yet the sheet takes it for its row
   await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Your keys");
   await expect(sheet(page).locator('[data-active="true"]')).toHaveAttribute("data-id", "u1:primary");
 });
