@@ -30,6 +30,21 @@ describe.skipIf(!giacAvailable())("G560: simplify of a root of a complex algebra
     }, 60_000);
   }
 
+  // Giac's re() and im() of an algebraic number (_EXT) took its generator as real (patch 0079): Home showed i, Giac's
+  // %%{[1,0]:[1,0,1]%%}, as an exact 0 and 1+i as 1. Which root the generator is, is Giac's choice, so the value here is
+  // Giac's own evalf of it, read in the CAS view (derived); Home must show that number, never its real part alone.
+  for (const input of ["%%{[1,0]:[1,0,1]%%}", "%%{[1,0]:[1,0,1]%%}+1", "%%{[1,0]:[1,0,-12,0,0,0,1920,0,9216,0,0,0,36864]%%}"]) {
+    it(`Home ${input}`, async () => {
+      const L = await loadNodeGiac();
+      const host = new EngineHost(L.giac, L.bridge);
+      const evalf = host.cas(`evalf(${input})`, defaultCasSettings).result.text;
+      expect(evalf).toMatch(/i/);
+      const r = host.home(input, defaultHomeSettings).result;
+      expect(r.display, `exact ${r.exact ?? ""}`).toBe(evalf);
+      expect(r.facts.exact, "a value read through evalf is not exact").toBe(false);
+    }, 60_000);
+  }
+
   it("CAS evalf(simplify((i^(1/3))^(1/3)))", async () => {
     const L = await loadNodeGiac();
     const host = new EngineHost(L.giac, L.bridge);
