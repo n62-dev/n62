@@ -27,7 +27,6 @@ import { yourKeysRows, yourKeysValue, type SettingsEnv } from "./yourKeys.ts";
 import { presetRow, switchedRow } from "./presetsView.svelte.ts";
 import type { Sheet } from "./sheet.svelte.ts";
 import type { AppShell } from "../apps/shell.svelte.ts";
-import type { Layer } from "../keyboard/keyboard.ts";
 import { wordStore } from "../state/cycleForms.ts";
 import type { WordStore } from "../state/wordStore.svelte.ts";
 import { DEFAULT_WORD, WORD_SIZES, type WordBits, type WordSetting } from "../state/wordSetting.ts";
@@ -124,13 +123,14 @@ function modeValue(session: Session): string {
   return `${s.format.toUpperCase()} ${s.digits} ${s.angle.toUpperCase()}`;
 }
 
-/** R705: Settings open on top (App.svelte openSettings for an empty free key, `layer` the one it was pressed in): on into Your keys,
- *  onto that key's slot row; Alpha is the tap's row (an empty Alpha slot is the tap, docs/04 5.1). R871: a path of row ids, those
- *  levels one in the other. In this chunk, not the start chunk (its size pin). */
-export function toSlot(sheet: Sheet | null, slot: { id: string; layer: Layer } | readonly string[]): void {
-  if (!("id" in slot)) slot.every((id) => sheet?.enterAt(id)); // R871: a path of rows (Shift + Fmt: Numbers, Fmt key cycle)
-  else if (sheet?.enterAt("keys")) sheet.goKey(slot.id, slot.layer === "shift" ? "shift" : "primary");
+/** R871: Settings open on top (App.svelte openSettings): down a path of row ids, those levels one in the other (Shift + Fmt:
+ *  Numbers, Fmt key cycle). In this chunk, not the start chunk (its size pin). */
+export function toPath(sheet: Sheet | null, path: readonly string[]): void {
+  path.every((id) => sheet?.enterAt(id));
 }
+
+/** R848: an empty free key's sheet (App.svelte openKey); in this chunk with the rest of Your keys. */
+export { showKey } from "./yourKeys.ts";
 
 /** R927: the Settings root (App.svelte openSettings, openMode; Sheet.settingsOpen knows it by its title), on its row 1, Mode; with
  *  `modeAt` (the chip, a user key that holds Mode) Mode is pushed on that row, so back walks up the tree. R901: the pick stays (a
