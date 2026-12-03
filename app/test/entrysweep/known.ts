@@ -24,6 +24,8 @@ export interface Failure {
   shrunk: Press[];
   /** The clipboard the sequence started with (gen.ts CLIPS). */
   clip: string;
+  /** R955: the decimal comma was on. */
+  comma?: boolean;
   /** What the shrunk presses alone show: the check's words and the line before and after. */
   small: string;
 }
@@ -34,12 +36,14 @@ export interface Known {
   check: string;
   package: string;
   gate?: number;
+  /** R955: the caret chunks' index of the sequence on its line (gate.ts CARET_SEED; the line is the id's first word). */
+  caret?: number;
   note?: string;
 }
 /** A failure's id; when its presses paste, the clipboard it started with too (`home textbook, clip 36: d5 mul d5 shift+deselect`). */
-export const idOf = (f: Pick<Failure, "view" | "entry" | "shrunk" | "clip">): string => {
+export const idOf = (f: Pick<Failure, "view" | "entry" | "shrunk" | "clip" | "comma">): string => {
   const names = f.shrunk.map(pressName);
-  return `${f.view} ${f.entry}${names.includes("shift+deselect") ? `, clip ${f.clip}` : ""}: ${names.join(" ")}`;
+  return `${f.view} ${f.entry}${f.comma ? " comma" : ""}${names.includes("shift+deselect") ? `, clip ${f.clip}` : ""}: ${names.join(" ")}`;
 };
 export const loadKnown = (file: string = KNOWN_FILE): Known[] => (parse(readFileSync(file, "utf8")) as { known?: Known[] } | null)?.known ?? [];
 

@@ -4,17 +4,35 @@
 // s1, s2, s3, b1–b6) and each failure shrunk (entrysweep/runner.ts). The sequences run in CHUNKS tests side by side, each on a page of
 // its own. A chunk passes when each failure is a row of tests/golden/entrysweep-known.yaml and each row whose `gate` index is in
 // the chunk is met again (a row met no more: "NOW PASSING", remove it).
+// R954: VALUE_COUNT value sequences of VALUE_SEED (entrysweep/valueGen.ts) with the real engine, in VALUE_CHUNKS tests: the line's value
+// read two ways (v1), the row's drawn input (v2), a pick at the caret (p1); entrysweep/valueRun.ts. Their known rows are those of
+// check v1, v2 or p1, their `gate` the value sequence's index.
+// R955: CARET_PER_LINE sequences of CARET_SEED on each gate line (entrysweep/gen.ts GATE_LINES: Home, CAS, Function's and Solve's
+// Symb; the matrix cell at night only), about half with the decimal comma, with the actions (walk, turn, touch): c1-c4, t1 and R953's
+// checks (entrysweep/caret.ts), one test a line. Their known rows carry `caret`, the sequence's index on its line.
 // Env: ENTRYSWEEP_OUT=<file> appends a yaml row for every failure (id, check, gate; the package to fill in by hand).
 import { appendFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { open } from "./helpers.ts";
-import { CHUNKS, GATE_COUNT, GATE_SEED } from "./entrysweep/gate.ts";
-import { generate, pressOf } from "./entrysweep/gen.ts";
-import { compare, idOf, loadKnown, pressOn, reset, runnerOf, runSequence, sweep } from "./entrysweep/runner.ts";
+import { CARET_PER_LINE, CARET_SEED, CHUNKS, GATE_COUNT, GATE_SEED, VALUE_CHUNKS, VALUE_COUNT, VALUE_SEED } from "./entrysweep/gate.ts";
+import { GATE_LINES, generate, generateLines, pressOf } from "./entrysweep/gen.ts";
+import { askedLines, compare, idOf, loadKnown, pressOn, reset, runnerOf, runSequence, sweep, type Failure } from "./entrysweep/runner.ts";
+import { Values } from "./entrysweep/value.ts";
+import { generateValues } from "./entrysweep/valueGen.ts";
+import { sweepValues, tallyLines, VALUE_CHECKS } from "./entrysweep/valueRun.ts";
 
 const SEQS = generate(GATE_SEED, GATE_COUNT);
 const KNOWN = loadKnown();
 const per = Math.ceil(GATE_COUNT / CHUNKS);
+const VSEQS = generateValues(VALUE_SEED, VALUE_COUNT);
+const vper = Math.ceil(VALUE_COUNT / VALUE_CHUNKS);
+
+/** ENTRYSWEEP_OUT: a yaml row for every failure (the package to fill in by hand). */
+function rows(failures: readonly Failure[], field = "gate"): void {
+  const out = process.env["ENTRYSWEEP_OUT"];
+  if (out === undefined) return;
+  for (const f of failures) appendFileSync(out, `  - { id: ${JSON.stringify(idOf(f))}, check: ${f.check}, package: TODO, ${field}: ${f.seq.split(":")[1]} }  # ${f.small.slice(0, 160)}\n`);
+}
 
 test.describe.configure({ mode: "parallel" });
 // (`open` gives the context a clipboard of its own, A281, so Paste reads the sequence's text; the grants are for a run on Chromium's)
@@ -54,11 +72,39 @@ for (let c = 0; c < CHUNKS; c++) {
     const r = runnerOf(page);
     await open(page);
     const { failures } = await sweep(r, SEQS.slice(from, to));
-    const out = process.env["ENTRYSWEEP_OUT"];
-    if (out !== undefined) {
-      for (const f of failures) appendFileSync(out, `  - { id: ${JSON.stringify(idOf(f))}, check: ${f.check}, package: TODO, gate: ${f.seq.split(":")[1]} }  # ${f.small.slice(0, 160)}\n`);
-    }
-    const inChunk = (k: { gate?: number }): boolean => k.gate !== undefined && k.gate >= from && k.gate < to;
+    rows(failures);
+    const inChunk = (k: { gate?: number; check: string }): boolean => k.gate !== undefined && k.gate >= from && k.gate < to && !VALUE_CHECKS.has(k.check);
+    const v = compare(failures, KNOWN, inChunk);
+    expect(v.ok, v.lines.filter((l) => !l.startsWith("known")).join("\n")).toBe(true);
+  });
+}
+
+for (let c = 0; c < VALUE_CHUNKS; c++) {
+  const [from, to] = [c * vper, Math.min(VALUE_COUNT, (c + 1) * vper)];
+  test(`entry values (v1 v2 p1), sequences ${from}–${to - 1} of seed ${VALUE_SEED}, the real engine`, async ({ page }) => {
+    test.setTimeout(180_000);
+    const values = await Values.load();
+    await open(page, "");
+    await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 30_000 });
+    const t = await sweepValues(page, values, VSEQS.slice(from, to));
+    rows(t.failures);
+    for (const l of tallyLines(t)) console.log(`  entry values ${from}–${to - 1}: ${l}`);
+    const inChunk = (k: { gate?: number; check: string }): boolean => k.gate !== undefined && k.gate >= from && k.gate < to && VALUE_CHECKS.has(k.check);
+    const v = compare(t.failures, KNOWN, inChunk);
+    expect(v.ok, v.lines.filter((l) => !l.startsWith("known")).join("\n")).toBe(true);
+  });
+}
+
+const CSEQS = generateLines(CARET_SEED, CARET_PER_LINE * GATE_LINES.length, GATE_LINES);
+for (const line of GATE_LINES) {
+  test(`entry sweep R955 (c1-c4, t1), the ${line} line: ${CARET_PER_LINE} sequences of seed ${CARET_SEED}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    const r = runnerOf(page);
+    await open(page);
+    const { failures } = await sweep(r, CSEQS.filter((q) => q.view === line));
+    rows(failures, "caret");
+    for (const l of askedLines(r)) console.log(`  entry caret ${l}`);
+    const inChunk = (k: { caret?: number; id: string }): boolean => k.caret !== undefined && k.id.startsWith(`${line} `);
     const v = compare(failures, KNOWN, inChunk);
     expect(v.ok, v.lines.filter((l) => !l.startsWith("known")).join("\n")).toBe(true);
   });

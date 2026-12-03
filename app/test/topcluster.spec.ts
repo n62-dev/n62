@@ -316,7 +316,7 @@ test("a free key's Alpha slot: a flick down and Alpha + tap fire it, the bubble 
   expect(await entryValue(page)).toBe(wanted);
 });
 
-test("an empty free key is no dead press (R705): the key-down pulse, Your keys on its row, nothing typed", async ({ page }) => {
+test("an empty free key is no dead press (R705, R848): the key-down pulse, its own sheet on its row, nothing typed", async ({ page }) => {
   await page.evaluate(() => window.n62.session.setHaptics({ on: true, ms: 10 }));
   const active = sheet(page).locator('[role^="menuitem"][data-active="true"]');
   for (const id of ["u1", "u6"]) {
@@ -324,7 +324,7 @@ test("an empty free key is no dead press (R705): the key-down pulse, Your keys o
     await tap(page, [id]);
     await expect(active).toHaveAttribute("data-id", `${id}:primary`);
     await expect.poll(async () => (await vibrations(page)).length - before, id).toBe(1); // drawn live: one pulse, never the dead double (R777)
-    await tap(page, ["esc", "esc"]); // Your keys, then the Settings root closes (R927)
+    await tap(page, ["esc"]); // the key's sheet is the root: Esc closes it (R848)
     await expect(sheet(page)).toHaveCount(0);
   }
   await flick(page, "u2", "up"); // U2's Shift slot ships empty: its Shift row

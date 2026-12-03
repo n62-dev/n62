@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R821: Settings › Your keys › Third layer (Alpha). Off (the default) the section has 16 rows, U1–U6 on tap and Shift; on, 22. The
+// R821: Settings › Your keys › Third layer (Alpha). Off (the default) the window shows a key's Tap and Shift rows; on, its Alpha row too. The
 // row is a tick that keeps the sheet open, the section's count and Reset's names count an Alpha slot only while it is on, and a
 // free key's Alpha press goes to its tap row while it is off.
 import { beforeEach, describe, expect, it } from "vitest";
@@ -26,23 +26,23 @@ const withKeys = () => {
 const byId = (s: Sheet, id: string) => s.level.items.find((x) => x.id === id);
 
 describe("Settings › Your keys › Third layer (Alpha) (R821)", () => {
-  it("off: 16 rows, u1:primary … u6:shift, unitcells, units, alphalayer, reset; on: 22 with the Alpha rows", () => {
+  it("off: six cells, U1's two rows, unitcells, units, alphalayer, reset; on: U1's Alpha row too", () => {
     const { s, userKeys } = withKeys();
     expect(s.path).toBe("Settings › Your keys");
     const off = s.level.items.map((x) => x.id);
-    expect(off).toHaveLength(16);
-    expect(off.slice(0, 2)).toEqual(["u1:primary", "u1:shift"]);
-    expect(off[11]).toBe("u6:shift");
-    expect(off.slice(12)).toEqual(["unitcells", "units", "alphalayer", "reset"]);
+    expect(off).toHaveLength(12);
+    expect(off.slice(0, 2)).toEqual(["key:u1", "key:u2"]);
+    expect(off.slice(6, 8)).toEqual(["u1:primary", "u1:shift"]);
+    expect(off.slice(8)).toEqual(["unitcells", "units", "alphalayer", "reset"]);
     expect(byId(s, "alphalayer")?.selected).toBe(false);
     expect(byId(s, "alphalayer")?.label).toBe("Third layer (Alpha)");
     expect(byId(s, "alphalayer")?.hint).toBe("A flick down on U1–U6, its legend bottom left");
     userKeys.setAlphaLayer(true);
     const on = s.level.items.map((x) => x.id);
-    expect(on).toHaveLength(22);
-    expect(on.slice(0, 4)).toEqual(["u1:primary", "u1:shift", "u1:alpha", "u2:primary"]);
+    expect(on).toHaveLength(13);
+    expect(on.slice(6, 9)).toEqual(["u1:primary", "u1:shift", "u1:alpha"]);
     expect(on.slice(-3)).toEqual(["units", "alphalayer", "reset"]);
-    expect(byId(s, "u1:alpha")?.label).toBe("U1 α");
+    expect(byId(s, "u1:alpha")?.label).toBe("Alpha α");
     expect(byId(s, "alphalayer")?.selected).toBe(true);
   });
 

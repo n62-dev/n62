@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R878 (owner, 2026-11-22, S6 point 7, hunt A): a row that opens another page or sheet ends in › whether it has a `submenu` or opens by
-// `run` (`opens`), and its text has no "…": Mode in every app view's ☰, the pointer row of a Symb ☰ ("Root, extremum in Plot ›"), Find in a
-// key slot's level. A row that acts at once has no mark. The fake engine.
+// `run` (`opens`), and its text has no "…": Mode in every app view's ☰, the pointer row of a Symb ☰ ("Root, extremum in Plot ›"), a user-key slot row in Your keys (R847: it opens Find). A row that acts at once has no mark. The fake engine.
 import { expect, test, type Page } from "@playwright/test";
 import { open, sheet, tap } from "./helpers.ts";
 
@@ -78,13 +77,11 @@ for (const size of [{ width: 412, height: 915 }, { width: 360, height: 740 }])
       await expect(sheet(page).locator('[role^="menuitem"] .more')).toHaveCount(2);
     });
 
-    test("Settings › Your keys › a slot: the Find row reads \"Find\" with ›", async ({ page }) => {
-      await tap(page, ["help", "d5", "d1"]); // Settings, Your keys, U1
-      await expect(row(page, "find").locator(".label")).toHaveText("Find");
-      await expect(more(page, "find")).toHaveCount(1);
+    test("Settings › Your keys: a slot row opens Find (R847) and ends in ›", async ({ page }) => {
+      await tap(page, ["help", "d5"]); // Settings, Your keys
+      await expect(row(page, "u1:primary")).toBeVisible();
+      await expect(more(page, "u1:primary")).toHaveCount(1);
       expect(await sweep(page)).toBeGreaterThan(1);
-      await tap(page, ["esc"]);
-      expect(await sweep(page)).toBeGreaterThan(1); // Your keys' own level
       await tap(page, ["esc"]);
       expect(await sweep(page)).toBeGreaterThan(1); // Settings
     });

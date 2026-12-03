@@ -14,6 +14,7 @@ import { enterLine, lazy, type RouteCtx } from "../keyboard/route.ts";
 import type { HistoryItem } from "../state/session.svelte.ts";
 import { showStore, storedText } from "../views/storeSheet.svelte.ts";
 import type { UserBinding, UserKeys } from "../keyboard/userKeys.svelte.ts";
+import { placeHits, placeRows, slotName } from "./slotPlaces.ts";
 import { CATEGORIES, categoryItems } from "./categories.ts";
 import { FIRST_KEYS, prepare, search, warmSearch, type PreparedIndex } from "./rank.ts";
 import type { FindItem, IndexItem } from "./types.ts";
@@ -123,7 +124,7 @@ export function itemRow(it: FindItem, pick: (it: FindItem) => void, copy?: (it: 
 
 /** Find's sheet: the categories on an empty query, and the search for typed letters (in a category: its items only).
  *  An item's row is made once, so the sheet draws a hit that stays in the result as the same row. */
-export function findMenu(index: FindIndex, pick: (it: FindItem) => void, copy?: (it: FindItem) => void): { categories: MenuItem[]; search: (q: string) => MenuItem[] } {
+export function findMenu(index: FindIndex, pick: (it: FindItem) => void, copy?: (it: FindItem) => void, places?: readonly MenuItem[]): { categories: MenuItem[]; search: (q: string) => MenuItem[] } {
   // one row object per item while Find is open: a hit that stays from key to key is the same row (R132, E3)
   const made = new Map<FindItem, MenuItem>();
   const rowOf = (it: FindItem): MenuItem => {
@@ -140,6 +141,12 @@ export function findMenu(index: FindIndex, pick: (it: FindItem) => void, copy?: 
     const title = t(cat.title);
     return { id: `cat:${cat.id}`, label: title, submenu: { title, items: rows(items), search: (q) => find(q, ids) } };
   });
+  // R847, Find for a slot: Places end the categories, and the letters typed match their names too (by word start, after the best hit: `c` still gives the constant first)
+  if (places) {
+    const title = t("cat.places");
+    categories.push({ id: "cat:places", label: title, submenu: { title, items: places, search: (q) => placeHits(places, q) } });
+    return { categories, search: (q) => { const hits = find(q), here = placeHits(places, q); return [...hits.slice(0, 1), ...here, ...hits.slice(1)]; } };
+  }
   return { categories, search: (q) => find(q) };
 }
 
@@ -187,14 +194,17 @@ export function showFind(c: RouteCtx, index: FindIndex, slot?: SlotTarget): void
   const { shell, entry } = c;
   // R24d: a unit pad cell ("cell:u1", Settings › Your keys › Unit pad cells): Find on units, the pick sets that leg
   if (slot?.id.startsWith("cell:")) return void import("../units/find.ts").then((m) => m.showCellFind(shell, index, slot.id.slice(5), LEG[slot.layer]));
+  const parent = slot ? shell.sheet : null; // Your keys, still open under the slot's Find (its row keeps the sheet): ‹, ◀, Back and Esc return to it
+  const back = (): void => void (parent?.settingsOpen && (shell.sheet = parent)); // R849: from Settings › Your keys a pick comes back to the window, the same key picked (a free key's own sheet, R848, closes)
   const pick = (it: FindItem): void => {
-    if (slot) return slot.userKeys.set(slot.id, slot.layer, bindingOf(it));
+    if (slot) return slot.userKeys.set(slot.id, slot.layer, bindingOf(it)), back();
     if ((it.kind === "unit" || it.kind === "pfx") && shell.app === null) return lazy(c, import("../units/open.ts").then((m) => m.openUnits(c, undefined, it)));
     putOnLine(entry, it);
   };
   const copy = (it: FindItem): void => c.withClip((x) => void (it.value !== undefined && x.copyValue(it.value))); // R815: a hold on a constant's row copies its value
-  const { categories, search } = findMenu(index, pick, copy);
-  shell.showFind(slot ? t("slot.title") : t("title"), categories, search);
+  const { categories, search } = findMenu(index, pick, copy, slot && placeRows(slot.userKeys, slot.id, slot.layer).map((r) => ({ ...r, run: () => (r.run?.(), back()) })));
+  shell.showFind(slot ? t("slot.title", { name: slotName(slot.id, slot.layer) }) : t("title"), categories, search);
+  if (parent && shell.sheet?.id === "find") shell.sheet.toParent = () => void (shell.sheet = parent); // R847
   // R932, Settings › Appearance › Find opens full screen: the sheet opens filling the screen. It is open now: every caller
   // waits for the sheet's view, which brings its model (App.svelte openFind, onFind), so the open is not deferred.
   if (shell.sheet?.id === "find" && c.session.settings.look.findFull) shell.sheet.full = true;

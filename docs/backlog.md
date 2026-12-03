@@ -30,7 +30,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 17. **G315's cycle** (decisions.md): a ron package?
 18. **docs/06 line 30** (decisions.md, R821): Alpha with a switch? Then try it on your phone.
 19. **R834's ✕** (decisions.md): on your phone tap it (deletes, Undo note), tap just left of it (pick or delete?) and swipe from it; keep its ~38 px reach?
-21. **R953's b6** (decisions.md, after R953): ⌫ after x⁻¹ keeps its bracket?
+21. **R955's c1** (decisions.md, after R955): ▶ stops at every place, or R10's jump stays?
 
 ### Upstream reports (owner; drafts in `../outreach/upstream-reports.md`)
 - **MathLive**, filed 2026-10-19: [#3122](https://github.com/arnog/mathlive/issues/3122) (⌫ at `\left…\right`), [#3123](https://github.com/arnog/mathlive/issues/3123) (touch caret), [#3124](https://github.com/arnog/mathlive/issues/3124) (focus restore); [#3125](https://github.com/arnog/mathlive/issues/3125) (Redo after ⌫, 2026-10-20); M5, M7 (`isImplicitArg` takes no matrix, F68, nor i or e, F184) drafted by R75, R334; M6 (no public sideways scroll) drafted by R277.
@@ -40,15 +40,15 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 
 ### Open bugs (everyday reach; order: brief section 0; family n: [bug-patterns.md](research/bug-patterns.md) section 3; each line names its package, which holds the evidence)
 - **Nightly 259, extreme reach:** `|acos x|` past 1 not drawn (R949); `cos(x+10^22)` and a stored 2ᴇ22 still plot flat: R948 flags literals only; Giac's double `cos(1e22)` 0.8367, right 0.5232 (std::cos, the build's libm; no road reaches it since G812).
-- **Casback 268 (seed 20787):** inv, linsolve of a near-singular float matrix ×10^±7, ±13 break the scaling law at ⚠ 14 (G809). Casback 273–276 (seed 20789): no output in 1200 s (20787: 614 s); find the hang.
+- **Casback 268 (seed 20787):** inv, linsolve of a near-singular float matrix ×10^±7, ±13 break the scaling law at ⚠ 14 (G809). Casback 273–278: no output in 1200 s (20787: 614 s): G820.
 - **E9 of `../drafts/2026-11-28-owner-bugs5/bksp-model.md`** (F495, F496 ✓): not queued.
-- **F500–F511 (R953; keys and lines: `tests/golden/entrysweep-known.yaml`).** One ⌫ per key press fails (family 7); no package.
+- **F500–F514 (R953–R955; keys and lines: `tests/golden/entrysweep-known.yaml`).** One ⌫ per key press fails (family 7); F512: Copy in an empty box copies the box, not the picked row; no package.
 - **F378, F379 (`../drafts/2026-11-23-owner-bugs4/`).** A271's double back next (the rest ✓). Hardware Esc cannot unfold Plot (its line is hidden; pass 247).
 - **F366–F377 (layers study 2026-11-23; `../drafts/2026-11-23-layers-study/`).** F369 open (⌄ folds the keys under the view; no package, nothing lost). Net: `layers.spec.ts`.
 - **Owner-style hunt 2026-11-23 (h1, h2; sofia CONFIRMED).** Open: R911.
 - **F236 (ron, R338).** history-first.spec.ts "engine not ready: the newest five rows" counts 20 renders against 15 under load. Find the extra re-format, then 15 again (G224f1).
 - **F238 (A139; R340).** Shift + Fmt, dead, has no `aria-disabled`: TalkBack does not say it is dead.
-- **Flaky e2e (reruns pass; find the wait, not a longer timeout):** linetouch.spec.ts "a tap puts the caret…" (5); enginefail.spec.ts "the wasm does not load…" (4); tips.spec.ts "a key press only closes…" (3); benchmark.spec.ts "t07 … in binary" (5); foldbar.spec.ts "unfolding from the folded bar…" (6); store.spec.ts "the row bar's Store ▶…" (4); fold.spec.ts "R740: unfolded, Store ▶…" (3), "R740: folded, the sheet's last row…" (3), "folded: a tap picks…" (3), "a layer closed under a sheet…" (3); fit.spec.ts "the Home menu's four rows…" at 412 × 915 (7); matrixsize.spec.ts "2 adds a column of zeros…" (7; red in R877f1, f2), "a 1 × 1 matrix keeps its cell…" (5; red in R729, R945f1, R877), "3 and 4 delete the row…" (4); matrixedit.spec.ts "a tall matrix keeps the line in sight…" (3); unittap.spec.ts "R801: … the hardware key m, still types into the slot" (14); entrydash.spec.ts "a job under 50 ms never shows the dash" (5); unitfind.spec.ts "R893 › control: a constant picked in Home…" (2; red in R877, pass 265: one read, no poll).
+- **Flaky e2e (reruns pass; find the wait, not a longer timeout):** linetouch.spec.ts "a tap puts the caret…" (5); enginefail.spec.ts "the wasm does not load…" (4); tips.spec.ts "a key press only closes…" (3); benchmark.spec.ts "t07 … in binary" (7); sheetsview.spec.ts "(a) … in the history area" (3); foldbar.spec.ts "unfolding from the folded bar…" (6); store.spec.ts "the row bar's Store ▶…" (4); fold.spec.ts "R740: unfolded, Store ▶…" (3), "R740: folded, the sheet's last row…" (3), "folded: a tap picks…" (3), "a layer closed under a sheet…" (3); fit.spec.ts "the Home menu's four rows…" at 412 × 915 (7); matrixsize.spec.ts "2 adds a column of zeros…" (7; red in R877f1, f2), "a 1 × 1 matrix keeps its cell…" (5; red in R729, R945f1, R877), "3 and 4 delete the row…" (4); matrixedit.spec.ts "a tall matrix keeps the line in sight…" (3); unittap.spec.ts "R801: … the hardware key m, still types into the slot" (14); entrydash.spec.ts "a job under 50 ms never shows the dash" (5).
 - **F183, no package (G171's report).** `p(A)^2` (`A:=[[1,2,3]]`, `p(M):={local t; t:=M; return t;}`) is ⚠ 14, not refused: a program with a local has no known body. Fix: a `pure(name)` in Bodies (writesThrough false) so its call is evaluated.
 - **F85, no package (G102's Not done; cost only).** A Home input with chips is parsed twice per Enter (G100); the parse is its own bridge-2 call, so G102 could not fold it.
 - **F73 (lists, strings: G172).** A list or matrix element only a double values shows its number with ⚠ (longer than 32 elements: Giac's text). Left: `hasFloat` reads `1..3` as a float. Families 5, 6.
@@ -66,7 +66,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F252, no package (S20).** Home `floor((1+10^-100)^(10^100))` shows **= 1**, right 2 (source: derived: the power lies in (2, 3)); G156's and G403's raised starts miss the loss. An MPFI interval decides 2 ([r22](research/r22-mpfi.md) 4). Family 3.
 - **nr1116-vg.** Left: a tiny value in a name, or one the double cannot size (S20).
 - **Night review 2026-11-16:** [the rest](research/night-review-2026-11-16.md).
-- **F300–F321 (T2's hunt, 2026-11-16).** F306 G555; F307, F308 G556; F318 G558; F321 G560; F313 R551 (before the tag); F312 G559; F314, F315 R552; F300 R550 (after the tag).
+- **F300–F321 (T2's hunt, 2026-11-16).** F306 G555; F307, F308 G556; F318 G558; F321 G560; F313 R551 (before the tag); F312 G559; F314, F315 R552.
 - **F460 (G557's report).** `normal((i*sqrt(-2))^(1/3))` is a rootof worth 1.12246204831·i, stock too (right 0.561231024155+0.972080648620·i). Family 5.
 - **F461 (pass 213, code read).** A CAS row that reads a name stored with a unit (G371) has no unit-dropped note; G392's is Home's. Family 12.
 - **F462 (G814–G814f2 ✓).** Left, past the cap: a periodic call in a list or matrix (each element deaf; purge(g,h)), a user function's body, `exp(i·X)`, a negative base's power, a store past powLimit (g:=tan(3^(10!)), 8 s); CAS after G815f1: floor, sign, a test, a store on one (deaf guess). Family 4.
@@ -76,7 +76,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F494 (G403f2, run 1690).** Flaky vitest: rainbow.test.ts bw light "every key face against its texts", 5094 ms of 5000 under load: bar its growth.
 - **F309, no package (T2; owner: after the tag).** Home σ is first order only: a chip at a stationary point loses σ, near a pole it is too small, never ⚠.
 - **F310, F316, F317, F319, no package (T2, low).** linterp refuses an x inside the table when the end check needs > 40 digits; Ans and the last chip are two σ inputs; `floor(evalf(pi,3)*1000)` = 3139 with `=`; weights summing to 0 give `infinity` unmarked.
-- **F350–F365 (T4's sessions, 2026-11-16; evidence in each package).** F350 G575, F353 R576, F354 G577, F355 R577, F356 R578, F358 R579, F359 R580, F360 G578, F361 R581, F363 R583, F364 R584.
+- **F350–F365 (T4's sessions, 2026-11-16; evidence in each package).** F350 G575, F353 R576, F354 G577, F355 R577, F356 R578, F358 R579, F359 R580, F360 G578, F361 R581, F363 R583 ✓, F364 R584.
 - **F400–F414, F425–F442 (T6's hunts, 2026-11-16; evidence in each package and `../drafts/2026-11-16-ultra/t6a/`, `t6b/`).** T6a: G600–G608, R600; T6b: G613–G624; unpackaged: F409, F410, F413, F430, F438, F439, F442; F440 stays Giac's (owner).
 - **F357, no package (T4, S14).** Function Symb: Enter keeps the line on F1 (the owner's G2 check).
 
@@ -93,7 +93,7 @@ Its lines: [research/background-stream.md](research/background-stream.md) (moved
 - **R183f1's gaps (pass 211):** a name typed with no folder chosen is kept; a later folder holding another device of that name is written over (sync/device.ts deviceName returns a kept name unchecked): a folder's first write must tell this device's files from another's (a record of its writes, sync/record.ts). A refused rename to a prefix of its own name says "Another device" (syncRows.svelte.ts rename1).
 - **R201's leftovers (pass 211):** Delete does not say which pad cells or slots hold the unit; Made of and the list show Find's ids (ownUnitsText.ts ofText), only kg, m, s tested back.
 - **G223f1's find (pass 146):** a stored catch(e) prints as catch(exp(1)).
-- **Flaky persist.spec.ts kills (R255f2, R339, R302; 22 FLAKE lines to pass 271):** at 16 workers the kept line's read outlasts `EntryController.load`'s 1 s cap (`entry/controller.ts:107`); in the quiet project: R255's (A281f1), R302's (R840f2). No package unless a device shows it.
+- **Flaky persist.spec.ts kills with no key pressed (R302):** at 16 workers the kept line's read outlasts `EntryController.load`'s 1 s cap (R339 waits longer only while a key waits); in the quiet project: R302's (R840f2), R255's (A281f1). No package unless a device shows it.
 - **The pipeline (A201 takes red-first's ids and the audit model):** the size test skips CSS; red-first runs vitest on the branch's engine and counts a vitest file by its added test or assertion lines (A67).
 - **Load in the gates (pass 231; G782f1, G783):** the golden steps' ×8 clock rows `g331-simplify-f214-12`, `g325f1-acos-…`, `g618-sum-…` sit in golden-speed.ts `SPEED_KNOWN` (host load): a real slowdown there goes unseen; numeric.ts's other lone fallbacks (agreed's `once`, doubleFallback) still show a clock-stopped read's partner alone (G783 retried floatFactsOf's only). Family 4.
 - **A digit on a disabled sheet row (R862; pass 232, decisions.md):** runs nothing with no feedback (`Sheet.activate`); docs/05 rule 4 wants a dead press's short haptic "no" in every sheet (the unit view's ☰ Number into Home and Store in with no result; Tools, Store, Settings rows). Family 7.
