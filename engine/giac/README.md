@@ -10,7 +10,7 @@ git clone https://github.com/emscripten-core/emsdk.git ~/emsdk
 
 engine/giac/build-wasm.sh                              # fetch gmp mpfr gsl giac link → _out/gsl/ (the default build)
 WITH_GSL=0 engine/giac/build-wasm.sh fetch giac link   # without GSL → _out/base/ (comparisons only)
-WITH_MPFI=1 GIAC_BUILD_DIR=<own dir> engine/giac/build-wasm.sh   # with MPFI 1.5.4 (interval arithmetic) → _out/mpfi/; S20's spike, never shipped (docs/research/r22-mpfi.md)
+WITH_MPFI=1 GIAC_BUILD_DIR=<own dir> engine/giac/build-wasm.sh   # with MPFI 1.5.4 (interval arithmetic) → _out/mpfi/; S20's spike, never shipped (docs/archive/r22-mpfi.md)
 GIAC_PATCHES=none GIAC_BUILD_DIR=<own dir> engine/giac/build-wasm.sh   # stock giac_2.1.0-1, no patch → _out/stock-<key>/ (`build-wasm.sh stock-key`); the red-first check of a package that says its tests "fail on the stock build" (A71; the pipeline builds it once)
 ```
 
