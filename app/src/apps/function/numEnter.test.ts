@@ -38,8 +38,7 @@ describe("R99f1: Function's Num entry", () => {
     const { app, notices } = make();
     app.num.edit = "start";
     app.enter("num", "x");
-    await app.entering; // R367: a line that is no plain number goes through Home's path (this fake has none: refused)
-    expect(notices).toHaveLength(1);
+    await vi.waitFor(() => expect(notices).toHaveLength(1)); // R367: no plain number: Home's path (this fake has none: refused)
     app.num.edit = "step";
     app.enter("num", "0");
     expect(notices).toHaveLength(2);

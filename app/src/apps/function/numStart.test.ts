@@ -43,10 +43,10 @@ describe.skipIf(!giacAvailable())("R367: Function Num's Start and Step through H
     const { app, notices } = make();
     app.num.edit = "start";
     app.enter("num", "\\frac{\\pi}{4}");
-    await app.entering;
+    await vi.waitFor(() => expect(app.num.start).not.toBe("0"));
     app.num.edit = "step";
     app.enter("num", "\\frac{\\pi}{12}");
-    await app.entering;
+    await vi.waitFor(() => expect(app.num.step).not.toBe("0.1"));
     expect(notices).toEqual([]);
     for (const k of [0, 1, 2, 9]) {
       expect(app.numX(k).slice(0, 32), `k=${k}`).toBe(at(k).slice(0, 32));
@@ -61,7 +61,7 @@ describe.skipIf(!giacAvailable())("R367: Function Num's Start and Step through H
     expect(app.num.start).toBe("0.3");
     app.num.edit = "step";
     app.enter("num", "\\sqrt{-1}");
-    await app.entering;
+    await vi.waitFor(() => expect(notices).toHaveLength(1));
     expect(notices).toEqual(["Not a number"]);
     expect(app.num.step).toBe("0.1");
   });

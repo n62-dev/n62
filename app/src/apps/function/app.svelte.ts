@@ -13,7 +13,7 @@ import { tc } from "../../clipboard/strings.ts";
 import { commaResult } from "../../state/displayMode.ts";
 import { drawnGroups } from "../grouped.ts";
 import { addMul, decText, decToNumber, nearestK, niceStep, parseDec, plainNumber, showDecimal, type Dec } from "../decimal.ts";
-import { lineValue } from "../numLine.ts";
+import { lineDec } from "../numLine.ts";
 import { slotNames, SlotsState, type SlotsJson } from "../slots.svelte.ts";
 import { answerChip, answerShown } from "../toHome.ts";
 import type { AppHost, AppInstance, MenuItem, NavDir, SubMenu, ViewId } from "../types.ts";
@@ -173,15 +173,8 @@ export class FunctionApp implements AppInstance {
       this.host.setEntry(this.slots.latex[this.slots.selected] ?? "");
     } else if (view === "num") {
       if (latex === "") return; // R99f1: an empty line is not a value (no notice; start and step stay, as Solve's Num)
-      const s = plainNumber(latex);
-      // R367: a plain number as typed, at once; anything else (π/4, Ans, a stored name) through Home's path, every digit kept
-      if (s !== undefined) this.setNum(this.num.edit, parseDec(s));
-      else {
-        const edit = this.num.edit;
-        this.entering = lineValue(this.host, latex)
-          .catch(() => undefined)
-          .then((v) => this.setNum(edit, v && parseDec(v.decimal)));
-      }
+      const edit = this.num.edit; // R367: a plain number at once; π/4, Ans or a stored name through Home's path, every digit kept
+      void lineDec(this.host, latex, (d) => this.setNum(edit, d));
     } else if (view === "plot" && this.plotEdit) {
       this.enterPlot(latex);
     } else if (view === "plot" && this.areaStart !== undefined) {
@@ -189,16 +182,10 @@ export class FunctionApp implements AppInstance {
     }
   }
 
-  /** R367: settles when the last Start or Step sent through Home's path is in (tests). */
-  entering: Promise<void> = Promise.resolve();
   private setNum(edit: "start" | "step", d: Dec | undefined): void {
-    // R99: a refused value says why, never a silent return
-    if (!d) return this.host.notice(numText("num.notNumber"));
-    if (edit === "step" && d.m === 0n) return this.host.notice(numText("num.zeroStep"));
-    if (edit === "start") {
-      this.num.start = decText(d);
-      this.num.top = 0;
-    } else this.num.step = decText(d);
+    if (!d || (edit === "step" && d.m === 0n)) return this.host.notice(numText(d ? "num.zeroStep" : "num.notNumber")); // R99: never silent
+    if (edit === "start") [this.num.start, this.num.top] = [decText(d), 0];
+    else this.num.step = decText(d);
     this.num.edit = "start";
     this.host.setEntry("");
     this.save();

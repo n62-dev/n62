@@ -8,7 +8,7 @@ import { decimalToString, formatReal, isZero, toText } from "../engine/format.ts
 import type { ChipFactsTable } from "../engine/chipFacts.ts";
 import { giacOfEntry } from "../input/entry.ts";
 import { ANS_KEY, type Chip, type ChipTable } from "../input/chips.ts";
-import { parseDec, plainNumber } from "./decimal.ts";
+import { parseDec, plainNumber, type Dec } from "./decimal.ts";
 import type { AppHost } from "./types.ts";
 
 export interface LineValue {
@@ -86,4 +86,15 @@ export async function storedValue(host: AppHost, name: string): Promise<LineValu
   if (!u || u.shape !== undefined || u.unit !== undefined) return undefined;
   await host.calc.ready();
   return realValue(await host.calc.home(name, host.settings), host.settings.digits);
+}
+
+/** R367: Function's Start or Step line as an exact decimal to `set`: a plain number at once, else through Home's path with
+ *  every digit the engine kept; undefined when it is no real number. Settles once `set` has run. */
+export function lineDec(host: AppHost, latex: string, set: (d: Dec | undefined) => void): Promise<void> {
+  const s = plainNumber(latex);
+  if (s !== undefined) return Promise.resolve(set(parseDec(s)));
+  return lineValue(host, latex).then(
+    (v) => set(v && parseDec(v.decimal)),
+    () => set(undefined),
+  );
 }
