@@ -71,8 +71,9 @@ const oddroot = (z: Cx, p: number, q: number): Cx => {
 };
 const log10 = (z: Cx): Cx => div(ln(z), cx(Math.LN10));
 
-/** The real value of a result: its real part when the imaginary part is no more than rounding (1e-9 of the size), else NaN. */
-const keep = (z: Cx): number => (Math.abs(z.im) <= 1e-9 * Math.hypot(z.re, z.im) ? z.re : NaN);
+/** The real value of a result: its real part when the imaginary part is no more than rounding (16 ulp of the size), else
+ *  NaN. A looser bound keeps a truly complex value with a large real offset (ln x + 1e10 at x = -1 has im π). */
+const keep = (z: Cx): number => (Math.abs(z.im) <= 16 * Number.EPSILON * Math.hypot(z.re, z.im) ? z.re : NaN);
 
 /** What the generated source calls; one object, passed to the compiled function. */
 export const CX = { keep, cx, add, sub, mul, div, abs, exp, ln, sqrt, sin, cos, sinh, cosh, asin, acos, atan, asinh, acosh, atanh, pow, oddroot, log10, real, tan: (z: Cx): Cx => div(sin(z), cos(z)), tanh: (z: Cx): Cx => div(sinh(z), cosh(z)) };
