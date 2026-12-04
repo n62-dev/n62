@@ -324,6 +324,28 @@ function system(giac: Giac, eqs: string[], vars: string[], guesses: string[], wr
   };
 }
 
+/**
+ * G600: the factors of pasp that hold `v`, each with its power, from `factors(sqrfree(pasp))` (pasfa); a repeated root is
+ * a simple root of its factor. Float coefficients, an error or powers that do not add up to `deg`: pasp itself, power 1.
+ */
+function squareFree(giac: Giac, v: string, deg: number): { f: string; power: number; deg: number }[] {
+  const whole = [{ f: "pasp", power: 1, deg }];
+  const isFloat = "type(re(pasa_))==DOM_FLOAT or type(im(pasa_))==DOM_FLOAT";
+  if (giac.eval(`count(pasa_->${isFloat},pasc)`) !== "0") return whole;
+  if (giac.eval("pasfa:=factors(sqrfree(pasp))").startsWith("GIAC_ERROR")) return whole;
+  const size = num(giac.eval("size(pasfa)")) ?? 0;
+  const out: { f: string; power: number; deg: number }[] = [];
+  for (let j = 0; j + 1 < size; j += 2) {
+    const d = num(giac.eval(`degree(pasfa[${j}],${v})`));
+    const power = num(giac.eval(`pasfa[${j + 1}]`));
+    if (d === undefined || power === undefined || !Number.isInteger(d) || !Number.isInteger(power)) return whole;
+    if (d === 0) continue; // a constant factor (its power may be -1)
+    if (power < 1) return whole;
+    out.push({ f: `pasfa[${j}]`, power, deg: d });
+  }
+  return out.reduce((n, x) => n + x.deg * x.power, 0) === deg ? out : whole;
+}
+
 function polyRoots(giac: Giac, eq: string, v: string, wrap: (e: string) => string, s: SolveSettings, t0: number): SolveOutcome {
   const ev = (x: string) => giac.eval(x);
   const { f } = difference(eq, wrap);
@@ -335,43 +357,63 @@ function polyRoots(giac: Giac, eq: string, v: string, wrap: (e: string) => strin
   if (!ok) return fail("bad-input", `not a polynomial in ${v} with numeric coefficients`, t0);
   const deg = num(ev("size(pasc)-1")) ?? 0;
   if (deg < 1) return fail("no-root", "constant: no roots", t0);
-  ev(`pasr:=proot(pasc)`);
-  // Polish each root with Newton on p (complex arithmetic), then the backward error |p(r)| / Σ|a_k||r|^k.
-  const count = num(ev("size(pasr)")) ?? 0;
-  if (count !== deg) return fail("engine", `proot returned ${count} roots for degree ${deg}`, t0);
-  ev(`pasdc:=coeff(diff(pasp,${v}),${v})`);
+  // G600: the roots are found on the square-free factors, where they are simple: at a repeated root Newton converges
+  // only linearly and p, p' are rounding noise there (proot splits (x-1.2)^2 into 1.2 ± 2.5E-15·i).
+  const factors = squareFree(giac, v, deg);
   ev("pasac:=abs(pasc)");
-  let worst = 0;
-  for (let k = 0; k < count; k++) {
-    ev(`pasz:=evalf(exact(pasr[${k}]),${s.workDigits})`); // proot may answer in double precision
-    for (let i = 0; i < 3; i++) {
-      const d = ev("pasdz:=horner(pasdc,pasz)");
-      if (ev("pasdz==0") === "true" || d.startsWith("GIAC_ERROR")) break;
-      ev("pasz:=evalf(pasz-horner(pasc,pasz)/pasdz)");
-    }
-    const rr = num(ev("evalf(abs(horner(pasc,pasz))/max(1e-300,horner(pasac,abs(pasz))))")) ?? Infinity;
-    worst = Math.max(worst, rr);
-    // Imaginary part below the work precision relative to |z|: a real root.
-    if (ev(`abs(im(pasz))<=abs(pasz)*10^(-${s.workDigits - 5})`) === "true") ev("pasz:=re(pasz)");
-    ev(`pasr[${k}]:=pasz`);
-  }
-  // Reals first (ascending), then complex by real part, then imaginary part.
-  ev("pasr:=sort(pasr,(pasa_,pasb_)->when(im(pasa_)==0,when(im(pasb_)==0,re(pasa_)<re(pasb_),true),when(im(pasb_)==0,false,when(abs(re(pasa_)-re(pasb_))<=10^(-20)*max(1,abs(pasa_),abs(pasb_)),im(pasa_)<im(pasb_),re(pasa_)<re(pasb_)))))");
-  // M4-8: each root polished again at work precision + 20 (pasr2); the digits on which the two agree are shown.
   const W2 = s.workDigits + SECOND_POLISH;
-  ev(`Digits:=${W2}`);
-  ev("pasr2:=pasr");
-  for (let k = 0; k < count; k++) {
-    ev(`pasz:=evalf(pasr[${k}],${W2})`);
-    for (let i = 0; i < 4; i++) {
-      const d = ev("pasdz:=horner(pasdc,pasz)");
-      if (ev("pasdz==0") === "true" || d.startsWith("GIAC_ERROR")) break;
-      ev("pasz:=evalf(pasz-horner(pasc,pasz)/pasdz)");
+  /**
+   * Newton on p (coefficients `c`, of p' `dc`) from pasz. A step that makes |p| larger is rounding noise: the loop stops
+   * at the old z (G600). True when the first step was such a step (left in pasz1) though p(z) is not 0.
+   */
+  const newton = (c: string, dc: string, steps: number): boolean => {
+    for (let i = 0; i < steps; i++) {
+      const d = ev(`pasdz:=horner(${dc},pasz)`);
+      if (ev("pasdz==0") === "true" || d.startsWith("GIAC_ERROR")) return false;
+      ev(`pasz1:=evalf(pasz-horner(${c},pasz)/pasdz)`);
+      if (ev(`abs(horner(${c},pasz1))<abs(horner(${c},pasz))`) !== "true") return i === 0 && ev(`horner(${c},pasz)==0`) !== "true";
+      ev("pasz:=pasz1");
     }
-    ev(`pasr2[${k}]:=pasz`);
+    return false;
+  };
+  let worst = 0;
+  ev("pasrr:=[]"); // [root at W, root polished again at W+20], each as often as its factor's power
+  for (const { f: fac, power, deg: fdeg } of factors) {
+    ev(`Digits:=${s.workDigits}`);
+    ev(`pasfc:=coeff(${fac},${v})`);
+    ev(`pasfd:=coeff(diff(${fac},${v}),${v})`);
+    // Widened for the second polish: Giac computes a float of W digits times one of W+20 at W digits.
+    ev(`pasfc2:=evalf(pasfc,${W2})`);
+    ev(`pasfd2:=evalf(pasfd,${W2})`);
+    ev("pasfr:=proot(pasfc)");
+    const n = num(ev("size(pasfr)")) ?? 0;
+    if (n !== fdeg) return fail("engine", `proot returned ${n} roots for degree ${fdeg}`, t0);
+    for (let k = 0; k < n; k++) {
+      ev(`Digits:=${s.workDigits}`);
+      ev(`pasz:=evalf(exact(pasfr[${k}]),${s.workDigits})`); // proot may answer in double precision
+      newton("pasfc", "pasfd", 3);
+      // The backward error |p(r)| / Σ|a_k||r|^k on the whole polynomial.
+      const rr = num(ev("evalf(abs(horner(pasc,pasz))/max(1e-300,horner(pasac,abs(pasz))))")) ?? Infinity;
+      worst = Math.max(worst, rr);
+      // Imaginary part below the work precision relative to |z|: a real root.
+      if (ev(`abs(im(pasz))<=abs(pasz)*10^(-${s.workDigits - 5})`) === "true") ev("pasz:=re(pasz)");
+      ev("paszw:=pasz");
+      // M4-8: polished again at work precision + 20; the digits on which the two agree are shown.
+      ev(`Digits:=${W2}`);
+      ev(`pasz:=evalf(paszw,${W2})`);
+      // A z from W that W+20 cannot improve though p(z) is not 0 is no root there (float coefficients at a repeated
+      // root: exact() above may land on the root meant, not the stored polynomial's): the rejected step stands for the
+      // second polish, so the two disagree; else both would stop at z and agree on every digit.
+      if (newton("pasfc2", "pasfd2", 4)) ev("pasz:=pasz1");
+      for (let m = 0; m < power; m++) ev("pasrr:=append(pasrr,[paszw,pasz])");
+    }
   }
+  const count = num(ev("size(pasrr)")) ?? 0;
+  if (count !== deg) return fail("engine", `found ${count} roots for degree ${deg}`, t0);
+  // Reals first (ascending), then complex by real part, then imaginary part.
+  ev("pasrr:=sort(pasrr,(pasa_,pasb_)->when(im(pasa_[0])==0,when(im(pasb_[0])==0,re(pasa_[0])<re(pasb_[0]),true),when(im(pasb_[0])==0,false,when(abs(re(pasa_[0])-re(pasb_[0]))<=10^(-20)*max(1,abs(pasa_[0]),abs(pasb_[0])),im(pasa_[0])<im(pasb_[0]),re(pasa_[0])<re(pasb_[0])))))");
   const roots = Array.from({ length: count }, (_, k) => ({
-    result: numericResult(giac, `pasr[${k}]`, s.digits, s.workDigits, 0, { expr: `pasr2[${k}]`, work: W2 }),
+    result: numericResult(giac, `pasrr[${k}][0]`, s.digits, s.workDigits, 0, { expr: `pasrr[${k}][1]`, work: W2 }),
   }));
   const warn = worst > s.warnRel;
   return {

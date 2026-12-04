@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { EngineHost } from "./host.ts";
 import { defaultHomeSettings, precisionFacts } from "./homeEval.ts";
 import { giacAvailable, nodeHost } from "./nodeGiac.ts";
-import { markOf } from "./format.ts";
+import { isZero, markOf } from "./format.ts";
 import { mathJsonToGiac } from "../input/emit.ts";
 import { parseLatex } from "../input/parse.ts";
 import { DEFAULT_USER_FUNCTIONS } from "../input/latex-to-giac.ts";
@@ -99,6 +99,19 @@ describe.skipIf(!giacAvailable())("Solve and analysis plumbing (real Giac)", () 
     expect(r.roots[0]!.result.value?.im.neg).toBe(true);
     expect(r.residualRel).toBeLessThan(1e-25);
     expect(r.method).toBe("proot");
+  });
+
+  it("G600 (F400): a double root is found on the square-free factor: two real roots, confirmed, no ⚠", () => {
+    // derived: X^2-2.4X+1.44 = (X-1.2)^2 (solve.yaml g600-double-1.2). Before G600: 1+3E-17*i, 1-3E-17*i, ⚠ 0
+    const r = host.solve({ kind: "poly", equation: "X^2-2.4*X+1.44=0", unknown: "X" }, s);
+    expect(r.error).toBeUndefined();
+    expect(r.warn).toBe(false);
+    expect(r.roots.map((x) => x.result.display)).toEqual(["1.2", "1.2"]);
+    for (const { result } of r.roots) {
+      expect(result.value && isZero(result.value.im)).toBe(true);
+      expect(result.facts.reliableDigits).toBeGreaterThanOrEqual(12);
+      expect(markOf(precisionFacts(result), { format: "STD", digits: 12 })?.mark).not.toBe("⚠");
+    }
   });
 
   it("G341 (F210): an equation with a free pasx never reaches solve1, whose root is pasx", async () => {

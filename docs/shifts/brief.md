@@ -73,7 +73,6 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B36 | [G600](packages/G600.md) Solve's polynomial roots find a … | gorge, Opus | `p1/gorge-polyrepeated` | – |
 | B37 | [G608](packages/G608.md) Solve's polynomial roots polish with … | gorge, Opus | `p1/gorge-polyconstcoef` | G600 |
 | B38 | [G602](packages/G602.md) Solve counts x's own rounding as … | gorge, Opus | `p1/gorge-xnoise` | – |
 | B39 | [G613](packages/G613.md) an integral Giac leaves after a 1/x … | gorge, Opus | `p1/gorge-mobiusrest` | – |
