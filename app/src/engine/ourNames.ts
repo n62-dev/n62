@@ -216,7 +216,11 @@ export const CHIP_ANS = "ans";
  *  CHIP_ANS; R315: NAME_PREFIX then a name (a stored name with a unit, read as a chip in the unit view). The unit view's
  *  `pasupm(value,sigma,key)` takes no other key. */
 export function isChipName(name: string): boolean {
-  if (name.startsWith(NAME_PREFIX)) return /^[A-Za-z]\w*$/.test(name.slice(NAME_PREFIX.length));
+  if (name.startsWith(NAME_PREFIX)) {
+    const n = [...name.slice(NAME_PREFIX.length)];
+    const letter = (c: string): boolean => (c >= "a" && c <= "z") || (c >= "A" && c <= "Z");
+    return n.length > 0 && letter(n[0]!) && n.every((c) => letter(c) || (c >= "0" && c <= "9") || c === "_");
+  }
   if (!name.startsWith(CHIP_PREFIX)) return false;
   const k = name.slice(CHIP_PREFIX.length);
   return k === CHIP_ANS || (k !== "" && [...k].every((c) => c >= "0" && c <= "9"));
