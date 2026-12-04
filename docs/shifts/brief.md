@@ -69,7 +69,6 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B41 | [G615](packages/G615.md) the divergence check of an integral … | gorge, Sonnet | `p1/gorge-checkbound` | – |
 | B42 | [G616](packages/G616.md) a value built from Giac's rootof is … | gorge, Opus | `p1/gorge-rootofcap` | – |
 | B43 | [G619](packages/G619.md) Giac's sum of a rational function: … | gorge, Opus | `p1/gorge-sumabps` | – |
 | B44 | [G601](packages/G601.md) Plot's Extremum names an inflection … | gorge, Sonnet | `p1/gorge-extremumkind` | – |

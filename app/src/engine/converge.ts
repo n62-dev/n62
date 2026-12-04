@@ -13,10 +13,12 @@
 // Only inputs that hold one of these calls pay. An integral with a name besides its variable (a free name, or the
 // variable of an enclosing integral) pays for sampledCheck (G771): a free name at four values, an enclosing variable at
 // two points (two checks each; two for an enclosing variable alone); any other integral pays for the second integral only
-// when f has a real singular point in [a, b]. The checks run next to the engine, synchronously; only erasable TypeScript syntax.
+// when f has a real singular point in [a, b]. The integral check reads its variable free of the user's assumption (G615:
+// f is rewritten to the bound name pask_, so assume(x>0) does not hide a pole). The checks run next to the engine, synchronously; only erasable TypeScript syntax.
 import { hasFloat, valuePrecision, withDigits, type Giac } from "./numeric.ts";
 import { namesOf } from "./lname.ts";
-import { callsOf, functionsIn, isError, isName, isTimeout, splitList, topLevelArgs, wordsOf } from "./giacPrint.ts";
+import { callsOf, functionsIn, isError, isName, isTimeout, mapNames, splitList, topLevelArgs, wordsOf, type Quoting } from "./giacPrint.ts";
+import { OUR_BOUND } from "./ourNames.ts";
 import { statsRefusal, type StatsRefusal } from "./stats.ts";
 import { wordRefusal, type WordRefusal } from "./wordOps.ts";
 import { decisionName } from "./decisionAlias.ts";
@@ -232,10 +234,14 @@ function singularAt(giac: Giac, f: string, x: string, q: string): boolean {
 }
 
 /** The integral check: near every real singular point of f in [a, b], ∫|f| is finite. */
-function integralCheck(giac: Giac, c: Call): Verdict {
+function integralCheck(giac: Giac, c: Call, q: Quoting = "typed"): Verdict {
   // A DEG integrand holds the degree factor (sin(pasdeg*x), R64), so its period is 2π/n over pasdeg (G46: Giac runs in
   // radians and pasdeg is π/180 in DEG, 1 in RAD).
-  const [f, x, a0, b0] = c.args as [string, string, string, string];
+  const [f0, x0, a0, b0] = c.args as [string, string, string, string];
+  // G615 (F427): the variable is read free of the user's assumption (Giac's `singular` honours assume(x>0) and lists no
+  // pole at 0 for cos(x)/x, so the principal value 0 stood): the check runs on f with x written as the bound name
+  // OUR_BOUND, a text rewrite (a subst would evaluate f under the assumption first). The integral itself stays Giac's.
+  const [f, x] = isName(x0) ? [mapNames(f0, ({ name, at }) => (name === x0 && f0.charAt(at - 1) !== "." ? OUR_BOUND : null), q), OUR_BOUND] : [f0, x0];
   const sing = giac.eval(`singular(${f},${x})`);
   const pts = isError(sing) ? null : splitList(sing);
   if (!pts || pts.length === 0) return "ok";
@@ -415,7 +421,7 @@ function sampledCheck(giac: Giac, c: Call, calls: Call[]): Verdict | null {
         points.push("unchecked");
         continue;
       }
-      const verdict = integralCheck(giac, { kind: "int", text: "", args: [f, v, lo!, hi!], at: 0, end: 0 });
+      const verdict = integralCheck(giac, { kind: "int", text: "", args: [f, v, lo!, hi!], at: 0, end: 0 }, "printed");
       if (verdict === "diverges" && !free.length) return "diverges"; // at one point of the enclosing intervals
       points.push(verdict);
       if (verdict === "diverges") break; // the sample diverges at either point
