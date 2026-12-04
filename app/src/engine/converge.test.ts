@@ -295,16 +295,28 @@ describe.skipIf(!giacAvailable())("G39 on the real engine", () => {
     ["limit(round(x),x,1.5)", "noLimit"],
     ["limit(sign(x),x,0.0)", "noLimit"],
     ["limit(atan(1/x),x,0)", "noLimit"],
-    // G618 (F432): Giac's closed form contradicts the terms (right: 11/18, 25/48, 4 − π/2 − 3 ln 2, derived)
-    ["sum(1/(k*(k+3)),k,1,inf)", "sumUnchecked"],
-    ["sum(1/(k*(k+4)),k,1,inf)", "sumUnchecked"],
-    ["sum(1/(k*(4*k+1)),k,1,inf)", "sumUnchecked"],
-    ["sum(1/(k^2+3*k),k,1,inf)", "sumUnchecked"],
-    ["sum(1/(n*(n+3)),n,1,inf)", "sumUnchecked"],
-    ["2*sum(1/(k*(k+4)),k,1,inf)+1", "sumUnchecked"],
   ])("Home and CAS refuse %s", (input, code) => {
     expect(home(input)).toMatchObject({ ok: false, error: code });
     expect(cas(input)).toMatchObject({ ok: false, error: code });
+  });
+
+  // G618 (F432) refused these while Giac's closed form contradicted the terms (infinity, 11/24, 2 − 3 ln 2); G619's
+  // patch 0083 fixed the cause, so they are values now (derived: telescoping 11/18, 25/48; (ψ(5/4)+γ)/1 = 4 − π/2 − 3 ln 2).
+  // G618's check itself stays tested below with Giac's old answers (refusalOf).
+  it.each([
+    ["sum(1/(k*(k+3)),k,1,inf)", 11 / 18],
+    ["sum(1/(k*(k+4)),k,1,inf)", 25 / 48],
+    ["sum(1/(k*(4*k+1)),k,1,inf)", 4 - Math.PI / 2 - 3 * Math.LN2],
+    ["sum(1/(k^2+3*k),k,1,inf)", 11 / 18],
+    ["sum(1/(n*(n+3)),n,1,inf)", 11 / 18],
+    ["2*sum(1/(k*(k+4)),k,1,inf)+1", 49 / 24],
+  ])("G619: Home and CAS give %s = %d", (input, right) => {
+    const h = home(input);
+    expect(h).toMatchObject({ ok: true });
+    expect(Math.abs(Number(h.display) - right)).toBeLessThan(1e-11 * right);
+    const c = cas(input);
+    expect(c).toMatchObject({ ok: true });
+    expect(Math.abs(Number(giac.eval(`evalf(${c.text},20)`)) - right)).toBeLessThan(1e-11 * right);
   });
 
   it("G618: Giac's closed form of a series that its terms contradict is refused, an infinity for a convergent one too", () => {
