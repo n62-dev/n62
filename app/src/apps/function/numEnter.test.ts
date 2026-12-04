@@ -34,10 +34,11 @@ describe("R99f1: Function's Num entry", () => {
     expect(notices).toEqual([]);
     expect([app.num.start, app.num.step]).toEqual(["2", "0.5"]);
   });
-  it("text that is not a number keeps the notice; a step of 0 its own", () => {
+  it("text that is not a number keeps the notice; a step of 0 its own", async () => {
     const { app, notices } = make();
     app.num.edit = "start";
     app.enter("num", "x");
+    await app.entering; // R367: a line that is no plain number goes through Home's path (this fake has none: refused)
     expect(notices).toHaveLength(1);
     app.num.edit = "step";
     app.enter("num", "0");
