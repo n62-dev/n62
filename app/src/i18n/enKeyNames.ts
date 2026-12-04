@@ -66,6 +66,7 @@ export const enKeyNames = {
   emark: "E for the exponent",
   "emark.shift": "Store",
   d7: "7",
+  "d7.shift": "List functions",
   d8: "8",
   "d8.shift": "List braces",
   d9: "9",

@@ -89,13 +89,16 @@ test.describe("the unit view from the keys", () => {
     await expect(shown(page)).toBeHidden();
     await expect(page.locator('[data-key="d9"][data-pad]')).toHaveCount(0); // the keypad is the keypad again
     expect(await page.evaluate(() => window.n62.entry.value)).toBe("1+2");
-    await tap(page, ["d3"]);
-    expect(await page.evaluate(() => window.n62.entry.value)).toBe("1+23");
-    await tap(page, ["bksp"]);
-    await unitsKey(page);
+    await unitsKey(page); // the unchanged line: its slots are back (docs/04 4.3 "The way back")
     await expect(shown(page)).toBeVisible();
     expect(meant(await tokens(page, "u1"))).toBe("m");
     expect(meant(await tokens(page, "u2"))).toBe("s");
+    await tap(page, ["esc"]);
+    await expect(shown(page)).toBeHidden();
+    await tap(page, ["d3", "bksp"]); // R760: an edit, even one back to the same text, drops the kept slots
+    expect(await page.evaluate(() => window.n62.entry.value)).toBe("1+2");
+    await unitsKey(page);
+    expect(meant(await tokens(page, "u1"))).toBe("");
   });
 
   test("a refused press shows its message and leaves the slot; a prefix alone cannot be left", async ({ page }) => {
