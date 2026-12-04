@@ -92,7 +92,6 @@ Wave 1 (owner, 2026-12-02). Lane C waits for A286. n62-next is dropped (owner, 2
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C20 | [R962](packages/R962.md) the task replay waits for the result it reads (t07, t10) | ron, Sonnet | `p1/ron-replaywait` | – |
 | C21 | [R373](packages/R373.md) split `gallery.spec.ts` under 800 lines | ron, Sonnet | `p1/ron-splitgallery` | – |
 | C22 | [R949](packages/R949.md) Plot draws a real value reached through a complex … | ron, Sonnet | `p1/ron-plotcomplex` | – |
 
