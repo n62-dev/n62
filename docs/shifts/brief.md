@@ -61,7 +61,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | N5 | [R315](packages/R315.md) the unit view reads a stored name … | ron, Opus | `p1/ron-nameslot` | – |
-| N6 | [R316](packages/R316.md) split `app/src/input/parse.ts` under … | ron, Opus | `p1/ron-splitparse` | R550, R366 |
 | N8 | [R330](packages/R330.md) Shift + 7 opens the list sheet | ron, Opus | `p1/ron-listsheet` | – |
 | N9 | [R923](packages/R923.md) the unit view's keys as a pure table … | ron, Opus | `p1/ron-unitkeytable` | – |
 | N10 | [R367](packages/R367.md) a Solve known takes an expression, … | ron, Opus | `p1/ron-solveknowns` | – |
