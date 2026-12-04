@@ -54,17 +54,25 @@ async function replayMany(page: Page, b: Baseline): Promise<string[]> {
   return all.slice(-n);
 }
 
-async function replay(page: Page, steps: readonly Step[], want?: string): Promise<string> {
+/** `want` is the unit the task names (the unit view's text then reads "<value> <unit>"); `text` is the value it must show:
+ *  given, every read waits until the view shows it (a result is drawn first without σ or in its first form, then settled). */
+async function replay(page: Page, steps: readonly Step[], want?: string, text?: string): Promise<string> {
   await play(page, steps);
+  // the view has settled once the unit view shows its result or one Home row is done
+  const unit = page.getByTestId("unit-result");
+  const done = page.locator('[data-status="done"]');
+  await expect.poll(async () => ((await unit.count()) > 0 ? "unit" : (await done.count()) > 0 ? "home" : "wait")).not.toBe("wait");
   // a task in the unit view (R24c): its result as the view shows it, in the unit it names
-  if ((await page.getByTestId("unit-view").count()) > 0) {
-    const unit = page.getByTestId("unit-result");
+  if ((await unit.count()) > 0) {
     await expect(unit).toHaveCount(1);
+    if (text !== undefined) await expect(unit).toHaveAttribute("data-text", text);
+    if (text !== undefined && want !== undefined) await expect(unit).toHaveAttribute("data-unit", want);
     return `${(await unit.getAttribute("data-text")) ?? ""}${want === undefined ? "" : ` ${(await unit.getAttribute("data-unit")) ?? ""}`}`;
   }
-  await expect(page.locator('[data-status="done"]')).toHaveCount(1);
-  const text = await page.locator('[data-testid="result"]').last().locator(".result").getAttribute("data-text");
-  return text ?? "";
+  await expect(done).toHaveCount(1);
+  const result = page.locator('[data-testid="result"]').last().locator(".result");
+  if (text !== undefined) await expect(result).toHaveAttribute("data-text", text);
+  return (await result.getAttribute("data-text")) ?? "";
 }
 
 /** The counter of every press (R70): what the app counted since the page opened. */
@@ -194,7 +202,7 @@ test.describe("replay", () => {
       test(`${t.id} (active) ${t.title}: result and budget`, async ({ page }) => {
         const steps = t.keys ?? [];
         const unit = typeof t.expect.unit === "string" ? t.expect.unit : undefined;
-        expect(await replay(page, steps, unit)).toBe(unit === undefined ? t.expect.text : `${t.expect.text} ${unit}`);
+        expect(await replay(page, steps, unit, t.expect.text as string)).toBe(unit === undefined ? t.expect.text : `${t.expect.text} ${unit}`);
         // R63: a task with σ shows it as the value line does (t10: 39.5 ± 1.2)
         if (typeof t.expect.shown === "string") await expect(page.getByTestId("unit-result").locator(".value")).toHaveText(t.expect.shown);
         const n = countPresses(steps);
