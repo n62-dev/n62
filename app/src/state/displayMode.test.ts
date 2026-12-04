@@ -130,6 +130,34 @@ describe("renderNumeric", () => {
   });
 });
 
+// R578: a Home result with a shape draws as a grid (pmatrix); the text, which Copy and Ans read, stays the brackets.
+describe("renderNumeric: a matrix result as a grid (R578)", () => {
+  const exact = (n: bigint) => ({ value: real(n), exact: true, reliableDigits: null });
+  const grid = (ns: bigint[], shape: [number, number]): NumericResult => ({ facts: { exact: true, reliableDigits: null, items: ns.map(exact), shape } });
+  it("3×3 gives a pmatrix, the text keeps its brackets", () => {
+    const r = renderNumeric(grid([0n, 0n, 1n, -2n, 1n, 3n, 3n, -1n, -5n], [3, 3]), undefined, ctx);
+    expect(r?.latex).toBe("\\begin{pmatrix}0&0&1\\\\-2&1&3\\\\3&-1&-5\\end{pmatrix}");
+    expect(r?.text).toBe("[[0,0,1],[-2,1,3],[3,-1,-5]]");
+  });
+  it("a column is a one-column pmatrix", () => {
+    const r = renderNumeric(grid([3n, 9n, -14n], [3, 1]), undefined, ctx);
+    expect(r?.latex).toBe("\\begin{pmatrix}3\\\\9\\\\-14\\end{pmatrix}");
+    expect(r?.text).toBe("[[3],[9],[-14]]");
+  });
+  it("an element keeps its digits as the grid shows them: STD 12 and digit groups", () => {
+    const third: NumericResult = { facts: { exact: false, reliableDigits: null, shape: [1, 2], items: [{ value: real(1n, 3n), exact: false, reliableDigits: null }, exact(1234567n)] } };
+    const r = renderNumeric(third, undefined, ctx, true);
+    expect(r?.latex).toBe("\\begin{pmatrix}0.333\\,333\\,333\\,333&1\\,234\\,567\\end{pmatrix}");
+    expect(r?.text).toBe("[[0.333333333333,1234567]]");
+  });
+  it("a list and a row vector without a shape stay one line", () => {
+    const list: NumericResult = { facts: { exact: true, reliableDigits: null, braces: true, items: [exact(1n), exact(4n)] } };
+    expect(renderNumeric(list, undefined, ctx)?.latex).toBe("\\{1,4\\}");
+    const vec: NumericResult = { facts: { exact: true, reliableDigits: null, items: [exact(1n), exact(2n)] } };
+    expect(renderNumeric(vec, undefined, ctx)?.latex).toBe("[1,2]");
+  });
+});
+
 // G312 (be-10): the polar form of a value with n confirmed digits draws only the digits of r and θ that those confirm.
 // z = 1+i, r = √2 and θ = π/4 (oracle, mpmath at 50 digits). Derived by hand: each part is off by less than one unit in
 // its 14th digit, so |Δz| < 2E-13: r = 1.41421356237309… ± 2E-13 rounds alike to 13 digits (1.414213562373), not 14;
