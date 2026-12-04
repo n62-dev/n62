@@ -48,26 +48,32 @@ function storedName(src: string, i: number, chips: ChipTable): [string, number] 
   return n !== undefined && chips[nameKey(n)] ? [n, i + all.length] : undefined;
 }
 
+/** The macro at `i` (a backslash there) and the end of it with its SKIP_GROUPS groups. */
+function macroEnd(s: string, i: number): [string, number] {
+  const m = /^\\([A-Za-z]+|.)/.exec(s.slice(i));
+  const macro = m?.[1] ?? "";
+  let j = i + (m?.[0].length ?? 1);
+  for (let g = SKIP_GROUPS[macro] ?? 0; g > 0; g--) {
+    while (s[j] === " ") j++;
+    if (macro === "placeholder" && s[j] === "[") j = groupEnd(s, j);
+    j = groupEnd(s, j);
+  }
+  return [macro, j];
+}
+
 /** R315f1: the stored names with a unit (storedName) that a group slotFormula copies whole holds (an exponent, a subscript
- *  that is no name's, a root's index), in written order: the parser reads them there as chips with no slot. A sum's or a
- *  limit's own variable (`_{a=1}`, `_{a\to0}`) is not one, nor a letter of a macro's name or of a name group. */
+ *  that is no name's, a root's index), in written order: the parser reads them there as chips with no slot. A letter of a
+ *  macro's name or of a name group is none. */
 function namesIn(s: string, chips: ChipTable): string[] {
   const out: string[] = [];
-  const bound = /^\{\s*[A-Za-z](?=\s*(?:=|\\to(?![A-Za-z])))/.exec(s); // (the variable: no factor of the line)
-  let i = bound ? bound[0].length : 0;
+  let i = 0;
   while (i < s.length) {
-    const stored = s[i] === "\\" || /[A-Za-z]/.test(s[i] as string) ? storedName(s, i, chips) : undefined;
+    const stored = storedName(s, i, chips); // (a backslash or a letter at i, or none)
     if (stored) {
       out.push(stored[0]);
       i = stored[1];
     } else if (s[i] === "\\") {
-      const m = /^\\([A-Za-z]+|.)/.exec(s.slice(i));
-      i += m?.[0].length ?? 1;
-      for (let g = SKIP_GROUPS[m?.[1] ?? ""] ?? 0; g > 0; g--) {
-        while (s[i] === " ") i++;
-        if (m?.[1] === "placeholder" && s[i] === "[") i = groupEnd(s, i);
-        i = groupEnd(s, i);
-      }
+      i = macroEnd(s, i)[1];
     } else i += /^[A-Za-z]_/.test(s.slice(i)) ? groupEnd(s, i + 2) - i : 1; // (x_{a}: one name, as the parser reads it)
   }
   return out;
@@ -225,14 +231,8 @@ export function slotFormula(latex: string, end = true, table: ChipTable = {}): S
       i = stored[1];
     } else if (c === "\\") {
       name = false;
-      const m = /^\\([A-Za-z]+|.)/.exec(src.slice(i));
-      const macro = m?.[1] ?? "";
-      let j = i + (m?.[0].length ?? 1);
-      for (let g = SKIP_GROUPS[macro] ?? 0; g > 0; g--) {
-        while (src[j] === " ") j++;
-        if (macro === "placeholder" && src[j] === "[") j = groupEnd(src, j);
-        j = groupEnd(src, j);
-      }
+      const [macro, end] = macroEnd(src, i);
+      let j = end;
       if (macro === "sqrt" && src[j] === "[") copied(j, (j = groupEnd(src, j))); // a root's index is no quantity
       if (macro === "left" || macro === "right") j = delimiterEnd(src, j); // (`\left.` is no number)
       if (macro === "char") {
