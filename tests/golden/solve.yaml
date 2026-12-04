@@ -90,3 +90,5 @@ cases:
   - { id: "g524-deg-tan0", kind: "one", eq: "tan(x)=0", var: "x", guess: "80", settings: { angle: "deg" }, oracle: "F(0)", expect: "0", source: "derived", note: "T6a F403: tan is 0 at k*180. Before G524: the pole 90" }
   - { id: "g524-deg-tan05", kind: "one", eq: "tan(x)=0.5", var: "x", guess: "260", settings: { angle: "deg" }, oracle: "mp.degrees(mp.atan(mpf('0.5')))+180", expect: "206.565051177", source: "oracle", note: "T6a F403. Before G524: the pole 270" }
   - { id: "g524-deg-sec0", kind: "one", eq: "1/cos(x)=0", var: "x", guess: "80", settings: { angle: "deg" }, expect: "no root found", source: "derived", note: "1/cos is never 0. Before G524: the pole 90" }
+# G602: x's own rounding at W digits, |f'(x)|*|x|*10^-W, counts as noise; the growth test still refuses a pole.
+  - { id: "g602-solve-expr", kind: "one", eq: "exp(x)-1e18", var: "x", guess: "40", oracle: "18*ln(10)", expect: "41.4465316739", source: "oracle", note: "x's own rounding is noise (G602): an expression, no '=', so the residual is absolute and |f| = |x*f'|*1e-30 = 4E-11 at the 30-digit root. Before G602: no root found" }
