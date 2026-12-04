@@ -263,6 +263,25 @@ describe("ClipActions keyCopy (Shift + Select, R723)", () => {
     c.keyCopy(vi.fn(), r as never);
     await vi.waitFor(() => expect(clip).toBe("1.2599"));
   });
+  it("R960 (F512): the caret in an empty box (MathLive selects its □) copies the picked row, not the box; with no pick, the line's selection", async () => {
+    const rows = [row("1/3"), row("2/3")];
+    const field = (sel: string) => ({ selectionIsCollapsed: false, selection: {}, getValue: () => sel });
+    const at = (sel: string) => {
+      const m = make(rows);
+      (m.c as unknown as { entry: { field: unknown } }).entry = { field: field(sel) };
+      return m;
+    };
+    const box = at("\\placeholder{}");
+    const letGo = vi.fn();
+    box.c.keyCopy(vi.fn(), rows[0] as never, letGo);
+    await vi.waitFor(() => expect(box.clip()).toBe("1/3"));
+    expect(letGo).toHaveBeenCalled();
+    const term = at("2+5"); // a selection made by Select: copied, the pick kept (R727)
+    const keep = vi.fn();
+    term.c.keyCopy(vi.fn(), rows[0] as never, keep);
+    await vi.waitFor(() => expect(term.clip()).toBe("2+5"));
+    expect(keep).not.toHaveBeenCalled();
+  });
   it("with no row given, the last finished row", async () => {
     const m = make([row("1/3"), row("2/3"), row("x", "error")]);
     m.c.keyCopy(() => {
