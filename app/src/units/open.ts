@@ -21,6 +21,7 @@ import type { FindItem } from "../find/types.ts";
 import { engineFormat } from "../calc/port.ts";
 import { ANS_KEY, type ChipTable } from "../input/chips.ts";
 import { END } from "../input/unitFormula.ts";
+import { nameChips } from "../input/nameChips.ts";
 import { openLayer } from "../input/backLayer.ts";
 import { userValuesOf } from "../input/latex-to-giac.ts";
 import { unitText } from "../i18n/enUnits.ts";
@@ -117,7 +118,8 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
   // view's own rows never feed it. Only the parse gets it (unread unless the line holds \ans); the Home row keeps the
   // line's chips (Ans is never stored)
   const ans = session.lastChip();
-  const parseChips: ChipTable = ans ? { ...chips, [ANS_KEY]: ans } : chips;
+  // R315: and the stored names with a unit, each read as a result chip (input/nameChips.ts)
+  const parseChips: ChipTable = { ...nameChips(session.userNames), ...chips, ...(ans ? { [ANS_KEY]: ans } : {}) };
   // R894: the result is one Home row (docs/04 4.3), so from CAS the view opens in Home, where the row shows under it and
   // after Esc. As the place key does outside an app (route.ts "switch"): the pick goes (it names a CAS row), then
   // session.setView; not App's goTo, whose shell.close clears a line not typed (a picked row's input) and is for apps

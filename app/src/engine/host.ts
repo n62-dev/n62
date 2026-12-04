@@ -1045,7 +1045,8 @@ export class EngineHost implements FactsHost {
     }
     this.useHomeMode(s);
     try {
-      return withNames(unitEval(this.strict, job, s), () => readsFrom(this.bridge.parse(job.expr)).names.filter((n) => this.stored.has(n) && !this.chipFacts.has(n) && !isOurs(n)));
+      // R315: a name stored with a unit is read with it (a result chip's slot): no pure number
+      return withNames(unitEval(this.strict, job, s), () => readsFrom(this.bridge.parse(job.expr)).names.filter((n) => this.stored.has(n) && !this.chipFacts.has(n) && !isOurs(n) && this.byName.get(n)?.unit === undefined));
     } catch (e) {
       if (e instanceof GiacSyntaxError) return { error: "engine", detail: e.message };
       throw e;

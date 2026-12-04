@@ -3,7 +3,7 @@
 // It yields the same MathJSON shapes as Compute Engine's raw parse, so emit.ts serves both parsers.
 // Unknown or ambiguous input throws SerializeError instead of guessing.
 import { parseError, parseText, type ParseKey, type ParseVars } from "../i18n/enParser.ts";
-import { ANS_KEY, constKey, resKey, type ChipTable } from "./chips.ts";
+import { ANS_KEY, constKey, nameKey, resKey, type ChipTable } from "./chips.ts";
 import { chipName, chipToGiac } from "./chip-giac.ts";
 import { pureChip } from "./ratioChip.ts";
 import type { Json } from "./emit.ts";
@@ -45,6 +45,8 @@ class Parser implements CalcParser {
   /** F25 (R29): the token index right after the last number literal, and right after the last result chip. */
   private numEnd = -1;
   private resEnd = -1;
+  /** R315: each stored name with a unit read so far, with the slot its first appearance took (`pasu<i>`; null: none). */
+  private readonly nameSlots = new Map<string, string | null>();
   constructor(toks: Tok[], o: ParseOptions) {
     this.toks = toks;
     this.user = o.userFunctions ?? new Set(["f", "g", "h"]);
@@ -636,10 +638,31 @@ class Parser implements CalcParser {
    *  the unit view keeps it; a prompt after it is its unit slot. Elsewhere the chip as it is. */
   private resultChip(key: string): Json {
     const v = this.chip(key, "result chip");
-    if (!this.units) return v;
+    return this.units ? this.slotAfter(this.withSigma(key, v)) : v;
+  }
+
+  /** Units mode: the chip `key`'s value `v` with its σ, G18's `pasupm(value,σ,key)` (R115: one input per key). */
+  private withSigma(key: string, v: Json): Json {
     const unc = this.chips[key]?.unc;
     const name = chipName(key);
-    return this.slotAfter(unc ? ["Call", "pasupm", v, ["Chip", { str: chipToGiac(unc) }], ...(name ? [["Chip", { str: name }] as Json] : [])] : v);
+    return unc ? ["Call", "pasupm", v, ["Chip", { str: chipToGiac(unc) }], ...(name ? [["Chip", { str: name }] as Json] : [])] : v;
+  }
+
+  /** R315, units mode: a stored name with a unit (the view's `name:<n>` chip, input/nameChips.ts) is a result chip (R63):
+   *  its value the name, its σ one input (`pasn_<n>`), the prompt after its first appearance its unit slot, which each
+   *  later appearance reads too (unitFormula.ts puts no slot there: one name, one input, one unit). Elsewhere the name. */
+  private nameChip(name: string): Json {
+    const key = nameKey(name);
+    if (!this.units || !this.chips[key]) return name;
+    const slot = this.nameSlots.get(name);
+    if (slot === undefined) {
+      const before = this.units.slots.length;
+      const v = this.resultChip(key);
+      this.nameSlots.set(name, this.units.slots.length > before ? `pasu${this.units.slots.length}` : null);
+      return v;
+    }
+    const v = this.withSigma(key, this.chip(key, "result chip"));
+    return slot === null ? v : ["Multiply", v, slot];
   }
 
   /**
@@ -711,7 +734,7 @@ class Parser implements CalcParser {
       this.pos++;
       return ["Call", letterName(letter), ...this.list(")")];
     }
-    return name === letter ? letterName(letter) : name;
+    return this.nameChip(name === letter ? letterName(letter) : name);
   }
   private shortText(): string {
     const t = this.peek();
@@ -734,7 +757,7 @@ class Parser implements CalcParser {
     }
     if (name in GREEK) {
       this.pos++;
-      return GREEK[name] as string;
+      return this.nameChip(GREEK[name] as string);
     }
     if (name in FUNCS) return this.func(name);
     switch (name) {
@@ -812,7 +835,7 @@ class Parser implements CalcParser {
         refuseOurs(text); // G341: where a typed name is read
         if (name === "mathrm" && text === "e") return "ExponentialE";
         if (name === "mathrm" && text === "i") return "ImaginaryUnit";
-        if (name === "operatorname" && this.values?.has(text)) return text; // R258: a stored value; a bracket after it multiplies
+        if (name === "operatorname" && this.values?.has(text)) return this.nameChip(text); // R258: a stored value; a bracket after it multiplies
         const logic = LOGIC_FUNCS[text];
         if (logic) {
           // R18: NOT(a) and EQ(a, b) from the Shift + 6 palette

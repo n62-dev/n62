@@ -149,11 +149,12 @@ export class UnitView {
   }
 
   /** `seed`: the slots to start with (a picked unit row's, R63); else the ones this line kept. A slot after a result
-   *  chip that neither fills starts with the chip's unit (R63, r17 section 2), which the user can change. */
+   *  chip that neither fills starts with the chip's unit (R63, r17 section 2), which the user can change; R315: a stored
+   *  name's with a unit too (its `name:` chip in `chips`). */
   constructor(catalogue: SlotCatalogue, line: string, chips: ChipTable, host: ViewHost, seed?: Readonly<Record<string, UnitSlot>>) {
     this.line = line;
-    const on = slotFormula(line, true);
-    this.#forms = [slotFormula(line, false), on];
+    const on = slotFormula(line, true, chips); // R315: a stored name with a unit has a slot too
+    this.#forms = [slotFormula(line, false, chips), on];
     this.#ids = [on.slots, [...on.slots, END]];
     this.#cat = catalogue;
     this.#chips = chips;

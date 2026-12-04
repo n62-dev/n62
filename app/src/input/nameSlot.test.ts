@@ -42,18 +42,19 @@ describe("slotFormula with a stored name that holds a unit (R315)", () => {
     expect(latexToGiacInfo(f.latex, { units: true, chips: two }).units?.slots).toEqual(["u2", "u3", "u1"]);
   });
   it("a subscript, a Greek letter and a stored name of several letters are names too", () => {
-    const more: Record<string, Chip> = { [nameKey("F_1")]: F, [nameKey("beta_")]: F, [nameKey("rate")]: F };
+    const more: Record<string, Chip> = Object.fromEntries(["F_1", "beta_", "rate"].map((n) => [nameKey(n), { ...F, value: n }]));
     expect(slotFormula("F_{1}", false, more).latex).toBe("F_{1}\\placeholder[u1]{}");
     expect(slotFormula("\\beta\\cdot2", false, more).latex).toBe("\\beta\\placeholder[u2]{}\\cdot2\\placeholder[u1]{}");
     expect(slotFormula("\\operatorname{rate}", false, more).latex).toBe("\\operatorname{rate}\\placeholder[u1]{}");
     expect(latexToGiacInfo(slotFormula("F_{1}\\cdot\\operatorname{rate}", false, more).latex, { units: true, chips: more, userValues: new Set(["rate"]) }).giac).toBe(
-      "pasupm((F_1),(7/10^1),pasn_F_1)*pasu1*pasupm((rate),(7/10^1),pasn_rate)*pasu2",
+      "(pasupm((F_1),(7/10^1),pasn_F_1)*pasu1)*(pasupm((rate),(7/10^1),pasn_rate)*pasu2)",
     );
   });
   it("F's value is the name itself, its σ an input of key pasn_F; an exact name with no σ is the name alone", () => {
     expect(giac("F")).toBe("pasupm((F),(7/10^1),pasn_F)*pasu1");
     const exact = { [nameKey("F")]: { value: "F", exact: true, unit: F.unit } };
-    expect(giac("F\\div0.002", exact)).toBe("(F)*pasu2/(0.002*pasu1)");
+    expect(giac("F\\div0.002", exact)).toBe("(F)*pasu1/(0.002*pasu2)"); // (pasu<i>: the parser's order; F's prompt is u2)
+    expect(latexToGiacInfo(slotFormula("F\\div0.002", false, exact).latex, { units: true, chips: exact }).units?.slots).toEqual(["u2", "u1"]);
   });
   it("the request: F's slot, filled with its unit, is F's in the request's slots", () => {
     const f = slotFormula("2\\cdot F\\cdot3", false, chips);
