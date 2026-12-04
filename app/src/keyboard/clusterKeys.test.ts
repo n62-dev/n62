@@ -47,7 +47,7 @@ function ctx(items: Row[] = [], app: string | null = null) {
   };
   const c = {
     session, shell, entry, picked: null as number | null, sheetLoad: null, waiting: [], casKeys: false,
-    enter() {}, insertResult() {}, recallRow() {}, goTo() {}, clearKey() {}, openSettings: () => void log.push("settings"), openMode: (at?: string) => void log.push(`mode:${at ?? "angle"}`), openTemplates() {}, openShiftPalette() {}, openFind() {}, openHelp: () => void log.push("help"), openMatrix() {}, openLists() {}, openNames: () => void log.push("names"), openStore() {},
+    enter() {}, insertResult() {}, recallRow() {}, goTo() {}, clearKey() {}, openSettings: () => void log.push("settings"), openMode: (at?: string) => void log.push(`mode:${at ?? "angle"}`), openTemplates() {}, openShiftPalette() {}, openFind() {}, openHelp: () => void log.push("help"), openMatrix() {}, openNames: () => void log.push("names"), openStore() {},
     withClip: (run: (x: typeof clip) => void) => run(clip),
     loadClip() {}, dead: () => void log.push("dead"), unfold: () => false,
   };

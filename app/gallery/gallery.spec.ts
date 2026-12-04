@@ -427,6 +427,18 @@ const shots: Shot[] = [
     },
   },
   {
+    id: "home-lists",
+    group: "Home",
+    title: "Shift + 7, the list sheet (R330): the list functions as rows 1 to 7, then the stored list x as row 8",
+    setup: async (p) => {
+      await p.evaluate(() => window.n62.entry.set("\\left\\{9.81,9.79,9.83\\right\\}\\blacktriangleright x"));
+      await tap(p, ["enter"]);
+      await doneCount(p, 1);
+      await tap(p, ["shift", "d7"]);
+      await p.locator('[data-id="list:x"]').waitFor();
+    },
+  },
+  {
     id: "home-mode",
     group: "Home",
     title: "Settings › Mode (the STD 12 ▾ chip) over the keypad: Preset, buttons for Angle, Format and Entry, Digits with its list",

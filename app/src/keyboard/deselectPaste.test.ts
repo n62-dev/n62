@@ -44,7 +44,7 @@ function ctx(app: string | null = null, entryShown = true) {
   const c = {
     session, shell, entry, picked: null as number | null, sheetLoad: null as Promise<void> | null, waiting: [] as unknown[], casKeys: false,
     enter() {}, insertResult() {}, recallRow() {}, goTo() {}, clearKey() {}, openSettings() {}, openMode() {}, openTemplates() {}, openShiftPalette() {},
-    openFind: () => void log.push("find"), openHelp() {}, openMatrix() {}, openLists() {}, openNames: (memory: boolean) => void log.push(memory ? "memory" : "names"), openStore() {},
+    openFind: () => void log.push("find"), openHelp() {}, openMatrix() {}, openNames: (memory: boolean) => void log.push(memory ? "memory" : "names"), openStore() {},
     withClip: (run: (x: typeof clip) => void | Promise<void>) => void run(clip),
     loadClip() {}, dead: () => void log.push("dead"), unfold: () => false,
   };

@@ -54,10 +54,8 @@ export interface RouteCtx {
   openNames(memory: boolean): void;
   /** Help (R197; row 0, col 4 since R723): the help sheet of the function at the cursor, else Find. */
   openHelp(): void;
-  /** Shift + 4 (R187): the matrix sheet (Find's items for its rows, picked by Find's route). */
-  openMatrix(): void;
-  /** Shift + 7 (R330): the list sheet (Find's items for its rows, then the stored lists). */
-  openLists(): void;
+  /** Shift + 4 (R187): the matrix sheet (Find's items for its rows, picked by Find's route); `lists`, Shift + 7's list sheet (R330: then the stored lists). */
+  openMatrix(lists?: boolean): void;
   /** Store ▶ (R281): the store sheet; `row`, the result Store ▶ put on the line (Ans on an empty line). */
   openStore(row?: HistoryItem): void;
   /** Run with the clipboard code, now or once it has loaded (a returned promise holds the keys queued for the load). */
@@ -182,10 +180,8 @@ export function special(c: RouteCtx, name: Special): void {
       c.openHelp();
       break;
     case "matrix":
-      c.openMatrix();
-      break;
     case "lists":
-      c.openLists();
+      c.openMatrix(name === "lists");
       break;
     case "uncertainty":
       uncertainty(c); // R327: no pick, the last row (as Fmt)
