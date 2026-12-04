@@ -354,21 +354,21 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
     };
     unitPad.other = (c2, key, mods) => {
       // R923: the key's verdict (units/layer.ts); a sheet over the view takes the keys, Settings and Mode open over it (R838)
-      const job = unitJob(layerAction(key, mods), c2.shell.sheet !== null);
+      const job = unitJob(layerAction(key, mods), !!c2.shell.sheet);
       if (job === "pass") return false;
       if (job === "leave") {
         close();
         return false; // the key does its job
       }
       c2.session.clearModifiers();
-      const act: Record<Exclude<UnitJob, "pass" | "leave">, () => void> = {
+      const act: Record<Exclude<UnitJob, "pass" | "leave">, () => unknown> = {
         left: () => view.move(-1), right: () => view.move(1), down: () => view.arrowDown(), up: () => view.arrowUp(),
-        esc: () => void (view.escape() || close()),
+        esc: () => view.escape() || close(),
         clear: () => view.clear(), // R896
         undo: () => view.undoBy(-1), redo: () => view.undoBy(1), store, paste: () => refusePaste(c2),
         copy: copyResult, // R797: Shift + Select, as a hold on the result
         // R862: the view's tools and Constants over it (a second ☰, Esc or Back closes the sheet: sheetKeys.ts, watchSheet)
-        menu: () => void unitFind().then((m) => current?.view === view && c2.shell.sheet === null && m.showUnitMenu(c2.shell, index, tools(), constant), () => c2.dead()),
+        menu: () => unitFind().then((m) => current?.view === view && c2.shell.sheet === null && m.showUnitMenu(c2.shell, index, tools(), constant), () => c2.dead()),
         // R870: the active slot's units with their exact sizes, or the units tip, as a sheet over the view (R838's path; Esc, Back, ×
         // or a second Help close it: sheetKeys.ts, watchSheet). A chunk of its own, and for an empty slot the tip from the tips' chunk
         // (views/tipsHost.ts); the keys pressed while they load wait for them
