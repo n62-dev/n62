@@ -7,7 +7,8 @@ import type { HomeOutcome, ValueFacts } from "../calc/port.ts";
 import { decimalToString, formatReal, isZero, toText } from "../engine/format.ts";
 import type { ChipFactsTable } from "../engine/chipFacts.ts";
 import { giacOfEntry } from "../input/entry.ts";
-import { ANS_KEY, type Chip, type ChipTable } from "../input/chips.ts";
+import { ANS_KEY, chipKeysIn, type Chip, type ChipTable } from "../input/chips.ts";
+import { mayStore } from "../engine/stores.ts";
 import { parseDec, plainNumber, type Dec } from "./decimal.ts";
 import type { AppHost } from "./types.ts";
 
@@ -23,8 +24,9 @@ export interface LineValue {
   expr: boolean;
 }
 
-/** Giac text that is safe to keep and hand back to the engine as a value: no assignment, no call of a stored program. */
-export const VALUE_TEXT = /^[0-9A-Za-z_.+\-*/^() ]{1,400}$/;
+/** R367: Giac text that may be kept and handed back to the engine as a value: not too long, and no store in its tree
+ *  (engine/stores.ts mayStore, which over-reads). A stored record is checked so before it is read back. */
+export const valueText = (text: string): boolean => text.length <= 400 && !mayStore(text);
 
 const exactFacts: ValueFacts = { exact: true, reliableDigits: null };
 
@@ -40,7 +42,7 @@ export function realValue(r: HomeOutcome, digits: number): LineValue | undefined
   const decimal = decimalToString(v.re);
   const shown = toText(formatReal(v.re, { format: "STD", digits })).replace("E", "e");
   const text = r.full.replace("E", "e");
-  if (!parseDec(shown) || !parseDec(decimal) || !VALUE_TEXT.test(text)) return undefined;
+  if (!parseDec(shown) || !parseDec(decimal) || !valueText(text)) return undefined;
   const f = r.facts; // what a known carries (KnownValue.facts): the rest is the row's, not the solve's
   return { shown, decimal, text, facts: { exact: f.exact, reliableDigits: f.reliableDigits, ...(f.warn ? { warn: f.warn } : {}) }, expr: true };
 }
@@ -63,7 +65,7 @@ export async function lineValue(host: AppHost, latex: string): Promise<LineValue
   const p = plainNumber(latex);
   if (p !== undefined) return plain(p);
   const chips: ChipTable = {};
-  if (/\\ans(?![A-Za-z])/.test(latex)) {
+  if (chipKeysIn(latex).has(ANS_KEY)) {
     const a = ansChip(host);
     if (!a) return undefined;
     chips[ANS_KEY] = a;
@@ -74,7 +76,7 @@ export async function lineValue(host: AppHost, latex: string): Promise<LineValue
   } catch {
     return undefined;
   }
-  if (e.defines || e.consts || /:=|▶/.test(e.giac)) return undefined; // a definition or a store is no value
+  if (e.defines || e.consts || mayStore(e.giac)) return undefined; // a definition or a store is no value (Home's names stay)
   await host.calc.ready();
   const r = await host.calc.home(e.giac, host.settings, e.named ? factsOf(e.named) : undefined);
   return realValue(r, host.settings.digits);

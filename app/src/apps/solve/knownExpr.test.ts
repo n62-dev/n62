@@ -119,6 +119,10 @@ describe.skipIf(!giacAvailable())("R367: Solve's knowns through Home's path", ()
     expect(r.notices).toEqual(Array(4).fill("Not a number"));
     expect(r.app.value("R")).toBe("5");
     expect(r.app.known("R")).toEqual({ name: "R", value: "5" });
+    // a store on the line is no value: refused before the engine runs it, so Home keeps no Q
+    await type(r, "R", "7\\blacktriangleright Q");
+    expect(r.notices).toHaveLength(5);
+    expect(host.home("Q", settings).result.display).toBe("Q");
   });
   it("Home's R = 4700 starts R in Num; I = 2 solves V = 9400; the counts hold every known and the entered one", async () => {
     host.home("R:=4700", settings);

@@ -22,7 +22,7 @@ import { t } from "../../i18n/index.ts";
 import { numText } from "../../i18n/enNum.ts";
 import { modeRow } from "../modeRow.ts";
 import { parseDec, plainNumber, showDecimal } from "../decimal.ts";
-import { lineValue, storedValue, VALUE_TEXT, type LineValue } from "../numLine.ts";
+import { lineValue, storedValue, valueText, type LineValue } from "../numLine.ts";
 import { decimalFromString } from "../../engine/format.ts";
 import { slotNames, SlotsState, type SlotsJson } from "../slots.svelte.ts";
 import { answerChip, answerShown } from "../toHome.ts";
@@ -552,7 +552,7 @@ export class SolveApp implements AppInstance {
       for (const [k, e] of Object.entries(s.entered as Record<string, unknown>)) {
         const text = e && typeof e === "object" ? (e as { text?: unknown }).text : undefined;
         const facts = e && typeof e === "object" ? enteredFacts((e as { facts?: unknown }).facts) : undefined;
-        if (k in this.values && !(k in copies) && typeof text === "string" && VALUE_TEXT.test(text) && facts) entered[k] = { text, facts };
+        if (k in this.values && !(k in copies) && typeof text === "string" && valueText(text) && facts) entered[k] = { text, facts };
       }
     this.entered = entered;
   }
