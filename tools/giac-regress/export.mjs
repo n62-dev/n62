@@ -1217,6 +1217,21 @@ export function build(cases) {
     patched.push("// patch 0081-int-mobius-substitution-remainder-factor.patch", `// ${id} (${src})`, `Digits:=12:; pc("${id}",'${input}',${value},${tol});`);
     nPatched++;
   }
+  // Patch 0082 (G614, F426), written lines: after assume(k>0) the residue path of in_sumab took singular(g,k) under the
+  // assumption ([] for 1/k^2), so the pole at 0 was lost and g(0) = 1/0 made the sum infinity (undef for the alternating one).
+  // A name of its own (g614k), assumed afresh on each line. Expected values derived: Basel pi^2/6, zeta(4) = pi^4/90, the
+  // alternating sum -(1-2^(1-2))*zeta(2) = -pi^2/12, the sum from 2 pi^2/6-1, from -inf to -1 the Basel sum by k -> -k.
+  for (const [id, input, value] of [
+    ["g614-assumed-sum-basel-40", "sum(1/g614k^2,g614k,1,inf)", "pi^2/6"],
+    ["g614-assumed-sum-zeta4-40", "sum(1/g614k^4,g614k,1,inf)", "pi^4/90"],
+    ["g614-assumed-sum-alt-sq-40", "sum((-1)^g614k/g614k^2,g614k,1,inf)", "-pi^2/12"],
+    ["g614-assumed-sum-basel-from-2-40", "sum(1/g614k^2,g614k,2,inf)", "pi^2/6-1"],
+    ["g614-assumed-sum-basel-neg-40", "sum(1/g614k^2,g614k,-inf,-1)", "pi^2/6"],
+  ]) {
+    patched.push("// patch 0082-sum-residue-assumed-index.patch", `// ${id} (derived)`, `purge(g614k):; assume(g614k>0):; Digits:=40:; pc("${id}",'${input}',${value},1/10^35);`);
+    nPatched++;
+  }
+  patched.push("purge(g614k):;");
   for (const [id, input, value] of [
     ["g803-keep-convert-129-2-8", "convert(129,2,8)", "[1,0,0,0,0,0,0,1]"],
     ["g803-keep-convert-123-base-8", "convert(123,base,8)", "[3,7,1]"],
