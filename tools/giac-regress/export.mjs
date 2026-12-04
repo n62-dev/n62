@@ -1205,6 +1205,18 @@ export function build(cases) {
     patched.push("// patch 0072-hamdist-signed-opposite-signs.patch", `// g791-hamdist-${k}-refused (derived: integers of opposite signs differ in infinitely many bits, two's complement)`, `Digits:=40:; pasr:=0:; try { ${input}; } catch (err) { pasr:=1; }:; pc("g791-hamdist-${k}-refused",'pasr',1,1/10^30);`);
     nPatched++;
   }
+  // Patch 0081 (G613, F428), written lines: the remainder of linear_integrate_nostep's substitution t = f(x), f linear over linear,
+  // went back without f'(x), so evalf(int(tan(1/x),x,1,2)) integrated -x^2*tan(1/x) (-1.79893515090) and diff(int(tan(1/x),x),x)
+  // was not tan(1/x). The golden g613-cas-* rows go through the Ans chip, which the export cannot write. Expected values: mpmath
+  // quad (oracle), to 11 digits at Digits 12 with half a unit of the last; the derivative check is derived (an exact 0).
+  for (const [id, input, value, tol, src] of [
+    ["g613-evalf-int-tan-inv-x-1-2-12", "evalf(int(tan(1/x),x,1,2))", "86232091964/10^11", "5/10^12", "oracle: mpmath quad 0.862320919638322396878"],
+    ["g613-evalf-int-tan-inv-shifted-2-5-12", "evalf(int(tan(1/(x-1/2)),x,2,5))", "11718723076/10^10", "5/10^11", "oracle: mpmath quad 1.17187230761828945045"],
+    ["g613-diff-int-tan-inv-x-12", "simplify(subst(diff(int(tan(1/x),x),x)-tan(1/x),x,3/2))", "0", "0", "derived: an antiderivative's derivative is the integrand"],
+  ]) {
+    patched.push("// patch 0081-int-mobius-substitution-remainder-factor.patch", `// ${id} (${src})`, `Digits:=12:; pc("${id}",'${input}',${value},${tol});`);
+    nPatched++;
+  }
   for (const [id, input, value] of [
     ["g803-keep-convert-129-2-8", "convert(129,2,8)", "[1,0,0,0,0,0,0,1]"],
     ["g803-keep-convert-123-base-8", "convert(123,base,8)", "[3,7,1]"],
@@ -1219,18 +1231,6 @@ export function build(cases) {
     patched.push("// patch 0019-atan-exact-cut.patch", `// g135-${tag}-atan-2i (${mode}, oracle)`, `angle_radian:=${n}:; Digits:=40:; pc("g135-${tag}-atan-2i",'atan(2*i)',${value},1/10^35);`);
     patched.push("// patch 0019-atan-exact-cut.patch", `// g135-${tag}-cos-atan-2i (${mode}, derived: -i/sqrt(3))`, `angle_radian:=${n}:; Digits:=40:; pc("g135-${tag}-cos-atan-2i",'cos(atan(2*i))',${negInvSqrt3},1/10^12);`);
     nPatched += 2;
-  }
-  // Patch 0081 (G613, F428), written lines: the remainder of linear_integrate_nostep's substitution t = f(x), f linear over linear,
-  // went back without f'(x), so evalf(int(tan(1/x),x,1,2)) integrated -x^2*tan(1/x) (-1.79893515090) and diff(int(tan(1/x),x),x)
-  // was not tan(1/x). The golden g613-cas-* rows go through the Ans chip, which the export cannot write. Expected values: mpmath
-  // quad (oracle), to 11 digits at Digits 12 with half a unit of the last; the derivative check is derived (an exact 0).
-  for (const [id, input, value, tol, src] of [
-    ["g613-evalf-int-tan-inv-x-1-2-12", "evalf(int(tan(1/x),x,1,2))", "86232091964/10^11", "5/10^12", "oracle: mpmath quad 0.862320919638322396878"],
-    ["g613-evalf-int-tan-inv-shifted-2-5-12", "evalf(int(tan(1/(x-1/2)),x,2,5))", "11718723076/10^10", "5/10^11", "oracle: mpmath quad 1.17187230761828945045"],
-    ["g613-diff-int-tan-inv-x-12", "subst(diff(int(tan(1/x),x),x)-tan(1/x),x,3/2)", "0", "0", "derived: an antiderivative's derivative is the integrand"],
-  ]) {
-    patched.push("// patch 0081-int-mobius-substitution-remainder-factor.patch", `// ${id} (${src})`, `Digits:=12:; pc("${id}",'${input}',${value},${tol});`);
-    nPatched++;
   }
   patched.push("angle_radian:=1:;");
   check.push('print("n62-check: "+pasfail+" of "+pasn+" failed");');
