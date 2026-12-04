@@ -172,9 +172,8 @@ export class FunctionApp implements AppInstance {
       if (latex.trim() !== "") this.define(this.slots.selected, latex);
       this.host.setEntry(this.slots.latex[this.slots.selected] ?? "");
     } else if (view === "num") {
-      if (latex === "") return; // R99f1: an empty line is not a value (no notice; start and step stay, as Solve's Num)
-      const edit = this.num.edit; // R367: a plain number at once; π/4, Ans or a stored name through Home's path, every digit kept
-      void lineDec(this.host, latex, (d) => this.setNum(edit, d));
+      const edit = this.num.edit; // R99f1: an empty line is no value (no notice, as Solve's Num). R367: π/4, Ans or a name through Home's path
+      if (latex !== "") void lineDec(this.host, latex, (d) => this.setNum(edit, d));
     } else if (view === "plot" && this.plotEdit) {
       this.enterPlot(latex);
     } else if (view === "plot" && this.areaStart !== undefined) {
@@ -182,10 +181,9 @@ export class FunctionApp implements AppInstance {
     }
   }
 
+  /** R99: never silent; R367f2: a value Home marks ⚠ is refused (its x cells would carry unconfirmed digits). */
   private setNum(edit: "start" | "step", d: Dec | undefined | "warned"): void {
-    // R99: never silent. R367f2: a value Home draws with ⚠ is refused (the x cells would carry its unconfirmed digits)
-    if (d === "warned") return this.host.notice(numText("num.warned"));
-    if (!d || (edit === "step" && d.m === 0n)) return this.host.notice(numText(d ? "num.zeroStep" : "num.notNumber"));
+    if (d === "warned" || !d || (edit === "step" && d.m === 0n)) return this.host.notice(numText(d === "warned" ? "num.warned" : d ? "num.zeroStep" : "num.notNumber"));
     if (edit === "start") [this.num.start, this.num.top] = [decText(d), 0];
     else this.num.step = decText(d);
     this.num.edit = "start";
