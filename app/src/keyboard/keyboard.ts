@@ -32,6 +32,10 @@ export type Special =
   | "uncertainty"
   /** Shift + Deselect (R723; Shift + Vars from R329): Paste's own path, the clipboard as one number onto the entry line; it opens no sheet. */
   | "paste"
+  /** Shift + Enter, ≈ (R576): the line's decimal. Home and CAS: a line with text is wrapped whole in approx(…) and entered; an empty line in a
+   *  view with a result is approx(Ans), entered; a selection, an empty line with no result and an app's line get approx(□) / approx(selection)
+   *  at the cursor, not entered. */
+  | "approxLine"
   /** Shift + Select (R723): what a hold on the picked row's result copies, else the last finished row's; it opens no sheet. */
   | "copy"
   /** Shift + Fmt (R871): Settings › Numbers › Fmt key cycle, its ticks and Say the format; a dead press in an app. */
@@ -42,7 +46,7 @@ export type Special =
  *  first three come with the Mode sheet's code (route.ts SHEET_KEYS). */
 export const OPENS_SHEET: readonly Special[] = ["settings", "mode", "fmtSettings", "apps", "menu", "tmpl", "relations", "symbols", "chars", "find", "vars", "memory", "base", "help", "matrix", "uncertainty"];
 export const SPECIALS: readonly Special[] = [
-  "shift", "alpha", "enter", "clear", "esc", "symb", "plot", "num", "fmt", "home", "cas", "switch", "slot", "units", "selectGrow", "selectShrink", "paste", "copy", "none", ...OPENS_SHEET,
+  "shift", "alpha", "enter", "clear", "esc", "symb", "plot", "num", "fmt", "home", "cas", "switch", "slot", "units", "selectGrow", "selectShrink", "paste", "copy", "approxLine", "none", ...OPENS_SHEET,
 ];
 
 /** The first of the maths rows (3–9): a pick sheet is drawn over them, never over the top cluster (rows 0–2), whose
