@@ -31,6 +31,8 @@
 //   unit, dim, sigma, sigmaWhy  a unit-view row's unit, dimension key, σ (2 digits, in `unit`) and why σ has ⚠
 //   slots    G216: a unit-view row's filled slots and end slot by prompt id (`u1`, `end`; units/types.ts UnitSlot), as the
 //            row keeps them (input/unitFormula.ts puts the prompts in `input`); absent on another row
+//   slotNames  R315f1: a unit-view row's stored names with a unit that took a slot (Giac names, in the order they first
+//            appear in `input`), so a reader gives them the slots `slots` names; absent when there is none
 //   angle    `rad` or `deg`, the angle mode the row was worked out in; null when the row does not keep it. It applies
 //            to `input` and `value` only, never to `giac` or `exact` (radians)
 //   digits   the digits setting of the row; null when the row does not keep it
@@ -83,7 +85,7 @@ function markOfRow(i: HistoryItem): string {
 export function sessionLine(item: HistoryItem, o: LineOptions): string | undefined {
   if (item.status === "pending" || item.status === "note") return undefined;
   const done = item.status === "done";
-  const u = item.units as { unit?: unknown; dim?: unknown; unc?: { text?: unknown; why?: unknown }; slots?: unknown } | undefined; // read back unchecked
+  const u = item.units as { unit?: unknown; dim?: unknown; unc?: { text?: unknown; why?: unknown }; slots?: unknown; slotNames?: unknown } | undefined; // read back unchecked
   const chips = item.chips ? Object.fromEntries(Object.entries(item.chips).map(([k, c]) => [k, { value: c.value, exact: c.exact, ...(c.unc !== undefined ? { unc: c.unc } : {}) }])) : undefined;
   const src: CopySource = { ...item, units: undefined };
   const used = item.uses ?? item.defsUsed; // G212: a Home row's own field (HistoryItem.defsUsed)
@@ -108,6 +110,7 @@ export function sessionLine(item: HistoryItem, o: LineOptions): string | undefin
     sigma: str(u?.unc?.text),
     sigmaWhy: str(u?.unc?.why),
     slots: u?.slots && typeof u.slots === "object" ? u.slots : undefined,
+    slotNames: Array.isArray(u?.slotNames) && u.slotNames.length ? u.slotNames.filter((n): n is string => typeof n === "string") : undefined,
     angle: item.angle ?? null,
     digits: item.digits ?? null,
     word: item.word ?? null,

@@ -8,6 +8,8 @@
 import { entryText } from "../clipboard/plaintext.ts";
 import type { Chip } from "../input/chips.ts";
 import { uncText } from "../i18n/enUnc.ts";
+import { NAME_PREFIX } from "../engine/ourNames.ts";
+import { typedName } from "../engine/standIns.ts";
 import { commaResult, type FmtMode } from "../state/displayMode.ts";
 import type { HistoryItem } from "../state/session.svelte.ts";
 import { sigmaShown } from "../state/sigmaLine.ts";
@@ -274,6 +276,7 @@ function labels(item: HistoryItem, terms: readonly { key?: string }[], comma: bo
       return { label: typed[n - 1] ?? uncText("unc.rows.typed", { n: String(n) }) };
     }
     if (key.startsWith("pasr_")) return { label: results[r++] ?? uncText("unc.rows.chip"), sub: uncText("unc.rows.chip") };
+    if (key.startsWith(NAME_PREFIX)) return { label: typedName(key.slice(NAME_PREFIX.length)) }; // a stored name's σ (G371, R315), as typed (R260: e_ e, beta_ β)
     if (key.startsWith("pasl_")) {
       const leaf = key.slice("pasl_".length);
       const via = Object.entries(item.chips ?? {})

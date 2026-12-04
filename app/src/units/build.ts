@@ -616,6 +616,7 @@ function sumMixesPowers(text: string, kindsOf: (n: number) => readonly string[])
 export function buildJob(req: UnitRequest, table: FactorTable): UnitJob | UnitError {
   const job = jobOf(req, table);
   if ("error" in job) return job;
+  job.names = req.names; // R315f2: the names read as chips, for R121's note
   const powers = powerKinds([...req.slots, ...(req.end ? [req.end] : [])], table);
   if (powers.length < 2) return job;
   const mixed = (req.end && endMixesPowers(req.slots, req.end, table)) || sumMixesPowers(req.formula, (n) => (req.slots[n] ? powerKinds([req.slots[n]], table) : []));

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The values of the parser (parse.ts): number literals (ᴇ numbers, base literals), the unit view's ± σ and unit slots,
-// and the chips (result, Ans, constant), as functions that take the parser (R316 moved them out of parse.ts).
+// and the chips (result, Ans, constant, R315 a stored name with a unit), as functions that take the parser (R316 moved them out of parse.ts).
 import { parseError, type ParseKey, type ParseVars } from "../i18n/enParser.ts";
 import { ANS_KEY, resKey, type ChipTable } from "./chips.ts";
-import { chipName, chipToGiac } from "./chip-giac.ts";
+import { chipName, chipToGiac, nameKey } from "./chip-giac.ts";
 import { pureChip } from "./ratioChip.ts";
 import type { Json } from "./emit.ts";
 import { BASE_PREFIX, type UnitsInfo } from "./parseTables.ts";
@@ -23,6 +23,8 @@ export interface ValueParser {
   unitDropped: boolean;
   /** F25 (R29): the token index right after the last result chip. */
   resEnd: number;
+  /** R315: each stored name with a unit read so far, with the slot its first appearance took (`pasu<i>`; null: none). */
+  readonly nameSlots: Map<string, string | null>;
   peek(k?: number): Tok | undefined;
   fail(key: ParseKey, vars?: ParseVars): never;
   isCh(v: string, k?: number): boolean;
@@ -117,12 +119,23 @@ function slotAfter(pr: ValueParser, v: Json): Json {
 /** R63, units mode: a result chip is a number. Its σ (R61: in the unit shown) makes it an uncertain value, G18's
  *  `pasupm(value,σ,key)` with the chip's name as its key (R115: one chip used twice is one input, decisions R61), so
  *  the unit view keeps it; a prompt after it is its unit slot. Elsewhere the chip as it is. */
-export function resultChip(pr: ValueParser, key: string): Json {
+export function resultChip(pr: ValueParser, key: string, later?: string | null): Json {
   const v = chip(pr, key, "result chip");
   if (!pr.units) return v;
   const unc = pr.chips[key]?.unc;
   const name = chipName(key);
-  return slotAfter(pr, unc ? ["Call", "pasupm", v, ["Chip", { str: chipToGiac(unc) }], ...(name ? [["Chip", { str: name }] as Json] : [])] : v);
+  const u: Json = unc ? ["Call", "pasupm", v, ["Chip", { str: chipToGiac(unc) }], ...(name ? [["Chip", { str: name }] as Json] : [])] : v;
+  return later === undefined ? slotAfter(pr, u) : later === null ? u : ["Multiply", u, later]; // (R315: `later`, nameChip's below)
+}
+
+/** R315, units mode: a stored name with a unit (`name:<n>`, unitFormula.ts nameChips) is a result chip, its σ one input
+ *  (`pasn_<n>`); a later appearance reads its first one's slot (unitFormula.ts puts none there). Elsewhere the name. */
+export function nameChip(pr: ValueParser, name: string): Json {
+  const key = nameKey(name), n = pr.units?.slots.length ?? 0, slot = pr.nameSlots.get(name);
+  if (!pr.units || !pr.chips[key] || slot !== undefined) return pr.units && pr.chips[key] ? resultChip(pr, key, slot) : name;
+  const v = resultChip(pr, key);
+  pr.nameSlots.set(name, pr.units.slots.length > n ? `pasu${pr.units.slots.length}` : null);
+  return v;
 }
 
 /**

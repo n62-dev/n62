@@ -10,7 +10,7 @@ import type { SigmaInput, SigmaStart } from "./constUnc.ts";
 import type { StoredRead, ValueFacts } from "./types.ts";
 import { isZeroText } from "./constBasis.ts";
 import { isName, mapNames } from "./giacPrint.ts";
-import { CHIP_PREFIX } from "./ourNames.ts";
+import { CHIP_PREFIX, NAME_PREFIX } from "./ourNames.ts";
 import { literalStart } from "./literalPrec.ts";
 
 /** G556: where σ's evaluation starts (constUnc.ts SigmaStart): where the value's own agreement check would (G141, G363),
@@ -18,7 +18,7 @@ import { literalStart } from "./literalPrec.ts";
 export const sigmaStart: SigmaStart = (valued, p, cap) => literalStart(valued, p, cap, "typed").at;
 
 /** The free symbol a stored name with σ is in the σ expression (its own name holds its value during the run). */
-const SIGMA_PREFIX = "pasn_";
+const SIGMA_PREFIX = NAME_PREFIX;
 
 /** The σ a stored variable's entry holds, when it is a nonzero one. */
 function storedSigma(e: DefEntry | undefined): string | undefined {
