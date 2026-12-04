@@ -79,8 +79,10 @@ describe("giac-regress exporter", () => {
     // G811: patch 0074's eight written g811-*-exact-* lines (exp, sin, cos, sinh, cosh of an exact matrix)
     // G622f2: patch 0076's two written g622f2-inv-* lines (inv of a matrix singular but for its rounding, at Digits 40 and 12)
     // G613: patch 0081's three written g613-* lines (two definite integrals after a 1/x substitution, an antiderivative's derivative)
-    expect([r.nCheck, r.nPatched]).toEqual([5, 195]);
+    // G614: patch 0082's five written g614-assumed-sum-* lines (sums over an index assumed positive)
+    expect([r.nCheck, r.nPatched]).toEqual([5, 200]);
     expect(r.patched.match(/\/\/ patch 0081-int-mobius-substitution-remainder-factor\.patch\n/g)).toHaveLength(3);
+    expect(r.patched.match(/\/\/ patch 0082-sum-residue-assumed-index\.patch\n/g)).toHaveLength(5);
     expect(r.patched.match(/\/\/ patch 0072-hamdist-signed-opposite-signs\.patch\n/g)).toHaveLength(6);
     expect(r.patched.match(/\/\/ patch 0076-float-pivot-lost-not-invertible\.patch\n/g)).toHaveLength(2);
     expect(r.patched.match(/\/\/ patch 0074-exact-matrix-function-series\.patch\n/g)).toHaveLength(8);
