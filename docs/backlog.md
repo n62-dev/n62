@@ -34,6 +34,8 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 23. **R364** (decisions.md): a backup over 9 MiB: Save and the leave say so?
 24. **R518** (decisions.md): MathLive 0.111.4, a small upgrade package after the release work?
 25. **R330** (decisions.md): t09's budget of 64 presses, and t09 goes active?
+26. **A241** (decisions.md): the mis-tap threshold, 3 % over four weeks?
+27. **R581** (decisions.md): grouped paste's two refusals (`1 000`, `1,234e5`) stay?
 
 ### Upstream reports (owner; drafts in `../outreach/upstream-reports.md`)
 - **MathLive**, filed 2026-10-19: [#3122](https://github.com/arnog/mathlive/issues/3122) (⌫ at `\left…\right`), [#3123](https://github.com/arnog/mathlive/issues/3123) (touch caret), [#3124](https://github.com/arnog/mathlive/issues/3124) (focus restore); [#3125](https://github.com/arnog/mathlive/issues/3125) (Redo after ⌫, 2026-10-20); M5, M7 (`isImplicitArg` takes no matrix, F68, nor i or e, F184) drafted by R75, R334; M6 (no public sideways scroll) drafted by R277.
@@ -42,12 +44,12 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 ## Tasks
 
 ### Open bugs (everyday reach; order: brief section 0; family n: [bug-patterns.md](research/bug-patterns.md) section 3; each line names its package, which holds the evidence)
-- **Nightly 259, extreme reach:** `|acos x|` past 1 not drawn (R949); `cos(x+10^22)` and a stored 2ᴇ22 still plot flat: R948 flags literals only; Giac's double `cos(1e22)` 0.8367, right 0.5232 (std::cos, the build's libm; no road reaches it since G812).
+- **Nightly 259, extreme reach:** `cos(x+10^22)` and a stored 2ᴇ22 still plot flat: R948 flags literals only; Giac's double `cos(1e22)` 0.8367, right 0.5232 (std::cos, the build's libm; no road reaches it since G812).
 - **Casback 268:** inv, linsolve of a near-singular matrix ×10^±7, ±13 break the law (G809). Giac (no package): simplify(9.81^factorial(n)) 15 s at 8, >130 s at 9, `…(10)/exp(0.3)` never (G820 skips them); seed 20787's simplify((asin(e)/pasdeg)^(0.3^x)) over 300 s, still asked (the budget stops the run).
 - **E9 of `../drafts/2026-11-28-owner-bugs5/bksp-model.md`** (F495, F496 ✓): not queued.
 - **F378, F379 (`../drafts/2026-11-23-owner-bugs4/`).** A271's double back next (the rest ✓). Hardware Esc cannot unfold Plot (its line is hidden; pass 247).
 - **F366–F377 (layers study 2026-11-23; `../drafts/2026-11-23-layers-study/`).** F369 open (⌄ folds the keys under the view; no package, nothing lost). Net: `layers.spec.ts`.
-- **Flaky e2e (reruns pass; find the wait, not a longer timeout):** linetouch.spec.ts "a tap puts the caret…" (5); enginefail.spec.ts "the wasm does not load…" (4); tips.spec.ts "a key press only closes…" (3); settings.spec.ts "fit at 360 × 740: every Settings level…" (3); sheetsview.spec.ts "(a) … in the history area" (3); foldbar.spec.ts "unfolding from the folded bar…" (6); store.spec.ts "the row bar's Store ▶…" (4); fold.spec.ts "R740: unfolded, Store ▶…" (3), "R740: folded, the sheet's last row…" (3), "folded: a tap picks…" (3), "a layer closed under a sheet…" (3); fit.spec.ts "the Home menu's four rows…" (7), "the History's five rows keep their floor…" (6; its 360 × 740 case too), at 412 × 915; matrixsize.spec.ts "2 adds a column of zeros…" (7; red in R877f1, f2), "a 1 × 1 matrix keeps its cell…" (5; red in R729, R945f1, R877), "3 and 4 delete the row…" (4); matrixedit.spec.ts "a tall matrix keeps the line in sight…" (3); unittap.spec.ts "R801: … the hardware key m, still types into the slot" (14); entrydash.spec.ts "a job under 50 ms never shows the dash" (5); findrows.spec.ts "a Find key builds only the rows in view…" (15).
+- **Flaky e2e (reruns pass; find the wait, not a longer timeout):** linetouch.spec.ts "a tap puts the caret…" (5); enginefail.spec.ts "the wasm does not load…" (4); tips.spec.ts "a key press only closes…" (3); settings.spec.ts "fit at 360 × 740: every Settings level…" (3); sheetsview.spec.ts "(a) … in the history area" (3); foldbar.spec.ts "unfolding from the folded bar…" (6); store.spec.ts "the row bar's Store ▶…" (4); fold.spec.ts "R740: unfolded, Store ▶…" (3), "R740: folded, the sheet's last row…" (3), "folded: a tap picks…" (3), "a layer closed under a sheet…" (3); fit.spec.ts "the Home menu's four rows…" (7), "the History's five rows keep their floor…" (7; its 360 × 740 case too), at 412 × 915; matrixsize.spec.ts "2 adds a column of zeros…" (7; red in R877f1, f2), "a 1 × 1 matrix keeps its cell…" (5; red in R729, R945f1, R877), "3 and 4 delete the row…" (4); matrixedit.spec.ts "a tall matrix keeps the line in sight…" (3); unittap.spec.ts "R801: … the hardware key m, still types into the slot" (14); entrydash.spec.ts "a job under 50 ms never shows the dash" (5); findrows.spec.ts "a Find key builds only the rows in view…" (15).
 - **F183, no package (G171's report).** `p(A)^2` (`A:=[[1,2,3]]`, `p(M):={local t; t:=M; return t;}`) is ⚠ 14, not refused: a program with a local has no known body. Fix: a `pure(name)` in Bodies (writesThrough false) so its call is evaluated.
 - **F85, no package (G102's Not done; cost only).** A Home input with chips is parsed twice per Enter (G100); the parse is its own bridge-2 call, so G102 could not fold it.
 - **F73 (lists, strings: G172).** A list or matrix element only a double values shows its number with ⚠ (longer than 32 elements: Giac's text). Left: `hasFloat` reads `1..3` as a float. Families 5, 6.
@@ -87,7 +89,7 @@ Its lines: [research/background-stream.md](research/background-stream.md) (moved
 - **Milestone 6, Structure:** built (the archive); not packaged: EN7 everyday functions, EN4 one element of a list or matrix (`L(2)` from the keys indexes, R630).
 
 ### Without a package yet
-- **R315's edges:** a name stored with a unit whose slot is emptied reads as a pure number without R121's note; such a name as an integral's variable or before a bracket gets a slot the parser may refuse.
+- **R315's edges:** a name stored with a unit whose slot is emptied reads as a pure number without R121's note; such a name as an integral's variable or before a bracket gets a slot the parser may refuse; as a sum's or a limit's own variable it gets no slot on its whole line (R315f1; pass 290: read as pure, with R121's note, nothing refused).
 - **R41's device check** (the owner's hand; rules section 3): the list is in [release-0.1.0.md](release-0.1.0.md) "Hand checks on a device" (pass 287; one place, edited there).
 - **G9. Number formats against the G2** (item 15): decide in the settings and help pass.
 - **R183f1's gaps (pass 211):** a name typed with no folder chosen is kept; a later folder holding another device of that name is written over (sync/device.ts deviceName returns a kept name unchecked): a folder's first write must tell this device's files from another's (a record of its writes, sync/record.ts). A refused rename to a prefix of its own name says "Another device" (syncRows.svelte.ts rename1).
@@ -101,6 +103,7 @@ Its lines: [research/background-stream.md](research/background-stream.md) (moved
 - **A stored unit row's false note (R902's report, pass 243):** `\res{1}{72 km/s}▶ X` gets R63's "unit dropped" though G371 keeps km/s in X (session.svelte.ts:523 reads the parser's unitDropped). Family 1.
 - **groupDigits is quadratic (R904, pass 243):** render/home.ts's integer pattern took seconds on 10⁵ digits; R904 bounds the notice only. Can a row reach that length? Family 6.
 - **Pass 286:** `tools/giac-regress/run.mjs` lists patches to 0070 only (G560). A ⚠ 0 repeated root of float coefficients shows the rejected Newton step: `expand((X-evalf(1/7))^3)=0` "0.03", was "0.1" (G600).
+- **gallery/ outside typecheck (R373, pass 289):** app/tsconfig.json includes no `gallery/`, so svelte-check never reads the shot modules; add it, and fix the two dynamic import strings R373 found.
 - **C3. CI** (needs your OK);
 
 ### MVP release (docs/02 section 8)
