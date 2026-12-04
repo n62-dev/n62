@@ -232,6 +232,22 @@ function wrapPieces(c: FormattedComplex, latex: string, sep: string | undefined)
   return sep === GROUP_LATEX.thin ? parts : parts.map((p, i) => (i < parts.length - 1 ? p + sep : p));
 }
 
+/** R578: a matrix result (a shape of r × c, r and c at least 1, and its elements) drawn as the grid the entry line draws, a
+ *  pmatrix, each element as Home draws a number (its confirmed digits, the digit groups); "" for any other result, which
+ *  keeps its text's drawing. The text, Copy and Ans stay the brackets. */
+function gridLatex(p: PrecisionFacts & { shape?: [number, number] }, o: FormatOptions, group: string | undefined): string {
+  const [rows, cols] = p.shape ?? [0, 0];
+  const items = p.items;
+  if (!items || rows < 1 || cols < 1 || items.length !== rows * cols) return "";
+  const cells: string[] = [];
+  for (const it of items) {
+    if (!it.value) return "";
+    cells.push(complexToLatex(formatComplex(it.value, confirmedOptions(it.value, it.reliableDigits, o)), group));
+  }
+  const lines = Array.from({ length: rows }, (_, r) => cells.slice(r * cols, (r + 1) * cols).join("&"));
+  return `\\begin{pmatrix}${lines.join("\\\\")}\\end{pmatrix}`;
+}
+
 function renderPoint(r: NumericResult, mode: FmtMode | undefined, ctx: DisplayContext, grouped: boolean): Drawn | undefined {
   const m = mode ?? ctx.format;
   const digits = r.facts?.digits ?? ctx.digits;
@@ -242,7 +258,7 @@ function renderPoint(r: NumericResult, mode: FmtMode | undefined, ctx: DisplayCo
     // a numeric list or matrix: our formatter draws every element
     const p = precisionOf(r);
     const text = p?.items ? formatConfirmed(p, opts(base)) : null;
-    return text === null || text === undefined ? undefined : { text, latex: homeResultToLatex(text) };
+    return text === null || text === undefined ? undefined : { text, latex: (p && gridLatex(p, opts(base), group)) || homeResultToLatex(text) };
   }
   if ((m === "frac" || m === "mixed") && r.rational) {
     const f = formatFraction(BigInt(r.rational.n), BigInt(r.rational.d), m === "mixed");
