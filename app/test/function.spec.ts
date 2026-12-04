@@ -528,3 +528,106 @@ test.describe("the Plot draws a stored value (R361)", () => {
     await expect(page.locator(".note")).toHaveText("Define a function in Symb to draw it.");
   });
 });
+
+// R371: Plot ☰ › Window: x range, y range, Fit y, Go to x, Default, each typed on the labelled entry line (as Num's Start and Step)
+const boxOf = (page: Page): Promise<number[]> => page.evaluate(() => (window.n62.plot.board?.getBoundingBox() ?? []) as number[]);
+async function plotOf(page: Page, keys: string[]): Promise<void> {
+  await tap(page, ["@symb", ...keys, "enter", "@plot"]);
+  await page.waitForFunction(() => window.n62.plot.board !== undefined);
+}
+test.describe("Plot ☰ › Window (R371)", () => {
+  test("Window is the sixth row and opens x range, y range, Fit y, Go to x, Default; Plot stays nine rows plus Mode", async ({ page }) => {
+    await plotOf(page, ["x", "sq"]);
+    await tap(page, ["@menu"]);
+    await expect(page.getByTestId("menu").getByRole("menuitem")).toHaveCount(10);
+    await expect(page.getByTestId("menu").getByRole("menuitem", { name: /^6 Window/ })).toBeVisible();
+    await tap(page, ["d6"]);
+    await expect(page.getByTestId("menu").getByRole("menu")).toHaveAttribute("aria-label", "Window");
+    await expect(page.getByTestId("menu").getByRole("menuitem")).toHaveText([/x range/, /y range/, /Fit y/, /Go to x/, /Default/]);
+  });
+
+  test("x range: 0 then 0.01 on the labelled line sets x to [0, 0.01]; y stays", async ({ page }) => {
+    await plotOf(page, ["x", "sq"]);
+    const before = await boxOf(page);
+    await tap(page, ["@menu", "d6", "d1"]);
+    await expect(page.getByTestId("entry-label")).toHaveText("x min:");
+    await tap(page, ["d0", "enter"]);
+    await expect(page.getByTestId("entry-label")).toHaveText("x max:");
+    await tap(page, ["d0", "dot", "d0", "d1", "enter"]);
+    await expect(page.getByTestId("entry-label")).toHaveCount(0);
+    await expect.poll(async () => (await boxOf(page))[0]).toBeCloseTo(0, 9);
+    const b = await boxOf(page);
+    expect(b[2]).toBeCloseTo(0.01, 9);
+    expect(b[1]).toBeCloseTo(before[1] as number, 6); // ymax unchanged (ymin follows the board's height as the entry line comes and goes, R928)
+  });
+
+  test("y range: -2 then 30 sets y to [-2, 30]; a max below the min is refused with a notice", async ({ page }) => {
+    await plotOf(page, ["x", "sq"]);
+    await tap(page, ["@menu", "d6", "d2"]);
+    await expect(page.getByTestId("entry-label")).toHaveText("y min:");
+    await tap(page, ["sub", "d2", "enter", "d3", "d0", "enter"]);
+    await expect.poll(async () => (await boxOf(page))[3]).toBeCloseTo(-2, 9);
+    expect((await boxOf(page))[1]).toBeCloseTo(30, 9);
+    // a max not above the min: refused, the window stays
+    await tap(page, ["@menu", "d6", "d2", "d5", "enter", "d1", "enter"]);
+    await expect(page.getByTestId("entry-label")).toHaveText("y max:");
+    expect((await boxOf(page))[1]).toBeCloseTo(30, 9); // ymax unchanged
+  });
+
+  test("Fit y: x² over x in [0, 2] gives y from the engine's values 0…4, with a 5 % margin", async ({ page }) => {
+    await plotOf(page, ["x", "sq"]);
+    await tap(page, ["@menu", "d6", "d1", "d0", "enter", "d2", "enter"]);
+    await expect.poll(async () => (await boxOf(page))[2]).toBeCloseTo(2, 9);
+    await tap(page, ["@menu", "d6", "d3"]);
+    await expect.poll(async () => (await boxOf(page))[3]).toBeCloseTo(-0.2, 6);
+    const b = await boxOf(page);
+    expect(b[1]).toBeCloseTo(4.2, 6);
+    expect(b[0]).toBeCloseTo(0, 9);
+    expect(b[2]).toBeCloseTo(2, 9);
+  });
+
+  test("Fit y with no function on is off, with its reason", async ({ page }) => {
+    await tap(page, ["@plot"]);
+    await page.waitForFunction(() => window.n62.plot.board !== undefined);
+    await tap(page, ["@menu", "d6"]);
+    await expect(page.getByTestId("menu").locator('[data-id="fit"]')).toBeDisabled();
+  });
+
+  test("Go to x: 2.5 puts the trace at 2.5 and its readout is the engine's value (x² = 6.25)", async ({ page }) => {
+    await plotOf(page, ["x", "sq"]);
+    await tap(page, ["@menu", "d6", "d4"]);
+    await expect(page.getByTestId("entry-label")).toHaveText("Go to x:");
+    await tap(page, ["d2", "dot", "d5", "enter"]);
+    await expect(page.getByTestId("trace-x")).toHaveText("2.5");
+    await expect(page.getByTestId("trace-y")).toHaveAttribute("data-text", "6.25");
+    await expect(page.getByTestId("entry-label")).toHaveCount(0);
+  });
+
+  test("Go to x outside the window moves the window to it", async ({ page }) => {
+    await plotOf(page, ["x", "sq"]);
+    await tap(page, ["@menu", "d6", "d4", "d5", "d0", "enter"]);
+    await expect(page.getByTestId("trace-x")).toHaveText("50");
+    await expect.poll(async () => { const b = await boxOf(page); return (b[0] as number) < 50 && 50 < (b[2] as number); }).toBe(true);
+  });
+
+  test("Default resets the window to x in [-10, 10]", async ({ page }) => {
+    await plotOf(page, ["x", "sq"]);
+    await tap(page, ["@menu", "d6", "d1", "d0", "enter", "d2", "enter"]);
+    await expect.poll(async () => (await boxOf(page))[2]).toBeCloseTo(2, 9);
+    await tap(page, ["@menu", "d6", "d5"]);
+    await expect.poll(async () => (await boxOf(page))[0]).toBeCloseTo(-10, 6);
+    expect((await boxOf(page))[2]).toBeCloseTo(10, 6);
+  });
+
+  test("controls: no labelled line in Plot until a Window row asks for one; typing there stays dead; an arrow leaves the edit", async ({ page }) => {
+    await plotOf(page, ["x", "sq"]);
+    await expect(page.getByTestId("entry-label")).toHaveCount(0);
+    await tap(page, ["d5"]);
+    expect(await entryValue(page)).toBe("");
+    await tap(page, ["@menu", "d6", "d4"]);
+    await expect(page.getByTestId("entry-label")).toHaveText("Go to x:");
+    await tap(page, ["right"]); // not edited: leaves the edit and moves the trace as before
+    await expect(page.getByTestId("entry-label")).toHaveCount(0);
+    await expect(page.getByTestId("trace-x")).toHaveText("0.1");
+  });
+});

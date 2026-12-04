@@ -98,7 +98,6 @@ Wave 1 (owner, 2026-12-02). Lane C waits for A286. n62-next is dropped (owner, 2
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C13 | [R371](packages/R371.md) Plot ☰ › Window: type the x and y … | ron, Sonnet | `p1/ron-plotwindow` | – |
 | C18 | [R581](packages/R581.md) Paste reads a grouped number from … | ron, Sonnet | `p1/ron-pastegroups` | R954 |
 | C19 | [A241](packages/A241.md) count the likely mis-taps, so R15b's … | ron, Sonnet | `p1/ron-mistaps` | – |
 | C20 | [R760](packages/R760.md) a cleared line forgets its unit slots (S57) | ron, Sonnet | `p1/ron-keptslots` | R959 |
