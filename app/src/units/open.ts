@@ -42,7 +42,7 @@ import { putRow, rowSlots, unitRow, type RowIn } from "./row.ts";
 import type { ConstPick } from "./menu.ts";
 import { unitTools, type UnitTool } from "./tools.ts";
 import { HwTyping } from "./typed.ts";
-import { SLOT_MARKS, UnitView, carry, type Shown, type ViewHost } from "./view.ts";
+import { SLOT_MARKS, UnitView, carry, uncarry, type Shown, type ViewHost } from "./view.ts";
 import { unitLineOf, type UnitLineHook } from "./lineHook.ts";
 
 /** The open unit view (window.n62.unitView in the e2e). */
@@ -222,10 +222,11 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
     const constant = (k: ConstPick): void => {
       if (current?.view !== view) return;
       close();
+      const slots = view.filled(); // (the edit below drops the line's kept slots, R760)
       if ("item" in k) finder.putOnLine(c.entry, k.item);
       else c.entry.run({ kind: "insert", latex: k.latex });
-      carry(view.line, c.entry.value);
-      lazy(c, openUnits(c)); // (the keys pressed while it opens wait for it, R8)
+      carry(c.entry.value, slots);
+      lazy(c, openUnits(c).finally(uncarry)); // (the keys pressed while it opens wait for it, R8)
     };
     /** R92: Tools › the number into Home: the view leaves, the result goes on the line as Home's chip (the way back). */
     const home = (): void => {
