@@ -13,9 +13,7 @@ import { fileURLToPath } from "node:url";
 import { cr, desat, ensure, get, getAll, isSplit, keyOf, KEYS, legend, lightInk, lightKeyInk, lum, mix, moveUntil, SCREEN, TWINS, type Brightness, type Combo } from "./theme-colour.ts";
 import { FAMILIES, type Family, type Palette } from "./theme-families.ts";
 import {
-  ENTER_PANEL, ENTER_PANEL_HIGH, ENTER_SHIFT_APART, FOCUS_APART, HUE_NEAR, HUE_SAT, KEY_DISC_APART, KEY_EDGE_APART, KEY_EDGE_LIGHT, KEY_FILL_LOOKS, KEY_FILL_SLACK,
-  LAYER_APART, LAYER_TEXT_APART, MARK_MAX, MARK_SEEN, PAD_ARROWS, PAD_ARROWS_HELD, PICK_APART, RING_APART, SEL_APART, SHIFT_TEXT_APART, WARN_APART, ZEBRA,
-  enterFloors, padArrowsFloor, withEnter, withFocusOn, withKeyDisc, withKeyEdge, withKeyFills, withLayersApart, withMarkFaint, withPick, withRing, withRowAlt, withSel, withSheetEdge, worstApart,
+  FOCUS_APART, KEY_DISC_APART, KEY_EDGE_APART, KEY_FILL_LOOKS, LAYER_TEXT_APART, PAD_ARROWS, PICK_APART, SEL_APART, SHIFT_TEXT_APART, ZEBRA, enterFloors, padArrowsFloor, withEnter, withFocusOn, withKeyDisc, withKeyEdge, withKeyFills, withLayersApart, withMarkFaint, withPick, withRing, withRowAlt, withSel, withSheetEdge, worstApart,
 } from "./theme-steps.ts";
 
 // The module's public surface is unchanged (R961): the colour toolbox is in theme-colour.ts, the later steps in theme-steps.ts.
@@ -25,7 +23,6 @@ export {
   LAYER_APART, LAYER_TEXT_APART, MARK_MAX, MARK_SEEN, PAD_ARROWS, PAD_ARROWS_HELD, PICK_APART, RING_APART, SEL_APART, SHIFT_TEXT_APART, WARN_APART, ZEBRA,
   enterFloors, padArrowsFloor,
 } from "./theme-steps.ts";
-
 
 // --- the base palette after the contrast floor ------------------------------------------------
 /** A family's own value is kept when it passes; otherwise only its lightness moves until it does. `fixes` lists what moved. */
@@ -202,6 +199,7 @@ function withPfx(t: Palette, hc: boolean, plainKeys: boolean): Palette {
   return { ...t, "key-pfx": get(t, "key-num") };
 }
 
+/** The label on an --error ground (Cancel and the like): the family's --bg in dark, white in light. Set last, from the final --bg. */
 function withOnError(t: Palette, dark: boolean): Palette {
   return { ...t, "on-error": dark ? get(t, "bg") : "#ffffff" };
 }

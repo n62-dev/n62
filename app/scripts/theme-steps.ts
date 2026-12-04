@@ -95,7 +95,6 @@ export function withRowAlt(t: Palette, hc: boolean): Palette {
   return o;
 }
 
-/** The label on an --error ground (Cancel and the like): the family's --bg in dark, white in light. Set last, from the final --bg. */
 /**
  * R140: Shift and Alpha stay this far apart (OKLab, scripts/cvd.ts) for protanopia, deuteranopia and tritanopia, and ⚠
  * this far from Shift for normal vision. High contrast puts all four at 7:1 on the same keys, which squeezes them into
