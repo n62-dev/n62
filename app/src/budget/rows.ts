@@ -206,7 +206,7 @@ export function typedInputs(latex: string, comma: boolean): string[] {
     }
     if (t[i] !== "\\pm") continue;
     const from = numberBefore(t, i);
-    // σ typed, or a result chip as σ (R271); `± n %` is σ = |value|·n/100, its % part of the σ (R104, parse.ts unitsAfter)
+    // σ typed, or a result chip as σ (R271); `± n %` is σ = |value|·n/100, its % part of the σ (R104, parseValues.ts unitsAfter)
     let to = t[i + 1] === "\\res" ? group(t, group(t, i + 2)) : numberAt(t, i + 1);
     if (t[i + 1] !== "\\res" && t[to] === "\\%") to++;
     const piece = t.slice(from, to).join("").replace(/\\%$/, "\\,\\%");

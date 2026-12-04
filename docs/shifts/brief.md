@@ -61,7 +61,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | N5 | [R315](packages/R315.md) the unit view reads a stored name … | ron, Opus | `p1/ron-nameslot` | – |
-| N6 | [R316](packages/R316.md) split `app/src/input/parse.ts` under … | ron, Opus | `p1/ron-splitparse` | R550, R366 |
 | N8 | [R330](packages/R330.md) Shift + 7 opens the list sheet | ron, Opus | `p1/ron-listsheet` | – |
 | N9 | [R923](packages/R923.md) the unit view's keys as a pure table … | ron, Opus | `p1/ron-unitkeytable` | – |
 | N10 | [R367](packages/R367.md) a Solve known takes an expression, … | ron, Opus | `p1/ron-solveknowns` | – |
@@ -72,7 +71,6 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B39 | [G613](packages/G613.md) an integral Giac leaves after a 1/x … | gorge, Opus | `p1/gorge-mobiusrest` | – |
 | B40 | [G614](packages/G614.md) a sum's index keeps no assumption … | gorge, Opus | `p1/gorge-sumassume` | – |
 | B41 | [G615](packages/G615.md) the divergence check of an integral … | gorge, Sonnet | `p1/gorge-checkbound` | – |
 | B42 | [G616](packages/G616.md) a value built from Giac's rootof is … | gorge, Opus | `p1/gorge-rootofcap` | – |
