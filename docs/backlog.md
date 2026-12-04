@@ -89,7 +89,7 @@ Its lines: [research/background-stream.md](research/background-stream.md) (moved
 - **Milestone 6, Structure:** built (the archive); not packaged: EN7 everyday functions, EN4 one element of a list or matrix (`L(2)` from the keys indexes, R630).
 
 ### Without a package yet
-- **R315's edges:** a name stored with a unit whose slot is emptied reads as a pure number without R121's note; such a name as an integral's variable or before a bracket gets a slot the parser may refuse.
+- **R315's edges:** a name stored with a unit whose slot is emptied reads as a pure number without R121's note; such a name as an integral's variable or before a bracket gets a slot the parser may refuse; as a sum's or a limit's own variable it gets no slot on its whole line (R315f1; pass 290: read as pure, with R121's note, nothing refused).
 - **R41's device check** (the owner's hand; rules section 3): the list is in [release-0.1.0.md](release-0.1.0.md) "Hand checks on a device" (pass 287; one place, edited there).
 - **G9. Number formats against the G2** (item 15): decide in the settings and help pass.
 - **R183f1's gaps (pass 211):** a name typed with no folder chosen is kept; a later folder holding another device of that name is written over (sync/device.ts deviceName returns a kept name unchecked): a folder's first write must tell this device's files from another's (a record of its writes, sync/record.ts). A refused rename to a prefix of its own name says "Another device" (syncRows.svelte.ts rename1).
