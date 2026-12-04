@@ -22,7 +22,8 @@ interface Rig {
 
 describe.skipIf(!giacAvailable())("R367: Solve's knowns through Home's path", () => {
   let host: EngineHost;
-  const settings = { ...defaultHomeSettings, digits: 12 };
+  const settings = { ...defaultHomeSettings, digits: 12 }; // the engine's
+  const appSettings = { digits: 12, angle: "rad", format: "std", decimalMark: "point" } as const; // the app's (R367f2: Home's ⚠ reads its format)
   beforeAll(async () => {
     host = await nodeHost();
   });
@@ -33,13 +34,13 @@ describe.skipIf(!giacAvailable())("R367: Solve's knowns through Home's path", ()
     const kv = o.kv ?? new Map<string, unknown>();
     const calc = {
       ready: async () => undefined,
-      home: async (g: string, s: typeof settings, chips?: Parameters<EngineHost["home"]>[3], _c?: unknown, valueOnly?: boolean) => host.home(g, s, undefined, chips, valueOnly).result,
+      home: async (g: string, _s: unknown, chips?: Parameters<EngineHost["home"]>[3], _c?: unknown, valueOnly?: boolean) => host.home(g, settings, undefined, chips, valueOnly).result,
       solve: async (req: Parameters<EngineHost["solve"]>[0]) => host.solve(req, settings),
       unknowns: async (eqs: string[]) => host.unknowns(eqs),
     } as unknown as Calc;
     const h = {
       calc,
-      settings,
+      settings: appSettings,
       kv: { get: async (k: string) => kv.get(k), set: async (k: string, v: unknown) => void kv.set(k, v) },
       userNames: [...(o.stored ?? []).map((name) => ({ name, kind: "var" })), ...(o.fns ?? []).map((name) => ({ name, kind: "fn" }))].map((u) => ({ ...u, preview: "", view: "home", time: 0 })),
       setEntry: () => undefined,
@@ -219,5 +220,70 @@ describe.skipIf(!giacAvailable())("R367: Solve's knowns through Home's path", ()
     await before.app.restore();
     expect(before.app.value("R")).toBe("0.333333333333");
     expect(before.app.known("R")).toEqual({ name: "R", value: "0.333333333333" });
+  });
+  it("an Ans with 8 confirmed digits shows only those, with the ⚠, and copies only those (R367f2)", async () => {
+    // before R367f2: the row showed 1.41421356237 (12 digits, 4 unconfirmed) with no mark; Home draws √2's 8 digits 1.4142136
+    const r = make({ ans: { value: "1.414213562373095048801688724209698078570", exact: false, reliableDigits: 8 } });
+    await ohm(r);
+    await type(r, "R", "\\ans");
+    expect(r.notices).toEqual([]);
+    expect(r.app.value("R")).toBe("1.4142136");
+    expect(r.app.warned["R"]).toBe(true);
+    expect(r.app.known("R").facts).toMatchObject({ exact: false, reliableDigits: 8 });
+    await r.app.copyValue("R");
+    expect(r.copied).toEqual(["1.4142136"]);
+  });
+  it("a solve waits for the line still in Home's path: 2π·50 then Solve at once gives V = 2·100π (R367f2)", async () => {
+    // before R367f2: the solve took R's old value (0) and V = 0; R changed to 314.159265359 only after
+    const r = make();
+    await ohm(r);
+    await type(r, "I", "2");
+    r.app.selectUnknown("R");
+    r.app.enter("num", "2\\pi\\cdot50"); // no wait
+    r.app.selectUnknown("V");
+    await r.app.solve();
+    expect(r.app.value("R")).toBe("314.159265359");
+    expect(r.app.value("V")).toBe("628.318530718");
+  });
+  it("Polynomial roots waits for the line too: X^2 = R with R = 1/4 entered at once gives ±0.5 (R367f2)", async () => {
+    const r = make();
+    r.app.define(0, "X^{2}=R");
+    await r.app.refreshUnknowns();
+    r.app.selectUnknown("R");
+    r.app.enter("num", "\\frac{1}{4}"); // no wait
+    r.app.selectUnknown("X");
+    await r.app.polyRoots();
+    expect(r.app.report?.roots).toEqual(["-0.5", "0.5"]);
+  });
+  it("a later line wins: 1/3 then 5 before the Home call returns leaves R = 5 (R367f2)", async () => {
+    // before R367f2: the 1/3 came back after the 5 and replaced it
+    const r = make();
+    await ohm(r);
+    r.app.selectUnknown("R");
+    r.app.enter("num", "\\frac{1}{3}");
+    r.app.enter("num", "5");
+    await r.app.entering;
+    expect(r.app.value("R")).toBe("5");
+    expect(r.app.known("R")).toEqual({ name: "R", value: "5" });
+    expect(r.app.entered).toEqual({});
+    // and a refused line that returns late says nothing over the later value
+    r.app.enter("num", "\\sqrt{-1}");
+    r.app.enter("num", "7");
+    await r.app.entering;
+    expect(r.app.value("R")).toBe("7");
+    expect(r.notices).toEqual([]);
+  });
+  it("an exact text with a capital letter goes to the engine as Home wrote it: Ei(1), never ei(1) (R367f2)", async () => {
+    // before R367f2: the first E of the text became e, so the known was `ei(1)`, a name Giac does not know
+    const r = make();
+    await ohm(r);
+    await type(r, "R", "\\operatorname{Ei}(1)");
+    expect(r.notices).toEqual([]);
+    expect(r.app.known("R").value).toBe("Ei(1)");
+    expect(r.app.value("R")).toBe("1.89511781636"); // derived: Ei(1) = 1.8951178163559367554665209343…
+    await type(r, "I", "1");
+    r.app.selectUnknown("V");
+    await r.app.solve();
+    expect(r.app.value("V")).toBe("1.89511781636");
   });
 });

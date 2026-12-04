@@ -196,15 +196,20 @@ export class SolveApp implements AppInstance {
         return;
       }
       const v = plainNumber(latex);
+      // R367f2: each line on a known gets a number; a Home call that returns after a later line on it is dropped
+      const n = (this.lines[sel] = (this.lines[sel] ?? 0) + 1);
       // R367: a plain number is kept as typed at once; anything else goes through Home's path (an expression, Ans, a name)
-      if (v !== undefined) this.setKnown(sel, { shown: v, decimal: v, text: v, facts: { exact: true, reliableDigits: null }, expr: false });
-      else this.entering = this.enterValue(sel, latex);
+      if (v !== undefined) this.setKnown(sel, { shown: v, decimal: v, text: v, facts: { exact: true, reliableDigits: null }, expr: false, warned: false });
+      else this.entering = Promise.all([this.entering, this.enterValue(sel, latex, n)]).then(() => undefined);
     }
   }
-  /** R367: settles when the last value line sent through Home's path is in (tests, the e2e). */
+  /** R367: settles when every value line sent through Home's path is in (the solves wait for it, R367f2; tests, the e2e). */
   entering: Promise<void> = Promise.resolve();
-  private async enterValue(name: string, latex: string): Promise<void> {
+  /** R367f2: the number of the last line entered on each known. */
+  private readonly lines: Record<string, number> = {};
+  private async enterValue(name: string, latex: string, n: number): Promise<void> {
     const v = await this.job(() => lineValue(this.host, latex));
+    if (this.lines[name] !== n) return; // a later line replaced it (a plain number at once, or a Home call that came first)
     if (!v) return this.host.notice(numText("num.notNumber")); // R99: never a silent refusal
     this.setKnown(name, v);
   }
@@ -213,7 +218,7 @@ export class SolveApp implements AppInstance {
     this.values = { ...this.values, [name]: v.shown };
     this.dropCopy(name);
     if (v.expr) this.entered = { ...this.entered, [name]: { text: v.text, facts: v.facts, decimal: v.decimal } };
-    this.warned = { ...this.warned, [name]: v.facts.warn !== undefined };
+    this.warned = { ...this.warned, [name]: v.warned }; // R367f2: Home's ⚠ (fewer digits confirmed than shown) stays on the row
     this.report = undefined;
     if (this.selected === name) this.host.setEntry("");
     this.save();
@@ -434,7 +439,7 @@ export class SolveApp implements AppInstance {
       if (!v || u in this.values) continue;
       this.values = { ...this.values, [u]: v.shown };
       this.entered = { ...this.entered, [u]: { text: v.text, facts: v.facts, decimal: v.decimal } };
-      this.warned = { ...this.warned, [u]: v.facts.warn !== undefined };
+      this.warned = { ...this.warned, [u]: v.warned };
       found = true;
     }
     if (found) this.save();
@@ -463,7 +468,7 @@ export class SolveApp implements AppInstance {
       this.report = { names, info: numText("solve.tooFewUnknowns"), warn: true, ok: false };
       return;
     }
-    await this.settled(); // the full values of the last answers (F53: never the 12-digit display)
+    await Promise.all([this.settled(), this.entering]); // the full values of the last answers (F53: never the 12-digit display), the lines entered (R367f2)
     const knowns: KnownValue[] = this.unknowns.filter((u) => !names.includes(u)).map((u) => this.known(u));
     this.countKnowns(knowns);
     this.report = { names, info: t("history.working"), warn: false, ok: true };
@@ -482,7 +487,7 @@ export class SolveApp implements AppInstance {
     const [equation] = this.active;
     const name = this.selected;
     if (!equation || !name) return;
-    await this.settled();
+    await Promise.all([this.settled(), this.entering]); // R367f2: a line still in Home's path is a known of this solve
     const knowns: KnownValue[] = this.unknowns.filter((u) => u !== name).map((u) => this.known(u));
     this.countKnowns(knowns);
     this.report = { names: [name], info: t("history.working"), warn: false, ok: true };

@@ -6,6 +6,7 @@ import { EngineHost } from "../../engine/host.ts";
 import { defaultHomeSettings } from "../../engine/homeEval.ts";
 import { giacAvailable, nodeHost } from "../../engine/nodeGiac.ts";
 import type { AppHost } from "../types.ts";
+import type { Chip } from "../../input/chips.ts";
 // the app imports the page brightness, which reads the document
 vi.mock("../../theme.svelte.ts", () => ({ brightness: () => "dark" }));
 import { FunctionApp } from "./app.svelte.ts";
@@ -22,20 +23,26 @@ const at = (k: number): string => {
 
 describe.skipIf(!giacAvailable())("R367: Function Num's Start and Step through Home's path", () => {
   let host: EngineHost;
-  const settings = { ...defaultHomeSettings, digits: 12 };
+  const settings = { ...defaultHomeSettings, digits: 12 }; // the engine's
+  const appSettings = { digits: 12, angle: "rad", format: "std", decimalMark: "point" } as const; // the app's (R367f2: Home's ⚠ reads its format)
   beforeAll(async () => {
     host = await nodeHost();
   });
-  const make = (): { app: FunctionApp; notices: string[] } => {
+  const make = (ans?: Chip): { app: FunctionApp; notices: string[] } => {
     const notices: string[] = [];
     const h = {
-      settings,
-      calc: { ready: async () => undefined, home: async (g: string, s: typeof settings) => host.home(g, s).result, table: async () => [] },
+      settings: appSettings,
+      calc: {
+        ready: async () => undefined,
+        home: async (g: string, _s: unknown, chips?: Parameters<EngineHost["home"]>[3], _c?: unknown, valueOnly?: boolean) => host.home(g, settings, undefined, chips, valueOnly).result,
+        table: async () => [],
+      },
       kv: { get: async () => undefined, set: async () => undefined },
       userNames: [],
       setEntry: () => undefined,
       copy: () => undefined,
       notice: (s: string) => void notices.push(s),
+      ans: () => ans,
     };
     return { app: new FunctionApp(h as unknown as AppHost), notices };
   };
@@ -64,5 +71,21 @@ describe.skipIf(!giacAvailable())("R367: Function Num's Start and Step through H
     await vi.waitFor(() => expect(notices).toHaveLength(1));
     expect(notices).toEqual(["Not a number"]);
     expect(app.num.step).toBe("0.1");
+  });
+  it("an Ans with 8 confirmed digits is refused as Start with a reason; one with every digit confirmed is taken (R367f2)", async () => {
+    // before R367f2: Start took 1.41421356237309504880… whole, so every x cell carried digits nobody confirmed, with no mark
+    const sqrt2 = "1.414213562373095048801688724209698078570";
+    const { app, notices } = make({ value: sqrt2, exact: false, reliableDigits: 8 });
+    app.num.edit = "start";
+    app.enter("num", "\\ans");
+    await vi.waitFor(() => expect(notices).toHaveLength(1));
+    expect(notices[0]).toMatch(/confirmed/);
+    expect(app.num.start).toBe("0");
+    const ok = make({ value: sqrt2, exact: false, reliableDigits: 30 });
+    ok.app.num.edit = "start";
+    ok.app.enter("num", "\\ans");
+    await vi.waitFor(() => expect(ok.app.num.start).not.toBe("0"));
+    expect(ok.notices).toEqual([]);
+    expect(ok.app.num.start).toBe("1.41421356237309504880168872421"); // its 30 confirmed digits, rounded, as Copy cuts them
   });
 });

@@ -182,8 +182,10 @@ export class FunctionApp implements AppInstance {
     }
   }
 
-  private setNum(edit: "start" | "step", d: Dec | undefined): void {
-    if (!d || (edit === "step" && d.m === 0n)) return this.host.notice(numText(d ? "num.zeroStep" : "num.notNumber")); // R99: never silent
+  private setNum(edit: "start" | "step", d: Dec | undefined | "warned"): void {
+    // R99: never silent. R367f2: a value Home draws with ⚠ is refused (the x cells would carry its unconfirmed digits)
+    if (d === "warned") return this.host.notice(numText("num.warned"));
+    if (!d || (edit === "step" && d.m === 0n)) return this.host.notice(numText(d ? "num.zeroStep" : "num.notNumber"));
     if (edit === "start") [this.num.start, this.num.top] = [decText(d), 0];
     else this.num.step = decText(d);
     this.num.edit = "start";
