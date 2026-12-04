@@ -1514,3 +1514,8 @@ Reset all your keys, Reset the unit pad cells and the three Reset the counter ro
 - **P19 (2026-10-20): a Giac bug is fixed at its cause** (patch, canary, link to Parisse; a TypeScript workaround only for a cause that is not local, registered in S17). Rule: `docs/rules-core.md`. Archived.
 - **An undecided decision is refused (owner, 2026-10-19; built by G57):** a sign, comparison, floor or branch on a cut Giac cannot decide is refused as undecided, never a guess. Would change if: refusals turn up in everyday work where a ⚠ value served better.
 - **P10 (2026-10-12): Giac's English help lines in Find.** Confirmed by B. Parisse (email, 2026-10-19): `aide_cas` is entirely GPL; the non-GPL French documentation means R. De Graeve's LaTeX/PDF manuals.
+
+## Moved 2026-12-04 (Opus pass 287: settled more than two weeks, for S55's target; the rules in CLAUDE.md, spec/keyboard.yaml (▲), docs/04 1.1, 2.9 and 5.1, docs/05 3.1)
+- **P9 (2026-10-12): typed decimals in the CAS view become exact, as in Home;** `approx()` gives marked decimals.
+- **P8 (2026-10-12): the engineer core:** milestones 4, 5, 6, each with benchmark tasks; fewer features done well beat G2 parity.
+- **P4 (2026-10-11): the reference's logical key layout, our own look;** ▲ on an empty line picks the last history row.
