@@ -32,7 +32,7 @@ import { ICDF_DIGITS, ICDF_FAILED, erfValueText, icdfCalls, icdfPolished } from 
 import type { GiacValue } from "./bridge.ts";
 import { callsOf, functionsIn, isError, isTimeout, LIST_TYPE, mapNumbers, matrixTyped, type Quoting, RATIONAL, splitList, topLevelArgs, wholeCall, withoutStrings } from "./giacPrint.ts";
 import { complexReads, complexReplacedIn, complexSafe, forValue, nonReal, partsOf, purgeReads } from "./complex.ts";
-import { literalStart, uncheckedPastCap } from "./literalPrec.ts";
+import { LEVELS_ABOVE, literalStart, uncheckedPastCap } from "./literalPrec.ts";
 import { AUDITED_FUNCTIONS } from "./names.ts";
 import { noiseFreeStores, noisePart, withoutDoubleNoise, ZERO, zeroInDouble } from "./rootofNoise.ts";
 
@@ -442,6 +442,16 @@ export const MAX_EVAL_DIGITS = 1000;
 const EXTRA_BUDGET_MS = 50;
 /** G126: the levels past P+20 a value still 0 at every level may take (P+40, P+80). */
 const LEADING_ZERO_STEPS = 2;
+/** G616 (F425): most working digits a level of a text holding `rootof` may use. Giac evaluates a rootof to at most 307
+ *  digits (alg_ext.cc select_root clamps them, with a double eps), so two levels from 307 on hold the same clamped root and
+ *  agree on noise around an exact 0 (r[0]+r[1]+r[2] of a cubic's three roots confirmed 40 digits of 4.6E-305); a level
+ *  at 306 is still computed as asked (evalf(R^3-3*R+1,306) differs from it at 307, 320, 600). */
+export const ROOTOF_DIGITS = 306;
+
+/** G616: `text` (Giac's print) holds a rootof, whose value is clamped past ROOTOF_DIGITS. */
+export function holdsRootof(text: string): boolean {
+  return callsOf(text, ["rootof"], "printed").length > 0;
+}
 
 /** Digits a value's confirmed digits must end before, to look like a rational (endsEarly). */
 const ENDS_MARGIN = 10;
@@ -521,14 +531,20 @@ export function exactFacts(
   if (erf !== safe) giac.eval(`${ICDF_FAILED}:=0`);
   // G141: the check starts at the longest exact integer's digits plus P when they pass P - 20 (literalStart; a number, rational or complex, is no
   // cancellation: G141f1, a pasted E8365 copy). Past MAX_EVAL_DIGITS, or when that start gives no value (the budget), it runs from P (uncheckedPastCap).
-  const found = v.kind === "integer" || v.kind === "rational" || v.kind === "complex" ? { at: P, unchecked: false } : literalStart(text, P, MAX_EVAL_DIGITS, "printed");
-  const lit = start > found.at ? { ...found, at: start } : found;
+  // G616: a rootof's levels past ROOTOF_DIGITS are clamped, so its climb stops below them and a check that needs them is
+  const clamp = holdsRootof(text) ? ROOTOF_DIGITS : undefined;
+  // unchecked as past the cap (uncheckedPastCap); a raised start needs only its two levels below the clamp, as the steps
+  // past it stop there (agreedFacts): G364's near-double root of a cubic, a 245-digit literal, is checked at 285 and 305
+  const cap = clamp === undefined ? MAX_EVAL_DIGITS : clamp + LEVELS_ABOVE - 20;
+  const found = v.kind === "integer" || v.kind === "rational" || v.kind === "complex" ? { at: P, unchecked: false } : literalStart(text, P, cap, "printed");
+  const raisedAt = start > found.at ? { ...found, at: start } : found;
+  const lit = clamp !== undefined && raisedAt.at + 20 > clamp ? { at: P, unchecked: true } : raisedAt;
   // G166: past the cap no level holds the literal, so further levels add noise, not digits, and how many the budget
   // (EXTRA_BUDGET_MS) allowed chose the value shown: atan(tan(10^5000)) showed -0.2 on the desktop, 0.5 on a clock 8× fast.
   const from = (start: number, steps = true): ElementFacts[] | null => {
     const P2 = [start, start + 20];
     const first = erf !== safe ? null : src === name && P2.every((d) => v.at?.[String(d)] !== undefined) ? v : giac.value(src, P2);
-    return factsFrom(giac, name, v, first, read, whole, known, shape, digits, maxExactDigits, text, start, steps, underflowAt);
+    return factsFrom(giac, name, v, first, read, whole, known, shape, digits, maxExactDigits, text, start, steps, underflowAt, clamp);
   };
   try {
     const raised = lit.at > P ? from(lit.at, !lit.unchecked) : null;
@@ -558,6 +574,7 @@ function factsFrom(
   S: number,
   steps: boolean,
   underflowAt?: (k: number) => boolean,
+  clamp?: number,
 ): ElementFacts[] | null {
   const P = valuePrecision(digits);
   const n = size(shape);
@@ -609,12 +626,14 @@ function factsFrom(
     const L = levels.get(prec) ?? level(prec);
     return L && kept(L);
   };
-  return agreedFacts(known, digits, P, S, at, underflowAt, steps);
+  return agreedFacts(known, digits, P, S, at, underflowAt, steps, clamp);
 }
 
 /** The facts of the elements not known yet (`facts` null there) from the agreement of their values at S, S+20 and the
- *  further levels (`evalfAt`; none if not `steps`: past the cap, G166), see exactFacts; at most P digits are confirmed. */
-export function agreedFacts(facts: readonly (ElementFacts | null)[], digits: number, P: number, S: number, evalfAt: (prec: number) => Parts[] | null, underflowAt?: (k: number) => boolean, steps = true): ElementFacts[] | null {
+ *  further levels (`evalfAt`; none if not `steps`: past the cap, G166), see exactFacts; at most P digits are confirmed.
+ *  G616: `clamp`, the precision past which the values are clamped (a rootof, ROOTOF_DIGITS): no level passes it, and an
+ *  element whose climb it stops short of `digits` is unchecked as past MAX_EVAL_DIGITS (uncheckedPastCap). */
+export function agreedFacts(facts: readonly (ElementFacts | null)[], digits: number, P: number, S: number, evalfAt: (prec: number) => Parts[] | null, underflowAt?: (k: number) => boolean, steps = true, clamp?: number): ElementFacts[] | null {
   const A = evalfAt(S);
   const B = A && evalfAt(S + 20);
   if (!A || !B) return null;
@@ -628,7 +647,7 @@ export function agreedFacts(facts: readonly (ElementFacts | null)[], digits: num
     if (i < levels.length) return levels[i] !== null;
     if (levels[i - 1] === null || !steps) return false;
     const prec = S + 40 * 2 ** (i - 2);
-    if (prec > MAX_EVAL_DIGITS || (i > 2 && Date.now() - t0 > EXTRA_BUDGET_MS)) return false;
+    if (prec > (clamp ?? MAX_EVAL_DIGITS) || (i > 2 && Date.now() - t0 > EXTRA_BUDGET_MS)) return false;
     levels[i] = evalfAt(prec);
     precs[i] = prec;
     return true;
@@ -649,7 +668,8 @@ export function agreedFacts(facts: readonly (ElementFacts | null)[], digits: num
     let reliable = leadingZero[k] ? (leading ? 0 : digits) : confirmedComplex(A[k]!, B[k]!, S, P);
     let value = denoised(A[k]!, B[k]!, S);
     let at = S + 20;
-    for (let i = 2; reliable < digits && !(leading && i >= 2 + LEADING_ZERO_STEPS) && more(i); i++) {
+    let i = 2;
+    for (; reliable < digits && !(leading && i >= 2 + LEADING_ZERO_STEPS) && more(i); i++) {
       const next = levels[i];
       if (!next) break;
       leading &&= zero(next[k]!);
@@ -662,7 +682,10 @@ export function agreedFacts(facts: readonly (ElementFacts | null)[], digits: num
     if (z) value = z[k]!;
     if (zero(value)) reliable = P;
     reliable = Math.min(reliable, A[k]!.short ?? P, B[k]!.short ?? P);
-    return zeroUnconfirmed({ value: { re: value.re, im: value.im }, exact: false, reliableDigits: reliable, big: false, at });
+    const out = zeroUnconfirmed({ value: { re: value.re, im: value.im }, exact: false, reliableDigits: reliable, big: false, at });
+    // G616: the climb wanted a level past the clamp
+    const clamped = clamp !== undefined && reliable < digits && steps && S + 40 * 2 ** (i - 2) > clamp;
+    return clamped ? uncheckedPastCap(out) : out;
   });
 }
 
