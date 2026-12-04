@@ -81,6 +81,7 @@ function ctx(opts: { statuses?: string[]; app?: boolean; showsEntry?: boolean; f
     openFind: () => void log.push("openFind"),
     openHelp: () => void log.push("openHelp"),
     openMatrix: () => void log.push("openMatrix"),
+    openLists: () => void log.push("openLists"),
     openNames: () => void log.push("openNames"),
     openStore: () => void log.push("openStore"),
     withClip: (run: (x: typeof clip) => void) => run(clip),
@@ -200,6 +201,8 @@ describe("deadPress: an app", () => {
       ["deselect", SHIFT], // Paste
       ["math", PLAIN],
       ["help", SHIFT], // Help (R863: Shift + the ⚙ key)
+      ["d4", SHIFT], // the matrix sheet (R187)
+      ["d7", SHIFT], // the list sheet (R330)
     ];
     for (const [id, m] of deadKeys) {
       const name = `${m.shift ? "Shift + " : ""}${id}`;

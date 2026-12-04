@@ -78,7 +78,7 @@ function ctx(stored = true) {
   const shell = { app: null, sheet: null, sheetPending: null, loading: null, prompt: null, opening: Promise.resolve(), showsEntry: true };
   /** The line each Enter sent. */
   const sent: string[] = [];
-  const c = { session, shell, entry, picked: null, sheetLoad: null, waiting: [], casKeys: false, enter: () => void sent.push(entry.value), insertResult() {}, recallRow() {}, goTo() {}, clearKey() {}, openSettings() {}, openMode() {}, openTemplates() {}, openShiftPalette() {}, openFind() {}, openNames() {}, openHelp() {}, openMatrix() {}, openStore() {}, withClip() {}, loadClip() {}, dead() {}, unfold: () => false };
+  const c = { session, shell, entry, picked: null, sheetLoad: null, waiting: [], casKeys: false, enter: () => void sent.push(entry.value), insertResult() {}, recallRow() {}, goTo() {}, clearKey() {}, openSettings() {}, openMode() {}, openTemplates() {}, openShiftPalette() {}, openFind() {}, openNames() {}, openHelp() {}, openMatrix() {}, openLists() {}, openStore() {}, withClip() {}, loadClip() {}, dead() {}, unfold: () => false };
   const press = (...ids: string[]): void => {
     for (const id of ids) {
       const key = keyboard.byId.get(id);

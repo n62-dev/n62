@@ -56,6 +56,8 @@ export interface RouteCtx {
   openHelp(): void;
   /** Shift + 4 (R187): the matrix sheet (Find's items for its rows, picked by Find's route). */
   openMatrix(): void;
+  /** Shift + 7 (R330): the list sheet (Find's items for its rows, then the stored lists). */
+  openLists(): void;
   /** Store ▶ (R281): the store sheet; `row`, the result Store ▶ put on the line (Ans on an empty line). */
   openStore(row?: HistoryItem): void;
   /** Run with the clipboard code, now or once it has loaded (a returned promise holds the keys queued for the load). */
@@ -182,6 +184,9 @@ export function special(c: RouteCtx, name: Special): void {
     case "matrix":
       c.openMatrix();
       break;
+    case "lists":
+      c.openLists();
+      break;
     case "uncertainty":
       uncertainty(c); // R327: no pick, the last row (as Fmt)
       break;
@@ -307,7 +312,7 @@ export function historyKey(c: RouteCtx, action: ActionBody): boolean {
   return false;
 }
 
-const NEEDS_LINE = /^(select|paste|approx|find|help|matrix|vars|tmpl|relations|symbols|chars)/;
+const NEEDS_LINE = /^(select|paste|approx|find|help|matrix|lists|vars|tmpl|relations|symbols|chars)/;
 const isStore = (a: ActionBody): boolean => a.kind === "insert" && a.latex === STORE_ARROW;
 
 /** R777 (docs/05 3.7): the one rule of a press that does nothing by the state it lands in, asked without acting. `run` and
@@ -315,7 +320,7 @@ const isStore = (a: ActionBody): boolean => a.kind === "insert" && a.latex === S
  *  pop and no click, only the double pulse. Home and CAS: Fmt, and a b/c on an empty line, with no row to take or no step that
  *  changes it (Session.formRow, G785), Store ▶ with no value on the line and no result to store (R702, a picked row that is not
  *  done too, R280), ◀ on a picked row still running with an empty line (R720). An app: Fmt and Shift + Fmt (R871), and Ans (± too, R71: the unit view's
- *  line reads it); Plot (no entry line, R279) also the keys that need the line (Select, Deselect, Paste, Find, Help, the matrix,
+ *  line reads it); Plot (no entry line, R279) also the keys that need the line (Select, Deselect, Paste, Find, Help, the matrix and list sheets,
  *  Vars, the palettes) and every command (⌫, Del, Undo, Redo, ⇤ ⇥), not the four arrows, which the shell may take (nav). A sheet:
  *  ⌫ with nothing typed in a list that is not Find's (R770). The unit pad's own dead presses are not asked (its cells take keys
  *  before run: three pulses, R112's form, docs/05 3.7). */
