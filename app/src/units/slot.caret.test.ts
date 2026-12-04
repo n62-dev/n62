@@ -173,7 +173,7 @@ describe("R806: the caret at the end", () => {
     expect([...kinds].sort()).toEqual(["delete", "per", "power", "prefix", "sqrt", "unit"]);
     expect([...powers].sort()).toEqual([-1, 2, 3, 4]);
     expect(refused).toBeGreaterThan(1000);
-  });
+  }, 30_000); // CPU-bound: 110 000 presses; the 5 s default fails under a loaded full run
   it("the fixture is the R808 model's: 2 000 lines, some presses refused", () => {
     expect(fixture).toHaveLength(2000);
     expect(fixture.some((l) => (l.split(" ")[0] as string).includes("0"))).toBe(true);
