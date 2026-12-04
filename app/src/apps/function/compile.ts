@@ -9,6 +9,7 @@ import { NAMED_FUNCS } from "../../input/parseTables.ts";
 import { angleName } from "../../engine/angles.ts";
 import { parseFailText } from "../../input/errors.ts";
 import { jsonToJs, type NameValues } from "../../input/emit-js.ts";
+import { jsonToJsComplex, withComplexRetry } from "../../input/emit-js-complex.ts";
 import { parseLatex } from "../../input/parse.ts";
 import { decText, parseDec } from "../decimal.ts";
 
@@ -68,7 +69,14 @@ export function compileDefinition(latex: string, angle: "rad" | "deg" = "rad", v
   const read = uses?.length ? { uses } : {};
   if (hugeAbsorbsX(json)) return { giac, error: "", angle, huge: true, ...read };
   try {
-    const fn = new Function("x", `return ${jsonToJs(json, ["x"], angle === "deg", values)};`) as (x: number) => number;
+    const real = jsonToJs(json, ["x"], angle === "deg", values);
+    let cx: string | undefined;
+    try {
+      cx = jsonToJsComplex(json, ["x"], angle === "deg", values); // R949: the retry of a NaN sample
+    } catch {
+      cx = undefined;
+    }
+    const fn = withComplexRetry(real, cx);
     return { giac, fn, error: "", angle, ...read };
   } catch {
     return { giac, error: "", angle, ...read };

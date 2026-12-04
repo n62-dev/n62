@@ -68,7 +68,7 @@ Every Home and CAS number is marked by 2.4's rules; the agreement check runs on 
 | Home float fallback (timeout, error, an exact form past 2 kB whose check ran out of its call's step budget, G180) | `homeEval.ts` | Giac floats at `max(30, digits+10)` | once | by the agreement check |
 | Home non-number (lists, matrices, symbols) | `homeEval.ts` `symbolic()`, `render/tidy.ts` | exact | elements by our formatter | the weakest element's; a symbol with a float `⚠` (2.3 #17) |
 | Solve, Function analysis | `solve.ts`, `analysis.ts` | `max(30, digits+10)`; residual relative ≤ 1e-15 | once | `⚠` when the residual check fails |
-| Function Num, Plot | `analysis.ts` (cell, trace y: Home's with the number for x, G810), `input/emit-js.ts` | as Home; Plot draws in JS doubles: stored real values at the engine's value (note, R361), no curve and a ⚠ note where a literal ≥ 2^53 absorbs x (R948); user functions are not drawn | as Home | `⚠` only |
+| Function Num, Plot | `analysis.ts` (cell, trace y: Home's with the number for x, G810), `input/emit-js.ts` | as Home; Plot draws in JS doubles: stored real values (note, R361), ⚠ and no curve where a literal ≥ 2^53 absorbs x (R948); a NaN sample is retried once in complex arithmetic and a real result kept (`emit-js-complex.ts`, R949); user functions are not drawn | as Home | `⚠` only |
 | CAS exact; CAS numeric | `host.ts` `cas()` | exact; typed decimals exact (P9) | numbers by our formatter (2.9) | none for exact results; numbers as Home |
 | Unit view | section 4 | Giac, exact factors from the Find index (P15) | our formatter | as Home; never `=` with a σ |
 
