@@ -324,8 +324,8 @@ export class EngineHost implements FactsHost {
     const { purged, restored } = leakNode ? this.assumptionsBack(input, leakNode, assumed, typed, keep) : { purged: [], restored: [] };
     this.assumeRisk = false;
     // G93: VARS() (either read) lacks pasdeg: a command cleared every name, ours too; lacks a logged name: the state is
-    // read in full in this Enter (G92's read alone has no table), and the log follows Giac; G614: a logged assumption
-    // the input removed (sum's index) and G92 just put back is not lost, though VARS() was read before it went back
+    // read in full in this Enter (G92's read alone has no table), and the log follows Giac (G614: not for a logged
+    // assumption G92 just put back, as sum's index)
     let lost: string[] = [];
     if (leakNode && input !== "") {
       const held = new Set(namesOf(leakNode));
