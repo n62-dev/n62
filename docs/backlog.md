@@ -44,7 +44,6 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **Nightly 259, extreme reach:** `|acos x|` past 1 not drawn (R949); `cos(x+10^22)` and a stored 2ᴇ22 still plot flat: R948 flags literals only; Giac's double `cos(1e22)` 0.8367, right 0.5232 (std::cos, the build's libm; no road reaches it since G812).
 - **Casback 268:** inv, linsolve of a near-singular matrix ×10^±7, ±13 break the law (G809). Giac (no package): simplify(9.81^factorial(n)) 15 s at 8, >130 s at 9, `…(10)/exp(0.3)` never (G820 skips them); seed 20787's simplify((asin(e)/pasdeg)^(0.3^x)) over 300 s, still asked (the budget stops the run).
 - **E9 of `../drafts/2026-11-28-owner-bugs5/bksp-model.md`** (F495, F496 ✓): not queued.
-- **F512, F513 (R954, R955; `tests/golden/entrysweep-known.yaml`): R960.** F512: Copy in an empty box copies the box; F513: s3 after a Paste in evaluate-at's box.
 - **F378, F379 (`../drafts/2026-11-23-owner-bugs4/`).** A271's double back next (the rest ✓). Hardware Esc cannot unfold Plot (its line is hidden; pass 247).
 - **F366–F377 (layers study 2026-11-23; `../drafts/2026-11-23-layers-study/`).** F369 open (⌄ folds the keys under the view; no package, nothing lost). Net: `layers.spec.ts`.
 - **F238 ✓ (R340).** R41's TalkBack check (owner's hand) hears it.
@@ -66,7 +65,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F252, no package (S20).** Home `floor((1+10^-100)^(10^100))` shows **= 1**, right 2 (source: derived: the power lies in (2, 3)); G156's and G403's raised starts miss the loss. An MPFI interval decides 2 ([r22](research/r22-mpfi.md) 4). Family 3.
 - **nr1116-vg.** Left: a tiny value in a name, or one the double cannot size (S20).
 - **Night review 2026-11-16:** [the rest](research/night-review-2026-11-16.md).
-- **F300–F321 (T2's hunt, 2026-11-16).** F306 G555; F318 G558 (done); F321 G560; F313 R551 (before the tag); F312 G559; F314, F315 R552 (done).
+- **F300–F321 (T2's hunt, 2026-11-16).** F306 G555; F318 G558 (done); F321 G560 (done); F313 R551 (before the tag); F312 G559; F314, F315 R552 (done).
 - **F460 (G557's report).** `normal((i*sqrt(-2))^(1/3))` is a rootof worth 1.12246204831·i, stock too (right 0.561231024155+0.972080648620·i). Family 5.
 - **F461 (pass 213, code read).** A CAS row that reads a name stored with a unit (G371) has no unit-dropped note; G392's is Home's. Family 12.
 - **F462 (G814–G814f2 ✓).** Left, past the cap: a periodic call in a list or matrix (each element deaf; purge(g,h)), a user function's body, `exp(i·X)`, a negative base's power, a store past powLimit (g:=tan(3^(10!)), 8 s); CAS after G815f1: floor, sign, a test, a store on one (deaf guess). Family 4.

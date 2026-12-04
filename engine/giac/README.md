@@ -24,6 +24,7 @@ Output: `_out/<variant>/giac.mjs` (ES module factory `createGiacModule`) + `giac
 - `giac_latex(const char*)` (returns a Giac string, printed with surrounding quotes)
 - `giac_set_setting(name, value)` (runs `name:=value`)
 - `caseval` (raw)
+- bridge-1 to bridge-3 (`giac_ctx_get`, `giac_ctx_set`, `giac_parse`, `giac_value`; JSON, typed in `app/src/engine/bridge.ts`). `giac_value` (bridge-3) reads a value's number parts (`at`) only from `evalf` of each element at the asked precision, then `re` and `im` of that float: an algebraic number (Giac's `_EXT`, printed `%%{…%%}`, kind `other`) gives both parts of its value, never the parts of its exact form (Giac's `re` and `im` of an `_EXT` take its generator as real; patch 0080 keeps the commands symbolic for a complex generator, G560).
 
 The host must define a global `UI = { add_evalf: 0, js_bigint: 0, disable3d: -1, Datestart: Date.now() }` before evaluating. Giac's `EMCC2` code reads it; without it, fractions print as `1/3=0.333…`.
 

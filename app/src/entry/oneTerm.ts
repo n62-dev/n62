@@ -23,8 +23,9 @@ const TIMES = "\\times";
 const STORE = "\\blacktriangleright";
 /** An atom that ends a term: a digit, a point, the decimal comma `{,}` (a number's last part, also with its power), a letter,
  *  a bracket group (`\left(…\right)`, its power too), a closing bracket, `!` or `%` after a term, a chip, π or a constant, a
- *  degree mark, a fraction or a root (R937). */
-const ENDS_TERM = /^(?:[\d.]|\p{L}|\{,\}|[)\]!]|\\%|\\(?:res|ans|const|unit|pfx|pi|imaginaryI|exponentialE|infty|degree|prime|doubleprime|[dt]?frac|sqrt)(?![A-Za-z]))|\\right(?:[)\]|]|\\rbrack|\\rbrace)/u;
+ *  degree mark, a fraction or a root (R937); a bare script with its content, the power of the term before it (`^2`: x² on an
+ *  exponent; evaluate-at's bounds; not line entry's lone ^, an operator; R960, F513: 6² then Paste 2.5ᴇ−3 was 6²2.5ᴇ−3). */
+const ENDS_TERM = /^(?:[\d.]|[\^_].|\p{L}|\{,\}|[)\]!]|\\%|\\(?:res|ans|const|unit|pfx|pi|imaginaryI|exponentialE|infty|degree|prime|doubleprime|[dt]?frac|sqrt)(?![A-Za-z]))|\\right(?:[)\]|]|\\rbrack|\\rbrace)/u;
 /** An atom that starts a term the line would run into: a number's first part, a letter, an opening bracket, a chip, π or a
  *  constant, a fraction, a root. */
 const STARTS_TERM = /^(?:[\d.]|\p{L}|\{,\}|[([]|\\left(?![A-Za-z])|\\(?:res|ans|const|unit|pfx|pi|imaginaryI|exponentialE|infty|[dt]?frac|sqrt)(?![A-Za-z]))/u;

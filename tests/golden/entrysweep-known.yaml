@@ -7,18 +7,4 @@
 # without `gate` is a nightly finding the gate does not meet: it only keeps the night's FINDING lines to the new ones.
 # R955: `caret` = the index on its line of the caret chunk's sequence (seed 20261203; the line is the id's first word, `comma` after
 # the entry mode when the decimal comma was on); its line's chunk asks for it.
-known:
-  # R954's value checks (seed 20261202, 60 value sequences, the real engine): a p1 pick:copy into an empty box. MathLive selects the
-  # empty box, so Copy (Shift + Select) copies the line's "selection": the clipboard gets \placeholder ("Copied: \placeholder"), not the
-  # picked row, and Paste refuses it ("Paste: not a number"); the box stays empty.
-  - { id: "cas textbook: shift+sq d2 enter sin pick:copy", check: p1, package: F512, gate: 47, note: "Copy in sin's empty box copies the box, not the picked row" }
-  - { id: "cas textbook: d2 pow d3 enter d2 pow pick:copy", check: p1, package: F512, gate: 49, note: "Copy in an empty exponent copies the box, not the picked row" }
-  - { id: "cas textbook: d3 d6 enter d1 frac pick:copy", check: p1, package: F512, gate: 53, note: "Copy in an empty denominator copies the box, not the picked row" }
-  # met by the nightly runs (value seeds 1796249397, 1796252166), not by the gate
-  - { id: "home textbook: neg d4 enter d1 frac pick:copy", check: p1, package: F512, note: "Copy in an empty denominator copies the box, not the picked row" }
-  - { id: "home textbook: shift+sq d2 enter d2 pow pick:copy", check: p1, package: F512, note: "Copy in an empty exponent copies the box, not the picked row" }
-  - { id: "cas textbook: d2 add d3 enter d2 pow pick:copy", check: p1, package: F512, note: "Copy in an empty exponent copies the box, not the picked row" }
-  - { id: "cas textbook: neg d4 enter sin pick:copy", check: p1, package: F512, note: "Copy in sin's empty box copies the box, not the picked row" }
-  - { id: "home textbook: d3 d6 enter d1 frac pick:copy", check: p1, package: F512, note: "Copy in an empty denominator copies the box, not the picked row" }
-  # R955's caret chunks (seed 20261203, 20 sequences a line, the fake engine; Function's and Solve's Symb, the decimal comma)
-  - { id: "home textbook, clip 2.5E-3: d6 pow left sq tmpl:evalat left shift+deselect", check: s3, package: F513, caret: 12, note: "6^2 then the evaluate-at template and Paste 2.5E-3 in its box: s3 reads a number 22 that neither had (to triage: a Paste glued to a box, or the check reading the exponent beside the box)" }
+known: []
