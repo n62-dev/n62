@@ -54,7 +54,7 @@ describe.skipIf(!giacAvailable())("G619: Σ 1/(k(ak+b)) on the real engine", () 
     expect(names(before).filter((n) => !after.includes(n))).toEqual([]);
     expect(after.filter((n) => !names(before).includes(n) && !n.startsWith("pas"))).toEqual([]);
     expect(host.home("A", defaultHomeSettings).result.display).toBe("5");
-    // With patch 0083 none is refused: 30 closed forms and the five a = 5 (b ≠ 5) as Psi through intg.cc's sum.
+    // With patch 0083 none is refused: 29 closed forms and the six a = 5 (b ≠ 5) as Psi through intg.cc's sum.
     expect(refused).toBe(0);
   });
 });
