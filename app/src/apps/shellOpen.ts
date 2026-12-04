@@ -36,7 +36,7 @@ function host(s: AppShell): AppHost {
     paste: () => s.clip?.pasteHeld(),
     mode: () => s.openMode?.(),
     count: (e: string) => s.onEvent?.(e),
-    ans: () => s.homeAns?.(),
+    ans: () => window.n62?.session.lastChip("home"), // R367: read from the app's session, so the pinned start chunk carries none of it
   };
 }
 

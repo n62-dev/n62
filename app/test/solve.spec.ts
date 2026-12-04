@@ -385,7 +385,7 @@ test("Solve: To Home is disabled with its reason while x has no answer; a typed 
 
 // R367: a known starts at Home's stored value and takes an expression typed with the keys; the counts export holds both
 // events (the removal test). Expected values derived: V = I·R = (4/2)·4700 = 9400.
-test("Solve: Home's R = 4700 starts R in Num; I typed as 4÷2 solves V = 9400; the counts hold the knowns (R367)", async ({ page }) => {
+test("Solve: Home's R = 4700 starts R in Num; I typed as 4÷2 solves V = 9400; the counts hold the knowns; Ans is Home's answer (R367)", async ({ page }) => {
   await page.evaluate(() => window.n62.entry.set("R:=4700"));
   await tap(page, ["enter"]);
   await expect(page.locator('[data-status="done"]')).toHaveCount(1);
@@ -406,6 +406,9 @@ test("Solve: Home's R = 4700 starts R in Num; I typed as 4÷2 solves V = 9400; t
   });
   expect(exported.keys["event:known-set"]).toBe(2);
   expect(exported.keys["event:known-expr"]).toBe(2);
+  // the Ans key on the Num line: Home's last answer (R:=4700 gave 4700)
+  await setValue(page, "I", ["shift", "add"]);
+  await expect(value(page, "I")).toHaveAttribute("data-value", "4700");
   // Home's R stays 4700
   await tap(page, ["@home"]);
   await page.evaluate(() => window.n62.entry.set("R"));

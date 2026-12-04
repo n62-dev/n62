@@ -105,8 +105,6 @@ export class AppShell {
   withModeCode: ((then: () => void) => void) | undefined;
   /** R361: counts an app's event that is no press (set by main.ts: the press counts' event). */
   declare onEvent: ((name: string) => void) | undefined;
-  /** R367: Home's last result as the Ans chip, for an app's Num line (set by main.ts). */
-  declare homeAns: (() => Chip | undefined) | undefined;
   /** Which of Home and CAS is under the keys (set by App.svelte); names the Menu there (R83). */
   homeView: (() => "home" | "cas") | undefined;
 
