@@ -40,7 +40,7 @@ export interface UnitRequest {
   /** R271f1: the facts of the σ chips that went in as values (Chip.uncFacts): they limit σ as a chip after ± does. */
   uncChips?: SigmaFacts[];
   /** R315f1: the stored names with a unit read as result chips with a slot (input/unitFormula.ts SlotFormula.names), for
-   *  the row (units/row.ts UnitRow.slotNames); the job does not read them. */
+   *  the row (units/row.ts UnitRow.slotNames) and the job (UnitJob.names). */
   names?: string[];
 }
 
@@ -102,6 +102,9 @@ export interface UnitJob {
   /** Uncertain inputs (G18): `expr` is the formula with a free symbol per uncertain value, which the worker
    *  differentiates; `expr` above has them replaced by their values. */
   unc?: { expr: string; vars: UncVar[]; chip?: SigmaFacts };
+  /** R315f2: UnitRequest.names, the stored names read as result chips with their unit: R121's note leaves out exactly these
+   *  (engine/host.ts units), so a name the view read as a plain number (no unit stored, or one it cannot read) is named. */
+  names?: string[] | undefined;
 }
 
 /** R271: the worst facts of the result chips read as a σ: the fewest confirmed digits, and a ⚠ reason. */
@@ -281,7 +284,7 @@ export interface UnitRow {
   names?: string;
   /** R315f1: the stored names with a unit the formula read as result chips, each with its slot (input/unitFormula.ts
    *  SlotFormula.names): Giac names in the order they first appear. The slot ids in `slots` follow from them. */
-  slotNames?: string[] | undefined;
+  slotNames?: string[];
   /** R886: σ's warning as the view showed it (messages.ts unitWhyText of `unc.why`): the row's reason line. */
   why?: string;
   /** What the row draws after Home's number: ± σ (± ⚠σ with a `why`, R886), then the unit set apart (smaller, muted, upright). */

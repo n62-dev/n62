@@ -1034,7 +1034,7 @@ export class EngineHost implements FactsHost {
   }
 
   /** The unit view (G16, docs/04 4.2): in Home's mode, with our unit definitions loaded on the first request; R121: its
-   *  tree's stored user names (facts.ts usedBy; no chip, none stored with a unit: R315 reads it with it) are named. G390: a store is refused first. A syntax error or a timeout is an engine error. */
+   *  tree's stored user names (facts.ts usedBy; no chip, none the view read as a chip with its unit: R315, job.names) are named. G390: a store is refused first. A syntax error or a timeout is an engine error. */
   units(job: UnitJob, s: HomeSettings): Quantity | UnitError {
     // G390: a store of any depth (sto, =>, purge too) would leave a name holding our dimension symbols: refused before any eval
     if (this.bridge.parse(job.expr).targets.length) return { error: "store" };
@@ -1045,7 +1045,7 @@ export class EngineHost implements FactsHost {
     }
     this.useHomeMode(s);
     try {
-      return withNames(unitEval(this.strict, job, s), () => readsFrom(this.bridge.parse(job.expr)).names.filter((n) => this.stored.has(n) && !this.chipFacts.has(n) && !isOurs(n) && this.byName.get(n)?.unit === undefined));
+      return withNames(unitEval(this.strict, job, s), () => readsFrom(this.bridge.parse(job.expr)).names.filter((n) => this.stored.has(n) && !this.chipFacts.has(n) && !isOurs(n) && !job.names?.includes(n)));
     } catch (e) {
       if (e instanceof GiacSyntaxError) return { error: "engine", detail: e.message };
       throw e;
