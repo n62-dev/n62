@@ -105,6 +105,7 @@ export const LIST_BUILDERS: Readonly<Record<string, readonly string[]>> = {
   apps: ["apps/shell.svelte.ts"],
   base: ["views/baseSheet.ts"],
   matrix: ["views/matrixSheet.ts"],
+  lists: ["views/listSheet.ts"],
   "function-symb": ["apps/function/app.svelte.ts"],
   "function-plot": ["apps/function/app.svelte.ts"],
   "function-num": ["apps/function/app.svelte.ts"],
@@ -129,7 +130,7 @@ export const UNPINNED_LISTS: Readonly<Record<string, string>> = {
   "views/helpSheet.ts": "the rows of the Find item at the cursor (its syntax and examples, content)",
   "units/slotHelp.ts": "the factors of the unit view's active slot, each with its size (content: the units typed, R870)",
   "views/uncSheet.ts": "no rows: the head is text (R327); R328's rows are the result's inputs (content)",
-  "find/finder.ts": "an empty placeholder while the matrix sheet loads",
+  "find/finder.ts": "an empty placeholder while the matrix or the list sheet loads",
   "views/yourKeys.ts": "a free key's own sheet (R848): one row per layer, Tap, Shift ⇧, then Alpha α with the switch on; the layer order is the key's own",
 };
 

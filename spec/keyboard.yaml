@@ -37,7 +37,7 @@
 #                                  Any action may carry `line: <action>`, used instead of it when the
 #                                  one-line entry mode is on (a linear form of the same key).
 #   { cmd: "moveToNextChar" }      a MathLive editing command
-#   { special: shift|alpha|enter|clear|esc|home|cas|switch|settings|mode|fmtSettings|apps|symb|plot|num|menu|copy|paste|approxLine|tmpl|relations|symbols|chars|units|selectGrow|selectShrink|help|uncertainty|none }
+#   { special: shift|alpha|enter|clear|esc|home|cas|switch|settings|mode|fmtSettings|apps|symb|plot|num|menu|copy|paste|approxLine|tmpl|lists|relations|symbols|chars|units|selectGrow|selectShrink|help|uncertainty|none }
 #                                  handled by the app (home, cas: go to that view, from an app too; switch: Home <-> CAS,
 #                                  or back to Home/CAS from an app; apps, symb, plot, num, menu, mode: the status line's
 #                                  controls, R15c1, and what a user key may hold; selectGrow, selectShrink: Select grows
@@ -46,7 +46,7 @@
 #                                  copy: what a hold on the picked or last row's result copies, R723; paste: Shift + Deselect, Paste's own path (paste.ts);
 #                                  approxLine: Shift + Enter ≈, the line's decimal: approx() of the whole line, entered at once; of Ans on an empty
 #                                  line in a view with a result; at the cursor around a selection, or as approx(□) with no result, R576;
-#                                  uncertainty: the uncertainty sheet of a result with σ, R327; fmtSettings: Settings › Numbers ›
+#                                  uncertainty: the uncertainty sheet of a result with σ, R327; lists: the list sheet, R330; fmtSettings: Settings › Numbers ›
 #                                  Fmt key cycle, R871)
 # User keys (R15b, R15c): a key with `user: true` is a free key (U1-U6). Its layers here are only its defaults: the
 # user's own action for a layer (Settings > User keys, from Find, R4b) replaces the default, stored with a stamp in
@@ -291,7 +291,10 @@ keys:
     shift: { insert: "\\blacktriangleright", opens: true, sample: ["5\\blacktriangleright A", "A:=5"] }
     alpha: { type: P }
     source: virtual-calc  # r7c1 (exponent mark ᴇ, a leading 1 on an empty line; shift store ▶: value, ▶, name)
-  - { id: d7, row: 6, col: 1, cls: num, label: { primary: "7", alpha: Q }, primary: { type: "7" }, alpha: { type: Q }, source: virtual-calc }  # r7c2 (shift List not ours)
+  # Shift + 7 (R330, the owner 2026-11-15; a reserved cell filled, docs/06 section 3b): the list sheet, the list functions of Find as its
+  # fixed rows 1 to 7, then the stored lists, a pick inserting the name (views/listSheet.ts); not a Statistics editor
+  - { id: d7, row: 6, col: 1, cls: num, label: { primary: "7", shift: "$key.list", alpha: Q }, primary: { type: "7" }, shift: { special: lists }, alpha: { type: Q },
+      source: virtual-calc }  # r7c2 (shift List, the reference's list editor: here a sheet of the list functions and the stored lists, assumed)
   # Shift + 8: the list braces { } (R54; docs/04 5.1), a template whose body is a comma-separated list
   - id: d8
     row: 6
@@ -435,7 +438,7 @@ desktop:
     comma: { primary: ",", shift: Alt+Shift+N, alpha: O }
     enter: { primary: Enter, shift: Shift+Enter }
     emark: { primary: Alt+E, shift: Alt+Shift+E, alpha: P }
-    d7: { primary: "7", alpha: Q }
+    d7: { primary: "7", shift: Alt+Shift+7, alpha: Q }  # R330: no letter of its own is free
     d8: { primary: "8", shift: "{", alpha: R }
     d9: { primary: "9", shift: Alt+Y, alpha: S }
     div: { primary: /, shift: Alt+X, alpha: T }

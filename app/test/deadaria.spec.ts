@@ -18,24 +18,24 @@ const mismatch = (page: Page): Promise<string[]> =>
       .map((k) => k.dataset["key"] ?? ""),
   );
 
-test("under Shift the dead cells (7, a b/c) are aria-disabled; with Shift off nothing is; a live key never is", async ({ page }) => {
-  await expect(key(page, "d7")).not.toHaveAttribute("aria-disabled", /.*/);
+test("under Shift the dead cell (a b/c; 7 is the list sheet since R330) is aria-disabled; with Shift off nothing is; a live key never is", async ({ page }) => {
+  await expect(key(page, "frac")).not.toHaveAttribute("aria-disabled", /.*/);
   await tap(page, ["shift"]);
-  for (const id of ["d7", "frac"]) {
+  for (const id of ["frac"]) {
     await expect(key(page, id), id).toHaveAttribute("data-dead", "true");
     await expect(key(page, id), id).toHaveAttribute("aria-disabled", "true");
   }
-  for (const id of ["fmt", "sin", "enter"]) await expect(key(page, id), id).not.toHaveAttribute("aria-disabled", /.*/);
+  for (const id of ["fmt", "sin", "enter", "d7"]) await expect(key(page, id), id).not.toHaveAttribute("aria-disabled", /.*/);
   expect(await mismatch(page)).toEqual([]);
-  await deadTap(page, "d7"); // a dead press: it does nothing and uses up the one-shot Shift
-  await expect(key(page, "d7")).not.toHaveAttribute("aria-disabled", /.*/);
+  await deadTap(page, "frac"); // a dead press: it does nothing and uses up the one-shot Shift
+  await expect(key(page, "frac")).not.toHaveAttribute("aria-disabled", /.*/);
   expect(await mismatch(page)).toEqual([]);
 });
 
 test("a dead key still does nothing when pressed, and is drawn dead until then", async ({ page }) => {
   await tap(page, ["shift"]);
-  await expect(key(page, "d7")).toHaveAttribute("data-dead", "true");
-  await deadTap(page, "d7");
+  await expect(key(page, "frac")).toHaveAttribute("data-dead", "true");
+  await deadTap(page, "frac");
   expect(await entryValue(page)).toBe("");
 });
 

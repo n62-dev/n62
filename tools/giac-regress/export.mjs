@@ -1205,6 +1205,33 @@ export function build(cases) {
     patched.push("// patch 0072-hamdist-signed-opposite-signs.patch", `// g791-hamdist-${k}-refused (derived: integers of opposite signs differ in infinitely many bits, two's complement)`, `Digits:=40:; pasr:=0:; try { ${input}; } catch (err) { pasr:=1; }:; pc("g791-hamdist-${k}-refused",'pasr',1,1/10^30);`);
     nPatched++;
   }
+  // Patch 0081 (G613, F428), written lines: the remainder of linear_integrate_nostep's substitution t = f(x), f linear over linear,
+  // went back without f'(x), so evalf(int(tan(1/x),x,1,2)) integrated -x^2*tan(1/x) (-1.79893515090) and diff(int(tan(1/x),x),x)
+  // was not tan(1/x). The golden g613-cas-* rows go through the Ans chip, which the export cannot write. Expected values: mpmath
+  // quad (oracle), to 11 digits at Digits 12 with half a unit of the last; the derivative check is derived (an exact 0).
+  for (const [id, input, value, tol, src] of [
+    ["g613-evalf-int-tan-inv-x-1-2-12", "evalf(int(tan(1/x),x,1,2))", "86232091964/10^11", "5/10^12", "oracle: mpmath quad 0.862320919638322396878"],
+    ["g613-evalf-int-tan-inv-shifted-2-5-12", "evalf(int(tan(1/(x-1/2)),x,2,5))", "11718723076/10^10", "5/10^11", "oracle: mpmath quad 1.17187230761828945045"],
+    ["g613-diff-int-tan-inv-x-12", "simplify(subst(diff(int(tan(1/x),x),x)-tan(1/x),x,3/2))", "0", "0", "derived: an antiderivative's derivative is the integrand"],
+  ]) {
+    patched.push("// patch 0081-int-mobius-substitution-remainder-factor.patch", `// ${id} (${src})`, `Digits:=12:; pc("${id}",'${input}',${value},${tol});`);
+    nPatched++;
+  }
+  // Patch 0082 (G614, F426), written lines: after assume(k>0) the residue path of in_sumab took singular(g,k) under the
+  // assumption ([] for 1/k^2), so the pole at 0 was lost and g(0) = 1/0 made the sum infinity (undef for the alternating one).
+  // A name of its own (g614k), assumed afresh on each line. Expected values derived: Basel pi^2/6, zeta(4) = pi^4/90, the
+  // alternating sum -(1-2^(1-2))*zeta(2) = -pi^2/12, the sum from 2 pi^2/6-1, from -inf to -1 the Basel sum by k -> -k.
+  for (const [id, input, value] of [
+    ["g614-assumed-sum-basel-40", "sum(1/g614k^2,g614k,1,inf)", "pi^2/6"],
+    ["g614-assumed-sum-zeta4-40", "sum(1/g614k^4,g614k,1,inf)", "pi^4/90"],
+    ["g614-assumed-sum-alt-sq-40", "sum((-1)^g614k/g614k^2,g614k,1,inf)", "-pi^2/12"],
+    ["g614-assumed-sum-basel-from-2-40", "sum(1/g614k^2,g614k,2,inf)", "pi^2/6-1"],
+    ["g614-assumed-sum-basel-neg-40", "sum(1/g614k^2,g614k,-inf,-1)", "pi^2/6"],
+  ]) {
+    patched.push("// patch 0082-sum-residue-assumed-index.patch", `// ${id} (derived)`, `purge(g614k):; assume(g614k>0):; Digits:=40:; pc("${id}",'${input}',${value},1/10^35);`);
+    nPatched++;
+  }
+  patched.push("purge(g614k):;");
   for (const [id, input, value] of [
     ["g803-keep-convert-129-2-8", "convert(129,2,8)", "[1,0,0,0,0,0,0,1]"],
     ["g803-keep-convert-123-base-8", "convert(123,base,8)", "[3,7,1]"],

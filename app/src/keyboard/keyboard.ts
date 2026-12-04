@@ -28,6 +28,8 @@ export type Special =
   | "help"
   /** Shift + 4 (R187): the matrix sheet, the matrix functions as rows 1 to 8 (views/matrixSheet.ts). */
   | "matrix"
+  /** Shift + 7 (R330): the list sheet, the list functions as rows 1 to 7, then the stored lists (views/listSheet.ts). */
+  | "lists"
   /** Shift + 1 (R327): the uncertainty sheet of the picked or last result with σ, or the unit view's (views/uncSheet.ts). */
   | "uncertainty"
   /** Shift + Deselect (R723; Shift + Vars from R329): Paste's own path, the clipboard as one number onto the entry line; it opens no sheet. */
@@ -44,7 +46,7 @@ export type Special =
   | "none";
 /** The specials that open a sheet (a list or a grid) instead of acting (R143: their legend carries the mark ▾; opens.ts). The
  *  first three come with the Mode sheet's code (route.ts SHEET_KEYS). */
-export const OPENS_SHEET: readonly Special[] = ["settings", "mode", "fmtSettings", "apps", "menu", "tmpl", "relations", "symbols", "chars", "find", "vars", "memory", "base", "help", "matrix", "uncertainty"];
+export const OPENS_SHEET: readonly Special[] = ["settings", "mode", "fmtSettings", "apps", "menu", "tmpl", "relations", "symbols", "chars", "find", "vars", "memory", "base", "help", "matrix", "lists", "uncertainty"];
 export const SPECIALS: readonly Special[] = [
   "shift", "alpha", "enter", "clear", "esc", "symb", "plot", "num", "fmt", "home", "cas", "switch", "slot", "units", "selectGrow", "selectShrink", "paste", "copy", "approxLine", "none", ...OPENS_SHEET,
 ];

@@ -232,6 +232,26 @@ export function showMatrix(c: MatrixCtx, index: FindIndex): void {
     );
 }
 
+type ListCtx = Parameters<typeof import("../views/listSheet.ts").showLists>[0];
+/** R330: Shift + 7's sheet, a chunk of its own (views/listSheet.ts), held as the matrix sheet's is until its code is in. */
+let listCode: typeof import("../views/listSheet.ts") | null = null;
+export function showLists(c: ListCtx, index: FindIndex): void {
+  const { shell } = c;
+  if (listCode) return listCode.showLists(c, index);
+  let load: Promise<void> | null = null;
+  shell.showMenu(t("list.title"), [], { remember: false, loading: () => load });
+  const first = shell.sheet;
+  load = import("../views/listSheet.ts")
+    .then((m) => {
+      listCode = m;
+      if (shell.sheet === first) m.showLists(c, index); // (not when Esc closed it meanwhile)
+    })
+    .then(
+      () => void (load = null),
+      () => void (load = null),
+    );
+}
+
 export { showNames, withOwnUnits } from "./names.svelte.ts";
 /** Store ▶ in Home or CAS (R281, App.svelte openStore; R881 moved this wiring out of the start chunk): "Store in" over the line
  *  (views/storeSheet.svelte.ts, with Vars' code in this chunk: the names' values and marks are shared),

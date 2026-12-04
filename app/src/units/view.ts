@@ -15,7 +15,7 @@ import { shownOf, type Shown, type UnitFormat } from "./result.ts";
 import type { CellLeg } from "./userCells.svelte.ts";
 import { SlotModel, type PadAction, type Reading, type SlotCatalogue } from "./slot.ts";
 import type { Quantity, UnitError, UnitRequest, UnitSlot } from "./types.ts";
-import { leaveLine } from "./kept.ts"; // R902: the line left with slots, for Home's note
+import { isLeft, leaveLine } from "./kept.ts"; // R902: the line left with slots, for Home's note; R760: and the slots, while it stands
 
 export { shownOf, type Shown } from "./result.ts";
 
@@ -65,15 +65,16 @@ const CARET = "\\class{pas-caret}{\\vphantom{m}}";
 const UNDO_DEPTH = 50;
 
 
-/** The slots a line keeps (docs/04 4.3 "The way back": the units key shows them again), by the line's LaTeX. */
-const kept = new Map<string, Readonly<Record<string, UnitSlot>>>();
+/** R760: the slots the view last left with (keep), read only while `isLeft` says the line stands (units/kept.ts: an edit, clear or
+ *  Enter of the line drops that), so they are the unchanged line's way back (docs/04 4.3). */
+let kept: Readonly<Record<string, UnitSlot>> | undefined;
 
-/** R92: the line's text changed by a chip put on it from the units menu (a chip adds no slot, so the slot ids keep their
- *  order): the slots `from` kept go with the new text. */
-export function carry(from: string, to: string): void {
-  const s = kept.get(from);
-  if (s && from !== to) kept.set(to, s);
-}
+/** R92: the slots a chip put on the line from the units menu carries to the line's new text, for the view that opens on it at once
+ *  (the field's own input event for the edit comes after and drops the kept ones, R760): `slots` are the view's `filled()`. */
+let carried: [string, Readonly<Record<string, UnitSlot>>] | undefined;
+export const carry = (line: string, slots: Readonly<Record<string, UnitSlot>>): void => void (carried = [line, slots]);
+/** The view that opens on the carried text has taken them (or did not open). */
+export const uncarry = (): void => void (carried = undefined);
 
 export class UnitView {
   readonly line: string;
@@ -159,7 +160,7 @@ export class UnitView {
     this.#cat = catalogue;
     this.#chips = chips;
     this.#host = host;
-    const from = seed ?? kept.get(line);
+    const from = seed ?? (isLeft(line) ? kept : undefined) ?? (carried?.[0] === line ? carried[1] : undefined);
     // R349: on for a row or a line kept with an end slot (every row saved before R349 restores as a check), and for a
     // formula with no number (no slot to evaluate in but the end slot)
     this.#checking = from?.[END] !== undefined || !this.canCheck;
@@ -631,9 +632,8 @@ export class UnitView {
   keep(): void {
     const slots = this.filled();
     const any = Object.keys(slots).length > 0;
-    if (any) kept.set(this.line, slots);
-    else kept.delete(this.line);
-    leaveLine(any ? this.line : undefined); // R902: the note on this line's Enter, while it stands unchanged
+    kept = slots;
+    leaveLine(any ? this.line : undefined); // R902: the note on this line's Enter, while it stands unchanged; R760: the slots go with it
   }
 
   /** The complete, filled slots and end slot by prompt id. */

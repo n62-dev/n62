@@ -143,3 +143,12 @@ Moved here as they stood (links adjusted to this folder): decided entries of Opu
 - **Store ▶ on a picked row (R280):** every key holding ▶ stores as Shift + ᴇ does; no result: the double haptic. Archived. Would change if: the G2 differs (store-design.md 1).
 - **Releases:** the engine built in the pinned container (P2), `setarch -R`, bit-reproducible. **Minimum WebView:** Chrome 111 (R160; minSdk 24). Archived.
 - **Tests:** the golden gate as docs/04 7.3; values `derived` or `oracle`; timing tests skip their assertion under load; a DOM count is a Playwright test (R132). Archived.
+
+## Moved 2026-12-04 (Opus pass 286: settled more than two weeks, for S55's target; the rules in CLAUDE.md, brief sections 0 and 0c, docs/rules-core.md, docs/04 2.4, docs/05 3.1, tests/core/README.md)
+- **F-Droid Reproducible Builds (owner, 2026-11-15):** unticked at v0.1.0 (A158). Archived. Would change if: a deterministic engine build exists before the F-Droid request (the box cannot be ticked later).
+- **The name N62 (owner, 2026-11-05):** id `dev.n62.calc`, never changed after the v0.1.0 tag; the web `https://n62.dev/` from a release tag (A45); repo `n62-dev/n62`; spelling: docs/rules-core.md. Archived. Would change if: TMview finds N62 in class 9; the domain lapses.
+- **Store ▶ keeps the fold (owner, 2026-11-17, R740):** the sheet "Store in" opens over the history with the keys down; a folded sheet ends with New name…, which brings them up. Would change if `store.new` is over half of folded stores in four weeks (then Store ▶ unfolds again).
+
+## Moved 2026-12-04 (Opus pass 287: settled more than two weeks, for S55's target; the rules in CLAUDE.md, spec/keyboard.yaml (▲), docs/04 1.1, 2.9 and 5.1, docs/05 3.1)
+- **Modifier locks (owner, 2026-11-17, R726; 2026-11-20, R783):** a Shift tap arms, a second locks, a third ends it, as Alpha's; with Alpha on, Shift stays one-shot; the sign's tap is a screen press (docs/04 5.2). Rule: docs/05 3.2, 3.10; docs/06 section 2, 3b. Would change if: the owner, after two weeks of daily use, misses the one-tap undo of a stray Shift.
+- **R144, R146, changed by R770 (owner, 2026-11-19: every window in the viewport):** the keys stay live below an open sheet and drive it; a key it does not use is dead and the sheet stays. Rule: docs/05 3.1. Archived.

@@ -1504,3 +1504,18 @@ Reset all your keys, Reset the unit pad cells and the three Reset the counter ro
 - **An app's line stays with the app** (R76, R76f1, R262): cleared on the way back to Home or CAS. Archived.
 - **Working… after 150 ms** (F8): the busy line and Cancel are drawn late; Cancel works from 0 ms.
 - **One-line mode:** `^` is literal and the exponent is the next signed factor. **Results are insertable**, bracketed when a sum. **Default angle mode: radians.**
+
+## Moved 2026-12-04 (Opus pass 286: settled more than two weeks, for S55's target; the rules in CLAUDE.md, brief sections 0 and 0c, docs/rules-core.md, docs/04 2.4, docs/05 3.1, tests/core/README.md)
+- **P23 (2026-10-21, ended 2026-10-27, owner): the core freeze's net stays;** the list changes only with the owner. Rule: brief section 0, `tests/core/README.md`. Archived.
+- **P17 (2026-10-18; two lanes 2026-10-29, owner): the pipeline is the only path** (`scripts/pipeline.sh`, brief 0c; two lanes, one merge queue, A47b). Archived. Would change if: the queue's waits cost more than the second lane gains.
+- **R21 (2026-10-14), changed by R770 (owner, 2026-11-19: every window in the viewport): every sheet rises in the viewport over the history, Settings too, never over the keys;** a sheet taller than the viewport scrolls inside its box. Archived.
+- **Grouped by Opus pass 263 (2026-10-14 to 10-19, built):** G141: a literal past `MAX_EVAL_DIGITS` is ⚠ unchecked; R29: the parser's messages are i18n keys, a space between two numbers is an error; R18f1, R18f2: a test with a float side runs again at 14 and P digits. Full text: [archive](decisions-2026-10.md).
+- **P7, P11, engine defaults, R15c1 menus, M4-2 (2026-10-12 to 10-20):** rules in docs/03 rules 5–13, docs/05 (the trackpad, a sheet scrolls), P5 below and `tests/tasks/benchmark.yaml`; the entries: [archive](decisions-2026-10.md) ("Moved 2026-11-28").
+- **P19 (2026-10-20): a Giac bug is fixed at its cause** (patch, canary, link to Parisse; a TypeScript workaround only for a cause that is not local, registered in S17). Rule: `docs/rules-core.md`. Archived.
+- **An undecided decision is refused (owner, 2026-10-19; built by G57):** a sign, comparison, floor or branch on a cut Giac cannot decide is refused as undecided, never a guess. Would change if: refusals turn up in everyday work where a ⚠ value served better.
+- **P10 (2026-10-12): Giac's English help lines in Find.** Confirmed by B. Parisse (email, 2026-10-19): `aide_cas` is entirely GPL; the non-GPL French documentation means R. De Graeve's LaTeX/PDF manuals.
+
+## Moved 2026-12-04 (Opus pass 287: settled more than two weeks, for S55's target; the rules in CLAUDE.md, spec/keyboard.yaml (▲), docs/04 1.1, 2.9 and 5.1, docs/05 3.1)
+- **P9 (2026-10-12): typed decimals in the CAS view become exact, as in Home;** `approx()` gives marked decimals.
+- **P8 (2026-10-12): the engineer core:** milestones 4, 5, 6, each with benchmark tasks; fewer features done well beat G2 parity.
+- **P4 (2026-10-11): the reference's logical key layout, our own look;** ▲ on an empty line picks the last history row.
