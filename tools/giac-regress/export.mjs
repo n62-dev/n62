@@ -702,6 +702,7 @@ export const CANCELS_IDS = new Set([
   "g126-asin-sin-1e100-30",
   "prec-zero-cancel", "g358-ln-1-tanh50-30", "g358-keep-tanh100-minus-1", "g363-pow-euler-gamma-800", // G358: 1-tanh(50), 1-tanh(100) are 0 at Digits 40 (Home climbs to the level where they are finite); G363: 1+euler_gamma^800 (1E-191 added) is 1 there (Home starts past 191 digits)
   "g126-asinh-neg-1e-20-30",
+  "g616-keep-ramanujan-tiny", // G616: exp(pi*sqrt(163))-640320^3-744 cancels 30 of its 40 digits at Digits 40 (Home climbs past it)
   ...["approx-ln-1-tanh50", "ln-1-tanh800", "inv-1-tanh800", "inv-1-tanh1000", "keep-inv-1-tanh300"].map((k) => `g404-${k}`), // G404: as G358's, 0 at Digits 40 (Home climbs, to 980 digits)
   ...["exp-100pi", "cosh-300", "erfc-12", "exp-exp-7", "cosh-1000", "ln-sin1-5000-sq"].flatMap((k) => [`g403-pow-${k}`, `g403-pow-${k}-30`]), "g403-ln-exp-100pi", "g403-keep-pow-cosh-100", // G403: a tiny constant (1E-43 to 1E-750) beside 1 is rounded away at Digits 40, so 1 or 0 there (Home starts past its digits)
   ...["acos-sqrt-neg2-1e-330-minus-2", "acos-sqrt-neg2-1e-400-minus-2", "asin-sqrt-neg2-1e-330-minus-2", "asin-minus-sqrt-neg2-1e-330-minus-2", "asin-sqrt-neg2-1e-330-plus-2"].map((k) => `g325f1-${k}`), ...["evalf-asin", "evalf-acos", "evalf-acosh", "approx-acos"].map((k) => `g325f2-${k}-sqrt-neg2-1e-${k === "approx-acos" ? "400" : "330"}-minus-2`), // G325f1, G325f2 (evalf of the call): nested roots past MAX_EVAL_DIGITS (Home: from the argument's float)
