@@ -186,9 +186,12 @@ export function solve1(
     return w.every((x) => x !== undefined) ? (w as [number, number, number]) : undefined;
   };
 
-  /** SB1. f(pasx) failed the residual check, but is it only the rounding noise of evaluating f at workDigits?
-   *  The noise is estimated as |f_W(x) − f_{W+20}(x)| (an expanded product of 25 factors loses ~15 digits to
-   *  cancellation). A residual within NOISE_FACTOR times that is indistinguishable from 0 at this precision. A pole,
+  /** SB1. f(pasx) failed the residual check, but is it only the rounding noise of f at workDigits?
+   *  The noise is the larger of two estimates. The evaluation noise |f_W(x) − f_{W+20}(x)| (an expanded product of 25
+   *  factors loses ~15 digits to cancellation). And x's own rounding |f'(x)|·|x|·10^-W (G602): a W-digit x is up to
+   *  |x|·10^-W from the root, so f there is that large however well the polish converges (e^x − 10^15 at x ≈ 34.5:
+   *  1.7e-14 against the absolute residual's 1e-15 when f has no right side). A residual within NOISE_FACTOR times the
+   *  noise is indistinguishable from 0 at this precision. A pole,
    *  a jump or a wrong root of an unscaled f has f_W = f_{W+20} (noise ~ 1e-30·|f|), so the residual stays far above
    *  the bound. A pole of a scaled f (tan(x/1000), every trig function in DEG) does not: the rounding of x/1000 at W
    *  digits is as large as the distance to the pole, so f_W and f_{W+20} differ by about f itself (G524). The growth
@@ -199,7 +202,10 @@ export function solve1(
     const fW = num(ev(`evalf(subst(pasf,${v}=pasx))`));
     const w = evalWide();
     if (fW === undefined || w === undefined) return false;
-    const noise = Math.abs(fW - w[0]);
+    const xv = num(ev("pasx"));
+    // At a pole |f'|·|x|·10^-W is about |f| too (|f'| ≈ |f|/distance, distance ≈ |x|·10^-W): the growth test decides.
+    const xRound = xv === undefined ? 0 : Math.abs(w[1]) * Math.max(Math.abs(xv), 1e-300) * 10 ** -s.workDigits;
+    const noise = Math.max(Math.abs(fW - w[0]), xRound);
     if (!(noise > 0 && Math.abs(fW) <= NOISE_FACTOR * noise)) return false;
     // Growth test at W+20 (evalWide left pasxh and pasvh there).
     ev(`Digits:=${s.workDigits + 20}`);
