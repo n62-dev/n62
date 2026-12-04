@@ -1,0 +1,51 @@
+# Upstream: giac 2.1.0 intgab.cc in_sumab, the residue path for an even meromorphic g summed from an integer a to inf (or a complete sum; G614, T6b bug hunt F426): v=singular(g,x) honours an assumption on the index, so after assume(k>0) (k>=1, k>1) singular(1/k^2,k) is [] where it is [0] for a free k; the pole at 0 was then neither summed as a residue nor skipped, and (-g(0)-residues)/2 took g(0)=1/0: sum(1/k^2,k,1,inf) = infinity (right pi^2/6), also 2/k^2, 1/k^4, from 2, from -inf to -1, and sum((-1)^k/k^2,k,1,inf) = undef (right -pi^2/12). Now g is taken in a fresh local name (" sumab_t") for singular, the residues and the subtracted values, as residue() itself does for a name with a value; a free index and assume(k,integer) give the same answers as before.
+# Changed by Pascaline contributors, 2026-12-04
+--- a/src/intgab.cc
++++ b/src/intgab.cc
+@@ -1979,11 +1979,18 @@
+ 	    return false;
+ 	}
+ 	int ai=a.val;
++	// N62 patch 0082 (G614): the poles and residues of g are taken in a fresh name with no assumption, as
++	// residue() does for a name with a value: singular() honours an assumption on x (singular(1/k^2,k) is []
++	// after assume(k>0)), so the pole at 0 was neither summed as a residue nor skipped, and g(0)=1/0 made
++	// sum(1/k^2,k,1,inf) infinity
++	identificateur tid(" sumab_t");
++	gen t(tid);
++	gen gt=quotesubst(g,x,t,contextptr);
+ 	// find the value of int(cos(pi*x)/sin(pi*x)*g,circle(0,R))
+-	vecteur v=singular(g,x,contextptr);
++	vecteur v=singular(gt,t,contextptr);
+ 	if (is_undef(v))
+ 	  return false;
+-	gen g2=g*cst_pi*symb_cos(cst_pi*x)/symb_sin(cst_pi*x);
++	gen g2=gt*cst_pi*symb_cos(cst_pi*t)/symb_sin(cst_pi*t);
+ 	// if root is integer it must not be inside a..b
+ 	// the sum of residues of v + sum(g,n=-inf..inf, n not in v) will be 0
+ 	gen somme_residus;
+@@ -1997,7 +2004,7 @@
+ 	      return true;
+ 	    }
+ 	  }
+-	  somme_residus += residue(g2,x,vi,contextptr);
++	  somme_residus += residue(g2,t,vi,contextptr);
+ 	  if (is_undef(somme_residus))
+ 	    return false;
+ 	}
+@@ -2006,13 +2013,13 @@
+ 	else { // even fraction
+ 	  if (ai>0){
+ 	    for (int i=1;i<ai;++i)
+-	      correc -= quotesubstcheck(g,x,i,v,contextptr);
++	      correc -= quotesubstcheck(gt,t,i,v,contextptr);
+ 	  }
+ 	  if (ai<=0){
+ 	    for (int i=0;i>=ai;--i)
+-	      correc += quotesubstcheck(g,x,i,v,contextptr);
++	      correc += quotesubstcheck(gt,t,i,v,contextptr);
+ 	  }
+-	  res=(-quotesubstcheck(g,x,0,v,contextptr)-somme_residus)/2;
++	  res=(-quotesubstcheck(gt,t,0,v,contextptr)-somme_residus)/2;
+ 	}
+ 	res=correc+res;
+ 	res=recursive_normal(trig2exp(res,contextptr),contextptr);
