@@ -92,6 +92,8 @@ export class FunctionApp implements AppInstance {
   num = $state({ start: "0", step: "0.1", top: 0, rows: 12, edit: "start" as "start" | "step" });
   numXs = $state.raw<string[]>([]);
   numSlots = $state.raw<number[]>([]);
+  /** R367f1: the Num lines entered on each target (as Solve's `lines`): only the last one's value or notice lands. */
+  private readonly numLines = { start: 0, step: 0 };
 
   private jobs = $state(0);
   private readonly host: AppHost;
@@ -173,7 +175,8 @@ export class FunctionApp implements AppInstance {
       this.host.setEntry(this.slots.latex[this.slots.selected] ?? "");
     } else if (view === "num") {
       const edit = this.num.edit; // R99f1: an empty line is no value (no notice, as Solve's Num). R367: π/4, Ans or a name through Home's path
-      if (latex !== "") void lineDec(this.host, latex, (d) => this.setNum(edit, d));
+      const n = latex === "" ? 0 : ++this.numLines[edit]; // R367f1: a late answer under a later line on its target is dropped, notice too
+      if (n) void lineDec(this.host, latex, (d) => void (this.numLines[edit] === n && this.setNum(edit, d)));
     } else if (view === "plot" && this.plotEdit) {
       this.enterPlot(latex);
     } else if (view === "plot" && this.areaStart !== undefined) {
@@ -186,8 +189,7 @@ export class FunctionApp implements AppInstance {
     if (d === "warned" || !d || (edit === "step" && d.m === 0n)) return this.host.notice(numText(d === "warned" ? "num.warned" : d ? "num.zeroStep" : "num.notNumber"));
     if (edit === "start") [this.num.start, this.num.top] = [decText(d), 0];
     else this.num.step = decText(d);
-    this.num.edit = "start";
-    this.host.setEntry("");
+    this.editNum("start");
     this.save();
     void this.refreshNum();
   }
@@ -471,9 +473,7 @@ export class FunctionApp implements AppInstance {
     void this.refreshNum();
   }
   numX(k: number): string {
-    const start = parseDec(this.num.start) as Dec;
-    const step = parseDec(this.num.step) as Dec;
-    return decText(addMul(start, k, step));
+    return decText(addMul(parseDec(this.num.start) as Dec, k, parseDec(this.num.step) as Dec));
   }
   /** R601: the user's stored names as they are now, each with the time it was stored. A definition's Giac text names a
    *  value (`a*x`), it does not hold it: a store in Home changes this, and the Num cells and the trace y are asked again.

@@ -89,3 +89,79 @@ describe.skipIf(!giacAvailable())("R367: Function Num's Start and Step through H
     expect(ok.app.num.start).toBe("1.41421356237309504880168872421"); // its 30 confirmed digits, rounded, as Copy cuts them
   });
 });
+
+// R367f1: Home's call for an expression line returns later than a plain number is set; the later line on the same target
+// wins, its value and its notice. A fake Calc whose `home` waits until the test lets it answer (no engine needed).
+describe("R367f1: a later Num line on the same target wins over a late Home answer", () => {
+  const appSettings = { digits: 12, angle: "rad", format: "std", decimalMark: "point" } as const;
+  /** π/4 as Home keeps it: the exact text and its digits (derived from π's digits above). */
+  const piOver4 = { ok: true, display: "0.785398163397", approximate: false, full: "pi/4", facts: { exact: true, reliableDigits: null },
+    value: { re: { neg: false, digits: "785398163397448309615660845819875721049", exp: -1, sticky: true }, im: { neg: false, digits: "", exp: 0, sticky: false } } };
+  const refused = { ok: false, display: "", approximate: false, full: "", facts: { exact: true, reliableDigits: null } };
+  const make = (): { app: FunctionApp; notices: string[]; answer: (r: unknown) => Promise<void> } => {
+    const notices: string[] = [];
+    const waiting: ((r: unknown) => void)[] = [];
+    const h = {
+      settings: appSettings,
+      calc: { ready: async () => undefined, home: () => new Promise((r) => waiting.push(r)), table: async () => [] },
+      kv: { get: async () => undefined, set: async () => undefined },
+      userNames: [],
+      setEntry: () => undefined,
+      copy: () => undefined,
+      notice: (s: string) => void notices.push(s),
+    };
+    // the first Home call still waiting gets `r`; then every promise after it settles
+    const answer = async (r: unknown): Promise<void> => {
+      await vi.waitFor(() => expect(waiting.length).toBeGreaterThan(0));
+      waiting.shift()?.(r);
+      await new Promise((res) => setTimeout(res, 0));
+    };
+    return { app: new FunctionApp(h as unknown as AppHost), notices, answer };
+  };
+  it("Start π/4 then 0 at once leaves Start 0 (before R367f1: π/4's late answer set 0.785398163397…)", async () => {
+    const { app, notices, answer } = make();
+    app.num.edit = "start";
+    app.enter("num", "\\frac{\\pi}{4}");
+    app.enter("num", "0");
+    expect(app.num.start).toBe("0");
+    await answer(piOver4);
+    expect(app.num.start).toBe("0");
+    expect(notices).toEqual([]);
+  });
+  it("Step set to a refused line then 0.5 leaves Step 0.5 and says nothing", async () => {
+    const { app, notices, answer } = make();
+    app.num.edit = "step";
+    app.enter("num", "\\sqrt{-1}");
+    app.enter("num", "0.5");
+    expect(app.num.step).toBe("0.5");
+    await answer(refused);
+    expect(app.num.step).toBe("0.5");
+    expect(notices).toEqual([]);
+  });
+  it("controls: one line alone lands late as before (a value, or its notice)", async () => {
+    const a = make();
+    a.app.num.edit = "start";
+    a.app.enter("num", "\\frac{\\pi}{4}");
+    await a.answer(piOver4);
+    expect(a.app.num.start).toBe("0.785398163397448309615660845819875721049");
+    expect(a.notices).toEqual([]);
+    const b = make();
+    b.app.num.edit = "step";
+    b.app.enter("num", "\\sqrt{-1}");
+    await b.answer(refused);
+    expect(b.notices).toEqual(["Not a number"]);
+    expect(b.app.num.step).toBe("0.1");
+  });
+  it("controls: a Start line then a Step line are both kept, the Start one answering last", async () => {
+    const { app, notices, answer } = make();
+    app.num.edit = "start";
+    app.enter("num", "\\frac{\\pi}{4}");
+    app.num.edit = "step";
+    app.enter("num", "0.5");
+    expect(app.num.step).toBe("0.5");
+    await answer(piOver4);
+    expect(app.num.start).toBe("0.785398163397448309615660845819875721049");
+    expect(app.num.step).toBe("0.5");
+    expect(notices).toEqual([]);
+  });
+});
