@@ -67,8 +67,8 @@ export class AppShell {
     this.sheetPending = null;
     const was = this.#sheet;
     this.#sheet = s;
-    if (was && this.onSheet) this.onSheet(false, s !== null || this.#used); // (a sheet put over another is one that was used)
-    if (s && this.onSheet) this.onSheet(true, false);
+    if (was) this.onSheet?.(false, !!s || this.#used); // (a sheet put over another is one that was used)
+    if (s) this.onSheet?.(true, false);
     this.#used = false;
   }
   /** A241 (the mis-tap counters): told when a sheet opens (`true`) or closes (`false`, and whether something was picked in it, a row or a level).

@@ -87,7 +87,7 @@
     entry.onDesk = counted((...[as]: [string, Key?, Layer?]) => session.taps.press(as), (_: string, key?: Key, layer?: Layer) =>
       key ? press(userKeys.resolve(key), layer) : unfold() || (canFold && !shell.sheet ? fold("fold.hw") : dead()));
     entry.onLetter = counted(hwOther("letter"), typeLetter);
-    shell.onSheet = (open, picked) => session.taps.sheet(open, picked); // A241: the mis-tap counters (state/mistaps.ts) read a sheet's open and close
+    shell.onSheet = session.taps.sheet; // A241: the mis-tap counters (state/mistaps.ts) read a sheet's open and close
     shell.goTo = goTo; // the Apps sheet's Home and CAS rows
     shell.barSlot = () => session.settings.barSlot; // R782: slot 2's sheet marks the place it holds
     shell.setBarSlot = (slot) => {
@@ -431,14 +431,14 @@
   const press = (key: Key, layer?: Layer): void => {
     touch(key.id === "enter");
     route.press(ctx, key, layer);
-    // A241: what the press did to the line (a dead press said so already); Esc clears it after its awaits (route.escape), so it is read once they are done
-    if (key.id === "esc") setTimeout(() => session.taps.settle(entry.value, false), 0);
-    else session.taps.settle(entry.value, false);
+    settled();
   };
+  /** A241: what a press did to the line (a dead press said so already), read once its awaits are done (Esc clears the line after them, route.escape). */
+  const settled = (): void => void setTimeout(() => session.taps.settle(entry.value, false), 0);
   const typeLetter = (ch: string): void => {
     touch();
     route.typeLetter(ctx, ch);
-    session.taps.settle(entry.value, false);
+    settled();
   };
   const cancel = (): Promise<void> => route.escape(ctx);
 

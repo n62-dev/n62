@@ -63,12 +63,8 @@ export class Taps {
   /** A click or touchend anywhere on the page (listen below). */
   screen = (ev: Event): void => this.run((c, at) => c.screen(ev, at));
   /** A241: what the latest press did (the line as it stands, or a dead press); the sheet opened or closed (`picked`: a pick was made). */
-  settle(line: string, dead: boolean): void {
-    this.run((c) => c.settle(line, dead));
-  }
-  sheet(open: boolean, picked = false): void {
-    this.run((c, at) => (open ? c.sheetOpen(at) : c.sheetClose(picked, at)));
-  }
+  settle = (line: string, dead: boolean): void => this.run((c) => c.settle(line, dead));
+  sheet = (open: boolean, picked = false): void => this.run((c, at) => (open ? c.sheetOpen(at) : c.sheetClose(picked, at)));
   tap(key: "shift" | "alpha" | "presets"): void {
     this.run((c) => c.tap(key));
   }
