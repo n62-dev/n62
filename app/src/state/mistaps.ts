@@ -61,8 +61,9 @@ export class MistapTracker {
       const p = this.prev;
       if (p && c.at - p.at <= QUICK_MS && this.near(p.name, c.name)) this.count(`next:${p.name}+${c.name}`);
     } else if (UNDOERS.test(c.name)) {
+      // an undoer that changed nothing (⌫ or Esc on an empty line) took nothing back
       // the newest key whose before-line this is, still near enough: it and every key typed after it were taken back
-      let i = this.recent.length - 1;
+      let i = line === c.before ? -1 : this.recent.length - 1;
       while (i >= 0 && !(this.recent[i]!.before === line && c.at - this.recent[i]!.at <= UNDO_MS)) i--;
       if (i >= 0) for (const d of this.recent.splice(i)) this.count(`undone:${d.name}`);
     } else if (line !== c.before) {

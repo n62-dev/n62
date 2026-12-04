@@ -94,6 +94,25 @@ describe("(d) what is not counted", () => {
   });
 });
 
+describe("(d) an undoer that changed nothing", () => {
+  it("is not counted: d7, Enter, Esc on the empty line takes nothing back", () => {
+    for (const u of ["esc:primary", "bksp:primary"]) {
+      const { got, key } = rig();
+      key("d7:primary", 0, "7");
+      key("enter:primary", 200, "");
+      key(u, 400, "");
+      expect(got, u).toEqual([]);
+    }
+  });
+  it("is not counted: d7, Clear, Esc on the empty line", () => {
+    const { got, key } = rig();
+    key("d7:primary", 0, "7");
+    key("clear:primary", 200, "");
+    key("esc:primary", 400, "");
+    expect(got).toEqual([]);
+  });
+});
+
 describe("(b) an unused sheet", () => {
   it("counts a sheet opened and closed within 1 s without a pick, under the press that opened it", () => {
     const { t, got, key } = rig();
