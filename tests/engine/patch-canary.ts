@@ -315,6 +315,9 @@ const CANARIES: [string, string, RegExp, string][] = [
   // G560 (F321), patch 0080: gen::re (and im, conj) of an _EXT takes the coefficients' parts with the generator kept, right only for a
   // real generator (re(%%{[1,0]:[1,0,1]%%}) was itself, im 0); the canary is gen::re's _EXT case
   ["0080-re-im-algebraic-complex-generator.patch", "giac-2.1.0/src/gen.cc", /case _EXT:\s*return algebraic_EXTension\(_EXTptr->re\(contextptr\),\*\(_EXTptr\+1\)\);/, "gen gen::re(GIAC_CONTEXT) const {"],
+  // G613 (F428), patch 0081: linear_integrate_nostep's substitution t = f(x) for f linear over linear puts the remainder it cannot
+  // integrate (tmprem, in t) back with no factor f'(x) (int(tan(1/x),x) = integrate(-tan(1/x)/((1/x)^2),x)); the canary is that return
+  ["0081-int-mobius-substitution-remainder-factor.patch", "giac-2.1.0/src/intg.cc", /e=linear_integrate_nostep\(e,gen_x,tmprem,intmode,contextptr\);\s*remains_to_integrate=remains_to_integrate\+complex_subst\(tmprem,gen_x,f,contextptr\);\s*return complex_subst\(e,gen_x,f,contextptr\);/, "// let f=x, gen_x=(B*x-b)/(-A*x+a)"],
 ];
 
 const tar = tarball(SOURCES.giac);
