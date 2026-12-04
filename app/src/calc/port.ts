@@ -138,8 +138,9 @@ export interface Calc {
   /** Resolves when the engine can take calls; `safeStart` when it started without the stored definitions (G19). */
   ready(): Promise<{ safeStart?: { skipped: number } } | void>;
   /** `chips`: the result chips the input holds by name (`pasr_<k>`), with their values and facts (G49, R65). `consts`
-   *  (R40): the constants it holds by name (`pasc_<id>`), with value, σ and basis; a result from them carries `uncDigits`. */
-  home(giac: string, settings: CalcSettings, chips?: ChipFactsTable, consts?: ConstTable): Promise<HomeOutcome>;
+   *  (R40): the constants it holds by name (`pasc_<id>`), with value, σ and basis; a result from them carries `uncDigits`.
+   *  `valueOnly` (R367f1, an app's value line): an input that stores, by the engine's own form, is refused before it runs. */
+  home(giac: string, settings: CalcSettings, chips?: ChipFactsTable, consts?: ConstTable, valueOnly?: boolean): Promise<HomeOutcome>;
   cas(giac: string, settings: CalcSettings): Promise<CasOutcome>;
   /** Solve app: equations from guesses (1-D or a system), or all roots of a polynomial. */
   solve(req: SolveRequest, settings: CalcSettings): Promise<SolveOutcome>;

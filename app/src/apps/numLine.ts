@@ -23,9 +23,9 @@ export interface LineValue {
   expr: boolean;
 }
 
-/** R367: Giac text that may be kept and handed back to the engine as a value: not too long, no store (`:=`) and no second
- *  statement (`;`). A stored record is checked so before it is read back. (Not engine/stores.ts mayStore: an import of it
- *  here costs the pinned start chunk an export.) */
+/** R367: a kept text (a result's, or a stored record's before it is read back) that may be handed to the engine as a
+ *  known's value: not too long, no `:=` and no second statement (`;`). Not the store rule: what a typed line stores is
+ *  the engine's to say (Calc.home's `valueOnly`, engine/stores.ts formOf), which follows calls into stored programs. */
 export const valueText = (text: string): boolean => text.length <= 400 && ![":", ";"].some((c) => text.includes(c));
 
 const exactFacts: ValueFacts = { exact: true, reliableDigits: null };
@@ -76,10 +76,11 @@ export async function lineValue(host: AppHost, latex: string): Promise<LineValue
   } catch {
     return undefined;
   }
-  // a definition or a store (▶ and := are one Assign node, written `:=` by our emitter) is no value: Home's names stay
-  if (e.defines || e.consts || !valueText(e.giac)) return undefined;
+  // a definition is no value; a store, also one inside a stored program the line calls (`g(5)` with g(t):=Q:=t), is
+  // refused by the engine before it runs (`valueOnly`): Home's names stay
+  if (e.defines || e.consts) return undefined;
   await host.calc.ready();
-  const r = await host.calc.home(e.giac, host.settings, e.named ? factsOf(e.named) : undefined);
+  const r = await host.calc.home(e.giac, host.settings, e.named ? factsOf(e.named) : undefined, undefined, true);
   return realValue(r, host.settings.digits);
 }
 
@@ -88,7 +89,7 @@ export async function storedValue(host: AppHost, name: string): Promise<LineValu
   const u = host.userNames.find((n) => n.name === name && n.kind === "var");
   if (!u || u.shape !== undefined || u.unit !== undefined) return undefined;
   await host.calc.ready();
-  return realValue(await host.calc.home(name, host.settings), host.settings.digits);
+  return realValue(await host.calc.home(name, host.settings, undefined, undefined, true), host.settings.digits);
 }
 
 /** R367: Function's Start or Step line as an exact decimal to `set`: a plain number at once, else through Home's path with

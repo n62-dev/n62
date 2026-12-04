@@ -23,7 +23,8 @@ import { numText } from "../../i18n/enNum.ts";
 import { modeRow } from "../modeRow.ts";
 import { parseDec, plainNumber, showDecimal } from "../decimal.ts";
 import { lineValue, storedValue, valueText, type LineValue } from "../numLine.ts";
-import { decimalFromString } from "../../engine/format.ts";
+import { decimalFromString, ZERO_VALUE } from "../../engine/format.ts";
+import type { TextOptions } from "../../clipboard/text.ts";
 import { slotNames, SlotsState, type SlotsJson } from "../slots.svelte.ts";
 import { answerChip, answerShown } from "../toHome.ts";
 import type { AppHost, AppInstance, MenuItem, NavDir, ViewId } from "../types.ts";
@@ -52,8 +53,8 @@ interface Stored {
    *  an entry (saved before G68f1) is replaced on restore by the shown value, with its shown digits. */
   confirmed?: Record<string, Confirmed>;
   /** R367: a known typed as an expression, Ans or a stored name, or started from Home's stored value: the text the engine
-   *  takes (`2*pi*50`, `1/3`, `4700`) and its facts; dropped by an edit or an answer. A record saved before R367 has none:
-   *  each value is then a plain number, as it was. */
+   *  takes (`2*pi*50`, `1/3`, `4700`), its facts and every digit (Copy); dropped by an edit or an answer. A record saved
+   *  before R367 has none: each value is then a plain number, as it was. */
   entered?: Record<string, Entered>;
 }
 
@@ -61,6 +62,9 @@ interface Stored {
 interface Entered {
   text: string;
   facts: ValueFacts;
+  /** R367f1: every digit the engine kept (40 at most), a plain decimal: Copy writes its confirmed digits, as an answer's
+   *  copy (`2*pi*50` copies as 314.159265358979…, `1/3` as 0.333…). Absent (unreadable): Copy writes the value. */
+  decimal?: string;
 }
 
 /** R367: the facts of a stored Entered, checked (an unknown shape is no record: the value stays a plain number). */
@@ -208,7 +212,7 @@ export class SolveApp implements AppInstance {
   private setKnown(name: string, v: LineValue): void {
     this.values = { ...this.values, [name]: v.shown };
     this.dropCopy(name);
-    if (v.expr) this.entered = { ...this.entered, [name]: { text: v.text, facts: v.facts } };
+    if (v.expr) this.entered = { ...this.entered, [name]: { text: v.text, facts: v.facts, decimal: v.decimal } };
     this.warned = { ...this.warned, [name]: v.facts.warn !== undefined };
     this.report = undefined;
     if (this.selected === name) this.host.setEntry("");
@@ -233,10 +237,19 @@ export class SolveApp implements AppInstance {
   }
 
   // ---- Copy (docs/04 section 2.6): the full value of a root; Menu: as shown
-  /** Every confirmed digit of the unknown's value (the engine's, when a solve gave it), else the stored value. */
+  /** Every confirmed digit of the unknown's value (the engine's, when a solve gave it or it was entered through Home's
+   *  path, R367f1), else the stored value. */
   async fullOf(name: string): Promise<string> {
     await this.settling; // the answer's full text is still being made (the copy code loads on first use)
-    return this.copies[name] ?? this.value(name);
+    return this.copies[name] ?? (await this.enteredCopy(name, { kept: true })) ?? this.value(name);
+  }
+  /** R367f1: an entered known as Copy writes it: the engine's value with its facts, as keepFull copies an answer. */
+  private async enteredCopy(name: string, o: TextOptions): Promise<string | undefined> {
+    const e = this.entered[name];
+    const re = e?.decimal !== undefined ? decimalFromString(e.decimal) : null;
+    if (!e || !re) return undefined;
+    const { copyFull } = await import("../../clipboard/impl.ts");
+    return copyFull(numberSource(this.value(name), { value: { re, im: ZERO_VALUE }, facts: e.facts }), o);
   }
   async copyValue(name: string, shown = false): Promise<void> {
     this.host.copy(shown ? this.fmtValue(name) : this.mark(await this.copyText(name)));
@@ -246,8 +259,9 @@ export class SolveApp implements AppInstance {
     const full = await this.fullOf(name);
     const k = this.known(name);
     if (this.warned[name] !== true || !k.facts) return full;
-    const { copyFull } = await import("../../clipboard/impl.ts");
     const s = this.host.settings; // G796f1: the format and digits fmtValue draws it with
+    if (!(name in this.copies) && name in this.entered) return (await this.enteredCopy(name, { display: { format: s.format, digits: s.digits } })) ?? full;
+    const { copyFull } = await import("../../clipboard/impl.ts");
     return copyFull(numberSource(full, { full: k.value, facts: k.facts }), { display: { format: s.format, digits: s.digits } }) ?? full;
   }
   private settling: Promise<void> = Promise.resolve();
@@ -419,7 +433,7 @@ export class SolveApp implements AppInstance {
       const v = await this.job(() => storedValue(this.host, u));
       if (!v || u in this.values) continue;
       this.values = { ...this.values, [u]: v.shown };
-      this.entered = { ...this.entered, [u]: { text: v.text, facts: v.facts } };
+      this.entered = { ...this.entered, [u]: { text: v.text, facts: v.facts, decimal: v.decimal } };
       this.warned = { ...this.warned, [u]: v.facts.warn !== undefined };
       found = true;
     }
@@ -552,7 +566,9 @@ export class SolveApp implements AppInstance {
       for (const [k, e] of Object.entries(s.entered as Record<string, unknown>)) {
         const text = e && typeof e === "object" ? (e as { text?: unknown }).text : undefined;
         const facts = e && typeof e === "object" ? enteredFacts((e as { facts?: unknown }).facts) : undefined;
-        if (k in this.values && !(k in copies) && typeof text === "string" && valueText(text) && facts) entered[k] = { text, facts };
+        const dec = e && typeof e === "object" ? (e as { decimal?: unknown }).decimal : undefined;
+        const decimal = typeof dec === "string" && parseDec(dec) ? { decimal: dec } : {};
+        if (k in this.values && !(k in copies) && typeof text === "string" && valueText(text) && facts) entered[k] = { text, facts, ...decimal };
       }
     this.entered = entered;
   }

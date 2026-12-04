@@ -234,8 +234,8 @@ export class WorkerEngine implements MathEngine {
     }
   }
 
-  async home(input: string, settings: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable): Promise<HomeResult> {
-    const r = await this.ask({ type: "home", input, settings, ...(consts ? { consts } : {}), ...(chips ? { chips } : {}) }, timedOut());
+  async home(input: string, settings: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable, valueOnly?: boolean): Promise<HomeResult> {
+    const r = await this.ask({ type: "home", input, settings, valueOnly, ...(consts ? { consts } : {}), ...(chips ? { chips } : {}) }, timedOut());
     this.keep(r.defs);
     return r.result;
   }

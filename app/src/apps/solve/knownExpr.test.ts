@@ -16,6 +16,7 @@ interface Rig {
   app: SolveApp;
   notices: string[];
   counts: string[];
+  copied: string[];
   kv: Map<string, unknown>;
 }
 
@@ -25,13 +26,14 @@ describe.skipIf(!giacAvailable())("R367: Solve's knowns through Home's path", ()
   beforeAll(async () => {
     host = await nodeHost();
   });
-  const make = (o: { ans?: Chip; stored?: string[]; kv?: Map<string, unknown> } = {}): Rig => {
+  const make = (o: { ans?: Chip; stored?: string[]; fns?: string[]; kv?: Map<string, unknown> } = {}): Rig => {
     const notices: string[] = [];
     const counts: string[] = [];
+    const copied: string[] = [];
     const kv = o.kv ?? new Map<string, unknown>();
     const calc = {
       ready: async () => undefined,
-      home: async (g: string, s: typeof settings, chips?: Parameters<EngineHost["home"]>[3]) => host.home(g, s, undefined, chips).result,
+      home: async (g: string, s: typeof settings, chips?: Parameters<EngineHost["home"]>[3], _c?: unknown, valueOnly?: boolean) => host.home(g, s, undefined, chips, valueOnly).result,
       solve: async (req: Parameters<EngineHost["solve"]>[0]) => host.solve(req, settings),
       unknowns: async (eqs: string[]) => host.unknowns(eqs),
     } as unknown as Calc;
@@ -39,14 +41,14 @@ describe.skipIf(!giacAvailable())("R367: Solve's knowns through Home's path", ()
       calc,
       settings,
       kv: { get: async (k: string) => kv.get(k), set: async (k: string, v: unknown) => void kv.set(k, v) },
-      userNames: (o.stored ?? []).map((name) => ({ name, kind: "var", preview: "", view: "home", time: 0 })),
+      userNames: [...(o.stored ?? []).map((name) => ({ name, kind: "var" })), ...(o.fns ?? []).map((name) => ({ name, kind: "fn" }))].map((u) => ({ ...u, preview: "", view: "home", time: 0 })),
       setEntry: () => undefined,
-      copy: () => undefined,
+      copy: (text: string) => void copied.push(text),
       notice: (s: string) => void notices.push(s),
       count: (e: string) => void counts.push(e),
       ans: () => o.ans,
     } as unknown as AppHost;
-    return { app: new SolveApp(h), notices, counts, kv };
+    return { app: new SolveApp(h), notices, counts, copied, kv };
   };
   /** E1 `V=I·R` on, in Num, V selected (to solve for). */
   const ohm = async (r: Rig): Promise<void> => {
@@ -110,6 +112,8 @@ describe.skipIf(!giacAvailable())("R367: Solve's knowns through Home's path", ()
     const k = r.app.known("R");
     expect(k.value).toMatch(/^1\.41421356237309504880/);
     expect(k.facts).toMatchObject({ exact: false, reliableDigits: expect.any(Number) });
+    await r.app.copyValue("R"); // its confirmed digits, not the 12 shown (R367f1)
+    expect(r.copied[0]).toMatch(/^1\.4142135623730950488016887/);
   });
   it("a non-real or non-number line keeps \"Not a number\" and the old value", async () => {
     const r = make();
@@ -119,10 +123,44 @@ describe.skipIf(!giacAvailable())("R367: Solve's knowns through Home's path", ()
     expect(r.notices).toEqual(Array(4).fill("Not a number"));
     expect(r.app.value("R")).toBe("5");
     expect(r.app.known("R")).toEqual({ name: "R", value: "5" });
-    // a store on the line is no value: refused before the engine runs it, so Home keeps no Q
+    // a store on the line is no value: the engine refuses it before it runs (valueOnly), so Home keeps no Q
     await type(r, "R", "7\\blacktriangleright Q");
     expect(r.notices).toHaveLength(5);
     expect(host.home("Q", settings).result.display).toBe("Q");
+  });
+  it("a store inside a stored program the line calls is refused before it runs: g(5) is no number, Home has no Q", async () => {
+    // R367f1: before, the line's Giac text was searched for `:` and `;` only, so g(5) ran and stored Q = 5 unseen
+    host.home("g(t):=Q:=t", settings);
+    try {
+      const r = make({ fns: ["g"] });
+      await ohm(r);
+      await type(r, "R", "5");
+      await type(r, "R", "g(5)");
+      expect(r.notices).toEqual(["Not a number"]);
+      expect(r.app.value("R")).toBe("5");
+      expect(host.home("Q", settings).result.display).toBe("Q");
+    } finally {
+      host.home("purge(g,Q)", settings);
+    }
+  });
+  it("Copy of an entered known gives every digit the engine kept, as an answer's copy (1/3, 2π·50, 4700)", async () => {
+    // derived: 1/3 to 40 digits; 100π = 314.15926535897932384626433832795028841971…, to the 39 digits Home's facts confirm
+    // for it (as Home's own Copy of 2·π·50): …2884197 rounds to …288420, the trailing 0 dropped
+    host.home("R:=4700", settings);
+    try {
+      const r = make({ stored: ["R"] });
+      await ohm(r);
+      await type(r, "I", "\\frac{1}{3}");
+      await r.app.copyValue("I");
+      await type(r, "V", "2\\pi\\cdot50");
+      await r.app.copyValue("V");
+      await r.app.copyValue("R"); // started from Home's 4700
+      expect(r.copied).toEqual([`0.${"3".repeat(40)}`, "314.15926535897932384626433832795028842", "4700"]);
+      await r.app.copyValue("V", true); // as shown: the settings' digits
+      expect(r.copied.at(-1)).toBe("314.159265359");
+    } finally {
+      host.home("purge(R)", settings);
+    }
   });
   it("Home's R = 4700 starts R in Num; I = 2 solves V = 9400; the counts hold every known and the entered one", async () => {
     host.home("R:=4700", settings);
@@ -169,10 +207,12 @@ describe.skipIf(!giacAvailable())("R367: Solve's knowns through Home's path", ()
     r.app.flush();
     await Promise.resolve();
     const rec = r.kv.get("app.solve") as { entered?: Record<string, unknown> };
-    expect(rec.entered).toEqual({ R: { text: "1/3", facts: { exact: true, reliableDigits: null } } });
+    expect(rec.entered).toEqual({ R: { text: "1/3", facts: { exact: true, reliableDigits: null }, decimal: expect.stringMatching(/^0\.3{40}e0$/) } });
     const back = make({ kv: r.kv });
     await back.app.restore();
     expect(back.app.known("R")).toEqual({ name: "R", value: "1/3" });
+    await back.app.copyValue("R"); // the kept digits come back with the record
+    expect(back.copied).toEqual([`0.${"3".repeat(40)}`]);
     const { entered: _e, ...old } = rec;
     const oldKv = new Map<string, unknown>([["app.solve", old]]);
     const before = make({ kv: oldKv });

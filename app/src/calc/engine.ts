@@ -43,11 +43,11 @@ export class EngineCalc implements Calc {
     return t.safeStart ? { safeStart: t.safeStart } : {};
   }
 
-  home(giac: string, s: CalcSettings, chips?: ChipFactsTable, consts?: ConstTable): Promise<HomeOutcome> {
+  home(giac: string, s: CalcSettings, chips?: ChipFactsTable, consts?: ConstTable, valueOnly?: boolean): Promise<HomeOutcome> {
     // an absent table is not sent (WorkerEngine.home); the session sends `consts` only when the input holds one (R40)
     // G211: each outcome says the word its request carried (WordStore.stamp, in the lazy chunk)
     // R930: what passes of the result is calc/portKeys.ts, in the word store's chunk this call waits for anyway
-    const r = this.word().then(([w, m]) => w.stamp(this.engine.home(giac, w.home(s), consts, chips && Object.keys(chips).length ? chips : undefined).then(m.passHome)));
+    const r = this.word().then(([w, m]) => w.stamp(this.engine.home(giac, w.home(s), consts, chips && Object.keys(chips).length ? chips : undefined, valueOnly).then(m.passHome)));
     return mapCancel(r);
   }
 
