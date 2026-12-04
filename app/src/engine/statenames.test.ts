@@ -120,7 +120,7 @@ describe.skipIf(!giacAvailable())("G303: a name our programs bind does not captu
     const ref = await error("zz");
     expect(ref).toBe("symbolic");
     for (const n of ["k", "a", "b", "c", "j", "t", "f", "e_", "i_"]) expect(await error(n), n).toBe(ref);
-  });
+  }, 30_000); // ten fresh engines: the 5 s default fails under a loaded full run
 
   // G303f1: Giac's matrix type (idn, matrix(…), a matrix times one) is stored back as plain rows (matrixType.ts), one
   // apply whose arrow bound `pasrow`, a name the parser lets through; a free one in the value was read through it
