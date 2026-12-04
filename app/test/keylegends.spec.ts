@@ -133,9 +133,9 @@ for (const width of [412, 360])
       await filled(l, oe, ke);
     });
 
-    test("an empty corner is an empty layer: under Shift 7 and a b/c are dead, nothing on them is ringed", async ({ page }) => {
+    test("an empty corner is an empty layer: under Shift a b/c is dead (7 is the list sheet since R330), nothing on it is ringed", async ({ page }) => {
       await tap(page, ["shift"]);
-      for (const k of ["d7", "frac"]) {
+      for (const k of ["frac"]) {
         await expect(part(page, k, ".shiftlegend")).toHaveText("");
         await expect(page.locator(`.pad [data-key="${k}"]`)).toHaveAttribute("data-dead", "true");
         for (const sel of [".main", ".shiftlegend", ".alphalegend"]) await plain(part(page, k, sel));

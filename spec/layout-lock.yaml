@@ -14,7 +14,7 @@
 # Sections (`section/slot`): layers `<key id>.<layer>` = `<kind> <name>` | reserved; tmpl, relations, symbols, chars (the palettes of
 # Tmpl, Shift + 6, Shift + 9, Shift + Vars): `row,col` = the cell's id; home-menu, home-copy (☰ in Home and CAS, four rows since R830 and Copy as › at 5 since R939, and the picked row's Copy ›), mode (Mode's rows),
 # settings (Settings' sections: Your keys and Data are in the shipped app, so all seven are pinned), apps, base (Shift + −),
-# matrix (Shift + 4; New is row 9), function-symb / function-plot / function-num and solve-symb / solve-num (each app view's ☰, Plot
+# matrix (Shift + 4; New is row 9), lists (Shift + 7, R330), function-symb / function-plot / function-num and solve-symb / solve-num (each app view's ☰, Plot
 # with an answer and Solve with an unknown selected, so their last rows are there), stat-linreg and stat-stats1 (R184's sheets),
 # units-menu (the unit Find's category rows), units-cell (its "put on a cell" sheet, U1 to U6), units-view (the unit view's ☰,
 # R862: Tools' six rows, then Constants), bar (the bar's controls left to
@@ -95,7 +95,7 @@ layers:
   "emark.shift": "insert \\blacktriangleright"
   "emark.alpha": "type P"
   "d7.primary": "type 7"
-  "d7.shift": "reserved"
+  "d7.shift": "special lists"
   "d7.alpha": "type Q"
   "d8.primary": "type 8"
   "d8.shift": "insert \\left\\{#0\\right\\} | line insert \\left\\{#0\\right\\}"
@@ -295,6 +295,14 @@ matrix:
   "7": "fn:det"
   "8": "fn:inv"
   "9": "matrix:new"
+lists:
+  "1": "fn:stats1"
+  "2": "fn:linreg"
+  "3": "fn:mean"
+  "4": "fn:median"
+  "5": "fn:stddevp"
+  "6": "fn:stddev"
+  "7": "fn:sem"
 
 function-symb:
   "1": "clear"
