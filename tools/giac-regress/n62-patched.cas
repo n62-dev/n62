@@ -1982,5 +1982,14 @@ angle_radian:=2:; Digits:=40:; pc("g135-grad-atan-2i",'atan(2*i)',100+(349699152
 // patch 0019-atan-exact-cut.patch
 // g135-grad-cos-atan-2i (GRAD, derived: -i/sqrt(3))
 angle_radian:=2:; Digits:=40:; pc("g135-grad-cos-atan-2i",'cos(atan(2*i))',-(57735026918962576450914878050195745564760/10^41)*i,1/10^12);
+// patch 0081-int-mobius-substitution-remainder-factor.patch
+// g613-evalf-int-tan-inv-x-1-2-12 (oracle: mpmath quad 0.862320919638322396878)
+Digits:=12:; pc("g613-evalf-int-tan-inv-x-1-2-12",'evalf(int(tan(1/x),x,1,2))',86232091964/10^11,5/10^12);
+// patch 0081-int-mobius-substitution-remainder-factor.patch
+// g613-evalf-int-tan-inv-shifted-2-5-12 (oracle: mpmath quad 1.17187230761828945045)
+Digits:=12:; pc("g613-evalf-int-tan-inv-shifted-2-5-12",'evalf(int(tan(1/(x-1/2)),x,2,5))',11718723076/10^10,5/10^11);
+// patch 0081-int-mobius-substitution-remainder-factor.patch
+// g613-diff-int-tan-inv-x-12 (derived: an antiderivative's derivative is the integrand)
+Digits:=12:; pc("g613-diff-int-tan-inv-x-12",'subst(diff(int(tan(1/x),x),x)-tan(1/x),x,3/2)',0,0);
 angle_radian:=1:;
 print("n62-patched: "+pasfail+" of "+pasn+" failed (none may fail on our patched build)");
