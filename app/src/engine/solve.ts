@@ -360,7 +360,11 @@ function polyRoots(giac: Giac, eq: string, v: string, wrap: (e: string) => strin
   // G600: the roots are found on the square-free factors, where they are simple: at a repeated root Newton converges
   // only linearly and p, p' are rounding noise there (proot splits (x-1.2)^2 into 1.2 ± 2.5E-15·i).
   const factors = squareFree(giac, v, deg);
-  ev("pasac:=abs(pasc)");
+  // The lists horner and proot see are floats at W (and W+20), each from the exact list: horner with a symbolic
+  // coefficient (pi, sqrt(2), e) is a double in a Giac without patch 0070, so the root stayed a double that both
+  // polishes confirmed (G608, F412). pasc stays exact for squareFree's float test.
+  ev(`pascw:=evalf(pasc,${s.workDigits})`);
+  ev("pasac:=abs(pascw)");
   const W2 = s.workDigits + SECOND_POLISH;
   /**
    * Newton on p (coefficients `c`, of p' `dc`) from pasz. A step that makes |p| larger is rounding noise: the loop stops
@@ -380,11 +384,13 @@ function polyRoots(giac: Giac, eq: string, v: string, wrap: (e: string) => strin
   ev("pasrr:=[]"); // [root at W, root polished again at W+20], each as often as its factor's power
   for (const { f: fac, power, deg: fdeg } of factors) {
     ev(`Digits:=${s.workDigits}`);
-    ev(`pasfc:=coeff(${fac},${v})`);
-    ev(`pasfd:=coeff(diff(${fac},${v}),${v})`);
-    // Widened for the second polish: Giac computes a float of W digits times one of W+20 at W digits.
-    ev(`pasfc2:=evalf(pasfc,${W2})`);
-    ev(`pasfd2:=evalf(pasfd,${W2})`);
+    ev(`pasfx:=coeff(${fac},${v})`); // exact
+    ev(`pasfdx:=coeff(diff(${fac},${v}),${v})`);
+    ev(`pasfc:=evalf(pasfx,${s.workDigits})`);
+    ev(`pasfd:=evalf(pasfdx,${s.workDigits})`);
+    // From the exact lists for the second polish: Giac computes a float of W digits times one of W+20 at W digits.
+    ev(`pasfc2:=evalf(pasfx,${W2})`);
+    ev(`pasfd2:=evalf(pasfdx,${W2})`);
     ev("pasfr:=proot(pasfc)");
     const n = num(ev("size(pasfr)")) ?? 0;
     if (n !== fdeg) return fail("engine", `proot returned ${n} roots for degree ${fdeg}`, t0);
@@ -393,7 +399,7 @@ function polyRoots(giac: Giac, eq: string, v: string, wrap: (e: string) => strin
       ev(`pasz:=evalf(exact(pasfr[${k}]),${s.workDigits})`); // proot may answer in double precision
       newton("pasfc", "pasfd", 3);
       // The backward error |p(r)| / Σ|a_k||r|^k on the whole polynomial.
-      const rr = num(ev("evalf(abs(horner(pasc,pasz))/max(1e-300,horner(pasac,abs(pasz))))")) ?? Infinity;
+      const rr = num(ev("evalf(abs(horner(pascw,pasz))/max(1e-300,horner(pasac,abs(pasz))))")) ?? Infinity;
       worst = Math.max(worst, rr);
       // Imaginary part below the work precision relative to |z|: a real root.
       if (ev(`abs(im(pasz))<=abs(pasz)*10^(-${s.workDigits - 5})`) === "true") ev("pasz:=re(pasz)");
