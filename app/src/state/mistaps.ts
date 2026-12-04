@@ -14,7 +14,7 @@ const UNDOERS = /^(bksp|undo|esc):(primary|hw)$/;
 export const UNDO_MS = 1500;
 /** An unused sheet is closed, and a dead press follows its neighbour, within this long. */
 export const QUICK_MS = 1000;
-/** A sheet's opener is the press this near its opening; a sheet opened later (a load) has "other". */
+/** A sheet's opener is the press this near its opening; a sheet opened later (a load) has none and is not counted. */
 const OPENER_MS = 3000;
 /** How many typed keys are kept as candidates for an undo (a run of ⌫ takes back each in turn). */
 const RECENT = 6;
@@ -36,7 +36,7 @@ export class MistapTracker {
   private line = "";
   private recent: Typed[] = [];
   private presses = 0;
-  private opened: { at: number; by: string; presses: number } | undefined;
+  private opened: { at: number; by: string | undefined; presses: number } | undefined;
 
   /** `count`: one more of that name; `near`: two press names are keys side by side on the pad. */
   constructor(
@@ -72,17 +72,18 @@ export class MistapTracker {
     this.line = line;
   }
 
-  /** A sheet opened at `at`. */
+  /** A sheet opened at `at`. One with no press this near its opening (a load, a timer) has no opener and is not counted: a row for it
+   *  would have no press count to be a rate of. */
   sheetOpen(at: number): void {
     const c = this.cur;
-    this.opened = { at, by: c && at - c.at <= OPENER_MS ? c.name : "other", presses: this.presses };
+    this.opened = { at, by: c && c.name !== "" && at - c.at <= OPENER_MS ? c.name : undefined, presses: this.presses };
   }
 
   /** The open sheet closed at `at`; `picked`: something was picked in it (a row, a level). Its closing press (Esc, ×) is the one allowed press. */
   sheetClose(picked: boolean, at: number): void {
     const o = this.opened;
     this.opened = undefined;
-    if (o && !picked && at - o.at <= QUICK_MS && this.presses - o.presses <= 1) this.count(`unused:${o.by}`);
+    if (o?.by !== undefined && !picked && at - o.at <= QUICK_MS && this.presses - o.presses <= 1) this.count(`unused:${o.by}`);
   }
 }
 

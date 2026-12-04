@@ -34,7 +34,7 @@ export function mistapsRow(session: Session): MenuItem {
     id: "mistaps",
     label: keyFeelText("settings.mistaps"),
     get value() {
-      return keyFeelText("settings.mistaps.value", { n: String(Object.entries(session.taps.counts.keys).reduce((sum, [k, n]) => sum + (/^(undone|unused|next):/.test(k) ? n : 0), 0)) });
+      return keyFeelText("settings.mistaps.value", { n: String(Object.entries(session.taps.counts.keys).reduce((sum, [k, n]) => sum + (MISTAP_KINDS.some((kind) => k.startsWith(`${kind}:`)) ? n : 0), 0)) });
     },
     submenu: { title: keyFeelText("settings.mistaps"), remember: false, items: MISTAP_KINDS.map((kind) => kindRow(session, kind)) },
   };

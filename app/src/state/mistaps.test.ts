@@ -132,6 +132,20 @@ describe("(b) an unused sheet", () => {
   });
 });
 
+describe("(b) a sheet with no recent opener", () => {
+  it("is not counted: no 'other' or empty opener, so no made-up rate in the list", () => {
+    const { t, got, key } = rig();
+    key("d7:primary", 0, "7");
+    t.sheetOpen(5000); // more than 3 s after the last press (a slow solve that ends in a sheet)
+    t.sheetClose(false, 5400);
+    t.press("", 6000); // Taps.press(undefined) names "" (a press with no name)
+    t.sheetOpen(6010);
+    t.sheetClose(false, 6300);
+    expect(got).toEqual([]);
+    expect(mistapRows({ "d7:primary": 1 }, "unused")).toEqual([]);
+  });
+});
+
 describe("(c) a neighbour", () => {
   it("counts a dead press within 1 s after a tap on its neighbour, under the pair", () => {
     const { got, key } = rig();
