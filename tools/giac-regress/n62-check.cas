@@ -251,6 +251,10 @@ Digits:=40:; pc("g340-keep-normal-sqrt-1-cbrt2",'(normal(sqrt(1+2^(1/3))))',(150
 Digits:=40:; pc("g340-keep-normal-1-sqrt-1-cbrt2",'(normal(1+sqrt(1+2^(1/3))))',(250330337919/10^11),5/10^12);
 // g340-keep-normal-sqrt-1-sqrt-1-sqrt2 (home.yaml, oracle)
 Digits:=40:; pc("g340-keep-normal-sqrt-1-sqrt-1-sqrt2",'(normal(sqrt(1+sqrt(1+sqrt(2)))))',(159805318248/10^11),5/10^12);
+// g616-keep-ramanujan-tiny (home.yaml, oracle)
+Digits:=40:; pc("g616-keep-ramanujan-tiny",'(exp(pi*sqrt(163))-640320^3-744)',-(749927402802/10^24),5/10^25);
+// g616-keep-sqrt2-squared-minus-2 (home.yaml, derived)
+Digits:=40:; pc("g616-keep-sqrt2-squared-minus-2",'(sqrt(2)^2-2)',0,1/10^30);
 // int-floor2.5 (home.yaml, derived)
 Digits:=40:; pc("int-floor2.5",'(floor((25/10^1)))',2,5/10^12);
 // int-ceil-2.5 (home.yaml, derived)

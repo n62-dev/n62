@@ -32,7 +32,7 @@ import { ICDF_DIGITS, ICDF_FAILED, erfValueText, icdfCalls, icdfPolished } from 
 import type { GiacValue } from "./bridge.ts";
 import { callsOf, functionsIn, isError, isTimeout, LIST_TYPE, mapNumbers, matrixTyped, type Quoting, RATIONAL, splitList, topLevelArgs, wholeCall, withoutStrings } from "./giacPrint.ts";
 import { complexReads, complexReplacedIn, complexSafe, forValue, nonReal, partsOf, purgeReads } from "./complex.ts";
-import { literalStart, uncheckedPastCap } from "./literalPrec.ts";
+import { LEVELS_ABOVE, literalStart, uncheckedPastCap } from "./literalPrec.ts";
 import { AUDITED_FUNCTIONS } from "./names.ts";
 import { noiseFreeStores, noisePart, withoutDoubleNoise, ZERO, zeroInDouble } from "./rootofNoise.ts";
 
@@ -443,9 +443,10 @@ const EXTRA_BUDGET_MS = 50;
 /** G126: the levels past P+20 a value still 0 at every level may take (P+40, P+80). */
 const LEADING_ZERO_STEPS = 2;
 /** G616 (F425): most working digits a level of a text holding `rootof` may use. Giac evaluates a rootof to at most 307
- *  digits (alg_ext.cc select_root clamps them, with a double eps), so two levels past it hold the same clamped root and
- *  agree on noise around an exact 0 (r[0]+r[1]+r[2] of a cubic's three roots confirmed 40 digits of 4.6E-305). */
-export const ROOTOF_DIGITS = 300;
+ *  digits (alg_ext.cc select_root clamps them, with a double eps), so two levels from 307 on hold the same clamped root and
+ *  agree on noise around an exact 0 (r[0]+r[1]+r[2] of a cubic's three roots confirmed 40 digits of 4.6E-305); a level
+ *  at 306 is still computed as asked (evalf(R^3-3*R+1,306) differs from it at 307, 320, 600). */
+export const ROOTOF_DIGITS = 306;
 
 /** G616: `text` (Giac's print) holds a rootof, whose value is clamped past ROOTOF_DIGITS. */
 export function holdsRootof(text: string): boolean {
@@ -531,9 +532,11 @@ export function exactFacts(
   // G141: the check starts at the longest exact integer's digits plus P when they pass P - 20 (literalStart; a number, rational or complex, is no
   // cancellation: G141f1, a pasted E8365 copy). Past MAX_EVAL_DIGITS, or when that start gives no value (the budget), it runs from P (uncheckedPastCap).
   // G616: a rootof's levels past ROOTOF_DIGITS are clamped, so its climb stops below them and a check that needs them is
-  // unchecked as past the cap (uncheckedPastCap)
   const clamp = holdsRootof(text) ? ROOTOF_DIGITS : undefined;
-  const found = v.kind === "integer" || v.kind === "rational" || v.kind === "complex" ? { at: P, unchecked: false } : literalStart(text, P, clamp ?? MAX_EVAL_DIGITS, "printed");
+  // unchecked as past the cap (uncheckedPastCap); a raised start needs only its two levels below the clamp, as the steps
+  // past it stop there (agreedFacts): G364's near-double root of a cubic, a 245-digit literal, is checked at 285 and 305
+  const cap = clamp === undefined ? MAX_EVAL_DIGITS : clamp + LEVELS_ABOVE - 20;
+  const found = v.kind === "integer" || v.kind === "rational" || v.kind === "complex" ? { at: P, unchecked: false } : literalStart(text, P, cap, "printed");
   const raisedAt = start > found.at ? { ...found, at: start } : found;
   const lit = clamp !== undefined && raisedAt.at + 20 > clamp ? { at: P, unchecked: true } : raisedAt;
   // G166: past the cap no level holds the literal, so further levels add noise, not digits, and how many the budget

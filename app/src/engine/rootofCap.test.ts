@@ -17,7 +17,7 @@ function climb(agreeFrom = Infinity): { at: (prec: number) => Parts[]; asked: nu
   const asked: number[] = [];
   const at = (prec: number): Parts[] => {
     asked.push(prec);
-    if (prec > 307) return [part(CLAMPED)];
+    if (prec > ROOTOF_DIGITS) return [part(CLAMPED)];
     if (prec >= agreeFrom) return [part(`1.2345${prec}e-100`)];
     return [part(`${(prec % 9) + 1}.${prec}7e-${prec}`)];
   };
