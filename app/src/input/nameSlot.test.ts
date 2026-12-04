@@ -105,13 +105,25 @@ describe("slotFormula's name slots against the parser's units mode (R315f1, fami
     }
     return { slotted, bare };
   }
-  it.each(["ma", "xF", "2F", "F_{1}F", "\\beta F", "x2F", "m\\cdot a+am"])("%s: the names slotFormula gives a slot are the chips the parser reads with one", (line) => {
+  it.each(["ma", "xF", "2F", "F_{1}F", "\\beta F", "x2F", "m\\cdot a+am", "T_{a}\\times2", "T_a\\times2"])("%s: the names slotFormula gives a slot are the chips the parser reads with one", (line) => {
     const f = slotFormula(line, false, stored);
     const own = f.names ?? [];
     expect(own).toEqual(Object.values(f.chips ?? {}).filter((k) => k.startsWith("name:")).map((k) => k.slice("name:".length)));
     const p = parsed(f.latex);
     expect(p.bare).toEqual([]);
     expect([...own].sort()).toEqual([...p.slotted].sort());
+  });
+  // R315f1: a name met first in an exponent or a root's index takes no slot anywhere on the line and stays out of names (the
+  // R121 note names it); met first outside, its slot stays and the later appearance in the exponent reads it
+  it.each([
+    ["2^{a}\\times a", [], ["a"]],
+    ["\\sqrt[a]{8}\\times a", [], ["a"]],
+    ["\\log_{a}(8)\\times a", [], ["a"]],
+    ["a\\times2^{a}", ["a"], []],
+  ])("%s: slotFormula's names are the parser's slotted chips, the line read", (line, own, bare) => {
+    const f = slotFormula(line, false, stored);
+    expect(f.names ?? []).toEqual(own);
+    expect(parsed(f.latex)).toEqual({ slotted: own, bare });
   });
   it("ma: m and a each get a slot, after the numbers' (none here) in the order they appear", () => {
     expect(slotFormula("ma", false, stored)).toEqual({ latex: "m\\placeholder[u1]{}a\\placeholder[u2]{}", slots: ["u1", "u2"], chips: { u1: "name:m", u2: "name:a" }, names: ["m", "a"] });

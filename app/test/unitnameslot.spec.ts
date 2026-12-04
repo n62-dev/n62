@@ -146,4 +146,24 @@ test.describe("a stored name with a unit in the unit view (R315)", () => {
     expect(await slotText(page, "u1")).toBe("m");
     expect(await slotText(page, "u2")).toBe(unit);
   });
+
+  test("R315f1: 3 m ▶ F, then 2^F × F: F met first in the exponent takes no slot, reads as a number, R121's note names it", async ({ page }) => {
+    await tap(page, ["d3"]);
+    await unitsKey(page);
+    await tap(page, ["d9"]); // m
+    await flick(page, "enter", "up");
+    await expect(page.getByTestId("unit-unit")).toHaveText("m");
+    await tap(page, ["shift", "emark"]);
+    await store(page).locator('[data-id="name:F"]').tap();
+    await expect(store(page)).toBeHidden();
+    await page.waitForFunction(() => window.n62.session.userNames.some((u) => u.name === "F" && u.unit !== undefined));
+    await page.evaluate(() => window.n62.entry.clear());
+    await tap(page, ["d2", "pow", ...F, "right", "mul", ...F]);
+    await unitsKey(page);
+    expect(await ids(page)).toEqual(["u1"]); // the 2's only: the second F reads the first one's, which took none
+    await flick(page, "enter", "up");
+    await expect(result(page)).toHaveAttribute("data-text", "24"); // 2³ × 3 (derived)
+    const note = page.getByTestId("unit-view").getByTestId("unit-names");
+    await expect(note).toHaveText("F has no unit: a Home value");
+  });
 });

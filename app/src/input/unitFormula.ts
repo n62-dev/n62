@@ -48,6 +48,31 @@ function storedName(src: string, i: number, chips: ChipTable): [string, number] 
   return n !== undefined && chips[nameKey(n)] ? [n, i + all.length] : undefined;
 }
 
+/** R315f1: the stored names with a unit (storedName) that a group slotFormula copies whole holds (an exponent, a subscript
+ *  that is no name's, a root's index), in written order: the parser reads them there as chips with no slot. A sum's or a
+ *  limit's own variable (`_{a=1}`, `_{a\to0}`) is not one, nor a letter of a macro's name or of a name group. */
+function namesIn(s: string, chips: ChipTable): string[] {
+  const out: string[] = [];
+  const bound = /^\{\s*[A-Za-z](?=\s*(?:=|\\to(?![A-Za-z])))/.exec(s); // (the variable: no factor of the line)
+  let i = bound ? bound[0].length : 0;
+  while (i < s.length) {
+    const stored = s[i] === "\\" || /[A-Za-z]/.test(s[i] as string) ? storedName(s, i, chips) : undefined;
+    if (stored) {
+      out.push(stored[0]);
+      i = stored[1];
+    } else if (s[i] === "\\") {
+      const m = /^\\([A-Za-z]+|.)/.exec(s.slice(i));
+      i += m?.[0].length ?? 1;
+      for (let g = SKIP_GROUPS[m?.[1] ?? ""] ?? 0; g > 0; g--) {
+        while (s[i] === " ") i++;
+        if (m?.[1] === "placeholder" && s[i] === "[") i = groupEnd(s, i);
+        i = groupEnd(s, i);
+      }
+    } else i += /^[A-Za-z]_/.test(s.slice(i)) ? groupEnd(s, i + 2) - i : 1; // (x_{a}: one name, as the parser reads it)
+  }
+  return out;
+}
+
 /** The end of the {…} group that starts at `i` (or of the one character there), as an index after it. */
 function groupEnd(s: string, i: number): number {
   while (s[i] === " ") i++;
@@ -170,6 +195,12 @@ export function slotFormula(latex: string, end = true, table: ChipTable = {}): S
   /** R315: the stored names with a unit met, in the order they first appear; their slots are marked `\u0001<k>` until the
    *  numbers' count is known. */
   const names: string[] = [];
+  /** R315f1: the stored names met first in a group copied whole (namesIn): no slot anywhere on the line, as the parser reads
+   *  them (its first appearance took none), and out of `names`, so the host's R121 note names them. */
+  const bare = new Set<string>();
+  const copied = (from: number, to: number): void => {
+    for (const n of namesIn(src.slice(from, to), table)) if (!names.includes(n)) bare.add(n);
+  };
   let out = "";
   let i = 0;
   /** The last thing written was a name's letter (x2 is a name, not a number with a slot). */
@@ -183,7 +214,7 @@ export function slotFormula(latex: string, end = true, table: ChipTable = {}): S
     if (stored) {
       // R315: read as a result chip: the slot after its first appearance; a later one reads the same slot (parse.ts nameChip)
       out += src.slice(i, stored[1]);
-      if (!names.includes(stored[0])) {
+      if (!names.includes(stored[0]) && !bare.has(stored[0])) {
         names.push(stored[0]);
         const mark = `\u0001${names.length}`;
         slots.push(mark);
@@ -202,14 +233,14 @@ export function slotFormula(latex: string, end = true, table: ChipTable = {}): S
         if (macro === "placeholder" && src[j] === "[") j = groupEnd(src, j);
         j = groupEnd(src, j);
       }
-      if (macro === "sqrt" && src[j] === "[") j = groupEnd(src, j); // a root's index is no quantity
+      if (macro === "sqrt" && src[j] === "[") copied(j, (j = groupEnd(src, j))); // a root's index is no quantity
       if (macro === "left" || macro === "right") j = delimiterEnd(src, j); // (`\left.` is no number)
       if (macro === "char") {
         // MathLive's `\char"5E` is the one-line ^ (F26): its exponent, the next signed factor, holds no slot
         const hex = /^"([0-9A-Fa-f]+)\s*/.exec(src.slice(j));
         if (hex) {
           j += hex[0].length;
-          if (hex[1]?.toUpperCase() === "5E") j = exponentEnd(src, j);
+          if (hex[1]?.toUpperCase() === "5E") copied(j, (j = exponentEnd(src, j)));
         }
       }
       out += src.slice(i, j);
@@ -223,8 +254,9 @@ export function slotFormula(latex: string, end = true, table: ChipTable = {}): S
       }
       i = j;
     } else if (c === "^" || c === "_") {
-      // an exponent or a subscript holds no slot (a unit's power is the slot's own)
+      // an exponent or a subscript holds no slot (a unit's power is the slot's own); a name's subscript (T_{a}) is the name's
       const j = groupEnd(src, i + 1);
+      if (c === "^" || !letter) copied(i + 1, j);
       out += src.slice(i, j);
       i = j;
     } else if (/\d|\./.test(c) && !letter) {
