@@ -39,7 +39,7 @@ test("a column result is a one-column pmatrix", async ({ page }) => {
 });
 
 test("controls: a list keeps its braces, a vector its brackets", async ({ page }) => {
-  await run(page, "{1,4}", 1);
+  await run(page, "list[1,4]", 1);
   await expect(lastResult(page)).toHaveAttribute("data-text", "{1,4}");
   await expect(lastResult(page).locator(".math")).toHaveAttribute("data-latex", "\\{1,4\\}");
   await run(page, "[1,2,3]", 2);

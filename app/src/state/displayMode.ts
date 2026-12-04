@@ -13,6 +13,7 @@ import {
   formatFraction,
   formatPolar,
   isZero,
+  itemsText,
   markOf,
   type ComplexValue,
   type DecimalValue,
@@ -232,21 +233,11 @@ function wrapPieces(c: FormattedComplex, latex: string, sep: string | undefined)
   return sep === GROUP_LATEX.thin ? parts : parts.map((p, i) => (i < parts.length - 1 ? p + sep : p));
 }
 
-/** R578: a matrix result (a shape of r × c, r and c at least 1, and its elements) drawn as the grid the entry line draws, a
- *  pmatrix, each element as Home draws a number (its confirmed digits, the digit groups); "" for any other result, which
- *  keeps its text's drawing. The text, Copy and Ans stay the brackets. */
-function gridLatex(p: PrecisionFacts & { shape?: [number, number] }, o: FormatOptions, group: string | undefined): string {
-  const [rows, cols] = p.shape ?? [0, 0];
-  const items = p.items;
-  if (!items || rows < 1 || cols < 1 || items.length !== rows * cols) return "";
-  const cells: string[] = [];
-  for (const it of items) {
-    if (!it.value) return "";
-    cells.push(complexToLatex(formatComplex(it.value, confirmedOptions(it.value, it.reliableDigits, o)), group));
-  }
-  const lines = Array.from({ length: rows }, (_, r) => cells.slice(r * cols, (r + 1) * cols).join("&"));
-  return `\\begin{pmatrix}${lines.join("\\\\")}\\end{pmatrix}`;
-}
+/** R578: a matrix result drawn as the grid the entry line draws, a pmatrix, each element as Home draws a number (itemsText;
+ *  only called once the text was written, so every element has its value); "" for a result with no shape, which keeps its
+ *  text's drawing. The text, Copy and Ans stay the brackets. */
+const gridLatex = (p: PrecisionFacts & { shape?: [number, number] }, o: FormatOptions, group: string | undefined): string =>
+  (p.shape && itemsText(p, (it) => complexToLatex(formatComplex(it.value as ComplexValue, confirmedOptions(it.value as ComplexValue, it.reliableDigits, o)), group), true)) || "";
 
 function renderPoint(r: NumericResult, mode: FmtMode | undefined, ctx: DisplayContext, grouped: boolean): Drawn | undefined {
   const m = mode ?? ctx.format;
