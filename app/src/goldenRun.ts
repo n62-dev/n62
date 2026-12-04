@@ -35,6 +35,8 @@ export interface Case {
   eq?: string | string[];
   var?: string | string[];
   guess?: string | string[];
+  /** solve.yaml (R367): the knowns the Solve app sends, each as Home keeps it (an exact text such as `2*pi*50`, or digits). */
+  knowns?: Record<string, string>;
   f?: string | string[];
   g?: string;
   x0?: string;
