@@ -16,7 +16,7 @@ const giac = (latex: string, c = chips): string => latexToGiacInfo(slotFormula(l
 
 describe("slotFormula with a stored name that holds a unit (R315)", () => {
   it("F alone: one slot after it, named by the name's chip", () => {
-    expect(slotFormula("F", false, chips)).toEqual({ latex: "F\\placeholder[u1]{}", slots: ["u1"], chips: { u1: "name:F" } });
+    expect(slotFormula("F", false, chips)).toEqual({ latex: "F\\placeholder[u1]{}", slots: ["u1"], chips: { u1: "name:F" }, names: ["F"] });
   });
   it("2·F·3: u1 after the 2, u2 after the 3, u3 after F (the ids); the slots in written order", () => {
     const f = slotFormula("2\\cdot F\\cdot3", false, chips);
@@ -64,7 +64,7 @@ describe("slotFormula with a stored name that holds a unit (R315)", () => {
     expect(req.slots).toEqual([m, N, s]); // pasu1 the 2's, pasu2 F's, pasu3 the 3's (the parser's order)
   });
   it("a row from before (F\\cdot2 with {u1: m}): u1 stays the 2's, F's slot is u2", () => {
-    expect(slotFormula("F\\cdot2", false, chips)).toEqual({ latex: "F\\placeholder[u2]{}\\cdot2\\placeholder[u1]{}", slots: ["u2", "u1"], chips: { u2: "name:F" } });
+    expect(slotFormula("F\\cdot2", false, chips)).toEqual({ latex: "F\\placeholder[u2]{}\\cdot2\\placeholder[u1]{}", slots: ["u2", "u1"], chips: { u2: "name:F" }, names: ["F"] });
   });
 });
 
@@ -83,5 +83,37 @@ describe("nameChips (R315): the stored names with a unit, as chips", () => {
     expect(t["name:F"]).toMatchObject({ value: "F", exact: false, unc: "0.7", unit: { text: "N" } });
     expect(t["name:A"]).toEqual({ value: "A", exact: true, unit: { text: "m", dim: "m1", slot: { tokens: [{ unit: "m" }] } } });
     expect(t["name:Z"]?.unc).toBeUndefined();
+  });
+});
+
+describe("slotFormula's name slots against the parser's units mode (R315f1, family 8)", () => {
+  // the names stored with a unit (exact, no σ: each chip reads `(n)`); x is stored with none
+  const unit = { text: "N", dim: "kg1m1s-2", slot: N };
+  const stored: Record<string, Chip> = Object.fromEntries(["m", "a", "F", "F_1", "beta_"].map((n) => [nameKey(n), { value: n, exact: true, unit }]));
+  const giacName = (n: string): string => n.replace(/[^A-Za-z0-9_]/g, "\\$&");
+  /** The names the parser read as chips, each appearance followed by a slot (`(n)*pasu<i>`), and those read with none. */
+  function parsed(latex: string): { slotted: string[]; bare: string[] } {
+    const g = latexToGiacInfo(latex, { units: true, chips: stored }).giac;
+    const slotted: string[] = [];
+    const bare: string[] = [];
+    for (const k of Object.keys(stored)) {
+      const n = k.slice("name:".length);
+      const all = g.match(new RegExp(`\\(${giacName(n)}\\)`, "g"))?.length ?? 0;
+      const withSlot = g.match(new RegExp(`\\(${giacName(n)}\\)\\*pasu\\d+`, "g"))?.length ?? 0;
+      if (all > 0 && withSlot === all) slotted.push(n);
+      else if (all > 0) bare.push(n);
+    }
+    return { slotted, bare };
+  }
+  it.each(["ma", "xF", "2F", "F_{1}F", "\\beta F", "x2F", "m\\cdot a+am"])("%s: the names slotFormula gives a slot are the chips the parser reads with one", (line) => {
+    const f = slotFormula(line, false, stored);
+    const own = f.names ?? [];
+    expect(own).toEqual(Object.values(f.chips ?? {}).filter((k) => k.startsWith("name:")).map((k) => k.slice("name:".length)));
+    const p = parsed(f.latex);
+    expect(p.bare).toEqual([]);
+    expect([...own].sort()).toEqual([...p.slotted].sort());
+  });
+  it("ma: m and a each get a slot, after the numbers' (none here) in the order they appear", () => {
+    expect(slotFormula("ma", false, stored)).toEqual({ latex: "m\\placeholder[u1]{}a\\placeholder[u2]{}", slots: ["u1", "u2"], chips: { u1: "name:m", u2: "name:a" }, names: ["m", "a"] });
   });
 });

@@ -10,6 +10,7 @@ import { chipUnit, sigmaChipOf, uncChipsIn, unitLatex } from "./chipUnit.ts";
 import { latexToGiacInfo } from "./latex-to-giac.ts";
 import { GREEK, letterName } from "./parseTables.ts";
 import { TEN_POWER } from "./tenPower.ts";
+import { isName } from "../engine/giacPrintStart.ts";
 import type { UnitRequest, UnitSlot } from "../units/types.ts";
 import type { UserName } from "../engine/defs.ts";
 
@@ -25,6 +26,10 @@ export interface SlotFormula {
   /** R63: the slots right after a result chip, by id, with the chip's key (`res:3`; R315 `name:F`, a stored name with a
    *  unit): the units key fills such a slot with the chip's unit (input/chipUnit.ts). Absent when there is none. */
   chips?: Record<string, string>;
+  /** R315f1: the stored names with a unit that took a slot (Giac names, in the order they first appear; absent: none). A
+   *  unit row keeps them (UnitRow.slotNames), so a reader of its input (Copy as Python, the pydiff stage) gives them their
+   *  slots again (nameTable). */
+  names?: string[];
 }
 
 /** Macros whose arguments are a chip's, never numbers of the formula: \res{k}{shown}, \const{id}{symbol}, \unit and
@@ -173,7 +178,8 @@ export function slotFormula(latex: string, end = true, table: ChipTable = {}): S
     const c = src[i] as string;
     const letter: boolean = name;
     name = /[A-Za-z]/.test(c) || (letter && /\d/.test(c)); // (x23: the digits stay the name's)
-    const stored = (c === "\\" || (name && !letter)) && !/\d/.test(c) ? storedName(src, i, table) : undefined;
+    // R315f1: at every letter, as the parser reads each letter as a factor of its own (ma is m·a, x2F is x·2·F)
+    const stored = c === "\\" || /[A-Za-z]/.test(c) ? storedName(src, i, table) : undefined;
     if (stored) {
       // R315: read as a result chip: the slot after its first appearance; a later one reads the same slot (parse.ts nameChip)
       out += src.slice(i, stored[1]);
@@ -245,8 +251,13 @@ export function slotFormula(latex: string, end = true, table: ChipTable = {}): S
   const n = slots.length - names.length;
   const id = (s: string): string => (s.startsWith("\u0001") ? `u${n + Number(s.slice(1))}` : s);
   const byId = Object.fromEntries(Object.entries(chips).map(([k, v]) => [id(k), v]));
-  return { latex: out.replace(/\u0001(\d+)/g, (m) => id(m)) + to, slots: slots.map(id), chips: byId };
+  return { latex: out.replace(/\u0001\d+/g, id) + to, slots: slots.map(id), chips: byId, names };
 }
+
+/** R315f1: a table that holds the names `names` (Giac names) as stored with a unit, for slotFormula's slot rule alone: a
+ *  reader of a row's input without the session's names (Copy as Python, the pydiff stage) gives them the slots the view did. */
+export const nameTable = (names: readonly string[], chip: (n: string) => Chip = (n) => ({ value: n, exact: true })): ChipTable =>
+  Object.fromEntries(names.filter((n) => isName(n, true)).map((n) => [nameKey(n), chip(n)]));
 
 /** G216: the formula as the unit view sends it (units/view.ts request), with each empty prompt dropped (an empty slot means
  *  no unit; an empty end slot drops its → too); `filled(id)` holds for a slot or the end slot that has a unit. The one rule
@@ -269,7 +280,7 @@ export function unitRequest(f: SlotFormula, slot: (id: string) => UnitSlot | und
   const at = (id: string): UnitSlot => slot(id) as UnitSlot;
   const sigmas = u.sigmas?.map((c) => sigmaChipOf(chips[c.key], c.slot));
   const uncChips = uncChipsIn(latex, chips);
-  return { formula: r.giac, slots: u.slots.map(at), ...(u.consts.length ? { consts: u.consts } : {}), ...(u.end ? { end: at(u.end) } : {}), ...(sigmas ? { sigmas } : {}), ...(uncChips.length ? { uncChips } : {}) };
+  return { formula: r.giac, slots: u.slots.map(at), ...(u.consts.length ? { consts: u.consts } : {}), ...(u.end ? { end: at(u.end) } : {}), ...(sigmas ? { sigmas } : {}), ...(uncChips.length ? { uncChips } : {}), ...(f.names ? { names: f.names } : {}) };
 }
 
 /** R929: `latex` (the formula as the field shows it) with each constant chip's own unit after it (after its power, if any), muted and read-only
@@ -296,11 +307,11 @@ export function constLabels(latex: string, unit: (id: string) => string | undefi
 export function nameChips(names: readonly UserName[]): ChipTable {
   const out: ChipTable = {};
   for (const n of names) {
-    const unit = n.kind === "var" && n.unit ? chipUnit({ value: n.name, exact: true, unit: n.unit as Chip["unit"] }) : undefined;
-    if (!unit || !/^[A-Za-z]\w*$/.test(n.name)) continue;
+    const unit = n.kind === "var" ? chipUnit({ unit: n.unit } as Chip) : undefined; // (chipUnit reads the unit alone)
+    if (!unit || !isName(n.name, true)) continue;
     const f = n.facts;
-    const sigma = f?.uncSigma !== undefined && Number(f.uncSigma) !== 0 ? f.uncSigma : undefined;
-    out[nameKey(n.name)] = { ...(f ?? {}), value: n.name, exact: f === undefined, unit, ...(sigma ? { unc: sigma } : {}) };
+    const sigma = Number(f?.uncSigma) ? f?.uncSigma : undefined; // (none, or 0: no σ input)
+    out[nameKey(n.name)] = { ...f, value: n.name, exact: f === undefined, unit, ...(sigma ? { unc: sigma } : {}) };
   }
   return out;
 }

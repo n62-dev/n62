@@ -118,7 +118,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
   // line's chips (Ans is never stored)
   const ans = session.lastChip();
   // R315: and the stored names with a unit, each read as a result chip (input/unitFormula.ts nameChips)
-  const parseChips: ChipTable = { ...nameChips(session.userNames), ...chips, ...(ans ? { [ANS_KEY]: ans } : {}) };
+  const parseChips: ChipTable = { ...nameChips(session.userNames), ...chips, ...(ans && { [ANS_KEY]: ans }) };
   // R894: the result is one Home row (docs/04 4.3), so from CAS the view opens in Home, where the row shows under it and
   // after Esc. As the place key does outside an app (route.ts "switch"): the pick goes (it names a CAS row), then
   // session.setView; not App's goTo, whose shell.close clears a line not typed (a picked row's input) and is for apps
@@ -193,7 +193,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
       write: (id, latex) => mf.setPromptValue(id, latex, {}),
       evaluate: (req) => {
         was = asked();
-        job = { angle: session.settings.angle, formula: req.formula };
+        job = { ...req, angle: session.settings.angle }; // (its formula, and the names that took a slot, R315f1)
         return c.shell.calc.units(req, session.settings);
       },
       find: (into, dim) =>

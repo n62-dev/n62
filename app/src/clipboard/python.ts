@@ -11,7 +11,7 @@
 // through clipboard/impl.ts.
 import { parseLatex, parseLatexInfo, type UnitsInfo } from "../input/parse.ts";
 import { validSlots } from "../input/chipUnit.ts";
-import { END, filledLatex, slotFormula } from "../input/unitFormula.ts";
+import { END, filledLatex, nameTable, slotFormula } from "../input/unitFormula.ts";
 import type { UnitSlot } from "../units/types.ts";
 import { KEYWORDS } from "./pyWords.ts";
 import { PY_CONSTS, PyUnitMissing, absTemp, pintAttr, pintDim, pintText } from "./pyUnits.ts";
@@ -45,6 +45,8 @@ export interface PyRow {
   sigmaWhy?: string | null;
   /** G216: a unit row's filled slots and end slot by prompt id, as the session line keeps them (checked here). */
   slots?: Readonly<Record<string, unknown>> | null;
+  /** R315f1: a unit row's stored names with a unit that took a slot (Giac names), as the session line keeps them. */
+  slotNames?: readonly unknown[] | null;
   /** G219: this many earlier lines were dropped before this one. */
   gap?: number | null;
   /** G211: `rad` or `deg`, the angle mode the row was worked out in; null when the row does not keep it. */
@@ -572,8 +574,8 @@ class Row {
       case "Call":
         if (isUncertain(e)) return this.uncertain(args.slice(1));
         return no(`${head} in a unit row is not translated`);
-      default:
-        return no(`${head} in a unit row is not translated`);
+      default: // R315f1: a stored name with a unit, a chip with its slot as the view reads it, says so
+        return no(head === "Chip" && this.keyOf(args[0] as Json)?.startsWith("name:") ? "a stored name with a unit is not translated" : `${head} in a unit row is not translated`);
     }
   }
 
@@ -647,7 +649,7 @@ class Translator {
     const kept = r.slots;
     if (!kept || typeof kept !== "object") return no("a unit row that does not keep its slots is not translated");
     const slots = validSlots(kept) ?? {};
-    const f = slotFormula(r.input);
+    const f = slotFormula(r.input, true, chips); // R315f1: the stored names with a unit take their slots (markers)
     if (Object.keys(slots).length !== Object.keys(kept).length || Object.keys(slots).some((id) => id !== END && !f.slots.includes(id))) no("a unit slot that is not read");
     const p = parseLatexInfo(filledLatex(f, (id) => slots[id] !== undefined), { units: true, chips });
     return { json: p.json, u: { info: p.units ?? { slots: [], consts: [] }, slots } };
@@ -744,11 +746,12 @@ const ANY: ReadonlySet<string> = { has: () => true } as unknown as ReadonlySet<s
 /** The row's chips as markers `pyc<n>` for the parser, so the tree says which chip stands where; Ans always has one.
  *  G217: in a unit row a chip with σ keeps one (`pycu<n>`), so the parser reads it as an uncertain input (R115). */
 function markers(r: PyRow, unit = false): { table: ChipTable; keys: string[] } {
-  const keys = [...Object.keys(r.chips ?? {}).filter((k) => k !== ANS_KEY), ANS_KEY];
+  // R315f1: a unit row's stored names with a unit are chips, as in the view (a marker each, so the tree names them)
+  const named = unit && Array.isArray(r.slotNames) ? Object.keys(nameTable(r.slotNames.filter((n): n is string => typeof n === "string"))) : [];
+  const keys = [...Object.keys(r.chips ?? {}).filter((k) => k !== ANS_KEY), ...named, ANS_KEY];
   const unc = (k: string, n: number): { unc?: string } => (unit && typeof r.chips?.[k]?.unc === "string" ? { unc: `pycu${n}` } : {});
   return { table: Object.fromEntries(keys.map((k, n) => [k, { value: `pyc${n}`, exact: true, ...unc(k, n) }])), keys };
 }
-
 
 const oneLine = (s: string): string => s.replace(/\s*[\r\n]+\s*/g, " ");
 

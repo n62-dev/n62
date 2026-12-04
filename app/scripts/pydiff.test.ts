@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { giacAvailable, nodeHost } from "../src/engine/nodeGiac.ts";
 import { pasdegCommand } from "../src/engine/homeEval.ts";
 import type { PyRow } from "../src/clipboard/python.ts";
-import { decimalFromString } from "../src/engine/format.ts";
+import { decimalFromString, decimalToString } from "../src/engine/format.ts";
 import { INSTALL_LINE, MIN_COMPARED, SIGMA_TOL, corrupt, judgeGroup, judgeSigma, n62Rows, probed, readGroups, venvPython, venvVersions, type Group, type GroupResult, type N62Row } from "./pydiff.ts";
 
 const dir = join(resolve(fileURLToPath(import.meta.url), "../.."), "_out/pydiff-test");
@@ -145,5 +145,20 @@ describe.skipIf(!giacAvailable())("pydiff: the row set against N62's engine (G21
     expect(lines.filter((l) => l.startsWith("# N62 NOT TRANSLATED")).length).toBe(3);
     expect(lines.some((l) => /^b = /.test(l))).toBe(false);
     expect(lines.some((l) => l.startsWith("_4 = 7*6  # N62: "))).toBe(true);
+  });
+
+  it("R315f1: F÷0.002 with F stored with N: the stage runs F with its slot (343.35 kPa), Copy as Python reads the same slots", { timeout: 60_000 }, async () => {
+    const g = group("stored name with a unit");
+    const host = await nodeHost();
+    host.giac.eval(pasdegCommand("rad"));
+    const rows = n62Rows(host, g.rows);
+    const u = rows[1]!;
+    expect(u.line.unit).toBe("kPa"); // (no end slot: SI with its prefix, 343350 Pa)
+    expect(u.line.slotNames).toEqual(["F"]);
+    expect(u.value && Number(decimalToString(u.value.re))).toBe(343.35);
+    const r = judgeGroup(g, rows, py ?? "python-missing", dir);
+    expect(r.problems).toEqual([]);
+    // not "a unit slot that is not read": F's slot u2 is read, and the name is what is not translated
+    expect(r.file).toContain("# N62 NOT TRANSLATED (a stored name with a unit is not translated): F\\div0.002");
   });
 });

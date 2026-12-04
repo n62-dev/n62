@@ -120,9 +120,9 @@ describe("R328: the uncertainty sheet's rows (variant A)", () => {
     const t = uncRows(row({
       latex: "F\\times2+e",
       facts: { exact: false, reliableDigits: null, inexact: true, uncSigma: "1.5", uncDigits: 2 },
-      uncTerms: [{ key: "pasn_F", t: "1.96", uy: "1.4" }, { key: "pasn_e_", t: "0.29", uy: "0.5385164807" }],
+      uncTerms: [{ key: "pasn_F", t: "1.96", uy: "1.4" }, { key: "pasn_e_", t: "0.29", uy: "0.5385164807" }, { key: "pasn_beta_", t: "0.1", uy: "0.3" }],
     }), false);
-    expect(t?.rows.map((r) => r.label)).toEqual(["F", "e"]);
+    expect(t?.rows.map((r) => r.label)).toEqual(["F", "e", "β"]); // R315f1: β as typed, not its Giac name beta
   });
 
   it("Home with one input alone (G274 keeps no terms for it): its one row at 100.0 %, σ as its uᵢ", () => {

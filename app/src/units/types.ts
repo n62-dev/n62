@@ -39,6 +39,9 @@ export interface UnitRequest {
   sigmas?: SigmaChip[];
   /** R271f1: the facts of the σ chips that went in as values (Chip.uncFacts): they limit σ as a chip after ± does. */
   uncChips?: SigmaFacts[];
+  /** R315f1: the stored names with a unit read as result chips with a slot (input/unitFormula.ts SlotFormula.names), for
+   *  the row (units/row.ts UnitRow.slotNames); the job does not read them. */
+  names?: string[];
 }
 
 /** R271: a result chip as the σ of a typed value: the value's unit slot (index in `slots`, null for none), the chip's
@@ -276,6 +279,9 @@ export interface UnitRow {
   note?: UnitNote;
   /** R121: the note on the names the formula read as pure numbers, as the view showed it (messages.ts unitNamesText). */
   names?: string;
+  /** R315f1: the stored names with a unit the formula read as result chips, each with its slot (input/unitFormula.ts
+   *  SlotFormula.names): Giac names in the order they first appear. The slot ids in `slots` follow from them. */
+  slotNames?: string[] | undefined;
   /** R886: σ's warning as the view showed it (messages.ts unitWhyText of `unc.why`): the row's reason line. */
   why?: string;
   /** What the row draws after Home's number: ± σ (± ⚠σ with a `why`, R886), then the unit set apart (smaller, muted, upright). */
