@@ -11,6 +11,9 @@ export async function play(page: Page, steps: readonly Step[]): Promise<void> {
   for (const s of steps) {
     if (typeof s === "string") {
       await tap(page, [s]); // a key id, or `@place`, `@symb`, `@num`, `@menu` (the status line's controls, helpers.ts)
+      // a row still running takes no key that acts on its result (Shift + −'s Base menu is dead on a row not yet done,
+      // baseSheet.ts): the next press waits for the row Enter started
+      if (s === "enter") await page.waitForFunction(() => window.n62.session.busy === false);
     } else if ("up" in s || "down" in s) {
       await ("up" in s ? flick(page, s.up, "up") : flick(page, s.down, "down"));
     } else if ("tap" in s && s.tap === "result:last") {
@@ -62,14 +65,21 @@ export async function replayTask(page: Page, t: BenchTask): Promise<void> {
       expect(got).toEqual(want);
     } else if (t.read === "rows") {
       expect(await homeRows(page, Array.isArray(want) ? want.length : 1)).toEqual(want);
-    } else if ((await page.getByTestId("unit-view").count()) > 0) {
-      const unit = page.getByTestId("unit-result");
-      await expect(unit).toHaveCount(1);
-      expect(`${(await unit.getAttribute("data-text")) ?? ""} ${(await unit.getAttribute("data-unit")) ?? ""}`).toBe(`${String(want)} ${t.expect.unit ?? ""}`);
-      if (t.expect.shown !== undefined) await expect(unit.locator(".value")).toHaveText(t.expect.shown);
     } else {
-      await expect(page.locator('[data-status="done"]')).toHaveCount(1);
-      expect(await page.locator('[data-testid="result"]').last().locator(".result").getAttribute("data-text")).toBe(want);
+      // the view has settled once the unit view shows its result or one Home row is done; then every read retries until
+      // it shows the value compared (a result is drawn first as 60 and later as 0b111100, or without σ and then with it)
+      const unit = page.getByTestId("unit-result");
+      const done = page.locator('[data-status="done"]');
+      await expect.poll(async () => ((await unit.count()) > 0 ? "unit" : (await done.count()) > 0 ? "home" : "wait")).not.toBe("wait");
+      if ((await unit.count()) > 0) {
+        await expect(unit).toHaveCount(1);
+        await expect(unit).toHaveAttribute("data-text", String(want));
+        await expect(unit).toHaveAttribute("data-unit", t.expect.unit ?? "");
+        if (t.expect.shown !== undefined) await expect(unit.locator(".value")).toHaveText(t.expect.shown);
+      } else {
+        await expect(done).toHaveCount(1);
+        await expect(page.locator('[data-testid="result"]').last().locator(".result")).toHaveAttribute("data-text", String(want));
+      }
     }
   } catch (e) {
     throw new Error(`${t.id}: ${e instanceof Error ? e.message : String(e)}`);
