@@ -22,6 +22,7 @@ import { t } from "../../i18n/index.ts";
 import { numText } from "../../i18n/enNum.ts";
 import { modeRow } from "../modeRow.ts";
 import { parseDec, plainNumber, showDecimal } from "../decimal.ts";
+import { lineValue, storedValue, VALUE_TEXT, type LineValue } from "../numLine.ts";
 import { decimalFromString } from "../../engine/format.ts";
 import { slotNames, SlotsState, type SlotsJson } from "../slots.svelte.ts";
 import { answerChip, answerShown } from "../toHome.ts";
@@ -50,10 +51,37 @@ interface Stored {
   /** G68f1: the confirmed digits of each copy, from its result's facts, or "exact"; dropped with the copy. A copy without
    *  an entry (saved before G68f1) is replaced on restore by the shown value, with its shown digits. */
   confirmed?: Record<string, Confirmed>;
+  /** R367: a known typed as an expression, Ans or a stored name, or started from Home's stored value: the text the engine
+   *  takes (`2*pi*50`, `1/3`, `4700`) and its facts; dropped by an edit or an answer. A record saved before R367 has none:
+   *  each value is then a plain number, as it was. */
+  entered?: Record<string, Entered>;
+}
+
+/** R367: what a known entered through Home's path keeps (Stored.entered). */
+interface Entered {
+  text: string;
+  facts: ValueFacts;
+}
+
+/** R367: the facts of a stored Entered, checked (an unknown shape is no record: the value stays a plain number). */
+function enteredFacts(x: unknown): ValueFacts | undefined {
+  if (!x || typeof x !== "object") return undefined;
+  const f = x as Partial<ValueFacts>;
+  const d = f.reliableDigits;
+  if (typeof f.exact !== "boolean" || !(d === null || (Number.isInteger(d) && (d as number) >= 0))) return undefined;
+  const warn = f.warn === "unaudited" || f.warn === "unchecked" ? f.warn : undefined;
+  return { exact: f.exact, reliableDigits: d as number | null, ...(warn ? { warn } : {}) };
 }
 
 /** Confirmed digits of a copy, or "exact" (an exact rational root: an exact known, never moved). */
 type Confirmed = number | "exact";
+
+/** R367: an entered known as the engine takes it: its exact text, never moved (`2*pi*50` is π itself); a text of digits
+ *  only (an inexact Ans) with its confirmed digits, moved as an answer is (G68f1). A ⚠ passes on (docs/04 2.4). */
+function enteredKnown(name: string, e: Entered): KnownValue {
+  const f = parseDec(e.text) ? e.facts : { exact: true, reliableDigits: null, ...(e.facts.warn ? { warn: e.facts.warn } : {}) };
+  return f.exact && !f.warn ? { name, value: e.text } : { name, value: e.text, facts: f };
+}
 
 /** Significant digits a plain decimal shows (trailing zeros dropped, so never more than are confirmed). */
 const shownDigits = (v: string): number => decimalFromString(v.replace("E", "e"))?.digits.length ?? 0;
@@ -86,6 +114,8 @@ export class SolveApp implements AppInstance {
   copies = $state<Record<string, string>>({});
   /** G68f1: confirmed digits of each copy, from the result's facts (never counted from the copy text), or "exact". */
   confirmed = $state<Record<string, Confirmed>>({});
+  /** R367: the knowns entered as an expression, Ans or a name, or started from Home: their exact text and facts. */
+  entered = $state<Record<string, Entered>>({});
 
   private jobs = $state(0);
   private readonly host: AppHost;
@@ -108,6 +138,8 @@ export class SolveApp implements AppInstance {
   /** G68: what an unknown carries into the engine: every confirmed digit of an answer (typed values stay exact), its facts. */
   known(name: string): KnownValue {
     const full = this.copies[name];
+    const e = this.entered[name];
+    if (full === undefined && e) return enteredKnown(name, e);
     if (full === undefined) return { name, value: this.value(name) };
     const c = this.confirmed[name];
     // A copy always has an entry (keepFull, restore); a missing one is not taken for exact. The ⚠ an answer was shown
@@ -160,17 +192,27 @@ export class SolveApp implements AppInstance {
         return;
       }
       const v = plainNumber(latex);
-      if (v === undefined) {
-        this.host.notice(numText("num.notNumber")); // R99: never a silent refusal
-        return;
-      }
-      this.values = { ...this.values, [this.selected]: v };
-      this.dropCopy(this.selected);
-      this.warned = { ...this.warned, [this.selected]: false };
-      this.report = undefined;
-      this.host.setEntry("");
-      this.save();
+      // R367: a plain number is kept as typed at once; anything else goes through Home's path (an expression, Ans, a name)
+      if (v !== undefined) this.setKnown(sel, { shown: v, decimal: v, text: v, facts: { exact: true, reliableDigits: null }, expr: false });
+      else this.entering = this.enterValue(sel, latex);
     }
+  }
+  /** R367: settles when the last value line sent through Home's path is in (tests, the e2e). */
+  entering: Promise<void> = Promise.resolve();
+  private async enterValue(name: string, latex: string): Promise<void> {
+    const v = await this.job(() => lineValue(this.host, latex));
+    if (!v) return this.host.notice(numText("num.notNumber")); // R99: never a silent refusal
+    this.setKnown(name, v);
+  }
+  /** A known's new value: a typed number, or an entered one with its exact text and facts (R367). */
+  private setKnown(name: string, v: LineValue): void {
+    this.values = { ...this.values, [name]: v.shown };
+    this.dropCopy(name);
+    if (v.expr) this.entered = { ...this.entered, [name]: { text: v.text, facts: v.facts } };
+    this.warned = { ...this.warned, [name]: v.facts.warn !== undefined };
+    this.report = undefined;
+    if (this.selected === name) this.host.setEntry("");
+    this.save();
   }
 
   nav(view: ViewId, dir: NavDir, edited: boolean): boolean {
@@ -218,6 +260,10 @@ export class SolveApp implements AppInstance {
     }
   }
   private dropCopy(name: string): void {
+    if (name in this.entered) {
+      const { [name]: _e, ...left } = this.entered;
+      this.entered = left;
+    }
     if (name in this.confirmed) {
       const { [name]: _n, ...kept } = this.confirmed;
       this.confirmed = kept;
@@ -362,7 +408,29 @@ export class SolveApp implements AppInstance {
     const fns = new Set(this.host.userNames.filter((u) => u.kind === "fn").map((u) => u.name));
     this.unknowns = names.filter((n) => IDENT.test(n) && !fns.has(n));
     if (!this.unknowns.includes(this.selected)) this.selected = this.unknowns[0] ?? "";
+    await this.startFromHome();
     this.loadEntry();
+  }
+  /** R367: an unknown with no Solve value starts at Home's stored value when that is a real number (shown, editable). */
+  private async startFromHome(): Promise<void> {
+    let found = false;
+    for (const u of this.unknowns) {
+      if (u in this.values) continue;
+      const v = await this.job(() => storedValue(this.host, u));
+      if (!v || u in this.values) continue;
+      this.values = { ...this.values, [u]: v.shown };
+      this.entered = { ...this.entered, [u]: { text: v.text, facts: v.facts } };
+      this.warned = { ...this.warned, [u]: v.facts.warn !== undefined };
+      found = true;
+    }
+    if (found) this.save();
+  }
+  /** R367's removal test: every known a solve takes (`known-set`), and those entered through Home's path (`known-expr`). */
+  private countKnowns(knowns: readonly KnownValue[]): void {
+    for (const k of knowns) {
+      this.host.count?.("known-set");
+      if (k.name in this.entered && !(k.name in this.copies)) this.host.count?.("known-expr");
+    }
   }
 
   /** The unknowns to solve for: the selected one first, then in list order, one per equation. */
@@ -383,6 +451,7 @@ export class SolveApp implements AppInstance {
     }
     await this.settled(); // the full values of the last answers (F53: never the 12-digit display)
     const knowns: KnownValue[] = this.unknowns.filter((u) => !names.includes(u)).map((u) => this.known(u));
+    this.countKnowns(knowns);
     this.report = { names, info: t("history.working"), warn: false, ok: true };
     const r = await this.job(() =>
       this.calc.solve({ kind: "equations", equations, unknowns: names, guesses: names.map((u) => this.value(u)), knowns }, this.host.settings),
@@ -401,6 +470,7 @@ export class SolveApp implements AppInstance {
     if (!equation || !name) return;
     await this.settled();
     const knowns: KnownValue[] = this.unknowns.filter((u) => u !== name).map((u) => this.known(u));
+    this.countKnowns(knowns);
     this.report = { names: [name], info: t("history.working"), warn: false, ok: true };
     const r = await this.job(() => this.calc.solve({ kind: "poly", equation, unknown: name, knowns }, this.host.settings));
     if (!r) {
@@ -477,6 +547,14 @@ export class SolveApp implements AppInstance {
       }
     this.copies = copies;
     this.confirmed = confirmed;
+    const entered: Record<string, Entered> = {};
+    if (s.entered && typeof s.entered === "object")
+      for (const [k, e] of Object.entries(s.entered as Record<string, unknown>)) {
+        const text = e && typeof e === "object" ? (e as { text?: unknown }).text : undefined;
+        const facts = e && typeof e === "object" ? enteredFacts((e as { facts?: unknown }).facts) : undefined;
+        if (k in this.values && !(k in copies) && typeof text === "string" && VALUE_TEXT.test(text) && facts) entered[k] = { text, facts };
+      }
+    this.entered = entered;
   }
   save(): void {
     this.saveTimer ??= setTimeout(() => this.flush(), 300);
@@ -484,7 +562,7 @@ export class SolveApp implements AppInstance {
   flush(): void {
     if (this.saveTimer !== undefined) clearTimeout(this.saveTimer);
     this.saveTimer = undefined;
-    const s: Stored = { slots: this.slots.toJSON(), values: { ...this.values }, selected: this.selected, warned: { ...this.warned }, copies: { ...this.copies }, confirmed: { ...this.confirmed } };
+    const s: Stored = { slots: this.slots.toJSON(), values: { ...this.values }, selected: this.selected, warned: { ...this.warned }, copies: { ...this.copies }, confirmed: { ...this.confirmed }, entered: { ...this.entered } };
     void this.host.kv.set("app.solve", s);
   }
 }

@@ -36,6 +36,7 @@ function host(s: AppShell): AppHost {
     paste: () => s.clip?.pasteHeld(),
     mode: () => s.openMode?.(),
     count: (e: string) => s.onEvent?.(e),
+    ans: () => s.homeAns?.(),
   };
 }
 

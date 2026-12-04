@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// R367: a Num value line (a Solve known, Function's Start and Step) through Home's path: a plain number as it was typed,
+// else the line as Home reads it (an expression, Ans, a stored name) evaluated by Calc.home, kept as Home keeps a result:
+// its exact text (`2*pi*50`, `1/3`) or every digit, and its facts. A value that is no real number is refused (undefined),
+// as is one with a unit or a ± (Solve has neither yet: docs/research/r-solveunits.md section 6).
+import type { HomeOutcome, ValueFacts } from "../calc/port.ts";
+import { decimalToString, formatReal, isZero, toText } from "../engine/format.ts";
+import type { ChipFactsTable } from "../engine/chipFacts.ts";
+import { giacOfEntry } from "../input/entry.ts";
+import { ANS_KEY, type Chip, type ChipTable } from "../input/chips.ts";
+import { parseDec, plainNumber } from "./decimal.ts";
+import type { AppHost } from "./types.ts";
+
+export interface LineValue {
+  /** The value as a plain decimal at the digits setting (STD), as a root is kept (Solve's `values`). */
+  shown: string;
+  /** Every digit the engine kept (40 at most), as a plain decimal: Function's Start and Step. */
+  decimal: string;
+  /** What the engine takes: the exact text Home keeps (`2*pi*50`, `1/3`, `4700`) or every confirmed digit. */
+  text: string;
+  facts: ValueFacts;
+  /** The line was no plain number (an expression, Ans, a name): `event:known-expr` counts it. */
+  expr: boolean;
+}
+
+/** Giac text that is safe to keep and hand back to the engine as a value: no assignment, no call of a stored program. */
+export const VALUE_TEXT = /^[0-9A-Za-z_.+\-*/^() ]{1,400}$/;
+
+const exactFacts: ValueFacts = { exact: true, reliableDigits: null };
+
+/** A typed plain number: the value as it is, exact. */
+function plain(v: string): LineValue {
+  return { shown: v, decimal: v, text: v, facts: exactFacts, expr: false };
+}
+
+/** The value of a Home outcome when it is one real number with no unit and no ±; else undefined. */
+export function realValue(r: HomeOutcome, digits: number): LineValue | undefined {
+  const v = r.value;
+  if (!r.ok || !v || !isZero(v.im) || r.items || r.unitNames?.length || r.facts.uncSigma !== undefined) return undefined;
+  const decimal = decimalToString(v.re);
+  const shown = toText(formatReal(v.re, { format: "STD", digits })).replace("E", "e");
+  const text = r.full.replace("E", "e");
+  if (!parseDec(shown) || !parseDec(decimal) || !VALUE_TEXT.test(text)) return undefined;
+  const f = r.facts; // what a known carries (KnownValue.facts): the rest is the row's, not the solve's
+  return { shown, decimal, text, facts: { exact: f.exact, reliableDigits: f.reliableDigits, ...(f.warn ? { warn: f.warn } : {}) }, expr: true };
+}
+
+/** The chips a Num line can hold: Ans, Home's last result (a chip with a unit or a ± is refused, as in the unit view). */
+function ansChip(host: AppHost): Chip | undefined {
+  const a = host.ans?.();
+  return a && !a.unit && a.unc === undefined ? a : undefined;
+}
+
+/** The engine's facts of the chips that went in by name (`pasr_<k>`, G49), as Home sends them (resultItem.ts chipFactsOf). */
+function factsOf(named: ChipTable): ChipFactsTable {
+  const out: Record<string, ChipFactsTable[string]> = {};
+  for (const [k, c] of Object.entries(named)) out[k] = { value: c.value, reliableDigits: c.reliableDigits ?? null, exact: c.exact, ...(c.warn ? { warn: c.warn } : {}) };
+  return out;
+}
+
+/** The value of a Num line, or undefined when it is not a real number (the app says "Not a number"). */
+export async function lineValue(host: AppHost, latex: string): Promise<LineValue | undefined> {
+  const p = plainNumber(latex);
+  if (p !== undefined) return plain(p);
+  const chips: ChipTable = {};
+  if (/\\ans(?![A-Za-z])/.test(latex)) {
+    const a = ansChip(host);
+    if (!a) return undefined;
+    chips[ANS_KEY] = a;
+  }
+  let e: ReturnType<typeof giacOfEntry>;
+  try {
+    e = giacOfEntry(latex, "home", { chips, names: host.userNames });
+  } catch {
+    return undefined;
+  }
+  if (e.defines || e.consts || /:=|▶/.test(e.giac)) return undefined; // a definition or a store is no value
+  await host.calc.ready();
+  const r = await host.calc.home(e.giac, host.settings, e.named ? factsOf(e.named) : undefined);
+  return realValue(r, host.settings.digits);
+}
+
+/** R367: the value Home holds for `name`, when it is a real number with no unit (a Solve unknown starts there). */
+export async function storedValue(host: AppHost, name: string): Promise<LineValue | undefined> {
+  const u = host.userNames.find((n) => n.name === name && n.kind === "var");
+  if (!u || u.shape !== undefined || u.unit !== undefined) return undefined;
+  await host.calc.ready();
+  return realValue(await host.calc.home(name, host.settings), host.settings.digits);
+}
