@@ -95,6 +95,7 @@ cases:
   - { id: "fn-gamma5.5", input: "Gamma(5.5)", oracle: "gamma(F('5.5'))", expect: "52.3427777846", mark: "≈", source: "oracle" }
   - { id: "fn-erf0.5", input: "erf(0.5)", oracle: "erf(F('0.5'))", expect: "0.520499877813", mark: "≈", source: "oracle" }
   - { id: "fn-int-sinx/x", input: "int(sin(x)/x,x,0,1)", oracle: "quad(lambda t: mp.sin(t)/t, [0, 1])", expect: "0.946083070367", mark: "≈", source: "oracle" }
+  - { id: "g613-keep-int-tan-inv-x", input: "int(tan(1/x),x,1,2)", oracle: "quad(lambda x: tan(1/x),[1,2])", expect: "0.862320919638", mark: "⚠", source: "oracle", note: "G613 control: Home integrates the typed integrand numerically (G90), so it was right before patch 0081 (CAS was not: precision.yaml g613-cas-*); ⚠ as any unaudited integral" }
   - { id: "fn-int-x^2", input: "int(x^2,x,0,1.5)", oracle: "F('1.5')**3/3", expect: "1.125", mark: "=", source: "derived" }
   # --- trigonometry, radians ----------------------------------------------------------------------
   - { id: "rad-sin1", input: "sin(1)", oracle: "sin(1)", expect: "0.841470984808", mark: "≈", source: "oracle" }
