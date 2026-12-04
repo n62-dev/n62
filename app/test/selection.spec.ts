@@ -164,7 +164,7 @@ const ROWS: Row[] = [
   ["sin", "shift", "\\arcsin\\left(1+2\\right)", "4+\\arcsin\\left(2\\right)", `4+2\\arcsin\\left(${BOX}\\right)`],
   ["ln", "shift", "\\exponentialE^{1+2}", "4+\\exponentialE^2", `4+2\\exponentialE^{${BOX}}`],
   ["log", "shift", "10^{1+2}", "4+10^2", `4+2\\times10^{${BOX}}`],
-  ["enter", "shift", "\\operatorname{approx}\\left(1+2\\right)", "4+\\operatorname{approx}\\left(2\\right)", `4+2\\operatorname{\\mathrm{approx}}\\left(${BOX}\\right)`],
+  // (Shift + Enter, R576: a selection is wrapped, below; with nothing selected it wraps the whole line and enters it: test/approxline.spec.ts)
   ["sq", "primary", "\\left(1+2\\right)^2", "4+2^2", "4+2^2"],
   ["pow", "primary", `\\left(1+2\\right)^{${BOX}}`, `4+2^{${BOX}}`, `4+2^{${BOX}}`],
   ["div", "shift", "\\left(1+2\\right)^{-1}", "4+2^{-1}", "4+2^{-1}"],
@@ -187,6 +187,17 @@ for (const [id, layer, all, atom, none] of ROWS) {
     expect(await entryValue(page)).toBe(none);
   });
 }
+
+// R576: Shift + Enter (≈) with a selection wraps the selection at the cursor and enters nothing: no row, the line holds approx(selection)
+test("enter/shift: 1+2 selected → approx(1+2); the 2 of 4+2 → 4+approx(2); neither is entered", async ({ page }) => {
+  await select(page, "1+2");
+  await press(page, "enter", "shift");
+  expect(await entryValue(page)).toBe("\\operatorname{approx}\\left(1+2\\right)");
+  await select(page, "4+2", 2, 3);
+  await press(page, "enter", "shift");
+  expect(await entryValue(page)).toBe("4+\\operatorname{approx}\\left(2\\right)");
+  await expect(page.locator('[data-status="done"]')).toHaveCount(0);
+});
 
 test("one-line entry: 1+2 selected, x², xʸ and x⁻¹ bracket it; a single term stays bare", async ({ page }) => {
   await page.evaluate(() => window.n62.session.setEntry("line"));

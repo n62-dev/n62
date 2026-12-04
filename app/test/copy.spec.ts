@@ -183,7 +183,7 @@ test("Menu: Copy exact is on for an exact result and off for one that is only di
   await done(page, 1);
   await openCopyAs(page);
   await expect(page.getByRole("menuitem", { name: /Exact$/ })).toBeEnabled(); // 2² = 4
-  await tap(page, ["esc", "esc", "shift", "enter", "d1", "div", "d3", "enter"]); // back out of Copy › and let the pick go; approx(1/3)
+  await tap(page, ["esc", "esc", "d1", "div", "d3", "shift", "enter"]); // back out of Copy › and let the pick go; 1/3, then ≈ (R576) enters approx(1/3)
   await done(page, 2);
   await tap(page, ["esc"]);
   await openCopyAs(page);

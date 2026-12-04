@@ -90,7 +90,7 @@ layers:
   "comma.shift": "insert \\pm"
   "comma.alpha": "type O"
   "enter.primary": "special enter"
-  "enter.shift": "insert \\operatorname{approx}\\left(#0\\right)"
+  "enter.shift": "special approxLine"
   "emark.primary": "insert \\emark"
   "emark.shift": "insert \\blacktriangleright"
   "emark.alpha": "type P"
