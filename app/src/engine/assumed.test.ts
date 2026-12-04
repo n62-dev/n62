@@ -17,6 +17,8 @@ describe("assumed.ts", () => {
     expect(namesAssuming(LEAK)).toBe(true);
     expect(namesAssuming("fourier_an(x^2,x,2*pi,n,0)")).toBe(true);
     expect(namesAssuming("fourier_cn(x^2,x,2*pi,n,0)")).toBe(false);
+    expect(namesAssuming("sum(1/k^2,k,1,n)")).toBe(true);
+    expect(namesAssuming("cumSum([1,2])")).toBe(false);
     expect(namesAssuming("mysimplify(x)")).toBe(false);
   });
   it("sees an input that sets an assumption", () => {
@@ -61,6 +63,17 @@ describe.skipIf(!giacAvailable())("an assumption Giac leaves (real Giac)", () =>
     cas(h, "purge(x)");
     expect(about(h, "x")).toBe("x");
     expect(cas(h, "sqrt(x^2)")).toBe("abs(x)");
+  });
+  it("G614: an assumption sum removes from its index is set again, for every later sum too (the log keeps it)", async () => {
+    const h = await nodeHost();
+    cas(h, "assume(k>0)");
+    cas(h, "sum(1/k^2,k,1,n)");
+    expect(about(h, "k")).toBe("assume[[],[line[0,+infinity]],[0]]");
+    cas(h, "sum(1/k^3,k,1,inf)");
+    expect(cas(h, "sqrt(k^2)")).toBe("k");
+    expect(h.home("sqrt(k^2)", defaultHomeSettings).result.display).toBe("k");
+    cas(h, "purge(k)");
+    expect(cas(h, "sqrt(k^2)")).toBe("abs(k)");
   });
   it("fourier_an's assume(n,integer) goes", async () => {
     const h = await nodeHost();
