@@ -309,6 +309,12 @@ const CANARIES: [string, string, RegExp, string][] = [
   // G819 (casback nightly 268, 269), patch 0078: simplify's root substitution takes any identifier of a root's base as its variable, pi
   // too: pi -> pi^2, sqrt(pi) -> pi, and the evaluation made cos(sqrt(pi)) the constant cos(pi) (simplify(tan(sqrt(pi))) = 0)
   ["0078-simplify-root-of-pi.patch", "giac-2.1.0/src/subst.cc", /if \(var\.type==_IDNT && is_linear_wrt\(vbase,var,a,b,contextptr\) && !is_zero\(a=ratnormal\(a,contextptr\)\)\)\{/, "// first check for a fractional power -> substitution"],
+  // G560 (F321), patch 0079: algnum_convert's loop over the selected factor's coefficients is `for (int i=…)`, which hides the variable
+  // index i, so vars.begin()+i read past the end of vars (simplify((sqrt(2)+i)^(1/3)) trapped the engine)
+  ["0079-algnum-convert-factor-coefficient-index.patch", "giac-2.1.0/src/sym2poly.cc", /\/\/ code not tested, needs an example\s*for \(int i=0;i<curP\.size\(\);\+\+i\)\{\s*fxnd\(curP\[i\],ggn,ggd\);/, "// replace syst.back() using curP"],
+  // G560 (F321), patch 0080: gen::re (and im, conj) of an _EXT takes the coefficients' parts with the generator kept, right only for a
+  // real generator (re(%%{[1,0]:[1,0,1]%%}) was itself, im 0); the canary is gen::re's _EXT case
+  ["0080-re-im-algebraic-complex-generator.patch", "giac-2.1.0/src/gen.cc", /case _EXT:\s*return algebraic_EXTension\(_EXTptr->re\(contextptr\),\*\(_EXTptr\+1\)\);/, "gen gen::re(GIAC_CONTEXT) const {"],
 ];
 
 const tar = tarball(SOURCES.giac);

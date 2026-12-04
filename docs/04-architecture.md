@@ -44,7 +44,7 @@ The top risks are in section 9. Cut wording: [archive](archive/04-built-2026-11.
 |---|---|---|---|
 | P1 | Golden cases, with their mark | 100 % at 12 digits; the precision set also at 20 and 30 | golden gate (`npm run golden`) |
 | P2 | Known paths that show a wrong or unmarked number | zero; each one in 2.3 is a regression case first | golden gate, parser and e2e tests |
-| P3 | Numeric roots | every root substituted back (existing); a point accepted as noise-limited must also have \|f\| growing on both sides (G524), so a pole of a scaled function is never a root | `solve.yaml`, `function.yaml` |
+| P3 | Numeric roots | every root substituted back (existing); a point accepted as noise-limited must also have \|f\| growing on both sides (G524), so a pole of a scaled function is never a root; a polynomial's repeated roots are found on its square-free factors (G600) | `solve.yaml`, `function.yaml` |
 | P4 | Units | a dimension mismatch is never a number; SI-exact conversions are `=` | `units.yaml` (milestone 5) |
 | P5 | Copy | copy → paste gives the same value to every confirmed digit | e2e test per copy action (EN4) |
 
@@ -124,7 +124,7 @@ Cost: one `evalf` more (~1 ms, desktop) per irrational or float result.
 |---|---|---|---|---|
 | Home or CAS number | full value: every confirmed digit up to P (40) (a row nobody checked, a bare ⚠, copies the digits it shows), trailing zeros dropped, `.` (`,` with the decimal-comma setting), plain for 1E-4 ≤ \|x\| < 1E21, else `d.ddd…E±k` | display text, without the mark | Giac's exact text when it exists (`1/3`, `sqrt(2)`) | the result LaTeX; a row with no confirmed digit (⚠ n 0) copies nothing in Full value, As shown and LaTeX (the notice says "No digit confirmed"), Exact and Python unchanged |
 | Complex | `a+b*i`, each part as above | yes | yes | yes |
-| List, matrix | `{a,b}`, `[[a,b],[c,d]]`, elements as above; with decimal comma `{1,5;2}`, `[[a;b];[c;d]]` | yes | yes | yes |
+| List, matrix | `{a,b}`, `[[a,b],[c,d]]`, elements as above; with decimal comma `{1,5;2}`, `[[a;b];[c;d]]`. The Home row draws a matrix as a grid (a `pmatrix`, R578: each element as drawn alone, a wide one scrolls as a long number does); its text, Copy and Ans stay the brackets | yes | yes | yes |
 | Solve root, analysis value | full value | yes | — | — |
 | Num table | CSV (Menu, Export): a header of the function names, full values, `,` between them (`;` with decimal comma) | — | — | — |
 | Units result (m5) | `20 m/s`, `39.488 ± 1.2 m²`: the value full, then the row's own ` ± σ unit` as drawn (As shown and Share too; R269); Paste reads it back (R325) | yes | `(1397/3125) m/s` | yes |
@@ -316,7 +316,7 @@ Every press counts 1: a key (Shift, Alpha and Enter too), each letter typed in F
 ### 5.4 Decision: number bases (EN6)
 - **A base is a display mode of an integer result** (R192), like the Format key's modes, not a property of the value. Shift + `−` opens the Base menu (HEX, BIN, OCT, DEC for the last result, R193). Word size (8 to 64 bits) and signed are settings (R194, key `word`). Drawn whole, unpadded (`0xA`), marked as a fraction (`=` if exact); a non-integer or a value outside the word (negative, if unsigned) keeps its notation.
 - **Entry:** `0x…`, `0b…`, `0o…`, the prefix in either case (R304), are one whole number (R191), written in decimal; hex digits A–F (either case) are the Alpha letters, the run greedy (`0xFFx` is 255·x); a digit outside the base, a point, an ᴇ, spacing inside it (R191f1) or a prefix at the end is refused; `0x+1` stays 0·x+1.
-- **Bitwise:** `bitand`, `bitor`, `bitxor` work, on big and negative integers too (two's complement, unbounded; patch 0062, G551); shifts and rotations are EN7 definitions in the word size.
+- **Bitwise:** `bitand`, `bitor`, `bitxor` work, on big and negative integers too (two's complement, unbounded; patch 0062, G551); shifts and rotations are EN7 definitions in the word size. A row whose Giac text calls one of them keeps the word it ran in (`readsWord`, `word`), as a row keeps its angle (R265): the history tags it (`8s`, `64u`) when another word is in force, and the work report gives its step a Word line when it differs from the head's (R552); Find's texts name the setting, not a default.
 
 ### 5.5 Decision: the entry line, one key path and one box model
 

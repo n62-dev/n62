@@ -60,6 +60,7 @@ libqalculate left the app's build (P22); its API, exactness and data-file notes 
 
 ## 7. MathLive behaviour learned by probing (0.111.1, Playwright Pixel 7 profile, 2026-10-14)
 
+- **Contract:** `app/test/mathlive-contract.spec.ts` (R518) checks what the code relies on here.
 - **Focus is late:** `onFocus` focuses the hidden keyboard sink (a `SPAN`) 60 ms after `mf.focus()`, so a test must wait about 150 ms before it reads the focus.
 - **Focus restore:** `MathfieldElement.restoreFocusWhenDocumentFocused` (default on). Every blur of the field arms "next window `blur`, then next window `focus`: focus the field", and only a document `focusin` or `click` disarms it. That brings the system keyboard back on Android (backlog F9).
 - **⌫ at a bracket:** `onDelete` on a `\left…\right` pair, with the cursor at the start of its body, sets the opening bracket to `.` while the closing one is real, and moves nothing. The next ⌫ does the same again, so the line is stuck (backlog F10). Del at the end of a body is the mirror: `\left(2‸\right)` Del → `\left(2\right.` and stuck. Minimal case for upstream: value `\left(2\right)`, position 1, `deleteBackward` three times → `\left.2\right)` each time, position 1. Our way around it: `app/src/entry/delete.ts` (R23). A pair that holds only a placeholder is removed whole instead (`\log\left(\log\left(□\right)\right)` ⌫ → `\log\left(\log\right)`). ⌫ at the start of a root or a box dissolves it and keeps the content.

@@ -60,8 +60,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| E7 | [R960](packages/R960.md) the entry sweep's open rows F512 (Copy on a pick, the caret in an empty box) and F513 (Paste in evaluate-at's box; pass 282) | ron, Opus | `p1/ron-sweeprows` | – |
-| N4 | [R518](packages/R518.md) what the entry assumes about … | ron, Opus | `p1/ron-mlcontract` | – |
 | N5 | [R315](packages/R315.md) the unit view reads a stored name … | ron, Opus | `p1/ron-nameslot` | – |
 | N6 | [R316](packages/R316.md) split `app/src/input/parse.ts` under … | ron, Opus | `p1/ron-splitparse` | R550, R366 |
 | N8 | [R330](packages/R330.md) Shift + 7 opens the list sheet | ron, Opus | `p1/ron-listsheet` | – |
@@ -74,10 +72,6 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B35 | [G560](packages/G560.md) a result that is Giac's algebraic … | gorge, Opus | `p1/gorge-algnumread` | – |
-| B36 | [G600](packages/G600.md) Solve's polynomial roots find a … | gorge, Opus | `p1/gorge-polyrepeated` | – |
-| B37 | [G608](packages/G608.md) Solve's polynomial roots polish with … | gorge, Opus | `p1/gorge-polyconstcoef` | G600 |
-| B38 | [G602](packages/G602.md) Solve counts x's own rounding as … | gorge, Opus | `p1/gorge-xnoise` | – |
 | B39 | [G613](packages/G613.md) an integral Giac leaves after a 1/x … | gorge, Opus | `p1/gorge-mobiusrest` | – |
 | B40 | [G614](packages/G614.md) a sum's index keeps no assumption … | gorge, Opus | `p1/gorge-sumassume` | – |
 | B41 | [G615](packages/G615.md) the divergence check of an integral … | gorge, Sonnet | `p1/gorge-checkbound` | – |
@@ -105,10 +99,6 @@ Wave 1 (owner, 2026-12-02). Lane C waits for A286. n62-next is dropped (owner, 2
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | C13 | [R371](packages/R371.md) Plot ☰ › Window: type the x and y … | ron, Sonnet | `p1/ron-plotwindow` | – |
-| C14 | [R505](packages/R505.md) Copy of the uncertainty sheet, as … | ron, Sonnet | `p1/ron-unccopy` | – |
-| C15 | [R552](packages/R552.md) a row whose word op ran in another … | ron, Sonnet | `p1/ron-wordtag` | – |
-| C16 | [R576](packages/R576.md) Shift + Enter (≈) after a typed line … | ron, Sonnet | `p1/ron-approxline` | R954 |
-| C17 | [R578](packages/R578.md) Home draws a matrix result as a grid, … | ron, Sonnet | `p1/ron-homematrixgrid` | – |
 | C18 | [R581](packages/R581.md) Paste reads a grouped number from … | ron, Sonnet | `p1/ron-pastegroups` | R954 |
 | C19 | [A241](packages/A241.md) count the likely mis-taps, so R15b's … | ron, Sonnet | `p1/ron-mistaps` | – |
 | C20 | [R760](packages/R760.md) a cleared line forgets its unit slots (S57) | ron, Sonnet | `p1/ron-keptslots` | R959 |

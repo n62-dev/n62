@@ -109,6 +109,24 @@ export function uncHead(item: HistoryItem, ctx: HeadCtx): UncHead | null {
   };
 }
 
+/** R505: the sheet as plain text, for a report or a lab book: the title with the result and the short form, each head row as
+ *  `label: value`, then the table, its columns joined by ` | ` (a row's sub and note in brackets after its label), then the
+ *  lines under it. Every string is the one the sheet draws; no table (or no rows) leaves the head and the table's one line. */
+export function uncCopyText(head: UncHead, table: ShareTable | null | undefined): string {
+  const out = [head.short === null ? `${head.title}: ${head.of}` : `${head.title}: ${head.of}  (${head.short})`];
+  for (const r of head.rows) out.push(`${r.label}: ${r.value}`);
+  if (head.warn) out.push(head.warn);
+  if (table?.rows.length) {
+    out.push(table.columns.join(" | "));
+    for (const r of table.rows) {
+      const label = [r.label, r.sub, r.note].filter(Boolean).map((x, i) => (i ? `(${x})` : x)).join(" ");
+      out.push(`${label} |${r.uy ? ` ${r.uy}` : ""} | ${r.share}`); // an empty uᵢ (second order) leaves ` | | `
+    }
+  }
+  if (table) out.push(...table.lines);
+  return out.join("\n");
+}
+
 /** Open the sheet of `item` over the view (Esc closes it); no row, or one without σ, is a dead press. */
 export function showUncertainty(c: RouteCtx, item: HistoryItem | undefined): void {
   if (!hasSigma(item)) return c.dead();
@@ -125,5 +143,16 @@ export function showUncertainty(c: RouteCtx, item: HistoryItem | undefined): voi
   const table = uncRows(item, s.decimalComma, modeOf(item, s.settings) ?? s.settings.format);
   // each row an item: ▲ ▼ and its digit highlight it, a pick keeps the sheet open; read aloud as label, uᵢ, share
   const items: MenuItem[] = (table?.rows ?? []).map((r) => ({ id: r.id, label: [r.label, r.uy, r.share].filter(Boolean).join(", "), keep: true }));
+  // R505: the last item copies the sheet as plain text and the sheet stays open (counted, no press: event:unc-copy)
+  const text = uncCopyText(head, table);
+  items.push({
+    id: "copy",
+    label: uncText("unc.copy"),
+    keep: true,
+    run: () => {
+      c.shell.onEvent?.("unc-copy");
+      void c.shell.clip?.copyRaw(text);
+    },
+  });
   c.shell.showMenu(head.title, items, { remember: false, filterable: false, unc: { ...head, table } });
 }

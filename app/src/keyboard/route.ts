@@ -188,6 +188,9 @@ export function special(c: RouteCtx, name: Special): void {
     case "copy":
       copyKey(c); // R723: Shift + Select with no pick, the last finished row
       break;
+    case "approxLine":
+      lazy(c, import("../entry/field.ts").then((m) => m.approxLine(c.entry, c.session.hasResult()) && c.enter())); // R576
+      break;
     case "selectGrow":
     case "selectShrink":
       // R279: the entry line only (a view without one, Plot, is a dead press: deadPress)
@@ -304,7 +307,7 @@ export function historyKey(c: RouteCtx, action: ActionBody): boolean {
   return false;
 }
 
-const NEEDS_LINE = /^(select|paste|find|help|matrix|vars|tmpl|relations|symbols|chars)/;
+const NEEDS_LINE = /^(select|paste|approx|find|help|matrix|vars|tmpl|relations|symbols|chars)/;
 const isStore = (a: ActionBody): boolean => a.kind === "insert" && a.latex === STORE_ARROW;
 
 /** R777 (docs/05 3.7): the one rule of a press that does nothing by the state it lands in, asked without acting. `run` and
@@ -396,7 +399,7 @@ export function enterLine(c: RouteCtx): void {
  *  the field, read the empty line of a field still to come and was dropped). */
 const forLine = (c: RouteCtx, w: Waiting): boolean =>
   c.entry.fieldPending && "key" in w && (!!w.line || readsLine(actionFor(w.key, w.mods.shift, w.mods.alpha)));
-const readsLine = (a?: ActionBody): boolean => a?.kind === "special" && (a.name === "enter" || a.name === "units");
+const readsLine = (a?: ActionBody): boolean => a?.kind === "special" && (a.name === "enter" || a.name === "units" || a.name === "approxLine");
 function wait(c: RouteCtx, w: Waiting): void {
   c.waiting.push(w);
   if (forLine(c, w)) c.entry.keyWaits = true; // R339: the field waits for the kept line's read for it too (fieldUp.ts keptLate)

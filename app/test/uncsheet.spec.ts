@@ -34,6 +34,8 @@ const leaveView = async (page: Page): Promise<void> => {
   await tap(page, ["esc"]);
   await page.waitForFunction(() => window.n62.unitView === undefined);
 };
+/** R505: the share rows (the Copy item is the last item, after them). */
+const shareRows = (page: Page) => sheet(page).locator('[role="menuitem"]:not([data-id="copy"])');
 /** t10's head, as section 2 of the mockup draws it. */
 async function t10Head(page: Page): Promise<void> {
   await expect(title(page)).toHaveText("Uncertainty");
@@ -46,7 +48,7 @@ async function t10Head(page: Page): Promise<void> {
 }
 /** R328: t10's rows under the head (the mockup's section 2, variant A); the first one highlighted. */
 async function t10Rows(page: Page): Promise<void> {
-  const rows = sheet(page).locator('[role="menuitem"]');
+  const rows = shareRows(page);
   await expect(rows).toHaveCount(3);
   await expect(rows.getByTestId("unc-label")).toHaveText(["3.2 ± 0.1 m", "12.34 ± 0.05 m", "second order"]);
   await expect(rows.getByTestId("unc-uy")).toHaveText(["1.2 m²", "0.16 m²", ""]);
@@ -86,13 +88,15 @@ test("R328: t10, Shift + 1: three rows under the head; ▼ moves the highlight o
   await tap(page, ["shift", "d1"]);
   await t10Head(page);
   await t10Rows(page);
-  const rows = sheet(page).locator('[role="menuitem"]');
+  const rows = shareRows(page);
   // the keyboard's ▼ (an on-screen tap outside a pick sheet closes it, R144)
   await page.keyboard.press("ArrowDown");
   await expect(rows.nth(1)).toHaveAttribute("data-active", "true");
   await expect(rows.nth(0)).toHaveAttribute("data-active", "false");
   await page.keyboard.press("ArrowDown");
   await expect(rows.nth(2)).toHaveAttribute("data-active", "true");
+  await page.keyboard.press("ArrowDown"); // the Copy item (R505) is the last one
+  await expect(sheet(page).getByTestId("unc-copy")).toHaveAttribute("data-active", "true");
   await page.keyboard.press("ArrowDown"); // round the end
   await expect(rows.nth(0)).toHaveAttribute("data-active", "true");
   await page.keyboard.press("2"); // a row's digit highlights it; the sheet stays
@@ -107,6 +111,37 @@ test("R328: t10, Shift + 1: three rows under the head; ▼ moves the highlight o
   await t10Rows(page);
 });
 
+test("R505: t10, Shift + 1, the Copy row (4): the sheet as plain text on the clipboard, \"Copied\", the sheet stays; counted once", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await t10(page);
+  await tap(page, ["shift", "d1"]);
+  await t10Head(page);
+  const copy = sheet(page).getByTestId("unc-copy");
+  await expect(copy).toHaveText("4Copy");
+  const base = (await counts(page))["event:unc-copy"] ?? 0;
+  await page.keyboard.press("4"); // (an on-screen tap outside a pick sheet closes it, R144)
+  const text = [
+    "Uncertainty: ≈ 39.488 m²  (39.5(12) m²)",
+    "standard uncertainty (σ): 1.2 m²",
+    "expanded: U = 2σ = 2.5 m² (k = 2)",
+    "relative σ: 3.2 %",
+    "Input | uᵢ | % of σ²",
+    "3.2 ± 0.1 m | 1.2 m² | 98.3 %",
+    "12.34 ± 0.05 m | 0.16 m² | 1.7 %",
+    "second order | | < 0.1 %",
+  ].join("\n");
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(text);
+  expect(text).not.toContain("k = 1");
+  await expect(sheet(page)).toHaveCount(1);
+  await expect.poll(async () => (await counts(page))["event:unc-copy"] ?? 0).toBe(base + 1);
+  // controls: a pick on a share row keeps the sheet; Esc closes it
+  await page.keyboard.press("2");
+  await expect(shareRows(page).nth(1)).toHaveAttribute("data-active", "true");
+  await expect(sheet(page)).toHaveCount(1);
+  await tap(page, ["esc"]);
+  await expect(sheet(page)).toHaveCount(0);
+});
+
 test("R328: sin(0 ± 0.2) in the unit view, Shift + 1: 104.2 % with the stripe, second order −4.2 %, the over-100 line", async ({ page }) => {
   await tap(page, ["sin", "d0", "shift", "comma", "d0", "dot", "d2"]);
   await flick(page, "tmpl", "up");
@@ -114,7 +149,7 @@ test("R328: sin(0 ± 0.2) in the unit view, Shift + 1: 104.2 % with the stripe, 
   await flick(page, "enter", "up");
   await page.getByTestId("unit-result").waitFor();
   await tap(page, ["shift", "d1"]);
-  const rows = sheet(page).locator('[role="menuitem"]');
+  const rows = shareRows(page);
   await expect(rows.getByTestId("unc-label")).toHaveText(["0 ± 0.2", "second order"]);
   await expect(rows.getByTestId("unc-uy")).toHaveText(["0.20", ""]);
   await expect(rows.getByTestId("unc-share")).toHaveText(["104.2 %", "−4.2 %"]);
@@ -150,7 +185,7 @@ test("a picked row: the sheet is that row's, not the last one's; the σ line on 
   await expect(head(page).locator('[data-id="relative"]')).toHaveText("relative σ0.0022 %");
   await expect(head(page).getByTestId("unc-of")).toContainText("≈");
   // R328: Home's rows (G274's terms, first order): G alone at 100.0 %, its uᵢ as the σ line writes σ, no second-order row
-  const rows = sheet(page).locator('[role="menuitem"]');
+  const rows = shareRows(page);
   await expect(rows.getByTestId("unc-label")).toHaveText(["G"]);
   await expect(rows.getByTestId("unc-uy")).toHaveText(["9.0ᴇ9"]);
   await expect(rows.getByTestId("unc-share")).toHaveText(["100.0 %"]);
@@ -176,7 +211,7 @@ test("R328 fix 2: √(μ₀/ε₀) in Home, Shift + 1: σ from α alone over two
   await tap(page, ["shift", "d1"]);
   const sigma = ((await head(page).locator('[data-id="sigma"]').textContent()) ?? "").replace("standard uncertainty (σ)", "");
   expect(sigma).not.toBe("");
-  const rows = sheet(page).locator('[role="menuitem"]');
+  const rows = shareRows(page);
   await expect(rows).toHaveCount(1);
   await expect(rows.getByTestId("unc-label")).toHaveText(["fine structure"]);
   await expect(rows.getByTestId("unc-uy")).toHaveText([sigma]);

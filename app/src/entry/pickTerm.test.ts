@@ -109,6 +109,13 @@ describe("asPick: a pick on a line with text is one term (R937)", () => {
     expect(asPick(field(e, 4), "0.5")).toBeUndefined();
     expect(asPick(field(e, 4), "2+3")).toBeUndefined();
   });
+  test("R960 (F513): after a bare script atom (x² on an exponent, evaluate-at's bounds) the × goes in: 6² + 2.5ᴇ−3 is 6²×2.5ᴇ−3, not 6²2.5ᴇ−3", () => {
+    // (the atoms MathLive gave for 6, xʸ, ◀, x², the evaluate-at template, ◀: the caret after the bare ^2, before the template)
+    const line: Atom[] = [["", 0], ["6", 0], ["", 1], ["2", 1], ["^2", 0], ["", 1], ["\\placeholder{}", 1], ["\\left.\\placeholder{}\\right|", 0]];
+    expect(asPick(field(line, 4), "2.5\\emark-3")).toBe("\\times2.5\\emark-3\\times");
+    const bar: Atom[] = [["", 0], ["\\left.\\placeholder{}\\right|", 0], ["_{1}", 0], ["^{2}", 0]];
+    expect(asPick(field(bar, 3), "36")).toBe("\\times36"); // (after evaluate-at's upper bound: the template ended its term)
+  });
   test("a result chip beside a term gets the × the refusal asked for (e)", () => {
     const five: Atom[] = [["", 0], ["5", 0]];
     expect(resultOnLine(field(five, 1), "36", (s) => `\\res{1}{${s}}`)).toBe("\\times\\res{1}{36}");

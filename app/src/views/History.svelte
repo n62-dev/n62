@@ -26,6 +26,7 @@
     reason = () => null,
     marks = "reason",
     angle = "rad",
+    wordTag = () => null,
     decimalComma = false,
     onrecall,
     oninsert,
@@ -65,6 +66,8 @@
     marks?: MarkStyle;
     /** R265: the angle mode on show: a row that reads the angle and ran in the other carries its mode as a small tag. */
     angle?: AngleUnit;
+    /** R552: the tag ("8s", "64u") of a row whose word op ran in another word than the one in force, else null (Session.wordTag). */
+    wordTag?: (item: HistoryItem) => string | null;
     /** The decimal mark setting (R57): "Ans, 12345" reads a comma group in point mode (R836). */
     decimalComma?: boolean;
     /** A second tap on the picked row's entry puts it back on the line, with the values of its chips (R147). */
@@ -267,6 +270,8 @@
           {@const m = mark(item)}
           {@const noDigit = hasNoDigit(m)}
           {#if item.readsAngle && item.angle && item.angle !== angle}<span class="angle" data-testid="row-angle">{item.angle.toUpperCase()}</span>{/if}
+          {@const wt = wordTag(item)}
+          {#if wt}<span class="angle" data-testid="row-word">{wt}</span>{/if}
           {#if m}<span class="mark" data-mark={m.mark} data-testid="mark" title={t(`mark.${m.mark === "=" ? "exact" : m.mark === "≈" ? "approx" : "warn"}`)}>{noDigit ? t("mark.noDigit") : markText(m)}</span>{/if}
           <!-- R158: a plain number: its groups, each unbreakable, wrap at a gap when the row is too narrow for the whole; the mark stays beside the first line -->
           {@const wrapped = !!d.wrap && !noDigit && d.latex.length <= MAX_DRAWN_LATEX}

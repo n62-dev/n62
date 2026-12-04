@@ -170,6 +170,9 @@ export interface HistoryItem {
   typedIn?: AngleUnit;
   /** R265: the row's input reads the angle (its Giac text holds the degree factor, set where the row's job is kept, resultItem.ts): the tag and the recall note are for these rows only. */
   readsAngle?: true;
+  /** R552: the row's Giac text calls a word op (engine/wordOps.ts): its value rests on `word`, and the history tags it when the
+   *  word in force is another one (state/wordTag.ts). Set at the row's creation, as readsAngle. */
+  readsWord?: true;
   digits?: number;
   word?: WordSetting;
   at?: number;
@@ -577,6 +580,11 @@ export class Session {
     this.saveHistory();
     await this.calc.cancel();
     return true;
+  }
+
+  /** R552: the tag of a row whose word op ran in another word than the one in force ("8s"; wordTag.ts); null: none, or the forms' code is not in yet. */
+  wordTag(item: HistoryItem): string | null {
+    return formsCode?.wordTagOf(item) ?? null;
   }
 
   /** What the history shows for a finished item: Home numbers follow the current digits and format, or the mode
