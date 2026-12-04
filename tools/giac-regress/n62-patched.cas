@@ -1970,6 +1970,15 @@ Digits:=40:; pasr:=0:; try { hamdist(3,-5); } catch (err) { pasr:=1; }:; pc("g79
 // patch 0072-hamdist-signed-opposite-signs.patch
 // g791-hamdist-0-neg2^31-refused (derived: integers of opposite signs differ in infinitely many bits, two's complement)
 Digits:=40:; pasr:=0:; try { hamdist(0,-2^31); } catch (err) { pasr:=1; }:; pc("g791-hamdist-0-neg2^31-refused",'pasr',1,1/10^30);
+// patch 0081-int-mobius-substitution-remainder-factor.patch
+// g613-evalf-int-tan-inv-x-1-2-12 (oracle: mpmath quad 0.862320919638322396878)
+Digits:=12:; pc("g613-evalf-int-tan-inv-x-1-2-12",'evalf(int(tan(1/x),x,1,2))',86232091964/10^11,5/10^12);
+// patch 0081-int-mobius-substitution-remainder-factor.patch
+// g613-evalf-int-tan-inv-shifted-2-5-12 (oracle: mpmath quad 1.17187230761828945045)
+Digits:=12:; pc("g613-evalf-int-tan-inv-shifted-2-5-12",'evalf(int(tan(1/(x-1/2)),x,2,5))',11718723076/10^10,5/10^11);
+// patch 0081-int-mobius-substitution-remainder-factor.patch
+// g613-diff-int-tan-inv-x-12 (derived: an antiderivative's derivative is the integrand)
+Digits:=12:; pc("g613-diff-int-tan-inv-x-12",'simplify(subst(diff(int(tan(1/x),x),x)-tan(1/x),x,3/2))',0,0);
 // patch 0019-atan-exact-cut.patch
 // g135-deg-atan-2i (DEG, oracle)
 angle_radian:=0:; Digits:=40:; pc("g135-deg-atan-2i",'atan(2*i)',90+(3147292373094538001977241539068588825237/10^38)*i,1/10^35);
