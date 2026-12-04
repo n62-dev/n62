@@ -318,6 +318,9 @@ const CANARIES: [string, string, RegExp, string][] = [
   // G613 (F428), patch 0081: linear_integrate_nostep's substitution t = f(x) for f linear over linear puts the remainder it cannot
   // integrate (tmprem, in t) back with no factor f'(x) (int(tan(1/x),x) = integrate(-tan(1/x)/((1/x)^2),x)); the canary is that return
   ["0081-int-mobius-substitution-remainder-factor.patch", "giac-2.1.0/src/intg.cc", /e=linear_integrate_nostep\(e,gen_x,tmprem,intmode,contextptr\);\s*remains_to_integrate=remains_to_integrate\+complex_subst\(tmprem,gen_x,f,contextptr\);\s*return complex_subst\(e,gen_x,f,contextptr\);/, "// let f=x, gen_x=(B*x-b)/(-A*x+a)"],
+  // G614 (F426), patch 0082: in_sumab's residue path takes singular(g,x), which honours an assumption on the index (singular(1/k^2,k)
+  // is [] after assume(k>0)), so the pole at 0 was lost and g(0) = 1/0 made sum(1/k^2,k,1,inf) infinity; the canary is that call on x
+  ["0082-sum-residue-assumed-index.patch", "giac-2.1.0/src/intgab.cc", /vecteur v=singular\(g,x,contextptr\);\s*if \(is_undef\(v\)\)\s*return false;\s*gen g2=g\*cst_pi\*symb_cos\(cst_pi\*x\)\/symb_sin\(cst_pi\*x\);/, "// find the value of int(cos(pi*x)/sin(pi*x)*g,circle(0,R))"],
 ];
 
 const tar = tarball(SOURCES.giac);

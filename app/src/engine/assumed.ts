@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// G92 (F64): an assumption Giac leaves is put back. Giac's `simplify` sets assume(x>0) for a fractional power and puts it
+// G92 (F64): an assumption Giac leaves or removes is put back (G614: sum removes the one on its index). Giac's `simplify` sets assume(x>0) for a fractional power and puts it
 // back after its work; when that work throws, `_simplify` catches it and the assumption stays (pinned tarball,
 // subst.cc:2419, 2425–2428, 2802). `fourier_an` and its kin leave assume(n,integer) on purpose. Either changes every
 // later result on that name (solve(x^2=4,x) gave [2]). The host reads the user names and the logged assumptions in the
@@ -9,16 +9,23 @@
 // settings; nothing is logged. Plain data and pure functions; only erasable TypeScript syntax, so Node runs this file.
 import { wordsOf } from "./giacPrint.ts";
 import { OUR_BOUND as K } from "./ourNames.ts";
+import { DECISION_ALIAS } from "./decisionAlias.ts";
+
+/** sum and Giac's other spellings of it (`somme`, `add`: the same `_sum`, intg.cc), from the one list (decisionAlias.ts). */
+const SUM_WORDS: readonly string[] = ["sum", ...Object.keys(DECISION_ALIAS).filter((w) => DECISION_ALIAS[w] === "sum")];
 
 /** Giac's commands that leave an assumption after they return (probe 2026-10-25: 60 commands, each in a fresh engine, on
  *  integrate(tanh(sqrt(x)),x), tanh(sqrt(x)) and sqrt(x)*exp(sqrt(x))+x^(1/3); VARS() after each). The simplify family,
  *  solve and zeros on the first leave assume(x>0); laplace and ilaplace leave x assumed too (ilaplace also left an entry
  *  under a freed name, G92's report, until patch 0042, G170); fourier_an and fourier_bn leave assume(n,integer), fourier_cn does not.
  *  G174 (F96): wz_certificate leaves assume(n,integer) and assume(k,integer) (intg.cc:6402–6406, 6423–6424): Giac's, purged.
- *  tests/engine/assume-canary.ts checks that simplify and fourier_an still do. */
+ *  G614 (F429): sum (and its spellings somme and add) removes the user's assumption on its index when its answer is
+ *  symbolic or a residue sum (assume(k>0), sum(1/k^2,k,1,n): about(k) is k after it), so the logged assumption is set
+ *  again; product keeps it.
+ *  tests/engine/assume-canary.ts checks that simplify, fourier_an and sum still do. */
 export const ASSUMING_WORDS: readonly string[] = [
   "simplify", "simplifier", "trigsimplify", "solve", "csolve", "zeros", "cZeros", "laplace", "ilaplace", "fourier_an", "fourier_bn",
-  "wz_certificate",
+  "wz_certificate", ...SUM_WORDS,
 ];
 
 const ASSUMING: ReadonlySet<string> = new Set(ASSUMING_WORDS);

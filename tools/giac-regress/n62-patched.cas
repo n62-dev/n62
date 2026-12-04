@@ -1979,6 +1979,22 @@ Digits:=12:; pc("g613-evalf-int-tan-inv-shifted-2-5-12",'evalf(int(tan(1/(x-1/2)
 // patch 0081-int-mobius-substitution-remainder-factor.patch
 // g613-diff-int-tan-inv-x-12 (derived: an antiderivative's derivative is the integrand)
 Digits:=12:; pc("g613-diff-int-tan-inv-x-12",'simplify(subst(diff(int(tan(1/x),x),x)-tan(1/x),x,3/2))',0,0);
+// patch 0082-sum-residue-assumed-index.patch
+// g614-assumed-sum-basel-40 (derived)
+purge(g614k):; assume(g614k>0):; Digits:=40:; pc("g614-assumed-sum-basel-40",'sum(1/g614k^2,g614k,1,inf)',pi^2/6,1/10^35);
+// patch 0082-sum-residue-assumed-index.patch
+// g614-assumed-sum-zeta4-40 (derived)
+purge(g614k):; assume(g614k>0):; Digits:=40:; pc("g614-assumed-sum-zeta4-40",'sum(1/g614k^4,g614k,1,inf)',pi^4/90,1/10^35);
+// patch 0082-sum-residue-assumed-index.patch
+// g614-assumed-sum-alt-sq-40 (derived)
+purge(g614k):; assume(g614k>0):; Digits:=40:; pc("g614-assumed-sum-alt-sq-40",'sum((-1)^g614k/g614k^2,g614k,1,inf)',-pi^2/12,1/10^35);
+// patch 0082-sum-residue-assumed-index.patch
+// g614-assumed-sum-basel-from-2-40 (derived)
+purge(g614k):; assume(g614k>0):; Digits:=40:; pc("g614-assumed-sum-basel-from-2-40",'sum(1/g614k^2,g614k,2,inf)',pi^2/6-1,1/10^35);
+// patch 0082-sum-residue-assumed-index.patch
+// g614-assumed-sum-basel-neg-40 (derived)
+purge(g614k):; assume(g614k>0):; Digits:=40:; pc("g614-assumed-sum-basel-neg-40",'sum(1/g614k^2,g614k,-inf,-1)',pi^2/6,1/10^35);
+purge(g614k):;
 // patch 0019-atan-exact-cut.patch
 // g135-deg-atan-2i (DEG, oracle)
 angle_radian:=0:; Digits:=40:; pc("g135-deg-atan-2i",'atan(2*i)',90+(3147292373094538001977241539068588825237/10^38)*i,1/10^35);

@@ -81,6 +81,12 @@ Digits:=40:; pc("sum-1/k^2-2000",'(sum(1/k^2,k,1,2000))',(164443419183/10^11),5/
 Digits:=40:; pc("sum-geom-inf",'(sum((5/10^1)^k,k,0,inf))',2,5/10^12);
 // sum-basel (home.yaml, oracle)
 Digits:=40:; pc("sum-basel",'(sum(1/k^2,k,1,inf))',(164493406685/10^11),5/10^12);
+// g614-keep-sum-zeta4 (home.yaml, derived)
+Digits:=40:; pc("g614-keep-sum-zeta4",'(sum(1/k^4,k,1,inf))',(108232323371/10^11),5/10^12);
+// g614-keep-sum-alt-sq (home.yaml, derived)
+Digits:=40:; pc("g614-keep-sum-alt-sq",'(sum((-1)^k/k^2,k,1,inf))',-(822467033424/10^12),5/10^13);
+// g614-keep-sum-basel-neg (home.yaml, derived)
+Digits:=40:; pc("g614-keep-sum-basel-neg",'(sum(1/k^2,k,-inf,-1))',(164493406685/10^11),5/10^12);
 // prod-1.01-1000 (home.yaml, oracle)
 Digits:=40:; pc("prod-1.01-1000",'(product((101/10^2),k,1,1000))',(209591556378/10^7),5/10^8);
 // fn-sqrt2 (home.yaml, oracle)
