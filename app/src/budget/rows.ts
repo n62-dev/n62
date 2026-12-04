@@ -274,6 +274,7 @@ function labels(item: HistoryItem, terms: readonly { key?: string }[], comma: bo
       return { label: typed[n - 1] ?? uncText("unc.rows.typed", { n: String(n) }) };
     }
     if (key.startsWith("pasr_")) return { label: results[r++] ?? uncText("unc.rows.chip"), sub: uncText("unc.rows.chip") };
+    if (key.startsWith("pasn_")) return { label: key.slice(5).replace(/_$/, "") }; // a stored name's σ (G371, R315): e_ is e (R260)
     if (key.startsWith("pasl_")) {
       const leaf = key.slice("pasl_".length);
       const via = Object.entries(item.chips ?? {})
