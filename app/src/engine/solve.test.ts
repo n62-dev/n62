@@ -6,6 +6,8 @@ import { EngineHost } from "./host.ts";
 import { defaultHomeSettings, precisionFacts } from "./homeEval.ts";
 import { giacAvailable, nodeHost } from "./nodeGiac.ts";
 import { isZero, markOf } from "./format.ts";
+import type { Giac } from "./numeric.ts";
+import { solveRequest } from "./solve.ts";
 import { mathJsonToGiac } from "../input/emit.ts";
 import { parseLatex } from "../input/parse.ts";
 import { DEFAULT_USER_FUNCTIONS } from "../input/latex-to-giac.ts";
@@ -112,6 +114,29 @@ describe.skipIf(!giacAvailable())("Solve and analysis plumbing (real Giac)", () 
       expect(result.facts.reliableDigits).toBeGreaterThanOrEqual(12);
       expect(markOf(precisionFacts(result), { format: "STD", digits: 12 })?.mark).not.toBe("⚠");
     }
+  });
+
+  it("G608 (F412): a constant in a coefficient: proot and horner see floats at W, the roots are right to W", () => {
+    // Giac without patch 0070 (G804) computed horner with a symbolic coefficient in double precision: X^2-pi had
+    // ±1.7724538509055 at 20 digits, 29 digits confirmed. The engine now hides it, so the lists are checked directly.
+    const symbolic: string[] = [];
+    const g = host.giac;
+    const spy: Giac = Object.assign(Object.create(g) as Giac, {
+      eval: (x: string): string => {
+        for (const [, name] of x.matchAll(/\b(?:proot|horner)\((pas\w+)[,)]/g)) {
+          // real (a float), integer, rational, complex: a number horner computes at W; expression, identifier: symbolic
+          const types = g.eval(`map(${name},type)`).slice(1, -1).split(",");
+          if (types.some((t) => !["real", "integer", "rational", "complex"].includes(t))) symbolic.push(`${name}: ${g.eval(name!)}`);
+        }
+        return g.eval(x);
+      },
+    });
+    const r = solveRequest(spy, { kind: "poly", equation: "X^2-pi=0", unknown: "X" }, s);
+    expect(symbolic).toEqual([]);
+    expect(r.error).toBeUndefined();
+    expect(r.roots.map((x) => x.result.display)).toEqual(["-1.77245385091", "1.77245385091"]); // oracle ±sqrt(pi): solve.yaml g608-sqrt-pi-20
+    const sqrtPi = "1.772453850905516027298167483"; // oracle mp.sqrt(mp.pi) = 1.7724538509055160272981674833, 28 digits
+    for (const { result } of r.roots) expect(result.full.replace("-", "").startsWith(sqrtPi.slice(0, 26))).toBe(true); // 25 digits
   });
 
   it("G341 (F210): an equation with a free pasx never reaches solve1, whose root is pasx", async () => {
