@@ -11,7 +11,6 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 
 ## Needs the user
 0. **The core list (P23):** cut or extend [tests/core/core.yaml](../tests/core/core.yaml); do the [hand check](../tests/core/MORNING.md) before a release tag (P25; about 10 minutes, 15 cases; tell the next session what failed); keep the automatic runs' device plugged in, unlocked and on the charger (A32, A33). The one-time checks: [ONE-TIME.md](../tests/core/ONE-TIME.md).
-1. Your outreach steps: none open.
 2. **G2 questions:** item 77 open in `tests/golden/G2-CHECKLIST.md` (R726: Shift twice, Alpha twice on the Virtual Calculator; no code waits on it) (2026-11-19; the G2 answers keys and flow only, decisions.md P5); spot checks of keys and flow (SPOT-CHECK.md items 1–3; maths follows Giac, P5).
 3. **From daily use:** the key sequence that left ⌫ stuck "at log" (F39); feel R112 (one pulse per touch) on the next build; more points into [feedback.md](feedback.md).
 4. **The new application id** (`dev.n62.calc`, A77): N62 installs as a new app beside the old app Pascaline; on a phone of your own copy what you need, then uninstall Pascaline (the test devices hold only N62, A77). Android's own backup is off (A23).
@@ -36,7 +35,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 
 ### Upstream reports (owner; drafts in `../outreach/upstream-reports.md`)
 - **MathLive**, filed 2026-10-19: [#3122](https://github.com/arnog/mathlive/issues/3122) (⌫ at `\left…\right`), [#3123](https://github.com/arnog/mathlive/issues/3123) (touch caret), [#3124](https://github.com/arnog/mathlive/issues/3124) (focus restore); [#3125](https://github.com/arnog/mathlive/issues/3125) (Redo after ⌫, 2026-10-20); M5, M7 (`isImplicitArg` takes no matrix, F68, nor i or e, F184) drafted by R75, R334; M6 (no public sideways scroll) drafted by R277.
-- **Giac** (B. Parisse, by email; the thread: `../outreach/README.md`). 0001–0051 are in his re-published 2026-11-22 tarball (0043 and 0045 without their G364 and G340f1 deltas; `../drafts/2026-11-22-parisse-tarball/REPORT.md`; patches README's Status column); email 8 (draft; G783 merged) sends those deltas and 0052–0059; the pin stays giac_2.1.0-1 until a numbered archive (P21; G788). His open points from email 7: `rotate` on an integer (Q34, F241, "probably a bug"), `timeout` without `ckevery` (Q36, unknown); Q30's lower median is intended. Regression files: `tools/giac-regress/` (G89; in the golden gate since G108). `convert(n,b,x)`'s subtype (F240) goes in email 8. Email 9: 0078 (G819), `simplify(cos(sqrt(pi)))` -1 for -0.200293541123374, `simplify(tan(sqrt(pi)))` 0 for -4.89150037979674; subst.cc simplify's root substitution took pi as its variable.
+- **Giac** (B. Parisse, by email; the thread: `../outreach/README.md`). 0001–0051 are in his re-published 2026-11-22 tarball (0043 and 0045 without their G364 and G340f1 deltas; `../drafts/2026-11-22-parisse-tarball/REPORT.md`; patches README's Status column); email 8 (draft; G783 merged) sends those deltas and 0052–0059; the pin stays giac_2.1.0-1 until a numbered archive (P21; G788). His open points from email 7: `rotate` on an integer (Q34, F241, "probably a bug"), `timeout` without `ckevery` (Q36, unknown); Q30's lower median is intended. Regression files: `tools/giac-regress/` (G89; in the golden gate since G108). `convert(n,b,x)`'s subtype (F240) goes in email 8. Email 9: 0078 (G819), `simplify(cos(sqrt(pi)))` -1 for -0.200293541123374, `simplify(tan(sqrt(pi)))` 0 for -4.89150037979674; subst.cc simplify's root substitution took pi as its variable. Then 0079, 0080 (G560) and 0081 (G613); repro in each patch's header.
 
 ## Tasks
 
@@ -46,7 +45,6 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **E9 of `../drafts/2026-11-28-owner-bugs5/bksp-model.md`** (F495, F496 ✓): not queued.
 - **F378, F379 (`../drafts/2026-11-23-owner-bugs4/`).** A271's double back next (the rest ✓). Hardware Esc cannot unfold Plot (its line is hidden; pass 247).
 - **F366–F377 (layers study 2026-11-23; `../drafts/2026-11-23-layers-study/`).** F369 open (⌄ folds the keys under the view; no package, nothing lost). Net: `layers.spec.ts`.
-- **F238 ✓ (R340).** R41's TalkBack check (owner's hand) hears it.
 - **Flaky e2e (reruns pass; find the wait, not a longer timeout):** linetouch.spec.ts "a tap puts the caret…" (5); enginefail.spec.ts "the wasm does not load…" (4); tips.spec.ts "a key press only closes…" (3); benchmark.spec.ts "t07 … in binary" (15), "t10 … with uncertainty" (3; replayTask reads unit-view by one count(), no wait); tasks.spec.ts "t10 (active) … result and budget" (3; the same replay); settings.spec.ts "fit at 360 × 740: every Settings level…" (3); sheetsview.spec.ts "(a) … in the history area" (3); foldbar.spec.ts "unfolding from the folded bar…" (6); store.spec.ts "the row bar's Store ▶…" (4); fold.spec.ts "R740: unfolded, Store ▶…" (3), "R740: folded, the sheet's last row…" (3), "folded: a tap picks…" (3), "a layer closed under a sheet…" (3); fit.spec.ts "the Home menu's four rows…" (7), "the History's five rows keep their floor…" (5), at 412 × 915; matrixsize.spec.ts "2 adds a column of zeros…" (7; red in R877f1, f2), "a 1 × 1 matrix keeps its cell…" (5; red in R729, R945f1, R877), "3 and 4 delete the row…" (4); matrixedit.spec.ts "a tall matrix keeps the line in sight…" (3); unittap.spec.ts "R801: … the hardware key m, still types into the slot" (14); entrydash.spec.ts "a job under 50 ms never shows the dash" (5).
 - **F183, no package (G171's report).** `p(A)^2` (`A:=[[1,2,3]]`, `p(M):={local t; t:=M; return t;}`) is ⚠ 14, not refused: a program with a local has no known body. Fix: a `pure(name)` in Bodies (writesThrough false) so its call is evaluated.
 - **F85, no package (G102's Not done; cost only).** A Home input with chips is parsed twice per Enter (G100); the parse is its own bridge-2 call, so G102 could not fold it.
@@ -65,7 +63,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F252, no package (S20).** Home `floor((1+10^-100)^(10^100))` shows **= 1**, right 2 (source: derived: the power lies in (2, 3)); G156's and G403's raised starts miss the loss. An MPFI interval decides 2 ([r22](research/r22-mpfi.md) 4). Family 3.
 - **nr1116-vg.** Left: a tiny value in a name, or one the double cannot size (S20).
 - **Night review 2026-11-16:** [the rest](research/night-review-2026-11-16.md).
-- **F300–F321 (T2's hunt, 2026-11-16).** F306 G555; F318 G558 (done); F321 G560 (done); F313 R551 (before the tag); F312 G559.
+- **F300–F321 (T2's hunt, 2026-11-16).** F306 G555; F313 R551 (before the tag); F312 G559.
 - **F460 (G557's report).** `normal((i*sqrt(-2))^(1/3))` is a rootof worth 1.12246204831·i, stock too (right 0.561231024155+0.972080648620·i). Family 5.
 - **F461 (pass 213, code read).** A CAS row that reads a name stored with a unit (G371) has no unit-dropped note; G392's is Home's. Family 12.
 - **F462 (G814–G814f2 ✓).** Left, past the cap: a periodic call in a list or matrix (each element deaf; purge(g,h)), a user function's body, `exp(i·X)`, a negative base's power, a store past powLimit (g:=tan(3^(10!)), 8 s); CAS after G815f1: floor, sign, a test, a store on one (deaf guess). Family 4.
@@ -75,8 +73,8 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F494 (G403f2, run 1690).** Flaky vitest: rainbow.test.ts bw light "every key face against its texts", 5094 ms of 5000 under load: bar its growth.
 - **F309, no package (T2; owner: after the tag).** Home σ is first order only: a chip at a stationary point loses σ, near a pole it is too small, never ⚠.
 - **F310, F316, F317, F319, no package (T2, low).** linterp refuses an x inside the table when the end check needs > 40 digits; Ans and the last chip are two σ inputs; `floor(evalf(pi,3)*1000)` = 3139 with `=`; weights summing to 0 give `infinity` unmarked.
-- **F350–F365 (T4's sessions, 2026-11-16; evidence in each package).** F350 G575, F353 R576, F354 G577, F355 R577, F356 R578, F358 R579, F360 G578, F361 R581.
-- **F400–F414, F425–F442 (T6's hunts, 2026-11-16; evidence in each package and `../drafts/2026-11-16-ultra/t6a/`, `t6b/`).** T6a: G600 ✓, G601–G607, G608 ✓, R600; T6b: G613 ✓, G614–G624; unpackaged: F409, F410, F413, F430, F438, F439, F442; F440 stays Giac's (owner).
+- **F350–F365 (T4's sessions, 2026-11-16; evidence in each package).** F350 G575, F354 G577, F355 R577, F358 R579, F360 G578.
+- **F400–F414, F425–F442 (T6's hunts, 2026-11-16; evidence in each package and `../drafts/2026-11-16-ultra/t6a/`, `t6b/`).** T6a: G601, G603–G607, R600; T6b: G614–G616, G619, G621, G623, G624; unpackaged: F409, F410, F413, F430, F438, F439, F442; F440 stays Giac's (owner).
 - **F357, no package (T4, S14).** Function Symb: Enter keeps the line on F1 (the owner's G2 check).
 
 ### Background stream (extreme inputs; at night, by reach)
@@ -99,6 +97,7 @@ Its lines: [research/background-stream.md](research/background-stream.md) (moved
 - **Showcase s8 (pass 242, SHOWCASE=1 only):** "5 kg in lb" times out before its unit result (ec6ab5b1, before R927); E and U pass.
 - **A stored unit row's false note (R902's report, pass 243):** `\res{1}{72 km/s}▶ X` gets R63's "unit dropped" though G371 keeps km/s in X (session.svelte.ts:523 reads the parser's unitDropped). Family 1.
 - **groupDigits is quadratic (R904, pass 243):** render/home.ts's integer pattern took seconds on 10⁵ digits; R904 bounds the notice only. Can a row reach that length? Family 6.
+- **Pass 286:** `tools/giac-regress/run.mjs` lists patches to 0070 only (G560). A ⚠ 0 repeated root of float coefficients shows the rejected Newton step: `expand((X-evalf(1/7))^3)=0` "0.03", was "0.1" (G600).
 - **C3. CI** (needs your OK);
 
 ### MVP release (docs/02 section 8)
