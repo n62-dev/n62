@@ -50,3 +50,16 @@ test("a row run in the default word shows 64u in a byte", async ({ page }) => {
   await setWord(page, 8, false);
   await expect(tag(rows(page).first())).toHaveText("64u");
 });
+
+test("f(x):=shl(x,1), f(64) in Word 8 signed gives -128 and shows 8s once the word is 64 unsigned; so does g(x):=f(x)+1, g(64) (R552f1)", async ({ page }) => {
+  await setWord(page, 8, true);
+  for (const line of ["f(x):=shl(x,1)", "g(x):=f(x)+1", "f(64)", "g(64)"]) await page.evaluate((s) => window.n62.session.submit(s, s), line);
+  await done(page, 4);
+  await expect(rows(page).nth(2).getByTestId("result").locator(".result")).toHaveAttribute("data-text", "-128");
+  await expect(rows(page).nth(3).getByTestId("result").locator(".result")).toHaveAttribute("data-text", "-127");
+  await expect(tag(rows(page).nth(2))).toHaveCount(0); // the word in force
+  await setWord(page, 64, false);
+  await expect(tag(rows(page).nth(2))).toHaveText("8s");
+  await expect(tag(rows(page).nth(3))).toHaveText("8s");
+  await expect(tag(rows(page).nth(1))).toHaveCount(0); // g's definition runs no body: no tag
+});

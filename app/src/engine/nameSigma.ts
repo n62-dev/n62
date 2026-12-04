@@ -103,16 +103,22 @@ export function withNameFacts(defs: DefChange[], name: string | undefined, unc: 
  *  the closure facts.ts nameFacts walks), so a name reached only through a function is named too. Home has no units:
  *  the row says the unit was dropped (session.svelte.ts unitDropped). */
 export function unitNamesOf(reads: readonly string[], byName: ReadonlyMap<string, DefEntry>, namesOf: (name: string) => readonly string[]): string[] {
-  return reachedVars(reads, byName, namesOf, (e) => e.unit !== undefined);
+  return reachedVars(reads, byName, namesOf, (e) => e.kind === "var" && e.unit !== undefined);
 }
 
 /** G550: the stored variables with σ an input reaches through a stored value or function body (`f(2)` of `f(t):=W·t`
  *  reaches W), not as a name it reads itself: their σ is not carried (the σ body holds the input's own text). */
 export function sigmaThrough(reads: readonly string[], byName: ReadonlyMap<string, DefEntry>, namesOf: (name: string) => readonly string[]): string[] {
-  return reachedVars(reads.flatMap(namesOf), byName, namesOf, (e) => storedSigma(e) !== undefined);
+  return reachedVars(reads.flatMap(namesOf), byName, namesOf, (e) => e.kind === "var" && storedSigma(e) !== undefined);
 }
 
-/** The variables of `byName` that `pick` holds, reached from `start` through `namesOf`, each once, in the order met. */
+/** R552f1: the definitions (as typed) of the stored functions an input reaches, from `reads` through `namesOf` (as unitNamesOf),
+ *  each once, in the order met. The row decides from their text whether one calls a word op (state/resultItem.ts readsWordOf). */
+export function programsOf(reads: readonly string[], byName: ReadonlyMap<string, DefEntry>, namesOf: (name: string) => readonly string[]): string[] {
+  return reachedVars(reads, byName, namesOf, (e) => e.kind === "fn").map((n) => byName.get(n)!.cmds.join("; "));
+}
+
+/** The entries of `byName` that `pick` holds, reached from `start` through `namesOf`, each once, in the order met. */
 function reachedVars(start: readonly string[], byName: ReadonlyMap<string, DefEntry>, namesOf: (name: string) => readonly string[], pick: (e: DefEntry) => boolean): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
@@ -122,7 +128,7 @@ function reachedVars(start: readonly string[], byName: ReadonlyMap<string, DefEn
     seen.add(n);
     const e = byName.get(n);
     if (!e || e.kind === "assume" || e.kind === "other") continue;
-    if (e.kind === "var" && pick(e)) out.push(n);
+    if (pick(e)) out.push(n);
     queue.push(...namesOf(n));
   }
   return out;

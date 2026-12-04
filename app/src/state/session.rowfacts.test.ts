@@ -165,6 +165,34 @@ describe("R552: a row whose word op ran in another word keeps readsWord and its 
     expect(h.readsWord).toBe(true);
   });
 
+  it("a row that reads a stored function whose definition calls a word op (programs, or a stored value that does) has readsWord and the tag 8s under 64u (R552f1)", async () => {
+    type Extra = { programs?: string[]; reads?: { name: string; value: string; exact: boolean }[] };
+    const f = "f(x):=shl(x,1)";
+    const extra: Record<string, Extra> = {
+      "f(64)": { programs: [f] },
+      "g(64)": { programs: ["g(x):=f(x)+1", f] }, // reached through another function
+      "h(3)": { programs: ["h(x):=x^2+1"] }, // a function with no word op
+      "a+1": { reads: [{ name: "a", value: "-128", exact: true }] }, // a:=shl(1,7) holds a value, not a call
+      k: { reads: [{ name: "k", value: "(x)->shr(x,1)", exact: true }] }, // a stored value whose text is a call
+    };
+    const calc = new EngineCalc({
+      ready: () => Promise.resolve({ instantiateMs: 0, initMs: 0, replayMs: 0, readyMs: 0 }),
+      home: (g: string) => Promise.resolve({ ok: true, display: g, path: "exact", approximate: false, exactMs: 0, totalMs: 0, ...safePrecision(g), ...extra[g] }),
+    } as unknown as MathEngine);
+    wordStore.set({ bits: 8, signed: true });
+    const s = new Session(calc, fakeKv());
+    for (const g of Object.keys(extra)) await s.submit("x", g);
+    wordStore.set({ bits: 64, signed: false });
+    const [fr, gr, hr, ar, kr] = s.home as [HistoryItem, HistoryItem, HistoryItem, HistoryItem, HistoryItem];
+    expect(fr.readsWord).toBe(true);
+    expect(rowWordTag(fr, { bits: 64, signed: false })).toBe("8s");
+    expect(gr.readsWord).toBe(true);
+    expect("readsWord" in hr).toBe(false);
+    expect("readsWord" in ar).toBe(false);
+    expect(rowWordTag(ar, { bits: 64, signed: false })).toBeNull();
+    expect(kr.readsWord).toBe(true);
+  });
+
   it("is stored only as true and survives a reload", async () => {
     wordStore.set({ bits: 16, signed: false });
     const kv = fakeKv();
