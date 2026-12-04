@@ -72,7 +72,6 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B39 | [G613](packages/G613.md) an integral Giac leaves after a 1/x … | gorge, Opus | `p1/gorge-mobiusrest` | – |
 | B40 | [G614](packages/G614.md) a sum's index keeps no assumption … | gorge, Opus | `p1/gorge-sumassume` | – |
 | B41 | [G615](packages/G615.md) the divergence check of an integral … | gorge, Sonnet | `p1/gorge-checkbound` | – |
 | B42 | [G616](packages/G616.md) a value built from Giac's rootof is … | gorge, Opus | `p1/gorge-rootofcap` | – |
@@ -98,7 +97,6 @@ Wave 1 (owner, 2026-12-02). Lane C waits for A286. n62-next is dropped (owner, 2
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C18 | [R581](packages/R581.md) Paste reads a grouped number from … | ron, Sonnet | `p1/ron-pastegroups` | R954 |
 | C19 | [A241](packages/A241.md) count the likely mis-taps, so R15b's … | ron, Sonnet | `p1/ron-mistaps` | – |
 | C20 | [R760](packages/R760.md) a cleared line forgets its unit slots (S57) | ron, Sonnet | `p1/ron-keptslots` | R959 |
 | C21 | [R961](packages/R961.md) split `app/scripts/theme-gen.ts` under 800 lines (909 after R910, R911; pass 284) | ron, Sonnet | `p1/ron-splitthemegen` | – |
