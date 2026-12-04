@@ -4,14 +4,13 @@
 // Unknown or ambiguous input throws SerializeError instead of guessing.
 import { parseError, parseText, type ParseKey, type ParseVars } from "../i18n/enParser.ts";
 import { ANS_KEY, constKey, type ChipTable } from "./chips.ts";
-import { nameKey } from "./chip-giac.ts";
 import type { Json } from "./emit.ts";
 import { CAS_ANS, isOurName } from "../engine/ourNames.ts";
 import { bigOp, integral, limit, matrix, tryDerivative, tryPartial, type CalcParser } from "./parseCalculus.ts";
 import { ABS_LIKE, CONSTS, FACTOR_CMDS, FUNCS, GREEK, INVERSE, LOGIC_FUNCS, NAMED_FUNCS, RELATION, letterName, refuseConstTarget, refuseStore,
   type ParseInfo, type ParseOptions, type UnitsInfo } from "./parseTables.ts";
 import { negateUncertain } from "./pmPercent.ts";
-import { baseLiteral, chip, eNumber, resChipKey, resultChip, skipGroup, unitsAfter, type ValueParser } from "./parseValues.ts";
+import { baseLiteral, chip, eNumber, nameChip, resChipKey, resultChip, skipGroup, unitsAfter, type ValueParser } from "./parseValues.ts";
 import { APPROX, ARING, CARET, EMARK, LOGIC, MICRO, PERMILLE, promptId, tokenize, type Tok } from "./tokenize.ts";
 import { eLiteral, tenPowerAt } from "./tenPower.ts";
 
@@ -45,8 +44,8 @@ class Parser implements CalcParser, ValueParser {
   /** F25 (R29): the token index right after the last number literal, and right after the last result chip. */
   private numEnd = -1;
   resEnd = -1;
-  /** R315: each stored name with a unit read so far, with the slot its first appearance took (`pasu<i>`; null: none). */
-  private readonly nameSlots = new Map<string, string | null>();
+  /** R315: each stored name with a unit read so far, with the slot its first appearance took (parseValues.ts nameChip). */
+  readonly nameSlots = new Map<string, string | null>();
   constructor(toks: Tok[], o: ParseOptions) {
     this.toks = toks;
     this.user = o.userFunctions ?? new Set(["f", "g", "h"]);
@@ -550,16 +549,6 @@ class Parser implements CalcParser, ValueParser {
     }
   }
 
-  /** R315, units mode: a stored name with a unit (`name:<n>`, unitFormula.ts nameChips) is a result chip, its σ one input
-   *  (`pasn_<n>`); a later appearance reads its first one's slot (unitFormula.ts puts none there). Elsewhere the name. */
-  private nameChip(name: string): Json {
-    const key = nameKey(name), n = this.units?.slots.length ?? 0, slot = this.nameSlots.get(name);
-    if (!this.units || !this.chips[key] || slot !== undefined) return this.units && this.chips[key] ? resultChip(this, key, slot) : name;
-    const v = resultChip(this, key);
-    this.nameSlots.set(name, this.units.slots.length > n ? `pasu${this.units.slots.length}` : null);
-    return v;
-  }
-
   symbol(letter: string): Json {
     this.pos++;
     let name = letter;
@@ -573,7 +562,7 @@ class Parser implements CalcParser, ValueParser {
       this.pos++;
       return ["Call", letterName(letter), ...this.list(")")];
     }
-    return this.nameChip(name === letter ? letterName(letter) : name);
+    return nameChip(this, name === letter ? letterName(letter) : name);
   }
   private shortText(): string {
     const t = this.peek();
@@ -596,7 +585,7 @@ class Parser implements CalcParser, ValueParser {
     }
     if (name in GREEK) {
       this.pos++;
-      return this.nameChip(GREEK[name] as string);
+      return nameChip(this, GREEK[name] as string);
     }
     if (name in FUNCS) return this.func(name);
     switch (name) {
@@ -674,7 +663,7 @@ class Parser implements CalcParser, ValueParser {
         refuseOurs(text); // G341: where a typed name is read
         if (name === "mathrm" && text === "e") return "ExponentialE";
         if (name === "mathrm" && text === "i") return "ImaginaryUnit";
-        if (name === "operatorname" && this.values?.has(text)) return this.nameChip(text); // R258: a stored value; a bracket after it multiplies
+        if (name === "operatorname" && this.values?.has(text)) return nameChip(this, text); // R258: a stored value; a bracket after it multiplies
         const logic = LOGIC_FUNCS[text];
         if (logic) {
           // R18: NOT(a) and EQ(a, b) from the Shift + 6 palette
