@@ -407,4 +407,38 @@ describe.skipIf(!giacAvailable())("G39 on the real engine", () => {
     expect(r.numeric).toBeUndefined();
     expect(r.text).toMatch(/^\[.*,1\.35506364264\]$/);
   });
+
+  // G615 (F427): the check reads the integration variable free of the user's assumption: Giac's `singular` honours
+  // assume(x>0) and lists no pole at 0, so the principal value 0 of an odd integrand stood.
+  const assumed = <T,>(assumption: string, run: () => T): T => {
+    giac.eval(assumption);
+    try {
+      return run();
+    } finally {
+      giac.eval("purge(x)");
+    }
+  };
+  it("G615: after assume(x>0) a symmetric interval of an odd integrand with Giac's 0 is still refused", () => {
+    assumed("assume(x>0)", () => {
+      for (const f of ["cos(x)/x", "1/x", "1/x^3", "1/tan(x)", "1/sin(x)^3", "sin(x)/x^4"]) {
+        expect(refusalOf(giac, `int(${f},x,-1,1)`, "0", 12), f).toBe("integralDiverges");
+      }
+    });
+  });
+  it("G615: Home and CAS refuse int(1/x,x,-1,1) after assume(x>0); the controls keep their values", () => {
+    const h = new EngineHost(giac, bridge);
+    const settings = { ...defaultHomeSettings, budgetSteps: 20 * defaultHomeSettings.budgetSteps };
+    try {
+      expect(h.home("assume(x>0)", settings).result.ok).toBe(true);
+      expect(h.home("int(1/x,x,-1,1)", settings).result).toMatchObject({ ok: false, error: "integralDiverges" });
+      expect(h.home("int(cos(x)/x,x,-1,1)", settings).result).toMatchObject({ ok: false, error: "integralDiverges" });
+      expect(h.cas("int(1/x,x,-1,1)", defaultCasSettings).result).toMatchObject({ ok: false, error: "integralDiverges" });
+      expect(h.home("int(1/(1+x^2),x,-1,1)", settings).result).toMatchObject({ ok: true, display: "1.57079632679" });
+      expect(h.home("int(abs(x),x,-1,1)", settings).result).toMatchObject({ ok: true, display: "1" });
+      expect(h.home("int(exp(-x*t),t,0,inf)", settings).result).toMatchObject({ ok: true, display: "1/x" });
+      expect(h.home("int(1/x,x,-1,2)", settings).result).toMatchObject({ ok: false, error: "integralDiverges" });
+    } finally {
+      giac.eval("purge(x)");
+    }
+  });
 });
