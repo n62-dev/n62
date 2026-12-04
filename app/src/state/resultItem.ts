@@ -39,12 +39,13 @@ export const readsWordOf = (giac?: string): boolean =>
 
 /** G211: what a row keeps of its job: the Giac text sent (none over FULL_LIMIT, as `full`), the angle and digits it ran
  *  in (`s`, the settings at job time), and the word the port says the request carried. Absent ones are not set. */
-function withJob(out: ItemResult, r: Pick<ItemResult, "word" | "reads">, giac?: string, s?: Pick<CalcSettings, "angle" | "digits">): ItemResult {
+function withJob(out: ItemResult, r: Pick<ItemResult, "word" | "reads"> & { programs?: string[] }, giac?: string, s?: Pick<CalcSettings, "angle" | "digits">): ItemResult {
   if (giac !== undefined && giac.length <= FULL_LIMIT) out.giac = giac;
   if (s) Object.assign(out, { angle: s.angle, digits: s.digits });
   if (readsAngleOf(giac)) out.readsAngle = true; // R265: not tied to the stored text's length
   if (r.word) out.word = r.word;
-  if (readsWordOf(giac)) out.readsWord = true; // R552: the word it ran in is `word`, tagged when another is in force
+  // R552: the word it ran in is `word`, tagged when another is in force; R552f1: also when a stored function it reaches, or a stored value it read, calls one
+  if (readsWordOf(giac) || r.programs?.some(readsWordOf) || r.reads?.some((d) => readsWordOf(d.value))) out.readsWord = true;
   if (Array.isArray(r.reads)) out.reads = r.reads.filter((d) => d.value.length <= FULL_LIMIT); // G213f1: as `full`, a longer one not kept
   return out;
 }

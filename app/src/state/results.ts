@@ -50,6 +50,8 @@ export interface HomeIn extends FactsSource {
   reads?: StoredRead[];
   /** G212: the stored variables the input read (HomeOutcome.uses). */
   uses?: StoredUse[];
+  /** R552f1: the definitions of the stored functions the input reaches (HomeOutcome.programs). */
+  programs?: string[];
   /** G274: as HomeResult's. */
   uncTerms?: UncTerm[];
 }
@@ -63,6 +65,7 @@ export interface CasIn {
   numeric?: HomeIn;
   word?: WordSetting;
   reads?: StoredRead[];
+  programs?: string[];
 }
 
 /** What a history item keeps of a result; a field that is absent is not set on the item. */

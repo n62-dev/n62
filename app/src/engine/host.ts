@@ -43,7 +43,7 @@ import { UNIT_DEFINITIONS, unitEval, withNames } from "../units/evaluate.ts";
 import { constUncDigits, inexactConstsIn, withConstValues, type ConstTable } from "./constUnc.ts";
 import { CHIP_PREFIX, CONST_PREFIX, EQ_DIFF, EQ_INEXACT_FLAG } from "./ourNames.ts";
 import { chipCommand, chipNameFacts, chipSigma, chipsIn, literalChip, withChipValues, type ChipFactsTable } from "./chipFacts.ts";
-import { nameSigma, nameSigmaInputs, namesChanged, sigmaStart, sigmaThrough, unitNamesOf, unitOfStore, withNameFacts, withSigmaLost } from "./nameSigma.ts";
+import { nameSigma, nameSigmaInputs, namesChanged, sigmaStart, programsOf, sigmaThrough, unitNamesOf, unitOfStore, withNameFacts, withSigmaLost } from "./nameSigma.ts";
 import type { Quantity, UnitError, UnitJob } from "../units/types.ts";
 import { contextDiff, hostContext, isFlagName, namesFlag, namesUnreadFlag } from "./flags.ts";
 import { contextOf, gated, type GatedGiac } from "./ctxGate.ts";
@@ -758,11 +758,13 @@ export class EngineHost implements FactsHost {
     const reads = this.valuesOf(used); // G213f1
     const unitNames = this.unitNamesOf(input); // G392: before the run too (it may store to them)
     const through = this.unitNamesOf(input, true); // G550: the σ names it reaches only through a body
+    const programs = this.programsOf(input); // R552f1
     const cleared = this.clearing(input, () => this.useHomeMode(s));
     const out = cleared ? this.homeRun(cleared.answer, s, false) : this.homeTabled(input, s, consts, chips, reads, through);
     if (out.result.ok) out.result.reads = reads;
     if (used.length && out.result.ok) out.result.uses = used;
     if (unitNames.length && out.result.ok) out.result.unitNames = unitNames;
+    if (programs && out.result.ok) out.result.programs = programs;
     // G67, G65: the call after the input, if the run did not make it (an error: a syntax error ran nothing)
     const post = cleared?.post ?? this.post ?? this.after(input, false, out.result.error !== "syntax" && this.formFor(input).stores);
     out.defs = this.followLost(post, out.defs);
@@ -902,15 +904,31 @@ export class EngineHost implements FactsHost {
    *  G550, `sigma`: the variables with σ it reaches through a body instead (nameSigma.ts sigmaThrough). */
   private unitNamesOf(input: string, sigma = false): string[] {
     if (![...this.byName.values()].some((e) => (sigma ? e.kind === "var" && e.facts?.uncSigma : e.unit)) || !wordsOf(input).some((w) => this.byName.has(w))) return [];
+    return (sigma ? sigmaThrough : unitNamesOf)(this.readOf(input), this.byName, this.heldBy);
+  }
+
+  /** The names `input`'s tree reads, a store's stored side only (as usesOf). */
+  private readOf(input: string): string[] {
     const tree = this.treeOf(input);
     const set = assignmentIn(input, tree) ? [] : tree.top;
-    const namesOf = (n: string): readonly string[] => {
-      const held = this.stored.get(n)?.names;
-      if (held) return held;
-      const p = this.pending.get(n);
-      return p ? this.bridge.parse(p.cmds[0]!).reads : [];
-    };
-    return (sigma ? sigmaThrough : unitNamesOf)(tree.reads.filter((n) => !set.includes(n)), this.byName, namesOf);
+    return tree.reads.filter((n) => !set.includes(n));
+  }
+
+  /** The names a stored value or function body holds: Giac's table, or for a function restore() has not given to Giac yet (G83) its definition's tree. */
+  private readonly heldBy = (n: string): readonly string[] => {
+    const held = this.stored.get(n)?.names;
+    if (held) return held;
+    const p = this.pending.get(n);
+    return p ? this.bridge.parse(p.cmds[0]!).reads : [];
+  };
+
+  /** R552f1: the definitions of the stored functions `input` reaches, through each other too (a call of f, which calls shl): the row
+   *  asks readsWordOf of each. None for a function's own definition (it runs no body). Before the run, as usesOf. */
+  private programsOf(input: string): string[] | undefined {
+    if (![...this.byName.values()].some((e) => e.kind === "fn") || !wordsOf(input).some((w) => this.byName.get(w)?.kind === "fn" || this.heldBy(w).length)) return undefined;
+    if (this.treeOf(input).program) return undefined;
+    const out = programsOf(this.readOf(input), this.byName, this.heldBy);
+    return out.length ? out : undefined;
   }
 
   /** G213f1: usesOf's names with Giac's stored text of each and whether it is exact (no facts kept: DefEntry.facts). */
@@ -929,11 +947,13 @@ export class EngineHost implements FactsHost {
     const input = askedLiterals(this.giac, typed, () => this.useCasMode(s));
     const used = this.usesOf(input);
     const reads = this.valuesOf(used); // G213f1
+    const programs = this.programsOf(input); // R552f1
     this.post = null;
     const cleared = this.clearing(input, () => this.useCasMode(s));
     const out = this.casRun(cleared?.answer ?? input, s);
     if (used.length && out.result.ok) out.result.uses = used;
     if (out.result.ok) out.result.reads = reads;
+    if (programs && out.result.ok) out.result.programs = programs;
     // G67, G65: the call after the input, if the run did not make it (an error or a refusal)
     const post = cleared?.post ?? this.post ?? this.after(input, false, out.result.error !== "syntax" && this.formFor(input).stores);
     out.defs = this.followLost(post, out.defs);
