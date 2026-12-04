@@ -25,7 +25,12 @@ for (const [input, name, left] of CASES) {
   giac.eval(`purge(${name})`);
 }
 // the input, the name, the assumption set before it: Giac removes it (about() is the bare name after the input)
-const REMOVING: [string, string, string][] = [["sum(1/k^2,k,1,n)", "k", "assume(k>0)"]];
+// (somme and add are the same _sum, intg.cc)
+const REMOVING: [string, string, string][] = [
+  ["sum(1/k^2,k,1,n)", "k", "assume(k>0)"],
+  ["somme(1/k^2,k,1,n)", "k", "assume(k>0)"],
+  ["add(1/k^2,k,1,n)", "k", "assume(k>0)"],
+];
 for (const [input, name, set] of REMOVING) {
   giac.eval(`purge(${name})`);
   giac.eval(set);
@@ -40,4 +45,4 @@ if (fails.length) {
   for (const f of fails) console.log(`FAIL: ${f}`);
   process.exit(1);
 }
-console.log(`assume canary: ${CASES.length} inputs still leave their assumption and ${REMOVING.length} removes one in raw Giac`);
+console.log(`assume canary: ${CASES.length} inputs still leave their assumption and ${REMOVING.length} remove one in raw Giac`);

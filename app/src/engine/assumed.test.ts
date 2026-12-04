@@ -18,6 +18,9 @@ describe("assumed.ts", () => {
     expect(namesAssuming("fourier_an(x^2,x,2*pi,n,0)")).toBe(true);
     expect(namesAssuming("fourier_cn(x^2,x,2*pi,n,0)")).toBe(false);
     expect(namesAssuming("sum(1/k^2,k,1,n)")).toBe(true);
+    expect(namesAssuming("somme(1/k^2,k,1,n)")).toBe(true);
+    expect(namesAssuming("add(1/k^2,k,1,n)")).toBe(true);
+    expect(namesAssuming("additionally(k>1)")).toBe(false);
     expect(namesAssuming("cumSum([1,2])")).toBe(false);
     expect(namesAssuming("mysimplify(x)")).toBe(false);
   });
@@ -74,6 +77,15 @@ describe.skipIf(!giacAvailable())("an assumption Giac leaves (real Giac)", () =>
     expect(h.home("sqrt(k^2)", defaultHomeSettings).result.display).toBe("k");
     cas(h, "purge(k)");
     expect(cas(h, "sqrt(k^2)")).toBe("abs(k)");
+  });
+  it("G614: somme and add, Giac's other spellings of sum, are read as sum", async () => {
+    const h = await nodeHost();
+    cas(h, "assume(k>0)");
+    cas(h, "somme(1/k^2,k,1,n)");
+    expect(cas(h, "sqrt(k^2)")).toBe("k");
+    cas(h, "add(1/k^2,k,1,n)");
+    expect(cas(h, "sqrt(k^2)")).toBe("k");
+    expect(h.home("sqrt(k^2)", defaultHomeSettings).result.display).toBe("k");
   });
   it("fourier_an's assume(n,integer) goes", async () => {
     const h = await nodeHost();
