@@ -321,15 +321,16 @@ export class EngineHost implements FactsHost {
     if (state === true && writesScratch(input, (n) => this.keptOf(n))) this.giac.eval(scratchBack(typed, (n) => this.byName.get(n)));
     let stateNode = state ? parsePrinted(this.giac.eval(cands ? changedPart(this.modeDigits, known, assumed) : statePart(this.modeDigits, assumed))) : null;
     const leakNode = stateNode ?? (risky ? parsePrinted(this.giac.eval(leakPart([...this.stored.keys(), ...this.skipped], assumed))) : null);
-    const purged = leakNode ? this.assumptionsBack(input, leakNode, assumed, typed, keep) : [];
+    const { purged, restored } = leakNode ? this.assumptionsBack(input, leakNode, assumed, typed, keep) : { purged: [], restored: [] };
     this.assumeRisk = false;
     // G93: VARS() (either read) lacks pasdeg: a command cleared every name, ours too; lacks a logged name: the state is
-    // read in full in this Enter (G92's read alone has no table), and the log follows Giac
+    // read in full in this Enter (G92's read alone has no table), and the log follows Giac; G614: a logged assumption
+    // the input removed (sum's index) and G92 just put back is not lost, though VARS() was read before it went back
     let lost: string[] = [];
     if (leakNode && input !== "") {
       const held = new Set(namesOf(leakNode));
       if (!held.has(PASDEG)) this.oursGone();
-      lost = [...this.byName.keys()].filter((n) => !held.has(n) && !this.pending.has(n));
+      lost = [...this.byName.keys()].filter((n) => !held.has(n) && !this.pending.has(n) && !restored.includes(n));
       if (!held.has(PASDEG)) lost.push(...this.pending.keys());
       if (lost.length && !stateNode) stateNode = parsePrinted(this.giac.eval(statePart(this.modeDigits)));
     }
@@ -365,9 +366,9 @@ export class EngineHost implements FactsHost {
    * assumption whose about() changed is purged and set again from its entry, unless the input's own targets name it
    * (`purge(x)`, `x:=3`; all of them when they are unknown, `restart`). An input that sets an assumption (its text names
    * assume or additionally, or calls a stored function whose definition does) keeps what it did: its about()s become
-   * the ones expected, as does restore()'s replay. Returns the names purged.
+   * the ones expected, as does restore()'s replay. Returns the names purged and the logged ones set again.
    */
-  private assumptionsBack(input: string, node: NonNullable<ReturnType<typeof parsePrinted>>, assumed: readonly string[], typed: ReadonlySet<string>, sets: boolean): string[] {
+  private assumptionsBack(input: string, node: NonNullable<ReturnType<typeof parsePrinted>>, assumed: readonly string[], typed: ReadonlySet<string>, sets: boolean): { purged: string[]; restored: string[] } {
     const abouts = assumed.length ? aboutsOf(node, assumed.length) : [];
     for (const n of this.abouts.keys()) if (!assumed.includes(n)) this.abouts.delete(n);
     // restore() reads with no input: what the log's replay set is the log's
@@ -384,11 +385,11 @@ export class EngineHost implements FactsHost {
     const mine = moved.length ? this.candidatesOf(input) : null;
     const back = mine ? moved.filter((n) => !mine.has(n)) : [];
     for (const n of moved) if (!back.includes(n)) this.abouts.delete(n);
-    if (!fresh.length && !back.length) return [];
+    if (!fresh.length && !back.length) return { purged: [], restored: [] };
     const entries = back.map((n) => this.byName.get(n)!);
     this.giac.eval(putBack(fresh, entries));
     if (entries.some((e) => e.cmds.some((c) => namesFlag(c, "typed")))) this.modeKey = "";
-    return fresh;
+    return { purged: fresh, restored: back };
   }
 
   /**
