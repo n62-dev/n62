@@ -60,7 +60,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N4 | [R518](packages/R518.md) what the entry assumes about … | ron, Opus | `p1/ron-mlcontract` | – |
 | N5 | [R315](packages/R315.md) the unit view reads a stored name … | ron, Opus | `p1/ron-nameslot` | – |
 | N6 | [R316](packages/R316.md) split `app/src/input/parse.ts` under … | ron, Opus | `p1/ron-splitparse` | R550, R366 |
 | N8 | [R330](packages/R330.md) Shift + 7 opens the list sheet | ron, Opus | `p1/ron-listsheet` | – |
@@ -99,8 +98,6 @@ Wave 1 (owner, 2026-12-02). Lane C waits for A286. n62-next is dropped (owner, 2
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C13 | [R371](packages/R371.md) Plot ☰ › Window: type the x and y … | ron, Sonnet | `p1/ron-plotwindow` | – |
-| C17 | [R578](packages/R578.md) Home draws a matrix result as a grid, … | ron, Sonnet | `p1/ron-homematrixgrid` | – |
 | C18 | [R581](packages/R581.md) Paste reads a grouped number from … | ron, Sonnet | `p1/ron-pastegroups` | R954 |
 | C19 | [A241](packages/A241.md) count the likely mis-taps, so R15b's … | ron, Sonnet | `p1/ron-mistaps` | – |
 | C20 | [R760](packages/R760.md) a cleared line forgets its unit slots (S57) | ron, Sonnet | `p1/ron-keptslots` | R959 |

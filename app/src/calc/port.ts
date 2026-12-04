@@ -78,6 +78,8 @@ export interface HomeOutcome {
   uses?: StoredUse[];
   /** G392: the stored names with a unit the input reached (HomeResult.unitNames): the row says the unit was dropped. */
   unitNames?: string[];
+  /** R552f1: the definitions of the stored functions the input reaches (HomeResult.programs). */
+  programs?: string[];
   /** G274: each uncertain input's share of σ² (HomeResult.uncTerms). */
   uncTerms?: UncTerm[];
   /** G211: the word (R194) the request carried, the engine's own (64 bits, unsigned) while none is set; the port gives it. */
@@ -104,6 +106,8 @@ export interface CasOutcome {
   uses?: StoredUse[];
   /** G213f1: as HomeOutcome's. */
   reads?: StoredRead[];
+  /** R552f1: as HomeOutcome's. */
+  programs?: string[];
   /** G67: the input changed one of the engine's settings, which was put back: the result line says it was not kept. */
   settingReset?: true;
   /** G211: as HomeOutcome's. */

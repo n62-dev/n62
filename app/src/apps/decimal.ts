@@ -14,8 +14,11 @@ export function parseDec(s: string): Dec | undefined {
   const r = /^([+-]?)(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(t);
   if (!r || (r[2] === "" && (r[3] ?? "") === "")) return undefined;
   const frac = r[3] ?? "";
+  // the exponent as a number: past four digits is no number anyone means, and it bounds 10n ** … and decText's padding
+  const e = r[4] === undefined ? 0 : Number(r[4]);
+  if (!Number.isFinite(e) || Math.abs(e) > 9999) return undefined;
   let m = BigInt(`${r[2] || "0"}${frac}`);
-  let scale = frac.length - Number(r[4] ?? 0);
+  let scale = frac.length - e;
   if (scale < 0) {
     m *= 10n ** BigInt(-scale);
     scale = 0;

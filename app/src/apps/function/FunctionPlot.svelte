@@ -183,6 +183,16 @@
     app.setWindow(w);
   });
 
+  // R371: Menu › Window set the window: the board moves to it (its resize and save then follow as for a pan).
+  let seenSeq = 0;
+  $effect(() => {
+    const seq = app.winSeq;
+    if (!ready || !board || seq === seenSeq) return;
+    seenSeq = seq;
+    const w = app.win;
+    if (w) board.setBoundingBox(bbox(w), false);
+  });
+
   // The angle mode changed while Plot is open: the evaluators are rebuilt, the last analysis goes and the trace y is
   // asked again (R257, in syncAngle), redraw.
   $effect(() => {
