@@ -47,8 +47,6 @@ export type ChipTable = Record<string, Chip>;
 export const resKey = (k: number | string): string => `res:${k}`;
 export const constKey = (id: string): string => `const:${id}`;
 export const ANS_KEY = "ans";
-/** R315: a stored name with a unit, read as a chip in the unit view only (input/nameChips.ts); `n` is its Giac name. */
-export const nameKey = (n: string): string => `name:${n}`;
 
 /** The chips a LaTeX string refers to, as table keys (to keep only those in a history item). */
 export function chipKeysIn(latex: string): Set<string> {

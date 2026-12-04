@@ -23,6 +23,9 @@ export function chipName(key: string): string | undefined {
   return m ? `${CHIP_PREFIX}${m[1]}` : undefined;
 }
 
+/** R315: the table key of a stored name with a unit, read as a chip in the unit view only (unitFormula.ts nameChips); `n` is its Giac name. */
+export const nameKey = (n: string): string => `name:${n}`;
+
 const DECIMAL = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/;
 
 /**

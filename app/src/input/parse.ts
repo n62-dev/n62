@@ -3,8 +3,8 @@
 // It yields the same MathJSON shapes as Compute Engine's raw parse, so emit.ts serves both parsers.
 // Unknown or ambiguous input throws SerializeError instead of guessing.
 import { parseError, parseText, type ParseKey, type ParseVars } from "../i18n/enParser.ts";
-import { ANS_KEY, constKey, nameKey, resKey, type ChipTable } from "./chips.ts";
-import { chipName, chipToGiac } from "./chip-giac.ts";
+import { ANS_KEY, constKey, resKey, type ChipTable } from "./chips.ts";
+import { chipName, chipToGiac, nameKey } from "./chip-giac.ts";
 import { pureChip } from "./ratioChip.ts";
 import type { Json } from "./emit.ts";
 import { CAS_ANS, isOurName } from "../engine/ourNames.ts";
@@ -636,33 +636,23 @@ class Parser implements CalcParser {
   /** R63, units mode: a result chip is a number. Its σ (R61: in the unit shown) makes it an uncertain value, G18's
    *  `pasupm(value,σ,key)` with the chip's name as its key (R115: one chip used twice is one input, decisions R61), so
    *  the unit view keeps it; a prompt after it is its unit slot. Elsewhere the chip as it is. */
-  private resultChip(key: string): Json {
+  private resultChip(key: string, later?: string | null): Json {
     const v = this.chip(key, "result chip");
-    return this.units ? this.slotAfter(this.withSigma(key, v)) : v;
-  }
-
-  /** Units mode: the chip `key`'s value `v` with its σ, G18's `pasupm(value,σ,key)` (R115: one input per key). */
-  private withSigma(key: string, v: Json): Json {
+    if (!this.units) return v;
     const unc = this.chips[key]?.unc;
     const name = chipName(key);
-    return unc ? ["Call", "pasupm", v, ["Chip", { str: chipToGiac(unc) }], ...(name ? [["Chip", { str: name }] as Json] : [])] : v;
+    const u: Json = unc ? ["Call", "pasupm", v, ["Chip", { str: chipToGiac(unc) }], ...(name ? [["Chip", { str: name }] as Json] : [])] : v;
+    return later === undefined ? this.slotAfter(u) : later === null ? u : ["Multiply", u, later]; // (R315: `later`, nameChip's)
   }
 
-  /** R315, units mode: a stored name with a unit (the view's `name:<n>` chip, input/nameChips.ts) is a result chip (R63):
-   *  its value the name, its σ one input (`pasn_<n>`), the prompt after its first appearance its unit slot, which each
-   *  later appearance reads too (unitFormula.ts puts no slot there: one name, one input, one unit). Elsewhere the name. */
+  /** R315, units mode: a stored name with a unit (`name:<n>`, unitFormula.ts nameChips) is a result chip, its σ one input
+   *  (`pasn_<n>`); a later appearance reads its first one's slot (unitFormula.ts puts none there). Elsewhere the name. */
   private nameChip(name: string): Json {
-    const key = nameKey(name);
-    if (!this.units || !this.chips[key]) return name;
-    const slot = this.nameSlots.get(name);
-    if (slot === undefined) {
-      const before = this.units.slots.length;
-      const v = this.resultChip(key);
-      this.nameSlots.set(name, this.units.slots.length > before ? `pasu${this.units.slots.length}` : null);
-      return v;
-    }
-    const v = this.withSigma(key, this.chip(key, "result chip"));
-    return slot === null ? v : ["Multiply", v, slot];
+    const key = nameKey(name), n = this.units?.slots.length ?? 0, slot = this.nameSlots.get(name);
+    if (!this.units || !this.chips[key] || slot !== undefined) return this.units && this.chips[key] ? this.resultChip(key, slot) : name;
+    const v = this.resultChip(key);
+    this.nameSlots.set(name, this.units.slots.length > n ? `pasu${this.units.slots.length}` : null);
+    return v;
   }
 
   /**

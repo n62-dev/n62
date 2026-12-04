@@ -4,12 +4,14 @@
 // slot "→ should be" at the end. On an empty line: the quantity 1, its slot (and the end slot). The slots' contents never come from here (R24a's model
 // holds them); the parser's units mode (R28) reads the prompts as pasu<n> and the end slot. The entry's LaTeX, so it lives
 // beside the parser (input/), not under units/ (P20: no text reading there). Plain TS, loaded with the unit view.
-import { nameKey, type ChipTable } from "./chips.ts";
-import { sigmaChipOf, uncChipsIn, unitLatex } from "./chipUnit.ts";
+import type { Chip, ChipTable } from "./chips.ts";
+import { nameKey } from "./chip-giac.ts";
+import { chipUnit, sigmaChipOf, uncChipsIn, unitLatex } from "./chipUnit.ts";
 import { latexToGiacInfo } from "./latex-to-giac.ts";
 import { GREEK, letterName } from "./parseTables.ts";
 import { TEN_POWER } from "./tenPower.ts";
 import type { UnitRequest, UnitSlot } from "../units/types.ts";
+import type { UserName } from "../engine/defs.ts";
 
 /** The end slot's prompt id. */
 export const END = "end";
@@ -153,7 +155,7 @@ function exponentEnd(s: string, i: number): number {
 
 /** The formula for `latex` (the entry line, or a picked row's input); `end`: with the end slot (R349: the unit view has
  *  it only after → Check; Copy as Python and the stages read a row's request with it); `table`: the view's chips, whose
- *  stored names with a unit (R315, input/nameChips.ts) get a slot after their first appearance. */
+ *  stored names with a unit (R315, nameChips below) get a slot after their first appearance. */
 export function slotFormula(latex: string, end = true, table: ChipTable = {}): SlotFormula {
   const to = end ? `\\to\\placeholder[${END}]{}` : "";
   const src = braceArgs(latex.trim());
@@ -286,4 +288,19 @@ export function constLabels(latex: string, unit: (id: string) => string | undefi
     i = re.lastIndex = end;
   }
   return out + latex.slice(i);
+}
+
+/** R315 (r19 "Named values"): the unit view's chips of the stored variables with a unit (G371; checked, chipUnit), keyed
+ *  `name:<name>`, each read as a result chip (R63): its value the name itself, which the engine holds, its σ (only when
+ *  nonzero) one input of key `pasn_<name>` (R115). The view's parse table only (units/open.ts): Home reads the name as ever. */
+export function nameChips(names: readonly UserName[]): ChipTable {
+  const out: ChipTable = {};
+  for (const n of names) {
+    const unit = n.kind === "var" && n.unit ? chipUnit({ value: n.name, exact: true, unit: n.unit as Chip["unit"] }) : undefined;
+    if (!unit || !/^[A-Za-z]\w*$/.test(n.name)) continue;
+    const f = n.facts;
+    const sigma = f?.uncSigma !== undefined && Number(f.uncSigma) !== 0 ? f.uncSigma : undefined;
+    out[nameKey(n.name)] = { ...(f ?? {}), value: n.name, exact: f === undefined, unit, ...(sigma ? { unc: sigma } : {}) };
+  }
+  return out;
 }

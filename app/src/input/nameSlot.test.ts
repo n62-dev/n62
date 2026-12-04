@@ -4,9 +4,9 @@
 // (sofia's review of the formula-units plan, finding 1: a row's slots are kept by id). Expected values: derived.
 import { describe, expect, it } from "vitest";
 import { latexToGiacInfo } from "./latex-to-giac.ts";
-import { nameKey, type Chip } from "./chips.ts";
-import { nameChips } from "./nameChips.ts";
-import { slotFormula, unitRequest } from "./unitFormula.ts";
+import type { Chip } from "./chips.ts";
+import { nameKey } from "./chip-giac.ts";
+import { nameChips, slotFormula, unitRequest } from "./unitFormula.ts";
 import type { UnitSlot } from "../units/types.ts";
 
 const N: UnitSlot = { tokens: [{ unit: "N" }] };
