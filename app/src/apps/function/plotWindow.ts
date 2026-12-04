@@ -21,7 +21,8 @@ export const sampleXs = (xmin: number, xmax: number, n: number): string[] =>
   Array.from({ length: n + 1 }, (_, k) => decText(parseDec(String(Number((xmin + ((xmax - xmin) * k) / n).toPrecision(12)))) as Dec));
 
 /** y from the least to the greatest finite value (the engine's cells, `value` as a number; a complex value or a pole counts for none) with a margin of 5 % of the span on each side
- *  (a flat curve: 5 % of its height, at least 1); undefined when no cell holds a number. */
+ *  (a flat curve: 5 % of its height, at least 1); undefined when no cell holds a number. Values near ±1.1e308 make the span or the margin
+ *  Infinity: the caller (fitY, R371f1) refuses such a window. */
 export function fitRange(rows: readonly (readonly Cell[])[], num: (c: Cell | undefined) => number | undefined): { ymin: number; ymax: number } | undefined {
   let lo = Infinity;
   let hi = -Infinity;

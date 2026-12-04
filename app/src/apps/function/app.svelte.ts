@@ -592,9 +592,7 @@ export class FunctionApp implements AppInstance {
     const r = await this.fresh("fit", () => this.fc.table({ fns, xs, cells }, this.host.settings));
     if (!r) return;
     const y = fitRange(r, cellNumber);
-    if (!y) return this.host.notice(numText("plot.noValues"));
-    // values near ±1.1e308 make the span, or the margin, Infinity: no window to give (R371f1)
-    if (!Number.isFinite(y.ymin) || !Number.isFinite(y.ymax)) return this.host.notice(numText("plot.tooBig"));
+    if (!y || !Number.isFinite(y.ymin) || !Number.isFinite(y.ymax)) return this.host.notice(numText(y ? "plot.tooBig" : "plot.noValues"));
     this.applyWindow({ ...this.baseWindow(), ...y });
   }
   /** Go to x: the trace is at the typed x itself (no snap to the trace step); a window that does not hold it moves to it. */
