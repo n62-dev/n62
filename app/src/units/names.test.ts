@@ -11,6 +11,8 @@ import { defaultHomeSettings } from "../engine/homeEval.ts";
 import { giacAvailable, loadNodeGiac } from "../engine/nodeGiac.ts";
 import type { IndexItem } from "../find/types.ts";
 import { chipName } from "../input/chip-giac.ts";
+import { nameChips, slotFormula, unitRequest } from "../input/unitFormula.ts";
+import { userNamesOf } from "../engine/defs.ts";
 import { buildJob } from "./build.ts";
 import { factorTable } from "./factors.ts";
 import { unitNamesText } from "./messages.ts";
@@ -114,6 +116,39 @@ describe.skipIf(!giacAvailable())("a stored name in the unit view (R121, real Gi
       expect(shown(q).names).toBeUndefined();
       expect(unitRow({ line: "", chips: {}, q, slots: {}, input: "", digits: 12 }).units?.names).toBeUndefined();
     }
+  });
+
+  it("R315f2: a name the view read with no slot is named, whatever its log entry holds; one read as a chip is not", () => {
+    // C holds a unit the view cannot read, F (a function) one: nameChips makes no chip of either, so both read as plain
+    // numbers and the note names them. Q holds A: a chip with its slot (u2), so the note leaves it out.
+    for (const d of ["C:=5", "Q:=3"]) expect(host.home(d, defaultHomeSettings).defs).toMatchObject([{ set: { kind: "var" } }]);
+    const unit = (n: string, text: string, dim: string): void => void (host.byName.get(n)!.unit = { text, dim, slot: A });
+    unit("C", "", "?");
+    unit("F", "A", "A1");
+    unit("Q", "A", "A1");
+    const chips = nameChips(userNamesOf([...host.byName.values()]));
+    expect(Object.keys(chips)).toEqual(["name:Q"]);
+    /** The view's request for `latex` with `filled` slots holding A (the name's slot is the chip's, seeded with its unit). */
+    const view = (latex: string, filled: string[]): Quantity => {
+      const f = slotFormula(latex, false, chips);
+      const req = unitRequest(f, (id) => (filled.includes(id) ? A : undefined), chips);
+      return units(req) as Quantity;
+    };
+    const c = view("C\\cdot2", ["u1"]);
+    expect(c.value.display).toBe("10");
+    expect(c.unit).toBe("A");
+    expect(c.names).toEqual(["C"]);
+    expect(shown(c).names).toBe("C has no unit: a Home value");
+    // C beside Q: Q's slot is u1 (no number on the line), C is named and Q not
+    const cq = view("C\\cdot Q", ["u1"]);
+    expect(cq.value.display).toBe("15");
+    expect(cq.unit).toBe("A");
+    expect(cq.names).toEqual(["C"]);
+    // a function with a unit in its entry: no chip (the view's parse reads F(1) as Home does: the request as built there)
+    const fq = units({ formula: "F(1)*(Q)*pasu1", slots: [A], names: ["Q"] }) as Quantity;
+    expect(fq.value.display).toBe("14100");
+    expect(fq.dimension).toBe("A1");
+    expect(fq.names).toEqual(["F"]);
   });
 
   it("a free name is still refused, with no note", () => {

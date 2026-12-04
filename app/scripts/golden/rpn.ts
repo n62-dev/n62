@@ -76,7 +76,7 @@ function homeLine(host: EngineHost, s: HomeSettings, latex: string, chips: ChipT
 
 /** A unit line from its LaTeX with chips, as units/view.ts builds it: a slot after each chip, filled with the chip's unit. */
 function unitLine(host: EngineHost, s: HomeSettings, table: FactorTable, latex: string, chips: ChipTable): { raw: Raw; chip: Chip | undefined } {
-  const f = slotFormula(latex);
+  const f = slotFormula(latex, true, chips); // R315f1: the view's slot rule, with the chips it reads (a stored name with a unit too)
   let q: Quantity | UnitError;
   try {
     const req = unitRequest(f, (id) => (f.chips?.[id] !== undefined ? chipUnit(chips[f.chips[id] as string])?.slot : undefined), chips);

@@ -122,13 +122,15 @@ export interface UserName {
   /** The mark of the result it was stored from (DefEntry.mark); none for a name stored before S53f1. */
   mark?: StoredMark;
   desc?: string;
+  /** R315: the unit its value is in (DefEntry.unit, unchecked): the unit view reads such a name as a result chip (unitFormula.ts nameChips). */
+  unit?: NameUnit;
 }
 
 export function userNamesOf(log: readonly DefEntry[]): UserName[] {
   const out: UserName[] = [];
   for (const e of log) {
     if (e.kind !== "var" && e.kind !== "fn") continue;
-    out.push({ name: e.name, kind: e.kind, shape: e.shape, preview: e.preview, view: e.view, time: e.time, ...(e.facts ? { facts: e.facts } : {}), ...(e.mark ? { mark: e.mark } : {}), ...(e.desc ? { desc: e.desc } : {}) });
+    out.push({ name: e.name, kind: e.kind, shape: e.shape, unit: e.unit, preview: e.preview, view: e.view, time: e.time, ...(e.facts ? { facts: e.facts } : {}), ...(e.mark ? { mark: e.mark } : {}), ...(e.desc ? { desc: e.desc } : {}) });
   }
   return out;
 }
