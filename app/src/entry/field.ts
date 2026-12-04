@@ -4,6 +4,7 @@
 // it is there are queued by the controller and replayed through runOnField.
 import type { MathfieldElement } from "mathlive";
 import type { ActionBody, TypedCall } from "../keyboard/keyboard.ts";
+import { APPROX_TEMPLATE } from "./approx.ts";
 import { appAction, appText, lineKind, type Where } from "./appValue.ts";
 import type { Chip, ChipTable } from "../input/chips.ts";
 import type { EntryController } from "./controller.ts";
@@ -49,7 +50,7 @@ export function approxLine(c: EntryController, result: boolean): boolean {
   const mf = c.field;
   const plain = !!(c.shell?.app || c.shell?.sheet);
   if (!mf) return false;
-  const wrap: ActionBody = { kind: "insert", latex: "\\operatorname{approx}\\left(#0\\right)" };
+  const wrap: ActionBody = { kind: "insert", latex: APPROX_TEMPLATE };
   if (plain || !mf.selectionIsCollapsed || (!mf.value && !result)) return c.run(wrap), false;
   if (!mf.value) c.insertAns(); // docs/04 2.8: Ans is the line
   mf.executeCommand("selectAll");
