@@ -232,10 +232,10 @@
     if (!shell.showsEntry) return dead();
     onFind(findNow().then(async (f) => ((await f.m.showHelpAt(shell, entry, f.index.byId)) ? null : f)), (f) => f && showFind(f)); // (the route dropped a pick)
   }
-  /** Shift + 4 (R187): the matrix sheet; its rows are Find's items, so it waits for the index as Help does. */
-  function openMatrix(): void {
+  /** Shift + 4 (R187): the matrix sheet, or with `lists` Shift + 7's list sheet (R330); their rows are Find's items, so they wait for the index as Help does. */
+  function openMatrix(lists?: boolean): void {
     if (!shell.showsEntry) return dead();
-    onFind(findNow(), (f) => { picked = null; f.m.showMatrix(ctx, f.index); });
+    onFind(findNow(), (f) => { picked = null; (lists ? f.m.showLists : f.m.showMatrix)(ctx, f.index); });
   }
   type FindSlot = { id: string; layer: Layer };
   const showFind = (f: FindCode, slot?: FindSlot): void => { picked = null; f.m.showFind(ctx, f.index, slot && { ...slot, userKeys }); };

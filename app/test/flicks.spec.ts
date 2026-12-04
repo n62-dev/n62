@@ -39,7 +39,7 @@ test("flick up types the shift function, flick down the letter (capital); a tap 
 });
 
 test("a flick in a direction with no function does nothing (the bubble says ✕)", async ({ page }) => {
-  const f = await touch(page, "d7"); // 7 has no shift function (reserved, docs/06 3b; 5 has Shift + 5 since R185)
+  const f = await touch(page, "frac"); // a b/c has no shift function (reserved, docs/06 3b; 7 has Shift + 7 since R330)
   await f.move(0, -35);
   await expect(bubble(page)).toHaveText("✕");
   await expect(bubble(page)).toHaveAttribute("data-none", "true");

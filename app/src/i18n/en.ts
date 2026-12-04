@@ -42,6 +42,7 @@ export const en = {
   "key.units": "Units",
   "key.base": "Base",
   "key.matrix": "Mat",
+  "key.list": "List",
   "key.enter": "Enter",
   "entry.label": "Entry line",
   "app.function": "Function",
