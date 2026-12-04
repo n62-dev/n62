@@ -30,6 +30,7 @@ export const HOME_KEYS = {
   reads: "pass",
   uses: "pass",
   unitNames: "pass",
+  programs: "pass",
   uncTerms: "pass",
   exact: "held", // given only when `rational` says it is a plain integer or p/q: the Format key's fraction modes read it
   rational: "held", // read for `exact`
@@ -47,6 +48,7 @@ export const CAS_KEYS = {
   error: "pass",
   uses: "pass",
   reads: "pass",
+  programs: "pass",
   numeric: "pass",
   approximate: "pass",
   facts: "pass",

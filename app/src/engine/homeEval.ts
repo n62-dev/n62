@@ -140,6 +140,9 @@ export interface HomeResult {
   /** G392: the stored variables the input reached (through a function too) whose entry holds a unit (DefEntry.unit):
    *  Home has no units, so the row says it was dropped. Absent when there is none. Set on a result only. */
   unitNames?: string[];
+  /** R552f1: the stored functions the input reaches (through each other too), each one's definition as typed; the row tells from
+   *  them whether a word op runs inside (state/resultItem.ts withJob). Absent when none. Set on a result only. */
+  programs?: string[];
 }
 
 export { precisionFacts } from "./precisionFacts.ts";
