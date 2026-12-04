@@ -10,5 +10,4 @@ scripts/pipeline.sh: 1219   # lowered by Opus pass 284 (A287 moved the books to 
 scripts/pipeline.test.sh: 2517   # lowered by Opus pass 284 (A287 moved the A75 block to pipeline-books.test.sh); last raised by G820 (nightly_counts parses casback's time-budget line), on top of A286 (the report prompt names every lane, [C] too: its stub records the prompt), on top of R953 (entrysweep) and A285
 tools/giac-regress/export.mjs: 1276   # last raised by G614 (patch 0082's written lines), G613 before; a split is its own package
 engine/giac/wasm/api.cc: 823   # last raised by G328
-app/gallery/gallery.spec.ts: 881   # last raised by R330 (the list sheet's shot, one line)
 app/src/keyboard/Keypad.svelte: 925   # last raised by R781
