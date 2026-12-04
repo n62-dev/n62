@@ -5,6 +5,8 @@
 export const enNum = {
   "num.notNumber": "Not a number",
   "num.zeroStep": "The step cannot be 0",
+  /** R367f2: Function's Start or Step from a value Home marks ⚠: its x cells would carry digits nobody confirmed */
+  "num.warned": "Not every digit of this value is confirmed (⚠): type the number",
   /** R747: said once, when a constant from Find or a free key goes on an app's line */
   "app.constValue": "In an app a constant goes in as its value",
   "solve.empty": "Enter an equation in Symb (e.g. X²+Y²=4) to see its unknowns here.",

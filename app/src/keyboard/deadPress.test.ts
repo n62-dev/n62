@@ -15,7 +15,7 @@ type Mods = { shift: boolean; alpha: boolean };
 const PLAIN: Mods = { shift: false, alpha: false };
 const SHIFT: Mods = { shift: true, alpha: false };
 
-function ctx(opts: { statuses?: string[]; app?: boolean; showsEntry?: boolean; filter?: string; formsDead?: boolean } = {}) {
+function ctx(opts: { statuses?: string[]; app?: boolean; view?: string; showsEntry?: boolean; filter?: string; formsDead?: boolean } = {}) {
   const log: string[] = [];
   const items = (opts.statuses ?? []).map((status, i) => ({ id: i + 1, status, latex: String(i + 1), result: status === "done" ? "r" : undefined }));
   const entry = {
@@ -52,6 +52,7 @@ function ctx(opts: { statuses?: string[]; app?: boolean; showsEntry?: boolean; f
   const sheet = { id: "menu", level, disarm() {}, goKey: () => false, pickKey: () => undefined, takes: Sheet.prototype.takes, deadKey: Sheet.prototype.deadKey };
   const shell = {
     app: opts.app ? "plot" : null,
+    view: opts.view ?? "symb",
     sheet: opts.filter === undefined ? null : sheet,
     sheetPending: null,
     loading: null,
@@ -184,6 +185,10 @@ describe("deadPress: an app", () => {
     expect(a.run("d7")).toEqual(["run 7"]);
     const h = ctx({ statuses: ["done"] });
     expect(h.dead("add", SHIFT)).toBe(false);
+  });
+  test("R367: Ans is live on an app's Num line (a Solve known, Function's Start and Step), dead on Symb's", () => {
+    expect(ctx({ app: true, view: "num", statuses: ["done"] }).dead("add", SHIFT)).toBe(false);
+    expect(ctx({ app: true, view: "symb", statuses: ["done"] }).dead("add", SHIFT)).toBe(true);
   });
   test("Plot: every command and key that needs the line is dead; the four arrows are not asked and the shell takes them", () => {
     const p = ctx({ app: true, showsEntry: false });
