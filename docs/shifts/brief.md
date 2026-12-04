@@ -60,7 +60,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N4 | [R518](packages/R518.md) what the entry assumes about … | ron, Opus | `p1/ron-mlcontract` | – |
 | N5 | [R315](packages/R315.md) the unit view reads a stored name … | ron, Opus | `p1/ron-nameslot` | – |
 | N6 | [R316](packages/R316.md) split `app/src/input/parse.ts` under … | ron, Opus | `p1/ron-splitparse` | R550, R366 |
 | N8 | [R330](packages/R330.md) Shift + 7 opens the list sheet | ron, Opus | `p1/ron-listsheet` | – |
