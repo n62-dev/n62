@@ -37,6 +37,15 @@ describe("R949: a real value reached through a complex intermediate is drawn", (
     expect(fnOf("\\sqrt{x}+1")(-1)).toBeNaN();
     expect(fnOf("\\ln\\left(x\\right)+10^{10}")(-1)).toBeNaN(); // a large real offset does not hide the imaginary part
     expect(fnOf("\\sqrt{x}+10^{9}")(-0.5)).toBeNaN();
+    expect(fnOf("\\ln\\left(x\\right)+10^{16}")(-1)).toBeNaN(); // 1e16 + πi: the bound is the imaginary size, not the result's
+  });
+  it("a signed zero does not pick the other side of a branch cut (Giac has none)", () => {
+    // Home: (i/√2)(i√2) = -1
+    expect(fnOf("\\left(\\frac{1}{x}\\right)^{0.5}x^{0.5}")(-2)).toBeCloseTo(-1, 12); // was +1 (wrong sign)
+    // Home: 2πi, not real
+    expect(fnOf("\\ln\\left(\\frac{1}{x}\\right)+\\ln\\left(x\\right)")(-2)).toBeNaN();
+    // Home: -0.645
+    expect(fnOf("\\cos\\left(x\\right)^{0.5}\\left(x-3\\right)^{0.5}")(2)).toBeCloseTo(-0.645, 3);
   });
   it("0/0 and ∞-∞ stay NaN", () => {
     expect(fnOf("\\frac{x}{x}")(0)).toBeNaN();
@@ -86,7 +95,7 @@ describe("R949: emit-js-complex.ts agrees with emit-js.ts head by head", () => {
         const realSrc = jsonToJs(json, ["x"], deg);
         const cxSrc = jsonToJsComplex(json, ["x"], deg);
         const real = new Function("x", `return ${realSrc};`) as (x: number) => number;
-        const cplx = new Function("C", "x", `return C.keep(${cxSrc});`) as (C: typeof CX, x: number) => number;
+        const cplx = new Function("C", "x", `C.begin();return C.keep(${cxSrc});`) as (C: typeof CX, x: number) => number;
         let finite = 0;
         for (const x of [0.3, 0.7, 1.5, 2.5, 30]) {
           const want = real(x);

@@ -10,15 +10,30 @@ import { FN, oddIndex, oddRootExponent, type Json } from "./emit.ts";
 import type { NameValues } from "./emit-js.ts";
 
 export interface Cx { re: number; im: number }
-const cx = (re: number, im = 0): Cx => ({ re, im });
+/** The largest imaginary part (or product feeding one) met in the running evaluation: what `keep` measures rounding against. */
+let maxIm = 0;
+/** An imaginary part −0 becomes +0: Giac has no signed zero, and ln/sqrt would read −0 as the other side of the cut. */
+const cx = (re: number, im = 0): Cx => {
+  const a = Math.abs(im);
+  if (a > maxIm && a !== Infinity) maxIm = a;
+  return { re, im: im === 0 ? 0 : im };
+};
 const NAN: Cx = cx(NaN, NaN);
 const isReal = (z: Cx): boolean => z.im === 0;
 const real = (z: Cx, f: (a: number) => number): Cx => (isReal(z) ? cx(f(z.re)) : NAN);
 
 const add = (a: Cx, b: Cx): Cx => cx(a.re + b.re, a.im + b.im);
 const sub = (a: Cx, b: Cx): Cx => cx(a.re - b.re, a.im - b.im);
-const mul = (a: Cx, b: Cx): Cx => cx(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re);
+const mul = (a: Cx, b: Cx): Cx => {
+  const p = a.re * b.im;
+  const q = a.im * b.re;
+  const t = Math.max(Math.abs(p), Math.abs(q));
+  if (t > maxIm && t !== Infinity) maxIm = t; // the cross terms are what rounding in the imaginary part scales with
+  return cx(a.re * b.re - a.im * b.im, p + q);
+};
 const div = (a: Cx, b: Cx): Cx => {
+  const m = Math.hypot(b.re, b.im);
+  if (m > 0 && m < 1 && maxIm / m !== Infinity) maxIm /= m; // a small divisor scales the rounding already in the imaginary parts
   if (b.im === 0) return cx(a.re / b.re, a.im / b.re);
   const d = b.re * b.re + b.im * b.im;
   return cx((a.re * b.re + a.im * b.im) / d, (a.im * b.re - a.re * b.im) / d);
@@ -39,6 +54,7 @@ const sinh = (z: Cx): Cx => cx(Math.sinh(z.re) * Math.cos(z.im), Math.cosh(z.re)
 const cosh = (z: Cx): Cx => cx(Math.cosh(z.re) * Math.cos(z.im), Math.sinh(z.re) * Math.sin(z.im));
 const I = cx(0, 1);
 const ONE = cx(1);
+maxIm = 0; // the constants above are not part of any evaluation
 // the principal branches, through the logarithm forms
 const asinh = (z: Cx): Cx => ln(add(z, sqrt(add(mul(z, z), ONE))));
 const acosh = (z: Cx): Cx => ln(add(z, mul(sqrt(add(z, ONE)), sqrt(sub(z, ONE)))));
@@ -71,12 +87,19 @@ const oddroot = (z: Cx, p: number, q: number): Cx => {
 };
 const log10 = (z: Cx): Cx => div(ln(z), cx(Math.LN10));
 
-/** The real value of a result: its real part when the imaginary part is no more than rounding (16 ulp of the size), else
- *  NaN. A looser bound keeps a truly complex value with a large real offset (ln x + 1e10 at x = -1 has im π). */
-const keep = (z: Cx): number => (Math.abs(z.im) <= 16 * Number.EPSILON * Math.hypot(z.re, z.im) ? z.re : NaN);
+/** The real value of a result: its real part when the imaginary part is no more than rounding (16 ulp of the largest
+ *  imaginary part met in this evaluation), else NaN. The size of the result is no measure: a large real offset would hide a
+ *  true imaginary part (ln x + 1e16 at x = -1 has im π). A true real this leaves NaN is an allowed missing branch. */
+const keep = (z: Cx): number => {
+  const bound = 16 * Number.EPSILON * maxIm;
+  maxIm = 0;
+  return Math.abs(z.im) <= bound ? z.re : NaN;
+};
+/** Starts an evaluation: clears the imaginary-size record. */
+const begin = (): void => { maxIm = 0; };
 
 /** What the generated source calls; one object, passed to the compiled function. */
-export const CX = { keep, cx, add, sub, mul, div, abs, exp, ln, sqrt, sin, cos, sinh, cosh, asin, acos, atan, asinh, acosh, atanh, pow, oddroot, log10, real, tan: (z: Cx): Cx => div(sin(z), cos(z)), tanh: (z: Cx): Cx => div(sinh(z), cosh(z)) };
+export const CX = { keep, begin, cx, add, sub, mul, div, abs, exp, ln, sqrt, sin, cos, sinh, cosh, asin, acos, atan, asinh, acosh, atanh, pow, oddroot, log10, real, tan: (z: Cx): Cx => div(sin(z), cos(z)), tanh: (z: Cx): Cx => div(sinh(z), cosh(z)) };
 export type CxRuntime = typeof CX;
 
 const FN1: Record<string, string> = {
@@ -155,5 +178,5 @@ export function jsonToJsComplex(e: Json, vars: readonly string[] = ["x"], deg = 
  *  closure, so a sample with a real value costs one comparison more. `cxSrc` undefined: the real function alone. */
 export function withComplexRetry(realSrc: string, cxSrc: string | undefined): (x: number) => number {
   if (cxSrc === undefined) return new Function("x", `return ${realSrc};`) as (x: number) => number;
-  return new Function("C", `return function(x){const y=${realSrc};return y===y?y:C.keep(${cxSrc});};`)(CX) as (x: number) => number;
+  return new Function("C", `return function(x){const y=${realSrc};if(y===y)return y;C.begin();return C.keep(${cxSrc});};`)(CX) as (x: number) => number;
 }
