@@ -65,8 +65,16 @@ export class AppShell {
   }
   set sheet(s: Sheet | null) {
     this.sheetPending = null;
+    const was = this.#sheet;
     this.#sheet = s;
+    if (was) this.onSheet?.(false, !!s || this.#used); // (a sheet put over another is one that was used)
+    if (s) this.onSheet?.(true, false);
+    this.#used = false;
   }
+  /** A241 (the mis-tap counters): told when a sheet opens (`true`) or closes (`false`, and whether something was picked in it, a row or a level).
+   *  Counts only, in App.svelte; it changes nothing the sheet does. */
+  onSheet: ((open: boolean, picked: boolean) => void) | undefined;
+  #used = false;
   #sheet = $state.raw<Sheet | null>(null);
   /** R151: a sheet asked for before its model (sheet.svelte.ts, a lazy chunk) is in: settles when it is open (or
    *  dropped). Keys pressed meanwhile wait for it (route.ts), as for a sheet whose view is not in yet (F42). */
@@ -289,6 +297,7 @@ export class AppShell {
   }
   /** Carry out a pick of the open sheet: a chosen item closes the sheet, then runs. */
   picked(p: Picked): void {
+    this.#used = true;
     if (p.kind !== "run") return;
     this.sheet = null;
     p.item.run?.();

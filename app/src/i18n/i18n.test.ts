@@ -36,6 +36,7 @@ const SRC = join(import.meta.dirname, "..");
 const FAMILIES: readonly { prefix: string; suffixes: readonly string[] | "any"; file: string }[] = [
   // R871: the notation word of Fmt's notice (fmtSaid)
   { prefix: "fmtSay.", suffixes: ["std", "sci", "eng", "pfx", "fix", "exact"], file: "state/cycleForms.ts" },
+  { prefix: "settings.mistaps.", suffixes: ["undone", "unused", "next"], file: "views/mistapsRow.ts" }, // A241: a row per kind of likely mis-tap
   { prefix: "view.", suffixes: ["home", "cas", "symb", "plot", "num"], file: "apps/shellSheets.ts" }, // (R930: the Apps and ☰ sheets, out of shell.svelte.ts)
   { prefix: "tag.", suffixes: ["list", "matrix", "complex", "function", "unit"], file: "find/names.svelte.ts" }, // R818: what a name holds
   { prefix: "chip.", suffixes: ["list", "matrix", "complex", "function", "unit"], file: "find/names.svelte.ts" }, // R819: a filter chip of Vars and Memory

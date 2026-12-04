@@ -31,9 +31,9 @@ import { realText } from "../src/clipboard/text.ts";
 import { FUNCTIONS, translateCells, translateRows, type PyRow } from "../src/clipboard/python.ts";
 import { PyUnitMissing, pintText } from "../src/clipboard/pyUnits.ts";
 import { constKey, type ChipTable } from "../src/input/chips.ts";
-import { slotFormula, unitRequest } from "../src/input/unitFormula.ts";
+import { nameTable, slotFormula, unitRequest } from "../src/input/unitFormula.ts";
 import type { IndexItem } from "../src/find/types.ts";
-import { buildJob } from "../src/units/build.ts";
+import { buildJob, slotDim, slotText } from "../src/units/build.ts";
 import { factorTable, type FactorTable } from "../src/units/factors.ts";
 import { unitRow } from "../src/units/row.ts";
 import { isUnitError, type UnitSlot } from "../src/units/types.ts";
@@ -66,6 +66,9 @@ export interface RowIn {
   comment?: boolean;
   /** G216: a unit-view row: its filled slots and end slot by prompt id (`u1`, `end`), each as unit-case.ts writes one. */
   slots?: Record<string, string>;
+  /** R315f1: a unit-view row's stored names with a unit (an earlier row stored the value), each with its unit as unit-case.ts
+   *  writes one, as the session's definitions log holds it (G371): the row reads each as a result chip with its slot. */
+  names?: Record<string, string>;
 }
 export interface Group {
   id: string;
@@ -112,12 +115,19 @@ function unitItem(host: EngineHost, row: RowIn, k: number, s: HomeSettings, ix: 
     const it = ix.items.find((x) => x.id === `const:${m[1]}`);
     if (it?.value !== undefined) chips[constKey(m[1] as string)] = it.unc === undefined ? { value: it.value, exact: true } : { value: it.value, exact: false, unc: it.unc };
   }
+  // R315f1: the stored names with a unit, as the view's nameChips reads the session's (units/open.ts parseChips)
+  const named = new Map(Object.entries(row.names ?? {}).map(([n, t]) => [n, slotOf(t, ix.table)]));
+  Object.assign(chips, nameTable([...named.keys()], (n) => {
+    const slot = named.get(n) as UnitSlot;
+    return { value: n, exact: true, unit: { text: slotText(slot, ix.table), dim: slotDim(slot, ix.table), slot } };
+  }));
   // the view's own request (input/unitFormula.ts unitRequest): its σ chips and value chips' facts too (G216f1)
-  const req = unitRequest(slotFormula(row.input), (id) => filled[id], chips);
+  const f = slotFormula(row.input, true, chips);
+  const req = unitRequest(f, (id) => filled[id], chips);
   const job = buildJob(req, ix.table);
   const q = isUnitError(job) ? job : host.units(job, s);
   if (isUnitError(q)) return { item: { id: k + 1, view: "home", latex: row.input, status: "error", resultLatex: "", text: JSON.stringify(q), startedAt: 0, approximate: false } };
-  const item: HistoryItem = { id: k + 1, ...unitRow({ line: row.input, chips, q, slots: filled, input: row.input, digits: DIGITS }) };
+  const item: HistoryItem = { id: k + 1, ...unitRow({ line: row.input, chips, q, slots: filled, input: row.input, digits: DIGITS, job: { ...req, angle: s.angle } }) };
   let shown: string | undefined;
   let noShown: string | undefined;
   try {

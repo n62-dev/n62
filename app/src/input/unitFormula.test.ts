@@ -205,3 +205,21 @@ describe("constLabels (R929): a constant's own unit after its chip, muted and re
     expect(slotFormula("2\\const{planck}{h}").latex).not.toContain("htmlStyle");
   });
 });
+
+// R315's controls: a name with no stored unit, the numbers' and \res chips' ids, Home's reading (pass before R315 too)
+const nameF = { "name:F": { value: "F", exact: false, unc: "0.7", unit: { text: "N", dim: "kg1m1s-2", slot: { tokens: [{ unit: "N" }] } } } };
+describe("controls (R315): what does not change", () => {
+  it("a name with no stored unit has no slot, and a slot after it is refused (R28 default 3)", () => {
+    expect(slotFormula("F\\cdot2", false)).toEqual({ latex: "F\\cdot2\\placeholder[u1]{}", slots: ["u1"] });
+    expect(slotFormula("F\\cdot2", false, {})).toEqual({ latex: "F\\cdot2\\placeholder[u1]{}", slots: ["u1"] });
+    expect(() => latexToGiacInfo("F\\placeholder[u1]{}\\cdot2", { units: true })).toThrow(expect.objectContaining({ key: "parse.slotNeedsNumber" }));
+  });
+  it("numbers and \\res chips keep their ids with names in the table that the line does not hold", () => {
+    expect(slotFormula("\\res{3}{42}\\times2", false, nameF)).toEqual({ latex: "\\res{3}{42}\\placeholder[u1]{}\\times2\\placeholder[u2]{}", slots: ["u1", "u2"], chips: { u1: "res:3" } });
+    expect(slotFormula("x\\cdot2", false, nameF).slots).toEqual(["u1"]);
+  });
+  it("Home's reading of F is unchanged: no units mode, F is its name", () => {
+    expect(latexToGiacInfo("F\\cdot2", { chips: nameF }).giac).toBe("F*2");
+  });
+});
+

@@ -39,6 +39,14 @@ export const enKeyFeel = {
   "settings.bar.value": "{n} of {of} undone",
   "settings.bar.angle": "Taps on the angle chip",
   "settings.bar.undo": "Undone within 3 s",
+  /** A241: the likely mis-taps (state/mistaps.ts), a row in the removal tests' level and its own level: R15b's and R21's "would change if". */
+  "settings.mistaps": "Likely mis-taps",
+  "settings.mistaps.value": "{n} counted",
+  "settings.mistaps.undone": "Keys undone within 1.5 s",
+  "settings.mistaps.unused": "Sheets closed within 1 s",
+  "settings.mistaps.next": "Dead presses next to a tap",
+  "settings.mistaps.rate": "{rate} per 100 · {n}",
+  "settings.mistaps.none": "None yet",
   "settings.on": "On",
   "settings.off": "Off",
 } as const;

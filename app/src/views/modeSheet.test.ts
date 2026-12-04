@@ -732,7 +732,7 @@ describe("Settings › Counters › Results mode (R53, R283: the handle is gone)
     expect(byId(s, "uses")?.value).toBe("7 folds");
     s.level.highlight = at(s, "uses");
     expect(s.enter()).toEqual({ kind: "stay" }); // R722: Removal tests › Results mode
-    expect(s.level.items.map((x) => x.id)).toEqual(["results", "bar"]);
+    expect(s.level.items.map((x) => x.id)).toEqual(["results", "bar", "mistaps"]);
     s.level.highlight = at(s, "results");
     expect(s.enter()).toEqual({ kind: "stay" });
     expect(s.level.items.map((x) => x.id)).toEqual(["swipe", "tap", "pick", "actions", "since", "reset"]); // R724: ⌄'s folds
