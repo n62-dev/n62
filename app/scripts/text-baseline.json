@@ -1,5 +1,5 @@
 {
-  "src/apps/decimal.ts": 8,
+  "src/apps/decimal.ts": 7,
   "src/apps/function/compile.ts": 1,
   "src/apps/shellOpen.ts": 1,
   "src/apps/solve/app.svelte.ts": 4,

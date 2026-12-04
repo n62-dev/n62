@@ -90,4 +90,24 @@ describe("R371f2: Window values", () => {
     app.enter("plot", "1");
     expect(app.win).toMatchObject({ xmin: 0, xmax: 1, ymin: -10.9, ymax: 10.9 });
   });
+  it("R371f1: Fit y over values near ±1.1e308 gives the too-big notice and leaves the window", async () => {
+    const notices: string[] = [];
+    const big = (v: number) => ({ ok: true, display: String(v), value: { re: { neg: v < 0, digits: "11", exp: 308 }, im: { neg: false, digits: "", exp: 0 } } });
+    const h = {
+      settings: { digits: 12, angle: "rad", format: "std" },
+      calc: { ready: async () => undefined, table: async (r: { xs: string[] }) => r.xs.map((_, k) => [big(k % 2 ? 1.1e308 : -1.1e308)]) },
+      kv: { get: async () => undefined, set: async () => undefined },
+      userNames: [],
+      setEntry: () => undefined,
+      copy: () => undefined,
+      notice: (s: string) => void notices.push(s),
+    };
+    const app = new FunctionApp(h as unknown as AppHost);
+    app.define(0, "\\sinh(x)");
+    const w = { xmin: -710, xmax: 710, ymin: -5, ymax: 5 };
+    app.win = { ...w };
+    await app.fitY();
+    expect(notices).toEqual(["That number is too large for the plot"]);
+    expect(app.win).toEqual(w);
+  });
 });

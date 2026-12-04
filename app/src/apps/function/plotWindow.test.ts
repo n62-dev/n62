@@ -38,4 +38,9 @@ describe("plotWindow (R371)", () => {
     expect(holding(w, 3)).toBe(w);
     expect(holding(w, 50)).toEqual({ xmin: 40, xmax: 60, ymin: -5, ymax: 5 });
   });
+  it("fit: values near ±1.1e308 give a span past the doubles, so a non-finite edge (R371f1: the caller refuses it)", () => {
+    const y = fitRange([[cell(-1.1e308)], [cell(1.1e308)]], num);
+    expect(y).toBeDefined();
+    expect(Number.isFinite(y?.ymin) && Number.isFinite(y?.ymax)).toBe(false);
+  });
 });
