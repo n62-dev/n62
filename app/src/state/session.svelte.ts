@@ -81,9 +81,10 @@ export interface Settings extends CalcSettings {
   /** R782: the bar's second place beside Home: CAS, or an app (a second tap on it chooses; views/StatusLine.svelte). */
   barSlot: BarSlot;
 }
-/** The stored settings' version (docs/04 6.2): 1 = no field (digits ≤ 15, formats std/sci/eng), 2 = digits ≤ 30, pfx,
- *  3 = `look` (R50e), 4 = the decimal mark (R57), 5 = the bar's second place `barSlot` (R782). Raising it raises DATA_VERSION too (storage.ts SETTINGS_SINCE, R94). */
-export const SETTINGS_SCHEMA = 5;
+/** The stored settings' version (docs/04 6.2): 1 = no field (digits ≤ 15, formats std/sci/eng), 2 = digits ≤ 30, pfx, 3 = `look`
+ *  (R50e), 4 = the decimal mark (R57), 5 = `barSlot` (R782), 6 = `look.findFull`, `look.hand`, `uncertainty: "round"` (R966). An
+ *  added field or accepted value raises it (settingsShape.test.ts), and DATA_VERSION with it (storage.ts SETTINGS_SINCE, R94). */
+export const SETTINGS_SCHEMA = 6;
 /** Most significant digits the setting allows (docs/04 2.5). */
 export const MAX_DIGITS = 30;
 export const defaultSettings: Settings = {
@@ -206,6 +207,14 @@ export const loadRemoved = (): Promise<typeof import("./removedRows.ts") | undef
 export const clamp = (n: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, Math.round(n)));
 const clampDigits = (n: number): number => Math.min(MAX_DIGITS, Math.max(1, Math.round(n)));
 
+type Choice = "angle" | "format" | "entry" | "decimalMark" | "uncertainty" | "marks" | "groupSep";
+/** The values migrateSettings keeps for each field of a fixed set (R966: settingsShape.test.ts pins them per schema; an
+ *  added value is a shape change, docs/04 6.2). R40, R884 uncertainty; R124 marks; R125 groupSep; R253 entry. */
+export const SETTING_CHOICES: { readonly [K in Choice]: readonly Settings[K][] } = {
+  angle: ["rad", "deg"], format: ["std", "sci", "eng", "pfx"], entry: ["textbook", "line", "rpn"], decimalMark: ["point", "comma"],
+  uncertainty: ["sigma", "muted", "round"], marks: ["muted", "colour", "reason"], groupSep: ["thin", "apos", "comma"],
+};
+
 /** The haptics settings from a stored or merged record: a missing number is the default's, the rest is clamped. */
 function hapticsOf(h: Partial<HapticsSettings>): HapticsSettings {
   const d = defaultSettings.haptics;
@@ -229,17 +238,8 @@ export function migrateSettings(saved: unknown, firstLook: Look = defaultSetting
   const s = structuredClone(defaultSettings);
   s.look = { ...firstLook };
   const x = (saved && typeof saved === "object" ? saved : {}) as Partial<Record<keyof Settings | "schema", unknown>>;
-  /** The stored `k` when it is one of `ok`; anything else keeps the default (R884: one rule for these fields). */
-  const one = <K extends keyof Settings>(k: K, ...ok: Settings[K][]): void => {
-    if (ok.includes(x[k] as Settings[K])) s[k] = x[k] as Settings[K];
-  };
-  one("angle", "rad", "deg");
-  one("format", "std", "sci", "eng", "pfx");
-  one("entry", "textbook", "line", "rpn");
-  one("decimalMark", "point", "comma");
-  one("uncertainty", "muted", "round"); // R40, R884: else sigma
-  one("marks", "muted", "colour"); // R124: else ⚠ + reason
-  one("groupSep", "apos", "comma"); // R125: else the thin space
+  // The stored value when it is one of SETTING_CHOICES's; anything else keeps the default (R884: one rule for these fields).
+  for (const k of Object.keys(SETTING_CHOICES) as Choice[]) if ((SETTING_CHOICES[k] as readonly unknown[]).includes(x[k])) (s as Record<Choice, unknown>)[k] = x[k];
   if (typeof x["digits"] === "number" && Number.isFinite(x["digits"])) s.digits = clampDigits(x["digits"]);
   if (Array.isArray(x["fmtCycle"])) s.fmtCycle = normalizeCycle(x["fmtCycle"].filter(isFmtMode));
   if (typeof x["fixDecimals"] === "number" && Number.isFinite(x["fixDecimals"])) s.fixDecimals = clamp(x["fixDecimals"], 0, 12);
