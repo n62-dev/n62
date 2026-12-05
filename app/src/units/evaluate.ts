@@ -13,7 +13,8 @@ import { callsOf, isError, isNameChar, mapNames, names, splitList, topLevelArgs 
 import { PASDEG } from "../engine/angles.ts";
 import { decimalToString, roundSignificant } from "../engine/format.ts";
 import { BASES, dimKeyOf, dimensionText, isExponent, parseDimKey, siSlot, siUnit } from "./dims.ts";
-import { isUnitError, type Quantity, type Uncertainty, type UncVar, type UnitError, type UnitJob, type UnitNote, type UnitSlot } from "./types.ts";
+import { isUnitError, type FormulaResult, type Quantity, type Uncertainty, type UncVar, type UnitError, type UnitJob, type UnitNote, type UnitSlot } from "./types.ts";
+import { FULL_LIMIT } from "../state/results.ts";
 import { limitDigits, worseFacts } from "./sigmaFacts.ts";
 import { expandedText, parseDecimal, relativeSigma, shortForm, shownWithUncertainty, uncertaintyText } from "./uncertainty.ts";
 
@@ -529,15 +530,68 @@ function chosenUnit(job: UnitJob, dimension: string, si: { text: string; factor:
 /** R121: `q` with the user's stored names its formula read (`read`: the host's, from Giac's tree, in the order they
  *  appear; asked only for a value). Each is a pure number here: Home keeps a value without its unit. A free name was
  *  refused before (symbolic). */
-export function withNames(q: Quantity | UnitError, read: () => readonly string[]): Quantity | UnitError {
+export function withNames<Q extends Quantity | FormulaResult>(q: Q | UnitError, read: () => readonly string[]): Q | UnitError {
   if (isUnitError(q)) return q;
   const names = read();
   return names.length ? { ...q, names: [...names] } : q;
 }
 
+/** G387: the free names of `pasuv` (Giac's lname, ours left out) in the order `job.expr` names them; [] for none. */
+function freeNames(giac: Giac, job: UnitJob): string[] {
+  const out = giac.eval("lname(pasuv)");
+  const listed = isError(out) ? null : splitList(out);
+  if (!listed) return [];
+  const free = new Set(listed.map((n) => n.trim()).filter((n) => n !== "" && !n.startsWith("pas")));
+  const order = [...names(job.expr, "typed")].map((w) => w.name).filter((n) => free.has(n));
+  return [...new Set([...order, ...free])];
+}
+
+/** G387: what a formula result needs besides `pasuv`: its unit and dimension as the number's would be, the job's note. */
+interface FormulaParts {
+  dimension: string;
+  unit: string;
+  shownSlot: UnitSlot | undefined;
+  note: UnitNote | undefined;
+  /** A convergence check that could not finish (G319). */
+  unverified: boolean;
+  t0: number;
+}
+
+/** G387 (docs/04 4.2): the formula result of `pasuv`, which holds the free names `free`: refused with a ± that is not a
+ *  constant's (σ needs every value) or a text past FULL_LIMIT; else Giac's text as it stands (radians: DEG's angles were
+ *  written out by pasua, never by withAngles' pasusin), exact without a constant's σ, a float or an inexact stored name. */
+function formulaOf(giac: Giac, job: UnitJob, held: readonly string[], p: FormulaParts, inexactNames: () => boolean): FormulaResult | UnitError {
+  if (job.typedSigma) return { error: "uncletters" };
+  const text = giac.eval("pasuv");
+  if (isError(text)) return { error: "engine", detail: text };
+  if (text.length > FULL_LIMIT) return { error: "toolong" };
+  const slotted = new Set(job.slotted ?? []);
+  const exact = !job.inexact && !p.unverified && !hasFloat(text) && !inexactNames();
+  const sc = job.sigmaConsts ?? [];
+  return {
+    expression: text,
+    dimension: p.dimension,
+    dimensionText: dimensionText(p.dimension),
+    unit: p.unit,
+    ...(p.shownSlot ? { shownSlot: p.shownSlot } : {}),
+    exact,
+    free: held.filter((n) => !slotted.has(n)),
+    ...(sc.length ? { sigmaConsts: sc } : {}),
+    ...(p.note ? { note: p.note } : {}),
+    ms: performance.now() - p.t0,
+  };
+}
+
+/** G387: an answer that cannot be a formula result (its job had no `letters`) as Quantity's type: one would be the
+ *  engine's error. */
+export function withoutFormula(r: Quantity | FormulaResult | UnitError): Quantity | UnitError {
+  return isUnitError(r) || !("expression" in r) ? r : { error: "engine", detail: "a formula result" };
+}
+
 /** Evaluates a job in the engine's current (Home) mode. One Giac call when the value is rational; the agreement
- *  check's calls otherwise. */
-export function unitEval(giac: Giac, job: UnitJob, s: HomeSettings): Quantity | UnitError {
+ *  check's calls otherwise. G387: a job with `letters` whose value holds free names only is a FormulaResult;
+ *  `inexactNames` says whether a stored name it read has inexact facts (the host's log). */
+export function unitEval(giac: Giac, job: UnitJob, s: HomeSettings, inexactNames: () => boolean = () => false): Quantity | FormulaResult | UnitError {
   const t0 = performance.now();
   const power = powerRefusal(job);
   if (power) return power;
@@ -671,6 +725,9 @@ export function unitEval(giac: Giac, job: UnitJob, s: HomeSettings): Quantity | 
   // G319: Giac's text with no free name where a number was asked for (Home's lostNumber): Home's reason.
   const lost = lostNumber(giac, "pasuv", n, giac.eval("pasuv"), late, exactMs, userFn);
   if (lost) return { error: "refused", code: lost };
+  // G387: a formula result asked for, of free names only (the dimension is known: a free name is a pure number there)
+  const held = job.letters && dimension !== null ? freeNames(giac, job) : [];
+  if (held.length && dimension !== null) return formulaOf(giac, job, held, { dimension, unit, shownSlot, note, unverified, t0 }, inexactNames);
   // Not a number: a free name in it is the user's to fix; anything else (a timeout in the check) is the engine's.
   const names = giac.eval("lname(pasuv)");
   return /^\[\s*\]$/.test(names) || isError(names) ? { error: "engine", detail: `no number: ${num}` } : { error: "symbolic", detail: num };

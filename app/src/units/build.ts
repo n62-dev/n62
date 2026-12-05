@@ -4,7 +4,7 @@
 // Find index times the dimension symbols of dims.ts. Main thread, plain TS, no engine.
 import { BASES, dimKeyOf, dimSymbols, isExponent, parseDimKey, siSlot, unitProduct } from "./dims.ts";
 import { isOwnId, OWN_PREFIX, type FactorTable, type UnitFactor } from "./factors.ts";
-import { balanced, callsOf, closing, mapNames, names, outerGroups, topLevelArgs, unbracket, walk } from "../engine/giacPrint.ts";
+import { balanced, callsOf, closing, isName, mapNames, names, outerGroups, topLevelArgs, unbracket, walk } from "../engine/giacPrint.ts";
 import { basisGiac, basisOf, correlated, LEAF_PREFIX } from "../engine/constBasis.ts";
 import { isChipName } from "../engine/ourNames.ts";
 import { PASDEG } from "../engine/pasdeg.ts";
@@ -617,10 +617,33 @@ export function buildJob(req: UnitRequest, table: FactorTable): UnitJob | UnitEr
   const job = jobOf(req, table);
   if ("error" in job) return job;
   job.names = req.names; // R315f2: the names read as chips, for R121's note
+  if (req.slotted?.length) job.slotted = [...req.slotted]; // G387: R121's note leaves them out
+  if (req.letters) Object.assign(job, lettersOf(req, job, table));
   const powers = powerKinds([...req.slots, ...(req.end ? [req.end] : [])], table);
   if (powers.length < 2) return job;
   const mixed = (req.end && endMixesPowers(req.slots, req.end, table)) || sumMixesPowers(req.formula, (n) => (req.slots[n] ? powerKinds([req.slots[n]], table) : []));
   return mixed ? { ...job, powers } : job;
+}
+
+/** G387: a formula result's fields of the job: the flag; `typedSigma` when an uncertain input is not
+ *  a constant's (a typed ±, a chip's or a stored name's σ, a σ chip: their key is no constant id nor basis leaf); the
+ *  symbols of the constants with a σ. */
+function lettersOf(req: UnitRequest, job: UnitJob, table: FactorTable): Pick<UnitJob, "letters" | "typedSigma" | "sigmaConsts"> {
+  const ids = new Set(req.consts ?? []);
+  const typed = job.unc?.vars.some((v) => v.chip || v.key === undefined || !(ids.has(v.key) || v.key.startsWith(LEAF_PREFIX))) === true;
+  const sigmaConsts = [...new Set([...ids].flatMap((id) => {
+    const c = table.consts.get(id);
+    return c?.unc !== undefined ? [c.symbol] : [];
+  }))];
+  return { letters: true, ...(typed ? { typedSigma: true as const } : {}), ...(sigmaConsts.length ? { sigmaConsts } : {}) };
+}
+
+/** G387: °C or °F alone in slots[k] of a request whose `lone` is k (the whole formula one name times that slot, R346's
+ *  parser): the name, read as the number would be; else null (a level never: dB converts only). */
+function loneName(req: UnitRequest, k: number, u: UnitFactor): string | null {
+  if (req.lone !== k || !isAffine(u)) return null;
+  const m = numberTimesSlot(req.formula);
+  return m && m.slot === k + 1 && isName(m.num, true) && !m.num.startsWith("pas") ? m.num : null;
 }
 
 function jobOf(req: UnitRequest, table: FactorTable): UnitJob | UnitError {
@@ -648,7 +671,7 @@ function jobOf(req: UnitRequest, table: FactorTable): UnitJob | UnitError {
       const pmMatch = withPm && uvars.length === 1 ? new RegExp(`^\\s*(pasv1|\\(\\s*-\\s*pasv1\\s*\\))\\s*\\*\\s*pasu${alone + 1}\\s*$`).exec(symbolic) : null;
       const pm = pmMatch !== null;
       const minus = pmMatch?.[1] !== "pasv1";
-      const num = pm ? "pasv1" : lone && !withPm ? aloneNumber(req.formula, alone + 1) : null;
+      const num = pm ? "pasv1" : lone && !withPm ? (aloneNumber(req.formula, alone + 1) ?? loneName(req, alone, x.u)) : null;
       if (num === null) {
         // G35: −(5 °C) is a minus before the whole quantity; say where it goes rather than "use K".
         const neg = lone ? /^\s*-\s*\(([\s\S]*)\)\s*$/.exec(req.formula) : null;

@@ -5,7 +5,7 @@ import { t } from "../i18n/index.ts";
 import { SUM_UNCHECKED } from "../i18n/sumWords.ts";
 import { typedName } from "../render/home.ts";
 import { dimensionText } from "./dims.ts";
-import type { UncWhy, UnitError, UnitNote } from "./types.ts";
+import type { FormulaResult, UncWhy, UnitError, UnitNote } from "./types.ts";
 
 export function unitErrorMessage(e: UnitError): string {
   switch (e.error) {
@@ -19,6 +19,8 @@ export function unitErrorMessage(e: UnitError): string {
     case "divzero":
     case "uncpower":
     case "sigma":
+    case "uncletters":
+    case "toolong":
     case "store":
     case "engine":
       return unitText(`units.${e.error}`);
@@ -56,6 +58,16 @@ export function unitNoteText(n: UnitNote): string {
 export function unitNamesText(names: readonly string[]): string {
   const list = names.slice(0, 3).map(typedName).join(", ") + (names.length > 3 ? ", …" : "");
   return unitText(names.length === 1 ? "units.note.name" : "units.note.names", { names: list });
+}
+
+/** G387: a formula result's notes: its free letters with no unit (pure numbers), then its constants with a σ. */
+export function formulaNotesText(r: Pick<FormulaResult, "free" | "sigmaConsts">): string[] {
+  const list = (ns: readonly string[]): string => ns.map(typedName).join(", ");
+  const sc = r.sigmaConsts ?? [];
+  return [
+    ...(r.free.length ? [unitText(r.free.length === 1 ? "units.note.free" : "units.note.frees", { names: list(r.free) })] : []),
+    ...(sc.length ? [unitText(sc.length === 1 ? "units.note.constSigma" : "units.note.constSigmas", { names: sc.join(", ") })] : []),
+  ];
 }
 
 /** G41: the why-line of a σ shown with ⚠. */

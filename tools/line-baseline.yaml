@@ -3,7 +3,7 @@
 # fails when a file grows past its line, or a file not listed passes 800. Raise a line only in the diff that grows the
 # file, with the reason in the package's report (the audit reads it); a split lowers the line (or removes it under 800).
 app/src/engine/numeric.ts: 1098   # last raised by G616 (ROOTOF_DIGITS, holdsRootof and the clamp of the agreement climb, 23 lines)
-app/src/engine/host.ts: 1224   # raised by R367f1 (home's valueOnly: an app's value line that stores is refused before it runs, 3 lines), G614 (after(): a put-back assumption is not lost, 1 line), R552f1 (programsOf: the stored functions an input reaches, 20 lines); G815 fix round 2 (CAS holds an abs over an angle past the cap before its run); G814, R818 and Opus pass 261 before
+app/src/engine/host.ts: 1234   # raised by G387 (unitsOrFormula beside units: the formula result for the worker and the gate, units() never gives one, 10 lines), R367f1 (home's valueOnly: an app's value line that stores is refused before it runs, 3 lines), G614 (after(): a put-back assumption is not lost, 1 line), R552f1 (programsOf: the stored functions an input reaches, 20 lines); G815 fix round 2 (CAS holds an abs over an angle past the cap before its run); G814, R818 and Opus pass 261 before
 app/src/engine/homeEval.ts: 911   # raised by R552f1 (HomeResult.programs, 3 lines); G814 (the angle-past-the-cap check before the exact run, its decisions refused and its ⚠ 0 answer; symbolic moved up, unchanged); G616 (provedByNormal, 18 lines)
 app/src/engine/host.test.ts: 909   # last raised by G212
 scripts/pipeline.sh: 1219   # lowered by Opus pass 284 (A287 moved the books to pipeline-books.sh); last raised by A285

@@ -11,7 +11,7 @@ import { latexToGiacInfo } from "./latex-to-giac.ts";
 import { GREEK, letterName } from "./parseTables.ts";
 import { TEN_POWER } from "./tenPower.ts";
 import { isName } from "../engine/giacPrintStart.ts";
-import type { UnitRequest, UnitSlot } from "../units/types.ts";
+import type { NumberRequest, UnitSlot } from "../units/types.ts";
 import type { UserName } from "../engine/defs.ts";
 
 /** The end slot's prompt id. */
@@ -305,7 +305,7 @@ export function filledLatex(f: SlotFormula, filled: (id: string) => boolean): st
  *  the chips and the stored values; each slot its UnitSlot, the constants, the σ chips (R271) and the facts of the σ
  *  chips that went in as values (R271f1). The view and the pydiff stage (scripts/pydiff.ts) both call it, so the stage
  *  tests the request the app sends. Throws the parser's error. */
-export function unitRequest(f: SlotFormula, slot: (id: string) => UnitSlot | undefined, chips: ChipTable, userValues?: ReadonlySet<string>): UnitRequest {
+export function unitRequest(f: SlotFormula, slot: (id: string) => UnitSlot | undefined, chips: ChipTable, userValues?: ReadonlySet<string>): NumberRequest {
   const latex = filledLatex(f, (id) => slot(id) !== undefined);
   const r = latexToGiacInfo(latex, { units: true, chips, userValues });
   const u = r.units ?? { slots: [], consts: [] };
