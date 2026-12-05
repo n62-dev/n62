@@ -32,10 +32,8 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 21. **R955's c1** (decisions.md, after R955): ▶ stops at every place, or R10's jump stays?
 22. **R910** (decisions.md): N62 Light's Shift 0.079 from its key text, or Enter nearer Shift?
 23. **R364** (decisions.md): a backup over 9 MiB: Save and the leave say so?
-24. **R518** (decisions.md): MathLive 0.111.4, a small upgrade package after the release work?
 25. **R330** (decisions.md): t09's budget of 64 presses, and t09 goes active?
 26. **A241** (decisions.md): the mis-tap threshold, 3 % over four weeks?
-27. **R581** (decisions.md): grouped paste's two refusals (`1 000`, `1,234e5`) stay?
 
 ### Upstream reports (owner; drafts in `../outreach/upstream-reports.md`)
 - **MathLive**, filed 2026-10-19: [#3122](https://github.com/arnog/mathlive/issues/3122) (⌫ at `\left…\right`), [#3123](https://github.com/arnog/mathlive/issues/3123) (touch caret), [#3124](https://github.com/arnog/mathlive/issues/3124) (focus restore); [#3125](https://github.com/arnog/mathlive/issues/3125) (Redo after ⌫, 2026-10-20); M5, M7 (`isImplicitArg` takes no matrix, F68, nor i or e, F184) drafted by R75, R334; M6 (no public sideways scroll) drafted by R277.
