@@ -18,7 +18,8 @@ import type { Calc, CalcSettings } from "../calc/port.ts";
 import { requestOf, type LetterKeys } from "../../scripts/unit-case.ts";
 import { buildJob } from "./build.ts";
 import { factorTable } from "./factors.ts";
-import { formulaNotesText, unitErrorMessage } from "./messages.ts";
+import { unitErrorMessage } from "./messages.ts";
+import { formulaNotesText } from "./formulaNotes.ts";
 import { isFormula, isUnitError, type FormulaResult, type NumberRequest, type Quantity, type UnitError, type UnitRequest } from "./types.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));

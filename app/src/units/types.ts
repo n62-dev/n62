@@ -118,11 +118,9 @@ export interface UnitJob {
    *  (engine/host.ts units), so a name the view read as a plain number (no unit stored, or one it cannot read) is named. */
   names?: string[] | undefined;
   /** G387: UnitRequest.letters; UnitRequest.slotted (R121's note leaves them out, a formula result's `free` too). */
-  letters?: true;
-  slotted?: string[];
-  /** G387, with `letters`: a typed ± or a chip's or stored name's σ went in (UnitError uncletters beside a free letter). */
-  typedSigma?: true;
-  /** G387, with `letters`: the symbols of the constants with a σ (FormulaResult.sigmaConsts). */
+  letters?: true | undefined;
+  slotted?: string[] | undefined;
+  /** G387, with `letters`: the symbols of the constants with a σ, once per use (FormulaResult.sigmaConsts). */
   sigmaConsts?: string[];
 }
 

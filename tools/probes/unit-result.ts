@@ -25,7 +25,8 @@ import type { IndexItem } from "../../app/src/find/types.ts";
 import { buildJob } from "../../app/src/units/build.ts";
 import { factorTable } from "../../app/src/units/factors.ts";
 import { dimensionText } from "../../app/src/units/dims.ts";
-import { formulaNotesText, unitErrorMessage, unitNoteText, unitWhyText } from "../../app/src/units/messages.ts";
+import { unitErrorMessage, unitNoteText, unitWhyText } from "../../app/src/units/messages.ts";
+import { formulaNotesText } from "../../app/src/units/formulaNotes.ts";
 import { isFormula, isUnitError } from "../../app/src/units/types.ts";
 import { requestOf } from "../../app/scripts/unit-case.ts";
 

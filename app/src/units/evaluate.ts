@@ -9,6 +9,7 @@ import { callsIn, refusalOf } from "../engine/converge.ts";
 import { lostNumber, throughInfinity } from "../engine/novalue.ts";
 import { exactFacts, floatFacts, hasFloat, rationalValue, valuePrecision, type ElementFacts, type Giac } from "../engine/numeric.ts";
 import { notBuiltin } from "../engine/names.ts";
+import { isChipName } from "../engine/ourNames.ts";
 import { callsOf, isError, isNameChar, mapNames, names, splitList, topLevelArgs } from "../engine/giacPrint.ts";
 import { PASDEG } from "../engine/angles.ts";
 import { decimalToString, roundSignificant } from "../engine/format.ts";
@@ -557,17 +558,18 @@ interface FormulaParts {
   t0: number;
 }
 
-/** G387 (docs/04 4.2): the formula result of `pasuv`, which holds the free names `free`: refused with a ± that is not a
+/** G387 (docs/04 4.2): the formula result of `pasuv`, which holds the free names `held`: refused with a ± that is not a
  *  constant's (σ needs every value) or a text past FULL_LIMIT; else Giac's text as it stands (radians: DEG's angles were
  *  written out by pasua, never by withAngles' pasusin), exact without a constant's σ, a float or an inexact stored name. */
 function formulaOf(giac: Giac, job: UnitJob, held: readonly string[], p: FormulaParts, inexactNames: () => boolean): FormulaResult | UnitError {
-  if (job.typedSigma) return { error: "uncletters" };
+  // an uncertain input that is no constant's (a typed ±, a chip's or a stored name's σ, a σ chip: no key, or a chip's)
+  if (job.unc?.vars.some((v) => v.chip || v.key === undefined || isChipName(v.key))) return { error: "uncletters" };
   const text = giac.eval("pasuv");
   if (isError(text)) return { error: "engine", detail: text };
   if (text.length > FULL_LIMIT) return { error: "toolong" };
   const slotted = new Set(job.slotted ?? []);
   const exact = !job.inexact && !p.unverified && !hasFloat(text) && !inexactNames();
-  const sc = job.sigmaConsts ?? [];
+  const sc = [...new Set(job.sigmaConsts)];
   return {
     expression: text,
     dimension: p.dimension,

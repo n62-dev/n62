@@ -51,11 +51,6 @@ export const enUnits = {
   // R121: the names a result read as pure numbers ({names}: at most three, then …).
   "units.note.name": "{names} has no unit: a Home value",
   "units.note.names": "{names} have no unit: Home values",
-  // G387: a formula result's free letters with no unit, and its constants with a σ.
-  "units.note.free": "{names} has no unit: a pure number",
-  "units.note.frees": "{names} have no unit: pure numbers",
-  "units.note.constSigma": "{names}'s σ needs values",
-  "units.note.constSigmas": "The σ of {names} needs values",
   // G41: the why-line of a σ shown with ⚠ (docs/04 4.3).
   "units.why.order2": "first order does not hold here",
   "units.why.singular": "the interval reaches a singular point",

@@ -242,10 +242,10 @@ function uncVar(key: string, value: string, sigma: string, vars: UncVar[], seen:
 }
 
 /** A constant as Giac text: its value times its dimension symbols (the worker makes the decimal exact). A constant
- *  with a CODATA uncertainty is an uncertain input: its number is the symbol `uncVar` names, once per constant. G81:
+ *  with a CODATA uncertainty is an uncertain input (`sigma`: its symbol, G387's note): its number is the symbol `uncVar` names, once per constant. G81:
  *  one in `through` (it shares a leaf with another constant of the formula) is its basis instead, each leaf an
  *  uncertain input once (`pasl_<leaf>` in `seen`), so the two are correlated; a leaf of zero uncertainty is its value. */
-function constGiac(id: string, table: FactorTable, vars: UncVar[], seen: Map<string, string>, through: ReadonlySet<string>): { giac: string; number: string; inexact: boolean } {
+function constGiac(id: string, table: FactorTable, vars: UncVar[], seen: Map<string, string>, through: ReadonlySet<string>): { giac: string; number: string; sigma?: string } {
   const c = table.consts.get(id);
   if (!c) throw new Refused({ error: "engine", detail: `no constant ${id} in the index` });
   if (c.dim === undefined) throw new Refused({ error: "nofactor", unit: c.symbol });
@@ -255,7 +255,7 @@ function constGiac(id: string, table: FactorTable, vars: UncVar[], seen: Map<str
     number = `(${basisGiac(c, basis, (l, leaf) => uncVar(`${LEAF_PREFIX}${l}`, leaf.value, leaf.unc, vars, seen))})`;
   } else if (c.unc !== undefined) number = uncVar(id, c.value, c.unc, vars, seen);
   const times = (d: string): string => `(${number}${d ? `*${d}` : ""})`;
-  return { giac: times(dimSymbols(c.dim)), number: times(numberDims(c.dim)), inexact: c.unc !== undefined };
+  return { giac: times(dimSymbols(c.dim)), number: times(numberDims(c.dim)), ...(c.unc !== undefined ? { sigma: c.symbol } : {}) };
 }
 
 /** `pasupm(value,sigma)` calls of a formula (G18) become the symbols pasv<n>, appended to `vars`: every typed one an
@@ -617,33 +617,13 @@ export function buildJob(req: UnitRequest, table: FactorTable): UnitJob | UnitEr
   const job = jobOf(req, table);
   if ("error" in job) return job;
   job.names = req.names; // R315f2: the names read as chips, for R121's note
-  if (req.slotted?.length) job.slotted = [...req.slotted]; // G387: R121's note leaves them out
-  if (req.letters) Object.assign(job, lettersOf(req, job, table));
+  // G387: the names that took a slot (R121's note leaves them out too); a formula result asked for
+  job.slotted = req.slotted;
+  job.letters = req.letters;
   const powers = powerKinds([...req.slots, ...(req.end ? [req.end] : [])], table);
   if (powers.length < 2) return job;
   const mixed = (req.end && endMixesPowers(req.slots, req.end, table)) || sumMixesPowers(req.formula, (n) => (req.slots[n] ? powerKinds([req.slots[n]], table) : []));
   return mixed ? { ...job, powers } : job;
-}
-
-/** G387: a formula result's fields of the job: the flag; `typedSigma` when an uncertain input is not
- *  a constant's (a typed ±, a chip's or a stored name's σ, a σ chip: their key is no constant id nor basis leaf); the
- *  symbols of the constants with a σ. */
-function lettersOf(req: UnitRequest, job: UnitJob, table: FactorTable): Pick<UnitJob, "letters" | "typedSigma" | "sigmaConsts"> {
-  const ids = new Set(req.consts ?? []);
-  const typed = job.unc?.vars.some((v) => v.chip || v.key === undefined || !(ids.has(v.key) || v.key.startsWith(LEAF_PREFIX))) === true;
-  const sigmaConsts = [...new Set([...ids].flatMap((id) => {
-    const c = table.consts.get(id);
-    return c?.unc !== undefined ? [c.symbol] : [];
-  }))];
-  return { letters: true, ...(typed ? { typedSigma: true as const } : {}), ...(sigmaConsts.length ? { sigmaConsts } : {}) };
-}
-
-/** G387: °C or °F alone in slots[k] of a request whose `lone` is k (the whole formula one name times that slot, R346's
- *  parser): the name, read as the number would be; else null (a level never: dB converts only). */
-function loneName(req: UnitRequest, k: number, u: UnitFactor): string | null {
-  if (req.lone !== k || !isAffine(u)) return null;
-  const m = numberTimesSlot(req.formula);
-  return m && m.slot === k + 1 && isName(m.num, true) && !m.num.startsWith("pas") ? m.num : null;
 }
 
 function jobOf(req: UnitRequest, table: FactorTable): UnitJob | UnitError {
@@ -671,7 +651,9 @@ function jobOf(req: UnitRequest, table: FactorTable): UnitJob | UnitError {
       const pmMatch = withPm && uvars.length === 1 ? new RegExp(`^\\s*(pasv1|\\(\\s*-\\s*pasv1\\s*\\))\\s*\\*\\s*pasu${alone + 1}\\s*$`).exec(symbolic) : null;
       const pm = pmMatch !== null;
       const minus = pmMatch?.[1] !== "pasv1";
-      const num = pm ? "pasv1" : lone && !withPm ? (aloneNumber(req.formula, alone + 1) ?? loneName(req, alone, x.u)) : null;
+      // G387: `lone` (one name times this slot, R346's parser) reads the name as °C's or °F's number (a level never)
+      const named = numberTimesSlot(req.formula);
+      const num = pm ? "pasv1" : lone && !withPm ? (aloneNumber(req.formula, alone + 1) ?? (req.lone === alone && isAffine(x.u) && named?.slot === alone + 1 && isName(named.num, true) ? named.num : null)) : null;
       if (num === null) {
         // G35: −(5 °C) is a minus before the whole quantity; say where it goes rather than "use K".
         const neg = lone ? /^\s*-\s*\(([\s\S]*)\)\s*$/.exec(req.formula) : null;
@@ -736,7 +718,9 @@ function jobOf(req: UnitRequest, table: FactorTable): UnitJob | UnitError {
       ...(cycle ? { cycle } : {}),
       ...(hasCycles([...req.slots, ...(req.end ? [req.end] : [])]) ? { cycles: true as const } : {}),
       ...(diff ? { kelvin: diff.kelvin } : {}),
-      inexact: vars.length > 0 || consts.some((c) => c.inexact),
+      inexact: vars.length > 0 || consts.some((c) => c.sigma),
+      // G387: a formula result's note names the constants with a σ
+      ...(req.letters && { sigmaConsts: consts.flatMap((c) => c.sigma ?? []) }),
       ...(vars.length ? { unc: { expr: sym, vars, ...(chip ? { chip } : {}) } } : {}),
     };
   } catch (e) {
