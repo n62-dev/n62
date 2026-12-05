@@ -3,6 +3,7 @@
 // cell, G218), added to the page's one SyncQueue (G219) in the order the rows finished. The device's name is read (or
 // made) at the first row. Lazy: loaded by sync/hook.ts only when a folder is chosen, never in the start chunk.
 import { appendChecked, folderList, folderModel, folderTail } from "../clipboard/folder.ts";
+import { lazyOnce } from "../lazyOnce.ts";
 import type { HistoryItem } from "../state/session.svelte.ts";
 import { idbKv } from "../state/storage.ts";
 import { deviceName } from "./device.ts";
@@ -58,10 +59,9 @@ export class SyncFeed {
   }
 }
 
-let page: Promise<SyncFeed> | undefined;
-/** The page's one feed, on the chosen folder and the store. */
-export function pageFeed(): Promise<SyncFeed> {
-  page ??= import("virtual:about").then(
+/** The page's one feed, on the chosen folder and the store (a failed load is tried again by the next call). */
+export const pageFeed: () => Promise<SyncFeed> = lazyOnce(() =>
+  import("virtual:about").then(
     (about) =>
       new SyncFeed({
         appendChecked: (file, text) => appendChecked(file, text),
@@ -78,7 +78,5 @@ export function pageFeed(): Promise<SyncFeed> {
         app: about.default.version,
         start: new Date(Date.now() - performance.now()),
       }, reportStatus),
-  );
-  page.catch(() => (page = undefined));
-  return page;
-}
+  ),
+);

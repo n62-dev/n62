@@ -4,6 +4,7 @@
 // read of the counts, or by the first start's tips; until it is in, each press waits here as it came (a keypad touch with
 // its Shift and Alpha state, a hardware key's name, a screen tap's event), and the chunk names and counts them once, in
 // order. TapCounter already adds what was counted before the stored counts arrive, so the replay takes that path.
+import { lazyOnce } from "../lazyOnce.ts";
 import type { Kv } from "./storage.ts";
 import type { FinishedTouch, HwKind } from "./pressCount.ts";
 import type { TapCounter, TapCounts } from "./taps.svelte.ts";
@@ -16,7 +17,13 @@ export class Taps {
   /** The counter, once its chunk is in (reactive). */
   counter = $state.raw<TapCounter>();
   private readonly ops: ((c: TapCounter) => void)[] = [];
-  private loading: Promise<TapCounter | undefined> | undefined;
+  private readonly door = lazyOnce(() =>
+    import("./taps.svelte.ts").then((m) => {
+      const c = new m.TapCounter(this.kv);
+      for (const op of this.ops.splice(0)) op(c);
+      return (this.counter = c);
+    }),
+  );
   private readonly kv: Kv;
 
   constructor(kv: Kv) {
@@ -25,14 +32,7 @@ export class Taps {
 
   /** Load the counter (once; a failed load is tried again by the next call) and replay the presses that waited. */
   load(): Promise<TapCounter | undefined> {
-    return (this.loading ??= import("./taps.svelte.ts").then(
-      (m) => {
-        const c = new m.TapCounter(this.kv);
-        for (const op of this.ops.splice(0)) op(c);
-        return (this.counter = c);
-      },
-      () => (this.loading = undefined),
-    ));
+    return this.door().catch(() => undefined);
   }
 
   /** The counts (Settings › Counters, the presets' row); all zero until the counter is in, which this read asks for. */

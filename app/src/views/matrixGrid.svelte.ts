@@ -25,7 +25,7 @@ import { t } from "../i18n/index.ts";
 import { findText } from "../i18n/enFind.ts";
 import type { ChipTable } from "../input/chips.ts";
 import { parseFailText } from "../input/errors.ts";
-import type { ActionBody, Key, Layer, Special } from "../keyboard/keyboard.ts";
+import { STORE_ARROW, type ActionBody, type Key, type Layer, type Special } from "../keyboard/keyboard.ts";
 import type { Session } from "../state/session.svelte.ts";
 import { confirmedOptions, formatComplex, markOf, type ComplexValue, type FormatOptions } from "../engine/format.ts";
 import type { ValueFacts } from "../engine/types.ts";
@@ -74,8 +74,6 @@ const GRID_CMDS: readonly string[] = ["moveUp", "moveDown", "moveToPreviousChar"
 /** While a cell is edited, the specials that act on the line (Clear is the grid's own: the cell's line only); any other
  *  (a sheet, a place, Format, units) does nothing, so the edit is not lost under it. */
 const ON_LINE: readonly Special[] = ["selectGrow", "selectShrink", "approxLine"]; // (≈ goes in as approx( ), R576: route.ts approxLine enters nothing under a sheet)
-/** Store ▶'s LaTeX (Shift + ᴇ, spec/keyboard.yaml): an insert that types no cell (it would store, R281). */
-const STORE_ARROW = "\\blacktriangleright";
 
 export class MatrixGrid {
   readonly name: string;

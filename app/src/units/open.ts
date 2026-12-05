@@ -14,6 +14,7 @@
 // (r21 item 4, tools/probes/chunk-groups.mjs restore:pad): pad.ts behind import() no longer splits the start chunk (one
 // file, −19 B gzip) but costs the first open +0.4 kB gzip and a fetch more, so it stays static.
 import type { MathfieldElement } from "mathlive";
+import { lazyOnce } from "../lazyOnce.ts";
 import { lazy, type RouteCtx } from "../keyboard/route.ts";
 import type { HistoryItem } from "../state/session.svelte.ts";
 import type { FindItem } from "../find/types.ts";
@@ -74,12 +75,7 @@ const hooks = (): UnitHooks | undefined => (import.meta.env.DEV ? window.n62.uni
  *  the view opens, so a tap waits on no module fetch (R121 fix round 2: More… under load showed no Find within 5 s; R125
  *  fix round 1: the sheet's view, fetched only when the browser is idle, was not in yet, so the open Find was not drawn).
  *  A failed import is tried again. */
-let findChunk: Promise<typeof import("./find.ts")> | null = null;
-const unitFind = (): Promise<typeof import("./find.ts")> =>
-  (findChunk ??= Promise.all([import("./find.ts"), loadSheetView()]).then(([m]) => m).catch((e: unknown) => {
-    findChunk = null;
-    throw e;
-  }));
+const unitFind = lazyOnce((): Promise<typeof import("./find.ts")> => Promise.all([import("./find.ts"), loadSheetView()]).then(([m]) => m));
 
 /** R918: the line's writes a history row reaches (App.svelte tapped: the recall, the input at the caret, the result's chip
  *  or its drawn text). */
