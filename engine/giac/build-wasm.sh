@@ -214,7 +214,7 @@ GIAC_SOURCES=(input_lexer.cc sym2poly.cc gausspol.cc threaded.cc moyal.cc maple.
   graphe.cc graphtheory.cc nautywrapper.c)
 # markup.cc (improved LaTeX export) is excluded: with EMCC2, tex.cc defines stand-ins for it.
 
-# stock_key: the key of a stock build (A71, A71f1): the tarball's SHA-256, this script's own hash and every file of wasm/ (api.cc and
+# stock_key: the key of a stock build (A71, A71f1): the tarball's SHA-256, this script's own hash and every file of wasm/ (api.cc, walk.cc and
 # stubs.cc are compiled into the stock build too), by name in a fixed order; engine_key's inputs without patches/.
 stock_key() {
   { printf '%s\n' "$GIAC_SHA256" "$(sha256sum "${BASH_SOURCE[0]}" | cut -d' ' -f1)"
@@ -274,7 +274,7 @@ stage_link() {
   local f
   local src="$BUILD/giac-$GIAC_VERSION"  # api.cc reads Giac's headers (G85's bridge); config.h comes from the giac stage
   local extra=(); [[ "$GIAC_PATCHES" != none ]] || extra=(-DN62_STOCK_GIAC)  # api.cc skips what patches 0002 and 0004 add
-  for f in api stubs; do em++ -std=c++17 "${GIAC_CXXFLAGS[@]}" "${extra[@]}" -I"$src" -I"$src/src" -I"$PREFIX/include" -c "$HERE/wasm/$f.cc" -o "$obj/$f.o"; done
+  for f in api walk stubs; do em++ -std=c++17 "${GIAC_CXXFLAGS[@]}" "${extra[@]}" -I"$src" -I"$src/src" -I"$PREFIX/include" -c "$HERE/wasm/$f.cc" -o "$obj/$f.o"; done
   local libs=("$PREFIX/lib/libmpfr.a" "$PREFIX/lib/libgmp.a")  # mpfr before gmp
   [[ "$WITH_GSL" == 1 ]] && libs=("$PREFIX/lib/libgsl.a" "$PREFIX/lib/libgslcblas.a" "${libs[@]}")
   [[ "$WITH_MPFI" != 1 ]] || libs=("$PREFIX/lib/libmpfi.a" "${libs[@]}")
