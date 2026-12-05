@@ -16,6 +16,7 @@
 import type { MathfieldElement } from "mathlive";
 import { lazyOnce } from "../lazyOnce.ts";
 import { lazy, type RouteCtx } from "../keyboard/route.ts";
+import { followCaret } from "../entry/field.ts";
 import type { HistoryItem } from "../state/session.svelte.ts";
 import type { FindItem } from "../find/types.ts";
 import { engineFormat } from "../calc/port.ts";
@@ -202,7 +203,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
       remember: (dim, slot) => writeTarget(idbKv, dim, slot).then(() => undefined),
       dead: () => c.dead(),
       values: () => userValuesOf(session.userNames),
-      changed: () => panel.draw(),
+      changed: () => (panel.draw(), followCaret(mf)), // R577: the line follows the active slot
       reset: (latex, ids) => lockedValue(mf, latex, ids),
       constUnit: (id) => constUnits({ formula: "", slots: [], consts: [id] }, table)[0]?.text, // R929
       result: (q) => void (rowId = putRow(session, unitRow({ line, chips, q, slots: view.filled(), input: view.drawn(), digits: session.settings.digits, job }), rowId)),
