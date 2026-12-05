@@ -2513,5 +2513,20 @@ grep -q -- '--sync' <<<"$("$script" 2>&1 | head -n 1; sed -n 1,40p "$script")" |
 # A256f1: that usage refusal logged NOT STARTED into the scratch coord dir (the default one above), never the main checkout's log
 grep -q 'pipeline: NOT STARTED (usage' "$tmp/coord-default/log.md" 2>/dev/null || fail "A256f1: the no-argument usage call did not log into the scratch N62_COORD"
 
+# A162: build-wasm.sh names a stock build by its variant: stock-<key> (gsl, read by pipeline-redfirst.sh), stock-base-<key>, stock-mpfi-<key>;
+# two variants never share a key; the patched variants keep gsl, base, mpfi. Sourced (the script runs only when executed), nothing built.
+bw="${A162_BUILD_WASM:-$here/../engine/giac/build-wasm.sh}"
+bwv() { (set +eu; export WITH_GSL="$1" WITH_MPFI="$2" GIAC_PATCHES="$3"; source "$bw" && variant); }
+bwk() { (set +eu; export WITH_GSL="$1" WITH_MPFI="$2" GIAC_PATCHES=none; source "$bw" && stock_key); }
+kg="$(bwk 1 0)"; kb="$(bwk 0 0)"; km="$(bwk 0 1)"
+[[ "$kg" =~ ^[0-9a-f]{16}$ ]] || fail "A162: stock_key is not 16 hex digits: '$kg'"
+[[ "$kg" != "$kb" && "$kg" != "$km" && "$kb" != "$km" ]] || fail "A162: two variants share a stock key ($kg $kb $km)"
+[[ "$(bwv 1 0 none)" == "stock-$kg" ]] || fail "A162: the default stock build is '$(bwv 1 0 none)', not stock-$kg"
+[[ "$(bwv 0 0 none)" == "stock-base-$kb" ]] || fail "A162: WITH_GSL=0 GIAC_PATCHES=none is '$(bwv 0 0 none)', not stock-base-$kb"
+[[ "$(bwv 0 1 none)" == "stock-mpfi-$km" ]] || fail "A162: WITH_MPFI=1 GIAC_PATCHES=none is '$(bwv 0 1 none)', not stock-mpfi-$km"
+[[ "$(bwv 1 1 none)" == "stock-mpfi-$(bwk 1 1)" ]] || fail "A162: WITH_GSL=1 WITH_MPFI=1 GIAC_PATCHES=none is '$(bwv 1 1 none)'"
+[[ "$(bwv 1 0 all)" == gsl && "$(bwv 0 0 all)" == base && "$(bwv 0 1 all)" == mpfi ]] || fail "A162: the patched variants changed: $(bwv 1 0 all) $(bwv 0 0 all) $(bwv 0 1 all)"
+[[ "$(WITH_GSL=1 WITH_MPFI=0 GIAC_PATCHES=none "$bw" stock-key)" == "$kg" ]] || fail "A162: build-wasm.sh stock-key differs from the key of the stock-<key> directory"
+
 [[ $fails -eq 0 ]] || { echo "pipeline.test.sh: $fails failure(s) in $count packages" >&2; exit 1; }
 echo "pipeline.test.sh: ok ($count packages)"
