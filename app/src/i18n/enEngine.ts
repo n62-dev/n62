@@ -26,13 +26,14 @@ export const enEngineShown = {
 } as const;
 
 /** The worker's table: the app's part and the refusals of (G223) linreg and stats1, (G361) linterp (engine/stats.ts), (G229)
- *  the word operations (engine/wordOps.ts) and (G618) a sum its terms refute (engine/sumcheck.ts), (G809) a matrix with no inverse. Those are not in en.ts,
+ *  the word operations (engine/wordOps.ts) and (G618) a sum its terms refute (engine/sumcheck.ts), (G809) a matrix with no inverse, (G555) a matrix over a matrix. Those are not in en.ts,
  *  so the start chunk does not carry them (size-check.ts START_PIN_GZIP): their row shows the words the worker sends
  *  (state/jobRun.ts errorText falls back to them, i18n/index.ts hasMessage). */
 export const enEngine = {
   ...enEngineShown,
   "error.sumUnchecked": SUM_UNCHECKED,
   "error.notInvertible": "The matrix has no inverse", // G809 (engine/converge.ts errorRefusal)
+  "error.matrixOverMatrix": "A matrix over a matrix: write A·B⁻¹ or B⁻¹·A, or ./ element by element", // G555 (engine/nonsquare.ts)
   "error.notData": "Needs lists of real numbers",
   "error.listsDiffer": "The lists have different lengths",
   "error.emptyList": "The list is empty",

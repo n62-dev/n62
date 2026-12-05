@@ -60,7 +60,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N11 | [R968](packages/R968.md) Copy › Python writes a ratio-unit chip (%, ‰, ppm) as the pure number Home used … | ron, Opus | `p1/ron-pyratiochip` | – |
 | N12 | [R963](packages/R963.md) a row's frozen Ans keeps its value across a decimal-mark switch; a unit-view row freezes its Ans … | ron, Opus | `p1/ron-ansfixedform` | – |
 | N13 | [R965](packages/R965.md) a measured start-chunk cut of at least 1 kB before the room runs out … | ron, Opus | `p1/ron-startcut` | – |
 | N14 | [R966](packages/R966.md) the settings' schema moves with their shape (schema 6 and a shape test) … | ron, Opus | `p1/ron-settingsschema` | – |
@@ -73,7 +72,6 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B54 | [G555](packages/G555.md) a list or matrix divided by a matrix … | gorge, Opus | `p1/gorge-matdiv` | – |
 | B55 | [G577](packages/G577.md) 20 °C + 5 K gives 25 °C (and the … | gorge, Opus | `p1/gorge-tempplusdiff` | – |
 | B56 | [G624](packages/G624.md) a CAS answer that holds Giac's rootof … | gorge, Sonnet | `p1/gorge-rootofdecimal` | – |
 | B58 | [A162](packages/A162.md) `build-wasm.sh` names a stock MPFI … | annabell, Sonnet | `p1/annabell-stockvariant` | – |

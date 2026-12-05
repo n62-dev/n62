@@ -62,7 +62,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F252 (G537, S20).** Home `floor((1+10^-100)^(10^100))` shows **= 1**, right 2 (source: derived: the power lies in (2, 3)); G156's and G403's raised starts miss the loss. An MPFI interval decides 2 ([r22](archive/r22-mpfi.md) 4). Family 3.
 - **nr1116-vg.** Left: a tiny value in a name, or one the double cannot size (S20).
 - **Night review 2026-12-04:** [its note](research/night-review-2026-12-04.md): S1 lines nr1204-* wait for room.
-- **F300–F321 (T2's hunt, 2026-11-16).** F306 G555; F313 R551 (before the tag); F312 G559.
+- **F300–F321 (T2's hunt, 2026-11-16).** F306 G555 built; F313 R551 (before the tag); F312 G559.
 - **F460 (G557's report).** `normal((i*sqrt(-2))^(1/3))` is a rootof worth 1.12246204831·i, stock too (right 0.561231024155+0.972080648620·i). Family 5.
 - **F461 (pass 213, code read).** A CAS row that reads a name stored with a unit (G371) has no unit-dropped note; G392's is Home's. Family 12.
 - **F462 (G814–G814f2 ✓).** Left, past the cap: a periodic call in a list or matrix (each element deaf; purge(g,h)), a user function's body, `exp(i·X)`, a negative base's power, a store past powLimit (g:=tan(3^(10!)), 8 s); CAS after G815f1: floor, sign, a test, a store on one (deaf guess). Family 4.
