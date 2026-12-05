@@ -570,7 +570,9 @@ export class Session {
     }
     let m: Awaited<typeof items>;
     try {
-      [m] = await Promise.all([itemsOr(items), draw]); // a chunk that will not load (a tab open across a redeploy) stops the job here, before Giac defines or stores anything
+      const [mod, drawn] = await Promise.all([itemsOr(items), draw]); // a chunk that will not load (a tab open across a redeploy) stops the job here, before Giac defines or stores anything
+      if (!drawn) throw new Error("draw"); // R965 fix 1: no row drawn without its mark
+      m = mod;
     } catch {
       if (live.status === "pending") {
         live.status = "error";
@@ -765,8 +767,8 @@ export class Session {
     const draw = loadDraw(); // R965: the rows' drawing, fetched beside the reader
     const hist = await this.kv.get<{ home?: HistoryItem[]; cas?: HistoryItem[]; undo?: unknown }>("history");
     if (hist) {
-      const [r] = await Promise.all([reader, draw]);
-      if (!r) return;
+      const [r, drawn] = await Promise.all([reader, draw]);
+      if (!r || !drawn) return; // R965 fix 1: a row drawn without the draw code would have no mark; left unread, as for the reader
       // Entries typed before the store answered stay after the restored ones.
       // Fresh ids: entries typed before the store answered already use the low numbers (ids key the list).
       const next = (): number => this.nextId++;

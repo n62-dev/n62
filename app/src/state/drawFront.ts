@@ -25,5 +25,13 @@ export const setDraw = (c: DrawCode): void => {
 };
 const load = lazyOnce(() => import("./displayMode.ts"));
 /** The history's start read and each job wait for it (Session), beside the stored rows' reader and the item chunk, so no row
- *  of theirs is drawn before it. One more try if the first load failed (a redeploy); never rejects. */
-export const loadDraw = (): Promise<unknown> => load().catch(load).catch(() => undefined);
+ *  of theirs is drawn before it. One more try if the first load failed (a redeploy); false when neither loads (never rejects):
+ *  the job then stops before Giac (an error row) and the start read leaves the stored rows unread, as for the other two chunks,
+ *  since a row drawn without this code would show the engine's text with no mark (principle 3). */
+export const loadDraw = (): Promise<boolean> =>
+  load()
+    .catch(load)
+    .then(
+      () => true,
+      () => false,
+    );
