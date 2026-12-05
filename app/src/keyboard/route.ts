@@ -13,7 +13,7 @@ import { ANS_CHIP } from "../entry/macros.ts";
 import { canPick, pickAfter, pickAtOrBefore, targetRow, type PickPart } from "../state/pickRows.ts";
 import type { HistoryItem, Session, View } from "../state/session.svelte.ts";
 import { sheetChunk, loadSheetView } from "../views/sheetView.svelte.ts";
-import { actionFor, keyboard, OPENS_SHEET, type ActionBody, type Key, type Layer, type Special } from "./keyboard.ts";
+import { actionFor, keyboard, OPENS_SHEET, STORE_ARROW, type ActionBody, type Key, type Layer, type Special } from "./keyboard.ts";
 import type { SheetKey } from "../views/sheetKeys.ts";
 
 /** Shift and Alpha as one key would see them: the session's state, or the layer a gesture chose. */
@@ -67,8 +67,6 @@ export interface RouteCtx {
   unfold(): boolean;
 }
 
-/** Store ▶'s LaTeX (Shift + ᴇ, spec/keyboard.yaml). */
-const STORE_ARROW = "\\blacktriangleright";
 /** Select, Deselect (R279: they act on the entry line only) or Copy (R727: it leaves the selection and its Select chain as they are). */
 export const isSelect = (a?: ActionBody): a is { kind: "special"; name: "selectGrow" | "selectShrink" | "copy" } => a?.kind === "special" && /^(select|copy)/.test(a.name);
 export const modsFor = (c: RouteCtx, layer: Layer | undefined): Mods =>
