@@ -124,10 +124,31 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
       ev(`pasxr2:=pasx2`);
       const x = numericResult(giac, "pasxr", s.digits, W, 0, { expr: "pasxr2", work: W2 });
       // At a root that passed the residual check, f is 0 to work precision: show 0, not 3E-30.
-      const y =
+      let y =
         req.kind === "root" && !r.warn
           ? numericResult(giac, "0", s.digits, W)
           : numericResult(giac, `evalf(${at(`(${f})`, "pasxr")},${W})`, s.digits, W, 0, { expr: `evalf(${at(`(${f})`, "pasxr2")},${W2})`, work: W2 });
+      // G606: at an extremum or an intersection whose y is 0, f at pasxr (W) and at pasxr2 (W+20) are f′·(x − x*) or
+      // f″·(x − x*)²/2 for two different roundings of x: they agree on no digit (2E-62 ⚠ 0). When both are also within
+      // |f′(x)|·Δx + |f″(x)|·Δx² of 0, Δx = |pasxr − pasxr2| + |x|·10^(−W) (how far x may be from the point), that is
+      // the size of f(x) − f(x*) for an x that close: y* is 0 to every digit shown, so show 0 as a root's y. Any other y
+      // (digits agree, or a value past the bound) keeps the road above. The check evaluates f, f′, f″ at both x
+      // (widened without loss) with Q = 2W+20 digits: at W or W2 the rounding of f itself (x^2-0.6*x+0.09 at an x that
+      // is 0.3 to all 50 digits: 1E-51) is above the bound (|x|·10^(−W) squared: 1E-61).
+      if (req.kind !== "root" && y.ok && y.facts.reliableDigits === 0) {
+        const Q = 2 * W + SECOND_POLISH;
+        ev(`Digits:=${Q}`);
+        ev(`pasxq:=evalf(pasxr,${Q})`);
+        ev(`pasxq2:=evalf(pasxr2,${Q})`);
+        ev(`pasdx:=evalf(abs(pasxq-pasxq2)+abs(pasxq2)*10^(-${W}),${Q})`);
+        const d1 = at(`diff(${f},${v})`, "pasxq2");
+        const d2 = at(`diff(${f},${v},2)`, "pasxq2");
+        ev(`pasyb:=evalf(abs(${d1})*pasdx+abs(${d2})*pasdx^2,${Q})`);
+        const near = ev(`evalf(abs(${at(`(${f})`, "pasxq")}),${Q})<=pasyb and evalf(abs(${at(`(${f})`, "pasxq2")}),${Q})<=pasyb`) === "true";
+        ev("purge(pasxq,pasxq2,pasdx,pasyb)");
+        ev(`Digits:=${W}`);
+        if (near) y = numericResult(giac, "0", s.digits, W);
+      }
       let extremum: AnalysisResult["extremum"];
       let info = r.info;
       if (req.kind === "extremum") {
