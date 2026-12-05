@@ -32,6 +32,7 @@ import type { UseCounter, UseKey } from "./uses.svelte.ts";
 import { loadUses } from "./usesLoad.ts";
 import { commaInput } from "../entry/commaInput.ts";
 import { thawAns } from "../entry/macros.ts";
+import { fixedShown, type AnsFixed } from "../entry/ansForm.ts";
 import { chipOf, HISTORY_LIMIT, rowUid, withUnit } from "./results.ts";
 import { itemsOr, prefetchItems } from "./itemLoad.ts";
 import { targetRow } from "./pickRows.ts";
@@ -105,12 +106,14 @@ export const defaultSettings: Settings = {
 /** "note" is a line the app says itself (G19's safe start): text only, no entry and no result, and never stored. */
 export type ItemStatus = "pending" | "done" | "error" | "cancelled" | "note";
 /** G642: what Ans was when a row read it, frozen with the row (owner, 2026-11-20, H3): the chip Ans resolved to at Enter,
- *  the source row's result LaTeX as the screen drew it then (`shown`, in its format and digits) and that row's uid
+ *  the source row's result LaTeX as the screen drew it then (`shown`, in its format and digits; R963: in the fixed form) and that row's uid
  *  (`from`, G211). Never in the chip table: a recall resolves Ans again. A row stored before G642 has only `value` and
  *  `exact` (drawn with the word Ans); a row with `shown` draws and copies it in place of Ans (R836, `\ansv`, freezeAns); the store drops a `shown` over FULL_LIMIT (storedItem.ts). */
 export interface AnsSnapshot extends Chip {
   shown?: string;
   from?: string;
+  /** R963: `shown` is in the fixed form (point, no groups; entry/ansForm.ts), with groups drawn when "grouped"; absent before R963. */
+  fixed?: AnsFixed;
 }
 
 export interface HistoryItem {
@@ -483,9 +486,8 @@ export class Session {
       approximate: false,
       ...(Object.keys(kept).length ? { chips: kept } : {}),
       ...(typedIn ? { typedIn } : {}), // R265 (the caller passes it only when it differs from the mode on show)
-      // G213f1, G642: not in `chips` (a recall resolves Ans again); the source row's result as the screen draws it now (the
-      // store drops a `shown` over FULL_LIMIT, storedItem.ts) and its uid
-      ...(usesAns && ans && src ? { ans: { ...ans, shown: this.display(src, true).latex, from: src.uid } } : {}),
+      // G213f1, G642: not in `chips` (a recall resolves Ans again); R963: ansOf's snapshot, `shown` in the fixed form
+      ...(usesAns && ans && src ? { ans: this.ansOf(src, ans) } : {}),
       ...(dropped ? { unitDropped: true as const } : {}), // R902
       startedAt: performance.now(),
     });
@@ -511,6 +513,12 @@ export class Session {
    *  unit row's is R61's, kept with the row and read back unchecked, so checked here as a stored chip is. */
   chipFor(item: HistoryItem): Chip | undefined {
     return item.units ? validChips({ "res:0": item.units.chip })?.["res:0"] : chipOf(item);
+  }
+  /** G642, R963: the Ans snapshot a row that reads `\ans` keeps (Session.submit, the unit view's row): `src`'s chip, its uid and
+   *  its result as the screen draws it in the fixed form (point, no groups; entry/ansForm.ts), stamped. */
+  ansOf(src: HistoryItem, ans: Chip): AnsSnapshot {
+    const { decimalComma: _, ...point } = this.displayContext();
+    return { ...ans, ...fixedShown(this.display(src, true, { ...point, groupSep: "thin" }).latex), from: src.uid };
   }
   /** A fresh row id (units/row.ts adds a unit row to Home's list). */
   newId(): number {
@@ -590,16 +598,16 @@ export class Session {
   /** What the history shows for a finished item: Home numbers follow the current digits and format, or the mode
    *  the Format key chose for that item; a CAS result changes only when the Format key has chosen a mode. `grouped`: the
    *  screen's row, and Copy as shown's text (R884: under "Rounded to σ" a value with σ drawn rounded to it). */
-  display(item: HistoryItem, grouped = false): Drawn {
+  display(item: HistoryItem, grouped = false, ctx = this.displayContext()): Drawn {
     const shown = item.view === "home" || item.fmt !== undefined || item.form !== undefined || item.facts !== undefined;
     if (item.status === "done" && shown) {
-      const r = (formsCode?.drawnIn ?? renderNumeric)(item, modeOf(item, this.settings), this.displayContext(), grouped); // R192: a base form, lazy
+      const r = (formsCode?.drawnIn ?? renderNumeric)(item, modeOf(item, this.settings), ctx, grouped); // R192: a base form, lazy
       // R63: a unit row draws ± σ and its unit, set apart, after the number; its text has them too (Copy as shown)
       // R885: with the σ rule's code in, its σ drawn in the value's form takes the stored one's place (sigmaForm.ts withSigma)
-      if (r) return item.units ? (sigmaCode?.withSigma ?? withUnit)(r, item.units, this.decimalComma ? commaResult : undefined) : r;
+      if (r) return item.units ? (sigmaCode?.withSigma ?? withUnit)(r, item.units, ctx.decimalComma ? commaResult : undefined) : r;
     }
     // (R57) what the engine wrote, with the decimal comma, is drawn as the numbers above
-    if (item.status === "done" && this.decimalComma) return { text: commaResult(item.text, false), latex: commaResult(item.resultLatex, true) };
+    if (item.status === "done" && ctx.decimalComma) return { text: commaResult(item.text, false), latex: commaResult(item.resultLatex, true) };
     return { text: item.text, latex: item.resultLatex };
   }
 

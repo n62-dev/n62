@@ -15,6 +15,7 @@ import { WorkerEngine, type WorkerLike } from "../engine/workerEngine.ts";
 import { fakeKv } from "./fakeKv.ts";
 import { Session, type HistoryItem } from "./session.svelte.ts";
 import { restoredItem } from "./storedItem.ts";
+import { ansShown } from "../entry/ansForm.ts";
 
 class InProcessWorker implements WorkerLike {
   onmessage: ((ev: { data: Response }) => void) | null = null;
@@ -111,9 +112,11 @@ describe.skipIf(!giacAvailable())("G640: Ans frozen in history, live on the line
     const s = session();
     await s.submit("\\sin\\left(1\\right)");
     const r1 = row(s, 0);
-    const shown = s.display(r1, true).latex; // the source row's result as the screen drew it when Ans was read (App.svelte: grouped)
+    const drawn = s.display(r1, true).latex; // the source row's result as the screen drew it when Ans was read (App.svelte: grouped)
     await s.submit("\\ans\\times2");
-    expect(row(s, 1).ans).toMatchObject({ ...s.chipFor(r1), from: r1.uid, shown });
+    // R963: kept in the fixed form (point, no groups), stamped "grouped"; drawn in the look of the moment it is the screen's
+    expect(row(s, 1).ans).toMatchObject({ ...s.chipFor(r1), from: r1.uid, shown: drawn.replace(/\\,/g, ""), fixed: "grouped" });
+    expect(ansShown(row(s, 1).ans, { groupSep: s.settings.groupSep })).toBe(drawn);
   });
 
   known("snapshot-roundtrip", "sin(1), then Ans×2: the whole snapshot (reliableDigits, shown, from) survives a store round trip", async () => {
