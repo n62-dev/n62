@@ -315,6 +315,7 @@ Every press counts 1: a key (Shift, Alpha and Enter too), each letter typed in F
 - **Parser:** `pmatrix`, `bmatrix`, `matrix` are read (`parse.ts`); new round-trip cases for grown matrices and for chips inside cells.
 - **Stored matrices** are Giac variables (▶ to store); the matrix editor (Shift + 4) writes one back with `name:=[[…]]`, which the definitions log persists (6.2).
 - **Display in Home:** every element through our formatter, one mark for the whole (2.4).
+- **Division (G555):** `A/B` of a list or matrix over a matrix is refused, naming A·B⁻¹, B⁻¹·A and `./` (Giac's `/` of two lists is element by element); operands of different size get the shapes refusal; a number over a matrix is a·M⁻¹ (`nonsquare.ts` divisionRefusal).
 
 ### 5.4 Decision: number bases (EN6)
 - **A base is a display mode of an integer result** (R192), like the Format key's modes, not a property of the value. Shift + `−` opens the Base menu (HEX, BIN, OCT, DEC for the last result, R193). Word size (8 to 64 bits) and signed are settings (R194, key `word`). Drawn whole, unpadded (`0xA`), marked as a fraction (`=` if exact); a non-integer or a value outside the word (negative, if unsigned) keeps its notation.
