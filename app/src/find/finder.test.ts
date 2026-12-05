@@ -61,7 +61,7 @@ describe.skipIf(!full)("Find on the generated index", () => {
     const complex = menu.categories.find((c) => c.id === "cat:complex")?.submenu;
     expect(complex?.items.map((it) => it.id)).toEqual(["fn:arg", "fn:re", "fn:im", "fn:conj"]);
     const arith = menu.categories.find((c) => c.id === "cat:arith")?.submenu;
-    expect(arith?.items.map((it) => it.id)).toEqual(["fn:abs", "fn:floor", "fn:ceil", "fn:frac", "fn:irem", "fn:gcd", "fn:lcm", "fn:factorial", "fn:comb", "fn:sigfig", "fn:max", "fn:min"]);
+    expect(arith?.items.map((it) => it.id)).toEqual(["fn:abs", "fn:floor", "fn:ceil", "fn:frac", "fn:irem", "fn:gcd", "fn:lcm", "fn:factorial", "fn:comb", "fn:perm", "fn:sigfig", "fn:max", "fn:min"]);
     const trig = menu.categories.find((c) => c.id === "cat:trig")?.submenu;
     expect(trig?.items.map((it) => it.id)).toEqual(["fn:sin", "fn:cos", "fn:tan", "fn:asin", "fn:acos", "fn:atan", "fn:sinh", "fn:cosh", "fn:tanh", "fn:atan2", "tmpl:dms"]);
   });
