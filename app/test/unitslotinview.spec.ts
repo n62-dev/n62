@@ -71,7 +71,8 @@ for (const [w, h] of [[412, 915], [360, 740]] as const) {
       const before = await scroll(page);
       const second = await page.evaluate((id) => {
         const r = [...(window.n62.unitView?.field.shadowRoot?.querySelectorAll(".ML__prompt") ?? [])][(window.n62.unitView?.view.ids.indexOf(id) ?? 0)]?.getBoundingClientRect();
-        return r && { x: r.x + r.width / 2, y: r.y + r.height / 2, in: r.left >= 12 && r.right <= 400 };
+        const f = window.n62.unitView?.field.getBoundingClientRect();
+        return r && f && { x: r.x + r.width / 2, y: r.y + r.height / 2, in: r.left >= f.left && r.right <= f.right };
       }, ids[1] as string);
       expect(second?.in, "the second slot is in view").toBe(true);
       await page.touchscreen.tap(second?.x ?? 0, second?.y ?? 0);
@@ -81,14 +82,33 @@ for (const [w, h] of [[412, 915], [360, 740]] as const) {
       await inside(page, ids[1] as string);
     });
 
-    test("control: a short formula does not scroll", async ({ page }) => {
+    test("control: `100 km/h → m/s` does not scroll, the end slot active or filled included", async ({ page }) => {
       await page.evaluate(() => window.n62.entry.set("100", {}));
       await flick(page, "tmpl", "up");
       await up(page);
-      await tap(page, ["d9"]);
-      await tap(page, ["enter"]);
-      await page.waitForTimeout(200);
-      expect(await scroll(page)).toBe(0);
+      const step = async (label: string): Promise<void> => {
+        await page.waitForTimeout(200);
+        expect(await scroll(page), label).toBe(0);
+      };
+      await page.evaluate(() => {
+        const v = window.n62.unitView?.view;
+        v?.apply({ do: "pair", prefix: "k", id: "m" });
+        v?.apply({ do: "per" });
+        v?.apply({ do: "unit", id: "h" });
+      });
+      await step("km/h typed");
+      await tap(page, ["enter"]); // (the last slot: the result)
+      await step("after Enter");
+      await page.getByTestId("unit-check").tap(); // → Check: the end slot
+      await expect.poll(() => activeId(page)).toBe("end");
+      await step("the end slot active");
+      await page.evaluate(() => {
+        const v = window.n62.unitView?.view;
+        v?.apply({ do: "unit", id: "m" });
+        v?.apply({ do: "per" });
+        v?.apply({ do: "unit", id: "s" });
+      });
+      await step("m ÷ s in the end slot");
     });
   });
 }
