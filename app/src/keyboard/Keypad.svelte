@@ -151,17 +151,16 @@
   // ---- gestures (docs/decisions.md P7). One pointer handler on the whole pad, one gesture per finger.
   // The trackpad (K1): the four arrow keys are its tap zones; a drag steps in 2D (gestures.ts), a tap is one step. The
   // hub at its centre (R15c) is the surface too: a drag from it steps, a tap on it is no zone and does nothing.
-  const ptr = createKeypadPointer({
-    state: () => [shift, alpha, sheet, pops, cas, shiftLock, alphaLock, capsLock],
-    keys: () => keys,
-    pad: () => padEl,
+  const [ui, down, move, up, cancelled] = createKeypadPointer(
+    () => [shift, alpha, sheet, pops, cas, shiftLock, alphaLock, capsLock],
+    () => keys,
+    () => padEl,
     typed, hint, alphaHint, sheetOf, dead,
-    quiet: (key, drawnDead) => quiet(key, drawnDead),
-    onpress: (key, layer) => onpress(key, layer),
-    oncount: (touch, layer) => oncount(touch, layer),
-    ontouch: () => ontouch(),
-  });
-  const { down, move, up, cancelled } = ptr;
+    (key, drawnDead) => quiet(key, drawnDead),
+    (key, layer) => onpress(key, layer),
+    (touch, layer) => oncount(touch, layer),
+    () => ontouch(),
+  );
 </script>
 
 <div
@@ -214,24 +213,24 @@
     </button>
   {/each}
   {#if padArea}<div class="hub" data-trackpad data-testid="pad-hub" style:grid-row={padArea.rows} style:grid-column={padArea.cols}></div>{/if}
-  {#if ptr.pop}
-    <div class="bubble pop" data-testid="key-pop" data-var={ptr.pop.variable} data-layer={ptr.pop.layer} style:left={`${ptr.pop.x}px`} style:top={`${ptr.pop.y}px`} bind:this={ptr.popNode} aria-hidden="true" {@attach runs(ptr.pop.text, ptr.pop.key)}></div>
+  {#if ui.pop}
+    <div class="bubble pop" data-testid="key-pop" data-var={ui.pop.variable} data-layer={ui.pop.layer} style:left={`${ui.pop.x}px`} style:top={`${ui.pop.y}px`} bind:this={ui.popNode} aria-hidden="true" {@attach runs(ui.pop.text, ui.pop.key)}></div>
   {/if}
-  {#if ptr.bubble}
+  {#if ui.bubble}
     <div
       class="bubble"
       data-testid="flick-bubble"
-      data-dir={ptr.bubble.dir}
-      data-none={ptr.bubble.none ? "true" : undefined}
-      data-tap={ptr.bubble.tap ? "true" : undefined}
-      data-var={ptr.bubble.variable}
-      data-sign={ptr.bubble.lock?.sign}
-      data-fill={ptr.bubble.lock?.fill}
-      style:left={`${ptr.bubble.x}px`}
-      style:top={`${ptr.bubble.y}px`}
-      bind:this={ptr.bubbleNode}
+      data-dir={ui.bubble.dir}
+      data-none={ui.bubble.none ? "true" : undefined}
+      data-tap={ui.bubble.tap ? "true" : undefined}
+      data-var={ui.bubble.variable}
+      data-sign={ui.bubble.lock?.sign}
+      data-fill={ui.bubble.lock?.fill}
+      style:left={`${ui.bubble.x}px`}
+      style:top={`${ui.bubble.y}px`}
+      bind:this={ui.bubbleNode}
       aria-hidden="true"
-      {@attach runs(ptr.bubble.text, ptr.bubble.key)}></div>
+      {@attach runs(ui.bubble.text, ui.bubble.key)}></div>
   {/if}
 </div>
 

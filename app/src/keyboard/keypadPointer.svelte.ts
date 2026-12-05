@@ -32,27 +32,35 @@ export const padArea = ((): { rows: string; cols: string; span: number } | undef
  *  CAS view, the Shift lock, the Alpha lock, the lock is the lower-case one. A tuple: a property of an object is no name a build shortens. */
 export type PadState = readonly [shift: boolean, alpha: boolean, sheet: object | undefined, pops: boolean, cas: boolean, shiftLock: boolean, alphaLock: boolean, capsLock: boolean];
 
-/** What the pointer handling reads of the keypad: its state, the key texts and the calls. */
-export interface PointerEnv {
-  /** The keypad's state, read when a handler runs. */
-  state: () => PadState;
-  keys: () => Key[];
-  pad: () => HTMLDivElement | undefined;
-  typed: (k: Key) => string | undefined;
-  hint: (k: Key) => string;
-  alphaHint: (k: Key) => string;
-  sheetOf: (k: Key, layer?: Layer) => { text?: string; dead: boolean } | undefined;
-  dead: (k: Key) => boolean;
-  quiet: (key: Key, drawnDead: boolean) => boolean;
-  onpress: (key: Key, layer?: Layer) => void;
-  oncount: (touch: FinishedTouch, layer: { shift: boolean; alpha: boolean }) => void;
-  ontouch: () => void;
-}
-
-export function createKeypadPointer(env: PointerEnv) {
-  const { typed, hint, alphaHint, sheetOf, dead, quiet, onpress, oncount, ontouch } = env;
+/**
+ * The pointer handling: what it reads of the keypad as arguments (a property name is no name a build shortens). `state` is the
+ * keypad's state when a handler runs, `keys` the keys as drawn, `pad` its element, then the key texts and the calls; it returns
+ * the state the markup draws (`ui`: the pop, the bubble and their elements) and the pad's four pointer handlers.
+ */
+export function createKeypadPointer(
+  state: () => PadState,
+  keys: () => Key[],
+  padEl: () => HTMLDivElement | undefined,
+  typed: (k: Key) => string | undefined,
+  hint: (k: Key) => string,
+  alphaHint: (k: Key) => string,
+  sheetOf: (k: Key, layer?: Layer) => { text?: string; dead: boolean } | undefined,
+  dead: (k: Key) => boolean,
+  quiet: (key: Key, drawnDead: boolean) => boolean,
+  onpress: (key: Key, layer?: Layer) => void,
+  oncount: (touch: FinishedTouch, layer: { shift: boolean; alpha: boolean }) => void,
+  ontouch: () => void,
+) {
+  const ui = $state<{
+    /** The key pop (R162): the pressed key's face above the finger, in the flick bubble's box and offset. */
+    pop: { x: number; y: number; text: string; key: Key; layer: "shift" | "alpha" | undefined; variable: boolean } | null;
+    /** The bubble above a key while a flick is armed (P7 point 2): what the lift will fire, or ✕ for nothing. */
+    bubble: { x: number; y: number; dir: Flick; text: string; key: Key; none: boolean; variable: boolean; tap: boolean; lock?: { sign: "shift" | "alpha"; fill: boolean } } | null;
+    popNode: HTMLDivElement | undefined;
+    bubbleNode: HTMLDivElement | undefined;
+  }>({ pop: null, bubble: null, popNode: undefined, bubbleNode: undefined });
   /** The sheet that is open, read again at each call (a step or a tap may close it). */
-  const sheetUp = (): object | undefined => env.state()[2];
+  const sheetUp = (): object | undefined => state()[2];
   // Any other key fires when the finger lifts: a tap is the key in the current layer, a flick up or down its shift or
   // letter layer (FlickTracker: distance only, no hold time), a flick slid back to the middle nothing. A sideways slip
   // or a long hold is still a tap. ⌫ fires on touch and repeats while held instead; the trackpad has no flicks.
@@ -74,51 +82,47 @@ export function createKeypadPointer(env: PointerEnv) {
 
   /** The key pop (R162): the pressed key's face above the finger, in the flick bubble's box and offset. One at a time, set in
    *  down(), gone with the key's press look (the later of the lift and 80 ms) or at once for a flick bubble or a cancel. */
-  let pop = $state<{ x: number; y: number; text: string; key: Key; layer: "shift" | "alpha" | undefined; variable: boolean } | null>(null);
   let popEl: HTMLElement | undefined;
-  let popNode: HTMLDivElement | undefined = $state();
   function hidePop(): void {
-    pop = null;
+    ui.pop = null;
     popEl = undefined;
   }
   function showPop(target: Key | "pad" | undefined, el: HTMLElement | undefined): void {
     // (a key that does nothing is never shown a pop: down() skips it, R777)
-    const [shift, alpha, , pops, cas] = env.state();
+    const [shift, alpha, , pops, cas] = state();
     const text = pops && typeof target === "object" && el && !isPadKey(target) ? typed(target) ?? legend(labelFor(target, shift, alpha, cas) || target.label.primary || "") : ""; // (what a press types in this layer, the tap where it has none)
     if (!el || text === "") return hidePop();
     popEl = el;
     const k = target as Key;
     // R729: in the colour of the layer it types (none: the tap's; a letterless key under Alpha does its tap)
     const layer = typed(k) !== undefined || isMod(k) ? undefined : alpha ? (fallsBack(k) ? undefined : "alpha") : shift ? "shift" : undefined;
-    pop = { x: el.offsetLeft + el.offsetWidth / 2, y: el.offsetTop, text, key: k, layer, variable: typed(k) === undefined && typesVariable(actionFor(k, shift, alpha, false, cas)) };
+    ui.pop = { x: el.offsetLeft + el.offsetWidth / 2, y: el.offsetTop, text, key: k, layer, variable: typed(k) === undefined && typesVariable(actionFor(k, shift, alpha, false, cas)) };
   }
   // the pop and the flick bubble stay inside the pad's width (a key at the edge; R905: one clamp), measured once drawn, before it is painted (+1: offsetWidth is rounded)
   const clampLeft = (node: HTMLElement | undefined, x = 0): void => {
     const half = ((node?.offsetWidth ?? 0) + 1) / 2;
-    const pad = env.pad();
+    const pad = padEl();
     if (node && pad) node.style.left = `${Math.min(Math.max(x, half), pad.clientWidth - half)}px`;
   };
-  $effect(() => clampLeft(popNode, pop?.x));
-  $effect(() => clampLeft(bubbleNode, bubble?.x));
+  $effect(() => clampLeft(ui.popNode, ui.pop?.x));
+  $effect(() => clampLeft(ui.bubbleNode, ui.bubble?.x));
 
   /** The bubble above a key while a flick is armed (P7 point 2): what the lift will fire, or ✕ for nothing. None while
    *  Key pop-ups is off (R163): the flick still fires. */
-  let bubble = $state<{ x: number; y: number; dir: Flick; text: string; key: Key; none: boolean; variable: boolean; tap: boolean; lock?: { sign: "shift" | "alpha"; fill: boolean } } | null>(null);
   let bubbleOwner: number | undefined;
-  let bubbleNode: HTMLDivElement | undefined = $state();
 
   /** A lock flick on Shift or Alpha (R729): its sign, filled when the lift locks, plain when it ends that lock. */
   function lockFlick(k: Key, dir: Flick): { sign: "shift" | "alpha"; fill: boolean } | undefined {
     const p = k.actions.primary;
     if (p?.kind !== "special" || (p.name !== "shift" && p.name !== "alpha") || (p.name === "shift" && dir === "down")) return undefined;
     // (the lock state is the same in both views: up is the lower-case lock, which types capitals in CAS, R58)
-    const [, , , , , shiftLock, alphaLock, capsLock] = env.state();
+    const [, , , , , shiftLock, alphaLock, capsLock] = state();
     return { sign: p.name, fill: p.name === "shift" ? !shiftLock : !(alphaLock && capsLock === (dir === "up")) };
   }
   /** What a flick on this key fires, as the bubble shows it (empty text: nothing). Mirrors App.svelte's press(). */
   function flickText(k: Key, dir: Flick): string {
     if (isMod(k)) return dir === "up" ? hint(k) : alphaHint(k);
-    const [, , sheet, , cas] = env.state();
+    const [, , sheet, , cas] = state();
     if (sheet) {
       // R820: what the flick types in the sheet (Find: a, the store sheet in Home: A), the key's own character up in Find
       const t = sheetOf(k, dir === "down" ? "alpha" : "shift")?.text;
@@ -132,9 +136,9 @@ export function createKeypadPointer(env: PointerEnv) {
 
   function showBubble(id: number, g: Extract<Gesture, { kind: "key" }>): void {
     const st = g.flick.state;
-    const [, , sheet, pops, cas] = env.state();
+    const [, , sheet, pops, cas] = state();
     if (!pops || !g.key || !g.el || (st !== "up" && st !== "down")) {
-      if (bubbleOwner === id) bubble = null;
+      if (bubbleOwner === id) ui.bubble = null;
       return;
     }
     const text = flickText(g.key, st);
@@ -143,7 +147,7 @@ export function createKeypadPointer(env: PointerEnv) {
     // (the bubble's letter follows the same flag as the legend it shows; ✕ is none)
     const variable = !sheet && text !== "" && typesVariable(actionFor(g.key, st === "up", st === "down", false, cas));
     const lock = lockFlick(g.key, st);
-    bubble = { x: g.el.offsetLeft + g.el.offsetWidth / 2, y: g.el.offsetTop, dir: st, text: text || "✕", key: g.key, none: text === "", variable: variable && !lock, tap: st === "down" && fallsBack(g.key), ...(lock ? { lock } : {}) };
+    ui.bubble = { x: g.el.offsetLeft + g.el.offsetWidth / 2, y: g.el.offsetTop, dir: st, text: text || "✕", key: g.key, none: text === "", variable: variable && !lock, tap: st === "down" && fallsBack(g.key), ...(lock ? { lock } : {}) };
   }
   const gestures = new Map<number, Gesture>();
   /** The app goes away (home, app switcher, a lost pointerup): every gesture ends and nothing fires. */
@@ -176,7 +180,7 @@ export function createKeypadPointer(env: PointerEnv) {
     const el = ev.target instanceof Element ? ev.target.closest<HTMLElement>("[data-key],[data-trackpad]") : null;
     if (!el) return { target: undefined, el: undefined };
     if (el.dataset["trackpad"] !== undefined) return { target: "pad", el: undefined };
-    const target = env.keys().find((k) => k.id === el.dataset["key"]);
+    const target = keys().find((k) => k.id === el.dataset["key"]);
     return { target, el: target ? el : undefined };
   }
 
@@ -195,20 +199,20 @@ export function createKeypadPointer(env: PointerEnv) {
     if (inert) hidePop(); // (the next key's down still replaces the last key's pop at once)
     else {
       flag.light(el);
-      if (typeof target === "object" && isPadKey(target)) keyNames()?.placeDot(env.pad(), el); // R774 (the code comes with the key names: after the first paint)
+      if (typeof target === "object" && isPadKey(target)) keyNames()?.placeDot(padEl(), el); // R774 (the code comes with the key names: after the first paint)
       showPop(target, el);
       if (target) ontouch();
     }
     // a mouse has no implicit capture (a touch has): without it the release outside the pad is never seen
     try {
-      env.pad()?.setPointerCapture(ev.pointerId);
+      padEl()?.setPointerCapture(ev.pointerId);
     } catch {
       // a synthetic event without an active pointer: the gesture still works while the finger stays on the pad
     }
 
     if (target && target !== "pad" && REPEAT_KEYS.includes(target.id)) {
       // the repeats keep the layer of the first press (Shift ⌫ = Del), which used up a one-shot Shift
-      const [shift, alpha] = env.state();
+      const [shift, alpha] = state();
       oncount({ kind: "key", key: target, flick: { state: "tap" } }, { shift, alpha });
       const open = sheetUp();
       onpress(target);
@@ -260,7 +264,7 @@ export function createKeypadPointer(env: PointerEnv) {
   }
 
   function hideBubble(): void {
-    bubble = null;
+    ui.bubble = null;
     bubbleOwner = undefined;
   }
 
@@ -270,7 +274,7 @@ export function createKeypadPointer(env: PointerEnv) {
    */
   function finish(g: Gesture): void {
     flag.unlight(g.el);
-    const [shift, alpha] = env.state();
+    const [shift, alpha] = state();
     oncount(g, { shift, alpha });
     if (g.kind === "pad") {
       if (g.steps.count === 0 && g.key) onpress(g.key);
@@ -297,28 +301,5 @@ export function createKeypadPointer(env: PointerEnv) {
     unlightAll();
   }
 
-  return {
-    get pop() {
-      return pop;
-    },
-    get popNode() {
-      return popNode;
-    },
-    set popNode(n: HTMLDivElement | undefined) {
-      popNode = n;
-    },
-    get bubble() {
-      return bubble;
-    },
-    get bubbleNode() {
-      return bubbleNode;
-    },
-    set bubbleNode(n: HTMLDivElement | undefined) {
-      bubbleNode = n;
-    },
-    down,
-    move,
-    up,
-    cancelled,
-  };
+  return [ui, down, move, up, cancelled] as const;
 }
