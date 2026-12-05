@@ -1,9 +1,9 @@
 // vg verifier (night review 2026-12-04): vg-1 end to end below the UI. A Home row as session.svelte.ts keeps it (chips
 // as unitback.spec.ts:197 reads a % chip: value 21/50, exact, unit %), through sessionLine and pyExport.pythonText,
 // and through the parser Home uses (latexToGiac), so both sides of the claim come from the code at 47fe12289.
-import { pythonText } from "../../../../app/src/clipboard/pyExport.ts";
-import { latexToGiac } from "../../../../app/src/input/latex-to-giac.ts";
-import type { HistoryItem } from "../../../../app/src/state/session.svelte.ts";
+import { pythonText } from "../../../.claude/worktrees/review-1204/app/src/clipboard/pyExport.ts";
+import { latexToGiac } from "../../../.claude/worktrees/review-1204/app/src/input/latex-to-giac.ts";
+import type { HistoryItem } from "../../../.claude/worktrees/review-1204/app/src/state/session.svelte.ts";
 
 const pct = { value: "21/50", exact: true, unit: { text: "%", dim: "", slot: { tokens: [{ unit: "percent" }] } } };
 const ppm = { value: "35", exact: true, unit: { text: "ppm", dim: "", slot: { tokens: [{ unit: "ppm" }] } } };

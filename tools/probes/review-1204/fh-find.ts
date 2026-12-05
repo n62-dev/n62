@@ -3,8 +3,8 @@
 // nothing and were not in its fh-4, after G401), in the Math context and a unit slot. Read-only.
 //   env -C <review>/app npx tsx <this> <index.json> [query …]
 import { readFileSync } from "node:fs";
-import { prepare, search } from "../../../app/src/find/rank.ts";
-import type { IndexItem } from "../../../app/src/find/types.ts";
+import { prepare, search } from "../../../.claude/worktrees/review-1204/app/src/find/rank.ts";
+import type { IndexItem } from "../../../.claude/worktrees/review-1204/app/src/find/types.ts";
 
 const [file, ...given] = process.argv.slice(2);
 const items = JSON.parse(readFileSync(file as string, "utf8")) as IndexItem[];

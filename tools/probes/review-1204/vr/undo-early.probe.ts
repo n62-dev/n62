@@ -4,14 +4,14 @@
 // y:=5: f should read x^2+5 (as before the delete, and as after a relaunch), not x^2+3. Prints; asserts nothing.
 // Run: env -C app npx vitest run -c <abs>/vr-undo-early.vitest.config.mts --silent=false
 import { it } from "vitest";
-import { EngineCalc } from "../../../../app/src/calc/engine.ts";
-import { createRequestHandler } from "../../../../app/src/engine/host.ts";
-import { loadNodeGiac } from "../../../../app/src/engine/nodeGiac.ts";
-import type { Request, Response } from "../../../../app/src/engine/protocol.ts";
-import { WorkerEngine, type WorkerLike } from "../../../../app/src/engine/workerEngine.ts";
-import { fakeKv } from "../../../../app/src/state/fakeKv.ts";
-import { Session } from "../../../../app/src/state/session.svelte.ts";
-import { forget, undoForget } from "../../../../app/src/find/names.svelte.ts";
+import { EngineCalc } from "../../../.claude/worktrees/review-1204/app/src/calc/engine.ts";
+import { createRequestHandler } from "../../../.claude/worktrees/review-1204/app/src/engine/host.ts";
+import { loadNodeGiac } from "../../../.claude/worktrees/review-1204/app/src/engine/nodeGiac.ts";
+import type { Request, Response } from "../../../.claude/worktrees/review-1204/app/src/engine/protocol.ts";
+import { WorkerEngine, type WorkerLike } from "../../../.claude/worktrees/review-1204/app/src/engine/workerEngine.ts";
+import { fakeKv } from "../../../.claude/worktrees/review-1204/app/src/state/fakeKv.ts";
+import { Session } from "../../../.claude/worktrees/review-1204/app/src/state/session.svelte.ts";
+import { forget, undoForget } from "../../../.claude/worktrees/review-1204/app/src/find/names.svelte.ts";
 
 class InProcessWorker implements WorkerLike {
   onmessage: ((ev: { data: Response }) => void) | null = null;
