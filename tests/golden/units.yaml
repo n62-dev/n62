@@ -88,9 +88,9 @@ cases:
   - { id: "t03", input: "300*{K}", to: "oC", oracle: "F(300)-F('273.15')", expect: "26.85", mark: "=", exact: "537/20", source: "derived" }
   - { id: "t05", input: "20*{oC}", to: "K", oracle: "F(20)+F('273.15')", expect: "293.15", mark: "=", exact: "5863/20", si: "5863/20", si_oracle: "F(20)+F('273.15')", source: "derived" }
   - { id: "t06", input: "20*{oC}", oracle: "F(20)+F('273.15')", expect: "293.15", mark: "=", exact: "5863/20", dim: "K1", source: "derived", note: "without an end slot: in K" }
-  - { id: "t07", input: "20*{oC}+5*{K}", message: "Use K or Δ°C for a temperature difference", source: "derived" }
+  - { id: "t07", input: "20*{oC}+5*{K}", message: "°C here is a temperature, not a difference: write a difference in K or as (T1 − T2)", source: "derived" }
   - { id: "t08", input: "2*{oC}/{s}", message: "Use K or Δ°C for a temperature difference", source: "derived", note: "not alone: a division" }
-  - { id: "t09", input: "2+3*{oF}", message: "Use K or Δ°C for a temperature difference", source: "derived", note: "2+3 °F is not (2+3) °F" }
+  - { id: "t09", input: "2+3*{oF}", message: "°F here is a temperature, not a difference: write a difference in K or as (T1 − T2)", source: "derived", note: "2+3 °F is not (2+3) °F" }
   - { id: "t10", input: "20*{oC}", to: "m", message: "Units don't match: Θ vs L", source: "derived" }
   - { id: "t11", input: "10*{K}", to: "oR", oracle: "F(10)*9/5", expect: "18", mark: "=", exact: "18", source: "derived", note: "K, °R and Δ°C, Δ°F are differences" }
   - { id: "t12", input: "5*{K}+3*{K}", oracle: "F(8)", expect: "8", mark: "=", exact: "8", dim: "K1", source: "derived", note: "a difference in arithmetic" }
@@ -125,8 +125,8 @@ cases:
   - { id: "td12", input: "300*{K}-20*{oC}", message: "K and °C are two scales: write both temperatures in one", source: "derived", note: "two scales: the message names them" }
   - { id: "td13", input: "80*{oC}-20*{oF}", message: "°C and °F are two scales: write both temperatures in one", source: "derived" }
   - { id: "td14", input: "80*{oC}-20*{oC}", to: "oC", message: "Use K or Δ°C for a temperature difference", source: "derived", note: "an absolute °C as the end slot would read the difference as a temperature" }
-  - { id: "td15", input: "20*{oC}+5*{oC}", message: "Use K or Δ°C for a temperature difference", source: "derived", note: "control: a sum of two temperatures" }
-  - { id: "td16", input: "(80*{oC}-20*{oC})+5*{oC}", message: "Use K or Δ°C for a temperature difference", source: "derived", note: "control: a third term" }
+  - { id: "td15", input: "20*{oC}+5*{oC}", message: "°C here is a temperature, not a difference: write a difference in K or as (T1 − T2)", source: "derived", note: "control: a sum of two temperatures" }
+  - { id: "td16", input: "(80*{oC}-20*{oC})+5*{oC}", message: "°C here is a temperature, not a difference: write a difference in K or as (T1 − T2)", source: "derived", note: "control: a third term" }
   - { id: "td17", input: "(80*{oC}-20*{oC})^2", oracle: "(F(80)-F(20))**2", expect: "3600", mark: "=", exact: "3600", dim: "K2", source: "oracle", note: "G385: a bracketed difference takes part in arithmetic, 3600 K² (was refused, G370)" }
   - { id: "td18", input: "2*(80*{oC}-20*{oC})", oracle: "2*(F(80)-F(20))", expect: "120", mark: "=", exact: "120", dim: "K1", unit: "K", source: "oracle", note: "G385: a product around the difference (was refused, G370)" }
   - { id: "td19", input: "(80*{oC}-20*{oC})/(2*{s})", oracle: "(F(80)-F(20))/2", expect: "30", mark: "=", exact: "30", dim: "K1s-1", source: "oracle", note: "G385: a quotient around the difference (was refused, G370)" }
@@ -139,10 +139,10 @@ cases:
   - { id: "tg06", input: "((80*{oC}-20*{oC}))*2", oracle: "2*(F(80)-F(20))", expect: "120", mark: "=", exact: "120", dim: "K1", unit: "K", source: "oracle", note: "a group nested in more brackets" }
   - { id: "tg07", input: "(-300*{oC}-20*{oC})*2", message: "Below absolute zero", source: "derived", note: "each temperature of a group must be one, as in G370 (td11)" }
   - { id: "tg08", input: "(300*{K}-20*{oC})*2", message: "K and °C are two scales: write both temperatures in one", source: "derived", note: "control: two scales in one group, G370's message" }
-  - { id: "tg09", input: "2*80*{oC}-20*{oC}", message: "Use K or Δ°C for a temperature difference", source: "derived", note: "control: 2·80 °C − 20 °C is not a difference" }
+  - { id: "tg09", input: "2*80*{oC}-20*{oC}", message: "°C here is a temperature, not a difference: write a difference in K or as (T1 − T2)", source: "derived", note: "control: 2·80 °C − 20 °C is not a difference" }
   - { id: "tg10", input: "80*{oC}-20*{oC}+5*{K}", message: "Put the temperature difference in brackets: (T1 − T2)", source: "derived", note: "control: a difference without brackets inside a longer formula" }
-  - { id: "tg11", input: "(80*{oC}-20*{oC})+5*{oC}+1*{K}", message: "Use K or Δ°C for a temperature difference", source: "derived", note: "control: an absolute temperature outside the group (G17)" }
-  - { id: "tg12", input: "(80*{oC}+20*{oC})*2", message: "Use K or Δ°C for a temperature difference", source: "derived", note: "control: a sum of two temperatures is no group" }
+  - { id: "tg11", input: "(80*{oC}-20*{oC})+5*{oC}+1*{K}", message: "°C here is a temperature, not a difference: write a difference in K or as (T1 − T2)", source: "derived", note: "control: an absolute temperature outside the group (G17)" }
+  - { id: "tg12", input: "(80*{oC}+20*{oC})*2", message: "°C here is a temperature, not a difference: write a difference in K or as (T1 − T2)", source: "derived", note: "control: a sum of two temperatures is no group" }
   - { id: "l01", input: "1*{W}", to: "dBm", oracle: "10*log10(1000)", expect: "30", mark: "=", exact: "30", source: "derived", note: "10·log10(P / 1 mW)" }
   - { id: "l02", input: "1*{Np}", to: "dB", oracle: "20/ln(10)", expect: "8.68588963807", mark: "≈", exact: "20/ln(10)", source: "derived", note: "the field-quantity convention: 1 Np = 20/ln 10 dB" }
   - { id: "l03", input: "30*{dBm}", to: "W", oracle: "F(1)", expect: "1", mark: "=", exact: "1", source: "derived" }

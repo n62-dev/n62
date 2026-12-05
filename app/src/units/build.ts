@@ -204,6 +204,12 @@ function bareDifference(req: UnitRequest, table: FactorTable): boolean {
   });
 }
 
+/** G577: whether the formula, or a bracket in it that is no call's, holds a sum (two terms or more; a comma separates
+ *  arguments, not terms). */
+function holdsSum(formula: string): boolean {
+  return groupTexts(formula).some((text) => splitTop(unbracket(text, "typed"), "terms").filter((t) => !t.startsWith(",")).length > 1);
+}
+
 /** A source quantity that is alone and absolute: °C, °F by K = a·x + b, a logarithmic unit by its level's ratio; with
  *  numberDims its number part (G319). */
 function specialSource(id: string, u: UnitFactor, num: string, dimsOf = dimSymbols): string {
@@ -662,6 +668,8 @@ function jobOf(req: UnitRequest, table: FactorTable): UnitJob | UnitError {
           throw new Refused({ error: "minus", unit: x.u.symbol });
         // G385: 80 °C − 20 °C + 5 K takes part in arithmetic only in brackets
         if (isAffine(x.u) && bareDifference(req, table)) throw new Refused({ error: "bracket" });
+        // G577: in a sum an absolute temperature is no difference (20 °C + 30 °C); the message names the last one
+        if (isAffine(x.u) && holdsSum(req.formula)) throw new Refused({ error: "absoluteInSum", unit: [...sp].reverse().find((y) => y !== null && isAffine(y.u))!.u.symbol });
         throw refuseSpecial(x.id, x.u);
       }
       // No end slot: °C, °F give K, dBm, dBW give W; a dB, bel or Np ratio has no SI unit (20 dB is not 10).
