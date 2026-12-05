@@ -61,9 +61,6 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F172, A73f2.** Stored history costs nothing, the rows drawn at start do (bar 1.5 s): a CAS-last cold start is 1507 ms against Home's 1323; A73f2 says where.
 - **F196, G301 built.** CAS DEG reduces a constant's `pi/180` quotient; a free name or Home keeps it, 5+ `sqrt` are slow (open).
 - **F198, no package (named limit).** `1/0`, `tan(90°)` show `infinity` unmarked; `0/0` is refused (G168).
-- **nr1114-be-2, fixed by G353 (patch 0049).** Left: Giac's weighted forms (misc.cc stddevmean) still sum x² in one pass: stored `L:=approx([1/10,1/10,1/10])`, `variance(L,[1,1,1])` is ⚠ -1E-62, `stddev(L,[1,1,1])` ⚠ 1E-31·i. Family 6.
-- **G353's trace (no package).** Before G353 `stats1(L)` of stored floats was ⚠ alone, ≈ after `linreg(L,…)` (facts.ts inherited's check); cause not traced. Family 2.
-- **G405's trace (no package).** Earlier golden cases change solve: after `g177-cos-half-atan-1+i-30` the pre-G405 engine gave `size(solve(x^3-3*x+2-10^-30=0,x))` 3 at Digits 30, a fresh one 2; not epsilon or Digits. G405's rows run `own: true`. Family 2.
 - **F252 (G537, S20).** Home `floor((1+10^-100)^(10^100))` shows **= 1**, right 2 (source: derived: the power lies in (2, 3)); G156's and G403's raised starts miss the loss. An MPFI interval decides 2 ([r22](archive/r22-mpfi.md) 4). Family 3.
 - **nr1116-vg.** Left: a tiny value in a name, or one the double cannot size (S20).
 - **Night review 2026-12-04:** [its note](research/night-review-2026-12-04.md): S1 lines nr1204-* wait for room.
@@ -77,8 +74,8 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F494 (G403f2, run 1690).** Flaky vitest: rainbow.test.ts bw light "every key face against its texts", 5094 ms of 5000 under load: bar its growth.
 - **F309, no package (T2; owner: after the tag).** Home σ is first order only: a chip at a stationary point loses σ, near a pole it is too small, never ⚠.
 - **F310, F316, F317, F319, no package (T2, low).** linterp refuses an x inside the table when the end check needs > 40 digits; Ans and the last chip are two σ inputs; `floor(evalf(pi,3)*1000)` = 3139 with `=`; weights summing to 0 give `infinity` unmarked.
-- **F350–F365 (T4's sessions, 2026-11-16; evidence in each package).** F350 G575, F354 G577, F355 R577, F358 R579, F360 G578.
-- **F400–F414, F425–F442 (T6's hunts, 2026-11-16; evidence in each package and `../drafts/2026-11-16-ultra/t6a/`, `t6b/`).** T6a: G603, G604, G605 ✓, G607, R600; T6b: G619 ✓, G621, G623, G624; unpackaged: F409, F410, F413, F430, F438, F439, F442; F440 stays Giac's (owner).
+- **F350–F365 (T4's sessions, 2026-11-16; evidence in each package).** F350 G575, F354 G577, F355 R577, F358 R579, F360 G578 ✓.
+- **F400–F414, F425–F442 (T6's hunts, 2026-11-16; evidence in each package and `../drafts/2026-11-16-ultra/t6a/`, `t6b/`).** T6a: G603, G604 ✓, G605 ✓, G607, R600; T6b: G619 ✓, G621, G623, G624; unpackaged: F409, F410, F413, F430, F438, F439, F442; F440 stays Giac's (owner).
 - **F357, no package (T4, S14).** Function Symb: Enter keeps the line on F1 (the owner's G2 check).
 
 ### Background stream (extreme inputs; at night, by reach)
@@ -104,6 +101,7 @@ Its lines: [research/background-stream.md](research/background-stream.md) (moved
 - **groupDigits is quadratic (R904, pass 243):** render/home.ts's integer pattern took seconds on 10⁵ digits; R904 bounds the notice only. Can a row reach that length? Family 6.
 - **Pass 286:** `tools/giac-regress/run.mjs` lists patches to 0070 only (G560). A ⚠ 0 repeated root of float coefficients shows the rejected Newton step: `expand((X-evalf(1/7))^3)=0` "0.03", was "0.1" (G600).
 - **gallery/ outside typecheck (R373, pass 289):** app/tsconfig.json includes no `gallery/`, so svelte-check never reads the shot modules; add it, and fix the two dynamic import strings R373 found.
+- **A review's probes skip typecheck (pass 292):** review 12-04 merged `tools/probes/review-1204` imports of its worktree; phase-1's typecheck is red, G578 and G510 unmerged. Its merge should run probe-imports.
 - **C3. CI** (needs your OK);
 
 ### MVP release (docs/02 section 8)
