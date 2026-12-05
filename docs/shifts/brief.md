@@ -99,7 +99,6 @@ Wave 1 (owner, 2026-12-02). Lane C waits for A286. n62-next is dropped (owner, 2
 |---|---|---|---|---|
 | C23 | [R551](packages/R551.md) the σ sheet names a stored name as typed and says it is taken as independent … | ron, Sonnet | `p1/ron-sheetnames` | R365 |
 | C25 | [R600](packages/R600.md) a Function definition reads the user's functions as calls, as Solve does … | ron, Sonnet | `p1/ron-fnusercalls` | G603 |
-| C26 | [R890](packages/R890.md) Keypad.svelte under 800 lines, its pointer handling in a module of its own … | ron, Sonnet | `p1/ron-keypadsplit` | – |
 | C27 | [R267](packages/R267.md) dead exports and copies in `app/src` … | ron, Sonnet | `p1/ron-deadexports` | R317 |
 | C28 | [R268](packages/R268.md) unread theme tokens, finished probes and stale comments … | ron, Sonnet | `p1/ron-tokensprobes` | R890 |
 
