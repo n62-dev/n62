@@ -11,6 +11,7 @@ import type { UserName } from "../engine/defs.ts";
 import { NAME_COLUMNS, NAME_LETTERS, nameItems, nameLatex, nameRow } from "../find/names.svelte.ts";
 import { parseText } from "../i18n/enParser.ts";
 import { storeText as t } from "../i18n/enStore.ts";
+import { STORE_ARROW } from "../keyboard/keyboard.ts";
 import { storeRefusal } from "../input/parseTables.ts";
 import { typedName } from "../render/home.ts";
 import { markText, noDigit } from "../state/displayMode.ts";
@@ -19,8 +20,6 @@ import { Sheet, type Level } from "./sheet.svelte.ts";
 
 /** The store sheet's id (route.ts reads its keys by it). */
 export const STORE_SHEET = "store";
-
-const STORE_ARROW = "\\blacktriangleright";
 
 /** What the sheet needs from App: the session's names, and the one store path (the name after ▶, then Enter). */
 export interface StoreEnv {

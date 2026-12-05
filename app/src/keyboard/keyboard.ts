@@ -414,6 +414,9 @@ export function labelFor(key: Key, shift: boolean, alpha: boolean, cas = false):
 /** MathLive's decimal comma: a comma in its own group, so it never reads as a list comma (R57). */
 export const DECIMAL_COMMA = "{,}";
 
+/** Store ▶'s LaTeX (Shift + ᴇ, spec/keyboard.yaml): the one definition (R967); an insert of it types no cell, it would store (R281). */
+export const STORE_ARROW = "\\blacktriangleright";
+
 /**
  * R57: the keypad with the decimal comma. The `.` key shows and types the comma (`{,}`), the `,` key shows and types
  * `;`, the argument separator. Only the two faces change (docs/03 rule 8); Shift and Alpha stay as they were.
