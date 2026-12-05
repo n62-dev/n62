@@ -26,7 +26,7 @@ describe("migrateSettings", () => {
   });
   it("the current version holds the decimal mark and needs no migration", () => {
     const { settings, migrated } = migrateSettings({ schema: SETTINGS_SCHEMA, digits: 30, format: "pfx", decimalMark: "comma" });
-    expect(SETTINGS_SCHEMA).toBe(5); // R782: barSlot
+    expect(SETTINGS_SCHEMA).toBe(6); // R966: findFull, hand, round
     expect(settings.decimalMark).toBe("comma");
     expect(migrated).toBe(false);
     expect(settings.digits).toBe(30);
