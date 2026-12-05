@@ -6,15 +6,13 @@ import { ANS_KEY, pruneChips, validChips, type Chip, type ChipTable } from "../i
 import { parseFailText } from "../input/errors.ts";
 import { loadEntry } from "../input/parser.ts";
 import { t } from "../i18n/index.ts";
-import { type ComplexValue, type MarkInfo } from "../engine/format.ts";
+import type { ComplexValue, MarkInfo } from "../engine/format.ts";
 import type { GroupSep } from "../render/home.ts";
 import {
   DEFAULT_FMT_CYCLE,
   isFmtMode,
   isFormStep,
-  markFor,
   normalizeCycle,
-  renderNumeric,
   commaResult,
   type FmtMode,
   type DisplayContext,
@@ -24,7 +22,9 @@ import {
   type Rational,
   type ResultFacts,
   modeOf,
-} from "./displayMode.ts";
+} from "./fmtModes.ts";
+import { lazyOnce } from "../lazyOnce.ts";
+import { drawCode } from "./drawFront.svelte.ts";
 import { defaultLook, validLook, type Look } from "../theme/look.ts";
 import { idbKv, type Kv } from "./storage.ts";
 import { Taps } from "./tapsFront.svelte.ts";
@@ -195,6 +195,12 @@ let removedCode: typeof import("./removedRows.ts") | undefined;
  *  job beside it; a failed load is tried again by the next job). Until then a row draws every digit plain. */
 let sigmaCode = $state.raw<typeof import("../render/tidy.ts")>();
 onTidy((m) => (sigmaCode = m));
+/** R965 (a start-chunk cut): how a number and its mark are drawn (displayMode.ts, with engine/format.ts) is a lazy chunk that
+ *  hands itself in when it loads (drawFront.svelte.ts). The history's start read and each job wait for it, beside the stored
+ *  rows' reader and the item chunk, so no row of theirs is drawn before it. One more try if the first load failed (a
+ *  redeploy); never rejects. */
+const drawLoad = lazyOnce(() => import("./displayMode.ts"));
+export const loadDraw = (): Promise<unknown> => drawLoad().catch(drawLoad).catch(() => undefined);
 /** R135: the Format and a b/c keys' code (cycleForms.ts), out of the start chunk the same way. */
 let formsCode = $state.raw<typeof import("./cycleForms.ts")>(); // R192: a base form is drawn by it, once in
 export const loadForms = (): Promise<typeof import("./cycleForms.ts") | undefined> =>
@@ -542,6 +548,7 @@ export class Session {
     let named: ChipTable | undefined;
     let consts: ConstTable | undefined;
     const items = prefetchItems(); // R155f2: loaded beside the parser, and awaited before the engine is sent anything
+    const draw = loadDraw(); // R965: the row's drawing, beside it
     try {
       if (giacOverride !== undefined) giac = giacOverride;
       else {
@@ -568,7 +575,7 @@ export class Session {
     }
     let m: Awaited<typeof items>;
     try {
-      m = await itemsOr(items); // a chunk that will not load (a tab open across a redeploy) stops the job here, before Giac defines or stores anything
+      [m] = await Promise.all([itemsOr(items), draw]); // a chunk that will not load (a tab open across a redeploy) stops the job here, before Giac defines or stores anything
     } catch {
       if (live.status === "pending") {
         live.status = "error";
@@ -601,7 +608,7 @@ export class Session {
   display(item: HistoryItem, grouped = false, ctx = this.displayContext()): Drawn {
     const shown = item.view === "home" || item.fmt !== undefined || item.form !== undefined || item.facts !== undefined;
     if (item.status === "done" && shown) {
-      const r = (formsCode?.drawnIn ?? renderNumeric)(item, modeOf(item, this.settings), ctx, grouped); // R192: a base form, lazy
+      const r = (formsCode?.drawnIn ?? drawCode()?.renderNumeric)?.(item, modeOf(item, this.settings), ctx, grouped); // R192: a base form, lazy
       // R63: a unit row draws ± σ and its unit, set apart, after the number; its text has them too (Copy as shown)
       // R885: with the σ rule's code in, its σ drawn in the value's form takes the stored one's place (sigmaForm.ts withSigma)
       if (r) return item.units ? (sigmaCode?.withSigma ?? withUnit)(r, item.units, ctx.decimalComma ? commaResult : undefined) : r;
@@ -627,7 +634,7 @@ export class Session {
   /** The mark before a finished result (docs/04 2.4), for the form it is drawn in; null: a non-number, or none known. */
   mark(item: HistoryItem): MarkInfo | null {
     if (item.status !== "done") return null;
-    return (formsCode?.baseMark ?? markFor)(item, modeOf(item, this.settings), this.displayContext()); // R192: a base form's, lazy
+    return (formsCode?.baseMark ?? drawCode()?.markFor)?.(item, modeOf(item, this.settings), this.displayContext()) ?? null; // R192: a base form's, lazy
   }
 
   /** `mute` (R40), `groupSep` (R125): the muted digits' code once in, the separator; only the screen's row uses them.
@@ -760,9 +767,10 @@ export class Session {
     // reader that will not load (R264: a lazy chunk, fetched beside the read). A read that fails reads as nothing stored
     // here, and the store drops every write of `history` for the session (R93, storage.ts).
     const reader = storedReader();
+    const draw = loadDraw(); // R965: the rows' drawing, fetched beside the reader
     const hist = await this.kv.get<{ home?: HistoryItem[]; cas?: HistoryItem[]; undo?: unknown }>("history");
     if (hist) {
-      const r = await reader;
+      const [r] = await Promise.all([reader, draw]);
       if (!r) return;
       // Entries typed before the store answered stay after the restored ones.
       // Fresh ids: entries typed before the store answered already use the low numbers (ids key the list).

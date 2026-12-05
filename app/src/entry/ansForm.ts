@@ -5,7 +5,7 @@
 // value with digit groups, so its drawing has them in today's separator). A snapshot stored before R963 has no stamp: the
 // store's reader gives it one (entry/ansLegacy.ts, in storedItem.ts's lazy chunk), so every row in memory is stamped.
 import { GROUP_LATEX, groupSepFor, type GroupSep } from "../render/home.ts";
-import { commaResult } from "../state/displayMode.ts";
+import { commaResult } from "../state/fmtModes.ts";
 import { freezeAns } from "./macros.ts";
 
 /** The stamp of a fixed `shown`: "plain" drawn as it stands, "grouped" with the digit groups in force. */

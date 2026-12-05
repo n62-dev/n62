@@ -346,6 +346,14 @@ describe("size-check", () => {
     expect(parts.filter((src) => reach.has(src))).toEqual([]);
   });
 
+  it("holds the drawing of a number and its mark, with our formatter, among the lazy parts, and no static import from main.ts reaches them (R965)", () => {
+    const parts = ["src/state/displayMode.ts", "src/engine/format.ts", "src/state/sigmaDigits.ts"];
+    for (const src of parts) expect(LAZY_PARTS).toContain(src);
+    const reach = startReach(readSources(join(import.meta.dirname, "..")));
+    expect(reach.has("src/state/fmtModes.ts")).toBe(true); // the walk sees the start: the modes, their checks and the mark's text stay
+    expect(parts.filter((src) => reach.has(src))).toEqual([]);
+  });
+
   // A272: the start chunk names the lazy chunks, the Find index and the engine by their hashed file names; a new hash gzips a few
   // bytes differently with no source change, so the gzip and brotli columns hold the hashes fixed. Raw stays the real file's.
   const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-";
