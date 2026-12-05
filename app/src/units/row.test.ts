@@ -24,6 +24,10 @@ import { sessionLatex } from "../clipboard/text.ts";
 import { loadTidy } from "../state/tidyLoad.ts";
 import type { ClipboardPort } from "../clipboard/port.ts";
 import type { EntryController } from "../entry/controller.ts";
+import { frozenInput } from "../entry/ansForm.ts";
+import { drawnInput } from "../state/pickRows.ts";
+import { sessionLine } from "../state/sessionLine.ts";
+import { translateRows, type PyRow } from "../clipboard/python.ts";
 
 const item = (kind: string, id: string, x: Record<string, string>): IndexItem =>
   ({ id: `${kind}:${id}`, kind, names: [id], title: id, tier: 0, insert: "", ...x }) as unknown as IndexItem;
@@ -240,5 +244,38 @@ describe.skipIf(!giacAvailable())("the unit row (R63, real Giac)", () => {
     expect(r.chipFor(back)).toBeUndefined();
     expect(rowSlots(back)).toBeUndefined();
     expect(r.display(back)).toEqual({ text: "0.157079632679", latex: `0.157079632679${unitLatex("m")}` });
+  });
+
+  // R963 (bu-3): Home 5, then Ans×2 with the units key and m (10 m), then 7: the unit row keeps the Ans it read (the snapshot the
+  // view's opening took, units/open.ts: Session.ansOf), as a Home row does; derived: Ans was 5. The view's own wiring (from
+  // Home and from CAS) is app/test/ansunit.spec.ts.
+  it("R963: a unit row that read Ans keeps `\\ansv{5}` after 7 Enter, through the store, and Copy as Python writes 5", async () => {
+    const kv = fakeKv([], { cloneReads: true });
+    const s = await session(kv);
+    await s.submit("5");
+    const src = s.home[0] as HistoryItem;
+    const ans = s.ansOf(src, s.chipFor(src)!);
+    const q = units({ formula: "5*2*pasu1", slots: [M] }); // Ans×2 with m in its slot (the slot after 2, input/unitFormula.ts)
+    putRow(s, unitRow({ line: "\\ans\\times2", chips: {}, q, slots: { u1: M }, input: "\\ans\\times2\\,\\mathrm{m}", digits: 12, ans }));
+    await s.submit("7");
+    const look = { groupSep: s.settings.groupSep };
+    const drawn = (r: HistoryItem): string => frozenInput(drawnInput(r, (i) => s.input(i)), r.ans, look);
+    expect(s.home[1]?.ans).toMatchObject({ value: "5", shown: "5", from: src.uid });
+    expect(drawn(s.home[1] as HistoryItem)).toBe("\\ansv{5}\\times2\\,\\mathrm{m}");
+    s.flushHistory();
+    const back = (await session(kv)).home[1] as HistoryItem;
+    expect(back.ans).toEqual(s.home[1]?.ans);
+    expect(drawn(back)).toBe("\\ansv{5}\\times2\\,\\mathrm{m}");
+    const rows = [s.home[0], back].map((r) => JSON.parse(sessionLine(r as HistoryItem, { t: new Date(0), app: "0.1.0" }) ?? "null") as PyRow);
+    const py = translateRows(rows, { app: "0.1.0" });
+    expect(py).not.toContain("NOT TRANSLATED");
+    expect(py).toContain("_2 = _1*(2*ureg.m)  # N62: = 10 m");
+    // control: Ans read from that unit row is its Quantity (R61's chip, with its unit) in the view; no number to write
+    const unitAns = s.ansOf(back, s.chipFor(back)!);
+    expect(unitAns.unit).toBeDefined();
+    const again = unitRow({ line: "\\ans\\times2", chips: {}, q, slots: { u1: M }, input: "\\ans\\times2\\,\\mathrm{m}", digits: 12, ans: unitAns });
+    const line = JSON.parse(sessionLine({ ...again, id: 9, uid: "r9" } as HistoryItem, { t: new Date(0), app: "0.1.0" }) ?? "null") as PyRow;
+    expect(line.ans).toBeUndefined();
+    expect(translateRows([...rows, line], { app: "0.1.0" })).toContain("# N62 NOT TRANSLATED (Ans: this line does not keep its value)");
   });
 });

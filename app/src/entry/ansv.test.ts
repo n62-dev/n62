@@ -13,6 +13,10 @@ import { Session, type HistoryItem } from "../state/session.svelte.ts";
 import { CHIP_MACROS, ENTRY_MACROS } from "./macroTable.ts";
 import { freezeAns, spokenAns, thawAns } from "./macros.ts";
 import { withEntryMacros } from "../render/macros.ts";
+import { frozenInput } from "./ansForm.ts";
+import { decimalFromString } from "../engine/format.ts";
+import { restoredItem } from "../state/storedItem.ts";
+import { workReport } from "../clipboard/workReport.ts";
 
 const text = (m: string): string => m.replace(/<[^>]*>/g, "");
 const CTX = { format: "std", digits: 12, fixDecimals: 4, angle: "rad" } as const;
@@ -136,5 +140,127 @@ describe("a recall keeps the Ans live (Session.input)", () => {
   });
   it("an \\ansv that reached a row's latex is rewritten to \\ans on the recall path", () => {
     expect(s.input(item("\\ansv{5}^{2}", five))).toBe("\\ans^{2}");
+  });
+});
+
+// R963 (bu-1, night review 2026-12-04): a frozen Ans is kept in one fixed form (point, no groups, entry/ansForm.ts) and
+// drawn, copied and spoken in the mark and groups in force at that time. Expected values are derived: the value Ans had
+// (12.345 and 12345; 1.5 and 2.5; 1.5 + 2.5i), never the mark of Enter's moment.
+describe("R963: the frozen Ans across a decimal-mark switch", () => {
+  const num = (re: string, im = "0"): HistoryItem["value"] => ({ re: decimalFromString(re)!, im: decimalFromString(im)! });
+  /** A finished Home row as the session keeps it (a number with exact facts, or a list the engine drew). */
+  const src = (o: Partial<HistoryItem>): HistoryItem =>
+    ({ id: 1, uid: "u1", view: "home", latex: "1", status: "done", resultLatex: "", text: "", approximate: false, facts: { exact: true, reliableDigits: null }, ...o }) as HistoryItem;
+  const user = (s: Session, a: HistoryItem["ans"]): HistoryItem =>
+    ({ id: 2, uid: "u2", view: "home", latex: "\\ans\\times2", status: "done", resultLatex: "", text: "", approximate: false, ...(a ? { ans: a } : {}) }) as HistoryItem;
+  /** What the history draws, a hold copies, a screen reader says and the work report writes for row `r`, now. */
+  const read = (s: Session, r: HistoryItem) => {
+    const comma = s.decimalComma;
+    const drawn = frozenInput(s.input(r), r.ans, { decimalComma: comma, groupSep: s.settings.groupSep });
+    const copied = entryText(frozenInput(s.input(r), r.ans, { decimalComma: comma }), comma ? { decimalComma: true } : {});
+    const spoken = spokenAns(drawn, (v) => `Ans, ${v}`, comma);
+    const report = workReport([r], s, { version: "0.1.0", now: new Date(2026, 11, 5), view: "home" });
+    return { drawn, copied, spoken, report };
+  };
+  const fresh = (mark: "comma" | "point", groups: "thin" | "comma" = "thin"): Session => {
+    const s = new Session(new FakeCalc(), fakeKv());
+    s.setDecimalMark(mark);
+    s.settings.groupSep = groups;
+    return s;
+  };
+
+  it("12.345 frozen in comma mode, read in point mode: 12.345 (not 12345)", () => {
+    const s = fresh("comma");
+    const r = user(s, s.ansOf(src({ value: num("12.345") }), { value: "12.345", exact: true }));
+    expect(read(s, r).drawn).toBe("\\ansv{12{,}345}\\times2"); // control (the probe's C): no switch
+    s.setDecimalMark("point");
+    const { drawn, copied, spoken, report } = read(s, r);
+    expect(drawn).toBe("\\ansv{12.345}\\times2");
+    expect(copied).toBe("12.345×2");
+    expect(spoken).toBe("Ans, 12.345\\times2");
+    expect(report).toContain("12.345×2");
+  });
+
+  it("12345 frozen in point mode with comma groups, read in comma mode: 12345 (not 12,345)", () => {
+    const s = fresh("point", "comma");
+    const r = user(s, s.ansOf(src({ value: num("12345") }), { value: "12345", exact: true }));
+    expect(read(s, r)).toMatchObject({ drawn: "\\ansv{12{,}345}\\times2", copied: "12345×2", spoken: "Ans, 12345\\times2" }); // control (D)
+    s.setDecimalMark("comma");
+    const { drawn, copied, spoken, report } = read(s, r);
+    expect(drawn).toBe("\\ansv{12\\,345}\\times2"); // the comma is the mark now: the groups are thin spaces (groupSepFor)
+    expect(copied).toBe("12345×2");
+    expect(spoken).toBe("Ans, 12345\\times2");
+    expect(report).toContain("12345×2");
+  });
+
+  it("a list {1,5;2,5} frozen in comma mode reads {1.5,2.5} in point mode, every comma kept as its own", () => {
+    const s = fresh("comma");
+    const list = src({ resultLatex: "\\left\\lbrace1.5,2.5\\right\\rbrace", text: "{1.5,2.5}" });
+    delete list.facts;
+    const r = user(s, s.ansOf(list, { value: "[1.5,2.5]", exact: false }));
+    expect(read(s, r).drawn).toBe("\\ansv{\\left\\lbrace1{,}5;2{,}5\\right\\rbrace}\\times2");
+    s.setDecimalMark("point");
+    const { drawn, copied } = read(s, r);
+    expect(drawn).toBe("\\ansv{\\left\\lbrace1.5,2.5\\right\\rbrace}\\times2");
+    expect(copied).not.toMatch(/15|25/);
+    expect(copied).toContain("1.5");
+    expect(copied).toContain("2.5");
+  });
+
+  it("a complex 1,5+2,5i frozen in comma mode reads 1.5+2.5i in point mode", () => {
+    const s = fresh("comma");
+    const r = user(s, s.ansOf(src({ value: num("1.5", "2.5") }), { value: "1.5+2.5*i", exact: true }));
+    expect(read(s, r).drawn).toBe("\\ansv{1{,}5+2{,}5\\mathrm{i}}\\times2");
+    s.setDecimalMark("point");
+    const { drawn, copied, spoken } = read(s, r);
+    expect(drawn).toBe("\\ansv{1.5+2.5\\mathrm{i}}\\times2");
+    expect(copied).toBe("(1.5+2.5i)×2");
+    expect(spoken).toBe("Ans, 1.5+2.5\\mathrm{i}\\times2");
+  });
+
+  it("the snapshot keeps the fixed form and its stamp, and a store round trip keeps both", () => {
+    const s = fresh("point", "comma");
+    const a = s.ansOf(src({ value: num("1234567.25") }), { value: "1234567.25", exact: true });
+    expect(a).toMatchObject({ shown: "1234567.25", fixed: "grouped", from: "u1", value: "1234567.25" });
+    expect(restoredItem(JSON.parse(JSON.stringify(user(s, a))) as HistoryItem, 2).ans).toEqual(a);
+    // R836's group rule in point mode: the comma groups drawn, and Copy and speech without them
+    expect(read(s, user(s, a))).toMatchObject({ drawn: "\\ansv{1{,}234{,}567.25}\\times2", copied: "1234567.25×2", spoken: "Ans, 1234567.25\\times2" });
+    const thin = fresh("point");
+    expect(read(thin, user(thin, a)).drawn).toBe("\\ansv{1\\,234\\,567.25}\\times2");
+    // a short value draws no groups in any separator
+    expect(thin.ansOf(src({ value: num("12.5") }), { value: "12.5", exact: true })).toMatchObject({ shown: "12.5", fixed: "plain" });
+  });
+});
+
+describe("R963: a row stored before the fixed form (`shown` as drawn at Enter, no stamp)", () => {
+  const old = (shown: string, value: string): HistoryItem =>
+    ({ id: 2, uid: "u2", view: "home", latex: "\\ans\\times2", status: "done", resultLatex: "", text: "", approximate: false, ans: { value, exact: false, shown } }) as HistoryItem;
+  const look = (comma: boolean, groupSep?: "thin" | "comma") => ({ ...(comma ? { decimalComma: true } : {}), ...(groupSep ? { groupSep } : {}) });
+  it("a `{,}` that was the decimal comma, read in point mode: the snapshot's value (12.345), not 12345", () => {
+    const r = old("12{,}345", "12.345");
+    expect(frozenInput(r.latex, r.ans, look(false))).toBe("\\ansv{12.345}\\times2");
+    expect(sessionText([{ ...r, text: "24.69", full: "24.69" }], {}, CTX)).toMatch(/^12\.345×2 /);
+  });
+  it("a `{,}` that was a digit group, read in comma mode: 12345, not 12,345", () => {
+    const r = old("12{,}345", "12345");
+    expect(frozenInput(r.latex, r.ans, look(true, "thin"))).toBe("\\ansv{12\\,345}\\times2");
+    expect(sessionText([{ ...r, text: "24690", full: "24690" }], { decimalComma: true }, { ...CTX, decimalComma: true })).toMatch(/^12345×2 /);
+  });
+  it("a comma-mode list `{1{,}5;2{,}5}` in point mode keeps its two values; σ-muted and rounded digits still match", () => {
+    expect(frozenInput("\\ans", { shown: "\\lbrace1{,}5;2{,}5\\rbrace", value: "[1.5,2.5]" }, look(false))).toBe("\\ansv{\\lbrace1.5,2.5\\rbrace}");
+    expect(frozenInput("\\ans", { shown: "0{,}333\\,333\\,333\\,333", value: "1/3" }, look(false))).toBe("\\ansv{0.333333333333}");
+    expect(frozenInput("\\ans", { shown: "0{,}333\\,333\\,333\\,333", value: "0.33333333333333333" }, look(false))).toBe("\\ansv{0.333333333333}");
+    expect(frozenInput("\\ans", { shown: "12{,}34\\class{unc}{5}", value: "12.3449" }, look(false))).toBe("\\ansv{12.34\\class{unc}{5}}");
+  });
+  it("when neither reading gives the value, a plain-decimal value is drawn itself, else the `{,}` by its shape", () => {
+    expect(frozenInput("\\ans", { shown: "9{,}9", value: "12.345" }, look(false))).toBe("\\ansv{12.345}");
+    expect(frozenInput("\\ans", { shown: "1{,}41421356237", value: "sqrt(2)" }, look(false))).toBe("\\ansv{1.41421356237}");
+    expect(frozenInput("\\ans", { shown: "12{,}345\\pi", value: "12345*pi" }, look(false, "thin"))).toBe("\\ansv{12\\,345\\pi}");
+  });
+  it("a value with no `{,}` is drawn as before, its groups in today's separator (controls)", () => {
+    expect(frozenInput("\\ans", { shown: "5", value: "5" }, look(false, "thin"))).toBe("\\ansv{5}");
+    expect(frozenInput("\\ans", third, look(false, "thin"))).toBe("\\ansv{0.333\\,333\\,333\\,333}");
+    expect(frozenInput("\\ans", third, look(true, "thin"))).toBe("\\ansv{0{,}333\\,333\\,333\\,333}");
+    expect(frozenInput("\\ans", { shown: undefined, value: "5" }, look(false))).toBe("\\ans"); // no drawing kept: the word Ans
   });
 });
