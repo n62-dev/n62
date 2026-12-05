@@ -60,7 +60,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N12 | [R963](packages/R963.md) a row's frozen Ans keeps its value across a decimal-mark switch; a unit-view row freezes its Ans … | ron, Opus | `p1/ron-ansfixedform` | – |
 | N13 | [R965](packages/R965.md) a measured start-chunk cut of at least 1 kB before the room runs out … | ron, Opus | `p1/ron-startcut` | – |
 | N14 | [R966](packages/R966.md) the settings' schema moves with their shape (schema 6 and a shape test) … | ron, Opus | `p1/ron-settingsschema` | – |
 | N15 | [R317](packages/R317.md) split `app/src/App.svelte` under 800 lines … | ron, Opus | `p1/ron-splitapp` | – |
