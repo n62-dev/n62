@@ -71,7 +71,6 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B55 | [G577](packages/G577.md) 20 °C + 5 K gives 25 °C (and the … | gorge, Opus | `p1/gorge-tempplusdiff` | – |
 | B56 | [G624](packages/G624.md) a CAS answer that holds Giac's rootof … | gorge, Sonnet | `p1/gorge-rootofdecimal` | – |
 | B58 | [A162](packages/A162.md) `build-wasm.sh` names a stock MPFI … | annabell, Sonnet | `p1/annabell-stockvariant` | – |
 | B59 | [G821](packages/G821.md) LambertW near -1/e gives its true value, not -1 with ≈ … | gorge, Opus | `p1/gorge-lambertbranch` | – |
@@ -99,7 +98,6 @@ Wave 1 (owner, 2026-12-02). Lane C waits for A286. n62-next is dropped (owner, 2
 |---|---|---|---|---|
 | C23 | [R551](packages/R551.md) the σ sheet names a stored name as typed and says it is taken as independent … | ron, Sonnet | `p1/ron-sheetnames` | R365 |
 | C25 | [R600](packages/R600.md) a Function definition reads the user's functions as calls, as Solve does … | ron, Sonnet | `p1/ron-fnusercalls` | G603 |
-| C26 | [R890](packages/R890.md) Keypad.svelte under 800 lines, its pointer handling in a module of its own … | ron, Sonnet | `p1/ron-keypadsplit` | – |
 | C27 | [R267](packages/R267.md) dead exports and copies in `app/src` … | ron, Sonnet | `p1/ron-deadexports` | R317 |
 | C28 | [R268](packages/R268.md) unread theme tokens, finished probes and stale comments … | ron, Sonnet | `p1/ron-tokensprobes` | R890 |
 

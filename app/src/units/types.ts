@@ -275,6 +275,8 @@ export type UnitError =
   | { error: "scales"; units: [string, string] }
   /** G385: T1 − T2 of one scale among more terms without brackets (80 °C − 20 °C + 5 K): brackets make it a difference. */
   | { error: "bracket" }
+  /** G577: an absolute temperature (°C, °F) refused in a formula that holds a sum (20 °C + 30 °C): `unit` its symbol. */
+  | { error: "absoluteInSum"; unit: string }
   /** G32: rpm or rev against an angle (rad); `unit` is its symbol. */
   | { error: "cycle"; unit: string }
   /** G161: W, VA and var meet (a conversion or a sum): they differ by the power factor, not by a unit factor. */

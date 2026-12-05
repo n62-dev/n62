@@ -13,6 +13,8 @@ export const enUnits = {
   "units.scales": "{a} and {b} are two scales: write both temperatures in one",
   // G385: T1 − T2 of one scale among more terms, unbracketed (80 °C − 20 °C + 5 K)
   "units.bracket": "Put the temperature difference in brackets: (T1 − T2)",
+  // G577: an absolute temperature in a sum that is not T + ΔT (20 °C + 30 °C); {unit} its symbol ("°C")
+  "units.absoluteInSum": "{unit} here is a temperature, not a difference: write a difference in K or as (T1 − T2)",
   "units.logarithmic": "{unit} converts only",
   "units.level": "A level needs a positive value",
   "units.belowzero": "Below absolute zero",
