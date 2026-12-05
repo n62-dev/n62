@@ -18,7 +18,7 @@ const indexFile = join(here, "_gen/find-index.json");
 const indexJson = existsSync(indexFile) ? readFileSync(indexFile, "utf8") : "[]";
 const hasIndex = (JSON.parse(indexJson) as IndexItem[]).some((it) => it.kind === "unit"); // functions only = --no-units
 
-interface Query { query: string; expect: string; where?: "slot"; note?: string; status?: "pending" }
+interface Query { query: string; expect: string; where?: "slot"; note?: string; status?: "pending"; needs?: string }
 /** G321: a bare name finds every variant (`items`: id → a word its title holds); `none` is an id no item may have. */
 interface Variant { query: string; items: Record<string, string>; none?: string }
 const doc = parse(readFileSync(join(here, "../../../tests/tasks/find-queries.yaml"), "utf8")) as { schema: number; queries: Query[]; variants: Variant[] };
@@ -31,12 +31,14 @@ const SLOT: FindContext = { filter: ["unit", "pfx"], prefer: ["unit"] };
 const ctxOf = (q: Query): FindContext => (q.where === "slot" ? SLOT : {});
 
 describe("find-queries.yaml", () => {
-  it("has 189 active phrases (19 that find no unit) and 4 pending ones, no duplicates in one place", () => {
+  it("has 191 active phrases (19 that find no unit) and 2 pending ones, each saying what it needs, no duplicates in one place", () => {
     expect(doc.schema).toBe(1);
-    expect(active.length).toBe(189);
+    expect(active.length).toBe(191);
     expect(absent.length).toBe(19);
     for (const q of doc.queries) expect([undefined, "slot"], q.query).toContain(q.where);
-    expect(doc.queries.length - active.length).toBe(4);
+    expect(doc.queries.length - active.length).toBe(2);
+    for (const q of doc.queries.filter((r) => r.status === "pending")) expect(q.needs, q.query).toBeTruthy(); // G510: a pending row names what it waits for
+    for (const q of active) expect(q.needs, q.query).toBeUndefined();
     expect(new Set(doc.queries.map((q) => `${q.where ?? ""}|${q.query}`)).size).toBe(doc.queries.length); // (G402: a phrase may be a row in a slot too)
     for (const q of doc.queries) expect(q.query, q.query).toBe(q.query.toLowerCase()); // Find types lower case only
   });

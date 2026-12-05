@@ -5,7 +5,8 @@
 #   query   what the user types (Find types lower case only, docs/04 3.7)
 #   expect  the item id
 #   note    why, where it is not obvious
-#   status  pending: the item arrives in a later milestone (milestone 6); not run, ids are plans
+#   status  pending: the item does not exist yet; not run, the id is a plan
+#   needs   a pending row's reason: what it waits for (queries.test.ts requires it)
 #   where   slot: searched as a unit slot's Find does (units and prefixes only, units first; app/src/units/menu.ts)
 #   expect  none: no unit is in the top 3 (G161: a gauge reading is never taken for an absolute unit)
 # variants (G321): a bare name of a unit with US and UK variants finds each of `items` in the top 3, each title holding
@@ -214,11 +215,11 @@ queries:
   - { query: "curve fit", expect: "fn:polynomial_regression", note: "G401: the four regressions carry the words; ties go by id, so this one is third" }
   - { query: "dms", expect: "tmpl:dms", note: "G401: the Tmpl palette's degrees-minutes-seconds template" }
   - { query: "degrees minutes seconds", expect: "tmpl:dms", note: "G401" }
-  # Milestone 6 (pending)
-  - { query: "hex", expect: "tmpl:base", note: "number bases, EN6", status: pending }
-  - { query: "dot product", expect: "fn:dot", note: "curated in EN5", status: pending }
-  - { query: "db", expect: "fn:db", note: "the dB function in Home, the dB unit in the unit view (context decides)", status: pending }
-  - { query: "bitand", expect: "fn:bitand", note: "EN6", status: pending }
+  # G510: the milestone 6 rows. dot product and bitand run; hex and db wait for an item Find lacks (`needs`).
+  - { query: "dot product", expect: "fn:dot", note: "G510: curated in EN5" }
+  - { query: "bitand", expect: "fn:bitand", note: "G510" }
+  - { query: "hex", expect: "tmpl:base", note: "number bases, EN6", status: pending, needs: "Find has no item for the Base menu (Shift + −, R193)" }
+  - { query: "db", expect: "fn:db", note: "the dB function in Home, the dB unit in the unit view (context decides)", status: pending, needs: "a dB function (EN7)" }
 
 variants:
   - { query: "gal", none: "unit:gal", items: { "unit:gal_US": "U.S.", "unit:gal_UK": "UK" } }
