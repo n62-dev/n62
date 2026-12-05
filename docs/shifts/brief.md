@@ -68,8 +68,6 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | B43 | [G619](packages/G619.md) Giac's sum of a rational function: … | gorge, Opus | `p1/gorge-sumabps` | – |
-| B44 | [G601](packages/G601.md) Plot's Extremum names an inflection … | gorge, Sonnet | `p1/gorge-extremumkind` | – |
-| B45 | [G606](packages/G606.md) Plot's Extremum and Intersection show … | gorge, Opus | `p1/gorge-analysiszero` | G601 |
 | B46 | [G604](packages/G604.md) Plot's Area does not call two missed … | gorge, Opus | `p1/gorge-areacheck` | – |
 | B47 | [G605](packages/G605.md) a computed number enters Giac by its … | gorge, Opus | `p1/gorge-noexactsnap` | – |
 | B48 | [G387](packages/G387.md) the formula result: letters with … | gorge, Opus | `p1/gorge-formularesult` | – |

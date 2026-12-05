@@ -9,7 +9,7 @@ import { IDENT, type AnalysisRequest, type AnalysisResult, type TableRequest } f
 import { refusalOf } from "./converge.ts";
 import { enEngine } from "../i18n/enEngine.ts";
 import { PLAIN_FORM, type InputForm } from "./stores.ts";
-import { decimalToString, isZero } from "./format.ts";
+import { confirmedDigits, decimalFromString, decimalToString, isZero } from "./format.ts";
 
 /** Time Giac may spend on an exact definite integral when Romberg did not converge (seconds). */
 const EXACT_INT_S = 0.5;
@@ -124,16 +124,47 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
       ev(`pasxr2:=pasx2`);
       const x = numericResult(giac, "pasxr", s.digits, W, 0, { expr: "pasxr2", work: W2 });
       // At a root that passed the residual check, f is 0 to work precision: show 0, not 3E-30.
-      const y =
+      let y =
         req.kind === "root" && !r.warn
           ? numericResult(giac, "0", s.digits, W)
           : numericResult(giac, `evalf(${at(`(${f})`, "pasxr")},${W})`, s.digits, W, 0, { expr: `evalf(${at(`(${f})`, "pasxr2")},${W2})`, work: W2 });
+      // G606: at an extremum or an intersection whose y is 0, f at pasxr (W) and at pasxr2 (W+20) are f′·(x − x*) or
+      // f″·(x − x*)²/2 for two different roundings of x: they agree on no digit (2E-62 ⚠ 0). When both are also within
+      // |f′(x)|·Δx + |f″(x)|·Δx² of 0, Δx = |pasxr − pasxr2| + |x|·10^(−W) (how far x may be from the point), that is
+      // the size of f(x) − f(x*) for an x that close: y* is 0 to every digit shown, so show 0 as a root's y. Any other y
+      // (digits agree, or a value past the bound) keeps the road above. The check evaluates f, f′, f″ at both x
+      // (widened without loss) with Q = 2W+20 digits: at W or W2 the rounding of f itself (x^2-0.6*x+0.09 at an x that
+      // is 0.3 to all 50 digits: 1E-51) is above the bound (|x|·10^(−W) squared: 1E-61).
+      if (req.kind !== "root" && y.ok && y.facts.reliableDigits === 0) {
+        const Q = 2 * W + SECOND_POLISH;
+        ev(`Digits:=${Q}`);
+        ev(`pasxq:=evalf(pasxr,${Q})`);
+        ev(`pasxq2:=evalf(pasxr2,${Q})`);
+        ev(`pasdx:=evalf(abs(pasxq-pasxq2)+abs(pasxq2)*10^(-${W}),${Q})`);
+        const d1 = at(`diff(${f},${v})`, "pasxq2");
+        const d2 = at(`diff(${f},${v},2)`, "pasxq2");
+        ev(`pasyb:=evalf(abs(${d1})*pasdx+abs(${d2})*pasdx^2,${Q})`);
+        const near = ev(`evalf(abs(${at(`(${f})`, "pasxq")}),${Q})<=pasyb and evalf(abs(${at(`(${f})`, "pasxq2")}),${Q})<=pasyb`) === "true";
+        ev("purge(pasxq,pasxq2,pasdx,pasyb)");
+        ev(`Digits:=${W}`);
+        if (near) y = numericResult(giac, "0", s.digits, W);
+      }
       let extremum: AnalysisResult["extremum"];
       let info = r.info;
       if (req.kind === "extremum") {
-        // Second derivative decides; when it is 0 (x^3 at 0, x^4 at 0) look at f on both sides.
-        const d2 = num(ev(`evalf(${at(`diff(${f},${v},2)`, "pasxr")},${W})`));
-        if (d2 !== undefined && d2 !== 0) extremum = d2 > 0 ? "min" : "max";
+        // G601: the second derivative decides only when it is the same at both polishes: f″ at pasxr (W digits) and at
+        // pasxr2 (W+20) of one sign and agreeing on 2 significant digits. At a simple root of f′ they agree to about W
+        // digits; at a double root of f′ (x^3-x^2+x/3 at 1/3, an inflection) f″ is rounding noise of either sign and
+        // of a different size at each. Otherwise (and when it is 0: x^3, x^4 at 0) look at f on both sides.
+        const d2Text = ev(`evalf(${at(`diff(${f},${v},2)`, "pasxr")},${W})`);
+        ev(`Digits:=${W2}`);
+        const d2Text2 = ev(`evalf(${at(`diff(${f},${v},2)`, "pasxr2")},${W2})`);
+        ev(`Digits:=${W}`);
+        const d2 = num(d2Text);
+        const dv1 = decimalFromString(d2Text);
+        const dv2 = decimalFromString(d2Text2);
+        const d2Holds = d2 !== undefined && d2 !== 0 && dv1 !== null && dv2 !== null && dv1.neg === dv2.neg && confirmedDigits(dv1, dv2, W) >= 2;
+        if (d2Holds) extremum = d2 > 0 ? "min" : "max";
         else {
           ev(`pasdl:=evalf(max(abs(pasxr),1)*10^(-6),${W})`);
           const l = num(ev(`evalf(${at(`(${f})`, "pasxr-pasdl")}-${at(`(${f})`, "pasxr")},${W})`));
