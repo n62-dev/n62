@@ -4,6 +4,7 @@
 import { readValueFacts } from "../engine/readFacts.ts";
 import type { ComplexValue, PrecisionFacts } from "../engine/format.ts";
 import { validChips } from "../input/chips.ts";
+import { isAnsFixed } from "../entry/ansForm.ts";
 import { isFormStep, type ResultFacts } from "./displayMode.ts";
 import { FULL_LIMIT, HISTORY_LIMIT, ITEMS_LIMIT, rowUid } from "./results.ts";
 import { MAX_DIGITS, type AnsSnapshot, type HistoryItem, type UsedValue } from "./session.svelte.ts";
@@ -35,14 +36,14 @@ function validReads(x: unknown): HistoryItem["reads"] {
 
 /** G642: a stored Ans snapshot. Its value within FULL_LIMIT, else none (as before G642); the chip's fields by the chip's
  *  own check (chips.ts validChips; one it refuses whole, as an exact value with σ, leaves `value` and `exact`, as before);
- *  `shown` a string within FULL_LIMIT and `from` a uid, each dropped alone when it fails. A row stored before G642 has
+ *  `shown` a string within FULL_LIMIT (R963: with its `fixed` stamp, kept only with it) and `from` a uid, each dropped alone when it fails. A row stored before G642 has
  *  only `value` and `exact` and keeps them. */
 function validAns(x: unknown): AnsSnapshot | undefined {
   if (!keptValue(x) || x.value.length > FULL_LIMIT) return undefined;
-  const { shown, from } = x as { shown?: unknown; from?: unknown };
+  const { shown, from, fixed } = x as { shown?: unknown; from?: unknown; fixed?: unknown };
   return {
     ...(validChips({ "res:0": x })?.["res:0"] ?? { value: x.value, exact: x.exact }),
-    ...(typeof shown === "string" && shown.length <= FULL_LIMIT ? { shown } : {}),
+    ...(typeof shown === "string" && shown.length <= FULL_LIMIT ? { shown, ...(isAnsFixed(fixed) ? { fixed } : {}) } : {}),
     ...(typeof from === "string" && /^[^\s{}\\]{1,64}$/.test(from) ? { from } : {}),
   };
 }

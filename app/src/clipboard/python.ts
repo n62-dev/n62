@@ -571,11 +571,11 @@ class Row {
         if (n === undefined || !/^\d+$/.test(n)) no("a power that is not a whole number in a unit row is not translated");
         return this.uPow([args[0] as Json], isHead(ex, "Negate") ? -Number(n) : Number(n));
       }
-      case "Call":
+      case "Call": // any other Call: the default's refusal
         if (isUncertain(e)) return this.uncertain(args.slice(1));
-        return no(`${head} in a unit row is not translated`);
-      default: // R315f1: a stored name with a unit, a chip with its slot as the view reads it, says so
-        return no(head === "Chip" && this.keyOf(args[0] as Json)?.startsWith("name:") ? "a stored name with a unit is not translated" : `${head} in a unit row is not translated`);
+      default: // R315f1: a stored name with a unit, a chip with its slot as the view reads it, says so; R963: Ans, a number (sessionLine.ts)
+        if (head !== "Chip") return no(`${head} in a unit row is not translated`);
+        return this.keyOf(args[0] as Json) === ANS_KEY ? this.ans() : no(this.keyOf(args[0] as Json)?.startsWith("name:") ? "a stored name with a unit is not translated" : "Chip in a unit row is not translated");
     }
   }
 
