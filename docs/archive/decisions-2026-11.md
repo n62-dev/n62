@@ -179,3 +179,7 @@ Moved here as they stood (links adjusted to this folder): decided entries of Opu
 - **Built, archived ("2026-11-17, the fix lane"):** G17; G13, G7; R24a, R24af1; R61; R63; R92; The deep check of 2026-10-19 (G41). **("2026-11-16, Ultra"):** G161; G143: σ through a step function.
 - **Built, archived ("2026-11-17, the fix lane"):** R59, R59f1; R89; R40, R124, R125 (owner, 2026-11-04); R156; A66; G218, G219, G233, G234.
 - **Built, archived ("2026-11-16, Ultra"):** A47b; A45; R38b, R88; G119; G172; A101.
+
+## Moved 2026-12-05 (Opus pass 294: settled two weeks, for S55's target; the rules built in the code each names, G369's in docs/04 2.6)
+
+- **Owner answers of 2026-11-21, night:** R128: another device's newer backup is offered as soon as the folder is chosen (the same one offer; R855). R770: a sheet under 120 px drops its margins, as built. R780: `.` and the space bar pick rows 11 and 12; longer lists number 1–10 and take letters, as built. G369: a % chip in Home is its pure number (0.42 % is 0.0042; G782).

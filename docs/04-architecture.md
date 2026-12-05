@@ -250,7 +250,7 @@ The evaluator (`app/src/units/`):
 
 sin, cos and tan take an angle or a pure number; any other function of a quantity with units is refused. σ is G18's and G41's (GUM 5.1.2 to second order): each `pasupm(value,sigma)` is an independent input, a result with a σ is never `=`, constants that share a leaf enter through their basis, and a σ that cannot be carried is ⚠ (G550). In full: [archive](archive/04-built-2026-11.md) section 41.
 
-The formula result (G387), behind the request's `letters` flag until R346's parser sets it: a value whose number part holds free names only is a `FormulaResult`, not "Not a number": Giac's text in the shown unit (the end slot, else the typed unit that fits, else coherent SI without a prefix), in radians as Giac left it (DEG's angles written out, `sin(pi*t/180)`), its dimension, `exact` (no constant's σ, no float, no stored name with inexact facts) and the free names with no slot, each a pure number with a note. A ± beside a free letter is refused (σ needs every value), a constant's σ makes it ≈ with a note, a text past `FULL_LIMIT` is refused; `lone` lets °C and °F alone read a name as their number (`T °C → K` is T + 273.15). `Calc.units` answers a request typed without the flag (`NumberRequest`) with a `Quantity` or a refusal only.
+The formula result (G387; `FormulaResult`, behind the request's `letters` flag until R346): a number part of free names only; in full: [archive](archive/04-built-2026-11.md) section 53.
 
 `± n %` is σ = |value|·n/100, a standard uncertainty; a tolerance limit ± a is not σ (its standard uncertainty is a/√3 for a rectangular distribution) and is not typed this way.
 
@@ -389,7 +389,7 @@ One IndexedDB database `n62`, store `kv` (`state/storage.ts`). Keys:
 ## 7. Build, licences, F-Droid, tests
 
 ### 7.1 Decision: build order
-`build.sh`: fetch (SHA-256 checked) → Giac (container, P2) → **Find index generator** (Node: Giac's help and libqalculate's XML from their pinned tarballs, the numbers from the checked-in `find/factors.yaml`; no libqalculate build, P22, A21; 3.3) → app build (size test) → Capacitor → Gradle. `--no-units`: an index of functions only. Everything generated stays out of git; F-Droid's recipe mirrors `build.sh` and keeps its libxml2 and libqalculate builds (decisions.md P22). A developer refreshes the numbers from a qalc build (`engine/qalc/build-wasm.sh [dev|release]`, then `tools/find-index/refresh-factors.mjs`); the qalc wasm never ships (P15). **The Giac pin (P21):** Parisse's numbered Debian archive `giac_<version>-<n>.tar.gz`, its SHA-256 from the `.dsc`, his folder, then our mirror (G77).
+`build.sh`: fetch (SHA-256 checked) → Giac (container, P2) → **Find index generator** (Node: Giac's help and libqalculate's XML from their pinned tarballs, the numbers from the checked-in `find/factors.yaml`; no libqalculate build, P22, A21; 3.3) → app build (size test) → Capacitor → Gradle. `--no-units`: an index of functions only. Everything generated stays out of git; F-Droid's recipe mirrors `build.sh` and keeps its libxml2 and libqalculate builds (decisions.md P22). **The Giac pin (P21):** Parisse's numbered Debian archive `giac_<version>-<n>.tar.gz`, its SHA-256 from the `.dsc`, his folder, then our mirror (G77).
 
 ### 7.2 Licences
 Every piece and its licence is in [THIRD_PARTY.md](../THIRD_PARTY.md); all are compatible with GPL-3.0. libqalculate is build time only (P15: its data ships in the Find index, its code not); Giac's English `aide_cas` lines are GPL-3.0-or-later (R5); Find's search is our own code.
