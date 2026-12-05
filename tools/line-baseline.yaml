@@ -7,5 +7,4 @@ app/src/engine/host.ts: 1236   # raised by G387 (unitsOrFormula beside units: th
 app/src/engine/host.test.ts: 909   # last raised by G212
 scripts/pipeline.sh: 1219   # lowered by Opus pass 284 (A287 moved the books to pipeline-books.sh); last raised by A285
 scripts/pipeline.test.sh: 2517   # lowered by Opus pass 284 (A287 moved the A75 block to pipeline-books.test.sh); last raised by G820 (nightly_counts parses casback's time-budget line), on top of A286 (the report prompt names every lane, [C] too: its stub records the prompt), on top of R953 (entrysweep) and A285
-tools/giac-regress/export.mjs: 1294   # last raised by G619f1 (two written lines for 0083's signed infinity), G619 (patch 0083's PATCHED_IDS rows and its written VARS-size line), G616 (one CANCELS_IDS line), G614 (patch 0082's written lines) and G613 before; a split is its own package
 app/src/keyboard/Keypad.svelte: 925   # last raised by R781
