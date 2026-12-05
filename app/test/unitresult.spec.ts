@@ -469,6 +469,40 @@ test.describe("Ans in the unit view (R259)", () => {
     await expect(result(page)).toHaveAttribute("data-unit", "m");
   });
 
+  // R963 (bu-3): the view's row keeps the Ans it read (the snapshot, as a Home row's, G642): a later result changes Ans, never
+  // the row's drawing. Derived: Ans was 7 (Home) and 5 (CAS).
+  const chipIn = (page: Page, k: number) => page.locator("article.item[data-status]").nth(k).locator('.in [style*="--chip-tint"]');
+  const leaveAndEnter9 = async (page: Page, rows: number): Promise<void> => {
+    await tap(page, ["esc"]);
+    await page.waitForFunction(() => window.n62.unitView === undefined);
+    await tap(page, ["d9", "enter"]);
+    await expect(page.locator('[data-status="done"]')).toHaveCount(rows);
+  };
+  test("R963: Home 7, then Ans × 2 in m (14 m), Esc, 9: the unit row still draws 7, not 9 nor the word Ans", async ({ page }) => {
+    await tap(page, ["d7", "enter"]);
+    await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+    await ansTimes2InM(page);
+    await expect(result(page)).toHaveAttribute("data-text", "14");
+    await leaveAndEnter9(page, 3);
+    const kept = await page.evaluate(() => ({ ans: window.n62.session.home[1]?.ans, src: window.n62.session.home[0]?.uid }));
+    expect(kept.ans).toMatchObject({ value: "7", shown: "7", from: kept.src });
+    await expect(chipIn(page, 1)).toHaveText("7");
+  });
+
+  test("R963: from CAS (Home holds 7): CAS 5, then Ans × 2 in m: the row keeps CAS's Ans (5, from the CAS row)", async ({ page }) => {
+    await tap(page, ["d7", "enter"]);
+    await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+    await page.evaluate(() => window.n62.session.setView("cas"));
+    await tap(page, ["d5", "enter"]);
+    await expect.poll(() => page.evaluate(() => window.n62.session.cas.filter((i) => i.status === "done").length)).toBe(1);
+    await ansTimes2InM(page);
+    await expect(result(page)).toHaveAttribute("data-text", "10");
+    await leaveAndEnter9(page, 3);
+    const kept = await page.evaluate(() => ({ ans: window.n62.session.home[1]?.ans, src: window.n62.session.cas[0]?.uid }));
+    expect(kept.ans).toMatchObject({ value: "5", shown: "5", from: kept.src });
+    await expect(chipIn(page, 1)).toHaveText("5");
+  });
+
   test("control: with no result yet, Ans in the view still says there is none", async ({ page }) => {
     await page.evaluate(() => window.n62.entry.run({ kind: "insert", latex: "\\ans\\times2" }));
     await expect.poll(() => line(page)).toMatch(/^\\ans\\times2$/);

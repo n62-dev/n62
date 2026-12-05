@@ -17,7 +17,7 @@
   import * as route from "./keyboard/route.ts";
   import type { RouteCtx } from "./keyboard/route.ts";
   import { eggOf } from "./entry/credits.ts";
-  import { freezeAns } from "./entry/macros.ts";
+  import { frozenInput } from "./entry/ansForm.ts";
   import { ringState } from "./entry/ringState.ts";
   import type { UserKeys } from "./keyboard/userKeys.svelte.ts";
   import type { HistoryItem, Session, View } from "./state/session.svelte.ts";
@@ -471,7 +471,7 @@
           engineState={session.engineState}
           historyRead={session.historyRead}
           display={(item) => session.display(item, true)}
-          input={(item) => freezeAns(session.input(item), item.ans)}
+          input={(item) => frozenInput(session.input(item), item.ans, { decimalComma: session.decimalComma, groupSep: session.settings.groupSep })}
           mark={(item) => session.mark(item)}
           sigma={(item) => session.sigma(item)}
           reason={(item) => session.reason(item)}

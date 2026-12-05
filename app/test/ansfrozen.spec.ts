@@ -140,3 +140,28 @@ known("sigma-chip", "G×5.972ᴇ24, then Ans×2: the row's chip draws the source
   expect(source).not.toBe("");
   await expect.poll(async () => bare(await chipIn(page, 1).textContent()), { timeout: 2000 }).toBe(source);
 });
+
+// R963 (bu-1): the frozen Ans is kept in one fixed form and drawn and copied in the mark of the moment. Derived: Ans was
+// 12345/1000 = 12.345 (and 12345), whatever mark is set later.
+test("R963: 12.345 entered with the decimal comma, Ans×2, then the point: the chip draws 12.345 and a hold copies 12.345×2", async ({ page }) => {
+  await ready(page);
+  await page.evaluate(() => window.n62.session.setDecimalMark("comma"));
+  await enter(page, "\\frac{12345}{1000}", "\\ans\\times2");
+  await expect.poll(async () => bare(await chipIn(page, 1).textContent())).toBe("12,345"); // control: no switch
+  await page.evaluate(() => window.n62.session.setDecimalMark("point"));
+  await expect.poll(async () => bare(await chipIn(page, 1).textContent())).toBe("12.345");
+  await setClipboard(page, "before");
+  await finger(page, "input:last", { ms: 700 });
+  await expect.poll(() => clipboard(page)).toBe("12.345×2");
+});
+
+test("R963: 12345 entered with the point and comma groups, Ans×2, then the comma: a hold copies 12345×2, not 12,345", async ({ page }) => {
+  await ready(page);
+  await page.evaluate(() => (window.n62.session.settings.groupSep = "comma"));
+  await enter(page, "12345", "\\ans\\times2");
+  await expect.poll(async () => bare(await chipIn(page, 1).textContent())).toBe("12,345"); // control: the comma group
+  await page.evaluate(() => window.n62.session.setDecimalMark("comma"));
+  await setClipboard(page, "before");
+  await finger(page, "input:last", { ms: 700 });
+  await expect.poll(() => clipboard(page)).toBe("12345×2");
+});

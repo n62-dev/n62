@@ -20,7 +20,7 @@ import { followCaret } from "../entry/field.ts";
 import type { HistoryItem } from "../state/session.svelte.ts";
 import type { FindItem } from "../find/types.ts";
 import { engineFormat } from "../calc/port.ts";
-import { ANS_KEY, type ChipTable } from "../input/chips.ts";
+import { ANS_KEY, chipKeysIn, type ChipTable } from "../input/chips.ts";
 import { END, nameChips } from "../input/unitFormula.ts";
 import { openLayer } from "../input/backLayer.ts";
 import { userValuesOf } from "../input/latex-to-giac.ts";
@@ -40,6 +40,7 @@ import { makePanel, type PanelCopy } from "./panel.ts";
 import { ownUnits } from "./ownUnits.ts";
 import { unitCells } from "./userCells.svelte.ts";
 import { putRow, rowSlots, unitRow, type RowIn } from "./row.ts";
+import { targetRow } from "../state/pickRows.ts";
 import type { ConstPick } from "./menu.ts";
 import { unitTools, type UnitTool } from "./tools.ts";
 import { HwTyping } from "./typed.ts";
@@ -107,6 +108,8 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
   // view's own rows never feed it. Only the parse gets it (unread unless the line holds \ans); the Home row keeps the
   // line's chips (Ans is never stored)
   const ans = session.lastChip();
+  // R963 (bu-3): the row keeps that Ans as a Home row does (Session.ansOf: the drawing, Copy and Python read the value it had)
+  const ansSnap = ans && chipKeysIn(line).has(ANS_KEY) ? session.ansOf(targetRow(session.items)!, ans) : undefined;
   // R315: and the stored names with a unit, each read as a result chip (input/unitFormula.ts nameChips)
   const parseChips: ChipTable = { ...nameChips(session.userNames), ...chips, ...(ans && { [ANS_KEY]: ans }) };
   // R894: the result is one Home row (docs/04 4.3), so from CAS the view opens in Home, where the row shows under it and
@@ -206,7 +209,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
       changed: () => (panel.draw(), followCaret(mf)), // R577: the line follows the active slot
       reset: (latex, ids) => lockedValue(mf, latex, ids),
       constUnit: (id) => constUnits({ formula: "", slots: [], consts: [id] }, table)[0]?.text, // R929
-      result: (q) => void (rowId = putRow(session, unitRow({ line, chips, q, slots: view.filled(), input: view.drawn(), digits: session.settings.digits, job }), rowId)),
+      result: (q) => void (rowId = putRow(session, unitRow({ line, chips, q, slots: view.filled(), input: view.drawn(), digits: session.settings.digits, job, ans: ansSnap }), rowId)),
     };
     /** R92: a constant from the units menu goes on Home's line at its cursor (Find's own pick path); the view leaves
      *  keeping its slots, they go with the new line text, and the view opens again on it. */

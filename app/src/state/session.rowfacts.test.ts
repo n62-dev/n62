@@ -340,7 +340,7 @@ describe("G213f1: Ans's value at Enter and the stored names read, kept on the ro
     const [first, second] = s.home as [HistoryItem, HistoryItem];
     expect(first.full).toBeDefined();
     // G642: with the snapshot's source row and the LaTeX it showed
-    expect(second.ans).toEqual({ value: first.full, exact: first.fullExact, shown: s.display(first, true).latex, from: first.uid });
+    expect(second.ans).toEqual({ value: first.full, exact: first.fullExact, shown: s.display(first, true).latex, fixed: "plain", from: first.uid }); // R963: 7 in the fixed form
     expect(Object.keys(second.chips ?? {})).not.toContain(ANS_KEY);
     expect(first.ans).toBeUndefined();
   });

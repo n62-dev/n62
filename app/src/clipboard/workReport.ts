@@ -16,7 +16,7 @@ import type { HistoryItem, Settings } from "../state/session.svelte.ts";
 import { DEFAULT_WORD, type WordSetting } from "../state/wordSetting.ts";
 import { sameWord } from "../state/wordTag.ts";
 import type { SaveResult } from "./files.ts";
-import { freezeAns } from "../entry/macros.ts";
+import { frozenInput } from "../entry/ansForm.ts";
 import { entryText } from "./plaintext.ts";
 import { rowSigma } from "./rowSigma.ts";
 import { tc } from "./strings.ts";
@@ -67,7 +67,7 @@ function unitOf(item: HistoryItem): { input?: string; unit?: string } {
 /** A row's input as the history draws it (History.svelte drawnInput: a unit row's request, R100's comma rule), as text. */
 function inputOf(item: HistoryItem, look: ReportLook): string {
   const u = item.status === "done" ? unitOf(item).input : undefined;
-  return entryText(freezeAns(look.input(u ? { ...item, latex: u } : item), item.ans), look.decimalComma ? { decimalComma: true } : {});
+  return entryText(frozenInput(look.input(u ? { ...item, latex: u } : item), item.ans, { decimalComma: look.decimalComma }), look.decimalComma ? { decimalComma: true } : {});
 }
 
 /** σ of a row as `± σ unit`: rowSigma, the reader the CSV and LaTeX exports share (G400): a unit row's, else the σ a
