@@ -30,7 +30,7 @@ export type Hand = "right" | "left";
 
 export const BRIGHTNESS: readonly BrightnessPref[] = ["system", "light", "dark"];
 export const FAMILY_IDS: readonly Family[] = ["n62", "bw", "solarized"];
-/** R150, R153: the families that were taken out (Graphite, Gruvbox, Nord; Teal); a stored look naming one shows as N62 and keeps its other three values. */
+/** R150, R153: the families that were taken out (Graphite, Gruvbox, Nord; Teal); a stored look naming one shows as N62 and keeps its other values. */
 export const RETIRED_FAMILIES: readonly string[] = ["graphite", "gruvbox", "nord", "teal"];
 
 /** The look of a first start: Dark in the Android app, System in the PWA (docs/05 3.10); High contrast when the system asks. */

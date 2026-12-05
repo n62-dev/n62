@@ -155,16 +155,12 @@ describe("A78: N62 on the web and in every link", () => {
       "docs/release-0.1.0.md": ["`pascaline" + "-calc.org` already points to Pages", "green, pascaline" + "-calc.org serves the app"],
       "docs/02-architecture-plan.md": ["https://github.com/buer" + "lino/pascaline (GPL-3.0)"],
       "docs/decisions.md": ["no redirect from pascaline" + "-calc.org"],
-      "docs/shifts/packages/A77.md": ["io/github/buer" + "lino/pascaline/"],
     };
-    // A78's own package text names the old addresses by definition: any line of it
-    const wholeFile = ["docs/shifts/packages/A78.md"];
-    expect([...Object.keys(history), ...wholeFile].every((f) => f.startsWith("docs/"))).toBe(true);
+    expect(Object.keys(history).every((f) => f.startsWith("docs/"))).toBe(true);
     const stray = r.stdout.split("\n").filter(Boolean).filter((l) => {
       const m = /^([^:]+):\d+:(.*)$/.exec(l);
       if (!m) return true;
       const [, file = "", text = ""] = m;
-      if (wholeFile.includes(file)) return false;
       return !(history[file] ?? []).some((sub) => text.includes(sub));
     });
     // this file names neither string whole, so it never matches; a hit elsewhere is a link or an instruction that still has the old address
