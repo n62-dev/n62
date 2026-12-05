@@ -137,7 +137,7 @@ Cost: one `evalf` more (~1 ms, desktop) per irrational or float result.
 **Hold on a history row** (R276, docs/05 3.5): the input copies its plain text, the result Copy's text; in the unit view a hold copies what it is on (R797). In full: [archive](archive/04-built-2026-11.md) section 46.
 
 **Paste** (Shift + Deselect; any system paste): one number (a grouped one from outside, `1,234.5`, `12’345.6`, `1 234.5`, when it cannot mean anything else, R581), a list as Copy writes it, or a unit row's Copy text as its chip (R325), as the keyboard's own LaTeX; anything else, a unit Find lacks or a copied name is refused (`clipboard/strings.ts`); a result copied from N62 pastes back as the same value (P5). Details: [archive](archive/04-built-2026-11.md) section 37.
-**Session line, Copy as Python, mechanics** (G210, G213, G214, G216, G217): `state/sessionLine.ts`, `clipboard/python.ts`; as they stood: [archive](archive/04-built-2026-11.md) section 7.
+**Session line, Copy as Python, mechanics** (G210, G213, G214, G216, G217): `state/sessionLine.ts`, `clipboard/python.ts`; outside a unit-view row the line writes a ratio chip (%, ‰, ppm, ppb) and an Ans from one as the pure number the row took (value and σ over 10^n, `pureChip`, G369; R968), so Python computes what Home showed; as they stood: [archive](archive/04-built-2026-11.md) section 7.
 
 ### 2.7 Decision: SI prefix display, and prefix entry
 

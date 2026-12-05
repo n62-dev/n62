@@ -2,11 +2,8 @@
 // R923: the unit view's keys as a table (docs/04 5.5), as a sheet's are (views/sheetKeys.ts sheetJob): what a key that is no pad
 // cell (UnitPad.route hands it to `unitPad.other`) does while the view is up. units/open.ts acts on the verdict; this file only
 // classifies, so every key is in the table (units/layer.test.ts) and a new one is classified here or dead.
-import type { Key } from "../keyboard/keyboard.ts";
+import { STORE_ARROW, type Key } from "../keyboard/keyboard.ts";
 import type { Mods } from "../keyboard/route.ts";
-
-/** Store ▶'s LaTeX (Shift + ᴇ, spec/keyboard.yaml). */
-const STORE_ARROW = "\\blacktriangleright";
 
 /** Keys that change place: the unit view closes first, then they do their job. Settings and Mode are none (R838): their
  *  sheet opens over the view, which stays as it is. */

@@ -60,10 +60,11 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N11 | [R968](packages/R968.md) Copy › Python writes a ratio-unit chip (%, ‰, ppm) as the pure number Home used … | ron, Opus | `p1/ron-pyratiochip` | – |
 | N12 | [R963](packages/R963.md) a row's frozen Ans keeps its value across a decimal-mark switch; a unit-view row freezes its Ans … | ron, Opus | `p1/ron-ansfixedform` | – |
 | N13 | [R965](packages/R965.md) a measured start-chunk cut of at least 1 kB before the room runs out … | ron, Opus | `p1/ron-startcut` | – |
 | N14 | [R966](packages/R966.md) the settings' schema moves with their shape (schema 6 and a shape test) … | ron, Opus | `p1/ron-settingsschema` | – |
+| N15 | [R317](packages/R317.md) split `app/src/App.svelte` under 800 lines … | ron, Opus | `p1/ron-splitapp` | – |
+| N16 | [R365](packages/R365.md) a typed ± is read once: the unit view refuses an ambiguous power, the sheet labels from t … | ron, Opus | `p1/ron-pmonereader` | – |
 
 ### Lane B queue (owner, 2026-11-22: gorge's maths fixes, wrong answers first; then G797–G800, the tag's bar)
 
@@ -82,6 +83,15 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 | B63 | [G824](packages/G824.md) Find finds round, taylor and sum by the words engineers type … | gorge, Sonnet | `p1/gorge-findphrases` | G510 |
 | B64 | [G826](packages/G826.md) split `app/src/engine/numeric.ts` under 800 lines … | gorge, Opus | `p1/gorge-splitnumeric` | – |
 | B65 | [G827](packages/G827.md) split `app/src/engine/host.ts` and `host.test.ts` under 800 lines … | gorge, Opus | `p1/gorge-splithost` | G822 |
+| B66 | [G603](packages/G603.md) a Num cell is Home's line for the definition at that x: x goes in before Giac evaluates … | gorge, Opus | `p1/gorge-numcellat` | – |
+| B67 | [G559](packages/G559.md) eigenvals of a float matrix are its eigenvalues, never the rows of a diagonal matrix … | gorge, Opus | `p1/gorge-eigvalsfloat` | – |
+| B68 | [G621](packages/G621.md) a definite integral whose antiderivative's singular points Giac cannot place gets its nume … | gorge, Sonnet | `p1/gorge-intsingnumeric` | – |
+| B69 | [G623](packages/G623.md) about and purge of an assumed name show the assumption in words, never `pcasans` or Giac's … | gorge, Sonnet | `p1/gorge-aboutwords` | – |
+| B70 | [G607](packages/G607.md) Solve and Plot check a root where Home would evaluate it, so a divergent integral is no ro … | gorge, Opus | `p1/gorge-rootathome` | G603 |
+| B71 | [G509](packages/G509.md) the arch review's hunt becomes golden rows, part 1: the converter and the Home tasks … | gorge, Sonnet | `p1/gorge-hunthome` | – |
+| B72 | [G533](packages/G533.md) the hunt's golden rows, part 2: HUNT-2's rows with an oracle, in Home and CAS at 12 and 30 … | gorge, Sonnet | `p1/gorge-huntdecisions` | G509 |
+| B73 | [G534](packages/G534.md) the hunt's golden rows, part 3: CAS, units, Solve and the Function views … | gorge, Sonnet | `p1/gorge-huntviews` | G509 |
+| B74 | [A161](packages/A161.md) `size-check.ts` keeps the rule and the newest raise; the raise history stays in git … | annabell, Sonnet | `p1/annabell-pinlog` | – |
 
 ### Lane C queue (owner, 2026-12-02: a third lane from A286; ron's rows beside lane A's entry rows)
 
@@ -89,7 +99,12 @@ Wave 1 (owner, 2026-12-02). Lane C waits for A286. n62-next is dropped (owner, 2
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C22 | [R967](packages/R967.md) the hand-written lazy-chunk doors go through `lazyOnce`; `STORE_ARROW` once … | ron, Sonnet | `p1/ron-onehelper` | – |
+| C23 | [R551](packages/R551.md) the σ sheet names a stored name as typed and says it is taken as independent … | ron, Sonnet | `p1/ron-sheetnames` | R365 |
+| C24 | [R577](packages/R577.md) the unit view's line scrolls to the active slot, so the end slot "→ □" is never typed  … | ron, Sonnet | `p1/ron-slotinview` | – |
+| C25 | [R600](packages/R600.md) a Function definition reads the user's functions as calls, as Solve does … | ron, Sonnet | `p1/ron-fnusercalls` | G603 |
+| C26 | [R890](packages/R890.md) Keypad.svelte under 800 lines, its pointer handling in a module of its own … | ron, Sonnet | `p1/ron-keypadsplit` | – |
+| C27 | [R267](packages/R267.md) dead exports and copies in `app/src` … | ron, Sonnet | `p1/ron-deadexports` | R317 |
+| C28 | [R268](packages/R268.md) unread theme tokens, finished probes and stale comments … | ron, Sonnet | `p1/ron-tokensprobes` | R890 |
 
 **Not queue rows** (henri never starts them; a session moves a row in when its condition is met). Night review 2026-12-04: [R964](packages/R964.md) after the owner's answer on Restore silently's scope (its note, section 6); [A288](packages/A288.md) then [A290](packages/A290.md) with no lane running (they change the scripts the lanes run); [G825](packages/G825.md) on the weekly extreme night after the tag. `../n62-next` is dropped (owner, 2026-12-02: 44 conflicting files; its packages rebuild on phase-1). [A271](packages/A271.md) (pass 240; branch `p1/annabell-backtwice` kept, code done): its device check on the night's device or by day, the Tab One or the Fairphone, whichever is plugged in first; the rerun drops its "Needs the user" line and its report gives the docs/05 text. [R701](packages/R701.md) (pass 252; branch `p1/annabell-folderproxy` kept at 16131af0, code and vitest done): its `folder.rec.ts` device step the same way, by day with A266f1 (backlog "Needs the user" 10). Waiting for the owner: A266f1 (a device; backlog "Needs the user" 10), R225 (the iPhone check), R223 (the measurements), A61 (the Fairphone), A82 (the release candidate on the Fairphone); after the tag S90 and S95 (after A230), then A231, then A240 (after R700, R701, R709). By day A91, then G406 (no lane running); R292 on the release candidate. With no lane running (a stop the owner calls): S33. After the tag (0.2; owner, 2026-11-16), formula then units, in this order: G389, G391, R347, then the name rule (owner, 2026-11-16; R354's file): R354, R355, G393, G394, G395, R356, R357, R358; then R346, G388, R348, R351. After the tag: R882 (hints; then R706 onto it); When Parisse publishes a numbered giac_2.1.0-<n> (a session checks his Debian folder): G788, the re-pin. After the tag: R254 then R343 (RPN's keys and stack view; owner, 2026-11-16), A76, A133 to A135, A141 to A143, A154 to A156. After the tag, the night review of 2026-11-16's R368 to R370, R372, R373 and G407 (n62-next; each file's After).
 
