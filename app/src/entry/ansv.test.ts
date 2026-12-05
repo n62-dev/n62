@@ -200,11 +200,15 @@ describe("R963: the frozen Ans across a decimal-mark switch", () => {
     const r = user(s, s.ansOf(list, { value: "[1.5,2.5]", exact: false }));
     expect(read(s, r).drawn).toBe("\\ansv{\\left\\lbrace1{,}5;2{,}5\\right\\rbrace}\\times2");
     s.setDecimalMark("point");
-    const { drawn, copied } = read(s, r);
+    const { drawn, copied, spoken, report } = read(s, r);
     expect(drawn).toBe("\\ansv{\\left\\lbrace1.5,2.5\\right\\rbrace}\\times2");
     expect(copied).not.toMatch(/15|25/);
     expect(copied).toContain("1.5");
     expect(copied).toContain("2.5");
+    expect(spoken).toBe("Ans, \\left\\lbrace1.5,2.5\\right\\rbrace\\times2"); // bu-1's site: noGapsOf dropped both commas
+    expect(report).not.toMatch(/15|25/);
+    expect(report).toContain("1.5");
+    expect(report).toContain("2.5");
   });
 
   it("a complex 1,5+2,5i frozen in comma mode reads 1.5+2.5i in point mode", () => {
@@ -212,10 +216,11 @@ describe("R963: the frozen Ans across a decimal-mark switch", () => {
     const r = user(s, s.ansOf(src({ value: num("1.5", "2.5") }), { value: "1.5+2.5*i", exact: true }));
     expect(read(s, r).drawn).toBe("\\ansv{1{,}5+2{,}5\\mathrm{i}}\\times2");
     s.setDecimalMark("point");
-    const { drawn, copied, spoken } = read(s, r);
+    const { drawn, copied, spoken, report } = read(s, r);
     expect(drawn).toBe("\\ansv{1.5+2.5\\mathrm{i}}\\times2");
     expect(copied).toBe("(1.5+2.5i)×2");
     expect(spoken).toBe("Ans, 1.5+2.5\\mathrm{i}\\times2");
+    expect(report).toContain("(1.5+2.5i)×2");
   });
 
   it("the snapshot keeps the fixed form and its stamp, and a store round trip keeps both", () => {
