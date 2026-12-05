@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R782: the bar's second place (`Settings.barSlot`): "cas" or an app's id, stored (schema 5, data version 6), checked in a
+// R782: the bar's second place (`Settings.barSlot`): "cas" or an app's id, stored (from schema 5, data version 6), checked in a
 // backup, and a stored id this build's registry does not know (an older or newer build) loads as CAS.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { APPS } from "../apps/registry.ts";
@@ -20,9 +20,10 @@ describe("Settings.barSlot (R782)", () => {
   it("a stored id the registry does not know loads as CAS (an older or newer build), and so does a non-string", () => {
     for (const bad of ["nosuchapp", "", "home", 5, null, true, {}]) expect(migrateSettings({ schema: SETTINGS_SCHEMA, barSlot: bad }).settings.barSlot, String(bad)).toBe("cas");
   });
-  it("is schema 5, which has its data version, and a record without it is migrated (written back)", () => {
-    expect(SETTINGS_SCHEMA).toBe(5);
-    expect(SETTINGS_SINCE[5]).toBe(DATA_VERSION);
+  it("came with schema 5 (data version 6; R966's schema 6 has the next), and a record without it is migrated (written back)", () => {
+    expect(SETTINGS_SCHEMA).toBe(6);
+    expect(SETTINGS_SINCE[5]).toBe(6);
+    expect(SETTINGS_SINCE[6]).toBe(DATA_VERSION);
     expect(migrateSettings({ schema: 4, barSlot: "solve" })).toMatchObject({ migrated: true, newer: false });
   });
   it("a backup's settings part checks it: CAS or a known app", () => {
