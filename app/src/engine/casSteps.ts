@@ -28,6 +28,7 @@ import { EQ_INEXACT_FLAG, EQ_VERDICT } from "./ourNames.ts";
 import { putBack } from "./assumed.ts";
 import { plainRowsText, soleMatrixLatexOfText } from "./matrixType.ts";
 import { casSequence, nameBack } from "./sequences.ts";
+import { rootofDrawn } from "./rootofDecimals.ts";
 
 export type CasError = NonNullable<CasResult["error"]>;
 export type CasAnswer = { result: CasResult; defs: DefChange[] };
@@ -295,12 +296,14 @@ function casText<P extends CasPost>(r: CasRun<P>, d: CasDecided, c: CasChecked, 
   const tex = deg !== null ? (soleMatrixLatexOfText(giac, deg) ?? giac.eval(`latex(quote(${deg}))`)) : latexShown(giac, slot, text);
   if (atN) giac.eval("purge(pasfl)");
   if (isError(tex)) return fail(tex, isTimeout(tex) ? "timeout" : "engine");
+  // G624 (F441): a rootof's decimal beside it, drawn only (the text, full and Ans stay Giac's exact text)
+  const drawn = deg === null && !hasFloat(text) ? rootofDrawn(giac, slot, text, digitsSet) : null;
   return {
     result: {
       ok: true,
       text: shown,
       ...(shown !== text ? { full: text } : {}),
-      latex: unquote(tex),
+      latex: drawn ?? unquote(tex),
       timedOut: false,
       engineMs: performance.now() - t0,
       ...(approximate ? { approximate } : {}),

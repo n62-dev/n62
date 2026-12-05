@@ -83,6 +83,9 @@ export interface Case {
   consts?: ConstTable;
   /** precision.yaml, kind cas: the stored names the CAS result must list as used (G20); [] means none. */
   uses?: string[];
+  /** precision.yaml, kind cas (G624): substrings the drawn LaTeX (`CasResult.latex`) must hold, and `latexNo` ones it must not. */
+  latexHas?: string[];
+  latexNo?: string[];
   /** units.yaml: the end slot; the exact text, the dimension key (a result 0 keeps its terms' one, G35), the SI value's exact text with
    *  an end slot (si_oracle checks it in oracle.py) and a refusal's message. */
   to?: string;
@@ -290,6 +293,8 @@ export async function runPrecisionCase(c: Case, shared: EngineHost, fresh: () =>
       const got = (r.uses ?? []).map((u) => u.name).join(",");
       if (got !== c.uses.join(",")) problems.push(`uses [${got}], expect [${c.uses.join(",")}]`);
     }
+    for (const t of c.latexHas ?? []) if (!r.latex.includes(t)) problems.push(`latex lacks ${t}`);
+    for (const t of c.latexNo ?? []) if (r.latex.includes(t)) problems.push(`latex holds ${t}`);
     shown = r.ok ? r.text : `error: ${r.error ?? "engine"}`;
     mark = casMark(r, digits);
   } else {
