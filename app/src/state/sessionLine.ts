@@ -15,7 +15,9 @@
 //   input    the entry as MathLive LaTeX
 //   giac     the Giac text the entry was sent as; null when the row does not keep it
 //   chips    each chip key of the row's table (`res:7`, `const:c`): the value it held and whether it was exact; G217:
-//            `unc`, its σ (a unit result's in the unit shown, R61, or a constant's), when it had one.
+//            `unc`, its σ (a unit result's in the unit shown, R61, or a constant's), when it had one. R968: outside a
+//            unit-view row, a chip in one ratio unit (%, ‰, ppm, ppb) is the pure number the row took (G782: value and
+//            σ over its power of ten, a quotient of whole numbers in lowest terms), as `ans` is
 //            `\res{k}` in `input` and `pasr_<k>` in `giac` name the entry `res:k` of the same line, never another
 //            line. Absent without a table. Ans is not kept (resolved at Enter), so a line with `\ans` has no value for it
 //   ok       the row finished with a result
@@ -50,6 +52,8 @@ import { DECIMAL_KEEP } from "../engine/format.ts";
 import { copyFull, copyMark, type CopySource } from "../clipboard/text.ts";
 import { markFor, modeOf, type DisplayContext } from "./displayMode.ts";
 import type { HistoryItem } from "./session.svelte.ts";
+import type { Chip } from "../input/chips.ts";
+import { pureChip } from "../input/ratioChip.ts";
 
 /** The format's version (see the header): 0, a preview. */
 export const SESSION_LINE_VERSION = 0;
@@ -80,13 +84,34 @@ function markOfRow(i: HistoryItem): string {
   return i.inexactInput || i.approximate ? "≈" : "=";
 }
 
+/** `(p/q)/10^n` or `(p)/10^n` (ratioChip.ts overPowerOfTen's quotient) as one quotient in lowest terms, so the line
+ *  holds the exact text Giac gives for it (`(21/50)/10^2` → `21/5000`); any other text as it is. */
+function lowest(text: string): string {
+  const m = /^\((-?)(\d+)(?:\/(\d+))?\)\/10\^(\d+)$/.exec(text);
+  if (!m || m[3] === "0") return text;
+  const [p, q] = [BigInt(m[2] as string), BigInt(m[3] ?? "1") * 10n ** BigInt(m[4] as string)];
+  let [a, b] = [p, q];
+  while (b !== 0n) [a, b] = [b, a % b];
+  const d = a === 0n ? q : a;
+  return `${m[1] && p !== 0n ? "-" : ""}${p / d}${q / d === 1n ? "" : `/${q / d}`}`;
+}
+
+/** R968: the chip as the row took it: outside the unit view (`units` absent) a ratio unit's pure number, as the parser
+ *  reads it (input/parseValues.ts chip, G782), its quotient in lowest terms; in a unit-view row as it is (its slot). */
+function taken(c: Chip, unitRow: boolean): Chip {
+  if (unitRow) return c;
+  const p = pureChip(c);
+  return p === c ? c : { ...p, value: lowest(p.value), ...(p.unc !== undefined ? { unc: lowest(p.unc) } : {}) };
+}
+
 /** One result as one line of the session format (v0), without its `\n`; undefined for a row that is no result
  *  (pending, a note). */
 export function sessionLine(item: HistoryItem, o: LineOptions): string | undefined {
   if (item.status === "pending" || item.status === "note") return undefined;
   const done = item.status === "done";
   const u = item.units as { unit?: unknown; dim?: unknown; unc?: { text?: unknown; why?: unknown }; slots?: unknown; slotNames?: unknown } | undefined; // read back unchecked
-  const chips = item.chips ? Object.fromEntries(Object.entries(item.chips).map(([k, c]) => [k, { value: c.value, exact: c.exact, ...(c.unc !== undefined ? { unc: c.unc } : {}) }])) : undefined;
+  const chips = item.chips ? Object.fromEntries(Object.entries(item.chips).map(([k, x]) => [k, taken(x, !!u)] as const).map(([k, c]) => [k, { value: c.value, exact: c.exact, ...(c.unc !== undefined ? { unc: c.unc } : {}) }])) : undefined;
+  const ans = item.ans && taken(item.ans, !!u);
   const src: CopySource = { ...item, units: undefined };
   const used = item.uses ?? item.defsUsed; // G212: a Home row's own field (HistoryItem.defsUsed)
   const line = {
@@ -115,7 +140,7 @@ export function sessionLine(item: HistoryItem, o: LineOptions): string | undefin
     digits: item.digits ?? null,
     word: item.word ?? null,
     defs: used?.length ? used.map((d) => ({ name: d.name, preview: d.preview, view: d.view })) : undefined,
-    ans: item.ans ? { value: item.ans.value, exact: item.ans.exact } : undefined,
+    ans: ans ? { value: ans.value, exact: ans.exact } : undefined,
     reads: item.reads?.map((d) => ({ name: d.name, value: d.value, exact: d.exact })),
   };
   return JSON.stringify(line);
