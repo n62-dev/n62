@@ -23,8 +23,7 @@ import {
   type ResultFacts,
   modeOf,
 } from "./fmtModes.ts";
-import { lazyOnce } from "../lazyOnce.ts";
-import { drawCode } from "./drawFront.svelte.ts";
+import { drawCode, loadDraw } from "./drawFront.svelte.ts"; // R965: the drawing of a number, a lazy chunk
 import { defaultLook, validLook, type Look } from "../theme/look.ts";
 import { idbKv, type Kv } from "./storage.ts";
 import { Taps } from "./tapsFront.svelte.ts";
@@ -195,12 +194,6 @@ let removedCode: typeof import("./removedRows.ts") | undefined;
  *  job beside it; a failed load is tried again by the next job). Until then a row draws every digit plain. */
 let sigmaCode = $state.raw<typeof import("../render/tidy.ts")>();
 onTidy((m) => (sigmaCode = m));
-/** R965 (a start-chunk cut): how a number and its mark are drawn (displayMode.ts, with engine/format.ts) is a lazy chunk that
- *  hands itself in when it loads (drawFront.svelte.ts). The history's start read and each job wait for it, beside the stored
- *  rows' reader and the item chunk, so no row of theirs is drawn before it. One more try if the first load failed (a
- *  redeploy); never rejects. */
-const drawLoad = lazyOnce(() => import("./displayMode.ts"));
-export const loadDraw = (): Promise<unknown> => drawLoad().catch(drawLoad).catch(() => undefined);
 /** R135: the Format and a b/c keys' code (cycleForms.ts), out of the start chunk the same way. */
 let formsCode = $state.raw<typeof import("./cycleForms.ts")>(); // R192: a base form is drawn by it, once in
 export const loadForms = (): Promise<typeof import("./cycleForms.ts") | undefined> =>

@@ -157,25 +157,25 @@ describe("size-check", () => {
         "src/units/calc.ts": { file: "assets/units.js", src: "src/units/calc.ts", isDynamicEntry: true },
         "src/units/open.ts": { file: "assets/open.js", src: "src/units/open.ts", isDynamicEntry: true },
       },
-      { ...files, "assets/find.js": 30_001, "assets/units.js": 10_000, "assets/open.js": 36_840, "find/index.json": { random: 400_001 }, "qalc/qalc.wasm": { random: 1_000_001 }, "qalc/qalc.mjs": 1000, "index.html": 100 },
+      { ...files, "assets/find.js": 30_001, "assets/units.js": 10_000, "assets/open.js": 37_010, "find/index.json": { random: 400_001 }, "qalc/qalc.wasm": { random: 1_000_001 }, "qalc/qalc.mjs": 1000, "index.html": 100 },
     );
     const r = checkSizes(dist);
     expect(r.notBuilt).toEqual([]);
     const failed = r.failures.map((f) => f.split(":")[0]);
     expect(failed).toContain("Find UI chunk");
-    expect(failed).not.toContain("Unit view chunk"); // the UI chunk and the builder together, exactly at 46.84 kB, are allowed
+    expect(failed).not.toContain("Unit view chunk"); // the UI chunk and the builder together, exactly at 47.01 kB, are allowed
     expect(failed).toContain("Find index asset");
     expect(failed).toContain("qalc wasm + glue");
   });
 
-  it("budgets the unit view's UI chunk and builder as one, at 46.84 kB raw (R24c; Opus pass 24, G81; R313; G233; R918; R885; R797; R807; R808; R808f1; R896; G402; R583; R707; R923)", () => {
+  it("budgets the unit view's UI chunk and builder as one, at 47.01 kB raw (R24c; Opus pass 24, G81; R313; G233; R918; R885; R797; R807; R808; R808f1; R896; G402; R583; R707; R923; R965)", () => {
     const { manifest, files } = base(1000);
     const units = {
       ...manifest,
       "src/units/calc.ts": { file: "assets/units.js", src: "src/units/calc.ts", isDynamicEntry: true },
       "src/units/open.ts": { file: "assets/open.js", src: "src/units/open.ts", isDynamicEntry: true },
     };
-    const r = checkSizes(fakeDist(units, { ...files, "assets/units.js": 10_000, "assets/open.js": 36_841 }));
+    const r = checkSizes(fakeDist(units, { ...files, "assets/units.js": 10_000, "assets/open.js": 37_011 }));
     expect(r.failures.map((f) => f.split(":")[0])).toEqual(["Unit view chunk"]);
     expect(r.rows.find((x) => x.rule === "Unit view chunk")?.files.sort()).toEqual(["assets/open.js", "assets/units.js"]);
   });
@@ -280,13 +280,13 @@ describe("size-check", () => {
     expect(checkSplits(fakeDist(atStart, { ...files, "assets/sheet.js": 1000 }))[0]).toContain("loaded at start");
   });
 
-  it("pins the start chunk at 62,470 B gzip with hashed names held fixed, under the budget of 63 kB (R963, a frozen Ans in one fixed form: 62,463 B on phase-1's 62,286 B, 62,469 B merged with R577; R577, the unit view's line follows the active slot: 62,300 B on phase-1's 62,290 B; R367, an app's Num line takes Ans, round 1 through the shell: 62,283 B on phase-1's 62,258 B; R315f1, a stored name with a unit read as a chip by the parser: 62,258 B on phase-1's 62,260 B, the pin kept; A241, the likely mis-taps counted: 62,260 B on phase-1's 62,110 B; R330, Shift + 7 opens the list sheet: 62,110 B on phase-1's 62,063 B; R578, Home draws a matrix result as a grid: 62,070 B on phase-1's 61.99 kB; R576, Shift + Enter's ≈ is the special approxLine: 62,000 B on phase-1's 61.93 kB; R552, a word op's row tag: 61,940 B on phase-1's 61,82x B; R340f1, aria-disabled only where a press does nothing: 61,830 B on 61,820 B; R340, a dead key says so to a screen reader: 61,820 B on phase-1's 61,800 B; R338, a result drawn again only when its LaTeX changed: 61,800 B on phase-1's 61,770 B; R707, the bar names the unit view: 61,770 B on phase-1's 61,740 B; R583, a unit cell's legend with a variant: 61,740 B on phase-1's 61,720 B; R849, Your keys' window: 61.72 kB on 61,710 B; R836f2, a lone comma group in point mode: 61.58 kB on 61,540 B; R836f1, the frozen Ans's digit-group forms: 61.53 kB on 61,482 B; R836, the Ans helpers: 61,482 B on phase-1's at most 61,303 B; R834f1, the ✕'s count in App.svelte: 61,303 B on phase-1's at most 61,300 B; R859, a tap's part from the row's lines: 61,300 B on phase-1's 61,290 B; R834, a ✕ on each history row: 61,290 B on phase-1's at most 61,180 B; R818f1: 61,171 B measured on the merge with phase-1; R818, a name's tag: 61,170 B on R821's 61,160 B, not re-measured; R821, the free keys' Alpha switch: 61,159 B on phase-1 9655c38a's 61,014 B; R815, a name's copy in Memory, on phase-1's 61,001 B; R813, a swipe left on a Memory row, on G315's 61,000 B; G315, the Calc port's CalcFailure: 60,998 B on phase-1 1d78671a's 60,926 B; the earlier pins are in size-check.ts)", () => {
-    expect(START_PIN_GZIP).toBe(62_470);
+  it("pins the start chunk at 59,300 B gzip with hashed names held fixed, under the budget of 63 kB (R965, a cut: 59,247 B on phase-1's 62,469 B, a number's drawing and our formatter lazy; R963, a frozen Ans in one fixed form: 62,463 B on phase-1's 62,286 B, 62,469 B merged with R577; R577, the unit view's line follows the active slot: 62,300 B on phase-1's 62,290 B; R367, an app's Num line takes Ans, round 1 through the shell: 62,283 B on phase-1's 62,258 B; R315f1, a stored name with a unit read as a chip by the parser: 62,258 B on phase-1's 62,260 B, the pin kept; A241, the likely mis-taps counted: 62,260 B on phase-1's 62,110 B; R330, Shift + 7 opens the list sheet: 62,110 B on phase-1's 62,063 B; R578, Home draws a matrix result as a grid: 62,070 B on phase-1's 61.99 kB; R576, Shift + Enter's ≈ is the special approxLine: 62,000 B on phase-1's 61.93 kB; R552, a word op's row tag: 61,940 B on phase-1's 61,82x B; R340f1, aria-disabled only where a press does nothing: 61,830 B on 61,820 B; R340, a dead key says so to a screen reader: 61,820 B on phase-1's 61,800 B; R338, a result drawn again only when its LaTeX changed: 61,800 B on phase-1's 61,770 B; R707, the bar names the unit view: 61,770 B on phase-1's 61,740 B; R583, a unit cell's legend with a variant: 61,740 B on phase-1's 61,720 B; R849, Your keys' window: 61.72 kB on 61,710 B; R836f2, a lone comma group in point mode: 61.58 kB on 61,540 B; R836f1, the frozen Ans's digit-group forms: 61.53 kB on 61,482 B; R836, the Ans helpers: 61,482 B on phase-1's at most 61,303 B; R834f1, the ✕'s count in App.svelte: 61,303 B on phase-1's at most 61,300 B; R859, a tap's part from the row's lines: 61,300 B on phase-1's 61,290 B; R834, a ✕ on each history row: 61,290 B on phase-1's at most 61,180 B; R818f1: 61,171 B measured on the merge with phase-1; R818, a name's tag: 61,170 B on R821's 61,160 B, not re-measured; R821, the free keys' Alpha switch: 61,159 B on phase-1 9655c38a's 61,014 B; R815, a name's copy in Memory, on phase-1's 61,001 B; R813, a swipe left on a Memory row, on G315's 61,000 B; G315, the Calc port's CalcFailure: 60,998 B on phase-1 1d78671a's 60,926 B; the earlier pins are in size-check.ts)", () => {
+    expect(START_PIN_GZIP).toBe(59_300);
     const { manifest } = base(0);
-    const at = checkSizes(fakeDist(manifest, { ...FINDER_FILE, "assets/index.js": { random: 60_570 }, "assets/mathlive.js": 1000 }));
+    const at = checkSizes(fakeDist(manifest, { ...FINDER_FILE, "assets/index.js": { random: 59_200 }, "assets/mathlive.js": 1000 }));
     expect(at.failures).toEqual([]); // inside the budget of 63 kB ...
     expect(checkStartPin(at.rows[0]!)).toEqual([]); // ... and inside the pin
-    const room = checkSizes(fakeDist(manifest, { ...FINDER_FILE, "assets/index.js": { random: 62_600 }, "assets/mathlive.js": 1000 }));
+    const room = checkSizes(fakeDist(manifest, { ...FINDER_FILE, "assets/index.js": { random: 62_450 }, "assets/mathlive.js": 1000 })); // R965: phase-1's start before the cut
     expect(room.failures).toEqual([]); // R930: inside the budget, so a package that grows the chunk raises the pin with a reason ...
     expect(checkStartPin(room.rows[0]!)[0]).toContain("pinned"); // ... and the pin says so
     const over = checkSizes(fakeDist(manifest, { ...FINDER_FILE, "assets/index.js": { random: 63_200 }, "assets/mathlive.js": 1000 }));
