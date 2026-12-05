@@ -101,7 +101,7 @@ Cost: one `evalf` more (~1 ms, desktop) per irrational or float result.
 
 **Golden cases:** each numeric `home.yaml` case carries its mark (`oracle.py`: `=` exactly when the oracle value equals the expected text); `precision.yaml` holds the 20- and 30-digit cases.
 
-**Alternative, MPFI intervals as a second check** (S20, [r22](research/r22-mpfi.md)): sound on real forms of Giac's interval functions (185 of 185), 2 digits fewer at P; raised past the cap they certify what it leaves ⚠; +6.6 kB brotli. Go recommended; owner decides.
+**Alternative, MPFI intervals as a second check** (S20, [r22](archive/r22-mpfi.md)): sound on real forms of Giac's interval functions (185 of 185), 2 digits fewer at P; raised past the cap they certify what it leaves ⚠; +6.6 kB brotli. Go recommended; owner decides.
 **Risk:** both evaluations wrong in the same way is not caught (2.3 #2; section 9 risk 1), hence `⚠` for an unaudited function's float.
 **Would change if:** Tab One timing shows the extra `evalf` costs over 20 % of Enter p95; then the check runs only above 15 digits and for float-returning inputs.
 

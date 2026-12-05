@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # The architecture review of 2026-11-10
 
-**Status: decided** (2026-11-10, placed 2026-11-14): X9–X27 after the tag in REPORT-2's order; section 4 is their spec. This note holds the findings, the owner's answers and the boundary design for the checking layer. Once the packages all exist, this note is deleted, unless code or a live doc cites it as its spec (rules section 10).
+**Status: decided, placed** (2026-11-10; every draft X9–X27 has a package or a merge, 2026-12-04): section 4 was their spec. Archived by the night review of 2026-12-04 (rules section 10).
 
 *Written 2026-11-10 by Claude (Opus, the coordinator), from an outside review by Claude Fable 5.2. The review was read-only, on `phase-1` `5d91e0c4`, in three passes: the review, the second pass and a hunt for wrong answers. A check of the before-tag packages by sofia followed.* The evidence is the two reports (about 8,000 words, with `file:line`, counts and probe output) and the package drafts. They are in git, in [archive/arch-review-2026-11-10/](../archive/arch-review-2026-11-10/REPORT.md) (`REPORT.md`, `REPORT-2.md`, `HUNT.md`, `HUNT-2.md`, `hunt-tasks.yaml`, `SOFIA-CHECK.md`, `packages/`).
 
@@ -95,7 +95,7 @@ Placed on 2026-11-10 after sofia's check (`SOFIA-CHECK.md`: every claim held, an
 
 **By day, not holding the tag:** A145 (X6), the F-Droid engine build measured against the release engine.
 
-**Not yet placed (after the tag):** the drafts X9 to X27 in REPORT-2's order, with these changes:
+**Placed (every X draft has a package or a merge, 2026-12-04):** the drafts X9 to X27 in REPORT-2's order, with these changes:
 - X15 moves ahead of X13 and X14, because it now fixes H1: a constant's σ is lost when its result is reused.
 - X14 gains the rule "a second decision never replaces an answer with fewer solutions".
 - X18 and X17 move to the end of their lanes, because units and drawn results were clean in the hunt.

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # Night review 2026-11-16
 
-**Status: open** for sections 4 to 6: K22 waits for G385, the archive moves for G371's merge.
+**Status: closed and archived** (2026-12-04): G385 and G371f1 merged, the archive moves are done; the open items moved into [the 2026-12-04 note](../research/night-review-2026-12-04.md).
 Written 2026-11-16 by Claude (Opus, the coordinator) on `phase-1` `d4bf19bf0`; ids minted and docs written on `aaf687d40`.
 
 Eight hunts, each checked by a verifier; packages agreed by an author and a reviewer in round 3. Evidence outside git: `.tasks/night-review-2026-11-16/`; probes in `tools/probes/review-1116/`.
