@@ -278,6 +278,10 @@ function casText<P extends CasPost>(r: CasRun<P>, d: CasDecided, c: CasChecked, 
   const unchecked = hasFloat(text) || undecided || unverified || pastCap;
   // G51: a result without a float that read a stored name, or called a function, with facts takes their warn, why.inherited
   // and (R36f1) why.rounded, as `inherited` does for a number; one built from exact names stays unmarked.
+  // G624 (F441): a rootof's decimal beside it, drawn only (the text, full and Ans stay Giac's exact text). Computed before
+  // after(): evalf of a rootof leaves Giac's epsilon at 10^-digits (a later answer's text changes), which after() puts back.
+  const { deg, shown } = shownOf(giac, text, s.angle);
+  const drawn = deg === null && !hasFloat(text) ? rootofDrawn(giac, slot, text, digitsSet) : null;
   const post = r.after();
   const read = readFacts(host, input, post.reads);
   // G71 (N7): Giac's two-argument round and trunc work in a double; the integer trunc(x,0) prints is not exact.
@@ -292,12 +296,9 @@ function casText<P extends CasPost>(r: CasRun<P>, d: CasDecided, c: CasChecked, 
   const why = read && (read.causes.length || read.rounded.length) ? { ...(why1 ?? {}), ...(read.causes.length ? { inherited: read.causes } : {}), ...(read.rounded.length ? { rounded: read.rounded } : {}) } : why1;
   // G46, G109, G173 (shownText.ts shownOf): Ans, chips (`full`) and pcasans keep the radian text, which means the same
   // in every mode, and Giac's `list[…]`; MathPrint draws Giac's latex() (`\{…\}`)
-  const { deg, shown } = shownOf(giac, text, s.angle);
   const tex = deg !== null ? (soleMatrixLatexOfText(giac, deg) ?? giac.eval(`latex(quote(${deg}))`)) : latexShown(giac, slot, text);
   if (atN) giac.eval("purge(pasfl)");
   if (isError(tex)) return fail(tex, isTimeout(tex) ? "timeout" : "engine");
-  // G624 (F441): a rootof's decimal beside it, drawn only (the text, full and Ans stay Giac's exact text)
-  const drawn = deg === null && !hasFloat(text) ? rootofDrawn(giac, slot, text, digitsSet) : null;
   return {
     result: {
       ok: true,

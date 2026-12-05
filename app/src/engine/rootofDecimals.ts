@@ -4,6 +4,7 @@
 // the drawing: the text, `full` and Ans stay Giac's exact text, so approx(Ans) keeps working, and the row's own mark is
 // unchanged (an exact answer has none). The decimals are Home's exact-path check of the same value (exactFacts: P against
 // P + 20, confirmed digits only), so they equal what Home shows for the same list. Only erasable TypeScript syntax.
+import { hasAngleFactor } from "./angles.ts";
 import { defaultHomeSettings } from "./homeDefaults.ts";
 import { resultFromFacts } from "./homeResult.ts";
 import { exactFacts, holdsRootof, numberLatex, shapeOfValue, type Giac } from "./numeric.ts";
@@ -12,7 +13,8 @@ import { exactFacts, holdsRootof, numberLatex, shapeOfValue, type Giac } from ".
  *  rootof; `tex` is Giac's own latex() of it, the fallback. Null: nothing to add (no rootof, or the value is no number, a
  *  list of numbers or a matrix of numbers), so the caller keeps `tex`. */
 export function rootofDrawn(giac: Giac, slot: string, text: string, digits: number): string | null {
-  if (!holdsRootof(text)) return null;
+  // R64: a text with the degree factor is drawn by latexShown without it; a cell drawn here would show it (π/180)
+  if (!holdsRootof(text) || hasAngleFactor(text, "printed")) return null;
   const v = giac.value(slot, []);
   const shape = shapeOfValue(v);
   const els = v.elements;
