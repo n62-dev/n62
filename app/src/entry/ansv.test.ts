@@ -232,10 +232,12 @@ describe("R963: the frozen Ans across a decimal-mark switch", () => {
   });
 });
 
-describe("R963: a row stored before the fixed form (`shown` as drawn at Enter, no stamp)", () => {
+describe("R963: a row stored before the fixed form (`shown` as drawn at Enter, no stamp), read back by the store", () => {
+  /** The row as the store reads it (JSON, then restoredItem: storedItem.ts validAns gives the old `shown` its fixed form). */
   const old = (shown: string, value: string): HistoryItem =>
-    ({ id: 2, uid: "u2", view: "home", latex: "\\ans\\times2", status: "done", resultLatex: "", text: "", approximate: false, ans: { value, exact: false, shown } }) as HistoryItem;
+    restoredItem(JSON.parse(JSON.stringify({ id: 2, uid: "u2", view: "home", latex: "\\ans\\times2", status: "done", resultLatex: "", text: "", approximate: false, ans: { value, exact: false, shown } })) as HistoryItem, 2);
   const look = (comma: boolean, groupSep?: "thin" | "comma") => ({ ...(comma ? { decimalComma: true } : {}), ...(groupSep ? { groupSep } : {}) });
+  const drawn = (shown: string, value: string, l = look(false)): string => frozenInput("\\ans", old(shown, value).ans, l);
   it("a `{,}` that was the decimal comma, read in point mode: the snapshot's value (12.345), not 12345", () => {
     const r = old("12{,}345", "12.345");
     expect(frozenInput(r.latex, r.ans, look(false))).toBe("\\ansv{12.345}\\times2");
@@ -247,20 +249,21 @@ describe("R963: a row stored before the fixed form (`shown` as drawn at Enter, n
     expect(sessionText([{ ...r, text: "24690", full: "24690" }], { decimalComma: true }, { ...CTX, decimalComma: true })).toMatch(/^12345×2 /);
   });
   it("a comma-mode list `{1{,}5;2{,}5}` in point mode keeps its two values; σ-muted and rounded digits still match", () => {
-    expect(frozenInput("\\ans", { shown: "\\lbrace1{,}5;2{,}5\\rbrace", value: "[1.5,2.5]" }, look(false))).toBe("\\ansv{\\lbrace1.5,2.5\\rbrace}");
-    expect(frozenInput("\\ans", { shown: "0{,}333\\,333\\,333\\,333", value: "1/3" }, look(false))).toBe("\\ansv{0.333333333333}");
-    expect(frozenInput("\\ans", { shown: "0{,}333\\,333\\,333\\,333", value: "0.33333333333333333" }, look(false))).toBe("\\ansv{0.333333333333}");
-    expect(frozenInput("\\ans", { shown: "12{,}34\\class{unc}{5}", value: "12.3449" }, look(false))).toBe("\\ansv{12.34\\class{unc}{5}}");
+    expect(drawn("\\lbrace1{,}5;2{,}5\\rbrace", "[1.5,2.5]")).toBe("\\ansv{\\lbrace1.5,2.5\\rbrace}");
+    expect(drawn("0{,}333\\,333\\,333\\,333", "1/3")).toBe("\\ansv{0.333333333333}");
+    expect(drawn("0{,}333\\,333\\,333\\,333", "0.33333333333333333")).toBe("\\ansv{0.333333333333}");
+    expect(drawn("12{,}34\\class{unc}{5}", "12.3449")).toBe("\\ansv{12.34\\class{unc}{5}}");
   });
   it("when neither reading gives the value, a plain-decimal value is drawn itself, else the `{,}` by its shape", () => {
-    expect(frozenInput("\\ans", { shown: "9{,}9", value: "12.345" }, look(false))).toBe("\\ansv{12.345}");
-    expect(frozenInput("\\ans", { shown: "1{,}41421356237", value: "sqrt(2)" }, look(false))).toBe("\\ansv{1.41421356237}");
-    expect(frozenInput("\\ans", { shown: "12{,}345\\pi", value: "12345*pi" }, look(false, "thin"))).toBe("\\ansv{12\\,345\\pi}");
+    expect(drawn("9{,}9", "12.345")).toBe("\\ansv{12.345}");
+    expect(drawn("1{,}41421356237", "sqrt(2)")).toBe("\\ansv{1.41421356237}");
+    expect(drawn("12{,}345\\pi", "12345*pi", look(false, "thin"))).toBe("\\ansv{12\\,345\\pi}");
   });
   it("a value with no `{,}` is drawn as before, its groups in today's separator (controls)", () => {
-    expect(frozenInput("\\ans", { shown: "5", value: "5" }, look(false, "thin"))).toBe("\\ansv{5}");
-    expect(frozenInput("\\ans", third, look(false, "thin"))).toBe("\\ansv{0.333\\,333\\,333\\,333}");
-    expect(frozenInput("\\ans", third, look(true, "thin"))).toBe("\\ansv{0{,}333\\,333\\,333\\,333}");
-    expect(frozenInput("\\ans", { shown: undefined, value: "5" }, look(false))).toBe("\\ans"); // no drawing kept: the word Ans
+    expect(drawn("5", "5", look(false, "thin"))).toBe("\\ansv{5}");
+    expect(drawn(third.shown, third.value, look(false, "thin"))).toBe("\\ansv{0.333\\,333\\,333\\,333}");
+    expect(drawn(third.shown, third.value, look(true, "thin"))).toBe("\\ansv{0{,}333\\,333\\,333\\,333}");
+    expect(old("12{,}345", "12.345").ans).toMatchObject({ shown: "12.345", fixed: "plain" }); // stamped once read
+    expect(frozenInput("\\ans", { shown: "12\\,345" }, look(true, "thin"))).toBe("\\ansv{12\\,345}"); // unstamped in memory: as drawn
   });
 });
