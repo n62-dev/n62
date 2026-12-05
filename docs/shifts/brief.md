@@ -67,7 +67,6 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B46 | [G604](packages/G604.md) Plot's Area does not call two missed … | gorge, Opus | `p1/gorge-areacheck` | – |
 | B47 | [G605](packages/G605.md) a computed number enters Giac by its … | gorge, Opus | `p1/gorge-noexactsnap` | – |
 | B48 | [G387](packages/G387.md) the formula result: letters with … | gorge, Opus | `p1/gorge-formularesult` | – |
 | B49 | [G578](packages/G578.md) Find knows nPr by its plain names, as … | gorge, Sonnet | `p1/gorge-findperm` | – |
