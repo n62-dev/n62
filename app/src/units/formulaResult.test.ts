@@ -147,6 +147,36 @@ describe.skipIf(!giacAvailable() || !hasIndex)("the formula result (G387)", () =
   });
 });
 
+// G387 fix round 2 (P20): the formula's float leaf and free names come from the bridge's tree of pasuv's print, never
+// from Giac's text (a regex, lname split by a prefix rule). A bridge that answers otherwise than the print for that one
+// text shows which source the host reads: the print `2*x` holds no float and names x alone.
+describe.skipIf(!giacAvailable() || !hasIndex)("the formula result reads its tree through the bridge (G387, P20)", () => {
+  let host: EngineHost;
+  const seen: string[] = [];
+  beforeAll(async () => {
+    const L = await loadNodeGiac();
+    const bridge = {
+      ...L.bridge,
+      parse: (text: string) => {
+        const p = L.bridge.parse(text);
+        if (text !== "2*x") return p;
+        seen.push(text);
+        // a float leaf the print does not show; our names, a stored name and a user name the print does not hold
+        return { ...p, float: true, reads: ["pasz1", "pcasans", "W", "x", "q"] };
+      },
+    };
+    host = new EngineHost(L.giac, bridge);
+  });
+
+  it("exact and free follow the bridge: float leaf → not exact; ours (isOurs) and stored names left out", () => {
+    expect(host.home("W:=7", defaultHomeSettings).result.ok).toBe(true);
+    const job = buildJob(requestOf("2*x*{m}", undefined, table, { letters: true, slotted: ["x"] }), table);
+    const r = isUnitError(job) ? job : host.unitsOrFormula(job, defaultHomeSettings);
+    expect(r).toMatchObject({ expression: "2*x", exact: false, free: ["q"] });
+    expect(seen).toContain("2*x");
+  });
+});
+
 describe("Calc.units's type (G387, finding 15)", () => {
   it("a NumberRequest gets a Quantity or a refusal; a request that may carry letters may get a FormulaResult", () => {
     const plain = (c: Calc, r: NumberRequest, s: CalcSettings) => c.units(r, s);

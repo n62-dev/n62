@@ -39,7 +39,7 @@ import { applyDefChanges, keyOf, PREVIEW_MAX, type DefChange, type DefEntry, typ
 import { aloneFacts, resultFacts, sideShown, storedMark } from "./storedMark.ts";
 import { SOLVE_HARD_TIMEOUT_S, solveRequest, unknownsOf } from "./solve.ts";
 import { analyze, table } from "./analysis.ts";
-import { UNIT_DEFINITIONS, unitEval, withNames, withoutFormula } from "../units/evaluate.ts";
+import { UNIT_DEFINITIONS, unitEval, withNames, withoutFormula, type FormulaReader } from "../units/evaluate.ts";
 import { constUncDigits, inexactConstsIn, withConstValues, type ConstTable } from "./constUnc.ts";
 import { CHIP_PREFIX, CONST_PREFIX, EQ_DIFF, EQ_INEXACT_FLAG } from "./ourNames.ts";
 import { chipCommand, chipNameFacts, chipSigma, chipsIn, literalChip, withChipValues, type ChipFactsTable } from "./chipFacts.ts";
@@ -1078,8 +1078,10 @@ export class EngineHost implements FactsHost {
       // the stored names read (not a chip, not ours): G387's mark reads their facts; R121: a name read as a chip with its
       // unit (R315f2) or one that took a slot (G387) is no pure number
       const stored = (): string[] => readsFrom(this.bridge.parse(job.expr)).names.filter((n) => this.stored.has(n) && !this.chipFacts.has(n) && !isOurs(n));
-      const inexact = (): boolean => stored().some((n) => this.byName.get(n)?.facts !== undefined);
-      return withNames(unitEval(this.strict, job, s, inexact), () => stored().filter((n) => !job.names?.includes(n) && !job.slotted?.includes(n)));
+      // G387 (P20): the formula result's float leaf and free names (not ours, not stored) from the tree of pasuv's print
+      const tree = (p: GiacParse): ReturnType<FormulaReader["tree"]> => ({ float: p.float, free: p.reads.filter((n) => !isOurs(n) && !this.stored.has(n)) });
+      const reader: FormulaReader = { inexactNames: () => stored().some((n) => this.byName.get(n)?.facts !== undefined), tree: (text) => tree(this.bridge.parse(text)) };
+      return withNames(unitEval(this.strict, job, s, reader), () => stored().filter((n) => !job.names?.includes(n) && !job.slotted?.includes(n)));
     } catch (e) {
       if (e instanceof GiacSyntaxError) return { error: "engine", detail: e.message };
       throw e;
