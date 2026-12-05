@@ -23,7 +23,7 @@ import {
   type ResultFacts,
   modeOf,
 } from "./fmtModes.ts";
-import { drawCode, loadDraw } from "./drawFront.svelte.ts"; // R965: the drawing of a number, a lazy chunk
+import { loadDraw, onDraw, type DrawCode } from "./drawFront.ts";
 import { defaultLook, validLook, type Look } from "../theme/look.ts";
 import { idbKv, type Kv } from "./storage.ts";
 import { Taps } from "./tapsFront.svelte.ts";
@@ -194,6 +194,8 @@ let removedCode: typeof import("./removedRows.ts") | undefined;
  *  job beside it; a failed load is tried again by the next job). Until then a row draws every digit plain. */
 let sigmaCode = $state.raw<typeof import("../render/tidy.ts")>();
 onTidy((m) => (sigmaCode = m));
+let drawCode = $state.raw<DrawCode>(); // R965: how a number and its mark are drawn, a lazy chunk (drawFront.ts)
+onDraw((c) => (drawCode = c));
 /** R135: the Format and a b/c keys' code (cycleForms.ts), out of the start chunk the same way. */
 let formsCode = $state.raw<typeof import("./cycleForms.ts")>(); // R192: a base form is drawn by it, once in
 export const loadForms = (): Promise<typeof import("./cycleForms.ts") | undefined> =>
@@ -601,7 +603,7 @@ export class Session {
   display(item: HistoryItem, grouped = false, ctx = this.displayContext()): Drawn {
     const shown = item.view === "home" || item.fmt !== undefined || item.form !== undefined || item.facts !== undefined;
     if (item.status === "done" && shown) {
-      const r = (formsCode?.drawnIn ?? drawCode()?.renderNumeric)?.(item, modeOf(item, this.settings), ctx, grouped); // R192: a base form, lazy
+      const r = (formsCode?.drawnIn ?? drawCode?.renderNumeric)?.(item, modeOf(item, this.settings), ctx, grouped); // R192: a base form, lazy
       // R63: a unit row draws ± σ and its unit, set apart, after the number; its text has them too (Copy as shown)
       // R885: with the σ rule's code in, its σ drawn in the value's form takes the stored one's place (sigmaForm.ts withSigma)
       if (r) return item.units ? (sigmaCode?.withSigma ?? withUnit)(r, item.units, ctx.decimalComma ? commaResult : undefined) : r;
@@ -627,7 +629,7 @@ export class Session {
   /** The mark before a finished result (docs/04 2.4), for the form it is drawn in; null: a non-number, or none known. */
   mark(item: HistoryItem): MarkInfo | null {
     if (item.status !== "done") return null;
-    return (formsCode?.baseMark ?? drawCode()?.markFor)?.(item, modeOf(item, this.settings), this.displayContext()) ?? null; // R192: a base form's, lazy
+    return (formsCode?.baseMark ?? drawCode?.markFor)?.(item, modeOf(item, this.settings), this.displayContext()) ?? null; // R192: a base form's, lazy
   }
 
   /** `mute` (R40), `groupSep` (R125): the muted digits' code once in, the separator; only the screen's row uses them.

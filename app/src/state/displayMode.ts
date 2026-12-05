@@ -25,7 +25,7 @@ import {
 import type { NumberFormat } from "../calc/port.ts";
 import { shownDigits } from "./sigmaDigits.ts";
 import { complexToLatex, fractionToLatex, GROUP_LATEX, groupSepFor, homeResultToLatex, polarToLatex } from "../render/home.ts";
-import { setDraw } from "./drawFront.svelte.ts";
+import { setDraw } from "./drawFront.ts";
 import { commaResult, type DisplayContext, type Drawn, type FmtMode, type NumericResult, type Rational } from "./fmtModes.ts";
 export {
   commaResult,
@@ -210,4 +210,4 @@ export function withSigmaText(m: MarkInfo | null, reliableDigits: number | null 
   return { mark: "⚠", n: Math.max(0, reliableDigits) };
 }
 
-setDraw({ renderNumeric, markFor }); // R965: the session draws with this once it is in (state/drawFront.svelte.ts)
+setDraw({ renderNumeric, markFor }); // R965: the session draws with this once it is in (state/drawFront.ts)

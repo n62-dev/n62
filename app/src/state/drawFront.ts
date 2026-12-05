@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R965 (a start-chunk cut): how a number and its mark are drawn (state/displayMode.ts, with engine/format.ts) is a lazy chunk.
-// It hands itself in here when it loads, whoever loads it: the history's start read and each job wait for it (Session's
-// loadDraw), and a chunk that makes a row another way (the unit view, an app's result sent Home) imports it. Reactive: a row
-// drawn before it is in (none known) shows the engine's own text and is drawn again when it comes.
+// It hands itself in here when it loads, whoever loads it: the history's start read and each job wait for it (loadDraw), and a
+// chunk that makes a row another way (the unit view, an app's result sent Home) imports it. The session keeps it as reactive
+// state (onDraw): a row drawn before it is in (none known) shows the engine's own text and is drawn again when it comes.
+// Plain TypeScript, no runes: the view sweep runs displayMode.ts in Node as it is (G188).
 import { lazyOnce } from "../lazyOnce.ts";
 import type { markFor, renderNumeric } from "./displayMode.ts";
 
@@ -10,12 +11,17 @@ export interface DrawCode {
   renderNumeric: typeof renderNumeric;
   markFor: typeof markFor;
 }
-let code = $state.raw<DrawCode>();
-/** The drawing code, once in. */
-export const drawCode = (): DrawCode | undefined => code;
+let code: DrawCode | undefined;
+let listener: (c: DrawCode) => void = () => {};
+/** The session's hook: called with the code once it is in (at once when it already is). */
+export const onDraw = (f: (c: DrawCode) => void): void => {
+  listener = f;
+  if (code) f(code);
+};
 /** displayMode.ts's own call when it loads. */
 export const setDraw = (c: DrawCode): void => {
   code = c;
+  listener(c);
 };
 const load = lazyOnce(() => import("./displayMode.ts"));
 /** The history's start read and each job wait for it (Session), beside the stored rows' reader and the item chunk, so no row

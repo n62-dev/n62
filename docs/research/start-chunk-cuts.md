@@ -68,7 +68,7 @@ Base: 62,469 B gzip with hashes held (63,725 B real, 176,573 B raw), pin 62,470 
 | `apps/function/plotHook.ts` | −35 B (−129 B raw) | no: the stub's `import()` costs more than the hook |
 
 - The first paint draws no number: the history is read after the keypad (`main.ts`). The start needs only the modes, their checks, `commaResult`, `markText` and `noDigit`, now `state/fmtModes.ts`.
-- The drawing (`renderNumeric`, `markFor`) and `format.ts` are one lazy step. `displayMode.ts` hands itself in when it loads (`state/drawFront.svelte.ts`), whoever loads it. The history's start read and each job wait for it beside the stored rows' reader and the item chunk.
+- The drawing (`renderNumeric`, `markFor`) and `format.ts` are one lazy step. `displayMode.ts` hands itself in when it loads (`state/drawFront.ts`), whoever loads it. The history's start read and each job wait for it beside the stored rows' reader and the item chunk.
 - `session.svelte.ts`'s `import { type A, type B }` from `format.ts` kept the module in the entry (verbatimModuleSyntax keeps the import), which is why the displayMode stub saved only 952 B.
 - Result: **59,235 B** (168,066 B raw), **−3,234 B** together. The unit view's entries grow +138 B raw (`open` names the two chunks in its preload lists; no unit code changed).
 - Left: `userKeys`' setters (at most ~0.3-0.4 kB, derived from the 646 B) and `macros.ts`.
