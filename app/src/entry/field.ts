@@ -277,6 +277,29 @@ export function scrollLine(mf: Pick<MathfieldElement, "shadowRoot">, dx: number)
   return true;
 }
 
+/**
+ * R577 (F355): the unit view's line follows its active slot. The active slot draws a caret (`.pas-caret`, units/view.ts); the prompt box
+ * that holds it (found by geometry: the bar is drawn beside the box in the DOM) is scrolled into the content by the least amount, with one
+ * prompt width of margin on the side it came in from. A prompt already inside stays where it is (a tap on a visible slot never jumps the
+ * line); one wider than the content shows its left edge. The view's field is locked, so MathLive's follow-the-caret scroll never runs for
+ * its slots. Writes through `scrollLine`, the one place that touches MathLive's shadow DOM.
+ */
+export function followCaret(mf: Pick<MathfieldElement, "shadowRoot">): void {
+  requestAnimationFrame(() => followNow(mf)); // (once the field has drawn what the view wrote)
+}
+
+function followNow(mf: Pick<MathfieldElement, "shadowRoot">): boolean {
+  const root = mf.shadowRoot;
+  const at = root?.querySelector(".pas-caret")?.getBoundingClientRect();
+  const part = root?.querySelector<HTMLElement>("[part=content]")?.getBoundingClientRect();
+  if (!at || !part) return false;
+  const [x, y] = [(at.left + at.right) / 2, (at.top + at.bottom) / 2];
+  const p = [...(root?.querySelectorAll(".ML__prompt") ?? [])].map((b) => b.getBoundingClientRect()).find((r) => x >= r.left - 1 && x <= r.right + 1 && y >= r.top && y <= r.bottom);
+  if (!p) return false;
+  if (p.left >= part.left && p.right <= part.right) return true;
+  return scrollLine(mf, p.left < part.left ? p.left - p.width - part.left : Math.min(p.right + p.width - part.right, p.left - part.left));
+}
+
 /** The field's hidden textarea must never summon the system keyboard (inputmode=none, again after upgrade). */
 function forceNoSystemKeyboard(mf: MathfieldElement): void {
   for (const el of mf.shadowRoot?.querySelectorAll("[inputmode], textarea") ?? []) {
