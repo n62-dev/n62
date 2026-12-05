@@ -8,6 +8,8 @@ import { giacAvailable, nodeHost } from "./nodeGiac.ts";
 import { isZero, markOf } from "./format.ts";
 import type { Giac } from "./numeric.ts";
 import { solveRequest } from "./solve.ts";
+import { asExact } from "./solve1.ts";
+import { analyze } from "./analysis.ts";
 import { mathJsonToGiac } from "../input/emit.ts";
 import { parseLatex } from "../input/parse.ts";
 import { DEFAULT_USER_FUNCTIONS } from "../input/latex-to-giac.ts";
@@ -137,6 +139,29 @@ describe.skipIf(!giacAvailable())("Solve and analysis plumbing (real Giac)", () 
     expect(r.roots.map((x) => x.result.display)).toEqual(["-1.77245385091", "1.77245385091"]); // oracle ±sqrt(pi): solve.yaml g608-sqrt-pi-20
     const sqrtPi = "1.772453850905516027298167483"; // oracle mp.sqrt(mp.pi) = 1.7724538509055160272981674833, 28 digits
     for (const { result } of r.roots) expect(result.full.replace("-", "").startsWith(sqrtPi.slice(0, 26))).toBe(true); // 25 digits
+  });
+
+  it("G605 (F408): a computed point enters Giac by its digits, never snapped to a nearby fraction", () => {
+    // derived: (x-1)^2-10^-20 has the roots 1 ± 10^-10, exactly (function.yaml g605-near-double). From 0.99 Brent finds
+    // nothing in [0.99, 1] and bisection runs. Before G605 exact() snapped every point within ~1E-10 of 1 to 1: the sign
+    // tests saw f(1) < 0 there, bisection ended at 0.999999999068681, setX made that 1 too, where f' = 0, so the
+    // polish stayed at 1: x 1, y 0, 28 confirmed digits.
+    const sent: string[] = [];
+    const g = host.giac;
+    const spy: Giac = Object.assign(Object.create(g) as Giac, { eval: (x: string): string => (sent.push(x), g.eval(x)) });
+    const r = analyze(spy, { kind: "root", f: "(x-1)^2-10^(-20)", x0: "0.99" }, s);
+    expect(r.ok).toBe(true);
+    expect(r.x!.display).toBe("0.9999999999");
+    expect(r.x!.full.startsWith("0.9999999999")).toBe(true); // derived: 1 - 10^-10
+    expect(r.x!.facts.reliableDigits).toBeGreaterThanOrEqual(12);
+    expect(sent.filter((x) => x.includes("exact("))).toEqual([]); // no Giac exact() of a computed number
+    // The point phase-1's bisection ended at keeps its digits at W (Giac's exact() gave 1 here).
+    expect(asExact("0.999999999068681")).toBe("(999999999068681/10^15)");
+    g.eval("Digits:=30");
+    expect(g.eval(`evalf(${asExact("0.999999999068681")},30)`).startsWith("0.999999999068681000000000")).toBe(true);
+    expect(asExact("-0.7271360844912-0.43001428832972*i")).toBe("-(7271360844912/10^13)-(43001428832972/10^14)*i"); // proot's text
+    expect(asExact("0.333333333333333333333333333333e-25")).toBe("(333333333333333333333333333333/10^55)");
+    g.eval(`Digits:=${s.digits}`);
   });
 
   it("G341 (F210): an equation with a free pasx never reaches solve1, whose root is pasx", async () => {

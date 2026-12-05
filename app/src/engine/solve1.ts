@@ -77,6 +77,13 @@ function pt(x: number): string {
   return d ? toText(formatReal(d, { format: "STD", digits: 12 })) : "?";
 }
 
+/** A computed number (a JS number's String, a decimal, Giac's printed float, complex parts included) as the exact
+ *  fraction of its own digits. Never Giac's exact() on a computed number: it rounds to a nearby fraction (G605;
+ *  exact(0.9999999999) is 1, exact(evalf(2/3+10^(-11),30)) is 2/3). */
+export function asExact(text: string): string {
+  return toExactLiterals(negZero(text.trim()));
+}
+
 export function solve1(
   giac: Giac,
   equation: string,
@@ -107,10 +114,11 @@ export function solve1(
   ev(`Digits:=${s.digits}`);
 
   // Sign tests run at workDigits on the exact point: at 12 digits an expanded degree-20 polynomial is rounding
-  // noise near x = 15, which made the bracket search see sign changes that are not there (SB3).
+  // noise near x = 15, which made the bracket search see sign changes that are not there (SB3). The point goes in by
+  // its digits (asExact), so bisection tests x itself, not a nearby fraction (G605).
   const f = (x: number) => {
     ev(`Digits:=${s.workDigits}`);
-    const r = num(ev(`evalf(subst(pasf,${v}=exact(${x})))`));
+    const r = num(ev(`evalf(subst(pasf,${v}=${asExact(String(x))}))`));
     ev(`Digits:=${s.digits}`);
     return r;
   };
@@ -169,10 +177,11 @@ export function solve1(
   };
 
   /** Set pasx from an internal number or Giac numeral, as a workDigits MPFR value. A value assigned
-   *  at Digits:=12 stays a double even after Digits:=30, so go through exact() first. */
+   *  at Digits:=12 stays a double even after Digits:=30, so it goes in as the exact fraction of its digits first; never
+   *  Giac's exact() on a computed number: it rounds to a nearby fraction (G605). */
   const setX = (val: string) => {
     ev(`Digits:=${s.workDigits}`);
-    ev(`pasx:=evalf(exact(${val}),${s.workDigits})`);
+    ev(`pasx:=evalf(${asExact(val)},${s.workDigits})`);
   };
 
   /** f, f', f'' at pasx widened to workDigits+20 (the same point, evaluated with 10^20 times less rounding noise). */
