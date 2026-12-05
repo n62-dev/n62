@@ -39,7 +39,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 
 ### Upstream reports (owner; drafts in `../outreach/upstream-reports.md`)
 - **MathLive**, filed 2026-10-19: [#3122](https://github.com/arnog/mathlive/issues/3122) (⌫ at `\left…\right`), [#3123](https://github.com/arnog/mathlive/issues/3123) (touch caret), [#3124](https://github.com/arnog/mathlive/issues/3124) (focus restore); [#3125](https://github.com/arnog/mathlive/issues/3125) (Redo after ⌫, 2026-10-20); M5, M7 (`isImplicitArg` takes no matrix, F68, nor i or e, F184) drafted by R75, R334; M6 (no public sideways scroll) drafted by R277.
-- **Giac** (B. Parisse, by email; the thread: `../outreach/README.md`). 0001–0051 are in his re-published 2026-11-22 tarball (0043 and 0045 without their G364 and G340f1 deltas; `../drafts/2026-11-22-parisse-tarball/REPORT.md`; patches README's Status column); email 8 (draft; G783 merged) sends those deltas and 0052–0059; the pin stays giac_2.1.0-1 until a numbered archive (P21; G788). His open points from email 7: `rotate` on an integer (Q34, F241, "probably a bug"), `timeout` without `ckevery` (Q36, unknown); Q30's lower median is intended. Regression files: `tools/giac-regress/` (G89; in the golden gate since G108). `convert(n,b,x)`'s subtype (F240) goes in email 8. Email 9: 0078 (G819), `simplify(cos(sqrt(pi)))` -1 for -0.200293541123374, `simplify(tan(sqrt(pi)))` 0 for -4.89150037979674; subst.cc simplify's root substitution took pi as its variable. Then 0079, 0080 (G560), 0081 (G613) and 0082 (G614); repro in each patch's header.
+- **Giac** (B. Parisse, by email; the thread: `../outreach/README.md`). 0001–0051 are in his re-published 2026-11-22 tarball (0043 and 0045 without their G364 and G340f1 deltas; `../drafts/2026-11-22-parisse-tarball/REPORT.md`; patches README's Status column); email 8 (sent 11-23; answer 11-24: 2.1.0-2 unpublished, G788 waits; convert errors, G803); the pin stays giac_2.1.0-1 until a numbered archive (P21; G788). His open points from email 7: `rotate` on an integer (Q34, F241, "probably a bug"), `timeout` without `ckevery` (Q36, unknown); Q30's lower median is intended. Regression files: `tools/giac-regress/` (G89; in the golden gate since G108). Email 9: 0078 (G819), `simplify(cos(sqrt(pi)))` -1 for -0.200293541123374, `simplify(tan(sqrt(pi)))` 0 for -4.89150037979674; subst.cc simplify's root substitution took pi as its variable. Then 0079, 0080 (G560), 0081 (G613) and 0082 (G614); repro in each patch's header.
 
 ## Tasks
 
@@ -64,9 +64,9 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **nr1114-be-2, fixed by G353 (patch 0049).** Left: Giac's weighted forms (misc.cc stddevmean) still sum x² in one pass: stored `L:=approx([1/10,1/10,1/10])`, `variance(L,[1,1,1])` is ⚠ -1E-62, `stddev(L,[1,1,1])` ⚠ 1E-31·i. Family 6.
 - **G353's trace (no package).** Before G353 `stats1(L)` of stored floats was ⚠ alone, ≈ after `linreg(L,…)` (facts.ts inherited's check); cause not traced. Family 2.
 - **G405's trace (no package).** Earlier golden cases change solve: after `g177-cos-half-atan-1+i-30` the pre-G405 engine gave `size(solve(x^3-3*x+2-10^-30=0,x))` 3 at Digits 30, a fresh one 2; not epsilon or Digits. G405's rows run `own: true`. Family 2.
-- **F252, no package (S20).** Home `floor((1+10^-100)^(10^100))` shows **= 1**, right 2 (source: derived: the power lies in (2, 3)); G156's and G403's raised starts miss the loss. An MPFI interval decides 2 ([r22](research/r22-mpfi.md) 4). Family 3.
+- **F252 (G537, S20).** Home `floor((1+10^-100)^(10^100))` shows **= 1**, right 2 (source: derived: the power lies in (2, 3)); G156's and G403's raised starts miss the loss. An MPFI interval decides 2 ([r22](archive/r22-mpfi.md) 4). Family 3.
 - **nr1116-vg.** Left: a tiny value in a name, or one the double cannot size (S20).
-- **Night review 2026-11-16:** [the rest](research/night-review-2026-11-16.md).
+- **Night review 2026-12-04:** [its note](research/night-review-2026-12-04.md): S1 lines nr1204-* wait for room.
 - **F300–F321 (T2's hunt, 2026-11-16).** F306 G555; F313 R551 (before the tag); F312 G559.
 - **F460 (G557's report).** `normal((i*sqrt(-2))^(1/3))` is a rootof worth 1.12246204831·i, stock too (right 0.561231024155+0.972080648620·i). Family 5.
 - **F461 (pass 213, code read).** A CAS row that reads a name stored with a unit (G371) has no unit-dropped note; G392's is Home's. Family 12.
@@ -86,7 +86,7 @@ Its lines: [research/background-stream.md](research/background-stream.md) (moved
 
 ### Next (packages and order: brief section 0)
 - **Units (milestone 5; docs/04 section 4):** the first unit result on the Tab One and the Fairphone 6 (< 1 s). Gate: tasks 1–4 and 10; a unit in ≤ 4 presses at the median; `units.yaml`; the owner's hand timing.
-- **Milestone 6, Structure:** built (the archive); not packaged: EN7 everyday functions, EN4 one element of a list or matrix (`L(2)` from the keys indexes, R630).
+- **Milestone 6, Structure:** built (the archive); after the tag: EN7 (G504), EN4 (R630; `L(2)` from the keys indexes).
 
 ### Without a package yet
 - **R315's edges:** a name stored with a unit whose slot is emptied reads as a pure number without R121's note; such a name as an integral's variable or before a bracket gets a slot the parser may refuse; as a sum's or a limit's own variable it gets no slot on its whole line (R315f1; pass 290: read as pure, with R121's note, nothing refused).
@@ -100,7 +100,7 @@ Its lines: [research/background-stream.md](research/background-stream.md) (moved
 - **Load in the gates (pass 231; G782f1, G783):** the golden steps' ×8 clock rows `g331-simplify-f214-12`, `g325f1-acos-…`, `g618-sum-…` sit in golden-speed.ts `SPEED_KNOWN` (host load): a real slowdown there goes unseen; numeric.ts's other lone fallbacks (agreed's `once`, doubleFallback) still show a clock-stopped read's partner alone (G783 retried floatFactsOf's only). Family 4.
 - **A digit on a disabled sheet row (R862; pass 232, decisions.md):** runs nothing with no feedback (`Sheet.activate`); docs/05 rule 4 wants a dead press's short haptic "no" in every sheet (the unit view's ☰ Number into Home and Store in with no result; Tools, Store, Settings rows). Family 7.
 - **Showcase s8 (pass 242, SHOWCASE=1 only):** "5 kg in lb" times out before its unit result (ec6ab5b1, before R927); E and U pass.
-- **A stored unit row's false note (R902's report, pass 243):** `\res{1}{72 km/s}▶ X` gets R63's "unit dropped" though G371 keeps km/s in X (session.svelte.ts:523 reads the parser's unitDropped). Family 1.
+- **A stored unit row's false note (R902's report, pass 243):** `\res{1}{72 km/s}▶ X` gets R63's "unit dropped" though G371 keeps km/s in X (session.svelte.ts:551 reads the parser's unitDropped). Family 1.
 - **groupDigits is quadratic (R904, pass 243):** render/home.ts's integer pattern took seconds on 10⁵ digits; R904 bounds the notice only. Can a row reach that length? Family 6.
 - **Pass 286:** `tools/giac-regress/run.mjs` lists patches to 0070 only (G560). A ⚠ 0 repeated root of float coefficients shows the rejected Newton step: `expand((X-evalf(1/7))^3)=0` "0.03", was "0.1" (G600).
 - **gallery/ outside typecheck (R373, pass 289):** app/tsconfig.json includes no `gallery/`, so svelte-check never reads the shot modules; add it, and fix the two dynamic import strings R373 found.

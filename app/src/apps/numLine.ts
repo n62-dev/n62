@@ -2,7 +2,7 @@
 // R367: a Num value line (a Solve known, Function's Start and Step) through Home's path: a plain number as it was typed,
 // else the line as Home reads it (an expression, Ans, a stored name) evaluated by Calc.home, kept as Home keeps a result:
 // its exact text (`2*pi*50`, `1/3`) or every digit, and its facts. A value that is no real number is refused (undefined),
-// as is one with a unit or a ± (Solve has neither yet: docs/research/r-solveunits.md section 6).
+// as is one with a unit or a ± (Solve has neither yet: docs/archive/r-solveunits.md section 6).
 import type { CalcSettings, HomeOutcome, ValueFacts } from "../calc/port.ts";
 import { isWarned } from "../calc/shown.ts";
 import { confirmedOptions, decimalToString, DECIMAL_KEEP, formatReal, isZero, roundSignificant, toText, trimZeros, type DecimalValue } from "../engine/format.ts";

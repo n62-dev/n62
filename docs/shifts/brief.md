@@ -9,20 +9,20 @@ State: the newest night report in this folder. Every merge: `git log --merges --
 ### The path after the freeze (owner, 2026-10-27; decisions.md "P23")
 **The freeze ended** on 2026-10-27. **The net stays:** every merge runs the core list (R74; [tests/core/core.yaml](../../tests/core/core.yaml), every case active), night.sh runs the device's core list after each Opus pass when the night has a device (A33, A41), and the owner's [hand check](../../tests/core/MORNING.md) runs before a release tag. A red result is a bug to fix (a FIX of the next Opus pass, or a backlog bug line past a day of work), not a gate. **The pace:** the most important steps first, so a usage limit late costs the least.
 
-**Auto or hands-on, around the clock (owner, 2026-11-08; P25).** win99 runs the queue 24/7; "night" in names and docs (`night.sh`, `/night-review`, this brief) means auto. A package is hands-on only when it needs the owner's input or a physical act (a decision, an eye on a look, a key, a tag, the phone); automated device lists stay auto, with the Tab One plugged in. **On Pro since Ultra ended (owner, 2026-11-17):** a twentieth of Ultra's usage, about 13 to 20 merges a week; one lane, started only when it has rows. How the lane runs on Pro (owner, 2026-11-17):
+**Auto or hands-on, around the clock (owner, 2026-11-08; P25).** win99 runs the queue 24/7; "night" in names and docs (`night.sh`, `/night-review`, this brief) means auto. A package is hands-on only when it needs the owner's input or a physical act (a decision, an eye on a look, a key, a tag, the phone); automated device lists stay auto, with the Tab One plugged in. **On Max since 2026-11-21 (owner), three lanes at full steam to Sun 12-20 (A286; owner, 2026-12-02):** the queue below; from 12-21 the Pro rules apply again (owner, 2026-11-17: about 13 to 20 merges a week, one lane, started only when it has rows). How a lane runs on Pro (owner, 2026-11-17):
 - Workers run on the model of their row; `.coord/model-cap` (A262) caps them to Sonnet while it exists (lifted 2026-11-20). `--audit-model auto` gives Opus to gorge packages and to diffs in the engine, input or units. Every package keeps its own audit.
 - An Opus pass runs after every six packages (A260).
-- No hourly monitor sessions, and no `/night-review` for now (rules 4a).
+- No hourly monitor sessions; `/night-review` runs only when the owner starts it (the review of 2026-12-04 ran; rules 4a).
 
 **The daily stop** (rules section 4a): usage limits are waited out (rule 7); the stop covers planned reboots and Windows updates; a lane lost to an unplanned reboot restarts at the next stop.
 
-**Lanes** (decisions.md P17): night.sh can run lane A (ron's UI) and lane B (the release, then the engine) side by side, merged through one queue (A47b); how many run: "The queue" below. ron's packages run auto too: a package's "owner's eye" item joins the next milestone review ([release-0.1.0.md](../release-0.1.0.md), end). v0.1.0 (the APK and the website from one tag) waits for its bar in [release-0.1.0.md](../release-0.1.0.md) (owner, 2026-11-10).
+**Lanes** (decisions.md P17): night.sh can run lane A (ron's UI), lane B (the release, then the engine) and lane C (ron's Sonnet rows) side by side, merged through one queue (A47b); how many run: "The queue" below. ron's packages run auto too: a package's "owner's eye" item joins the next milestone review ([release-0.1.0.md](../release-0.1.0.md), end). v0.1.0 (the APK and the website from one tag) waits for its bar in [release-0.1.0.md](../release-0.1.0.md) (owner, 2026-11-10).
 
 **Before a release tag, not daily (P25):** the owner's hand check (MORNING.md, on the device of the last automatic run, about 10 minutes). The next session writes each failed step as a backlog bug line on phase-1 and logs one line in `.coord/log.md`: `- HH:MM morning <date>: clean` or `- HH:MM morning <date>: fails <ids>`.
 
 **The weekly extreme night** (owner, 2026-10-29): paused until after the v0.1.0 tag (owner, 2026-11-20); then lane B runs G306–G308 and the fuzz G309 weekly in 10-minute slices (G138's file at d1278849: commands, triage), the Opus pass filing backlog lines.
 
-**The night review** (owner, 2026-11-01; `/night-review`, `.claude/skills/night-review/`): none for now (above); its packages wait in its open note (`docs/research/night-review-<date>`, section 2), and section 0c takes them a few rows at a time.
+**The night review** (owner, 2026-11-01; `/night-review`, `.claude/skills/night-review/`): by hand, when the owner starts it (above); its packages wait in its open note (`docs/research/night-review-<date>`, section 2), and section 0c takes them a few rows at a time.
 
 **Why this order:** silent wrong numbers by reach first (owner, 2026-10-29).
 
@@ -60,6 +60,10 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
+| N11 | [R968](packages/R968.md) Copy › Python writes a ratio-unit chip (%, ‰, ppm) as the pure number Home used … | ron, Opus | `p1/ron-pyratiochip` | – |
+| N12 | [R963](packages/R963.md) a row's frozen Ans keeps its value across a decimal-mark switch; a unit-view row freezes its Ans … | ron, Opus | `p1/ron-ansfixedform` | – |
+| N13 | [R965](packages/R965.md) a measured start-chunk cut of at least 1 kB before the room runs out … | ron, Opus | `p1/ron-startcut` | – |
+| N14 | [R966](packages/R966.md) the settings' schema moves with their shape (schema 6 and a shape test) … | ron, Opus | `p1/ron-settingsschema` | – |
 
 ### Lane B queue (owner, 2026-11-22: gorge's maths fixes, wrong answers first; then G797–G800, the tag's bar)
 
@@ -76,6 +80,13 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 | B55 | [G577](packages/G577.md) 20 °C + 5 K gives 25 °C (and the … | gorge, Opus | `p1/gorge-tempplusdiff` | – |
 | B56 | [G624](packages/G624.md) a CAS answer that holds Giac's rootof … | gorge, Sonnet | `p1/gorge-rootofdecimal` | – |
 | B58 | [A162](packages/A162.md) `build-wasm.sh` names a stock MPFI … | annabell, Sonnet | `p1/annabell-stockvariant` | – |
+| B59 | [G821](packages/G821.md) LambertW near -1/e gives its true value, not -1 with ≈ … | gorge, Opus | `p1/gorge-lambertbranch` | – |
+| B60 | [G822](packages/G822.md) Memory's Undo puts a symbolic value back unevaluated … | gorge, Opus | `p1/gorge-undoearly` | – |
+| B61 | [G823](packages/G823.md) Solve reads a removable singularity as no root, and finds a tiny root under noise … | gorge, Opus | `p1/gorge-solvenoise` | G605 |
+| B62 | [A289](packages/A289.md) the source-size check counts long lines, so joining lines cannot pass it … | annabell, Sonnet | `p1/annabell-longlines` | – |
+| B63 | [G824](packages/G824.md) Find finds round, taylor and sum by the words engineers type … | gorge, Sonnet | `p1/gorge-findphrases` | G510 |
+| B64 | [G826](packages/G826.md) split `app/src/engine/numeric.ts` under 800 lines … | gorge, Opus | `p1/gorge-splitnumeric` | – |
+| B65 | [G827](packages/G827.md) split `app/src/engine/host.ts` and `host.test.ts` under 800 lines … | gorge, Opus | `p1/gorge-splithost` | G822 |
 
 ### Lane C queue (owner, 2026-12-02: a third lane from A286; ron's rows beside lane A's entry rows)
 
@@ -83,8 +94,9 @@ Wave 1 (owner, 2026-12-02). Lane C waits for A286. n62-next is dropped (owner, 2
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
+| C22 | [R967](packages/R967.md) the hand-written lazy-chunk doors go through `lazyOnce`; `STORE_ARROW` once … | ron, Sonnet | `p1/ron-onehelper` | – |
 
-**Not queue rows** (henri never starts them; a session moves a row in when its condition is met). `../n62-next` is dropped (owner, 2026-12-02: 44 conflicting files; its packages rebuild on phase-1). [A271](packages/A271.md) (pass 240; branch `p1/annabell-backtwice` kept, code done): its device check on the night's device or by day, the Tab One or the Fairphone, whichever is plugged in first; the rerun drops its "Needs the user" line and its report gives the docs/05 text. [R701](packages/R701.md) (pass 252; branch `p1/annabell-folderproxy` kept at 16131af0, code and vitest done): its `folder.rec.ts` device step the same way, by day with A266f1 (backlog "Needs the user" 10). Waiting for the owner: A266f1 (a device; backlog "Needs the user" 10), R225 (the iPhone check), R223 (the measurements), A61 (the Fairphone), A82 (the release candidate on the Fairphone); after the tag S90 and S95 (after A230), then A231, then A240 (after R700, R701, R709). By day A91, then G406 (no lane running); R292 on the release candidate. With no lane running (a stop the owner calls): S33. After the tag (0.2; owner, 2026-11-16), formula then units, in this order: G389, G391, R347, then the name rule (owner, 2026-11-16; R354's file): R354, R355, G393, G394, G395, R356, R357, R358; then R346, G388, R348, R351. After the tag: R882 (hints; then R706 onto it); R923 (after R808, R896). When Parisse publishes a numbered giac_2.1.0-<n> (a session checks his Debian folder): G788, the re-pin. After the tag: R254 then R343 (RPN's keys and stack view; owner, 2026-11-16), A76, A133 to A135, A141 to A143, A154 to A156. After the tag, the night review of 2026-11-16's R367 to R373 and G407 (n62-next; each file's After).
+**Not queue rows** (henri never starts them; a session moves a row in when its condition is met). Night review 2026-12-04: [R964](packages/R964.md) after the owner's answer on Restore silently's scope (its note, section 6); [A288](packages/A288.md) then [A290](packages/A290.md) with no lane running (they change the scripts the lanes run); [G825](packages/G825.md) on the weekly extreme night after the tag. `../n62-next` is dropped (owner, 2026-12-02: 44 conflicting files; its packages rebuild on phase-1). [A271](packages/A271.md) (pass 240; branch `p1/annabell-backtwice` kept, code done): its device check on the night's device or by day, the Tab One or the Fairphone, whichever is plugged in first; the rerun drops its "Needs the user" line and its report gives the docs/05 text. [R701](packages/R701.md) (pass 252; branch `p1/annabell-folderproxy` kept at 16131af0, code and vitest done): its `folder.rec.ts` device step the same way, by day with A266f1 (backlog "Needs the user" 10). Waiting for the owner: A266f1 (a device; backlog "Needs the user" 10), R225 (the iPhone check), R223 (the measurements), A61 (the Fairphone), A82 (the release candidate on the Fairphone); after the tag S90 and S95 (after A230), then A231, then A240 (after R700, R701, R709). By day A91, then G406 (no lane running); R292 on the release candidate. With no lane running (a stop the owner calls): S33. After the tag (0.2; owner, 2026-11-16), formula then units, in this order: G389, G391, R347, then the name rule (owner, 2026-11-16; R354's file): R354, R355, G393, G394, G395, R356, R357, R358; then R346, G388, R348, R351. After the tag: R882 (hints; then R706 onto it); When Parisse publishes a numbered giac_2.1.0-<n> (a session checks his Debian folder): G788, the re-pin. After the tag: R254 then R343 (RPN's keys and stack view; owner, 2026-11-16), A76, A133 to A135, A141 to A143, A154 to A156. After the tag, the night review of 2026-11-16's R368 to R370, R372, R373 and G407 (n62-next; each file's After).
 
 ### The commands henri replies with (one per decision; `scripts/night.sh` runs it)
 - `scripts/pipeline.sh <agent> "<ID>" --model <sonnet|opus|fable> --audit-model auto` (the row's model; a Fable row adds `--audit-model opus`): the next queue step not done (the queue's skip rule above); `--audit-model opus` where its row says "audit Opus".
