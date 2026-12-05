@@ -235,10 +235,16 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
       // convergence, so it takes the same path as "not converged" and only Home's refusals (converge.ts) refuse (G70).
       const noNumber = !rom.startsWith("[") && num(rom) === undefined;
       ev(`Digits:=${s.digits}`);
-      const gqText = ev(`pasgq:=evalf(gaussquad(${integrand},${v},${A},${B}))`);
-      const gq = num(gqText);
-      const gqaText = ev(`evalf(gaussquad(abs(${integrand}),${v},${A},${B}))`);
+      const gqSet = ev(`pasgq:=evalf(gaussquad(${integrand},${v},${A},${B}))`);
+      const gqaSet = ev(`pasgqa:=evalf(gaussquad(abs(${integrand}),${v},${A},${B}))`);
       ev(`Digits:=${W}`);
+      // G604f1: both values are read at W digits (W ≥ 30), not at the user's: a double keeps its bits when Digits
+      // changes and prints its 14 digits at Digits ≥ 15, where at Digits 6 it printed 6 and failed the 1E-8 check
+      // (sin on 0..1: 0.459698 against Romberg's 0.4596976941…, ⚠). Read back only when the assignment gave a number
+      // (a failed one leaves an earlier call's value in place).
+      const gqText = num(gqSet) !== undefined ? ev("pasgq") : gqSet;
+      const gq = num(gqText);
+      const gqaText = num(gqaSet) !== undefined ? ev("pasgqa") : gqaSet;
       // Compared in Giac at W digits, not in doubles: Romberg's tail of 1E-426 is 0 as a double and would "match"
       // gaussquad's 0. The two doubles are typed back in at W digits (Giac's double minus a W-digit float is a double).
       if (gq !== undefined) ev(`pasgqw:=${gqText}`);
