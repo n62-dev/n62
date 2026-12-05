@@ -620,6 +620,10 @@ export const PATCHED_IDS = new Map([
   // G617 (F431): intgab.cc in_sumab took c*(-1)^k/k^p from an even start with the sign flipped, and for p = 1 took the harmonic sum
   // off ln(2); the g617-keep-* rows (odd starts, a = 1, p = 1 from 2) pass on stock and stay in the check file
   ...["alt-sq-from-2", "alt-sq-from-4", "alt-cube-from-2", "alt-4th-from-2", "alt-6th-from-2", "alt-plus-one-from-2", "cos-kpi-from-2", "alt-harmonic-from-3", "alt-harmonic-from-4", "alt-harmonic-from-5", "alt-sq-coeff-from-2", "alt-harmonic-coeff-from-3"].map((k) => [`g617-sum-${k}`, "0054-alternating-sum-start.patch"]),
+  // G619 (F432): intgab.cc sumab_ps and in_sumab_int, the power-series route of a rational sum: an infinite integer shift (infinity
+  // for k(k+3)), a fractional shift before an integer one (an error, a hang, a stack overflow) and ln without abs (the atan of a
+  // complex pair dropped); the g619-keep-* rows pass on stock and stay in the check file (k(5k+4) is left out: Psi has no MPFR path)
+  ...["k(k+3)", "k(k+4)", "(k+1)(k+4)-from-0", "k(4k+1)", "k(3k+1)", "k(3k+4)", "k(6k+1)"].map((k) => [`g619-sum-${k}`, "0083-sum-rational-name-purge.patch"]),
   // G620 (F434): series.cc in_limit wrote a numeric constant cosh(1) with exponentials beside an x-dependent cosh(1+x), whose series
   // starts with cosh(1), so the leading term did not cancel (infinity); the g620-keep-* rows pass on stock and stay in the check file
   ...["sinh-at-2", "cosh-at-1", "cosh-at-1-right", "cosh-exp-constant", "tanh-at-2", "sinh-cos"].map((k) => [`g620-limit-${k}`, "0056-limit-hyperbolic-constants.patch"]),
@@ -702,6 +706,7 @@ export const CANCELS_IDS = new Set([
   "g126-asin-sin-1e100-30",
   "prec-zero-cancel", "g358-ln-1-tanh50-30", "g358-keep-tanh100-minus-1", "g363-pow-euler-gamma-800", // G358: 1-tanh(50), 1-tanh(100) are 0 at Digits 40 (Home climbs to the level where they are finite); G363: 1+euler_gamma^800 (1E-191 added) is 1 there (Home starts past 191 digits)
   "g126-asinh-neg-1e-20-30",
+  "g616-keep-ramanujan-tiny", // G616: exp(pi*sqrt(163))-640320^3-744 cancels 30 of its 40 digits at Digits 40 (Home climbs past it)
   ...["approx-ln-1-tanh50", "ln-1-tanh800", "inv-1-tanh800", "inv-1-tanh1000", "keep-inv-1-tanh300"].map((k) => `g404-${k}`), // G404: as G358's, 0 at Digits 40 (Home climbs, to 980 digits)
   ...["exp-100pi", "cosh-300", "erfc-12", "exp-exp-7", "cosh-1000", "ln-sin1-5000-sq"].flatMap((k) => [`g403-pow-${k}`, `g403-pow-${k}-30`]), "g403-ln-exp-100pi", "g403-keep-pow-cosh-100", // G403: a tiny constant (1E-43 to 1E-750) beside 1 is rounded away at Digits 40, so 1 or 0 there (Home starts past its digits)
   ...["acos-sqrt-neg2-1e-330-minus-2", "acos-sqrt-neg2-1e-400-minus-2", "asin-sqrt-neg2-1e-330-minus-2", "asin-minus-sqrt-neg2-1e-330-minus-2", "asin-sqrt-neg2-1e-330-plus-2"].map((k) => `g325f1-${k}`), ...["evalf-asin", "evalf-acos", "evalf-acosh", "approx-acos"].map((k) => `g325f2-${k}-sqrt-neg2-1e-${k === "approx-acos" ? "400" : "330"}-minus-2`), // G325f1, G325f2 (evalf of the call): nested roots past MAX_EVAL_DIGITS (Home: from the argument's float)
@@ -1216,6 +1221,34 @@ export function build(cases) {
   ]) {
     patched.push("// patch 0081-int-mobius-substitution-remainder-factor.patch", `// ${id} (${src})`, `Digits:=12:; pc("${id}",'${input}',${value},${tol});`);
     nPatched++;
+  }
+  // Patch 0082 (G614, F426), written lines: after assume(k>0) the residue path of in_sumab took singular(g,k) under the
+  // assumption ([] for 1/k^2), so the pole at 0 was lost and g(0) = 1/0 made the sum infinity (undef for the alternating one).
+  // A name of its own (g614k), assumed afresh on each line. Expected values derived: Basel pi^2/6, zeta(4) = pi^4/90, the
+  // alternating sum -(1-2^(1-2))*zeta(2) = -pi^2/12, the sum from 2 pi^2/6-1, from -inf to -1 the Basel sum by k -> -k.
+  for (const [id, input, value] of [
+    ["g614-assumed-sum-basel-40", "sum(1/g614k^2,g614k,1,inf)", "pi^2/6"],
+    ["g614-assumed-sum-zeta4-40", "sum(1/g614k^4,g614k,1,inf)", "pi^4/90"],
+    ["g614-assumed-sum-alt-sq-40", "sum((-1)^g614k/g614k^2,g614k,1,inf)", "-pi^2/12"],
+    ["g614-assumed-sum-basel-from-2-40", "sum(1/g614k^2,g614k,2,inf)", "pi^2/6-1"],
+    ["g614-assumed-sum-basel-neg-40", "sum(1/g614k^2,g614k,-inf,-1)", "pi^2/6"],
+  ]) {
+    patched.push("// patch 0082-sum-residue-assumed-index.patch", `// ${id} (derived)`, `purge(g614k):; assume(g614k>0):; Digits:=40:; pc("${id}",'${input}',${value},1/10^35);`);
+    nPatched++;
+  }
+  patched.push("purge(g614k):;");
+  // Patch 0083 (G619, F433), a written line: sumab_ps left its local name " sumw" in the variable table under freed memory on every
+  // return false, so a stored name lost its value and VARS() listed garbage after sum(1/(k*(5*k+3)),k,1,inf). Derived: the sum
+  // stores no name, so VARS() keeps its size. (Which stored name the garbage entry hides depends on its place in the table's
+  // order: A in a fresh session, golden g619-stored-name-kept, but not in this file's table, so no line for it here.)
+  patched.push("// patch 0083-sum-rational-name-purge.patch", "// g619-sum-vars-size (derived: the sum stores no name, so VARS() keeps its size)", 'Digits:=40:; pasv619:=0:; pasv619:=size(VARS()):; sum(1/(k*(5*k+3)),k,1,inf):; sum(1/(k*(5*k+7)),k,1,inf):; pc("g619-sum-vars-size",\'size(VARS())-pasv619\',0,1/10^30);');
+  nPatched += 1;
+  // G619f1, the same patch: a rational term that falls like L/x (L a non-zero number) sums to sign(L)*infinity at once (the
+  // a = 5 sums ran past Home's budget on the limit of a divergent piece). Derived: the terms are negative and fall like
+  // -1/k, so the sum is -infinity; stock and the patch before G619f1 gave the unsigned infinity.
+  for (const [id, input] of [["g619f1-sum-1/k-to-neg-inf", "sum(1/k,k,-inf,-1)"], ["g619f1-sum-neg-1/k-plus-1/k^2", "sum(-1/k+1/k^2,k,1,inf)"]]) {
+    patched.push(`// ${id} (derived: -infinity)`, `Digits:=40:; pc("${id}",'when((${input})==-infinity,1,0)',1,1/10^30);`);
+    nPatched += 1;
   }
   for (const [id, input, value] of [
     ["g803-keep-convert-129-2-8", "convert(129,2,8)", "[1,0,0,0,0,0,0,1]"],

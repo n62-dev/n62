@@ -28,7 +28,7 @@ import { floatBasePowers, principalPowers } from "./powers.ts";
 import { dropAngleFactor, hasAngleFactor } from "./angles.ts";
 import { decimalFromString, formatConfirmed, isZero, ZERO_VALUE, type ComplexValue, type DecimalValue, type PrecisionFacts, type PrecisionWarn, type PrecisionWhy } from "./format.ts";
 import { decimalFromRational } from "./rational.ts";
-import { askedDigits, DOUBLE_DIGITS, exactFacts, floatFacts, floatPathFacts, integratedFacts, hasFloat, isAudited, doubleFormsIn, unauditedIn, numericDisagrees, floatsShown, heavySplit, REGROUP_MAX, shapeOfValue, endsEarly, valuePrecision, whyOf, withDigits, type ElementFacts, type Giac, type Shape } from "./numeric.ts";
+import { askedDigits, DOUBLE_DIGITS, exactFacts, holdsRootof, floatFacts, floatPathFacts, integratedFacts, hasFloat, isAudited, doubleFormsIn, unauditedIn, numericDisagrees, floatsShown, heavySplit, REGROUP_MAX, shapeOfValue, endsEarly, valuePrecision, whyOf, withDigits, type ElementFacts, type Giac, type Shape } from "./numeric.ts";
 import { notBuiltin } from "./names.ts";
 import { bracesOf, functionsIn, holdsMatrixType, isError, isTimeout, LIST_TYPE, replaceLiteral, whenCalls, wordsOf } from "./giacPrint.ts";
 import { exactRational, rewriteDecimals, toExactLiterals } from "./exactLiterals.ts";
@@ -490,6 +490,24 @@ function provedRational(giac: Giac, name: string, f: ElementFacts, digits: numbe
   return { facts: { value: parts, exact: true, reliableDigits: null, big: false }, text };
 }
 
+/**
+ * G616 (F425): an exact scalar whose text holds a rootof and whose check confirmed nothing (no digit, or a 0 no level
+ * proves): Giac's `normal` may prove it rational (r[0]+r[1]+r[2] of a cubic's three roots is 0, its levels noise up to
+ * the 307 digits Giac gives a rootof, numeric.ts ROOTOF_DIGITS). One Giac call for such a text; then it is exact, and Ans
+ * becomes the rational.
+ */
+function provedByNormal(giac: Giac, name: string, f: ElementFacts, text: string): { facts: ElementFacts; text: string } | null {
+  const r = f.reliableDigits;
+  const nothing = r === null || r <= 0 || (f.warn === "unchecked" && isZero(f.value.re) && isZero(f.value.im));
+  if (f.exact || !nothing || !holdsRootof(text)) return null;
+  const v = giac.value(`normal(${name})`, []);
+  if ((v.kind !== "integer" && v.kind !== "rational") || v.num === undefined || v.den === undefined || BigInt(v.den) === 0n) return null;
+  // a fraction's sign may sit in its denominator (1/-2)
+  const sign = BigInt(v.den) < 0n ? -1n : 1n;
+  const value = { re: decimalFromRational(sign * BigInt(v.num), sign * BigInt(v.den)), im: ZERO_VALUE };
+  return { facts: { value, exact: true, reliableDigits: null, big: false }, text: giac.eval(`${name}:=normal(${name})`) };
+}
+
 /** G38: a result whose decision did not hold at a higher precision: ⚠ without a count, elements too, with the why
  *  "decided at limited precision" (docs/04 2.4 rule 2); G171: one whose check could not run, with its own why. */
 function undecidedResult(r: HomeResult, why: PrecisionWhy = { decided: true }): HomeResult {
@@ -850,7 +868,7 @@ export function homeEval(
   // G58: not for a text whose re and im already were unsafe (heavySplit): Giac's simplify of it loops as they do. G363: nor
   // past the cap (pastCap), where a short print is digits lost, no sign of a rational: (1+sin(1)^20000)^(csc(1)^20000) printed 1 and simplify took 0.9 s.
   if (shape.kind === "scalar" && !facts[0]!.exact && !facts[0]!.pastCap && !heavySplit(exactOut)) {
-    const proved = provedRational(giac, ans, facts[0]!, valuePrecision(s.digits));
+    const proved = provedRational(giac, ans, facts[0]!, valuePrecision(s.digits)) ?? provedByNormal(giac, ans, facts[0]!, exactOut);
     if (proved) {
       facts = [proved.facts];
       exactText = proved.text;

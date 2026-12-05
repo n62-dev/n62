@@ -7,7 +7,7 @@ import { safePrecision, toExactLiterals, type Giac, type HomeResult, type HomeSe
 import { confirmedDigits, decimalFromString, decimalToString, formatComplex, formatConfirmed, isZero, type ComplexValue, type DecimalValue } from "./format.ts";
 import { valuePrecision } from "./numeric.ts";
 import { splitList } from "./giacPrint.ts";
-import { defaultSolveSettings, negZero, num, solve1, type SolveSettings } from "./solve1.ts";
+import { asExact, defaultSolveSettings, negZero, num, solve1, type SolveSettings } from "./solve1.ts";
 import { IDENT, type KnownValue, type SolveOutcome, type SolveRequest } from "./types.ts";
 import { PASDEG } from "./angles.ts";
 import { OUR_BOUND as K } from "./ourNames.ts";
@@ -288,7 +288,8 @@ function system(giac: Giac, eqs: string[], vars: string[], guesses: string[], wr
       continue;
     }
     ev(`Digits:=${s.workDigits}`);
-    ev(`pasX:=evalf(exact([${x.join(",")}]),${s.workDigits})`);
+    // By its digits: never Giac's exact() on a computed number, it rounds to a nearby fraction (G605).
+    ev(`pasX:=evalf([${x.map((xi) => asExact(String(xi))).join(",")}],${s.workDigits})`);
     if (!polish()) {
       tried.push(`${m}: polish failed`);
       continue;
@@ -396,7 +397,9 @@ function polyRoots(giac: Giac, eq: string, v: string, wrap: (e: string) => strin
     if (n !== fdeg) return fail("engine", `proot returned ${n} roots for degree ${fdeg}`, t0);
     for (let k = 0; k < n; k++) {
       ev(`Digits:=${s.workDigits}`);
-      ev(`pasz:=evalf(exact(pasfr[${k}]),${s.workDigits})`); // proot may answer in double precision
+      // proot may answer in double precision: its printed digits, widened to W. Never Giac's exact() on a computed
+      // number: it rounds to a nearby fraction (G605; 1 for 1 - 10^-10, where p' = 0 stops Newton).
+      ev(`pasz:=evalf(${asExact(ev(`pasfr[${k}]`))},${s.workDigits})`);
       newton("pasfc", "pasfd", 3);
       // The backward error |p(r)| / Σ|a_k||r|^k on the whole polynomial.
       const rr = num(ev("evalf(abs(horner(pascw,pasz))/max(1e-300,horner(pasac,abs(pasz))))")) ?? Infinity;
@@ -408,7 +411,7 @@ function polyRoots(giac: Giac, eq: string, v: string, wrap: (e: string) => strin
       ev(`Digits:=${W2}`);
       ev(`pasz:=evalf(paszw,${W2})`);
       // A z from W that W+20 cannot improve though p(z) is not 0 is no root there (float coefficients at a repeated
-      // root: exact() above may land on the root meant, not the stored polynomial's): the rejected step stands for the
+      // root: the root at W may be the root meant, not the stored polynomial's): the rejected step stands for the
       // second polish, so the two disagree; else both would stop at z and agree on every digit.
       if (newton("pasfc2", "pasfd2", 4)) ev("pasz:=pasz1");
       for (let m = 0; m < power; m++) ev("pasrr:=append(pasrr,[paszw,pasz])");

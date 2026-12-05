@@ -39,12 +39,12 @@ import { applyDefChanges, keyOf, PREVIEW_MAX, type DefChange, type DefEntry, typ
 import { aloneFacts, resultFacts, sideShown, storedMark } from "./storedMark.ts";
 import { SOLVE_HARD_TIMEOUT_S, solveRequest, unknownsOf } from "./solve.ts";
 import { analyze, table } from "./analysis.ts";
-import { UNIT_DEFINITIONS, unitEval, withNames } from "../units/evaluate.ts";
+import { UNIT_DEFINITIONS, unitEval, withNames, withoutFormula, type FormulaReader } from "../units/evaluate.ts";
 import { constUncDigits, inexactConstsIn, withConstValues, type ConstTable } from "./constUnc.ts";
 import { CHIP_PREFIX, CONST_PREFIX, EQ_DIFF, EQ_INEXACT_FLAG } from "./ourNames.ts";
 import { chipCommand, chipNameFacts, chipSigma, chipsIn, literalChip, withChipValues, type ChipFactsTable } from "./chipFacts.ts";
 import { nameSigma, nameSigmaInputs, namesChanged, sigmaStart, programsOf, sigmaThrough, unitNamesOf, unitOfStore, withNameFacts, withSigmaLost } from "./nameSigma.ts";
-import type { Quantity, UnitError, UnitJob } from "../units/types.ts";
+import type { FormulaResult, Quantity, UnitError, UnitJob } from "../units/types.ts";
 import { contextDiff, hostContext, isFlagName, namesFlag, namesUnreadFlag } from "./flags.ts";
 import { contextOf, gated, type GatedGiac } from "./ctxGate.ts";
 import { aboutsOf, leakPart, namesAssuming, putBack, selfHolding, setsAssumption } from "./assumed.ts";
@@ -321,15 +321,16 @@ export class EngineHost implements FactsHost {
     if (state === true && writesScratch(input, (n) => this.keptOf(n))) this.giac.eval(scratchBack(typed, (n) => this.byName.get(n)));
     let stateNode = state ? parsePrinted(this.giac.eval(cands ? changedPart(this.modeDigits, known, assumed) : statePart(this.modeDigits, assumed))) : null;
     const leakNode = stateNode ?? (risky ? parsePrinted(this.giac.eval(leakPart([...this.stored.keys(), ...this.skipped], assumed))) : null);
-    const purged = leakNode ? this.assumptionsBack(input, leakNode, assumed, typed, keep) : [];
+    const { purged, restored } = leakNode ? this.assumptionsBack(input, leakNode, assumed, typed, keep) : { purged: [], restored: [] };
     this.assumeRisk = false;
     // G93: VARS() (either read) lacks pasdeg: a command cleared every name, ours too; lacks a logged name: the state is
-    // read in full in this Enter (G92's read alone has no table), and the log follows Giac
+    // read in full in this Enter (G92's read alone has no table), and the log follows Giac (G614: not for a logged
+    // assumption G92 just put back, as sum's index)
     let lost: string[] = [];
     if (leakNode && input !== "") {
       const held = new Set(namesOf(leakNode));
       if (!held.has(PASDEG)) this.oursGone();
-      lost = [...this.byName.keys()].filter((n) => !held.has(n) && !this.pending.has(n));
+      lost = [...this.byName.keys()].filter((n) => !held.has(n) && !this.pending.has(n) && !restored.includes(n));
       if (!held.has(PASDEG)) lost.push(...this.pending.keys());
       if (lost.length && !stateNode) stateNode = parsePrinted(this.giac.eval(statePart(this.modeDigits)));
     }
@@ -365,9 +366,9 @@ export class EngineHost implements FactsHost {
    * assumption whose about() changed is purged and set again from its entry, unless the input's own targets name it
    * (`purge(x)`, `x:=3`; all of them when they are unknown, `restart`). An input that sets an assumption (its text names
    * assume or additionally, or calls a stored function whose definition does) keeps what it did: its about()s become
-   * the ones expected, as does restore()'s replay. Returns the names purged.
+   * the ones expected, as does restore()'s replay. Returns the names purged and the logged ones set again.
    */
-  private assumptionsBack(input: string, node: NonNullable<ReturnType<typeof parsePrinted>>, assumed: readonly string[], typed: ReadonlySet<string>, sets: boolean): string[] {
+  private assumptionsBack(input: string, node: NonNullable<ReturnType<typeof parsePrinted>>, assumed: readonly string[], typed: ReadonlySet<string>, sets: boolean): { purged: string[]; restored: string[] } {
     const abouts = assumed.length ? aboutsOf(node, assumed.length) : [];
     for (const n of this.abouts.keys()) if (!assumed.includes(n)) this.abouts.delete(n);
     // restore() reads with no input: what the log's replay set is the log's
@@ -384,11 +385,11 @@ export class EngineHost implements FactsHost {
     const mine = moved.length ? this.candidatesOf(input) : null;
     const back = mine ? moved.filter((n) => !mine.has(n)) : [];
     for (const n of moved) if (!back.includes(n)) this.abouts.delete(n);
-    if (!fresh.length && !back.length) return [];
+    if (!fresh.length && !back.length) return { purged: [], restored: [] };
     const entries = back.map((n) => this.byName.get(n)!);
     this.giac.eval(putBack(fresh, entries));
     if (entries.some((e) => e.cmds.some((c) => namesFlag(c, "typed")))) this.modeKey = "";
-    return fresh;
+    return { purged: fresh, restored: back };
   }
 
   /**
@@ -748,12 +749,15 @@ export class EngineHost implements FactsHost {
    * would outlive the run. A value stored from an input with an inexact constant or chip keeps `inexact` facts.
    * Without the tables, nothing changes.
    */
-  home(typed: string, s: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable): { result: HomeResult; defs: DefChange[] } {
+  home(typed: string, s: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable, valueOnly?: boolean): { result: HomeResult; defs: DefChange[] } {
     this.post = null;
     this.parsed = null;
     this.assumeRisk = false;
     // G91: a precision with no name in it (`approx(e,2*10)`) is read as the literal it gives
     const input = askedLiterals(this.giac, typed, () => this.useHomeMode(s));
+    // R367f1: an app's value line (`valueOnly`) never stores: an input whose form stores (G100, a call into a program too) is refused unrun
+    const no = valueOnly && this.formFor(input).stores ? enEngine["error.notHere"] : null;
+    if (no) return { result: { ok: false, display: no, path: "float-error", approximate: false, exactMs: 0, totalMs: 0, error: "notHere", ...safePrecision(no) }, defs: [] };
     const used = this.usesOf(input); // G212: before the input runs (it may store to them), as cas()
     const reads = this.valuesOf(used); // G213f1
     const unitNames = this.unitNamesOf(input); // G392: before the run too (it may store to them)
@@ -1054,8 +1058,14 @@ export class EngineHost implements FactsHost {
   }
 
   /** The unit view (G16, docs/04 4.2): in Home's mode, with our unit definitions loaded on the first request; R121: its
-   *  tree's stored user names (facts.ts usedBy; no chip) are named. G390: a store is refused first. A syntax error or a timeout is an engine error. */
+   *  tree's stored user names (facts.ts usedBy; no chip, none the view read as a chip with its unit: R315, job.names) are named. G390: a store is refused first. A syntax error or a timeout is an engine error. */
   units(job: UnitJob, s: HomeSettings): Quantity | UnitError {
+    const { letters: _l, ...plain } = job; // G387: a formula result is unitsOrFormula's, so no job here asks for one
+    return withoutFormula(this.unitsOrFormula(plain, s));
+  }
+
+  /** G387: units(), and with the job's `letters` a FormulaResult (docs/04 4.2): the worker's answer to a unit job. */
+  unitsOrFormula(job: UnitJob, s: HomeSettings): Quantity | FormulaResult | UnitError {
     // G390: a store of any depth (sto, =>, purge too) would leave a name holding our dimension symbols: refused before any eval
     if (this.bridge.parse(job.expr).targets.length) return { error: "store" };
     this.need(expressionsOf([job.expr, job.check, job.end]));
@@ -1065,7 +1075,13 @@ export class EngineHost implements FactsHost {
     }
     this.useHomeMode(s);
     try {
-      return withNames(unitEval(this.strict, job, s), () => readsFrom(this.bridge.parse(job.expr)).names.filter((n) => this.stored.has(n) && !this.chipFacts.has(n) && !isOurs(n)));
+      // the stored names read (not a chip, not ours): G387's mark reads their facts; R121: a name read as a chip with its
+      // unit (R315f2) or one that took a slot (G387) is no pure number
+      const stored = (): string[] => readsFrom(this.bridge.parse(job.expr)).names.filter((n) => this.stored.has(n) && !this.chipFacts.has(n) && !isOurs(n));
+      // G387 (P20): the formula result's float leaf and free names (not ours, not stored) from the tree of pasuv's print
+      const tree = (p: GiacParse): ReturnType<FormulaReader["tree"]> => ({ float: p.float, free: p.reads.filter((n) => !isOurs(n) && !this.stored.has(n)) });
+      const reader: FormulaReader = { inexactNames: () => stored().some((n) => this.byName.get(n)?.facts !== undefined), tree: (text) => tree(this.bridge.parse(text)) };
+      return withNames(unitEval(this.strict, job, s, reader), () => stored().filter((n) => !job.names?.includes(n) && !job.slotted?.includes(n)));
     } catch (e) {
       if (e instanceof GiacSyntaxError) return { error: "engine", detail: e.message };
       throw e;
@@ -1179,7 +1195,7 @@ export function createRequestHandler(load: GiacLoader, post: (r: Response) => vo
           post({ id: req.id, type: "result", ...host.eval(req.input) });
           break;
         case "home":
-          post({ id: req.id, type: "home", ...host.home(req.input, req.settings, req.consts, req.chips) });
+          post({ id: req.id, type: "home", ...host.home(req.input, req.settings, req.consts, req.chips, req.valueOnly) });
           break;
         case "cas":
           post({ id: req.id, type: "cas", ...host.cas(req.input, req.settings) });
@@ -1200,7 +1216,7 @@ export function createRequestHandler(load: GiacLoader, post: (r: Response) => vo
           post({ id: req.id, type: "matrices", result: host.matrices(req.names, req.settings, req.cells, req.check) });
           break;
         case "units":
-          post({ id: req.id, type: "units", result: host.units(req.job, req.settings) });
+          post({ id: req.id, type: "units", result: host.unitsOrFormula(req.job, req.settings) });
           break;
         case "plotValues":
           post({ id: req.id, type: "plotValues", result: host.plotValues(req.texts, req.settings) });

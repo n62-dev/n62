@@ -329,7 +329,7 @@ export function deadPress(c: RouteCtx, key: Key, mods: Mods = modsFor(c, undefin
   const noLine = app && !shell.showsEntry; // Plot
   if (action.kind === "special") return /^fmt/.test(action.name) ? app || (action.name === "fmt" && !session.formRow("cycleFormat", c.picked)) : noLine && NEEDS_LINE.test(action.name); // (the rest open a sheet or edit the line, and Plot has none)
   if (noLine) return action.kind !== "cmd" || NAV[action.name] === undefined;
-  if (app) return action.kind === "insert" && (action.latex === ANS_CHIP || action.units === true);
+  if (app) return action.kind === "insert" && ((action.latex === ANS_CHIP && shell.view !== "num") || action.units === true); // R367: Num's line takes Ans
   if (entry.empty && key.id === "frac" && layerOf(mods) === "primary") return !session.formRow("cycleForm", c.picked); // a b/c on an empty line (G785)
   const items = session.items;
   const at = c.picked;

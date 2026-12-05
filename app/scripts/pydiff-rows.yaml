@@ -123,6 +123,12 @@ groups:
       - { input: "\\frac{1}{3}\\times2", slots: { u3: "m", end: "c:m" } }
       - { input: "9.81\\times75", slots: { u1: "m / s^2", u2: "kg" } }
       - { input: "1", slots: { u1: "Btu", end: "J" }, comment: true }
+  # R315f1: a stored name with a unit in a unit row reads as the view reads it, a result chip with its slot (F's is u2, after
+  # the number's); Copy as Python gives it the same slots and says it is not translated
+  - id: stored name with a unit
+    rows:
+      - { input: "686.7\\blacktriangleright F" }
+      - { input: "F\\div0.002", slots: { u1: "m^2", u2: "N" }, names: { F: "N" }, comment: true }
   # G217: σ rows through uncertainties: the nominal value at 12 digits, σ within 6 % (scripts/pydiff.ts SIGMA_TOL), not
   # compared on a row whose why is order2, jump or singular. Linear rows first, then rows that are not affine.
   - id: sigma

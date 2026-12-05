@@ -62,6 +62,9 @@ const ROWS = [
     ["evalf(-0.0)"], ([a]) => a.startsWith("0.-0")],
   ["decimal-is-double", "a typed decimal is a binary double: 1-0.9-0.1 is not 0", 12,
     ["1-0.9-0.1"], ([a]) => a === "1.7763568394e-15"],
+  ["rootof-307", "a rootof is evaluated to at most 307 digits (alg_ext.cc select_root), so R^3-3R+1 for a root R of x^3-3x+1, exactly 0 (normal proves it), is the same 1.0E-303 at 320 and 600 digits, and another value at 306 (the last level computed as asked)", 12,
+    ["evalf((rootof([[3,0,-45,-27,108],[1,0,-18,0,81,0,-81]])/54)^3-3*rootof([[3,0,-45,-27,108],[1,0,-18,0,81,0,-81]])/54+1,320)", "evalf((rootof([[3,0,-45,-27,108],[1,0,-18,0,81,0,-81]])/54)^3-3*rootof([[3,0,-45,-27,108],[1,0,-18,0,81,0,-81]])/54+1,600)", "normal((rootof([[3,0,-45,-27,108],[1,0,-18,0,81,0,-81]])/54)^3-3*rootof([[3,0,-45,-27,108],[1,0,-18,0,81,0,-81]])/54+1)", "evalf((rootof([[3,0,-45,-27,108],[1,0,-18,0,81,0,-81]])/54)^3-3*rootof([[3,0,-45,-27,108],[1,0,-18,0,81,0,-81]])/54+1,306)"],
+    ([a, b, c, d]) => sig(a) > 0 && a.slice(0, 40) === b.slice(0, 40) && c === "0" && d.slice(0, 40) !== a.slice(0, 40)],
 ];
 
 // G322, G325, G340, G353 (P19): answers our patched build must give, on the raw engine. Not workaround rows: each fails on a build without

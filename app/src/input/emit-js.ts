@@ -7,13 +7,13 @@ import { ANGLE_IN, ANGLE_OUT } from "../engine/angles.ts";
 import { FN, oddIndex, oddRootExponent, type Json } from "./emit.ts";
 import { parseLatex } from "./parse.ts";
 
-const FN1: Record<string, string> = {
+export const FN1: Record<string, string> = {
   Sin: "Math.sin", Cos: "Math.cos", Tan: "Math.tan", Arcsin: "Math.asin", Arccos: "Math.acos", Arctan: "Math.atan",
   Sinh: "Math.sinh", Cosh: "Math.cosh", Tanh: "Math.tanh", Arsinh: "Math.asinh", Arcosh: "Math.acosh", Artanh: "Math.atanh",
   Exp: "Math.exp", Ln: "Math.log", Lg: "Math.log10", Abs: "Math.abs", Sqrt: "Math.sqrt", Floor: "Math.floor",
   Ceil: "Math.ceil", Round: "Math.round", Sign: "Math.sign",
 };
-const CONST: Record<string, string> = { Pi: "Math.PI", ExponentialE: "Math.E", PositiveInfinity: "Infinity" };
+export const CONST: Record<string, string> = { Pi: "Math.PI", ExponentialE: "Math.E", PositiveInfinity: "Infinity" };
 
 function num(e: Json): string | undefined {
   if (typeof e === "object" && !Array.isArray(e) && "num" in e) return e.num;

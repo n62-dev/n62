@@ -36,6 +36,7 @@ const SRC = join(import.meta.dirname, "..");
 const FAMILIES: readonly { prefix: string; suffixes: readonly string[] | "any"; file: string }[] = [
   // R871: the notation word of Fmt's notice (fmtSaid)
   { prefix: "fmtSay.", suffixes: ["std", "sci", "eng", "pfx", "fix", "exact"], file: "state/cycleForms.ts" },
+  { prefix: "settings.mistaps.", suffixes: ["undone", "unused", "next"], file: "views/mistapsRow.ts" }, // A241: a row per kind of likely mis-tap
   { prefix: "view.", suffixes: ["home", "cas", "symb", "plot", "num"], file: "apps/shellSheets.ts" }, // (R930: the Apps and ☰ sheets, out of shell.svelte.ts)
   { prefix: "tag.", suffixes: ["list", "matrix", "complex", "function", "unit"], file: "find/names.svelte.ts" }, // R818: what a name holds
   { prefix: "chip.", suffixes: ["list", "matrix", "complex", "function", "unit"], file: "find/names.svelte.ts" }, // R819: a filter chip of Vars and Memory
@@ -65,7 +66,7 @@ const FAMILIES: readonly { prefix: string; suffixes: readonly string[] | "any"; 
   { prefix: "units.cell.", suffixes: ["tap", "up", "down"], file: "units/find.ts" },
   { prefix: "units.const.", suffixes: "any", file: "units/menu.ts" }, // R92: a constant list of spec/units-menu.yaml, Math's e, pi, i
   // G385: a unit-view refusal without a value, its key from the error (unitErrorMessage)
-  { prefix: "units.", suffixes: ["power", "temperature", "bracket", "level", "belowzero", "function", "divzero", "uncpower", "sigma", "store", "engine"], file: "units/messages.ts" },
+  { prefix: "units.", suffixes: ["power", "temperature", "bracket", "level", "belowzero", "function", "divzero", "uncpower", "sigma", "uncletters", "toolong", "store", "engine"], file: "units/messages.ts" },
   { prefix: "units.tool.", suffixes: ["end", "si", "alts", "unit", "number", "store"], file: "units/menu.ts" }, // R92: a tool's row (units/tools.ts ToolId)
 ];
 

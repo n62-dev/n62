@@ -87,6 +87,7 @@
     entry.onDesk = counted((...[as]: [string, Key?, Layer?]) => session.taps.press(as), (_: string, key?: Key, layer?: Layer) =>
       key ? press(userKeys.resolve(key), layer) : unfold() || (canFold && !shell.sheet ? fold("fold.hw") : dead()));
     entry.onLetter = counted(hwOther("letter"), typeLetter);
+    shell.onSheet = session.taps.sheet; // A241: the mis-tap counters (state/mistaps.ts) read a sheet's open and close
     shell.goTo = goTo; // the Apps sheet's Home and CAS rows
     shell.barSlot = () => session.settings.barSlot; // R782: slot 2's sheet marks the place it holds
     shell.setBarSlot = (slot) => {
@@ -303,6 +304,7 @@
 
   /** A key that does nothing here (docs/05 3.7): a short double haptic and no other effect. */
   function dead(): void {
+    session.taps.settle(entry.value, true); // A241: the latest press did nothing (state/mistaps.ts)
     const h = session.settings.haptics;
     if (!h.on) return;
     vibrate(h.strength / 100, h.ms);
@@ -429,10 +431,14 @@
   const press = (key: Key, layer?: Layer): void => {
     touch(key.id === "enter");
     route.press(ctx, key, layer);
+    settled();
   };
+  /** A241: what a press did to the line (a dead press said so already), read once its awaits are done (Esc clears the line after them, route.escape). */
+  const settled = (): void => void setTimeout(() => session.taps.settle(entry.value, false), 0);
   const typeLetter = (ch: string): void => {
     touch();
     route.typeLetter(ctx, ch);
+    settled();
   };
   const cancel = (): Promise<void> => route.escape(ctx);
 

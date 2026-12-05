@@ -24,6 +24,7 @@ import { dataSection } from "./dataSection.svelte.ts";
 import { BRIGHTNESS, validLook, type Hand, type Look } from "../theme/look.ts";
 import { familyOf, FAMILIES, stepped } from "../theme/lookView.ts";
 import { yourKeysSection, type SettingsEnv } from "./yourKeys.ts";
+import { mistapsRow } from "./mistapsRow.ts";
 import { presetRow, switchedRow } from "./presetsView.svelte.ts";
 import type { AppShell } from "../apps/shell.svelte.ts";
 import { wordStore } from "../state/cycleForms.ts";
@@ -571,7 +572,7 @@ function testsRow(session: Session): MenuItem {
       void session.uses(); // (its chunk, once)
       return keyFeelText("settings.uses.value", { n: folds() });
     },
-    submenu: { title: keyFeelText("settings.tests"), remember: false, items: [usesRow(session), barRow(session)] },
+    submenu: { title: keyFeelText("settings.tests"), remember: false, items: [usesRow(session), barRow(session), mistapsRow(session)] },
   };
 }
 

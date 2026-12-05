@@ -8,13 +8,14 @@ import type { Kv } from "./storage.ts";
 import type { FinishedTouch, HwKind } from "./pressCount.ts";
 import type { TapCounter, TapCounts } from "./taps.svelte.ts";
 
-type Op = (c: TapCounter) => void;
+/** `at`: the press's time, taken when it happened (the counter may load later; A241 reads it for the mis-tap rules). */
+type Op = (c: TapCounter, at: number) => void;
 const NONE: TapCounts = { shift: 0, alpha: 0, presses: 0, presets: 0, keys: {}, since: "" };
 
 export class Taps {
   /** The counter, once its chunk is in (reactive). */
   counter = $state.raw<TapCounter>();
-  private readonly ops: Op[] = [];
+  private readonly ops: ((c: TapCounter) => void)[] = [];
   private loading: Promise<TapCounter | undefined> | undefined;
   private readonly kv: Kv;
 
@@ -45,21 +46,25 @@ export class Taps {
   }
 
   private run(op: Op): void {
-    if (this.counter) op(this.counter);
-    else this.ops.push(op);
+    const at = performance.now();
+    if (this.counter) op(this.counter, at);
+    else this.ops.push((c) => op(c, at));
   }
   /** A press already named: a hardware key (`<key id>:hw`, `hw:<kind>`, a desktop key's name). */
   press(key?: string): void {
-    this.run((c) => c.press(key));
+    this.run((c, at) => c.press(key, at));
   }
   /** A hardware key that runs no keypad key (`letter`, `symbol`, `dead`, `other`): the chunk names it (pressCount.ts hwKind). */
   hw(kind: HwKind): void {
-    this.run((c) => c.hw(kind));
+    this.run((c, at) => c.hw(kind, at));
   }
   /** A finished keypad touch, as Keypad.svelte holds it, with the layer the pad showed (the counter names it). */
-  touch = (g: FinishedTouch, layer: { shift: boolean; alpha: boolean }): void => this.run((c) => c.touch(g, layer));
+  touch = (g: FinishedTouch, layer: { shift: boolean; alpha: boolean }): void => this.run((c, at) => c.touch(g, layer, at));
   /** A click or touchend anywhere on the page (listen below). */
-  screen = (ev: Event): void => this.run((c) => c.screen(ev));
+  screen = (ev: Event): void => this.run((c, at) => c.screen(ev, at));
+  /** A241: what the latest press did (the line as it stands, or a dead press); the sheet opened or closed (`picked`: a pick was made). */
+  settle = (line: string, dead: boolean): void => this.run((c) => c.settle(line, dead));
+  sheet = (open: boolean, picked = false): void => this.run((c, at) => (open ? c.sheetOpen(at) : c.sheetClose(picked, at)));
   tap(key: "shift" | "alpha" | "presets"): void {
     this.run((c) => c.tap(key));
   }

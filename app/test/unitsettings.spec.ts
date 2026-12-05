@@ -235,10 +235,10 @@ test.describe("a setting changed over the unit view redraws its result (R838)", 
       const units = calc.units.bind(calc);
       const w = window as unknown as { unitCalls: number };
       w.unitCalls = 0;
-      calc.units = (...a) => {
+      calc.units = ((...a: Parameters<typeof units>) => {
         w.unitCalls++;
         return units(...a);
-      };
+      }) as typeof calc.units; // (G387: Calc.units is overloaded)
     });
     return plain;
   }

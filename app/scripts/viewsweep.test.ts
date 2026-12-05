@@ -72,6 +72,7 @@ describe("the view sweep's references (G812)", () => {
   const huge = "\\cos\\left(x+2ᴇ22\\right)";
   const acos = "\\left(\\arccos\\left(x\\right)\\right)^{x}";
   const line = "x-1";
+  const sqrt = "\\sqrt{x-3}"; // R949: (acos x)^x at 2 now draws (the retry in complex finds the real -1.734), so the skip needs a NaN that stays
   const g = (latex: string, angle: "rad" | "deg" = "rad"): string => compileDefinition(latex, angle).giac;
   const answers: Record<string, string | number> = {
     [`eval evalf(subst(${g(hole)},x=(0)),20)`]: "1.0000000000000000000",
@@ -88,8 +89,11 @@ describe("the view sweep's references (G812)", () => {
     [`x=2 ${g(acos)}`]: -1.73437810227,
     [definitionAt(acos, "1.999998")]: "complex",
     [definitionAt(acos, "2.000002")]: "complex",
+    [`x=2 ${g(sqrt)}`]: 0.5, // a false Home value: the plot's NaN (√-1) is compared with it
+    [definitionAt(sqrt, "1.999998")]: "complex",
+    [definitionAt(sqrt, "2.000002")]: "complex",
   };
-  const cases = [hole, tenth, huge, acos, line].map((latex) => ({ latex, mp: "", angle: latex === huge }));
+  const cases = [hole, tenth, huge, acos, line, sqrt].map((latex) => ({ latex, mp: "", angle: latex === huge }));
   let r: ViewSweepResult;
   beforeAll(async () => {
     r = await viewSweep(1, 0, { roots: 10, slopes: 0, areas: 0 }, { logDir: null, host: standIn, hostArg: { answers }, cases });
@@ -107,7 +111,11 @@ describe("the view sweep's references (G812)", () => {
     expect(of("solve", `rad solve ${line}`)?.detail).toMatch(/^f\(1\) = 5\.00e-1, tolerance /);
   });
   it("an isolated real point is skipped with its reason", () => {
+    expect(of("plot", `rad 2 ${sqrt}`)).toBeUndefined();
+    expect(r.skipped).toEqual([{ id: `rad 2 ${sqrt}`, check: "plot", detail: "an isolated real point (0.5): Home is not real at 1.999998 and 2.000002, so no curve shows it" }]);
+  });
+  it("(acos x)^x at 2, real through a complex intermediate, is drawn as Home has it (R949)", () => {
     expect(of("plot", `rad 2 ${acos}`)).toBeUndefined();
-    expect(r.skipped).toEqual([{ id: `rad 2 ${acos}`, check: "plot", detail: "an isolated real point (-1.73437810227): Home is not real at 1.999998 and 2.000002, so no curve shows it" }]);
+    expect(r.skipped.some((k) => k.id === `rad 2 ${acos}`)).toBe(false);
   });
 });

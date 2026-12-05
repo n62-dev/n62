@@ -29,8 +29,9 @@ export interface RowIn {
   /** The digits setting the result was worked out at (σ's `uncDigits` counts the shown value's digits). */
   digits: number;
   /** R915: the request's angle mode and Giac text: the row keeps the angle it ran in, and reads the angle (the tag in the
-   *  other mode, R265) by the line's rule (state/resultItem.ts readsAngleOf). */
-  job?: { angle: AngleUnit; formula: string };
+   *  other mode, R265) by the line's rule (state/resultItem.ts readsAngleOf); R315f1: the stored names with a unit that took a
+   *  slot (UnitRequest.names), which the row keeps (UnitRow.slotNames). */
+  job?: { angle: AngleUnit; formula: string; names?: string[] | undefined };
 }
 
 /** The row of a unit result (no id yet: putRow gives it one). */
@@ -44,6 +45,7 @@ export function unitRow({ line, chips, q, slots, input, digits, job }: RowIn): O
   const sigma = q.unc ? (w ? "⚠" : "") + q.unc.text : ""; // never "" with a σ (Uncertainty.text is "0" for a σ of 0)
   const units: UnitRow = {
     slots,
+    slotNames: job?.names,
     unit: q.unit,
     dim: q.dimension,
     dimText: q.dimensionText,

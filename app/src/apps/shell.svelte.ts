@@ -65,8 +65,16 @@ export class AppShell {
   }
   set sheet(s: Sheet | null) {
     this.sheetPending = null;
+    const was = this.#sheet;
     this.#sheet = s;
+    if (was) this.onSheet?.(false, !!s || this.#used); // (a sheet put over another is one that was used)
+    if (s) this.onSheet?.(true, false);
+    this.#used = false;
   }
+  /** A241 (the mis-tap counters): told when a sheet opens (`true`) or closes (`false`, and whether something was picked in it, a row or a level).
+   *  Counts only, in App.svelte; it changes nothing the sheet does. */
+  onSheet: ((open: boolean, picked: boolean) => void) | undefined;
+  #used = false;
   #sheet = $state.raw<Sheet | null>(null);
   /** R151: a sheet asked for before its model (sheet.svelte.ts, a lazy chunk) is in: settles when it is open (or
    *  dropped). Keys pressed meanwhile wait for it (route.ts), as for a sheet whose view is not in yet (F42). */
@@ -97,6 +105,8 @@ export class AppShell {
   withModeCode: ((then: () => void) => void) | undefined;
   /** R361: counts an app's event that is no press (set by main.ts: the press counts' event). */
   declare onEvent: ((name: string) => void) | undefined;
+  /** R367f1: Home's last result as the Ans chip, for an app's Num line (set by main.ts: the session's). */
+  declare onAns: (() => Chip | undefined) | undefined;
   /** Which of Home and CAS is under the keys (set by App.svelte); names the Menu there (R83). */
   homeView: (() => "home" | "cas") | undefined;
 
@@ -289,6 +299,7 @@ export class AppShell {
   }
   /** Carry out a pick of the open sheet: a chosen item closes the sheet, then runs. */
   picked(p: Picked): void {
+    this.#used = true;
     if (p.kind !== "run") return;
     this.sheet = null;
     p.item.run?.();

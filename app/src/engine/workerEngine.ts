@@ -21,7 +21,7 @@ import {
   type HomeSettings,
   type MathEngine,
 } from "./types.ts";
-import type { Quantity, UnitError, UnitJob } from "../units/types.ts";
+import type { FormulaResult, Quantity, UnitError, UnitJob } from "../units/types.ts";
 import type { ConstTable } from "./constUnc.ts";
 import type { ChipFactsTable } from "./chipFacts.ts";
 import { enEngineShown } from "../i18n/enEngine.ts"; // the app's part: this file is in the start chunk (G223)
@@ -234,8 +234,8 @@ export class WorkerEngine implements MathEngine {
     }
   }
 
-  async home(input: string, settings: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable): Promise<HomeResult> {
-    const r = await this.ask({ type: "home", input, settings, ...(consts ? { consts } : {}), ...(chips ? { chips } : {}) }, timedOut());
+  async home(input: string, settings: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable, valueOnly?: boolean): Promise<HomeResult> {
+    const r = await this.ask({ type: "home", input, settings, valueOnly, ...(consts ? { consts } : {}), ...(chips ? { chips } : {}) }, timedOut());
     this.keep(r.defs);
     return r.result;
   }
@@ -262,7 +262,7 @@ export class WorkerEngine implements MathEngine {
     return (await this.ask({ type: "table", req, settings })).result;
   }
 
-  async units(job: UnitJob, settings: HomeSettings): Promise<Quantity | UnitError> {
+  async units(job: UnitJob, settings: HomeSettings): Promise<Quantity | FormulaResult | UnitError> {
     return (await this.ask({ type: "units", job, settings }, { error: "engine", detail: "timeout" })).result;
   }
 

@@ -2,7 +2,7 @@
 
 **Status: decided 2026-12-04** (all eight answered as recommended; the answers are one entry in `decisions.md`; the packages are in the brief and `docs/shifts/packages/`).
 
-Written 2026-12-04 by Claude (Opus, the coordinator) on `phase-1` `47fe12289`; ids minted and docs written on `fecd9caff`. Eight hunts, each checked by its own verifier; 16 packages (R962–R967, G821–G827, A288–A290) argued by an author and a reviewer in three rounds. Evidence by label: the run's `reports/` and `verified/` (`.tasks/night-review-2026-12-04/`, not in git); probes: `tools/probes/review-1204/`.
+Written 2026-12-04 by Claude (Opus, the coordinator) on `phase-1` `47fe12289`; ids minted and docs written on `fecd9caff`. Eight hunts, each checked by its own verifier; 16 packages (R968–R967, G821–G827, A288–A290) argued by an author and a reviewer in three rounds. Evidence by label: the run's `reports/` and `verified/` (`.tasks/night-review-2026-12-04/`, not in git); probes: `tools/probes/review-1204/`.
 
 ## 1. The hunts
 
@@ -21,13 +21,13 @@ S1 root causes: be-1 (LambertW near -1/e ≈ -1 with 38 digits), bu-1 (a frozen 
 
 ## 2. The queue past the brief
 
-In the brief: lane A N11–N14 (R962 R963 R965 R966), lane B B59–B65 (G821 G822 G823 A289 G824 G826 G827), lane C C22 (R967). Not rows: R964 (after your answer 3 below), A288 then A290 (day: they change the scripts the lanes run), G825 (weekly extreme night after the tag). R962, R963, G822 wait for R315 or its `f` fix, R965 and R967 for A241's: both are NOT MERGED (R315 after two fix rounds, A241 the same); a FIX from the next Opus pass for R315 unblocks the most. The 76 old packages in no queue are decision 5.
+In the brief: lane A N11–N14 (R968 R963 R965 R966), lane B B59–B65 (G821 G822 G823 A289 G824 G826 G827), lane C C22 (R967). Not rows: R964 (after your answer 3 below), A288 then A290 (day: they change the scripts the lanes run), G825 (weekly extreme night after the tag). R968, R963, G822 wait for R315 or its `f` fix, R965 and R967 for A241's: both are NOT MERGED (R315 after two fix rounds, A241 the same); a FIX from the next Opus pass for R315 unblocks the most. The 76 old packages in no queue are decision 5.
 
 ## 3. Backlog lines waiting for room
 
 The backlog is FULL (59 B free). Nothing is written there but a pointer. Each line is by label, no id; family numbers are `bug-patterns.md`'s.
 - **nr1204-be-1, -vr-1 (S1, `47fe12289`; G821, G822).** `LambertW(-0.36787944117144)` ≈ -1 (38 digits), right -0.999999887654547 (any x within at least 10⁻¹⁴ of -1/e, both branches); CAS: `f:=x^2+y`, `y:=3`, Memory delete f, Undo: f reads x^2+3, the log holds x^2+y. Rerun: `tools/probes/review-1204/author/rerun.sh nr1204-be-1` (`-vr-1`). Families 4, 2.
-- **nr1204-vg-1, -bu-1 (S1, `47fe12289`; R962, R963).** Copy › Python of a row that read a %, ‰ or ppm chip (or its Ans) writes the shown number (0.42 % × 200 computes 84, Home 0.84); a frozen Ans is read with today's decimal mark (comma → point copies `12345·2` for Ans 12.345). Rerun: `…/rerun.sh nr1204-vg-1` (`-bu-1`). Families 8, 2.
+- **nr1204-vg-1, -bu-1 (S1, `47fe12289`; R968, R963).** Copy › Python of a row that read a %, ‰ or ppm chip (or its Ans) writes the shown number (0.42 % × 200 computes 84, Home 0.84); a frozen Ans is read with today's decimal mark (comma → point copies `12345·2` for Ans 12.345). Rerun: `…/rerun.sh nr1204-vg-1` (`-bu-1`). Families 8, 2.
 - **nr1204-be-2, -vbe-1, -bu-2 (S2, `47fe12289`; G823, R964).** Solve takes the hole of `sin(x)/x=1` for a root (-8E-34, 0 digits) and refuses the root 1E-20 of `exp(x)-1=10^-20`; Restore silently replaces Function entries, own units, Your keys and Memory deletes made since the last restore. Rerun: `…/rerun.sh nr1204-be-2` (`-vbe-1`, `-bu-2`). Family 3.
 - **R581 and R518** (decisions.md "Needs the user", no backlog line; the workers owed them, brief 0c rule 4): "1. R581: a plain-space integer and `1,234e5` stay refused?"; "20. R518: MathLive 0.111.4 now or after the release work?"; and one line per question of section 6.
 
@@ -35,7 +35,7 @@ The backlog is FULL (59 B free). Nothing is written there but a pointer. Each li
 
 - **vr-2 / bu-4 (S3 if real):** 6, xʸ, ◀, x² leaves `6^2^{□}` (R960's report only); Enter refuses it, no wrong number. By day: one Playwright spec on `[d6, pow, left, sq]`.
 - **The `be` hunt's unrun batches** A, D–H, K, L, U, P (commands in `reports/be.md`, "Not covered"): a quiet window.
-- **vg-1 end to end** (R962's e2e) and **vr-1 in Home** (G822's step 1); **K22's third line** `80*{oC}-5*{K}`: G577 answers it (decision 7).
+- **vg-1 end to end** (R968's e2e) and **vr-1 in Home** (G822's step 1); **K22's third line** `80*{oC}-5*{K}`: G577 answers it (decision 7).
 - **From 11-16, still open:** be-4's sub-claim (a chip or Ans of `(1/(pi-4))^0.5`; G398's rows `precision.yaml:1729-1753`, none with `before:`); vr-3's G sub-case; vg-1's other forms (sinh, Gamma, quotients); G369's ratio units on a fresh index; S20 (does the interval build confirm e for `(1+1/cosh(1000))^cosh(1000)`); K29 (the Node check row, `release-0.1.0.md:34`); 11-16's bu-2 (the sync offer over typing at start; a device run).
 
 ## 5. Items to place

@@ -28,7 +28,7 @@ describe("R371f1: parseDec's exponent", () => {
 });
 
 describe("R371f1: Num's Start", () => {
-  it("1e999999999 gives the not-a-number notice and Start stays", () => {
+  it("1e999999999 gives the not-a-number notice and Start stays", async () => {
     const notices: string[] = [];
     const h = {
       settings: { digits: 12, angle: "rad", format: "std" },
@@ -42,9 +42,9 @@ describe("R371f1: Num's Start", () => {
     const app = new FunctionApp(h as unknown as AppHost);
     const before = app.num.start;
     app.enter("num", "1e999999999");
-    expect(notices).toHaveLength(1);
+    await vi.waitFor(() => expect(notices).toHaveLength(1)); // R367: no plain number: Home's path (this fake has none)
     expect(app.num.start).toBe(before);
     app.enter("num", "1e-999999999");
-    expect(notices).toHaveLength(2);
+    await vi.waitFor(() => expect(notices).toHaveLength(2));
   });
 });

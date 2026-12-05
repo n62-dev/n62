@@ -17,7 +17,7 @@ import {
 import { WorkerEngine } from "../engine/workerEngine.ts";
 import { userNamesOf } from "../engine/defs.ts";
 import { mark } from "../marks.ts";
-import { CalcCancelled, CalcFailure, type Calc, type CalcSettings, type ChipFactsTable, type ConstTable, type CasOutcome, type HomeOutcome, type Quantity, type UnitError, type UnitRequest, type UserName } from "./port.ts";
+import { CalcCancelled, CalcFailure, type Calc, type CalcSettings, type ChipFactsTable, type ConstTable, type CasOutcome, type HomeOutcome, type FormulaResult, type NumberRequest, type Quantity, type UnitError, type UnitRequest, type UserName } from "./port.ts";
 import type { IndexItem } from "../find/types.ts";
 import type { WordStore } from "../state/wordStore.svelte.ts";
 
@@ -43,11 +43,11 @@ export class EngineCalc implements Calc {
     return t.safeStart ? { safeStart: t.safeStart } : {};
   }
 
-  home(giac: string, s: CalcSettings, chips?: ChipFactsTable, consts?: ConstTable): Promise<HomeOutcome> {
+  home(giac: string, s: CalcSettings, chips?: ChipFactsTable, consts?: ConstTable, valueOnly?: boolean): Promise<HomeOutcome> {
     // an absent table is not sent (WorkerEngine.home); the session sends `consts` only when the input holds one (R40)
     // G211: each outcome says the word its request carried (WordStore.stamp, in the lazy chunk)
     // R930: what passes of the result is calc/portKeys.ts, in the word store's chunk this call waits for anyway
-    const r = this.word().then(([w, m]) => w.stamp(this.engine.home(giac, w.home(s), consts, chips && Object.keys(chips).length ? chips : undefined).then(m.passHome)));
+    const r = this.word().then(([w, m]) => w.stamp(this.engine.home(giac, w.home(s), consts, chips && Object.keys(chips).length ? chips : undefined, valueOnly).then(m.passHome)));
     return mapCancel(r);
   }
 
@@ -71,7 +71,9 @@ export class EngineCalc implements Calc {
     return mapCancel(this.word().then(([w]) => this.engine.table(req, w.home(s))));
   }
 
-  units(req: UnitRequest, s: CalcSettings): Promise<Quantity | UnitError> {
+  units(req: NumberRequest, s: CalcSettings): Promise<Quantity | UnitError>;
+  units(req: UnitRequest, s: CalcSettings): Promise<Quantity | FormulaResult | UnitError>;
+  units(req: UnitRequest, s: CalcSettings): Promise<Quantity | FormulaResult | UnitError> {
     // The builder and the factor table load with the unit view, never in the start chunk (docs/04 4.4).
     return mapCancel(Promise.all([import("../units/calc.ts"), this.word()]).then(([m, [w]]) => m.evaluateUnits(this.engine, this.findIndex, req, w.home(s))));
   }

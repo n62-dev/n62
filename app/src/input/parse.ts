@@ -10,7 +10,7 @@ import { bigOp, integral, limit, matrix, tryDerivative, tryPartial, type CalcPar
 import { ABS_LIKE, CONSTS, FACTOR_CMDS, FUNCS, GREEK, INVERSE, LOGIC_FUNCS, NAMED_FUNCS, RELATION, letterName, refuseConstTarget, refuseStore,
   type ParseInfo, type ParseOptions, type UnitsInfo } from "./parseTables.ts";
 import { negateUncertain } from "./pmPercent.ts";
-import { baseLiteral, chip, eNumber, resChipKey, resultChip, skipGroup, unitsAfter, type ValueParser } from "./parseValues.ts";
+import { baseLiteral, chip, eNumber, nameChip, resChipKey, resultChip, skipGroup, unitsAfter, type ValueParser } from "./parseValues.ts";
 import { APPROX, ARING, CARET, EMARK, LOGIC, MICRO, PERMILLE, promptId, tokenize, type Tok } from "./tokenize.ts";
 import { eLiteral, tenPowerAt } from "./tenPower.ts";
 
@@ -44,6 +44,8 @@ class Parser implements CalcParser, ValueParser {
   /** F25 (R29): the token index right after the last number literal, and right after the last result chip. */
   private numEnd = -1;
   resEnd = -1;
+  /** R315: each stored name with a unit read so far, with the slot its first appearance took (parseValues.ts nameChip). */
+  readonly nameSlots = new Map<string, string | null>();
   constructor(toks: Tok[], o: ParseOptions) {
     this.toks = toks;
     this.user = o.userFunctions ?? new Set(["f", "g", "h"]);
@@ -560,7 +562,7 @@ class Parser implements CalcParser, ValueParser {
       this.pos++;
       return ["Call", letterName(letter), ...this.list(")")];
     }
-    return name === letter ? letterName(letter) : name;
+    return nameChip(this, name === letter ? letterName(letter) : name);
   }
   private shortText(): string {
     const t = this.peek();
@@ -583,7 +585,7 @@ class Parser implements CalcParser, ValueParser {
     }
     if (name in GREEK) {
       this.pos++;
-      return GREEK[name] as string;
+      return nameChip(this, GREEK[name] as string);
     }
     if (name in FUNCS) return this.func(name);
     switch (name) {
@@ -661,7 +663,7 @@ class Parser implements CalcParser, ValueParser {
         refuseOurs(text); // G341: where a typed name is read
         if (name === "mathrm" && text === "e") return "ExponentialE";
         if (name === "mathrm" && text === "i") return "ImaginaryUnit";
-        if (name === "operatorname" && this.values?.has(text)) return text; // R258: a stored value; a bracket after it multiplies
+        if (name === "operatorname" && this.values?.has(text)) return nameChip(this, text); // R258: a stored value; a bracket after it multiplies
         const logic = LOGIC_FUNCS[text];
         if (logic) {
           // R18: NOT(a) and EQ(a, b) from the Shift + 6 palette

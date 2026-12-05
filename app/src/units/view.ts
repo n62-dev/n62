@@ -14,7 +14,7 @@ import type { PadEmit } from "./pad.ts";
 import { shownOf, type Shown, type UnitFormat } from "./result.ts";
 import type { CellLeg } from "./userCells.svelte.ts";
 import { SlotModel, type PadAction, type Reading, type SlotCatalogue } from "./slot.ts";
-import type { Quantity, UnitError, UnitRequest, UnitSlot } from "./types.ts";
+import type { NumberRequest, Quantity, UnitError, UnitRequest, UnitSlot } from "./types.ts";
 import { isLeft, leaveLine } from "./kept.ts"; // R902: the line left with slots, for Home's note; R760: and the slots, while it stands
 
 export { shownOf, type Shown } from "./result.ts";
@@ -23,7 +23,8 @@ export { shownOf, type Shown } from "./result.ts";
 export interface ViewHost {
   /** Write a slot's LaTeX into its prompt (the field's setPromptValue). */
   write(id: string, latex: string): void;
-  evaluate(req: UnitRequest): Promise<Quantity | UnitError>;
+  /** G387: a NumberRequest (no formula result until R346). */
+  evaluate(req: NumberRequest): Promise<Quantity | UnitError>;
   /** Math: Find on units; a pick comes back through `apply`. `into`: an empty user cell was pressed (R24d), the pick sets it.
    *  `dim`: R62's "More…", only the units of that dimension. */
   find(into?: { key: string; leg: CellLeg }, dim?: string): void;
@@ -150,11 +151,12 @@ export class UnitView {
   }
 
   /** `seed`: the slots to start with (a picked unit row's, R63); else the ones this line kept. A slot after a result
-   *  chip that neither fills starts with the chip's unit (R63, r17 section 2), which the user can change. */
+   *  chip that neither fills starts with the chip's unit (R63, r17 section 2), which the user can change; R315: a stored
+   *  name's with a unit too (its `name:` chip in `chips`). */
   constructor(catalogue: SlotCatalogue, line: string, chips: ChipTable, host: ViewHost, seed?: Readonly<Record<string, UnitSlot>>) {
     this.line = line;
-    const on = slotFormula(line, true);
-    this.#forms = [slotFormula(line, false), on];
+    const on = slotFormula(line, true, chips); // R315: a stored name with a unit has a slot too
+    this.#forms = [slotFormula(line, false, chips), on];
     this.#ids = [on.slots, [...on.slots, END]];
     this.#cat = catalogue;
     this.#chips = chips;
@@ -571,7 +573,7 @@ export class UnitView {
 
   /** The request for Calc.units(): the formula with the filled slots only (an empty slot means no unit), parsed in
    *  units mode. Throws the parser's error. */
-  request(): UnitRequest {
+  request(): NumberRequest {
     return unitRequest(this.formula, (id) => {
       const m = this.#models.get(id) as SlotModel;
       return m.empty ? undefined : m.slot;
@@ -588,7 +590,7 @@ export class UnitView {
         return this.#host.dead();
       }
     }
-    let req: UnitRequest;
+    let req: NumberRequest;
     try {
       req = this.request();
     } catch (e) {

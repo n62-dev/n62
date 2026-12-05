@@ -2,7 +2,7 @@
 // Messages between WorkerEngine (main thread) and the engine host (inside the worker).
 import type { DefChange, DefEntry } from "./defs.ts";
 import type { AnalysisRequest, AnalysisResult, CasResult, CasSettings, HomeResult, HomeSettings, SolveOutcome, SolveRequest, TableRequest } from "./types.ts";
-import type { Quantity, UnitError, UnitJob } from "../units/types.ts";
+import type { FormulaResult, Quantity, UnitError, UnitJob } from "../units/types.ts";
 import type { ConstTable } from "./constUnc.ts";
 import type { ChipFactsTable } from "./chipFacts.ts";
 import type { LibraryReply } from "./library.ts";
@@ -14,7 +14,7 @@ export type Request =
   /** The stored definitions, read after the worker was started (first launch): replayed before any other request. */
   | { id: number; type: "define"; defs: DefEntry[] }
   | { id: number; type: "eval"; input: string }
-  | { id: number; type: "home"; input: string; settings: HomeSettings; consts?: ConstTable; chips?: ChipFactsTable }
+  | { id: number; type: "home"; input: string; settings: HomeSettings; consts?: ConstTable; chips?: ChipFactsTable; valueOnly?: boolean }
   | { id: number; type: "cas"; input: string; settings: CasSettings }
   | { id: number; type: "solve"; req: SolveRequest; settings: HomeSettings }
   | { id: number; type: "unknowns"; equations: string[] }
@@ -43,7 +43,7 @@ export type Response =
   | { id: number; type: "unknowns"; result: string[] }
   | { id: number; type: "analyze"; result: AnalysisResult }
   | { id: number; type: "table"; result: HomeResult[][] }
-  | { id: number; type: "units"; result: Quantity | UnitError }
+  | { id: number; type: "units"; result: Quantity | FormulaResult | UnitError }
   | { id: number; type: "matrices"; result: MatrixRead[] }
   | { id: number; type: "plotValues"; result: PlotValue[][] }
   | ({ id: number; type: "library" } & LibraryReply)

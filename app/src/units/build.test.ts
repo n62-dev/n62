@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { buildJob, shownUnits, slotGiac } from "./build.ts";
 import { chipName } from "../input/chip-giac.ts";
 import { ANS_KEY } from "../input/chips.ts";
-import { CHIP_PREFIX, isChipName } from "../engine/ourNames.ts";
+import { CHIP_PREFIX, NAME_PREFIX, isChipName } from "../engine/ourNames.ts";
 import { factorTable } from "./factors.ts";
 import { dimKeyOf, dimensionText, parseDimKey } from "./dims.ts";
 import { unitErrorMessage } from "./messages.ts";
@@ -349,10 +349,15 @@ describe("uncertain inputs (G18)", () => {
     // a pasr_ name the parser never writes is refused
     expect("error" in buildJob({ formula: "pasupm(1,0.1,pasr_foo)*pasu1", slots: [m] }, table)).toBe(true);
     expect("error" in buildJob({ formula: "pasupm(1,0.1,pasr_)*pasu1", slots: [m] }, table)).toBe(true);
-    // every name chipName writes is a key: a result chip's and Ans's
-    for (const k of ["res:7", ANS_KEY]) {
+    expect("error" in buildJob({ formula: "pasupm(1,0.1,pasn_)*pasu1", slots: [m] }, table)).toBe(true);
+    // R315: a stored name's value is the name, the engine's (no pas in it), its key pasn_<name>
+    const named = buildJob({ formula: "pasupm((F),0.7,pasn_F)*pasu1+pasupm((F),0.7,pasn_F)*pasu1", slots: [m] }, table);
+    if ("error" in named) throw new Error(named.error);
+    expect(named.unc?.vars).toEqual([{ name: "pasv1", value: "(F)", sigma: "0.7", key: "pasn_F" }]);
+    // every name chipName writes is a key: a result chip's and Ans's; R315: a stored name's with a unit (pasn_F)
+    for (const k of ["res:7", ANS_KEY, "name:F"]) {
       const name = chipName(k)!;
-      expect(name.startsWith(CHIP_PREFIX)).toBe(true);
+      expect(name.startsWith(k === "name:F" ? NAME_PREFIX : CHIP_PREFIX)).toBe(true);
       expect(isChipName(name)).toBe(true);
       const job = buildJob({ formula: `pasupm(1,0.1,${name})*pasu1+pasupm(1,0.1,${name})*pasu2`, slots: [m, m] }, table);
       if ("error" in job) throw new Error(job.error);

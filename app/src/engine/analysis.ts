@@ -3,13 +3,13 @@
 // extremum, intersection, slope, signed area), built on solve1.ts and Giac. Every number shown to the
 // user comes from here (D7), never from the plot evaluator. Synchronous, UI-free.
 import { homeEval, homeSetupCommands, toExactLiterals, type Giac, type HomeResult, type HomeSettings } from "./homeEval.ts";
-import { num, solve1, type SolveSettings } from "./solve1.ts";
+import { asExact, num, solve1, type SolveSettings } from "./solve1.ts";
 import { numericResult, SECOND_POLISH, SOLVE_HARD_TIMEOUT_S, solveSettingsFor, withUnassigned } from "./solve.ts";
 import { IDENT, type AnalysisRequest, type AnalysisResult, type TableRequest } from "./types.ts";
 import { refusalOf } from "./converge.ts";
 import { enEngine } from "../i18n/enEngine.ts";
 import { PLAIN_FORM, type InputForm } from "./stores.ts";
-import { decimalToString, isZero } from "./format.ts";
+import { confirmedDigits, decimalFromString, decimalToString, isZero } from "./format.ts";
 
 /** Time Giac may spend on an exact definite integral when Romberg did not converge (seconds). */
 const EXACT_INT_S = 0.5;
@@ -124,16 +124,53 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
       ev(`pasxr2:=pasx2`);
       const x = numericResult(giac, "pasxr", s.digits, W, 0, { expr: "pasxr2", work: W2 });
       // At a root that passed the residual check, f is 0 to work precision: show 0, not 3E-30.
-      const y =
+      let y =
         req.kind === "root" && !r.warn
           ? numericResult(giac, "0", s.digits, W)
           : numericResult(giac, `evalf(${at(`(${f})`, "pasxr")},${W})`, s.digits, W, 0, { expr: `evalf(${at(`(${f})`, "pasxr2")},${W2})`, work: W2 });
+      // G606: at an extremum or an intersection whose y is 0, f at pasxr (W) and at pasxr2 (W+20) are f′·(x − x*) or
+      // f″·(x − x*)²/2 for two different roundings of x: they agree on no digit (2E-62 ⚠ 0). When both are also within
+      // |f′(x)|·Δx + |f″(x)|·Δx² of 0, Δx = |pasxr − pasxr2| + |x|·10^(−W) (how far x may be from the point), that is
+      // the size of f(x) − f(x*) for an x that close: y* is 0 to every digit shown, so show 0 as a root's y. Any other y
+      // (digits agree, or a value past the bound) keeps the road above. The check evaluates f, f′, f″ at both x
+      // (each the exact fraction of its digits, G605) with Q = 2W+20 digits: at W or W2 the rounding of f itself
+      // (x^2-0.6*x+0.09 at an x that is 0.3 to all 50 digits: 1E-51) is above the bound (|x|·10^(−W) squared: 1E-61), and
+      // at Q too for an expanded polynomial at a triple root of f′ (expand((x-1/3)^4) 1.8E-21 from 1/3: 1E-81 against
+      // 2.8E-83); at the exact x a polynomial is exact and only the value is rounded to Q.
+      if (req.kind !== "root" && y.ok && y.facts.reliableDigits === 0) {
+        const Q = 2 * W + SECOND_POLISH;
+        ev(`Digits:=${W}`);
+        const xText = ev("pasxr");
+        ev(`Digits:=${W2}`);
+        const xText2 = ev("pasxr2");
+        ev(`Digits:=${Q}`);
+        ev(`pasxq:=${asExact(xText)}`);
+        ev(`pasxq2:=${asExact(xText2)}`);
+        ev(`pasdx:=evalf(abs(pasxq-pasxq2)+abs(pasxq2)*10^(-${W}),${Q})`);
+        const d1 = at(`diff(${f},${v})`, "pasxq2");
+        const d2 = at(`diff(${f},${v},2)`, "pasxq2");
+        ev(`pasyb:=evalf(abs(${d1})*pasdx+abs(${d2})*pasdx^2,${Q})`);
+        const near = ev(`evalf(abs(${at(`(${f})`, "pasxq")}),${Q})<=pasyb and evalf(abs(${at(`(${f})`, "pasxq2")}),${Q})<=pasyb`) === "true";
+        ev("purge(pasxq,pasxq2,pasdx,pasyb)");
+        ev(`Digits:=${W}`);
+        if (near) y = numericResult(giac, "0", s.digits, W);
+      }
       let extremum: AnalysisResult["extremum"];
       let info = r.info;
       if (req.kind === "extremum") {
-        // Second derivative decides; when it is 0 (x^3 at 0, x^4 at 0) look at f on both sides.
-        const d2 = num(ev(`evalf(${at(`diff(${f},${v},2)`, "pasxr")},${W})`));
-        if (d2 !== undefined && d2 !== 0) extremum = d2 > 0 ? "min" : "max";
+        // G601: the second derivative decides only when it is the same at both polishes: f″ at pasxr (W digits) and at
+        // pasxr2 (W+20) of one sign and agreeing on 2 significant digits. At a simple root of f′ they agree to about W
+        // digits; at a double root of f′ (x^3-x^2+x/3 at 1/3, an inflection) f″ is rounding noise of either sign and
+        // of a different size at each. Otherwise (and when it is 0: x^3, x^4 at 0) look at f on both sides.
+        const d2Text = ev(`evalf(${at(`diff(${f},${v},2)`, "pasxr")},${W})`);
+        ev(`Digits:=${W2}`);
+        const d2Text2 = ev(`evalf(${at(`diff(${f},${v},2)`, "pasxr2")},${W2})`);
+        ev(`Digits:=${W}`);
+        const d2 = num(d2Text);
+        const dv1 = decimalFromString(d2Text);
+        const dv2 = decimalFromString(d2Text2);
+        const d2Holds = d2 !== undefined && d2 !== 0 && dv1 !== null && dv2 !== null && dv1.neg === dv2.neg && confirmedDigits(dv1, dv2, W) >= 2;
+        if (d2Holds) extremum = d2 > 0 ? "min" : "max";
         else {
           ev(`pasdl:=evalf(max(abs(pasxr),1)*10^(-6),${W})`);
           const l = num(ev(`evalf(${at(`(${f})`, "pasxr-pasdl")}-${at(`(${f})`, "pasxr")},${W})`));
@@ -185,7 +222,11 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
       // 2. Not converged: Giac's exact integral within EXACT_INT_S (abs(x-0.3) → 29/100), used only
       //    when it is a plain number.
       // 3. Otherwise Gauss quadrature in double precision, with ⚠.
-      // Every result is cross-checked against gaussquad (double precision); disagreement → ⚠.
+      // 4. Romberg converged but disagrees with gaussquad (G604: both sample around a narrow pulse, e^(−10⁶(x−0.3)²),
+      //    and see only its tail, 3.7E-69 and 0): steps 2 and 3, as when it did not converge.
+      // Every result is cross-checked against gaussquad (double precision); disagreement → ⚠. The check is relative to
+      // S = max(|value|, |gaussquad|, gaussquad of |f|): two missed tails stay far apart at their own size, and a true 0
+      // (x on [−1, 1]) is measured against ∫|f| > 0, so it still matches.
       ev(`Digits:=${W}`);
       const A = `exact(${ex(req.a)})`;
       const B = `exact(${ex(req.b)})`;
@@ -196,7 +237,15 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
       ev(`Digits:=${s.digits}`);
       const gqText = ev(`pasgq:=evalf(gaussquad(${integrand},${v},${A},${B}))`);
       const gq = num(gqText);
+      const gqaText = ev(`evalf(gaussquad(abs(${integrand}),${v},${A},${B}))`);
       ev(`Digits:=${W}`);
+      // Compared in Giac at W digits, not in doubles: Romberg's tail of 1E-426 is 0 as a double and would "match"
+      // gaussquad's 0. The two doubles are typed back in at W digits (Giac's double minus a W-digit float is a double).
+      if (gq !== undefined) ev(`pasgqw:=${gqText}`);
+      const hasAbs = num(gqaText) !== undefined;
+      if (hasAbs) ev(`pasgqa:=${gqaText}`);
+      const agrees = (): boolean =>
+        gq !== undefined && ev(`abs(pasgqw-pasar)<=10^(-8)*max(abs(pasar),abs(pasgqw)${hasAbs ? ",abs(pasgqa)" : ""})`) === "true";
       /** Home's refusal for this integral given Giac's exact answer (converge.ts), or null. */
       const refusedBy = (exact: string): "integralDiverges" | "unchecked" | null => {
         const r = refusalOf(giac, `int(${integrand},${v},${A},${B})`, exact, W, true);
@@ -205,8 +254,10 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
       let method = "romberg";
       let info = "Romberg";
       let warn = false;
-      if (rom.startsWith("[") || noNumber) {
-        const why = noNumber ? "Romberg found no value" : "Romberg did not converge";
+      // Step 4 only when gaussquad gave a number: without one there is nothing that says Romberg's value is wrong.
+      const missed = !rom.startsWith("[") && !noNumber && gq !== undefined && !agrees();
+      if (rom.startsWith("[") || noNumber || missed) {
+        const why = noNumber ? "Romberg found no value" : missed ? "Romberg and Gauss quadrature disagree" : "Romberg did not converge";
         ev(`timeout ${EXACT_INT_S}`);
         const exact = ev(`pasex:=int(${integrand},${v},${A},${B})`);
         ev(`timeout ${SOLVE_HARD_TIMEOUT_S}`);
@@ -232,9 +283,8 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
           if (unchecked) info += "; divergence check did not finish";
         } else return failed("no-root", noNumber ? enEngine["error.noValue"] : "the integral does not converge", "romberg", t0);
       }
-      const rv = num(ev("pasar"))!;
-      const agree = gq !== undefined && Math.abs(gq - rv) <= 1e-8 * Math.max(1, Math.abs(rv));
       if (method !== "gaussquad") {
+        const agree = agrees();
         if (!agree) warn = true;
         info += agree ? ", matches Gauss quadrature" : ", disagrees with Gauss quadrature";
       }
