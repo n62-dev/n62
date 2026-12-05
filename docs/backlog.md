@@ -24,7 +24,6 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 12. **On the Fairphone at the next APK (pass 234):** R843's orange Enter in N62 Light; R866's slot line on the unit pad's prefix keys; R863's ⚙ draws as text, not a colour emoji (else R863f1: an inline SVG); R867's drag feel per number or name (decisions.md); R872's Enters in Black & White and Solarized (rest, Shift armed, Alpha locked); R874's faint mark on an empty history in B&W Dark and N62 Dark, now in the hint's colour at 1.25:1; R933's darker non-digit keys in Solarized Dark and Light and B&W Light (should High contrast follow?); R871's Shift + Fmt legend Cycle; R881's rainbow turns smoothly, grey key texts; R840's window edge; R742's picked row at arm's length (N62 Light, Solarized Dark; Tab One too), its zebra shots; R728's Alpha state, CAS keypad shot; R729's ring and fill, R864's italic x and raised ⁿ, R865's lens and foot bar on Find (main, unit view), R781's Hand = Left.
 13. **The release bar's week** (decisions.md, pass 241): count a night by cause?
 14. **A278** (decisions.md): e2e on a built app, after the tag?
-15. **K22** (decisions.md): keep refusing `80 °C − 5 K` after G385?
 16. **R781** (decisions.md): Hand = Left mirrors the digits (9 8 7) too?
 17. **G315's cycle** (decisions.md): a ron package?
 18. **docs/06 line 30** (decisions.md, R821): Alpha with a switch? Then try it on your phone.
@@ -72,7 +71,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F494 (G403f2, run 1690).** Flaky vitest: rainbow.test.ts bw light "every key face against its texts", 5094 ms of 5000 under load: bar its growth.
 - **F309, no package (T2; owner: after the tag).** Home σ is first order only: a chip at a stationary point loses σ, near a pole it is too small, never ⚠.
 - **F310, F316, F317, F319, no package (T2, low).** linterp refuses an x inside the table when the end check needs > 40 digits; Ans and the last chip are two σ inputs; `floor(evalf(pi,3)*1000)` = 3139 with `=`; weights summing to 0 give `infinity` unmarked.
-- **F350–F365 (T4's sessions, 2026-11-16; evidence in each package).** F350 G575, F354 G577, F355 R577 ✓, F358 R579, F360 G578 ✓.
+- **F350–F365 (T4's sessions, 2026-11-16; evidence in each package).** F350 G575, F354 G577 ✓, F355 R577 ✓, F358 R579, F360 G578 ✓.
 - **F400–F414, F425–F442 (T6's hunts, 2026-11-16; evidence in each package and `../drafts/2026-11-16-ultra/t6a/`, `t6b/`).** T6a: G603, G604 ✓ (G604f1 ✓), G605 ✓, G607, R600; T6b: G619 ✓, G621, G623, G624; unpackaged: F409, F410, F413, F430, F438, F439, F442; F440 stays Giac's (owner).
 - **F357, no package (T4, S14).** Function Symb: Enter keeps the line on F1 (the owner's G2 check).
 
