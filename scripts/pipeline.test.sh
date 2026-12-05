@@ -1557,7 +1557,7 @@ task_questioned "$tmp/q-f" || fail "A55: task_questioned misses a bullet under a
 task_questioned "$tmp/q-g" && fail "A55: task_questioned reads past the blank line after the heading, or stops a Needs-the-user bullet"
 task_questioned "$tmp/q-b" && fail "A55: task_questioned stops a Needs-the-user question"
 task_questioned "$tmp/q-c" && fail "A55: task_questioned stops a reply with no question"
-# A64 (vg-5): an ordinary remark never fires; a request, a missing task or a "not done" status does (the probe review-1102/vg-task-questioned.sh)
+# A64 (vg-5): an ordinary remark never fires; a request, a missing task or a "not done" status does (the review's probe at `fb1a252e`)
 a64q() { printf '%s\n' "$@" > "$tmp/q-a64"; task_questioned "$tmp/q-a64"; }
 a64q 'Last commit 1a2b3c4, done.' 'Open questions: the spec block is wrong about the cap (600 s; the code has 1200 s); I followed the code' && fail "A64: 'the spec block is wrong about Y; I followed Z' fires"
 a64q 'Last commit 1a2b3c4, done.' 'Open questions: the package file is missing a test name for c63; I used core-c63' && fail "A64: 'the package file is missing a test name' fires"

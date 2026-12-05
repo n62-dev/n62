@@ -45,7 +45,7 @@ const isId = (n: unknown): n is number => typeof n === "number" && Number.isInte
 export const nameKey = (name: string): string => name.trim().toLocaleLowerCase();
 
 /** R138, R150: a look (a settings `look`, a preset's look group) whose family is the house look's id before the name N62,
- *  `pascaline`, or one of the families taken out (`graphite`, `gruvbox`, `nord`), with the family `n62` and the other three
+ *  `pascaline`, or one of the families taken out (`graphite`, `gruvbox`, `nord`, `teal`: RETIRED_FAMILIES), with the family `n62` and the other
  *  values as they are; anything else as it is. The store starts empty under N62 and a restore writes
  *  what the backup's check gave, so a look is renamed where one comes from outside: a backup file (state/backup.ts) and
  *  a stored preset (readPresets). index.html's inline script needs no alias: an unknown family shows as `n62`. */
