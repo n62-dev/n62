@@ -71,9 +71,9 @@ describe("the application id dev.n62.calc (A77)", () => {
     expect(read("build.sh")).toContain(`uninstall ${ID}`);
   });
 
-  it("no file names the old id, but the archive, the dated decision of 2026-10-14 and A77's own text", () => {
+  it("no file names the old id, but the archive and the dated decision of 2026-10-14", () => {
     const old = ["io.github" + ".buerlino.pascaline", "io/github" + "/buerlino"];
-    const r = spawnSync("git", ["grep", "-l", ...old.flatMap((o) => ["-e", o]), "--", ".", ":!docs/archive", ":!docs/decisions.md", ":!docs/shifts/packages/A77.md"], {
+    const r = spawnSync("git", ["grep", "-l", ...old.flatMap((o) => ["-e", o]), "--", ".", ":!docs/archive", ":!docs/decisions.md"], {
       cwd: repo,
       encoding: "utf8",
     });
