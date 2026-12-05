@@ -17,6 +17,8 @@ export function unitErrorMessage(e: UnitError): string {
       return unitText("units.scales", { a: e.units[0], b: e.units[1] });
     case "logarithmic":
       return unitText("units.logarithmic", { unit: e.unit });
+    case "absoluteInSum":
+      return unitText("units.absoluteInSum", { unit: e.unit });
     case "nofactor":
       return unitText("units.nofactor", { unit: e.unit });
     case "sigmadim":
