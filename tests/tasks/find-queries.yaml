@@ -199,6 +199,12 @@ queries:
   - { query: "polar to rectangular", expect: "fn:rectangular_coordinates", note: "G401: (r, θ) to (x, y); no template for it" }
   - { query: "rectangular to polar", expect: "fn:polar_coordinates", note: "G401: (x, y) to (r, θ)" }
   - { query: "permutations", expect: "fn:perm", note: "G401: nPr, not groupermu (a permutation group)" }
+  # G578 (F360): nPr by its plain names, as nCr; the three combinations rows are controls
+  - { query: "permutation", expect: "fn:perm", note: "G578: not LQ or c1oc2" }
+  - { query: "npr", expect: "fn:perm", note: "G578: titled like nCr; not nprimes" }
+  - { query: "arrangements", expect: "fn:perm", note: "G578" }
+  - { query: "choose", expect: "fn:comb", note: "G578: control" }
+  - { query: "combinations", expect: "fn:comb", note: "G578: control" }
   - { query: "hypotenuse", expect: "fn:norm", note: "G401: norm([3,4]) = 5; Giac has no hypot" }
   - { query: "quadratic", expect: "fn:solve", note: "G401: exact roots; not a2q (a quadratic form)" }
   - { query: "polynomial", expect: "fn:proot", note: "G401: the roots of a polynomial; polynomial fit keeps fitpoly" }

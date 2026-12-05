@@ -311,6 +311,8 @@ Digits:=40:; pc("g793f1-keep-lcm-neg6-typed-4.0",'(lcm(-6,(40/10^1)))',12,5/10^1
 Digits:=40:; pc("fn-factorial0.5",'(factorial((5/10^1)))',(886226925453/10^12),5/10^13);
 // fn-comb (home.yaml, derived)
 Digits:=40:; pc("fn-comb",'(comb(52,5))',2598960,5/10^6);
+// fn-perm (home.yaml, derived)
+Digits:=40:; pc("fn-perm",'(perm(52,5))',311875200,5/10^4);
 // stat-mean (home.yaml, derived)
 Digits:=40:; pc("stat-mean",'(mean([1,2,3,4]))',(25/10^1),5/10^12);
 // stat-stddevp-sample (home.yaml, oracle)

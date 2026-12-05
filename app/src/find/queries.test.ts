@@ -31,9 +31,9 @@ const SLOT: FindContext = { filter: ["unit", "pfx"], prefer: ["unit"] };
 const ctxOf = (q: Query): FindContext => (q.where === "slot" ? SLOT : {});
 
 describe("find-queries.yaml", () => {
-  it("has 184 active phrases (19 that find no unit) and 4 pending ones, no duplicates in one place", () => {
+  it("has 189 active phrases (19 that find no unit) and 4 pending ones, no duplicates in one place", () => {
     expect(doc.schema).toBe(1);
-    expect(active.length).toBe(184);
+    expect(active.length).toBe(189);
     expect(absent.length).toBe(19);
     for (const q of doc.queries) expect([undefined, "slot"], q.query).toContain(q.where);
     expect(doc.queries.length - active.length).toBe(4);
@@ -98,6 +98,13 @@ describe.skipIf(!hasIndex)("Find index and query test", () => {
   it("finds no unit for a gauge reading (G161: psig is not psi, barg not bar) or a compound Find lacks (G402: s/m is not m/s)", () => {
     const wrong = absent.map((q) => ({ q: q.query, units: search(index, q.query, ctxOf(q)).slice(0, 3).filter((h) => h.item.kind === "unit").map((h) => h.item.id) }));
     expect(wrong.filter((w) => w.units.length)).toEqual([]);
+  });
+
+  it("G578: nPr is curated like nCr: its title, its plain names, tier 0", () => {
+    const perm = byId.get("fn:perm");
+    expect(perm?.title).toBe("Permutations (nPr)");
+    expect(perm?.tier).toBe(0);
+    for (const n of ["npr", "permutation", "permutations", "arrangements"]) expect(perm?.names.map((x) => x.toLowerCase()), n).toContain(n);
   });
 
   it("G321: a bare name finds the US and UK variants, each with its country in its title; no item keeps the bare id", () => {

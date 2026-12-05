@@ -378,6 +378,7 @@ cases:
   - { id: "g793f1-keep-lcm-neg6-typed-4.0", input: "lcm(-6,4.0)", oracle: "F(12)", expect: "12", mark: "=", source: "derived", note: "G793f1 control: Home sends a typed 4.0 as the exact 4 (exact first), so math.lcm(-6,4) = 12" }
   - { id: "fn-factorial0.5", input: "factorial(0.5)", oracle: "gamma(F(3,2))", expect: "0.886226925453", mark: "≈", source: "oracle" }
   - { id: "fn-comb", input: "comb(52,5)", oracle: "F(factorial(52)//(factorial(5)*factorial(47)))", expect: "2598960", mark: "=", source: "derived" }
+  - { id: "fn-perm", input: "perm(52,5)", oracle: "F(factorial(52)//factorial(47))", expect: "311875200", mark: "=", source: "derived" }
   - { id: "stat-mean", input: "mean([1,2,3,4])", oracle: "F(10,4)", expect: "2.5", mark: "=", source: "derived" }
   - { id: "stat-stddevp-sample", input: "stddevp([2,4,4,4,5,5,7,9])", oracle: "sqrt(F(32,7))", expect: "2.1380899353", mark: "≈", source: "oracle", note: "Giac's stddevp is the sample deviation (n-1), stddev the population one" }
   - { id: "t09-mean", latex: "\\operatorname{mean}\\left(\\left\\{9.81,9.79,9.83,9.80,9.82,9.78,9.84,9.81,9.80,9.82\\right\\}\\right)", oracle: "F(981,100)", expect: "9.81", mark: "=", source: "oracle", note: "task t09's readings, the list from Shift + 8 (R54)" }
