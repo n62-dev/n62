@@ -203,7 +203,8 @@ describe("unit view builder (G16)", () => {
     expect(job("80*pasu1-20*pasu2", [oC, oC], oC)).toEqual({ error: "temperature", unit: "°C" });
     for (const f of ["80*pasu1+20*pasu2", "80*pasu1-20*pasu1*pasu2", "80*pasu1*20-pasu2", "x*pasu1-20*pasu2", "80*pasu1-20*pasu2,1", "-(80*pasu1)-20*pasu2", "2*80*pasu1-20*pasu2", "80*pasu1-20/2*pasu2"])
       expect(job(f)).toEqual({ error: "absoluteInSum", unit: "°C" });
-    expect(job("(80*pasu1-20*pasu2)+5*pasu3", [oC, oC, oC])).toEqual({ error: "absoluteInSum", unit: "°C" });
+    // G577: ΔT + T is a temperature
+    expect(job("(80*pasu1-20*pasu2)+5*pasu3", [oC, oC, oC])).toMatchObject({ absTemp: true, kelvin: ["(((1)*(5)+(5463/20)))", ...k] });
     expect(job("80*pasu1-20*pasu2", [oC, { tokens: [{ prefix: "k", unit: "oC" }] }])).toEqual({ error: "absoluteInSum", unit: "°C" });
     const two = (a: string, b: string) => buildJob({ formula: "300*pasu1-20*pasu2", slots: [{ tokens: [{ unit: a }] }, { tokens: [{ unit: b }] }] }, sc);
     expect(two("K", "oC")).toEqual({ error: "scales", units: ["K", "°C"] });
@@ -230,8 +231,8 @@ describe("unit view builder (G16)", () => {
     expect(job("(pasupm(80,0.5)*pasu1-pasupm(20,0.5)*pasu2)*2", [oC, oC])).toMatchObject({ kelvin: ["(((1)*((80))+(5463/20)))", "(((1)*((20))+(5463/20)))"], unc: { vars: [{ value: "80" }, { value: "20" }] } });
     // a call's bracket is no group: sin(80 °C − 20 °C) is not read as an interval
     expect(job("abs(80*pasu1-20*pasu2)", [oC, oC])).toEqual({ error: "temperature", unit: "°C" });
-    // refused as before: an absolute temperature outside a group, a sum, a product on a side, an absolute end slot
-    expect(job("(80*pasu1-20*pasu2)+5*pasu3", [oC, oC, oC])).toEqual({ error: "absoluteInSum", unit: "°C" });
+    // refused as before: an absolute temperature outside a group (but G577's T + ΔT), a sum, a product on a side, an absolute end slot
+    expect(job("(80*pasu1-20*pasu2)+5*pasu3+5*pasu4", [oC, oC, oC, oC])).toEqual({ error: "absoluteInSum", unit: "°C" });
     expect(job("(80*pasu1+20*pasu2)*2", [oC, oC])).toEqual({ error: "absoluteInSum", unit: "°C" });
     expect(job("(2*80*pasu1-20*pasu2)*2", [oC, oC])).toEqual({ error: "absoluteInSum", unit: "°C" });
     expect(job("(80*pasu1-20*pasu2)*2", [oC, oC], oC)).toEqual({ error: "temperature", unit: "°C" });
@@ -260,6 +261,46 @@ describe("unit view builder (G16)", () => {
     expect(job("5*pasu1*2", [one("oC")])).toEqual({ error: "temperature", unit: "°C" });
     expect(job("sin(20*pasu1+1)", [one("oC")])).toEqual({ error: "temperature", unit: "°C" });
     expect(job("1*pasu1", [{ tokens: [{ unit: "K" }, { unit: "oC" }], per: 1 }])).not.toHaveProperty("error");
+  });
+  it("G577 (owner, 2026-11-16): T + ΔT is a temperature: one absolute term, not subtracted, the rest intervals in K or bracketed differences", () => {
+    const one = (unit: string): UnitSlot => ({ tokens: [{ unit }] });
+    const [oC, oF, K] = [one("oC"), one("oF"), one("K")] as const;
+    const sc = factorTable([unit("oC", "1+5463/20", "K1", "°C"), unit("oF", "5/9+45967/180", "K1", "°F"), unit("K", "1", "K1")]);
+    const job = (formula: string, slots: UnitSlot[], end?: UnitSlot) => buildJob({ formula, slots, ...(end ? { end } : {}) }, sc);
+    const iv = "(((1)*pasdimK^(1)))";
+    const t20 = "(((1)*(20)+(5463/20)))";
+    // the absolute slot as an interval, plus its scale's offset in K; A in K checked against 0 K, the result too (absTemp)
+    expect(job("20*pasu1+5*pasu2", [oC, K])).toMatchObject({ expr: `(20*${iv}+5*${iv})+((5463/20)*pasdimK^(1))`, number: "(20*(((1)))+5*(((1))))+((5463/20))", inexact: false,
+      check: `pasz1*${iv}+pasz2*${iv}`, checkSum: true, kelvin: [t20], absTemp: true, sourceDim: "K1" });
+    // an absolute end slot is allowed: 25 °C
+    expect(job("20*pasu1+5*pasu2", [oC, K], oC)).toMatchObject({ absTemp: true, end: "((1)*pasdimK^(1))", endOffset: "5463/20" });
+    expect(job("5*pasu1+20*pasu2", [K, oC])).toMatchObject({ absTemp: true, kelvin: [t20] });
+    expect(job("20*pasu1+5*pasu2-2*pasu3", [oC, K, K])).toMatchObject({ absTemp: true, kelvin: [t20] });
+    // K22: 80 °C − 5 K (was two scales)
+    expect(job("80*pasu1-5*pasu2", [oC, K], oC)).toMatchObject({ absTemp: true, kelvin: ["(((1)*(80)+(5463/20)))"], endOffset: "5463/20" });
+    expect(job("-20*pasu1+5*pasu2", [oC, K])).toMatchObject({ absTemp: true, kelvin: ["(((1)*(-20)+(5463/20)))"] });
+    expect(job("(20*pasu1+5*pasu2)", [oC, K])).toMatchObject({ absTemp: true });
+    // °F: its factor on the slot, its offset added
+    expect(job("68*pasu1+5*pasu2", [oF, K])).toMatchObject({ expr: "(68*(((5/9)*pasdimK^(1)))+5*(((1)*pasdimK^(1))))+((45967/180)*pasdimK^(1))", absTemp: true });
+    // G385's bracketed difference as the interval: its temperatures checked too
+    expect(job("20*pasu1+(80*pasu2-70*pasu3)", [oC, oC, oC])).toMatchObject({ absTemp: true, kelvin: [t20, "(((1)*(80)+(5463/20)))", "(((1)*(70)+(5463/20)))"] });
+    expect(job("(80*pasu1-70*pasu2)+20*pasu3", [oC, oC, oC])).toMatchObject({ absTemp: true });
+    // ± on the temperature: σ through the interval factor, the offset a constant
+    expect(job("pasupm(20,0.5)*pasu1+5*pasu2", [oC, K])).toMatchObject({ absTemp: true, inexact: true, kelvin: ["(((1)*((20))+(5463/20)))"], unc: { vars: [{ value: "20", sigma: "0.5" }] } });
+    // controls: two absolutes, a temperature subtracted or scaled, two scales, a sum in a product, an end slot of an interval sum
+    expect(job("20*pasu1+30*pasu2", [oC, oC])).toEqual({ error: "absoluteInSum", unit: "°C" });
+    expect(job("20*pasu1+5*pasu2", [oC, oF])).toEqual({ error: "absoluteInSum", unit: "°F" });
+    // a temperature subtracted: K − °C reads as two temperatures, G370's words (td12); among more terms ours
+    expect(job("5*pasu1-20*pasu2", [K, oC])).toEqual({ error: "scales", units: ["K", "°C"] });
+    expect(job("5*pasu1+1*pasu3-20*pasu2", [K, oC, K])).toEqual({ error: "absoluteInSum", unit: "°C" });
+    expect(job("2*20*pasu1+5*pasu2", [oC, K])).toEqual({ error: "absoluteInSum", unit: "°C" });
+    expect(job("(20*pasu1+5*pasu2)*2", [oC, K])).toEqual({ error: "absoluteInSum", unit: "°C" });
+    expect(job("20*pasu1+5*pasu2", [oC, { tokens: [{ unit: "K" }, { unit: "K" }] }])).toEqual({ error: "absoluteInSum", unit: "°C" });
+    // 2·(20 °C) and 20 °C·2 stay refused (2*20*pasu1 is (2·20) °C, the number typed before the slot, as before)
+    expect(job("2*(20*pasu1)", [oC])).toEqual({ error: "temperature", unit: "°C" });
+    expect(job("20*pasu1*2", [oC])).toEqual({ error: "temperature", unit: "°C" });
+    expect(job("20*pasu1+(80*pasu2-70*pasu3)", [oC, oC, oF])).toEqual({ error: "scales", units: ["°C", "°F"] });
+    expect(job("80*pasu1-20*pasu2", [oC, oC], oC)).toEqual({ error: "temperature", unit: "°C" });
   });
   it("refuses a request that does not fit together", () => {
     const one = { tokens: [{ unit: "m" }] };
