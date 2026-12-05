@@ -19,7 +19,7 @@ import { lazy, type RouteCtx } from "../keyboard/route.ts";
 import type { HistoryItem } from "../state/session.svelte.ts";
 import type { FindItem } from "../find/types.ts";
 import { engineFormat } from "../calc/port.ts";
-import { ANS_KEY, type ChipTable } from "../input/chips.ts";
+import { ANS_KEY, chipKeysIn, type ChipTable } from "../input/chips.ts";
 import { END, nameChips } from "../input/unitFormula.ts";
 import { openLayer } from "../input/backLayer.ts";
 import { userValuesOf } from "../input/latex-to-giac.ts";
@@ -108,7 +108,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
   // line's chips (Ans is never stored)
   const ans = session.lastChip();
   // R963 (bu-3): the row keeps that Ans as a Home row does (Session.ansOf: the drawing, Copy and Python read the value it had)
-  const ansSnap = ans && /\\ans(?![a-zA-Z])/.test(line) ? session.ansOf(targetRow(session.items)!, ans) : undefined;
+  const ansSnap = ans && chipKeysIn(line).has(ANS_KEY) ? session.ansOf(targetRow(session.items)!, ans) : undefined;
   // R315: and the stored names with a unit, each read as a result chip (input/unitFormula.ts nameChips)
   const parseChips: ChipTable = { ...nameChips(session.userNames), ...chips, ...(ans && { [ANS_KEY]: ans }) };
   // R894: the result is one Home row (docs/04 4.3), so from CAS the view opens in Home, where the row shows under it and
