@@ -64,12 +64,13 @@ describe("G640: a row's Ans through the store", () => {
 
   // ---- G642: green since the snapshot ----
   known("roundtrip-whole", "the stored snapshot survives a round trip whole: σ (`unc`, `uncFacts`), `unit`, `reliableDigits`, `shown`, `from`", () => {
-    expect(back(SNAPSHOT)).toEqual(SNAPSHOT);
+    expect(back(SNAPSHOT)).toEqual({ ...SNAPSHOT, fixed: "plain" }); // R963: an unstamped `shown` read back in the fixed form
+    expect(back({ ...SNAPSHOT, fixed: "plain" })).toEqual({ ...SNAPSHOT, fixed: "plain" });
   });
 
   known("size-counts-snapshot", "the size check counts the snapshot: a 2 kB exact value (FULL_LIMIT) keeps it whole; a `shown` past FULL_LIMIT is dropped alone", () => {
     const value = "1".repeat(FULL_LIMIT);
-    expect(back({ value, exact: true, shown: "1", from: FROM })).toEqual({ value, exact: true, shown: "1", from: FROM });
+    expect(back({ value, exact: true, shown: "1", from: FROM })).toEqual({ value, exact: true, shown: "1", fixed: "plain", from: FROM });
     expect(back({ value: "5", exact: true, shown: "5".repeat(FULL_LIMIT + 1), from: FROM })).toEqual({ value: "5", exact: true, from: FROM });
   });
 
@@ -81,13 +82,14 @@ describe("G640: a row's Ans through the store", () => {
 
   it("G642: a malformed `unit` is dropped and the rest of the snapshot kept", () => {
     const { unit: _, ...rest } = SNAPSHOT;
-    expect(back({ ...SNAPSHOT, unit: "km/h" })).toEqual(rest);
-    expect(back({ ...SNAPSHOT, unit: null })).toEqual(rest);
+    expect(back({ ...SNAPSHOT, unit: "km/h" })).toEqual({ ...rest, fixed: "plain" });
+    expect(back({ ...SNAPSHOT, unit: null })).toEqual({ ...rest, fixed: "plain" });
   });
 
   it("G642: a `from` that is not a uid and a `shown` that is not a string are dropped alone", () => {
     const { shown: _s, from: _f, ...rest } = SNAPSHOT;
     expect(back({ ...SNAPSHOT, shown: 5, from: "a b" })).toEqual(rest);
-    expect(back({ ...SNAPSHOT, from: "" })).toEqual({ ...rest, shown: SNAPSHOT.shown });
+    expect(back({ ...SNAPSHOT, from: "" })).toEqual({ ...rest, shown: SNAPSHOT.shown, fixed: "plain" });
+    expect(back({ ...SNAPSHOT, fixed: "bold" })).toEqual({ ...rest, shown: SNAPSHOT.shown, fixed: "plain", from: FROM }); // R963: a stamp not ours, read again
   });
 });

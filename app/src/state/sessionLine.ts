@@ -111,7 +111,8 @@ export function sessionLine(item: HistoryItem, o: LineOptions): string | undefin
   const done = item.status === "done";
   const u = item.units as { unit?: unknown; dim?: unknown; unc?: { text?: unknown; why?: unknown }; slots?: unknown; slotNames?: unknown } | undefined; // read back unchecked
   const chips = item.chips ? Object.fromEntries(Object.entries(item.chips).map(([k, x]) => [k, taken(x, !!u)] as const).map(([k, c]) => [k, { value: c.value, exact: c.exact, ...(c.unc !== undefined ? { unc: c.unc } : {}) }])) : undefined;
-  const ans = item.ans && taken(item.ans, !!u);
+  // R963: a unit row's Ans with a unit or σ (the view reads R61's chip) is no number: not written, so Python refuses it
+  const ans = item.ans && !(u && (item.ans.unit || item.ans.unc !== undefined)) ? taken(item.ans, !!u) : undefined;
   const src: CopySource = { ...item, units: undefined };
   const used = item.uses ?? item.defsUsed; // G212: a Home row's own field (HistoryItem.defsUsed)
   const line = {
