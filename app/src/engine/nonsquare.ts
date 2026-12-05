@@ -11,6 +11,11 @@
 // G225f1 (backlog F194, decisions.md Defaults): dot and cross take vectors only, so a matrix operand of the two-argument
 // form is refused, equal shapes included; and +, -, * and the pointwise operators of operands of different shape are
 // refused (Giac pads or cuts), the shapes read from the operands' values in Giac.
+// G555 (backlog F306): Giac's `/` of two lists divides element by element (gen.cc rdiv, its warning never reaches the
+// user), so a list or matrix over a matrix gave a pointwise matrix with `=`. A list or matrix over a square matrix is
+// refused with the forms that mean something (A·B⁻¹, B⁻¹·A, or `./`); a `/` whose operands differ in size (a flat list
+// against a list of another length, a matrix against a flat list, a flat list against a matrix with another row count)
+// gets the shapes refusal. Two flat lists of one length keep Giac's meaning (as `./`), a number over a matrix a·M⁻¹.
 // Runs synchronously next to the engine; only erasable TypeScript syntax.
 import { type Giac } from "./numeric.ts";
 import { callsOf, functionsIn, names, namesIn, parsePrinted, withoutStrings } from "./giacPrint.ts";
@@ -71,8 +76,17 @@ function shapesDiffer(op: string, codes: readonly number[]): boolean {
     if (a > 0 && b < -1) return lengthOf(a) !== rowsOf(b);
     return a < -1 && b > LIST && lengthOf(b) !== rowsOf(a);
   }
-  if (op.startsWith(".") && flat.length > 0 && codes.some((c) => c < -1)) return true;
+  if ((op.startsWith(".") || op === "/") && flat.length > 0 && codes.some((c) => c < -1)) return true;
   return new Set(codes.filter((c) => c < 0)).size > 1;
+}
+/** G555: what a `/` of the operands' shape codes (shapeCodes, numerator first) is: "matrixOverMatrix" for a list or a
+ *  matrix over a matrix (a flat numerator as long as the denominator's row count), "lengthsDiffer" for operands of
+ *  different size (shapesDiffer, `/` read as a pointwise head: Giac's rdiv of two lists pairs their elements), else null. */
+export function divisionRefusal(codes: readonly number[]): "matrixOverMatrix" | "lengthsDiffer" | null {
+  if (codes.length !== 2) return null;
+  const [a, b] = codes as [number, number];
+  if (b < -1 && (a < -1 || (a > 0 && lengthOf(a) === rowsOf(b)))) return "matrixOverMatrix";
+  return shapesDiffer("/", codes) ? "lengthsDiffer" : null;
 }
 /** Time the operands may take, as throughInfinity's walk (novalue.ts): a part costs at most about the whole input. */
 const WALK_BUDGET_MS = 500;
@@ -142,9 +156,12 @@ export function mayPowerMatrix(input: string): boolean {
   return ((powerIn(t) || inverseIn(t)) && operandIn(t)) || productIn(t);
 }
 
+/** What the walk finds (nonSquarePower). */
+export type ShapeFound = boolean | "unchecked" | "lengthsDiffer" | "vectorsOnly" | "matrixOverMatrix";
+
 /** What the walk's answer refuses (the name of the refusal), null when it refuses nothing. */
-export function shapeRefusal(found: boolean | "unchecked" | "lengthsDiffer" | "vectorsOnly"): "notSquare" | "lengthsDiffer" | "vectorsOnly" | null {
-  return found === true ? "notSquare" : found === "lengthsDiffer" || found === "vectorsOnly" ? found : null;
+export function shapeRefusal(found: ShapeFound): "notSquare" | "lengthsDiffer" | "vectorsOnly" | "matrixOverMatrix" | null {
+  return found === true ? "notSquare" : found === false || found === "unchecked" ? null : found;
 }
 
 /**
@@ -173,6 +190,8 @@ export function shapeRefusal(found: boolean | "unchecked" | "lengthsDiffer" | "v
  * holds a list or is Giac's dimension error, for operands that only evaluate to lists, `idn(2)+zeros(2,3)`; never for an
  * input whose result holds no list) whose operands can be lists, "lengthsDiffer" when they are flat lists of different lengths (or matrices of different shape in `+` and the
  * pointwise ones, or a row vector and a matrix with another number of rows in `*`; G352: a matrix and a list in either order, and a matrix and a flat operand in a pointwise one).
+ * G555: a `/` of two operands that can be lists (an inverse's part, under its rules) is one too: "matrixOverMatrix" or
+ * "lengthsDiffer" (divisionRefusal), after its denominator's non-square check.
  */
 export function nonSquarePower(
   giac: Giac,
@@ -185,7 +204,7 @@ export function nonSquarePower(
   bodies: Bodies = NO_BODIES,
   once = false,
   ans?: string,
-): boolean | "unchecked" | "lengthsDiffer" | "vectorsOnly" {
+): ShapeFound {
   const mayPower = ambiguous !== false;
   const mayInverse = output.includes("[");
   const [powIn, invIn] = [powerIn(input), inverseIn(input)];
@@ -239,6 +258,8 @@ export function nonSquarePower(
           if (!literal(0)) candidates.push({ part: p, operand: `[op(${p})][0]`, power: true, bind, proof: literal(1) });
         } else if (t.kind === 1 && op === "/" && inverses) {
           if (!literal(1)) candidates.push({ part: p, operand: `[op(${p})][1]`, power: false, bind, proof: literal(0) });
+          // G555: a list or a matrix over a matrix, or operands of different size, read after the non-square check
+          if (t.children.length === 2 && !literal(0) && !literal(1)) candidates.push({ part: p, operand: `[op(${p})]`, power: false, bind, proof: false, combine: "/" });
         }
         // inv's argument is its whole feuille: op() of inv(M) would be M's rows.
         else if (t.kind === 1 && op === "inv" && inverses) {
@@ -323,6 +344,11 @@ export function nonSquarePower(
         const out = giac.eval(shapeCodes(`eval(${c.bind(c.operand)})`)).trim();
         const printed = (parsePrinted(out)?.items ?? []).map((n) => Number(n.raw));
         const codes = printed.every(Number.isInteger) ? printed : [];
+        if (c.combine === "/") {
+          const refused = divisionRefusal(codes);
+          if (refused) return refused;
+          continue;
+        }
         if (shapesDiffer(c.combine, codes)) return "lengthsDiffer";
         continue;
       }
