@@ -2,7 +2,7 @@
 // G65 (S13, docs/archive/r15-state-facts.md): which names an input stored and which stored names it read, from Giac's
 // own state instead of our reading of the input's text.
 // - the names it reads (G99): Giac's tree of the input (bridge-2, `giac_parse`, never evaluated; `readsFrom`). A store
-//   reads its stored side only, a defined program's parameters and every quoting command's variable left out (api.cc's
+//   reads its stored side only, a defined program's parameters and every quoting command's variable left out (walk.cc's
 //   QUOTING); `L[k]:=` also reads L and k (L's other elements stay);
 // - the state part, only after an input that may store: every user name, its stored text and the names in it (`lname`),
 //   in one call after the input's settings check (host.ts after, G67, G102). The host keeps it as a table and walks

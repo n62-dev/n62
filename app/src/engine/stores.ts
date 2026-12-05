@@ -101,7 +101,7 @@ export const STRING_HEADS: ReadonlySet<string> = new Set([
   "expr", "execute", "quest", "entry", "mupad2xcas", "python", "make_symbol", "float", "complex",
 ]);
 
-/** The heads of the tree's store nodes (api.cc STORE_HEADS), written as calls. */
+/** The heads of the tree's store nodes (engine/giac/wasm/walk.cc STORE_HEADS), written as calls. */
 const STORE_CALLS = ["sto", "array_sto", "increment", "decrement", "multcrement", "divcrement"];
 
 /** The tokens of Giac's lexer (input_lexer.ll, giac 2.1.0) that make a store node from text without a word: `:=`, `=>`,
