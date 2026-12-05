@@ -118,6 +118,14 @@ export interface Case {
   /** units.yaml, G40: the note the result carries (the text the user reads); a result with a note and a case without
    *  one fails, and the other way round. */
   notice?: string;
+  /** units.yaml, G387: a formula result is asked for (UnitRequest.letters, .slotted, .lone as R346's parser sets them);
+   *  `expression` is Giac's text of the result (FormulaResult.expression), `expression_oracle` a sympy expression
+   *  oracle.py proves equal to it (their difference simplifies to 0). */
+  letters?: boolean;
+  slotted?: string[];
+  lone?: number;
+  expression?: string;
+  expression_oracle?: string;
   message?: string;
   /** bench.yaml (G46): the CAS text in DEG, where it differs from the RAD one. */
   deg?: string;

@@ -9,19 +9,6 @@ import type { UncWhy, UnitError, UnitNote } from "./types.ts";
 
 export function unitErrorMessage(e: UnitError): string {
   switch (e.error) {
-    // the refusals without a value: their key is the error's
-    case "power":
-    case "temperature":
-    case "bracket":
-    case "level":
-    case "belowzero":
-    case "function":
-    case "divzero":
-    case "uncpower":
-    case "sigma":
-    case "store":
-    case "engine":
-      return unitText(`units.${e.error}`);
     case "dimension":
       return unitText("units.mismatch", { dims: e.dims.map(dimensionText).join(unitText("units.mismatchSep")) });
     case "cycle":
@@ -44,6 +31,9 @@ export function unitErrorMessage(e: UnitError): string {
       return e.code === "sumUnchecked" ? SUM_UNCHECKED : t(`error.${e.code}`);
     case "own":
       return unitText("units.own.gone", { name: e.name });
+    // the refusals without a value (power, temperature, …, G387's uncletters and toolong): their key is the error's
+    default:
+      return unitText(`units.${e.error}`);
   }
 }
 

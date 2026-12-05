@@ -24,6 +24,9 @@ export const enUnits = {
   "units.sigmadim": "The result after ± doesn't fit the value's unit: {dims}",
   "units.minus": "Put the minus on the number, not before the bracket around {unit}",
   "units.symbolic": "Not a number: {detail}",
+  // G387: a formula result (letters with units and no values)
+  "units.uncletters": "± needs a value for every letter",
+  "units.toolong": "The formula is too long to show",
   // G390: a store on the unit view's line (R353: the way the view stores)
   "units.store": "The unit view stores from its result: Eval, then Store ▶",
   // R353: Store ▶ in the view (the key, the button beside the result, Tools › Store in a name)

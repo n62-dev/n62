@@ -42,7 +42,19 @@ export interface UnitRequest {
   /** R315f1: the stored names with a unit read as result chips with a slot (input/unitFormula.ts SlotFormula.names), for
    *  the row (units/row.ts UnitRow.slotNames) and the job (UnitJob.names). */
   names?: string[];
+  /** G387: a formula result is asked for (R346's parser sets it; nothing in the app does before): letters with units and
+   *  no values give a FormulaResult instead of "Not a number". Calc.units types the answer by it (calc/port.ts). */
+  letters?: true;
+  /** G387: the names that took a slot (R346's parser): a free one has that unit, a free one not in it is a pure number
+   *  (FormulaResult.free); R121's note leaves out a stored one. */
+  slotted?: string[];
+  /** G387: the whole formula is one name times slots[lone] (R346's parser): °C or °F alone in that slot read the name as
+   *  their number (`T*{oC}` → K is T + 5463/20), as they read a typed number. */
+  lone?: number;
 }
+
+/** G387: a request typed without the formula result (every request until R346): Calc.units answers it with a Quantity. */
+export type NumberRequest = UnitRequest & { letters?: never };
 
 /** R271: a result chip as the σ of a typed value: the value's unit slot (index in `slots`, null for none), the chip's
  *  unit (absent: none, so σ is in the value's unit) and the facts it was shown with. */
@@ -105,6 +117,11 @@ export interface UnitJob {
   /** R315f2: UnitRequest.names, the stored names read as result chips with their unit: R121's note leaves out exactly these
    *  (engine/host.ts units), so a name the view read as a plain number (no unit stored, or one it cannot read) is named. */
   names?: string[] | undefined;
+  /** G387: UnitRequest.letters; UnitRequest.slotted (R121's note leaves them out, a formula result's `free` too). */
+  letters?: true | undefined;
+  slotted?: string[] | undefined;
+  /** G387, with `letters`: the symbols of the constants with a σ, once per use (FormulaResult.sigmaConsts). */
+  sigmaConsts?: string[];
 }
 
 /** R271: the worst facts of the result chips read as a σ: the fewest confirmed digits, and a ⚠ reason. */
@@ -167,6 +184,34 @@ export interface Quantity {
    *  name stands for a value typed earlier, which Home keeps without a unit. Absent when it read none. */
   names?: string[];
   ms: number;
+}
+
+/** G387 (docs/04 4.2): the answer to a request with `letters` whose value holds free names only: the formula in the shown
+ *  unit, never a number. */
+export interface FormulaResult {
+  /** Giac's text of the value in `unit`, as Giac left it: in radians, DEG's angles written out (`sin(pi*t/180)`). */
+  expression: string;
+  /** As Quantity's (a formula is never 0, so never null). */
+  dimension: string;
+  dimensionText: string;
+  /** The end slot, else the typed unit that fits, else coherent SI without a prefix (a formula has no size). */
+  unit: string;
+  shownSlot?: UnitSlot;
+  /** No constant with a σ, no float in the expression, no stored name with inexact facts. */
+  exact: boolean;
+  /** The free names with no unit (not slotted), in the order they appear: each a pure number (the note says so). */
+  free: string[];
+  /** The symbols of the constants with a σ: σ needs values (the note says so). */
+  sigmaConsts?: string[];
+  note?: UnitNote;
+  /** R121: as Quantity's. */
+  names?: string[];
+  ms: number;
+}
+
+/** G387: the answer is a formula, not a Quantity. */
+export function isFormula(r: Quantity | FormulaResult | UnitError): r is FormulaResult {
+  return "expression" in r;
 }
 
 /** G40 (decisions.md "Angles in the unit view"). */
@@ -248,6 +293,10 @@ export type UnitError =
   | { error: "sigmadim"; dims: [string, string] }
   /** G35: a minus before a bracketed °C, °F or level quantity, −(5 °C): the minus belongs on the number. */
   | { error: "minus"; unit: string }
+  /** G387: a formula result with a ± (typed, a chip's or a stored name's σ) beside a free letter: σ needs every value. */
+  | { error: "uncletters" }
+  /** G387: a formula result whose text passes FULL_LIMIT (state/results.ts). */
+  | { error: "toolong" }
   /** The number part is not a number (a free name): Giac's text of it. */
   | { error: "symbolic"; detail: string }
   /** G319: Home's refusal of the formula's number part (a division by zero through an infinity, a divergent integral or

@@ -29,8 +29,15 @@ export function slotOf(text: string, table: FactorTable): UnitSlot {
   return per >= 0 ? { tokens, per } : { tokens };
 }
 
-/** A case's input (and end slot) as the request the unit view sends. */
-export function requestOf(input: string, to: string | undefined, table: FactorTable): UnitRequest {
+/** G387: a case's keys of a formula result, as R346's parser will set them (UnitRequest.letters, .slotted, .lone). */
+export interface LetterKeys {
+  letters?: boolean;
+  slotted?: string[];
+  lone?: number;
+}
+
+/** A case's input (and end slot) as the request the unit view sends; G387: with its formula result's keys. */
+export function requestOf(input: string, to: string | undefined, table: FactorTable, keys: LetterKeys = {}): UnitRequest {
   const slots: UnitSlot[] = [];
   const consts: string[] = [];
   const formula = input.replace(/\{([^}]*)\}/g, (_, body: string) => {
@@ -41,5 +48,6 @@ export function requestOf(input: string, to: string | undefined, table: FactorTa
     slots.push(slotOf(body, table));
     return `pasu${slots.length}`;
   });
-  return { formula, slots, ...(consts.length ? { consts } : {}), ...(to !== undefined ? { end: slotOf(to, table) } : {}) };
+  const letters = { ...(keys.letters ? { letters: true as const } : {}), ...(keys.slotted ? { slotted: keys.slotted } : {}), ...(keys.lone !== undefined ? { lone: keys.lone } : {}) };
+  return { formula, slots, ...(consts.length ? { consts } : {}), ...(to !== undefined ? { end: slotOf(to, table) } : {}), ...letters };
 }

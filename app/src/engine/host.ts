@@ -39,12 +39,12 @@ import { applyDefChanges, keyOf, PREVIEW_MAX, type DefChange, type DefEntry, typ
 import { aloneFacts, resultFacts, sideShown, storedMark } from "./storedMark.ts";
 import { SOLVE_HARD_TIMEOUT_S, solveRequest, unknownsOf } from "./solve.ts";
 import { analyze, table } from "./analysis.ts";
-import { UNIT_DEFINITIONS, unitEval, withNames } from "../units/evaluate.ts";
+import { UNIT_DEFINITIONS, unitEval, withNames, withoutFormula, type FormulaReader } from "../units/evaluate.ts";
 import { constUncDigits, inexactConstsIn, withConstValues, type ConstTable } from "./constUnc.ts";
 import { CHIP_PREFIX, CONST_PREFIX, EQ_DIFF, EQ_INEXACT_FLAG } from "./ourNames.ts";
 import { chipCommand, chipNameFacts, chipSigma, chipsIn, literalChip, withChipValues, type ChipFactsTable } from "./chipFacts.ts";
 import { nameSigma, nameSigmaInputs, namesChanged, sigmaStart, programsOf, sigmaThrough, unitNamesOf, unitOfStore, withNameFacts, withSigmaLost } from "./nameSigma.ts";
-import type { Quantity, UnitError, UnitJob } from "../units/types.ts";
+import type { FormulaResult, Quantity, UnitError, UnitJob } from "../units/types.ts";
 import { contextDiff, hostContext, isFlagName, namesFlag, namesUnreadFlag } from "./flags.ts";
 import { contextOf, gated, type GatedGiac } from "./ctxGate.ts";
 import { aboutsOf, leakPart, namesAssuming, putBack, selfHolding, setsAssumption } from "./assumed.ts";
@@ -1060,6 +1060,12 @@ export class EngineHost implements FactsHost {
   /** The unit view (G16, docs/04 4.2): in Home's mode, with our unit definitions loaded on the first request; R121: its
    *  tree's stored user names (facts.ts usedBy; no chip, none the view read as a chip with its unit: R315, job.names) are named. G390: a store is refused first. A syntax error or a timeout is an engine error. */
   units(job: UnitJob, s: HomeSettings): Quantity | UnitError {
+    const { letters: _l, ...plain } = job; // G387: a formula result is unitsOrFormula's, so no job here asks for one
+    return withoutFormula(this.unitsOrFormula(plain, s));
+  }
+
+  /** G387: units(), and with the job's `letters` a FormulaResult (docs/04 4.2): the worker's answer to a unit job. */
+  unitsOrFormula(job: UnitJob, s: HomeSettings): Quantity | FormulaResult | UnitError {
     // G390: a store of any depth (sto, =>, purge too) would leave a name holding our dimension symbols: refused before any eval
     if (this.bridge.parse(job.expr).targets.length) return { error: "store" };
     this.need(expressionsOf([job.expr, job.check, job.end]));
@@ -1069,7 +1075,13 @@ export class EngineHost implements FactsHost {
     }
     this.useHomeMode(s);
     try {
-      return withNames(unitEval(this.strict, job, s), () => readsFrom(this.bridge.parse(job.expr)).names.filter((n) => this.stored.has(n) && !this.chipFacts.has(n) && !isOurs(n) && !job.names?.includes(n)));
+      // the stored names read (not a chip, not ours): G387's mark reads their facts; R121: a name read as a chip with its
+      // unit (R315f2) or one that took a slot (G387) is no pure number
+      const stored = (): string[] => readsFrom(this.bridge.parse(job.expr)).names.filter((n) => this.stored.has(n) && !this.chipFacts.has(n) && !isOurs(n));
+      // G387 (P20): the formula result's float leaf and free names (not ours, not stored) from the tree of pasuv's print
+      const tree = (p: GiacParse): ReturnType<FormulaReader["tree"]> => ({ float: p.float, free: p.reads.filter((n) => !isOurs(n) && !this.stored.has(n)) });
+      const reader: FormulaReader = { inexactNames: () => stored().some((n) => this.byName.get(n)?.facts !== undefined), tree: (text) => tree(this.bridge.parse(text)) };
+      return withNames(unitEval(this.strict, job, s, reader), () => stored().filter((n) => !job.names?.includes(n) && !job.slotted?.includes(n)));
     } catch (e) {
       if (e instanceof GiacSyntaxError) return { error: "engine", detail: e.message };
       throw e;
@@ -1204,7 +1216,7 @@ export function createRequestHandler(load: GiacLoader, post: (r: Response) => vo
           post({ id: req.id, type: "matrices", result: host.matrices(req.names, req.settings, req.cells, req.check) });
           break;
         case "units":
-          post({ id: req.id, type: "units", result: host.units(req.job, req.settings) });
+          post({ id: req.id, type: "units", result: host.unitsOrFormula(req.job, req.settings) });
           break;
         case "plotValues":
           post({ id: req.id, type: "plotValues", result: host.plotValues(req.texts, req.settings) });

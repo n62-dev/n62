@@ -57,9 +57,9 @@ MARKS = {"=", "≈", "⚠"}
 WARN_COUNT = re.compile(r"⚠\d+")  # "⚠ n": a result shown with n confirmed digits; a mark like "⚠" for this file (written by hand, needs a note)
 NOT_CASES = {"g2.yaml", "corpus.yaml"}  # corpus.yaml (G55) is inputs with no ids and no expected values: nothing to check
 SOURCES = {"oracle", "derived", "device", "virtual-calc", "reference", "assumed"}
-KEYS = ["id", "kind", "input", "define", "to", "tap", "target", "latex", "eq", "var", "guess", "knowns", "f", "g", "x0", "lo", "hi", "a", "b", "xs", "settings", "budgetMs", "oracle",
+KEYS = ["id", "kind", "input", "define", "to", "tap", "target", "letters", "slotted", "lone", "latex", "eq", "var", "guess", "knowns", "f", "g", "x0", "lo", "hi", "a", "b", "xs", "settings", "budgetMs", "oracle",
         "options", "formula", "slots", "before", "beforeCas", "beforeHome", "relaunch", "own", "uses", "steps", "rpn", "consts", "code", "file", "home", "expect", "error", "chips",
-        "deg", "mark", "exact", "dim", "unit", "dimtext", "si", "si_oracle", "unc", "unc_oracle", "uncDigits", "shown", "unc_why", "unc_terms", "notice", "message", "source", "g2",
+        "deg", "mark", "exact", "expression", "expression_oracle", "dim", "unit", "dimtext", "si", "si_oracle", "unc", "unc_oracle", "uncDigits", "shown", "unc_why", "unc_terms", "notice", "message", "source", "g2",
         "status", "group", "cat", "note"]
 CASE_LINE = re.compile(r"^\s*- (\{.*\})\s*$")
 
@@ -337,6 +337,34 @@ def check_exact(case: dict, key: str = "exact", oracle_key: str = "oracle") -> l
     return [] if abs(w - g) <= mp.mpf(10) ** -50 * max(1, abs(w)) else [f"{key} {text!r} is {mp.nstr(g, 20)}, the oracle {mp.nstr(w, 20)}"]
 
 
+# G387: the names a formula's text may call; every other name is a free letter (a sympy Symbol of its own: S, N, E, I too).
+SYMPY_CALLS = ("sin", "cos", "tan", "asin", "acos", "atan", "exp", "ln", "log10", "sqrt")
+
+
+def sympy_of(text: str):
+    """G387: Giac's text of a formula (or an oracle expression in the same syntax, ** allowed) as a sympy expression."""
+    import sympy  # pinned in the venv (README); only the formula rows need it
+    calls = {"sin": sympy.sin, "cos": sympy.cos, "tan": sympy.tan, "asin": sympy.asin, "acos": sympy.acos, "atan": sympy.atan,
+             "exp": sympy.exp, "ln": sympy.log, "log10": lambda x: sympy.log(x, 10), "sqrt": sympy.sqrt}
+    local = {"pi": sympy.pi}
+    for n in set(re.findall(r"[A-Za-z_][A-Za-z_0-9]*", text)):
+        if n not in local:
+            local[n] = calls[n] if n in SYMPY_CALLS else sympy.Symbol(n)
+    return sympy.parse_expr(text.replace("^", "**"), local_dict=local, global_dict={"Integer": sympy.Integer, "Rational": sympy.Rational, "Float": sympy.Float, "Symbol": sympy.Symbol})
+
+
+def check_expression(case: dict) -> list:
+    """units.yaml, G387: a formula result's `expression` (Giac's text) is the oracle's `expression_oracle`, proved by an
+    identity (their difference simplifies to 0 in sympy), never by the text alone."""
+    if "expression" not in case:
+        return []
+    if "expression_oracle" not in case:
+        return ["expression without expression_oracle"]
+    import sympy
+    diff = sympy.simplify(sympy_of(case["expression"]) - sympy_of(case["expression_oracle"]))
+    return [] if diff == 0 else [f"expression {case['expression']!r} differs from the oracle by {diff}"]
+
+
 def two_digits(x, place=None):
     """G18 (docs/04 2.6): x to 2 significant digits as text, a trailing zero kept ("1.2", "0.10"); or x rounded to the
     decimal place `place` (an exponent of ten). Returns (text, place)."""
@@ -448,6 +476,8 @@ def check_mark(case: dict, write: bool) -> list:
         return [] if mark == "≈" else [f"a result with a σ is always ≈, not {mark!r}"]
     if is_warn(mark):
         return [] if case.get("note") else ["mark ⚠ needs a note (why the result cannot be confirmed)"]
+    if "expression" in case:  # G387: a formula has no digits: = when exact, ≈ with a note saying why not
+        return [] if mark == "=" or (mark == "≈" and case.get("note")) else [f"a formula's mark is = or ≈ with a note, not {mark!r}"]
     if "expect" not in case:
         return [] if mark is None or is_warn(mark) else ["mark without expect needs ⚠ (a mark-only case has no value to derive from)"]
     want = derived_mark(case)
@@ -534,7 +564,7 @@ def check_file(path: Path, write: bool, g2_items: set, counts=None):
                         problems.append(f"cross-check ({src}): expect {case.get('expect')!r} but oracle {v30!r}")
             if path.name in MARK_FILES:
                 problems += check_mark(case, write)
-            problems += check_exact(case) + check_exact(case, "si", "si_oracle") + check_unc(case) + check_unc_digits(case)
+            problems += check_exact(case) + check_exact(case, "si", "si_oracle") + check_unc(case) + check_unc_digits(case) + check_expression(case)
         except Exception as e:  # F197: a row whose oracle expression raises is one PROBLEM for it, and the run goes on
             problems.append(f"oracle expression failed: {type(e).__name__}: {' '.join(str(e).split())}")
         for p in problems:

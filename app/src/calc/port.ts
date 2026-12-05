@@ -18,8 +18,8 @@ export type { LibraryReply } from "../engine/library.ts";
 import type { Refusal } from "../engine/converge.ts";
 import type { StoreRefusal } from "../engine/stores.ts";
 import type { WordSetting } from "../state/wordSetting.ts";
-import type { Quantity, UnitError, UnitRequest } from "../units/types.ts";
-export type { Quantity, UnitError, UnitRequest, UnitSlot, UnitToken } from "../units/types.ts";
+import type { FormulaResult, NumberRequest, Quantity, UnitError, UnitRequest } from "../units/types.ts";
+export type { FormulaResult, NumberRequest, Quantity, UnitError, UnitRequest, UnitSlot, UnitToken } from "../units/types.ts";
 export { CAS_SOFT_BUDGET_MS, IDENT } from "../engine/types.ts";
 
 export type AngleUnit = "rad" | "deg";
@@ -153,8 +153,11 @@ export interface Calc {
   /** The user's variables and functions (Vars, Find's live items; docs/04 3.4), stored ones included once read. */
   names(): Promise<UserName[]>;
   /** The unit view (G16, docs/04 4.2): the formula with its unit slots, evaluated exactly with the Find index's
-   *  factors (loaded on the first call, never at start) in the Giac worker; Cancel stops it as it stops Home. */
-  units(req: UnitRequest, settings: CalcSettings): Promise<Quantity | UnitError>;
+   *  factors (loaded on the first call, never at start) in the Giac worker; Cancel stops it as it stops Home. G387: a
+   *  request typed without `letters` (NumberRequest, every request until R346) is answered with a Quantity or a
+   *  refusal; one that may carry it may also get a FormulaResult (letters with units and no values). */
+  units(req: NumberRequest, settings: CalcSettings): Promise<Quantity | UnitError>;
+  units(req: UnitRequest, settings: CalcSettings): Promise<Quantity | FormulaResult | UnitError>;
   /** Stop the running job. Variables survive. Resolves when the engine can take calls again. */
   cancel(): Promise<void>;
   /** R59: the engine behind the port, for the library's jobs (calc/library.ts jobs), which load on the first use and
