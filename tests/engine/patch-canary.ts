@@ -321,6 +321,12 @@ const CANARIES: [string, string, RegExp, string][] = [
   // G614 (F426), patch 0082: in_sumab's residue path takes singular(g,x), which honours an assumption on the index (singular(1/k^2,k)
   // is [] after assume(k>0)), so the pole at 0 was lost and g(0) = 1/0 made sum(1/k^2,k,1,inf) infinity; the canary is that call on x
   ["0082-sum-residue-assumed-index.patch", "giac-2.1.0/src/intgab.cc", /vecteur v=singular\(g,x,contextptr\);\s*if \(is_undef\(v\)\)\s*return false;\s*gen g2=g\*cst_pi\*symb_cos\(cst_pi\*x\)\/symb_sin\(cst_pi\*x\);/, "// find the value of int(cos(pi*x)/sin(pi*x)*g,circle(0,R))"],
+  // G619 (F432, F433), patch 0083: sumab_int turns do_lnabs off for every sum (the integrator then dropped the atan of a complex pair
+  // of roots: sum(1/(k*(4*k+1)),k,1,inf) = 2-3*ln(2)), and in_sumab_int's integer branch has no test for an infinite value at 0
+  // (sum(1/(k*(k+3)),k,1,inf) = infinity); sumab_ps's local name, assumed with sto, is purged before return true only
+  // A negative real ratio keeps do_lnabs too (-1 after a fractional shift: sum((-1)^k/(2*k+1),k,0,inf) = pi/4); golden g619f1-keep-sum-alt-* watch it
+  ["0083-sum-rational-name-purge.patch", "giac-2.1.0/src/intgab.cc", /bool b=do_lnabs\(contextptr\);\s*do_lnabs\(false,contextptr\);\s*\/\/ bool c=complex_mode\(contextptr\);/, "static bool sumab_int(gen & tmp1,const gen & gx,const vecteur & decals,const gen & lcoeff,GIAC_CONTEXT){"],
+  ["0083-sum-rational-name-purge.patch", "giac-2.1.0/src/intgab.cc", /tmp1=tmp1-limit\(tmp1,\*gx\._IDNTptr,0,1,contextptr\);\s*tmp1=tmp1\*pow\(gx,decals\[i\],contextptr\);/, "static bool in_sumab_int(gen & tmp1,const gen & gx,const vecteur & decals,const gen & lcoeff,GIAC_CONTEXT){"],
 ];
 
 const tar = tarball(SOURCES.giac);

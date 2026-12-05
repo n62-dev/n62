@@ -620,6 +620,10 @@ export const PATCHED_IDS = new Map([
   // G617 (F431): intgab.cc in_sumab took c*(-1)^k/k^p from an even start with the sign flipped, and for p = 1 took the harmonic sum
   // off ln(2); the g617-keep-* rows (odd starts, a = 1, p = 1 from 2) pass on stock and stay in the check file
   ...["alt-sq-from-2", "alt-sq-from-4", "alt-cube-from-2", "alt-4th-from-2", "alt-6th-from-2", "alt-plus-one-from-2", "cos-kpi-from-2", "alt-harmonic-from-3", "alt-harmonic-from-4", "alt-harmonic-from-5", "alt-sq-coeff-from-2", "alt-harmonic-coeff-from-3"].map((k) => [`g617-sum-${k}`, "0054-alternating-sum-start.patch"]),
+  // G619 (F432): intgab.cc sumab_ps and in_sumab_int, the power-series route of a rational sum: an infinite integer shift (infinity
+  // for k(k+3)), a fractional shift before an integer one (an error, a hang, a stack overflow) and ln without abs (the atan of a
+  // complex pair dropped); the g619-keep-* rows pass on stock and stay in the check file (k(5k+4) is left out: Psi has no MPFR path)
+  ...["k(k+3)", "k(k+4)", "(k+1)(k+4)-from-0", "k(4k+1)", "k(3k+1)", "k(3k+4)", "k(6k+1)"].map((k) => [`g619-sum-${k}`, "0083-sum-rational-name-purge.patch"]),
   // G620 (F434): series.cc in_limit wrote a numeric constant cosh(1) with exponentials beside an x-dependent cosh(1+x), whose series
   // starts with cosh(1), so the leading term did not cancel (infinity); the g620-keep-* rows pass on stock and stay in the check file
   ...["sinh-at-2", "cosh-at-1", "cosh-at-1-right", "cosh-exp-constant", "tanh-at-2", "sinh-cos"].map((k) => [`g620-limit-${k}`, "0056-limit-hyperbolic-constants.patch"]),
@@ -1233,6 +1237,19 @@ export function build(cases) {
     nPatched++;
   }
   patched.push("purge(g614k):;");
+  // Patch 0083 (G619, F433), a written line: sumab_ps left its local name " sumw" in the variable table under freed memory on every
+  // return false, so a stored name lost its value and VARS() listed garbage after sum(1/(k*(5*k+3)),k,1,inf). Derived: the sum
+  // stores no name, so VARS() keeps its size. (Which stored name the garbage entry hides depends on its place in the table's
+  // order: A in a fresh session, golden g619-stored-name-kept, but not in this file's table, so no line for it here.)
+  patched.push("// patch 0083-sum-rational-name-purge.patch", "// g619-sum-vars-size (derived: the sum stores no name, so VARS() keeps its size)", 'Digits:=40:; pasv619:=0:; pasv619:=size(VARS()):; sum(1/(k*(5*k+3)),k,1,inf):; sum(1/(k*(5*k+7)),k,1,inf):; pc("g619-sum-vars-size",\'size(VARS())-pasv619\',0,1/10^30);');
+  nPatched += 1;
+  // G619f1, the same patch: a rational term that falls like L/x (L a non-zero number) sums to sign(L)*infinity at once (the
+  // a = 5 sums ran past Home's budget on the limit of a divergent piece). Derived: the terms are negative and fall like
+  // -1/k, so the sum is -infinity; stock and the patch before G619f1 gave the unsigned infinity.
+  for (const [id, input] of [["g619f1-sum-1/k-to-neg-inf", "sum(1/k,k,-inf,-1)"], ["g619f1-sum-neg-1/k-plus-1/k^2", "sum(-1/k+1/k^2,k,1,inf)"]]) {
+    patched.push(`// ${id} (derived: -infinity)`, `Digits:=40:; pc("${id}",'when((${input})==-infinity,1,0)',1,1/10^30);`);
+    nPatched += 1;
+  }
   for (const [id, input, value] of [
     ["g803-keep-convert-129-2-8", "convert(129,2,8)", "[1,0,0,0,0,0,0,1]"],
     ["g803-keep-convert-123-base-8", "convert(123,base,8)", "[3,7,1]"],

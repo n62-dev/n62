@@ -473,6 +473,24 @@ Digits:=40:; pc("g771-keep-exp-inner",'(int(int(exp(-x*y),y,0,inf),x,1,2))',(693
 Digits:=40:; pc("g178-keep-int-1/x^2-in-sum",'(3*int(1/x^2,x,1,2)+1)',(25/10^1),5/10^12);
 // g178-keep-sinc-in-product (home.yaml, oracle)
 Digits:=40:; pc("g178-keep-sinc-in-product",'(2*int(sin(x)/x,x,0,1))',(189216614073/10^11),5/10^12);
+// g619-keep-sum-basel (home.yaml, derived)
+Digits:=40:; pc("g619-keep-sum-basel",'(sum(1/k^2,k,1,inf))',(164493406685/10^11),5/10^12);
+// g619-keep-sum-1/(k^2+1) (home.yaml, derived)
+Digits:=40:; pc("g619-keep-sum-1/(k^2+1)",'(sum(1/(k^2+1),k,0,inf))',(207667404747/10^11),5/10^12);
+// g619-keep-sum-k/2^k (home.yaml, derived)
+Digits:=40:; pc("g619-keep-sum-k/2^k",'(sum(k/2^k,k,1,inf))',2,5/10^12);
+// g619-keep-sum-1/(k*2^k) (home.yaml, derived)
+Digits:=40:; pc("g619-keep-sum-1/(k*2^k)",'(sum(1/(k*2^k),k,1,inf))',(69314718056/10^11),5/10^13);
+// g619f1-keep-sum-alt-leibniz (home.yaml, derived)
+Digits:=40:; pc("g619f1-keep-sum-alt-leibniz",'(sum((-1)^k/(2*k+1),k,0,inf))',(785398163397/10^12),5/10^13);
+// g619f1-keep-sum-alt-k(2k+1) (home.yaml, derived)
+Digits:=40:; pc("g619f1-keep-sum-alt-k(2k+1)",'(sum((-1)^k/(k*(2*k+1)),k,1,inf))',-(263943507355/10^12),5/10^13);
+// g619f1-keep-sum-alt-k(4k+1) (home.yaml, oracle)
+Digits:=40:; pc("g619f1-keep-sum-alt-k(4k+1)",'(sum((-1)^k/(k*(4*k+1)),k,1,inf))',-(16103912992/10^11),5/10^13);
+// g619f1-keep-sum-alt-k(3k+1) (home.yaml, oracle)
+Digits:=40:; pc("g619f1-keep-sum-alt-k(3k+1)",'(sum((-1)^k/(k*(3*k+1)),k,1,inf))',-(200093725354/10^12),5/10^13);
+// g619f1-keep-sum-alt-3k+1 (home.yaml, oracle)
+Digits:=40:; pc("g619f1-keep-sum-alt-3k+1",'(sum((-1)^k/(3*k+1),k,0,inf))',(835648848265/10^12),5/10^13);
 // g305-keep-limit-round-3/2-right (home.yaml, derived)
 Digits:=40:; pc("g305-keep-limit-round-3/2-right",'(limit(round(x),x,3/2,1))',2,5/10^12);
 // g305-keep-limit-round-3/2-left (home.yaml, derived)

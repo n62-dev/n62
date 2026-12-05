@@ -80,7 +80,9 @@ describe("giac-regress exporter", () => {
     // G622f2: patch 0076's two written g622f2-inv-* lines (inv of a matrix singular but for its rounding, at Digits 40 and 12)
     // G613: patch 0081's three written g613-* lines (two definite integrals after a 1/x substitution, an antiderivative's derivative)
     // G614: patch 0082's five written g614-assumed-sum-* lines (sums over an index assumed positive)
-    expect([r.nCheck, r.nPatched]).toEqual([5, 200]);
+    // G619: patch 0083's one written g619-sum-vars-size line (VARS() keeps its size after two sums of a rational function);
+    // G619f1: its two written g619f1-sum-* lines (a sum of terms that fall like -1/k is -infinity, not the unsigned one)
+    expect([r.nCheck, r.nPatched]).toEqual([5, 203]);
     expect(r.patched.match(/\/\/ patch 0081-int-mobius-substitution-remainder-factor\.patch\n/g)).toHaveLength(3);
     expect(r.patched.match(/\/\/ patch 0082-sum-residue-assumed-index\.patch\n/g)).toHaveLength(5);
     expect(r.patched.match(/\/\/ patch 0072-hamdist-signed-opposite-signs\.patch\n/g)).toHaveLength(6);
