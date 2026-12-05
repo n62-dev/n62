@@ -71,7 +71,6 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B52 | [G373](packages/G373.md) split `engine/giac/wasm/api.cc` under … | gorge, Opus | `p1/gorge-splitapi` | – |
 | B53 | [G374](packages/G374.md) split `tools/giac-regress/export.mjs` … | gorge, Opus | `p1/gorge-splitexport` | – |
 | B54 | [G555](packages/G555.md) a list or matrix divided by a matrix … | gorge, Opus | `p1/gorge-matdiv` | – |
 | B55 | [G577](packages/G577.md) 20 °C + 5 K gives 25 °C (and the … | gorge, Opus | `p1/gorge-tempplusdiff` | – |
