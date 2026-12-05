@@ -6,7 +6,7 @@
 
 /** The names, in the probe's order, but those of PROBED_LIST_FORMS. */
 export const PROBED_LIST_AS_ARGUMENTS: readonly string[] = [
-  "surd", "root", "exponential", "irem", "remain", "comb", "nCr", "normald_cdf", "normal_cdf", "normald",
+  "surd", "root", "exponential", "irem", "remain", "comb", "nCr", "perm", "nPr", "normald_cdf", "normal_cdf", "normald",
   "normald_icdf", "normal_icdf", "student", "studentd", "student_cdf", "student_icdf", "int", "integrate", "integrer",
   "diff", "derive", "deriver", "limit", "limite", "lim", "roots", "atan2", "znorder", "linspace", "besselY", "BesselY",
   "besselJ", "BesselJ", "uniform", "uniform_cdf", "uniformd_cdf", "uniform_icdf", "uniformd_icdf", "exponentiald",
@@ -23,13 +23,13 @@ export const PROBED_LIST_AS_ARGUMENTS: readonly string[] = [
   "taylor", "canonical_form", "cyclotomic", "divpc", "symb2poly", "e2r", "equal", "froot", "fsolve", "cfsolve",
   "nSolve", "ugamma", "igamma", "LambertW", "gauss", "has", "hermite", "grad", "ibpdv", "ibpu", "ecm_factor", "iquo",
   "intDiv", "iquorem", "divmod", "jacobi_symbol", "laguerre", "laplace", "legendre", "legendre_symbol", "logb",
-  "makelist", "newton", "of", "parameq", "partfrac", "cpartfrac", "perm", "nPr", "powmod", "powermod", "pow", "Psi",
-  "ptayl", "rand", "random", "randint", "hasard", "randfisher", "randnorm", "randNorm", "normalvariate", "randgammad",
-  "gammavariate", "randweibulld", "weibullvariate", "randbetad", "betavariate", "randpoly", "randPoly", "randvector",
-  "ranv", "reorder", "resultant", "sylvester", "same", "series", "smod", "mods", "piecewise", "tchebyshev1",
-  "tchebyshev2", "truncate", "abcuv", "iabcuv", "bezoutian", "fourier_an", "fourier_cn", "gbasis_simult_primes",
-  "horner", "when", "makemat", "display", "color", "propfrac", "propFrac", "romberg", "gaussquad", "Zeta", "soundsec",
-  "ztrans", "in_ideal", "dayofweek", "trail2edges", "geodetic2ecef", "brownian", "mathml", "evolute",
+  "makelist", "newton", "of", "parameq", "partfrac", "cpartfrac", "powmod", "powermod", "pow", "Psi", "ptayl", "rand",
+  "random", "randint", "hasard", "randfisher", "randnorm", "randNorm", "normalvariate", "randgammad", "gammavariate",
+  "randweibulld", "weibullvariate", "randbetad", "betavariate", "randpoly", "randPoly", "randvector", "ranv", "reorder",
+  "resultant", "sylvester", "same", "series", "smod", "mods", "piecewise", "tchebyshev1", "tchebyshev2", "truncate",
+  "abcuv", "iabcuv", "bezoutian", "fourier_an", "fourier_cn", "gbasis_simult_primes", "horner", "when", "makemat",
+  "display", "color", "propfrac", "propFrac", "romberg", "gaussquad", "Zeta", "soundsec", "ztrans", "in_ideal",
+  "dayofweek", "trail2edges", "geodetic2ecef", "brownian", "mathml", "evolute",
 ];
 
 /** G124 (backlog F107): the names whose one list Giac reads as their arguments by documented intent, with the list's form
@@ -50,4 +50,4 @@ export const PROBED_LIST_FORMS: Readonly<Record<string, "any" | "integers" | "ro
 };
 
 /** How many names the probe asked (the index's and the census's, the skipped ones included). */
-export const PROBED_NAMES = 1637;
+export const PROBED_NAMES = 1639;
