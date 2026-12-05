@@ -216,7 +216,11 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
       // 2. Not converged: Giac's exact integral within EXACT_INT_S (abs(x-0.3) → 29/100), used only
       //    when it is a plain number.
       // 3. Otherwise Gauss quadrature in double precision, with ⚠.
-      // Every result is cross-checked against gaussquad (double precision); disagreement → ⚠.
+      // 4. Romberg converged but disagrees with gaussquad (G604: both sample around a narrow pulse, e^(−10⁶(x−0.3)²),
+      //    and see only its tail, 3.7E-69 and 0): steps 2 and 3, as when it did not converge.
+      // Every result is cross-checked against gaussquad (double precision); disagreement → ⚠. The check is relative to
+      // S = max(|value|, |gaussquad|, gaussquad of |f|): two missed tails stay far apart at their own size, and a true 0
+      // (x on [−1, 1]) is measured against ∫|f| > 0, so it still matches.
       ev(`Digits:=${W}`);
       const A = `exact(${ex(req.a)})`;
       const B = `exact(${ex(req.b)})`;
@@ -227,7 +231,15 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
       ev(`Digits:=${s.digits}`);
       const gqText = ev(`pasgq:=evalf(gaussquad(${integrand},${v},${A},${B}))`);
       const gq = num(gqText);
+      const gqaText = ev(`evalf(gaussquad(abs(${integrand}),${v},${A},${B}))`);
       ev(`Digits:=${W}`);
+      // Compared in Giac at W digits, not in doubles: Romberg's tail of 1E-426 is 0 as a double and would "match"
+      // gaussquad's 0. The two doubles are typed back in at W digits (Giac's double minus a W-digit float is a double).
+      if (gq !== undefined) ev(`pasgqw:=${gqText}`);
+      const hasAbs = num(gqaText) !== undefined;
+      if (hasAbs) ev(`pasgqa:=${gqaText}`);
+      const agrees = (): boolean =>
+        gq !== undefined && ev(`abs(pasgqw-pasar)<=10^(-8)*max(abs(pasar),abs(pasgqw)${hasAbs ? ",abs(pasgqa)" : ""})`) === "true";
       /** Home's refusal for this integral given Giac's exact answer (converge.ts), or null. */
       const refusedBy = (exact: string): "integralDiverges" | "unchecked" | null => {
         const r = refusalOf(giac, `int(${integrand},${v},${A},${B})`, exact, W, true);
@@ -236,8 +248,10 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
       let method = "romberg";
       let info = "Romberg";
       let warn = false;
-      if (rom.startsWith("[") || noNumber) {
-        const why = noNumber ? "Romberg found no value" : "Romberg did not converge";
+      // Step 4 only when gaussquad gave a number: without one there is nothing that says Romberg's value is wrong.
+      const missed = !rom.startsWith("[") && !noNumber && gq !== undefined && !agrees();
+      if (rom.startsWith("[") || noNumber || missed) {
+        const why = noNumber ? "Romberg found no value" : missed ? "Romberg and Gauss quadrature disagree" : "Romberg did not converge";
         ev(`timeout ${EXACT_INT_S}`);
         const exact = ev(`pasex:=int(${integrand},${v},${A},${B})`);
         ev(`timeout ${SOLVE_HARD_TIMEOUT_S}`);
@@ -263,9 +277,8 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
           if (unchecked) info += "; divergence check did not finish";
         } else return failed("no-root", noNumber ? enEngine["error.noValue"] : "the integral does not converge", "romberg", t0);
       }
-      const rv = num(ev("pasar"))!;
-      const agree = gq !== undefined && Math.abs(gq - rv) <= 1e-8 * Math.max(1, Math.abs(rv));
       if (method !== "gaussquad") {
+        const agree = agrees();
         if (!agree) warn = true;
         info += agree ? ", matches Gauss quadrature" : ", disagrees with Gauss quadrature";
       }
