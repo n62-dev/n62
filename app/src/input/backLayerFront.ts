@@ -8,18 +8,18 @@
 // for their entries); when the code arrives it takes a guard still there over (backLayer.ts adopt): the first layer
 // pushed replaces it, and with every waiting layer released meanwhile it goes back with one history.go(-1) of
 // backLayer's own, so back with nothing open still leaves the app.
-import { lazyOnce } from "../lazyOnce.ts";
-
 let code: typeof import("./backLayer.ts") | undefined;
-const door = lazyOnce(() =>
-  import("./backLayer.ts").then((m) => {
-    m.adopt(); // (before the layers that waited open: their thens come after this one)
-    code = m;
-  }),
-);
+let loading: Promise<unknown> | undefined;
 
 /** One load for every caller (so the layers waiting on it are pushed in the order they were opened); a failed one is tried again by the next call. */
-export const loadBackLayer = (): Promise<unknown> => door().catch(() => undefined);
+export const loadBackLayer = (): Promise<unknown> =>
+  (loading ??= import("./backLayer.ts").then(
+    (m) => {
+      m.adopt(); // (before the layers that waited open: their thens come after this one)
+      code = m;
+    },
+    () => (loading = undefined),
+  ));
 
 /** `openLayer` of backLayer.ts: `close` runs when the platform's back pops the layer; the result releases it. */
 export function openLayer(close: () => void): () => void {
