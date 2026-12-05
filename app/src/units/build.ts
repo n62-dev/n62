@@ -206,7 +206,7 @@ export function tempSum(req: UnitRequest, table: FactorTable): { offset: string;
   const slots = new Set<number>();
   for (const [i, raw] of terms.entries()) {
     const term = raw.trim();
-    const group = term.replace(/^[+-]/, "");
+    const group = term.startsWith("+") || term.startsWith("-") ? term.slice(1) : term;
     const inner = unbracket(group, "typed");
     const pair = inner !== group.trim() ? splitTop(inner, "terms") : [];
     const p = pair.length === 2 ? tempPair(pair[0]!, pair[1]!, req, table) : null;

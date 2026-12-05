@@ -18,7 +18,6 @@ The owner's other open items are in [backlog.md](backlog.md), "Needs the user". 
 - **G784, Paste of a copied name:** Copy writes letters (`2*i`, `β*2`); Paste reads one number, so `2*i` copied from the name i came back as the constant i (principle 3); G784f1 refuses a text copied from a row with a stand-in. Recommended: keep Paste a number reader; reading expressions is its own package (the letter i against the constant i needs a rule first).
 - **The release bar's week (A273, G799; pass 241):** Recommended: a night counts when every `NIGHTLY` finding falls under a package or bug line the pass names (no new cause), as the clock seed never repeats a known row. Night 1 (11-25): all 118 named (G802, G804, G805, G622f2, F145, F480, F487).
 - **R779, the drag after the arrow keys, on the Fairphone:** not reproduced in Chromium touch emulation (linetouch.spec.ts R779 cases); lineTouch.ts now ends a stale touch. Does the drag work on the Fairphone 6? If not, record `adb` pointer events for the sequence.
-- **K22 after G385:** `80 °C − 5 K` (a temperature less an interval) keeps today's refusal and words, "Use K or Δ°C for a temperature difference"; G385 adds words only for an unbracketed `T1 − T2` in a longer formula. Recommended: keep; 75 °C needs a rule of its own (a point plus an interval), a package if wanted.
 - **G315, the import cycle left:** the engine one is gone; the probes (`tools/probes/review-1109/vca-scc.py`, `review-1114/ca-scc.pl`) still find `apps/shellSheets.ts` ↔ `views/sheet.svelte.ts` (R930's re-export at `sheet.svelte.ts:11`, c9074acb, after the package's walk), in ron's files. Recommended: a small ron package that lets the shell take the sheets' rows from the sheet chunk without `shellSheets.ts` importing `Sheet` back (a builder passed in), start chunk and openSheet's wait unchanged.
 - **A278, e2e on a built app (measured 2026-11-26):** Recommended: after the tag, and only if A281f1's clipboard per test leaves the e2e round over 450 s: a `vite build --mode e2e` served by `vite preview` is 26–34 % faster per test, but 73 of 207 spec files import `/src/` and need changes (about 1.5 days).
 
@@ -67,6 +66,7 @@ The owner's other open items are in [backlog.md](backlog.md), "Needs the user". 
 
 ### Units (milestone 5)
 - **U1–U6 over the unit pad (R838; pass 230):** while the pad is up they are its cells (R24d), so a user key that holds Settings or Mode does not open it there; Shift + Help, the bar's chip and Alt + Shift + O do. Would change if: the owner wants his user keys over the pad.
+- **T + ΔT gives a temperature (owner, 2026-11-16, G577; G17's "other temperature mixes are refused" otherwise stands):** one absolute °C or °F, not subtracted, plus intervals in K or bracketed T1 − T2: 20 °C + 5 K = 25 °C, 80 °C − 5 K = 75 °C (K22); any other absolute temperature in a sum is refused with words that say what to write.
 - **Pick and Paste as one term (owner, 2026-11-28, R937):** a picked input or result and a Paste on a line with text go in as one term, never glued (`5×5` + `6×6` is `5×5×(6×6)` = 900, not 1680); the G2 glues, we depart (principle 3).
 
 ## Defaults
