@@ -7,7 +7,7 @@ import type { ComplexValue } from "../engine/format.ts";
 import type { StoredRead, StoredUse, UncTerm, ValueFacts } from "../engine/types.ts";
 import { RATIONAL } from "../engine/giacPrintStart.ts";
 import type { Chip, ChipTable } from "../input/chips.ts";
-import type { Rational, ResultFacts } from "./displayMode.ts";
+import type { Rational, ResultFacts } from "./fmtModes.ts";
 import type { AngleUnit } from "../calc/port.ts";
 import type { WordSetting } from "./wordSetting.ts";
 
@@ -120,7 +120,7 @@ export function chipOf(item: ChipSource): Chip | undefined {
 
 /** R63f1: Home's number of a unit row with its ± σ and unit after it (units/row.ts UnitRow: `latex` drawn, `text` for
  *  Copy as shown and the row's data-text). Both are read back unchecked, so one that is not a string adds nothing.
- *  `comma`: the decimal comma's rewrite (displayMode.ts commaResult), in comma mode. */
+ *  `comma`: the decimal comma's rewrite (fmtModes.ts commaResult), in comma mode. */
 export function withUnit(
   r: { text: string; latex: string },
   u: { text?: unknown; latex?: unknown },
