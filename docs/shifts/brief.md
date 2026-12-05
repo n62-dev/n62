@@ -100,7 +100,6 @@ Wave 1 (owner, 2026-12-02). Lane C waits for A286. n62-next is dropped (owner, 2
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C22 | [R967](packages/R967.md) the hand-written lazy-chunk doors go through `lazyOnce`; `STORE_ARROW` once … | ron, Sonnet | `p1/ron-onehelper` | – |
 | C23 | [R551](packages/R551.md) the σ sheet names a stored name as typed and says it is taken as independent … | ron, Sonnet | `p1/ron-sheetnames` | R365 |
 | C24 | [R577](packages/R577.md) the unit view's line scrolls to the active slot, so the end slot "→ □" is never typed  … | ron, Sonnet | `p1/ron-slotinview` | – |
 | C25 | [R600](packages/R600.md) a Function definition reads the user's functions as calls, as Solve does … | ron, Sonnet | `p1/ron-fnusercalls` | G603 |
