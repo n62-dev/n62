@@ -2019,6 +2019,10 @@ purge(g614k):;
 // patch 0083-sum-rational-name-purge.patch
 // g619-sum-vars-size (derived: the sum stores no name, so VARS() keeps its size)
 Digits:=40:; pasv619:=0:; pasv619:=size(VARS()):; sum(1/(k*(5*k+3)),k,1,inf):; sum(1/(k*(5*k+7)),k,1,inf):; pc("g619-sum-vars-size",'size(VARS())-pasv619',0,1/10^30);
+// g619f1-sum-1/k-to-neg-inf (derived: -infinity)
+Digits:=40:; pc("g619f1-sum-1/k-to-neg-inf",'when((sum(1/k,k,-inf,-1))==-infinity,1,0)',1,1/10^30);
+// g619f1-sum-neg-1/k-plus-1/k^2 (derived: -infinity)
+Digits:=40:; pc("g619f1-sum-neg-1/k-plus-1/k^2",'when((sum(-1/k+1/k^2,k,1,inf))==-infinity,1,0)',1,1/10^30);
 // patch 0019-atan-exact-cut.patch
 // g135-deg-atan-2i (DEG, oracle)
 angle_radian:=0:; Digits:=40:; pc("g135-deg-atan-2i",'atan(2*i)',90+(3147292373094538001977241539068588825237/10^38)*i,1/10^35);

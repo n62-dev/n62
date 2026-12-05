@@ -4,7 +4,9 @@
 // every return false (VARS() then listed garbage and a stored A lost its value), in_sumab_int's integer branch gave
 // infinity for Σ 1/(k(k+3)), and a fractional shift taken before an integer one threw ("Unable to divide", 3k+1), never
 // returned (3k+4) or overflowed the stack (5k+4). Each sum is now right or refused by G618 (sumcheck.ts), none is wrong,
-// none takes 2 s, and the table keeps A and gains no name.
+// none takes 2 s, and the table keeps A and gains no name. G619f1: each ends on Home's exact path, within its step budget
+// (not the clock: A20); the a = 5 sums cost 537,000 checks, past the budget, until their divergent partial fractions
+// were summed to ±∞ at once (run 1935: 5k+7 ran three times, 2.6 s under load).
 // Expected values derived: Σ_{k≥1} 1/(k(ak+b)) = (ψ(1+b/a)+γ)/b (mpmath digamma at 30 digits, 17 shown here).
 import { beforeAll, describe, expect, it } from "vitest";
 import { EngineHost } from "./host.ts";
@@ -30,11 +32,12 @@ describe.skipIf(!giacAvailable())("G619: Σ 1/(k(ak+b)) on the real engine", () 
     host = new EngineHost(L.giac, L.bridge);
   });
 
-  it("each of the 35 sums is right or refused, within 2 s, and the variable table is kept", { timeout: 300_000 }, () => {
+  it("each of the 35 sums is right or refused, on the exact path, within 2 s, and the variable table is kept", { timeout: 300_000 }, () => {
     expect(host.home("A:=5", defaultHomeSettings).result.ok).toBe(true);
     const before = giac.eval("VARS()");
     const wrong: string[] = [];
     const slow: string[] = [];
+    const overBudget: string[] = [];
     let refused = 0;
     for (const [a, b, right] of SWEEP) {
       const input = `sum(1/(k*(${a}*k+${b})),k,1,inf)`;
@@ -42,10 +45,12 @@ describe.skipIf(!giacAvailable())("G619: Σ 1/(k(ak+b)) on the real engine", () 
       const r = host.home(input, defaultHomeSettings).result;
       const ms = performance.now() - t0;
       if (ms > 2000) slow.push(`${input} ${Math.round(ms)} ms`);
+      if (r.path !== "exact") overBudget.push(`${input} ${r.path}`);
       if (!r.ok && r.error === "sumUnchecked") refused++;
       else if (!r.ok || Math.abs(Number(r.display) - right) > 1e-11 * right) wrong.push(`${input} = ${r.display} (right ${right})`);
     }
     expect(wrong).toEqual([]);
+    expect(overBudget).toEqual([]);
     expect(slow).toEqual([]);
     // Every name is still there and none is garbage (the host's own pas* names may join: pasd of its double fallback).
     const names = (t: string): string[] => t.replace(/^\[|\]$/g, "").split(",");

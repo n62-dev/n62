@@ -1243,6 +1243,13 @@ export function build(cases) {
   // order: A in a fresh session, golden g619-stored-name-kept, but not in this file's table, so no line for it here.)
   patched.push("// patch 0083-sum-rational-name-purge.patch", "// g619-sum-vars-size (derived: the sum stores no name, so VARS() keeps its size)", 'Digits:=40:; pasv619:=0:; pasv619:=size(VARS()):; sum(1/(k*(5*k+3)),k,1,inf):; sum(1/(k*(5*k+7)),k,1,inf):; pc("g619-sum-vars-size",\'size(VARS())-pasv619\',0,1/10^30);');
   nPatched += 1;
+  // G619f1, the same patch: a rational term that falls like L/x (L a non-zero number) sums to sign(L)*infinity at once (the
+  // a = 5 sums ran past Home's budget on the limit of a divergent piece). Derived: the terms are negative and fall like
+  // -1/k, so the sum is -infinity; stock and the patch before G619f1 gave the unsigned infinity.
+  for (const [id, input] of [["g619f1-sum-1/k-to-neg-inf", "sum(1/k,k,-inf,-1)"], ["g619f1-sum-neg-1/k-plus-1/k^2", "sum(-1/k+1/k^2,k,1,inf)"]]) {
+    patched.push(`// ${id} (derived: -infinity)`, `Digits:=40:; pc("${id}",'when((${input})==-infinity,1,0)',1,1/10^30);`);
+    nPatched += 1;
+  }
   for (const [id, input, value] of [
     ["g803-keep-convert-129-2-8", "convert(129,2,8)", "[1,0,0,0,0,0,0,1]"],
     ["g803-keep-convert-123-base-8", "convert(123,base,8)", "[3,7,1]"],
