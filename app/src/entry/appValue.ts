@@ -22,6 +22,8 @@ export const lineKind = kindOf;
 
 /** A chip's macro in a line's LaTeX (`\const{..}`, `\res{..}`, `\ans`). */
 export const hasChipLatex = (latex: string): boolean => /\\(?:const|res|ans)(?![A-Za-z])/.test(latex);
+/** R367: what a line of `kind` cannot value: a number line (Num) takes Ans (Home's last result, apps/numLine.ts), no other chip. */
+const unvalued = (latex: string, kind: Kind): boolean => hasChipLatex(kind === "num" ? latex.replace(/\\ans(?![A-Za-z])/g, "") : latex);
 
 const DECIMAL = /^([+-]?\d+(?:\.\d+)?)(?:[eE]([+-]?\d+))?$/;
 
@@ -66,7 +68,7 @@ export function appText(latex: string, w: Where | undefined, table: ChipTable): 
     valued = true;
   }
   out += latex.slice(i);
-  if (hasChipLatex(out)) return undefined;
+  if (unvalued(out, kind)) return undefined;
   if (valued) tell(w); // (only for a line that goes in: a refused one says nothing and keeps the note)
   return out;
 }
@@ -79,5 +81,5 @@ export function appAction(a: ActionBody, w: Where | undefined): ActionBody | und
     tell(w);
     return { kind: "insert", latex: constValueLatex(a.chip.chip.value, kind) };
   }
-  return hasChipLatex(a.latex) ? undefined : a;
+  return unvalued(a.latex, kind) ? undefined : a;
 }

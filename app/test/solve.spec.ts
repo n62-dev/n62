@@ -382,3 +382,36 @@ test("Solve: To Home is disabled with its reason while x has no answer; a typed 
   await expect(page.locator('[data-app="solve"]')).toBeVisible();
   expect(await lineChips(page)).toBe(0);
 });
+
+// R367: a known starts at Home's stored value and takes an expression typed with the keys; the counts export holds both
+// events (the removal test). Expected values derived: V = I·R = (4/2)·4700 = 9400.
+test("Solve: Home's R = 4700 starts R in Num; I typed as 4÷2 solves V = 9400; the counts hold the knowns; Ans is Home's answer (R367)", async ({ page }) => {
+  await page.evaluate(() => window.n62.entry.set("R:=4700"));
+  await tap(page, ["enter"]);
+  await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+  await page.evaluate(() => window.n62.entry.set(""));
+  await openSolve(page);
+  await page.evaluate(() => (window.n62.shell.loaded.solve!.instance as unknown as { define(i: number, l: string): void }).define(0, "V=I\\cdot R"));
+  await tap(page, ["@num"]);
+  await expect(page.locator('[data-testid="solve-table"] tr[data-name]')).toHaveCount(3);
+  await expect(value(page, "R")).toHaveAttribute("data-value", "4700"); // before any edit
+  await setValue(page, "I", ["d4", "div", "d2"]); // a fraction: not a plain number
+  await expect(value(page, "I")).toHaveAttribute("data-value", "2");
+  await page.locator('[data-testid="solve-table"] tr[data-name="V"] th button').tap();
+  await tap(page, ["@menu", "d1"]); // Solve
+  await expect(value(page, "V")).toHaveAttribute("data-value", "9400");
+  const exported = await page.evaluate(async () => {
+    const { countsText } = (await (0, eval)('import("/src/state/countsFile.ts")')) as typeof import("../src/state/countsFile.ts");
+    return JSON.parse(countsText(window.n62.session.taps.counts)) as { keys: Record<string, number> };
+  });
+  expect(exported.keys["event:known-set"]).toBe(2);
+  expect(exported.keys["event:known-expr"]).toBe(2);
+  // the Ans key on the Num line: Home's last answer (R:=4700 gave 4700)
+  await setValue(page, "I", ["shift", "add"]);
+  await expect(value(page, "I")).toHaveAttribute("data-value", "4700");
+  // Home's R stays 4700
+  await tap(page, ["@home"]);
+  await page.evaluate(() => window.n62.entry.set("R"));
+  await tap(page, ["enter"]);
+  await expect(page.locator('[data-status="done"]').last().locator(".result")).toHaveAttribute("data-text", "4700");
+});

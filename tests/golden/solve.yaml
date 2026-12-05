@@ -92,3 +92,9 @@ cases:
   - { id: "g524-deg-sec0", kind: "one", eq: "1/cos(x)=0", var: "x", guess: "80", settings: { angle: "deg" }, expect: "no root found", source: "derived", note: "1/cos is never 0. Before G524: the pole 90" }
 # G602: x's own rounding at W digits, |f'(x)|*|x|*10^-W, counts as noise; the growth test still refuses a pole.
   - { id: "g602-solve-expr", kind: "one", eq: "exp(x)-1e18", var: "x", guess: "40", oracle: "18*ln(10)", expect: "41.4465316739", source: "oracle", note: "x's own rounding is noise (G602): an expression, no '=', so the residual is absolute and |f| = |x*f'|*1e-30 = 4E-11 at the 30-digit root. Before G602: no root found" }
+# R367: a Solve known as the app sends it: the exact text Home keeps for an expression, Ans or a stored name (knowns), and
+# Home's stored value of the unknown purged for the solve (before: Home's store, withUnassigned).
+  - { id: "r367-pi-known", kind: "one", eq: "V=I*R", var: "V", guess: "0", knowns: { I: "2", R: "2*pi*50" }, oracle: "200*pi", expect: "628.318530718", source: "oracle", note: "R = 2π·50 typed in Num stays exact (Home's text 2*pi*50). Before R367 the line was refused (Not a number)" }
+  - { id: "r367-third-known", kind: "one", eq: "V=I*R", var: "V", guess: "0", knowns: { I: "3", R: "1/3" }, oracle: "F(1)", expect: "1", source: "derived", note: "R = 1/3 stays 1/3: 3·(1/3) = 1 exactly, not 0.999999999999" }
+  - { id: "r367-home-known", kind: "one", eq: "V=I*R", var: "V", guess: "0", knowns: { I: "2", R: "4700" }, before: ["R:=4700"], oracle: "F(9400)", expect: "9400", source: "derived", note: "Home's R = 4700 starts R in Num and goes in as a known. Before R367 R started at 0: V = 0" }
+  - { id: "r367-home-unassigned", kind: "one", eq: "V=I*R", var: "R", guess: "4700", knowns: { V: "10", I: "2" }, before: ["R:=4700"], oracle: "F(5)", expect: "5", source: "derived", note: "control: solving for R, Home's R = 4700 is purged for the solve (withUnassigned)" }

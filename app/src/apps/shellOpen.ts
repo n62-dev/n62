@@ -15,8 +15,8 @@ import type { AppHost, AppId, AppInstance, LoadedApp, MenuItem, ViewId } from ".
 export { ICONS } from "../views/icons.ts";
 export { default as AppViews } from "../views/AppViews.svelte"; // R782: the bay's view icons
 
-/** What an app reaches of the shell. */
-function host(s: AppShell): AppHost {
+/** What an app reaches of the shell (exported for its test). */
+export function host(s: AppShell): AppHost {
   return {
     calc: s.calc,
     kv: s.kv,
@@ -36,6 +36,7 @@ function host(s: AppShell): AppHost {
     paste: () => s.clip?.pasteHeld(),
     mode: () => s.openMode?.(),
     count: (e: string) => s.onEvent?.(e),
+    ans: () => s.onAns?.(),
   };
 }
 

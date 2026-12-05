@@ -37,6 +37,8 @@ export interface AppHost {
   mode(): void;
   /** R361: counts an event that is no press (`event:<name>` in the press counts' keys, state/taps.svelte.ts event). */
   count?(event: string): void;
+  /** R367: Home's last result as the Ans chip, for an app's Num line (undefined: no result yet). */
+  ans?(): Chip | undefined;
 }
 
 /** A place's glyph on the status line's tile (R82f2) and in the apps list (R84): maths-font text, or a drawn icon (Home's house). */
