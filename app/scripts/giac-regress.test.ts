@@ -82,9 +82,11 @@ describe("giac-regress exporter", () => {
     // G614: patch 0082's five written g614-assumed-sum-* lines (sums over an index assumed positive)
     // G619: patch 0083's one written g619-sum-vars-size line (VARS() keeps its size after two sums of a rational function);
     // G619f1: its two written g619f1-sum-* lines (a sum of terms that fall like -1/k is -infinity, not the unsigned one)
-    expect([r.nCheck, r.nPatched]).toEqual([5, 203]);
+    // G559: patch 0085's three written g559-eigenvals-evalf-* lines (element 0 of eigenvals of a float matrix at Digits 40)
+    expect([r.nCheck, r.nPatched]).toEqual([5, 206]);
     expect(r.patched.match(/\/\/ patch 0081-int-mobius-substitution-remainder-factor\.patch\n/g)).toHaveLength(3);
     expect(r.patched.match(/\/\/ patch 0082-sum-residue-assumed-index\.patch\n/g)).toHaveLength(5);
+    expect(r.patched.match(/\/\/ patch 0085-eigenvals-float-matrix-diagonal\.patch\n/g)).toHaveLength(3);
     expect(r.patched.match(/\/\/ patch 0072-hamdist-signed-opposite-signs\.patch\n/g)).toHaveLength(6);
     expect(r.patched.match(/\/\/ patch 0076-float-pivot-lost-not-invertible\.patch\n/g)).toHaveLength(2);
     expect(r.patched.match(/\/\/ patch 0074-exact-matrix-function-series\.patch\n/g)).toHaveLength(8);
