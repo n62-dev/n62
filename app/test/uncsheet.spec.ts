@@ -213,7 +213,7 @@ test("R328 fix 2: √(μ₀/ε₀) in Home, Shift + 1: σ from α alone over two
   expect(sigma).not.toBe("");
   const rows = shareRows(page);
   await expect(rows).toHaveCount(1);
-  await expect(rows.getByTestId("unc-label")).toHaveText(["fine structure"]);
+  await expect(rows.getByTestId("unc-label")).toHaveText(["α"]);
   await expect(rows.getByTestId("unc-uy")).toHaveText([sigma]);
   await expect(rows.getByTestId("unc-share")).toHaveText(["100.0 %"]);
 });

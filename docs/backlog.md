@@ -62,7 +62,6 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F252 (G537, S20).** Home `floor((1+10^-100)^(10^100))` shows **= 1**, right 2 (source: derived: the power lies in (2, 3)); G156's and G403's raised starts miss the loss. An MPFI interval decides 2 ([r22](archive/r22-mpfi.md) 4). Family 3.
 - **nr1116-vg.** Left: a tiny value in a name, or one the double cannot size (S20).
 - **Night review 2026-12-04:** [its note](research/night-review-2026-12-04.md): S1 lines nr1204-* wait for room.
-- **F300–F321 (T2's hunt, 2026-11-16).** F313 R551 (built); F312 (G559 ✓).
 - **F460 (G557's report).** `normal((i*sqrt(-2))^(1/3))` is a rootof worth 1.12246204831·i, stock too (right 0.561231024155+0.972080648620·i). Family 5.
 - **F461 (pass 213, code read).** A CAS row that reads a name stored with a unit (G371) has no unit-dropped note; G392's is Home's. Family 12.
 - **F462 (G814–G814f2 ✓).** Left, past the cap: a periodic call in a list or matrix (each element deaf; purge(g,h)), a user function's body, `exp(i·X)`, a negative base's power, a store past powLimit (g:=tan(3^(10!)), 8 s); CAS after G815f1: floor, sign, a test, a store on one (deaf guess). Family 4.
@@ -74,7 +73,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F309, no package (T2; owner: after the tag).** Home σ is first order only: a chip at a stationary point loses σ, near a pole it is too small, never ⚠.
 - **F310, F316, F317, F319, no package (T2, low).** linterp refuses an x inside the table when the end check needs > 40 digits; Ans and the last chip are two σ inputs; `floor(evalf(pi,3)*1000)` = 3139 with `=`; weights summing to 0 give `infinity` unmarked.
 - **F350–F365 (T4's sessions, 2026-11-16; evidence in each package).** F350 G575, F358 R579.
-- **F400–F414, F425–F442 (T6's hunts, 2026-11-16; evidence in each package and `../drafts/2026-11-16-ultra/t6a/`, `t6b/`).** T6a: G607 (G603, R600 ✓); T6b: G621, G623 (G604, G605, G619, G624 ✓); unpackaged: F409, F410, F413, F430, F438, F439, F442; F440 stays Giac's (owner).
+- **F400–F414, F425–F442 (T6's hunts, 2026-11-16; evidence in each package and `../drafts/2026-11-16-ultra/t6a/`, `t6b/`).** T6a: G607 (G603, R600 ✓); T6b: G623 ✓ (G604, G605, G619, G621, G624 ✓); unpackaged: F409, F410, F413, F430, F438, F439, F442; F440 stays Giac's (owner).
 - **Rootof parts draw from Giac's generator, no package (family 2; G624f1, pass 297).** Home's exact path asks re() and im() of a rootof (`numeric.ts` splitParts), which draws from Giac's random generator: Home `r:=solve(x^3-x-1=0,x)` moves `rand()`, and a later call whose Giac routine restarts at random can change (CAS `normald_icdf(10^-300)` gave undef; Home polishes it, G44f2).
 - **F357, no package (T4, S14).** Function Symb: Enter keeps the line on F1 (the owner's G2 check).
 

@@ -14,7 +14,7 @@
 // Runs synchronously next to the engine (inside the Giac worker, or in Node for tests). Only
 // erasable TypeScript syntax, so Node runs this file directly.
 import { noValueOf, type GiacValue } from "./bridge.ts";
-import { errorRefusal, floatBounds, invertRefusal, refusalOf, giacPair, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, type Refusal } from "./converge.ts";
+import { errorRefusal, floatBounds, invertRefusal, refusalOf, giacPair, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, singularCheck, unplacedSingularities, type Refusal } from "./converge.ts";
 import { enEngine } from "../i18n/enEngine.ts";
 import { approxRange, elementAt, lostFloat, lostNumber, mayBeNumbers, powerPastRange, throughInfinity, underflow, zeroElements } from "./novalue.ts";
 import { climbedFacts, doubleElements } from "./doubleElements.ts";
@@ -42,6 +42,7 @@ import { defaultHomeSettings } from "./homeDefaults.ts";
 import { EQ_DIFF, EQ_INEXACT_FLAG, EQ_VERDICT } from "./ourNames.ts";
 import { countFacts } from "./counts.ts";
 import { decidesOnHugeAngle, hugeAnswer, NO_DIGIT, reachesHugeAngle, withoutHugeFloats } from "./hugeAngle.ts";
+import { assumeAnswer } from "./assumeWords.ts";
 import { build, provedByNormal, provedRational, undecidedResult, type Built, type HomePath, type HomeResult } from "./homeResult.ts";
 
 export type { Giac };
@@ -522,6 +523,9 @@ export function homeEval(
     const why = forced === "pastCap" ? { pastCap: true as const } : symbolicWhy(warn, testSides(exactBody));
     return done({ ok: true, display, ...noValueOf(value), ...(listed ? { braces: true as const } : {}), exact: text, ...(deg !== null || listed || shownText !== plainShown ? { full: text } : {}), ...latex, path: "exact", approximate: inexactTest || unchecked, facts: { exact: false, reliableDigits: null, ...(warn ? { warn } : {}), ...(why ? { why } : {}) } });
   };
+  // G623 (F437): about(x) or purge(x) of an assumed name: its assumption in words, Ans the name, never Giac's assume vector
+  const said = asg ? null : assumeAnswer(giac, ans, input, exactOut);
+  if (said) return done({ ok: true, display: said.text, exact: said.name, full: said.name, latex: said.latex, path: "exact", approximate: false, facts: { exact: false, reliableDigits: null } });
   // G814: Giac kept the call (cos(2*pi*10^2000) is 1) or its exact run failed (3^(10!) past powLimit): ⚠ with no digit at
   // once, Ans and the copy keep the exact text; with a free name Giac's text, no value asked (`asked`: no lostNumber)
   const hugeOut = huge ? hugeAnswer(giac, ans, exactOut, value, exactBody, Boolean(asg), P, userFn) : null;
@@ -551,6 +555,20 @@ export function homeEval(
   // G221 (F195): Giac refuses a ν that is no integer (student_cdf(2.5,1)): the polish computes it, or the float path answers as before.
   const polished = isError(exactOut) && giacRefusesOurs(exactBody) ? polishedResult() : null;
   if (polished) return polished;
+  // G621 (F435): Giac's "Unable to handle singularities" of a definite integral is its numeric integration of the typed
+  // integrand (G90's route, ⚠), after G39's check, so a real pole inside [a, b] stays refused.
+  if (!once && unplacedSingularities(exactBody, exactOut)) {
+    const refused = singularCheck(giac, exactBody, Math.trunc(s.digits));
+    if (refused && refused !== "unchecked") return refuse(refused, "exact");
+    if (refused === "unchecked") unverified = true; // the check did not finish: ⚠ and the why line say so (as G39's)
+    const facts = floatFacts(giac, ans, floatBounds(exactBody), { kind: "scalar" }, s.digits, s.digits, exactBody);
+    if (facts) {
+      const f = integratedFacts(facts);
+      store();
+      const b = build(f, { kind: "scalar" }, s.digits, "exact", true);
+      return fromBuilt(b, "exact", true, undefined, b.decimal, whyOf(f, exactBody));
+    }
+  }
   if (isError(exactOut)) return viaFloat("float-error", undefined, floatBasePowers(giac, body, exactOut)); // G576: a power past powLimit, from its base's float
   // G106 (F78): Giac's polynomial of a list plus a number (`[1,4]+1` = poly1[1,5]), which the input did not ask for.
   if (unaskedPoly(giac, ans, exactBody, exactOut, userFn)) return refuse("listPlusNumber", "exact");

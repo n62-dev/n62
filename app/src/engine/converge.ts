@@ -233,8 +233,26 @@ function singularAt(giac: Giac, f: string, x: string, q: string): boolean {
   return isError(t) || t === "undef" || /infinity/.test(t);
 }
 
+/** Offsets h from the singular point at which |h·f(q+h)| is read, 10^-8, 10^-12, 10^-16. */
+const OFFSETS = ["1/10^8", "1/10^12", "1/10^16"];
+
+/**
+ * G621 fix round 2: |(x−q)·f| stays at one non-zero value at 10^-8, 10^-12 and 10^-16 from q, on a side inside [a, b] (`dir`:
+ * ",1" the right, ",-1" the left, "" both), each read at 30 digits: |f| is then about c/|x−q| there, which no integral
+ * of |f| across q survives. Used only where Giac's own integral failed (singularCheck) and its limit of (x−q)·f said 0
+ * or failed: for the integrals Giac solves the numeric reading is not made, so x^(-999/1000), whose scaled value drifts
+ * slowly, is never refused by it.
+ */
+function scaledStays(giac: Giac, f: string, x: string, q: string, dir: string): boolean {
+  const signs = dir === ",1" ? ["+"] : dir === ",-1" ? ["-"] : ["+", "-"];
+  return signs.some((sg) => {
+    const g = OFFSETS.map((h) => realOf(giac, `abs((${h})*subst(${f},${x},(${q})${sg}(${h})))`));
+    return g.every((v, i) => v !== null && Number.isFinite(v) && v > 1e-3 && (i === 0 || (v >= 0.9 * g[i - 1]! && v <= 1.1 * g[i - 1]!)));
+  });
+}
+
 /** The integral check: near every real singular point of f in [a, b], ∫|f| is finite. */
-function integralCheck(giac: Giac, c: Call, q: Quoting = "typed"): Verdict {
+function integralCheck(giac: Giac, c: Call, q: Quoting = "typed", numeric = false): Verdict {
   // A DEG integrand holds the degree factor (sin(pasdeg*x), R64), so its period is 2π/n over pasdeg (G46: Giac runs in
   // radians and pasdeg is π/180 in DEG, 1 in RAD).
   const [f0, x0, a0, b0] = c.args as [string, string, string, string];
@@ -310,6 +328,8 @@ function integralCheck(giac: Giac, c: Call, q: Quoting = "typed"): Verdict {
     const dir = qv <= lo ? ",1" : qv >= hi ? ",-1" : "";
     const l = giac.eval(`limit((${x}-(${q}))*(${f}),${x},${q}${dir})`).trim();
     if (!isError(l) && l !== "0" && limitNonZero(giac, l)) return "diverges";
+    // G621 fix round 2: Giac's limit is a wrong 0 at the pole of tan(1/x)/x² (1 there), so its 0 and its error are not a proof
+    if (numeric && (l === "0" || isError(l)) && scaledStays(giac, f, x, q, dir)) return "diverges";
     const w1 = qv - 1 <= lo ? a : `(${q})-1`;
     const w2 = qv + 1 >= hi ? b : `(${q})+1`;
     const r = giac.eval(`int(abs(${f}),${x},${w1},${w2})`).trim();
@@ -439,7 +459,7 @@ function sampledCheck(giac: Giac, c: Call, calls: Call[]): Verdict | null {
  * is refused with that call's message, and so is a `bounded_function(…)` left in the result of a limit, or Giac's error
  * for a limit whose one-sided limits differ (G305, errorRefusal).
  */
-export function refusalOf(engine: Giac, input: string, output: string, digits: number, home = false): CheckRefusal | "unchecked" | null {
+export function refusalOf(engine: Giac, input: string, output: string, digits: number, home = false, numeric = false): CheckRefusal | "unchecked" | null {
   const calls = callsIn(input);
   if (!calls.length) return null;
   // Giac's timeout can stop any step of a check (singular, a limit, the second integral); a step it stopped proves
@@ -454,11 +474,11 @@ export function refusalOf(engine: Giac, input: string, output: string, digits: n
       return o;
     },
   };
-  const verdict = check(giac, calls, input, output, digits, home);
+  const verdict = check(giac, calls, input, output, digits, home, numeric);
   return verdict === null && interrupted ? "unchecked" : verdict;
 }
 
-function check(giac: Giac, calls: Call[], input: string, output: string, digits: number, home: boolean): CheckRefusal | "unchecked" | null {
+function check(giac: Giac, calls: Call[], input: string, output: string, digits: number, home: boolean, numeric: boolean): CheckRefusal | "unchecked" | null {
   const out = output.trim();
   if (limitsDiffer(calls, out)) return "noLimit";
   if (out === "undef") {
@@ -506,7 +526,7 @@ function check(giac: Giac, calls: Call[], input: string, output: string, digits:
     if (v === "unchecked") unchecked = true;
   }
   for (const { call: c, value } of todo) {
-    const v = c.kind === "sum" ? seriesCheck(giac, c) : integralCheck(giac, c);
+    const v = c.kind === "sum" ? seriesCheck(giac, c) : integralCheck(giac, c, "typed", numeric);
     if (v === "diverges") return REFUSAL[c.kind];
     if (v === "unchecked") unchecked = true;
     // G618: a finite closed form the series' own terms contradict (Σ 1/(k(k+4)) = 11/24, right 25/48).
@@ -578,4 +598,33 @@ export function integratedNumerically(giac: Giac, input: string, output: string)
   if (!hasDefiniteIntegral(input)) return false;
   if (!hasFloat(output)) return hasIntegral(output);
   return callsIn(input).some((c) => c.kind === "int" && c.args.length === 4 && hasIntegral(giac.eval(c.text)));
+}
+
+/** G621 (F435): Giac's error for a definite integral whose antiderivative's singular points it cannot place in [a, b]: it
+ *  gives them as a family in an integer parameter (`n_1`) or `undef` and gives up (intg.cc 4634, `_integrate`'s definite
+ *  branch: `Unable to handle singularities of … at […]`). */
+const SINGULARITIES = "Unable to handle singularities of";
+
+/**
+ * G621: `output`, Giac's answer of `input`, is that error for a definite integral in it. The value is then Giac's numeric
+ * integration of the typed integrand (floatBounds; G90's route, ⚠ without a count), after G39's check of the integrand
+ * (`singularCheck`), so a real pole inside [a, b] stays refused. Giac's design limit, kept (P19).
+ */
+export const unplacedSingularities = (input: string, output: string): boolean => isError(output) && output.includes(SINGULARITIES) && hasDefiniteIntegral(input);
+
+/** G621: G39's check of the integrals in `input` whose own value Giac could not give (its answer was the error above).
+ *  An integral that is the whole input gets the placeholder value 0 for it, so the check of ∫|f| near each singular point of
+ *  the integrand runs; one inside another call or an operation (`approx(int(…))`, `2*int(…)`) is evaluated on its own, and
+ *  its check runs when Giac's answer for it is that error (fix round 2: its value was read as no value and skipped). */
+export function singularCheck(giac: Giac, input: string, digits: number): CheckRefusal | "unchecked" | null {
+  let verdict = refusalOf(giac, input, "0", digits, true, true);
+  if (verdict && verdict !== "unchecked") return verdict;
+  for (const c of callsIn(input)) {
+    if (c.kind !== "int" || c.args.length !== 4 || c.text === input.trim()) continue;
+    if (!unplacedSingularities(c.text, withDigits(giac, valuePrecision(digits), digits, () => giac.eval(c.text)))) continue;
+    const v = refusalOf(giac, c.text, "0", digits, true, true);
+    if (v && v !== "unchecked") return v;
+    if (v === "unchecked") verdict = v;
+  }
+  return verdict;
 }

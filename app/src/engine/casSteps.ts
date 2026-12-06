@@ -15,7 +15,7 @@ import { unaskedPoly } from "./polyvec.ts";
 import { approxClimbed } from "./approxClimb.ts";
 import { approxRange, lostCas, mayBeNumbers, throughInfinity } from "./novalue.ts";
 import { listAsArguments } from "./listargs.ts";
-import { errorRefusal, floatBounds, giacPair, invertRefusal, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, refusalOf } from "./converge.ts";
+import { errorRefusal, floatBounds, giacPair, invertRefusal, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, refusalOf, singularCheck, unplacedSingularities } from "./converge.ts";
 import { enEngine } from "../i18n/enEngine.ts";
 import { askedDigits, DOUBLE_DIGITS, doubleFormsIn, unauditedIn, floatFacts, hasFloat, integratedFacts, numberLatex, shapeOfValue, valuePrecision, whyOf, withDigits, type Giac } from "./numeric.ts";
 import { notBuiltin } from "./names.ts";
@@ -28,6 +28,7 @@ import { EQ_INEXACT_FLAG, EQ_VERDICT } from "./ourNames.ts";
 import { putBack } from "./assumed.ts";
 import { plainRowsText, soleMatrixLatexOfText } from "./matrixType.ts";
 import { casSequence, nameBack } from "./sequences.ts";
+import { assumeAnswer } from "./assumeWords.ts";
 import { rootofDrawn } from "./rootofDecimals.ts";
 
 export type CasError = NonNullable<CasResult["error"]>;
@@ -100,6 +101,22 @@ export function casErrorAnswer<P extends CasPost>(r: CasRun<P>): CasAnswer {
   if (refused) return fail(enEngine[`error.${refused}`], refused);
   // G71 (F59): no MPFR value at P (a decision over BesselJ): an expression that stores nothing is decided at the double,
   // with ⚠, as in Home. An assignment keeps the error (its definitions-log entry would hold a double).
+  // G621 (F435): Giac's "Unable to handle singularities" of a definite integral is its numeric integration of the typed
+  // integrand (G90's route, ⚠), after G39's check, so a real pole inside [a, b] stays refused; as in Home.
+  if (!asg0 && !form.stores && unplacedSingularities(body, text)) {
+    const check = singularCheck(giac, body, digitsSet);
+    if (check && check !== "unchecked") return fail(enEngine[`error.${check}`], check);
+    const shape = { kind: "scalar" } as const;
+    const read = floatFacts(giac, "pcasans", floatBounds(body), shape, digitsSet, digitsSet, body);
+    if (read) {
+      const facts = integratedFacts(read);
+      const numeric = { ...resultFromFacts(facts, shape, digitsSet, "numeric", true, performance.now() - t0) };
+      const why = whyOf(facts, body);
+      const whyShown = check === "unchecked" ? { ...(why ?? {}), existsUnchecked: true } : why; // the check did not finish (as G39's)
+      numeric.facts = { ...numeric.facts, ...(whyShown ? { why: whyShown } : {}) };
+      return { result: { ok: true, text: numeric.display, latex: numberLatex(numeric.display), timedOut: false, engineMs: performance.now() - t0, numeric, facts: numeric.facts }, defs: [] };
+    }
+  }
   const dbl = isTimeout(text) || asg0 || form.stores ? null : decidedAtDouble(giac, "pcasans", body, digitsSet);
   if (dbl === null) return fail(text, isTimeout(text) ? "timeout" : "engine");
   const why = { unaudited: unauditedIn(body, "typed") };
@@ -222,6 +239,12 @@ export function casRefusals<P extends CasPost>(r: CasRun<P>, d: CasDecided): Cas
 export function casAnswer<P extends CasPost>(r: CasRun<P>, d: CasDecided, c: CasChecked): CasAnswer {
   const { giac, single, exactInput, t0, host, input, s } = r;
   const { refused, square, climbed, pastCap } = c;
+  // G623 (F437): about(x) or purge(x) of an assumed name: its assumption in words, Ans the name, never pcasans (assumeWords.ts)
+  const said = assumeAnswer(giac, "pcasans", input, r.text);
+  if (said) {
+    const post = r.after();
+    return { result: { ok: true, text: said.text, full: said.name, latex: said.latex, timedOut: false, engineMs: performance.now() - t0, facts: { exact: false, reliableDigits: null } }, defs: r.defsOf(post, said.text, null) };
+  }
   r.text = plainRowsText(giac, "pcasans", r.text); // G130 (F125): Giac's matrix type as plain rows, as in Home
   // A check that could not finish: the result stands with ⚠ (its numeric facts, or the text's mark).
   const unverified = refused === "unchecked" || square === "unchecked";

@@ -195,6 +195,41 @@ describe("R328: the uncertainty sheet's rows (variant A)", () => {
     expect(uncRows(muEps({ fine_structure: { value: "7.2973525643E-3", unc: "1.1E-12" }, R: { value: "1", unc: "1E-9" } }), false)).toBeNull();
   });
 
+  // R506 (mh-C1): a leaf's row reads its symbol and name from the table the Find index generator writes
+  // (find/_gen/leaf-labels.json, leafLabels.test.ts), passed in; the fixture is its entries as the generator writes them
+  const FIXTURE = {
+    fine_structure: { sym: "\\alpha", name: "Fine-Structure Constant" },
+    rydberg: { sym: "R_{\\infty}", name: "Rydberg Constant" },
+    electron_u: { sym: "A_{r}\\left(e\\right)", name: "electron mass in u" },
+  };
+  it("R506: √(μ₀/ε₀): the leaf's row reads α, its name and the constants that share it under it", () => {
+    const t = uncRows(muEps(leaves("e")), false, "std", undefined, FIXTURE);
+    expect(shown(t)).toEqual([["α", "5.7ᴇ-8", "100.0 %"]]);
+    expect(t?.rows[0]?.sub).toBe("Fine-Structure Constant · via μ₀, ε₀");
+  });
+
+  it("R506: R_{\\infty} reads R_∞, A_r(e) for electron_u; a leaf the table lacks keeps its spaced id (control)", () => {
+    const one = (leaf: string): ReturnType<typeof uncRows> =>
+      uncRows(row({
+        latex: "\\const{m_e}{m_e}\\times2",
+        chips: { "const:m_e": { value: "9.1093837139E-31", unc: "2.8E-40", basis: `pasl_${leaf}`, basisLeaves: { [leaf]: { value: "1", unc: "1E-9" } }, exact: false, inexact: true } },
+        facts: { exact: false, reliableDigits: null, inexact: true, uncSigma: "1E-9", uncDigits: 2 },
+        uncTerms: [{ key: `pasl_${leaf}`, t: "1E-18", uy: "1E-9" }],
+      }), false, "std", undefined, FIXTURE);
+    expect(one("rydberg")?.rows[0]?.label).toBe("R_∞");
+    expect(one("rydberg")?.rows[0]?.sub).toBe("Rydberg Constant · via m_e");
+    expect(one("electron_u")?.rows[0]?.label).toBe("A_r(e)");
+    expect(one("electron_u")?.rows[0]?.sub).toBe("electron mass in u · via m_e");
+    expect(one("proton_u")?.rows[0]?.label).toBe("proton u"); // not in the table
+    expect(one("proton_u")?.rows[0]?.sub).toBe("via m_e");
+  });
+
+  it("R506f1: an empty table (no generated file) keeps the spaced id as the label, with the via line alone", () => {
+    const t = uncRows(muEps(leaves("e")), false, "std", undefined, {});
+    expect(t?.rows[0]?.label).toBe("fine structure");
+    expect(t?.rows[0]?.sub).toBe("via μ₀, ε₀");
+  });
+
   it("the decimal comma: 98,3 % and 12,34 ± 0,05 m", () => {
     const t = uncRows(unitRow("12{,}34\\pm0{,}05\\times3{,}2\\pm0{,}1", "12{,}34\\pm0{,}05\\,\\mathrm{m}\\times3{,}2\\pm0{,}1\\,\\mathrm{m}", "m²", {
       terms: [{ t: "0.0256", uy: "0.16" }, { t: "1.522756", uy: "1.234" }],

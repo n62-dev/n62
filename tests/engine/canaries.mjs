@@ -21,6 +21,9 @@ const isError = (t) => t.startsWith("GIAC_ERROR");
 const ROWS = [
   ["atan-cut", "complex float atan beyond ±i takes the other side of its cut (mpmath atan(2i) = +1.5708+0.5493i; an exact 2*i is right since patch 0019)", 12,
     ["atan(2.0*i)"], ([a]) => /^-1\.5707963267\d*\+0\.5493061443\d*\*i$/.test(a)],
+  ["int-singularities-family", "a definite integral whose antiderivative's singular points are a family in n_1 or undef is an error (right 0.485042229942, mpmath quad; its float bounds give the value)", 12,
+    ["int(tan(1/x)/x^2,x,1,2)", "int(sec(1/x)^2/x^2,x,1,2)", "int(tan(1/x)/x^2,x,evalf(1),evalf(2))"],
+    ([a, b, c]) => isError(a) && a.includes("Unable to handle singularities") && isError(b) && b.includes("Unable to handle singularities") && /^0\.48504222994/.test(c)],
   ["irem-rational", "irem is an error on a rational", 12,
     ["irem(15/2,2)"], ([a]) => isError(a)],
   ["median-lower", "median of an even list is the lower middle, as a float (right 2.5)", 12,
@@ -88,7 +91,7 @@ for (const [id, says, digits, inputs, holds] of ROWS) {
   giac.eval(`Digits:=${digits}`);
   const outs = inputs.map((s) => giac.eval(s).trim());
   // An error (or an interrupt) is no proof that Giac still does it: only irem-rational expects one.
-  const errs = id !== "irem-rational" && outs.some(isError);
+  const errs = id !== "irem-rational" && id !== "int-singularities-family" && outs.some(isError);
   if (errs || !holds(outs)) {
     const probe = `MODE=raw node tools/probes/engine.ts 'Digits:=${digits}' ${inputs.map((s) => `'${s}'`).join(" ")}`;
     flipped.push(`${id}: ${says}\n      now: ${outs.join(" | ")}\n      probe: ${probe}`);

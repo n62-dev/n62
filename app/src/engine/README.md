@@ -72,6 +72,7 @@ One line per module: what it owns, who calls it. Groups as in docs/04 section 6.
 | `powers.ts` | G59f1: powers that Giac's exact evaluation may move to another branch; called by `homeEval.ts` |
 | `asked.ts` | G91: the precision an `evalf(e,n)`/`approx(e,n)` asks for, made a literal; called by `host.ts` |
 | `assumed.ts` | G92: an assumption Giac's `simplify` leaves is put back; called by `host.ts`, `stateRead.ts` |
+| `assumeWords.ts` | G623: about(x) and purge(x) of an assumed name (Giac's assume vector) said in words, Ans the name; called by `casSteps.ts`, `homeEval.ts` |
 
 **Worker side: what Giac must not answer as text (guards of docs/04 6.1)**
 

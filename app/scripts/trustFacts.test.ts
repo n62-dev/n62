@@ -33,7 +33,7 @@ const FRESH_README = `# N62\n\n## What it does\n\n- x\n\n## Why trust it\n\n${MA
 
 beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), "n62-trust-"));
-  for (const d of ["tests/golden", "engine/giac/patches", "tools", "app"]) mkdirSync(join(tmp, d), { recursive: true });
+  for (const d of ["tests/golden", "engine/giac/patches", "tools", "app/src/i18n"]) mkdirSync(join(tmp, d), { recursive: true });
   for (const f of readdirSync(join(repo, "tests/golden"))) {
     if (/\.(yaml|json)$/.test(f)) copyFileSync(join(repo, "tests/golden", f), join(tmp, "tests/golden", f));
   }
@@ -42,6 +42,7 @@ beforeAll(() => {
   }
   cpSync(join(repo, "tools/trust"), join(tmp, "tools/trust"), { recursive: true });
   copyFileSync(join(repo, "app/package.json"), join(tmp, "app/package.json"));
+  copyFileSync(join(repo, "app/src/i18n/enTrust.ts"), join(tmp, "app/src/i18n/enTrust.ts")); // R372: the words tools/trust reads
   symlinkSync(join(repo, "app/node_modules"), join(tmp, "app/node_modules"));
   writeFileSync(join(tmp, "README.md"), FRESH_README);
   writeFileSync(join(tmp, "tests/golden/README.md"), STALE_GOLDEN_README);

@@ -18,8 +18,13 @@ import { shownDigits } from "../state/sigmaDigits.ts";
 import { digitsToSigma, relativeSigma, shortForm } from "../units/uncertainty.ts";
 import type { UncWhy } from "../units/types.ts";
 import type { MenuItem } from "../apps/types.ts";
-import { uncRows, type ShareTable } from "../budget/rows.ts";
+import { uncRows, type LeafLabels, type ShareTable } from "../budget/rows.ts";
 import { userValuesOf } from "../input/latex-to-giac.ts";
+
+// R506f1: a leaf's symbol and name, 16 entries (not the Find index). A glob, not an import: on a tree without the generated
+// file (typecheck and npm test before npm run index) it matches nothing, the table is empty and a leaf keeps its spaced id.
+const found = import.meta.glob<LeafLabels>("../find/_gen/leaf-labels.json", { eager: true, import: "default" });
+export const leafLabels: LeafLabels = Object.values(found)[0] ?? {};
 
 /** A row "with σ": a finished Home row whose facts carry σ and its digits (the σ line's own test, state/sigmaLine.ts), or a
  *  unit row with σ (UnitRow.unc). */
@@ -142,7 +147,7 @@ export function showUncertainty(c: RouteCtx, item: HistoryItem | undefined): voi
   });
   if (!head) return c.dead();
   // the stored values the unit view parsed the line with (units/open.ts values), so a typed ± beside one keeps its label
-  const table = uncRows(item, s.decimalComma, modeOf(item, s.settings) ?? s.settings.format, userValuesOf(s.userNames));
+  const table = uncRows(item, s.decimalComma, modeOf(item, s.settings) ?? s.settings.format, userValuesOf(s.userNames), leafLabels);
   // each row an item: ▲ ▼ and its digit highlight it, a pick keeps the sheet open; read aloud as label, uᵢ, share
   const items: MenuItem[] = (table?.rows ?? []).map((r) => ({ id: r.id, label: [r.label, r.uy, r.share].filter(Boolean).join(", "), keep: true }));
   // R505: the last item copies the sheet as plain text and the sheet stays open (counted, no press: event:unc-copy)
