@@ -8,7 +8,6 @@ import type { AnalysisRequest, AnalysisResult, CasResult, CasSettings, HomeResul
 import {
   ENGINE_DEFINITIONS,
   WORKER_DEFINITION_NAMES,
-  floatsAsEvalf,
   homeEval,
   homeSetupCommands,
   angleCommand,
@@ -17,7 +16,6 @@ import {
   toExactLiterals,
 } from "./homeEval.ts";
 import { askedLiterals } from "./asked.ts";
-import { resolveAngle } from "./angleMigration.ts";
 import { mayCombineLists, mayPowerMatrix, nonSquarePower, type Bodies, type KnownBody } from "./nonsquare.ts";
 import { mayApproxRange } from "./novalue.ts";
 import { mayListAsArguments } from "./listargs.ts";
@@ -26,32 +24,32 @@ import { enEngine } from "../i18n/enEngine.ts";
 import { parseText } from "../i18n/enParser.ts";
 import { wordDefinitions, wordOfSettings } from "./wordSettings.ts";
 import { dropAngleFactor, PASDEG } from "./angles.ts";
-import { DOUBLE_DIGITS, hasFloat, valuePrecision, withDigits } from "./numeric.ts";
+import { valuePrecision, withDigits } from "./numeric.ts";
 import { notBuiltin } from "./names.ts";
-import { callsOf, holdsList, isError, isName, leadingName, namesIn, parsePrinted, typedFromPrinted, wholeCall, wordsOf } from "./giacPrint.ts";
+import { holdsList, isError, leadingName, namesIn, parsePrinted, wholeCall, wordsOf } from "./giacPrint.ts";
 import { restsOnDecision } from "./decisions.ts";
 import { assignmentIn, clearingCall, formIn, formOf, functionTarget, mayStore, NOT_HERE_HEADS, programStores, scratchBack, STATE_HEADS, STRING_HEADS, writesScratch, writesThrough, type InputForm, type ProgramStores } from "./stores.ts";
-import { fnFacts, inherited, nameFacts, readsFacts, storedFacts, storeFacts, type FactsHost } from "./facts.ts";
+import { fnFacts, inherited, nameFacts, readsFacts, storeFacts, type FactsHost } from "./facts.ts";
 import { changedPart, changesOf, isOurs, namesOf, readsFrom, statePart, tableOf, type InputReads, type StoredName } from "./stateRead.ts";
-import { shapeOfName } from "./nameShape.ts";
-import { angleTooBig, holdHugeDecisions } from "./hugeAngle.ts";
-import { applyDefChanges, keyOf, PREVIEW_MAX, type DefChange, type DefEntry, type NameFacts, type NameShape, type StoredMark } from "./defs.ts";
-import { aloneFacts, resultFacts, sideShown, storedMark } from "./storedMark.ts";
+import { holdHugeDecisions } from "./hugeAngle.ts";
+import { PREVIEW_MAX, type DefChange, type DefEntry, type NameFacts, type StoredMark } from "./defs.ts";
+import { resultFacts, sideShown, storedMark } from "./storedMark.ts";
 import { SOLVE_HARD_TIMEOUT_S, solveRequest, unknownsOf } from "./solve.ts";
 import { analyze, table } from "./analysis.ts";
 import { UNIT_DEFINITIONS, unitEval, withNames, withoutFormula, type FormulaReader } from "../units/evaluate.ts";
 import { constUncDigits, inexactConstsIn, withConstValues, type ConstTable } from "./constUnc.ts";
 import { CHIP_PREFIX, CONST_PREFIX, EQ_DIFF, EQ_INEXACT_FLAG } from "./ourNames.ts";
 import { chipCommand, chipNameFacts, chipSigma, chipsIn, literalChip, withChipValues, type ChipFactsTable } from "./chipFacts.ts";
-import { nameSigma, nameSigmaInputs, namesChanged, sigmaStart, programsOf, sigmaThrough, unitNamesOf, unitOfStore, withNameFacts, withSigmaLost } from "./nameSigma.ts";
+import { nameSigma, nameSigmaInputs, namesChanged, sigmaStart, programsOf, sigmaThrough, unitNamesOf, unitOfStore, withSigmaLost } from "./nameSigma.ts";
 import type { FormulaResult, Quantity, UnitError, UnitJob } from "../units/types.ts";
-import { contextDiff, hostContext, isFlagName, namesFlag, namesUnreadFlag } from "./flags.ts";
+import { contextDiff, hostContext, namesFlag, namesUnreadFlag } from "./flags.ts";
 import { contextOf, gated, type GatedGiac } from "./ctxGate.ts";
 import { aboutsOf, leakPart, namesAssuming, putBack, selfHolding, setsAssumption } from "./assumed.ts";
 import { readMatrices, type MatrixRead } from "./matrixRead.ts";
 import { readPlotValues, type PlotValue } from "./plotValues.ts";
 import { exportText, importText } from "./library.ts";
 import { DefsReplay } from "./defsReplay.ts";
+import { CONSTANT_NAMES, DefsLog } from "./defsLog.ts";
 import { casAnswer, casDecide, casErrorAnswer, casRefusals, type CasError, type CasRun } from "./casSteps.ts";
 import { deadEngine, startDead } from "./dead.ts";
 
@@ -149,10 +147,6 @@ class GiacSyntaxError extends Error {
   }
 }
 
-/** Names in a printed value that are not user names (a value with only these in it does not depend on the order of the
- *  replay). */
-const CONSTANT_NAMES: ReadonlySet<string> = new Set(["i", "pi", "e", "infinity", "inf", "undef", "euler_gamma", "true", "false"]);
-
 
 /** Engine state and the synchronous operations on it. One per Giac instance. */
 export class EngineHost implements FactsHost {
@@ -181,10 +175,15 @@ export class EngineHost implements FactsHost {
   /** UNIT_DEFINITIONS are loaded (the first units request). */
   private unitsLoaded = false;
 
-  /** This engine's copy of the definitions log (defs.ts): what the user's names hold, and the mark facts of the
-   *  variables that hold floats (decisions M4-7). */
-  private log: DefEntry[] = [];
-  byName = new Map<string, DefEntry>();
+  /** G827: this engine's copy of the definitions log (defsLog.ts); byName is its entries by name. */
+  private readonly defsLog: DefsLog;
+  get byName(): Map<string, DefEntry> {
+    return this.defsLog.byName;
+  }
+  /** G46: the flagged values whose preview matched neither reading; kept as they were (R14 section 7). */
+  get unmatched(): string[] {
+    return this.defsLog.unmatched;
+  }
   /** G49: the chips the current Home input holds by name (`pasr_<k>`), with the facts they lend (as a stored float's). */
   readonly chipFacts = new Map<string, NameFacts>();
   /** G225f2: the chips of the current Home input whose value is a list (isList). */
@@ -222,6 +221,7 @@ export class EngineHost implements FactsHost {
     });
     this.giac = giac;
     this.bridge = bridge;
+    this.defsLog = new DefsLog({ giac, host: this, pending: this.pending, treeOf: (input) => this.treeOf(input), formFor: (input) => this.formFor(input), side: (name, view, home, digits, angle) => this.side(name, view, home, digits, angle) });
     this.defs = new DefsReplay({ giac, loaded: this.loaded, pending: this.pending, byName: () => this.byName, stored: () => this.stored, word: () => this.word, modeDigits: () => this.modeDigits });
     // R64, G46: Giac in radians, and pasdeg (our parser's degree factor) set before any input: the units, raw eval and
     // replay paths have no mode setup of their own
@@ -264,24 +264,20 @@ export class EngineHost implements FactsHost {
    *  the log. Returns the time it took. */
   restore(stored: readonly DefEntry[]): number {
     const t0 = performance.now();
-    const entries = this.withoutFlags(this.migrated(stored));
+    const entries = this.defsLog.withoutFlags(this.defsLog.migrated(stored));
     this.defs.replay(entries);
-    this.record(entries.map((e) => ({ set: e })));
+    this.defsLog.record(entries.map((e) => ({ set: e })));
     // G67: a replayed body or command may have changed a Giac setting; G65: the table of stored names, in the same call
     const post = this.after("", false, "full");
     this.commit(post);
-    this.otherToNames(entries, post);
+    this.defsLog.otherToNames(entries, post);
     return performance.now() - t0;
   }
 
-  /** G67: the entries without a Giac setting (a log stored before G67 holds `approx_mode:=(1)`, `Digits:=(14)`): a named
-   *  one goes from the client's log too (a purge in takeMigrated), one kept as typed is only not replayed. */
-  private withoutFlags(entries: readonly DefEntry[]): readonly DefEntry[] {
-    const flagged = entries.filter((e) => (e.kind === "other" ? e.cmds.some((c) => namesFlag(c, "typed")) : isFlagName(e.name)));
-    if (!flagged.length) return entries;
-    const names = flagged.filter((e) => e.kind !== "other").map((e) => e.name);
-    if (names.length) this.migratedChanges.push({ purge: names });
-    return entries.filter((e) => !flagged.includes(e));
+  /** G46: what the last restore() changed in the entries it was given (flagged values resolved), for the client to
+   *  keep and store; taken once (defsLog.ts). */
+  takeMigrated(): DefChange[] {
+    return this.defsLog.takeMigrated();
   }
 
   /**
@@ -558,83 +554,11 @@ export class EngineHost implements FactsHost {
     this.giac.eval(pasdegCommand(this.modeAngle));
   }
 
-  /** G93: the log purges the names the call after the input found gone (post.lost) that it still holds, assume entries
-   *  too: the command did what it says, and a relaunch does not bring them back. Added to the input's changes. */
-  private followLost(post: AfterInput, defs: DefChange[]): DefChange[] {
-    const gone = post.lost.filter((n) => this.byName.has(n) || this.pending.has(n));
-    if (!gone.length) return defs;
-    for (const n of gone) this.pending.delete(n);
-    const change: DefChange = { purge: gone };
-    this.record([change]);
-    return [...defs, change];
-  }
-
   /** The table the last call read becomes the host's (after the input's facts were taken from the one before). */
   private commit(post: AfterInput): void {
     if (post.table) this.stored = post.table;
     if (post.skipped) this.skipped = post.skipped;
     this.post = null;
-  }
-
-  /** F58, for a log stored before G65: an "other" entry (`x:=y:=3`) outlives purge(x), purge(y). After the replay it
-   *  becomes var entries for the names the replay set that no entry holds (their names come from the table), and goes
-   *  from the log (a purge of `#<cmds>`, defs.ts); passed on through migratedChanges. One that set no new name stays. */
-  private otherToNames(entries: readonly DefEntry[], post: AfterInput): void {
-    const others = entries.filter((e) => e.kind === "other" && e.cmds.some((c) => this.formFor(c).stores));
-    if (!others.length || !post.table) return;
-    const base = { preview: "", view: "cas" as const, time: Date.now() };
-    const sets: DefChange[] = [];
-    for (const name of post.changes?.changed ?? []) {
-      if (this.byName.has(name) || isFlagName(name)) continue;
-      const snap = this.snapshot(name, 12);
-      if (snap) sets.push({ set: { name, kind: "var", cmds: [snap.cmd], ...base, ...(snap.early ? { early: true } : {}) } });
-    }
-    if (!sets.length) return;
-    const changes: DefChange[] = [{ purge: others.map((e) => keyOf(e)) }, ...sets];
-    this.record(changes);
-    this.migratedChanges.push(...changes);
-  }
-
-  /** G46: what the last restore() changed in the entries it was given (flagged values resolved), for the client to
-   *  keep and store; taken once. */
-  private migratedChanges: DefChange[] = [];
-  /** G46: the flagged values whose preview matched neither reading; kept as they were (R14 section 7). */
-  unmatched: string[] = [];
-
-  takeMigrated(): DefChange[] {
-    const out = this.migratedChanges;
-    this.migratedChanges = [];
-    return out;
-  }
-
-  /** The entries with every flagged value (`migrate: "angle"`, angleMigration.ts) read both ways against its preview. */
-  private migrated(entries: readonly DefEntry[]): readonly DefEntry[] {
-    if (!entries.some((e) => e.migrate)) return entries;
-    const changes: DefChange[] = [];
-    const out = entries.map((e) => {
-      if (!e.migrate) return e;
-      const { migrate: _, ...rest } = e;
-      const r = e.cmds.length === 1 ? resolveAngle(this.giac, e.cmds[0]!, e.preview) : null;
-      if (!r) this.unmatched.push(e.name);
-      const next: DefEntry = r ? { ...rest, cmds: [r.cmd], ...(r.angle ? { angle: r.angle } : {}) } : rest;
-      changes.push({ set: next });
-      return next;
-    });
-    this.migratedChanges.push(...changes);
-    return out;
-  }
-
-  /** G371 (nameSigma.ts withNameFacts): the store's entry with its σ and unit, in this host's log too. */
-  private nameFacts(defs: DefChange[], name: string | undefined, unc: Parameters<typeof withNameFacts>[2], unit: Parameters<typeof withNameFacts>[3]): DefChange[] {
-    const out = withNameFacts(defs, name, unc, unit);
-    if (out !== defs) this.record(out.filter((c) => "set" in c && c.set.name === name));
-    return out;
-  }
-
-  private record(changes: readonly DefChange[]): void {
-    if (!changes.length) return;
-    this.log = applyDefChanges(this.log, changes);
-    this.byName = new Map(this.log.filter((e) => e.kind !== "other").map((e) => [e.name, e]));
   }
 
   eval(input: string): { output: string; ok: boolean; engineMs: number; defs: DefChange[] } {
@@ -647,74 +571,14 @@ export class EngineHost implements FactsHost {
     let defs: DefChange[] = [];
     if (ok && this.formFor(input).stores) {
       const post = this.after(input, true, true);
-      defs = this.followLost(post, this.defsAfter(input, [input], output, null, null, "home", 12, undefined, post));
+      defs = this.defsLog.followLost(post, this.defsLog.defsAfter(input, [input], output, null, null, "home", 12, undefined, post));
       this.commit(post);
     } else if (this.assumeRisk || this.callsDefining(input, namesAssuming, true)) {
       const post = this.after(input, false, false);
-      defs = this.followLost(post, defs);
+      defs = this.defsLog.followLost(post, defs);
       this.commit(post);
     }
     return { output, ok, engineMs: performance.now() - t0, defs };
-  }
-
-  /**
-   * What an input that may store changed, as entries for the definitions log (defs.ts), recorded in this engine's copy
-   * too. G65: the names come from Giac's state (`post`, the call after the input): every name whose stored text changed
-   * or appeared, and every name a top-level store sets (its value may print as before: sto(F,pB) over pB:=899450126402),
-   * is a variable set again from its value (`snapshot`), or the function `f(x):=…` defines (replayed as `ran`); a name
-   * that went, or that `purge(…)` names, is purged. `facts`: what a variable takes (storedFacts' rule), `fn`: what the
-   * function takes; `angle`: the mode a variable was stored in (G34), recorded with it when known.
-   */
-  private defsAfter(input: string, ran: string[], preview: string, facts: NameFacts | null, fn: NameFacts | null, view: "home" | "cas", digits: number, angle: "rad" | "deg" | undefined, post: AfterInput, home?: { r: HomeResult; s: HomeSettings; lent: readonly NameFacts[] }): DefChange[] {
-    const base = { preview: dropAngleFactor(preview.trim(), "printed").slice(0, PREVIEW_MAX), view, time: Date.now() };
-    const purged = (wholeCall(input, "purge", "typed") ?? []).filter((n) => isName(n, true));
-    const gone = [...new Set([...purged, ...(post.changes?.removed ?? [])])];
-    const head = callsOf(input.trimStart(), ["assume", "additionally"], "typed")[0];
-    const subject = head?.at === 0 ? leadingName(input.trimStart().slice(head.open + 1)) : null;
-    // G100: the input's tree (parsed for the state read): the function `f(x):=…` defines, and the stores a program keeps
-    const tree = this.treeOf(input);
-    const def = formOf(input, tree, () => false).defined;
-    const kept = tree.program && tree.top.length === 1 ? programStores(tree) : undefined;
-    // G317: the target of a plain store of the whole result (`X ▶ A`, `A:=X`) holds the result; any other name its own value
-    const target = tree.top.length === 1 && tree.form === "name" ? tree.top[0] : null;
-    // A state that could not be read: the names the parse says it sets.
-    const changed = post.table
-      ? [...new Set([...(post.changes?.changed ?? []), ...post.reads.targets.filter((n) => post.table!.has(n))])]
-      : [...new Set([...post.reads.targets, ...(def ? [def.name] : [])])];
-    let changes: DefChange[] = gone.length ? [{ purge: gone }] : [];
-    if (head && subject) {
-      const name = subject;
-      const prev = this.byName.get(name);
-      const cmds = head.name === "additionally" && prev?.kind === "assume" ? [...prev.cmds, ...ran] : ran;
-      changes.push({ set: { name, kind: "assume", cmds, ...base } });
-    }
-    for (const name of changed) {
-      if (def?.kind === "fn" && def.name === name) {
-        changes.push({ set: { name, kind: "fn", cmds: ran, shape: "function", ...(fn ? { facts: fn } : {}), ...(kept ? { stores: kept } : {}), ...base } });
-        continue;
-      }
-      const snap = this.snapshot(name, digits);
-      // G328: a name beside the result stores its own facts (Home), the target the result's
-      const side = snap && name !== target ? this.side(name, view, home && { s: home.s, float: snap.float, alone: aloneFacts(this, tree, name, home.r, home.lent) }, digits, angle) : null;
-      changes.push(
-        snap
-          ? { set: { name, kind: "var", cmds: [snap.cmd], ...(snap.shape ? { shape: snap.shape } : {}), ...storedFacts(side && side.facts !== undefined ? side.facts : facts, snap.float), ...(kept && def?.name === name ? { stores: kept } : {}), ...base, ...(side ? side.shown : home ? storedMark(home.r, digits) : {}), ...(snap.early ? { early: true } : {}), ...(angle ? { angle } : {}) } }
-          : { purge: [name] },
-      );
-    }
-    // G67: a Giac setting is never a user's name, in any form (`approx_mode:=(1)`, `Digits:=(14)`, `purge(epsilon)`), and
-    // an input kept as typed that sets one is not kept (the check after the call has put the setting back)
-    changes = changes.flatMap((c): DefChange[] => {
-      if ("purge" in c) {
-        const kept = c.purge.filter((n) => !isFlagName(n));
-        return kept.length ? [{ purge: kept }] : [];
-      }
-      return isFlagName(c.set.name) || (c.set.kind === "other" && namesFlag(input, "typed")) ? [] : [c];
-    });
-    // G83: a new definition or a purge of a pending name: the old definition never comes back
-    for (const c of changes) for (const n of "purge" in c ? c.purge : [c.set.name]) this.pending.delete(n);
-    this.record(changes);
-    return changes;
   }
 
   /** G317, G328 (storedMark.ts sideShown): the preview, mark and Home facts of a name set beside the result. The input's tree is kept. */
@@ -723,21 +587,6 @@ export class EngineHost implements FactsHost {
     const { facts, ...own } = sideShown(this.watched, name, view === "home" && home ? { ...home, bodies: this.bodiesFor(name), logged: this.byName } : null, digits, angle);
     this.parsed = parsed;
     return { shown: { ...own, preview: dropAngleFactor(own.preview, "printed").slice(0, PREVIEW_MAX) }, ...(facts !== undefined ? { facts } : {}) };
-  }
-
-  /**
-   * A variable's value as a command that sets it again: `B:=(<value>)`, floats as `evalf(<exact>,k)` with the digits
-   * they print with (doubles: 14). `early`: the value has names in it, so it must be set before any of them is.
-   * Null when the name holds nothing. The command is typed, as every log command is (G105f2: giacPrint.ts typedFromPrinted).
-   */
-  private snapshot(name: string, digits: number): { cmd: string; float: boolean; early: boolean; shape?: NameShape } | null {
-    const t = withDigits(this.giac, DOUBLE_DIGITS, digits, () => this.giac.eval(name)).trim();
-    if (t === "" || t === name || isError(t)) return null;
-    const float = hasFloat(t);
-    const early = namesIn(t, "printed").some((n) => !CONSTANT_NAMES.has(n));
-    // R818: what the value is, from the engine's own kind of it (nameShape.ts; not from its text); G814: not of an angle past the cap (deaf)
-    const shape = angleTooBig(this.giac, t, DOUBLE_DIGITS, "printed") ? undefined : shapeOfName(this.giac, name);
-    return { cmd: `${name}:=(${typedFromPrinted(float ? floatsAsEvalf(t) : t)})`, float, early, ...(shape ? { shape } : {}) };
   }
 
   /**
@@ -771,7 +620,7 @@ export class EngineHost implements FactsHost {
     if (programs && out.result.ok) out.result.programs = programs;
     // G67, G65: the call after the input, if the run did not make it (an error: a syntax error ran nothing)
     const post = cleared?.post ?? this.post ?? this.after(input, false, out.result.error !== "syntax" && this.formFor(input).stores);
-    out.defs = this.followLost(post, out.defs);
+    out.defs = this.defsLog.followLost(post, out.defs);
     this.commit(post);
     return post.reset ? { ...out, result: { ...out.result, settingReset: true } } : out;
   }
@@ -799,7 +648,7 @@ export class EngineHost implements FactsHost {
     try {
       const ran = consts ? withConstValues(named, consts) : named;
       const out = this.homeRun(ran, s, inexactIn, lent, formIn(form, ran));
-      out.defs = this.nameFacts(out.defs, asg?.name, undefined, asg ? unitOfStore(asg.rhs, chips ?? {}, this.byName) : undefined); // G371: a unit chip's unit
+      out.defs = this.defsLog.nameFacts(out.defs, asg?.name, undefined, asg ? unitOfStore(asg.rhs, chips ?? {}, this.byName) : undefined); // G371: a unit chip's unit
       const chipSig = chipSigma(asg ? (formIn(form, named).assignment?.rhs ?? named) : named, chips ?? {}); // R61: σ chips (G26's body without)
       // G371: a name the run set again is left out (its σ and value were read before it, but a call may have set it
       // first); the store's own target is read before it is set, unless its right side stores (a program call)
@@ -813,11 +662,11 @@ export class EngineHost implements FactsHost {
       const lost = n && "lost" in n ? [...inexactConstsIn(sig.body, consts ?? {}).map((id) => CONST_PREFIX + id), ...chipSig.inputs.map((v) => v.key ?? v.name), ...sigNamed.filter((v) => sig.inputs.includes(v.input)).map((v) => v.stored)] : out.result.ok ? sig.through : [];
       if (lost.length || !n || "lost" in n) {
         const o = withSigmaLost(out, lost, asg?.name); // a name it stores is ⚠ when read, in this host's log too
-        this.record(o.defs.filter((c) => lost.length > 0 && "set" in c && c.set.name === asg?.name));
+        this.defsLog.record(o.defs.filter((c) => lost.length > 0 && "set" in c && c.set.name === asg?.name));
         return o;
       }
       const { uncTerms, ...unc } = n; // G274: the terms ride on the result, never in its facts
-      return { result: { ...out.result, facts: { ...out.result.facts, ...unc }, ...(uncTerms ? { uncTerms } : {}) }, defs: this.nameFacts(out.defs, asg?.name, unc, undefined) }; // G371: the store keeps σ
+      return { result: { ...out.result, facts: { ...out.result.facts, ...unc }, ...(uncTerms ? { uncTerms } : {}) }, defs: this.defsLog.nameFacts(out.defs, asg?.name, unc, undefined) }; // G371: the store keeps σ
     } finally {
       if (keep.size) this.giac.eval(`purge(${[...keep].map((k) => CHIP_PREFIX + k).join(",")})`);
       this.chipFacts.clear();
@@ -880,7 +729,7 @@ export class EngineHost implements FactsHost {
       const inexact = !fn && facts !== null && (inexactIn || result.facts.warn !== undefined);
       // G48: a symbolic value's facts count only when they say it is not exact (a float in it, a ⚠).
       const own = inexact ? { ...facts, inexact: true as const } : result.value || result.items ? facts : null;
-      defs = this.defsAfter(input, ran, result.display, storeFacts(own, lent, read), fn ? facts : null, "home", digits, s.angle, post, { r: result, s, lent }); // S53f1, G317, G328
+      defs = this.defsLog.defsAfter(input, ran, result.display, storeFacts(own, lent, read), fn ? facts : null, "home", digits, s.angle, post, { r: result, s, lent }); // S53f1, G317, G328
     }
     return { result, defs };
   }
@@ -960,7 +809,7 @@ export class EngineHost implements FactsHost {
     if (programs && out.result.ok) out.result.programs = programs;
     // G67, G65: the call after the input, if the run did not make it (an error or a refusal)
     const post = cleared?.post ?? this.post ?? this.after(input, false, out.result.error !== "syntax" && this.formFor(input).stores);
-    out.defs = this.followLost(post, out.defs);
+    out.defs = this.defsLog.followLost(post, out.defs);
     this.commit(post);
     if (post.reset) out.result.settingReset = true;
     return out;
@@ -1025,7 +874,7 @@ export class EngineHost implements FactsHost {
         if (!single) return [];
         const read = readsFacts(this, post.reads).facts;
         const fn = post.reads.fn ? fnFacts(facts ? [facts] : [], read) : null;
-        return this.defsAfter(input, [exactInput], preview, storeFacts(facts, [], read), fn, "cas", Math.trunc(s.digits), s.angle, post);
+        return this.defsLog.defsAfter(input, [exactInput], preview, storeFacts(facts, [], read), fn, "cas", Math.trunc(s.digits), s.angle, post);
       },
     };
     if (isError(text)) return casErrorAnswer(r);
