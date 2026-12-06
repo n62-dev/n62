@@ -396,6 +396,26 @@ test("Function: a Root readout, Menu › To Home: one chip on Home's line; ×2 g
   await expect(page.getByTestId("mark").last()).toHaveAttribute("data-mark", "≈");
 });
 
+// G603 (T6a F404): a Num cell is Home's line for the definition with x put in first. ∫_{-1}^{x} 1/T² dT diverges for
+// every x ≥ 0 (a non-integrable pole at T = 0; derived): at x = 1 the cell is refused as Home refuses the typed
+// integral, never Giac's closed form −1/x − 1 at 1, −2.
+test("Function: F1 = ∫_{-1}^{x} 1/T² dT, Num at x = 1 is refused (the integral does not converge), not -2 (G603)", async ({ page }) => {
+  await tap(page, ["@symb"]);
+  await expect(page.getByTestId("entry-label")).toHaveText("F1(x)=");
+  await page.evaluate((l) => window.n62.entry.run({ kind: "insert", latex: l }), "\\int_{#?}^{#?}#0\\,\\mathrm{d}#?"); // the Tmpl palette's ∫
+  await tap(page, ["neg", "d1", "right", "x", "right", "d1", "div", "alpha", "div", "sq", "right", "right", "alpha", "div"]);
+  expect(await entryValue(page)).toBe("\\int_{-1}^{x}\\frac{1}{T^2}\\,\\mathrm{d}T");
+  await tap(page, ["enter", "@num"]);
+  await tap(page, ["@menu", "d2", "d0", "dot", "d5", "enter"]); // step 0.5
+  const cell = page.locator('[data-testid="num-table"] tr:has(td[data-x="1"]) td').nth(1);
+  await expect(cell).toHaveAttribute("data-text", "undefined"); // Num's word for any refused cell (no new words)
+  const at1 = await page.evaluate(() => {
+    const a = window.n62.shell.loaded.function!.instance as unknown as { numXs: string[]; numCell(r: number, c: number): { ok: boolean; error?: string } | undefined };
+    return a.numCell(a.numXs.indexOf("1"), 0);
+  });
+  expect(at1).toMatchObject({ ok: false, error: "integralDiverges" }); // the reason Home gives: the integral does not converge
+});
+
 // R601 (F414): a Num cell reads the names in its function as they are now: Home stores a new A, Num shows the new value.
 test("Function: Home 3▶A, F1 = A·x, Num at x = 1 is 3; Home 5▶A, back to Num: 5 (R601, derived)", async ({ page }) => {
   const storeA = async (d: string, n: number, replace = false): Promise<void> => {

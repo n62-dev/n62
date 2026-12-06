@@ -87,36 +87,45 @@ export function compileDefinition(latex: string, angle: "rad" | "deg" = "rad", v
  *  parser's named functions, and pasupm, our number with its σ (parse.ts). */
 const PLAIN_CALLS: ReadonlySet<string> = new Set([...Object.values(FN), ...NAMED_FUNCS, "pasupm"]);
 
-/** G810f1: a template that binds the variable (d/dx, an integral, a limit, a sum or product, evaluate-at) at its variable
- *  slot, which the number must not fill: diff((2)^3,(2)) is no derivative. */
-function bindsX(e: Json): boolean {
+/** G810f1: a Giac command by name (\operatorname{diff}(x^2)) may bind x, in its text or by default, unless it is one of
+ *  the plain functions of their arguments (asinh): its x is not known to be free, so the definition takes the subst road. */
+function opaqueCall(e: Json): boolean {
   if (!Array.isArray(e)) return false;
+  if (e[0] === "Call" && !(typeof e[1] === "string" && PLAIN_CALLS.has(angleName(e[1])))) return true;
+  return e.some((a, i) => i > 0 && opaqueCall(a as Json));
+}
+
+/** G603: the tree with the number `n` in place of every free x. A derivative or an antiderivative in x (d/dx g, ∫ g dx)
+ *  is taken with x free and then evaluated at the number, `subst(diff(g,x),x=(n))` (diff((2)^3,(2)) is no derivative); a
+ *  template whose own variable is x (an integral, sum or product in x, a limit in x, evaluate-at x =, a function of x)
+ *  keeps x where it is bound and takes the number in its bounds or point. Every other x, a bound of ∫_{-1}^{x} or Σ_{k=1}^{x}
+ *  too, is the number before Giac evaluates (Giac's closed form in a free x hides a pole and sums over non-whole k). */
+function atX(e: Json, n: Json): Json {
+  if (e === "x") return n;
+  if (!Array.isArray(e)) return e;
   const [head, a0, a1] = e;
-  const isX = (v: Json | undefined): boolean => v === "x";
-  const tupleX = (v: Json | undefined): boolean => Array.isArray(v) && v[0] === "Tuple" && isX(v[1] as Json);
-  if ((head === "D" || head === "Subst") && isX(a1 as Json)) return true;
-  if ((head === "Integrate" || head === "Sum" || head === "Product") && (isX(a1 as Json) || tupleX(a1 as Json))) return true;
-  if (head === "Function" && e.slice(2).some((v) => isX(v as Json))) return true;
-  if (head === "Limit" && !(Array.isArray(a0) && a0[0] === "Function")) return true; // limit(…, x, …) by default (emit.ts)
-  // a Giac command by name (\operatorname{diff}(x^2)) may bind x, in its text or by default: the subst road, as before
-  // G810, unless it is one of the plain functions of their arguments (asinh)
-  if (head === "Call" && !(typeof a0 === "string" && PLAIN_CALLS.has(angleName(a0)))) return true;
-  return e.some((a, i) => i > 0 && bindsX(a as Json));
+  const swap = (v: Json | undefined): Json => atX(v as Json, n);
+  if ((head === "D" || head === "Integrate") && a1 === "x") return ["Subst", e, "x", n];
+  if ((head === "Integrate" || head === "Sum" || head === "Product") && Array.isArray(a1) && a1[0] === "Tuple" && a1[1] === "x")
+    return [head, a0 as Json, ["Tuple", "x", ...a1.slice(2).map((b) => swap(b as Json))], ...e.slice(3).map((b) => swap(b as Json))];
+  if (head === "Subst" && a1 === "x") return [head, a0 as Json, "x", ...e.slice(3).map((b) => swap(b as Json))];
+  if (head === "Function" && e.slice(2).includes("x")) return e;
+  if (head === "Limit" && !(Array.isArray(a0) && a0[0] === "Function")) return [head, a0 as Json, ...e.slice(2).map((b) => swap(b as Json))]; // limit(…, x, …) by default (emit.ts)
+  return e.map((a, i) => (i === 0 ? a : swap(a as Json)));
 }
 
 /** G799f2: a definition's Giac text with the number `x` (a plain decimal, "-0.5", "1.25E-5": G810f1, the trace's x after
- *  Root is the engine's E text) in place of the variable, in parentheses, as a user types it in CAS: the symbol x is
- *  swapped in the parsed tree (no name regex over Giac's text, P20). "" when it does not parse, when x is not a plain
- *  decimal, or when the definition binds x (G810f1, bindsX): the caller then takes `subst(f, x=x0)`. */
+ *  Root is the engine's E text) in place of the variable, in parentheses, as a user types it in Home: the symbol x is
+ *  swapped in the parsed tree (no name regex over Giac's text, P20), where it is free (G603, atX). "" when it does not
+ *  parse, when x is not a plain decimal, or when the definition calls a Giac command by name (G810f1, opaqueCall): the
+ *  caller then takes `subst(f, x=x0)`. */
 export function definitionAt(latex: string, x: string): string {
   const d = parseDec(x);
   if (!d) return "";
   try {
     const tree = renameX(parseLatex(latex));
-    if (bindsX(tree)) return "";
-    const n: Json = ["Delimiter", { num: decText(d) }];
-    const swap = (e: Json): Json => (e === "x" ? n : Array.isArray(e) ? e.map((a, i) => (i === 0 ? a : swap(a))) : e);
-    return mathJsonToGiac(swap(tree), { realOddRoots: true });
+    if (opaqueCall(tree)) return "";
+    return mathJsonToGiac(atX(tree, ["Delimiter", { num: decText(d) }]), { realOddRoots: true });
   } catch {
     return "";
   }

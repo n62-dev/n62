@@ -4,7 +4,7 @@
 #   extremum            : expect [x, y, min|max|flat]
 #   slope               : expect f'(x0)
 #   area                : expect the signed integral of f (minus g) from a to b
-#   table               : expect rows by x, one cell per function, as Home shows them
+#   table               : expect rows by x, one cell per function, as Home shows the definition with x put in first (the app's cells, G603; a row here is Giac text, put in by subst)
 # A case with status "warn" must raise ⚠ (residual or consistency check failed); every other case must not.
 #   oracle  : tests/golden/oracle.py (mpmath, 30 digits, checked at 60)
 #   derived : by hand
