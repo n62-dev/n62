@@ -224,7 +224,7 @@ export function casRefusals<P extends CasPost>(r: CasRun<P>, d: CasDecided): Cas
 
 /** G624f1: Giac's normald_icdf below about 1E-16 comes from a newton with random restarts, so after an input that drew
  *  from Giac's generator (rand, a rootof's normal, Si) normald_icdf(10^-300) is undef; Home polishes such an undef or
- *  infinity from its own start (homeEval.ts G44f2), and so does the CAS view: the value at P against P + 20 (floatFacts),
+ *  infinity (homeEval.ts G44f2; icdf.ts starts Newton from the centre then), and so does the CAS view: the value at P against P + 20 (floatFacts),
  *  shown as a checked number. Null when the input stores, or calls no such function, or the polish refuses (Giac's text
  *  then meets the refusals below, as before). */
 function icdfAnswer<P extends CasPost>(r: CasRun<P>): CasAnswer | null {

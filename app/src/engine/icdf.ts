@@ -117,7 +117,7 @@ export const ICDF_DEFINITIONS: Readonly<Record<string, string>> = {
     "return [pass_[0],pass_[1],exp(pasa_/2*ln(pasa_*pasx_/pasw_)+pasb_/2*ln(pasb_/pasw_)-ln(pasx_)-paslg(pasa_/2)-paslg(pasb_/2)+paslg(pasa_/2+pasb_/2)),pass_[0]-1/2]; }",
   // Newton from Giac's x0 on the smaller tail; Giac's x0 with the flag set when it cannot be polished.
   pasicdf:
-    "pasicdf(pask_,pasa_,pasb_,pasp_,pasx0_):={ local pasx_,pasq_,paslo_,pasmd_,past_,pasr_,pasw_,pasdx_,pasn_,pasok_,pastol_,pasd_,pasxl_,pasxh_,pasj_,pasus_,pasxs_,pasxc_,pasbr_,paspv_,pasg_; " +
+    "pasicdf(pask_,pasa_,pasb_,pasp_,pasx0_):={ local pasx_,pasq_,paslo_,pasmd_,past_,pasr_,pasw_,pasdx_,pasn_,pasok_,pastol_,pasd_,pasxl_,pasxh_,pasj_,pasus_,pasxs_,pasxc_,pasbr_,paspv_; " +
     `if (size(lname([pasp_,pasa_,pasb_]))>0) { ${ICDF_FAILED}:=1; return pasx0_; } ` +
     `if (not(${REAL("pasp_")}) or not(${REAL("pasa_")}) or not(${REAL("pasb_")})) { ${ICDF_FAILED}:=1; return pasx0_; } ` +
     `if ((pask_>0 and pasa_<=0) or ((pask_==0 or pask_==3) and pasb_<=0)) { ${ICDF_FAILED}:=1; return pasx0_; } ` +
@@ -130,13 +130,6 @@ export const ICDF_DEFINITIONS: Readonly<Record<string, string>> = {
     // is +infinity, chisquare_icdf(3,10^-30) is negative, normald_icdf(10^-30) is undef from about the third call, G44f2).
     "pasxc_:=evalf(when(pask_==0,pasa_,when(pask_==1,0,when(pask_==2,pasa_,1)))); pasxs_:=pasxc_; pasus_:=0; " +
     `if (${REAL("pasx0_")}) { if (not((pask_==2 or pask_==3) and pasx0_<=0)) { pasxs_:=evalf(exact(pasx0_)); pasus_:=1; } } ` +
-    // G624f1: the normal one starts from Abramowitz & Stegun 26.2.22 on the smaller tail (Giac's own first guess, error
-    // below 3E-3), not from Giac's value: Giac's newton restarts from random points, so its normald_icdf(10^-300) is a
-    // different number, or undef, after any input that drew from its generator (rand, a rootof's normal, Si), and from
-    // undef the centre was 20 steps too far (refused). The answer no longer depends on what ran before it. Its literals
-    // are doubles (read at the definition's Digits): exact() before evalf, as Giac's x0.
-    "if (pask_==0) { pasg_:=evalf(min(pasp_,1-pasp_)); pasg_:=sqrt(-2*ln(pasg_)); pasg_:=pasg_-(2.30753+0.27061*pasg_)/(1+0.99229*pasg_+0.04481*pasg_^2); " +
-    "if (type(pasg_)==DOM_FLOAT) { pasxs_:=evalf(exact(pasa_+pasb_*when(pasp_<1/2,-pasg_,pasg_))); pasus_:=1; } } " +
     "pasmd_:=(pask_<=1 and pasp_>1/4 and pasp_<3/4); paslo_:=(pasp_<=1/2); " +
     "if (pasmd_) pasq_:=abs(pasp_-1/2); else { if (paslo_) pasq_:=pasp_; else pasq_:=1-pasp_; } pastol_:=evalf(10^(5-Digits)); pasok_:=0; " +
     // pv 0: Newton from the start; pv 1, for the upper tail of χ² and Fisher (br) with no usable start or when Newton from

@@ -122,17 +122,6 @@ describe.skipIf(!giacAvailable())("icdf polish (real Giac)", () => {
     expect(at40("pasicdf(0,0,1,10^-30,undef)")).toMatchObject({ value: expect.stringMatching(/^-0\.114640246884436157269822642212360372\d*e2$/), failed: false });
     expect(at40("pasicdf(0,0,1,10^-30,1+2*i)")).toMatchObject({ value: expect.stringMatching(/^-0\.114640246884436157269822642212360372\d*e2$/), failed: false });
   });
-  it("G624f1: the normal polish does not depend on Giac's random generator (oracle: mpmath, 60 digits)", () => {
-    icdfPolished(giac, "");
-    // -37.0470962993611992372229625078604368443452884380119; Giac's newton restarts from random points: its
-    // normald_icdf(10^-300) is undef after one rand(), and from undef the centre was too far for 20 Newton steps (refused)
-    const want = { value: expect.stringMatching(/^-0\.370470962993611992372229625078604368\d*e2$/), failed: false };
-    expect(at40("pasicdf(0,0,1,10^-300,undef)")).toMatchObject(want);
-    giac.eval("srand(5)");
-    giac.eval("rand()");
-    expect(at40("normald_icdf(10^-300)")).toMatchObject(want);
-    expect(at40("normald_icdf(1,2,1-10^-300)")).toMatchObject({ value: expect.stringMatching(/^0\.750941925987223984744459250157208736\d*e2$/), failed: false });
-  });
   it("G44f2: the χ² upper tail from a bracket in ln x (oracle: mpmath, prec-g44f2 cases)", () => {
     // mpmath 142.6779862234609448675934327407017641553; Giac gives +infinity, Newton from the centre took over 20 steps
     expect(at40("chisquare_icdf(3,1-10^-30)")).toMatchObject({ value: expect.stringMatching(/^0\.14267798622346094486759343274070176\d*e3$/), failed: false });

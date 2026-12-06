@@ -65,7 +65,7 @@ describe.skipIf(!giacAvailable())("a CAS answer that holds rootof is drawn with 
 
   // G624f1: the behaviour diff's CAS DEG order, bisected: a rootof answer and int(sin(x)/x,x,0,1) (Si(pi/180) in DEG), in
   // either order, leave Giac's random generator where its newton gives undef for normald_icdf(10^-300); phase-1 refused it
-  // there too (noValue). Oracle: mpmath, -37.04709629936119923722296250786 (the polish no longer starts from Giac's value).
+  // there too (noValue), where Home polishes Giac's undef (G44f2). Oracle: mpmath, -37.04709629936119923722296250786.
   it("sequence: normald_icdf(10^-300) in DEG after a rootof answer and Si has its value", async () => {
     for (const [digits, want] of [[12, "-37.0470962994"], [30, "-37.0470962993611992372229625079"]] as const) {
       const s = { ...defaultCasSettings, angle: "deg" as const, digits };
