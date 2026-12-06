@@ -104,13 +104,14 @@ function oneLeaf(chips: readonly Chip[]): string | null {
 /** A Home row with σ from one input alone: G274 keeps no terms for it (one input says nothing σ does not), so its one
  *  term is σ itself, t = σ² and uy = σ, keyed by the line's one chip with σ, or, where two or more chips with σ rest on
  *  one uncertain leaf alone (√(μ₀/ε₀): α), by that leaf, `pasl_<leaf>`; R551: with no chip with σ, by the one stored
- *  name with σ (`named`, the session's) the line reads (`W·2`), `pasn_<name>`; undefined for anything else. */
+ *  name with σ (`named`, the session's) the row recorded as read (`defsUsed`, else `reads`; `W·2`), `pasn_<name>`; undefined for anything else. */
 function alone(item: HistoryItem, named: ReadonlySet<string>): { key: string; t: string; uy: string }[] | undefined {
   const sigma = item.facts?.uncSigma;
   const d = typeof sigma === "string" ? parseDecimal(sigma) : null;
   const withSigma = Object.entries(item.chips ?? {}).filter(([, c]) => c.unc !== undefined);
   const leaf = withSigma.length > 1 ? oneLeaf(withSigma.map(([, c]) => c)) : null;
-  const read = withSigma.length ? [] : [...named].filter((n) => /^[A-Za-z]+$/.test(n) && new RegExp(`(?<![A-Za-z\\\\])${n}(?![A-Za-z])`).test(item.latex));
+  // the names the row recorded from Giac's tree (G212 defsUsed, G642 reads), those that hold a σ now
+  const read = withSigma.length ? [] : [...new Set((item.defsUsed ?? item.reads ?? []).map((u) => u.name))].filter((n) => named.has(n));
   const key = leaf !== null ? `pasl_${leaf}` : withSigma.length === 1 ? termKey(withSigma[0]![0]) : read.length === 1 ? `${NAME_PREFIX}${read[0]}` : null;
   return d && key ? [{ key, t: `${d.m * d.m}E${2 * d.k}`, uy: sigma as string }] : undefined;
 }

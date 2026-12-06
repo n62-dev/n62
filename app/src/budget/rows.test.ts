@@ -154,14 +154,18 @@ describe("R328: the uncertainty sheet's rows (variant A)", () => {
       ["W", "stored name", "treated as independent; σ and shares may be off if it shares an input with another term."],
     ]);
     expect(JSON.stringify(two)).not.toContain("pasn_");
-    // W·2: no chip with σ, no terms stored (one input alone); the session's names with σ say which one the line reads
-    const one = row({ latex: "W\\times2", facts });
+    // W·2: no chip with σ, no terms stored (one input alone); the names the row recorded as read (defsUsed, else reads), those with σ now
+    const used = (...names: string[]) => ({ defsUsed: names.map((name) => ({ name, preview: "1", view: "home" as const })) });
+    const one = row({ latex: "W\\times2", facts, ...used("W") });
     expect(uncRows(one, false)).toBeNull(); // (no name given: nothing known, as before)
     const t = uncRows(one, false, "std", undefined, new Set(["W", "Z"]));
     expect(t?.rows.map((r) => [r.label, r.sub, r.share, r.note])).toEqual([["W", "stored name", "100.0 %", undefined]]);
-    // two names read, or a name the line does not read: no guess
-    expect(uncRows(row({ latex: "W\\times Z", facts }), false, "std", undefined, new Set(["W", "Z"]))).toBeNull();
-    expect(uncRows(one, false, "std", undefined, new Set(["Z"]))).toBeNull();
+    // a Greek or e_ name the line's text could never match, and the older `reads` where there is no defsUsed
+    expect(uncRows(row({ latex: "\\beta\\times2", facts, ...used("beta_") }), false, "std", undefined, new Set(["beta_"]))?.rows.map((r) => r.label)).toEqual(["β"]);
+    expect(uncRows(row({ latex: "W\\times2", facts, reads: [{ name: "W", value: "1", exact: false }] }), false, "std", undefined, new Set(["W"]))?.rows.map((r) => r.label)).toEqual(["W"]);
+    // two names read with σ, or the name read holds no σ now (re-stored exact): no guess, and no wrong label on an old row
+    expect(uncRows(row({ latex: "W\\times Z", facts, ...used("W", "Z") }), false, "std", undefined, new Set(["W", "Z"]))).toBeNull();
+    expect(uncRows(row({ latex: "W\\times Z", facts, ...used("Z") }), false, "std", undefined, new Set(["W"]))).toBeNull();
   });
 
   it("Home with one input alone (G274 keeps no terms for it): its one row at 100.0 %, σ as its uᵢ", () => {
