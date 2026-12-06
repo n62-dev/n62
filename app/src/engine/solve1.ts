@@ -281,15 +281,18 @@ export function solve1(
   };
 
   /** G823. pasx was accepted although f is 0 there only by cancellation, so it stands for any point within its
-   *  uncertainty (`near`): the nearest integer, or the simple fraction Giac's exact() reads (a probe only, never the
-   *  root shown, G605). When f is undefined at such a point (sin(x)/x−1 at 0), the equation holds only in the limit:
-   *  a removable singularity, no root. Returns false and records the point then. */
+   *  uncertainty (`near`): the nearest integer, the simple fraction Giac's exact() reads (a probe only, never the
+   *  root shown, G605), or an exact zero of f's denominator. When f is undefined at such a point (sin(x)/x−1 at 0),
+   *  the equation holds only in the limit: a removable singularity, no root. Returns false and records the point. */
   const noHole = (near: (c: string) => boolean): boolean => {
     const x = num(ev("pasx"));
     if (x === undefined) return true;
     const cands = [String(Math.round(x))];
     const q = ev("exact(pasx)");
     if (/^-?\d+\/\d+$/.test(q)) cands.push(q);
+    // The exact zeros of f's denominator: an irrational hole (sin(x−√2)/(x−√2) at √2).
+    ev("pasden:=denom(pasf)");
+    if (ev(`has(pasden,${v})`) === "1") cands.push(...(splitList(ev(`solve(pasden=0,${v})`)) ?? []));
     for (const c of cands) {
       if (!near(c)) continue;
       const fc = ev(`subst(pasf,${v}=${c})`);

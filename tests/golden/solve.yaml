@@ -102,6 +102,7 @@ cases:
 # so a tiny root under cancellation noise (exp(x)-1 at 1e-20: noise 1e-30, x's own step 1e-35) is found.
   - { id: "g823-sinc-hole", eq: "sin(x)/x=1", var: "x", guess: "0.1", expect: "no root found", source: "derived", note: "sin(x)/x < 1 for every real x != 0; at 0 the left side is undefined (a removable singularity). Before G823: -8E-34 (Newton, accepted as a double root)" }
   - { id: "g823-sinc-hole-2", eq: "sin(x)/x=1", var: "x", guess: "2", expect: "no root found", source: "derived", note: "as g823-sinc-hole. Before G823: 4E-35" }
+  - { id: "g823-sinc-hole-sqrt2", eq: "sin(x-sqrt(2))/(x-sqrt(2))=1", var: "x", guess: "1", expect: "no root found", source: "derived", note: "an irrational hole, found as a zero of the denominator. Before G823: 1.41421356237, 16 digits confirmed" }
   - { id: "g823-expm1-hole", eq: "(exp(x)-1)/x=1", var: "x", guess: "0.1", expect: "no root found", source: "derived", note: "(e^x-1)/x - 1 = x/2 + ... changes sign only through the hole at 0. Night review 2026-12-04: root 0 (brent); no root on phase-1 before G823 too, kept as a control of the wider growth step" }
   - { id: "g823-cos-hole", eq: "(1-cos(x))/x^2=1/2", var: "x", guess: "0.1", expect: "no root found", source: "derived", note: "control: (1-cos(x))/x^2 < 1/2 for x != 0, undefined at 0" }
   - { id: "g823-log1p-hole", eq: "ln(1+x)/x=1", var: "x", guess: "0.1", expect: "no root found", source: "derived", note: "control: ln(1+x)/x - 1 = -x/2 + ... changes sign only through the hole at 0" }

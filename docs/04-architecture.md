@@ -44,7 +44,7 @@ The top risks are in section 9. Cut wording: [archive](archive/04-built-2026-11.
 |---|---|---|---|
 | P1 | Golden cases, with their mark | 100 % at 12 digits; the precision set also at 20 and 30 | golden gate (`npm run golden`) |
 | P2 | Known paths that show a wrong or unmarked number | zero; each one in 2.3 is a regression case first | golden gate, parser and e2e tests |
-| P3 | Numeric roots | every root substituted back (existing); a point accepted as noise-limited must also have \|f\| growing on both sides (G524), so a pole of a scaled function is never a root; a polynomial's repeated roots are found on its square-free factors (G600) | `solve.yaml`, `function.yaml` |
+| P3 | Numeric roots | every root substituted back (existing); a point accepted as noise-limited must also have \|f\| growing on both sides, over a step of at least 1000 times the noise over \|f'\| (G524, G823), so a pole of a scaled function is never a root and a root under cancellation noise is found; a point where f is 0 only by cancellation (that noise, or SB2's plateau) is no root when f is undefined at the integer or simple fraction it stands for (a removable singularity: sin(x)/x=1, G823); a polynomial's repeated roots are found on its square-free factors (G600) | `solve.yaml`, `function.yaml` |
 | P4 | Units | a dimension mismatch is never a number; SI-exact conversions are `=` | `units.yaml` (milestone 5) |
 | P5 | Copy | copy → paste gives the same value to every confirmed digit | e2e test per copy action (EN4) |
 
