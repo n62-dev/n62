@@ -146,6 +146,7 @@ if (notesBytes > NOTES_LIMIT) sharedBudget(`budget: docs/research is ${(notesByt
 
 // 5. Source size.
 const LINE_MAX = 800;
+const LINE_WIDTH = 200; // A289: a line counts ceil(length / 200) lines, at least 1: joining lines cannot pass the rule
 const baseline = new Map();
 if (existsSync(join(repo, "tools/line-baseline.yaml"))) {
   for (const l of read("tools/line-baseline.yaml").split("\n")) {
@@ -159,10 +160,13 @@ const sources = execFileSync("git", ["ls-files"], { cwd: repo, encoding: "utf8" 
   .filter((f) => SOURCE.test(f) && !/(^|\/)(node_modules|_gen)\//.test(f) && !/^(docs|spike)\//.test(f) && existsSync(join(repo, f)));
 let big = 0;
 for (const f of sources) {
-  const n = read(f).split("\n").length - (read(f).endsWith("\n") ? 1 : 0);
+  const rows = read(f).split("\n");
+  if (rows[rows.length - 1] === "") rows.pop();
+  const n = rows.length;
+  const counted = rows.reduce((sum, row) => sum + Math.max(1, Math.ceil(row.length / LINE_WIDTH)), 0);
   const line = baseline.get(f) ?? LINE_MAX;
-  if (n > LINE_MAX) big++;
-  if (n > line) failures.push(`lines: ${f} has ${n} lines, over its line ${line}${baseline.has(f) ? " in tools/line-baseline.yaml (a split lowers it; raising it needs a reason in the diff)" : " (no source file passes 800 unless tools/line-baseline.yaml lists it with a reason)"}`);
+  if (counted > LINE_MAX) big++;
+  if (counted > line) failures.push(`lines: ${f} has ${n} lines, ${counted} counted, over its line ${line}${baseline.has(f) ? " in tools/line-baseline.yaml (a split lowers it; raising it needs a reason in the diff)" : " (no source file passes 800 unless tools/line-baseline.yaml lists it with a reason)"}`);
 }
 sizes.push(`${big} source files over ${LINE_MAX} lines`);
 
