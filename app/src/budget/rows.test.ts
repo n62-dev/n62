@@ -9,7 +9,7 @@ import type { HistoryItem } from "../state/session.svelte.ts";
 import type { UnitRow } from "../units/types.ts";
 import { decimalFromString, type DecimalValue } from "../engine/format.ts";
 import { latexToGiacInfo } from "../input/latex-to-giac.ts";
-import { slotFormula } from "../input/unitFormula.ts";
+import { filledLatex, slotFormula } from "../input/unitFormula.ts";
 import { typedInputs, uncRows } from "./rows.ts";
 import { uncHead } from "../views/uncSheet.ts";
 
@@ -78,7 +78,7 @@ describe("R328: the uncertainty sheet's rows (variant A)", () => {
     // the key's number is its run's (decisions.md pass 199): the label is the line's chip with σ by order, never by it
     const line = "\\res{1}{39.488}\\times\\left(2.000\\pm0.005\\right)";
     const chips = { "res:1": { value: "39.488", unc: "1.2", exact: false, inexact: true as const } };
-    const t = uncRows(unitRow(line, `${line}\\,\\mathrm{m}`, "m³", {
+    const t = uncRows(unitRow(line, "\\res{1}{39.488}\\,\\mathrm{m}^{2}\\times\\left(2.000\\pm0.005\\,\\mathrm{m}\\right)", "m³", {
       terms: [{ key: "pasr_7", t: "5.76", uy: "2.4" }, { t: "0.0389825536", uy: "0.19744" }],
       second: "0.000036",
     }, { chips }), false);
@@ -104,7 +104,7 @@ describe("R328: the uncertainty sheet's rows (variant A)", () => {
     expect(t?.lines).toEqual(["rounded; not adjusted (the shares add to 99.9 %)"]);
   });
 
-  it("Home (G274's uncTerms): a constant with no basis, first order only: one row with the note, no second-order row", () => {
+  it("Home (G274's uncTerms): a constant with no basis, first order only: no second-order row; alone, no note (R365 vr-3)", () => {
     const t = uncRows(row({
       latex: "\\const{G}{G}\\times5.972\\emark24",
       chips: { "const:G": { value: "6.6743E-11", unc: "1.5E-15", exact: false, inexact: true } },
@@ -112,8 +112,24 @@ describe("R328: the uncertainty sheet's rows (variant A)", () => {
       uncTerms: [{ key: "G", t: "8.0245764E19", uy: "8.958E9" }],
     }), false);
     expect(shown(t)).toEqual([["G", "9.0ᴇ9", "100.0 %"]]);
-    expect(t?.rows[0]?.note).toBe("treated as independent; σ and shares may be off if it shares an input with another term.");
+    expect(t?.rows[0]?.note).toBeUndefined(); // one input shares nothing (the mockup's note is under two or more terms)
     expect(t?.lines).toEqual([]);
+    // with a second term the note stands under G again
+    const two = uncRows(row({
+      latex: "\\const{G}{G}\\times\\const{c}{c}",
+      chips: { "const:G": { value: "6.6743E-11", unc: "1.5E-15", exact: false, inexact: true } },
+      facts: { exact: false, reliableDigits: null, inexact: true, uncSigma: "1", uncDigits: 2 },
+      uncTerms: [{ key: "G", t: "0.75", uy: "0.87" }, { key: "pasl_x", t: "0.25", uy: "0.5" }],
+    }), false);
+    expect(two?.rows.map((r) => [r.label, r.note])).toEqual([["G", "treated as independent; σ and shares may be off if it shares an input with another term."], ["x", undefined]]);
+  });
+
+  it("R365 (vr-3): a lone result chip × 2, on Home and in the unit view: its one row at 100.0 %, no independence note", () => {
+    const chips = { "res:1": { value: "3.2", unc: "0.1", exact: false, inexact: true as const } };
+    const home = uncRows(row({ latex: "\\res{1}{3.2\\pm0.1}\\times2", chips, facts: { exact: false, reliableDigits: null, inexact: true, uncSigma: "0.2", uncDigits: 2 } }), false);
+    expect(home?.rows.map((r) => [r.share, r.note])).toEqual([["100.0 %", undefined]]);
+    const unit = uncRows(unitRow("\\res{1}{3.2\\pm0.1}\\times2", "\\res{1}{3.2\\pm0.1}\\,\\mathrm{m}\\times2", "m", { terms: [{ key: "pasr_1", t: "0.04", uy: "0.2" }], second: "0" }, { chips }), false);
+    expect(unit?.rows.map((r) => [r.share, r.note])).toEqual([["100.0 %", undefined]]);
   });
 
   it("a stored name's σ input (G371's pasn_<name>; R315 in the unit view) is labelled by the name, not its key", () => {
@@ -163,29 +179,53 @@ describe("R328: the uncertainty sheet's rows (variant A)", () => {
     expect(shown(t)?.[1]).toEqual(["12,34 ± 0,05 m", "0,16 m²", "1,7 %"]);
   });
 
+  // R365 (ca-5): the labels are the parser's reading of each typed ± (UnitsInfo.typed), sliced from the line, with the unit
+  // its slot drew in the row's input (units/view.ts drawn: the slot's unit after the σ, inside a bracket)
+  const typed = (line: string, input: string, chips: HistoryItem["chips"] = {}, comma = false) => typedInputs(unitRow(line, input, "", {}, { chips }), comma);
+
   it("the typed ± inputs in order, outside the chips, with their units and without their brackets", () => {
-    // the minus before 4 is binary (after a unit): Subtract(…, pasupm(4,1)), so the input is 4 ± 1 (the parser's reading)
-    expect(typedInputs("\\res{2}{5\\pm1}\\times\\left(1.5\\emark-3\\pm1\\emark-4\\right)\\,\\mathrm{m}^{2}\\cdot\\mathrm{s}^{-1}-4\\pm1", false))
+    // the minus before 4 is binary (after a bracket): Subtract(…, pasupm(4,1)), so the input is 4 ± 1 (the parser's reading)
+    const chips = { "res:2": { value: "5", unc: "1", exact: false, inexact: true as const } };
+    expect(typed("\\res{2}{5\\pm1}\\times\\left(1.5\\emark-3\\pm1\\emark-4\\right)-4\\pm1",
+      "\\res{2}{5\\pm1}\\times\\left(1.5\\emark-3\\pm1\\emark-4\\,\\mathrm{m}^{2}\\cdot\\mathrm{s}^{-1}\\right)-4\\pm1", chips))
       .toEqual(["1.5ᴇ-3 ± 1ᴇ-4 m²·s⁻¹", "4 ± 1"]);
   });
 
-  // fix round 2: the labels read a unary minus and `± n %` as the parser does (parse.ts negate, unitsAfter R104)
   it("a unary minus is inside the input (−20 ± 0.5 m); a double minus cancels; a binary one, or one before the bracket, is not", () => {
-    expect(typedInputs("\\left(-20\\pm0.5\\right)\\,\\mathrm{m}\\times\\left(3\\pm0.1\\right)\\,\\mathrm{m}", false)).toEqual(["−20 ± 0.5 m", "3 ± 0.1 m"]);
-    expect(typedInputs("-\\left(20\\pm0.5\\right)\\,\\mathrm{m}", false)).toEqual(["20 ± 0.5 m"]); // -(pasupm(20,0.5)·m)
-    expect(typedInputs("2\\times-20\\pm0.5\\,\\mathrm{m}", false)).toEqual(["−20 ± 0.5 m"]);
-    expect(typedInputs("--20\\pm0.5\\,\\mathrm{m}", false)).toEqual(["20 ± 0.5 m"]);
-    expect(typedInputs("3\\,\\mathrm{m}-4\\pm1\\,\\mathrm{m}", false)).toEqual(["4 ± 1 m"]);
-    expect(typedInputs("3\\,\\mathrm{m}--4\\pm1\\,\\mathrm{m}", false)).toEqual(["−4 ± 1 m"]);
+    expect(typed("\\left(-20\\pm0.5\\right)\\times\\left(3\\pm0.1\\right)", "\\left(-20\\pm0.5\\,\\mathrm{m}\\right)\\times\\left(3\\pm0.1\\,\\mathrm{m}\\right)")).toEqual(["−20 ± 0.5 m", "3 ± 0.1 m"]);
+    expect(typed("-\\left(20\\pm0.5\\right)", "-\\left(20\\pm0.5\\,\\mathrm{m}\\right)")).toEqual(["20 ± 0.5 m"]); // -(pasupm(20,0.5)·m)
+    expect(typed("2\\times-20\\pm0.5", "2\\times-20\\pm0.5\\,\\mathrm{m}")).toEqual(["−20 ± 0.5 m"]);
+    expect(typed("--20\\pm0.5", "--20\\pm0.5\\,\\mathrm{m}")).toEqual(["20 ± 0.5 m"]);
+    expect(typed("3-4\\pm1", "3\\,\\mathrm{m}-4\\pm1\\,\\mathrm{m}")).toEqual(["4 ± 1 m"]);
+    expect(typed("3--4\\pm1", "3\\,\\mathrm{m}--4\\pm1\\,\\mathrm{m}")).toEqual(["−4 ± 1 m"]);
   });
 
-  it("± n % keeps its % (σ = |value|·n/100 is the parser's) and the unit after the bracket: 5 ± 2 % m", () => {
-    expect(typedInputs("\\left(5\\pm2\\%\\right)\\,\\mathrm{m}\\times\\left(3\\pm0.1\\right)\\,\\mathrm{m}", false)).toEqual(["5 ± 2 % m", "3 ± 0.1 m"]);
-    expect(typedInputs("5\\pm2{,}5\\%\\,\\mathrm{m}", true)).toEqual(["5 ± 2,5 % m"]);
+  it("the ca-5 lines: a minus after |, as the parser reads it (was 3 ± 0.1); a σ squared is refused, so no label is made up", () => {
+    expect(typed("\\left|-3\\pm0.1\\right|", "\\left|-3\\pm0.1\\right|")).toEqual(["−3 ± 0.1"]);
+    expect(typed("\\left|-3\\pm0.1\\right|", "\\left|-3\\pm0.1\\,\\mathrm{m}\\right|")).toEqual(["−3 ± 0.1 m"]);
+    expect(typed("2\\times\\left|-3\\pm0.1\\right|", "2\\,\\mathrm{m}\\times\\left|-3\\pm0.1\\right|")).toEqual(["−3 ± 0.1"]);
+    const abs = uncRows(unitRow("2\\times\\left|-3\\pm0.1\\right|", "2\\times\\left|-3\\pm0.1\\,\\mathrm{m}\\right|", "m", { terms: [{ t: "0.04", uy: "0.2" }], second: "0" }), false);
+    expect(abs?.rows[0]?.label).toBe("−3 ± 0.1 m");
+    // a row stored before R365 read −3 ± 0.1² as −(3 ± 0.1)²: its one term is 3 ± 0.1, the old label said −3 ± 0.1
+    expect(typed("-3\\pm0.1^{2}", "-3\\pm0.1^{2}")).toBeNull();
+    const old = uncRows(unitRow("-3\\pm0.1^{2}", "-3\\pm0.1^{2}", "", { terms: [{ t: "0.36", uy: "0.6" }], second: "0.0002" }), false);
+    expect(old?.rows[0]?.label).toBe("input 1");
+  });
+
+  it("± n % keeps its % (σ = |value|·n/100 is the parser's) and the unit after it: 5 ± 2 % m", () => {
+    expect(typed("\\left(5\\pm2\\%\\right)\\times\\left(3\\pm0.1\\right)", "\\left(5\\pm2\\%\\,\\mathrm{m}\\right)\\times\\left(3\\pm0.1\\,\\mathrm{m}\\right)")).toEqual(["5 ± 2 % m", "3 ± 0.1 m"]);
+    expect(typed("5\\pm2{,}5\\%", "5\\pm2{,}5\\%\\,\\mathrm{m}", {}, true)).toEqual(["5 ± 2,5 % m"]);
   });
 
   it("a result chip as σ (R271): the value ± the chip's text, with the unit", () => {
-    expect(typedInputs("5\\pm\\res{2}{0.1}\\,\\mathrm{m}\\times\\left(3\\pm0.1\\right)\\,\\mathrm{m}", false)).toEqual(["5 ± 0.1 m", "3 ± 0.1 m"]);
+    const chips = { "res:2": { value: "0.1", exact: true } };
+    expect(typed("5\\pm\\res{2}{0.1}\\times\\left(3\\pm0.1\\right)", "5\\pm\\res{2}{0.1}\\,\\mathrm{m}\\times\\left(3\\pm0.1\\,\\mathrm{m}\\right)", chips)).toEqual(["5 ± 0.1 m", "3 ± 0.1 m"]);
+  });
+
+  it("a stored name with a unit (R315) keeps its slot, so the units after it still find theirs; the end slot drawn", () => {
+    const row = unitRow("F\\times2\\pm0.1", "F\\,\\mathrm{N}\\times2\\pm0.1\\,\\mathrm{m}\\to\\mathrm{J}", "J", {}, { chips: {} });
+    row.units!.slotNames = ["F"];
+    expect(typedInputs(row, false)).toEqual(["2 ± 0.1 m"]);
   });
 
   it("the labels match the parser's typed inputs (uncertainValues' vars without a key) in count, order and value", () => {
@@ -196,14 +236,23 @@ describe("R328: the uncertainty sheet's rows (variant A)", () => {
       "\\left(5\\pm2\\%\\right)\\times\\left(-3\\pm1\\%\\right)",
       "\\res{3}{7\\pm1}\\times5\\pm\\res{2}{0.1}-1.5\\emark-3\\pm1\\emark-4",
       "\\sin\\left(0\\pm0.2\\right)\\div\\left(--2\\pm0.1\\right)",
+      // ca-5: a minus after an opening |, in a fraction, under a root, in a power's exponent
+      "\\left|-3\\pm0.1\\right|",
+      "2\\times\\left|-3\\pm0.1\\right|",
+      "\\frac{-3\\pm0.1}{2}",
+      "\\sqrt{-3\\pm0.1}",
+      "2^{-3\\pm0.1}",
+      "1-\\left(-2\\pm0.1\\right)",
+      "\\left[1\\pm0.1,-2\\pm0.2\\right]",
     ]) {
-      const giac = latexToGiacInfo(slotFormula(line).latex, { units: true, chips }).giac;
+      const f = slotFormula(line);
+      const giac = latexToGiacInfo(f.latex, { units: true, chips }).giac;
       // a typed input: pasupm(value,σ) or pasupm(value,σ,pasws<j>); a chip's call has its key third (R115), not typed
-      const typed = [...giac.matchAll(/pasupm\(([^,()]+|\([^()]*\)),([^,()]+|\([^()]*\))(?:,(\w+))?\)/g)]
+      const parsed = [...giac.matchAll(/pasupm\(([^,()]+|\([^()]*\)),([^,()]+|\([^()]*\))(?:,(\w+))?\)/g)]
         .filter((m) => m[3] === undefined || m[3].startsWith("pasws"))
         .map((m) => Number(m[1]!.replace(/[()]/g, "")));
-      const labels = typedInputs(line, false).map((l) => Number(l.split(" ± ")[0]!.replace("−", "-").replace("ᴇ", "e")));
-      expect(labels, line).toEqual(typed);
+      const labels = (typed(line, filledLatex(f, () => false), chips) ?? []).map((l) => Number(l.split(" ± ")[0]!.replace("−", "-").replace("ᴇ", "e")));
+      expect(labels, line).toEqual(parsed);
     }
   });
 

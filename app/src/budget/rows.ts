@@ -9,6 +9,8 @@ import { entryText } from "../clipboard/plaintext.ts";
 import type { Chip } from "../input/chips.ts";
 import { uncText } from "../i18n/enUnc.ts";
 import { NAME_PREFIX } from "../engine/ourNames.ts";
+import { parseLatexInfo, type UnitsInfo } from "../input/parse.ts";
+import { END, nameTable, slotFormula, type SlotFormula } from "../input/unitFormula.ts";
 import { typedName } from "../engine/standIns.ts";
 import { commaResult, type FmtMode } from "../state/displayMode.ts";
 import type { HistoryItem } from "../state/session.svelte.ts";
@@ -127,62 +129,6 @@ function group(t: readonly Tok[], i: number): number {
   return t.length;
 }
 
-/** The chips' macros, whose groups hold drawn text (a chip's own ±), not typed input. */
-const CHIP_ARGS: Readonly<Record<string, number>> = { "\\res": 2, "\\const": 2 };
-/** Unit commands and how many groups follow each (units/slot.ts SlotModel.latex). */
-const UNIT_ARGS: Readonly<Record<string, number>> = { "\\mathrm": 1, "\\text": 1, "\\sqrt": 1, "\\frac": 2, "\\class": 2, "\\htmlStyle": 2 };
-
-const digit = (x: Tok | undefined): boolean => x !== undefined && /^[0-9.]$/.test(x);
-
-/** The number that ends just before `j` (digits, a point, `{,}`, `ᴇ` with its sign): its first token. */
-function numberBefore(t: readonly Tok[], j: number): number {
-  let k = j;
-  for (;;) {
-    if (digit(t[k - 1])) k--;
-    else if (t[k - 1] === "}" && t[k - 2] === "," && t[k - 3] === "{") k -= 3;
-    else if ((t[k - 1] === "-" || t[k - 1] === "+") && t[k - 2] === "\\emark") k -= 2;
-    else if (t[k - 1] === "\\emark") k--;
-    else return k;
-  }
-}
-
-/** The number that starts at `j`: the token after it. */
-function numberAt(t: readonly Tok[], j: number): number {
-  let k = j;
-  for (;;) {
-    if (digit(t[k])) k++;
-    else if (t[k] === "{" && t[k + 1] === "," && t[k + 2] === "}") k += 3;
-    else if (t[k] === "\\emark") k += t[k + 1] === "-" || t[k + 1] === "+" ? 2 : 1;
-    else return k;
-  }
-}
-
-/** The unit after a typed ± (`\,` then the slot's LaTeX): the token after it. */
-function unitAt(t: readonly Tok[], j: number): number {
-  if (t[j] !== "\\,") return j;
-  let k = j + 1;
-  for (;;) {
-    const n = UNIT_ARGS[t[k] ?? ""];
-    if (n !== undefined) {
-      k++;
-      for (let g = 0; g < n; g++) k = group(t, k);
-    } else if (t[k] === "^" && t[k + 1] === "{") k = group(t, k + 1);
-    else if (t[k] === "\\cdot" && UNIT_ARGS[t[k + 1] ?? ""] !== undefined) k++;
-    else return k > j + 1 ? k : j;
-  }
-}
-
-/** Tokens before which a minus is unary (parse.ts term, signedImplicit, signedFactor): the line's start, an open
- *  bracket or group, an operator. After anything else (a digit, a unit, a closing bracket) it is binary. */
-const UNARY_AFTER: ReadonlySet<string> = new Set(["(", "[", "{", "+", "-", "*", "/", "=", ",", "\\times", "\\cdot", "\\div", "\\to"]);
-
-/** How many unary minuses stand right before `j`. */
-function minuses(t: readonly Tok[], j: number): number {
-  let n = 0;
-  for (let k = j - 1; t[k] === "-" && (k === 0 || UNARY_AFTER.has(t[k - 1]!)); k--) n++;
-  return n;
-}
-
 const SUPER: Readonly<Record<string, string>> = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "-": "⁻" };
 
 /** A piece of the line as plain text, as the head writes numbers: ± spaced, `ᴇ`, a unit's powers raised. */
@@ -193,37 +139,41 @@ function plain(latex: string, comma: boolean): string {
   return s.replace(/\s*±\s*/g, " ± ");
 }
 
-/** Each typed ± of `latex` (a unit row's request as drawn, or the line), in order, outside the chips: the value ± σ with
- *  the unit after it, without the brackets around them ("(2.000 ± 0.005) m" reads "2.000 ± 0.005 m"). */
-export function typedInputs(latex: string, comma: boolean): string[] {
-  const t = tokens(latex);
-  const out: string[] = [];
-  for (let i = 0; i < t.length; i++) {
-    const chip = CHIP_ARGS[t[i] ?? ""];
-    if (chip !== undefined) {
-      let k = i + 1;
-      for (let g = 0; g < chip; g++) k = group(t, k);
-      i = k - 1;
-      continue;
-    }
-    if (t[i] !== "\\pm") continue;
-    const from = numberBefore(t, i);
-    // σ typed, or a result chip as σ (R271); `± n %` is σ = |value|·n/100, its % part of the σ (R104, parseValues.ts unitsAfter)
-    let to = t[i + 1] === "\\res" ? group(t, group(t, i + 2)) : numberAt(t, i + 1);
-    if (t[i + 1] !== "\\res" && t[to] === "\\%") to++;
-    const piece = t.slice(from, to).join("").replace(/\\%$/, "\\,\\%");
-    // a unary minus right before the value is inside it (parse.ts negate, pmPercent.ts negateUncertain: -20 ± 0.5 is
-    // pasupm(-20,0.5)); a binary one (3 - 4 ± 1) is not, nor one before a bracket (-(20 ± 0.5) is -(pasupm(20,0.5)));
-    // a double minus cancels
-    const n = minuses(t, from);
-    // (a ± b) unit: the unit is after the bracket
-    const open = from - n;
-    if (t[open - 1] === "(" && t[open - 2] === "\\left" && t[to] === "\\right" && t[to + 1] === ")") to += 2;
-    const end = unitAt(t, to);
-    out.push((n % 2 === 1 ? "−" : "") + plain(piece + (end > to ? t.slice(to, end).join("") : ""), comma));
-    i = Math.max(i, end - 1);
+/** R365 (ca-5): the unit LaTeX each slot of `f` drew in `drawn` (units/view.ts drawn: `f` with each prompt replaced by
+ *  `\,` and its unit, the end slot's by `\to` and its unit, an empty one by nothing), by prompt id; {} when `drawn` is not
+ *  that. The rest of the line is the same text in both, so it is matched as it stands. */
+function slotUnits(f: SlotFormula, drawn: string): Record<string, string> {
+  const esc = (x: string): string => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const ids: string[] = [];
+  let pat = "^";
+  let i = 0;
+  for (const m of f.latex.matchAll(/\\to\\placeholder\[end\]\{\}|\\placeholder\[(\w+)\]\{\}/g)) {
+    pat += esc(f.latex.slice(i, m.index)) + (m[1] === undefined ? "(\\\\to[\\s\\S]*|)" : "(\\\\,[\\s\\S]*?|)");
+    ids.push(m[1] ?? END);
+    i = m.index + m[0].length;
   }
-  return out;
+  const m = new RegExp(`${pat}${esc(f.latex.slice(i))}$`).exec(drawn);
+  return m ? Object.fromEntries(ids.map((id, k) => [id, m[k + 1] ?? ""])) : {};
+}
+
+/** Each typed ± of a unit row, in the order the parser reads them, the order of their terms (input/parseTables.ts
+ *  UnitsInfo.typed, R365): the value ± σ as the line holds it (no brackets around them; a chip as σ by its text, R271;
+ *  `± n %` with its %, R104), the sign the parser put inside it (−20 ± 0.5: parse.ts negate), and the unit its slot drew
+ *  in the row's input. Null when the line does not parse in units mode (a row stored before a refusal: 3 ± 0.1², R365). */
+export function typedInputs(item: HistoryItem, comma: boolean): string[] | null {
+  const names = (item.units?.slotNames ?? []).filter((n): n is string => typeof n === "string");
+  const f = slotFormula(item.latex, true, nameTable(names));
+  let typed: NonNullable<UnitsInfo["typed"]>;
+  try {
+    typed = parseLatexInfo(f.latex, { units: true, chips: { ...nameTable(names), ...item.chips } }).units?.typed ?? [];
+  } catch {
+    return null;
+  }
+  const units = slotUnits(f, item.units?.input ?? "");
+  return typed.map((t) => {
+    const piece = f.latex.slice(t.from, t.to).replace(/\\%$/, "\\,\\%");
+    return (t.neg ? "−" : "") + plain(piece + (t.slot !== undefined ? (units[t.slot] ?? "") : ""), comma);
+  });
 }
 
 /** The text of the chip `macro{k}{…}` in the line (a result chip `\res`, a constant `\const`), or null. */
@@ -266,7 +216,7 @@ function resultChips(item: HistoryItem, comma: boolean): string[] {
  *  line, a basis leaf by its name with the constants that share it. */
 function labels(item: HistoryItem, terms: readonly { key?: string }[], comma: boolean): { label: string; sub?: string }[] {
   const line = item.latex;
-  const typed = typedInputs(item.units?.input || line, comma);
+  const typed = (item.units ? typedInputs(item, comma) : null) ?? [];
   const results = resultChips(item, comma);
   let n = 0;
   let r = 0;
