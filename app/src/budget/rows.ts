@@ -19,6 +19,9 @@ import type { UncWhy } from "../units/types.ts";
 import { parseDecimal } from "../units/uncertainty.ts";
 import { budgetOf, type BudgetInput, type BudgetReason, type BudgetRow, type BudgetShare } from "./model.ts";
 
+/** R506: the symbol (LaTeX) and name of each basis leaf, as the Find index generator writes them (find/_gen/leaf-labels.json). */
+export type LeafLabels = Readonly<Record<string, { sym: string; name: string }>>;
+
 /** One row of the table: an input, or the second-order part (`second`). */
 export interface ShareRow {
   id: string;
@@ -218,8 +221,9 @@ function resultChips(item: HistoryItem, comma: boolean): string[] {
 
 /** The label of each term: a typed ± by its place among the typed ones, a result chip by its place among the line's
  *  chips with σ (a `pasr_` key's number is its run's, never read: decisions.md pass 199), a constant by its text in the
- *  line, a basis leaf by its name with the constants that share it. */
-function labels(item: HistoryItem, terms: readonly { key?: string }[], comma: boolean, values?: ReadonlySet<string>): { label: string; sub?: string }[] {
+ *  line, a basis leaf by its symbol and name (R506: `leafLabels`, the index generator's table; the spaced id where it has
+ *  none) with the constants that share it. */
+function labels(item: HistoryItem, terms: readonly { key?: string }[], comma: boolean, values?: ReadonlySet<string>, leafLabels?: LeafLabels): { label: string; sub?: string }[] {
   const line = item.latex;
   const typed = (item.units ? typedInputs(item, comma, values) : null) ?? [];
   const results = resultChips(item, comma);
@@ -238,7 +242,10 @@ function labels(item: HistoryItem, terms: readonly { key?: string }[], comma: bo
       const via = Object.entries(item.chips ?? {})
         .filter(([c, x]) => c.startsWith("const:") && x.basisLeaves !== undefined && leaf in x.basisLeaves)
         .map(([c]) => chipText(line, "\\const", c.slice("const:".length), comma) ?? c.slice("const:".length));
-      return { label: leaf.replace(/_/g, " "), ...(via.length ? { sub: uncText("unc.rows.via", { names: via.join(", ") }) } : {}) };
+      const own = leafLabels?.[leaf];
+      const shared = via.length ? uncText("unc.rows.via", { names: via.join(", ") }) : undefined;
+      const sub = own ? [own.name, shared].filter(Boolean).join(" · ") : shared;
+      return { label: own ? plain(own.sym, comma) : leaf.replace(/_/g, " "), ...(sub ? { sub } : {}) };
     }
     return { label: chipText(line, "\\const", key, comma) ?? key };
   });
@@ -263,8 +270,8 @@ function bar(s: BudgetShare): ShareRow["bar"] {
 const columns = (): ShareTable["columns"] => [uncText("unc.rows.input"), uncText("unc.rows.uy"), uncText("unc.rows.share")];
 
 /** The rows of `item`'s sheet; null where the model gives no budget (no terms, σ 0, a term that is not a decimal).
- *  `values`: the session's stored values, as the unit view parsed the line with them (typedInputs). */
-export function uncRows(item: HistoryItem, comma: boolean, mode: FmtMode = "std", values?: ReadonlySet<string>): ShareTable | null {
+ *  `values`: the session's stored values, as the unit view parsed the line with them (typedInputs). `leafLabels`: R506. */
+export function uncRows(item: HistoryItem, comma: boolean, mode: FmtMode = "std", values?: ReadonlySet<string>, leafLabels?: LeafLabels): ShareTable | null {
   const input = inputOf(item);
   if (!input) return null;
   // the model sorts its rows and keeps each one's key: a typed ± (no key) gets its place as a key of ours, `#<i>`, which
@@ -273,7 +280,7 @@ export function uncRows(item: HistoryItem, comma: boolean, mode: FmtMode = "std"
   const b = budgetOf({ ...input, terms: input.terms.map((x, i) => (x.key === undefined ? { ...x, key: at(i) } : x)) });
   if (b === null) return null;
   if ("reason" in b) return { columns: columns(), rows: [], lines: [uncText(LINE[b.reason])] };
-  const names = labels(item, input.terms, comma, values);
+  const names = labels(item, input.terms, comma, values, leafLabels);
   const nameOf = (r: BudgetRow): { label: string; sub?: string } => {
     const i = input.terms.findIndex((x, k) => (x.key ?? at(k)) === r.key);
     return names[i] ?? { label: r.key ?? "" };

@@ -22,6 +22,7 @@ import { dirname, join, resolve } from "node:path";
 
 import { gzipSync } from "node:zlib";
 import { latexName, unitItems, uniq } from "./units-items.mjs";
+import { leafLabels } from "./leaf-labels.mjs";
 import { insertLinks, messages, whereMap } from "./where.mjs";
 import { REPO, SOURCES, fail, member, notes, problems, qalcXml, tarball } from "./state.mjs";
 
@@ -199,6 +200,7 @@ if (new Set(items.map((i) => i.id)).size !== items.length) fail("duplicate ids")
 const ORDER = ["id", "kind", "names", "title", "desc", "syntax", "example", "exampleResult", "exampleMark", "exampleAngle", "value", "unc", "unit", "ownUnit", "dim", "basis", "basisLeaves", "si", "ratio", "tier", "insert", "where"];
 items = items.map((it) => Object.fromEntries(ORDER.filter((k) => it[k] !== undefined).map((k) => [k, it[k]])));
 
+const leafJson = JSON.stringify(leafLabels(items, fail));
 if (problems.length) {
   console.error(`find-index: ${problems.length} problem(s):\n  ${problems.join("\n  ")}`);
   process.exit(1);
@@ -206,6 +208,8 @@ if (problems.length) {
 const json = JSON.stringify(items);
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, json);
+// R506: the label of each basis leaf, beside the index (the uncertainty sheet reads it without loading the index)
+writeFileSync(join(dirname(OUT), "leaf-labels.json"), leafJson);
 const count = (k) => items.filter((i) => i.kind === k).length;
 const gz = gzipSync(Buffer.from(json), { level: 9 }).length;
 console.log(`find-index: ${items.length} items (fn ${count("fn")} [tier 0: ${items.filter((i) => i.kind === "fn" && i.tier === 0).length}], tmpl ${count("tmpl")}, ` +
