@@ -28,7 +28,8 @@ export interface BudgetShare {
 }
 
 /** An input's row: its key (none for a typed ±), its |∂f/∂x · u| at 2 significant digits, and `independent` for a
- *  result chip or a constant with no basis (taken as independent of the other inputs, not known to be). */
+ *  result chip or a constant with no basis (taken as independent of the other inputs, not known to be; R365: with one input
+ *  alone, never). */
 export interface BudgetRow extends BudgetShare {
   key?: string;
   uy: string;
@@ -138,7 +139,8 @@ export function budgetOf(input: BudgetInput): Budget {
   const noBasis = new Set(input.noBasis ?? []);
   const rows = input.terms.map((x, i) => {
     const s = shown[i]!;
-    const independent = x.key !== undefined && (x.key.startsWith("pasr_") || noBasis.has(x.key));
+    // R365 (vr-3): one input alone shares nothing with another term, so it is never marked
+    const independent = terms.length > 1 && x.key !== undefined && (x.key.startsWith("pasr_") || noBasis.has(x.key));
     return { i, s, row: { ...(x.key !== undefined ? { key: x.key } : {}), share: s.share, ...(s.small ? { small: true as const } : {}), uy: uys[i]!, ...(independent ? { independent: true as const } : {}) } };
   });
   rows.sort((p, q) => compare(terms[q.i]!, terms[p.i]!) || p.i - q.i);

@@ -55,15 +55,22 @@ export function groupEnd(src: string, j: number): number {
  *  so an entry stored in one mode means the same after the switch. */
 const commaAt = (src: string, j: number): number => (src.startsWith("{,}", j) ? 3 : 0);
 
-/** LaTeX text to tokens; "3.5" and MathLive's "3{,}5" are the number 3.5 (L6, R57f1). */
-export function tokenize(src: string): Tok[] {
+/** LaTeX text to tokens; "3.5" and MathLive's "3{,}5" are the number 3.5 (L6, R57f1). R365: `spans`, when given, gets
+ *  each token's place in `src`, `[start, end)` (spacing before it not included). */
+export function tokenize(src: string, spans?: [number, number][]): Tok[] {
   const out: Tok[] = [];
   let i = 0;
   const n = src.length;
   const isDigit = (c: string | undefined) => c !== undefined && c >= "0" && c <= "9";
   // F43 (R51): spacing was skipped right after the token out[gapAt - 1]
   let gapAt = -1;
-  while (i < n) {
+  // (each pass of the loop reads one token or skips spacing; `continue` runs the mark too)
+  let from = 0;
+  const mark = (): void => {
+    while (spans && spans.length < out.length) spans.push([from, i]);
+    from = i;
+  };
+  for (; i < n; mark()) {
     const c = src[i] as string;
     if (c === " " || c === "\n" || c === "\t") {
       gapAt = out.length;

@@ -223,3 +223,31 @@ describe("controls (R315): what does not change", () => {
   });
 });
 
+
+// R365 (vca-1): in the unit view the slot stands between a number and its power, so Home's refusal of 1.5ᴇ3² never fired:
+// 3 ± 0.1² read (pasupm(3,0.1)·u)², drawn the same as (3 ± 0.1)². A power after a σ or an ᴇ number is refused, with the
+// slot filled or left empty; a bracketed value and a plain number keep their reading (R28: 5² is (5 u)²).
+describe("R365: a power right after a σ or an ᴇ number is refused in the unit view", () => {
+  const withSlot = (latex: string) => latexToGiacInfo(slotFormula(latex).latex, { units: true });
+  const bare = (latex: string) => latexToGiacInfo(latex, { units: true });
+  const key = (k: string) => expect.objectContaining({ key: k });
+  it("an ᴇ number (and ×10ⁿ, its unit-view twin) before a power: Home's message", () => {
+    expect(() => withSlot("1.5\\emark3^{2}")).toThrow(key("parse.putTheNumber"));
+    expect(() => withSlot("1.5\\times10^{3}^{2}")).toThrow(key("parse.putTheNumber"));
+    expect(() => withSlot("2\\times1.5\\emark3\\char\"5E 2")).toThrow(key("parse.putTheNumber"));
+  });
+  it("a value ± σ before a power: put it in brackets", () => {
+    for (const line of ["3\\pm0.1^{2}", "-3\\pm0.1^{2}", "3\\pm1\\emark-2^{2}", "3\\pm0.1\\%^{2}", "2\\times3\\pm0.1^{2}\\times2"])
+      expect(() => withSlot(line), line).toThrow(key("parse.pmPower"));
+    expect(() => bare("3\\pm0.1^{2}")).toThrow(key("parse.pmPower")); // the slot left empty
+    expect(() => withSlot("3\\pm0.1\\char\"5E 2")).toThrow(key("parse.pmPower"));
+    const chips = { "res:7": { value: "0.5", exact: true } };
+    expect(() => latexToGiacInfo(slotFormula("10\\pm\\res{7}{0.5}^{2}").latex, { units: true, chips })).toThrow(key("parse.pmPower"));
+  });
+  it("controls: (3 ± 0.1)², 5², 1.5ᴇ3 alone and a σ then × keep today's reading", () => {
+    expect(withSlot("\\left(3\\pm0.1\\right)^{2}").giac).toBe("(pasupm(3,0.1)*pasu1)^2");
+    expect(withSlot("5^{2}").giac).toBe("(5*pasu1)^2");
+    expect(withSlot("\\left(1.5\\emark3\\right)^{2}").giac).toBe("(1.5e3*pasu1)^2");
+    expect(withSlot("3\\pm0.1\\times2^{2}").giac).toBe("(pasupm(3,0.1)*pasu1)*(2*pasu2)^2");
+  });
+});
