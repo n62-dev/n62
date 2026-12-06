@@ -3,7 +3,6 @@
 # characters (A289): a line of 201 to 400 characters is 2, and a baseline line is in the same count. tools/docs-check.mjs
 # fails when a file grows past its line, or a file not listed passes 800. Raise a line only in the diff that grows the
 # file, with the reason in the package's report (the audit reads it); a split lowers the line (or removes it under 800).
-app/src/engine/numeric.ts: 1104   # long lines (this package; counted by 200 characters, 1101 lines before); last raised by G624f1 (exactFacts and factsFrom take `split`: the rootof decimals ask no re() and im(), which draw from Giac's random generator, 3 lines)
 app/src/engine/host.ts: 1254   # long lines (this package; counted by 200 characters, 1236 lines before); raised by G387 (unitsOrFormula beside units: the formula result for the worker and the gate, units() never gives one, 10 lines; fix round 2: the bridge reader of pasuv's float leaf and free names, P20, 2 lines), R367f1 (home's valueOnly: an app's value line that stores is refused before it runs, 3 lines), G614 (after(): a put-back assumption is not lost, 1 line), R552f1 (programsOf: the stored functions an input reaches, 20 lines); G815 fix round 2 (CAS holds an abs over an angle past the cap before its run); G814, R818 and Opus pass 261 before
 app/src/engine/host.test.ts: 909   # last raised by G212
 scripts/pipeline.sh: 1283   # long lines (this package; counted by 200 characters, 1219 lines before); lowered by Opus pass 284 (A287 moved the books to pipeline-books.sh); last raised by A285
