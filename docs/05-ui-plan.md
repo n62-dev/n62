@@ -174,7 +174,7 @@ U0–U7 were built as R6 (U0, with the UI gallery: `npm run gallery` renders eve
 
 ## 5. How we know it works
 
-- **Keystrokes:** the task benchmark (docs/03 section 6, `tests/tasks/tasks.yaml`). Not done: its five UI tasks (switch DEG/RAD, copy the last result, reuse the result before last, trace a root in Plot, change digits to 20) are not in `tasks.yaml`; rule 5 of section 2 sets their budget, 2 presses or 1 tap.
+- **Keystrokes:** the task benchmark (docs/03 section 6, `tests/tasks/tasks.yaml`). The five UI tasks are `u01`–`u05` of `tasks.yaml` (R509): switch DEG/RAD, copy the last result, reuse the result before last, trace a root in Plot, change digits to 20; rule 5 of section 2 sets their budget, 2 presses or 1 tap. The first four fit; digits to 20 takes 3 taps today (the format chip opens Mode on Format) and is pending.
 - **Real users:** the outside test, [research/r18-outside-test.md](research/r18-outside-test.md). **The look:** the gallery (section 4). **Feel on the device:** a sheet and a key's feedback within one frame on the Tab One, measured with `?bench` (`app/src/keypadBench.ts`, A4a).
 
 ## 6. Decisions for the owner
