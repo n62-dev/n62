@@ -67,7 +67,6 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B63 | [G824](packages/G824.md) Find finds round, taylor and sum by the words engineers type … | gorge, Sonnet | `p1/gorge-findphrases` | G510 |
 | B64 | [G826](packages/G826.md) split `app/src/engine/numeric.ts` under 800 lines … | gorge, Opus | `p1/gorge-splitnumeric` | – |
 | B65 | [G827](packages/G827.md) split `app/src/engine/host.ts` and `host.test.ts` under 800 lines … | gorge, Opus | `p1/gorge-splithost` | G822 |
 | B66 | [G603](packages/G603.md) a Num cell is Home's line for the definition at that x: x goes in before Giac evaluates … | gorge, Opus | `p1/gorge-numcellat` | – |
