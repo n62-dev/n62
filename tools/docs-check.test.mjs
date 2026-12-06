@@ -82,6 +82,33 @@ test("a new source file past 800 lines fails", () => {
   assert.match(r.out, /app\/src\/new\.ts.*801/);
 });
 
+// A289: a line counts ceil(length / 200) lines, at least 1, for the 800 rule and every baseline line alike.
+const longLine = (n) => "y".repeat(n) + "\n";
+test("700 lines with one line of 30,000 characters fail, the message naming both counts (A289)", () => {
+  const r = run({ ...base, "app/src/new.ts": lines(699) + longLine(30000) });
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /lines: app\/src\/new\.ts has 700 lines, 849 counted, over its line 800/);
+});
+
+test("790 short lines pass (A289)", () => {
+  const r = run({ ...base, "app/src/new.ts": lines(790) });
+  assert.equal(r.code, 0, r.out);
+});
+
+test("a baselined file is held to its line in counted lines (A289)", () => {
+  const files = { "tools/line-baseline.yaml": "# baseline\napp/src/big.ts: 900   # a reason\n" };
+  const ok = run({ ...base, ...files, "app/src/big.ts": lines(899) + longLine(200) });
+  assert.equal(ok.code, 0, ok.out);
+  const r = run({ ...base, ...files, "app/src/big.ts": lines(899) + longLine(201) });
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /app\/src\/big\.ts has 900 lines, 901 counted, over its line 900/);
+});
+
+test("the end of a long line's last piece counts whole: 199 and 200 characters are one line, 201 two (A289)", () => {
+  const r = run({ ...base, "app/src/new.ts": lines(797) + longLine(200) + longLine(199) + longLine(200) });
+  assert.equal(r.code, 0, r.out);
+});
+
 test("a split file under its line passes", () => {
   const r = run({ ...base, "app/src/big.ts": lines(700) });
   assert.equal(r.code, 0, r.out);
