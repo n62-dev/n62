@@ -25,6 +25,10 @@ export interface ValueParser {
   resEnd: number;
   /** R315: each stored name with a unit read so far, with the slot its first appearance took (`pasu<i>`; null: none). */
   readonly nameSlots: Map<string, string | null>;
+  /** R365: each token's place in the LaTeX read (tokenize's spans); empty for a token list with none. */
+  readonly spans: readonly (readonly [number, number])[];
+  /** R365: the typed value ± σ entries of UnitsInfo.typed by their pasupm call, so a sign put inside one later finds it. */
+  readonly typedBy: WeakMap<object, Typed>;
   peek(k?: number): Tok | undefined;
   fail(key: ParseKey, vars?: ParseVars): never;
   isCh(v: string, k?: number): boolean;
@@ -52,18 +56,20 @@ export function eNumber(pr: ValueParser, mant: string): Json {
   return eLiteral(mant, sign + t.v);
 }
 
+type Typed = NonNullable<UnitsInfo["typed"]>[number];
+
 /**
  * R28, units mode: after a number, `\pm σ` makes it an uncertain value, `pasupm(value,σ)` (G18; σ a plain number,
  * the standard uncertainty in the slot's unit; R104: `\pm n\%` is σ = |value|·n/100), and a prompt is its unit slot,
- * `pasu<i>` multiplying it.
+ * `pasu<i>` multiplying it. `from`: the number's first token; `eNum`: it is an ᴇ number (or ×10ⁿ, R925).
  */
-export function unitsAfter(pr: ValueParser, n: Json): Json {
+export function unitsAfter(pr: ValueParser, n: Json, from: number, eNum = false): Json {
   if (!pr.units) return n;
   let v = n;
   if (pr.isCmd("pm")) {
     pr.pos++;
     const t = pr.peek();
-    if (pr.isCmd("res")) return sigmaChip(pr, n);
+    if (pr.isCmd("res")) return sigmaChip(pr, n, from);
     if (t?.t !== "num" || t.gap) throw parseError("parse.pmNeedsSigma");
     pr.pos++;
     const sigma: Json = pr.isCmd(EMARK) ? eNumber(pr, t.v) : { num: t.v.replace(/^0+(?=\d)/, "") };
@@ -74,15 +80,50 @@ export function unitsAfter(pr: ValueParser, n: Json): Json {
     if (tenPowerAt(pr.toks, pr.pos)) throw parseError("parse.pmTenPower"); // R925: σ·10ⁿ, or (value ± σ)·10ⁿ?
     v = ["Call", "pasupm", n, pct ? percentSigma(n, sigma) : sigma];
   }
+  const to = pr.pos;
   const out = slotAfter(pr, v);
   // vfh-1: the formula puts a σ that is no number after the slot (unitFormula.ts afterSigma): ± there is that σ's
   if (v === n && out !== v && pr.isCmd("pm")) throw parseError("parse.pmNeedsSigma");
+  if (v !== n) typedAt(pr, v, from, to);
+  powerAfter(pr, v !== n ? "parse.pmPower" : eNum ? "parse.putTheNumber" : undefined);
   return out;
+}
+
+/** R365 (vca-1): the unit view puts the slot between a value and a power typed on it (unitFormula.ts afterSigma,
+ *  numberEnd), so 3 ± 0.1² and 1.5ᴇ3² never reach the refusal Home has for 1.5ᴇ3² (eNumber): a power after a σ or an
+ *  ᴇ number, with only the slot (or nothing) between them, is refused here; (3 ± 0.1)² and 5² ((5 u)², R28) are read. */
+function powerAfter(pr: ValueParser, key: "parse.pmPower" | "parse.putTheNumber" | undefined): void {
+  if (key && (pr.isCh("^") || pr.isCmd(CARET))) throw parseError(key);
+}
+
+/** R365: notes the typed value ± σ `call` read from token `from` to the token before `to` (UnitsInfo.typed), with the
+ *  slot the cursor has just passed, if any. */
+function typedAt(pr: ValueParser, call: Json, from: number, to: number): void {
+  const a = pr.spans[from], b = pr.spans[to - 1];
+  if (!a || !b || !pr.units || typeof call !== "object" || call === null) return;
+  const slot = pr.pos > to ? promptId(pr.toks[to]) : undefined;
+  const t: Typed = { from: a[0], to: b[1], ...(slot !== undefined ? { slot } : {}) };
+  (pr.units.typed ??= []).push(t);
+  pr.typedBy.set(call, t);
+}
+
+/** The pasupm call at the head of `e` (through a slot's product or a division, as negateUncertain walks), or null. */
+const pmCall = (e: Json): Json | null =>
+  !Array.isArray(e) ? null : e[0] === "Call" && e[1] === "pasupm" ? e : e[0] === "Multiply" || e[0] === "Divide" ? pmCall(e[1] as Json) : null;
+
+/** R365: `fresh` is `old` with a unary minus put inside its pasupm call (negateUncertain): its typed entry flips `neg`. */
+export function signedInside(pr: ValueParser, old: Json, fresh: Json): void {
+  const a = pmCall(old), b = pmCall(fresh);
+  const t = a !== null && typeof a === "object" ? pr.typedBy.get(a) : undefined;
+  if (!t || b === null || b === a || typeof b !== "object") return;
+  if (t.neg) delete t.neg;
+  else t.neg = true;
+  pr.typedBy.set(b, t);
 }
 
 /** R271: a result chip after ± is the σ of the number `n`, its whole value: `pasupm(n,σ,pasws<j>)`, its facts and unit
  *  by its entry j in UnitsInfo.sigmas (units/build.ts); the slot after it is the value's. A % after it is refused (R104 is for a typed n). */
-function sigmaChip(pr: ValueParser, n: Json): Json {
+function sigmaChip(pr: ValueParser, n: Json, from: number): Json {
   const key = resChipKey(pr);
   const c = pr.chips[key];
   if (!c) throw parseError("parse.valueMissing", { what: "result chip" });
@@ -91,8 +132,12 @@ function sigmaChip(pr: ValueParser, n: Json): Json {
   const units = pr.units as UnitsInfo;
   const sigmas = (units.sigmas ??= []);
   const before = units.slots.length;
-  const v = slotAfter(pr, ["Call", "pasupm", n, ["Chip", { str: chipToGiac(c.value) }], ["Chip", { str: `pasws${sigmas.length + 1}` }]]);
+  const to = pr.pos;
+  const call: Json = ["Call", "pasupm", n, ["Chip", { str: chipToGiac(c.value) }], ["Chip", { str: `pasws${sigmas.length + 1}` }]];
+  const v = slotAfter(pr, call);
   sigmas.push({ key, slot: units.slots.length > before ? before : null });
+  typedAt(pr, call, from, to);
+  powerAfter(pr, "parse.pmPower");
   return v;
 }
 

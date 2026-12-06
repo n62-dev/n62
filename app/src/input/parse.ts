@@ -10,7 +10,7 @@ import { bigOp, integral, limit, matrix, tryDerivative, tryPartial, type CalcPar
 import { ABS_LIKE, CONSTS, FACTOR_CMDS, FUNCS, GREEK, INVERSE, LOGIC_FUNCS, NAMED_FUNCS, RELATION, letterName, refuseConstTarget, refuseStore,
   type ParseInfo, type ParseOptions, type UnitsInfo } from "./parseTables.ts";
 import { negateUncertain } from "./pmPercent.ts";
-import { baseLiteral, chip, eNumber, nameChip, resChipKey, resultChip, skipGroup, unitsAfter, type ValueParser } from "./parseValues.ts";
+import { baseLiteral, chip, eNumber, nameChip, resChipKey, resultChip, signedInside, skipGroup, unitsAfter, type ValueParser } from "./parseValues.ts";
 import { APPROX, ARING, CARET, EMARK, LOGIC, MICRO, PERMILLE, promptId, tokenize, type Tok } from "./tokenize.ts";
 import { eLiteral, tenPowerAt } from "./tenPower.ts";
 
@@ -46,7 +46,9 @@ class Parser implements CalcParser, ValueParser {
   resEnd = -1;
   /** R315: each stored name with a unit read so far, with the slot its first appearance took (parseValues.ts nameChip). */
   readonly nameSlots = new Map<string, string | null>();
-  constructor(toks: Tok[], o: ParseOptions) {
+  /** R365: the tokens' places in the LaTeX (tokenize's spans), and the typed ± entries by their call (parseValues.ts typedAt). */
+  readonly typedBy = new WeakMap<object, NonNullable<UnitsInfo["typed"]>[number]>();
+  constructor(toks: Tok[], o: ParseOptions, readonly spans: readonly (readonly [number, number])[] = []) {
     this.toks = toks;
     this.user = o.userFunctions ?? new Set(["f", "g", "h"]);
     this.values = o.userValues;
@@ -230,7 +232,9 @@ class Parser implements CalcParser, ValueParser {
   /** Unary minus. In units mode a sign before a ± value goes inside its pasupm call (-20±0.5 u is pasupm(-20,0.5)·u,
    *  decisions Opus pass 2), and a double minus cancels; elsewhere it is Negate. */
   private negate(x: Json): Json {
-    return (this.units ? negateUncertain(x) : null) ?? ["Negate", x];
+    const u = this.units ? negateUncertain(x) : null;
+    if (u) signedInside(this, x, u); // R365: the sheet's label of a typed ± takes the sign
+    return u ?? ["Negate", x];
   }
 
   private signedImplicit(): Json {
@@ -483,9 +487,9 @@ class Parser implements CalcParser, ValueParser {
       case "num": {
         // F43 (R51): the line shows two numbers with a gap and no ×; checked here, so a chip's drawn digits are skipped
         if (tok.gap) throw parseError("parse.timesBetweenNumbers");
-        const lit = baseLiteral(this, tok);
+        const from = this.pos, lit = baseLiteral(this, tok);
         if (lit) {
-          const e = unitsAfter(this, lit);
+          const e = unitsAfter(this, lit, from);
           this.numEnd = this.pos;
           return e;
         }
@@ -493,7 +497,7 @@ class Parser implements CalcParser, ValueParser {
         // R925: in the unit view ×10ⁿ after a number is part of it, its slot after the power (unitFormula.ts numberEnd)
         const ten = this.units && /^[\d.]+$/.test(tok.v) ? tenPowerAt(this.toks, this.pos) : null;
         if (this.isCmd(EMARK) || ten) {
-          const e = unitsAfter(this, ten ? ((this.pos += ten.len), eLiteral(tok.v, ten.exp)) : eNumber(this, tok.v));
+          const e = unitsAfter(this, ten ? ((this.pos += ten.len), eLiteral(tok.v, ten.exp)) : eNumber(this, tok.v), from, true);
           this.numEnd = this.pos;
           return e;
         }
@@ -503,9 +507,9 @@ class Parser implements CalcParser, ValueParser {
           this.pos++;
           const a = this.arg();
           const b = this.arg();
-          return unitsAfter(this, ["Delimiter", ["Add", num, ["Divide", a, b]]]);
+          return unitsAfter(this, ["Delimiter", ["Add", num, ["Divide", a, b]]], from);
         }
-        const e = unitsAfter(this, num);
+        const e = unitsAfter(this, num, from);
         this.numEnd = this.pos;
         return e;
       }
@@ -770,7 +774,8 @@ export function parseLatex(latex: string, o: ParseOptions = {}): Json {
 }
 
 export function parseLatexInfo(latex: string, o: ParseOptions = {}): ParseInfo {
-  const p = new Parser(tokenize(latex), o);
+  const spans: [number, number][] = [];
+  const p = new Parser(tokenize(latex, spans), o, spans);
   const json = p.parseAll();
   return { json, inexact: p.inexact, ...(p.unitDropped ? { unitDropped: true } : {}), ...(p.named && Object.keys(p.named).length ? { named: p.named } : {}), ...(p.units ? { units: p.units } : {}) };
 }
