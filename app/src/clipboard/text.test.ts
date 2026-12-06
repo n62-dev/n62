@@ -131,6 +131,36 @@ describe("copyMark", () => {
   });
 });
 
+describe("R513: an exact integer written whole is marked =, whatever notation the row shows", () => {
+  // 2^100 = 1267650600228229401496703205376 (derived: 2^10 = 1024, exact BigInt); shown 1.26765060023E30 at 12 digits
+  const big = "1267650600228229401496703205376";
+  const exact = { exact: true, reliableDigits: null } as const;
+  const pow = (o: Partial<CopySource> = {}): CopySource =>
+    done({ latex: "2^{100}", text: "1.26765060023E30", full: big, fullExact: true, value: re(big), facts: exact, ...o });
+  const SCI: DisplayContext = { ...CTX, format: "sci" };
+  it("2^100 at 12 digits, Std and Sci: copyMark =, the session line and the CSV mark =", () => {
+    for (const ctx of [CTX, SCI]) {
+      expect(copyMark(pow(), ctx)).toEqual({ mark: "=" });
+      expect(sessionText([pow()], {}, ctx)).toBe(`2^100 = ${big}`);
+      expect(sessionCsv([pow()], {}, ctx).split("\r\n")[1]).toBe(`2^100,${big},=,,`);
+    }
+  });
+  it("-(10^15)-1 at 12 digits (shown -1E15): =", () => {
+    const n = pow({ latex: "-10^{15}-1", text: "-1E15", full: "-1000000000000001", value: re("-1000000000000001") });
+    expect(copyMark(n, CTX)).toEqual({ mark: "=" });
+  });
+  it("controls: exp(70), 1/3, an inexact chip and a unit row keep their marks", () => {
+    const e70 = done({ latex: "e^{70}", text: "2.51543867092E30", full: "2515438670919167.0E15", fullExact: false, value: re("2.51543867091916716e30"), facts: { exact: false, reliableDigits: 19 } });
+    expect(copyMark(e70, CTX)).toEqual({ mark: "≈" });
+    expect(copyMark(done({ value: ratio(1n, 3n), facts: exact, rational: { n: "1", d: "3" }, full: "1/3", fullExact: true }), CTX)).toEqual({ mark: "≈" });
+    expect(copyMark(pow({ inexactInput: true }), CTX)).toEqual({ mark: "≈" });
+    expect(copyMark(pow({ units: { input: "x", text: " m" } }), CTX)?.mark).toBe("≈");
+  });
+  it("LaTeX keeps the screen's mark", () => {
+    expect(sessionLatex([pow({ resultLatex: "1.26765060023E30" })], {}, CTX, "v").split("\n")[1]).toContain("\\approx");
+  });
+});
+
 describe("sessionText: a unit-view row (R63f2)", () => {
   // t04: 2π·25 mm to m = 0.1570796326794896619… (oracle, tasks.yaml t04); t10: 39.488 ± 1.2 m² (derived, decisions R61)
   const t04 = done({

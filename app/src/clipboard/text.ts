@@ -236,12 +236,24 @@ export function withoutMark(shown: string): string {
   return shown.replace(LEADING_MARK, "");
 }
 
+/** R513: valueFull's exact-integer branch with nothing inexact in it: all digits, exact facts, no warning, no inexact chip,
+ *  no unit row, no list, no drawn text taking its place. */
+function writesWholeInteger(i: CopySource): boolean {
+  const f = i.facts;
+  return (
+    i.full !== undefined && /^-?\d+$/.test(i.full) && i.fullExact === true && f?.exact === true && !f.warn && !f.items && !i.inexactInput && !i.units &&
+    (i.drawn === undefined || i.drawn === i.full)
+  );
+}
+
 /**
  * The mark of a copied result: the one the screen shows (R69), `markFor` of the item's facts. `ctx` is the display
  * settings (the session's), required: the item's own mode is read against its global format. undefined: not a number.
  */
 export function copyMark(i: CopySource, ctx: DisplayContext): { mark: Mark; n?: number; warn?: PrecisionWarn } | undefined {
   if (i.status !== "done" || !i.value) return undefined;
+  // R513: an exact integer valueFull writes whole is exact as pasted, whatever notation the row shows (2^100 in SCI)
+  if (writesWholeInteger(i)) return { mark: "=" };
   // copyFull writes a decimal, so a fraction form is marked as the decimal it writes (R69f1)
   const mode = modeOf(i, ctx);
   const m = markFor(i, mode === "frac" || mode === "mixed" ? (i.fmt && i.fmt !== "frac" && i.fmt !== "mixed" ? i.fmt : ctx.format) : mode, ctx);
