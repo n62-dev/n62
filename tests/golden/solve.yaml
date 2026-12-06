@@ -118,6 +118,7 @@ cases:
   - { id: "g607-integral-control", kind: "one", eq: "integrate(1/t^2,t,1,x)=0.5", var: "x", guess: "1.5", oracle: "F(2)", expect: "2", source: "derived", note: "G607 control: 1 - 1/x = 1/2, no pole on [1, 2]" }
   - { id: "g607-integral-control-t", kind: "one", eq: "integrate(t,t,0,x)=2", var: "x", guess: "1", oracle: "F(2)", expect: "2", source: "derived", note: "G607 control: x^2/2 = 2 nearest the guess 1" }
   - { id: "g607-integral-control-irr", kind: "one", eq: "integrate(t,t,0,x)=3", var: "x", guess: "1", oracle: "sqrt(6)", expect: "2.44948974278", source: "oracle", note: "G607 control: an irrational root substituted back on Home's road (a tiny value, not 0)" }
+  - { id: "g607-system-divergent", kind: "system", eq: ["integrate(1/t^2,t,-1,x)=y", "y=-2"], var: ["x", "y"], guess: ["0.5", "0"], expect: "no root found", source: "derived", note: "the integral diverges for every x >= 0 (G607, the system path): 1/t^2 has a non-integrable pole at t = 0. Before G607 fix round 2: x 1, y -2 (GSL hybridsj on Giac's closed form -1/x-1-y), no warning" }
 # R367: a Solve known as the app sends it: the exact text Home keeps for an expression, Ans or a stored name (knowns), and
 # Home's stored value of the unknown purged for the solve (before: Home's store, withUnassigned).
   - { id: "r367-pi-known", kind: "one", eq: "V=I*R", var: "V", guess: "0", knowns: { I: "2", R: "2*pi*50" }, oracle: "200*pi", expect: "628.318530718", source: "oracle", note: "R = 2π·50 typed in Num stays exact (Home's text 2*pi*50). Before R367 the line was refused (Not a number)" }

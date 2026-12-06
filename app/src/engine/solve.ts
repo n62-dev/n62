@@ -11,7 +11,7 @@ import { asExact, defaultSolveSettings, negZero, num, solve1, type SolveSettings
 import { IDENT, type KnownValue, type SolveOutcome, type SolveRequest } from "./types.ts";
 import { PASDEG } from "./angles.ts";
 import { OUR_BOUND as K } from "./ourNames.ts";
-import { hasBoundUnknown, rootAtHome } from "./rootAtHome.ts";
+import { exactAt, hasBoundUnknown, pasxAtHome, rootAtHome } from "./rootAtHome.ts";
 
 /** Giac's own interrupt for one call inside Solve and Function analysis: a safety net only; the
  *  solvers keep their own budgets and the user has Cancel. */
@@ -200,7 +200,7 @@ export function solveRequest(giac: Giac, req: SolveRequest, h: HomeSettings, ext
     if (r.equations.length !== r.unknowns.length || r.guesses.length !== r.unknowns.length || !r.unknowns.length)
       return fail("bad-input", "need as many equations and guesses as unknowns", t0);
     if (r.unknowns.length === 1) return one(giac, r.equations[0]!, r.unknowns[0]!, r.guesses[0]!, k, s, h, t0);
-    return system(giac, r.equations, r.unknowns, r.guesses, k.wrap, s, t0);
+    return system(giac, r.equations, r.unknowns, r.guesses, k, s, h, t0);
   };
   try {
     return withUnassigned(giac, [...vars, ...ks.names], () => checkByKnowns(run(req), req, s.digits, run));
@@ -212,7 +212,7 @@ export function solveRequest(giac: Giac, req: SolveRequest, h: HomeSettings, ext
 function one(giac: Giac, eq: string, v: string, guess: string, ks: ReturnType<typeof knownSubst>, s: SolveSettings, h: HomeSettings, t0: number): SolveOutcome {
   // G607: a root of an integral, sum or product to v is substituted back on Home's road too, the knowns put in by name.
   const knowns = new Map(ks.names.map((n, i) => [n, ks.vals[i]!]));
-  const check = hasBoundUnknown(eq, v) ? () => rootAtHome(giac, eq, v, knowns, h, s.workDigits, SOLVE_HARD_TIMEOUT_S) : undefined;
+  const check = hasBoundUnknown(eq, v) ? () => pasxAtHome(giac, eq, v, knowns, h, s.workDigits, SOLVE_HARD_TIMEOUT_S) : undefined;
   // solve1 makes its own literals exact; knowns go in as a subst() around the equation.
   const r = solve1(giac, ks.names.length ? ks.wrap(`(${eq})`) : eq, v, toExactLiterals(guess), s, undefined, check);
   if (!r.ok) {
@@ -239,8 +239,9 @@ function realList(out: string, n: number): number[] | null {
   return xs.length === n && xs.every((x) => x !== undefined) ? (xs as number[]) : null;
 }
 
-function system(giac: Giac, eqs: string[], vars: string[], guesses: string[], wrap: (e: string) => string, s: SolveSettings, t0: number): SolveOutcome {
+function system(giac: Giac, eqs: string[], vars: string[], guesses: string[], ks: ReturnType<typeof knownSubst>, s: SolveSettings, h: HomeSettings, t0: number): SolveOutcome {
   const ev = (x: string) => giac.eval(x);
+  const wrap = ks.wrap;
   const n = vars.length;
   const V = `[${vars.join(",")}]`;
   const parts = eqs.map((e) => difference(e, wrap));
@@ -280,6 +281,7 @@ function system(giac: Giac, eqs: string[], vars: string[], guesses: string[], wr
     { m: "hybrids", arg: ",hybrids_solver" },
     { m: "giac-newton", arg: "" },
   ];
+  const via = (m: (typeof methods)[number]["m"]): string => ({ hybridsj: "GSL hybridsj (exact Jacobian)", hybrids: "GSL hybrids", "giac-newton": "Giac Newton" })[m];
   const tried: string[] = [];
   let best: { m: (typeof methods)[number]["m"]; rr: number; x: string } | null = null;
   for (const { m, arg } of methods) {
@@ -307,6 +309,20 @@ function system(giac: Giac, eqs: string[], vars: string[], guesses: string[], wr
     return { ...fail("no-root", `no solution found from the guesses (${tried.join("; ")})`, t0), residualRel: best?.rr };
   }
   ev(`pasX:=${best.x}`);
+  // G607: an equation with an unknown in an integral's, sum's or product's bound is checked as typed at the solution,
+  // every unknown and known put in by name: Giac's closed form of it may have a root the typed equation has not.
+  const typed = eqs.map((e, k) => (vars.some((v) => hasBoundUnknown(e, v)) ? k : -1)).filter((k) => k >= 0);
+  if (typed.length) {
+    const values = new Map([...ks.names.map((n, i): [string, string] => [n, ks.vals[i]!]), ...vars.map((v, k): [string, string] => [v, exactAt(giac, `pasX[${k}]`, s.workDigits)])]);
+    for (const k of typed) {
+      const scale = num(ev(`evalf(max(1,abs(subst(pasL[${k}],${V},pasX)),abs(subst(pasR[${k}],${V},pasX))),${s.workDigits})`)) ?? 1;
+      const c = rootAtHome(giac, eqs[k]!, values, scale, h, s.workDigits, SOLVE_HARD_TIMEOUT_S);
+      if (!c.ok) {
+        const why = `${via(best.m)}: solution of Giac's closed form refused as typed (${c.why ?? "refused"})`;
+        return { ...fail("no-root", `no solution found from the guesses (${[...tried, why].join("; ")})`, t0), residualRel: best.rr };
+      }
+    }
+  }
   const warn = best.rr > s.warnRel;
   // M4-8: polished again at work precision + 20; the digits on which the two agree are shown.
   const W2 = s.workDigits + SECOND_POLISH;
@@ -317,12 +333,11 @@ function system(giac: Giac, eqs: string[], vars: string[], guesses: string[], wr
     name,
     result: numericResult(giac, `pasX[${k}]`, s.digits, s.workDigits, 0, again ? { expr: `pasX2[${k}]`, work: W2 } : undefined),
   }));
-  const via = { hybridsj: "GSL hybridsj (exact Jacobian)", hybrids: "GSL hybrids", "giac-newton": "Giac Newton" }[best.m];
   return {
     ok: roots.every((r) => r.result.ok),
     roots,
     method: best.m,
-    info: `${via}, polished and substituted back${tried.length ? ` (before: ${tried.join("; ")})` : ""}`,
+    info: `${via(best.m)}, polished and substituted back${tried.length ? ` (before: ${tried.join("; ")})` : ""}`,
     residualRel: best.rr,
     warn,
     ms: performance.now() - t0,

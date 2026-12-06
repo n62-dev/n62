@@ -115,18 +115,14 @@ export interface HomeCheck {
 }
 
 /**
- * G607: the root in `pasx` (work precision) checked on Home's road when `eq` holds an integral, sum or product with
- * the unknown `v` in a bound: left − right with `v` replaced by the root (the exact fraction of its digits, never
- * Giac's exact(), G605) and each known by its value, through homeEval. A refusal or a value whose size is above
- * 10^-digits of max(1, |left|, |right|) refuses the root. `scale` is that max as the solver computed it (Giac's
- * closed form at pasx). Leaves Giac's Digits at `work`, its clock at the solver's `clockS` and Ans as it was.
+ * G607: a solution checked on Home's road: left − right of `eq` with each name of `values` (every unknown and every
+ * known) replaced by its value (an unknown's the exact fraction of its digits, never Giac's exact(), G605), through
+ * homeEval. A refusal or a value whose size is above 10^-digits of `scale` refuses the solution; `scale` is
+ * max(1, |left|, |right|) as the solver computed it (Giac's closed form at the solution). The caller decides whether the
+ * equation needs it (hasBoundUnknown). Leaves Giac's Digits at `work`, its clock at the solver's `clockS` and Ans as it was.
  */
-export function rootAtHome(giac: Giac, eq: string, v: string, knowns: ReadonlyMap<string, string>, h: HomeSettings, work: number, clockS: number): HomeCheck {
-  if (!hasBoundUnknown(eq, v)) return { ok: true };
-  giac.eval(`Digits:=${work}`);
-  const root = asExact(giac.eval(`evalf(pasx,${work})`));
-  const scale = num(giac.eval(`evalf(max(1,abs(subst(paslft,${v}=pasx)),abs(subst(pasrgt,${v}=pasx))),${work})`)) ?? 1;
-  const text = atValues(eq, new Map([...knowns, [v, root]]));
+export function rootAtHome(giac: Giac, eq: string, values: ReadonlyMap<string, string>, scale: number, h: HomeSettings, work: number, clockS: number): HomeCheck {
+  const text = atValues(eq, values);
   const diff = text === null ? null : difference(text);
   if (diff === null) return { ok: true }; // a shape the rule does not cover: the solver's checks stand
   // Home's decisions (decisions.ts) use pasfa and pasfb as scratch and purge them: solve1's f′ and f″, kept here.
@@ -150,4 +146,21 @@ export function rootAtHome(giac: Giac, eq: string, v: string, knowns: ReadonlyMa
     giac.eval(`Digits:=${work}`);
     giac.eval("pasfa:=pasrhfa;pasfb:=pasrhfb;purge(pasrhfa,pasrhfb)");
   }
+}
+
+/** A computed Giac value (work precision) as the exact fraction of its digits (G605). */
+export function exactAt(giac: Giac, expr: string, work: number): string {
+  giac.eval(`Digits:=${work}`);
+  return asExact(giac.eval(`evalf(${expr},${work})`));
+}
+
+/**
+ * rootAtHome for solve1's root in `pasx` (one unknown `v`, the knowns by name): the scale from solve1's paslft and
+ * pasrgt at pasx. An equation without `v` in a bound passes at no cost.
+ */
+export function pasxAtHome(giac: Giac, eq: string, v: string, knowns: ReadonlyMap<string, string>, h: HomeSettings, work: number, clockS: number): HomeCheck {
+  if (!hasBoundUnknown(eq, v)) return { ok: true };
+  const root = exactAt(giac, "pasx", work);
+  const scale = num(giac.eval(`evalf(max(1,abs(subst(paslft,${v}=pasx)),abs(subst(pasrgt,${v}=pasx))),${work})`)) ?? 1;
+  return rootAtHome(giac, eq, new Map([...knowns, [v, root]]), scale, h, work, clockS);
 }

@@ -95,6 +95,29 @@ describe.skipIf(!giacAvailable())("G607: a root is checked on Home's road", () =
     expect(one("integrate(1/t^2,t,1,x)=0.5", "1.5").roots[0]?.result.display).toBe("2");
   });
 
+  const sys = (eqs: string[], guesses: string[], knowns?: { name: string; value: string }[]) =>
+    host.solve({ kind: "equations", equations: eqs, unknowns: ["x", "y"], guesses, ...(knowns ? { knowns } : {}) }, s);
+
+  it("a system: ∫_{-1}^{x} t⁻² dt = y, y = −2 has no solution (before fix round 2: x 1, y −2, no ⚠)", () => {
+    const o = sys(["integrate(1/t^2,t,-1,x)=y", "y=-2"], ["0.5", "0"]);
+    expect(o.ok).toBe(false);
+    expect(o.error).toBe("no-root");
+    expect(o.info).toContain("no solution found");
+    expect(o.info).toContain("The integral does not converge");
+  });
+
+  it("a system with the bound a known: still no solution", () => {
+    const o = sys(["integrate(1/t^2,t,a,x)=y", "y=-2"], ["0.5", "0"], [{ name: "a", value: "-1" }]);
+    expect(o.ok).toBe(false);
+  });
+
+  it("system controls: ∫_{0}^{x} t dt = y, y = 2 is x 2, y 2; ∫_{1}^{x} t⁻² dt = y, y = 1/2 is x 2", () => {
+    const a = sys(["integrate(t,t,0,x)=y", "y=2"], ["1", "1"]);
+    expect(a.roots.map((r) => r.result.display)).toEqual(["2", "2"]);
+    const b = sys(["integrate(1/t^2,t,1,x)=y", "y=1/2"], ["1.5", "0"]);
+    expect(b.roots.map((r) => r.result.display)).toEqual(["2", "0.5"]);
+  });
+
   it("Plot ☰ Intersection of ∫_{-1}^{x} t⁻² dt with −2: none", () => {
     const r = host.analyze({ kind: "intersection", f: "integrate(1/t^2,t,-1,x)", g: "-2", x0: "0.5" }, s);
     expect(r.ok).toBe(false);

@@ -7,7 +7,7 @@ import { asExact, num, solve1, type SolveSettings } from "./solve1.ts";
 import { numericResult, SECOND_POLISH, SOLVE_HARD_TIMEOUT_S, solveSettingsFor, withUnassigned } from "./solve.ts";
 import { IDENT, type AnalysisRequest, type AnalysisResult, type TableRequest } from "./types.ts";
 import { refusalOf } from "./converge.ts";
-import { hasBoundUnknown, keepingAns, rootAtHome } from "./rootAtHome.ts";
+import { hasBoundUnknown, keepingAns, pasxAtHome } from "./rootAtHome.ts";
 import { enEngine } from "../i18n/enEngine.ts";
 import { PLAIN_FORM, type InputForm } from "./stores.ts";
 import { confirmedDigits, decimalFromString, decimalToString, isZero } from "./format.ts";
@@ -95,7 +95,7 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
     const s2: SolveSettings = { ...s, lo: bound(giac, lo), hi: bound(giac, hi) };
     if ((lo !== undefined && s2.lo === undefined) || (hi !== undefined && s2.hi === undefined)) return failed("bad-input", "window is not real", "none", t0);
     // G607: a root of an integral, sum or product to x is substituted back on Home's road too.
-    const check = hasBoundUnknown(eq, v) ? () => rootAtHome(giac, eq, v, new Map(), h, W, SOLVE_HARD_TIMEOUT_S) : undefined;
+    const check = hasBoundUnknown(eq, v) ? () => pasxAtHome(giac, eq, v, new Map(), h, W, SOLVE_HARD_TIMEOUT_S) : undefined;
     const r = solve1(giac, eq, v, ex(x0), s2, undefined, check);
     return { r, s2 };
   };
