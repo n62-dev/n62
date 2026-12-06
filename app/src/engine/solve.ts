@@ -11,6 +11,7 @@ import { asExact, defaultSolveSettings, negZero, num, solve1, type SolveSettings
 import { IDENT, type KnownValue, type SolveOutcome, type SolveRequest } from "./types.ts";
 import { PASDEG } from "./angles.ts";
 import { OUR_BOUND as K } from "./ourNames.ts";
+import { hasBoundUnknown, rootAtHome } from "./rootAtHome.ts";
 
 /** Giac's own interrupt for one call inside Solve and Function analysis: a safety net only; the
  *  solvers keep their own budgets and the user has Cancel. */
@@ -101,12 +102,12 @@ export function numericResult(giac: Giac, expr: string, digits: number, work: nu
 }
 
 /** `name=value` substitutions for the known variables (exact literals). */
-function knownSubst(knowns: KnownValue[] | undefined): { names: string[]; wrap: (e: string) => string } {
+function knownSubst(knowns: KnownValue[] | undefined): { names: string[]; vals: string[]; wrap: (e: string) => string } {
   const ks = knowns ?? [];
-  if (!ks.length) return { names: [], wrap: (e) => e };
+  if (!ks.length) return { names: [], vals: [], wrap: (e) => e };
   const names = ks.map((k) => k.name);
   const vals = ks.map((k) => `(${toExactLiterals(k.value)})`);
-  return { names, wrap: (e) => `subst(${e},[${names.join(",")}],[${vals.join(",")}])` };
+  return { names, vals, wrap: (e) => `subst(${e},[${names.join(",")}],[${vals.join(",")}])` };
 }
 
 /** The confirmed digits of a known the check moves (G68f1); undefined: typed or exact, never moved. */
@@ -198,7 +199,7 @@ export function solveRequest(giac: Giac, req: SolveRequest, h: HomeSettings, ext
     if (r.kind === "poly") return polyRoots(giac, r.equation, r.unknown, k.wrap, s, t0);
     if (r.equations.length !== r.unknowns.length || r.guesses.length !== r.unknowns.length || !r.unknowns.length)
       return fail("bad-input", "need as many equations and guesses as unknowns", t0);
-    if (r.unknowns.length === 1) return one(giac, r.equations[0]!, r.unknowns[0]!, r.guesses[0]!, k, s, t0);
+    if (r.unknowns.length === 1) return one(giac, r.equations[0]!, r.unknowns[0]!, r.guesses[0]!, k, s, h, t0);
     return system(giac, r.equations, r.unknowns, r.guesses, k.wrap, s, t0);
   };
   try {
@@ -208,9 +209,12 @@ export function solveRequest(giac: Giac, req: SolveRequest, h: HomeSettings, ext
   }
 }
 
-function one(giac: Giac, eq: string, v: string, guess: string, ks: ReturnType<typeof knownSubst>, s: SolveSettings, t0: number): SolveOutcome {
+function one(giac: Giac, eq: string, v: string, guess: string, ks: ReturnType<typeof knownSubst>, s: SolveSettings, h: HomeSettings, t0: number): SolveOutcome {
+  // G607: a root of an integral, sum or product to v is substituted back on Home's road too, the knowns put in by name.
+  const knowns = new Map(ks.names.map((n, i) => [n, ks.vals[i]!]));
+  const check = hasBoundUnknown(eq, v) ? () => rootAtHome(giac, eq, v, knowns, h, s.workDigits, SOLVE_HARD_TIMEOUT_S) : undefined;
   // solve1 makes its own literals exact; knowns go in as a subst() around the equation.
-  const r = solve1(giac, ks.names.length ? ks.wrap(`(${eq})`) : eq, v, toExactLiterals(guess), s);
+  const r = solve1(giac, ks.names.length ? ks.wrap(`(${eq})`) : eq, v, toExactLiterals(guess), s, undefined, check);
   if (!r.ok) {
     const error = r.info === "bad equation" ? "syntax" : r.display.startsWith("guess") ? "bad-input" : "no-root";
     return { ok: false, roots: [], method: "none", info: r.info || r.display, warn: false, error, ms: performance.now() - t0 };
