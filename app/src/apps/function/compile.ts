@@ -10,6 +10,7 @@ import { angleName } from "../../engine/angles.ts";
 import { parseFailText } from "../../input/errors.ts";
 import { jsonToJs, type NameValues } from "../../input/emit-js.ts";
 import { jsonToJsComplex, withComplexRetry } from "../../input/emit-js-complex.ts";
+import { DEFAULT_USER_FUNCTIONS } from "../../input/latex-to-giac.ts";
 import { parseLatex } from "../../input/parse.ts";
 import { decText, parseDec } from "../decimal.ts";
 
@@ -53,14 +54,21 @@ function renameX(e: Json): Json {
 }
 
 /** `values` (R361): each stored name's value to draw with, a finite real, keyed as emit.ts writes the name; a name it
- *  reads without one: no `fn`. `uses`: the names the engine read in its Giac text (R361f1). */
-export function compileDefinition(latex: string, angle: "rad" | "deg" = "rad", values?: NameValues, uses?: readonly string[]): Compiled {
+ *  reads without one: no `fn`. `uses`: the names the engine read in its Giac text (R361f1). `userFunctions` (R600): the
+ *  single letters that are calls before "(", as Solve reads them (userFunctionsOf); f, g and h by default. */
+export function compileDefinition(
+  latex: string,
+  angle: "rad" | "deg" = "rad",
+  values?: NameValues,
+  uses?: readonly string[],
+  userFunctions: ReadonlySet<string> = DEFAULT_USER_FUNCTIONS,
+): Compiled {
   if (latex.trim() === "") return { giac: "", error: "", angle };
   let json: Json;
   let giac: string;
   try {
-    json = renameX(parseLatex(latex));
-    giac = mathJsonToGiac(json, { realOddRoots: true }); // P5 (b), R39
+    json = renameX(parseLatex(latex, { userFunctions }));
+    giac = mathJsonToGiac(json, { realOddRoots: true, userFunctions }); // P5 (b), R39
   } catch (e) {
     return { giac: "", error: parseFailText(e), angle };
   }
@@ -119,13 +127,13 @@ function atX(e: Json, n: Json): Json {
  *  swapped in the parsed tree (no name regex over Giac's text, P20), where it is free (G603, atX). "" when it does not
  *  parse, when x is not a plain decimal, or when the definition calls a Giac command by name (G810f1, opaqueCall): the
  *  caller then takes `subst(f, x=x0)`. */
-export function definitionAt(latex: string, x: string): string {
+export function definitionAt(latex: string, x: string, userFunctions: ReadonlySet<string> = DEFAULT_USER_FUNCTIONS): string {
   const d = parseDec(x);
   if (!d) return "";
   try {
-    const tree = renameX(parseLatex(latex));
+    const tree = renameX(parseLatex(latex, { userFunctions }));
     if (opaqueCall(tree)) return "";
-    return mathJsonToGiac(atX(tree, ["Delimiter", { num: decText(d) }]), { realOddRoots: true });
+    return mathJsonToGiac(atX(tree, ["Delimiter", { num: decText(d) }]), { realOddRoots: true, userFunctions });
   } catch {
     return "";
   }

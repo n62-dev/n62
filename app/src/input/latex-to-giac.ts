@@ -25,7 +25,8 @@ export interface LatexToGiacOptions extends SerializeOptions {
 
 export type { UnitsInfo };
 
-/** f, g and h are always functions; other single letters once the user defines them (L6). */
+/** f, g and h are always functions; other single letters once the user defines them (L6). The set is used by Home, CAS,
+ *  Solve and the Function definitions (R600). */
 export const DEFAULT_USER_FUNCTIONS: ReadonlySet<string> = new Set(["f", "g", "h"]);
 
 /** A function name of one typed letter, as the engine has it: the letter, or its stand-in (`e_`, `i_`, R67, R260). */
