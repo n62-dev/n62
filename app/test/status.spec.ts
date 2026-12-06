@@ -301,9 +301,7 @@ test("Shift and Alpha do nothing while the Mode sheet is open, and Esc goes back
   await tap(page, ["d4", "esc"]);
   await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Mode");
   await tap(page, ["esc"]);
-  await expect(page.getByTestId("sheet-title")).toHaveText("Settings"); // R927: Mode is Settings' row 1
-  await tap(page, ["esc"]);
-  await expect(sheet(page)).toBeHidden();
+  await expect(sheet(page)).toBeHidden(); // R704: opened at Mode, Esc closes
 });
 
 test("the chip's Mode is a level of Settings (R927): Esc goes up to Settings, on its row 1; a section's tap opens it; ☰ closes it", async ({ page }) => {

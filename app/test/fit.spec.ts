@@ -151,7 +151,8 @@ test.describe("at 412 × 915", () => {
     await tap(page, ["esc"]);
     const buttons = sheet(page).locator('[data-testid="step-down"], [data-testid="step-up"]');
     await expect(buttons).toHaveCount(0); // Digits and Preset (R89) are go-to rows; angle, format and entry have a button per value (R86)
-    await tap(page, ["esc", "d4"]); // Settings › Key vibration: Strength and Length step
+    await sheet(page).getByRole("button", { name: "Back", exact: true }).tap(); // R704: Back and Esc close at Mode, ‹ goes up to the root
+    await tap(page, ["d4"]); // Settings › Key vibration: Strength and Length step
     await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Key vibration");
     await expect(buttons).toHaveCount(4);
     for (const b of await buttons.evaluateAll((els) => els.map((e) => e.getBoundingClientRect())))

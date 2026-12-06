@@ -409,6 +409,24 @@ describe("Sheet: crumbs and backTo (R875)", () => {
     expect(s.path).toBe("B › C › D");
   });
 
+  it("backOut (R704): at the floor Back and Esc are false (the caller closes) while back() still goes up; below the root nothing changes", () => {
+    const s = deep();
+    open(s, "a", "b");
+    expect(s.backOut()).toBe(true); // no floor set: as back()
+    open(s, "b");
+    s.setFloor(); // opened at depth 3
+    open(s, "c");
+    expect(s.backOut()).toBe(true); // 4 → 3
+    expect(s.depth).toBe(3);
+    expect(s.backOut()).toBe(false); // at the floor: close
+    expect(s.depth).toBe(3);
+    expect(s.back()).toBe(true); // ‹ and ◀ go below it
+    expect(s.depth).toBe(2);
+    expect(s.backOut()).toBe(false); // (a level below the floor too: the sheet closes)
+    s.back();
+    expect(s.backOut()).toBe(false); // the root
+  });
+
   it("backTo(depth) goes back to that level, each level on the row it was opened from, and is false for the open level", () => {
     const s = deep();
     open(s, "a", "b", "c");

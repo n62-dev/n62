@@ -73,9 +73,13 @@ test("Esc: stops a running job, goes back a sheet level, drops a pick, closes Se
   await expect(page.locator('[data-selected="true"]')).toHaveCount(1);
   await tap(page, ["esc"]);
   await expect(page.locator('[data-selected="true"]')).toHaveCount(0);
-  // Settings › Mode (R927, the chip): Esc goes back one level, the root closes
+  // Settings › Mode (R927, the chip): a sheet opened at that level, Esc closes it (R704); Settings opened at its root: Esc goes back a level, then closes
   await page.getByTestId("chip-format").tap();
   await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Mode");
+  await tap(page, ["esc"]);
+  await expect(page.getByTestId("menu")).toHaveCount(0);
+  await tap(page, ["help", "d3"]);
+  await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Numbers");
   await tap(page, ["esc"]);
   await expect(page.getByTestId("sheet-title")).toHaveText("Settings");
   await tap(page, ["esc"]);

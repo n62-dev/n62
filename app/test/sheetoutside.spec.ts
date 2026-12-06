@@ -159,8 +159,9 @@ test("a held ⌫ over a short sheet leaves it open and the line as it was", asyn
 });
 
 test("Esc on screen goes back one level from a submenu, then closes the root", async ({ page }) => {
-  await page.getByTestId("chip-format").tap(); // Settings › Mode (R927)
-  await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Mode");
+  await page.locator('[data-key="help"]').tap(); // Settings, then Numbers (R704: the chip's Mode would close at once)
+  await page.locator('[data-key="d3"]').tap();
+  await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Numbers");
   await page.locator('[data-key="esc"]').tap();
   await expect(page.getByTestId("sheet-title")).toHaveText("Settings");
   await page.locator('[data-key="esc"]').tap();

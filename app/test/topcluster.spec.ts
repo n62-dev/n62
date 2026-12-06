@@ -225,7 +225,7 @@ test("Settings: one tap on ⚙ (R863), Mode its row 1; the chip's Mode goes back
   await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Mode");
   await tap(page, ["esc", "esc"]);
   await page.getByTestId("chip-format").tap();
-  await tap(page, ["esc"]);
+  await sheet(page).getByRole("button", { name: "Back", exact: true }).tap(); // ‹ (R704: Esc closes at the level the chip opened)
   await expect(page.getByTestId("sheet-title")).toHaveText("Settings");
 });
 
