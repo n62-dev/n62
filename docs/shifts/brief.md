@@ -60,7 +60,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N21 | [R972](packages/R972.md) Tmpl and Shift + 9 pick a cell by the digit in its corner, as Chars does … | ron, Sonnet | `p1/ron-gridpick` | – |
 
 ### Lane B queue (owner, 2026-11-22: gorge's maths fixes, wrong answers first; then G797–G800, the tag's bar)
 
