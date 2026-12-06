@@ -61,7 +61,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | N19 | [R519](packages/R519.md) the uncertainty sheet shows the worst case under σ, U and relative σ … | ron, Sonnet | `p1/ron-worstrow` | – |
-| N20 | [R513](packages/R513.md) Copy marks an exact integer it writes whole as `=`, whatever notation the row shows … | ron, Sonnet | `p1/ron-copyintmark` | – |
 
 ### Lane B queue (owner, 2026-11-22: gorge's maths fixes, wrong answers first; then G797–G800, the tag's bar)
 
