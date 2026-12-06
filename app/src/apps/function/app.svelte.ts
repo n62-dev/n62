@@ -14,6 +14,7 @@ import { commaResult } from "../../state/displayMode.ts";
 import { drawnGroups } from "../grouped.ts";
 import { addMul, decText, decToNumber, nearestK, niceStep, parseDec, plainNumber, showDecimal, type Dec } from "../decimal.ts";
 import { lineDec } from "../numLine.ts";
+import { userFunctionsOf } from "../../input/latex-to-giac.ts";
 import { slotNames, SlotsState, type SlotsJson } from "../slots.svelte.ts";
 import { answerChip, answerShown } from "../toHome.ts";
 import type { AppHost, AppInstance, MenuItem, NavDir, SubMenu, ViewId } from "../types.ts";
@@ -160,6 +161,7 @@ export class FunctionApp implements AppInstance {
   show(view: ViewId): void {
     this.plotEdit = undefined;
     if (view === "symb") this.host.setEntry(this.slots.latex[this.slots.selected] ?? "");
+    if (view === "num" || view === "plot") this.recompile();
     if (view === "num") void this.refreshNum();
     if (view === "plot") {
       this.syncAngle();
@@ -342,7 +344,22 @@ export class FunctionApp implements AppInstance {
   /** A definition compiled with the stored values last read (R361) for `uses`, the names the engine read in it
    *  (R361f1); without them (a new definition) none, so Plot open asks the engine for it. */
   private compile(latex: string, angle: "rad" | "deg", uses?: readonly string[]): Compiled {
-    return compileDefinition(latex, angle, uses ? drawValues(this.reads) : undefined, uses);
+    return compileDefinition(latex, angle, uses ? drawValues(this.reads) : undefined, uses, this.userSet());
+  }
+  /** R600: the single letters that are calls now: f, g, h and the user's functions, as Solve reads them (R56b). */
+  private userSet(): ReadonlySet<string> {
+    return userFunctionsOf(this.host.userNames);
+  }
+  /** R600: every slot compiled again, so a function defined (or read after a relaunch) since counts; Num and Plot call it
+   *  when they open. What was drawn or answered from the old text goes when a slot's Giac text changed. */
+  recompile(): void {
+    const angle = this.host.settings.angle;
+    const next = this.slots.latex.map((l, i) => this.compile(l, angle, this.compiled[i]?.uses));
+    if (next.every((c, i) => c.giac === this.compiled[i]?.giac)) return;
+    this.compiled = next;
+    this.marks = [];
+    this.readout = undefined;
+    this.areaStart = undefined;
   }
   define(i: number, latex: string): void {
     const c = this.compile(latex, this.host.settings.angle);
@@ -484,7 +501,7 @@ export class FunctionApp implements AppInstance {
   /** G810 (F66): slot i's Giac text with the number x (a decimal, the E text a Root left too) in place of the variable, so a
    *  hole has no value (x/x at 0), as in Home; "" (the subst road) when the definition binds x or x is no decimal (G810f1). */
   private cellAt(i: number, x: string): string {
-    return definitionAt(this.slots.latex[i] ?? "", x);
+    return definitionAt(this.slots.latex[i] ?? "", x, this.userSet());
   }
   /** Engine rows by x for the current functions, angle unit and stored names (scrolling by a row asks for one row). */
   numCache = $state.raw<ReadonlyMap<string, Cell[]>>(new Map());
@@ -771,7 +788,7 @@ export class FunctionApp implements AppInstance {
     const s = await this.host.kv.get<Partial<Stored>>("app.function");
     if (!s) return;
     this.slots.fromJSON(s.slots);
-    this.compiled = this.slots.latex.map((l) => compileDefinition(l, this.host.settings.angle));
+    this.compiled = this.slots.latex.map((l) => this.compile(l, this.host.settings.angle));
     if (s.win && [s.win.xmin, s.win.xmax, s.win.ymin, s.win.ymax].every(Number.isFinite) && s.win.xmax > s.win.xmin && s.win.ymax > s.win.ymin)
       this.win = s.win;
     if (s.num && parseDec(s.num.start ?? "") && parseDec(s.num.step ?? "")?.m) {
