@@ -7,6 +7,7 @@ import { asExact, num, solve1, type SolveSettings } from "./solve1.ts";
 import { numericResult, SECOND_POLISH, SOLVE_HARD_TIMEOUT_S, solveSettingsFor, withUnassigned } from "./solve.ts";
 import { IDENT, type AnalysisRequest, type AnalysisResult, type TableRequest } from "./types.ts";
 import { refusalOf } from "./converge.ts";
+import { hasBoundUnknown, keepingAns, pasxAtHome } from "./rootAtHome.ts";
 import { enEngine } from "../i18n/enEngine.ts";
 import { PLAIN_FORM, type InputForm } from "./stores.ts";
 import { confirmedDigits, decimalFromString, decimalToString, isZero } from "./format.ts";
@@ -14,16 +15,7 @@ import { confirmedDigits, decimalFromString, decimalToString, isZero } from "./f
 /** Time Giac may spend on an exact definite integral when Romberg did not converge (seconds). */
 const EXACT_INT_S = 0.5;
 
-/** Home's answer variable: analysis must not change what Ans means in Home. G103: kept in one call (a free pasans
- *  prints as itself, so the copy says whether there was one) and put back in one. */
-export function keepingAns<T>(giac: Giac, fn: () => T): T {
-  const had = giac.eval("paskeep:=pasans") !== "pasans";
-  try {
-    return fn();
-  } finally {
-    giac.eval(had ? "pasans:=paskeep;purge(paskeep)" : "purge(pasans,paskeep)");
-  }
-}
+export { keepingAns };
 
 /**
  * Num table: rows by x, each cell what Home shows for fn at x (exact-first, homeEval): x goes into the definition's text
@@ -102,7 +94,9 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
   const rootOf = (eq: string, x0: string, lo?: string, hi?: string): { r: ReturnType<typeof solve1>; s2: SolveSettings } | AnalysisResult => {
     const s2: SolveSettings = { ...s, lo: bound(giac, lo), hi: bound(giac, hi) };
     if ((lo !== undefined && s2.lo === undefined) || (hi !== undefined && s2.hi === undefined)) return failed("bad-input", "window is not real", "none", t0);
-    const r = solve1(giac, eq, v, ex(x0), s2);
+    // G607: a root of an integral, sum or product to x is substituted back on Home's road too.
+    const check = hasBoundUnknown(eq, v) ? () => pasxAtHome(giac, eq, v, new Map(), h, W, SOLVE_HARD_TIMEOUT_S) : undefined;
+    const r = solve1(giac, eq, v, ex(x0), s2, undefined, check);
     return { r, s2 };
   };
   const notFound = (r: ReturnType<typeof solve1>): AnalysisResult =>
