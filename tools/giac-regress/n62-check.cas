@@ -1311,6 +1311,24 @@ Digits:=40:; pc("g806-keep-rank-approx-1111",'(rank(approx([[1,1],[1,1]])))',1,5
 Digits:=40:; pc("g806-keep-det-exact-1234",'(det([[1,2],[3,4]]))',-2,5/10^12);
 // g806-keep-rank-approx-inexact-singular (precision.yaml, derived)
 Digits:=40:; pc("g806-keep-rank-approx-inexact-singular",'(rank(approx([[(1/10^1),(3/10^1)],[(2/10^1),(6/10^1)]])))',1,5/10^12);
+// g821-w0-1e-40-12 (precision.yaml, oracle)
+Digits:=40:; pc("g821-w0-1e-40-12",'(LambertW(-exp(-1)+10^-40))',-1,5/10^12);
+// g821-wm1-1e-40-12 (precision.yaml, oracle)
+Digits:=40:; pc("g821-wm1-1e-40-12",'(LambertW(-exp(-1)+10^-40,-1))',-1,5/10^12);
+// g821-keep-w0-1e-10-12 (precision.yaml, oracle)
+Digits:=40:; pc("g821-keep-w0-1e-10-12",'(LambertW(-exp(-1)+10^-10))',-(999976683741/10^12),5/10^13);
+// g821-keep-wm1-1e-10-12 (precision.yaml, oracle)
+Digits:=40:; pc("g821-keep-wm1-1e-10-12",'(LambertW(-exp(-1)+10^-10,-1))',-(100002331662/10^11),5/10^12);
+// g821-keep-w0-1e-12-12 (precision.yaml, oracle)
+Digits:=40:; pc("g821-keep-w0-1e-12-12",'(LambertW(-exp(-1)+10^-12))',-(999997668358/10^12),5/10^13);
+// g821-keep-wm1-1e-12-12 (precision.yaml, oracle)
+Digits:=40:; pc("g821-keep-wm1-1e-12-12",'(LambertW(-exp(-1)+10^-12,-1))',-(100000233165/10^11),5/10^12);
+// g821-keep-w0-at-branch-point (precision.yaml, derived)
+Digits:=40:; pc("g821-keep-w0-at-branch-point",'(LambertW(-exp(-1)))',-1,5/10^12);
+// g821-keep-w0-0 (precision.yaml, derived)
+Digits:=40:; pc("g821-keep-w0-0",'(LambertW(0))',0,1/10^30);
+// g821-keep-w0-half-neg-inv-e (precision.yaml, oracle)
+Digits:=40:; pc("g821-keep-w0-half-neg-inv-e",'(LambertW(-exp(-1)/2))',-(231960952987/10^12),5/10^13);
 // g793f1-keep-lcm-neg6-float4 (derived: Giac's own value, unchanged by patch 0065; at Digits 12, a double)
 Digits:=12:; pc("g793f1-keep-lcm-neg6-float4",'when(string(lcm(-6,approx(4)))=="-12.0",1,0)',1,1/10^30);
 // g149-cas-keep-forms (precision.yaml g149-cas-keep-acosh-neg2, g149-cas-keep-ln-neg-pi-pow-3/2, g149-cas-keep-sqrt-neg-pi-cubed, g149f1-cas-keep-*, derived)

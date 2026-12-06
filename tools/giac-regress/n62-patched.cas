@@ -479,6 +479,12 @@ Digits:=40:; pc("g111-uniform-cdf-list",'(uniform_cdf(1,3,[2,4])[1])',1,5/10^12)
 // patch 0007-densities-outside-support.patch
 // g111-exponential-cdf-list (home.yaml, oracle)
 Digits:=40:; pc("g111-exponential-cdf-list",'(exponential_cdf(2,[1,2])[1])',(981684361111/10^12),5/10^13);
+// patch 0084-lambertw-branch-point.patch
+// g821-w0-typed-decimal (home.yaml, oracle)
+Digits:=40:; pc("g821-w0-typed-decimal",'(LambertW(-(36787944117144/10^14)))',-(999999887655/10^12),5/10^13);
+// patch 0084-lambertw-branch-point.patch
+// g821-w0-1e-20-plus-1 (home.yaml, oracle)
+Digits:=40:; pc("g821-w0-1e-20-plus-1",'(LambertW(-1/e+10^-20)+1)',(233164398142/10^21),5/10^22);
 // patch 0019-atan-exact-cut.patch
 // g129-asin-cos-atan-2i (home.yaml, derived)
 Digits:=40:; pc("g129-asin-cos-atan-2i",'(asin(cos(atan(2*i))))',-(549306144334/10^12)*i,5/10^13);
@@ -1499,6 +1505,54 @@ Digits:=40:; pc("g819-simplify-tan-sqrt-pi-30",'(simplify(tan(sqrt(pi))))',-(489
 // patch 0078-simplify-root-of-pi.patch
 // g819-simplify-exp-i-sqrt-pi-30 (precision.yaml, oracle)
 Digits:=40:; pc("g819-simplify-exp-i-sqrt-pi-30",'(simplify(exp(i*sqrt(pi))))',-(200293541123373799497179101801/10^30)+(979735932475817367706050763975/10^30)*i,5/10^31+5/10^31);
+// patch 0084-lambertw-branch-point.patch
+// g821-w0-1e-14-12 (precision.yaml, oracle)
+Digits:=40:; pc("g821-w0-1e-14-12",'(LambertW(-exp(-1)+10^-14))',-(999999766836/10^12),5/10^13);
+// patch 0084-lambertw-branch-point.patch
+// g821-w0-1e-14-30 (precision.yaml, oracle)
+Digits:=40:; pc("g821-w0-1e-14-30",'(LambertW(-exp(-1)+10^-14))',-(999999766835619962164499426402/10^30),5/10^31);
+// patch 0084-lambertw-branch-point.patch
+// g821-wm1-1e-14-12 (precision.yaml, oracle)
+Digits:=40:; pc("g821-wm1-1e-14-12",'(LambertW(-exp(-1)+10^-14,-1))',-(100000023316/10^11),5/10^12);
+// patch 0084-lambertw-branch-point.patch
+// g821-wm1-1e-14-30 (precision.yaml, oracle)
+Digits:=40:; pc("g821-wm1-1e-14-30",'(LambertW(-exp(-1)+10^-14,-1))',-(100000023316441628159321336134/10^29),5/10^30);
+// patch 0084-lambertw-branch-point.patch
+// g821-w0-1e-15-12 (precision.yaml, oracle)
+Digits:=40:; pc("g821-w0-1e-15-12",'(LambertW(-exp(-1)+10^-15))',-(999999926267/10^12),5/10^13);
+// patch 0084-lambertw-branch-point.patch
+// g821-w0-1e-15-30 (precision.yaml, oracle)
+Digits:=40:; pc("g821-w0-1e-15-30",'(LambertW(-exp(-1)+10^-15))',-(999999926266945067481447951489/10^30),5/10^31);
+// patch 0084-lambertw-branch-point.patch
+// g821-wm1-1e-15-12 (precision.yaml, oracle)
+Digits:=40:; pc("g821-wm1-1e-15-12",'(LambertW(-exp(-1)+10^-15,-1))',-(100000007373/10^11),5/10^12);
+// patch 0084-lambertw-branch-point.patch
+// g821-wm1-1e-15-30 (precision.yaml, oracle)
+Digits:=40:; pc("g821-wm1-1e-15-30",'(LambertW(-exp(-1)+10^-15,-1))',-(100000007373305855689432332724/10^29),5/10^30);
+// patch 0084-lambertw-branch-point.patch
+// g821-w0-1e-20-12 (precision.yaml, oracle)
+Digits:=40:; pc("g821-w0-1e-20-12",'(LambertW(-exp(-1)+10^-20))',-(999999999767/10^12),5/10^13);
+// patch 0084-lambertw-branch-point.patch
+// g821-w0-1e-20-30 (precision.yaml, oracle)
+Digits:=40:; pc("g821-w0-1e-20-30",'(LambertW(-exp(-1)+10^-20))',-(999999999766835601858409458518/10^30),5/10^31);
+// patch 0084-lambertw-branch-point.patch
+// g821-wm1-1e-20-12 (precision.yaml, oracle)
+Digits:=40:; pc("g821-wm1-1e-20-12",'(LambertW(-exp(-1)+10^-20,-1))',-(100000000023/10^11),5/10^12);
+// patch 0084-lambertw-branch-point.patch
+// g821-wm1-1e-20-30 (precision.yaml, oracle)
+Digits:=40:; pc("g821-wm1-1e-20-30",'(LambertW(-exp(-1)+10^-20,-1))',-(100000000023316439817783429919/10^29),5/10^30);
+// patch 0084-lambertw-branch-point.patch
+// g821-w0-1e-11-12 (precision.yaml, oracle)
+Digits:=40:; pc("g821-w0-1e-11-12",'(LambertW(-exp(-1)+10^-11))',-(999992626712/10^12),5/10^13);
+// patch 0084-lambertw-branch-point.patch
+// g821-w0-1e-13-12 (precision.yaml, oracle)
+Digits:=40:; pc("g821-w0-1e-13-12",'(LambertW(-exp(-1)+10^-13))',-(99999926267/10^11),5/10^13);
+// patch 0084-lambertw-branch-point.patch
+// g821-w0-below-1e-20-12 (precision.yaml, oracle)
+Digits:=40:; pc("g821-w0-below-1e-20-12",'(LambertW(-exp(-1)-10^-20))',-1+(23316439816/10^20)*i,5/10^12+5/10^22);
+// patch 0084-lambertw-branch-point.patch
+// g821-wm1-below-1e-20-12 (precision.yaml, oracle)
+Digits:=40:; pc("g821-wm1-below-1e-20-12",'(LambertW(-exp(-1)-10^-20,-1))',-1-(23316439816/10^20)*i,5/10^12+5/10^22);
 // patch 0006-reim-root-of-unknown-sign.patch
 // g96-cas-im-2sqrt (bench.yaml, derived)
 Digits:=40:; pc("g96-cas-im-2sqrt",'subst(im(2*sqrt(x)),x,-1)',2,1/10^30);
