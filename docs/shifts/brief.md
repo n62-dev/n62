@@ -117,7 +117,6 @@ Wave 1 (owner, 2026-12-02); wave 2 (owner, 2026-12-06) adds G393 and G394 here, 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | C27 | [R267](packages/R267.md) dead exports and copies in `app/src`, part 1: review-only merge of the kept branch (`--no-worker`, pass 299) … | ron, Sonnet | `p1/ron-deadexports` | R317 |
-| C31 | [R509](packages/R509.md) docs/05's five UI tasks join the task benchmark, each within 2 presses … | ron, Sonnet | `p1/ron-uitasks` | – |
 | C32 | [R525](packages/R525.md) `x → a·x² ▶ f` stores the function f … | ron, Sonnet | `p1/ron-arrowstore` | – |
 | C33 | [R507](packages/R507.md) the units menu's disabled "The unit alone" row goes … | ron, Sonnet | `p1/ron-unitalone` | – |
 | C34 | [R508](packages/R508.md) the Math key's Find lists the library's functions too … | ron, Sonnet | `p1/ron-libfind` | – |
