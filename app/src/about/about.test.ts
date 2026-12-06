@@ -7,6 +7,7 @@ import about from "virtual:about";
 import { aboutPlugin } from "../../vite-plugin-about.ts";
 import { AUTHOR_SOURCE_DATE, aboutTrust, goldenFacts, patchFacts, trapTable, trustFacts, type TrustFacts } from "../../../tools/trust/facts.mts";
 import { trustText } from "../views/trustText.ts";
+import { enTrust } from "../i18n/enTrust.ts";
 import { en } from "../i18n/en.ts";
 import { enAbout } from "../i18n/enAbout.ts";
 import { enEngine } from "../i18n/enEngine.ts";
@@ -167,6 +168,26 @@ describe("About trust page and README (R174f1): one rule for what N62 shows", ()
     const { table } = n62Cells(withMarks((id) => (id === "g39-int-1/x-pv" ? "≈" : "")));
     expect(table[4]).toMatch(/^≈ /);
     expect(table[0]).toMatch(/^refused: /);
+  });
+});
+
+describe("About trust page in a second language (R372)", () => {
+  // a stub language: every enTrust value prefixed; the page must show no word of its own
+  const stub = Object.fromEntries(Object.entries(enTrust).map(([k, v]) => [k, `§${v}`]));
+  const page = trustText(aboutTrust(trustFacts()), stub);
+  const lines = page.split("\n").filter((l) => l !== "").map((l) => l.replace(/^\d+\. /, ""));
+
+  it("prefixes every sentence, heading, label and value line", () => {
+    expect(lines.length).toBeGreaterThan(15);
+    expect(lines.filter((l) => !l.startsWith("§"))).toEqual([]);
+  });
+
+  it("shows none of the English words: no 'n/a', no 'refused', no trap label", () => {
+    for (const w of ["n/a", "refused", "recorded answers", "Rump", "diverges", "True value"]) expect(page, w).not.toMatch(new RegExp(`(?<!§)${w.replace("/", "\\/")}`));
+    expect(page).toContain("§True value: -54767/66192");
+    expect(page).toContain("§refused: “");
+    expect(page).toContain("§True value: §diverges");
+    expect(page).toContain("§A plain double: §n/a");
   });
 });
 
