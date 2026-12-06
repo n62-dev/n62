@@ -76,6 +76,13 @@ describe("b3: no digits of two boxes side by side", () => {
     expect(gluedDigits("\\frac{1}{1\\emark}", "\\frac11")).toBeUndefined();
     expect(gluedDigits("\\frac{3}{8}", "38")).toMatch(/3 and 8/);
   });
+  // R973: ∫'s `\,` read as par's comma made night 298's `0∫□d□4` ⌫ → 04 a glue, though 04 is the line the user typed before the key
+  const INT = (a: string, b: string): string => `\\int_{${PH}}^{${PH}}${a}\\,\\mathrm{d}${b}`;
+  it("fails ∫'s integrand and variable glued (5 d 3 to 53), passes a whole ∫ taken back from between two digits of the line (R973)", () => {
+    expect(gluedDigits(INT("5", "3"), "53")).toMatch(/5 and 3/);
+    expect(gluedDigits(`0${INT(PH, PH)}4`, "04")).toBeUndefined();
+    expect(gluedDigits(`0${INT("5", PH)}4`, "04")).toBeUndefined();
+  });
 });
 
 describe("b4: the presses to the empty line", () => {
@@ -116,6 +123,17 @@ describe("b7: no stray left by a ⌫ (R958)", () => {
     expect(strayLeft(at(`\\sin\\left(\\left(${PH}\\right)\\char"5E \\right)`, 4), at(`\\sin\\left(\\char"5E \\right)`, 2))).toMatch(/caret/);
     expect(strayLeft(at(`8${PH}^{-1}`, 2), at(`8${PH}^{-1}`, 1))).toBeUndefined();
     expect(strayLeft(at("8D^{-1}", 2), at("8^{-1}", 1))).toBeUndefined();
+  });
+  // R973: nights 296 and 298 read a typed = and the unit day as a template's mark (`\tfrac{0=}{□}`, the unit line's `1\mathrm{d}`)
+  it("fails a template's = or → without its box, passes a typed = at a box's edge (R973)", () => {
+    for (const l of [`\\sum_{k=}^{${PH}}\\left(${PH}\\right)`, `\\left.2\\right|_{=${PH}}`, `\\lim_{x\\to}\\left(${PH}\\right)`, `\\lim_{\\to 0}x`, `\\sum_{k==1}^{2}k`])
+      expect(straysOf(l)).toContain("a box lost next to →, = or }");
+    expect(strayLeft(at(`5\\tfrac{0=\\begin{pmatrix}${PH}\\end{pmatrix}}{${PH}}`, 9), at(`5\\tfrac{0=}{${PH}}`, 7))).toBeUndefined();
+    expect(straysOf(`\\frac{=2}{${PH}}`)).toEqual([]);
+  });
+  it("fails ∫'s d without its variable, passes the unit day (R973)", () => {
+    for (const l of [`\\int_{1}^{2}x\\,\\mathrm{d}`, `\\frac{\\int_{1}^{2}x\\,\\mathrm{d}}{2}`]) expect(straysOf(l)).toContain("∂ or d without its box");
+    expect(strayLeft(at(`1\\frac{\\mathrm{d}}{\\class{pas-empty}{\\square}}`, 2), at("1\\mathrm{d}", 2))).toBeUndefined();
   });
 });
 

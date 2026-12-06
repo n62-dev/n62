@@ -16,6 +16,7 @@
 import type { MathfieldElement } from "mathlive";
 import {
   type Box,
+  type BoxTemplate,
   type BoxNode,
   PLACEHOLDER,
   isName,
@@ -235,19 +236,39 @@ function leaf(mf: Field, c: number, dir: -1 | 1, at: Where | undefined): void {
   else mf.executeCommand("deleteBackward");
 }
 
+/** F510, R973: the atoms where Select stops short of a template that goes on after them: ∫ Σ Π lim (their bounds), evaluate-at's bar. */
+const CUT_ATOM = /^\\(?:int|sum|prod|lim)(?![A-Za-z])|^\\left\.[\s\S]*\\right\|$/;
+
 /**
  * R958 (F510): a selection that ends on a big operator's atom (∫ Σ Π lim with its bounds, where Select stops) grows to the rest of
  * its template, so a key that takes the selection takes all of it (log on a selected ∫ left `\,d□` behind, a template cut in two).
+ * R973: so does one that ends on evaluate-at's bar (⌫ on `\left.2\right|` left `_{□=□}`), and one that holds a mark between two
+ * boxes of a template on its own level (par's or EQ's comma: xʸ on par's whole body left `par((8,(□)))`, the comma in a bracket).
  * ⌫ and Del stop at the grown selection: a filled template goes only after a press that showed it selected. True: it grew.
  */
 export function wholeOp(mf: Pick<Field, "selection" | "position" | "getElementInfo" | "lastOffset">): boolean {
   const [a, b] = mf.selection.ranges[0] ?? [mf.position, mf.position];
   const [lo, hi] = [Math.min(a, b), Math.max(a, b)];
-  if (lo === hi || !/^\\(?:int|sum|prod|lim)(?![A-Za-z])/.test(latexAt(mf, hi))) return false;
-  const t = boxTemplate(mf, hi);
-  if (!t || t.end <= hi || t.start < lo) return false;
-  mf.selection = { ranges: [[lo, t.end]] };
+  if (lo === hi) return false;
+  const op = CUT_ATOM.test(latexAt(mf, hi));
+  const t = op ? boxTemplate(mf, hi) : cutTemplate(mf, lo, hi);
+  if (!t || (op && t.start < lo)) return false;
+  const [from, to] = [Math.min(lo, t.start), Math.max(hi, t.end)];
+  if (from === lo && to === hi) return false;
+  mf.selection = { ranges: [[from, to]] };
   return true;
+}
+
+/** R973: the template one of whose marks between boxes (boxMark) lies in the selection `lo`‥`hi`, on the selection's own level. */
+function cutTemplate(mf: Pick<Field, "getElementInfo" | "lastOffset">, lo: number, hi: number): BoxTemplate | undefined {
+  const d = depthAt(mf, lo + 1);
+  for (let o = lo + 1; o <= hi; o++) {
+    if (depthAt(mf, o) !== d || !boxMark(mf, o)) continue;
+    let q = o + 1;
+    while (q <= mf.lastOffset && depthAt(mf, q) >= d) q++;
+    return boxTemplate(mf, q);
+  }
+  return undefined;
 }
 
 // ---- R958: a ^ or _ never stands without a base ----------------------------------------------------------------------
