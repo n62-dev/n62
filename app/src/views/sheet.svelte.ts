@@ -601,6 +601,19 @@ export class Sheet {
     return l.grid === undefined && l.cells === undefined && l.text === undefined && l.credits === undefined && l.unc === undefined && l.filterable;
   }
 
+  /** R704: the depth the sheet was opened at (Settings opened by the format chip or a path, not at its root): Back and Esc close the
+   *  sheet from there; ‹ and ◀ still go below it, so the title's path stays true. 1: the root, as every other sheet. */
+  private floor = 1;
+  /** R704: the levels open now are the floor (called by what opens a sheet at a level: modeSheet.ts showSettings). */
+  setFloor(): void {
+    this.floor = this.levels.length;
+  }
+  /** R704: Back and Esc: as `back()`, but False at the floor too (the caller closes the sheet), so a level the user never opened is not walked through; the floor is the lowest depth reached (back and backTo lower it). */
+  backOut(): boolean {
+    if (!this.full && this.levels.length > 1 && this.levels.length <= this.floor) return false;
+    return this.back();
+  }
+
   /** ◀ and Esc: back one level; a full sheet goes back to the viewport first. False at the root: the caller closes the sheet. */
   back(): boolean {
     this.disarm(); // R857: ‹ and ◀ are other presses (ids repeat across levels: Settings' resets are all `reset`)
@@ -610,6 +623,7 @@ export class Sheet {
     }
     if (this.levels.length <= 1) return this.toParent !== undefined && (this.toParent(), true); // R847: Find for a slot: to the sheet it was opened from, on its row
     this.levels = this.levels.slice(0, -1);
+    this.floor = Math.min(this.floor, this.levels.length); // R704: the floor is the lowest depth reached: a level opened again from below is the user's own
     return true;
   }
 
@@ -620,6 +634,7 @@ export class Sheet {
     this.disarm(); // R857, as back()
     this.full = false;
     this.levels = this.levels.slice(0, depth);
+    this.floor = Math.min(this.floor, this.levels.length); // R704, as back()
     return true;
   }
 

@@ -209,6 +209,9 @@ export const CONST_PREFIX = "pasc_";
 /** The prefix of a stored name's σ input (G371's `pasn_<name>`, engine/nameSigma.ts; R315: the unit view's key of a name
  *  stored with a unit, input/chip-giac.ts chipName). */
 export const NAME_PREFIX = "pasn_";
+/** R551: the stored name a σ key (`pasn_<name>`) stands for, as Giac holds it (the reader of G371's key, for the σ sheet);
+ *  undefined for any other key. */
+export const storedNameOf = (key: string): string | undefined => (key.startsWith(NAME_PREFIX) ? key.slice(NAME_PREFIX.length) : undefined);
 /** The part after CHIP_PREFIX that names Ans's chip (`pasr_ans`); a result chip's is its row number k. */
 export const CHIP_ANS = "ans";
 

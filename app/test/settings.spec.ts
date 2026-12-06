@@ -262,11 +262,7 @@ test.describe("Android back (history.back())", () => {
     const closes = [
       () => tap(page, ["esc", "esc"]),
       () => tapHistory(page), // Mode leaves history above it at 412 × 915 (Numbers does not)
-      async () => {
-        await back(page);
-        await expect(title(page)).toHaveText("Settings");
-        await back(page);
-      },
+      () => back(page), // R704: opened at Mode by the chip, Back closes from there (deepback.spec.ts)
       () => sheet(page).getByRole("button", { name: "Close" }).tap(),
       () => page.keyboard.press("Escape").then(() => page.keyboard.press("Escape")),
     ];

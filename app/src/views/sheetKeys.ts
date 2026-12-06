@@ -315,7 +315,7 @@ export function sheetAct(c: RouteCtx, key: Key, layer: Layer | undefined, mods?:
       if (!sheet.left() && !sheet.back()) shell.closeSheet();
       return true;
     case "back":
-      if (!sheet.back()) shell.closeSheet();
+      if (!sheet.backOut()) shell.closeSheet(); // R704: Esc closes at the level the sheet was opened at
       return true;
     case "letter":
       level.type(k.ch);

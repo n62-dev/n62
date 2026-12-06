@@ -9,6 +9,7 @@
 // either direction there (`independent` marks the row; GUM 5.2).
 import { parseDecimal, uncertaintyText } from "../units/uncertainty.ts";
 import type { UncWhy } from "../units/types.ts";
+import { storedNameOf } from "../engine/ourNames.ts";
 
 /** What the budget is made from: Uncertainty.terms and .second (G271), its ⚠ reason, and the keys of the constants
  *  that have no basis (the caller's, constBasis.ts basisOf). */
@@ -140,7 +141,7 @@ export function budgetOf(input: BudgetInput): Budget {
   const rows = input.terms.map((x, i) => {
     const s = shown[i]!;
     // R365 (vr-3): one input alone shares nothing with another term, so it is never marked
-    const independent = terms.length > 1 && x.key !== undefined && (x.key.startsWith("pasr_") || noBasis.has(x.key));
+    const independent = terms.length > 1 && x.key !== undefined && (x.key.startsWith("pasr_") || storedNameOf(x.key) !== undefined || noBasis.has(x.key));
     return { i, s, row: { ...(x.key !== undefined ? { key: x.key } : {}), share: s.share, ...(s.small ? { small: true as const } : {}), uy: uys[i]!, ...(independent ? { independent: true as const } : {}) } };
   });
   rows.sort((p, q) => compare(terms[q.i]!, terms[p.i]!) || p.i - q.i);

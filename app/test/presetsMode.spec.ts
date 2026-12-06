@@ -128,7 +128,8 @@ test.describe("by keys", () => {
     await expect(face(page, "u2")).toHaveText("pH");
     await sheetKey(page, ["right"]); // round the end
     await expect(row(page, "preset").getByTestId("sheet-value")).toHaveText("Lab");
-    await tap(page, ["esc", "d7"]); // up to Settings (R927), its Counters
+    await sheet(page).getByRole("button", { name: "Back", exact: true }).tap(); // up to Settings (R927; R704: Esc would close), its Counters
+    await tap(page, ["d7"]);
     await expect(title(page)).toHaveText("Settings › Counters");
     await expect(row(page, "presets").getByTestId("sheet-value")).toHaveText("3");
   });

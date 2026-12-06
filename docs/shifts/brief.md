@@ -60,7 +60,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N17 | [R704](packages/R704.md) a sheet opened at a deep level closes on Back and Esc … | ron, Sonnet | `p1/ron-deepback` | – |
 | N18 | [R711](packages/R711.md) a setting for where menus sit: over the keys, or above them with the keypad free … | ron, Opus | `p1/ron-menuplace` | R704 |
 | N19 | [R519](packages/R519.md) the uncertainty sheet shows the worst case under σ, U and relative σ … | ron, Sonnet | `p1/ron-worstrow` | – |
 | N20 | [R513](packages/R513.md) Copy marks an exact integer it writes whole as `=`, whatever notation the row shows … | ron, Sonnet | `p1/ron-copyintmark` | – |
@@ -89,7 +88,6 @@ Wave 1 (owner, 2026-12-02). Lane C waits for A286. n62-next is dropped (owner, 2
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C23 | [R551](packages/R551.md) the σ sheet names a stored name as typed and says it is taken as independent … | ron, Sonnet | `p1/ron-sheetnames` | R365 |
 | C25 | [R600](packages/R600.md) a Function definition reads the user's functions as calls, as Solve does … | ron, Sonnet | `p1/ron-fnusercalls` | G603 |
 | C27 | [R267](packages/R267.md) dead exports and copies in `app/src` … | ron, Sonnet | `p1/ron-deadexports` | R317 |
 | C28 | [R969](packages/R969.md) four files at 800 lines each lose one part, so no source file sits at the line … | ron, Sonnet | `p1/ron-split800` | – |

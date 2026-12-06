@@ -69,7 +69,7 @@ In the brief's table form. The steps are left for the owner to number. "Fix" row
 | – | R708 the small controls get 48 dp touch boxes without changing their look | ron, Sonnet | `p1/ron-touchboxes` | – |
 | – | R705 a tap on an empty user key opens Your keys on its row | ron, Sonnet | `p1/ron-emptyuserkey` | – |
 | – | R707 the status line names the unit view while it is open | ron, Sonnet | `p1/ron-unitplace` | R700 |
-| – | [R704](../../shifts/packages/R704.md) a sheet opened at a deep level closes on Back and Esc (the owner's yes) | ron, Sonnet | `p1/ron-deepback` | R700 |
+| – | R704 a sheet opened at a deep level closes on Back and Esc (the owner's yes) | ron, Sonnet | `p1/ron-deepback` | R700 |
 | – | [R706](../../shifts/packages/R706.md) the first start shows two tips; five come at their moment (the owner's yes; after the tag) | ron, Opus | `p1/ron-tipsinplace` | – |
 | – | A241 count the likely mis-taps for R15b's and R21's "would change if" (after the tag) | ron, Sonnet | `p1/ron-mistaps` | – |
 | – | [A240](../../shifts/packages/A240.md) the UI walk as a weekly device test (after the tag) | annabell, Sonnet | `p1/annabell-uiwalk` | R700, R701, R709 |
