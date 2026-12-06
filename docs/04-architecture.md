@@ -252,7 +252,7 @@ sin, cos and tan take an angle or a pure number; any other function of a quantit
 
 The formula result (G387; `FormulaResult`, behind the request's `letters` flag until R346): a number part of free names only; in full: [archive](archive/04-built-2026-11.md) section 53.
 
-`± n %` is σ = |value|·n/100, a standard uncertainty; a tolerance limit ± a is not σ (its standard uncertainty is a/√3 for a rectangular distribution) and is not typed this way.
+`± n %` is σ = |value|·n/100, a standard uncertainty; a tolerance limit ± a is not σ (its standard uncertainty is a/√3 for a rectangular distribution) and is not typed this way. A power right after a typed σ or an ᴇ number (`3 ± 0.1²`, `1.5ᴇ3²`, with only the slot between) is refused, not read as (value unit)²: brackets say which (R365).
 
 A result chip after ± is the σ too (R271): its whole value in the value's unit (a chip with a unit of the same dimension is converted, another dimension is refused), its confirmed digits and its ⚠; a negative or complex chip is refused, and a chip's own σ is dropped (the uncertainty of an uncertainty is not carried). The result's mark is the worse of the value's and σ's, decided once in the evaluator and stored with the result (R271f1, `units/sigmaFacts.ts`; [archive](archive/04-built-2026-11.md) section 17).
 
@@ -441,7 +441,7 @@ The types live in the code; this is the map. Views see `Calc` (`app/src/calc/por
 | MathLive chunk (after the keypad) | ≤ 830 kB raw | 807.74 kB | size test |
 | Find UI chunk | ≤ 30 kB raw | 8.04 kB raw: the chunk that holds `src/find/finder.ts` (dynamic entry or shared chunk); a build without it fails | size test |
 | Find index asset | ≤ 400 kB raw, ≤ 100 kB gzip | 325.7 / 67.1 kB | size test |
-| Unit view chunks | ≤ 46.96 kB raw (entries); pin 91.63 kB with shared (`UNIT_VIEW_PIN_RAW`) | 46.91; 91.58 kB | size test |
+| Unit view chunks | ≤ 47.28 kB raw (entries); pin 91.95 kB with shared (`UNIT_VIEW_PIN_RAW`) | 47.23; 91.90 kB | size test |
 | Precache total | ≤ 18 MB | 12.4 MB | size test |
 | Keyboard usable / engine ready (Tab One) | < 1 s / < 1.5 s, with the `defs` replay | Home 790 / 1330 ms, CAS last 795 / 1507 ms (A73f2); with 200 definitions 1489 ms | device runs |
 | Enter → result p95 (Tab One) | < 150 ms at 12 digits; at 30 digits ≤ 1.3 × the 12-digit p95 | RAD 147.9 ms at 12, 152.6 at 30 | device runs |
