@@ -516,7 +516,8 @@ export function homeEval(
     const rows = listed && text.trimStart().startsWith(LIST_TYPE) && tex.includes("\\begin{array}");
     const latex = isError(tex) || rows ? {} : { latex: unquote(tex) };
     // A float in a non-number (x-0.54764225985): nobody checked its digits, so ⚠ without a count (G27, docs/04 2.4).
-    const unchecked = hasFloat(text) || forced !== undefined;
+    // G559: Giac's text at P is read (atN): printed at the display digits a float can lose its point (1.0*i prints i).
+    const unchecked = atN !== null || hasFloat(text) || forced !== undefined;
     const warn = decided?.warn ?? (forced === "pastCap" ? "unchecked" : forced) ?? (unchecked ? "unchecked" : undefined);
     const why = forced === "pastCap" ? { pastCap: true as const } : symbolicWhy(warn, testSides(exactBody));
     return done({ ok: true, display, ...noValueOf(value), ...(listed ? { braces: true as const } : {}), exact: text, ...(deg !== null || listed || shownText !== plainShown ? { full: text } : {}), ...latex, path: "exact", approximate: inexactTest || unchecked, facts: { exact: false, reliableDigits: null, ...(warn ? { warn } : {}), ...(why ? { why } : {}) } });

@@ -1,0 +1,26 @@
+# Upstream: giac 2.1.0 vecteur.cc egv, the branch for a numeric matrix that is neither symmetric nor of doubles (MPFR entries, Digits > 14; or complex doubles) (G559; N62 T2 bug hunt 2026-11-16, F312): it ends with schur_eigenvectors(p,d,...), which leaves in d the diagonalised Schur matrix whatever eigenvalues_only asks, and _eigenvals (misc.cc, jordan false, eigenvalues_only true) returns d's rows: at Digits 40 eigenvals(evalf([[1,2],[3,4]])) = [5.37228132327,0],[0,-0.372281323269], eigenvals(evalf([[0,-1],[1,0]])) = [i,0],[0,-i], a 3x3 three 3-vectors (mpmath eig: 5.37228132327, -0.372281323269; i, -i). The double branch reads the diagonal (schur_eigenvalues). Now, when only the eigenvalues are asked and not the Jordan form, d is the diagonal of that Schur matrix. egvl (jordan true) and egv, eigenvects (the vectors) are unchanged; the values still come from francis_schur with a double eps.
+# Changed by Pascaline contributors, 2026-12-06
+--- a/src/vecteur.cc
++++ b/src/vecteur.cc
+@@ -15375,7 +15375,20 @@
+ 	  ans=francis_schur(H,0,dim,P,SOLVER_MAX_ITERATE,dim*eps,false,true,true,true,contextptr);
+ 	std_matrix_gen2matrice_destroy(P,p);
+ 	std_matrix_gen2matrice_destroy(H,d);
+-	return ans && schur_eigenvectors(p,d,eps,contextptr);
++	ans = ans && schur_eigenvectors(p,d,eps,contextptr);
++	if (eigenvalues_only && !jordan){
++	  // N62 patch 0085 (G559): eigenvals asks the eigenvalues alone; d holds the triangular (complex) Schur matrix,
++	  // diagonalised by schur_eigenvectors, so take its diagonal, as the double branch above does (schur_eigenvalues):
++	  // eigenvals(evalf([[1,2],[3,4]])) at Digits 40 returned the rows [5.37...,0],[0,-0.372...]
++	  vecteur res; res.reserve(d.size());
++	  for (int i=0;i<int(d.size());++i){
++	    if (d[i].type!=_VECT || int(d[i]._VECTptr->size())<=i)
++	      return false;
++	    res.push_back((*d[i]._VECTptr)[i]);
++	  }
++	  d=res;
++	}
++	return ans;
+       }
+     } // end if (numeric_matrix)
+     int taille=int(m.size());
