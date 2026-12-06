@@ -288,15 +288,15 @@ export function solve1(
     const x = num(ev("pasx"));
     if (x === undefined) return true;
     const cands = [String(Math.round(x))];
-    const q = ev("exact(pasx)");
-    if (/^-?\d+\/\d+$/.test(q)) cands.push(q);
+    const q = ev("pasxq:=exact(pasx)");
+    if (ev("type(pasxq)") === "rational") cands.push(q);
     // The exact zeros of f's denominator: an irrational hole (sin(x−√2)/(x−√2) at √2).
     ev("pasden:=denom(pasf)");
     if (ev(`has(pasden,${v})`) === "1") cands.push(...(splitList(ev(`solve(pasden=0,${v})`)) ?? []));
     for (const c of cands) {
       if (!near(c)) continue;
-      const fc = ev(`subst(pasf,${v}=${c})`);
-      if (/undef|infinity/.test(fc) || fc.startsWith("GIAC_ERROR")) {
+      const fc = ev(`pasfc:=subst(pasf,${v}=${c})`);
+      if (fc.startsWith("GIAC_ERROR") || ev("pasfc==undef or abs(pasfc)==infinity") === "true") {
         holes.push(c);
         return false;
       }
