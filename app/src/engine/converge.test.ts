@@ -5,7 +5,7 @@
 import { engineGiac, type EngineGiac } from "./nodeGiac.ts";
 import { fakeGiac } from "./fakeGiac.ts";
 import { beforeAll, describe, expect, it } from "vitest";
-import { callsIn, errorRefusal, floatBounds, giacPair, invertRefusal, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, refusalOf } from "./converge.ts";
+import { callsIn, errorRefusal, floatBounds, giacPair, invertRefusal, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, refusalOf, unplacedSingularities } from "./converge.ts";
 import { EngineHost, type GiacApi } from "./host.ts";
 import type { GiacBridge } from "./bridge.ts";
 import { defaultHomeSettings, precisionFacts } from "./homeEval.ts";
@@ -122,6 +122,14 @@ describe("converge helpers", () => {
     const giac = fakeGiac((t: string): string => (t === "int(x^x,x,0,1)" ? "integrate(exp(ln(x)*x+ln(x))/x,x,0,1)" : "1/3"));
     expect(integratedNumerically(giac, "evalf(int(x^x,x,0,1))", "0.783430510712")).toBe(true);
     expect(integratedNumerically(giac, "evalf(int(x^2,x,0,1))", "0.333333333333")).toBe(false);
+  });
+  it("G621: Giac's error for singular points it cannot place is read for a definite integral only", () => {
+    const err = "GIAC_ERROR: Unable to handle singularities of -1/2*ln(tan(1/x)^2+1) at [-2/(-2*n_1*pi-pi)] Error: Bad Argument Value";
+    expect(unplacedSingularities("int(tan(1/x)/x^2,x,1,2)", err)).toBe(true);
+    expect(unplacedSingularities("approx(int(tan(1/x)/x^2,x,1,2))", err)).toBe(true);
+    expect(unplacedSingularities("int(tan(1/x)/x^2,x)", err)).toBe(false);
+    expect(unplacedSingularities("int(tan(1/x)/x^2,x,1,2)", "GIAC_ERROR: Bad Argument Value")).toBe(false);
+    expect(unplacedSingularities("int(tan(1/x)/x^2,x,1,2)", "0.485042229942")).toBe(false);
   });
   it("a check that cannot finish keeps the result, unchecked (Giac's timeout on the second integral)", () => {
     const answers: [RegExp, string][] = [
@@ -268,6 +276,21 @@ describe.skipIf(!giacAvailable())("G39 on the real engine", () => {
     for (const input of ["int(1/x,x,-1,1)", "3*int(1/x,x,-1,1)+1", "int(1/x,x,-1,1)^2+sin(1)"]) {
       expect(host.home(rewriteAngles(input, "typed"), defaultHomeSettings).result).toMatchObject({ ok: false, error: "integralDiverges" });
     }
+  });
+  it("G621 fix round 2: a real pole Giac's limit misses (a wrong 0) is refused, the integral alone or inside another call", () => {
+    // tan(1/x)/x^2 has a pole at 2/pi = 0.6366 inside [1/2, 1]; Giac answers the integral with the singularities error, and
+    // its limit of (x-2/pi)*f is 0 (the true value is 1), so only the numeric reading of (x-q)*f proves it
+    for (const input of ["int(tan(1/x)/x^2,x,1/2,1)", "2*int(tan(1/x)/x^2,x,1/2,1)", "approx(int(tan(1/x)/x^2,x,1/2,1))"]) {
+      expect(home(input), input).toMatchObject({ ok: false, error: "integralDiverges" });
+      expect(cas(input), input).toMatchObject({ ok: false, error: "integralDiverges" });
+    }
+    expect(home("2*int(tan(1/x)/x^2,x,1,2)")).toMatchObject({ ok: true, display: "0.970084459885", approximate: true });
+  });
+  it("G621 fix round 2: a check of the singularities error that cannot finish keeps the number with ⚠ and says so (Home and CAS)", () => {
+    const stopped = { ...giac, eval: (t: string) => (/^singular\(/.test(t) ? "GIAC_ERROR: Stopped by user interruption." : giac.eval(t)) };
+    const h = new EngineHost(stopped, bridge);
+    expect(h.home("int(tan(1/x)/x^2,x,1,2)", defaultHomeSettings).result).toMatchObject({ ok: true, display: "0.485042229942", approximate: true, facts: { why: { existsUnchecked: true } } });
+    expect(h.cas("approx(int(tan(1/x)/x^2,x,1,2))", defaultCasSettings).result).toMatchObject({ ok: true, facts: { why: { existsUnchecked: true } } });
   });
   it("G178: a check a step stopped keeps the result with ⚠, and its why says the check did not finish (Home and CAS)", () => {
     const stopped = { ...giac, eval: (t: string) => (/^int\(abs\(/.test(t) ? "GIAC_ERROR: Stopped by user interruption." : giac.eval(t)) };
