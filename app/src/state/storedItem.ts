@@ -5,7 +5,7 @@ import { readValueFacts } from "../engine/readFacts.ts";
 import type { ComplexValue, PrecisionFacts } from "../engine/format.ts";
 import { validChips } from "../input/chips.ts";
 import { stampedAns } from "../entry/ansLegacy.ts";
-import { isFormStep, type ResultFacts } from "./displayMode.ts";
+import { isFormStep, type ResultFacts } from "./fmtModes.ts";
 import { FULL_LIMIT, HISTORY_LIMIT, ITEMS_LIMIT, rowUid } from "./results.ts";
 import { MAX_DIGITS, type AnsSnapshot, type HistoryItem, type UsedValue } from "./session.svelte.ts";
 

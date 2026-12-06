@@ -569,6 +569,10 @@ export const PATCHED_IDS = new Map([
   // G560 (F321): sym2poly.cc algnum_convert read past the end of vars (a hidden loop index), and simplify of a root of a complex
   // value trapped the engine (its other inputs are in app/src/engine/algnumTrap.test.ts); the g560-keep-* rows pass on stock (check file)
   ["g560-simplify-cbrt-cbrt-i", "0079-algnum-convert-factor-coefficient-index.patch"],
+  // G821 (nr1204-be-1): moyal.cc's MPFR LambertW landed on -1 within 1e-13 of -1/e (and never stopped from 1e-13 to 1e-11); the
+  // g821-keep-* rows and g821-*-1e-40-12 (whose true value rounds to -1 at 12 digits) pass on stock and stay in the check file
+  ...["w0-1e-14", "wm1-1e-14", "w0-1e-15", "wm1-1e-15", "w0-1e-20", "wm1-1e-20"].flatMap((k) => [`g821-${k}-12`, `g821-${k}-30`]).map((id) => [id, "0084-lambertw-branch-point.patch"]),
+  ...["w0-1e-11-12", "w0-1e-13-12", "w0-below-1e-20-12", "wm1-below-1e-20-12", "w0-typed-decimal", "w0-1e-20-plus-1"].map((k) => [`g821-${k}`, "0084-lambertw-branch-point.patch"]),
 ]);
 // G122: Giac's exact answer is right (patch 0014), but pc()'s evalf of it at Digits 40 cancels the digits of a large k*pi
 // (asin(cos(30!)) = -pi/2+30!-k*pi with k of 32 digits keeps about 7, -pi/2+10^50-k*pi none); Home raises the precision
@@ -595,5 +599,6 @@ export const CANCELS_IDS = new Set([
   ...["exp-100pi", "cosh-300", "erfc-12", "exp-exp-7", "cosh-1000", "ln-sin1-5000-sq"].flatMap((k) => [`g403-pow-${k}`, `g403-pow-${k}-30`]), "g403-ln-exp-100pi", "g403-keep-pow-cosh-100", // G403: a tiny constant (1E-43 to 1E-750) beside 1 is rounded away at Digits 40, so 1 or 0 there (Home starts past its digits)
   ...["acos-sqrt-neg2-1e-330-minus-2", "acos-sqrt-neg2-1e-400-minus-2", "asin-sqrt-neg2-1e-330-minus-2", "asin-minus-sqrt-neg2-1e-330-minus-2", "asin-sqrt-neg2-1e-330-plus-2"].map((k) => `g325f1-${k}`), ...["evalf-asin", "evalf-acos", "evalf-acosh", "approx-acos"].map((k) => `g325f2-${k}-sqrt-neg2-1e-${k === "approx-acos" ? "400" : "330"}-minus-2`), // G325f1, G325f2 (evalf of the call): nested roots past MAX_EVAL_DIGITS (Home: from the argument's float)
   ...["ASIN-sqrt-neg2-1e-330-minus-2", "ACOS-sqrt-neg2-1e-330-minus-2", "evalf-ACOSH-sqrt-neg2-1e-330-minus-2", "evalf-arccosh-sqrt-neg2-1e-330-minus-2"].map((k) => `g360-${k}`), // G360: as G325f1's, spelt ASIN, ACOS, ACOSH, arccosh
+  "g821-w0-1e-40-30", "g821-wm1-1e-40-30", // G821: the 10^-40 beside -1/e is rounded away at Digits 40 (pc() gives -0.99999999999999999997971, Home climbs to 60)
 ]);
 export const knownReason = (id) => (KNOWN_IDS.has(id) ? KNOWN_RULES.find(([re]) => re.test(id))?.[1] : undefined);

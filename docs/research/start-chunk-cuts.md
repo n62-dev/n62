@@ -53,8 +53,25 @@ Ranked by measured bytes. "Realistic" is what a cut that keeps the app working c
 **What the list buys:** about 1.4 kB in all (cuts 1-6 realistic, derived; each to verify). That is two to two and a half days of the current growth. **The list buys days, not weeks.**
 
 The next room is structural, and these are leads, not measures:
-- `engine/format.ts` with `state/displayMode.ts`: 6.0 + 2.7 kB raw in the chunk; `--sub=state/displayMode.ts`: 2 modules, 6,670 B gzipped alone. The start draws the stored history's numbers through them, so how much the first paint needs is the question (to verify: `start-cuts.mjs state/displayMode.ts`, then a look at which exports the first paint calls).
+- `engine/format.ts` with `state/displayMode.ts`: **done by R965**, see below.
 - The part of `session.svelte.ts` and `route.ts` that no first-screen key uses.
+
+## R965: measured on phase-1 `f452a6ba5` (2026-12-05)
+Base: 62,469 B gzip with hashes held (63,725 B real, 176,573 B raw), pin 62,470 B. `start-cuts.mjs` saves (real gzip; whole module):
+
+| Candidate | Saves | Taken |
+|---|---|---|
+| `engine/format.ts` | 1,722 B (5,203 B raw) | yes, with displayMode |
+| `state/displayMode.ts` (with `state/sigmaDigits.ts`) | 952 B (2,730 B raw) | yes |
+| `keyboard/userKeys.svelte.ts` | 646 B (2,099 B raw) | no: the read and the labels stay, so the setters are at most part of it |
+| `entry/macros.ts` | 112 B (302 B raw) | no |
+| `apps/function/plotHook.ts` | −35 B (−129 B raw) | no: the stub's `import()` costs more than the hook |
+
+- The first paint draws no number: the history is read after the keypad (`main.ts`). The start needs only the modes, their checks, `commaResult`, `markText` and `noDigit`, now `state/fmtModes.ts`.
+- The drawing (`renderNumeric`, `markFor`) and `format.ts` are one lazy step. `displayMode.ts` hands itself in when it loads (`state/drawFront.ts`), whoever loads it. The history's start read and each job wait for it beside the stored rows' reader and the item chunk.
+- `session.svelte.ts`'s `import { type A, type B }` from `format.ts` kept the module in the entry (verbatimModuleSyntax keeps the import), which is why the displayMode stub saved only 952 B.
+- Result: **59,274 B** (168,132 B raw), **−3,195 B** together, front and glue included. Merged with phase-1 `cda0765bc` (R890, 62,656 B): **59,434 B** (−3,222 B); pin 59,490 B. The unit view's entries grow +138 B raw (`open` names the two chunks in its preload lists; no unit code changed).
+- Left: `userKeys`' setters (at most ~0.3-0.4 kB, derived from the 646 B) and `macros.ts`.
 
 ## `LAZY_PARTS`: the five modules
 **Done by R320:** `lazyFailures` reads `chunk-modules.json` (a module no start file holds passes; the name rule stays for a fake dist), and all five are in `LAZY_PARTS`. What follows is the state before it.

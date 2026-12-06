@@ -8,12 +8,12 @@
   import { MAX_DRAWN_LATEX } from "../render/longResult.ts";
   import { typedName } from "../render/home.ts";
   import { spokenAns } from "../entry/macros.ts";
-  import { markText, noDigit as hasNoDigit } from "../state/displayMode.ts";
+  import { markText, noDigit as hasNoDigit } from "../state/fmtModes.ts";
   import { drawnInput, rowTap, type PickPart } from "../state/pickRows.ts";
   import { edgeFade } from "./edgeFade.ts";
   import { rowHold, rowSwipe } from "./rowGestures.ts";
   import type { MarkInfo } from "../engine/format.ts";
-  import type { Drawn } from "../state/displayMode.ts";
+  import type { Drawn } from "../state/fmtModes.ts";
   import type { AngleUnit } from "../calc/port.ts";
   import type { HistoryItem, MarkStyle, UsedValue } from "../state/session.svelte.ts";
 

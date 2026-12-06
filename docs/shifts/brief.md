@@ -60,9 +60,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N13 | [R965](packages/R965.md) a measured start-chunk cut of at least 1 kB before the room runs out … | ron, Opus | `p1/ron-startcut` | – |
-| N14 | [R966](packages/R966.md) the settings' schema moves with their shape (schema 6 and a shape test) … | ron, Opus | `p1/ron-settingsschema` | – |
-| N15 | [R317](packages/R317.md) split `app/src/App.svelte` under 800 lines … | ron, Opus | `p1/ron-splitapp` | – |
 | N16 | [R365](packages/R365.md) a typed ± is read once: the unit view refuses an ambiguous power, the sheet labels from t … | ron, Opus | `p1/ron-pmonereader` | – |
 
 ### Lane B queue (owner, 2026-11-22: gorge's maths fixes, wrong answers first; then G797–G800, the tag's bar)
@@ -72,9 +69,6 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | B56 | [G624](packages/G624.md) a CAS answer that holds Giac's rootof … | gorge, Sonnet | `p1/gorge-rootofdecimal` | – |
-| B58 | [A162](packages/A162.md) `build-wasm.sh` names a stock MPFI … | annabell, Sonnet | `p1/annabell-stockvariant` | – |
-| B59 | [G821](packages/G821.md) LambertW near -1/e gives its true value, not -1 with ≈ … | gorge, Opus | `p1/gorge-lambertbranch` | – |
-| B60 | [G822](packages/G822.md) Memory's Undo puts a symbolic value back unevaluated … | gorge, Opus | `p1/gorge-undoearly` | – |
 | B61 | [G823](packages/G823.md) Solve reads a removable singularity as no root, and finds a tiny root under noise … | gorge, Opus | `p1/gorge-solvenoise` | G605 |
 | B62 | [A289](packages/A289.md) the source-size check counts long lines, so joining lines cannot pass it … | annabell, Sonnet | `p1/annabell-longlines` | – |
 | B63 | [G824](packages/G824.md) Find finds round, taylor and sum by the words engineers type … | gorge, Sonnet | `p1/gorge-findphrases` | G510 |
