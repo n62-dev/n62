@@ -69,7 +69,6 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B68 | [G621](packages/G621.md) a definite integral whose antiderivative's singular points Giac cannot place gets its nume … | gorge, Sonnet | `p1/gorge-intsingnumeric` | – |
 | B69 | [G623](packages/G623.md) about and purge of an assumed name show the assumption in words, never `pcasans` or Giac's … | gorge, Sonnet | `p1/gorge-aboutwords` | – |
 | B70 | [G607](packages/G607.md) Solve and Plot check a root where Home would evaluate it, so a divergent integral is no ro … | gorge, Opus | `p1/gorge-rootathome` | G603 |
 | B70a | [G828](packages/G828.md) CAS answers an inverse distribution's Giac infinity or undef as Home does, never an unm … | gorge, Opus | `p1/gorge-casicdf` | – |
@@ -88,7 +87,6 @@ Wave 1 (owner, 2026-12-02). Lane C waits for A286. n62-next is dropped (owner, 2
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | C27 | [R267](packages/R267.md) dead exports and copies in `app/src` … | ron, Sonnet | `p1/ron-deadexports` | R317 |
-| C28 | [R969](packages/R969.md) four files at 800 lines each lose one part, so no source file sits at the line … | ron, Sonnet | `p1/ron-split800` | – |
 | C29 | [R372](packages/R372.md) the "Why trust it" page's sentences and labels come from the i18n table … | ron, Sonnet | `p1/ron-trusti18n` | – |
 | C30 | [R506](packages/R506.md) a budget row for a shared constant leaf reads its symbol and name, not the leaf's id … | ron, Sonnet | `p1/ron-leaflabels` | – |
 | C31 | [R509](packages/R509.md) docs/05's five UI tasks join the task benchmark, each within 2 presses … | ron, Sonnet | `p1/ron-uitasks` | – |
