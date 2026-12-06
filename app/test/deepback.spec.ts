@@ -83,3 +83,16 @@ test("(e3) the same by Esc: Significant digits, Esc: Mode; Esc again: closed", a
   await tap(page, ["esc"]);
   await expect(sheet(page)).toHaveCount(0);
 });
+
+test("(f) the chip, ‹ up to Settings, then Numbers: Back lands on Settings (a level the user opened); Back again: closed", async ({ page }) => {
+  await page.getByTestId("chip-format").tap();
+  await expect(title(page)).toHaveText("Settings › Mode");
+  await up(page);
+  await expect(title(page)).toHaveText("Settings");
+  await tap(page, ["d3"]);
+  await expect(title(page)).toHaveText("Settings › Numbers");
+  await back(page);
+  await expect(title(page)).toHaveText("Settings");
+  await back(page);
+  await expect(sheet(page)).toHaveCount(0);
+});

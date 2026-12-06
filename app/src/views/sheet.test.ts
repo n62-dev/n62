@@ -427,6 +427,32 @@ describe("Sheet: crumbs and backTo (R875)", () => {
     expect(s.backOut()).toBe(false); // the root
   });
 
+  it("backOut (R704): the floor is the lowest depth reached: ‹ below it, then down again, and Back returns to the level the user opened", () => {
+    const s = deep();
+    open(s, "a", "b");
+    s.setFloor(); // opened at depth 3 (the chip's Settings › Mode)
+    expect(s.backOut()).toBe(false);
+    expect(s.back()).toBe(true); // ‹ to depth 2
+    expect(s.back()).toBe(true); // ‹ to the root: the floor is 1
+    open(s, "a", "b");
+    expect(s.depth).toBe(3);
+    expect(s.backOut()).toBe(true); // 3 → 2: a level the user opened
+    expect(s.depth).toBe(2);
+    expect(s.backOut()).toBe(true);
+    expect(s.depth).toBe(1);
+    expect(s.backOut()).toBe(false);
+  });
+
+  it("backOut (R704): backTo lowers the floor too", () => {
+    const s = deep();
+    open(s, "a", "b");
+    s.setFloor();
+    expect(s.backTo(1)).toBe(true);
+    open(s, "a");
+    expect(s.backOut()).toBe(true);
+    expect(s.depth).toBe(1);
+  });
+
   it("backTo(depth) goes back to that level, each level on the row it was opened from, and is false for the open level", () => {
     const s = deep();
     open(s, "a", "b", "c");

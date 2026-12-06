@@ -608,7 +608,7 @@ export class Sheet {
   setFloor(): void {
     this.floor = this.levels.length;
   }
-  /** R704: Back and Esc: as `back()`, but False at the floor too (the caller closes the sheet), so a level the user never opened is not walked through. */
+  /** R704: Back and Esc: as `back()`, but False at the floor too (the caller closes the sheet), so a level the user never opened is not walked through; the floor is the lowest depth reached (back and backTo lower it). */
   backOut(): boolean {
     if (!this.full && this.levels.length > 1 && this.levels.length <= this.floor) return false;
     return this.back();
@@ -623,6 +623,7 @@ export class Sheet {
     }
     if (this.levels.length <= 1) return this.toParent !== undefined && (this.toParent(), true); // R847: Find for a slot: to the sheet it was opened from, on its row
     this.levels = this.levels.slice(0, -1);
+    this.floor = Math.min(this.floor, this.levels.length); // R704: the floor is the lowest depth reached: a level opened again from below is the user's own
     return true;
   }
 
@@ -633,6 +634,7 @@ export class Sheet {
     this.disarm(); // R857, as back()
     this.full = false;
     this.levels = this.levels.slice(0, depth);
+    this.floor = Math.min(this.floor, this.levels.length); // R704, as back()
     return true;
   }
 
