@@ -86,7 +86,6 @@ Wave 1 (owner, 2026-12-02). Lane C waits for A286. n62-next is dropped (owner, 2
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | C27 | [R267](packages/R267.md) dead exports and copies in `app/src` … | ron, Sonnet | `p1/ron-deadexports` | R317 |
-| C29 | [R372](packages/R372.md) the "Why trust it" page's sentences and labels come from the i18n table … | ron, Sonnet | `p1/ron-trusti18n` | – |
 | C30 | [R506](packages/R506.md) a budget row for a shared constant leaf reads its symbol and name, not the leaf's id … | ron, Sonnet | `p1/ron-leaflabels` | – |
 | C31 | [R509](packages/R509.md) docs/05's five UI tasks join the task benchmark, each within 2 presses … | ron, Sonnet | `p1/ron-uitasks` | – |
 | C32 | [R525](packages/R525.md) `x → a·x² ▶ f` stores the function f … | ron, Sonnet | `p1/ron-arrowstore` | – |
