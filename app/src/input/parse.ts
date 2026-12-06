@@ -48,8 +48,10 @@ class Parser implements CalcParser, ValueParser {
   readonly nameSlots = new Map<string, string | null>();
   /** R365: the tokens' places in the LaTeX (tokenize's spans), and the typed ± entries by their call (parseValues.ts typedAt). */
   readonly typedBy = new WeakMap<object, NonNullable<UnitsInfo["typed"]>[number]>();
-  constructor(toks: Tok[], o: ParseOptions, readonly spans: readonly (readonly [number, number])[] = []) {
+  readonly spans: readonly (readonly [number, number])[];
+  constructor(toks: Tok[], o: ParseOptions, spans: readonly (readonly [number, number])[] = []) {
     this.toks = toks;
+    this.spans = spans;
     this.user = o.userFunctions ?? new Set(["f", "g", "h"]);
     this.values = o.userValues;
     this.chips = o.chips ?? {};
