@@ -69,6 +69,9 @@ describe.skipIf(!giacAvailable())("G607: a root is checked on Home's road", () =
     expect(o.ok).toBe(false);
     expect(o.error).toBe("no-root");
     expect(o.info).toContain("refused as typed");
+    // Home's message from the i18n table, never its internal code (fix round 1)
+    expect(o.info).toContain("The integral does not converge");
+    expect(o.info).not.toContain("integralDiverges");
   });
 
   it("with the bound a known: still no root", () => {

@@ -10,6 +10,13 @@ import { callsOf, mapNames, namesIn, topLevelArgs, topLevelOps } from "./giacPri
 import { asExact, num } from "./solve1.ts";
 import { decimalToString } from "./format.ts";
 import { PLAIN_FORM } from "./stores.ts";
+import { enEngine } from "../i18n/enEngine.ts";
+
+/** Home's message for its error code (the i18n table), else null. */
+function homeMessage(code: string): string | null {
+  const key = `error.${code}`;
+  return key in enEngine ? enEngine[key as keyof typeof enEngine] : null;
+}
 
 /** Home's answer variable: analysis must not change what Ans means in Home. G103: kept in one call (a free pasans
  *  prints as itself, so the copy says whether there was one) and put back in one. */
@@ -128,7 +135,11 @@ export function rootAtHome(giac: Giac, eq: string, v: string, knowns: ReadonlyMa
   giac.eval(`Digits:=${h.digits}`);
   try {
     const r = keepingAns(giac, () => homeEval(giac, diff, h, undefined, PLAIN_FORM));
-    if (!r.ok) return { ok: false, why: r.error ? `the equation at the root: ${r.error}` : "the equation has no value at the root" };
+    if (!r.ok) {
+      // Home's message for its refusal (enEngine, as analysis.ts shows integralDiverges), never its internal code.
+      const msg = r.error ? homeMessage(r.error) : null;
+      return { ok: false, why: msg ?? (r.error ? `the equation at the root: ${r.error}` : "the equation has no value at the root") };
+    }
     if (!r.value) return { ok: false, why: "the equation is not a number at the root" };
     const size = Math.hypot(Number(decimalToString(r.value.re)), Number(decimalToString(r.value.im)));
     if (!(size <= 10 ** -h.digits * scale)) return { ok: false, why: "the equation is not 0 at the root" };
