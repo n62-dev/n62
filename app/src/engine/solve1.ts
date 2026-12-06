@@ -17,6 +17,7 @@
 import { toExactLiterals, type Giac } from "./homeEval.ts";
 import { decimalFromString, formatReal, toText } from "./format.ts";
 import { splitList } from "./giacPrint.ts";
+import type { HomeCheck } from "./rootAtHome.ts";
 
 export interface SolveSettings {
   digits: number;
@@ -94,6 +95,9 @@ export function solve1(
   guess: string,
   s: SolveSettings = defaultSolveSettings,
   now: () => number = () => performance.now(),
+  /** G607: a last check of the root in pasx (rootAtHome.ts), run after the others and after snap; a refusal rejects
+   *  the root and the search goes on. Only for equations that need it: it costs a Home evaluation per root. */
+  check?: () => HomeCheck,
 ): SolveResult {
   const t0 = now();
   const v = variable;
@@ -102,6 +106,7 @@ export function solve1(
   /** Points where f is undefined that a cancellation "root" stood for (G823): removable singularities. */
   const holes: string[] = [];
   let holeRejected = 0; // sign changes rejected for a hole (counted in `rejected` too)
+  const refused: string[] = []; // G607: why each root that passed the checks was refused by `check`
   const done = (r: Omit<SolveResult, "ms" | "rejected">): SolveResult => {
     ev(`Digits:=${s.digits}`);
     return { ...r, rejected, ms: now() - t0 };
@@ -319,6 +324,15 @@ export function solve1(
     return true;
   };
 
+  /** G607: the accepted root (snapped to an integer when the CAS proves one, as finish shows it) passes `check`. */
+  const checked = (): boolean => {
+    if (!check) return true;
+    snap();
+    const c = check();
+    if (!c.ok) refused.push(c.why ?? "refused");
+    return c.ok;
+  };
+
   const finish = (method: SolveMethod, info: string, rr: number, bracket?: [number, number]): SolveResult => {
     const exact = snap();
     polishAgain();
@@ -411,6 +425,7 @@ export function solve1(
         if (holes.length > h0) holeRejected++;
         continue;
       }
+      if (!checked()) continue;
       const root = ev("pasx");
       const dist = Math.abs((num(root) ?? Infinity) - x0);
       if (!best || dist < best.dist) best = { root, dist, br, rr: a.rr };
@@ -428,6 +443,7 @@ export function solve1(
     const other = rejected - holeRejected;
     const parts = [...new Set(holes)].map((c) => `no root (removable singularity at ${c})`);
     if (other > 0) parts.push(`${other} sign change(s) without a root (pole, jump or underflow)`);
+    if (refused.length) parts.push(`root(s) of Giac's closed form refused as typed (${[...new Set(refused)].join("; ")})`);
     return parts.length ? parts.join("; ") : "no sign change, Newton did not converge";
   };
 
@@ -451,7 +467,7 @@ export function solve1(
   }
   const a = accept();
   const xn = num(ev("pasx"));
-  if (!a.ok || xn === undefined || xn < lo || xn > hi) {
+  if (!a.ok || xn === undefined || xn < lo || xn > hi || !checked()) {
     return done({ ok: false, display: "no root found", method: "none", info: noRootInfo(), warn: false });
   }
   return finish("newton", "no sign change: Newton + polish (even-multiplicity root or touch)", a.rr);
