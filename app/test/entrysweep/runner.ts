@@ -310,7 +310,7 @@ const walkIn = (page: Page): Promise<{ right: Step[]; left: Step[]; boxes: numbe
     const key = async (id: string, layer: "primary" | "shift"): Promise<Step> => {
       window.n62.entry.onKey(id, layer as never, false);
       await new Promise((r) => setTimeout(r, 0));
-      return { pos: mf.position, box: tree(mf).caret.box };
+      return { pos: mf.position, box: tree(mf).caret.box, last: mf.lastOffset };
     };
     const last = mf.lastOffset;
     const right = [await key("undo", "shift")];
@@ -385,7 +385,8 @@ async function act(r: Runner, p: Press, prev: Seen): Promise<{ check: string; wh
   const half = m[2] as "l" | "r";
   await touchAt(page, g.left + (g.right - g.left) * (half === "l" ? 0.25 : 0.75), (g.top + g.bottom) / 2);
   const now = await snap(page);
-  return fail("t1", tapProblem(g.k, half, g.glyph, now.pos, now.selTex === "" || now.selTex.trim() === "\\placeholder{}"));
+  const hole = now.selTex.trim() === "\\placeholder{}" ? (JSON.parse(now.sel) as [number, number][])[0] : undefined;
+  return fail("t1", tapProblem(g.k, half, g.glyph, now.pos, now.selTex === "" || hole !== undefined, hole));
 }
 
 /** Drop presses of `seq` while the same check still fails (known.ts shrinkPresses: at most 50 runs, none past `deadline`). */

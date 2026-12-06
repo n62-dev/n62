@@ -122,6 +122,32 @@ test("a tap puts the caret at the touched term, on a scrolled line too", async (
   expect(await collapsed(page)).toBe(true);
 });
 
+test("R974 (F517): a tap in ∏'s lower limit, drawn below the sign's own box, puts the caret beside the tapped glyph", async ({ page }) => {
+  // \prod_{k=12}^{5}\left(k\right): the limit's = and 1 are drawn below the line's band of plain atoms; the band once moved the
+  // tap up into the line (inBand), and the caret landed in another box
+  await setLine(page, "\\prod_{k=12}^{5}\\left(k\\right)");
+  const at = (l: string): Promise<number> =>
+    page.evaluate((x) => {
+      const mf = window.n62.entry.field;
+      for (let o = 1; mf && o <= mf.lastOffset; o++) if (mf.getElementInfo(o)?.latex === x && mf.getElementInfo(o)?.depth === 1) return o;
+      return -1;
+    }, l);
+  const eq = await at("=");
+  const one = await at("1");
+  expect(eq).toBeGreaterThan(0);
+  expect(one).toBe(eq + 1);
+  const e = await boxOf(page, eq);
+  await finger(page, e.left + (e.right - e.left) / 4, (e.top + e.bottom) / 2);
+  await expect.poll(() => caret(page)).toBe(eq - 1);
+  const b = await boxOf(page, one);
+  await page.waitForTimeout(550);
+  await finger(page, b.right - (b.right - b.left) / 4, (b.top + b.bottom) / 2);
+  await expect.poll(() => caret(page)).toBe(one);
+  expect(await collapsed(page)).toBe(true);
+  await tap(page, ["d7"]);
+  expect(await entryValue(page)).toBe("\\prod_{k=172}^{5}\\left(k\\right)");
+});
+
 test("a tap at the field's left edge, low or mid-height, puts the caret before the first term (R786: ⌄ is on the bar, no touch box over the line)", async ({ page }) => {
   await setLine(page, "123+456");
   const f = await field(page);
