@@ -112,6 +112,12 @@ cases:
   - { id: "g823-expm1-30", kind: "one", eq: "exp(x)-1=10^-30", var: "x", guess: "0.1", oracle: "mp.log1p(mpf(10)**-30)", expect: "1E-30", source: "oracle", status: "warn", note: "the root is as small as the noise of f at W = 30 digits: the W+20 polish finds it, the two agree on 1 digit, ⚠ 1. Before G823: no root found" }
   - { id: "g823-tiny-sq", eq: "x^2=10^-60", var: "x", guess: "1", oracle: "F(1,10**30)", expect: "1E-30", source: "derived", note: "control: a tiny root without cancellation" }
   - { id: "g823-near-double", eq: "(x-1)^2=10^-40", var: "x", guess: "3", oracle: "1+mpf(10)**-20", expect: "1", source: "oracle", note: "control: 1 + 1e-20 at 12 digits" }
+# G607: an integral with the unknown in a bound. Giac's closed form with x free (-1/x-1) has a root where the typed
+# integral does not exist; a root is substituted back on Home's road, which refuses the divergent integral.
+  - { id: "g607-divergent-integral", kind: "one", eq: "integrate(1/t^2,t,-1,x)=-2", var: "x", guess: "0.5", expect: "no root found", source: "derived", note: "the integral diverges at every candidate (G607): 1/t^2 has a non-integrable pole at t = 0 for every x >= 0. Before G607: 1 (exact root, checked by CAS)" }
+  - { id: "g607-integral-control", kind: "one", eq: "integrate(1/t^2,t,1,x)=0.5", var: "x", guess: "1.5", oracle: "F(2)", expect: "2", source: "derived", note: "G607 control: 1 - 1/x = 1/2, no pole on [1, 2]" }
+  - { id: "g607-integral-control-t", kind: "one", eq: "integrate(t,t,0,x)=2", var: "x", guess: "1", oracle: "F(2)", expect: "2", source: "derived", note: "G607 control: x^2/2 = 2 nearest the guess 1" }
+  - { id: "g607-integral-control-irr", kind: "one", eq: "integrate(t,t,0,x)=3", var: "x", guess: "1", oracle: "sqrt(6)", expect: "2.44948974278", source: "oracle", note: "G607 control: an irrational root substituted back on Home's road (a tiny value, not 0)" }
 # R367: a Solve known as the app sends it: the exact text Home keeps for an expression, Ans or a stored name (knowns), and
 # Home's stored value of the unknown purged for the solve (before: Home's store, withUnassigned).
   - { id: "r367-pi-known", kind: "one", eq: "V=I*R", var: "V", guess: "0", knowns: { I: "2", R: "2*pi*50" }, oracle: "200*pi", expect: "628.318530718", source: "oracle", note: "R = 2π·50 typed in Num stays exact (Home's text 2*pi*50). Before R367 the line was refused (Not a number)" }
