@@ -60,6 +60,10 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
+| N17 | [R704](packages/R704.md) a sheet opened at a deep level closes on Back and Esc … | ron, Sonnet | `p1/ron-deepback` | – |
+| N18 | [R711](packages/R711.md) a setting for where menus sit: over the keys, or above them with the keypad free … | ron, Opus | `p1/ron-menuplace` | R704 |
+| N19 | [R519](packages/R519.md) the uncertainty sheet shows the worst case under σ, U and relative σ … | ron, Sonnet | `p1/ron-worstrow` | – |
+| N20 | [R513](packages/R513.md) Copy marks an exact integer it writes whole as `=`, whatever notation the row shows … | ron, Sonnet | `p1/ron-copyintmark` | – |
 
 ### Lane B queue (owner, 2026-11-22: gorge's maths fixes, wrong answers first; then G797–G800, the tag's bar)
 
@@ -76,6 +80,8 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 | B72 | [G533](packages/G533.md) the hunt's golden rows, part 2: HUNT-2's rows with an oracle, in Home and CAS at 12 and 30 … | gorge, Sonnet | `p1/gorge-huntdecisions` | G509 |
 | B73 | [G534](packages/G534.md) the hunt's golden rows, part 3: CAS, units, Solve and the Function views … | gorge, Sonnet | `p1/gorge-huntviews` | G509 |
 | B74 | [A161](packages/A161.md) `size-check.ts` keeps the rule and the newest raise; the raise history stays in git … | annabell, Sonnet | `p1/annabell-pinlog` | – |
+| B75 | [G407](packages/G407.md) the gate's text and import rules cover every folder of `app/src`, not a named list … | gorge, Sonnet | `p1/gorge-gatefolders` | – |
+| B76 | [G502](packages/G502.md) trust facts are built in one module … | gorge, Sonnet | `p1/gorge-trustmodule` | G407 |
 | B75 | [G829](packages/G829.md) split `app/src/engine/host.ts` under 800 lines, part 2 … | gorge, Opus | `p1/gorge-splithost2` | – |
 
 ### Lane C queue (owner, 2026-12-02: a third lane from A286; ron's rows beside lane A's entry rows)
@@ -88,6 +94,12 @@ Wave 1 (owner, 2026-12-02). Lane C waits for A286. n62-next is dropped (owner, 2
 | C25 | [R600](packages/R600.md) a Function definition reads the user's functions as calls, as Solve does … | ron, Sonnet | `p1/ron-fnusercalls` | G603 |
 | C27 | [R267](packages/R267.md) dead exports and copies in `app/src` … | ron, Sonnet | `p1/ron-deadexports` | R317 |
 | C28 | [R969](packages/R969.md) four files at 800 lines each lose one part, so no source file sits at the line … | ron, Sonnet | `p1/ron-split800` | – |
+| C29 | [R372](packages/R372.md) the "Why trust it" page's sentences and labels come from the i18n table … | ron, Sonnet | `p1/ron-trusti18n` | – |
+| C30 | [R506](packages/R506.md) a budget row for a shared constant leaf reads its symbol and name, not the leaf's id … | ron, Sonnet | `p1/ron-leaflabels` | – |
+| C31 | [R509](packages/R509.md) docs/05's five UI tasks join the task benchmark, each within 2 presses … | ron, Sonnet | `p1/ron-uitasks` | – |
+| C32 | [R525](packages/R525.md) `x → a·x² ▶ f` stores the function f … | ron, Sonnet | `p1/ron-arrowstore` | – |
+| C33 | [R507](packages/R507.md) the units menu's disabled "The unit alone" row goes … | ron, Sonnet | `p1/ron-unitalone` | – |
+| C34 | [R508](packages/R508.md) the Math key's Find lists the library's functions too … | ron, Sonnet | `p1/ron-libfind` | – |
 
 **Not queue rows** (henri never starts them; a session moves a row in when its condition is met). Night review 2026-12-04: [R964](packages/R964.md) after the owner's answer on Restore silently's scope (its note, section 6); [A288](packages/A288.md) then [A290](packages/A290.md) with no lane running (they change the scripts the lanes run); [G825](packages/G825.md) on the weekly extreme night after the tag. `../n62-next` is dropped (owner, 2026-12-02: 44 conflicting files; its packages rebuild on phase-1). [A271](packages/A271.md) (pass 240; branch `p1/annabell-backtwice` kept, code done): its device check on the night's device or by day, the Tab One or the Fairphone, whichever is plugged in first; the rerun drops its "Needs the user" line and its report gives the docs/05 text. [R701](packages/R701.md) (pass 252; branch `p1/annabell-folderproxy` kept at 16131af0, code and vitest done): its `folder.rec.ts` device step the same way, by day with A266f1 (backlog "Needs the user" 10). Waiting for the owner: A266f1 (a device; backlog "Needs the user" 10), R225 (the iPhone check), R223 (the measurements), A61 (the Fairphone), A82 (the release candidate on the Fairphone); after the tag S90 and S95 (after A230), then A231, then A240 (after R700, R701, R709). By day A91, then G406 (no lane running); R292 on the release candidate. With no lane running (a stop the owner calls): S33. After the tag (0.2; owner, 2026-11-16), formula then units, in this order: G389, G391, R347, then the name rule (owner, 2026-11-16; R354's file): R354, R355, G393, G394, G395, R356, R357, R358; then R346, G388, R348, R351. After the tag: R882 (hints; then R706 onto it); When Parisse publishes a numbered giac_2.1.0-<n> (a session checks his Debian folder): G788, the re-pin. After the tag: R254 then R343 (RPN's keys and stack view; owner, 2026-11-16), A76, A133 to A135, A141 to A143, A154 to A156. After the tag, the night review of 2026-11-16's R368 to R370, R372, R373 and G407 (n62-next; each file's After).
 
