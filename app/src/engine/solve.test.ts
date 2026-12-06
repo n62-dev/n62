@@ -205,6 +205,32 @@ describe.skipIf(!giacAvailable())("Solve and analysis plumbing (real Giac)", () 
     expect(r.info).toMatch(/sign change\(s\) without a root \(pole, jump or underflow\)/);
   });
 
+  // G823: sin(x)/x-1 is exactly 0 at 30 digits for |x| < 1e-15 and looked like a double root there (Newton: -8E-34, ok);
+  // (e^x-1)/x-1 changes sign only through its hole at 0. derived: both sides agree only in the limit x -> 0.
+  it.each([
+    ["sin(X)/X=1", "0.1"], // Newton path; before G823 ok, root -8E-34
+    ["(exp(X)-1)/X=1", "0.1"], // bracket path; before G823 "1 sign change(s) without a root (pole, …)"
+  ])("G823: a removable singularity is no root, and the info says so: %s from %s", (eq, guess) => {
+    const r = host.solve({ kind: "equations", equations: [eq], unknowns: ["X"], guesses: [guess] }, s);
+    expect(r).toMatchObject({ ok: false, error: "no-root" });
+    expect(r.info).toMatch(/^no root \(removable singularity at 0\)/);
+  });
+
+  it("G823: Plot's Root reads the hole of sin(x)/x-1 as no root", () => {
+    const r = analyze(host.giac, { kind: "root", f: "sin(x)/x-1", x0: "0.1" }, s);
+    expect(r.ok).toBe(false);
+  });
+
+  it("G823: a tiny root under cancellation noise is found, with only the digits W confirms", () => {
+    // oracle log1p(1e-20) = 1E-20 (solve.yaml g823-expm1-20); at W = 30 the noise of e^x-1 is 1e-30, so ~10 digits
+    const r = host.solve({ kind: "equations", equations: ["exp(X)-1=10^-20"], unknowns: ["X"], guesses: ["0.1"] }, s);
+    expect(r.error).toBeUndefined();
+    const root = r.roots[0]!.result;
+    expect(root.display).toBe("1E-20");
+    expect(root.facts.reliableDigits).toBeGreaterThanOrEqual(8);
+    expect(markOf(precisionFacts(root), { format: "STD", digits: 12 })?.mark).toBe("⚠");
+  });
+
   it("G524 control: a real root of the same scaled tan is still found", () => {
     const r = host.solve({ kind: "equations", equations: ["tan(X/1000)=0"], unknowns: ["X"], guesses: ["3000"] }, s);
     expect(r.error).toBeUndefined();
