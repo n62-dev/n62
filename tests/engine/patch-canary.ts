@@ -327,6 +327,9 @@ const CANARIES: [string, string, RegExp, string][] = [
   // A negative real ratio keeps do_lnabs too (-1 after a fractional shift: sum((-1)^k/(2*k+1),k,0,inf) = pi/4); golden g619f1-keep-sum-alt-* watch it
   ["0083-sum-rational-name-purge.patch", "giac-2.1.0/src/intgab.cc", /bool b=do_lnabs\(contextptr\);\s*do_lnabs\(false,contextptr\);\s*\/\/ bool c=complex_mode\(contextptr\);/, "static bool sumab_int(gen & tmp1,const gen & gx,const vecteur & decals,const gen & lcoeff,GIAC_CONTEXT){"],
   ["0083-sum-rational-name-purge.patch", "giac-2.1.0/src/intgab.cc", /tmp1=tmp1-limit\(tmp1,\*gx\._IDNTptr,0,1,contextptr\);\s*tmp1=tmp1\*pow\(gx,decals\[i\],contextptr\);/, "static bool in_sumab_int(gen & tmp1,const gen & gx,const vecteur & decals,const gen & lcoeff,GIAC_CONTEXT){"],
+  // G821 (night review 2026-12-04, be-1), patch 0084: LambertW's MPFR routine starts Halley from the double LambertW, which is -1 within
+  // 1e-13 of -1/e, and its step divides by w+1 = 0 there (LambertW(-exp(-1)+10^-20) = -1 at any Digits); the canary is that guess
+  ["0084-lambertw-branch-point.patch", "giac-2.1.0/src/moyal.cc", /gen w=evalf_double\(z,1,context0\);\s*if \(w\.type==_DOUBLE_\)\{\s*w=LambertW\(complex<double>\(w\._DOUBLE_val,0\),n\);/, "gen LambertW(const gen & Z,int n){"],
 ];
 
 const tar = tarball(SOURCES.giac);
