@@ -235,6 +235,15 @@ describe("R328: the uncertainty sheet's rows (variant A)", () => {
     expect(uncRows(item, false)?.rows[0]?.label).toBe("3 ± 0.1 m");
   });
 
+  it("a stored value of several letters on the line (R258, \\operatorname{rate}): the ± beside it labelled with the session's values", () => {
+    const line = "\\operatorname{rate}\\times\\left(3\\pm0.1\\right)";
+    const item = unitRow(line, "\\operatorname{rate}\\times\\left(3\\pm0.1\\,\\mathrm{m}\\right)", "m", { terms: [{ t: "0.04", uy: "0.2" }], second: "0" }, { chips: {} });
+    const values = new Set(["rate"]);
+    expect(typedInputs(item, false, values)).toEqual(["3 ± 0.1 m"]);
+    expect(uncRows(item, false, "std", values)?.rows[0]?.label).toBe("3 ± 0.1 m");
+    expect(typedInputs(item, false)).toBeNull(); // (without them the parser refuses the name: parse.storedHomeOnly)
+  });
+
   it("the labels match the parser's typed inputs (uncertainValues' vars without a key) in count, order and value", () => {
     const chips = { "res:2": { value: "0.1", exact: true }, "res:3": { value: "7", unc: "1", exact: false, inexact: true as const } };
     for (const line of [

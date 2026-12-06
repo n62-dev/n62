@@ -160,13 +160,16 @@ function slotUnits(f: SlotFormula, drawn: string): Record<string, string> {
  *  UnitsInfo.typed, R365): the value ± σ as the line holds it (no brackets around them; a chip as σ by its text, R271;
  *  `± n %` with its %, R104), the sign the parser put inside it (−20 ± 0.5: parse.ts negate), and the unit its slot drew
  *  in the row's input. The line is parsed with the chips it ran with: Ans from `item.ans` (a unit row stores it there, not in
- *  `chips`: units/open.ts). Null when the line does not parse in units mode (a row stored before a refusal: 3 ± 0.1², R365). */
-export function typedInputs(item: HistoryItem, comma: boolean): string[] | null {
+ *  `chips`: units/open.ts), and with the session's stored values `values` the view parsed with (units/view.ts request,
+ *  userValuesOf: `\operatorname{rate}` is refused without them). Null when the line does not parse in units mode (a row
+ *  stored before a refusal: 3 ± 0.1², R365). */
+export function typedInputs(item: HistoryItem, comma: boolean, values?: ReadonlySet<string>): string[] | null {
   const names = (item.units?.slotNames ?? []).filter((n): n is string => typeof n === "string");
   const f = slotFormula(item.latex, true, nameTable(names));
   let typed: NonNullable<UnitsInfo["typed"]>;
   try {
-    typed = parseLatexInfo(f.latex, { units: true, chips: { ...nameTable(names), ...item.chips, ...(item.ans ? { [ANS_KEY]: item.ans } : {}) } }).units?.typed ?? [];
+    const chips = { ...nameTable(names), ...item.chips, ...(item.ans ? { [ANS_KEY]: item.ans } : {}) };
+    typed = parseLatexInfo(f.latex, { units: true, chips, ...(values ? { userValues: values } : {}) }).units?.typed ?? [];
   } catch {
     return null;
   }
@@ -215,9 +218,9 @@ function resultChips(item: HistoryItem, comma: boolean): string[] {
 /** The label of each term: a typed ± by its place among the typed ones, a result chip by its place among the line's
  *  chips with σ (a `pasr_` key's number is its run's, never read: decisions.md pass 199), a constant by its text in the
  *  line, a basis leaf by its name with the constants that share it. */
-function labels(item: HistoryItem, terms: readonly { key?: string }[], comma: boolean): { label: string; sub?: string }[] {
+function labels(item: HistoryItem, terms: readonly { key?: string }[], comma: boolean, values?: ReadonlySet<string>): { label: string; sub?: string }[] {
   const line = item.latex;
-  const typed = (item.units ? typedInputs(item, comma) : null) ?? [];
+  const typed = (item.units ? typedInputs(item, comma, values) : null) ?? [];
   const results = resultChips(item, comma);
   let n = 0;
   let r = 0;
@@ -257,8 +260,9 @@ function bar(s: BudgetShare): ShareRow["bar"] {
 
 const columns = (): ShareTable["columns"] => [uncText("unc.rows.input"), uncText("unc.rows.uy"), uncText("unc.rows.share")];
 
-/** The rows of `item`'s sheet; null where the model gives no budget (no terms, σ 0, a term that is not a decimal). */
-export function uncRows(item: HistoryItem, comma: boolean, mode: FmtMode = "std"): ShareTable | null {
+/** The rows of `item`'s sheet; null where the model gives no budget (no terms, σ 0, a term that is not a decimal).
+ *  `values`: the session's stored values, as the unit view parsed the line with them (typedInputs). */
+export function uncRows(item: HistoryItem, comma: boolean, mode: FmtMode = "std", values?: ReadonlySet<string>): ShareTable | null {
   const input = inputOf(item);
   if (!input) return null;
   // the model sorts its rows and keeps each one's key: a typed ± (no key) gets its place as a key of ours, `#<i>`, which
@@ -267,7 +271,7 @@ export function uncRows(item: HistoryItem, comma: boolean, mode: FmtMode = "std"
   const b = budgetOf({ ...input, terms: input.terms.map((x, i) => (x.key === undefined ? { ...x, key: at(i) } : x)) });
   if (b === null) return null;
   if ("reason" in b) return { columns: columns(), rows: [], lines: [uncText(LINE[b.reason])] };
-  const names = labels(item, input.terms, comma);
+  const names = labels(item, input.terms, comma, values);
   const nameOf = (r: BudgetRow): { label: string; sub?: string } => {
     const i = input.terms.findIndex((x, k) => (x.key ?? at(k)) === r.key);
     return names[i] ?? { label: r.key ?? "" };
