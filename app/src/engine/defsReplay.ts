@@ -183,9 +183,11 @@ export class DefsReplay {
     const own = new Set(entries.filter((e) => e.kind !== "other").map((e) => e.name));
     const used = new Set(early.flatMap((e) => e.cmds.flatMap((c) => [...namesIn(c, "typed"), ...functionsIn(c, "typed")])));
     const out: { name: string; at: string }[] = [];
+    let purged = false;
     for (const n of used) {
       const e = byName.get(n);
-      if (!e || (e.kind !== "var" && e.kind !== "fn") || pending.has(n)) continue;
+      if (!e || (e.kind !== "var" && e.kind !== "fn") || pending.has(n)) continue; // (a start: the log is empty)
+      purged = true;
       if (own.has(n)) giac.eval(`purge(${n})`);
       else {
         const at = `${HELD}${out.length}`;
@@ -193,7 +195,7 @@ export class DefsReplay {
         out.push({ name: n, at });
       }
     }
-    if (out.length || used.size) giac.clearMessages();
+    if (purged) giac.clearMessages();
     return out;
   }
 
