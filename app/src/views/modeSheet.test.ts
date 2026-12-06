@@ -13,6 +13,7 @@ import { modeItems, numbersItems, settingsSections } from "./modeSheet.ts";
 import { lastPicks } from "./picks.ts";
 import { Sheet } from "./sheet.svelte.ts";
 import type { MenuItem } from "../apps/types.ts";
+import { enTrust } from "../i18n/enTrust.ts";
 
 let session: Session;
 /** Mode as the app opens it (App.svelte openMode: on Angle without `at`), alone. */
@@ -500,9 +501,10 @@ describe("Help and about (R87)", () => {
     expect(s.level.items).toEqual([]);
     expect(text).toContain(trustSentences(f)); // the same words and numbers, word for word, as README.md's section
     for (const t of (await import("virtual:about")).default.trust.traps) {
-      expect(t.label.replace(/`/g, "").length).toBeGreaterThan(0);
-      expect(text, t.id).toContain(t.label.replace(/`/g, ""));
-      expect(text, t.id).toContain(t.truth);
+      const label = enTrust[`trap.${t.id}.label` as keyof typeof enTrust].replace(/`/g, "");
+      expect(label.length).toBeGreaterThan(0);
+      expect(text, t.id).toContain(label);
+      expect(text, t.id).toContain(t.truth || enTrust[`trap.${t.id}.truth` as keyof typeof enTrust]);
     }
     expect(text).not.toContain("`");
     expect(text.match(/^True value: /gm)).toHaveLength(5);

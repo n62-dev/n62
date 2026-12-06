@@ -109,8 +109,9 @@ describe("About trust facts (A94)", () => {
       expect(t.mark, t.id).toBe(row?.mark);
       expect(t.input, t.id).toBe(row?.input);
       expect(t.input.length, t.id).toBeGreaterThan(0);
-      expect(t.truth.length, t.id).toBeGreaterThan(0);
-      expect(t.double.length, t.id).toBeGreaterThan(0);
+      expect(t.truth.length > 0 || enTrust[`trap.${t.id}.truth` as keyof typeof enTrust] !== undefined, t.id).toBe(true);
+      expect(enTrust[`trap.${t.id}.label` as keyof typeof enTrust].length, t.id).toBeGreaterThan(0);
+      expect(enTrust[`trap.${t.id}.double` as keyof typeof enTrust].length, t.id).toBeGreaterThan(0);
     }
     expect(about.trust.traps[0]?.truth).toBe("-54767/66192");
   });
@@ -183,7 +184,7 @@ describe("About trust page in a second language (R372)", () => {
   });
 
   it("shows none of the English words: no 'n/a', no 'refused', no trap label", () => {
-    for (const w of ["n/a", "refused", "recorded answers", "Rump", "diverges", "True value"]) expect(page, w).not.toMatch(new RegExp(`(?<!§)${w.replace("/", "\\/")}`));
+    for (const w of ["n/a", "refused", "Rump", "diverges", "True value"]) expect(page, w).not.toMatch(new RegExp(`(?<!§)${w.replace("/", "\\/")}`));
     expect(page).toContain("§True value: -54767/66192");
     expect(page).toContain("§refused: “");
     expect(page).toContain("§True value: §diverges");

@@ -38,6 +38,8 @@ const FAMILIES: readonly { prefix: string; suffixes: readonly string[] | "any"; 
   { prefix: "fmtSay.", suffixes: ["std", "sci", "eng", "pfx", "fix", "exact"], file: "state/cycleForms.ts" },
   { prefix: "settings.mistaps.", suffixes: ["undone", "unused", "next"], file: "views/mistapsRow.ts" }, // A241: a row per kind of likely mis-tap
   { prefix: "view.", suffixes: ["home", "cas", "symb", "plot", "num"], file: "apps/shellSheets.ts" }, // (R930: the Apps and ☰ sheets, out of shell.svelte.ts)
+  { prefix: "trap.", suffixes: "any", file: "../../tools/trust/wording.mts" }, // R372: a trap's label, double and worded true value (trapWord)
+  { prefix: "trust.", suffixes: ["golden", "patches", "gate"], file: "../../tools/trust/wording.mts" }, // R372: the three sentences (sentence)
   { prefix: "tag.", suffixes: ["list", "matrix", "complex", "function", "unit"], file: "find/names.svelte.ts" }, // R818: what a name holds
   { prefix: "chip.", suffixes: ["list", "matrix", "complex", "function", "unit"], file: "find/names.svelte.ts" }, // R819: a filter chip of Vars and Memory
   { prefix: "angle.", suffixes: ["rad", "deg"], file: "views/modeSheet.ts" },
