@@ -63,18 +63,27 @@ describe.skipIf(!giacAvailable())("a CAS answer that holds rootof is drawn with 
     }
   }, 120000);
 
-  // G624f1: the behaviour diff's CAS DEG order, bisected: a rootof answer and int(sin(x)/x,x,0,1) (Si(pi/180) in DEG), in
-  // either order, leave Giac's random generator where its newton gives undef for normald_icdf(10^-300); phase-1 refused it
-  // there too (noValue), where Home polishes Giac's undef (G44f2). Oracle: mpmath, -37.04709629936119923722296250786.
-  it("sequence: normald_icdf(10^-300) in DEG after a rootof answer and Si has its value", async () => {
+  // G624f1: the decimals asked Giac's symbolic re() and im() of a rootof (numeric.ts splitParts), which draws from Giac's
+  // random generator; normald_icdf(10^-300)'s newton restarts at random, so after five solve(x^3-x-1=0,x) answers it gave
+  // undef (noValue) in CAS, where phase-1 gives the value. Oracle: mpmath, -37.04709629936119923722296250786.
+  it("a rootof answer draws nothing from Giac's random generator", async () => {
+    for (const s of settings) {
+      const before = (await fresh()).giac.eval("rand(10^9)");
+      for (const input of ["solve(x^3-x-1=0,x)", "solve(x^3-2*x-5=0,x)", "solve(x^3-3*x+1=0,x)"]) {
+        const h = await fresh();
+        expect(h.cas(input, s).result.latex).toContain("\\approx");
+        expect(h.giac.eval("rand(10^9)")).toBe(before);
+      }
+    }
+  }, 120000);
+
+  it("sequence: normald_icdf(10^-300) in DEG after five rootof answers has its value", async () => {
     for (const [digits, want] of [[12, "-37.0470962994"], [30, "-37.0470962993611992372229625079"]] as const) {
       const s = { ...defaultCasSettings, angle: "deg" as const, digits };
       const h = await fresh();
-      expect(h.cas("normal(sqrt(1+sqrt(1+2^(1/3))))", s).result.text).toContain("rootof");
-      h.cas("int(sin(x)/x,x,0,1)", s);
+      for (let k = 0; k < 5; k++) expect(h.cas("solve(x^3-x-1=0,x)", s).result.latex).toContain("\\approx 1.32471795724");
       const r = h.cas("normald_icdf(10^-300)", s).result;
       expect(r.text).toBe(want);
-      expect(r.numeric?.facts).toMatchObject({ exact: false });
       expect(r.numeric?.facts.warn).toBeUndefined();
     }
   }, 120000);

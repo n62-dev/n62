@@ -20,7 +20,9 @@ export function rootofDrawn(giac: Giac, slot: string, text: string, digits: numb
   const shape = shapeOfValue(v);
   const els = v.elements;
   if (!shape || v.kind === "error" || (shape.kind !== "scalar" && !els)) return null;
-  const facts = exactFacts(giac, slot, shape, digits, defaultHomeSettings.maxExactDigits, text, v);
+  // no re() and im(): Giac's re() of a rootof draws from its random generator, and a later answer that restarts at random
+  // (normald_icdf(10^-300)'s newton) changed with it (G624f1); a rootof's parts are no rationals, so the decimals are the same
+  const facts = exactFacts(giac, slot, shape, digits, defaultHomeSettings.maxExactDigits, text, v, undefined, 0, false);
   if (!facts) return null;
   const built = resultFromFacts(facts, shape, digits, "exact", false);
   const shows = (k: number): boolean => (shape.kind === "scalar" ? true : holdsRootof(els![k]!)) && !facts[k]!.exact;

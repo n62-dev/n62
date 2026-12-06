@@ -488,6 +488,7 @@ function exactElement(re: { v: DecimalValue; p: bigint; q: bigint }, im: { v: De
  * at each precision with Digits set to it. Null when some element is not a number. G126: `underflowAt(k)`, whether
  * element k, 0 at P and P+20, is an underflow (no steps then); without it such an element takes the steps. G358: `start`,
  * the first level where a value infinite at P is finite (novalue.ts finiteLevel), raises the check's start to it.
+ * G624f1: `split` false asks no re() and im() (Giac's re() of a rootof draws from its random generator, rootofDecimals.ts).
  */
 export function exactFacts(
   giac: Giac,
@@ -499,6 +500,7 @@ export function exactFacts(
   v: GiacValue,
   underflowAt?: (k: number) => boolean,
   start = 0,
+  split = true,
 ): ElementFacts[] | null {
   const P = valuePrecision(digits);
   const n = size(shape);
@@ -544,7 +546,7 @@ export function exactFacts(
   const from = (start: number, steps = true): ElementFacts[] | null => {
     const P2 = [start, start + 20];
     const first = erf !== safe ? null : src === name && P2.every((d) => v.at?.[String(d)] !== undefined) ? v : giac.value(src, P2);
-    return factsFrom(giac, name, v, first, read, whole, known, shape, digits, maxExactDigits, text, start, steps, underflowAt, clamp);
+    return factsFrom(giac, name, v, first, read, whole, known, shape, digits, maxExactDigits, text, start, steps, underflowAt, clamp, split);
   };
   try {
     const raised = lit.at > P ? from(lit.at, !lit.unchecked) : null;
@@ -575,6 +577,7 @@ function factsFrom(
   steps: boolean,
   underflowAt?: (k: number) => boolean,
   clamp?: number,
+  split = true,
 ): ElementFacts[] | null {
   const P = valuePrecision(digits);
   const n = size(shape);
@@ -600,7 +603,7 @@ function factsFrom(
   // P+20 in every element: an exact 0 is provedRational's (simplify) to find, an underflow G84's (DEG
   // exp(cosh(asin(pi))) spent 112 ms in re() and im() once asin(pi) had a value).
   const zero = A.every((a, k) => isZero(a.re) && isZero(a.im) && isZero(B[k]!.re) && isZero(B[k]!.im));
-  if (!real && !zero && !heavySplit(text) && v.kind !== "float") {
+  if (split && !real && !zero && !heavySplit(text) && v.kind !== "float") {
     parts = splitParts(giac, name, n, P);
     if (parts) {
       const split = parts;

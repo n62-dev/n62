@@ -28,7 +28,6 @@ import { EQ_INEXACT_FLAG, EQ_VERDICT } from "./ourNames.ts";
 import { putBack } from "./assumed.ts";
 import { plainRowsText, soleMatrixLatexOfText } from "./matrixType.ts";
 import { casSequence, nameBack } from "./sequences.ts";
-import { icdfEndCalls } from "./icdf.ts";
 import { rootofDrawn } from "./rootofDecimals.ts";
 
 export type CasError = NonNullable<CasResult["error"]>;
@@ -192,9 +191,6 @@ export function casRefusals<P extends CasPost>(r: CasRun<P>, d: CasDecided): Cas
   if (listRefused) return fail(enEngine[`error.${listRefused}`], listRefused);
   // G106 (F78): Giac's polynomial of a list plus a number (`[1,4]+1` = poly1[1,5]), which the input did not ask for.
   if (unaskedPoly(giac, "pcasans", asg0 ? asg0.rhs : exactInput, r.text, userFn)) return fail(enEngine["error.listPlusNumber"], "listPlusNumber");
-  // G624f1: Giac's undef or infinity of an inverse distribution function or erf is polished, as in Home (G44f2)
-  const polished = icdfAnswer(r);
-  if (polished) return polished;
   // G148: approx or evalf of a finite value past MPFR's range (±infinity, or a float 0) is refused as in Home.
   const range0 = guarded || !single ? approxRange(giac, asg0 ? asg0.rhs : exactInput, r.text, valuePrecision(digitsSet), () => false, userFn) : null;
   // G404: one finite higher up the climb is that number, climbed as in Home (approxClimb.ts); past its reach Giac's text, ⚠
@@ -220,25 +216,6 @@ export function casRefusals<P extends CasPost>(r: CasRun<P>, d: CasDecided): Cas
     if (isError(stored)) return fail(stored, isTimeout(stored) ? "timeout" : "engine");
   }
   return { refused, square, climbed, pastCap };
-}
-
-/** Giac's printed undef and infinities (icdfAnswer). */
-const NO_VALUE_TEXTS: ReadonlySet<string> = new Set(["undef", "infinity", "+infinity", "-infinity"]);
-
-/** G624f1: Giac's normald_icdf below about 1E-16 comes from a newton with random restarts, so after an input that drew
- *  from Giac's generator (rand, a rootof's normal, Si) normald_icdf(10^-300) is undef; Home polishes such an undef or
- *  infinity (homeEval.ts G44f2; icdf.ts starts Newton from the centre then), and so does the CAS view: the value at P against P + 20 (floatFacts),
- *  shown as a checked number. Null when the input stores, or calls no such function, or the polish refuses (Giac's text
- *  then meets the refusals below, as before). */
-function icdfAnswer<P extends CasPost>(r: CasRun<P>): CasAnswer | null {
-  const { giac, exactInput, single, asg0, form, digitsSet, host, t0 } = r;
-  if (single || asg0 || form.stores || !NO_VALUE_TEXTS.has(r.text.trim()) || !icdfEndCalls(exactInput).length) return null;
-  const shape = { kind: "scalar" } as const;
-  const facts = floatFacts(giac, "pcasans", exactInput, shape, digitsSet, digitsSet, exactInput);
-  if (!facts) return null;
-  const post = r.after();
-  const numeric = inherited(host, resultFromFacts(facts, shape, digitsSet, "numeric", true, performance.now() - t0), post.reads, exactInput, digitsSet, digitsSet);
-  return { result: { ok: true, text: numeric.display, latex: numberLatex(numeric.display), timedOut: false, engineMs: performance.now() - t0, numeric, facts: numeric.facts }, defs: r.defsOf(post, numeric.display, resultFacts(numeric)) };
 }
 
 /** The answer that passed every check: a climbed number, a checked number, or Giac's text with its mark. */
