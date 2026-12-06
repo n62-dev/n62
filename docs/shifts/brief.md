@@ -87,7 +87,6 @@ Wave 1 (owner, 2026-12-02). Lane C waits for A286. n62-next is dropped (owner, 2
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C25 | [R600](packages/R600.md) a Function definition reads the user's functions as calls, as Solve does … | ron, Sonnet | `p1/ron-fnusercalls` | G603 |
 | C27 | [R267](packages/R267.md) dead exports and copies in `app/src` … | ron, Sonnet | `p1/ron-deadexports` | R317 |
 | C28 | [R969](packages/R969.md) four files at 800 lines each lose one part, so no source file sits at the line … | ron, Sonnet | `p1/ron-split800` | – |
 | C29 | [R372](packages/R372.md) the "Why trust it" page's sentences and labels come from the i18n table … | ron, Sonnet | `p1/ron-trusti18n` | – |
