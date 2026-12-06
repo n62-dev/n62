@@ -192,8 +192,8 @@ describe("R505: the uncertainty sheet as plain text", () => {
 
   it("the decimal comma: the numbers carry it, the separator stays ` | `", () => {
     const h = uncHead(T10_ROW, ctx("39,488", { comma: true }));
-    // (a session with the comma types `12{,}34`)
-    const typed = { ...T10_ROW, units: { ...T10_ROW.units!, input: "12{,}34\\pm0{,}05\\,\\mathrm{m}\\times3{,}2\\pm0{,}1\\,\\mathrm{m}" } };
+    // (a session with the comma types `12{,}34`, in the line and so in the request drawn from it; R365: the labels read the line)
+    const typed = { ...T10_ROW, latex: "12{,}34\\pm0{,}05\\times3{,}2\\pm0{,}1", units: { ...T10_ROW.units!, input: "12{,}34\\pm0{,}05\\,\\mathrm{m}\\times3{,}2\\pm0{,}1\\,\\mathrm{m}" } };
     const t = uncRows(typed, true);
     if (!h || !t) throw new Error("no sheet");
     const text = uncCopyText(h, t);

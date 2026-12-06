@@ -110,6 +110,11 @@ export interface UnitsInfo {
   /** R271: the result chips read as a σ after ±, in the order written (`pasws<j>` is sigmas[j-1]): the chip's key, and
    *  the index in `slots` of the value's unit slot (null: the value has none). */
   sigmas?: { key: string; slot: number | null }[];
+  /** R365: each typed value ± σ (σ a number or a result chip, R271) in the order read, which is the order of its input
+   *  among the terms (units/build.ts uncertainValues): its place in the parsed LaTeX from the value's first character to
+   *  the σ's last (its % with it, R104; a sign before it not), the prompt id of the unit slot right after it, and `neg`
+   *  when a unary minus went inside it (negateUncertain: -20 ± 0.5 is pasupm(-20,0.5)). The sheet's labels (budget/rows.ts). */
+  typed?: { from: number; to: number; slot?: string; neg?: true }[];
 }
 
 /** What the parser found besides the expression. */
