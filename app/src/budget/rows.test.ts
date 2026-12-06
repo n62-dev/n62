@@ -228,6 +228,13 @@ describe("R328: the uncertainty sheet's rows (variant A)", () => {
     expect(typedInputs(row, false)).toEqual(["2 ± 0.1 m"]);
   });
 
+  it("Ans on the line (a unit row keeps it in item.ans, not in chips): the typed ± after it still labelled, 3 ± 0.1 m", () => {
+    const ans = { value: "7", exact: true };
+    const item = unitRow("\\ans\\times\\left(3\\pm0.1\\right)", "\\ans\\times\\left(3\\pm0.1\\,\\mathrm{m}\\right)", "m", { terms: [{ t: "0.49", uy: "0.7" }], second: "0" }, { chips: {}, ans });
+    expect(typedInputs(item, false)).toEqual(["3 ± 0.1 m"]);
+    expect(uncRows(item, false)?.rows[0]?.label).toBe("3 ± 0.1 m");
+  });
+
   it("the labels match the parser's typed inputs (uncertainValues' vars without a key) in count, order and value", () => {
     const chips = { "res:2": { value: "0.1", exact: true }, "res:3": { value: "7", unc: "1", exact: false, inexact: true as const } };
     for (const line of [

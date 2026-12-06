@@ -6,7 +6,7 @@
 // them. A unit row reads G273's terms (UnitRow.unc), a Home row G274's uncTerms (first order: no second-order row). Pure:
 // views/uncSheet.ts and UncHead.svelte draw it, in the sheet's chunk with the model.
 import { entryText } from "../clipboard/plaintext.ts";
-import type { Chip } from "../input/chips.ts";
+import { ANS_KEY, type Chip } from "../input/chips.ts";
 import { uncText } from "../i18n/enUnc.ts";
 import { NAME_PREFIX } from "../engine/ourNames.ts";
 import { parseLatexInfo, type UnitsInfo } from "../input/parse.ts";
@@ -159,13 +159,14 @@ function slotUnits(f: SlotFormula, drawn: string): Record<string, string> {
 /** Each typed ± of a unit row, in the order the parser reads them, the order of their terms (input/parseTables.ts
  *  UnitsInfo.typed, R365): the value ± σ as the line holds it (no brackets around them; a chip as σ by its text, R271;
  *  `± n %` with its %, R104), the sign the parser put inside it (−20 ± 0.5: parse.ts negate), and the unit its slot drew
- *  in the row's input. Null when the line does not parse in units mode (a row stored before a refusal: 3 ± 0.1², R365). */
+ *  in the row's input. The line is parsed with the chips it ran with: Ans from `item.ans` (a unit row stores it there, not in
+ *  `chips`: units/open.ts). Null when the line does not parse in units mode (a row stored before a refusal: 3 ± 0.1², R365). */
 export function typedInputs(item: HistoryItem, comma: boolean): string[] | null {
   const names = (item.units?.slotNames ?? []).filter((n): n is string => typeof n === "string");
   const f = slotFormula(item.latex, true, nameTable(names));
   let typed: NonNullable<UnitsInfo["typed"]>;
   try {
-    typed = parseLatexInfo(f.latex, { units: true, chips: { ...nameTable(names), ...item.chips } }).units?.typed ?? [];
+    typed = parseLatexInfo(f.latex, { units: true, chips: { ...nameTable(names), ...item.chips, ...(item.ans ? { [ANS_KEY]: item.ans } : {}) } }).units?.typed ?? [];
   } catch {
     return null;
   }
