@@ -71,7 +71,6 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B67 | [G559](packages/G559.md) eigenvals of a float matrix are its eigenvalues, never the rows of a diagonal matrix … | gorge, Opus | `p1/gorge-eigvalsfloat` | – |
 | B68 | [G621](packages/G621.md) a definite integral whose antiderivative's singular points Giac cannot place gets its nume … | gorge, Sonnet | `p1/gorge-intsingnumeric` | – |
 | B69 | [G623](packages/G623.md) about and purge of an assumed name show the assumption in words, never `pcasans` or Giac's … | gorge, Sonnet | `p1/gorge-aboutwords` | – |
 | B70 | [G607](packages/G607.md) Solve and Plot check a root where Home would evaluate it, so a divergent integral is no ro … | gorge, Opus | `p1/gorge-rootathome` | G603 |
