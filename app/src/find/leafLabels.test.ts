@@ -21,7 +21,8 @@ it("finds the generated leaf labels (otherwise the R506 tests were skipped)", ()
 });
 
 describe.skipIf(!hasUnits || !existsSync(labelFile))("leaf labels (R506)", () => {
-  const labels = JSON.parse(readFileSync(labelFile, "utf8")) as Record<string, { sym: string; name: string }>;
+  // (the body of a skipped describe still runs while vitest collects: read only where the file is)
+  const labels = (existsSync(labelFile) ? JSON.parse(readFileSync(labelFile, "utf8")) : {}) as Record<string, { sym: string; name: string }>;
   const named = [...new Set(items.flatMap((it) => Object.keys(it.basisLeaves ?? {})))].sort();
   /** The symbol of a constant's insert, `\const{alpha}{\alpha}` -> `\alpha`. */
   const symOf = (insert: string): string => /^\\const\{[^{}]*\}\{(.*)\}$/s.exec(insert)![1]!;

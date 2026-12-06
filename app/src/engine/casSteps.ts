@@ -28,6 +28,7 @@ import { EQ_INEXACT_FLAG, EQ_VERDICT } from "./ourNames.ts";
 import { putBack } from "./assumed.ts";
 import { plainRowsText, soleMatrixLatexOfText } from "./matrixType.ts";
 import { casSequence, nameBack } from "./sequences.ts";
+import { assumeAnswer } from "./assumeWords.ts";
 import { rootofDrawn } from "./rootofDecimals.ts";
 
 export type CasError = NonNullable<CasResult["error"]>;
@@ -238,6 +239,12 @@ export function casRefusals<P extends CasPost>(r: CasRun<P>, d: CasDecided): Cas
 export function casAnswer<P extends CasPost>(r: CasRun<P>, d: CasDecided, c: CasChecked): CasAnswer {
   const { giac, single, exactInput, t0, host, input, s } = r;
   const { refused, square, climbed, pastCap } = c;
+  // G623 (F437): about(x) or purge(x) of an assumed name: its assumption in words, Ans the name, never pcasans (assumeWords.ts)
+  const said = assumeAnswer(giac, "pcasans", input, r.text);
+  if (said) {
+    const post = r.after();
+    return { result: { ok: true, text: said.text, full: said.name, latex: said.latex, timedOut: false, engineMs: performance.now() - t0, facts: { exact: false, reliableDigits: null } }, defs: r.defsOf(post, said.text, null) };
+  }
   r.text = plainRowsText(giac, "pcasans", r.text); // G130 (F125): Giac's matrix type as plain rows, as in Home
   // A check that could not finish: the result stands with ⚠ (its numeric facts, or the text's mark).
   const unverified = refused === "unchecked" || square === "unchecked";
