@@ -254,6 +254,30 @@ test("R551 (F313): G·5.972ᴇ24 ▶ W, then W·G: the sheet names W as typed ('
   expect(await sheet(page).innerText()).not.toContain("pasn_");
 });
 
+test("R551 fix: a row's one σ input is recorded at Enter: re-storing Z exact and W with σ later does not rename its row to W", async ({ page }) => {
+  const store = async (name: "d2" | "d6", confirm = false): Promise<void> => {
+    await putConst(page, "G");
+    await tap(page, ["mul", "d5", "dot", "d9", "d7", "d2", "emark", "d2", "d4", "shift", "emark", "alpha", name, "enter"]);
+    if (confirm) await tap(page, ["enter"]); // (a stored name asks before it is replaced)
+  };
+  await store("d2"); // G·5.972ᴇ24 ▶ Z: Z holds a σ
+  await done(page, 1);
+  await tap(page, ["d3", "shift", "emark", "alpha", "d6", "enter"]); // 3 ▶ W: W is exact
+  await done(page, 2);
+  await tap(page, ["alpha", "d6", "mul", "alpha", "d2", "enter"]); // W·Z: its one σ input is Z
+  await done(page, 3);
+  await tap(page, ["d3", "shift", "emark", "alpha", "d2", "enter"]); // 3 ▶ Z: Z exact now (a second Enter confirms the replace)
+  await tap(page, ["enter"]);
+  await done(page, 4);
+  await store("d6", true); // … ▶ W: W holds a σ now
+  await done(page, 5);
+  await tap(page, ["up", "up", "up", "shift", "d1"]); // W·Z's row
+  const rows = shareRows(page);
+  await expect(rows.getByTestId("unc-label")).toHaveText(["Z"]);
+  await expect(rows.getByTestId("unc-share")).toHaveText(["100.0 %"]);
+  expect(await sheet(page).innerText()).not.toContain("pasn_");
+});
+
 test("2·π·50, Enter, Shift + 1: a dead press (the double pulse, counted under d1 Shift), no sheet, nothing typed; t10's row above it still opens", async ({ page }) => {
   await t10(page);
   await leaveView(page);

@@ -154,18 +154,15 @@ describe("R328: the uncertainty sheet's rows (variant A)", () => {
       ["W", "stored name", "treated as independent; σ and shares may be off if it shares an input with another term."],
     ]);
     expect(JSON.stringify(two)).not.toContain("pasn_");
-    // W·2: no chip with σ, no terms stored (one input alone); the names the row recorded as read (defsUsed, else reads), those with σ now
-    const used = (...names: string[]) => ({ defsUsed: names.map((name) => ({ name, preview: "1", view: "home" as const })) });
-    const one = row({ latex: "W\\times2", facts, ...used("W") });
-    expect(uncRows(one, false)).toBeNull(); // (no name given: nothing known, as before)
-    const t = uncRows(one, false, "std", undefined, new Set(["W", "Z"]));
+    // W·2: the run recorded its one term (host.ts loneTerm), keyed by the name's σ key: a one-row table, no note
+    const one = row({ latex: "W\\times2", facts, uncTerms: [{ key: "pasn_W", t: "0.00095481", uy: "0.0309" }] });
+    const t = uncRows(one, false);
     expect(t?.rows.map((r) => [r.label, r.sub, r.share, r.note])).toEqual([["W", "stored name", "100.0 %", undefined]]);
-    // a Greek or e_ name the line's text could never match, and the older `reads` where there is no defsUsed
-    expect(uncRows(row({ latex: "\\beta\\times2", facts, ...used("beta_") }), false, "std", undefined, new Set(["beta_"]))?.rows.map((r) => r.label)).toEqual(["β"]);
-    expect(uncRows(row({ latex: "W\\times2", facts, reads: [{ name: "W", value: "1", exact: false }] }), false, "std", undefined, new Set(["W"]))?.rows.map((r) => r.label)).toEqual(["W"]);
-    // two names read with σ, or the name read holds no σ now (re-stored exact): no guess, and no wrong label on an old row
-    expect(uncRows(row({ latex: "W\\times Z", facts, ...used("W", "Z") }), false, "std", undefined, new Set(["W", "Z"]))).toBeNull();
-    expect(uncRows(row({ latex: "W\\times Z", facts, ...used("Z") }), false, "std", undefined, new Set(["W"]))).toBeNull();
+    expect(uncRows(row({ latex: "\\beta\\times2", facts, uncTerms: [{ key: "pasn_beta_", t: "0.00095481", uy: "0.0309" }] }), false)?.rows.map((r) => r.label)).toEqual(["β"]);
+    // no term recorded (an older row, or a lone input that is no name) and no chip with σ: no table, never a label guessed from what the names hold now
+    expect(uncRows(row({ latex: "W\\times2", facts, defsUsed: [{ name: "W", preview: "1", view: "home" as const }] }), false)).toBeNull();
+    // the label is the one recorded at Enter: whatever W or Z hold later, the row names the key it kept
+    expect(uncRows(row({ latex: "W\\times Z\\times\\left(2\\pm0.1\\right)", facts, uncTerms: [{ key: "pasn_Z", t: "0.00095481", uy: "0.0309" }], defsUsed: [{ name: "W", preview: "1", view: "home" as const }, { name: "Z", preview: "1", view: "home" as const }] }), false)?.rows.map((r) => r.label)).toEqual(["Z"]);
   });
 
   it("Home with one input alone (G274 keeps no terms for it): its one row at 100.0 %, σ as its uᵢ", () => {

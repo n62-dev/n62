@@ -142,7 +142,7 @@ export function showUncertainty(c: RouteCtx, item: HistoryItem | undefined): voi
   });
   if (!head) return c.dead();
   // the stored values the unit view parsed the line with (units/open.ts values), so a typed ± beside one keeps its label
-  const table = uncRows(item, s.decimalComma, modeOf(item, s.settings) ?? s.settings.format, userValuesOf(s.userNames), new Set(s.userNames.filter((u) => u.kind === "var" && u.facts?.uncSigma !== undefined).map((u) => u.name)));
+  const table = uncRows(item, s.decimalComma, modeOf(item, s.settings) ?? s.settings.format, userValuesOf(s.userNames));
   // each row an item: ▲ ▼ and its digit highlight it, a pick keeps the sheet open; read aloud as label, uᵢ, share
   const items: MenuItem[] = (table?.rows ?? []).map((r) => ({ id: r.id, label: [r.label, r.uy, r.share].filter(Boolean).join(", "), keep: true }));
   // R505: the last item copies the sheet as plain text and the sheet stays open (counted, no press: event:unc-copy)
