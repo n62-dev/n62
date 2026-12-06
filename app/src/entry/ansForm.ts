@@ -35,7 +35,7 @@ export function fixedShown(latex: string): { shown: string; fixed: AnsFixed } {
 
 /** A LaTeX value's digits in groups of three, as groupDigits draws a mantissa: from the decimal mark outward, on a side with
  *  five or more digits; `both` false (the apostrophe, the comma) groups only the digits before the mark. */
-export const groupLatex = (s: string, sep: string, both: boolean): string =>
+const groupLatex = (s: string, sep: string, both: boolean): string =>
   s.replace(/(\.|\{,\})?(\d{5,})/g, (m, mark: string | undefined, d: string) =>
     mark ? (both ? mark + d.replace(/(\d{3})(?=\d)/g, (g) => g + sep) : m) : d.replace(/\B(?=(\d{3})+$)/g, () => sep));
 

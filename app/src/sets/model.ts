@@ -67,7 +67,7 @@ export function isSetError<T extends object>(r: T | SetError): r is SetError {
 }
 
 /** The text form's format number (`"n62-set": 1`, as the backup's `"n62-backup": 1`). */
-export const SET_FORMAT = 1;
+const SET_FORMAT = 1;
 const FORMAT = "n62-set";
 
 /** Giac's constants a step may read (`2*pi*f`, `exp(i*w*t)`): no input or step may be named so. */

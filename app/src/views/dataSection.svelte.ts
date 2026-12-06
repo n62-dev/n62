@@ -29,7 +29,7 @@ function readUndoTime(): void {
  * the browser opens it. It is never focused (display: none), so no text field takes the focus on the way back (R22).
  * Resolves with the file, or null when the picker was cancelled.
  */
-export function pickFile(doc: Document = document): Promise<File | null> {
+function pickFile(doc: Document = document): Promise<File | null> {
   return new Promise((resolve) => {
     const input = doc.createElement("input");
     input.type = "file";
@@ -65,7 +65,7 @@ function backupHint(): string | undefined {
 
 /** The line (R96): not saved after a write that failed or a read that failed (R93), else kept, on this device only when
  *  the browser said it keeps the store out of its eviction. Before the first write it reads as kept. */
-export function storeLine(): DataKey {
+function storeLine(): DataKey {
   const h = storeHealth();
   return h === "failed" || h === "unread" ? "store.notSaved" : persisted === true ? "store.kept" : "store.mayDelete";
 }

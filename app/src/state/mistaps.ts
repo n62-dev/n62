@@ -13,7 +13,7 @@ const UNDOERS = /^(bksp|undo|esc):(primary|hw)$/;
 /** A key counts as undone when the undoing press comes within this long. */
 export const UNDO_MS = 1500;
 /** An unused sheet is closed, and a dead press follows its neighbour, within this long. */
-export const QUICK_MS = 1000;
+const QUICK_MS = 1000;
 /** A sheet's opener is the press this near its opening; a sheet opened later (a load) has none and is not counted. */
 const OPENER_MS = 3000;
 /** How many typed keys are kept as candidates for an undo (a run of ⌫ takes back each in turn). */

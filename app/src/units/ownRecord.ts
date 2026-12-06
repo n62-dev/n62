@@ -19,8 +19,8 @@ export interface UnitDef {
   of: UnitSlot;
 }
 
-export const MAX_NAME = 24;
-export const MAX_TOKENS = 16;
+const MAX_NAME = 24;
+const MAX_TOKENS = 16;
 
 export const isDigit = (c: string): boolean => c >= "0" && c <= "9";
 /** A letter of any script with a case (a–z, µ, Ω, é): by its case, no pattern (G88). */
@@ -70,7 +70,7 @@ const only = (o: Record<string, unknown>, known: readonly string[]): boolean => 
 
 /** A unit slot as stored: one to MAX_TOKENS tokens, each a unit id (never one of your own) with an optional prefix id and
  *  an optional non-zero power; `per`, when there, a whole number from 1 to the last token. No other field. */
-export function slotShapeOk(of: unknown): of is UnitSlot {
+function slotShapeOk(of: unknown): of is UnitSlot {
   if (!isObject(of) || !only(of, ["tokens", "per"])) return false;
   const tokens = of["tokens"];
   if (!Array.isArray(tokens) || tokens.length < 1 || tokens.length > MAX_TOKENS) return false;

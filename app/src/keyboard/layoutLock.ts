@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { parse } from "yaml";
 import type { ActionBody, Key, Keyboard, Layer, Palette } from "./keyboard.ts";
 
-export const RESERVED = "reserved";
+const RESERVED = "reserved";
 export type Section = Readonly<Record<string, string>>;
 export type Pins = Readonly<Record<string, Section>>;
 /** One owner-approved change to a pinned line: `entry` is `<section>/<slot>`, `to` is `reserved` for a removal. */
@@ -33,7 +33,7 @@ export interface Lock {
 const LAYERS: readonly Layer[] = ["primary", "shift", "alpha"];
 
 /** An action as one line: its kind and name (`special menu`, `type 7`, `insert \sin…`), the one-line form after ` | line `. */
-export function actionLine(a: ActionBody & { readonly line?: ActionBody }): string {
+function actionLine(a: ActionBody & { readonly line?: ActionBody }): string {
   const body = (b: ActionBody): string => `${b.kind} ${b.kind === "type" ? b.text : b.kind === "insert" ? b.latex : b.name}`;
   return a.line ? `${body(a)} | line ${body(a.line)}` : body(a);
 }

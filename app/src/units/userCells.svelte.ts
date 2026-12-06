@@ -39,7 +39,7 @@ export const CELL_KEYS: readonly string[] = defaults.map((c) => c.key);
 export { SYMBOL, symbol, cellText } from "./padCells.ts";
 
 /** The default of a leg (spec/unit-pad.yaml `user:`), undefined for an empty one. */
-export function defaultCell(key: string, leg: CellLeg): CellUnit | undefined {
+function defaultCell(key: string, leg: CellLeg): CellUnit | undefined {
   const d = defaults.find((c) => c.key === key);
   const unit = d?.[leg];
   if (unit === undefined) return undefined;

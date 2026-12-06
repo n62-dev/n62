@@ -29,7 +29,7 @@ export interface StoredRemoved {
 }
 
 /** A row the history record keeps (flushHistory): finished or an error. */
-export const storable = (i: HistoryItem): boolean => i.status === "done" || i.status === "error";
+const storable = (i: HistoryItem): boolean => i.status === "done" || i.status === "error";
 
 /** Take the rows `take` picks out of `list` (a running row is never picked by the callers); returns them in order. */
 export function takeOut(list: HistoryItem[], take: (i: HistoryItem) => boolean): RemovedRow[] {

@@ -18,7 +18,7 @@ export const UNDO_MS = 3000;
 /** Writes wait this long, so a burst is one IndexedDB write. */
 const SAVE_MS = 1000;
 /** The row actions counted while folded (decisions.md P16: under 10 in 14 days, the mode goes). */
-export const FOLDED_ACTIONS = ["insert", "recall", "copy", "store", "delete"] as const;
+const FOLDED_ACTIONS = ["insert", "recall", "copy", "store", "delete"] as const;
 
 export interface UseCounts {
   counts: Record<string, number>;
