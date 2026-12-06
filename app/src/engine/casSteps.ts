@@ -110,7 +110,9 @@ export function casErrorAnswer<P extends CasPost>(r: CasRun<P>): CasAnswer {
     if (read) {
       const facts = integratedFacts(read);
       const numeric = { ...resultFromFacts(facts, shape, digitsSet, "numeric", true, performance.now() - t0) };
-      numeric.facts = { ...numeric.facts, ...(whyOf(facts, body) ? { why: whyOf(facts, body) } : {}) };
+      const why = whyOf(facts, body);
+      const whyShown = check === "unchecked" ? { ...(why ?? {}), existsUnchecked: true } : why; // the check did not finish (as G39's)
+      numeric.facts = { ...numeric.facts, ...(whyShown ? { why: whyShown } : {}) };
       return { result: { ok: true, text: numeric.display, latex: numberLatex(numeric.display), timedOut: false, engineMs: performance.now() - t0, numeric, facts: numeric.facts }, defs: [] };
     }
   }

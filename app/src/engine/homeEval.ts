@@ -556,6 +556,7 @@ export function homeEval(
   if (!once && unplacedSingularities(exactBody, exactOut)) {
     const refused = singularCheck(giac, exactBody, Math.trunc(s.digits));
     if (refused && refused !== "unchecked") return refuse(refused, "exact");
+    if (refused === "unchecked") unverified = true; // the check did not finish: ⚠ and the why line say so (as G39's)
     const facts = floatFacts(giac, ans, floatBounds(exactBody), { kind: "scalar" }, s.digits, s.digits, exactBody);
     if (facts) {
       const f = integratedFacts(facts);
