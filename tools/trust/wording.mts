@@ -1,6 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R174: the words of A93's "Why trust it" section, with no node import, so README.md's generator (facts.mts) and the in-app page
-// (app/src/views/aboutItems.ts, from `virtual:about`'s `trust`) build the same sentences from the same counts.
+// R174: the rules of A93's "Why trust it" section, with no node import, so README.md's generator (facts.mts) and the in-app page
+// (app/src/views/trustText.ts, from `virtual:about`'s `trust`) build the same sentences from the same counts. R372: the words are
+// in app/src/i18n/enTrust.ts (a table with {name} placeholders for the counts); the README says them in English.
+import { enTrust } from "../../app/src/i18n/enTrust.ts";
+
+/** A table of words: enTrust, or another language's. */
+export type TrustTable = Readonly<Record<string, string>>;
+
+/** The word of `key` in the table; a key a table lacks is shown as itself, so a gap is seen. */
+export function word(table: TrustTable, key: string): string {
+  return table[key] ?? key;
+}
+
+/** A sentence of the section: "golden", "patches" or "gate" (`trust.<name>` in the table). */
+export function sentence(table: TrustTable, name: "golden" | "patches" | "gate"): string {
+  return word(table, `trust.${name}`);
+}
+
+/** A trap's words: part is "label", "double" or "truth" (`trap.<id>.<part>` in the table). "" when the table has none. */
+export function trapWord(table: TrustTable, id: string, part: "label" | "double" | "truth"): string {
+  return table[`trap.${id}.${part}`] ?? "";
+}
+
+/** The template with each {name} replaced by its value. */
+function fill(template: string, values: Readonly<Record<string, string>>): string {
+  return template.replace(/\{(\w+)\}/g, (_, k: string) => values[k] ?? `{${k}}`);
+}
 
 /** The date of the author's source that the sentence names ("his 22 Nov source"); the one constant beside the Status column.
  *  `aboutTrust` carries it in `patches.authorDate` for the page. */
@@ -33,12 +58,12 @@ export function group(n: number): string {
 }
 
 /** The three paragraphs of the section's prose, separated by a blank line. */
-export function trustSentences(f: TrustCounts, authorDate: string = AUTHOR_SOURCE_DATE): string {
+export function trustSentences(f: TrustCounts, authorDate: string = AUTHOR_SOURCE_DATE, table: TrustTable = enTrust): string {
   const g = f.golden, p = f.patches;
   return [
-    `${group(g.answers)} recorded answers, ${group(g.open)} of them open cases. ${group(g.computed)} expected values are computed independently of Giac (${group(g.mpmath)} by mpmath, ${group(g.exact)} by exact arithmetic); ${group(g.crossChecked)} more are hand-derived or reference values cross-checked by machine; the other ${group(g.handOrGuard)} are hand-derived expected results or behaviour guards.`,
-    `${group(p.total)} Giac patches. ${group(p.sent)} sent to the author: he wrote that ${group(p.reported)} should be integrated and applied ${group(p.applied)} in his ${authorDate} source, with differences being resolved; ${group(p.waiting)} more wait for his answer; ${group(p.notSent)} not sent.`,
-    "When the engine, the parser or the units change, the golden gate re-runs the answers; when a golden file changes, the oracle recomputes the expected values.",
+    fill(sentence(table, "golden"), { answers: group(g.answers), open: group(g.open), computed: group(g.computed), mpmath: group(g.mpmath), exact: group(g.exact), crossChecked: group(g.crossChecked), handOrGuard: group(g.handOrGuard) }),
+    fill(sentence(table, "patches"), { total: group(p.total), sent: group(p.sent), reported: group(p.reported), applied: group(p.applied), authorDate, waiting: group(p.waiting), notSent: group(p.notSent) }),
+    sentence(table, "gate"),
   ].join("\n\n");
 }
 
