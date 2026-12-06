@@ -353,8 +353,8 @@ cases:
   - { id: "g623-cas-about-closed", kind: "cas", before: ["assume(d>=1 and d<=5)"], input: "about(d)", expect: "1 ≤ d ≤ 5", latexHas: ["\\le"], latexNo: ["pcasans", "assume["], source: "derived", note: "F437: Giac's assume[[],[line[1,5]],[]]: both ends included" }
   - { id: "g623-cas-about-not-zero", kind: "cas", before: ["assume(h!=0)"], input: "about(h)", expect: "h ≠ 0", latexHas: ["\\ne"], latexNo: ["pcasans", "assume["], source: "derived", note: "F437: Giac's assume[[],[[-infinity,+infinity]],[0]]" }
   - { id: "g623-cas-purge-novalue", kind: "cas", input: "purge(k)", expect: "k has no value", latexHas: ["has no value"], latexNo: ["pcasans", "assume["], source: "derived", note: "F437: it showed Giac's string \"No such variable k\"" }
-  - { id: "g623-cas-ans-is-name", kind: "cas", before: ["assume(x>0)", "about(x)"], latex: "\\ans+1", expect: "x+1", source: "derived", note: "F437: Ans after about(x) is the name x (it was Giac's assume vector, which made pcasans an assumed name)" }
-  - { id: "g623-cas-keep-assume", kind: "cas", input: "assume(x>0)", expect: "x", source: "derived", note: "control: the assumption call answers the name as before" }
+  - { id: "g623-cas-ans-is-name", kind: "cas", before: ["\\operatorname{assume}\\left(x>0\\right)", "\\operatorname{about}\\left(x\\right)"], latex: "\\ans+1", expect: "x+1", source: "derived", note: "F437: Ans after about(x) is the name x (it was Giac's assume vector, which made pcasans an assumed name)" }
+  - { id: "g623-cas-keep-assume", kind: "cas", input: "assume(w623>0)", expect: "w623", source: "derived", note: "control (a name of its own: the cases without before share one engine): the assumption call answers the name as before" }
   - { id: "g623-cas-keep-sqrt-after", kind: "cas", before: ["assume(x>0)", "about(x)"], input: "sqrt(x^2)", expect: "x", source: "derived", note: "control: the assumption holds after about(x)" }
   - { id: "g623-cas-keep-sqrt-purged", kind: "cas", before: ["assume(x>0)", "purge(x)"], input: "sqrt(x^2)", expect: "abs(x)", source: "derived", note: "control: purge removes the assumption" }
   - { id: "g623-cas-keep-purge-value", kind: "cas", before: ["A:=5"], input: "purge(A)", expect: "5", source: "derived", note: "control: purge of a value answers the value as before" }
@@ -366,8 +366,8 @@ cases:
   - { id: "g623-home-about-closed", before: ["assume(d>=1 and d<=5)"], input: "about(d)", expect: "1 ≤ d ≤ 5", source: "derived", note: "F437: Giac's assume[[],[line[1,5]],[]]: both ends included" }
   - { id: "g623-home-about-not-zero", before: ["assume(h!=0)"], input: "about(h)", expect: "h ≠ 0", source: "derived", note: "F437: Giac's assume[[],[[-infinity,+infinity]],[0]]" }
   - { id: "g623-home-purge-novalue", input: "purge(k)", expect: "k has no value", source: "derived", note: "F437: it showed Giac's string \"No such variable k\"" }
-  - { id: "g623-home-ans-is-name", before: ["assume(x>0)", "about(x)"], latex: "\\ans+1", expect: "x+1", source: "derived", note: "F437: Ans after about(x) is the name x (it was Giac's assume vector, which made pcasans an assumed name)" }
-  - { id: "g623-home-keep-assume", input: "assume(x>0)", expect: "x", source: "derived", note: "control: the assumption call answers the name as before" }
+  - { id: "g623-home-ans-is-name", before: ["\\operatorname{assume}\\left(x>0\\right)", "\\operatorname{about}\\left(x\\right)"], latex: "\\ans+1", expect: "x+1", source: "derived", note: "F437: Ans after about(x) is the name x (it was Giac's assume vector, which made pcasans an assumed name)" }
+  - { id: "g623-home-keep-assume", input: "assume(w623>0)", expect: "w623", source: "derived", note: "control (a name of its own: the cases without before share one engine): the assumption call answers the name as before" }
   - { id: "g623-home-keep-sqrt-after", before: ["assume(x>0)", "about(x)"], input: "sqrt(x^2)", expect: "x", source: "derived", note: "control: the assumption holds after about(x)" }
   - { id: "g623-home-keep-sqrt-purged", before: ["assume(x>0)", "purge(x)"], input: "sqrt(x^2)", expect: "abs(x)", source: "derived", note: "control: purge removes the assumption" }
   - { id: "g623-home-keep-purge-value", before: ["A:=5"], input: "purge(A)", expect: "5", source: "derived", note: "control: purge of a value answers the value as before" }
