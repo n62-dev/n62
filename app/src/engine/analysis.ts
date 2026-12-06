@@ -26,8 +26,9 @@ export function keepingAns<T>(giac: Giac, fn: () => T): T {
 }
 
 /**
- * Num table: rows by x, each cell what Home shows for fn at x (exact-first, homeEval). The caller's
- * Home mode (angle, Digits, budget) must already be applied by the host.
+ * Num table: rows by x, each cell what Home shows for fn at x (exact-first, homeEval): x goes into the definition's text
+ * before Giac evaluates it (G603, the caller's `cells`), else `subst`. A refused cell keeps Home's reason (G603: the
+ * integral does not converge). The caller's Home mode (angle, Digits, budget) must already be applied by the host.
  */
 export function table(giac: Giac, req: TableRequest, s: HomeSettings, form: (cell: string) => InputForm = () => PLAIN_FORM): HomeResult[][] {
   const v = req.variable ?? "x";
@@ -39,7 +40,7 @@ export function table(giac: Giac, req: TableRequest, s: HomeSettings, form: (cel
           // when the caller gave it (a hole has no value, as in Home), else subst
           const cell = req.cells?.[row]?.[col] || `subst((${f}),${v}=(${x}))`;
           const r = homeEval(giac, cell, s, undefined, form(cell), undefined, true); // G168f1: Giac's undef stands, the cell shows NaN
-          return r.ok ? r : { ...r, error: "engine" as const };
+          return r.ok ? r : { ...r, error: r.error === undefined || r.error === "syntax" ? ("engine" as const) : r.error };
         }),
       ),
     ),

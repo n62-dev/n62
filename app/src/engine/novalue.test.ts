@@ -312,8 +312,8 @@ describe.skipIf(!giacAvailable())("G78 on the real engine", () => {
     // a polish that could not replace Giac's undef stays Giac's word with its ⚠
     expect(cell("normald_icdf(inf-inf,1,x)", "0.5")).toMatchObject({ ok: true, display: "undef", facts: { warn: "unaudited" } });
     expect(home("normald_icdf(inf-inf,1,0.5)")).toMatchObject({ ok: false, error: "noValue" });
-    // a whole-answer undef through an infinity is still a division by zero (F51)
-    expect(cell("1/0-1/0", "0")).toMatchObject({ ok: false, display: "Division by zero", error: "engine" });
+    // a whole-answer undef through an infinity is still a division by zero (F51); the cell keeps Home's reason (G603)
+    expect(cell("1/0-1/0", "0")).toMatchObject({ ok: false, display: "Division by zero", error: "divisionByZero" });
   });
   it("never runs a part again that changes state: an assignment, =<, a program, rand (audit, fix round 2)", () => {
     const none = (): boolean => false;
