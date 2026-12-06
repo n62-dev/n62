@@ -9,6 +9,7 @@ import { appAction, appText, lineKind, type Where } from "./appValue.ts";
 import type { Chip, ChipTable } from "../input/chips.ts";
 import type { EntryController } from "./controller.ts";
 import { press, wholeOp } from "./delete.ts";
+import { ownBox } from "./keyCaret.ts";
 import { asOneTerm, asPick, isPlainTerm, resultOnLine } from "./oneTerm.ts";
 import { withEntryMacros } from "../render/macros.ts";
 import { EMARK, isChipLatex } from "./macros.ts";
@@ -376,6 +377,9 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   }
   // R14: a number with an exponent mark is one term, so x², xʸ, x⁻¹, ÷ and a/b take all of it (1.5ᴇ-3 ÷ 2 is not 1.5ᴇ-3/2
   // with the 3 alone as the numerator); a power puts it in brackets below, since it is not a plain term
+  // R973: a key that takes what stands before the caret: where it inserts, and the line's length then (keyCaret.ts ownBox)
+  const from = a.kind === "insert" && a.latex.startsWith("#@") && mf.selectionIsCollapsed ? mf.position : undefined;
+  const last = mf.lastOffset;
   if (a.kind === "insert" && a.latex.includes("#@")) selectENumber(mf);
   if (a.kind === "insert" && (isPower(a) || isDms(a)) && !mf.selectionIsCollapsed) {
     // R17: a selection is the base of a power key, in brackets unless it is one plain term (#@^{2} alone would raise
@@ -399,6 +403,7 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
     // L9: with the term selected, #@ takes all of it as the numerator: \frac{\frac12}{□}
     apply(mf, a);
   } else apply(mf, a);
+  if (from !== undefined) ownBox(mf, from, mf.lastOffset - last);
   if (a.kind === "insert" && a.latex === GROW_MATRIX) grown?.add(mf); // R185: this matrix grows
   if (a.kind === "cmd") settle(mf, a.name); // R27b (F23): ◀ ▶ ▲ ▼ and the trackpad stop only at a box
   if (a.kind === "cmd" && "drag" in a) crossRun(mf, a.name); // R867: a drag step goes over a whole number or name
