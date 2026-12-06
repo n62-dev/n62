@@ -617,6 +617,11 @@ export function isError(out: string): boolean {
   return out.startsWith("GIAC_ERROR");
 }
 
+/** Giac prints a string result in double quotes; latex() returns one. */
+export function unquote(s: string): string {
+  return s.length >= 2 && s.startsWith('"') && s.endsWith('"') ? s.slice(1, -1) : s;
+}
+
 /** The error is an interrupt: the time or step budget ran out. */
 export function isTimeout(out: string): boolean {
   return isError(out) && /interrupt/i.test(out);

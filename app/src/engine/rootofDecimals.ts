@@ -5,6 +5,7 @@
 // unchanged (an exact answer has none). The decimals are Home's exact-path check of the same value (exactFacts: P against
 // P + 20, confirmed digits only), so they equal what Home shows for the same list. Only erasable TypeScript syntax.
 import { hasAngleFactor } from "./angles.ts";
+import { isError, unquote } from "./giacPrint.ts";
 import { defaultHomeSettings } from "./homeDefaults.ts";
 import { resultFromFacts } from "./homeResult.ts";
 import { exactFacts, holdsRootof, numberLatex, shapeOfValue, type Giac } from "./numeric.ts";
@@ -25,11 +26,11 @@ export function rootofDrawn(giac: Giac, slot: string, text: string, digits: numb
   const shows = (k: number): boolean => (shape.kind === "scalar" ? true : holdsRootof(els![k]!)) && !facts[k]!.exact;
   const cell = (k: number, at: string): string | null => {
     const tex = giac.eval(`latex(${at})`);
-    if (tex.startsWith("GIAC_ERROR") || tex === "undef") return null;
+    if (isError(tex) || tex === "undef") return null;
     const own = built.items?.[k] ?? built;
     // a decimal with no confirmed digit, or one the two evaluations do not agree on, is ⚠, not ≈
     const sign = own.facts.warn || own.facts.reliableDigits === 0 ? "\\text{⚠}" : "\\approx";
-    return shows(k) ? `${unq(tex)} ${sign} ${numberLatex(own.display)}` : unq(tex);
+    return shows(k) ? `${unquote(tex)} ${sign} ${numberLatex(own.display)}` : unquote(tex);
   };
   if (shape.kind === "scalar") return cell(0, slot);
   const at = (k: number): string => (shape.kind === "list" ? `${slot}[${k}]` : `${slot}[${Math.floor(k / shape.cols)}][${k % shape.cols}]`);
@@ -45,7 +46,3 @@ export function rootofDrawn(giac: Giac, slot: string, text: string, digits: numb
   }
   return shape.braces ? `\\{${out.join(",")}\\}` : `\\left[${out.join(",")}\\right]`;
 }
-
-/** latex() returns a string in double quotes. */
-const unq = (s: string): string => (s.length >= 2 && s.startsWith('"') && s.endsWith('"') ? s.slice(1, -1) : s);
-
