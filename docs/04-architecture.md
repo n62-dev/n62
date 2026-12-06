@@ -124,7 +124,7 @@ Cost: one `evalf` more (~1 ms, desktop) per irrational or float result.
 |---|---|---|---|---|
 | Home or CAS number | full value: every confirmed digit up to P (40) (a row nobody checked, a bare ⚠, copies the digits it shows), trailing zeros dropped, `.` (`,` with the decimal-comma setting), plain for 1E-4 ≤ \|x\| < 1E21, else `d.ddd…E±k` | display text, without the mark | Giac's exact text when it exists (`1/3`, `sqrt(2)`) | the result LaTeX; a row with no confirmed digit (⚠ n 0) copies nothing in Full value, As shown and LaTeX (the notice says "No digit confirmed"), Exact and Python unchanged |
 | Complex | `a+b*i`, each part as above | yes | yes | yes |
-| List, matrix | `{a,b}`, `[[a,b],[c,d]]`, elements as above; with decimal comma `{1,5;2}`, `[[a;b];[c;d]]`. The Home row draws a matrix as a grid (a `pmatrix`, R578: each element as drawn alone, a wide one scrolls as a long number does); its text, Copy and Ans stay the brackets | yes | yes | yes |
+| List, matrix | `{a,b}`, `[[a,b],[c,d]]`, elements as above; with decimal comma `{1,5;2}`, `[[a;b];[c;d]]`; the Home row's grid: [archive](archive/04-built-2026-11.md) section 54 | yes | yes | yes |
 | Solve root, analysis value | full value | yes | — | — |
 | Num table | CSV (Menu, Export): a header of the function names, full values, `,` between them (`;` with decimal comma) | — | — | — |
 | Units result (m5) | `20 m/s`, `39.488 ± 1.2 m²`: the value full, then the row's own ` ± σ unit` as drawn (As shown and Share too; R269); Paste reads it back (R325) | yes | `(1397/3125) m/s` | yes |
@@ -136,8 +136,8 @@ Cost: one `evalf` more (~1 ms, desktop) per irrational or float result.
 
 **Hold on a history row** (R276, docs/05 3.5): the input copies its plain text, the result Copy's text; in the unit view a hold copies what it is on (R797). In full: [archive](archive/04-built-2026-11.md) section 46.
 
-**Paste** (Shift + Deselect; any system paste): one number (a grouped one from outside, `1,234.5`, `12’345.6`, `1 234.5`, when it cannot mean anything else, R581), a list as Copy writes it, or a unit row's Copy text as its chip (R325), as the keyboard's own LaTeX; anything else, a unit Find lacks or a copied name is refused (`clipboard/strings.ts`); a result copied from N62 pastes back as the same value (P5). Details: [archive](archive/04-built-2026-11.md) section 37.
-**Session line, Copy as Python, mechanics** (G210, G213, G214, G216, G217): `state/sessionLine.ts`, `clipboard/python.ts`; outside a unit-view row the line writes a ratio chip (%, ‰, ppm, ppb) and an Ans from one as the pure number the row took (value and σ over 10^n, `pureChip`, G369; R968), so Python computes what Home showed; as they stood: [archive](archive/04-built-2026-11.md) section 7.
+**Paste** (Shift + Deselect; any system paste): one number (grouped ones from outside: section 54), a list as Copy writes it, or a unit row's Copy text as its chip (R325), as the keyboard's own LaTeX; anything else, a unit Find lacks or a copied name is refused (`clipboard/strings.ts`); a result copied from N62 pastes back as the same value (P5). Details: [archive](archive/04-built-2026-11.md) section 37.
+**Session line, Copy as Python, mechanics** (G210, G213, G214, G216, G217): `state/sessionLine.ts`, `clipboard/python.ts`; a ratio chip and an Ans from one go in as the pure number the row took (`pureChip`, G369; R968: section 54); as they stood: [archive](archive/04-built-2026-11.md) section 7.
 
 ### 2.7 Decision: SI prefix display, and prefix entry
 
@@ -437,11 +437,11 @@ The types live in the code; this is the map. Views see `Calc` (`app/src/calc/por
 | Item | Budget | State | Enforced by |
 |---|---|---|---|
 | Start chunk | ≤ 180 kB raw, ≤ 63 kB gzip, gzip measured with hashed names held fixed (A272); pin `START_PIN_GZIP` | each raise with both sizes: size-check.ts. A package past it raises it to its size after merging phase-1 plus 0.05 kB; no start file holds a `LAZY_PARTS` module (chunk-modules.json; one inside another lazy chunk passes). `tools/probes/start-chunk.mjs` lists bytes per source | size test (`npm run size`) |
-| Inline scripts of `index.html` (run before the first paint, outside the start chunk) | pin 1.53 kB gzip (`INLINE_PIN_GZIP`; per script, summed) | 1.53 kB | size test |
+| Inline scripts of `index.html` (run before the first paint, outside the start chunk) | pin `INLINE_PIN_GZIP` (gzip, per script, summed) | size-check.ts | size test |
 | MathLive chunk (after the keypad) | ≤ 830 kB raw | 807.74 kB | size test |
 | Find UI chunk | ≤ 30 kB raw | 8.04 kB raw: the chunk that holds `src/find/finder.ts` (dynamic entry or shared chunk); a build without it fails | size test |
 | Find index asset | ≤ 400 kB raw, ≤ 100 kB gzip | 325.7 / 67.1 kB | size test |
-| Unit view chunks | ≤ 46.96 kB raw (entries); pin 91.63 kB with shared (`UNIT_VIEW_PIN_RAW`) | 46.91; 91.58 kB | size test |
+| Unit view chunks | a raw cap on the entries and a pin with shared (`UNIT_VIEW_PIN_RAW`) | size-check.ts | size test |
 | Precache total | ≤ 18 MB | 12.4 MB | size test |
 | Keyboard usable / engine ready (Tab One) | < 1 s / < 1.5 s, with the `defs` replay | Home 790 / 1330 ms, CAS last 795 / 1507 ms (A73f2); with 200 definitions 1489 ms | device runs |
 | Enter → result p95 (Tab One) | < 150 ms at 12 digits; at 30 digits ≤ 1.3 × the 12-digit p95 | RAD 147.9 ms at 12, 152.6 at 30 | device runs |
@@ -463,9 +463,8 @@ The types live in the code; this is the map. Views see `Calc` (`app/src/calc/por
 1. **Correlated numeric errors in Giac** (2.3 #2): the agreement check catches most wrong digits, not all. Mitigation: tier-0 audit with domain-edge golden cases, upstream reports, `⚠` rather than silence.
 2. **Find quality** depends on aliases and real queries, not code. Mitigation: the query gate and the owner adding misses.
 3. **A wrong unit factor or a missed unit check** (misread names, mismatched sums, offset-unit arithmetic). Mitigation: chips only, the generator's round-trip check, the evaluator's single-term and temperature checks (P15), `units.yaml`.
-4. **Tab One budgets** for the unit view's first result are desktop estimates until measured (Appendix C).
-5. **Pace on parser- and keyboard-heavy work** (03 risk 5). Mitigation: each token lands with its round-trip case.
-6. **The entry's rules drift apart** (5.5). Mitigation: one model in `entry/boxes.ts`, the cursor and ⌫ grids, one key path.
+4. **Pace on parser- and keyboard-heavy work** (03 risk 5). Mitigation: each token lands with its round-trip case.
+5. **The entry's rules drift apart** (5.5). Mitigation: one model in `entry/boxes.ts`, the cursor and ⌫ grids, one key path.
 
 ---
 
