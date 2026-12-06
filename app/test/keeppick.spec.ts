@@ -39,7 +39,7 @@ test("R901: ▲▲, the Mode chip, Esc Esc: the first row is still picked", asyn
   await pickFirst(page);
   await tap(page, ["@mode"]);
   await expect(title(page)).toHaveText("Settings › Mode");
-  await tap(page, ["esc", "esc"]); // (R927: up to Settings, then closed)
+  await tap(page, ["esc"]); // (R704: the chip opened Mode, Esc closes)
   await expect(title(page)).toHaveCount(0);
   await expect(picked(page)).toHaveCount(1);
   await expect(rows(page).nth(0)).toHaveAttribute("data-selected", "true");

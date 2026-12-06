@@ -49,17 +49,20 @@ for (const [w, h] of [[360, 740], [412, 915]] as const)
     });
 
     // (◀ on a Mode row steps its value, as every value row's ◀ does: each Mode row has one)
-    test("the chip opens Settings › Mode on Format; Esc, ‹ or Android back goes to the Settings root on row 1, a second one closes", async ({ page }) => {
-      for (const up of [() => tap(page, ["esc"]), () => page.evaluate(() => history.back()), () => sheet(page).getByRole("button", { name: "Back", exact: true }).tap()]) {
+    test("the chip opens Settings › Mode on Format; ‹ goes to the Settings root on row 1, Esc or Android back closes (R704)", async ({ page }) => {
+      for (const close of [() => tap(page, ["esc"]), () => page.evaluate(() => history.back())]) {
         await page.getByTestId("chip-format").tap();
         await expect(title(page)).toHaveText("Settings › Mode");
         expect(await rowIds(page)).toEqual(MODE);
         await expect(active(page)).toHaveAttribute("data-id", "format");
-        await up();
-        await settingsRoot(page);
-        await tap(page, ["esc"]);
+        await close();
         await expect(sheet(page)).toHaveCount(0);
       }
+      await page.getByTestId("chip-format").tap();
+      await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
+      await settingsRoot(page);
+      await tap(page, ["esc"]);
+      await expect(sheet(page)).toHaveCount(0);
     });
 
     test("a user key that holds Mode opens Settings › Mode on Angle", async ({ page }) => {
@@ -67,7 +70,7 @@ for (const [w, h] of [[360, 740], [412, 915]] as const)
       await tap(page, ["u1"]);
       await expect(title(page)).toHaveText("Settings › Mode");
       await expect(active(page)).toHaveAttribute("data-id", "angle");
-      await tap(page, ["esc"]);
+      await sheet(page).getByRole("button", { name: "Back", exact: true }).tap(); // R704: Esc would close
       await settingsRoot(page);
     });
 

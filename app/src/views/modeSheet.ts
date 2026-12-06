@@ -133,6 +133,7 @@ export function showSettings(shell: AppShell, session: Session, env: SettingsEnv
   shell.showMenu(t("key.settings"), settingsSections(session, env, modeAt), { remember: false, at: "mode" });
   if (modeAt !== undefined) shell.sheet?.enterAt("mode");
   path?.every((id) => shell.sheet?.enterAt(id)); // R871: down a path of rows, those levels one in the other (Shift + Fmt: Numbers, Fmt key cycle)
+  if (modeAt !== undefined || path !== undefined) shell.sheet?.setFloor(); // R704: opened at that level: Back and Esc close from it (‹ and ◀ go up)
 }
 
 /** Settings (R49, docs/05 3.4): the next level of the open sheet from the Settings › button in every ☰ menu's title row (AppShell.toSettings,

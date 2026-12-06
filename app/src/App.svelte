@@ -274,7 +274,7 @@
     void backs;
     if (!sheetOpen) return;
     return openLayer(() => {
-      if (shell.sheet?.back()) backs++;
+      if (shell.sheet?.backOut()) backs++; // R704: a sheet opened at a level closes from it
       else shell.closeSheet();
     });
   });
