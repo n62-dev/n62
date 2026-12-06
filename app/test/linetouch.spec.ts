@@ -123,9 +123,9 @@ test("a tap puts the caret at the touched term, on a scrolled line too", async (
 });
 
 test("R974 (F517): a tap in ∏'s lower limit, drawn below the sign's own box, puts the caret beside the tapped glyph", async ({ page }) => {
-  // \prod_{k=12}^{5}\left(k\right): the limit's = and 1 are drawn below the line's band of plain atoms; the band once moved the
-  // tap up into the line (inBand), and the caret landed in another box
-  await setLine(page, "\\prod_{k=12}^{5}\\left(k\\right)");
+  // \prod_{\tfrac{1}{2}=3}^{5}\left(k\right): the fraction draws the limit well below the line's band of plain atoms; the band
+  // once moved the tap up into the line (inBand), and the caret landed in the fraction (the night's `tmpl:product tmpl:mixed`)
+  await setLine(page, "\\prod_{\\tfrac{1}{2}=3}^{5}\\left(k\\right)");
   const at = (l: string): Promise<number> =>
     page.evaluate((x) => {
       const mf = window.n62.entry.field;
@@ -133,7 +133,7 @@ test("R974 (F517): a tap in ∏'s lower limit, drawn below the sign's own box, p
       return -1;
     }, l);
   const eq = await at("=");
-  const one = await at("1");
+  const one = await at("3");
   expect(eq).toBeGreaterThan(0);
   expect(one).toBe(eq + 1);
   const e = await boxOf(page, eq);
@@ -145,7 +145,7 @@ test("R974 (F517): a tap in ∏'s lower limit, drawn below the sign's own box, p
   await expect.poll(() => caret(page)).toBe(one);
   expect(await collapsed(page)).toBe(true);
   await tap(page, ["d7"]);
-  expect(await entryValue(page)).toBe("\\prod_{k=172}^{5}\\left(k\\right)");
+  expect(await entryValue(page)).toBe("\\prod_{\\tfrac{1}{2}=37}^5\\left(k\\right)");
 });
 
 test("a tap at the field's left edge, low or mid-height, puts the caret before the first term (R786: ⌄ is on the bar, no touch box over the line)", async ({ page }) => {
