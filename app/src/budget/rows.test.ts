@@ -141,6 +141,30 @@ describe("R328: the uncertainty sheet's rows (variant A)", () => {
     expect(t?.rows.map((r) => r.label)).toEqual(["F", "e", "β"]); // R315f1: β as typed, not its Giac name beta
   });
 
+  it("R551: a stored name's row (G371) is the name as typed, 'stored name' under it, taken as independent with another term; W·2 alone has a one-row table", () => {
+    const facts = { exact: false, reliableDigits: null, inexact: true as const, uncSigma: "0.0309", uncDigits: 2 };
+    const two = uncRows(row({
+      latex: "W\\times\\const{G}{G}",
+      chips: { "const:G": { value: "6.6743E-11", unc: "1.5E-15", exact: false, inexact: true } },
+      facts,
+      uncTerms: [{ key: "G", t: "0.0006", uy: "0.0245" }, { key: "pasn_W", t: "0.0004", uy: "0.02" }],
+    }), false);
+    expect(two?.rows.map((r) => [r.label, r.sub, r.note])).toEqual([
+      ["G", undefined, "treated as independent; σ and shares may be off if it shares an input with another term."],
+      ["W", "stored name", "treated as independent; σ and shares may be off if it shares an input with another term."],
+    ]);
+    expect(JSON.stringify(two)).not.toContain("pasn_");
+    // W·2: the run recorded its one term (host.ts loneTerm), keyed by the name's σ key: a one-row table, no note
+    const one = row({ latex: "W\\times2", facts, uncTerms: [{ key: "pasn_W", t: "0.00095481", uy: "0.0309" }] });
+    const t = uncRows(one, false);
+    expect(t?.rows.map((r) => [r.label, r.sub, r.share, r.note])).toEqual([["W", "stored name", "100.0 %", undefined]]);
+    expect(uncRows(row({ latex: "\\beta\\times2", facts, uncTerms: [{ key: "pasn_beta_", t: "0.00095481", uy: "0.0309" }] }), false)?.rows.map((r) => r.label)).toEqual(["β"]);
+    // no term recorded (an older row, or a lone input that is no name) and no chip with σ: no table, never a label guessed from what the names hold now
+    expect(uncRows(row({ latex: "W\\times2", facts, defsUsed: [{ name: "W", preview: "1", view: "home" as const }] }), false)).toBeNull();
+    // the label is the one recorded at Enter: whatever W or Z hold later, the row names the key it kept
+    expect(uncRows(row({ latex: "W\\times Z\\times\\left(2\\pm0.1\\right)", facts, uncTerms: [{ key: "pasn_Z", t: "0.00095481", uy: "0.0309" }], defsUsed: [{ name: "W", preview: "1", view: "home" as const }, { name: "Z", preview: "1", view: "home" as const }] }), false)?.rows.map((r) => r.label)).toEqual(["Z"]);
+  });
+
   it("Home with one input alone (G274 keeps no terms for it): its one row at 100.0 %, σ as its uᵢ", () => {
     const t = uncRows(row({
       latex: "\\const{G}{G}\\times5.972\\emark24",

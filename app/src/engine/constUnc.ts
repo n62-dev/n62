@@ -15,7 +15,7 @@ import type { Giac } from "./numeric.ts";
 import { isTimeout, mapNames, names, splitList } from "./giacPrint.ts";
 import { basisGiac, basisOf, correlated, isZeroText, LEAF_PREFIX } from "./constBasis.ts";
 import type { UncTerm, ValueFacts } from "./types.ts";
-import { CONST_PREFIX } from "./ourNames.ts";
+import { CONST_PREFIX, NAME_PREFIX } from "./ourNames.ts";
 
 /** A constant the input holds by name: its value as Giac text (`6.67430E-11`), and its standard uncertainty in the
  *  same unit (`0.00015E-11`), absent or zero when the constant is exact. Keyed by the id after `pasc_`. */
@@ -234,7 +234,16 @@ export function constUncDigits(
   const n = uncDigitsOf(value, got.sigma, digits);
   if (n === null) return undefined;
   const out = { uncDigits: n, uncSigma: decimalToString(got.sigma) };
-  return got.terms ? { ...out, uncTerms: got.terms } : out;
+  const lone = got.terms || ids.length || extra.length !== 1 ? undefined : loneTerm(extra[0]!, out.uncSigma);
+  return got.terms ? { ...out, uncTerms: got.terms } : lone ? { ...out, uncTerms: [lone] } : out;
+}
+
+/** R551: the one term of a run whose only σ input is a stored name (key `pasn_<name>`), which G274 does not keep for one
+ *  input alone: t = σ² exactly and uy = σ. The sheet names the row from it, as of the run, not from what the names hold
+ *  when it opens. Undefined for any other input, or a σ that is not a nonzero decimal. */
+function loneTerm(input: SigmaInput, sigma: string): UncTerm | undefined {
+  const d = (input.key ?? input.name).startsWith(NAME_PREFIX) ? decimalFromString(sigma) : null;
+  return d?.digits ? { key: input.key ?? input.name, t: `${BigInt(d.digits) ** 2n}e${2 * (d.exp + 1 - d.digits.length)}`, uy: sigma } : undefined;
 }
 
 /** G550: a relative term (t and uy over f², |f|) times the value: t·v², uy·|v|. */

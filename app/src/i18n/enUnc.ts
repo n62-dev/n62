@@ -32,6 +32,7 @@ export const enUnc = {
   "unc.rows.smallNeg": "> {p} %",
   "unc.rows.second": "second order",
   "unc.rows.chip": "result chip",
+  "unc.rows.stored": "stored name",
   "unc.rows.via": "via {names}",
   "unc.rows.typed": "input {n}",
   "unc.rows.independent": "treated as independent; σ and shares may be off if it shares an input with another term.",

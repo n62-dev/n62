@@ -8,7 +8,7 @@
 import { entryText } from "../clipboard/plaintext.ts";
 import { ANS_KEY, type Chip } from "../input/chips.ts";
 import { uncText } from "../i18n/enUnc.ts";
-import { NAME_PREFIX } from "../engine/ourNames.ts";
+import { storedNameOf } from "../engine/ourNames.ts";
 import { parseLatexInfo, type UnitsInfo } from "../input/parse.ts";
 import { END, nameTable, slotFormula, type SlotFormula } from "../input/unitFormula.ts";
 import { typedName } from "../engine/standIns.ts";
@@ -103,7 +103,8 @@ function oneLeaf(chips: readonly Chip[]): string | null {
 
 /** A Home row with σ from one input alone: G274 keeps no terms for it (one input says nothing σ does not), so its one
  *  term is σ itself, t = σ² and uy = σ, keyed by the line's one chip with σ, or, where two or more chips with σ rest on
- *  one uncertain leaf alone (√(μ₀/ε₀): α), by that leaf, `pasl_<leaf>`; undefined for anything else. */
+ *  one uncertain leaf alone (√(μ₀/ε₀): α), by that leaf, `pasl_<leaf>`; undefined for anything else (R551: a stored name
+ *  alone is recorded with the run, host.ts, never guessed here from what the names hold now). */
 function alone(item: HistoryItem): { key: string; t: string; uy: string }[] | undefined {
   const sigma = item.facts?.uncSigma;
   const d = typeof sigma === "string" ? parseDecimal(sigma) : null;
@@ -230,7 +231,8 @@ function labels(item: HistoryItem, terms: readonly { key?: string }[], comma: bo
       return { label: typed[n - 1] ?? uncText("unc.rows.typed", { n: String(n) }) };
     }
     if (key.startsWith("pasr_")) return { label: results[r++] ?? uncText("unc.rows.chip"), sub: uncText("unc.rows.chip") };
-    if (key.startsWith(NAME_PREFIX)) return { label: typedName(key.slice(NAME_PREFIX.length)) }; // a stored name's σ (G371, R315), as typed (R260: e_ e, beta_ β)
+    const stored = storedNameOf(key);
+    if (stored !== undefined) return { label: typedName(stored), sub: uncText("unc.rows.stored") }; // a stored name's σ (G371, R315), as typed (R260: e_ e, beta_ β)
     if (key.startsWith("pasl_")) {
       const leaf = key.slice("pasl_".length);
       const via = Object.entries(item.chips ?? {})
