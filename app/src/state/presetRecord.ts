@@ -3,6 +3,7 @@
 // the backup's check (state/backup.ts) runs the same rule as the model (state/presets.svelte.ts) without pulling the
 // start chunk's modules into its own (see the note in backup.ts). Its one import is theme/look.ts, which has none of its own.
 import { RETIRED_FAMILIES } from "../theme/look.ts";
+import { isObject } from "./guards.ts";
 
 /** The stamped key the presets are stored under. */
 export const PRESETS_KEY = "presets";
@@ -38,7 +39,6 @@ export interface StoredPresets {
   next: number;
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isId = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 1;
 
 /** The key a name is compared by: two names that differ only in case or outer spaces are the same name. */

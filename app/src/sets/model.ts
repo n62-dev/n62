@@ -8,6 +8,7 @@ import { isFlagName } from "../engine/flags.ts";
 import { isOwnName } from "../engine/ourNames.ts";
 import { FN } from "../input/emit.ts";
 import type { UnitSlot, UnitToken } from "../units/types.ts";
+import { isObject } from "../state/guards.ts";
 
 /** A named number: `value` and `sigma` (its standard uncertainty, in the same unit) are decimal text; `slot` its unit. */
 export interface SetInput {
@@ -158,7 +159,6 @@ class Refused {
 const refuse = (why: SetError): never => {
   throw new Refused(why);
 };
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const nonEmpty = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
 
 /** `v` is an object holding only the fields `known` (own keys: JSON.parse makes `"__proto__"` an ordinary one). */

@@ -9,6 +9,7 @@
 // 3 s of the one before, which takes it back; decisions.md "The bar on the keypad"), read in Settings › Counters › Angle chip.
 // P16's test reads the folds (`fold.swipe`, `fold.hw` and `fold.tap`, plus `fold.handle`: counts stored before R283 removed the handle stay in the total) and the actions' sum after 14 days from `since`.
 import type { Kv } from "./storage.ts";
+import { isCount } from "./guards.ts";
 
 export const USES_KEY = "uses";
 export const BAR_USES_KEY = "bar-uses";
@@ -26,7 +27,6 @@ export interface UseCounts {
   since: string;
 }
 
-const isCount = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0;
 
 export class UseCounter {
   state = $state<UseCounts>({ counts: {}, since: "" });

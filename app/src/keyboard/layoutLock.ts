@@ -13,6 +13,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 import type { ActionBody, Key, Keyboard, Layer, Palette } from "./keyboard.ts";
+import { isObject } from "../state/guards.ts";
 
 const RESERVED = "reserved";
 export type Section = Readonly<Record<string, string>>;
@@ -144,24 +145,22 @@ export function listSlots(ids: readonly string[]): Record<string, string> {
   return Object.fromEntries(ids.map((id, i) => [String(i + 1), id]));
 }
 
-type Obj = Record<string, unknown>;
-const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** Reads a lock file; throws with the place of a malformed line. Keys and values are read as strings. */
 export function parseLock(text: string, where = "layout-lock.yaml"): Lock {
   const doc: unknown = parse(text);
-  if (!isObj(doc) || doc["schema"] !== 1) throw new Error(`${where}: schema must be 1`);
+  if (!isObject(doc) || doc["schema"] !== 1) throw new Error(`${where}: schema must be 1`);
   const pins: Record<string, Record<string, string>> = {};
   for (const [name, v] of Object.entries(doc)) {
     if (name === "schema" || name === "moves") continue;
-    if (!isObj(v)) throw new Error(`${where}: section '${name}' must be a mapping`);
+    if (!isObject(v)) throw new Error(`${where}: section '${name}' must be a mapping`);
     pins[name] = Object.fromEntries(Object.entries(v).map(([slot, val]) => [slot, String(val)]));
   }
   const moves: Move[] = [];
   const list = doc["moves"] ?? [];
   if (!Array.isArray(list)) throw new Error(`${where}: 'moves' must be a list`);
   for (const m of list as unknown[]) {
-    if (!isObj(m)) throw new Error(`${where}: a move must be a mapping`);
+    if (!isObject(m)) throw new Error(`${where}: a move must be a mapping`);
     const f = (k: string): string => {
       const v = m[k];
       if (v === undefined || v === null || String(v) === "") throw new Error(`${where}: a move needs '${k}'`);

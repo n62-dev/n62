@@ -2,6 +2,7 @@
 // Keyboard model: types, validation and lookup for spec/keyboard.yaml (turned into JSON at build time).
 import raw from "../../../spec/keyboard.yaml";
 import type { Chip } from "../input/chips.ts";
+import { isObject } from "../state/guards.ts";
 
 export type Special =
   | "shift" | "alpha" | "enter" | "clear" | "esc" | "settings" | "mode" | "fmt" | "tmpl"
@@ -168,7 +169,6 @@ const SPEC = !import.meta.env.PROD;
 const LAYERS: readonly Layer[] = ["primary", "shift", "alpha"];
 
 type Obj = Record<string, unknown>;
-const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 
 function str(o: Obj, k: string, where: string): string {
   const v = o[k];
@@ -183,15 +183,15 @@ function int(o: Obj, k: string, where: string): number {
 
 /** An action in the yaml form of spec/keyboard.yaml (`{ insert: … }`, `{ special: … }`, …); throws KeyboardSpecError. */
 export function parseAction(v: unknown, where: string): Action {
-  const { line, ...rest } = isObj(v) ? v : ({} as Obj);
-  const body = parseBody(isObj(v) ? rest : v, where);
+  const { line, ...rest } = isObject(v) ? v : ({} as Obj);
+  const body = parseBody(isObject(v) ? rest : v, where);
   if (line === undefined) return body;
   const lineBody = parseBody(line, `${where} line`);
   return { ...body, line: lineBody };
 }
 
 function parseBody(v: unknown, where: string): ActionBody {
-  if (!isObj(v)) throw new KeyboardSpecError(`${where}: not a mapping`);
+  if (!isObject(v)) throw new KeyboardSpecError(`${where}: not a mapping`);
   const names = Object.keys(v).filter((k) => k !== "sample" && k !== "chip" && k !== "units" && k !== "infix" && k !== "opens");
   if (names.length !== 1) throw new KeyboardSpecError(`${where}: an action has exactly one of type/insert/cmd/special`);
   const name = names[0] as string;
@@ -210,7 +210,7 @@ function parseBody(v: unknown, where: string): ActionBody {
       const sample = v["sample"];
       const c = v["chip"];
       if (c !== undefined) {
-        if (!isObj(c) || typeof c["key"] !== "string" || typeof c["value"] !== "string" || typeof c["exact"] !== "boolean" || (c["unc"] !== undefined && typeof c["unc"] !== "string"))
+        if (!isObject(c) || typeof c["key"] !== "string" || typeof c["value"] !== "string" || typeof c["exact"] !== "boolean" || (c["unc"] !== undefined && typeof c["unc"] !== "string"))
           throw new KeyboardSpecError(`${where}: bad chip`);
         const { key, ...chip } = c as unknown as { key: string } & Chip;
         return { kind: "insert", latex, chip: { key, chip } };
@@ -235,7 +235,7 @@ function parseBody(v: unknown, where: string): ActionBody {
 
 /** Validate the parsed YAML and build the lookup tables. Throws KeyboardSpecError with the position of the problem. */
 export function loadKeyboard(input: unknown): Keyboard {
-  if (SPEC && (!isObj(input) || input["schema"] !== 1)) throw new KeyboardSpecError("keyboard.yaml: schema must be 1");
+  if (SPEC && (!isObject(input) || input["schema"] !== 1)) throw new KeyboardSpecError("keyboard.yaml: schema must be 1");
   const doc = input as Obj;
   // the built app's copy has no `source` and no `sample` (src/keyboard/shipped.ts); tests load the whole file
   const shipped = doc["shipped"] === true;
@@ -243,7 +243,7 @@ export function loadKeyboard(input: unknown): Keyboard {
   const rowColumns = new Map<number, number>();
   const rc = doc["row_columns"];
   if (rc !== undefined) {
-    if (SPEC && !isObj(rc)) throw new KeyboardSpecError("keyboard.yaml: 'row_columns' must be a mapping");
+    if (SPEC && !isObject(rc)) throw new KeyboardSpecError("keyboard.yaml: 'row_columns' must be a mapping");
     for (const [r, n] of Object.entries(rc as Obj)) {
       if (SPEC && (!/^\d+$/.test(r) || typeof n !== "number" || !Number.isInteger(n) || n < 1))
         throw new KeyboardSpecError(`keyboard.yaml: row_columns ${r} must be a positive integer`);
@@ -257,7 +257,7 @@ export function loadKeyboard(input: unknown): Keyboard {
   const byId = new Map<string, Key>();
   const cells = new Set<string>();
   for (const item of list as Obj[]) {
-    if (SPEC && !isObj(item)) throw new KeyboardSpecError("keyboard.yaml: a key must be a mapping");
+    if (SPEC && !isObject(item)) throw new KeyboardSpecError("keyboard.yaml: a key must be a mapping");
     const id = str(item, "id", "key");
     const where = `key '${id}'`;
     if (SPEC && byId.has(id)) throw new KeyboardSpecError(`${where}: duplicate id`);
@@ -275,7 +275,7 @@ export function loadKeyboard(input: unknown): Keyboard {
     const cls = str(item, "cls", where) as KeyClass;
     const source = shipped ? undefined : (str(item, "source", where) as Source);
     const labelRaw = item["label"] as Obj;
-    if (SPEC && !isObj(labelRaw)) throw new KeyboardSpecError(`${where}: label not a mapping`);
+    if (SPEC && !isObject(labelRaw)) throw new KeyboardSpecError(`${where}: label not a mapping`);
     const label: Partial<Record<Layer, string>> = {};
     const actions: Partial<Record<Layer, Action>> = {};
     for (const layer of LAYERS) {
@@ -310,7 +310,7 @@ export function loadKeyboard(input: unknown): Keyboard {
  *  insert action with a sample. */
 export function loadPalette(v: unknown, section: string, byId: ReadonlyMap<string, Key>, shipped: boolean): Palette {
   if (v === undefined) return { columns: 1, items: [] };
-  if (SPEC && !isObj(v)) throw new KeyboardSpecError(`${section}: must be a mapping`);
+  if (SPEC && !isObject(v)) throw new KeyboardSpecError(`${section}: must be a mapping`);
   const columns = int(v as Obj, "columns", section);
   const list = (v as Obj)["items"];
   if (SPEC && !Array.isArray(list)) throw new KeyboardSpecError(`${section}: 'items' must be a list`);
@@ -319,7 +319,7 @@ export function loadPalette(v: unknown, section: string, byId: ReadonlyMap<strin
   const ids = new Set<string>();
   const cells = new Set<string>();
   for (const it of list as Obj[]) {
-    if (SPEC && !isObj(it)) throw new KeyboardSpecError(`${section}: an item must be a mapping`);
+    if (SPEC && !isObject(it)) throw new KeyboardSpecError(`${section}: an item must be a mapping`);
     const id = str(it, "id", section);
     const where = `${section} '${id}'`;
     const row = int(it, "row", where);

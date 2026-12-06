@@ -6,6 +6,7 @@
 import { isExponent } from "./dims.ts";
 import { OWN_PREFIX } from "./factors.ts";
 import type { UnitSlot } from "./types.ts";
+import { isObject } from "../state/guards.ts";
 
 /** The key of the stamped store (state/storage.ts) that holds your units. */
 export const UNITS_OWN = "units.own";
@@ -63,7 +64,6 @@ export function decimal(s: string): { n: bigint; d: bigint } | undefined {
   return k >= 0 ? { n: m * 10n ** BigInt(k), d: 1n } : { n: m, d: 10n ** BigInt(-k) };
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const text = (x: unknown): x is string => typeof x === "string" && x !== "";
 /** Every key of `o` is one of `known` (a field this version does not know is a fault, as in backup.ts `fields`). */
 const only = (o: Record<string, unknown>, known: readonly string[]): boolean => Object.keys(o).every((k) => known.includes(k));

@@ -36,7 +36,7 @@ const defaults = (raw as unknown as { user: RawUser[] }).user;
 export const CELL_KEYS: readonly string[] = defaults.map((c) => c.key);
 
 // The symbols of Find's ASCII ids and a cell's legend live in padCells.ts (plain TS, R60's alternatives read them too).
-export { SYMBOL, symbol, cellText } from "./padCells.ts";
+export { symbol, cellText } from "./padCells.ts";
 
 /** The default of a leg (spec/unit-pad.yaml `user:`), undefined for an empty one. */
 function defaultCell(key: string, leg: CellLeg): CellUnit | undefined {
