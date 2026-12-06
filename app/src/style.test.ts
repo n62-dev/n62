@@ -164,7 +164,7 @@ describe("no colour is written directly in the sheet", () => {
 
 describe("curve colours", () => {
   it("each curve colour is at least 3:1 on the --bg of its brightness", () => {
-    const src = readFileSync(new URL("./apps/function/app.svelte.ts", import.meta.url), "utf8");
+    const src = readFileSync(new URL("./apps/function/plotModel.ts", import.meta.url), "utf8");
     for (const b of ["dark", "light", "n62_light"] as const) {
       const list = new RegExp(`CURVE_COLORS_${b.toUpperCase()}\\s*=\\s*\\[([^\\]]*)\\]`).exec(src)?.[1] ?? "";
       const colors = [...list.matchAll(/#[0-9a-fA-F]{6}/g)].map((m) => m[0]);

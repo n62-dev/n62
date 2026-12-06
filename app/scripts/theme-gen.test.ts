@@ -37,8 +37,12 @@ describe("generated theme files", () => {
   });
 });
 
-const CURVES = readFileSync(new URL("../src/apps/function/app.svelte.ts", import.meta.url), "utf8");
-const curves = (b: "dark" | "light" | "n62_light"): string[] => [...(new RegExp(`CURVE_COLORS_${b.toUpperCase()}\\s*=\\s*\\[([^\\]]*)\\]`).exec(CURVES)?.[1] ?? "").matchAll(/#[0-9a-fA-F]{6}/g)].map((m) => m[0]);
+const CURVES = readFileSync(new URL("../src/apps/function/plotModel.ts", import.meta.url), "utf8");
+const curves = (b: "dark" | "light" | "n62_light"): string[] => {
+  const list = [...(new RegExp(`CURVE_COLORS_${b.toUpperCase()}\\s*=\\s*\\[([^\\]]*)\\]`).exec(CURVES)?.[1] ?? "").matchAll(/#[0-9a-fA-F]{6}/g)].map((m) => m[0]);
+  expect(list.length, b).toBe(10); // an empty read must fail, not leave the loop below with nothing to check
+  return list;
+};
 
 describe("all 24 combinations", () => {
   it("are 24: n62, bw, solarized in this order", () => {
