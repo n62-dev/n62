@@ -224,6 +224,12 @@ describe("R328: the uncertainty sheet's rows (variant A)", () => {
     expect(one("proton_u")?.rows[0]?.sub).toBe("via m_e");
   });
 
+  it("R506f1: an empty table (no generated file) keeps the spaced id as the label, with the via line alone", () => {
+    const t = uncRows(muEps(leaves("e")), false, "std", undefined, {});
+    expect(t?.rows[0]?.label).toBe("fine structure");
+    expect(t?.rows[0]?.sub).toBe("via μ₀, ε₀");
+  });
+
   it("the decimal comma: 98,3 % and 12,34 ± 0,05 m", () => {
     const t = uncRows(unitRow("12{,}34\\pm0{,}05\\times3{,}2\\pm0{,}1", "12{,}34\\pm0{,}05\\,\\mathrm{m}\\times3{,}2\\pm0{,}1\\,\\mathrm{m}", "m²", {
       terms: [{ t: "0.0256", uy: "0.16" }, { t: "1.522756", uy: "1.234" }],
