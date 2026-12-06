@@ -15,7 +15,7 @@ import { unaskedPoly } from "./polyvec.ts";
 import { approxClimbed } from "./approxClimb.ts";
 import { approxRange, lostCas, mayBeNumbers, throughInfinity } from "./novalue.ts";
 import { listAsArguments } from "./listargs.ts";
-import { errorRefusal, floatBounds, giacPair, invertRefusal, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, refusalOf } from "./converge.ts";
+import { errorRefusal, floatBounds, giacPair, invertRefusal, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, refusalOf, singularCheck, unplacedSingularities } from "./converge.ts";
 import { enEngine } from "../i18n/enEngine.ts";
 import { askedDigits, DOUBLE_DIGITS, doubleFormsIn, unauditedIn, floatFacts, hasFloat, integratedFacts, numberLatex, shapeOfValue, valuePrecision, whyOf, withDigits, type Giac } from "./numeric.ts";
 import { notBuiltin } from "./names.ts";
@@ -100,6 +100,20 @@ export function casErrorAnswer<P extends CasPost>(r: CasRun<P>): CasAnswer {
   if (refused) return fail(enEngine[`error.${refused}`], refused);
   // G71 (F59): no MPFR value at P (a decision over BesselJ): an expression that stores nothing is decided at the double,
   // with ⚠, as in Home. An assignment keeps the error (its definitions-log entry would hold a double).
+  // G621 (F435): Giac's "Unable to handle singularities" of a definite integral is its numeric integration of the typed
+  // integrand (G90's route, ⚠), after G39's check, so a real pole inside [a, b] stays refused; as in Home.
+  if (!asg0 && !form.stores && unplacedSingularities(body, text)) {
+    const check = singularCheck(giac, body, digitsSet);
+    if (check && check !== "unchecked") return fail(enEngine[`error.${check}`], check);
+    const shape = { kind: "scalar" } as const;
+    const read = floatFacts(giac, "pcasans", floatBounds(body), shape, digitsSet, digitsSet, body);
+    if (read) {
+      const facts = integratedFacts(read);
+      const numeric = { ...resultFromFacts(facts, shape, digitsSet, "numeric", true, performance.now() - t0) };
+      numeric.facts = { ...numeric.facts, ...(whyOf(facts, body) ? { why: whyOf(facts, body) } : {}) };
+      return { result: { ok: true, text: numeric.display, latex: numberLatex(numeric.display), timedOut: false, engineMs: performance.now() - t0, numeric, facts: numeric.facts }, defs: [] };
+    }
+  }
   const dbl = isTimeout(text) || asg0 || form.stores ? null : decidedAtDouble(giac, "pcasans", body, digitsSet);
   if (dbl === null) return fail(text, isTimeout(text) ? "timeout" : "engine");
   const why = { unaudited: unauditedIn(body, "typed") };

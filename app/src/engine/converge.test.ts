@@ -5,7 +5,7 @@
 import { engineGiac, type EngineGiac } from "./nodeGiac.ts";
 import { fakeGiac } from "./fakeGiac.ts";
 import { beforeAll, describe, expect, it } from "vitest";
-import { callsIn, errorRefusal, floatBounds, giacPair, invertRefusal, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, refusalOf } from "./converge.ts";
+import { callsIn, errorRefusal, floatBounds, giacPair, invertRefusal, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, refusalOf, unplacedSingularities } from "./converge.ts";
 import { EngineHost, type GiacApi } from "./host.ts";
 import type { GiacBridge } from "./bridge.ts";
 import { defaultHomeSettings, precisionFacts } from "./homeEval.ts";
@@ -122,6 +122,14 @@ describe("converge helpers", () => {
     const giac = fakeGiac((t: string): string => (t === "int(x^x,x,0,1)" ? "integrate(exp(ln(x)*x+ln(x))/x,x,0,1)" : "1/3"));
     expect(integratedNumerically(giac, "evalf(int(x^x,x,0,1))", "0.783430510712")).toBe(true);
     expect(integratedNumerically(giac, "evalf(int(x^2,x,0,1))", "0.333333333333")).toBe(false);
+  });
+  it("G621: Giac's error for singular points it cannot place is read for a definite integral only", () => {
+    const err = "GIAC_ERROR: Unable to handle singularities of -1/2*ln(tan(1/x)^2+1) at [-2/(-2*n_1*pi-pi)] Error: Bad Argument Value";
+    expect(unplacedSingularities("int(tan(1/x)/x^2,x,1,2)", err)).toBe(true);
+    expect(unplacedSingularities("approx(int(tan(1/x)/x^2,x,1,2))", err)).toBe(true);
+    expect(unplacedSingularities("int(tan(1/x)/x^2,x)", err)).toBe(false);
+    expect(unplacedSingularities("int(tan(1/x)/x^2,x,1,2)", "GIAC_ERROR: Bad Argument Value")).toBe(false);
+    expect(unplacedSingularities("int(tan(1/x)/x^2,x,1,2)", "0.485042229942")).toBe(false);
   });
   it("a check that cannot finish keeps the result, unchecked (Giac's timeout on the second integral)", () => {
     const answers: [RegExp, string][] = [

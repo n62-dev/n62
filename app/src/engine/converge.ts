@@ -579,3 +579,19 @@ export function integratedNumerically(giac: Giac, input: string, output: string)
   if (!hasFloat(output)) return hasIntegral(output);
   return callsIn(input).some((c) => c.kind === "int" && c.args.length === 4 && hasIntegral(giac.eval(c.text)));
 }
+
+/** G621 (F435): Giac's error for a definite integral whose antiderivative's singular points it cannot place in [a, b]: it
+ *  gives them as a family in an integer parameter (`n_1`) or `undef` and gives up (intg.cc 4634, `_integrate`'s definite
+ *  branch: `Unable to handle singularities of … at […]`). */
+const SINGULARITIES = /Unable to handle singularities of/;
+
+/**
+ * G621: `output`, Giac's answer of `input`, is that error for a definite integral in it. The value is then Giac's numeric
+ * integration of the typed integrand (floatBounds; G90's route, ⚠ without a count), after G39's check of the integrand
+ * (`singularCheck`), so a real pole inside [a, b] stays refused. Giac's design limit, kept (P19).
+ */
+export const unplacedSingularities = (input: string, output: string): boolean => isError(output) && SINGULARITIES.test(output) && hasDefiniteIntegral(input);
+
+/** G621: G39's check of the integrals in `input` whose own value Giac could not give (its answer was the error above):
+ *  the placeholder value 0 stands for the whole input's, so the check of ∫|f| near each singular point of the integrand runs. */
+export const singularCheck = (giac: Giac, input: string, digits: number): CheckRefusal | "unchecked" | null => refusalOf(giac, input, "0", digits, true);
