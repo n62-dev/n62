@@ -60,7 +60,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N15 | [R317](packages/R317.md) split `app/src/App.svelte` under 800 lines … | ron, Opus | `p1/ron-splitapp` | – |
 | N16 | [R365](packages/R365.md) a typed ± is read once: the unit view refuses an ambiguous power, the sheet labels from t … | ron, Opus | `p1/ron-pmonereader` | – |
 
 ### Lane B queue (owner, 2026-11-22: gorge's maths fixes, wrong answers first; then G797–G800, the tag's bar)

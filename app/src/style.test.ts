@@ -179,17 +179,17 @@ describe("curve colours", () => {
 describe("no colour is written directly in the three components", () => {
   it("History.svelte and FunctionPlot.svelte have no #fff", () => {
     for (const f of ["./views/History.svelte", "./apps/function/FunctionPlot.svelte"]) expect(readFileSync(new URL(f, import.meta.url), "utf8")).not.toMatch(/#fff\b/i);
-    expect(readFileSync(new URL("./App.svelte", import.meta.url), "utf8")).not.toMatch(/--selection-background-color:\s*#/);
+    expect(readFileSync(new URL("./views/EntryLine.svelte", import.meta.url), "utf8")).not.toMatch(/--selection-background-color:\s*#/);
   });
 });
 
-// R116: the entry line's highlights. App.svelte maps MathLive's variables to theme tokens (one scheme for the caret,
+// R116: the entry line's highlights. views/EntryLine.svelte (App.svelte's until R317) maps MathLive's variables to theme tokens (one scheme for the caret,
 // the box of the bracket that holds the cursor and the selection); every theme block (style.css and the lazy
 // family files: every family, brightness, High contrast and Plain keys) meets the floors with that mapping.
 const MATHLIVE = ["caret-color", "contains-highlight-background-color", "contains-highlight-color", "selection-background-color", "selection-color"] as const;
-/** The `--name: var(--token)` pairs of App.svelte's `.entry :global(math-field)` rule. */
+/** The `--name: var(--token)` pairs of views/EntryLine.svelte's `.entry :global(math-field)` rule. */
 function entryMap(): Record<string, string> {
-  const src = readFileSync(new URL("./App.svelte", import.meta.url), "utf8");
+  const src = readFileSync(new URL("./views/EntryLine.svelte", import.meta.url), "utf8");
   const rule = /\.entry :global\(math-field\)\s*\{([^}]*)\}/.exec(src)?.[1] ?? "";
   return Object.fromEntries([...rule.matchAll(/--([a-z-]+):\s*var\(--([a-z-]+)\)/g)].map((m) => [m[1] as string, m[2] as string]));
 }
