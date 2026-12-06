@@ -222,6 +222,9 @@ export function casRefusals<P extends CasPost>(r: CasRun<P>, d: CasDecided): Cas
   return { refused, square, climbed, pastCap };
 }
 
+/** Giac's printed undef and infinities (icdfAnswer). */
+const NO_VALUE_TEXTS: ReadonlySet<string> = new Set(["undef", "infinity", "+infinity", "-infinity"]);
+
 /** G624f1: Giac's normald_icdf below about 1E-16 comes from a newton with random restarts, so after an input that drew
  *  from Giac's generator (rand, a rootof's normal, Si) normald_icdf(10^-300) is undef; Home polishes such an undef or
  *  infinity (homeEval.ts G44f2; icdf.ts starts Newton from the centre then), and so does the CAS view: the value at P against P + 20 (floatFacts),
@@ -229,7 +232,7 @@ export function casRefusals<P extends CasPost>(r: CasRun<P>, d: CasDecided): Cas
  *  then meets the refusals below, as before). */
 function icdfAnswer<P extends CasPost>(r: CasRun<P>): CasAnswer | null {
   const { giac, exactInput, single, asg0, form, digitsSet, host, t0 } = r;
-  if (single || asg0 || form.stores || !/^([+-]?infinity|undef)$/.test(r.text.trim()) || !icdfEndCalls(exactInput).length) return null;
+  if (single || asg0 || form.stores || !NO_VALUE_TEXTS.has(r.text.trim()) || !icdfEndCalls(exactInput).length) return null;
   const shape = { kind: "scalar" } as const;
   const facts = floatFacts(giac, "pcasans", exactInput, shape, digitsSet, digitsSet, exactInput);
   if (!facts) return null;
