@@ -8,7 +8,7 @@ import type { GatedGiac } from "./ctxGate.ts";
 import type { DefChange, DefEntry, NameFacts } from "./defs.ts";
 import type { InputForm } from "./stores.ts";
 import type { InputReads } from "./stateRead.ts";
-import { decideFloatTest, latexShown, onceUndecided, resultFromFacts, symbolicWhy, testSides, toExactLiterals, unquote } from "./homeEval.ts";
+import { decideFloatTest, latexShown, onceUndecided, resultFromFacts, symbolicWhy, testSides, toExactLiterals } from "./homeEval.ts";
 import { floatsAtView, shownOf } from "./shownText.ts";
 import { isDimensionError, shapeRefusal, type nonSquarePower } from "./nonsquare.ts";
 import { unaskedPoly } from "./polyvec.ts";
@@ -20,7 +20,7 @@ import { enEngine } from "../i18n/enEngine.ts";
 import { askedDigits, DOUBLE_DIGITS, doubleFormsIn, unauditedIn, floatFacts, hasFloat, integratedFacts, numberLatex, shapeOfValue, valuePrecision, whyOf, withDigits, type Giac } from "./numeric.ts";
 import { notBuiltin } from "./names.ts";
 import { angleTooBig } from "./hugeAngle.ts";
-import { isError, isTimeout } from "./giacPrint.ts";
+import { isError, isTimeout, unquote } from "./giacPrint.ts";
 import { contradictedCall, contradictedFloats, decidedAtDouble, decideTwice, nonRealArg, restsOnDecision } from "./decisions.ts";
 import { inherited, readFacts, type FactsHost } from "./facts.ts";
 import { resultFacts } from "./storedMark.ts";
@@ -28,6 +28,7 @@ import { EQ_INEXACT_FLAG, EQ_VERDICT } from "./ourNames.ts";
 import { putBack } from "./assumed.ts";
 import { plainRowsText, soleMatrixLatexOfText } from "./matrixType.ts";
 import { casSequence, nameBack } from "./sequences.ts";
+import { rootofDrawn } from "./rootofDecimals.ts";
 
 export type CasError = NonNullable<CasResult["error"]>;
 export type CasAnswer = { result: CasResult; defs: DefChange[] };
@@ -277,6 +278,10 @@ function casText<P extends CasPost>(r: CasRun<P>, d: CasDecided, c: CasChecked, 
   const unchecked = hasFloat(text) || undecided || unverified || pastCap;
   // G51: a result without a float that read a stored name, or called a function, with facts takes their warn, why.inherited
   // and (R36f1) why.rounded, as `inherited` does for a number; one built from exact names stays unmarked.
+  // G624 (F441): a rootof's decimal beside it, drawn only (the text, full and Ans stay Giac's exact text). Computed before
+  // after(): evalf of a rootof leaves Giac's epsilon at 10^-digits (a later answer's text changes), which after() puts back.
+  const { deg, shown } = shownOf(giac, text, s.angle);
+  const drawn = deg === null && !hasFloat(text) ? rootofDrawn(giac, slot, text, digitsSet) : null;
   const post = r.after();
   const read = readFacts(host, input, post.reads);
   // G71 (N7): Giac's two-argument round and trunc work in a double; the integer trunc(x,0) prints is not exact.
@@ -291,7 +296,6 @@ function casText<P extends CasPost>(r: CasRun<P>, d: CasDecided, c: CasChecked, 
   const why = read && (read.causes.length || read.rounded.length) ? { ...(why1 ?? {}), ...(read.causes.length ? { inherited: read.causes } : {}), ...(read.rounded.length ? { rounded: read.rounded } : {}) } : why1;
   // G46, G109, G173 (shownText.ts shownOf): Ans, chips (`full`) and pcasans keep the radian text, which means the same
   // in every mode, and Giac's `list[…]`; MathPrint draws Giac's latex() (`\{…\}`)
-  const { deg, shown } = shownOf(giac, text, s.angle);
   const tex = deg !== null ? (soleMatrixLatexOfText(giac, deg) ?? giac.eval(`latex(quote(${deg}))`)) : latexShown(giac, slot, text);
   if (atN) giac.eval("purge(pasfl)");
   if (isError(tex)) return fail(tex, isTimeout(tex) ? "timeout" : "engine");
@@ -300,7 +304,7 @@ function casText<P extends CasPost>(r: CasRun<P>, d: CasDecided, c: CasChecked, 
       ok: true,
       text: shown,
       ...(shown !== text ? { full: text } : {}),
-      latex: unquote(tex),
+      latex: drawn ?? unquote(tex),
       timedOut: false,
       engineMs: performance.now() - t0,
       ...(approximate ? { approximate } : {}),
