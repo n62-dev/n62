@@ -60,7 +60,10 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N21 | [R972](packages/R972.md) Tmpl and Shift + 9 pick a cell by the digit in its corner, as Chars does … | ron, Sonnet | `p1/ron-gridpick` | – |
+| N22 | [R973](packages/R973.md) the entry sweep's lines left wrong from nights 296 and 298 (orphans, ⌫ taking what stood before) … | ron, Opus | `p1/ron-sweeplines` | – |
+| N23 | [R974](packages/R974.md) the entry sweep's caret and selection failures from nights 296 and 298 … | ron, Opus | `p1/ron-sweepcaret` | R973 |
+| N24 | [R975](packages/R975.md) Copy writes an inexact all-digit row as the digits it shows … | ron, Sonnet | `p1/ron-copyfloatint` | – |
+| N25 | [R976](packages/R976.md) a unit row's σ past 12 plain digits takes the headline's form … | ron, Sonnet | `p1/ron-sigmalong` | – |
 
 ### Lane B queue (owner, 2026-11-22: gorge's maths fixes, wrong answers first; then G797–G800, the tag's bar)
 
@@ -70,6 +73,9 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 |---|---|---|---|---|
 | B70 | [G607](packages/G607.md) Solve and Plot check a root where Home would evaluate it, so a divergent integral is no ro … | gorge, Opus | `p1/gorge-rootathome` | G603 |
 | B70a | [G828](packages/G828.md) CAS answers an inverse distribution's Giac infinity or undef as Home does, never an unm … | gorge, Opus | `p1/gorge-casicdf` | – |
+| B70b | [G830](packages/G830.md) the sign of a square root of a negative constant is not 1 (sign(√(sin 4)) = 1, 0^√(sin 4) = 0 unmarked) … | gorge, Opus | `p1/gorge-sqrtsign` | – |
+| B70c | [G832](packages/G832.md) Home's float path after an exact timeout confirms 38 digits of inv(sin(M)) at 30 where 13 are right … | gorge, Opus | `p1/gorge-floatmatsin` | – |
+| B70d | [G831](packages/G831.md) the CAS check-back calls a point past the double's range not checkable … | gorge, Sonnet | `p1/gorge-casbackrange` | – |
 | B71 | [G509](packages/G509.md) the arch review's hunt becomes golden rows, part 1: the converter and the Home tasks … | gorge, Sonnet | `p1/gorge-hunthome` | – |
 | B72 | [G533](packages/G533.md) the hunt's golden rows, part 2: HUNT-2's rows with an oracle, in Home and CAS at 12 and 30 … | gorge, Sonnet | `p1/gorge-huntdecisions` | G509 |
 | B73 | [G534](packages/G534.md) the hunt's golden rows, part 3: CAS, units, Solve and the Function views … | gorge, Sonnet | `p1/gorge-huntviews` | G509 |

@@ -360,15 +360,27 @@ describe("Sheet: grid", () => {
     s.level.move(-1);
     expect(s.level.highlight).toBe(7);
   });
-  it("digits do nothing, letters do not filter, Enter picks and the pick is remembered", () => {
-    const s = new Sheet("tmpl", "Templates", cells, { columns: 6 });
+  it("a grid with no digits (Shift + 6): digits do nothing, letters do not filter, Enter picks and the pick is remembered", () => {
+    const s = new Sheet("rel", "Relations", cells, { columns: 6 });
     expect(s.level.filterable).toBe(false);
+    expect(s.level.digits).toBe(false);
     expect(s.pickNumber(1)).toEqual({ kind: "stay" });
     expect(sheetKey(key("sin"), s.level.filterable)).toEqual({ kind: "none" });
     expect(sheetKey(key("tmpl"), false)).toEqual({ kind: "pass" }); // Tmpl toggles the palette
     s.level.move(1);
     expect(s.enter()).toMatchObject({ kind: "run", item: { id: "c6" } });
-    expect(new Sheet("tmpl", "Templates", cells, { columns: 6 }).level.highlight).toBe(6);
+    expect(new Sheet("rel", "Relations", cells, { columns: 6 }).level.highlight).toBe(6);
+  });
+  it("R972: Tmpl and Shift + 9 take digits, one per column of the focused row, as Chars does; a digit past the row stays", () => {
+    for (const [id, columns] of [["tmpl", 6], ["sym", 8]] as const) {
+      const s = new Sheet(id, "Palette", cells, { columns });
+      expect(s.level.digits).toBe(true);
+      expect(s.pickNumber(2)).toMatchObject({ kind: "run", item: { id: "c1" } });
+      s.level.move(1);
+      expect(s.pickNumber(1)).toMatchObject({ kind: "run", item: { id: `c${columns}` } });
+      expect(s.pickNumber(10)).toEqual({ kind: "stay" });
+      expect(s.pickKey("d1")).toBeUndefined();
+    }
   });
 });
 

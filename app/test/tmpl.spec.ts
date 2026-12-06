@@ -32,7 +32,7 @@ test("Tmpl opens the 6 × 3 grid on the fraction; arrows move in two dimensions;
   await expect(active(page)).toHaveAttribute("data-id", "mixed");
   await sheetKey(page, ["left"]);
   await expect(active(page)).toHaveAttribute("data-id", "abs");
-  await sheetKey(page, ["d1", "sin"]); // digits and letters do nothing in the grid, nothing goes through
+  await sheetKey(page, ["sin"]); // letters do nothing in the grid, nothing goes through (a digit picks since R972)
   await expect(active(page)).toHaveAttribute("data-id", "abs");
   expect(await entryValue(page)).toBe("");
   await sheetKey(page, ["enter"]);
@@ -196,4 +196,71 @@ test("R75: in the one-line mode x⁻¹ after a matrix brackets all of it: (M)^-1
   expect(await entryValue(page)).toBe(`\\left(${M}\\right)^{-1}`);
   await tap(page, ["enter"]);
   await expect(lastResult(page)).toHaveAttribute("data-text", "[[-2,1],[1.5,-0.5]]");
+});
+
+// R972: Tmpl (6 columns) and Shift + 9 (8 columns) draw each cell's digit in its corner, as Chars does; a digit picks that cell of the
+// row with the focus (the first row on opening), a digit past the row's last cell is a dead press. Shift + 6 keeps its keys at their places.
+test.describe("R972: a cell is picked by the digit in its corner", () => {
+  test("Tmpl: each cell shows 1 to 6 in its corner; 2 puts the power in, as a tap does, and the sheet closes", async ({ page }) => {
+    await tap(page, ["tmpl"]);
+    await expect(sheet(page).locator('[role="menuitem"]')).toHaveCount(18);
+    await expect(sheet(page).getByTestId("cell-digit")).toHaveText([..."123456", ..."123456", ..."123456"]);
+    await expect(sheet(page).getByTestId("cell-key")).toHaveCount(0);
+    await tap(page, ["d2"]);
+    await expect(sheet(page)).toBeHidden();
+    const byDigit = await entryValue(page);
+    expect(byDigit).not.toBe("");
+    await tap(page, ["esc"]);
+    await insert(page, "power");
+    expect(await entryValue(page)).toBe(byDigit);
+  });
+
+  test("Tmpl, ▼, 1 picks the first cell of row 2 (the square root)", async ({ page }) => {
+    await tap(page, ["tmpl"]);
+    await sheetKey(page, ["down"]);
+    await expect(active(page)).toHaveAttribute("data-id", "sqrt");
+    await tap(page, ["d1"]);
+    await expect(sheet(page)).toBeHidden();
+    const byDigit = await entryValue(page);
+    expect(byDigit).toContain("sqrt");
+    await tap(page, ["esc"]);
+    await insert(page, "sqrt");
+    expect(await entryValue(page)).toBe(byDigit);
+  });
+
+  test("Shift + 9: each cell shows its digit, 1 to 8; 3 puts \\infty in", async ({ page }) => {
+    await tap(page, ["shift", "d9"]);
+    await expect(sheet(page).locator('[role="menuitem"]')).toHaveCount(25);
+    const digits = await sheet(page).getByTestId("cell-digit").allTextContents();
+    expect(digits).toEqual([..."12345678", ..."12345678", ..."12345678", "1"]);
+    await expect(sheet(page).getByTestId("cell-key")).toHaveCount(0);
+    await tap(page, ["d3"]);
+    await expect(sheet(page)).toBeHidden();
+    expect(await entryValue(page)).toBe("\\infty");
+  });
+
+  test("a digit past the row's last cell is a dead press: Tmpl 7 0, Shift + 9 9 0 and a short last row", async ({ page }) => {
+    await tap(page, ["tmpl"]);
+    await sheetKey(page, ["d7", "d8", "d9", "d0"]);
+    await expect(sheet(page)).toBeVisible();
+    expect(await entryValue(page)).toBe("");
+    await tap(page, ["esc", "shift", "d9"]);
+    await sheetKey(page, ["d9", "d0"]);
+    await expect(sheet(page)).toBeVisible();
+    expect(await entryValue(page)).toBe("");
+    await sheetKey(page, ["down", "down", "down"]); // the last row holds one cell (25 = 3 × 8 + 1)
+    await expect(active(page)).toHaveAttribute("data-id", await sheet(page).locator('[role="menuitem"]').last().getAttribute("data-id") ?? "");
+    await sheetKey(page, ["d2"]);
+    await expect(sheet(page)).toBeVisible();
+    expect(await entryValue(page)).toBe("");
+  });
+
+  test("Shift + 6 still shows its keys, and 7 picks <", async ({ page }) => {
+    await tap(page, ["shift", "d6"]);
+    await expect(sheet(page).getByTestId("cell-key")).toHaveCount(11);
+    await expect(sheet(page).getByTestId("cell-digit")).toHaveCount(0);
+    await tap(page, ["d7"]);
+    await expect(sheet(page)).toBeHidden();
+    expect(await entryValue(page)).toBe("<");
+  });
 });
