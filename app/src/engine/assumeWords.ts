@@ -5,7 +5,7 @@
 // the name. A purge of a name with no value answers the string "No such variable k": our words too (enEngine.ts).
 // Only erasable TypeScript syntax, so Node runs this file directly.
 import { enEngine } from "../i18n/enEngine.ts";
-import { isName, unquote, wholeCall } from "./giacPrint.ts";
+import { isName, splitList, unquote, wholeCall } from "./giacPrint.ts";
 
 /** What the host shows for the call: its words (text, copy), the drawn LaTeX and the name Ans holds. */
 export interface AssumeAnswer {
@@ -28,29 +28,13 @@ function soleCall(input: string): { head: "about" | "purge"; name: string } | nu
   return null;
 }
 
-/** The top-level comma-separated parts of a Giac list's inside (brackets and parentheses nest). */
-function parts(s: string): string[] {
-  const out: string[] = [];
-  let depth = 0;
-  let start = 0;
-  for (let k = 0; k < s.length; k++) {
-    const c = s.charAt(k);
-    if (c === "[" || c === "(") depth++;
-    else if (c === "]" || c === ")") depth--;
-    else if (c === "," && depth === 0) {
-      out.push(s.slice(start, k).trim());
-      start = k + 1;
-    }
-  }
-  const last = s.slice(start).trim();
-  return last === "" && out.length === 0 ? [] : [...out, last];
+/** The elements of `[…]` or `line[…]` (Giac's list print, giacPrint.ts splitList), or null. */
+function inside(s: string): string[] | null {
+  const t = s.trim();
+  return splitList(t.startsWith("line[") ? t.slice(4) : t);
 }
 
-/** The inside of `[…]` or `line[…]`, or null. */
-function inside(s: string): string | null {
-  const m = /^(?:line)?\[([\s\S]*)\]$/.exec(s.trim());
-  return m ? m[1]! : null;
-}
+const INFINITE: ReadonlySet<string> = new Set(["infinity", "+infinity", "-infinity"]);
 
 const PREDICATE = { integer: "assume.integer", real: "assume.real", complex: "assume.complex", rational: "assume.rational" } as const;
 
@@ -67,9 +51,10 @@ interface Clause {
  * the text is no assume vector or has no part to say.
  */
 function clausesOf(vector: string, name: string, tex: (e: string) => string): Clause[] | null {
-  const m = /^assume\[([\s\S]*)\]$/.exec(vector.trim());
-  if (!m) return null;
-  const [type = "", intervals = "[]", excluded = "[]"] = parts(m[1]!);
+  const t = vector.trim();
+  const body = t.startsWith("assume[") ? splitList(t.slice(6)) : null;
+  if (!body) return null;
+  const [type = "", intervals = "[]", excluded = "[]"] = body;
   const n = tex(name);
   const out: Clause[] = [];
   if (type !== "" && type !== "[]") {
@@ -77,15 +62,15 @@ function clausesOf(vector: string, name: string, tex: (e: string) => string): Cl
     const word = key ? enEngine[key] : type;
     out.push({ text: `${name} ${word}`, latex: `${n}\\ \\text{${word}}` });
   }
-  const out0 = parts(inside(excluded) ?? "");
+  const out0 = inside(excluded) ?? [];
   const ends = new Set<string>();
   const alternatives: Clause[] = [];
-  for (const item of parts(inside(intervals) ?? "")) {
-    const [lo, hi] = parts(inside(item) ?? "");
+  for (const item of inside(intervals) ?? []) {
+    const [lo, hi] = inside(item) ?? [];
     if (lo === undefined || hi === undefined) return null;
     ends.add(lo);
     ends.add(hi);
-    const finite = (b: string): boolean => !/^[+-]?infinity$/.test(b);
+    const finite = (b: string): boolean => !INFINITE.has(b);
     const lowOpen = out0.includes(lo);
     const highOpen = out0.includes(hi);
     if (finite(lo) && finite(hi)) {
