@@ -60,7 +60,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N17 | [R704](packages/R704.md) a sheet opened at a deep level closes on Back and Esc … | ron, Sonnet | `p1/ron-deepback` | – |
 | N18 | [R711](packages/R711.md) a setting for where menus sit: over the keys, or above them with the keypad free … | ron, Opus | `p1/ron-menuplace` | R704 |
 | N19 | [R519](packages/R519.md) the uncertainty sheet shows the worst case under σ, U and relative σ … | ron, Sonnet | `p1/ron-worstrow` | – |
 | N20 | [R513](packages/R513.md) Copy marks an exact integer it writes whole as `=`, whatever notation the row shows … | ron, Sonnet | `p1/ron-copyintmark` | – |
@@ -71,7 +70,6 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B67 | [G559](packages/G559.md) eigenvals of a float matrix are its eigenvalues, never the rows of a diagonal matrix … | gorge, Opus | `p1/gorge-eigvalsfloat` | – |
 | B68 | [G621](packages/G621.md) a definite integral whose antiderivative's singular points Giac cannot place gets its nume … | gorge, Sonnet | `p1/gorge-intsingnumeric` | – |
 | B69 | [G623](packages/G623.md) about and purge of an assumed name show the assumption in words, never `pcasans` or Giac's … | gorge, Sonnet | `p1/gorge-aboutwords` | – |
 | B70 | [G607](packages/G607.md) Solve and Plot check a root where Home would evaluate it, so a divergent integral is no ro … | gorge, Opus | `p1/gorge-rootathome` | G603 |

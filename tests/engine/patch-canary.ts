@@ -330,6 +330,10 @@ const CANARIES: [string, string, RegExp, string][] = [
   // G821 (night review 2026-12-04, be-1), patch 0084: LambertW's MPFR routine starts Halley from the double LambertW, which is -1 within
   // 1e-13 of -1/e, and its step divides by w+1 = 0 there (LambertW(-exp(-1)+10^-20) = -1 at any Digits); the canary is that guess
   ["0084-lambertw-branch-point.patch", "giac-2.1.0/src/moyal.cc", /gen w=evalf_double\(z,1,context0\);\s*if \(w\.type==_DOUBLE_\)\{\s*w=LambertW\(complex<double>\(w\._DOUBLE_val,0\),n\);/, "gen LambertW(const gen & Z,int n){"],
+  // G559 (F312), patch 0085: egv's Schur branch for a numeric matrix of MPFR (or complex double) entries ends with schur_eigenvectors,
+  // which leaves d the diagonalised Schur matrix even when only the eigenvalues are asked, so eigenvals(evalf([[1,2],[3,4]])) at
+  // Digits 40 was [5.37…,0],[0,-0.372…]; the canary is that return
+  ["0085-eigenvals-float-matrix-diagonal.patch", "giac-2.1.0/src/vecteur.cc", /std_matrix_gen2matrice_destroy\(H,d\);\s*return ans && schur_eigenvectors\(p,d,eps,contextptr\);\s*\}\s*\} \/\/ end if \(numeric_matrix\)/, "matrix_complex_double H2;"],
 ];
 
 const tar = tarball(SOURCES.giac);

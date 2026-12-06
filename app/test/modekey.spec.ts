@@ -30,10 +30,13 @@ test("the STD chip, ◀ to Angle (▲), ▶, Enter switches RAD → DEG", async 
   await expect.poll(() => angle(page)).toBe("deg");
 });
 
-test("the STD chip, Esc goes up to Settings, Mode its row 1 (R927)", async ({ page }) => {
+test("the STD chip, Esc closes the sheet it opened at Mode (R704); ‹ goes up to Settings, Mode its row 1 (R927)", async ({ page }) => {
   await open(page);
   await page.getByTestId("chip-format").tap();
   await sheetKey(page, ["esc"]);
+  await expect(page.getByTestId("menu")).toHaveCount(0);
+  await page.getByTestId("chip-format").tap();
+  await page.getByTestId("menu").getByRole("button", { name: "Back", exact: true }).tap();
   await expect(title(page)).toHaveText("Settings");
 });
 

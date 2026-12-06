@@ -659,6 +659,18 @@ export function build(cases) {
     patched.push(`// ${id} (derived: -infinity)`, `Digits:=40:; pc("${id}",'when((${input})==-infinity,1,0)',1,1/10^30);`);
     nPatched += 1;
   }
+  // Patch 0085 (G559, F312), written lines: eigenvals of a float matrix that is not symmetric, at Digits 40 (MPFR entries), was the
+  // rows of the diagonalised Schur matrix (vecteur.cc egv), so element 0 was a vector ([5.37...,0] minus the eigenvalue is no 0; the
+  // golden g559-* rows are lists, which the export leaves out). The values come from francis_schur with a double eps: 12 digits.
+  // Expected values: (5+sqrt(33))/2 and i (derived), the 3x3's largest eigenvalue from mpmath eig at 40 digits (oracle).
+  for (const [id, input, value, why] of [
+    ["g559-eigenvals-evalf-1234-0-40", "eigenvals(evalf([[1,2],[3,4]]))[0]", "(5+sqrt(33))/2", "derived: the larger root of x^2-5x-2"],
+    ["g559-eigenvals-evalf-rotation-0-40", "eigenvals(evalf([[0,-1],[1,0]]))[0]", "i", "derived: a root of x^2+1, Giac's order"],
+    ["g559-eigenvals-evalf-3x3-0-40", "eigenvals(evalf([[1,2,0],[3,4,1],[0,1,5]]))[0]", "6093000316398813647839764704728138891141/10^39", "oracle: mpmath eig"],
+  ]) {
+    patched.push("// patch 0085-eigenvals-float-matrix-diagonal.patch", `// ${id} (${why})`, `Digits:=40:; pc("${id}",'${input}',${value},1/10^12);`);
+    nPatched++;
+  }
   for (const [id, input, value] of [
     ["g803-keep-convert-129-2-8", "convert(129,2,8)", "[1,0,0,0,0,0,0,1]"],
     ["g803-keep-convert-123-base-8", "convert(123,base,8)", "[3,7,1]"],
