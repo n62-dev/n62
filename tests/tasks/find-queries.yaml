@@ -215,6 +215,14 @@ queries:
   - { query: "curve fit", expect: "fn:polynomial_regression", note: "G401: the four regressions carry the words; ties go by id, so this one is third" }
   - { query: "dms", expect: "tmpl:dms", note: "G401: the Tmpl palette's degrees-minutes-seconds template" }
   - { query: "degrees minutes seconds", expect: "tmpl:dms", note: "G401" }
+  # G824: the words engineers type for round, taylor and sum (night review 2026-12-04, fh-2)
+  - { query: "round to 2 decimals", expect: "fn:round", note: "G824" }
+  - { query: "rounding", expect: "fn:round", note: "G824" }
+  - { query: "taylor series", expect: "fn:taylor", note: "G824" }
+  - { query: "sum of list", expect: "fn:sum", note: "G824: not accumulate_head_tail or cumSum" }
+  - { query: "add up", expect: "fn:sum", note: "G824" }
+  - { query: "cumsum", expect: "fn:cumSum", note: "G824: control, the running total keeps its item" }
+  - { query: "series expansion", expect: "fn:series", note: "G824: control, third before and after" }
   # G510: the milestone 6 rows. dot product and bitand run; hex and db wait for an item Find lacks (`needs`).
   - { query: "dot product", expect: "fn:dot", note: "G510: curated in EN5" }
   - { query: "bitand", expect: "fn:bitand", note: "G510" }

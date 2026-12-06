@@ -66,6 +66,10 @@ aliases:
   "fn:power_regression": ["power fit", "curve fit"]
   "fn:logarithmic_regression": ["logarithmic fit", "curve fit"]
   "fn:polynomial_regression": ["curve fit"]
+  # G824: the words for round, taylor and sum (night review 2026-12-04, fh-2); the bare names already find them
+  "fn:round": ["rounding", "round to 2 decimals", "round decimals", "round to decimals"]
+  "fn:taylor": ["taylor series"]
+  "fn:sum": ["sum of list", "list sum", "add up"]
   "tmpl:dms": ["degrees minutes seconds", "degrees, minutes, seconds"]
 
 symbols:
