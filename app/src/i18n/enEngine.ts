@@ -26,7 +26,7 @@ export const enEngineShown = {
 } as const;
 
 /** The worker's table: the app's part and the refusals of (G223) linreg and stats1, (G361) linterp (engine/stats.ts), (G229)
- *  the word operations (engine/wordOps.ts) and (G618) a sum its terms refute (engine/sumcheck.ts), (G809) a matrix with no inverse, (G555) a matrix over a matrix. Those are not in en.ts,
+ *  the word operations (engine/wordOps.ts) and (G618) a sum its terms refute (engine/sumcheck.ts), (G809) a matrix with no inverse, (G555) a matrix over a matrix, (G623) an assumption said in words. Those are not in en.ts,
  *  so the start chunk does not carry them (size-check.ts START_PIN_GZIP): their row shows the words the worker sends
  *  (state/jobRun.ts errorText falls back to them, i18n/index.ts hasMessage). */
 export const enEngine = {
@@ -48,4 +48,12 @@ export const enEngine = {
   "error.wordSize": "The word size is 8, 16, 32 or 64; signed is 0 or 1",
   "error.wordValue": "The value must be an integer that fits the word",
   "error.wordCount": "The count must be a whole number, 0 or more",
+  // G623 (engine/assumeWords.ts): about(x) and purge(x) of an assumed name, said in words; after the name
+  "assume.integer": "is an integer",
+  "assume.real": "is real",
+  "assume.complex": "is complex",
+  "assume.rational": "is rational",
+  "assume.or": "or",
+  "assume.removed": "Assumption removed:",
+  "assume.noValue": "has no value",
 } as const;
