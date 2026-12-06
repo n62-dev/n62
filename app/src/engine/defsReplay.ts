@@ -5,14 +5,18 @@
 import type { GatedGiac } from "./ctxGate.ts";
 import { replayOrder, type DefEntry } from "./defs.ts";
 import { eseriesDefinition } from "./eseries.ts";
-import { balanced, parsePrinted, wordsOf } from "./giacPrint.ts";
+import { balanced, functionsIn, namesIn, parsePrinted, wordsOf } from "./giacPrint.ts";
 import { definitionsUsedBy, ENGINE_DEFINITIONS, WORKER_DEFINITION_NAMES } from "./homeEval.ts";
+import { OUR_PREFIX } from "./ourNames.ts";
 import { namesPart, tableOf, type StoredName } from "./stateRead.ts";
 import { WORD_DEFINITIONS } from "./wordOps.ts";
 import { wordDefinitions } from "./wordSettings.ts";
 
 /** Commands per Giac call in a replay (G29; tools/probes/replay-cost.mjs: 10–50 are as fast, 200 in one call is not). */
 export const REPLAY_BATCH = 25;
+
+/** G822: where hold() keeps the value of a name it frees (`pasheld<k>`; OUR_PREFIX: never a user's name, G341). */
+const HELD = `${OUR_PREFIX}held`;
 
 /** G83: inputs that list or clear the user's names: every pending function is loaded first. */
 const LOAD_ALL: ReadonlySet<string> = new Set(["VARS", "expr", "rm_all_vars", "restart", "restart_vars", "rm_a_z"]);
@@ -137,7 +141,14 @@ export class DefsReplay {
       batch = [];
       names = [];
     };
-    for (const e of replayOrder(entries)) {
+    const order = replayOrder(entries);
+    let held = this.hold(order.filter((e) => e.early), entries);
+    for (const e of order) {
+      if (!e.early && held.length) {
+        flush();
+        this.giveBack(held);
+        held = [];
+      }
       if (pending.get(e.name) === e) continue;
       // A replayed command may use one of ours, or a pending function (G83). A symbolic value is set while every
       // name in it is still free (G3), so it loads only ours.
@@ -155,5 +166,43 @@ export class DefsReplay {
       }
     }
     flush();
+    this.giveBack(held);
+  }
+
+  /**
+   * G822: a symbolic value (an `early` entry) is set while the user's names in it are free, as a start sets it (G3). At
+   * a start none is held; Memory's Undo (find/undoDefs.ts, R816's replace Undo too) replays one while they may be: `y`
+   * stored since `f:=(x^2+y)` would be read into f's value. Each name in the early entries that the log holds as a
+   * value or a loaded function is purged, its value kept in `pasheld<k>` (purge returns it as stored); giveBack sets it
+   * again. A name the replay itself sets is purged and left to its entry.
+   */
+  private hold(early: readonly DefEntry[], entries: readonly DefEntry[]): { name: string; at: string }[] {
+    if (!early.length) return [];
+    const { giac, pending } = this.s;
+    const byName = this.s.byName();
+    const own = new Set(entries.filter((e) => e.kind !== "other").map((e) => e.name));
+    const used = new Set(early.flatMap((e) => e.cmds.flatMap((c) => [...namesIn(c, "typed"), ...functionsIn(c, "typed")])));
+    const out: { name: string; at: string }[] = [];
+    for (const n of used) {
+      const e = byName.get(n);
+      if (!e || (e.kind !== "var" && e.kind !== "fn") || pending.has(n)) continue;
+      if (own.has(n)) giac.eval(`purge(${n})`);
+      else {
+        const at = `${HELD}${out.length}`;
+        giac.eval(`${at}:=purge(${n})`);
+        out.push({ name: n, at });
+      }
+    }
+    if (out.length || used.size) giac.clearMessages();
+    return out;
+  }
+
+  /** G822: the names hold() freed get their values back, as stored (one level: a value that holds names keeps them). */
+  private giveBack(held: readonly { name: string; at: string }[]): void {
+    if (!held.length) return;
+    const { giac } = this.s;
+    for (const h of held) giac.eval(`${h.name}:=eval(${h.at},1)`);
+    giac.eval(`purge(${held.map((h) => h.at).join(",")})`);
+    giac.clearMessages();
   }
 }
