@@ -67,7 +67,6 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B56 | [G624](packages/G624.md) a CAS answer that holds Giac's rootof … | gorge, Sonnet | `p1/gorge-rootofdecimal` | – |
 | B61 | [G823](packages/G823.md) Solve reads a removable singularity as no root, and finds a tiny root under noise … | gorge, Opus | `p1/gorge-solvenoise` | G605 |
 | B62 | [A289](packages/A289.md) the source-size check counts long lines, so joining lines cannot pass it … | annabell, Sonnet | `p1/annabell-longlines` | – |
 | B63 | [G824](packages/G824.md) Find finds round, taylor and sum by the words engineers type … | gorge, Sonnet | `p1/gorge-findphrases` | G510 |
