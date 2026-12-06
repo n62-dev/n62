@@ -2077,6 +2077,15 @@ Digits:=40:; pasv619:=0:; pasv619:=size(VARS()):; sum(1/(k*(5*k+3)),k,1,inf):; s
 Digits:=40:; pc("g619f1-sum-1/k-to-neg-inf",'when((sum(1/k,k,-inf,-1))==-infinity,1,0)',1,1/10^30);
 // g619f1-sum-neg-1/k-plus-1/k^2 (derived: -infinity)
 Digits:=40:; pc("g619f1-sum-neg-1/k-plus-1/k^2",'when((sum(-1/k+1/k^2,k,1,inf))==-infinity,1,0)',1,1/10^30);
+// patch 0085-eigenvals-float-matrix-diagonal.patch
+// g559-eigenvals-evalf-1234-0-40 (derived: the larger root of x^2-5x-2)
+Digits:=40:; pc("g559-eigenvals-evalf-1234-0-40",'eigenvals(evalf([[1,2],[3,4]]))[0]',(5+sqrt(33))/2,1/10^12);
+// patch 0085-eigenvals-float-matrix-diagonal.patch
+// g559-eigenvals-evalf-rotation-0-40 (derived: a root of x^2+1, Giac's order)
+Digits:=40:; pc("g559-eigenvals-evalf-rotation-0-40",'eigenvals(evalf([[0,-1],[1,0]]))[0]',i,1/10^12);
+// patch 0085-eigenvals-float-matrix-diagonal.patch
+// g559-eigenvals-evalf-3x3-0-40 (oracle: mpmath eig)
+Digits:=40:; pc("g559-eigenvals-evalf-3x3-0-40",'eigenvals(evalf([[1,2,0],[3,4,1],[0,1,5]]))[0]',6093000316398813647839764704728138891141/10^39,1/10^12);
 // patch 0019-atan-exact-cut.patch
 // g135-deg-atan-2i (DEG, oracle)
 angle_radian:=0:; Digits:=40:; pc("g135-deg-atan-2i",'atan(2*i)',90+(3147292373094538001977241539068588825237/10^38)*i,1/10^35);
