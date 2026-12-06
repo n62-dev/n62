@@ -141,6 +141,29 @@ describe("R328: the uncertainty sheet's rows (variant A)", () => {
     expect(t?.rows.map((r) => r.label)).toEqual(["F", "e", "β"]); // R315f1: β as typed, not its Giac name beta
   });
 
+  it("R551: a stored name's row (G371) is the name as typed, 'stored name' under it, taken as independent with another term; W·2 alone has a one-row table", () => {
+    const facts = { exact: false, reliableDigits: null, inexact: true as const, uncSigma: "0.0309", uncDigits: 2 };
+    const two = uncRows(row({
+      latex: "W\\times\\const{G}{G}",
+      chips: { "const:G": { value: "6.6743E-11", unc: "1.5E-15", exact: false, inexact: true } },
+      facts,
+      uncTerms: [{ key: "G", t: "0.0006", uy: "0.0245" }, { key: "pasn_W", t: "0.0004", uy: "0.02" }],
+    }), false);
+    expect(two?.rows.map((r) => [r.label, r.sub, r.note])).toEqual([
+      ["G", undefined, "treated as independent; σ and shares may be off if it shares an input with another term."],
+      ["W", "stored name", "treated as independent; σ and shares may be off if it shares an input with another term."],
+    ]);
+    expect(JSON.stringify(two)).not.toContain("pasn_");
+    // W·2: no chip with σ, no terms stored (one input alone); the session's names with σ say which one the line reads
+    const one = row({ latex: "W\\times2", facts });
+    expect(uncRows(one, false)).toBeNull(); // (no name given: nothing known, as before)
+    const t = uncRows(one, false, "std", undefined, new Set(["W", "Z"]));
+    expect(t?.rows.map((r) => [r.label, r.sub, r.share, r.note])).toEqual([["W", "stored name", "100.0 %", undefined]]);
+    // two names read, or a name the line does not read: no guess
+    expect(uncRows(row({ latex: "W\\times Z", facts }), false, "std", undefined, new Set(["W", "Z"]))).toBeNull();
+    expect(uncRows(one, false, "std", undefined, new Set(["Z"]))).toBeNull();
+  });
+
   it("Home with one input alone (G274 keeps no terms for it): its one row at 100.0 %, σ as its uᵢ", () => {
     const t = uncRows(row({
       latex: "\\const{G}{G}\\times5.972\\emark24",

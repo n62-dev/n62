@@ -218,6 +218,42 @@ test("R328 fix 2: √(μ₀/ε₀) in Home, Shift + 1: σ from α alone over two
   await expect(rows.getByTestId("unc-share")).toHaveText(["100.0 %"]);
 });
 
+/** The Find index's constant `id` on the entry line, as a pick puts it. */
+const putConst = (page: Page, id: string): Promise<void> =>
+  page.evaluate(async (cid) => {
+    const url = "/src/find/finder.ts";
+    const f = (await import(/* @vite-ignore */ url)) as typeof Finder;
+    const it = (await f.loadIndex(true)).byId.get(`const:${cid}`);
+    if (!it) throw new Error(`no constant ${cid} in the index`);
+    f.putOnLine(window.n62.entry, it);
+  }, id);
+
+test("R551 (F313): G·5.972ᴇ24 ▶ W, then W·G: the sheet names W as typed ('stored name', taken as independent), never pasn_W; W·2 has its one row", async ({ page }) => {
+  await putConst(page, "G");
+  await tap(page, ["mul", "d5", "dot", "d9", "d7", "d2", "emark", "d2", "d4", "shift", "emark", "alpha", "d6", "enter"]);
+  await done(page, 1);
+  await tap(page, ["alpha", "d6", "mul"]);
+  await putConst(page, "G");
+  await tap(page, ["enter"]);
+  await done(page, 2);
+  await tap(page, ["shift", "d1"]);
+  const rows = shareRows(page);
+  await expect(rows).toHaveCount(2);
+  await expect(rows.getByTestId("unc-label")).toHaveText(["G", "W"]); // (G holds the larger share)
+  await expect(rows.nth(1)).toContainText("stored name");
+  await expect(rows.nth(1)).toContainText("treated as independent");
+  expect(await sheet(page).innerText()).not.toContain("pasn_");
+  await tap(page, ["esc"]);
+  // W·2: its one σ input is the stored name, so the one row at 100.0 %, no note (one input shares nothing)
+  await tap(page, ["alpha", "d6", "mul", "d2", "enter"]);
+  await done(page, 3);
+  await tap(page, ["shift", "d1"]);
+  await expect(shareRows(page).getByTestId("unc-label")).toHaveText(["W"]);
+  await expect(shareRows(page).getByTestId("unc-share")).toHaveText(["100.0 %"]);
+  await expect(shareRows(page)).not.toContainText("treated as independent");
+  expect(await sheet(page).innerText()).not.toContain("pasn_");
+});
+
 test("2·π·50, Enter, Shift + 1: a dead press (the double pulse, counted under d1 Shift), no sheet, nothing typed; t10's row above it still opens", async ({ page }) => {
   await t10(page);
   await leaveView(page);

@@ -8,7 +8,7 @@
 import { entryText } from "../clipboard/plaintext.ts";
 import { ANS_KEY, type Chip } from "../input/chips.ts";
 import { uncText } from "../i18n/enUnc.ts";
-import { NAME_PREFIX } from "../engine/ourNames.ts";
+import { NAME_PREFIX, storedNameOf } from "../engine/ourNames.ts";
 import { parseLatexInfo, type UnitsInfo } from "../input/parse.ts";
 import { END, nameTable, slotFormula, type SlotFormula } from "../input/unitFormula.ts";
 import { typedName } from "../engine/standIns.ts";
@@ -61,10 +61,10 @@ const isTerm = (x: unknown): x is { key?: string; t: string; uy: string } => {
 /** What the model is made from: a unit row's terms and second-order part (G273), else a Home row's terms (G274). Both
  *  are read back unchecked from the history: a bad shape is no table. G556: a unit row with σ 0 has no budget, whatever
  *  terms it stored (a row from before G556 kept evalf's noise, μ₀·ε₀·c²'s 5E-80, as a term of 100 %). */
-function inputOf(item: HistoryItem): (BudgetInput & { unit: string; home: boolean }) | null {
+function inputOf(item: HistoryItem, named: ReadonlySet<string>): (BudgetInput & { unit: string; home: boolean }) | null {
   const unc = item.units?.unc;
   if (unc && typeof unc.text === "string" && parseDecimal(unc.text)?.m === 0n) return null;
-  const terms: unknown = unc ? unc.terms : (item.uncTerms ?? alone(item));
+  const terms: unknown = unc ? unc.terms : (item.uncTerms ?? alone(item, named));
   if (!Array.isArray(terms) || !terms.length || !terms.every(isTerm)) return null;
   if (unc && unc.second !== undefined && typeof unc.second !== "string") return null;
   const why: UncWhy | undefined = unc?.why;
@@ -103,13 +103,15 @@ function oneLeaf(chips: readonly Chip[]): string | null {
 
 /** A Home row with σ from one input alone: G274 keeps no terms for it (one input says nothing σ does not), so its one
  *  term is σ itself, t = σ² and uy = σ, keyed by the line's one chip with σ, or, where two or more chips with σ rest on
- *  one uncertain leaf alone (√(μ₀/ε₀): α), by that leaf, `pasl_<leaf>`; undefined for anything else. */
-function alone(item: HistoryItem): { key: string; t: string; uy: string }[] | undefined {
+ *  one uncertain leaf alone (√(μ₀/ε₀): α), by that leaf, `pasl_<leaf>`; R551: with no chip with σ, by the one stored
+ *  name with σ (`named`, the session's) the line reads (`W·2`), `pasn_<name>`; undefined for anything else. */
+function alone(item: HistoryItem, named: ReadonlySet<string>): { key: string; t: string; uy: string }[] | undefined {
   const sigma = item.facts?.uncSigma;
   const d = typeof sigma === "string" ? parseDecimal(sigma) : null;
   const withSigma = Object.entries(item.chips ?? {}).filter(([, c]) => c.unc !== undefined);
   const leaf = withSigma.length > 1 ? oneLeaf(withSigma.map(([, c]) => c)) : null;
-  const key = leaf !== null ? `pasl_${leaf}` : withSigma.length === 1 ? termKey(withSigma[0]![0]) : null;
+  const read = withSigma.length ? [] : [...named].filter((n) => /^[A-Za-z]+$/.test(n) && new RegExp(`(?<![A-Za-z\\\\])${n}(?![A-Za-z])`).test(item.latex));
+  const key = leaf !== null ? `pasl_${leaf}` : withSigma.length === 1 ? termKey(withSigma[0]![0]) : read.length === 1 ? `${NAME_PREFIX}${read[0]}` : null;
   return d && key ? [{ key, t: `${d.m * d.m}E${2 * d.k}`, uy: sigma as string }] : undefined;
 }
 
@@ -230,7 +232,8 @@ function labels(item: HistoryItem, terms: readonly { key?: string }[], comma: bo
       return { label: typed[n - 1] ?? uncText("unc.rows.typed", { n: String(n) }) };
     }
     if (key.startsWith("pasr_")) return { label: results[r++] ?? uncText("unc.rows.chip"), sub: uncText("unc.rows.chip") };
-    if (key.startsWith(NAME_PREFIX)) return { label: typedName(key.slice(NAME_PREFIX.length)) }; // a stored name's σ (G371, R315), as typed (R260: e_ e, beta_ β)
+    const stored = storedNameOf(key);
+    if (stored !== undefined) return { label: typedName(stored), sub: uncText("unc.rows.stored") }; // a stored name's σ (G371, R315), as typed (R260: e_ e, beta_ β)
     if (key.startsWith("pasl_")) {
       const leaf = key.slice("pasl_".length);
       const via = Object.entries(item.chips ?? {})
@@ -261,9 +264,10 @@ function bar(s: BudgetShare): ShareRow["bar"] {
 const columns = (): ShareTable["columns"] => [uncText("unc.rows.input"), uncText("unc.rows.uy"), uncText("unc.rows.share")];
 
 /** The rows of `item`'s sheet; null where the model gives no budget (no terms, σ 0, a term that is not a decimal).
- *  `values`: the session's stored values, as the unit view parsed the line with them (typedInputs). */
-export function uncRows(item: HistoryItem, comma: boolean, mode: FmtMode = "std", values?: ReadonlySet<string>): ShareTable | null {
-  const input = inputOf(item);
+ *  `values`: the session's stored values, as the unit view parsed the line with them (typedInputs); `named`: the stored
+ *  names that hold a σ now (R551, alone). */
+export function uncRows(item: HistoryItem, comma: boolean, mode: FmtMode = "std", values?: ReadonlySet<string>, named: ReadonlySet<string> = new Set()): ShareTable | null {
+  const input = inputOf(item, named);
   if (!input) return null;
   // the model sorts its rows and keeps each one's key: a typed ± (no key) gets its place as a key of ours, `#<i>`, which
   // is no chip and no constant, so the model's `independent` is the same as without it
