@@ -439,6 +439,19 @@ test("Function: Home 3▶A, F1 = A·x, Num at x = 1 is 3; Home 5▶A, back to Nu
   await expect(cell).toHaveAttribute("data-text", "5");
 });
 
+// R600 (F407): a letter the user defined as a function is a call in a definition, as in Solve: A(x+1) at x = 2 is A(3) = 9.
+test("Function: Home A(x):=x², F1 = A(x+1), Num at x = 2 is 9 (R600, derived)", async ({ page }) => {
+  await tap(page, ["alpha", "vars", "paren", "x", "right", "alpha", "sub", "shift", "dot", "x", "sq", "enter"]); // A(x):=x²
+  await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+  await page.waitForFunction(() => window.n62.session.userNames.some((u) => u.name === "A" && u.kind === "fn"));
+  await tap(page, ["@symb"]);
+  await expect(page.getByTestId("entry-label")).toHaveText("F1(x)=");
+  await tap(page, ["alpha", "vars", "paren", "x", "add", "d1", "enter"]); // A(x+1)
+  await tap(page, ["@num"]);
+  await tap(page, ["@menu", "d2", "d1", "enter"]); // step 1
+  await expect(page.locator('[data-testid="num-table"] tr:has(td[data-x="2"]) td').nth(1)).toHaveAttribute("data-text", "9");
+});
+
 // R361 (owner, 2026-11-16; decisions.md "R258"): the Plot draws a function that reads a value stored in Home, at the
 // engine's value (bridge-3's parts), and says what it did with a σ, a unit or a value it cannot draw. Expected values
 // derived: A·x² at x = 1 is A (3, then 5); the Root of A·x² − 12 near 1 is 2 (3x² = 12).
