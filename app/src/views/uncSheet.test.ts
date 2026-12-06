@@ -11,7 +11,7 @@ import { decimalFromString, type DecimalValue } from "../engine/format.ts";
 import type { HistoryItem } from "../state/session.svelte.ts";
 import type { UnitRow } from "../units/types.ts";
 import { uncRows } from "../budget/rows.ts";
-import { hasSigma, uncCopyText, uncHead, type HeadCtx } from "./uncSheet.ts";
+import { hasSigma, leafLabels, uncCopyText, uncHead, type HeadCtx } from "./uncSheet.ts";
 
 const dec = (s: string): DecimalValue => decimalFromString(s) as DecimalValue;
 const ZERO = dec("0");
@@ -200,5 +200,12 @@ describe("R505: the uncertainty sheet as plain text", () => {
     expect(text).toContain("standard uncertainty (σ): 1,2 m²");
     expect(text).toContain("3,2 ± 0,1 m | 1,2 m² | 98,3 %");
     expect(text.split("\n")[4]).toBe("Input | uᵢ | % of σ²");
+  });
+});
+
+describe("R506f1: the leaf table the sheet loads", () => {
+  it("is an object whose entries have a sym and a name (empty on a tree without the Find index, never an error)", () => {
+    expect(typeof leafLabels).toBe("object");
+    for (const v of Object.values(leafLabels)) expect(Object.keys(v).sort()).toEqual(["name", "sym"]);
   });
 });
