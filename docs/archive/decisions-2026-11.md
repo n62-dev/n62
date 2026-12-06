@@ -183,3 +183,10 @@ Moved here as they stood (links adjusted to this folder): decided entries of Opu
 ## Moved 2026-12-05 (Opus pass 294: settled two weeks, for S55's target; the rules built in the code each names, G369's in docs/04 2.6)
 
 - **Owner answers of 2026-11-21, night:** R128: another device's newer backup is offered as soon as the folder is chosen (the same one offer; R855). R770: a sheet under 120 px drops its margins, as built. R780: `.` and the space bar pick rows 11 and 12; longer lists number 1–10 and take letters, as built. G369: a % chip in Home is its pure number (0.42 % is 0.0042; G782).
+
+## Moved 2026-12-06 (Opus pass 296: settled two weeks, for S55's target; the rules in docs/05 3.3, 3.4 and 3.10, the values in theme-gen.test.ts)
+
+- **Enter's rule (owner, 2026-11-22, R872):** docs/05 3.10; values: theme-gen.test.ts. Would change if: his phone.
+- **Round pad and key line floors (owner, 2026-11-22, R873):** docs/05 3.10; values: theme-gen.test.ts. Would change if: his phone.
+- **Bulk resets ask once (owner, 2026-11-22, R857); one-slot clears do not.** Archived. Rule: docs/05 3.4.
+- **Home/CAS ☰ of five rows (owner, 2026-11-20, R830; row 5 2026-11-28, R939):** Delete, Share session, Clear history, Export ›, Copy as ›; built; titled History, row 1 names its target (owner, 2026-11-22, R879). Rule: docs/05 3.3, 3.5. Archived ("Moved 2026-11-23"). Would change if: the counters show keys-only users missing Copy or Paste on ☰.
