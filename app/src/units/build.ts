@@ -2,7 +2,7 @@
 // The builder of the unit view (P15, docs/04 4.2): a UnitRequest (the formula with a placeholder per slot and per
 // constant, the slots as tokens) becomes a UnitJob, Giac text in which every unit is its exact SI factor from the
 // Find index times the dimension symbols of dims.ts. Main thread, plain TS, no engine.
-import { BASES, dimKeyOf, dimSymbols, isExponent, parseDimKey, siSlot, unitProduct } from "./dims.ts";
+import { BASES, dimKeyOf, dimSymbols, isExponent, namedOfBases, parseDimKey, siSlot, unitProduct } from "./dims.ts";
 import { isOwnId, OWN_PREFIX, type FactorTable, type UnitFactor } from "./factors.ts";
 import { balanced, callsOf, closing, isName, mapNames, names, outerGroups, topLevelArgs, unbracket, walk } from "../engine/giacPrint.ts";
 import { basisGiac, basisOf, correlated, LEAF_PREFIX } from "../engine/constBasis.ts";
@@ -531,10 +531,14 @@ function shownOf(slots: readonly UnitSlot[], table: FactorTable, accept: (n: num
 }
 
 /** The typed units a result without an end slot may be shown in, best first (G25): all slots together when they come
- *  to one unit, to a product with factor 1 (N·m), to a product with at most one prefixed token (kN·m, kW·h, lbf·ft; not kΩ·nF) or are the only slot; then each slot alone (a sum of km and km). */
+ *  to one unit, to a product with factor 1 (N·m), to a product with at most one prefixed token (kN·m, kW·h, lbf·ft; not kΩ·nF) or are the only slot, a product of SI
+ *  base units as its named unit first (G389, namedOfBases: N, not kg·m/s²); then each slot alone (a sum of km and km). */
 export function shownUnits(req: UnitRequest, table: FactorTable): ShownUnit[] {
   const out: ShownUnit[] = [];
   const all = shownOf(req.slots, table, (n, one, prefixed) => n === 1 || one || prefixed <= 1 || req.slots.length === 1);
+  // G389: a product of SI base units is its named unit (kg·m/s² is N), the product itself next, among the alternatives
+  const named = all ? namedOfBases(all.dim, all.slot.tokens) : undefined;
+  if (named && all) out.push({ text: named, dim: all.dim, factor: "1", slot: siSlot(all.dim) });
   if (all) out.push(all);
   if (req.slots.length > 1) for (const s of req.slots) {
     const one = shownOf([s], table, () => true);

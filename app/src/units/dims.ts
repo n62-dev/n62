@@ -104,6 +104,19 @@ const PREFIXABLE: Readonly<Record<string, { symbol: string; exp10: number }>> = 
   K: { symbol: "K", exp10: 0 }, mol: { symbol: "mol", exp10: 0 }, cd: { symbol: "cd", exp10: 0 },
 };
 
+/** G389: the dimensions a product of base units is not named in: kg·m²/s² is a torque as often as an energy (G25: J
+ *  would hide the torque), 1/s a decay constant as often as a frequency (docs/04 4.3: Hz never claims it). */
+const UNNAMED: ReadonlySet<string> = new Set(["kg1m2s-2", "s-1"]);
+
+/** G389 (owner, 2026-11-16): the named SI unit (N, W, Pa, C…) a product of typed tokens of the dimension `key` is shown
+ *  in when every token is an SI base unit (kg, also as k·g, m, s, A, K, mol, cd, no other prefix; Find's m² and m³ ids
+ *  count as m; so the factor is 1) and it holds two bases or more; undefined otherwise, and for UNNAMED. */
+export function namedOfBases(key: string, tokens: readonly UnitToken[]): string | undefined {
+  const base = (t: UnitToken): boolean =>
+    (t.prefix === undefined && (PREFIXABLE[t.unit] !== undefined || t.unit === "m^2" || t.unit === "m^3")) || (t.prefix === "k" && t.unit === "g");
+  return tokens.length && tokens.every(base) && !UNNAMED.has(key) && parseDimKey(key).size > 1 ? NAMED[key] : undefined;
+}
+
 /** The coherent SI unit of a dimension as text ("N", "m/s", "kg·m²/s³"). `prefixable` is the symbol an SI prefix goes
  *  before and that symbol's factor to the unit as a power of ten ("g", −3 for kg); absent for a unit that takes none
  *  (a product of bases, a pure number). */
