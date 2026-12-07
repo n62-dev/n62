@@ -12,10 +12,14 @@ import { END, constLabels, slotFormula, unitRequest, type SlotFormula } from "..
 import type { Alternative } from "./alternatives.ts";
 import type { PadEmit } from "./pad.ts";
 import { shownOf, type Shown, type UnitFormat } from "./result.ts";
+import { callsTrig, formulaKey, formulaShownOf } from "./formulaShown.ts";
+import { entryText } from "../clipboard/plaintext.ts";
 import type { CellLeg } from "./userCells.svelte.ts";
 import { SlotModel, type PadAction, type Reading, type SlotCatalogue } from "./slot.ts";
-import type { NumberRequest, Quantity, UnitError, UnitRequest, UnitSlot } from "./types.ts";
-import { isLeft, leaveLine } from "./kept.ts"; // R902: the line left with slots, for Home's note; R760: and the slots, while it stands
+import { isFormula, type FormulaResult, type Quantity, type UnitError, type UnitRequest, type UnitSlot } from "./types.ts";
+import type { AltSource } from "./alternatives.ts";
+import type { AngleUnit } from "../calc/port.ts";
+import { keptSlots, leaveLine } from "./kept.ts"; // R902: the line left with slots, for Home's note; R760: and the slots, while it stands
 
 export { shownOf, type Shown } from "./result.ts";
 
@@ -23,15 +27,15 @@ export { shownOf, type Shown } from "./result.ts";
 export interface ViewHost {
   /** Write a slot's LaTeX into its prompt (the field's setPromptValue). */
   write(id: string, latex: string): void;
-  /** G387: a NumberRequest (no formula result until R346). */
-  evaluate(req: NumberRequest): Promise<Quantity | UnitError>;
+  /** G387: Calc.units; R347: a request with `letters` (R346) may get a FormulaResult, which the view draws. */
+  evaluate(req: UnitRequest): Promise<Quantity | FormulaResult | UnitError>;
   /** Math: Find on units; a pick comes back through `apply`. `into`: an empty user cell was pressed (R24d), the pick sets it.
    *  `dim`: R62's "More…", only the units of that dimension. */
   find(into?: { key: string; leg: CellLeg }, dim?: string): void;
   /** R62: the format Home shows numbers in (the digits setting); R120: with the decimal mark and the screen's groups. */
   format(): UnitFormat;
   /** R62: the row of units the result can be shown in (units/alternatives.ts); none when it cannot be built. */
-  alternatives(q: Quantity, req: UnitRequest): Promise<readonly Alternative[]>;
+  alternatives(q: AltSource, req: UnitRequest): Promise<readonly Alternative[]>;
   /** R62: a tap on a chip: the unit last used for the dimension (`units.targets`). */
   remember(dim: string, slot: UnitSlot): Promise<void>;
   dead(): void;
@@ -44,8 +48,11 @@ export interface ViewHost {
   values?(): ReadonlySet<string>;
   /** R929: a constant's own unit as the result shows it (J·s for `planck`), drawn muted after its chip; none for a pure number. */
   constUnit?(id: string): string | undefined;
-  /** R63: a result is in (as shown: the unit a tapped chip names): it becomes Home's history row of this visit. */
-  result?(q: Quantity): void;
+  /** R63: a result is in (as shown: the unit a tapped chip names): it becomes Home's history row of this visit. R347: a
+   *  formula result with its key line (FormulaShown.key), which the row keeps beside it. */
+  result?(q: Quantity | FormulaResult, key?: string): void;
+  /** R347: the angle unit of the request (a formula that calls sin, cos or tan in RAD says "angles in rad"). */
+  angle?(): AngleUnit;
 }
 
 /** The active slot's look: drawn inline, since a class does not reach into the field's shadow root. */
@@ -65,10 +72,6 @@ const CARET = "\\class{pas-caret}{\\vphantom{m}}";
 /** R896: Undo and Redo keep this many edits. */
 const UNDO_DEPTH = 50;
 
-
-/** R760: the slots the view last left with (keep), read only while `isLeft` says the line stands (units/kept.ts: an edit, clear or
- *  Enter of the line drops that), so they are the unchanged line's way back (docs/04 4.3). */
-let kept: Readonly<Record<string, UnitSlot>> | undefined;
 
 /** R92: the slots a chip put on the line from the units menu carries to the line's new text, for the view that opens on it at once
  *  (the field's own input event for the edit comes after and drops the kept ones, R760): `slots` are the view's `filled()`. */
@@ -147,7 +150,7 @@ export class UnitView {
   /** The chips on screen, "More…" not counted. */
   get chips(): number {
     const s = this.#shown;
-    return s.kind === "result" && s.dimension !== "" ? Math.min(s.alts.length, this.#fit ?? s.alts.length) : 0;
+    return (s.kind === "result" || s.kind === "formula") && s.dimension !== "" ? Math.min(s.alts.length, this.#fit ?? s.alts.length) : 0;
   }
 
   /** `seed`: the slots to start with (a picked unit row's, R63); else the ones this line kept. A slot after a result
@@ -161,7 +164,7 @@ export class UnitView {
     this.#cat = catalogue;
     this.#chips = chips;
     this.#host = host;
-    const from = seed ?? (isLeft(line) ? kept : undefined) ?? (carried?.[0] === line ? carried[1] : undefined);
+    const from = seed ?? keptSlots(line) ?? (carried?.[0] === line ? carried[1] : undefined);
     // R349: on for a row or a line kept with an end slot (every row saved before R349 restores as a check), and for a
     // formula with no number (no slot to evaluate in but the end slot)
     this.#checking = from?.[END] !== undefined || !this.canCheck;
@@ -450,7 +453,7 @@ export class UnitView {
    *  dimension remembers it (`units.targets`) and the request runs again. */
   async pick(i: number): Promise<void> {
     const s = this.#shown;
-    if (s.kind !== "result") return;
+    if (s.kind !== "result" && s.kind !== "formula") return;
     const alt = s.alts[i];
     if (!alt || i >= this.chips) return this.more(s.dimension);
     return this.#use(alt, s.dimension);
@@ -459,7 +462,7 @@ export class UnitView {
   /** R92's Tools › the SI form: a chip of the shown result's row, whether it fits on screen or not. */
   pickAlt(alt: Alternative): Promise<void> {
     const s = this.#shown;
-    return s.kind === "result" && s.alts.includes(alt) ? this.#use(alt, s.dimension) : Promise.resolve();
+    return (s.kind === "result" || s.kind === "formula") && s.alts.includes(alt) ? this.#use(alt, s.dimension) : Promise.resolve();
   }
 
   async #use(alt: Alternative, dimension: string): Promise<void> {
@@ -573,7 +576,7 @@ export class UnitView {
 
   /** The request for Calc.units(): the formula with the filled slots only (an empty slot means no unit), parsed in
    *  units mode. Throws the parser's error. */
-  request(): NumberRequest {
+  request(): UnitRequest {
     return unitRequest(this.formula, (id) => {
       const m = this.#models.get(id) as SlotModel;
       return m.empty ? undefined : m.slot;
@@ -590,7 +593,7 @@ export class UnitView {
         return this.#host.dead();
       }
     }
-    let req: NumberRequest;
+    let req: UnitRequest;
     try {
       req = this.request();
     } catch (e) {
@@ -601,11 +604,13 @@ export class UnitView {
     this.shown = { kind: "working" };
     try {
       const got = await this.#host.evaluate(req);
-      const alts = "error" in got ? [] : await this.#host.alternatives(got, req).catch(() => []);
+      // R347: a formula's row has no SI with a prefix (a formula has no size to pick one by)
+      const alts = "error" in got ? [] : await this.#host.alternatives(isFormula(got) ? { dimension: got.dimension, shownSlot: got.shownSlot, siPrefixed: "" } : got, req).catch(() => []);
       // the chip's own text is the unit (the index's symbol for ton is s_ton)
       const p = this.#picked;
       const q = !("error" in got) && p && got.shownSlot && JSON.stringify(got.shownSlot) === JSON.stringify(p.slot) ? { ...got, unit: p.text } : got;
       if (run !== this.#run) return;
+      if (!("error" in q) && isFormula(q)) return this.#showFormula(q, alts);
       const f = this.#host.format();
       this.shown = shownOf(q, f, alts);
       this.#result = [q, alts, JSON.stringify(f)];
@@ -613,6 +618,27 @@ export class UnitView {
     } catch (e) {
       if (run === this.#run) this.shown = { kind: "message", text: unitText("units.engine") };
     }
+  }
+
+  /** R347: a formula result: drawn with its key (each letter's unit, and "angles in rad" for sin, cos or tan in RAD), and its
+   *  Home row made with that key. */
+  #showFormula(q: FormulaResult, alts: readonly Alternative[]): void {
+    const key = formulaKey(this.#letterUnits(), this.#host.angle?.() === "rad" && callsTrig(q.expression));
+    this.shown = formulaShownOf(q, key, alts);
+    this.#result = undefined; // (drawn with no format setting: R838's redraw leaves it)
+    this.#host.result?.(q, key);
+  }
+
+  /** R347: each name with a slot (R315's stored names, R346's letters: SlotFormula.names, their ids after the numbers' in
+   *  that order) whose slot is filled, as `[Giac name, the unit as typed]`. */
+  #letterUnits(): [string, string][] {
+    const f = this.formula;
+    const names = f.names ?? [];
+    const n = f.slots.length - names.length;
+    return names.flatMap((name, i): [string, string][] => {
+      const m = this.#models.get(`u${n + i + 1}`);
+      return m && !m.empty && m.check().ok ? [[name, entryText(m.latex)]] : [];
+    });
   }
 
   /** R838: a setting the result is only drawn with changed (the format, the decimal mark, the digit groups; Settings or Mode
@@ -633,8 +659,7 @@ export class UnitView {
   keep(): void {
     const slots = this.filled();
     const any = Object.keys(slots).length > 0;
-    kept = slots;
-    leaveLine(any ? this.line : undefined); // R902: the note on this line's Enter, while it stands unchanged; R760: the slots go with it
+    leaveLine(any ? this.line : undefined, slots); // R902: the note on this line's Enter, while it stands unchanged; R760: the slots go with it
   }
 
   /** The complete, filled slots and end slot by prompt id. */

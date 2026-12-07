@@ -144,6 +144,11 @@ export const enUnits = {
   "units.tool.needsResult": "needs a result first",
   "units.tool.needsUnit": "needs a result with a unit",
   "units.tool.isSI": "the result is in its SI form",
+  // R347: a formula result has no number for Home or a name
+  "units.tool.needsNumber": "needs a number",
+  // R347: a formula result's key: each letter's unit ({name} as typed, {unit} its symbol), then the angle unit of sin, cos, tan
+  "units.key.name": "{name} in {unit}",
+  "units.key.rad": "angles in rad",
   // G233: a unit of your own refused (units/userUnits.ts): {name} as given, {unit} and {prefix} Find's symbols
   "units.own.name": "A name is letters, digits and _, a letter first (at most 24)",
   "units.own.clash": "Find already has {name} ({unit})",

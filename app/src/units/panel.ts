@@ -10,6 +10,9 @@ import "./panel.css";
 import { longpress } from "../apps/longpress.ts";
 import { unitText, type UnitMessageKey } from "../i18n/enUnits.ts";
 import type { UnitShown } from "./result.ts";
+import type { FormulaShown } from "./formulaShown.ts";
+import type { Alternative } from "./alternatives.ts";
+import { mathlive } from "../render/mathlive.svelte.ts";
 import { unitRuns } from "./symbol.ts";
 import type { UnitView } from "./view.ts";
 import type { MarkStyle } from "../state/session.svelte.ts";
@@ -118,22 +121,62 @@ function resultRows(s: UnitShown, v: UnitView, fit: (row: HTMLElement) => void, 
   if (s.why) out.push(el("div", "why", "unit-why", s.why));
   if (s.note) out.push(el("div", "note", "unit-note", s.note));
   if (s.names) out.push(el("div", "note", "unit-names", s.names));
-  if (s.dimension !== "") {
-    const row = el("div", "alts", "unit-alts");
-    row.setAttribute("role", "toolbar");
-    row.setAttribute("aria-label", unitText("units.result.alts"));
-    const chip = (text: string, i: number, testid: string, cls: string): HTMLElement => {
-      const b = el("button", `alt ${cls}`, testid, text);
-      b.dataset["i"] = `${i}`;
-      return tapped(b, () => void v.pick(i));
-    };
-    s.alts.forEach((a, i) => row.append(chip(a.text, i, "unit-alt", "")));
-    const more = chip(unitText("units.result.more"), s.alts.length, "unit-more", "more");
-    more.setAttribute("aria-label", unitText("units.result.moreLabel"));
-    row.append(more);
-    out.push(row);
-    queueMicrotask(() => fit(row));
+  if (s.dimension !== "") out.push(altsRow(s.alts, v, fit));
+  return out;
+}
+
+/** The alternatives row: a chip per unit, then "More…" (R62). */
+function altsRow(alts: readonly Alternative[], v: UnitView, fit: (row: HTMLElement) => void): HTMLElement {
+  const row = el("div", "alts", "unit-alts");
+  row.setAttribute("role", "toolbar");
+  row.setAttribute("aria-label", unitText("units.result.alts"));
+  const chip = (text: string, i: number, testid: string, cls: string): HTMLElement => {
+    const b = el("button", `alt ${cls}`, testid, text);
+    b.dataset["i"] = `${i}`;
+    return tapped(b, () => void v.pick(i));
+  };
+  alts.forEach((a, i) => row.append(chip(a.text, i, "unit-alt", "")));
+  const more = chip(unitText("units.result.more"), alts.length, "unit-more", "more");
+  more.setAttribute("aria-label", unitText("units.result.moreLabel"));
+  row.append(more);
+  queueMicrotask(() => fit(row));
+  return row;
+}
+
+/** R347: a formula result: its mark, the formula drawn as Home draws Giac's text (its text until MathLive is in), the unit
+ *  set apart and the dimension, then its key line ("m in g, v in km/h"), the notes and the row of other units. No Store ▶:
+ *  a formula has no value. */
+function formulaRows(s: FormulaShown, v: UnitView, fit: (row: HTMLElement) => void, copy?: (w: PanelCopy) => void): HTMLElement[] {
+  const r = held(el("div", "result formula", "unit-result"), copy, () => ({ on: "result" }));
+  r.dataset["text"] = s.text;
+  r.dataset["unit"] = s.unit;
+  r.dataset["kind"] = "formula";
+  const mark = el("span", "mark", "unit-mark", s.markText);
+  mark.dataset["mark"] = s.mark;
+  const value = el("span", "value", "unit-formula");
+  value.dataset["latex"] = s.latex;
+  const lib = mathlive.mod;
+  let drawn: string | undefined;
+  try {
+    drawn = lib?.convertLatexToMarkup(s.latex, mathlive.options?.(lib));
+  } catch {
+    drawn = undefined; // (its text instead)
   }
+  if (drawn) value.innerHTML = drawn;
+  else value.textContent = s.text;
+  r.append(mark, value);
+  if (s.unit) {
+    const u = el("span", "unit", "unit-unit");
+    u.append(...unitRuns(s.unit).map((x) => (x.sub ? el("sub", "", "", x.t) : x.t)));
+    r.append(u);
+  }
+  if (s.dim) r.append(el("span", "dim", "unit-dim", s.dim));
+  const out = [r];
+  if (s.key) out.push(el("div", "note key", "unit-key", s.key));
+  for (const n of s.notes) out.push(el("div", "note", "unit-free", n));
+  if (s.note) out.push(el("div", "note", "unit-note", s.note));
+  if (s.names) out.push(el("div", "note", "unit-names", s.names));
+  if (s.dimension !== "") out.push(altsRow(s.alts, v, fit));
   return out;
 }
 
@@ -237,6 +280,7 @@ export function makePanel(view: () => UnitView | undefined, marks: () => MarkSty
       out.push(m);
     } else if (s.kind === "working") out.push(el("div", "working", "unit-working", unitText("units.view.working")));
     else if (s.kind === "result") out.push(...resultRows(s, v, fitRow, store?.run, copy));
+    else if (s.kind === "formula") out.push(...formulaRows(s, v, fitRow, copy));
     below.replaceChildren(...out);
   };
   // a new width changes how many chips fit (the first callback is the size at the start: the draws measure it themselves)

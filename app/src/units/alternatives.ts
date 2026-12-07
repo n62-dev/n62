@@ -23,6 +23,9 @@ export interface Alternative {
   kind: AltKind;
 }
 
+/** What the row is built from: a Quantity, or R347's formula result (its `siPrefixed` "": no SI with a prefix). */
+export type AltSource = Pick<Quantity, "dimension" | "shownSlot" | "siPrefixed">;
+
 export interface AltContext {
   table: FactorTable;
   /** The pad's unit cells in the pad's order (padUnitCells of spec/unit-pad.yaml, units/pad.ts padUnitList). */
@@ -122,7 +125,7 @@ function temperatures(req: UnitRequest, table: FactorTable): { slot: UnitSlot; t
  * unit shown are left out; none for a pure number or a result without a dimension. A temperature gives its own three
  * (absolute or interval) after the SI units, and no target (an absolute target would read an interval as absolute).
  */
-export function alternatives(q: Quantity, ctx: AltContext): Alternative[] {
+export function alternatives(q: AltSource, ctx: AltContext): Alternative[] {
   const dim = q.dimension;
   if (dim === null || dim === "") return [];
   const out: Alternative[] = [];

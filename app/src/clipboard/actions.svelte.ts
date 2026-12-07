@@ -21,6 +21,9 @@ import { entryText } from "./plaintext.ts";
 import type { ClipboardPort } from "./port.ts";
 import type { CopySource, NameSeen, TextOptions } from "./text.ts";
 import type { LibrarySource } from "../views/libraryJobs.ts";
+import { isFormulaRow } from "../units/formulaRow.ts";
+import { leaveLine } from "../units/kept.ts";
+import { validSlots } from "../input/chipUnit.ts";
 /** The picked row's why line (R36), so it comes in this chunk, not the start chunk (R147). */
 export { default as RowBar } from "../views/RowBar.svelte";
 
@@ -525,6 +528,7 @@ export class ClipActions {
   insertResult(item: HistoryItem, whole = false): void {
     // R184: linreg and stats1 ask which value (showStats); an answer with no such list goes in whole
     if (!whole && /linreg|stats1/.test(item.latex)) return void this.showStats(item).catch(() => false).then((ok) => void (ok || this.insertResult(item, true)));
+    if (isFormulaRow(item)) return this.putRequest(item); // R347: a formula has no value: its request goes back, never the formula
     // a result with no confirmed digit goes on the line as the bare warning mark, never as its unconfirmed number
     const { session, entry } = this;
     const chip = session.chipFor(item);
@@ -535,6 +539,17 @@ export class ClipActions {
     if (chip) entry.insertResult(shown, chip, !!chip.exact && !chip.unc && !units && (mark ? mark.mark === "=" : item.view === "cas"));
     else if (tooLongToInsert(shown, false)) this.say(tooLongToInsertNote()); // R135f2: too long to draw, so to insert
     else entry.insert(shown, true); // too long for a chip: as drawn (render/insertable.ts), one term
+  }
+  /** R347: a formula row's way back (docs/04 4.3): its request goes on the line, never the formula alone (its letters are
+   *  the numbers in their slots' units: on Home's line they would be read in SI). An empty line takes the recall with its
+   *  chips, and the row's slots stay with it while it stands (units/kept.ts, as the view leaves a line), so the units key
+   *  shows them, as R63's pick of a unit row does; text on the line takes the request at the caret, as a lit input's Enter. */
+  private putRequest(item: HistoryItem): void {
+    const { session, entry } = this;
+    if (!entry.empty) return entry.insertRecalled(session.input(item), item.chips);
+    entry.set(session.input(item), item.chips, item.readsAngle && item.angle ? item.angle : null);
+    const slots = validSlots(item.units?.slots);
+    if (slots) leaveLine(entry.value, slots);
   }
   /** R832: Enter on a lit input: it goes at the caret (an empty line: the recall, with its chips); the pick is let go. */
   enterInput(row: HistoryItem): void {
