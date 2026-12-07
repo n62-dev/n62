@@ -24,8 +24,9 @@ export interface SolveRow {
   kind: "solve";
   /** The LaTeX of each equation that was on, in slot order (as typed in Symb). */
   equations: string[];
-  /** The unknowns the solve did not move, each with the value it went in with (as shown). */
-  knowns: { name: string; value: string }[];
+  /** The unknowns the solve did not move, each with the value it went in with (as shown) and its mark there (R368f1: `=` a
+   *  typed or exact value, `≈` an inexact one, `⚠` one Num showed with ⚠). */
+  knowns: { name: string; value: string; mark: RowMark }[];
   /** What the solve answered, the selected unknown first (the one a tap inserts). */
   answers: (RowValue & { name: string })[];
 }
@@ -100,7 +101,7 @@ export function rowParts(r: AppRow, comma: boolean): { request: string; answers:
       answers: [answer(`${r.slot}(${x})`, `${r.slot}(${valueText(r.x, comma)})`, r.answer)],
     };
   }
-  const knowns = r.knowns.map((k) => `${nameLatex(k.name)}=${valueLatex(k.value, comma)}`).join(sep);
+  const knowns = r.knowns.map((k) => `${nameLatex(k.name)}${MARK_LATEX[k.mark]}${valueLatex(k.value, comma)}`).join(sep);
   return {
     request: r.equations.join(sep) + (knowns ? `\\quad\\mid\\quad ${knowns}` : ""),
     answers: r.answers.map((a) => answer(nameLatex(a.name), typedName(a.name), a)),
@@ -115,21 +116,24 @@ const answersLatex = (answers: readonly RowAnswer[], comma: boolean): string =>
 export const answersText = (answers: readonly RowAnswer[], comma: boolean): string => answers.map((a) => `${a.name} ${a.mark} ${a.text}`).join(comma ? "; " : ", ");
 
 /** The row's result as History draws it (Session.display through the draw chunk, state/displayMode.ts) and Copy as shown
- *  writes it: the answers with their marks; the row's input is the request (appRowItem's `latex`). */
+ *  writes it: the answers with their marks, in the decimal mark of `comma`; its input is rowRequest. */
 export function rowShown(r: AppRow, comma: boolean): { text: string; latex: string } {
   const { answers } = rowParts(r, comma);
   return { text: answersText(answers, comma), latex: answersLatex(answers, comma) };
 }
 
+/** R368f1: the row's input as History draws it (Session.input through the draw chunk), in the decimal mark of `comma`. */
+export const rowRequest = (r: AppRow, comma: boolean): string => rowParts(r, comma).request;
+
 /** The row as an export writes it: the request as text (each equation or the function through `plain`, the clipboard's
- *  LaTeX-to-text, plaintext.ts entryText; the knowns as `I = 2`, the readout's name and x as words) and the answers. */
+ *  LaTeX-to-text, plaintext.ts entryText; the knowns with their marks, `I = 2`, `X ≈ 1.41421356237`, the readout's name and x as words) and the answers. */
 export function rowText(r: AppRow, comma: boolean, plain: (latex: string) => string): { input: string; answers: RowAnswer[]; result: string } {
   const { answers } = rowParts(r, comma);
   const sep = comma ? "; " : ", ";
   const input =
     r.kind === "readout"
       ? `${r.slot}(x) = ${plain(r.fn)} | ${r.name}, x = ${valueText(r.x, comma)}`
-      : r.equations.map(plain).join(sep) + (r.knowns.length ? ` | ${r.knowns.map((k) => `${typedName(k.name)} = ${valueText(k.value, comma)}`).join(sep)}` : "");
+      : r.equations.map(plain).join(sep) + (r.knowns.length ? ` | ${r.knowns.map((k) => `${typedName(k.name)} ${k.mark} ${valueText(k.value, comma)}`).join(sep)}` : "");
   return { input, answers, result: answersText(answers, comma) };
 }
 

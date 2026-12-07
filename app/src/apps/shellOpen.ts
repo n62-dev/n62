@@ -48,9 +48,8 @@ export function host(s: AppShell): AppHost {
       mine = Promise.all([mine, import("./appRowPut.ts")]).then(
         ([was, m]) => {
           const put = m.putAppRow(home, r, was?.visit === visit ? was.id : undefined);
-          if (!put) return was;
-          countEvent(s, put.count); // `event:solve-row`, R368's removal test
-          return { visit, id: put.id };
+          countEvent(s, put.count); // `event:solve-row`, R368's removal test; `event:solve-row-refused` a row its check refused
+          return put.id === undefined ? was : { visit, id: put.id };
         },
         () => undefined, // the chunk did not load (offline after an update): no row, the next answer tries again
       );

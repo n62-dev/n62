@@ -26,6 +26,7 @@ import type { NumberFormat } from "../calc/port.ts";
 import { shownDigits } from "./sigmaDigits.ts";
 import { complexToLatex, fractionToLatex, GROUP_LATEX, groupSepFor, homeResultToLatex, polarToLatex } from "../render/home.ts";
 import { setDraw } from "./drawFront.ts";
+import { rowRequest, rowShown } from "../apps/appRow.ts";
 import { isFormulaRow } from "../units/formulaRow.ts";
 import { commaResult, type DisplayContext, type Drawn, type FmtMode, type NumericResult, type Rational } from "./fmtModes.ts";
 export {
@@ -213,4 +214,4 @@ export function withSigmaText(m: MarkInfo | null, reliableDigits: number | null 
   return { mark: "⚠", n: Math.max(0, reliableDigits) };
 }
 
-setDraw({ renderNumeric, markFor }); // R965: the session draws with this once it is in (state/drawFront.ts)
+setDraw({ renderNumeric, markFor, rowShown, rowRequest }); // R965: the session draws with this once it is in (state/drawFront.ts)

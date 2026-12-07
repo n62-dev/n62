@@ -13,8 +13,8 @@ import { ClipActions } from "../../clipboard/actions.svelte.ts";
 import { sessionCsv, sessionLatex, sessionText } from "../../clipboard/text.ts";
 import { workReport } from "../../clipboard/workReport.ts";
 import { fakeKv } from "../../state/fakeKv.ts";
-import { Session } from "../../state/session.svelte.ts";
-import type { AppRow } from "../appRow.ts";
+import { Session, type HistoryItem } from "../../state/session.svelte.ts";
+import { appRowItem, type AppRow } from "../appRow.ts";
 import type { AppShell } from "../shell.svelte.ts";
 import { host, showView } from "../shellOpen.ts";
 import type { AppHost, AppInstance } from "../types.ts";
@@ -31,7 +31,7 @@ function solveApp(next: () => SolveOutcome): { app: SolveApp; rows: AppRow[] } {
   const rows: AppRow[] = [];
   const h = {
     calc: { ready: async () => undefined, solve: async () => next() },
-    settings: { ...defaultHomeSettings },
+    settings: { ...defaultHomeSettings, format: "std" },
     kv: { get: async () => undefined, set: async () => undefined },
     userNames: [],
     setEntry: () => undefined,
@@ -53,7 +53,7 @@ describe("R368: the Solve app writes its row on an answer", () => {
     expect(rows[0]).toEqual({
       kind: "solve",
       equations: ["V=I\\cdot R"],
-      knowns: [{ name: "I", value: "2" }, { name: "R", value: "4700" }],
+      knowns: [{ name: "I", value: "2", mark: "=" }, { name: "R", value: "4700", mark: "=" }],
       answers: [{ name: "V", value: "9400", mark: "=", chip: { value: "9400", exact: true } }],
     });
   });
@@ -83,7 +83,7 @@ function shellOf(session: Session): AppShell {
 const row = (value: string): AppRow => ({
   kind: "solve",
   equations: ["V=I\\cdot R"],
-  knowns: [{ name: "I", value: "2" }, { name: "R", value: "4700" }],
+  knowns: [{ name: "I", value: "2", mark: "=" }, { name: "R", value: "4700", mark: "=" }],
   answers: [{ name: "V", value, mark: "=", chip: { value, exact: true } }],
 });
 const app = { show() {} } as unknown as AppInstance;
@@ -155,5 +155,88 @@ describe("R368: a tap on the row inserts its answer's chip; the exports carry it
     const md = workReport(session.home, look, { version: "v", now: new Date(2026, 11, 7), view: "home" });
     expect(md).toContain("- Input: `V=I· R | I = 2, R = 4700`");
     expect(md).toContain("- Value: `V = 9400`");
+  });
+});
+
+describe("R368f1: each known keeps the mark Num showed it with", () => {
+  /** E1 X^2=2 solved for X (inexact, or warned: 5 digits confirmed of 12 shown), then E1 Y=2·X solved for Y. */
+  async function twoSolves(xFacts: ValueFacts): Promise<AppRow[]> {
+    let next = outcome([root("X", "1.41421356237", xFacts)]);
+    const { app, rows } = solveApp(() => next);
+    app.define(0, "X^2=2");
+    app.unknowns = ["X"];
+    app.values = { X: "1" };
+    app.selected = "X";
+    await app.solve();
+    await vi.waitFor(() => expect(rows).toHaveLength(1));
+    app.define(0, "Y=2\\cdot X");
+    app.unknowns = ["Y", "X"];
+    app.selectUnknown("Y");
+    next = outcome([root("Y", "2.82842712474", { exact: false, reliableDigits: 15 })]);
+    await app.solve();
+    await vi.waitFor(() => expect(rows).toHaveLength(2));
+    return rows;
+  }
+  it("a typed known is =, an inexact answer used as a known ≈, a warned one ⚠", async () => {
+    const { app, rows } = solveApp(() => outcome([root("V", "9400")]));
+    await app.solve();
+    await vi.waitFor(() => expect(rows).toHaveLength(1));
+    expect((rows[0] as Extract<AppRow, { kind: "solve" }>).knowns.map((k) => k.mark)).toEqual(["=", "="]);
+    const inexact = await twoSolves({ exact: false, reliableDigits: 15 });
+    expect((inexact[1] as Extract<AppRow, { kind: "solve" }>).knowns).toEqual([{ name: "X", value: "1.41421356237", mark: "≈" }]);
+    const warned = await twoSolves({ exact: false, reliableDigits: 5 });
+    expect((warned[1] as Extract<AppRow, { kind: "solve" }>).knowns).toEqual([{ name: "X", value: "1.41421356237", mark: "⚠" }]);
+  });
+  it("Polynomial roots records only the equation it solves (the first on)", async () => {
+    const { app, rows } = solveApp(() => outcome([root("X", "-1")]));
+    app.define(0, "X^2+2X+1=0");
+    app.define(1, "Y=X+1");
+    app.slots.enabled[1] = true;
+    app.unknowns = ["X", "Y"];
+    app.values = { X: "0", Y: "0" };
+    app.selected = "X";
+    expect(app.active).toHaveLength(2);
+    await app.polyRoots();
+    await vi.waitFor(() => expect(rows).toHaveLength(1));
+    expect((rows[0] as Extract<AppRow, { kind: "solve" }>).equations).toEqual(["X^2+2X+1=0"]);
+  });
+});
+
+describe("R368f1: under the decimal comma the screen draws the row as the exports write it", () => {
+  const two: AppRow = {
+    kind: "solve",
+    equations: ["X+Y=1", "X-Y=0.2"],
+    knowns: [{ name: "Z", value: "0.5", mark: "≈" }],
+    answers: [
+      { name: "X", value: "0.6", mark: "≈", chip: { value: "0.6", exact: false, reliableDigits: 15 } },
+      { name: "Y", value: "0.4", mark: "≈", chip: { value: "0.4", exact: false, reliableDigits: 15 } },
+    ],
+  };
+  it("the result as the CSV's answers, the input's known in the decimal mark as the CSV's input", async () => {
+    await import("../../state/displayMode.ts"); // the draw chunk, as the start loads it
+    const session = new Session(new FakeCalc(), fakeKv());
+    session.settings.decimalMark = "comma";
+    session.home.push({ ...appRowItem(two), id: 1, uid: "r-1", angle: "rad", digits: 12 } as HistoryItem); // as the put path writes it
+    const item = session.home[0]!;
+    const csv = sessionCsv(session.home, { decimalComma: true }, session.displayContext()).split("\r\n").slice(1).filter((l) => l !== "");
+    const cells = csv.map((l) => /^"(.*) ⇒ (\S+)";([^;]*);([^;]*);;$/.exec(l));
+    expect(cells.map((m) => m && `${m[2]} ${m[4]} ${m[3]}`)).toEqual(["X ≈ 0,6", "Y ≈ 0,4"]);
+    expect(session.display(item).text).toBe("X ≈ 0,6; Y ≈ 0,4");
+    expect(session.display(item, true).latex).toBe("X\\approx 0{,}6;\\ Y\\approx 0{,}4");
+    expect(session.input(item)).toMatch(/Z.*0\{,\}5$/); // the known in the decimal mark (was Z=0.5, the point)
+    expect(cells[0]?.[1]).toBe("X+Y=1; X-Y=0.2 | Z ≈ 0,5");
+    expect(session.input(item)).toBe("X+Y=1;\\ X-Y=0.2\\quad\\mid\\quad Z\\approx 0{,}5"); // with its mark, as the CSV's
+  });
+});
+
+describe("R368f1: a row the check refuses is counted, never silent", () => {
+  it("event:solve-row-refused, and no row", async () => {
+    const session = new Session(new FakeCalc(), fakeKv());
+    const s = shellOf(session);
+    showView(s, app, "num");
+    host(s).appRow?.({ ...row("9400"), knowns: [{ name: "1I", value: "2", mark: "=" }] } as AppRow);
+    const taps = await session.taps.load();
+    await vi.waitFor(() => expect(taps?.counts.keys["event:solve-row-refused"]).toBe(1));
+    expect(session.home).toHaveLength(0);
   });
 });

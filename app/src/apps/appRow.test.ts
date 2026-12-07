@@ -8,6 +8,7 @@ import { checkBackup, VALIDATORS } from "../state/backup.ts";
 import { DATA_VERSION } from "../state/storage.ts";
 import { restoredItem, restoredLists, validAppRow } from "../state/storedItem.ts";
 import type { HistoryItem } from "../state/session.svelte.ts";
+import { parseDec } from "./decimal.ts";
 import { appRowItem, rowCount, rowParts, rowShown, rowText, type AppRow } from "./appRow.ts";
 import { sessionLine } from "../state/sessionLine.ts";
 import { pythonText } from "../clipboard/pyExport.ts";
@@ -30,6 +31,8 @@ const BAD: [string, HistoryItem][] = [
   ["solve: an answer without its chip", broken(solveItem, (a) => delete (a["answers"] as Record<string, unknown>[])[0]!["chip"])],
   ["solve: a mark that is none", broken(solveItem, (a) => ((a["answers"] as Record<string, unknown>[])[0]!["mark"] = "~"))],
   ["solve: a known that is no number", broken(solveItem, (a) => ((a["knowns"] as Record<string, unknown>[])[0]!["value"] = "2+x"))],
+  ["solve: a known without its mark", broken(solveItem, (a) => delete (a["knowns"] as Record<string, unknown>[])[0]!["mark"])],
+  ["solve: a known with a mark that is none", broken(solveItem, (a) => ((a["knowns"] as Record<string, unknown>[])[0]!["mark"] = "~"))],
   ["solve: a field it does not know", broken(solveItem, (a) => (a["extra"] = 1))],
   ["solve: a chip field the chips' check drops", broken(solveItem, (a) => (((a["answers"] as Record<string, unknown>[])[0]!["chip"] as Record<string, unknown>)["warn"] = "loud"))],
   ["readout: no x", broken(readoutItem, (a) => delete a["x"])],
@@ -42,6 +45,23 @@ describe("R368: the check of an app's row", () => {
   it("takes a well-formed row of each case as it is", () => {
     expect(validAppRow(solve)).toEqual(solve);
     expect(validAppRow(readout)).toEqual(readout);
+  });
+  // R368f1: a value is one parseDec reads, in the row's form (`E`, no space): one table for the check and the Num views' reader
+  it.each(["2", "-1.25", "+3", ".5", "5.", "4E-7", "1E+5", "1E00005", "1E9999", "1E10000", "", ".", "E5", "1.2.3", "2+x", "1E", "--1", "0x1F"])("takes %j when parseDec does", (v) => {
+    const r = clone(solve) as Extract<AppRow, { kind: "solve" }>;
+    r.knowns[0]!.value = v;
+    expect(validAppRow(r) !== undefined).toBe(parseDec(v) !== undefined);
+  });
+  it.each(["1e5", " 2", "2 "])("refuses %j: not the row's form", (v) => {
+    const r = clone(solve) as Extract<AppRow, { kind: "solve" }>;
+    r.knowns[0]!.value = v;
+    expect(parseDec(v)).toBeDefined();
+    expect(validAppRow(r)).toBeUndefined();
+  });
+  it.each(["I", "alpha", "x_1", "R2"])("a name IDENT takes: %j", (n) => {
+    const r = clone(solve) as Extract<AppRow, { kind: "solve" }>;
+    r.knowns[0]!.name = n;
+    expect(validAppRow(r)).toEqual(r);
   });
   it.each(BAD)("refuses %s", (_, item) => {
     expect(validAppRow(item.app)).toBeUndefined();
@@ -92,7 +112,7 @@ describe("R368: the row's drawing and its export text, from one place", () => {
     const r: AppRow = {
       kind: "solve",
       equations: ["X+Y=1", "X-Y=0.2"],
-      knowns: [{ name: "alpha", value: "1.5" }],
+      knowns: [{ name: "alpha", value: "1.5", mark: "≈" }],
       answers: [
         { name: "X", value: "0.6", mark: "≈", chip: { value: "0.6", exact: false, reliableDigits: 15 } },
         { name: "Y", value: "4E-7", mark: "⚠", chip: { value: "4e-7", exact: false, reliableDigits: 1, warn: "unchecked" } },
@@ -101,7 +121,8 @@ describe("R368: the row's drawing and its export text, from one place", () => {
     expect(validAppRow(r)).toEqual(r);
     expect(rowShown(r, false)).toEqual({ text: "X ≈ 0.6, Y ⚠ 4E-7", latex: "X\\approx 0.6,\\ Y\\mathrel{\\text{⚠}}4\\times10^{-7}" });
     expect(rowShown(r, true).text).toBe("X ≈ 0,6; Y ⚠ 4E-7");
-    expect(rowParts(r, true).request).toBe("X+Y=1;\\ X-Y=0.2\\quad\\mid\\quad α=1{,}5");
+    expect(rowParts(r, true).request).toBe("X+Y=1;\\ X-Y=0.2\\quad\\mid\\quad α\\approx 1{,}5");
+    expect(rowText(r, true, (l) => l).input).toBe("X+Y=1; X-Y=0.2 | α ≈ 1,5");
     expect(appRowItem(r).approximate).toBe(true);
   });
   it("the readout row (R369 writes it): the function, its slot, the readout's name, x and the value with its mark", () => {
@@ -129,7 +150,7 @@ describe("R368: an app's row in the session line and in Copy as Python", () => {
   const warned: AppRow = {
     kind: "solve",
     equations: ["X+Y=1", "X-Y=0.2"],
-    knowns: [{ name: "alpha", value: "1.5" }],
+    knowns: [{ name: "alpha", value: "1.5", mark: "≈" }],
     answers: [
       { name: "X", value: "0.6", mark: "≈", chip: { value: "0.6", exact: false, reliableDigits: 15 } },
       { name: "Y", value: "4E-7", mark: "⚠", chip: { value: "4e-7", exact: false, reliableDigits: 1, warn: "unchecked" } },
@@ -142,7 +163,7 @@ describe("R368: an app's row in the session line and in Copy as Python", () => {
     expect(l["mark"]).toBe("⚠");
     expect(l["value"]).toBeUndefined(); // two answers: no one value
     expect(l["row"]).toBe("solve");
-    expect(l["input"]).toBe("X+Y=1, X-Y=0.2 | α = 1.5");
+    expect(l["input"]).toBe("X+Y=1, X-Y=0.2 | α ≈ 1.5");
     expect(l["answers"]).toEqual([
       { name: "X", mark: "≈", value: "0.6", chip: { value: "0.6", exact: false } },
       { name: "Y", mark: "⚠", value: "4E-7", chip: { value: "4e-7", exact: false } },
@@ -154,7 +175,7 @@ describe("R368: an app's row in the session line and in Copy as Python", () => {
   });
   it("Copy as Python leaves it untranslated and writes each answer with its mark, ⚠ kept", () => {
     const py = pythonText([item], "0.1.0", new Date(0));
-    expect(py).toContain("# N62 NOT TRANSLATED (an app's row): X+Y=1, X-Y=0.2 | α = 1.5\n# N62: X ≈ 0.6, Y ⚠ 4E-7");
+    expect(py).toContain("# N62 NOT TRANSLATED (an app's row): X+Y=1, X-Y=0.2 | α ≈ 1.5\n# N62: X ≈ 0.6, Y ⚠ 4E-7");
     expect(py).not.toMatch(/^_1 = /m);
   });
 });

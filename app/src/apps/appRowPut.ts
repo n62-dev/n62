@@ -7,8 +7,12 @@ import { appRowItem, rowCount, type AppRow } from "./appRow.ts";
 import { validAppRow } from "../state/storedItem.ts";
 
 /** Put `row` in Home's history in place of the row `id` while that is there (one per visit), else as a new last row; the
- *  row's id and its count name (`solve-row`). A row the start's check would drop is never written (undefined). */
-export function putAppRow(s: Session, row: AppRow, id?: number): { id: number; count: string } | undefined {
-  if (!validAppRow(row)) return undefined;
+ *  row's id and its count name (`solve-row`). A row the start's check would drop is never written: no id, and its count
+ *  name says so (`solve-row-refused`, R368f1: never a silent refusal), with a console warning. */
+export function putAppRow(s: Session, row: AppRow, id?: number): { id?: number; count: string } {
+  if (!validAppRow(row)) {
+    console.warn("app row refused by its check:", row);
+    return { count: `${rowCount(row)}-refused` };
+  }
   return { id: putRow(s, appRowItem(row), id), count: rowCount(row) };
 }

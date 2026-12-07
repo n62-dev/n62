@@ -6,10 +6,14 @@
 // Plain TypeScript, no runes: the view sweep runs displayMode.ts in Node as it is (G188).
 import { lazyOnce } from "../lazyOnce.ts";
 import type { markFor, renderNumeric } from "./displayMode.ts";
+import type { rowRequest, rowShown } from "../apps/appRow.ts";
 
 export interface DrawCode {
   renderNumeric: typeof renderNumeric;
   markFor: typeof markFor;
+  /** R368f1: an app's row, its result and its input, in the decimal mark the screen draws (apps/appRow.ts rowParts). */
+  rowShown: typeof rowShown;
+  rowRequest: typeof rowRequest;
 }
 let code: DrawCode | undefined;
 let listener: (c: DrawCode) => void = () => {};

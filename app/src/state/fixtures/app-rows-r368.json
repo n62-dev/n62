@@ -11,7 +11,7 @@
     "app": {
       "kind": "solve",
       "equations": ["V=I\\cdot R"],
-      "knowns": [{ "name": "I", "value": "2" }, { "name": "R", "value": "4700" }],
+      "knowns": [{ "name": "I", "value": "2", "mark": "=" }, { "name": "R", "value": "4700", "mark": "=" }],
       "answers": [{ "name": "V", "value": "9400", "mark": "=", "chip": { "value": "9400", "exact": true } }]
     },
     "angle": "rad",

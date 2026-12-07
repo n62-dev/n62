@@ -496,12 +496,19 @@ export class SolveApp implements AppInstance {
     this.apply(names, r);
     if (r.ok) void this.writeRow(asked, names);
   }
-  /** R368: what a solve asked, for its row: the equations that were on (their LaTeX) and the knowns as shown. */
-  private asked(knowns: readonly KnownValue[]): Pick<SolveRow, "equations" | "knowns"> {
+  /** R368: what a solve asked, for its row: the equations it took (their LaTeX; `first`: Polynomial roots, the first on
+   *  only, R368f1) and the knowns as shown, each with its mark (knownMark). */
+  private asked(knowns: readonly KnownValue[], first = false): Pick<SolveRow, "equations" | "knowns"> {
+    const on = this.slots.active.filter((i) => (this.giac[i] ?? "") !== "");
     return {
-      equations: this.slots.active.filter((i) => (this.giac[i] ?? "") !== "").map((i) => this.slots.latex[i] ?? ""),
-      knowns: knowns.map((k) => ({ name: k.name, value: rowDecimal(this.value(k.name)) })),
+      equations: (first ? on.slice(0, 1) : on).map((i) => this.slots.latex[i] ?? ""),
+      knowns: knowns.map((k) => ({ name: k.name, value: rowDecimal(this.value(k.name)), mark: this.knownMark(k) })),
     };
+  }
+  /** R368f1: a known's mark as Num shows it: `⚠` when warned, `=` with no facts or exact, else `≈`. */
+  private knownMark(k: KnownValue): RowMark {
+    if (this.warned[k.name] === true || k.facts?.warn) return "⚠";
+    return !k.facts || k.facts.exact ? "=" : "≈";
   }
   /** R368: a solve that ends with an answer leaves one Home history row (apps/appRow.ts; one per visit, the host's put): the
    *  answers with their marks and chips, once their full values are kept (the chip To Home would insert). */
@@ -526,7 +533,7 @@ export class SolveApp implements AppInstance {
     const knowns: KnownValue[] = this.unknowns.filter((u) => u !== name).map((u) => this.known(u));
     this.countKnowns(knowns);
     this.report = { names: [name], info: t("history.working"), warn: false, ok: true };
-    const asked = this.asked(knowns);
+    const asked = this.asked(knowns, true);
     const r = await this.job(() => this.calc.solve({ kind: "poly", equation, unknown: name, knowns }, this.host.settings));
     if (!r) {
       this.report = undefined;

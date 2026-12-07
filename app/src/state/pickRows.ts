@@ -33,7 +33,7 @@ export const rowTap = (selected: number | null, lit: PickPart, index: number, ta
   index !== selected ? "pick" : tapped === "row" ? (lit === "row" ? "drop" : "pick") : lit === "row" || lit === tapped ? "act" : "pick";
 
 /** R63: the input as a row draws and copies it: a unit row's request with the units in it, else `input` (the line as drawn,
- *  R100). The recall puts back the line itself (Home has no units). */
+ *  R100; an app's row its request in the decimal mark, Session.input, R368f1). The recall puts back the line itself (Home has no units). */
 export function drawnInput(item: HistoryItem, input: (i: HistoryItem) => string): string {
   const u = item.units?.input;
   return input(typeof u === "string" ? { ...item, latex: u } : item);
