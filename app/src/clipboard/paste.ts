@@ -56,7 +56,7 @@ export function pasteText(clip: string): string | null {
  * (`1,234` with the point, `1.234` with the comma) needs that decimal mark to be read, an apostrophe never does, and a plain
  * space grouping an integer (`1 000`) is left to the reader's refusal as before. Anything else comes back unchanged.
  */
-export function degroup(s: string, comma: boolean): string {
+function degroup(s: string, comma: boolean): string {
   const other = comma ? "." : ",";
   const marks = String.raw`[${comma ? String.raw`\.` : ","}'’ ]`;
   const m = new RegExp(String.raw`^([+-]?\s*)([1-9]\d{0,2})((${marks})\d{3}(?:\4\d{3})*)(${comma ? "," : String.raw`\.`}\d*)?(\s*[eEᴇ×x*·].*)?$`).exec(s);

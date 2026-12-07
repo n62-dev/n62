@@ -10,7 +10,7 @@ import { makeIndex } from "../find/testIndex.ts";
 import type { IndexItem } from "../find/types.ts";
 import { FUNCS } from "../input/parseTables.ts";
 import { keyboard, type ActionBody } from "../keyboard/keyboard.ts";
-import { controlKey, hardwareKey, keypadKeyOf, undoKey, unitViewKey, type HwTarget } from "./hwkeys.ts";
+import { controlKey, hardwareKey, keypadKeyOf, unitViewKey, type HwTarget } from "./hwkeys.ts";
 
 // R198: the Find index arrives when the test says so (the app fetches it, finder.ts loadIndex)
 const index = vi.hoisted(() => {
@@ -39,56 +39,6 @@ describe("controlKey", () => {
     expect(k("Escape")).toEqual(["esc", "primary"]);
     expect(k("Home")).toBeUndefined();
     expect(k("a")).toBeUndefined();
-  });
-});
-
-describe("undoKey (R119): Ctrl+Z is the Undo key, Ctrl+Y and Ctrl+Shift+Z the Redo key", () => {
-  const u = (key: string, m: { ctrl?: boolean; meta?: boolean; alt?: boolean; shift?: boolean } = { ctrl: true }) =>
-    undoKey({ key, ctrlKey: m.ctrl ?? false, metaKey: m.meta ?? false, altKey: m.alt ?? false, shiftKey: m.shift ?? false });
-  it("maps the three combinations (and Cmd for Ctrl) to the Undo and Redo keys (R146: Redo is a key of its own)", () => {
-    expect(u("z")).toBe("undo");
-    expect(u("Z", { ctrl: true, shift: true })).toBe("redo");
-    expect(u("y")).toBe("redo");
-    expect(u("z", { meta: true })).toBe("undo");
-  });
-  it("leaves every other combination alone", () => {
-    expect(u("z", {})).toBeUndefined();
-    expect(u("z", { ctrl: true, alt: true })).toBeUndefined();
-    expect(u("Y", { ctrl: true, shift: true })).toBeUndefined();
-    expect(u("a")).toBeUndefined();
-    expect(u("c")).toBeUndefined();
-  });
-  it("reads a real KeyboardEvent, whose key and modifiers are getters on its prototype (a spread copies none of them)", () => {
-    class Ev {
-      readonly #k: string;
-      readonly #shift: boolean;
-      constructor(k: string, shift = false) {
-        this.#k = k;
-        this.#shift = shift;
-      }
-      get key(): string {
-        return this.#k;
-      }
-      get code(): string {
-        return `Key${this.#k.toUpperCase()}`;
-      }
-      get ctrlKey(): boolean {
-        return true;
-      }
-      get metaKey(): boolean {
-        return false;
-      }
-      get altKey(): boolean {
-        return false;
-      }
-      get shiftKey(): boolean {
-        return this.#shift;
-      }
-    }
-    expect(undoKey(new Ev("z"))).toBe("undo");
-    expect(undoKey(new Ev("Z", true))).toBe("redo");
-    expect(undoKey(new Ev("y"))).toBe("redo");
-    expect(undoKey(new Ev("c"))).toBeUndefined();
   });
 });
 

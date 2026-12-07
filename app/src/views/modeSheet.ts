@@ -502,7 +502,7 @@ export function numbersItems(session: Session, words: WordStore = wordStore): Me
 
 /** The Fmt key's cycle: a tick per notation, in today's order, the hint a second line under the first; then (R871) the switch
  *  Say the format on each Fmt press (off), its own record (state/fmtSay.svelte.ts). Shift + Fmt opens this level. */
-export function fmtTicks(session: Session, say: FmtSayStore = fmtSay): MenuItem[] {
+function fmtTicks(session: Session, say: FmtSayStore = fmtSay): MenuItem[] {
   const s = session.settings;
   void say.restore(); // the stored switch, before the row shows or sets it
   const sayRow: MenuItem = {

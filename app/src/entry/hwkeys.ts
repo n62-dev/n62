@@ -110,16 +110,6 @@ export function controlKey(ev: Pick<KeyboardEvent, "key" | "shiftKey">): readonl
   return arrow && !ev.shiftKey ? [arrow, "primary"] : undefined;
 }
 
-/** R119: the keypad key that Ctrl+Z (Undo) or Ctrl+Y and Ctrl+Shift+Z (Redo, a key of its own since R146) press, on its
- *  tap layer (Cmd for Ctrl on a Mac); undefined for every other key. From the table (R131). */
-export function undoKey(ev: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey"> & { code?: string }): "undo" | "redo" | undefined {
-  if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return undefined;
-  // field by field: a real KeyboardEvent keeps key, ctrlKey and the rest as getters on its prototype, which a spread skips
-  const name = chordOf({ key: ev.key, code: ev.code ?? "", ctrlKey: ev.ctrlKey, metaKey: ev.metaKey, altKey: ev.altKey, shiftKey: ev.shiftKey });
-  const t = name === undefined ? undefined : desktop.byName.get(name);
-  return t && "key" in t && t.layer === "primary" && (t.key === "undo" || t.key === "redo") ? t.key : undefined;
-}
-
 /** The keypad key (and its layer) that types `ch` (R24c: the unit view's field takes the same path). */
 export function keypadKeyOf(ch: string, decimalComma: boolean): readonly [string, Layer] | undefined {
   return LINE_ONLY.has(ch) ? undefined : KEYS.get(decimalComma && ch === "," ? "." : ch);
@@ -358,7 +348,7 @@ function afterNumber(mf: MathfieldElement): boolean {
 /** `)`, `|`, `}` or `]`: put the cursor after the innermost pair around it whose LaTeX `open` matches (CLOSES). False:
  *  none. */
 function leave(mf: MathfieldElement, open: RegExp): boolean {
-  const depthAt = (o: number): number => mf.getElementInfo(o)?.depth ?? 0;
+  const depthAt = (o: number): number => mf.getElementInfo(o)?.depth ?? 0; // (boxes.ts has it; an import splits it off the line's chunk, +70 B at start, R970)
   let pos = mf.position;
   let d = depthAt(pos);
   while (d > 0) {

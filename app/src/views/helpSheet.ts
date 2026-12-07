@@ -58,7 +58,7 @@ async function tables(): Promise<{ words: FnWords } & Pick<typeof import("../ent
 
 /** The Find item of the function at the line's cursor, or undefined (none there, or not in Find); with it the call's atoms
  *  on the line, when the range from the cursor has the call's LaTeX (R324). */
-export async function helpAt(entry: EntryController, byId: ReadonlyMap<string, FindItem>): Promise<{ it: FindItem; at?: CallAt } | undefined> {
+async function helpAt(entry: EntryController, byId: ReadonlyMap<string, FindItem>): Promise<{ it: FindItem; at?: CallAt } | undefined> {
   const mf = entry.field;
   const [{ latex, offset }, w] = await Promise.all([cursorLatex(mf, entry.value), tables()]);
   const call = callAt(latex, offset, w.words);

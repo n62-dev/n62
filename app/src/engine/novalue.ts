@@ -272,7 +272,7 @@ export function climbLevels(P: number): number[] {
  * asked of normal(hyp2exp(v)) in one more call, for a text up to REGROUP_MAX: 1/(1-tanh(5000)) becomes (exp(10000)+1)/2,
  * whose size is 4342.6. Null when neither states it (sinh(218167208000): ln(exp(2*218167208000)-1) is infinite at P).
  */
-export function rangeBySize(giac: Giac, slot: string, output: string, P: number): NoValue | "within" | null {
+function rangeBySize(giac: Giac, slot: string, output: string, P: number): NoValue | "within" | null {
   const size = (e: string): string => `[evalf(re(lnexpand(ln(${e})))/ln(10),${P}),evalf(re(lnexpand(ln(${e})))/ln(10),${P + 20})]`;
   const forms = output.length > REGROUP_MAX ? [slot] : [slot, `normal(hyp2exp(${slot}))`];
   for (const e of forms) {
@@ -300,7 +300,7 @@ function sizesPast(out: string): NoValue | null {
 
 /** G187: log10 of the largest number MPFR holds here, (2^30-1)*log10(2) = 323228496.32 rounded up (its smallest is
  *  the inverse): evalf(exp(-744261000),40) is 4.0E-323228445, evalf(exp(-744261200),40) MPFR's 0. */
-export const MPFR_LOG10_RANGE = 323228497;
+const MPFR_LOG10_RANGE = 323228497;
 
 /** G187: the value whose tree (bridge-3, `giac.value(…, true).tree`) is `tree` is a power a^b at its top: head ^ with
  *  two children (`-a^b`, `2*a^b`, `[a^b]` are not). */

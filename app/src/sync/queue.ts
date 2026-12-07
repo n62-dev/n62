@@ -20,6 +20,7 @@
 import type { CheckedAppend, ReadResult } from "../clipboard/folder.ts";
 import { HISTORY_LIMIT } from "../state/results.ts";
 import type { Kv } from "../state/storage.ts";
+import { isObject } from "../state/guards.ts";
 
 /** The store key of the queue (docs/04 6.2; not backed up). */
 export const SYNC_QUEUE_KEY = "sync.queue";
@@ -64,16 +65,17 @@ interface Stored {
   dropped: number;
 }
 
+// (state/isCount.ts has it; an import splits that into a chunk of its own, whose preload entry is in the start chunk, R970)
 const count = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0;
 const isLine = (l: unknown): l is Line => {
   const o = l as Partial<Line> | null;
-  return typeof o === "object" && o !== null && count(o.seq) && typeof o.file === "string" && typeof o.text === "string" && (o.sent === undefined || o.sent === true);
+  return isObject(o) && count(o.seq) && typeof o.file === "string" && typeof o.text === "string" && (o.sent === undefined || o.sent === true);
 };
 /** The stored record, or an empty queue for anything else (a record of the wrong shape cannot be written). */
 function readStored(v: unknown): Stored {
   const o = v as Partial<Stored> | null | undefined;
   const empty: Stored = { next: 0, lines: [], gaps: {}, dropped: 0 };
-  if (typeof o !== "object" || o === null || !count(o.next) || !Array.isArray(o.lines) || !o.lines.every(isLine)) return empty;
+  if (!isObject(o) || !count(o.next) || !Array.isArray(o.lines) || !o.lines.every(isLine)) return empty;
   const gaps: Record<string, number> = {};
   if (typeof o.gaps === "object" && o.gaps !== null) for (const [f, n] of Object.entries(o.gaps)) if (count(n) && n > 0) gaps[f] = n;
   return { next: o.next, lines: o.lines, gaps, dropped: count(o.dropped) ? o.dropped : 0 };
@@ -81,7 +83,7 @@ function readStored(v: unknown): Stored {
 
 /** The text with the file's mark of `n` dropped lines: G210's `"gap":n` in the first .jsonl line, else a line of its
  *  own (`{"v":0,"gap":n}`, which the reader reads as a line with no result); a comment line before a .py's text. */
-export function withGap(file: string, text: string, n: number): string {
+function withGap(file: string, text: string, n: number): string {
   if (n <= 0) return text;
   if (file.endsWith(".py")) return `# N62: gap: ${n} earlier cells were dropped\n${text}`;
   const end = text.indexOf("\n");

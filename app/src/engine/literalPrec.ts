@@ -14,7 +14,7 @@ import { constantLog10, flatErfc, type Sizes } from "./constDouble.ts";
 
 /** A literal with more digits than P minus this raises where the agreement check starts (G141): at P it would leave
  *  fewer than this many digits after its cancellation. */
-export const LITERAL_MARGIN = 20;
+const LITERAL_MARGIN = 20;
 /** Levels above the start the agreement check may take before its further steps (S, S+20, S+40). */
 export const LEVELS_ABOVE = 40;
 
