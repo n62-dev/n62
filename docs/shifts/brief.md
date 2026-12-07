@@ -114,6 +114,7 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
+| C26 | [A292](packages/A292.md) the release notes of 0.1.0 (first: owner, 2026-12-07, before tag preview.4) … | annabell, Opus | `p1/annabell-notes010b` | – |
 | C36 | [G393](packages/G393.md) the name registry: one module for every defi … | gorge, Opus | `p1/gorge-nameregistry` | – |
 | C37 | [G394](packages/G394.md) the registry is stored: the `names` key, the … | gorge, Opus | `p1/gorge-namestore` | G393 |
 | C38 | [G389](packages/G389.md) a typed product of SI base units is shown as … | gorge, Opus | `p1/gorge-namedsi` | – |
@@ -134,7 +135,6 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 | C53 | [R978](packages/R978.md) Save backup and the leave say when over the cap … | ron, Opus | `p1/ron-capsay` | – |
 | C54 | [R979](packages/R979.md) the last import cycle goes … | ron, Opus | `p1/ron-sheetcycle` | – |
 | C55 | [R781f1](packages/R781f1.md) Hand = Left keeps the reading order inside a run … | ron, Opus | `p1/ron-leftorder` | – |
-| C56 | [A292](packages/A292.md) the release notes of 0.1.0 … | annabell, Opus | `p1/annabell-notes010b` | – |
 
 **Not queue rows** (henri never starts them; a session moves a row in when its condition is met). [R519](packages/R519.md) (pass 298; branch `p1/ron-worstrow` kept at 5fa775fff, the sheet's row done): after G518 merges (G518 waits for G508 and G520, none queued); its rerun takes G518's `WorstCase` type and format.ts `toward` and drops its own copies (units/types.ts, engine/format.ts and their format.test.ts cases). Night review 2026-12-04: [A288](packages/A288.md) then [A290](packages/A290.md) with no lane running; [A291](packages/A291.md) by day in the stop of 2026-12-07 (owner) (they change the scripts the lanes run); [G825](packages/G825.md) on the weekly extreme night after the tag. `../n62-next` is dropped (owner, 2026-12-02: 44 conflicting files; its packages rebuild on phase-1). [A271](packages/A271.md) (pass 240; branch `p1/annabell-backtwice` kept, code done): its device check on the night's device or by day, the Tab One or the Fairphone, whichever is plugged in first; the rerun drops its "Needs the user" line and its report gives the docs/05 text. [R701](packages/R701.md) (pass 252; branch `p1/annabell-folderproxy` kept at 16131af0, code and vitest done): its `folder.rec.ts` device step the same way, by day with A266f1 (backlog "Needs the user" 10). Waiting for the owner: A266f1 (a device; backlog "Needs the user" 10), R225 (the iPhone check), R223 (the measurements), A61 (the Fairphone), A82 (the release candidate on the Fairphone); after the tag S90 and S95 (after A230), then A231, then A240 (after R700, R701, R709). By day A91, then G406 (no lane running); R292 on the release candidate. With no lane running (a stop the owner calls): S33. When Parisse publishes a numbered giac_2.1.0-<n> (a session checks his Debian folder): G788, the re-pin. After the tag: R254 then R343 (RPN's keys and stack view; owner, 2026-11-16), A76, A133 to A135, A141 to A143, A154 to A156.
 
