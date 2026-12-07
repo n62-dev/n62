@@ -62,10 +62,8 @@ When the engine, the parser or the units change, the golden gate re-runs the ans
 
 ## Coming next
 
-- **Matrices and vectors** on their own keys, with an editor.
-- **Number bases:** hex, binary and octal.
-- **Help** for the function at the cursor.
-- **Results mode:** fold the keypad away and work with your results.
+- **Units everywhere:** units in Solve's rows and equations, and unit equations checked unit by unit.
+- **Your names:** one store of names, kept by the library and Copy as Python.
 - **Later:** statistics, a spreadsheet, more plot types, 3D, iOS and desktop.
 
 The details: [the task list](docs/backlog.md).
