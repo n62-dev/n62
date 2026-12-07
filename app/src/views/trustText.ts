@@ -9,7 +9,7 @@ import type { AboutData } from "./aboutData.svelte.ts";
 type Trust = AboutData["trust"];
 
 /** The three sentences as the page shows them: the README's, with the patch sentence's date from the data. */
-export function trustParagraphs(trust: Trust, table: TrustTable = enTrust): string {
+function trustParagraphs(trust: Trust, table: TrustTable = enTrust): string {
   return trustSentences(trust, trust.patches.authorDate, table);
 }
 

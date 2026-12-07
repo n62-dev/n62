@@ -120,7 +120,7 @@ export function productGaps(latex: string): ProductGap[] {
 }
 
 /** The product's dot as a row draws it (render/macros.ts PRODUCT_MACRO). */
-export const PRODUCT_DOT = "\\impprod";
+const PRODUCT_DOT = "\\impprod";
 
 /** `latex` with the dot macro at each of its products of names (productGaps), for drawing only. */
 export function drawLatex(latex: string, dot = `${PRODUCT_DOT} `): string {

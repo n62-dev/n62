@@ -27,7 +27,7 @@ import type { ChipTable } from "../input/chips.ts";
 import { parseFailText } from "../input/errors.ts";
 import { STORE_ARROW, type ActionBody, type Key, type Layer, type Special } from "../keyboard/keyboard.ts";
 import type { Session } from "../state/session.svelte.ts";
-import { confirmedOptions, formatComplex, markOf, type ComplexValue, type FormatOptions } from "../engine/format.ts";
+import { formatConfirmed, markOf, type ComplexValue, type FormatOptions } from "../engine/format.ts";
 import type { ValueFacts } from "../engine/types.ts";
 import type { HomeResult } from "../engine/homeEval.ts";
 import type { ElementTex, MatrixCell, MatrixRead } from "../calc/matrices.ts";
@@ -339,7 +339,7 @@ export class MatrixGrid {
   text(c: GridCell): string {
     const s = this.settings();
     const n = numberOf(c);
-    const plain = n ? formatComplex(n.value, confirmedOptions(n.value, n.facts.reliableDigits, this.options())).text : "text" in c ? c.text : "result" in c ? c.result.display : "";
+    const plain = n ? formatConfirmed({ ...n.facts, value: n.value }, this.options())! : "text" in c ? c.text : "result" in c ? c.result.display : "";
     return s.decimalMark === "comma" ? commaResult(plain, false) : plain;
   }
 
