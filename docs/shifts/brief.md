@@ -110,31 +110,31 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 ### Lane C queue (owner, 2026-12-02: a third lane from A286; ron's rows beside lane A's entry rows)
 
-Wave 1 (owner, 2026-12-02); wave 2 (owner, 2026-12-06) adds G393 and G394 here, so lane A's name rows start early, and gorge's Sonnet rows.
+To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner, 2026-12-07: spare usage); coord sets them back then. Wave 1 (owner, 2026-12-02); wave 2 (owner, 2026-12-06) adds G393 and G394 here, so lane A's name rows start early, and gorge's Sonnet rows.
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | C36 | [G393](packages/G393.md) the name registry: one module for every defi … | gorge, Opus | `p1/gorge-nameregistry` | – |
 | C37 | [G394](packages/G394.md) the registry is stored: the `names` key, the … | gorge, Opus | `p1/gorge-namestore` | G393 |
-| C38 | [G389](packages/G389.md) a typed product of SI base units is shown as … | gorge, Sonnet | `p1/gorge-namedsi` | – |
-| C39 | [G391](packages/G391.md) a mismatch names the units as well as the di … | gorge, Sonnet | `p1/gorge-mismatchunits` | – |
-| C40 | [G388](packages/G388.md) an equation in the unit view checks its unit … | gorge, Sonnet | `p1/gorge-unitequation` | – |
-| C41 | [G527](packages/G527.md) rule C: a polynomial equation shows as many … | gorge, Sonnet | `p1/gorge-rootcount` | – |
-| C42 | [G504](packages/G504.md) Find has dB ↔ ratio as four templates (pow … | gorge, Sonnet | `p1/gorge-dbtemplates` | – |
-| C43 | [G575](packages/G575.md) CAS shows ∫₋₁¹√(1−x²)dx as π/2, … | gorge, Sonnet | `p1/gorge-regroupconst` | – |
-| C44 | [A200](packages/A200.md) the `--fetch-only` test's flake: the build s … | annabell, Sonnet | `p1/annabell-fetchflake` | – |
-| C45 | [A206](packages/A206.md) the workaround register and its canaries are … | annabell, Sonnet | `p1/annabell-registercheck` | – |
-| C46 | [R502](packages/R502.md) a Solve Num row takes a unit: the units key … | ron, Sonnet | `p1/ron-solverowunit` | G500, R368 |
-| C47 | [R369](packages/R369.md) a Plot readout taken To Home leaves one Home … | ron, Sonnet | `p1/ron-plotrow` | R368 |
-| C48 | [R504](packages/R504.md) the Plot draws a slot that calls a user func … | ron, Sonnet | `p1/ron-plotuserfn` | G507, R370 |
-| C49 | [R579](packages/R579.md) Solve and Plot read out their numbers and me … | ron, Sonnet | `p1/ron-solvewords` | G505 |
-| C50 | [A207](packages/A207.md) a layer order for `app/src`, held by a ratch … | annabell, Sonnet | `p1/annabell-layers` | G407 |
-| C51 | [R980](packages/R980.md) UI task t09 goes active at 64 presses … | ron, Sonnet | `p1/ron-t09active` | – |
-| C52 | [R977](packages/R977.md) the format chip's number opens the digits list … | ron, Sonnet | `p1/ron-chipsplit` | – |
-| C53 | [R978](packages/R978.md) Save backup and the leave say when over the cap … | ron, Sonnet | `p1/ron-capsay` | – |
-| C54 | [R979](packages/R979.md) the last import cycle goes … | ron, Sonnet | `p1/ron-sheetcycle` | – |
-| C55 | [R781f1](packages/R781f1.md) Hand = Left keeps the reading order inside a run … | ron, Sonnet | `p1/ron-leftorder` | – |
-| C56 | [A292](packages/A292.md) the release notes of 0.1.0 … | annabell, Sonnet | `p1/annabell-notes010b` | – |
+| C38 | [G389](packages/G389.md) a typed product of SI base units is shown as … | gorge, Opus | `p1/gorge-namedsi` | – |
+| C39 | [G391](packages/G391.md) a mismatch names the units as well as the di … | gorge, Opus | `p1/gorge-mismatchunits` | – |
+| C40 | [G388](packages/G388.md) an equation in the unit view checks its unit … | gorge, Opus | `p1/gorge-unitequation` | – |
+| C41 | [G527](packages/G527.md) rule C: a polynomial equation shows as many … | gorge, Opus | `p1/gorge-rootcount` | – |
+| C42 | [G504](packages/G504.md) Find has dB ↔ ratio as four templates (pow … | gorge, Opus | `p1/gorge-dbtemplates` | – |
+| C43 | [G575](packages/G575.md) CAS shows ∫₋₁¹√(1−x²)dx as π/2, … | gorge, Opus | `p1/gorge-regroupconst` | – |
+| C44 | [A200](packages/A200.md) the `--fetch-only` test's flake: the build s … | annabell, Opus | `p1/annabell-fetchflake` | – |
+| C45 | [A206](packages/A206.md) the workaround register and its canaries are … | annabell, Opus | `p1/annabell-registercheck` | – |
+| C46 | [R502](packages/R502.md) a Solve Num row takes a unit: the units key … | ron, Opus | `p1/ron-solverowunit` | G500, R368 |
+| C47 | [R369](packages/R369.md) a Plot readout taken To Home leaves one Home … | ron, Opus | `p1/ron-plotrow` | R368 |
+| C48 | [R504](packages/R504.md) the Plot draws a slot that calls a user func … | ron, Opus | `p1/ron-plotuserfn` | G507, R370 |
+| C49 | [R579](packages/R579.md) Solve and Plot read out their numbers and me … | ron, Opus | `p1/ron-solvewords` | G505 |
+| C50 | [A207](packages/A207.md) a layer order for `app/src`, held by a ratch … | annabell, Opus | `p1/annabell-layers` | G407 |
+| C51 | [R980](packages/R980.md) UI task t09 goes active at 64 presses … | ron, Opus | `p1/ron-t09active` | – |
+| C52 | [R977](packages/R977.md) the format chip's number opens the digits list … | ron, Opus | `p1/ron-chipsplit` | – |
+| C53 | [R978](packages/R978.md) Save backup and the leave say when over the cap … | ron, Opus | `p1/ron-capsay` | – |
+| C54 | [R979](packages/R979.md) the last import cycle goes … | ron, Opus | `p1/ron-sheetcycle` | – |
+| C55 | [R781f1](packages/R781f1.md) Hand = Left keeps the reading order inside a run … | ron, Opus | `p1/ron-leftorder` | – |
+| C56 | [A292](packages/A292.md) the release notes of 0.1.0 … | annabell, Opus | `p1/annabell-notes010b` | – |
 
 **Not queue rows** (henri never starts them; a session moves a row in when its condition is met). [R519](packages/R519.md) (pass 298; branch `p1/ron-worstrow` kept at 5fa775fff, the sheet's row done): after G518 merges (G518 waits for G508 and G520, none queued); its rerun takes G518's `WorstCase` type and format.ts `toward` and drops its own copies (units/types.ts, engine/format.ts and their format.test.ts cases). Night review 2026-12-04: [A288](packages/A288.md) then [A290](packages/A290.md) with no lane running; [A291](packages/A291.md) by day in the stop of 2026-12-07 (owner) (they change the scripts the lanes run); [G825](packages/G825.md) on the weekly extreme night after the tag. `../n62-next` is dropped (owner, 2026-12-02: 44 conflicting files; its packages rebuild on phase-1). [A271](packages/A271.md) (pass 240; branch `p1/annabell-backtwice` kept, code done): its device check on the night's device or by day, the Tab One or the Fairphone, whichever is plugged in first; the rerun drops its "Needs the user" line and its report gives the docs/05 text. [R701](packages/R701.md) (pass 252; branch `p1/annabell-folderproxy` kept at 16131af0, code and vitest done): its `folder.rec.ts` device step the same way, by day with A266f1 (backlog "Needs the user" 10). Waiting for the owner: A266f1 (a device; backlog "Needs the user" 10), R225 (the iPhone check), R223 (the measurements), A61 (the Fairphone), A82 (the release candidate on the Fairphone); after the tag S90 and S95 (after A230), then A231, then A240 (after R700, R701, R709). By day A91, then G406 (no lane running); R292 on the release candidate. With no lane running (a stop the owner calls): S33. When Parisse publishes a numbered giac_2.1.0-<n> (a session checks his Debian folder): G788, the re-pin. After the tag: R254 then R343 (RPN's keys and stack view; owner, 2026-11-16), A76, A133 to A135, A141 to A143, A154 to A156.
 
