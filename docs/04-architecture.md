@@ -342,7 +342,7 @@ is selected first. (4) A selection is deleted; a whole box leaves □. Del mirro
 
 **A number right after °, ′, ″, %, ‰ or ! is refused (R376, R725; owner, 2026-11-16):** a product the line shows no × for is a silent wrong answer (`30°15` was 450 in DEG); a letter or a bracket after a mark stays a product. In full: [archive](archive/04-built-2026-11.md) section 44.
 
-**A product of names is drawn with a dot (R354; owner, 2026-11-16):** names entered apart are a product (`ab`, `F1(2.5)`), one name only when entered as one; a history row's input, a Symb slot, Copy and the `.tex` export show a dot at each (`input/products.ts`, the parser's tokens); the stored LaTeX never holds it. In full: [archive](archive/04-built-2026-11.md) section 56.
+**A product of names is drawn with a dot (R354; owner, 2026-11-16):** names entered apart are a product (`ab`, `F1(2.5)`), one name only when entered as one; a history row's input, a Symb slot, Copy and the `.tex` export show a dot at each (`input/products.ts`, the parser's tokens); the stored LaTeX never holds it. The entry line draws it too, R33's way (R355, `entry/productmarks.ts`): a padding and a painted dot on the leaf after the gap, drawing only. In full: [archive](archive/04-built-2026-11.md) section 56.
 
 ---
 
