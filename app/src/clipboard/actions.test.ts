@@ -86,6 +86,14 @@ describe("ClipActions paste of a given text", () => {
     expect(m.c.notice).toBe("Paste: not a number");
     expect(m.reads()).toBe(0);
   });
+  // R354 (amendment, night review 2026-12-04, vfh-1): Copy writes a product of names with its dot and a name entered as one
+  // without its space; neither pastes back (G784 waits for the owner: no expression Paste). A control, before and after.
+  it.each([["a·b", "ab"], ["ΔT", "\\operatorname{\\Delta T}"]])("%s (the Copy of %s, plaintext.test.ts) is refused, nothing entered", async (text) => {
+    const m = make(false);
+    expect(await m.c.paste(text)).toBe(false);
+    expect(m.inserted).toEqual([]);
+    expect(m.c.notice).toBe("Paste: not a number");
+  });
 });
 
 // R366: a unit row pasted into an app's line is refused at once (an app's Enter reads the LaTeX alone, so a result chip would be a

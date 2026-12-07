@@ -318,10 +318,10 @@ describe("entryText", () => {
     expect(entryText("\\class{pas-rare}{\\mathrm{M}\\mathrm{m}}")).toBe("Mm");
     expect(entryText("\\htmlStyle{background:red}{\\mathrm{m}^{2}}")).toBe("m^2");
     expect(entryText("2\\alpha+\\varepsilon")).toBe("2α+ε");
-    expect(entryText("\\theta+\\Delta x")).toBe("θ+Δ x");
-    expect(entryText("\\alpha x")).toBe("α x");
+    expect(entryText("\\theta+\\Delta x")).toBe("θ+Δ·x"); // R354: a product of names has its dot
+    expect(entryText("\\alpha x")).toBe("α·x");
     expect(entryText("\\pi r")).toBe("π r");
-    expect(entryText("2\\varphi\\Omega")).toBe("2φΩ");
+    expect(entryText("2\\varphi\\Omega")).toBe("2φ·Ω");
     expect(entryText("\\mu_{0}")).toBe("μ_0");
     expect(entryText("G\\times\\const{alpha}{\\alpha}")).toBe("G×α");
     expect(entryText("\\const{mu_0}{\\mu_{0}}\\times2")).toBe("μ_0×2");

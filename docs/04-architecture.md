@@ -130,7 +130,7 @@ Cost: one `evalf` more (~1 ms, desktop) per irrational or float result.
 | Units result (m5) | `20 m/s`, `39.488 ± 1.2 m²`: the value full, then the row's own ` ± σ unit` as drawn (As shown and Share too; R269); Paste reads it back (R325) | yes | `(1397/3125) m/s` | yes |
 | Session (Menu, Share) | text: one line per entry, `input = result` with the mark, full values ± σ | — | — | — |
 
-**A value with σ** (R885, R883, R935, `render/sigmaForm.ts`): σ at 2 significant digits, the value drawn to σ's last digit and in σ's form, never below its confirmed digits; a σ that would pass 12 digits drawn plain beside a value drawn plain (STD, FIX) takes its own E form, in the row as in the headline (R976; SCI and ENG keep it plain beside E0); the unit row, Copy as shown and the unit view draw through it. Details: [archive](archive/04-built-2026-11.md) section 38.
+**A value with σ** (R885, R883, R935, `render/sigmaForm.ts`): σ at 2 significant digits, the value drawn to σ's last digit and in σ's form, never below its confirmed digits; the unit row, Copy as shown and the unit view draw through it. Details, R976's long σ too: [archive](archive/04-built-2026-11.md) section 38.
 
 **Names as typed** (G784): the stand-ins e_, i_, beta_ … are copied as their letters (`2*i`, `β*2`) in every copy, Share and the CSV; Copy as Python keeps Giac's names.
 
@@ -208,7 +208,7 @@ Its sources and steps (Giac's English help and libqalculate's XML, `find/factors
 **Licences:** 7.2 (Giac's English lines under P10); the About screen credits Giac and libqalculate.
 
 ### 3.4 Live entries
-The engine host reports the name each stateful input defines (`defined: {name, kind}`, from `:=` and ▶). The session keeps `userNames` (name, kind, shape, value preview, view, time), read through `Calc.names()` from the persisted defs log (6.2), so Vars works after a relaunch. Find merges them at query time; a library function brings its one-line `desc` (G33), and the library's functions are also in the Math key's Find (R508; a function typed on a line has no `desc` and stays in Vars).
+The engine host reports the name each stateful input defines (`defined: {name, kind}`, from `:=` and ▶). The session keeps `userNames` (name, kind, shape, value preview, view, time), read through `Calc.names()` from the persisted defs log (6.2), so Vars works after a relaunch. Find merges them at query time; a library function brings its one-line `desc` (G33) and is in the Math key's Find too (R508).
 
 ### 3.5 Ranking
 No usage boost (P11), so the same query always gives the same order (docs/03 rule 8); with an empty query Find shows the G2-style Math menu (fixed categories, fixed order). Our own code (`app/src/find/rank.ts`, built in G4). The order, ties and matching: the header of `rank.ts` ([archive](archive/04-built-2026-11.md) section 9). Nothing is stored.
@@ -341,6 +341,8 @@ is selected first. (4) A selection is deleted; a whole box leaves □. Del mirro
 **The polar sign (R180, F192):** ∡ binds tighter than + × ÷ and looser than a power (`3+4∡30` is `3+(4∡30)`, `10∡30*2` is `(10∡30)*2`); a bare `/` or a factor right after the angle is refused ("put the angle in brackets"); N62 departs from the G2 on purpose. In full: [archive](archive/04-built-2026-11.md) section 30.
 
 **A number right after °, ′, ″, %, ‰ or ! is refused (R376, R725; owner, 2026-11-16):** a product the line shows no × for is a silent wrong answer (`30°15` was 450 in DEG); a letter or a bracket after a mark stays a product. In full: [archive](archive/04-built-2026-11.md) section 44.
+
+**A product of names is drawn with a dot (R354; owner, 2026-11-16):** names entered apart are a product (`ab`, `F1(2.5)`, `\Delta T`); one name only when entered as one (`\operatorname{…}`, Vars). A history row's input draws a muted `·` at each product of two names, or of a name and a digit after it (`input/products.ts` `productGaps`, read off the parser's tokens; the `\impprod` macro, loaded with MathLive); Copy writes `·` there and the `.tex` export `\cdot`. A number before a name (`2x`), a name before a bracket (`F(2.5)`, a call or a product), a function's name and a differential (`dx`) get none; the stored LaTeX never holds the dot.
 
 ---
 
