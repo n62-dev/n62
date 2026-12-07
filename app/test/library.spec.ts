@@ -174,6 +174,11 @@ test("R508: the Math key's Find lists a library function by a word of its descri
   await expect(find.getByTestId("sheet-filter")).toHaveText("tw");
   await expect(find.locator('[data-id="userfn:tw"]')).toHaveCount(0);
   for (let i = 0; i < 2; i++) await page.keyboard.press("Backspace");
+  // a library variable stays out too: g0's description ("Standard gravity …") is searched, but only functions are listed
+  await page.keyboard.type("gravity");
+  await expect(find.getByTestId("sheet-filter")).toHaveText("gravity");
+  await expect(find.locator('[data-id="var:g0"]')).toHaveCount(0);
+  for (let i = 0; i < 7; i++) await page.keyboard.press("Backspace");
   await page.keyboard.type("deflection");
   await expect(find.locator('[role^="menuitem"]').first()).toHaveAttribute("data-id", "userfn:beam_w");
   await expect(find.getByTestId("find-preview")).toContainText("beam_w(…) · Mid-span deflection of that beam");
