@@ -10,7 +10,7 @@
 // `getElementInfo`); the scroll is field.ts's `scrollLine`, our one write into MathLive's shadow DOM (decisions.md
 // "R277's line scroll"). Loaded with MathLive.
 import type { MathfieldElement } from "mathlive";
-import { PLACEHOLDER, atomAfter, depthAt, latexAt } from "./boxes.ts";
+import { PLACEHOLDER, atomAfter, latexAt } from "./boxes.ts";
 import { settle } from "./stops.ts";
 import { termAt } from "./term.ts";
 
@@ -25,12 +25,13 @@ export function dragOf(dx: number, dy: number): "scroll" | "none" | undefined {
 }
 
 /** `y` moved into the band of the line's own atoms: MathLive reads a point more than 8 px above or below it as the
- *  line's start or end, and the field's box is taller than a line of plain digits. */
+ *  line's start or end, and the field's box is taller than a line of plain digits. Every atom counts, a box's too (R974,
+ *  F517): ∑'s and ∏'s limits are drawn below and above their sign's own bounds, and a tap there was moved into the line. */
 function inBand(mf: MathfieldElement, y: number): number {
   let top = Infinity;
   let bottom = -Infinity;
   for (let o = 1; o <= mf.lastOffset; o++) {
-    const b = depthAt(mf, o) === 0 ? mf.getElementInfo(o)?.bounds : undefined;
+    const b = mf.getElementInfo(o)?.bounds;
     if (!b) continue;
     top = Math.min(top, b.top);
     bottom = Math.max(bottom, b.bottom);

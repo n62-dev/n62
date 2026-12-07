@@ -62,6 +62,17 @@ describe("c1: ▶ visits every box in reading order, ◀ walks them back", () =>
   });
 });
 
+describe("c1 on a Shift + 5 matrix (R185: ▶ at its last column's end adds a column, the next ▶ takes it back), R974", () => {
+  // the night's line [ln(…)tan(□)]1 (last 27): ▶ from 25 grew the matrix (last 28) with the caret at 26, the next ▶ took the column
+  // back and left the matrix, at 26 again (dev server, 2026-12-07). Here LINE's walk with such a pair at 8: the grown step's box (9,
+  // a box of the grown line) is left out, so the order of LINE's own boxes is still asked
+  const grown: Step[] = [...RIGHT.slice(0, 8), { pos: 8, box: 9, last: 12 }, ...RIGHT.slice(8)].map((s) => ({ last: 11, ...s }));
+  it("passes two ▶ at one offset when the line changed between them, and leaves the grown line's boxes out", () =>
+    expect(walkProblem(grown, LEFT, 5, 11)).toBeUndefined());
+  it("fails two ▶ at one offset on the same line", () =>
+    expect(walkProblem(grown.map((s) => ({ ...s, last: 11, box: s.box === 9 ? 4 : s.box })), LEFT, 5, 11)).toMatch(/▶ stayed at 8/));
+});
+
 describe("c1 with an empty box ahead (R10: ▶ goes on to it)", () => {
   // \left(\int_{□}^{□}□\,d□\right)^{-1} as the dev server walks it: ▶ jumps from the line's start into ∫'s lower limit (box 2)
   const R: Step[] = [[0, 0], [2, 2], [3, 3], [4, 1], [5, 4], [6, 1], [8, 5], [9, 0], [10, 6], [11, 6], [12, 6], [13, 0]].map(([pos, box]) => ({ pos, box }) as Step);
@@ -105,6 +116,13 @@ describe("c4: Select takes a term, grows, shrinks back; a digit replaces the sel
     expect(shrinkProblem({ pos: 4 }, tree(SUM, 0, 4), 3)).toMatch(/caret at 3, not back at 4/);
     expect(shrinkProblem({ sel: { box: 0, from: 3, to: 4 }, pos: 4 }, tree(SUM, 0, 4, { box: 0, from: 3, to: 4 }), 4)).toBeUndefined();
   });
+  it("R974: passes Deselect back to the caret in an empty box (its □ selected, at the caret); fails a □ elsewhere or a wider selection", () => {
+    // tan(□): the night's `tan select deselect`, the □ selected at offset 3 before Select and after Deselect (dev server, 2026-12-07)
+    const TAN: Box[] = [{ path: "", toks: ["\\tan", "leftright[body]"] }, { path: "/1.body", toks: ["□"] }];
+    expect(shrinkProblem({ pos: 3 }, tree(TAN, 1, 1, { box: 1, from: 0, to: 1 }), 3)).toBeUndefined();
+    expect(shrinkProblem({ pos: 3 }, tree(TAN, 1, 1, { box: 1, from: 0, to: 1 }), 4)).toMatch(/not the caret at 3/);
+    expect(shrinkProblem({ pos: 3 }, tree(TAN, 0, 2, { box: 0, from: 0, to: 2 }), 3)).toMatch(/Deselect left \[0, 2\) selected, not the caret at 3/);
+  });
   it("fails a digit on a selection that lands beside it or takes a neighbour too; passes one that replaces exactly it", () => {
     const sel = tree(SUM, 0, 4, { box: 0, from: 3, to: 4 });
     expect(replaceProblem(sel, tree([{ path: "", toks: ["1", "2", "+", "3", "7"] }], 0, 5), "7")).toMatch(/not \[1 2 \+ 7\]/);
@@ -127,5 +145,14 @@ describe("t1: a tap puts the caret next to the glyph", () => {
   it("passes before on the left half, after on the right half", () => {
     expect(tapProblem(6, "l", "5", 5, true)).toBeUndefined();
     expect(tapProblem(6, "r", "5", 6, true)).toBeUndefined();
+  });
+  it("R974: passes the □ right after the glyph selected on its right half (∂□: the caret after ∂ is the □'s), fails it on the left half", () => {
+    // \frac{∂□}{∂□}: a tap on the right half of the denominator's ∂ (offset 5) selects the □ at 6, [5, 6] (lineTouch.ts, R47)
+    expect(tapProblem(5, "r", "∂", 6, true, [5, 6])).toBeUndefined();
+    expect(tapProblem(5, "l", "∂", 6, true, [5, 6])).toMatch(/put the caret at 6, not 4 \(before it\)/);
+    expect(tapProblem(5, "r", "∂", 6, true)).toMatch(/put the caret at 6, not 5 \(after it\)/);
+    // a □ before the glyph on its left half: the □ at k − 1 selected, [k − 2, k − 1]
+    expect(tapProblem(4, "l", "=", 3, true, [2, 3])).toBeUndefined();
+    expect(tapProblem(4, "r", "=", 3, true, [2, 3])).toMatch(/not 4 \(after it\)/);
   });
 });
