@@ -73,6 +73,30 @@ describe("huntImport: pass rows (G509)", () => {
   }, SPAWN_MS);
 });
 
+describe("huntImport: find rows (G509)", () => {
+  const cubic = { input: "solve(x^3-2*x-5=0,x)", oracle: "Braces(findroot(lambda x: x**3-2*x-5, 2))", mark: "≈", source: "oracle", status: "pending", note: "HUNT.md H2; G322" };
+
+  it("writes a braced find as pending in precision.yaml (home.yaml has no pending), with the find and its package", () => {
+    const r = run([...task("hunt-10b.e-home12"), ...task("hunt-10b.e-home30")]);
+    expect(r.listed).toEqual([]);
+    expect(r.rows.map((x) => x.file)).toEqual(["precision.yaml", "precision.yaml"]);
+    expect(rowsOf(r)).toEqual([
+      { id: "hunt-10b.e-home12", ...cubic, expect: "{2.09455148154}" },
+      { id: "hunt-10b.e-home30", ...cubic, settings: { digits: 30 }, expect: "{2.09455148154232659148238654058}" },
+    ]);
+  }, SPAWN_MS);
+
+  it("skips the finds the golden files already hold as active rows", () => {
+    const r = run([...task("hunt-10.2"), ...task("hunt-10b.e-home12"), ...task("hunt-10b.e-home30")], readHeld(repo));
+    expect(r.rows).toEqual([]);
+    expect(r.listed.map((l) => [l.id, l.why])).toEqual([
+      ["hunt-10.2", "held by home.yaml:g355-seq-chip-sigma-G-x2 (with its σ)"],
+      ["hunt-10b.e-home12", "input and settings held by home.yaml:hunt-solve-cubic-x3-2x-5"],
+      ["hunt-10b.e-home30", "input and settings held by precision.yaml:hunt-solve-cubic-x3-2x-5-30"],
+    ]);
+  });
+});
+
 describe("huntImport: rows that are not written (G509)", () => {
   const listed = (tasks: HuntTask[], held?: Held): [string, string][] => {
     const r = run(tasks, held);
@@ -141,5 +165,20 @@ describe("huntImport: helpers (G509)", () => {
     expect(agrees("262537412640768743.999999999999", "262537412640768744.0", 30)).toBe(true);
     expect(agrees("-5E-16", "5.0e-16", 12)).toBe(false);
     expect(agrees("0", "0", 12)).toBe(true);
+  });
+
+  it("compares a list element by element", () => {
+    expect(agrees("{2.09455148154}", "2.0945514815423265915", 12)).toBe(true);
+    expect(agrees("{2.09455148155}", "2.0945514815423265915", 12)).toBe(false);
+    expect(agrees("{1,1.32471795724}", "1, 1.324717957244746026", 12)).toBe(true);
+    expect(agrees("[1,1.32471795724]", "1, 1.324717957244746026", 12)).toBe(true);
+    expect(agrees("{1}", "1, 1.324717957244746026", 12)).toBe(false);
+    expect(agrees("{1.32471795724,1}", "1, 1.324717957244746026", 12)).toBe(false);
+  });
+
+  it("compares a long oracle_value at no more digits than it holds", () => {
+    // printed with 20 digits, shown at 30
+    expect(agrees("{2.09455148154232659148238654058}", "2.0945514815423265915", 30)).toBe(true);
+    expect(agrees("{2.09455148154232659248238654058}", "2.0945514815423265915", 30)).toBe(false);
   });
 });

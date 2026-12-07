@@ -2,7 +2,8 @@
 // G509: the tasks of the architecture review's hunt (docs/archive/arch-review-2026-11-10/hunt-tasks.yaml) as golden rows.
 // `expect` and `mark` are written by tests/golden/oracle.py from the task's oracle, never copied from what N62 showed; a row
 // whose expect differs from the hunt's oracle_value is listed, not written. A task a golden file already holds (its id, or
-// its lines at its settings) is skipped, so a second run adds nothing.
+// its lines at its settings) is skipped, so a second run adds nothing. A find is written as `status: "pending"` in
+// precision.yaml (home.yaml has no pending); once the golden stage lists it NOW PASSING, the status is removed.
 //   node scripts/huntImport.ts home      # from app/; the Home tasks (the other kinds: G533, G534)
 import { spawnSync } from "node:child_process";
 import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -42,6 +43,7 @@ export interface GoldenRow {
   expect?: string;
   mark?: string;
   source: string;
+  status?: "pending";
   note?: string;
 }
 
@@ -90,6 +92,9 @@ const COVERED: Record<string, string> = {
 // sqrt(10^30+1)-10^15 cancels 30 digits, past the oracle's working precision: oracle.py finds the hunt's spelling unstable.
 const CANCELS = "D200(lambda: mp.sqrt(10**30+1)-10**15)";
 const RESPELLED: Record<string, string> = { "hunt-4.8-a": CANCELS, "hunt-4.8-b": CANCELS, "hunt-4.8-c": CANCELS };
+
+/** The package that fixes each of HUNT.md's finds with a Home task and an oracle_value (G355: the g355-* rows; G322: patch 0043). */
+const FIND_FIX: Record<string, string> = { H1: "G355", H2: "G322" };
 
 /** The constants a hunt line holds by name (pasc_<id>): Find's value and standard uncertainty, as home.yaml writes them. */
 const CONSTS: Record<string, { value: string; unc: string }> = { G: { value: "6.67430E-11", unc: "0.00015E-11" } };
@@ -145,11 +150,25 @@ function rounded(text: string, k: number): string | null {
   return `${n < 0n ? "-" : ""}${m}e${e}`;
 }
 
-/** Whether oracle.py's text at `digits` is the hunt's oracle_value rounded to the digits both hold. */
-export function agrees(expect: string, value: string, digits: number): boolean {
-  const k = EXACT.test(value) ? digits : Math.min(digits, VALUE_DIGITS);
+/** A value printed with at least this many significant digits holds no more: it was found at a lower precision. A shorter
+ * one lost only trailing zeros ("1.0", "5.0e-16"). */
+const LONG_VALUE = 17;
+const significant = (value: string): number => value.replace(/[eE].*$/, "").replace(/[-.]/g, "").replace(/^0+/, "").length;
+
+function agreesNumber(expect: string, value: string, digits: number): boolean {
+  const held = significant(value);
+  const k = EXACT.test(value) ? digits : Math.min(digits, VALUE_DIGITS, held >= LONG_VALUE ? held : VALUE_DIGITS);
   const a = rounded(expect, k);
   return a !== null && a === rounded(value, k);
+}
+
+/** Whether oracle.py's text at `digits` is the hunt's oracle_value rounded to the digits both hold; a `{ }` or `[ ]` list
+ * element by element against the hunt's "a, b". */
+export function agrees(expect: string, value: string, digits: number): boolean {
+  const list = /^[{[](.*)[}\]]$/.exec(expect);
+  const shown = list ? list[1]!.split(",") : [expect];
+  const values = value.split(",").map((v) => v.trim());
+  return shown.length === values.length && shown.every((e, i) => agreesNumber(e, values[i]!, digits));
 }
 
 const norm = (line: string): string => line.replace(/\s+/g, "").replace(/(\d)E([+-]?\d)/g, "$1e$2");
@@ -205,10 +224,14 @@ function candidate(t: HuntTask): { file: GoldenFile; row: GoldenRow } | { why: s
     oracle: RESPELLED[t.id] ?? goldenSpelling(t.oracle),
     ...(t.mark ? { mark: t.mark } : {}),
     source: "oracle",
-    ...(t.mark === "⚠" ? { note: `${t.id}: the right value under ⚠, as designed` } : find ? { note: `HUNT.md ${find}` } : {}),
+    ...(find
+      ? { status: "pending" as const, note: `HUNT.md ${find}; ${FIND_FIX[find] ?? noPackage(find)}` }
+      : t.mark === "⚠"
+        ? { note: `${t.id}: the right value under ⚠, as designed` }
+        : {}),
   };
-  // home.yaml runs a plain row at 12 digits: other digits go to precision.yaml, where the earlier lines are `before`
-  if (digits !== 12) {
+  // home.yaml runs a plain row at 12 digits and has no pending: such rows go to precision.yaml, where the earlier lines are `before`
+  if (digits !== 12 || find) {
     if (consts || lines.some((l) => l.angle !== angle)) throw new Error(`huntImport: ${t.id}: precision.yaml cannot hold its lines`);
     const before = lines.slice(0, -1).map((l) => l.input);
     return { file: "precision.yaml", row: { id: t.id, input: lines.at(-1)!.input, ...(before.length ? { before, own: true } : {}), ...tail } };
@@ -222,6 +245,10 @@ function candidate(t: HuntTask): { file: GoldenFile; row: GoldenRow } | { why: s
 
 function missing(name: string): never {
   throw new Error(`huntImport: no value for the constant pasc_${name}`);
+}
+
+function noPackage(find: string): never {
+  throw new Error(`huntImport: no package for HUNT.md ${find}`);
 }
 
 const CASE_LINE = /^\s*- (\{.*\})\s*$/;
