@@ -57,7 +57,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F215, no package (G328's rest, run 1033).** A name set beside the result keeps the line's ⚠ after a decision or inexact chip: `(A:=5)*floor(sin(10^100)*10^12)`. Family 1.
 - **F221 (G322; pass 141).** An inequality's bound shows as Giac's rootof: `solve(x^3-x-1<0,x)` is `{x<(-rootof(…)/54)}`, not x<1.32471795724. After the tag.
 - **F209, no package (G179's Not done).** A stored ≈ float through a user function is ⚠: `H:=evalf(sqrt(2))`, `f(t):=t`, `f(H)` (why: f unaudited). A rule needs care: such a line can still rest on an unaudited decision (`when`). Family 1.
-- **F256 (night review K7):** [R354](shifts/packages/R354.md), R355 and R370 hold the evidence (pass 302 folded it).
+- **F256 (night review K7; R354 built, R355 next):** R354, R355 and R370 hold the evidence (pass 302 folded it). R354 draws `F·1(2.5)` and Copy writes "Δ·T" for the product, "ΔT" for the name; the unmarked `= 25` is R355's. The line moves to built after R355.
 - **F172:** [A73f2](shifts/packages/A73f2.md) holds the evidence (pass 302 folded it).
 - **F196, G301 built.** CAS DEG reduces a constant's `pi/180` quotient; a free name or Home keeps it, 5+ `sqrt` are slow (open).
 - **F198, no package (named limit).** `1/0`, `tan(90°)` show `infinity` unmarked; `0/0` is refused (G168).

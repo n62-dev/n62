@@ -60,7 +60,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N26 | [R354](packages/R354.md) a product of letters is drawn with a dot in … | ron, Opus | `p1/ron-productdots` | – |
 | N27 | [R347](packages/R347.md) the unit view draws a formula result, and it … | ron, Opus | `p1/ron-formularesult` | – |
 | N28 | [R315](packages/R315.md) the unit view reads a stored name with a uni … | ron, Opus | `p1/ron-nameslot` | – |
 | N29 | [R367](packages/R367.md) a Solve known takes an expression, Ans or a … | ron, Opus | `p1/ron-solveknowns` | – |

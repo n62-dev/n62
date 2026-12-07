@@ -252,7 +252,7 @@
         <button type="button" class="rowx" aria-hidden="true" tabindex="-1" onpointerdown={noFocus} onclick={(e) => removeRow(e, item)}>✕</button>
       {/if}
       <button type="button" class="in" title={t("history.recall")} use:edgeFade use:rowHold={hold(item, "input", drawn(item))} onpointerdown={noFocus}>
-        <Math latex={drawn(item)} label={spokenIn(item)} />
+        <Math latex={drawn(item)} label={spokenIn(item)} products />
       </button>
       <div class="out" data-testid="result" use:edgeFade={item.status}>
         {#if item.status === "pending"}
