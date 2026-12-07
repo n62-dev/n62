@@ -512,3 +512,52 @@ describe("G369: a ratio unit (%, ‰, ppm, ppb) in the shown unit", () => {
     expect(shown([{ tokens: [{ unit: "rev" }, { unit: "s" }], per: 1 }])[0]).toBe("rev/s s-1 1");
   });
 });
+
+describe("G389: a typed product of SI base units is shown in its named SI unit, but not J and not Hz", () => {
+  const t = factorTable([
+    unit("kg", "1", "kg1"), unit("g", "1/1000", "kg1"), unit("m", "1", "m1"), unit("m^2", "1", "m2", "m²"), unit("s", "1", "s1"), unit("A", "1", "A1"),
+    unit("h", "3600", "s1"), unit("N", "1", "kg1m1s-2"), unit("W", "1", "kg1m2s-3"), pfx("k", "1000"),
+  ]);
+  const tok = (text: string): UnitSlot["tokens"][number] => {
+    const [u, p] = text.split("^");
+    const [prefix, id] = u!.includes(":") ? u!.split(":") : [undefined, u!];
+    return { ...(prefix !== undefined ? { prefix } : {}), unit: id === "m" && p === "2" && !prefix ? "m^2" : id!, ...(p && !(id === "m" && p === "2" && !prefix) ? { power: p } : {}) };
+  };
+  /** A slot as `kg m / s^2` (unit-case.ts's syntax, a small subset). */
+  const slot = (text: string): UnitSlot => {
+    const parts = text.split(" ");
+    const per = parts.indexOf("/");
+    const tokens = parts.filter((x) => x !== "/").map(tok);
+    return per >= 0 ? { tokens, per } : { tokens };
+  };
+  const first = (...slots: string[]): string => {
+    const u = shownUnits({ formula: "", slots: slots.map(slot) }, t)[0];
+    return u ? `${u.text} ${u.dim} ${u.factor} ${u.slot.tokens.map((x) => x.unit).join(",")}` : "none";
+  };
+  it("kg · m/s² is N, kg · m · m/s³ is W, kg/(m·s²) in one slot is Pa, A · s is C", () => {
+    expect(first("kg", "m / s^2")).toBe("N kg1m1s-2 1 N");
+    expect(first("kg", "m", "m / s^3")).toBe("W kg1m2s-3 1 W");
+    expect(first("kg m^-1 s^-2")).toBe("Pa kg1m-1s-2 1 Pa");
+    expect(first("A", "s")).toBe("C A1s1 1 C");
+  });
+  it("the kilogram as k·g and Find's m² count as base units", () => {
+    expect(first("k:g", "m / s^2")).toBe("N kg1m1s-2 1 N");
+    expect(first("kg", "m^2 / s^3")).toBe("W kg1m2s-3 1 W");
+  });
+  it("the typed product stays among the shown units, next after the named one", () => {
+    expect(shownUnits({ formula: "", slots: [slot("kg"), slot("m / s^2")] }, t).map((u) => u.text)).toEqual(["N", "kg·m/s²", "kg", "m/s²"]);
+  });
+  it("controls: no J, no Hz, one base, no base units, a factor of 1000, a single slot of other units", () => {
+    expect(first("kg", "m^2 / s^2")).toBe("kg·m²/s² kg1m2s-2 1 kg,m^2,s");
+    expect(first("s^-1")).toBe("1/s s-1 1 s");
+    expect(first("m", "m")).toBe("m² m2 1 m");
+    expect(first("N", "m")).toBe("N·m kg1m2s-2 1 N,m");
+    expect(first("k:W", "h")).toBe("kW·h kg1m2s-2 3600000 W,h");
+    expect(first("k:m", "kg / s^2")).toBe("km·kg/s² kg1m1s-2 1000 m,kg,s");
+    expect(first("k:m / h")).toBe("km/h m1s-1 1000/3600 m,h");
+  });
+  it("control: an end slot is used as given (no shown units at all)", () => {
+    const job = buildJob({ formula: "5*pasu1*2*pasu2", slots: [slot("kg"), slot("m / s^2")], end: slot("kg m / s^2") }, t);
+    expect("error" in job ? job : job.shows).toBeUndefined();
+  });
+});
