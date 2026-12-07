@@ -523,6 +523,9 @@ out="$("$script" nightly 3 --dry-run 2>&1)"; rc=$?
 for want in 'host-cpu' 'sweep' 'casback' '--nightly' '.tasks/nightly-' '1200 s' 'NIGHTLY 3 <tool>: <runs> runs, <known> known, <new> new (seed <s>)' 'NIGHTLY 3: SKIPPED (host-cpu)'; do
   grep -qF -- "$want" <<<"$out" || fail "A273: nightly --dry-run does not print '$want': $out"
 done
+# A291: the entry sweep is first (a night without it does not count for the beta bar); the other four keep their order after it
+[[ "${NIGHTLY_TOOLS[*]%%:*}" == "entrysweep sweep casback viewsweep unitsweep" ]] || fail "A291: NIGHTLY_TOOLS is not entrysweep, sweep, casback, viewsweep, unitsweep: ${NIGHTLY_TOOLS[*]%%:*}"
+grep -qF 'DRY RUN: nightly step 3: entrysweep sweep casback viewsweep unitsweep (in this order) ' <<<"$out" && [[ "$(grep -m1 '^2\. ' <<<"$out")" == *'node scripts/entrysweep.ts --nightly) = entrysweep'* ]] || fail "A291: nightly --dry-run does not list entrysweep first: $out"
 nt="$tmp/nt"; mkdir -p "$nt/tools" "$nt/docs/shifts" "$nt/app/scripts" "$nt/app/node_modules/x"; git init -q -b main "$nt"
 cp "$sb/tools/devlock.sh" "$nt/tools/"; : > "$nt/docs/shifts/brief.md"; echo t > "$nt/tracked"
 cat > "$nt/app/scripts/sweep.ts" <<'STUB'
@@ -562,6 +565,7 @@ STUB
 cat > "$nt/app/scripts/entrysweep.ts" <<'STUB'
 import { appendFileSync } from "node:fs";
 appendFileSync(process.env["NT_CALLS"] ?? "/dev/null", `entrysweep ${process.argv.slice(2).join(" ")} in ${process.cwd()} giac ${process.env["GIAC_OUT"]}\n`);
+if (process.env["NT_ENTRY"] === "crash") { console.log("Error: no dev server"); process.exit(1); }
 console.log("FINDING home textbook: d5 sq bksp [b6]: u");
 console.log("  entrysweep NEW home textbook: d5 sq bksp [b6]: u");
 console.log("entrysweep: 480 runs, 3 known, 1 new (seed 77)");
@@ -591,11 +595,18 @@ rm -f "$nt/.coord/log.md"; out="$(ntrun env NT_SWEEP=silent)"
 grep -qE 'NIGHTLY 7 sweep: FAILED \(' "$nt/.coord/log.md" && grep -q 'NIGHTLY 7 casback: 1100 runs' "$nt/.coord/log.md" || fail "A273: a tool with no summary is not FAILED: $(cat "$nt/.coord/log.md")"
 rm -f "$nt/.coord/log.md"; out="$(ntrun env NT_SWEEP=hang N62_NIGHTLY_TIMEOUT=2)"
 grep -qE 'NIGHTLY 7 sweep: FAILED \(.*timed out' "$nt/.coord/log.md" && grep -q 'NIGHTLY 7 casback: 1100 runs' "$nt/.coord/log.md" || fail "A273: a hanging tool is not FAILED (timed out): $(cat "$nt/.coord/log.md")"
+rm -f "$nt/.coord/log.md"; out="$(ntrun env NT_ENTRY=crash)"
+grep -qF 'NIGHTLY 7 entrysweep: FAILED (Error: no dev server)' "$nt/.coord/log.md" && grep -q 'NIGHTLY 7 sweep: 25000 runs' "$nt/.coord/log.md" && grep -q 'NIGHTLY 7 unitsweep: 11000 runs' "$nt/.coord/log.md" || fail "A291: a FAILED entrysweep does not let the step go on: $(cat "$nt/.coord/log.md")"
+# A291: host-cpu is got once, then busy past the wait: the entry sweep has run and logged before the SKIPPED line
+printf '#!/bin/sh\n[ "$1" = acquire ] || exit 0\n[ ! -e "%s/taken" ] || exit 1\n: > "%s/taken"\n' "$nt" "$nt" > "$nt/tools/devlock.sh"
+rm -f "$nt/.coord/log.md" "$nt/calls"; out="$(ntrun env)"; rc=$?
+got="$(grep -oE 'NIGHTLY 7( [a-z]+)?: (SKIPPED|[0-9]+ runs)' "$nt/.coord/log.md" | paste -sd'|' -)"
+[[ $rc -eq 0 && "$got" == 'NIGHTLY 7 entrysweep: 480 runs|NIGHTLY 7: SKIPPED' ]] || fail "A291: a host-cpu wait that fails before the second tool does not leave entrysweep's line, then SKIPPED (rc $rc): $(cat "$nt/.coord/log.md")"
 printf '#!/bin/sh\nexit 1\n' > "$nt/tools/devlock.sh"   # every acquire fails: host-cpu is busy past the wait
 rm -f "$nt/.coord/log.md" "$nt/calls"; out="$(ntrun env)"; rc=$?
 grep -qF 'NIGHTLY 7: SKIPPED (host-cpu)' "$nt/.coord/log.md" && [[ $rc -eq 0 && ! -e "$nt/calls" ]] || fail "A273: a busy host-cpu is not SKIPPED (rc $rc, calls $(cat "$nt/calls" 2>/dev/null)): $(cat "$nt/.coord/log.md")"
 grep -qF 'N62_NIGHTLY_TIMEOUT:-1200' "$here/pipeline.sh" && grep -qF 'timeout -k 60 "$2" node "$3" --nightly' "$here/pipeline.sh" || fail "A273: the tools have no 20-minute timeout -k 60"
-grep -q '^NIGHTLY_TOOLS=(sweep:scripts/sweep.ts casback:scripts/casback.ts' "$here/pipeline-lib.sh" || fail "A273: pipeline-lib.sh lacks the NIGHTLY_TOOLS list"
+grep -q '^NIGHTLY_TOOLS=(entrysweep:scripts/entrysweep.ts sweep:scripts/sweep.ts casback:scripts/casback.ts' "$here/pipeline-lib.sh" || fail "A273: pipeline-lib.sh lacks the NIGHTLY_TOOLS list"
 # night.sh: the nightly step follows the device step of each pass (the A41 test's sequence holds it too)
 out="$(N62_NIGHT_REPLIES="$tmp/replies" N62_NIGHT_NOW=22:00 "$here/night.sh" --dry-run --max-steps 20 2>&1)"
 seq="$(grep -E '^[0-9:]+ run: ' <<<"$out" | sed -E 's/^[0-9:]+ run: //')"

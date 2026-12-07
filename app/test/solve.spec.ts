@@ -21,7 +21,7 @@ const value = (page: Page, name: string) => page.locator(`[data-testid="solve-ta
 
 /** Flush the shell, then wait until IndexedDB holds the Solve record that `ok` accepts. `kv.set` is fire-and-forget, so a
  *  reload right after `flush()` can come before the write on a busy host (B13). */
-async function flushStored(page: Page, ok: (rec: { values?: Record<string, string>; warned?: Record<string, boolean> }) => boolean): Promise<void> {
+async function flushStored(page: Page, ok: (rec: { values?: Record<string, string>; warned?: Record<string, boolean>; entered?: Record<string, { text?: string }> }) => boolean): Promise<void> {
   await page.evaluate(() => window.n62.shell.flush());
   await expect
     .poll(
@@ -462,4 +462,36 @@ test("Solve: V = I·R with I = 2, R = 4700 solved leaves one Home row V ≈ 9400
   await expect(row).toHaveCount(0);
   await expect.poll(async () => (await counts())["screen:button"] ?? 0).toBe(before + 1);
   expect((await counts())["screen:solve-row"]).toBe(1);
+});
+
+// R367f2: an Entered and its facts were stored as Svelte state proxies; IndexedDB's put threw a DataCloneError and the
+// whole app.solve record was not written while the known existed, so a relaunch showed an older state. Expected values
+// derived: 2π·50 = 100π = 314.159265359 (12 digits); V = 2·100π = 628.318530718.
+test("Solve: a known typed as 2π·50 is stored: after a reload the equation, its exact value and no ⚠ come back (R367f2)", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => void (m.type() === "error" && errors.push(m.text())));
+  await openSolve(page);
+  await page.evaluate(() => (window.n62.shell.loaded.solve!.instance as unknown as { define(i: number, l: string): void }).define(0, "V=I\\cdot R"));
+  await tap(page, ["@num"]);
+  await expect(page.locator('[data-testid="solve-table"] tr[data-name]')).toHaveCount(3);
+  await setValue(page, "R", ["d2", "shift", "d3", "mul", "d5", "d0"]); // 2π×50: through Home's path
+  await expect(value(page, "R")).toHaveAttribute("data-value", "314.159265359");
+  await flushStored(page, (r) => r.values?.["R"] === "314.159265359" && /pi/.test(r.entered?.["R"]?.text ?? ""));
+  expect(errors.filter((e) => /DataCloneError|could not be cloned/.test(e))).toEqual([]);
+  await page.reload();
+  await page.waitForFunction(() => window.n62 !== undefined && window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
+  await tap(page, ["@place", "d4", "@symb"]);
+  await expect(page.locator('[data-name="E1"] .math')).toHaveAttribute("data-latex", /V=I.*R/);
+  await tap(page, ["@num"]);
+  await expect(value(page, "R")).toHaveAttribute("data-value", "314.159265359");
+  await expect(page.locator('[data-testid="solve-table"] tr[data-name="R"] [data-testid="mark"]')).toHaveCount(0); // exact: no ⚠
+  const known = await page.evaluate(() => (window.n62.shell.loaded.solve!.instance as unknown as { known(n: string): { value: string; facts?: unknown } }).known("R"));
+  expect(known.value).toMatch(/pi/); // the exact text, never 314.159…
+  expect(known.facts).toBeUndefined();
+  await setValue(page, "I", ["d2"]);
+  await page.locator('[data-testid="solve-table"] tr[data-name="V"] th button').tap();
+  await tap(page, ["@menu", "d1"]); // Solve
+  await expect(value(page, "V")).toHaveAttribute("data-value", "628.318530718");
+  expect(errors.filter((e) => /DataCloneError|could not be cloned/.test(e))).toEqual([]);
 });

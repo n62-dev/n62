@@ -79,6 +79,14 @@ function enteredFacts(x: unknown): ValueFacts | undefined {
   return { exact: f.exact, reliableDigits: d as number | null, ...(warn ? { warn } : {}) };
 }
 
+/** R367f2: a stored value as plain data, all the way down (objects and arrays copied, through a state proxy too): an
+ *  Entered and its facts, passed on whole (ValueFacts is never copied field by field), so the record clones. */
+function plainCopy<T>(x: T): T {
+  if (Array.isArray(x)) return x.map(plainCopy) as T;
+  if (x === null || typeof x !== "object") return x;
+  return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, plainCopy(v)])) as T;
+}
+
 /** Confirmed digits of a copy, or "exact" (an exact rational root: an exact known, never moved). */
 type Confirmed = number | "exact";
 
@@ -612,7 +620,9 @@ export class SolveApp implements AppInstance {
   flush(): void {
     if (this.saveTimer !== undefined) clearTimeout(this.saveTimer);
     this.saveTimer = undefined;
-    const s: Stored = { slots: this.slots.toJSON(), values: { ...this.values }, selected: this.selected, warned: { ...this.warned }, copies: { ...this.copies }, confirmed: { ...this.confirmed }, entered: { ...this.entered } };
+    // R367f2: each Entered and its facts copied (plainCopy): in the app they are state proxies, which IndexedDB's put cannot clone
+    // (DataCloneError), and then the whole record was not written
+    const s: Stored = { slots: this.slots.toJSON(), values: { ...this.values }, selected: this.selected, warned: { ...this.warned }, copies: { ...this.copies }, confirmed: { ...this.confirmed }, entered: plainCopy(this.entered) };
     void this.host.kv.set("app.solve", s);
   }
 }

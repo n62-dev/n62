@@ -747,6 +747,94 @@ Digits:=40:; pc("g603f1-keep-product-k-1-3",'(product(k,k,1,3))',6,5/10^12);
 Digits:=40:; pc("g603f1-keep-product-k-1-0",'(product(k,k,1,0))',1,5/10^12);
 // g603f1-keep-sum-k-1-2.5 (home.yaml, derived)
 Digits:=40:; pc("g603f1-keep-sum-k-1-2.5",'(sum(k,k,1,(25/10^1)))',3,5/10^12);
+// hunt-1.1 (home.yaml, derived)
+Digits:=40:; pc("hunt-1.1",'(1/(1/4700+1/10000))',(319727891156/10^8),5/10^9);
+// hunt-1.2 (home.yaml, derived)
+Digits:=40:; pc("hunt-1.2",'(5*(22000/(10000+22000)))',(34375/10^4),5/10^12);
+// hunt-1.3 (home.yaml, derived)
+Digits:=40:; pc("hunt-1.3",'(4700*(100/10^9))',(47/10^5),5/10^16);
+// hunt-1.4 (home.yaml, oracle)
+Digits:=40:; pc("hunt-1.4",'(1/(((2*pi)*4700)*(100/10^9)))',(338627538493/10^9),5/10^10);
+// hunt-1.5 (home.yaml, oracle)
+Digits:=40:; pc("hunt-1.5",'(12*(1-exp(-(15/10^1))))',(932243807822/10^11),5/10^12);
+// hunt-1.6 (home.yaml, oracle)
+Digits:=40:; pc("hunt-1.6",'(20*log10((707/10^3)))',-(301161172406/10^11),5/10^12);
+// hunt-1.7 (home.yaml, oracle)
+Digits:=40:; pc("hunt-1.7",'(10^((-3)/20))',(707945784384/10^12),5/10^13);
+// hunt-1.8 (home.yaml, derived)
+Digits:=40:; pc("hunt-1.8",'((((981/10^2)-(980665/10^5))/(980665/10^5))*100)',(341604931348/10^13),5/10^14);
+// hunt-1.9 (home.yaml, oracle)
+Digits:=40:; pc("hunt-1.9",'(1000*(1035/10^3)^10)',(141059876062/10^8),5/10^9);
+// hunt-1.10 (home.yaml, oracle)
+Digits:=40:; pc("hunt-1.10",'(250000*((45/10^3)/12)/(1-(1+(45/10^3)/12)^(-360)))',(126671327456/10^8),5/10^9);
+// hunt-1.18 (home.yaml, oracle)
+Digits:=40:; pc("hunt-1.18",'((1/50)*sqrt((10/10^3)/(100/10^9)))',(632455532034/10^11),5/10^12);
+// hunt-1.19 (home.yaml, oracle)
+Digits:=40:; pc("hunt-1.19",'(((2*pi)*50)*(15/10^2))',(471238898038/10^10),5/10^11);
+// hunt-1.20 (home.yaml, oracle)
+Digits:=40:; pc("hunt-1.20",'(325/sqrt(2))',(229809703886/10^9),5/10^10);
+// hunt-3.2 (home.yaml, derived)
+Digits:=40:; pc("hunt-3.2",'((470000)/470000)',1,5/10^12);
+// hunt-3.4 (home.yaml, oracle)
+Digits:=40:; pc("hunt-3.4",'((338627538493394331423156943345775238371/10^36))',(338627538493/10^9),5/10^10);
+// hunt-3.12 (home.yaml, derived)
+Digits:=40:; pc("hunt-3.12",'((30)+0)',30,5/10^11);
+// hunt-3.13 (home.yaml, derived)
+Digits:=40:; pc("hunt-3.13",'((30)*2)',60,5/10^11);
+// hunt-4.1-a (home.yaml, oracle)
+Digits:=40:; pc("hunt-4.1-a",'(1/3+sqrt(2))',(174754689571/10^11),5/10^12);
+// hunt-4.2-a (home.yaml, oracle)
+Digits:=40:; pc("hunt-4.2-a",'(exp(pi*sqrt(163)))',(262537412641*10^6),5*10^5);
+// hunt-4.5-a (home.yaml, oracle)
+Digits:=40:; pc("hunt-4.5-a",'(ln((10000001/10^7)))',(99999995/10^15),5/10^20);
+// hunt-4.6-a (home.yaml, oracle)
+Digits:=40:; pc("hunt-4.6-a",'(sin((10^22)))',-(852200849767/10^12),5/10^13);
+// hunt-4.7-a (home.yaml, derived)
+Digits:=40:; pc("hunt-4.7-a",'((1/10^1)+(2/10^1)-(3/10^1))',0,1/10^30);
+// hunt-4.9-a (home.yaml, oracle)
+Digits:=40:; pc("hunt-4.9-a",'(tan((pi/2-10^(-10))))',10000000000,5/10^2);
+// hunt-4.10-a (home.yaml, derived)
+Digits:=40:; pc("hunt-4.10-a",'(factorial(100)/factorial(98))',9900,5/10^9);
+// hunt-10.25 (home.yaml, derived)
+Digits:=40:; pc("hunt-10.25",'(5/2)',(25/10^1),5/10^12);
+// hunt-10.27 (home.yaml, derived)
+Digits:=40:; pc("hunt-10.27",'(10^21)',(1*10^21),5*10^9);
+// hunt-10.28 (home.yaml, derived)
+Digits:=40:; pc("hunt-10.28",'((9999999999995/10^2)+(5/10^2))',100000000000,5/10^1);
+// hunt-10.32 (home.yaml, derived)
+Digits:=40:; pc("hunt-10.32",'(cos((pi/3)))',(5/10^1),5/10^13);
+// hunt-10.33 (home.yaml, derived)
+Digits:=40:; pc("hunt-10.33",'(ln(exp(3)))',3,5/10^12);
+// hunt-10.34 (home.yaml, derived)
+Digits:=40:; pc("hunt-10.34",'((1/3)*10^(-5))',(333333333333/10^17),5/10^18);
+// hunt-10.35 (home.yaml, derived)
+Digits:=40:; pc("hunt-10.35",'(0*(-1))',0,1/10^30);
+// hunt-10.36 (home.yaml, derived)
+Digits:=40:; pc("hunt-10.36",'(sqrt(16))',4,5/10^12);
+// hunt-10b.h1 (home.yaml, derived)
+Digits:=40:; pc("hunt-10b.h1",'(int(abs(x-1),x,0,3))',(25/10^1),5/10^12);
+// hunt-10b.h2 (home.yaml, derived)
+Digits:=40:; pc("hunt-10b.h2",'(int(abs(sin(x)),x,0,2*pi))',4,5/10^12);
+// hunt-10b.h3 (home.yaml, derived)
+Digits:=40:; pc("hunt-10b.h3",'(floor(10*log10(1000)))',30,5/10^11);
+// hunt-10b.h4 (home.yaml, derived)
+Digits:=40:; pc("hunt-10b.h4",'(floor(sqrt(2)^2))',2,5/10^12);
+// hunt-10b.h5 (home.yaml, derived)
+Digits:=40:; pc("hunt-10b.h5",'(ceil(ln(exp(5))))',5,5/10^12);
+// hunt-10b.h6 (home.yaml, derived)
+Digits:=40:; pc("hunt-10b.h6",'(sign(sin(pi)))',0,1/10^30);
+// hunt-10b.h9 (home.yaml, derived)
+Digits:=40:; pc("hunt-10b.h9",'(floor(-(5/10^1)))',-1,5/10^12);
+// hunt-10b.h10 (home.yaml, derived)
+Digits:=40:; pc("hunt-10b.h10",'(int(sqrt(x^2),x,-1,2))',(25/10^1),5/10^12);
+// hunt-10b.h11 (home.yaml, oracle)
+Digits:=40:; pc("hunt-10b.h11",'(max(sqrt(2),(141421356237309504880168872421/10^29)))',(141421356237/10^11),5/10^12);
+// hunt-10b.h12 (home.yaml, derived)
+Digits:=40:; pc("hunt-10b.h12",'(floor(1/3*3))',1,5/10^12);
+// hunt-10b.h13 (home.yaml, derived)
+Digits:=40:; pc("hunt-10b.h13",'(iPart((799999999999/10^11)))',7,5/10^12);
+// hunt-10b.h14 (home.yaml, derived)
+Digits:=40:; pc("hunt-10b.h14",'(floor((1/10^1)*3*10))',3,5/10^12);
 // prec-20-sqrt2 (precision.yaml, oracle)
 Digits:=40:; pc("prec-20-sqrt2",'(sqrt(2))',(14142135623730950488/10^19),5/10^20);
 // prec-20-third (precision.yaml, oracle)
@@ -1355,6 +1443,34 @@ Digits:=40:; pc("g821-keep-w0-at-branch-point",'(LambertW(-exp(-1)))',-1,5/10^12
 Digits:=40:; pc("g821-keep-w0-0",'(LambertW(0))',0,1/10^30);
 // g821-keep-w0-half-neg-inv-e (precision.yaml, oracle)
 Digits:=40:; pc("g821-keep-w0-half-neg-inv-e",'(LambertW(-exp(-1)/2))',-(231960952987/10^12),5/10^13);
+// hunt-4.1-b (precision.yaml, oracle)
+Digits:=40:; pc("hunt-4.1-b",'(1/3+sqrt(2))',(17475468957064283821/10^19),5/10^20);
+// hunt-4.2-b (precision.yaml, oracle)
+Digits:=40:; pc("hunt-4.2-b",'(exp(pi*sqrt(163)))',262537412640768744,5/10^3);
+// hunt-4.3-b (precision.yaml, oracle)
+Digits:=40:; pc("hunt-4.3-b",'(1-cos((10^(-8))))',(49999999999999999583/10^36),5/10^37);
+// hunt-4.4-b (precision.yaml, oracle)
+Digits:=40:; pc("hunt-4.4-b",'((1+10^(-16))^(10^16))',(27182818284590450994/10^19),5/10^20);
+// hunt-4.5-b (precision.yaml, oracle)
+Digits:=40:; pc("hunt-4.5-b",'(ln((10000001/10^7)))',(99999995000000333333/10^27),5/10^28);
+// hunt-4.6-b (precision.yaml, oracle)
+Digits:=40:; pc("hunt-4.6-b",'(sin((10^22)))',-(85220084976718880177/10^20),5/10^21);
+// hunt-4.7-b (precision.yaml, derived)
+Digits:=40:; pc("hunt-4.7-b",'((1/10^1)+(2/10^1)-(3/10^1))',0,1/10^30);
+// hunt-4.9-b (precision.yaml, oracle)
+Digits:=40:; pc("hunt-4.9-b",'(tan((pi/2-10^(-10))))',10000000000,5/10^10);
+// hunt-4.10-b (precision.yaml, derived)
+Digits:=40:; pc("hunt-4.10-b",'(factorial(100)/factorial(98))',9900,5/10^17);
+// hunt-4.1-c (precision.yaml, oracle)
+Digits:=40:; pc("hunt-4.1-c",'(1/3+sqrt(2))',(174754689570642838213502205754/10^29),5/10^30);
+// hunt-4.5-c (precision.yaml, oracle)
+Digits:=40:; pc("hunt-4.5-c",'(ln((10000001/10^7)))',(999999950000003333333083333353/10^37),5/10^38);
+// hunt-4.6-c (precision.yaml, oracle)
+Digits:=40:; pc("hunt-4.6-c",'(sin((10^22)))',-(852200849767188801772705893753/10^30),5/10^31);
+// hunt-4.7-c (precision.yaml, derived)
+Digits:=40:; pc("hunt-4.7-c",'((1/10^1)+(2/10^1)-(3/10^1))',0,1/10^30);
+// hunt-4.10-c (precision.yaml, derived)
+Digits:=40:; pc("hunt-4.10-c",'(factorial(100)/factorial(98))',9900,5/10^27);
 // g793f1-keep-lcm-neg6-float4 (derived: Giac's own value, unchanged by patch 0065; at Digits 12, a double)
 Digits:=12:; pc("g793f1-keep-lcm-neg6-float4",'when(string(lcm(-6,approx(4)))=="-12.0",1,0)',1,1/10^30);
 // g149-cas-keep-forms (precision.yaml g149-cas-keep-acosh-neg2, g149-cas-keep-ln-neg-pi-pow-3/2, g149-cas-keep-sqrt-neg-pi-cubed, g149f1-cas-keep-*, derived)
