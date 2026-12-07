@@ -126,6 +126,8 @@ export function landProblem(before: Tree, after: Tree, digit: string): string | 
 export interface Step {
   pos: number;
   box: number;
+  /** The line's last offset after the press (R974): it differs from the walk's line while ▶ has grown a matrix (R185). */
+  last?: number;
 }
 /** The boxes a walk enters, in order, each once (a box met again after its children counts once). */
 const entered = (w: readonly Step[]): number[] => {
@@ -139,11 +141,16 @@ const runs = (w: readonly Step[]): number[] => w.map((s) => s.box).filter((b, i,
  *  at the line's end and ◀ at its start. On a line without an empty box ▶ enters every box in reading order and ◀ goes through the
  *  same boxes back. While an empty box is ahead ▶ goes on to it (R10, entry/stops.ts nextBox), so there ▶ must reach every empty
  *  box and ◀ (which has no such jump) every box (the order is not asked: the walk starts in the line's own box, wherever its □ is). */
-export function walkProblem(right: readonly Step[], left: readonly Step[], boxes: number, last: number, empty: readonly number[] = []): string | undefined {
-  for (const [w, key, end] of [[right, "▶", last], [left, "◀", 0]] as const) {
-    for (let i = 1; i < w.length; i++) if ((w[i] as Step).pos === (w[i - 1] as Step).pos) return `${key} stayed at ${(w[i] as Step).pos}, not at the line's ${key === "▶" ? "end" : "start"}`;
+export function walkProblem(walkRight: readonly Step[], walkLeft: readonly Step[], boxes: number, last: number, empty: readonly number[] = []): string | undefined {
+  for (const [w, key, end] of [[walkRight, "▶", last], [walkLeft, "◀", 0]] as const) {
+    // (R974: a press that changed the line did not stay put: ▶ at the end of a Shift + 5 matrix's last column adds a column, the
+    // next ▶ takes it back on the way out (R185), and both may read the same offset)
+    for (let i = 1; i < w.length; i++) if ((w[i] as Step).pos === (w[i - 1] as Step).pos && (w[i] as Step).last === (w[i - 1] as Step).last) return `${key} stayed at ${(w[i] as Step).pos}, not at the line's ${key === "▶" ? "end" : "start"}`;
     if ((w.at(-1) as Step).pos !== end) return `${key} stopped at ${(w.at(-1) as Step).pos}, not at the line's ${key === "▶" ? "end" : "start"} ${end}`;
   }
+  // (the boxes are those of the walk's line: a step on a grown matrix's line is left out, R974)
+  const own = (w: readonly Step[]): Step[] => w.filter((s) => s.last === undefined || s.last === last);
+  const [right, left] = [own(walkRight), own(walkLeft)];
   const order = entered(right);
   const all = Array.from({ length: boxes }, (_, i) => i);
   const missed = (w: readonly number[], want: readonly number[]): number[] => want.filter((b) => !w.includes(b));
@@ -205,10 +212,13 @@ export function growProblem(before: Tree, after: Tree): string | undefined {
   if (!b || b.box < 0) return `Select dropped the selection [${a.from}, ${a.to}) of ${show(before.boxes[a.box])}`;
   return holds(before, a, after, b) ? undefined : `Select went from [${a.from}, ${a.to}) of ${show(before.boxes[a.box])} to [${b.from}, ${b.to}) of ${show(after.boxes[b.box])}, which does not hold it`;
 }
+/** The selection is one empty box's □ alone (MathLive's caret in an empty box). */
+const lone = (t: Tree): boolean => t.sel !== undefined && t.sel.box >= 0 && t.sel.to - t.sel.from === 1 && t.boxes[t.sel.box]?.toks[t.sel.from] === "□";
 /** c4, Deselect after Select grew `was` (a selection, or the caret at `pos`): it goes back to it. */
 export function shrinkProblem(was: { sel?: Tree["sel"]; pos: number }, after: Tree, afterPos: number): string | undefined {
   const [w, a] = [was.sel, after.sel];
-  if (!w) return a ? `Deselect left [${a.from}, ${a.to}) selected, not the caret at ${was.pos}` : afterPos === was.pos ? undefined : `Deselect put the caret at ${afterPos}, not back at ${was.pos}`;
+  // (R974: the caret in an empty box is its □ selected, as caretOnly reads it: Deselect back to a lone □ at the caret is the caret)
+  if (!w) return a && !(lone(after) && afterPos === was.pos) ? `Deselect left [${a.from}, ${a.to}) selected, not the caret at ${was.pos}` : afterPos === was.pos ? undefined : `Deselect put the caret at ${afterPos}, not back at ${was.pos}`;
   if (!a || a.box !== w.box || a.from !== w.from || a.to !== w.to) return `Deselect went to ${a ? `[${a.from}, ${a.to}) of box ${a.box}` : `the caret ${afterPos}`}, not back to [${w.from}, ${w.to}) of box ${w.box}`;
   return undefined;
 }
@@ -228,9 +238,12 @@ export function replaceProblem(before: Tree, after: Tree, digit: string): string
 }
 
 // ---- t1 --------------------------------------------------------------------------------------------------------------
-/** t1: a tap on the left half of the glyph at offset `k` puts the caret at k − 1 (before it), on its right half at k (after it). */
-export function tapProblem(k: number, half: "l" | "r", glyph: string, pos: number, collapsed: boolean): string | undefined {
+/** t1: a tap on the left half of the glyph at offset `k` puts the caret at k − 1 (before it), on its right half at k (after it).
+ *  `hole`: the range of a lone □ the tap selected (MathLive's caret in an empty box: lineTouch.ts selects the □ at or right after
+ *  the point, R47); R974: it is the caret on that side when one of its ends is there (`∂□`, the right half of ∂ selects the □). */
+export function tapProblem(k: number, half: "l" | "r", glyph: string, pos: number, collapsed: boolean, hole?: readonly [number, number]): string | undefined {
   const want = half === "l" ? k - 1 : k;
   if (!collapsed) return `a tap on the ${half === "l" ? "left" : "right"} half of ${glyph} (offset ${k}) selected, not a caret`;
+  if (hole && Math.min(...hole) === want - (half === "l" ? 1 : 0) && Math.max(...hole) - Math.min(...hole) === 1) return undefined;
   return pos === want ? undefined : `a tap on the ${half === "l" ? "left" : "right"} half of ${glyph} (offset ${k}) put the caret at ${pos}, not ${want} (${half === "l" ? "before" : "after"} it)`;
 }
