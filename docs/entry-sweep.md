@@ -27,4 +27,4 @@ A bug the owner finds in entry gets two things: its fix package, and a check or 
 4. After the beta: area 10, and the owner's device feel (TalkBack, the Fairphone's touch) stays his hand check.
 
 ## How a night reads
-`scripts/pipeline.sh nightly` logs `NIGHTLY <n> entrysweep: N runs, K known, M new (seed S)` beside the other tools (`NIGHTLY_TOOLS`, `scripts/pipeline-lib.sh`). A new failure is a line in the night's report with its shrunk key sequence; the next Opus pass turns it into a backlog id and a package.
+`scripts/pipeline.sh nightly` logs `NIGHTLY <n> entrysweep: N runs, K known, M new (seed S)` beside the other tools (`NIGHTLY_TOOLS`, `scripts/pipeline-lib.sh`); the entry sweep runs first, so a host-cpu skip later in the step does not cost the night. A new failure is a line in the night's report with its shrunk key sequence; the next Opus pass turns it into a backlog id and a package.
