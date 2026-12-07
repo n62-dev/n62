@@ -222,6 +222,21 @@ cases:
   - { id: "n13", input: "3*{m / s K}", oracle: "F(3)", expect: "3", mark: "=", exact: "3", dim: "K-1m1s-1", unit: "m/(s·K)", source: "derived", note: "several factors below the /: bracketed" }
   - { id: "n14", input: "1*{rev}", to: "rad", message: "rev counts turns: write tr for an angle", source: "derived", note: "G32" }
   - { id: "n15", input: "60*{tr / min}", to: "rad / s", oracle: "2*pi", expect: "6.28318530718", mark: "≈", exact: "2*pi", source: "derived", note: "G32: tr is the turn, 2π rad" }
+  # --- G389: a typed product of SI base units (kg, also k:g, m, s, A, K, mol, cd, Find's m² and m³; factor 1; two bases or more) is shown in its named SI unit (owner, 2026-11-16), but kg·m²/s² is no J (a torque as often as an energy, G25) and 1/s no Hz (a decay constant as often as a frequency, docs/04 4.3); the controls keep their typed units ---
+  - { id: "ns01", input: "5*{kg}*2*{m / s^2}", oracle: "F(10)", expect: "10", mark: "=", exact: "10", dim: "kg1m1s-2", unit: "N", dimtext: "M·L·T⁻²", source: "derived", note: "F = m·a: 10 N (was 10 kg·m/s²)" }
+  - { id: "ns02", input: "2*{kg}*3*{m}*4*{m / s^3}", oracle: "F(24)", expect: "24", mark: "=", exact: "24", dim: "kg1m2s-3", unit: "W", source: "derived", note: "24 W (was 24 kg·m²/s³)" }
+  - { id: "ns03", input: "1*{kg m^-1 s^-2}", oracle: "F(1)", expect: "1", mark: "=", exact: "1", dim: "kg1m-1s-2", unit: "Pa", source: "derived", note: "one slot as the pad types it: 1 Pa (was 1 kg/(m·s²))" }
+  - { id: "ns04", input: "2*{A}*3*{s}", oracle: "F(6)", expect: "6", mark: "=", exact: "6", dim: "A1s1", unit: "C", source: "derived", note: "Q = I·t: 6 C (was 6 A·s)" }
+  - { id: "ns05", input: "5*{k:g}*2*{m / s^2}", oracle: "F(10)", expect: "10", mark: "=", exact: "10", dim: "kg1m1s-2", unit: "N", source: "derived", note: "the kilogram typed as k and g is a base unit too" }
+  - { id: "ns13", input: "2*{kg}*3*{m^2 / s^3}", oracle: "F(6)", expect: "6", mark: "=", exact: "6", dim: "kg1m2s-3", unit: "W", source: "derived", note: "Find's m² (the pad's key) counts as m: 6 W" }
+  - { id: "ns06", input: "2*{kg}*3*{m^2 / s^2}", oracle: "F(6)", expect: "6", mark: "=", exact: "6", dim: "kg1m2s-2", unit: "kg·m^2/s²", source: "derived", note: "control: no J, a torque as often as an energy (G25); m^2 is the symbol of Find's m² id as tokenSymbol writes it in a product, on phase-1 too" }
+  - { id: "ns06b", input: "2*{kg}*3*{m}*{m / s^2}", oracle: "F(6)", expect: "6", mark: "=", exact: "6", dim: "kg1m2s-2", unit: "kg·m²/s²", source: "derived", note: "control: no J from base units alone either" }
+  - { id: "ns07", input: "2*{s^-1}", oracle: "F(2)", expect: "2", mark: "=", exact: "2", dim: "s-1", unit: "1/s", source: "derived", note: "control: no Hz, a decay constant as often as a frequency" }
+  - { id: "ns08", input: "3*{m}*2*{m}", oracle: "F(6)", expect: "6", mark: "=", exact: "6", dim: "m2", unit: "m²", source: "derived", note: "control: one base unit" }
+  - { id: "ns09", input: "3*{k:W}*2*{h}", oracle: "F(6)", expect: "6", mark: "=", exact: "6", dim: "kg1m2s-2", unit: "kW·h", source: "derived", note: "control: not base units (n04)" }
+  - { id: "ns10", input: "2*{k:m}*3*{kg / s^2}", oracle: "F(6)", expect: "6", mark: "=", exact: "6", dim: "kg1m1s-2", unit: "km·kg/s²", source: "derived", note: "control: km is no base unit, the factor is 1000: kept as typed, not 6000 N" }
+  - { id: "ns11", input: "72*{k:m / h}", oracle: "F(72)", expect: "72", mark: "=", exact: "72", dim: "m1s-1", unit: "km/h", source: "derived", note: "control: a single slot of other units is shown as typed" }
+  - { id: "ns12", input: "5*{kg}*2*{m / s^2}", to: "k:g m / s^2", oracle: "F(10)", expect: "10", mark: "=", exact: "10", unit: "kg·m/s²", source: "derived", note: "control: an end slot is used as given" }
   # --- G161: apparent and reactive power (find/units.yaml defined): VA and var have the dimension of W, but VA, var and W are three quantities that differ by the power factor, so no conversion between them ---
   - { id: "p01", input: "2*{k:VA}", to: "VA", oracle: "F(2000)", expect: "2000", mark: "=", exact: "2000", source: "derived", note: "1 kVA = 1000 VA" }
   - { id: "p02", input: "500*{var}", to: "k:var", oracle: "F(1,2)", expect: "0.5", mark: "=", exact: "1/2", source: "derived", note: "1 kvar = 1000 var" }
