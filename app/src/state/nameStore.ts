@@ -100,8 +100,10 @@ class NameStore {
   async noteRow(latex: string, stored: readonly UserName[]): Promise<void> {
     await this.started;
     const src = seedSources({ defs: stored.map((n) => ({ name: n.name })), history: { home: [{ latex }] } });
+    // a name the row's own Greek group stored (`5▶\operatorname{\Delta T}` stores DeltaT) is that display's, not a plain one
+    const spelledHere = new Set(src.greek.map((g) => g.engine));
     const fresh: SeedSources = {
-      stored: src.stored.filter((n) => !this.table.byDisplay.has(n) && !this.table.byEngine.has(n)),
+      stored: src.stored.filter((n) => !this.table.byDisplay.has(n) && !this.table.byEngine.has(n) && !spelledHere.has(n)),
       plain: src.plain.filter((n) => !this.table.byDisplay.has(n) && !this.table.byEngine.has(n)),
       greek: src.greek.filter((g) => !this.table.byDisplay.has(g.display)),
     };

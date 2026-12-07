@@ -1,0 +1,222 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// G394: the name registry as stored. The seed (the DATA_VERSION 8 step's first start) on the old backup fixture plus rows
+// that read every source the design note lists (docs/archive/name-rules.md section 4); a Greek group alone and the alias
+// case; the backup's names part (made, restored, refused per reason, the cap); the start's re-check (Giac's free test
+// injected); a start that seeds writes only `names`. Expected values: derived from the design note's rules (each name read
+// as v0.1.0's parser reads it, input/parse.ts atom, symbol). Giac's own names in the injected free test are the ones the
+// engine test (engine/giacFree.engine.test.ts) checks on the real engine: mean, pi, betad (tests/engine/name-scan.txt).
+import { readFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
+import { allocate, engineOf, displayOf, isOwned, MAX_SPELLED, NameTable, setOwned, validate, type NamePair } from "../engine/nameRegistry.ts";
+import { liveItem } from "../find/liveItem.ts";
+import { checkBackup, makeBackup, partName, type CheckedBackup } from "./backup.ts";
+import { namesOk, namesRefusal, seedNames, seedSources } from "./names.ts";
+import { names as store } from "./nameStore.ts";
+import { runJob } from "./jobRun.ts";
+import { stamp, type Kv } from "./storage.ts";
+import type { HistoryItem, Session } from "./session.svelte.ts";
+import type { Calc } from "../calc/port.ts";
+
+type File = { dataVersion: number; parts: Record<string, { "@pascaline"?: number; "@n62"?: number; value: unknown }> };
+const fixture = (): File => JSON.parse(readFileSync(new URL("./fixtures/backup-2026-11.json", import.meta.url), "utf8")) as File;
+const bytes = (f: unknown): Uint8Array => new TextEncoder().encode(JSON.stringify(f));
+const checked = (f: unknown): CheckedBackup => {
+  const r = checkBackup(bytes(f));
+  if (!r.ok) throw new Error(`refused: ${r.message}`);
+  return r;
+};
+/** Giac's free test, injected: Giac holds these (the engine test checks them on the real engine). */
+const GIACS = new Set(["mean", "pi", "betad"]);
+const free = (ns: readonly string[]): boolean[] => ns.map((n) => !GIACS.has(n));
+
+/** Rows that read every source of section 4, beside the fixture's own parts. */
+const extra: Record<string, unknown> = {
+  defs: [
+    { name: "A", kind: "var", cmds: ["A:=(5)"], preview: "5", view: "home", time: 1, angle: "rad" },
+    { name: "beam_w", kind: "var", cmds: ["beam_w:=(2)"], preview: "2", view: "home", time: 2, angle: "rad" },
+    { name: "Vmax", kind: "var", cmds: ["Vmax:=(3)"], preview: "3", view: "home", time: 3, angle: "rad" },
+    { name: "theta", kind: "var", cmds: ["theta:=(1)"], preview: "1", view: "home", time: 4, angle: "rad" },
+  ],
+  history: {
+    home: [
+      { id: 1, view: "home", latex: "\\operatorname{rate}\\cdot2", status: "error", resultLatex: "", text: "", approximate: false, startedAt: 0 },
+      { id: 2, view: "home", latex: "\\operatorname{\\Delta T}+1", status: "error", resultLatex: "", text: "", approximate: false, startedAt: 0 },
+      { id: 3, view: "home", latex: "T_{1}+x_2", status: "done", resultLatex: "", text: "", approximate: false, startedAt: 0 },
+      { id: 4, view: "home", latex: "\\operatorname{mean}\\left(1,2\\right)", status: "done", resultLatex: "", text: "", approximate: false, startedAt: 0 },
+      { id: 5, view: "home", latex: "\\operatorname{\\sigma max}+\\res{2}", status: "done", resultLatex: "", text: "", approximate: false, startedAt: 0, chips: { "res:2": { value: "k_B*omega_n*pi", exact: true } } },
+    ],
+    cas: [],
+  },
+  entry: { view: "home", latex: "\\operatorname{\\mathrm{gain}}" },
+  "app.function": { slots: { latex: ["\\operatorname{Fs}\\cdot x", ""], enabled: [true, true], selected: 0 } },
+  "app.solve": { slots: { latex: ["\\operatorname{\\beta d}=2"], enabled: [true], selected: 0 } },
+  userKeys: { u1: { primary: { label: "Home", action: { special: "home" } }, shift: { label: "ρ", action: { insert: "\\operatorname{rho0}" } } } },
+  presets: { presets: [{ id: 1, name: "p", groups: { keys: { userKeys: { u2: { primary: { label: "q", action: { insert: "\\operatorname{qty}" } } } } } } }], active: null, next: 2 },
+  rpn: { levels: [{ uid: "u", shown: "", inputs: [], chip: { value: "volt2*3", exact: true } }] },
+};
+/** The old fixture's parts (brought up to DATA_VERSION by the check) with the extra rows. */
+function oldData(): Record<string, unknown> {
+  const parts: Record<string, unknown> = { ...checked(fixture()).parts };
+  delete parts["names"]; // (null: the check's seed mark)
+  const history = parts["history"] as { home: unknown[]; cas: unknown[] };
+  const more = extra["history"] as { home: unknown[] };
+  return { ...parts, ...extra, defs: [...(parts["defs"] as unknown[]), ...(extra["defs"] as unknown[]).slice(1)], history: { ...history, home: [...history.home, ...more.home] } };
+}
+const sorted = (ps: readonly NamePair[]): string[] => ps.map((p) => `${p.display} ${p.engine}${p.alias ? " alias" : ""}`).sort();
+const plain = (n: string): string => `${n} ${n}`;
+
+describe("the seed (the step, G394)", () => {
+  it("on the old fixture plus rows: exactly the names old data reaches, each on the engine name v0.1.0 gave it", () => {
+    expect(sorted(seedNames(oldData(), free))).toEqual(
+      [
+        // defs' multi-character names (A one letter, theta a built-in letter: not pairs)
+        plain("beam_w"), plain("Vmax"),
+        // \operatorname{…} in history (a deleted rate is in; Giac's mean is not), entry, the apps, the keys and presets
+        plain("rate"), plain("gain"), plain("Fs"), plain("rho0"), plain("qty"),
+        // letters with a subscript
+        plain("T_1"), plain("x_2"),
+        // the user names in stored chips' Giac text (history chips, rpn levels; Giac's pi is not)
+        plain("k_B"), plain("omega_n"), plain("volt2"),
+        // a group with a Greek command: its display on the engine name v0.1.0 read (Giac's betad too: the re-check refuses it)
+        "ΔT DeltaT", "σmax sigmamax", "βd betad",
+      ].sort(),
+    );
+  });
+
+  it("the seed is a valid registry", () => expect(validate(seedNames(oldData(), free))).toBeUndefined());
+
+  it("a Greek group alone: an old row \\operatorname{\\Delta T}+1 with nothing stored reads DeltaT, never DeltaT_", () => {
+    const table = new NameTable(seedNames({ history: { home: [{ latex: "\\operatorname{\\Delta T}+1" }] } }, free));
+    expect(engineOf("ΔT", table)).toBe("DeltaT");
+    expect(displayOf("DeltaT", table)).toBe("ΔT");
+    expect(allocate("ΔT", { table, stored: [], ours: () => false }, () => true)).toEqual({ pair: { display: "ΔT", engine: "DeltaT" }, fresh: false });
+  });
+
+  it("the alias case: a pasted \\operatorname{\\Delta T} row and a stored DeltaT both read DeltaT; no new display takes it", () => {
+    const pairs = seedNames({ defs: [{ name: "DeltaT" }], history: { home: [{ latex: "\\operatorname{\\Delta T}+1" }] } }, free);
+    expect(sorted(pairs)).toEqual(["DeltaT DeltaT", "ΔT DeltaT alias"]);
+    const table = new NameTable(pairs);
+    expect(engineOf("ΔT", table)).toBe("DeltaT");
+    expect(engineOf("DeltaT", table)).toBe("DeltaT");
+    expect(displayOf("DeltaT", table)).toBe("DeltaT"); // the plain pair draws it; the alias is read-only
+    const taken = { table, stored: ["DeltaT"], ours: () => false };
+    expect(allocate("ΔT", taken, () => true)).toEqual({ pair: { display: "ΔT", engine: "DeltaT" }, fresh: false });
+    expect(validate([...pairs, { display: "Dt", engine: "DeltaT" }])).toBe("DeltaT twice");
+  });
+
+  it("reads no letters inside a chip's key, a unit or a text", () => {
+    expect(seedSources({ history: { home: [{ latex: "\\res{a_1}+\\unit{m_e}+\\text{q_r}" }] } }).plain).toEqual([]);
+  });
+});
+
+describe("the backup's names part (G394)", () => {
+  const read = (parts: Record<string, unknown>) => async (k: string) => (k in parts ? (stamp(parts[k]) as { "@n62": number; value: unknown }) : undefined);
+  const file = (value: unknown): unknown => ({ "n62-backup": 1, dataVersion: 8, made: "", parts: { names: stamp(value) } });
+
+  it("a backup made now has the part and restores it", async () => {
+    const pairs: NamePair[] = [{ display: "rate", engine: "rate" }, { display: "ΔT", engine: "DeltaT" }];
+    const b = await makeBackup(read({ names: pairs, view: "home" }), new Date(0));
+    expect(b.parts["names"]?.value).toEqual(pairs);
+    expect(checked(b).parts["names"]).toEqual(pairs);
+  });
+
+  it("the old fixture (no part) restores through the seed: names null, seeded at the next start", () => {
+    expect(checked(fixture()).parts["names"]).toBeNull();
+  });
+
+  it.each([
+    ["a duplicate display", [{ display: "ΔT", engine: "DeltaT" }, { display: "ΔT", engine: "DeltaT_" }], "display"],
+    ["a duplicate engine name", [{ display: "ΔT", engine: "DeltaT" }, { display: "δT", engine: "DeltaT" }], "engine"],
+    ["a non-ASCII engine name", [{ display: "ΔT", engine: "ΔT" }], "ascii"],
+    ["an engine name pas…", [{ display: "ΔT", engine: "pasT" }], "ours"],
+    ["a display outside the grammar", [{ display: "2x", engine: "x2" }], "grammar"],
+    ["an alias of no plain pair", [{ display: "ΔT", engine: "DeltaT", alias: true }], "alias"],
+    ["a field the record has not got", [{ display: "rate", engine: "rate", kind: "var" }], "shape"],
+  ])("refuses %s as the backup's names part", (_, value, why) => {
+    expect(namesRefusal(value)).toBe(why);
+    const r = checkBackup(bytes(file(value)));
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.part).toBe("names");
+    expect(!r.ok && r.message).toBe(`${partName("names")}: holds data this version cannot read`);
+  });
+
+  /** n displays spelled differently (Δ1 Delta1, …). */
+  const greek = (n: number): NamePair[] => Array.from({ length: n }, (_, k) => ({ display: `Δ${k + 1}`, engine: `Delta${k + 1}` }));
+
+  it("refuses more than 1,000 pairs spelled differently with the cap's words", () => {
+    expect(namesOk(greek(MAX_SPELLED))).toBe(true);
+    expect(namesRefusal(greek(MAX_SPELLED + 1))).toBe("cap");
+    const r = checkBackup(bytes(file(greek(MAX_SPELLED + 1))));
+    expect(!r.ok && r.message).toBe(`${partName("names")}: holds more than 1,000 names spelled differently from their letters`);
+  });
+
+  it("the cap: a seed of 1,200 old plain names passes the validator and its backup restores; the 1,001st Greek display is refused", async () => {
+    const defs = Array.from({ length: 1200 }, (_, k) => ({ name: `v${k + 1}` }));
+    const pairs = seedNames({ defs }, free);
+    expect(pairs).toHaveLength(1200);
+    expect(namesOk(pairs)).toBe(true);
+    expect(checked(await makeBackup(read({ names: pairs }), new Date(0))).parts["names"]).toEqual(pairs);
+    const table = new NameTable([...pairs, ...greek(MAX_SPELLED)]);
+    expect(allocate("Δx", { table, stored: [], ours: () => false }, () => true)).toEqual({ refused: { key: "parse.nameCap", name: "Δx" } });
+    // the seed leaves a Greek group past the cap out, never aliased or renamed
+    const rows = [...greek(MAX_SPELLED + 1)].map((p) => ({ latex: `\\operatorname{\\Delta ${p.engine.slice(5)}}` }));
+    expect(seedNames({ history: { home: rows } }, free).filter((p) => p.display !== p.engine)).toHaveLength(MAX_SPELLED);
+  });
+});
+
+/** An in-memory store (JSON copies, as IndexedDB keeps them). */
+function memKv(init: Record<string, unknown>): Kv & { data: Map<string, string> } {
+  const data = new Map(Object.entries(init).map(([k, v]) => [k, JSON.stringify(v)]));
+  return {
+    data,
+    get: async <T>(k: string) => (data.has(k) ? (JSON.parse(data.get(k) as string) as T) : undefined),
+    set: async (k: string, v: unknown) => void data.set(k, JSON.stringify(v)),
+  };
+}
+
+describe("the start (G394)", () => {
+  it("seeds once from the old records and rewrites nothing else, byte for byte", async () => {
+    const old = oldData();
+    const kv = memKv(old);
+    const before = new Map(kv.data);
+    await store.start(kv, async (ns) => free(ns));
+    expect([...kv.data.keys()].sort()).toEqual([...before.keys(), "names"].sort());
+    for (const [k, v] of before) expect(kv.data.get(k), k).toBe(v);
+    expect(sorted(JSON.parse(kv.data.get("names") as string) as NamePair[])).toEqual(sorted(seedNames(old, free)));
+    // a second start reads the record: no seed (a stored rate no longer in any row stays)
+    kv.data.set("names", JSON.stringify([{ display: "rate", engine: "rate" }]));
+    await store.start(kv, async (ns) => free(ns));
+    expect(store.table.pairs).toEqual([{ display: "rate", engine: "rate" }]);
+  });
+
+  it("a null record (a restored backup made before the registry) is seeded", async () => {
+    const kv = memKv({ names: null, history: { home: [{ latex: "\\operatorname{\\Delta T}" }] } });
+    await store.start(kv, async (ns) => free(ns));
+    expect(JSON.parse(kv.data.get("names") as string)).toEqual([{ display: "ΔT", engine: "DeltaT" }]);
+  });
+
+  it("after a store row by key text, the display joins the registry (ΔT on DeltaT) and is kept", async () => {
+    const kv = memKv({ names: [] });
+    await store.start(kv, async (ns) => free(ns));
+    await store.noteRow("5\\blacktriangleright\\operatorname{\\Delta T}", [{ name: "DeltaT", kind: "var", preview: "5", view: "home", time: 1 }]);
+    expect(JSON.parse(kv.data.get("names") as string)).toEqual([{ display: "ΔT", engine: "DeltaT" }]);
+    expect(displayOf("DeltaT")).toBe("ΔT");
+  });
+
+  it("the re-check: a stored pair whose engine name Giac no longer holds free is drawn ⚠ in Vars and refused on read", async () => {
+    const kv = memKv({ names: [{ display: "rate", engine: "rate" }, { display: "gain", engine: "gain" }] });
+    await store.start(kv, async (ns) => ns.map((n) => n !== "rate")); // Giac took rate (simulated)
+    expect(isOwned("rate")).toBe(true);
+    expect(isOwned("gain")).toBe(false);
+    expect(liveItem({ name: "rate", kind: "var", preview: "5", view: "home", time: 1 }).desc).toBe("⚠ rate is now Giac's own name");
+    expect(liveItem({ name: "gain", kind: "var", preview: "2", view: "home", time: 1 }).desc).toBe("2");
+    const home = vi.fn();
+    const session = { settings: { digits: 12, angle: "rad", format: "std" }, calc: { home, cas: home } as unknown as Calc } as unknown as Session;
+    const live = { id: 1, view: "home", latex: "", status: "pending", resultLatex: "", text: "", approximate: false, startedAt: 0 } as HistoryItem;
+    await runJob(session, live, "home", "rate*2");
+    expect(live.status).toBe("error");
+    expect(live.text).toBe("⚠ rate is now Giac's own name");
+    expect(home).not.toHaveBeenCalled();
+    setOwned([]);
+  });
+});
