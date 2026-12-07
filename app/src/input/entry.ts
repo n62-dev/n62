@@ -25,7 +25,7 @@ export function giacOfEntry(latex: string, view: EntryView, o: { chips?: ChipTab
 /** R40: the constants an input holds by name (`pasc_<id>`), as the engine takes them (G26): the value and σ, and G81's
  *  basis and leaves (constants that share a leaf enter through their basis; without the two, each is an input of its
  *  own again). A stored basis is passed unchecked: the engine checks it before any use (constBasis.ts basisOf). */
-export function constTableOf(consts: ChipTable): ConstTable {
+function constTableOf(consts: ChipTable): ConstTable {
   const out: Record<string, ConstEntry> = {};
   for (const [id, c] of Object.entries(consts)) {
     const { value, unc, basis, basisLeaves } = c;

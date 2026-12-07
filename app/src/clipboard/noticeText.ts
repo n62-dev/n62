@@ -4,7 +4,7 @@
 // many significant digits as the row draws (R832's look), its digit count in front; any other text cut at NAMED_MAX characters.
 
 /** The most characters of a copied text the notice names; the whole is on the clipboard. */
-export const NAMED_MAX = 24;
+const NAMED_MAX = 24;
 /** The most characters the digit groups are laid on: groupDigits' integer pattern is quadratic in a run's length (a
  *  10⁵-digit Exact copy took seconds), and the notice names 24 at most. Only a run of more crossing it groups off. */
 const GROUP_SPAN = 1000;

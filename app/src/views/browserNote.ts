@@ -8,7 +8,7 @@ import "./browserNote.css";
 import { browserText as tr } from "../i18n/enBrowser.ts";
 import { currentEngine, isTested } from "../state/browser.ts";
 
-export const BROWSER_NOTED = "n62.browserNoted";
+const BROWSER_NOTED = "n62.browserNoted";
 
 /** Show the line if this browser has not passed and the note was never shown on this install. A storage that cannot be
  *  read or written shows it once per page load. */

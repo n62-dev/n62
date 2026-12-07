@@ -27,7 +27,7 @@ export const LIST_ROWS: readonly { readonly id: string; readonly title: FindMess
 ];
 
 /** A stored list's row id: `list:<name>`. */
-export const LIST_PREFIX = "list:";
+const LIST_PREFIX = "list:";
 
 /** The sheet's function rows. `row` makes the sheet row of a Find item (finder.ts itemRow with the pick). An id missing
  *  from the index leaves its row out (a functions-only or old index never loses the others). */
