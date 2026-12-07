@@ -32,7 +32,7 @@
 #                           A33: the core list on the night's device ($ANDROID_SERIAL): test APK of phase-1's HEAD, install, tools/core-device.sh;
 #                           logs `CORE DEVICE <p>/<a> (known <k>, new <ids or none>) on <sha>`; skips (DEVICE SKIPPED), never fails
 #   scripts/pipeline.sh nightly <n> [--dry-run]
-#                           A273: the family tests' nightly runs (NIGHTLY_TOOLS: sweep, casback, viewsweep, unitsweep, entrysweep) on phase-1's engine under host-cpu, each at most 20 min;
+#                           A273: the family tests' nightly runs (NIGHTLY_TOOLS in order: entrysweep, sweep, casback, viewsweep, unitsweep) on phase-1's engine under host-cpu, each at most 20 min;
 #                           logs `NIGHTLY <n> <tool>: <runs> runs, <known> known, <new> new (seed <s>)` or `NIGHTLY <n> <tool>: FAILED (<first line>)`,
 #                           `NIGHTLY <n>: SKIPPED (host-cpu)`; report .tasks/nightly-<date>-<n>.md; never fails
 #   scripts/pipeline.sh flakes <n> [--dry-run]
@@ -434,7 +434,7 @@ if [[ "${1:-}" == "flakes" ]]; then
 fi
 
 # ---------- subcommand: nightly ----------
-# A273: the family tests' nightly runs after an Opus pass (night.sh, after the device step): every tool of NIGHTLY_TOOLS (pipeline-lib.sh) once,
+# A273: the family tests' nightly runs after an Opus pass (night.sh, after the device step): every tool of NIGHTLY_TOOLS (pipeline-lib.sh) once, in its order (A291: entrysweep first),
 # `node <script> --nightly` in the phase-1 worktree's app/ on the shared engine (GIAC_OUT), each under host-cpu (waits N62_NIGHTLY_WAIT, 1800 s; held per tool),
 # each at most 20 min (N62_NIGHTLY_TIMEOUT). One log line per tool; a tool that fails or prints no summary is FAILED and the step goes on;
 # never fails the night (exit 0). The report .tasks/nightly-<date>-<n>.md holds, by tool, the summary and the findings that are not known rows.
@@ -443,7 +443,7 @@ if [[ "${1:-}" == "nightly" ]]; then
   n="$2"; run="$tasks/nightly-$n"; out_md="$tasks/nightly-$(date +%F)-$n.md"; tmax="${N62_NIGHTLY_TIMEOUT:-1200}"
   if [[ "${3:-}" == "--dry-run" ]]; then
     integ="$(integ_dir)"; : "${integ:=$main/.claude/worktrees/phase-1}"
-    echo "DRY RUN: nightly step $n: ${NIGHTLY_TOOLS[*]%%:*} from $integ/app on GIAC_OUT=$GIAC_OUT; output in $run"
+    echo "DRY RUN: nightly step $n: ${NIGHTLY_TOOLS[*]%%:*} (in this order) from $integ/app on GIAC_OUT=$GIAC_OUT; output in $run"
     echo "1. before each tool: tools/devlock.sh acquire host-cpu nightly-$n ${N62_NIGHTLY_WAIT:-1800} (waits logged), released after it; busy past the wait: NIGHTLY $n: SKIPPED (host-cpu)"
     for t in "${NIGHTLY_TOOLS[@]}"; do read -ra targs <<<"${t#*:}"; echo "2. (cd $integ/app && timeout -k 60 $tmax node ${targs[0]} --nightly${targs[1]:+ ${targs[*]:1}}) = ${t%%:*}, at most $tmax s"; done
     echo "3. log: - HH:MM pipeline nightly $n: NIGHTLY $n <tool>: <runs> runs, <known> known, <new> new (seed <s>)  or  NIGHTLY $n <tool>: FAILED (<first line>); the report $out_md"
