@@ -79,7 +79,7 @@ test("no dot after a number or a name entered as one: 2xy and rate (as Vars puts
   await tap(page, ["esc"]);
   await page.evaluate(() => window.n62.entry.insert("\\operatorname{rate}")); // what the Vars sheet inserts for rate (storeSheet nameLatex)
   await page.keyboard.type("ab");
-  expect(await entryValue(page)).toBe("\\operatorname{rate}ab");
+  expect(await entryValue(page)).toMatch(/^\\operatorname\{(?:\\mathrm\{rate\}|rate)\}ab$/); // (MathLive's form of the inserted name, with or without the dot)
   await expect.poll(() => dotted(page)).toEqual(["b"]); // none in rate, none before a
 });
 
