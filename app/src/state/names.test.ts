@@ -4,7 +4,7 @@
 // case; the backup's names part (made, restored, refused per reason, the cap); the start's re-check (Giac's free test
 // injected); a start that seeds writes only `names`. Expected values: derived from the design note's rules (each name read
 // as v0.1.0's parser reads it, input/parse.ts atom, symbol). Giac's own names in the injected free test are the ones the
-// engine test (engine/giacFree.engine.test.ts) checks on the real engine: mean, pi, betad (tests/engine/name-scan.txt).
+// engine test (engine/giacFree.test.ts, its GIACS) checks on the real engine: mean, pi, betad.
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { allocate, engineOf, displayOf, ownedNote, MAX_SPELLED, NameTable, setOwned, validate, type NamePair } from "../engine/nameRegistry.ts";
@@ -16,6 +16,7 @@ import { runJob, startNames } from "./jobRun.ts";
 import { stamp, type Kv } from "./storage.ts";
 import type { HistoryItem, Session } from "./session.svelte.ts";
 import type { Calc } from "../calc/port.ts";
+import { FakeCalc } from "../calc/fake.ts";
 
 type File = { dataVersion: number; parts: Record<string, { "@pascaline"?: number; "@n62"?: number; value: unknown }> };
 const fixture = (): File => JSON.parse(readFileSync(new URL("./fixtures/backup-2026-11.json", import.meta.url), "utf8")) as File;
@@ -208,13 +209,16 @@ describe("the start (G394)", () => {
   });
 
   it("the re-check: a stored pair whose engine name Giac no longer holds free is drawn ⚠ in Vars and refused on read", async () => {
-    const kv = memKv({ names: [{ display: "rate", engine: "rate" }, { display: "gain", engine: "gain" }] });
-    const home = vi.fn();
+    const kv = memKv({ names: [{ display: "rate", engine: "rate" }, { display: "gain", engine: "gain" }, { display: "ΔT", engine: "DeltaT" }] });
+    const home = vi.fn(async () => ({ ok: false, display: "the engine ran it" }));
     const session = { kv, settings: { digits: 12, angle: "rad", format: "std" }, calc: { home, cas: home, ready: async () => undefined } as unknown as Calc } as unknown as Session;
     await startNames(session); // the session's start (no engine here: every name free), which hands the rows' check over
     expect(ownedNote("rate")).toBeUndefined();
-    await store.start(kv, async (ns) => ns.map((n) => n !== "rate")); // Giac took rate (simulated)
+    await store.start(kv, async (ns) => ns.map((n) => n !== "rate" && n !== "DeltaT")); // Giac took rate and DeltaT (simulated)
     expect(ownedNote("rate")).toBe("⚠ rate is now Giac's own name");
+    // a Greek pair's note names its display, as Vars and Find draw it, never the engine name
+    expect(ownedNote("DeltaT")).toBe("⚠ ΔT is now Giac's own name");
+    expect(liveItem({ name: "DeltaT", kind: "var", preview: "5", view: "home", time: 1 }).desc).toBe("⚠ ΔT is now Giac's own name");
     expect(ownedNote("gain")).toBeUndefined();
     expect(liveItem({ name: "rate", kind: "var", preview: "5", view: "home", time: 1 }).desc).toBe("⚠ rate is now Giac's own name");
     expect(liveItem({ name: "gain", kind: "var", preview: "2", view: "home", time: 1 }).desc).toBe("2");
@@ -223,6 +227,25 @@ describe("the start (G394)", () => {
     expect(live.status).toBe("error");
     expect(live.text).toBe("⚠ rate is now Giac's own name");
     expect(home).not.toHaveBeenCalled();
+    // the names come from Giac's tree of words (giacPrint.ts): a string's word and a number's exponent are no names
+    for (const giac of ['string("rate")', "1e5+2"]) {
+      const row = { ...live, status: "pending", text: "" } as HistoryItem;
+      await runJob(session, row, "home", giac);
+      expect(row.text, giac).toBe("the engine ran it");
+    }
+    expect(home).toHaveBeenCalledTimes(2);
     setOwned(new Map());
+  });
+
+  it("the Calc port's allocate: a candidate Giac holds is skipped, the free test asked once for all of them", async () => {
+    const kv = memKv({ names: [] });
+    const free = vi.fn(async (ns: readonly string[]) => ns.map((n) => n !== "DeltaT")); // Giac holds DeltaT (simulated)
+    await store.start(kv, free);
+    free.mockClear();
+    expect(await new FakeCalc().allocate("ΔT")).toEqual({ pair: { display: "ΔT", engine: "DeltaT_" }, fresh: true });
+    expect(free).toHaveBeenCalledTimes(1);
+    const asked = free.mock.calls[0]![0];
+    expect(asked).toHaveLength(64);
+    expect(asked.slice(0, 3)).toEqual(["DeltaT", "DeltaT_", "DeltaT__"]);
   });
 });

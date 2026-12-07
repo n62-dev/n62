@@ -9,8 +9,9 @@
 import type { Calc, UserName } from "../calc/port.ts";
 import type { MathEngine } from "../engine/types.ts";
 import type { WorkerEngine } from "../engine/workerEngine.ts";
-import { allocate as allocatePure, MAX_SPELLED, NameTable, ownedNote, setNames, setOwned, spell, typedName, type Allocation, type NamePair } from "../engine/nameRegistry.ts";
+import { allocate as allocatePure, displayOf, MAX_SPELLED, MAX_TRIES, NameTable, ownedNote, setNames, setOwned, spell, type Allocation, type NamePair } from "../engine/nameRegistry.ts";
 import { dataText } from "../i18n/enData.ts";
+import { functionsIn, namesIn } from "../engine/giacPrint.ts";
 import type { Kv } from "./storage.ts";
 import { namesOk, NAMES_KEY, SEED_KEYS, seedPairs, seedSources, type NamesRecord, type SeedSources } from "./names.ts";
 
@@ -71,7 +72,7 @@ class NameStore {
   async recheck(): Promise<void> {
     const engines = [...this.table.byEngine.keys()];
     const free = await this.free(engines);
-    setOwned(new Map(engines.filter((_, k) => free[k] !== true).map((e) => [e, dataText("names.giacOwn", { name: typedName(e) })])));
+    setOwned(new Map(engines.filter((_, k) => free[k] !== true).map((e) => [e, dataText("names.giacOwn", { name: displayOf(e, this.table) })])));
   }
 
   private hand(table: NameTable): void {
@@ -116,7 +117,8 @@ class NameStore {
   /** The engine name of a new display (G393's allocate), with Giac's free test asked once for every candidate. */
   async allocate(display: string, stored: Iterable<string>, ours: (engine: string) => boolean): Promise<Allocation> {
     const base = spell(display);
-    const candidates = [base, ...Array.from({ length: 64 }, (_, k) => base + "_".repeat(k + 1))];
+    // the names allocate tries, in its order: the spelling, then with `_`, `__`, … (MAX_TRIES in all)
+    const candidates = Array.from({ length: MAX_TRIES }, (_, k) => base + "_".repeat(k));
     const answers = await this.free(candidates);
     const free = new Map(candidates.map((c, k) => [c, answers[k] === true]));
     return allocatePure(display, { table: this.table, stored, ours }, (c) => free.get(c) === true);
@@ -126,15 +128,19 @@ class NameStore {
 /** The session's registry (one per page). */
 export const names = new NameStore();
 
+/** The read refusal of a row's Giac text: the re-check's note of the first of its names (giacPrint.ts, G105: its names and
+ *  called names, not a string's words or a number's exponent) that Giac holds now; none when all are free. */
+export const refusal = (giac: string): string | undefined => ownedNote(...namesIn(giac, "typed"), ...functionsIn(giac, "typed"));
+
 /** The session's start: the registry read or seeded, then checked (Session, once the engine is ready, through
- *  state/jobRun.ts, which `refuse` hands the re-check's notes for the rows' reads). */
-export function startNames(kv: Kv, calc: Calc, refuse: (note: typeof ownedNote) => void): Promise<void> {
-  refuse(ownedNote);
+ *  state/jobRun.ts, which `refuse` hands the read refusal for the rows). */
+export function startNames(kv: Kv, calc: Calc, refuse: (r: typeof refusal) => void): Promise<void> {
+  refuse(refusal);
   return names.start(kv, freeTestOf(calc.engine));
 }
 
-/** The Calc port's allocate: the engine name for a new display, the stored names taken (the store sheet, R356, R357); `ours`:
- *  N62's own tables (engine/ourNames.ts isOurName), which the caller holds. */
+/** The Calc port's allocate (calc/engine.ts, through state/jobRun.ts allocateName): the engine name for a new display, the
+ *  stored names taken (the store sheet, R356, R357); `ours`: N62's own tables (engine/ourNames.ts), which the caller holds. */
 export async function allocate(calc: Calc, display: string, ours: (engine: string) => boolean): Promise<Allocation> {
   await names.started;
   return names.allocate(display, (await calc.names()).map((n) => n.name), ours);

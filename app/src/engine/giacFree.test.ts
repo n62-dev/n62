@@ -9,7 +9,8 @@ import { defaultHomeSettings } from "./homeEval.ts";
 import { giacAvailable, loadNodeGiac, nodeHost } from "./nodeGiac.ts";
 import type { Response } from "./protocol.ts";
 
-const GIACS = ["PI", "Pi", "DIGITS", "Digits", "epsilon", "inf", "MAX", "SIN", "ABS", "SIZE", "mean", "euler_gamma"];
+// `pi` and `betad` too: state/names.test.ts injects them as Giac's (its free test's source is this list)
+const GIACS = ["PI", "Pi", "DIGITS", "Digits", "epsilon", "inf", "MAX", "SIN", "ABS", "SIZE", "mean", "euler_gamma", "pi", "betad"];
 const FREE = ["rate", "DeltaT", "omega_n", "Deltax_", "psia"];
 
 describe.skipIf(!giacAvailable())("isGiacFree on the engine host (G394)", () => {
@@ -23,6 +24,19 @@ describe.skipIf(!giacAvailable())("isGiacFree on the engine host (G394)", () => 
     host.home("rate:=5", defaultHomeSettings);
     expect(host.isGiacFree(["rate", "mod", "restart", "psia"])).toEqual([true, false, false, true]);
     expect(host.giac.eval("rate")).toBe("5"); // (asking ran nothing: restart was not evaluated)
+  });
+
+  it("is false for a stored name whose value no longer reads back as Giac's table holds it", async () => {
+    const host = await nodeHost();
+    host.home("rate:=5", defaultHomeSettings);
+    host.home("f(x):=x^2", defaultHomeSettings);
+    expect(host.isGiacFree(["rate", "f"])).toEqual([true, true]);
+    // Giac's value of `rate` changes behind the table the host read (as a name Giac reads as its own after an engine
+    // update: the stored entry says 5, the name read as typed gives Giac's value)
+    host.giac.eval("rate:=7");
+    expect(host.stored.get("rate")?.text).toBe("5");
+    expect(host.isGiacFree(["rate", "f"])).toEqual([false, true]);
+    expect(host.giac.eval("Digits")).toBe("12"); // (the read-back put Digits back)
   });
 
   it("answers the worker's giacFree request", async () => {

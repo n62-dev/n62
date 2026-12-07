@@ -643,8 +643,12 @@ export const LAZY_PARTS = ["src/views/sheetKeys.ts", "src/views/tmplSheet.ts", "
  *  preload table: the registry (engine/nameRegistry.ts), now reached by the name store and the backup's names check too, is a
  *  chunk of its own, listed by every lazy import that reaches it. Cuts made: the store's start rides the item chunk's import
  *  (its own import measured 59,840 B), the record's check is apart from the seed (state/namesRecord.ts), allocate takes our
- *  tables from its caller (an ourNames chunk of its own, 59,830 B). 59,801 B + 0.05 kB, rounded up to 10 B. */
-export const START_PIN_GZIP = 59_860;
+ *  tables from its caller (an ourNames chunk of its own, 59,830 B). 59,801 B + 0.05 kB, rounded up to 10 B. 59,860 → 59,950 B
+ *  (G394 fix round 1, the Calc port's allocate): HEAD 35b56e27 measures 59.80 kB (169.30 kB raw), the round 59.89 kB (169.50
+ *  kB raw): EngineCalc.allocate, which reaches the registry's chunk through the item chunk (state/jobRun.ts allocateName; its
+ *  own import of nameStore.ts measured 59.93 kB), and our tables in jobRun's chunk (engine/ourNames.ts, a chunk the preload
+ *  list names; without it 59.87 kB). 59.89 kB + 0.05 kB, rounded up to 10 B. */
+export const START_PIN_GZIP = 59_950;
 
 /** R103 (vr-4): the classic inline scripts of index.html run before the first paint, outside every chunk: the stored look
  *  (R50e) and the too-old WebView check. Their gzip sizes, each script alone and summed (as the start chunk sums its

@@ -14,6 +14,8 @@ export type { UserName } from "../engine/defs.ts";
 import type { UserName } from "../engine/defs.ts";
 import type { LibraryReply } from "../engine/library.ts";
 import type { MathEngine } from "../engine/types.ts";
+import type { Allocation } from "../engine/nameRegistry.ts";
+export type { Allocation } from "../engine/nameRegistry.ts";
 export type { LibraryReply } from "../engine/library.ts";
 import type { Refusal } from "../engine/converge.ts";
 import type { StoreRefusal } from "../engine/stores.ts";
@@ -152,6 +154,10 @@ export interface Calc {
   table(req: TableRequest, settings: CalcSettings): Promise<HomeResult[][]>;
   /** The user's variables and functions (Vars, Find's live items; docs/04 3.4), stored ones included once read. */
   names(): Promise<UserName[]>;
+  /** G394: the engine name for a new display (G393's allocation): the registry's pairs, the stored names and N62's own are
+   *  taken, and Giac's free test is asked once for every candidate (state/nameStore.ts, a lazy chunk). The store sheet's
+   *  (R356, R357). */
+  allocate(display: string): Promise<Allocation>;
   /** The unit view (G16, docs/04 4.2): the formula with its unit slots, evaluated exactly with the Find index's
    *  factors (loaded on the first call, never at start) in the Giac worker; Cancel stops it as it stops Home. G387: a
    *  request typed without `letters` (NumberRequest, every request until R346) is answered with a Quantity or a

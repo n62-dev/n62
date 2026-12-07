@@ -246,7 +246,7 @@ export interface NameRefusal {
 export type Allocation = { pair: NamePair; fresh: boolean } | { refused: NameRefusal };
 
 /** Engine names tried for one display before it is refused (a display needs at most one per taken name and Giac's few). */
-const MAX_TRIES = 64;
+export const MAX_TRIES = 64;
 
 /** The engine name for a new display (section 3, Engine names), pure: Giac's free test (`[X,evalf(X),type(X)]` prints
  *  `[X,X,identifier]`, tools/probes/name-scan.mjs) is injected. A built-in letter, a pair or a single Latin letter keeps its
