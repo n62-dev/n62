@@ -81,8 +81,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 ### Lane B queue (owner, 2026-11-22: gorge's maths fixes, wrong answers first; then G797–G800, the tag's bar)
 
-ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so lane A starts with the entry rows; they run in this order (R811 left the Afters of 929 and 930: it went with super mode, owner 2026-11-22; pass 278).
-
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | B70b | [G830](packages/G830.md) the sign of a square root of a negative constant is not 1 (sign(√(sin 4)) = 1, 0^√(sin 4) = 0 unmarked) … | gorge, Opus | `p1/gorge-sqrtsign` | – |
@@ -95,7 +93,7 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 | B74 | [A161](packages/A161.md) `size-check.ts` keeps the rule and the newest raise; the raise history stays in git … | annabell, Sonnet | `p1/annabell-pinlog` | – |
 | B75 | [G407](packages/G407.md) the gate's text and import rules cover every folder of `app/src`, not a named list … | gorge, Sonnet | `p1/gorge-gatefolders` | – |
 | B76 | [G502](packages/G502.md) trust facts are built in one module … | gorge, Sonnet | `p1/gorge-trustmodule` | G407 |
-| B75 | [G829](packages/G829.md) split `app/src/engine/host.ts` under 800 lines, part 2 … | gorge, Opus | `p1/gorge-splithost2` | – |
+| B76a | [G829](packages/G829.md) split `app/src/engine/host.ts` under 800 lines, part 2 … | gorge, Opus | `p1/gorge-splithost2` | – |
 | B77 | [G500](packages/G500.md) Solve's unit job builder: equations with uni … | gorge, Opus | `p1/gorge-solvejob` | – |
 | B78 | [G522](packages/G522.md) the golden gate solves with units: a `solveu … | gorge, Sonnet | `p1/gorge-solveunitsgate` | G500 |
 | B79 | [G508](packages/G508.md) `max`, `min` and `mod` in a unit formula, wi … | gorge, Opus | `p1/gorge-unitmaxmod` | – |
@@ -109,7 +107,7 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 
 ### Lane C queue (owner, 2026-12-02: a third lane from A286; ron's rows beside lane A's entry rows)
 
-Wave 1 (owner, 2026-12-02); wave 2 (owner, 2026-12-06) adds G393 and G394 here, so lane A's name rows start early, and gorge's Sonnet rows. n62-next is dropped (owner, 2026-12-02): its 15 packages rebuild here as rows.
+Wave 1 (owner, 2026-12-02); wave 2 (owner, 2026-12-06) adds G393 and G394 here, so lane A's name rows start early, and gorge's Sonnet rows.
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
