@@ -17,7 +17,7 @@
 # matrix (Shift + 4; New is row 9), lists (Shift + 7, R330), function-symb / function-plot / function-num and solve-symb / solve-num (each app view's ☰, Plot
 # with an answer and Solve with an unknown selected, so their last rows are there), stat-linreg and stat-stats1 (R184's sheets),
 # units-menu (the unit Find's category rows), units-cell (its "put on a cell" sheet, U1 to U6), units-view (the unit view's ☰,
-# R862: Tools' six rows, then Constants), bar (the bar's controls left to
+# R862: Tools' rows, then Constants), bar (the bar's controls left to
 # right, R722), folded-bar (the folded bar's, R724; R940: no Store or Copy) and folded-bar-app (Plot's, R928): `digit` = the row's id. Rows of stored content (names, matrices) are not pinned.
 # modifiers (R726): `<key>.<gesture>` = the state it leaves (off, arm, lock, capsLock, lowerLock, lower), built by running a Session.
 # app/src/keyboard/layoutLock.ts LIST_BUILDERS names the files that build each list; a file that opens a new one must be there.
@@ -456,3 +456,7 @@ moves:
   - { entry: folded-bar/6, from: "store", to: "menu", version: v0.1.1, decision: "No buttons on a picked row" }
   - { entry: folded-bar/7, from: "copy", to: "reserved", version: v0.1.1, decision: "No buttons on a picked row" }
   - { entry: folded-bar/8, from: "menu", to: "reserved", version: v0.1.1, decision: "No buttons on a picked row" }
+  - { entry: units-view/4, from: "utool:unit", to: "utool:number", version: v0.1.1, decision: "The unit alone row is gone" }
+  - { entry: units-view/5, from: "utool:number", to: "utool:store", version: v0.1.1, decision: "The unit alone row is gone" }
+  - { entry: units-view/6, from: "utool:store", to: "ucat:const", version: v0.1.1, decision: "The unit alone row is gone" }
+  - { entry: units-view/7, from: "ucat:const", to: "reserved", version: v0.1.1, decision: "The unit alone row is gone" }
