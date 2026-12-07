@@ -64,8 +64,15 @@ const BUILT_IN_ENGINE: ReadonlyMap<string, string> = new Map([...BUILT_IN].map((
 /** The engine name a display spells (section 3): each Greek letter as its spelling without `_`, the rest kept (`ΔT_1` DeltaT_1). */
 export const spell = (display: string): string => [...display].map((ch) => greekEngine(ch)?.replace(/_$/, "") ?? ch).join("");
 
-/** The user's pairs, both ways; a second display for an engine name, or a second engine name for a display, throws. */
-export class NameTable {
+/** The user's pairs, both ways (what the drawers read). */
+export interface Names {
+  readonly pairs: readonly NamePair[];
+  readonly byEngine: ReadonlyMap<string, string>;
+  readonly byDisplay: ReadonlyMap<string, string>;
+}
+
+/** The user's pairs, validated: a second display for an engine name, or a second engine name for a display, throws. */
+export class NameTable implements Names {
   readonly pairs: readonly NamePair[];
   readonly byEngine: ReadonlyMap<string, string>;
   readonly byDisplay: ReadonlyMap<string, string>;
@@ -109,21 +116,22 @@ export function validate(pairs: readonly NamePair[]): string | undefined {
   return undefined;
 }
 
-let current = new NameTable();
-/** The session's pairs (G394 sets them once the stored key is read; until then none, so every name draws as stored). */
+/** The session's pairs (G394 sets them once the stored key is read; until then none, so every name draws as stored). Plain
+ *  data, not a NameTable, so the start chunk holds no validator. */
+let current: Names = { pairs: [], byEngine: new Map(), byDisplay: new Map() };
 export function setNames(table: NameTable): void {
   current = table;
 }
-export const currentNames = (): NameTable => current;
+export const currentNames = (): Names => current;
 
 /** The display of engine name `engine`: a built-in letter's (`theta` θ, `beta_` β, `e_` e), a pair's, else the name as stored. */
-export function displayOf(engine: string, table: NameTable = current): string {
+export function displayOf(engine: string, table: Names = current): string {
   return BUILT_IN.get(engine) ?? table.byEngine.get(engine) ?? engine;
 }
 
 /** The engine name of `display`: a built-in letter's, a pair's, a plain name itself (letters, digits, a subscript, no Greek);
  *  undefined for a display with Greek letters that has no pair yet (allocate gives it one), or no name at all. */
-export function engineOf(display: string, table: NameTable = current): string | undefined {
+export function engineOf(display: string, table: Names = current): string | undefined {
   const e = BUILT_IN_ENGINE.get(display) ?? table.byDisplay.get(display);
   if (e !== undefined) return e;
   return isName(display) && spell(display) === display ? display : undefined;
@@ -131,7 +139,7 @@ export function engineOf(display: string, table: NameTable = current): string | 
 
 /** G311: whether `name` is a stand-in: an engine name of a built-in letter or of a pair that ends in `_` (`beta_`, `e_`,
  *  `DeltaT_`): the user's name, though it ends in `_`. */
-export function isStandIn(name: string, table: NameTable = current): boolean {
+export function isStandIn(name: string, table: Names = current): boolean {
   return name.endsWith("_") && (BUILT_IN.has(name) || table.byEngine.has(name));
 }
 
@@ -159,13 +167,13 @@ export function latexOf(display: string): string {
 
 /** The LaTeX of engine name `engine` when a pair draws it specially (its display differs from it and it is no built-in
  *  letter), else null: the drawers keep their own form for the built-ins and draw every other name as stored. */
-export function pairLatex(engine: string, table: NameTable = current): string | null {
+export function pairLatex(engine: string, table: Names = current): string | null {
   const d = BUILT_IN.has(engine) ? undefined : table.byEngine.get(engine);
   return d === undefined || d === engine ? null : latexOf(d);
 }
 
 /** The Greek commands the keys and MathLive write, by name (the var forms are the same letters, as input/parseTables.ts GREEK). */
-const GREEK_COMMANDS: ReadonlyMap<string, string> = new Map([
+const GREEK_COMMANDS: ReadonlyMap<string, string> = /* @__PURE__ */ new Map([
   ...GREEK_NAMES.flatMap((n, k): [string, string][] => (n === "-" ? [] : [[n.replace(/_$/, ""), letterOfIndex(k)]])),
   ["varepsilon", "ε"], ["vartheta", "θ"], ["varphi", "φ"],
 ]);
