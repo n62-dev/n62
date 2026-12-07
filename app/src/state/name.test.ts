@@ -96,7 +96,7 @@ describe("the backup (R138)", () => {
     const b = await makeBackup(async (k) => (k === "view" ? { "@n62": DATA_VERSION, value: "cas" } : undefined), day);
     expect(b).toMatchObject({ "n62-backup": 1, parts: { view: { "@n62": DATA_VERSION, value: "cas" } } });
     expect(b).not.toHaveProperty("pascaline-backup");
-    expect(checked(b).parts).toEqual({ view: "cas", names: null }); // G394: no names part, seeded at the next start
+    expect(checked(b).parts).toEqual({ view: "cas" }); // G394: made now, no names part: the registry stays as it is
   });
   it("the fixture (old marker, old stamps) reads as before", () => {
     const f = fixture();

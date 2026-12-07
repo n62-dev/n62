@@ -17,7 +17,7 @@ import { MIGRATIONS } from "./migrations.ts";
 import { HISTORY_LIMIT } from "./results.ts";
 import { HAPTIC_MS_RANGE, MAX_DIGITS } from "./session.svelte.ts";
 import { kvGetRaw, type RawRecord } from "./storageRaw.ts";
-import { NAMES_KEY, namesOk, namesRefusal } from "./namesRecord.ts";
+import { NAMES_KEY, NAMES_SINCE, namesOk, namesRefusal } from "./namesRecord.ts";
 
 /** The keys a backup holds (docs/04 6.2). A new key joins by being added here; the unit test fails until it is here or
  *  in LEFT_OUT. */
@@ -318,10 +318,12 @@ export function checkBackup(bytes: Uint8Array, validators: Validators = VALIDATO
   }
   const up = (k: string, stored: unknown): unknown => unstamp(k, stored, steps).value;
   const values: Record<string, unknown> = {};
+  let before = false; // G394: a part made before the name registry
   for (const [key, rec] of Object.entries(parts)) {
     let value: unknown;
     try {
       const from = (rec as Record<string, unknown>)[stampField(rec as Record<string, unknown>)] as number;
+      before ||= from < NAMES_SINCE;
       value = up(key, { [STAMP]: from, value: (rec as Record<string, unknown>)["value"] }); // an old stamp, as the store's own (R138)
       if (key === PRESETS_KEY) value = renamedLooks(migratePresetKeys(value, from, (k, v, at) => up(k, { [STAMP]: at, value: v })));
       if (key === "settings" && isObject(value) && "look" in value) value = { ...value, look: renamedLook(value["look"]) }; // R138
@@ -331,7 +333,8 @@ export function checkBackup(bytes: Uint8Array, validators: Validators = VALIDATO
     if (!validators[key]?.(value)) return no(key === NAMES_KEY && namesRefusal(value) === "cap" ? "refuse.nameCap" : "refuse.invalid", key);
     values[key] = value;
   }
-  // G394: a file made before the registry (no part) restores its names through the seed: null, seeded at the next start
-  if (!(NAMES_KEY in values)) values[NAMES_KEY] = null;
+  // G394: a file made before the registry (no part, a part stamped older) restores its names through the seed: null, seeded
+  // at the next start; a newer file without the part (unticked, or the AI format's keys alone) leaves the registry as it is
+  if (before && !(NAMES_KEY in values)) values[NAMES_KEY] = null;
   return { ok: true, made: typeof f["made"] === "string" ? f["made"] : "", dataVersion: typeof f["dataVersion"] === "number" ? f["dataVersion"] : 0, parts: values };
 }

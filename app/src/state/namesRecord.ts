@@ -6,6 +6,10 @@ import { invalid, type Invalid, type NamePair } from "../engine/nameRegistry.ts"
 /** The stored key (backup.ts BACKUP_KEYS, docs/04 6.2). */
 export const NAMES_KEY = "names";
 
+/** The DATA_VERSION that brought the key (state/migrations.ts 7 → 8): a backup whose parts are older has no registry, and
+ *  restores its names through the seed (backup.ts checkBackup). */
+export const NAMES_SINCE = 8;
+
 /** What the key holds: the pairs, or null until they are seeded. */
 export type NamesRecord = NamePair[] | null;
 

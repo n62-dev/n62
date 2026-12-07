@@ -124,6 +124,10 @@ describe("the backup's names part (G394)", () => {
     expect(checked(fixture()).parts["names"]).toBeNull();
   });
 
+  it("a file made now without the part (unticked, the AI format's keys alone) leaves the registry as it is", async () => {
+    expect(checked(await makeBackup(read({ view: "home" }), new Date(0))).parts).not.toHaveProperty("names");
+  });
+
   it.each([
     ["a duplicate display", [{ display: "ΔT", engine: "DeltaT" }, { display: "ΔT", engine: "DeltaT_" }], "display"],
     ["a duplicate engine name", [{ display: "ΔT", engine: "DeltaT" }, { display: "δT", engine: "DeltaT" }], "engine"],

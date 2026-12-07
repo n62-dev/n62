@@ -49,7 +49,7 @@ describe("checkBackup (r11 section 3.4)", () => {
     expect(r.ok).toBe(true);
     expect(r.made).toBe("2026-10-31T12:00:00.000Z");
     expect(r.dataVersion).toBe(DATA_VERSION);
-    expect(Object.keys(r.parts).sort()).toEqual([...Object.keys(good()["parts"] as object), ...("names" in (good()["parts"] as object) ? [] : ["names"])].sort()); // G394
+    expect(Object.keys(r.parts).sort()).toEqual(Object.keys(good()["parts"] as object).sort());
     expect(r.parts["view"]).toBe("cas");
     expect((r.parts["history"] as { home: unknown[] }).home).toHaveLength(2);
   });
