@@ -515,13 +515,14 @@ describe("G369: a ratio unit (%, ‰, ppm, ppb) in the shown unit", () => {
 
 describe("G389: a typed product of SI base units is shown in its named SI unit, but not J and not Hz", () => {
   const t = factorTable([
-    unit("kg", "1", "kg1"), unit("g", "1/1000", "kg1"), unit("m", "1", "m1"), unit("m^2", "1", "m2", "m²"), unit("s", "1", "s1"), unit("A", "1", "A1"),
-    unit("h", "3600", "s1"), unit("N", "1", "kg1m1s-2"), unit("W", "1", "kg1m2s-3"), pfx("k", "1000"),
+    unit("kg", "1", "kg1"), unit("g", "1/1000", "kg1"), unit("m", "1", "m1"), unit("m^2", "1", "m2", "m^2"), unit("m^3", "1", "m3", "m^3"), unit("s", "1", "s1"),
+    unit("A", "1", "A1"), unit("h", "3600", "s1"), unit("N", "1", "kg1m1s-2"), unit("W", "1", "kg1m2s-3"), pfx("k", "1000"),
   ]);
   const tok = (text: string): UnitSlot["tokens"][number] => {
     const [u, p] = text.split("^");
     const [prefix, id] = u!.includes(":") ? u!.split(":") : [undefined, u!];
-    return { ...(prefix !== undefined ? { prefix } : {}), unit: id === "m" && p === "2" && !prefix ? "m^2" : id!, ...(p && !(id === "m" && p === "2" && !prefix) ? { power: p } : {}) };
+    const area = id === "m" && (p === "2" || p === "3") && !prefix;
+    return { ...(prefix !== undefined ? { prefix } : {}), unit: area ? `m^${p}` : id!, ...(p && !area ? { power: p } : {}) };
   };
   /** A slot as `kg m / s^2` (unit-case.ts's syntax, a small subset). */
   const slot = (text: string): UnitSlot => {
@@ -548,13 +549,29 @@ describe("G389: a typed product of SI base units is shown in its named SI unit, 
     expect(shownUnits({ formula: "", slots: [slot("kg"), slot("m / s^2")] }, t).map((u) => u.text)).toEqual(["N", "kg·m/s²", "kg", "m/s²"]);
   });
   it("controls: no J, no Hz, one base, no base units, a factor of 1000, a single slot of other units", () => {
-    expect(first("kg", "m^2 / s^2")).toBe("kg·m²/s² kg1m2s-2 1 kg,m^2,s");
+    expect(first("kg", "m^2 / s^2")).toBe("kg·m²/s² kg1m2s-2 1 kg,m,s");
     expect(first("s^-1")).toBe("1/s s-1 1 s");
     expect(first("m", "m")).toBe("m² m2 1 m");
     expect(first("N", "m")).toBe("N·m kg1m2s-2 1 N,m");
     expect(first("k:W", "h")).toBe("kW·h kg1m2s-2 3600000 W,h");
     expect(first("k:m", "kg / s^2")).toBe("km·kg/s² kg1m1s-2 1000 m,kg,s");
     expect(first("k:m / h")).toBe("km/h m1s-1 1000/3600 m,h");
+  });
+  it("G389f1: Find's m² and m³ (symbols m^2, m^3 as the index writes them) merge as m², m³ in a product; a lone one stays", () => {
+    const shown = (...slots: string[]) => shownUnits({ formula: "", slots: slots.map(slot) }, t)[0];
+    expect(first("m", "m^2")).toBe("m³ m3 1 m");
+    expect(shown("m", "m^2")?.slot).toEqual({ tokens: [{ unit: "m", power: "3" }] });
+    expect(first("m^3", "m^-1")).toBe("m² m2 1 m");
+    expect(shown("m^3", "m^-1")?.slot).toEqual({ tokens: [{ unit: "m", power: "2" }] });
+    expect(shown("kg", "m^2 / s^2")?.slot).toEqual({ tokens: [{ unit: "kg" }, { unit: "m", power: "2" }, { unit: "s", power: "2" }], per: 2 });
+    expect(first("m^3 / m^2")).toBe("m m1 1 m");
+    // the slot's tokens are a valid slot (R60): they build the same Giac as the typed ones
+    const ok = shown("m^3", "m^-1")!.slot;
+    expect(slotGiac(ok, t)).toBe("(((1)*pasdimL^(1))^(2))");
+    // controls: a lone m² or m³ slot as before; G389's W from Find's m²
+    expect(first("m^2")).toBe("m^2 m2 1 m^2");
+    expect(shown("m^3")?.slot).toEqual({ tokens: [{ unit: "m^3" }] });
+    expect(first("kg", "m^2 / s^3")).toBe("W kg1m2s-3 1 W");
   });
   it("control: an end slot is used as given (no shown units at all)", () => {
     const job = buildJob({ formula: "5*pasu1*2*pasu2", slots: [slot("kg"), slot("m / s^2")], end: slot("kg m / s^2") }, t);
