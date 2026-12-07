@@ -64,6 +64,7 @@ interface Where {
 
 /** ⌫ (dir −1) or Del (dir +1) on the line; every press is handled here. */
 export function press(mf: Field, dir: -1 | 1): true {
+  if (dir < 0 && dmsBack(mf)) return true;
   // (F510: a Select that stopped on a big operator's atom grows to its whole template, shown: the next press deletes it)
   if (wholeOp(mf)) return true;
   if (keepSelectedBox(mf)) return true;
@@ -347,6 +348,46 @@ function baselessScript(mf: Field, c: number): boolean {
   if (fillsRange(mf, s, q)) mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
   else mf.executeCommand("deleteBackward");
   return true;
+}
+
+// ---- R973f1: ⌫ right after DMS on a pair takes the key back ---------------------------------------------------------
+
+/** The line and its selection right after DMS took an empty pair as its degrees (`(□)‸°□′□″`), by field; any other key forgets it. */
+const afterDms = new WeakMap<object, string>();
+const stateOf = (mf: Field): string => `${mf.getValue()}\n${JSON.stringify(mf.selection.ranges)}`;
+
+/**
+ * R973f1: after a key on the line (field.ts): DMS that took an empty pair as its degrees, its caret in the pair's □, is marked, and
+ * the next ⌫ takes the key back (dmsBack); every other key forgets the mark. Tied to the key: `tmpl:dms paren` makes the same line,
+ * and there ⌫ takes back the ( ), the key typed last (b6g).
+ */
+export function keyDone(mf: Field, dms: boolean): void {
+  if (dms && dmsPair(mf) !== undefined) afterDms.set(mf, stateOf(mf));
+  else afterDms.delete(mf);
+}
+
+/** R973f1: ⌫ right after DMS on a pair, the line as the key left it: the DMS goes, the pair stays, its □ selected. True: handled. */
+function dmsBack(mf: Field): boolean {
+  const marked = afterDms.get(mf) === stateOf(mf);
+  afterDms.delete(mf);
+  const p = marked ? dmsPair(mf) : undefined;
+  if (!p) return false;
+  mf.selection = { ranges: [[p.pair.end, p.dms.reach]] };
+  mf.executeCommand("deleteBackward");
+  enterEnd(mf, p.box);
+  return true;
+}
+
+/** The empty pair at the cursor that is the degrees of a DMS with no value in its other boxes, with that DMS, or undefined. */
+function dmsPair(mf: Field): { pair: BoxNode; box: Box; dms: BoxNode } | undefined {
+  const c = cursor(mf, -1);
+  const at = c === undefined ? undefined : where(mf, c, false);
+  const n = at?.n;
+  const b = at && !at.gap ? n?.boxes[at.k] : undefined;
+  if (!n || !b || n.kind !== "pair" || at?.k !== n.main || n.reach !== n.end || holdsValue(mf, b) || n.end >= mf.lastOffset) return undefined;
+  const t = dmsMark(mf, n.end + 1);
+  const dms = t?.start === n.start && depthAt(mf, n.end + 1) === depthAt(mf, n.end) ? templateNode(mf, t) : undefined;
+  return dms && bare(mf, dms) ? { pair: n, box: b, dms } : undefined;
 }
 
 // ---- where the cursor is -------------------------------------------------------------------------------------------------

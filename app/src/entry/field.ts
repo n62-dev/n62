@@ -8,7 +8,7 @@ import { APPROX_TEMPLATE } from "./approx.ts";
 import { appAction, appText, lineKind, type Where } from "./appValue.ts";
 import type { Chip, ChipTable } from "../input/chips.ts";
 import type { EntryController } from "./controller.ts";
-import { press, wholeOp } from "./delete.ts";
+import { keyDone, press, wholeOp } from "./delete.ts";
 import { ownBox } from "./keyCaret.ts";
 import { asOneTerm, asPick, isPlainTerm, resultOnLine } from "./oneTerm.ts";
 import { withEntryMacros } from "../render/macros.ts";
@@ -324,6 +324,7 @@ export function runOnField(mf: MathfieldElement, a: ActionBody, grown?: Grown, d
 }
 
 function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, decimalComma: boolean): void {
+  if (a.kind !== "cmd" || a.name !== "deleteBackward") keyDone(mf, false); // R973f1: only the ⌫ right after DMS on a pair takes it back
   // R185: a tapped ▶ or ▼ (or a hardware arrow) at the edge of Shift + 5's matrix adds a column or row, or takes back an
   // empty one; a drag step on the pad (its action marked `drag` by the Keypad) only moves
   if (a.kind === "cmd" && !("drag" in a) && grown?.key(mf, a.name)) {
@@ -404,6 +405,7 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
     apply(mf, a);
   } else apply(mf, a);
   if (from !== undefined) ownBox(mf, from, mf.lastOffset - last);
+  if (isDms(a)) keyDone(mf, true);
   if (a.kind === "insert" && a.latex === GROW_MATRIX) grown?.add(mf); // R185: this matrix grows
   if (a.kind === "cmd") settle(mf, a.name); // R27b (F23): ◀ ▶ ▲ ▼ and the trackpad stop only at a box
   if (a.kind === "cmd" && "drag" in a) crossRun(mf, a.name); // R867: a drag step goes over a whole number or name
