@@ -37,7 +37,7 @@ export function host(s: AppShell): AppHost {
     toHome: (shown: string, chip: Chip) => toHome(s, shown, chip),
     paste: () => s.clip?.pasteHeld(),
     mode: () => s.openMode?.(),
-    count: (e: string) => s.onEvent?.(e),
+    count: (e: string) => countEvent(s, e),
     ans: () => s.session?.lastChip("home"),
     appRow: (r: AppRow) => {
       // R368: one row per visit, as the unit view's: a later answer of the visit takes the row's place (while it is there);
@@ -49,7 +49,7 @@ export function host(s: AppShell): AppHost {
         ([was, m]) => {
           const put = m.putAppRow(home, r, was?.visit === visit ? was.id : undefined);
           if (!put) return was;
-          s.onEvent?.(put.count); // `event:solve-row`, R368's removal test
+          countEvent(s, put.count); // `event:solve-row`, R368's removal test
           return { visit, id: put.id };
         },
         () => undefined, // the chunk did not load (offline after an update): no row, the next answer tries again
@@ -57,6 +57,8 @@ export function host(s: AppShell): AppHost {
     },
   };
 }
+/** R361: an app's event that is no press, `event:<name>` in the press counts (in the counter's chunk, state/taps.svelte.ts). */
+const countEvent = (s: AppShell, name: string): void => void s.session?.taps.load().then((c) => c?.event(name));
 /** R368: the visits of the apps, a new one each time an app view is shown from Home (showView, its line set aside). */
 let visits = 0;
 

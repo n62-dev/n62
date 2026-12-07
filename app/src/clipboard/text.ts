@@ -60,7 +60,7 @@ export interface CopySource {
    *  number, → the end unit), `text` the ` ± σ unit` after the value. Both strings, else the row is exported as Home's. */
   units?: { input?: unknown; text?: unknown; unit?: unknown; unc?: { text?: unknown }; latex?: unknown; why?: unknown };
   /** R368: an app's row (apps/appRow.ts): written from its own parts, the request and each answer with its mark. */
-  appRow?: AppRow;
+  app?: AppRow;
 }
 
 /** Text options: `decimalComma` writes `,` for the decimal point (the Settings option, docs/04 section 6.2); `display` the
@@ -293,8 +293,8 @@ const homeSigma = (i: CopySource, ctx: DisplayContext, comma: boolean): string |
 export function sessionText(items: readonly CopySource[], o: TextOptions, ctx: DisplayContext): string {
   const lines: string[] = [];
   for (const i of items) {
-    if (i.status === "done" && i.appRow) {
-      const r = rowText(i.appRow, !!o.decimalComma, (l) => entryText(l, o)); // R368: `request ⇒ V = 9400`
+    if (i.status === "done" && i.app) {
+      const r = rowText(i.app, !!o.decimalComma, (l) => entryText(l, o)); // R368: `request ⇒ V = 9400`
       lines.push(`${r.input} ⇒ ${r.result}`);
     } else if (i.status === "done") {
       const { input, unitRow } = rowInput(i, !!o.decimalComma);
@@ -330,9 +330,9 @@ const str = (x: unknown): string => (typeof x === "string" ? x : "");
 export function sessionCsv(items: readonly CopySource[], o: TextOptions, ctx: DisplayContext): string {
   const rows = exported(items).flatMap((i): string[][] => {
     if (i.status === "error") return [[entryText(frozenInput(i.latex, i.ans, { decimalComma: !!o.decimalComma }), o), i.text, "", "", ""]];
-    if (i.appRow) {
+    if (i.app) {
       // R368: one line per answer: the request and the answer's name as the input, its value as shown (the decimal mark's), its mark
-      const r = rowText(i.appRow, !!o.decimalComma, (l) => entryText(l, o));
+      const r = rowText(i.app, !!o.decimalComma, (l) => entryText(l, o));
       return r.answers.map((a) => [`${r.input} ⇒ ${a.name}`, a.text, a.mark, "", ""]);
     }
     const { input } = rowInput(i, !!o.decimalComma);
@@ -371,9 +371,9 @@ export function sessionLatex(items: readonly CopySource[], o: TextOptions, ctx: 
   const comma = !!(o.decimalComma || ctx.decimalComma);
   const lines = exported(items).map((i) => {
     if (i.status === "error") return `\\begin{align*}${exportLatex(frozenInput(i.latex, i.ans, { decimalComma: comma }))} &\\rightarrow \\text{${latexText(i.text)}}\\end{align*}`;
-    if (i.appRow) {
+    if (i.app) {
       // R368: the request, then each answer with its mark as the relation (as a Home row's)
-      const r = rowParts(i.appRow, comma);
+      const r = rowParts(i.app, comma);
       const answers = r.answers.map((a) => `${a.nameLatex}${a.mark === "=" ? "=" : a.mark === "≈" ? "\\approx" : "\\mathrel{\\triangle}"}${a.latex}`).join(comma ? ";\\ " : ",\\ ");
       return `\\begin{align*}${exportLatex(`${r.request} &\\Rightarrow ${answers}`)}\\end{align*}`;
     }

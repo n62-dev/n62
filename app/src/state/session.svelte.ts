@@ -108,8 +108,8 @@ export interface HistoryItem {
   /** R63: a unit-view result (units/row.ts): its request, Quantity summary and chip. Read back unchecked (see UnitRow). */
   units?: UnitRow;
   /** R368: an app's row (apps/appRow.ts: a Solve answer, a Function readout): a muted note, never picked, never Ans; checked
-   *  when read back (a row whose `appRow` fails the check is dropped). */
-  appRow?: AppRow;
+   *  when read back (a row whose `app` fails the check is dropped). */
+  app?: AppRow;
   /** R63: a unit result's chip (Ans too) went into the input, or R902 the line kept unit slots (left with Esc); Home has no units: a line under the result says so (G782: not for a ratio unit's, entered as its pure number). */
   unitDropped?: true;
   /** G211: the row's identity across runs (never `id`, results.ts rowUid); its job's Giac text, angle, digits, word (R194); `at`: finished. */

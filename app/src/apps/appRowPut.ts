@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R368: an app's row put in Home's history (apps/appRow.ts) through the unit view's put path (state/homeRow.ts putRow). Its own
+// R368: an app's row put in Home's history (apps/appRow.ts) through the unit view's put path (state/resultItem.ts putRow). Its own
 // chunk, loaded by the first row an app writes (apps/shellOpen.ts host), so the app-opening part stays as it was.
-import { putRow } from "../state/homeRow.ts";
+import { putRow } from "../state/resultItem.ts";
 import type { Session } from "../state/session.svelte.ts";
 import { appRowItem, rowCount, type AppRow } from "./appRow.ts";
 import { validAppRow } from "../state/storedItem.ts";

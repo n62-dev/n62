@@ -232,7 +232,7 @@ export const VALIDATORS: Validators = {
         xs === undefined ||
         (Array.isArray(xs) &&
           xs.length <= HISTORY_LIMIT &&
-          xs.every((i: unknown) => isObject(i) && (i["status"] === "done" || i["status"] === "error") && typeof i["latex"] === "string" && (i["appRow"] === undefined || validAppRow(i["appRow"]) !== undefined)))
+          xs.every((i: unknown) => isObject(i) && (i["status"] === "done" || i["status"] === "error") && typeof i["latex"] === "string" && (i["app"] === undefined || validAppRow(i["app"]) !== undefined)))
       );
     }),
   defs: (v) => Array.isArray(v) && validDefs(v).length === v.length,

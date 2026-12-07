@@ -530,7 +530,7 @@ export class ClipActions {
     // R184: linreg and stats1 ask which value (showStats); an answer with no such list goes in whole
     if (!whole && /linreg|stats1/.test(item.latex)) return void this.showStats(item).catch(() => false).then((ok) => void (ok || this.insertResult(item, true)));
     if (isFormulaRow(item)) return this.putRequest(item); // R347: a formula has no value: its request goes back, never the formula
-    if (item.appRow) return this.insertApp(item.appRow);
+    if (item.app) return this.insertApp(item.app);
     // a result with no confirmed digit goes on the line as the bare warning mark, never as its unconfirmed number
     const { session, entry } = this;
     const chip = session.chipFor(item);

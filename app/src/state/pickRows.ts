@@ -3,9 +3,9 @@
 // drawn as picked, so it is never picked; nor is an app's row (R368: a muted note, one tap inserts its answer).
 import type { HistoryItem } from "./session.svelte.ts";
 
-type Row = Pick<HistoryItem, "status" | "appRow">;
+type Row = Pick<HistoryItem, "status" | "app">;
 
-const pickable = (items: readonly Row[], i: number): boolean => items[i] !== undefined && items[i]!.status !== "note" && !items[i]!.appRow;
+const pickable = (items: readonly Row[], i: number): boolean => items[i] !== undefined && items[i]!.status !== "note" && !items[i]!.app;
 
 /** The nearest row at or before `from` that can be picked, or null when there is none. */
 export function pickAtOrBefore(items: readonly Row[], from: number): number | null {
@@ -42,4 +42,4 @@ export function drawnInput(item: HistoryItem, input: (i: HistoryItem) => string)
 /** The row an action means (Copy's rule, R775): the given (picked) one when it is finished, none when it is not; with no
  *  row given, the newest finished one that is no app's row (R368: never Ans). Copy, Fmt, a b/c and Ans share it. */
 export const targetRow = <T extends Row>(items: readonly T[], row?: T): T | undefined =>
-  (row ? [row] : [...items].reverse()).find((i) => i.status === "done" && !i.appRow);
+  (row ? [row] : [...items].reverse()).find((i) => i.status === "done" && !i.app);

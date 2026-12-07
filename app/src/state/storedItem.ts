@@ -81,7 +81,7 @@ function validFacts(x: unknown): ResultFacts | undefined {
  *  (`giac` as `full`, `angle`, `digits` as the setting allows, `word` as R194's record, `at`); the uid is kept, and a row
  *  stored without one (before G211) is given one here (the session writes it back). */
 export function restoredItem(i: HistoryItem, id: number): HistoryItem {
-  const { chips, full, fullExact, drawn, facts, uses, defsUsed, settingReset, uid, giac, angle, typedIn, readsAngle, readsWord, digits, word, at, ans, reads, appRow, ...rest } = i as HistoryItem & { form?: unknown };
+  const { chips, full, fullExact, drawn, facts, uses, defsUsed, settingReset, uid, giac, angle, typedIn, readsAngle, readsWord, digits, word, at, ans, reads, app, ...rest } = i as HistoryItem & { form?: unknown };
   const { form, ...base } = rest;
   const out: HistoryItem = { ...base, id, uid: typeof uid === "string" && uid !== "" ? uid : rowUid(id) };
   if (typeof giac === "string" && giac.length <= FULL_LIMIT) out.giac = giac;
@@ -112,8 +112,8 @@ export function restoredItem(i: HistoryItem, id: number): HistoryItem {
     out.fullExact = fullExact === true;
   }
   if (typeof drawn === "string" && drawn.length <= FULL_LIMIT) out.drawn = drawn;
-  const r = validAppRow(appRow); // R368 (restoredLists drops a row whose appRow fails)
-  if (r) out.appRow = r;
+  const r = validAppRow(app); // R368 (restoredLists drops a row whose `app` fails)
+  if (r) out.app = r;
   return out;
 }
 
@@ -125,7 +125,7 @@ export function restoredLists(hist: { home?: HistoryItem[]; cas?: HistoryItem[] 
   let gained = false;
   const keep = (xs: HistoryItem[] | undefined): HistoryItem[] =>
     (xs ?? [])
-      .filter((i) => (i.status === "done" || i.status === "error") && typeof i.latex === "string" && (i.appRow === undefined || validAppRow(i.appRow) !== undefined))
+      .filter((i) => (i.status === "done" || i.status === "error") && typeof i.latex === "string" && (i.app === undefined || validAppRow(i.app) !== undefined))
       .slice(-HISTORY_LIMIT)
       .map((i) => {
         const out = restoredItem(i, id());

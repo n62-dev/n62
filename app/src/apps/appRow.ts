@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R368: an app's row in Home's history (docs/04 4.3 "The way back"), beside the unit view's (units/row.ts): HistoryItem.appRow.
+// R368: an app's row in Home's history (docs/04 4.3 "The way back"), beside the unit view's (units/row.ts): HistoryItem.app.
 // Two cases: `solve` (a Solve answer: the equations that were on, the knowns with their values, the answers with their marks)
 // and `readout` (a Function readout taken To Home: the function, its slot, the readout's name, x, the value with its mark;
 // written by R369). The row is a muted note: never picked, never Ans; one tap puts its (first) answer on the line as To Home
@@ -118,18 +118,23 @@ export function rowShown(r: AppRow, comma: boolean): { text: string; latex: stri
   return { text: answersText(answers, comma), latex: answersLatex(answers, comma) };
 }
 
-/** The row as an export writes it: the request as text (`plain`: the clipboard's LaTeX-to-text, plaintext.ts entryText) and
- *  the answers. */
+/** The row as an export writes it: the request as text (each equation or the function through `plain`, the clipboard's
+ *  LaTeX-to-text, plaintext.ts entryText; the knowns as `I = 2`, the readout's name and x as words) and the answers. */
 export function rowText(r: AppRow, comma: boolean, plain: (latex: string) => string): { input: string; answers: RowAnswer[]; result: string } {
-  const { request, answers } = rowParts(r, comma);
-  return { input: plain(request.replace(/\\quad\\mid\\quad /, "\\mid ")), answers, result: answersText(answers, comma) };
+  const { answers } = rowParts(r, comma);
+  const sep = comma ? "; " : ", ";
+  const input =
+    r.kind === "readout"
+      ? `${r.slot}(x) = ${plain(r.fn)} | ${r.name}, x = ${valueText(r.x, comma)}`
+      : r.equations.map(plain).join(sep) + (r.knowns.length ? ` | ${r.knowns.map((k) => `${typedName(k.name)} = ${valueText(k.value, comma)}`).join(sep)}` : "");
+  return { input, answers, result: answersText(answers, comma) };
 }
 
 /** The rest of the history row: Home's fields as a stored row needs them (a finished Home row: `latex` the request as its
  *  input, `text` and `resultLatex` the answers, as rowShown draws them with the point; a reader that does not know `appRow`
  *  draws these as they are). No value, facts or chip of Home's own: the row
  *  is never Ans (state/pickRows.ts). */
-export function appRowItem(r: AppRow): { view: "home"; latex: string; status: "done"; resultLatex: string; text: string; approximate: boolean; appRow: AppRow; startedAt: number } {
+export function appRowItem(r: AppRow): { view: "home"; latex: string; status: "done"; resultLatex: string; text: string; approximate: boolean; app: AppRow; startedAt: number } {
   const { request, answers } = rowParts(r, false);
   return {
     view: "home",
@@ -138,7 +143,7 @@ export function appRowItem(r: AppRow): { view: "home"; latex: string; status: "d
     resultLatex: answersLatex(answers, false),
     text: answersText(answers, false),
     approximate: answers.some((a) => a.mark !== "="),
-    appRow: r,
+    app: r,
     startedAt: performance.now(),
   };
 }

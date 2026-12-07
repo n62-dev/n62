@@ -104,10 +104,9 @@ export class AppShell {
   openMode: (() => void) | undefined;
   /** R887: runs `then` once the Mode code (and the sheet's view) is in, loading it first when it is not (set by App.svelte). */
   withModeCode: ((then: () => void) => void) | undefined;
-  /** R361: counts an app's event that is no press (set by main.ts: the press counts' event). */
-  declare onEvent: ((name: string) => void) | undefined;
-  /** The session (set by main.ts), which an app's host reaches through its own methods only (apps/shellOpen.ts host): R367f1 Home's
-   *  last result as the Ans chip for an app's Num line, R368 an app's row put in Home's history. */
+  /** The session (set by main.ts), which an app's host reaches through its own methods only (apps/shellOpen.ts host): R361 an
+   *  event that is no press (the press counts' event), R367f1 Home's last result as the Ans chip for an app's Num line, R368 an
+   *  app's row put in Home's history. */
   declare session: Session | undefined;
   /** Which of Home and CAS is under the keys (set by App.svelte); names the Menu there (R83). */
   homeView: (() => "home" | "cas") | undefined;

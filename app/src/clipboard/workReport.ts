@@ -67,7 +67,7 @@ function unitOf(item: HistoryItem): { input?: string; unit?: string } {
 
 /** A row's input as the history draws it (History.svelte drawnInput: a unit row's request, R100's comma rule), as text. */
 function inputOf(item: HistoryItem, look: ReportLook): string {
-  if (item.appRow) return rowText(item.appRow, look.decimalComma, (l) => entryText(l, look.decimalComma ? { decimalComma: true } : {})).input; // R368
+  if (item.app) return rowText(item.app, look.decimalComma, (l) => entryText(l, look.decimalComma ? { decimalComma: true } : {})).input; // R368
   const u = item.status === "done" ? unitOf(item).input : undefined;
   return entryText(frozenInput(look.input(u ? { ...item, latex: u } : item), item.ans, { decimalComma: look.decimalComma }), look.decimalComma ? { decimalComma: true } : {});
 }
@@ -126,9 +126,9 @@ function step(item: HistoryItem, n: number, look: ReportLook, based: { any: bool
     out.push(field(tc("report.error"), line(item.text)));
     return out;
   }
-  if (item.appRow) {
+  if (item.app) {
     // R368: an app's row: its answers, each with the mark the app showed (apps/appRow.ts, as the row draws them)
-    for (const a of rowParts(item.appRow, look.decimalComma).answers) out.push(field(tc("report.value"), code(`${a.name} ${a.mark} ${a.text}`)));
+    for (const a of rowParts(item.app, look.decimalComma).answers) out.push(field(tc("report.value"), code(`${a.name} ${a.mark} ${a.text}`)));
     return out;
   }
   const why = whyLine(item, look.mark(item), look.settings.digits);

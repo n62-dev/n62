@@ -88,7 +88,7 @@ export function unitRow({ line, chips, q, slots, input, digits, job, ans }: RowI
   };
 }
 
-export { putRow } from "../state/homeRow.ts"; // (R368: the one put path, shared with the apps)
+export { putRow } from "../state/resultItem.ts"; // (R368: the one put path, shared with the apps)
 
 /** A unit row's slots, read back checked (a stored row is kept as read): the well-formed ones by prompt id; undefined
  *  for a row that is no unit row or holds none. */
