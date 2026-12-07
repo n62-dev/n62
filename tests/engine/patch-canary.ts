@@ -340,6 +340,9 @@ const CANARIES: [string, string, RegExp, string][] = [
   // G830 (F515), patch 0087: sign takes b^(p/q), q even, as 1 for any base with no literal i (sign(sqrt(sin(4))) = 1, so
   // 0^sqrt(sin(4)) = 0); the canary is that return
   ["0087-sign-even-root-constant-radicand.patch", "giac-2.1.0/src/gen.cc", /if \(f\.type==_FRAC && f\._FRACptr->den\.type==_INT_ && f\._FRACptr->den\.val %2==0\)\s*return 1;/, "gen sign(const gen & a,GIAC_CONTEXT){"],
+  // G830f1 (F532), patch 0088: sign takes exp(z) as 1 for any z with no literal i (sign(exp(sqrt(sin(4)))) = 1, so
+  // 0^exp(2*sqrt(sin(4))) = 0); the canary is that return, just above 0087's
+  ["0088-sign-exp-constant-non-real.patch", "giac-2.1.0/src/gen.cc", /\n {6}if \(a\.is_symb_of_sommet\(at_exp\)\)\n\treturn 1;\n {6}if \(a\.is_symb_of_sommet\(at_pow\)\)\{\n\tgen f=a\._SYMBptr->feuille\[1\];\n/, "gen sign(const gen & a,GIAC_CONTEXT){"],
 ];
 
 const tar = tarball(SOURCES.giac);

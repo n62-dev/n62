@@ -1,0 +1,21 @@
+# Upstream: giac 2.1.0 gen.cc sign, exp in real mode (G830f1; N62 Opus pass 306, F532): sign(exp(z)) was 1 for any z with no literal i, so a constant z with a non-real value gave a wrong sign: sign(exp(sqrt(sin(4)))) = 1 (right exp(i*sqrt(-sin(4))) = 0.644869378445+0.764292800401*i: sin 4 < 0, so exp(z) lies on the unit circle and sign z = z/|z| is itself), sign(exp(sqrt(2-pi))) = 1, and pow's 0^x, which asks sign(x), gave 0^exp(2*sqrt(sin(4))) = 0 where the exponent -0.168286969489+0.985738046288*i has a negative real part. A z with a numeric value now gives exp(i*im(z)), the sign of exp(re(z))*exp(i*im(z)), with Giac's exact im (1 when im(z) is 0, so a real z keeps 1 and no decision rests on a float); a z with a free name keeps Giac's real-variable rule (sign(exp(x)) = 1). The hunk has no context lines: it replaces the four lines it names (applied after 0087).
+# Changed by Pascaline contributors, 2026-12-07
+--- a/src/gen.cc
++++ b/src/gen.cc
+@@ -9341,4 +9341,12 @@
+-      if (a.is_symb_of_sommet(at_exp))
+-	return 1;
+-      if (a.is_symb_of_sommet(at_pow)){
+-	gen f=a._SYMBptr->feuille[1];
++      if (a.is_symb_of_sommet(at_exp)){
++	// N62 patch 0088 (G830f1): exp(z) was taken as positive for any z with no literal i, right for a real-assumed name
++	// (sign(exp(x)) = 1) but not for a constant with a non-real value: sign(exp(sqrt(sin(4)))) was 1 (sin 4 < 0, so
++	// exp(z) = exp(i*sqrt(-sin(4))), its own sign), and 0^x, which asks sign(x), gave 0^exp(2*sqrt(sin(4))) = 0 (real part
++	// -0.168). A z with a numeric value now gives exp(i*im(z)), 1 when Giac's exact im(z) is 0
++	gen z=a._SYMBptr->feuille,zf;
++	if (!has_evalf(z,zf,1,contextptr))
++	  return 1;
++	return exp(cst_i*im(z,contextptr),contextptr);
++      }
++      if (a.is_symb_of_sommet(at_pow)){
++	gen f=a._SYMBptr->feuille[1];
