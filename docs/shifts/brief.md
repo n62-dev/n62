@@ -86,7 +86,6 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B70a | [G828](packages/G828.md) CAS answers an inverse distribution's Giac infinity or undef as Home does, never an unm … | gorge, Opus | `p1/gorge-casicdf` | – |
 | B70b | [G830](packages/G830.md) the sign of a square root of a negative constant is not 1 (sign(√(sin 4)) = 1, 0^√(sin 4) = 0 unmarked) … | gorge, Opus | `p1/gorge-sqrtsign` | – |
 | B70c | [G832](packages/G832.md) Home's float path after an exact timeout confirms 38 digits of inv(sin(M)) at 30 where 13 are right … | gorge, Opus | `p1/gorge-floatmatsin` | – |
 | B70d | [G831](packages/G831.md) the CAS check-back calls a point past the double's range not checkable … | gorge, Sonnet | `p1/gorge-casbackrange` | – |
@@ -116,7 +115,6 @@ Wave 1 (owner, 2026-12-02); wave 2 (owner, 2026-12-06) adds G393 and G394 here, 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | C27 | [R267](packages/R267.md) dead exports and copies in `app/src`, part 1: review-only merge of the kept branch (`--no-worker`, pass 299) … | ron, Sonnet | `p1/ron-deadexports` | R317 |
-| C32 | [R525](packages/R525.md) `x → a·x² ▶ f` stores the function f … | ron, Sonnet | `p1/ron-arrowstore` | – |
 | C33 | [R507](packages/R507.md) the units menu's disabled "The unit alone" row goes … | ron, Sonnet | `p1/ron-unitalone` | – |
 | C34 | [R508](packages/R508.md) the Math key's Find lists the library's functions too … | ron, Sonnet | `p1/ron-libfind` | – |
 | C35 | [R970](packages/R970.md) the rest of R267: the copies and exports it left in files open packages named … | ron, Sonnet | `p1/ron-deadexports2` | R267 |

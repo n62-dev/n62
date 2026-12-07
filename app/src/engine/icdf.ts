@@ -9,7 +9,8 @@
 // (numeric.ts). When an argument is not a real number, Newton does not converge in 20 steps, or the residual
 // |F(x) − p|/min(p, 1 − p) is above 10^−digits, the definition returns Giac's value and sets the flag ICDF_FAILED:
 // the caller keeps today's ⚠ (the unaudited check). Synchronous, UI-free; only erasable TypeScript syntax.
-import type { Giac } from "./numeric.ts";
+import type { NoValueKind } from "./bridge.ts";
+import type { ElementFacts, Giac } from "./numeric.ts";
 import { callsOf, closing, functionsIn, renameCalls, withoutStrings, type Quoting } from "./giacPrint.ts";
 
 /** G221 (F195): the forward functions read from pasicdft at Digits, with Giac's aliases (`MODE=raw`). */
@@ -277,4 +278,25 @@ export function icdfAtEnd(giac: Giac, text: string, digits: number): boolean {
     giac.eval(`Digits:=${digits}`);
     giac.eval(`purge(pasicdfr,${ICDF_FAILED},${ICDF_DIGITS})`);
   }
+}
+
+/** G828: what an inverse distribution function's input Giac answered with ±infinity or undef shows, in Home and CAS alike:
+ *  the polished value (its facts), Giac's infinity as exact (the end of the support), or Giac's text with ⚠ unaudited. */
+export type IcdfAnswer = { facts: ElementFacts[] } | "end" | "unaudited";
+
+/**
+ * G44f1, G44f2, G828 (family 8: one rule for both views): Giac's inverse distribution functions give ±infinity for some
+ * p inside (0, 1) (fisher_icdf(3,4,1-10^-20)) and undef (normald_icdf(10^-30) from about the third call on one engine).
+ * `kind` reads the bridge's kind (bridge.ts noValueOf) of the run's answer to `expr` (decimals exact), asked only when
+ * `expr` calls one of them. `polish` gives the facts of
+ * `expr` through the polish (numeric.ts floatFacts, which stores the value in the caller's Ans), null when it cannot. The
+ * value is the polished one; else Giac's infinity is exact only when the polish itself gives the end of the support
+ * (p = 0 or 1, icdfAtEnd), and every other case (a refused polish, one that converged at P but not at P + 20, an input
+ * that runs once) is Giac's text with ⚠ unaudited. Null when `kind` is no infinity or undef or `expr` calls none of them.
+ */
+export function icdfAnswer(giac: Giac, expr: string, kind: () => NoValueKind | undefined, digits: number, once: boolean, polish: () => ElementFacts[] | null): IcdfAnswer | null {
+  if (!icdfEndCalls(expr).length || kind() === undefined) return null;
+  const facts = once ? null : polish();
+  if (facts) return { facts };
+  return !once && icdfAtEnd(giac, expr, digits) ? "end" : "unaudited";
 }
