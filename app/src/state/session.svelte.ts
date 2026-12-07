@@ -37,7 +37,6 @@ export { loadTidy } from "./tidyLoad.ts";
 import type { Copies, RemovedKind, RemovedRows } from "./removedRows.ts";
 import type { UnitRow } from "../units/types.ts";
 import { takeLeft } from "../units/kept.ts";
-import { isFormulaRow } from "../units/formulaRow.ts";
 import type { WordSetting } from "./wordSetting.ts";
 import { clampDigits, defaultSettings, firstLook, hapticsOf, migrateSettings, SETTINGS_SCHEMA, type DecimalMark, type EntryMode, type HapticsSettings, type Settings } from "./settingsModel.ts";
 export { clamp, defaultSettings, HAPTIC_MS_RANGE, MAX_DIGITS, migrateSettings, SETTING_CHOICES, SETTINGS_SCHEMA } from "./settingsModel.ts";
@@ -390,7 +389,7 @@ export class Session {
     if (!ans && this.hasResult(view) && usesAns) {
       // A finished result with no chip value (a symbolic text over 2 kB, R44): say why, not "no result yet"
       live.status = "error";
-      live.text = t(src && isFormulaRow(src) ? "error.ansFormula" : "error.ansTooLong"); // R347: a unit view's formula row has no value
+      live.text = t(src?.units && !src.value ? "error.ansFormula" : "error.ansTooLong"); // R347: a unit view's formula row has no value
       live.at = Date.now();
       this.saveHistory();
       return Promise.resolve();
@@ -503,9 +502,8 @@ export class Session {
       if (r) return item.units ? (sigmaCode?.withSigma ?? withUnit)(r, item.units, ctx.decimalComma ? commaResult : undefined) : r;
     }
     // (R57) what the engine wrote, with the decimal comma, is drawn as the numbers above
-    const comma = item.status === "done" && ctx.decimalComma ? commaResult : undefined;
-    const r = comma ? { text: comma(item.text, false), latex: comma(item.resultLatex, true) } : { text: item.text, latex: item.resultLatex };
-    return isFormulaRow(item) ? withUnit(r, item.units!, comma) : r; // R347: a formula row with its unit and key, never apart
+    if (item.status === "done" && ctx.decimalComma) return { text: commaResult(item.text, false), latex: commaResult(item.resultLatex, true) };
+    return { text: item.text, latex: item.resultLatex };
   }
 
   /** R40: the σ line a tap on the row shows (Settings › Numbers › Uncertainty), in the row's notation; null: none;

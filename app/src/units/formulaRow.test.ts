@@ -21,9 +21,12 @@ import type { EntryController } from "../entry/controller.ts";
 import { en } from "../i18n/en.ts";
 import { alternatives, type AltSource } from "./alternatives.ts";
 import { factorTable } from "./factors.ts";
+import { slotText } from "./build.ts";
 import type { FormulaShown } from "./formulaShown.ts";
+import { loadDraw } from "../state/drawFront.ts";
 import { dropLeft, keptSlots } from "./kept.ts";
-import { putRow, unitRow } from "./row.ts";
+import { putRow } from "./row.ts";
+import { formulaRow } from "./formulaShown.ts";
 import { slotCatalogue } from "./slot.ts";
 import { unitTools } from "./tools.ts";
 import type { FormulaResult, Quantity, UnitError, UnitRequest, UnitSlot } from "./types.ts";
@@ -74,6 +77,7 @@ function fakeHost(answer: (req: UnitRequest) => FormulaResult | Quantity | UnitE
     changed: () => {},
     result: (q, key) => void results.push([q, key]),
     angle: () => angle,
+    slotText: (slot) => slotText(slot, TABLE),
   };
   return { host, requests, results, sources };
 }
@@ -133,13 +137,14 @@ describe("the unit view's formula result (R347)", () => {
 });
 
 const session = async (kv: Kv): Promise<Session> => {
+  await loadDraw(); // (R965: the rows are drawn once the draw chunk is in; the history's read waits for it)
   const s = new Session(new FakeCalc(), kv);
   await s.restoreHistory();
   return s;
 };
 const SLOTS = { u2: G, u3: KMH };
 const row = (f: FormulaResult = F, key = KEY, angle: AngleUnit = "deg") =>
-  unitRow({ line: LINE, chips: CHIPS, q: f, key, slots: SLOTS, input: "m\\,\\mathrm{g}\\cdot v\\,\\mathrm{km/h}^{2}\\div2", digits: 12, job: { angle, formula: "m*pasu2*(v*pasu3)^2/2" } });
+  formulaRow({ line: LINE, chips: CHIPS, key, slots: SLOTS, input: "m\\,\\mathrm{g}\\cdot v\\,\\mathrm{km/h}^{2}\\div2", digits: 12, job: { angle, formula: "m*pasu2*(v*pasu3)^2/2" } }, f);
 
 describe("the formula row in Home (R347)", () => {
   beforeEach(dropLeft);
@@ -217,7 +222,7 @@ describe("a formula row and the angle mode (R347, finding 6)", () => {
     expect(shown.key).toBe("");
     const kv = fakeKv([], { cloneReads: true });
     const s = await session(kv);
-    putRow(s, unitRow({ line: "\\sin(t)", chips: {}, q: SIN_DEG, key: shown.key, slots: {}, input: "\\sin(t)", digits: 12, job: { angle: "deg", formula: "sin(t)" } }));
+    putRow(s, formulaRow({ line: "\\sin(t)", chips: {}, key: shown.key, slots: {}, input: "\\sin(t)", digits: 12, job: { angle: "deg", formula: "sin(t)" } }, SIN_DEG));
     const drawn = s.display(s.home[0] as HistoryItem);
     expect(drawn.text).toBe("sin(pi*t/180)");
     s.setAngle("rad");
@@ -233,7 +238,7 @@ describe("a formula row and the angle mode (R347, finding 6)", () => {
     expect(shown.key).toBe("angles in rad");
     const s = await session(fakeKv([], { cloneReads: true }));
     s.setAngle("rad");
-    putRow(s, unitRow({ line: "\\sin(t)", chips: {}, q: SIN_RAD, key: shown.key, slots: {}, input: "\\sin(t)", digits: 12, job: { angle: "rad", formula: "sin(t)" } }));
+    putRow(s, formulaRow({ line: "\\sin(t)", chips: {}, key: shown.key, slots: {}, input: "\\sin(t)", digits: 12, job: { angle: "rad", formula: "sin(t)" } }, SIN_RAD));
     const drawn = s.display(s.home[0] as HistoryItem);
     expect(drawn.text).toBe("sin(t) (angles in rad)");
     s.setAngle("deg");

@@ -13,7 +13,6 @@ import type { Alternative } from "./alternatives.ts";
 import type { PadEmit } from "./pad.ts";
 import { shownOf, type Shown, type UnitFormat } from "./result.ts";
 import { callsTrig, formulaKey, formulaShownOf } from "./formulaShown.ts";
-import { entryText } from "../clipboard/plaintext.ts";
 import type { CellLeg } from "./userCells.svelte.ts";
 import { SlotModel, type PadAction, type Reading, type SlotCatalogue } from "./slot.ts";
 import { isFormula, type FormulaResult, type Quantity, type UnitError, type UnitRequest, type UnitSlot } from "./types.ts";
@@ -51,8 +50,10 @@ export interface ViewHost {
   /** R63: a result is in (as shown: the unit a tapped chip names): it becomes Home's history row of this visit. R347: a
    *  formula result with its key line (FormulaShown.key), which the row keeps beside it. */
   result?(q: Quantity | FormulaResult, key?: string): void;
-  /** R347: the angle unit of the request (a formula that calls sin, cos or tan in RAD says "angles in rad"). */
+  /** R347: the angle unit of the request (a formula that calls sin, cos or tan in RAD says "angles in rad"), and a slot's
+   *  unit as the app writes it (build.ts slotText: `km/h`), for a formula's key line. */
   angle?(): AngleUnit;
+  slotText?(slot: UnitSlot): string;
 }
 
 /** The active slot's look: drawn inline, since a class does not reach into the field's shadow root. */
@@ -637,7 +638,8 @@ export class UnitView {
     const n = f.slots.length - names.length;
     return names.flatMap((name, i): [string, string][] => {
       const m = this.#models.get(`u${n + i + 1}`);
-      return m && !m.empty && m.check().ok ? [[name, entryText(m.latex)]] : [];
+      const text = m && !m.empty && m.check().ok ? this.#host.slotText?.(m.slot) : undefined;
+      return text ? [[name, text]] : [];
     });
   }
 

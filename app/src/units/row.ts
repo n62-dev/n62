@@ -15,14 +15,13 @@ import type { AngleUnit } from "../calc/port.ts";
 import type { AnsSnapshot, HistoryItem, Session } from "../state/session.svelte.ts";
 import { quantityChip } from "./chip.ts";
 import { unitNamesText, unitWhyText } from "./messages.ts";
-import { isFormula, type FormulaResult, type Quantity, type UnitRow, type UnitSlot } from "./types.ts";
-import { formulaShownOf } from "./formulaShown.ts";
+import type { FormulaResult, Quantity, UnitRow, UnitSlot } from "./types.ts";
 
 export interface RowIn {
   /** The entry line the view was opened on, and its chips. */
   line: string;
   chips: ChipTable;
-  /** R347: a formula result (G387) makes a row with no value (formulaRow). */
+  /** R347: a formula result (G387) makes a row with no value (units/formulaShown.ts formulaRow). */
   q: Quantity | FormulaResult;
   /** R347: a formula result's key line (formulaShown.ts formulaKey), which its row keeps beside the formula. */
   key?: string | undefined;
@@ -42,9 +41,7 @@ export interface RowIn {
 }
 
 /** The row of a unit result (no id yet: putRow gives it one). */
-export function unitRow(r: RowIn): Omit<HistoryItem, "id"> {
-  const { line, chips, q, slots, input, digits, job, ans } = r;
-  if (isFormula(q)) return formulaRow(r, q);
+export function unitRow({ line, chips, q, slots, input, digits, job, ans }: RowIn & { q: Quantity }): Omit<HistoryItem, "id"> {
   // a σ (an uncertain input or a constant with one) or a value flagged inexact went in: never "=" (as quantityChip)
   const inexact = q.unc !== undefined || q.value.facts.inexact === true;
   const chip = quantityChip(q);
@@ -83,43 +80,6 @@ export function unitRow(r: RowIn): Omit<HistoryItem, "id"> {
     text: q.value.display,
     ...home,
     ...(inexact ? { inexactInput: true } : {}),
-    ...(Object.keys(chips).length ? { chips } : {}),
-    ...(ans ? { ans } : {}),
-    units,
-    ...(job ? { angle: job.angle } : {}),
-    ...(readsAngleOf(job?.formula) ? { readsAngle: true as const } : {}),
-    startedAt: performance.now(),
-  };
-}
-
-/** R347: the row of a formula result (docs/04 4.3 "The way back"): no chip, no value, no `full`, so nothing reads it as a
- *  number (Ans is refused after it, a tap puts its request back, clipboard/actions.svelte.ts insertResult). Its text is the
- *  formula as Copy writes it; `units` keeps the unit and the key line after it, drawn and copied with it (Session.display:
- *  `m*v^2/25920 J (m in g, v in km/h)`). The drawing is Giac's text in radians (DEG's angles written out), so it reads the
- *  same in either angle mode and after a relaunch. */
-function formulaRow({ line, chips, slots, input, job, ans, key = "" }: RowIn, f: FormulaResult): Omit<HistoryItem, "id"> {
-  const s = formulaShownOf(f, key);
-  const tail = key ? ` (${key})` : "";
-  const units: UnitRow = {
-    slots,
-    slotNames: job?.names,
-    unit: f.unit,
-    dim: f.dimension,
-    dimText: f.dimensionText,
-    ...(f.note ? { note: f.note } : {}),
-    ...(s.names ? { names: s.names } : {}),
-    latex: (f.unit ? unitLatex(f.unit) : "") + (tail ? unitLatex(tail.trim()) : ""),
-    text: (f.unit ? ` ${f.unit}` : "") + tail,
-    input,
-  };
-  return {
-    view: "home",
-    latex: line,
-    status: "done",
-    resultLatex: s.latex,
-    text: s.text,
-    approximate: !f.exact,
-    ...(f.exact ? {} : { inexactInput: true }),
     ...(Object.keys(chips).length ? { chips } : {}),
     ...(ans ? { ans } : {}),
     units,

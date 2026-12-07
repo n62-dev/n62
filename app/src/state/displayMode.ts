@@ -154,6 +154,8 @@ function renderPoint(r: NumericResult, mode: FmtMode | undefined, ctx: DisplayCo
     // a numeric list or matrix: our formatter draws every element
     const p = precisionOf(r);
     const text = p?.items ? formatConfirmed(p, opts(base)) : null;
+    // R347: a formula row (a unit row with no value and no `full`) is drawn as itself, so Session.display adds its unit and key
+    if (r.units && r.full === undefined && !p?.items) return { text: r.text ?? "", latex: r.resultLatex ?? "" };
     return text === null || text === undefined ? undefined : { text, latex: (p && gridLatex(p, opts(base), group)) || homeResultToLatex(text) };
   }
   if ((m === "frac" || m === "mixed") && r.rational) {

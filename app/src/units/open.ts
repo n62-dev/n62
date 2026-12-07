@@ -19,6 +19,8 @@ import { lazy, type RouteCtx } from "../keyboard/route.ts";
 import { followCaret } from "../entry/field.ts";
 import type { HistoryItem } from "../state/session.svelte.ts";
 import type { FindItem } from "../find/types.ts";
+import { isFormula } from "./types.ts";
+import { formulaRow } from "./formulaShown.ts";
 import { engineFormat } from "../calc/port.ts";
 import { ANS_KEY, chipKeysIn, type ChipTable } from "../input/chips.ts";
 import { END, nameChips } from "../input/unitFormula.ts";
@@ -209,8 +211,12 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
       changed: () => (panel.draw(), followCaret(mf)), // R577: the line follows the active slot
       reset: (latex, ids) => lockedValue(mf, latex, ids),
       constUnit: (id) => constUnits({ formula: "", slots: [], consts: [id] }, table)[0]?.text, // R929
-      result: (q, key) => void (rowId = putRow(session, unitRow({ line, chips, q, key, slots: view.filled(), input: view.drawn(), digits: session.settings.digits, job, ans: ansSnap }), rowId)),
+      result: (q, key) => {
+        const r = { line, chips, key, slots: view.filled(), input: view.drawn(), digits: session.settings.digits, job, ans: ansSnap };
+        rowId = putRow(session, isFormula(q) ? formulaRow(r, q) : unitRow({ ...r, q }), rowId); // R347: a formula's row (its chunk is in)
+      },
       angle: () => session.settings.angle, // R347: a formula's key says "angles in rad"
+      slotText: (slot) => slotText(slot, table), // R347: and each letter's unit
     };
     /** R92: a constant from the units menu goes on Home's line at its cursor (Find's own pick path); the view leaves
      *  keeping its slots, they go with the new line text, and the view opens again on it. */

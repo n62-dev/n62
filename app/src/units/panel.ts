@@ -10,9 +10,8 @@ import "./panel.css";
 import { longpress } from "../apps/longpress.ts";
 import { unitText, type UnitMessageKey } from "../i18n/enUnits.ts";
 import type { UnitShown } from "./result.ts";
-import type { FormulaShown } from "./formulaShown.ts";
 import type { Alternative } from "./alternatives.ts";
-import { mathlive } from "../render/mathlive.svelte.ts";
+import { formulaRows } from "./formulaShown.ts";
 import { unitRuns } from "./symbol.ts";
 import type { UnitView } from "./view.ts";
 import type { MarkStyle } from "../state/session.svelte.ts";
@@ -99,12 +98,7 @@ function resultRows(s: UnitShown, v: UnitView, fit: (row: HTMLElement) => void, 
   if (s.warn) value.append(el("span", "warn", "unit-warn", "⚠"));
   if (s.sigma) value.append(s.sigma.tail);
   r.append(mark, value);
-  if (s.unit) {
-    // R583: the unit as its symbol (ton, gal with US lowered), never qalc's id (s_ton, gal_US)
-    const u = el("span", "unit", "unit-unit");
-    u.append(...unitRuns(s.unit).map((x) => (x.sub ? el("sub", "", "", x.t) : x.t)));
-    r.append(u);
-  }
+  if (s.unit) r.append(unitEl(s.unit));
   if (s.dim) r.append(el("span", "dim", "unit-dim", s.dim));
   // R353: Store ▶ beside the result (the key's job: the result's chip into "Store in")
   if (store) r.append(tapped(el("button", "store", "unit-store", unitText("units.store.button")), store));
@@ -125,6 +119,13 @@ function resultRows(s: UnitShown, v: UnitView, fit: (row: HTMLElement) => void, 
   return out;
 }
 
+/** R583: the unit as its symbol (ton, gal with US lowered), never qalc's id (s_ton, gal_US). */
+function unitEl(unit: string): HTMLElement {
+  const u = el("span", "unit", "unit-unit");
+  u.append(...unitRuns(unit).map((x) => (x.sub ? el("sub", "", "", x.t) : x.t)));
+  return u;
+}
+
 /** The alternatives row: a chip per unit, then "More…" (R62). */
 function altsRow(alts: readonly Alternative[], v: UnitView, fit: (row: HTMLElement) => void): HTMLElement {
   const row = el("div", "alts", "unit-alts");
@@ -141,43 +142,6 @@ function altsRow(alts: readonly Alternative[], v: UnitView, fit: (row: HTMLEleme
   row.append(more);
   queueMicrotask(() => fit(row));
   return row;
-}
-
-/** R347: a formula result: its mark, the formula drawn as Home draws Giac's text (its text until MathLive is in), the unit
- *  set apart and the dimension, then its key line ("m in g, v in km/h"), the notes and the row of other units. No Store ▶:
- *  a formula has no value. */
-function formulaRows(s: FormulaShown, v: UnitView, fit: (row: HTMLElement) => void, copy?: (w: PanelCopy) => void): HTMLElement[] {
-  const r = held(el("div", "result formula", "unit-result"), copy, () => ({ on: "result" }));
-  r.dataset["text"] = s.text;
-  r.dataset["unit"] = s.unit;
-  r.dataset["kind"] = "formula";
-  const mark = el("span", "mark", "unit-mark", s.markText);
-  mark.dataset["mark"] = s.mark;
-  const value = el("span", "value", "unit-formula");
-  value.dataset["latex"] = s.latex;
-  const lib = mathlive.mod;
-  let drawn: string | undefined;
-  try {
-    drawn = lib?.convertLatexToMarkup(s.latex, mathlive.options?.(lib));
-  } catch {
-    drawn = undefined; // (its text instead)
-  }
-  if (drawn) value.innerHTML = drawn;
-  else value.textContent = s.text;
-  r.append(mark, value);
-  if (s.unit) {
-    const u = el("span", "unit", "unit-unit");
-    u.append(...unitRuns(s.unit).map((x) => (x.sub ? el("sub", "", "", x.t) : x.t)));
-    r.append(u);
-  }
-  if (s.dim) r.append(el("span", "dim", "unit-dim", s.dim));
-  const out = [r];
-  if (s.key) out.push(el("div", "note key", "unit-key", s.key));
-  for (const n of s.notes) out.push(el("div", "note", "unit-free", n));
-  if (s.note) out.push(el("div", "note", "unit-note", s.note));
-  if (s.names) out.push(el("div", "note", "unit-names", s.names));
-  if (s.dimension !== "") out.push(altsRow(s.alts, v, fit));
-  return out;
 }
 
 /** R353: what the panel's Store ▶ button runs, and the reason a press of it (or of the key) was refused, shown under
@@ -280,7 +244,8 @@ export function makePanel(view: () => UnitView | undefined, marks: () => MarkSty
       out.push(m);
     } else if (s.kind === "working") out.push(el("div", "working", "unit-working", unitText("units.view.working")));
     else if (s.kind === "result") out.push(...resultRows(s, v, fitRow, store?.run, copy));
-    else if (s.kind === "formula") out.push(...formulaRows(s, v, fitRow, copy));
+    // R347: a formula result (units/formulaShown.ts), with the panel's parts
+    else if (s.kind === "formula") out.push(...formulaRows(s, { el, unit: unitEl, alts: () => altsRow(s.alts, v, fitRow), held: (n) => held(n, copy, () => ({ on: "result" })) }));
     below.replaceChildren(...out);
   };
   // a new width changes how many chips fit (the first callback is the size at the start: the draws measure it themselves)

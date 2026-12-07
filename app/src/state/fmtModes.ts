@@ -78,6 +78,10 @@ export interface NumericResult {
   fmt?: FmtMode;
   /** R327f1: a unit row's σ (units/types.ts UnitRow.unc): its "value ± σ" is drawn after the number, and counts for the mark. */
   units?: { unc?: { shown?: unknown; text?: unknown } };
+  /** R347: a unit view's formula row (units/formulaShown.ts formulaRow) has no value: it is drawn as its text and LaTeX. */
+  full?: string;
+  text?: string;
+  resultLatex?: string;
 }
 
 /** The Format key's ticked modes, in canonical order, keeping only notations; never empty. */
