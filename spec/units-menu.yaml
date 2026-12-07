@@ -147,12 +147,12 @@ constants:
     StdP: { value: "101325", unit: Pa }
 
 # ---- Tools tab ---------------------------------------------------------------------------------------------------
-# The G2's six unit tools (G2 items 30 and 38) and where each lives in the unit view (docs/04 4.3). None is a
-# command we add: each is a place in the unit view, so it costs no new key or menu.
+# The G2's six unit tools (G2 items 30 and 38) and where each lives in the unit view (docs/04 4.3); UPART is not offered.
+# None is a command we add: each is a place in the unit view, so it costs no new key or menu.
 tools:
   - { g2: CONVERT,   ours: "the end slot (→ should be): 5 km, end slot m → 5000 m" }
   - { g2: MKSA,      ours: "the result's one tap to the SI base form" }
   - { g2: UFACTOR,   ours: "the end slot with the target unit (100 C → A·s); the end slot must match the whole dimension" }
   - { g2: USIMPLIFY, ours: "the result rule: units typed when they fit, else SI with a prefix; the one-tap alternatives include the named unit (kg·m²/s² → J)" }
-  - { g2: UPART,     ours: "a tap on the result's unit gives the unit alone (5 km → 1 km, as on the G2, item 38)" }
+  - { g2: UPART,     ours: "not offered (owner, 2026-11-16, R507)" }
   - { g2: UVAL,      ours: "the result's number without its unit: the `\\res` chip into Home (docs/04 4.3, the way back); 5 km → 5 (item 38)" }

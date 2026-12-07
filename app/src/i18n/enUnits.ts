@@ -139,13 +139,11 @@ export const enUnits = {
   "units.tool.end": "Check against a unit",
   "units.tool.si": "The SI form",
   "units.tool.alts": "The alternatives",
-  "units.tool.unit": "The unit alone",
   "units.tool.number": "The number into Home",
   "units.tool.store": "Store in a name",
   "units.tool.needsResult": "needs a result first",
   "units.tool.needsUnit": "needs a result with a unit",
   "units.tool.isSI": "the result is in its SI form",
-  "units.tool.notBuilt": "not built yet",
   // G233: a unit of your own refused (units/userUnits.ts): {name} as given, {unit} and {prefix} Find's symbols
   "units.own.name": "A name is letters, digits and _, a letter first (at most 24)",
   "units.own.clash": "Find already has {name} ({unit})",
