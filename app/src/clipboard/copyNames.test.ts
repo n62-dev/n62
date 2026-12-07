@@ -5,7 +5,8 @@
 // its print of 2*<name> is `2*<name>` for every one (same run). The letters are typedName's (R260), the drawn ones MathLive's.
 import { describe, expect, it } from "vitest";
 import { convertLatexToMathMl } from "mathlive/ssr";
-import { GREEK_NAMES, LETTER_NAMES, typedName } from "../engine/standIns.ts";
+import { GREEK_NAMES, LETTER_NAMES } from "../engine/standIns.ts";
+import { typedName } from "../engine/nameRegistry.ts";
 import { tidyGiacLatex } from "../render/tidy.ts";
 import { copyExactText, copyFull, copyNames, copyShownText, sessionCsv, sessionText, type CopySource, type NameSeen } from "./text.ts";
 import type { DisplayContext } from "../state/displayMode.ts";

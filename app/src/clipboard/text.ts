@@ -22,7 +22,7 @@ import { decimalFromRational } from "../engine/rational.ts";
 import { defaultHomeSettings } from "../engine/homeDefaults.ts";
 import { exactRational, leafTexts } from "../engine/giacPrint.ts";
 import { mapNames } from "../engine/giacPrintStart.ts";
-import { isStandIn, typedName } from "../engine/standIns.ts";
+import { isStandIn, typedName } from "../engine/nameRegistry.ts";
 import type { ChipTable } from "../input/chips.ts";
 import { withUnit } from "../state/results.ts";
 import { commaResult, drawnFormat, markFor, modeOf, renderNumeric, type DisplayContext, type DrawnSettings, type FmtMode, type FormStep, type Rational, type ResultFacts } from "../state/displayMode.ts";

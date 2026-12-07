@@ -344,6 +344,8 @@ is selected first. (4) A selection is deleted; a whole box leaves □. Del mirro
 
 **A product of names is drawn with a dot (R354; owner, 2026-11-16):** names entered apart are a product (`ab`, `F1(2.5)`, `\Delta T`); one name only when entered as one (`\operatorname{…}`, Vars). A history row's input draws a muted `·` at each product of two names, or of a name and a digit after it (`input/products.ts` `productGaps`, read off the parser's tokens; the `\impprod` macro, loaded with MathLive); Copy writes `·` there and the `.tex` export `\cdot`. A number before a name (`2x`), a name before a bracket (`F(2.5)`, a call or a product), a function's name and a differential (`dx`) get none; the stored LaTeX never holds the dot.
 
+**Names: one registry, `engine/nameRegistry.ts`; display ↔ engine name (G393; owner, 2026-11-16):** a defined name is a display (`ΔT`, `σmax`, `T_1`, `rate`) paired with an ASCII Giac name (`DeltaT`, …), a bijection; the single letters' stand-ins (θ `theta`, β `beta_`, e `e_`) are its built-in pairs. A new display takes its spelling, then that with `_`, `__`, … past a taken or Giac's own name; a plain word Giac reads (`PI`, `mean`) is refused. Only a pair whose display differs from its engine name is drawn specially; every other name as stored. `typedName`, `isStandIn`, both `nameLatex` and `typedLatex` read it; the design: [name-rules](archive/name-rules.md).
+
 ---
 
 ## 6. Engine, workers and state
