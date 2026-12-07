@@ -3,7 +3,7 @@
 // pure number, as typed: Δ, not Delta), then its constants with a σ. Plain TS; imported by the gate and the probe until
 // R346 shows a formula result.
 import { FORMULA_WORDS } from "../i18n/formulaWords.ts";
-import { typedName } from "../engine/standIns.ts";
+import { typedName } from "../engine/nameRegistry.ts";
 import type { FormulaResult } from "./types.ts";
 
 const fill = (m: string, names: string): string => m.replace("{names}", names);

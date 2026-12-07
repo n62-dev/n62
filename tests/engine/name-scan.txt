@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Written by `WRITE=1 node tools/probes/name-scan.mjs` (G393); do not edit by hand.
+32 spellings × 62 rests = 1984 names, 3 fail
+betad	not free, does not store
+gammad	not free, does not store
+mul	not free, does not store
