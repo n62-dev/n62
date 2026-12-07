@@ -41,7 +41,6 @@ const letterLatex = (ch: string): string | undefined => {
   return g === undefined ? undefined : greekCommand(g);
 };
 
-const LETTER_STAND_INS: ReadonlySet<string> = new Set(Object.values(LETTER_NAMES));
 /** One ASCII letter or digit (by code: no pattern over text, P20's ratchet). */
 const isLatin = (ch: string): boolean => ch.length === 1 && ((ch >= "A" && ch <= "Z") || (ch >= "a" && ch <= "z"));
 const isDigit = (ch: string): boolean => ch.length === 1 && ch >= "0" && ch <= "9";
