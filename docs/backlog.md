@@ -39,6 +39,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F516–F521 (pass 300, nightlies 296, 298):** G832 (wrong values under = and ≈; families 3, 4).
 - **F522–F524 (pass 303, nightly 300, R976):** F522 G833 (rank ≈ 3 where 2; families 3, 4). F523, no package: R976's FIX rows (a result's own mode) are not in the unit sweep's FORMATS; drawn, 61 rows cut the headline at more digits than the row, which falls to SCI (R976's report). F524: nightly 300's rest, in the background stream.
 - **F529–F531 (pass 305, nightly 303).** F529 [R989](shifts/packages/R989.md): the entry sweep's 7 lines left wrong. F530 [G845](shifts/packages/G845.md): rank of an approx() matrix is = 3 where 2 (family 3). F531, no package: the rest, in the background stream.
+- **F532 (pass 306, G830's report): G830f1.** `sign(exp(z))` is 1 for a constant z with no literal i but a non-real value: `sign(exp(sqrt(sin(4))))` = 1 (right 0.644869378445+0.764292800401*i), and `0^(exp(2*sqrt(sin(4))))` shows = 0 (the exponent's real part is −0.168). Family 3.
 - **F525 ([R981](shifts/packages/R981.md); S96).** Unit view: Home `2³`, units key, m draws "2 m³ = 8 m³"; 2, units key, m, x³ draws "2 m³ = 2 m³". Same line drawn, two values. Family 1.
 - **F526 ([R982](shifts/packages/R982.md); S96).** A comma in a matrix cell (`[ ] 1 , 2`, hardware `[1,2]`, `[[1,2],[3,4]]`) is refused: "expected \end at ','".
 - **F527 ([R983](shifts/packages/R983.md); S96).** Copy of a matrix result writes `[[1,2],[3,4]]`; Paste refuses it ("Paste: not a number"); a list round-trips.
