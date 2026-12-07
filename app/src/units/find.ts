@@ -32,7 +32,7 @@ export function cellUnitOf(cat: SlotCatalogue, it: FindItem): CellUnit {
 }
 
 const legName = (leg: CellLeg): string => unitText(`units.cell.${leg}`);
-export const cellName = (key: string): string => `U${CELL_KEYS.indexOf(key) + 1}`;
+const cellName = (key: string): string => `U${CELL_KEYS.indexOf(key) + 1}`;
 
 /** The cell and tap a unit goes to: a row per user cell (its three legs as the value), each opening its legs. */
 export function cellRows(onSet: (key: string, leg: CellLeg) => void): MenuItem[] {

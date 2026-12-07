@@ -549,21 +549,20 @@ function selectAtom(mf: MathfieldElement): boolean {
 export function selectCompound(mf: MathfieldElement): boolean {
   if (!mf.selectionIsCollapsed) return false;
   const latexAt = (o: number): string => mf.getElementInfo(o)?.latex ?? "";
-  const depthAt = (o: number): number => mf.getElementInfo(o)?.depth ?? 0;
   let end = mf.position;
-  const d = depthAt(end);
+  const d = depthAt(mf, end);
   if (d > 0) {
     // the parent atom is the first one after the cursor that sits higher up
     let o = end + 1;
-    while (o <= mf.lastOffset && depthAt(o) >= d) o++;
+    while (o <= mf.lastOffset && depthAt(mf, o) >= d) o++;
     if (o <= mf.lastOffset && MIXED_FRAC.test(latexAt(o))) end = o;
   }
   const latex = latexAt(end);
-  const de = depthAt(end);
+  const de = depthAt(mf, end);
   /** The offset before the atom at `o`, skipping its parts. */
   const before = (o: number): number => {
     let s = o - 1;
-    while (s > 0 && depthAt(s) > de) s--;
+    while (s > 0 && depthAt(mf, s) > de) s--;
     return s;
   };
   let start = before(end);

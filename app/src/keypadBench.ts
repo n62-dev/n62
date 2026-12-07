@@ -6,17 +6,12 @@
 // tools/device_run.py: N62_BENCH keypad {json}, then the mark keypad-done.
 import { fitLegends } from "./keyboard/fit.ts";
 import { mark } from "./marks.ts";
+import { pct, r1, sleep } from "./benchMath.ts";
 
-const r1 = (x: number): number => Math.round(x * 10) / 10;
-const pct = (xs: number[], p: number): number => {
-  const s = [...xs].sort((a, b) => a - b);
-  return s[Math.min(s.length - 1, Math.ceil((p / 100) * s.length) - 1)] ?? 0;
-};
 const stats = (xs: number[]): { p50: number; p95: number; max: number; n: number } => ({
   p50: r1(pct(xs, 50)), p95: r1(pct(xs, 95)), max: r1(Math.max(...xs)), n: xs.length,
 });
 const frame = (): Promise<number> => new Promise((r) => requestAnimationFrame((t) => r(t)));
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 function tap(id: string): void {
   const el = document.querySelector<HTMLElement>(`.pad [data-key="${id}"]`);

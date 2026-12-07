@@ -91,7 +91,7 @@ describe("presets hold the Alpha switch (R821)", () => {
 
 describe("presets (R88)", () => {
   it("the model's copies of the start chunk's constants agree with them", () => {
-    expect(START_COPIES).toEqual({ USER_KEY_IDS, USER_KEYS });
+    expect(START_COPIES).toEqual({ USER_KEY_IDS });
     // migratePresetKeys runs each key's steps under the field's name: the fields are the stored keys' names
     expect(GROUP_FIELDS.keys).toEqual([USER_KEYS, UNIT_PAD_CELLS, "alphaLayer"]); // (R821: the third field is the Alpha switch, not a stored key's name)
   });

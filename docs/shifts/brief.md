@@ -107,7 +107,6 @@ Wave 1 (owner, 2026-12-02); wave 2 (owner, 2026-12-06) adds G393 and G394 here, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C35 | [R970](packages/R970.md) the rest of R267: the copies and exports it left in files open packages named … | ron, Sonnet | `p1/ron-deadexports2` | R267 |
 | C36 | [G393](packages/G393.md) the name registry: one module for every defi … | gorge, Opus | `p1/gorge-nameregistry` | – |
 | C37 | [G394](packages/G394.md) the registry is stored: the `names` key, the … | gorge, Opus | `p1/gorge-namestore` | G393 |
 | C38 | [G389](packages/G389.md) a typed product of SI base units is shown as … | gorge, Sonnet | `p1/gorge-namedsi` | – |
