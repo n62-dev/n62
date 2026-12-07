@@ -93,7 +93,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 | B70n | [G842](packages/G842.md) Solve finds a root near a domain edge, a … | gorge, Sonnet | `p1/gorge-edgeroots` | G838 |
 | B70o | [G843](packages/G843.md) Solve answers the root nearest the guess … | gorge, Sonnet | `p1/gorge-nearestroot` | G842 |
 | B70p | [G844](packages/G844.md) Solve's and the Plot's info lines say wh … | gorge, Sonnet | `p1/gorge-solvecorners` | G505, G838 |
-| B71 | [G509](packages/G509.md) the arch review's hunt becomes golden rows, part 1: the converter and the Home tasks … | gorge, Sonnet | `p1/gorge-hunthome` | – |
 | B72 | [G533](packages/G533.md) the hunt's golden rows, part 2: HUNT-2's rows with an oracle, in Home and CAS at 12 and 30 … | gorge, Sonnet | `p1/gorge-huntdecisions` | G509 |
 | B73 | [G534](packages/G534.md) the hunt's golden rows, part 3: CAS, units, Solve and the Function views … | gorge, Sonnet | `p1/gorge-huntviews` | G509 |
 | B74 | [A161](packages/A161.md) `size-check.ts` keeps the rule and the newest raise; the raise history stays in git … | annabell, Sonnet | `p1/annabell-pinlog` | – |
