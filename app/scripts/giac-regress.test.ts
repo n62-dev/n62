@@ -85,11 +85,13 @@ describe("giac-regress exporter", () => {
     // G559: patch 0085's three written g559-eigenvals-evalf-* lines (element 0 of eigenvals of a float matrix at Digits 40)
     // G603f1: patch 0086's three written g603f1-product-* lines (a float bound, an irrational one, two float bounds)
     // G830: patch 0087's two written g830-*-undef lines (0 to a root of a negative constant)
-    expect([r.nCheck, r.nPatched]).toEqual([5, 211]);
+    // G830f1: patch 0088's two written g830f1-*-undef lines (0 to exp of a constant with a non-real value)
+    expect([r.nCheck, r.nPatched]).toEqual([5, 213]);
     expect(r.patched.match(/\/\/ patch 0081-int-mobius-substitution-remainder-factor\.patch\n/g)).toHaveLength(3);
     expect(r.patched.match(/\/\/ patch 0082-sum-residue-assumed-index\.patch\n/g)).toHaveLength(5);
     expect(r.patched.match(/\/\/ patch 0085-eigenvals-float-matrix-diagonal\.patch\n/g)).toHaveLength(3);
     expect(r.patched.match(/\/\/ patch 0087-sign-even-root-constant-radicand\.patch\n/g)).toHaveLength(2);
+    expect(r.patched.match(/\/\/ patch 0088-sign-exp-constant-non-real\.patch\n/g)).toHaveLength(2);
     expect(r.patched.match(/\/\/ patch 0086-product-number-bounds-whole-k\.patch\n/g)).toHaveLength(3);
     expect(r.patched.match(/\/\/ patch 0072-hamdist-signed-opposite-signs\.patch\n/g)).toHaveLength(6);
     expect(r.patched.match(/\/\/ patch 0076-float-pivot-lost-not-invertible\.patch\n/g)).toHaveLength(2);
