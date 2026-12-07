@@ -44,6 +44,9 @@ const ROWS: [string, string][] = [
   ["a key on a selection", "home textbook: d8 shift+paren shift+div select select pow"],
   ["b6g", "home line comma, clip 7: shift+deselect touch:30l shift+d8 touch:82l d2 bksp tmpl:mixed bksp"],
   ["b3", "cas line: d4 left d0 tmpl:integral bksp"],
+  ["b6g, DMS on a pair", "home textbook: paren right tmpl:dms bksp"],
+  ["b6g, DMS on a pair", "home line: paren right tmpl:dms bksp"],
+  ["b6g, ( ) on DMS's degrees", "home textbook: tmpl:dms paren bksp"],
 ];
 
 let r: Runner;
@@ -73,6 +76,17 @@ const LINES: [string, string, string, string][] = [
   ["⌫ on par's whole body selects all of par", "home textbook: d8 shift+paren shift+div select select bksp", PAR, PAR],
   ["the next ⌫ deletes it", "home textbook: d8 shift+paren shift+div select select bksp bksp", "", ""],
   ["a mixed number that took { } before it puts the caret in its numerator: ⌫ takes the key back", "home line comma: d7 left shift+d8 right tmpl:mixed bksp", `\\left\\{${PH}\\right\\}7`, ""],
+  ["DMS on a pair takes it as its degrees: ⌫ right after takes the key back to the empty pair, the caret inside", "home textbook: paren right tmpl:dms bksp", `\\left(${PH}\\right)`, PH],
+  ["(line entry)", "home line: paren right tmpl:dms bksp", `\\left(${PH}\\right)`, PH],
+  ["the next ⌫ takes the pair", "home textbook: paren right tmpl:dms bksp bksp", "", ""],
+  // (controls, as on phase-1: DMS in the pair's box, on a digit, on a filled pair, on an empty line)
+  ["DMS in a pair's box", "home textbook: paren tmpl:dms bksp", `\\left(${PH}\\right)`, PH],
+  ["DMS on a digit", "home textbook: d5 tmpl:dms bksp", "5", ""],
+  ["DMS on a filled pair", "home textbook: paren d3 right tmpl:dms bksp", "\\left(3\\right)", ""],
+  ["DMS on an empty line", "home textbook: tmpl:dms bksp", "", ""],
+  // (the same line made the other way round: ( ) on DMS's degrees, typed last, is what ⌫ takes back, b6g; and a caret back in the pair later)
+  ["( ) on DMS's degrees: ⌫ takes back the ( )", "home textbook: tmpl:dms paren bksp", `${PH}\\degree${PH}\\prime${PH}\\doubleprime`, PH],
+  ["a caret back in the pair after ▶ ◀: rule 3, the pair goes", "home textbook: paren right tmpl:dms right left bksp", `${PH}\\degree${PH}\\prime${PH}\\doubleprime`, PH],
   // (the line as it stood before the key: the checks learnt them, scripts/entrysweep-checks.test.ts)
   ["⌫ on an empty ∫ typed between 0 and 4 leaves the 04 the user typed", "cas line: d4 left d0 tmpl:integral bksp", "04", ""],
   ["⌫ in a vector typed after Solve's = leaves the typed =", "solve textbook comma: shift+d2 d5 tmpl:mixed d1 bksp d0 shift+dot shift+d5 bksp", `\\imaginaryI5\\tfrac{0=}{${PH}}`, ""],
