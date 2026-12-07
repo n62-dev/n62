@@ -39,6 +39,12 @@ export function unitTools(shown: Shown, act: ToolActs): UnitTool[] {
   const need = unitText("units.tool.needsResult");
   const off = (id: ToolId, reason: string): UnitTool => ({ id, reason });
   const end: UnitTool = { id: "end", run: () => act.end() };
+  if (shown.kind === "formula") {
+    // R347: a formula has no number for Home or a name; its row of other units is there (SI without a prefix)
+    const num = unitText("units.tool.needsNumber");
+    const si = shown.alts.find((a) => a.kind === "si");
+    return [end, si ? { id: "si", run: () => act.alt(si) } : off("si", unitText("units.tool.isSI")), { id: "alts", run: () => act.alts() }, off("number", num), off("store", num)];
+  }
   if (shown.kind !== "result") return [end, off("si", need), off("alts", need), off("number", need), off("store", need)];
   const pure = shown.dimension === "";
   const noUnit = unitText("units.tool.needsUnit");

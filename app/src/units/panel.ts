@@ -10,6 +10,8 @@ import "./panel.css";
 import { longpress } from "../apps/longpress.ts";
 import { unitText, type UnitMessageKey } from "../i18n/enUnits.ts";
 import type { UnitShown } from "./result.ts";
+import type { Alternative } from "./alternatives.ts";
+import { formulaRows } from "./formulaShown.ts";
 import { unitRuns } from "./symbol.ts";
 import type { UnitView } from "./view.ts";
 import type { MarkStyle } from "../state/session.svelte.ts";
@@ -96,12 +98,7 @@ function resultRows(s: UnitShown, v: UnitView, fit: (row: HTMLElement) => void, 
   if (s.warn) value.append(el("span", "warn", "unit-warn", "⚠"));
   if (s.sigma) value.append(s.sigma.tail);
   r.append(mark, value);
-  if (s.unit) {
-    // R583: the unit as its symbol (ton, gal with US lowered), never qalc's id (s_ton, gal_US)
-    const u = el("span", "unit", "unit-unit");
-    u.append(...unitRuns(s.unit).map((x) => (x.sub ? el("sub", "", "", x.t) : x.t)));
-    r.append(u);
-  }
+  if (s.unit) r.append(unitEl(s.unit));
   if (s.dim) r.append(el("span", "dim", "unit-dim", s.dim));
   // R353: Store ▶ beside the result (the key's job: the result's chip into "Store in")
   if (store) r.append(tapped(el("button", "store", "unit-store", unitText("units.store.button")), store));
@@ -118,23 +115,33 @@ function resultRows(s: UnitShown, v: UnitView, fit: (row: HTMLElement) => void, 
   if (s.why) out.push(el("div", "why", "unit-why", s.why));
   if (s.note) out.push(el("div", "note", "unit-note", s.note));
   if (s.names) out.push(el("div", "note", "unit-names", s.names));
-  if (s.dimension !== "") {
-    const row = el("div", "alts", "unit-alts");
-    row.setAttribute("role", "toolbar");
-    row.setAttribute("aria-label", unitText("units.result.alts"));
-    const chip = (text: string, i: number, testid: string, cls: string): HTMLElement => {
-      const b = el("button", `alt ${cls}`, testid, text);
-      b.dataset["i"] = `${i}`;
-      return tapped(b, () => void v.pick(i));
-    };
-    s.alts.forEach((a, i) => row.append(chip(a.text, i, "unit-alt", "")));
-    const more = chip(unitText("units.result.more"), s.alts.length, "unit-more", "more");
-    more.setAttribute("aria-label", unitText("units.result.moreLabel"));
-    row.append(more);
-    out.push(row);
-    queueMicrotask(() => fit(row));
-  }
+  if (s.dimension !== "") out.push(altsRow(s.alts, v, fit));
   return out;
+}
+
+/** R583: the unit as its symbol (ton, gal with US lowered), never qalc's id (s_ton, gal_US). */
+function unitEl(unit: string): HTMLElement {
+  const u = el("span", "unit", "unit-unit");
+  u.append(...unitRuns(unit).map((x) => (x.sub ? el("sub", "", "", x.t) : x.t)));
+  return u;
+}
+
+/** The alternatives row: a chip per unit, then "More…" (R62). */
+function altsRow(alts: readonly Alternative[], v: UnitView, fit: (row: HTMLElement) => void): HTMLElement {
+  const row = el("div", "alts", "unit-alts");
+  row.setAttribute("role", "toolbar");
+  row.setAttribute("aria-label", unitText("units.result.alts"));
+  const chip = (text: string, i: number, testid: string, cls: string): HTMLElement => {
+    const b = el("button", `alt ${cls}`, testid, text);
+    b.dataset["i"] = `${i}`;
+    return tapped(b, () => void v.pick(i));
+  };
+  alts.forEach((a, i) => row.append(chip(a.text, i, "unit-alt", "")));
+  const more = chip(unitText("units.result.more"), alts.length, "unit-more", "more");
+  more.setAttribute("aria-label", unitText("units.result.moreLabel"));
+  row.append(more);
+  queueMicrotask(() => fit(row));
+  return row;
 }
 
 /** R353: what the panel's Store ▶ button runs, and the reason a press of it (or of the key) was refused, shown under
@@ -237,6 +244,8 @@ export function makePanel(view: () => UnitView | undefined, marks: () => MarkSty
       out.push(m);
     } else if (s.kind === "working") out.push(el("div", "working", "unit-working", unitText("units.view.working")));
     else if (s.kind === "result") out.push(...resultRows(s, v, fitRow, store?.run, copy));
+    // R347: a formula result (units/formulaShown.ts), with the panel's parts
+    else if (s.kind === "formula") out.push(...formulaRows(s, { el, unit: unitEl, alts: () => altsRow(s.alts, v, fitRow), held: (n) => held(n, copy, () => ({ on: "result" })) }));
     below.replaceChildren(...out);
   };
   // a new width changes how many chips fit (the first callback is the size at the start: the draws measure it themselves)

@@ -47,6 +47,17 @@ export function unitResultShots(): Shot[] {
     await plan(p, steps);
     if (shown) await p.waitForFunction(() => document.querySelector('[data-testid="unit-result"], [data-testid="unit-message"]') !== null);
   };
+  /** R347: the unit view opened on `line`, Calc.units answering `f` (a FormulaResult), evaluated at once (a flick up on Enter). */
+  const formula = async (p: Page, line: string, f: Record<string, unknown>): Promise<void> => {
+    await p.evaluate((a) => {
+      (window.n62.shell.calc as unknown as { units: () => Promise<unknown> }).units = () => Promise.resolve(a.f);
+      window.n62.entry.set(a.line);
+    }, { line, f });
+    await flick(p, "tmpl", "up");
+    await p.waitForFunction(() => window.n62.unitView !== undefined && document.querySelector('[data-pad="unit"]') !== null);
+    await plan(p, "↑enter");
+    await p.waitForFunction(() => document.querySelector('[data-testid="unit-result"][data-kind="formula"]') !== null);
+  };
   const sizes = [
     { tag: "360", group: "The unit result (R62), 360 × 740", viewport: { width: 360, height: 740 } },
     { tag: "412", group: "The unit result (R62), 412 × 915", viewport: { width: 412, height: 915 } },
@@ -73,6 +84,9 @@ export function unitResultShots(): Shot[] {
     } },
     { id: "constlabel", title: "R929: 2G, the unit view open: G's own unit m³/(kg·s²) muted after its chip, read-only (no slot), its width at the screen's", setup: async (p) => { await p.evaluate(() => window.n62.entry.set("2\\const{G}{G}")); await flick(p, "tmpl", "up"); await p.waitForFunction(() => /m³/.test(window.n62.unitView?.field.shadowRoot?.querySelector('[style*="--muted"]')?.textContent ?? "")); } },
     { id: "refusal", title: "A refusal: the message in the value's place, no row, no chip, the slots as typed", setup: (p) => units(p, ["d1", "add", "d1"], "d9 enter d3 ↑enter") },
+    // R347: G387's formula result, Calc.units answered in the page with it until R346 sends `letters` (its e2e runs the engine)
+    { id: "formula", title: "R347: m·v²/2 as a formula: = m·v²/25920 with J set apart, M·L²·T⁻², the row of other units (SI, no SI with a prefix)", setup: (p) => formula(p, "m\\cdot v^{2}\\div2", { expression: "m*v^2/25920", dimension: "kg1m2s-2", dimensionText: "M·L²·T⁻²", unit: "J", shownSlot: { tokens: [{ unit: "J" }] }, exact: true, free: [], ms: 1 }) },
+    { id: "formula-rad", title: "R347: sin(t) in RAD as a formula: = sin(t), its key line \"angles in rad\", and the note that t has no unit", setup: async (p) => { await p.evaluate(() => window.n62.session.setAngle("rad")); await formula(p, "\\sin(t)", { expression: "sin(t)", dimension: "", dimensionText: "1", unit: "", exact: true, free: ["t"], ms: 1 }); } },
   ];
   return sizes.flatMap((z) => cases.map((c) => ({ id: `unitresult-${c.id}-${z.tag}`, group: z.group, title: c.title, viewport: z.viewport, setup: c.setup })));
 }

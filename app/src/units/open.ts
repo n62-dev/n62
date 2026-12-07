@@ -19,6 +19,8 @@ import { lazy, type RouteCtx } from "../keyboard/route.ts";
 import { followCaret } from "../entry/field.ts";
 import type { HistoryItem } from "../state/session.svelte.ts";
 import type { FindItem } from "../find/types.ts";
+import { isFormula } from "./types.ts";
+import { formulaRow } from "./formulaShown.ts";
 import { engineFormat } from "../calc/port.ts";
 import { ANS_KEY, chipKeysIn, type ChipTable } from "../input/chips.ts";
 import { END, nameChips } from "../input/unitFormula.ts";
@@ -209,7 +211,12 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
       changed: () => (panel.draw(), followCaret(mf)), // R577: the line follows the active slot
       reset: (latex, ids) => lockedValue(mf, latex, ids),
       constUnit: (id) => constUnits({ formula: "", slots: [], consts: [id] }, table)[0]?.text, // R929
-      result: (q) => void (rowId = putRow(session, unitRow({ line, chips, q, slots: view.filled(), input: view.drawn(), digits: session.settings.digits, job, ans: ansSnap }), rowId)),
+      result: (q, key) => {
+        const r = { line, chips, key, slots: view.filled(), input: view.drawn(), digits: session.settings.digits, job, ans: ansSnap };
+        rowId = putRow(session, isFormula(q) ? formulaRow(r, q) : unitRow({ ...r, q }), rowId); // R347: a formula's row (its chunk is in)
+      },
+      angle: () => session.settings.angle, // R347: a formula's key says "angles in rad"
+      slotText: (slot) => slotText(slot, table), // R347: and each letter's unit
     };
     /** R92: a constant from the units menu goes on Home's line at its cursor (Find's own pick path); the view leaves
      *  keeping its slots, they go with the new line text, and the view opens again on it. */
@@ -233,8 +240,9 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
     const tools = (): UnitTool[] => unitTools(view.shown, { end: () => view.toEnd(), alt: (a) => void view.pickAlt(a), alts: () => view.down(), home, store, storeRefused });
     /** R353: the result's row (this visit's, while a result is shown) and the reason a store of it is refused. */
     const resultRow = (): HistoryItem | undefined =>
-      rowId === undefined || view.shown.kind !== "result" ? undefined : session.home.find((r) => r.id === rowId && r.status === "done");
+      rowId === undefined || (view.shown.kind !== "result" && view.shown.kind !== "formula") ? undefined : session.home.find((r) => r.id === rowId && r.status === "done");
     const storeRefused = (): string | undefined => {
+      if (view.shown.kind === "formula") return unitText("units.tool.needsNumber"); // R347: a formula has no value to store
       const item = resultRow();
       // R915 (F376): a result is shown but its Home row was deleted (a swipe, Delete): say so, not "Eval first"
       if (!item) return unitText(rowId !== undefined && view.shown.kind === "result" ? "units.store.rowGone" : "units.store.first");
@@ -345,7 +353,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
      *  the decimal mark, the digit groups, the marks) draws it again with no request. The focus comes back once no sheet is up. */
     unwatch = watchSheet(c.shell, asked, () => {
       if (current?.view !== view) return;
-      if (was !== asked() && (view.shown.kind === "result" || view.shown.kind === "working")) void view.evaluate();
+      if (was !== asked() && (view.shown.kind === "result" || view.shown.kind === "formula" || view.shown.kind === "working")) void view.evaluate();
       else view.redraw();
       panel.draw();
       if (c.shell.sheet === null) keep();
