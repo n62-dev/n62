@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 import { describe, expect, it, vi } from "vitest";
 import { CATEGORIES, categoryItems } from "./categories.ts";
-import { constChipOf, findMenu, itemRow, makeIndexIdle, pauseWhile, preview, unitNote, warmFirstKeys } from "./finder.ts";
+import { constChipOf, findMenu, libraryItems, itemRow, makeIndexIdle, pauseWhile, preview, unitNote, warmFirstKeys } from "./finder.ts";
 import { FIRST_KEYS, forgetLastSearch, search } from "./rank.ts";
 import { makeIndex } from "./testIndex.ts";
 import type { FindItem, IndexItem } from "./types.ts";
@@ -193,6 +193,31 @@ describe.skipIf(!full)("Find with live items (R508)", () => {
     expect(plain.search("pump").map((r) => r.id)).not.toContain("userfn:pump_head");
     expect(menu.categories.map((c) => c.id)).toEqual(plain.categories.map((c) => c.id));
     expect(menu.categories).toHaveLength(12);
+  });
+
+  it("only functions with a description are library items, and a slot's Find has none", () => {
+    const n = { time: 1, preview: "" };
+    const names = [{ name: "pump_head", kind: "fn", desc: "pump curve", ...n }, { name: "typed", kind: "fn", ...n }, { name: "A", kind: "var", desc: "a value", ...n }] as unknown as Parameters<typeof libraryItems>[0];
+    expect(libraryItems(names, false).map((it) => it.id)).toEqual(["userfn:pump_head"]);
+    expect(libraryItems(names, true)).toEqual([]);
+  });
+
+  it("a first key with live items gives a fresh search's hits and reads the warmed index part", () => {
+    const ix = makeIndex(raw);
+    const liveP: FindItem[] = [{ ...pump, id: "userfn:pa", names: ["pa"], title: "pa" }, pump];
+    forgetLastSearch();
+    const fresh = FIRST_KEYS.split("").map((ch) => search(ix.prepared, ch, { live: liveP, limit: 5000 }).map((h) => h.item.id));
+    forgetLastSearch();
+    FIRST_KEYS.split("").forEach((ch) => search(ix.prepared, ch));
+    const all = ix.prepared.items;
+    ix.prepared.items = []; // the index part can only come from the kept results; the live items are read
+    try {
+      const warm = FIRST_KEYS.split("").map((ch) => search(ix.prepared, ch, { live: liveP, limit: 5000 }).map((h) => h.item.id));
+      expect(warm).toEqual(fresh);
+      expect(warm[FIRST_KEYS.indexOf("p")]).toContain("userfn:pump_head");
+    } finally {
+      ix.prepared.items = all;
+    }
   });
 
   it("a pick of a live row runs the pick with its item", () => {

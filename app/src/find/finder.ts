@@ -3,6 +3,7 @@
 // browser is idle after the engine is ready, or on the first Math press. The index is a Vite asset outside every
 // chunk (find-index.<hash>.json), fetched here and prepared once. No usage ranking and nothing stored (P11).
 import indexUrl from "./_gen/find-index.json?url";
+import type { UserName } from "../engine/defs.ts";
 import type { AppShell } from "../apps/shell.svelte.ts";
 import type { MenuItem } from "../apps/types.ts";
 import type { ClipActions } from "../clipboard/actions.svelte.ts";
@@ -188,6 +189,10 @@ export interface SlotTarget {
   readonly userKeys: UserKeys;
 }
 
+/** R508: the library's functions (a description is by rule: library.ts) as live items, listed in Math's Find as in Vars; a function typed
+ *  on a line has none and stays in Vars. None for a slot's Find (Settings › Your keys: a key is bound to an index item). */
+export const libraryItems = (names: readonly UserName[], slot: boolean): FindItem[] => (slot ? [] : names.filter((n) => n.kind === "fn" && n.desc).map(liveItem));
+
 /** Math (R4a): Find over the history or view, as a list that takes letters (decisions.md R21). A pick (docs/04 3.6)
  *  puts a constant on the line as a chip with its value and uncertainty, anything else as its insert (a function
  *  with the cursor in its first argument). R893: a unit or a prefix in Home or CAS (which have no units, docs/04 4.3) opens the unit
@@ -205,8 +210,7 @@ export function showFind(c: RouteCtx, index: FindIndex, slot?: SlotTarget): void
     putOnLine(entry, it);
   };
   const copy = (it: FindItem): void => c.withClip((x) => void (it.value !== undefined && x.copyValue(it.value))); // R815: a hold on a constant's row copies its value
-  // R508: the library's functions (a description is by rule: library.ts) are listed here as in Vars; a function typed on a line has none and stays in Vars
-  const live = c.session.userNames.filter((n) => n.kind === "fn" && n.desc).map(liveItem);
+  const live = libraryItems(c.session.userNames, !!slot);
   const { categories, search } = findMenu(index, pick, copy, slot && placeRows(slot.userKeys, slot.id, slot.layer).map((r) => ({ ...r, run: () => (r.run?.(), back()) })), live);
   shell.showFind(slot ? t("slot.title", { name: slotName(slot.id, slot.layer) }) : t("title"), categories, search);
   if (parent && shell.sheet?.id === "find") shell.sheet.toParent = () => void (shell.sheet = parent); // R847
