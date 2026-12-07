@@ -37,6 +37,7 @@
 import type { MathfieldElement } from "mathlive";
 import type { Where } from "./appValue.ts";
 import { numberRunStart } from "./numberRun.ts";
+import { depthAt } from "./boxes.ts";
 import { EMARK } from "./macros.ts";
 import { keyboard, type Key, type Layer, type Special } from "../keyboard/keyboard.ts";
 import { chordOf, desktop, type DeskTarget } from "../keyboard/desktopKeys.ts";
@@ -348,20 +349,19 @@ function afterNumber(mf: MathfieldElement): boolean {
 /** `)`, `|`, `}` or `]`: put the cursor after the innermost pair around it whose LaTeX `open` matches (CLOSES). False:
  *  none. */
 function leave(mf: MathfieldElement, open: RegExp): boolean {
-  const depthAt = (o: number): number => mf.getElementInfo(o)?.depth ?? 0; // (boxes.ts has it; an import splits it off the line's chunk, +70 B at start, R970)
   let pos = mf.position;
-  let d = depthAt(pos);
+  let d = depthAt(mf, pos);
   while (d > 0) {
     // the parent atom is the first one after the cursor that sits higher up (offsets list an atom's parts first)
     let o = pos + 1;
-    while (o <= mf.lastOffset && depthAt(o) >= d) o++;
+    while (o <= mf.lastOffset && depthAt(mf, o) >= d) o++;
     if (o > mf.lastOffset) return false;
     if (open.test(mf.getElementInfo(o)?.latex ?? "")) {
       mf.position = o;
       return true;
     }
     pos = o;
-    d = depthAt(o);
+    d = depthAt(mf, o);
   }
   return false;
 }
