@@ -143,6 +143,32 @@ describe("sigmaDrawn at σ: a zero value never draws σ plain past 12 digits (R9
   });
 });
 
+describe("sigmaDrawn: the row's σ past 12 plain digits beside a nonzero value takes σ's E form (R976, F519)", () => {
+  // unit sweep nightlies 296 and 298: the row drew 374849718764 ± 12000000000000 (14 digits) and 24237932984 ± 1100000000000 (13)
+  // where the headline (value cut at σ) writes 0 ± 1.2E13 and 0 ± 1.1E12: row and headline read the same σ
+  it.each([
+    ["374849718764", "12345678901234", "374849718764 ± 1.2E13"],
+    ["24237932984", "1100000000000", "24237932984 ± 1.1E12"],
+    // controls: σ up to 12 digits plain stays plain, 3 ± 120, a σ below the units
+    ["24237932984", "120000000000", "24237932984 ± 120000000000"],
+    ["3", "120", "3 ± 120"],
+    ["3", "0.12", "3.00 ± 0.12"],
+  ] as [string, string, string][])("STD: %s ± %s → %s, the headline's σ the same text", (v, s, want) => {
+    expect(row(v, s, STD())).toBe(want);
+    const h = sigmaDrawn(dec(v), dec(s), STD(), null, true);
+    expect(toText(h!.sigma)).toBe(want.split(" ± ")[1]);
+  });
+  it("SCI and ENG with a value of exponent 0 keep σ plain (3.7E0 ± 12000000000000), the value drawn plain in FIX switches", () => {
+    expect(row("3.7", "12345678901234", { format: "SCI", digits: 12 })).toBe("3.7E0 ± 12000000000000");
+    expect(row("5", "12345678901234", { format: "ENG", digits: 12 })).toBe("5E0 ± 12000000000000");
+    expect(row("5", "12345678901234", { format: "FIX", digits: 12, fixed: 0 })).toBe("5 ± 1.2E13");
+  });
+  it("SCI, ENG and PFX rows stay as they were", () => {
+    expect(row("374849718764", "12345678901234", { format: "SCI", digits: 12 })).toBe("3.74849718764E11 ± 120E11");
+    expect(row("374849718764", "12345678901234", { format: "ENG", digits: 12 })).toBe("374.849718764E9 ± 12000E9");
+  });
+});
+
 describe("sigmaAlone: the unit view's second line (R885, h3 #12)", () => {
   it.each([
     ["0.05", "STD", "0.050"],
