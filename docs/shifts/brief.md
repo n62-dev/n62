@@ -61,7 +61,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | N28 | [R315](packages/R315.md) the unit view reads a stored name with a uni … | ron, Opus | `p1/ron-nameslot` | – |
-| N29 | [R367](packages/R367.md) a Solve known takes an expression, Ans or a … | ron, Opus | `p1/ron-solveknowns` | – |
 | N30 | [R355](packages/R355.md) a product of letters is drawn with a dot on … | ron, Opus | `p1/ron-productline` | R354 |
 | N31 | [R368](packages/R368.md) a Solve answer leaves one Home history row ( … | ron, Opus | `p1/ron-solverow` | R367 |
 | N32 | [R356](packages/R356.md) the parser reads every name token through th … | ron, Opus | `p1/ron-nametoken` | G394 |
