@@ -213,7 +213,7 @@ function valueFull(i: CopySource, o: TextOptions, seen?: NameSeen): string | und
   if (items !== undefined) return engineText(items, o, seen);
   if (i.drawn !== undefined && !(i.rational && i.rational.d !== "1" && i.value && isZero(i.value.im))) return engineText(i.drawn, o, seen); // R100: a list's elements by `;`
   const f = i.full;
-  if (f !== undefined && /^-?\d+$/.test(f)) return f; // an exact integer, however long
+  if (isExactIntegerText(i)) return f; // an exact integer, however long (R975: an inexact all-digits `full` goes the decimal way)
   // A real the engine wrote as digits (CAS floats too): its confirmed digits, in the notation of docs/04 2.6.
   const dec = f !== undefined && !i.fullExact ? decimalFromString(f.replace("E", "e")) : null;
   // G796: a warned row is cut from its kept value, never from `full` already rounded to its count (13 → 12 would round twice)
@@ -236,12 +236,17 @@ export function withoutMark(shown: string): string {
   return shown.replace(LEADING_MARK, "");
 }
 
-/** R513: valueFull's exact-integer branch with nothing inexact in it: all digits, exact facts, no warning, no inexact chip,
+/** R975: `full` is an exact integer's text: all digits and `fullExact` (valueFull writes it whole, writesWholeInteger asks more). */
+function isExactIntegerText(i: CopySource): i is CopySource & { full: string } {
+  return i.full !== undefined && /^-?\d+$/.test(i.full) && i.fullExact === true;
+}
+
+/** R513: valueFull's exact-integer branch with nothing inexact in it: an exact integer text, exact facts, no warning, no inexact chip,
  *  no unit row, no list, no drawn text taking its place. */
 function writesWholeInteger(i: CopySource): boolean {
   const f = i.facts;
   return (
-    i.full !== undefined && /^-?\d+$/.test(i.full) && i.fullExact === true && f?.exact === true && !f.warn && !f.items && !i.inexactInput && !i.units &&
+    isExactIntegerText(i) && f?.exact === true && !f.warn && !f.items && !i.inexactInput && !i.units &&
     (i.drawn === undefined || i.drawn === i.full)
   );
 }
