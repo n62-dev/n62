@@ -604,5 +604,6 @@ export const CANCELS_IDS = new Set([
   ...["acos-sqrt-neg2-1e-330-minus-2", "acos-sqrt-neg2-1e-400-minus-2", "asin-sqrt-neg2-1e-330-minus-2", "asin-minus-sqrt-neg2-1e-330-minus-2", "asin-sqrt-neg2-1e-330-plus-2"].map((k) => `g325f1-${k}`), ...["evalf-asin", "evalf-acos", "evalf-acosh", "approx-acos"].map((k) => `g325f2-${k}-sqrt-neg2-1e-${k === "approx-acos" ? "400" : "330"}-minus-2`), // G325f1, G325f2 (evalf of the call): nested roots past MAX_EVAL_DIGITS (Home: from the argument's float)
   ...["ASIN-sqrt-neg2-1e-330-minus-2", "ACOS-sqrt-neg2-1e-330-minus-2", "evalf-ACOSH-sqrt-neg2-1e-330-minus-2", "evalf-arccosh-sqrt-neg2-1e-330-minus-2"].map((k) => `g360-${k}`), // G360: as G325f1's, spelt ASIN, ACOS, ACOSH, arccosh
   "g821-w0-1e-40-30", "g821-wm1-1e-40-30", // G821: the 10^-40 beside -1/e is rounded away at Digits 40 (pc() gives -0.99999999999999999997971, Home climbs to 60)
+  ...["4.8-a", "4.8-b", "4.8-c", "4.3-c", "4.4-c", "4.9-c"].map((k) => `hunt-${k}`), // G509: sqrt(10^30+1)-10^15, 1-cos(10^-8), (1+10^-16)^(10^16), tan(pi/2-10^-10) lose digits at Digits 40; each is within half a unit at 80 (Home climbs)
 ]);
 export const knownReason = (id) => (KNOWN_IDS.has(id) ? KNOWN_RULES.find(([re]) => re.test(id))?.[1] : undefined);
