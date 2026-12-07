@@ -337,6 +337,9 @@ const CANARIES: [string, string, RegExp, string][] = [
   // G603f1 (T6a F404), patch 0086: _product sends a number bound that is not whole straight from quote_eval to the polynomial route,
   // which interpolates through Gamma (product(k,k,1,5/2) = 15*sqrt(pi)/8), where _sum takes ceil and floor; the canary is that step
   ["0086-product-number-bounds-whole-k.patch", "giac-2.1.0/src/ti89.cc", /v=quote_eval\(v,makevecteur\(v\[1\]\),contextptr\);\s*gen n=v\[1\];\s*vecteur lv\(1,n\);/, "gen _product(const gen & g,GIAC_CONTEXT){"],
+  // G830 (F515), patch 0087: sign takes b^(p/q), q even, as 1 for any base with no literal i (sign(sqrt(sin(4))) = 1, so
+  // 0^sqrt(sin(4)) = 0); the canary is that return
+  ["0087-sign-even-root-constant-radicand.patch", "giac-2.1.0/src/gen.cc", /if \(f\.type==_FRAC && f\._FRACptr->den\.type==_INT_ && f\._FRACptr->den\.val %2==0\)\s*return 1;/, "gen sign(const gen & a,GIAC_CONTEXT){"],
 ];
 
 const tar = tarball(SOURCES.giac);

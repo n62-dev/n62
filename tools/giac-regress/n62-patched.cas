@@ -86,6 +86,15 @@ Digits:=40:; pc("g808-abs-exp-asin-pi",'(abs(exp(asin(pi))))',(481047738097/10^1
 // patch 0073-abs-exp-real-argument.patch
 // g808-abs-exp-2asin-pi (home.yaml, derived)
 Digits:=40:; pc("g808-abs-exp-2asin-pi",'(abs(exp(2*asin(pi))))',(231406926328/10^10),5/10^11);
+// patch 0087-sign-even-root-constant-radicand.patch
+// g830-sign-sqrt-sin4 (home.yaml, derived)
+Digits:=40:; pc("g830-sign-sqrt-sin4",'(sign(sqrt(sin(4))))',i,5/10^12);
+// patch 0087-sign-even-root-constant-radicand.patch
+// g830-sign-sqrt-2-minus-pi (home.yaml, derived)
+Digits:=40:; pc("g830-sign-sqrt-2-minus-pi",'(sign(sqrt(2-pi)))',i,5/10^12);
+// patch 0087-sign-even-root-constant-radicand.patch
+// g830-sign-sin4-pow-3-2 (home.yaml, derived)
+Digits:=40:; pc("g830-sign-sin4-pow-3-2",'(sign(sin(4)^(3/2)))',-i,5/10^12);
 // patch 0075-pow-of-pow-complex-exponent.patch
 // g817-pow-1904-asin-pi-11.4 (home.yaml, oracle)
 Digits:=40:; pc("g817-pow-1904-asin-pi-11.4",'((1904^asin(pi))^((114/10^1)))',(531554193071*10^47)-(697266177089*10^46)*i,5*10^46+5*10^45);
@@ -2110,6 +2119,12 @@ Digits:=40:; pc("g603f1-product-sqrt-bound",'product(k,k,1,sqrt(10))',6,1/10^30)
 // patch 0086-product-number-bounds-whole-k.patch
 // g603f1-product-float-both (derived)
 Digits:=40:; pc("g603f1-product-float-both",'product(k,k,0.5,2.5)',2,1/10^30);
+// patch 0087-sign-even-root-constant-radicand.patch
+// g830-zero-pow-sqrt-sin4-undef (derived: an exponent of real part 0)
+Digits:=40:; pc("g830-zero-pow-sqrt-sin4-undef",'when(string(0^(sqrt(sin(4))))=="undef",1,0)',1,1/10^30);
+// patch 0087-sign-even-root-constant-radicand.patch
+// g830-zero-pow-5fact-pow-sqrt-cos10-undef (derived: an exponent of real part 0)
+Digits:=40:; pc("g830-zero-pow-5fact-pow-sqrt-cos10-undef",'when(string((0^(5!))^(sqrt(cos(10))))=="undef",1,0)',1,1/10^30);
 // patch 0019-atan-exact-cut.patch
 // g135-deg-atan-2i (DEG, oracle)
 angle_radian:=0:; Digits:=40:; pc("g135-deg-atan-2i",'atan(2*i)',90+(3147292373094538001977241539068588825237/10^38)*i,1/10^35);
