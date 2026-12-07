@@ -69,7 +69,7 @@ const FAMILIES: readonly { prefix: string; suffixes: readonly string[] | "any"; 
   { prefix: "units.const.", suffixes: "any", file: "units/menu.ts" }, // R92: a constant list of spec/units-menu.yaml, Math's e, pi, i
   // G385: a unit-view refusal without a value, its key from the error (unitErrorMessage)
   { prefix: "units.", suffixes: ["power", "temperature", "bracket", "level", "belowzero", "function", "divzero", "uncpower", "sigma", "uncletters", "toolong", "store", "engine"], file: "units/messages.ts" },
-  { prefix: "units.tool.", suffixes: ["end", "si", "alts", "unit", "number", "store"], file: "units/menu.ts" }, // R92: a tool's row (units/tools.ts ToolId)
+  { prefix: "units.tool.", suffixes: ["end", "si", "alts", "number", "store"], file: "units/menu.ts" }, // R92: a tool's row (units/tools.ts ToolId)
 ];
 
 function sources(dir: string): string[] {

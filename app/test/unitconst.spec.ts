@@ -67,6 +67,9 @@ test.describe("the units menu's Constants and Tools (R92)", () => {
     await tap(page, ["d4", "d9"]); // k, m
     await menu(page, "ucat:tools");
     await expect(row(page, "utool:si")).toHaveAttribute("aria-disabled", "true");
+    // R507: UPART is not offered, so no row for the unit alone
+    await expect(row(page, "utool:unit")).toHaveCount(0);
+    await expect(find(page)).not.toContainText("The unit alone");
     await expect(find(page)).toContainText("needs a result first");
     await row(page, "utool:end").tap();
     await expect(find(page)).toBeHidden();
