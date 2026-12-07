@@ -161,6 +161,32 @@ describe("R513: an exact integer written whole is marked =, whatever notation th
   });
 });
 
+describe("R975: an inexact row whose kept text is all digits copies the digits it shows, an exact integer whole", () => {
+  // FACTS=1 node tools/probes/engine.ts 'det(inv(approx(10^-7*[[6.02*10^-3,12],[pi,3.7]])))' (RAD 12): shown ⚠ -2.65415055309E12, full "-2654150553093"
+  const kept = "-0.2654150553093014071572050956744258691668e13";
+  const det = (o: Partial<CopySource> = {}): CopySource =>
+    done({ view: "home", latex: "x", text: "-2.65415055309E12", full: "-2654150553093", fullExact: false, value: re(kept), facts: { exact: false, reliableDigits: 13, warn: "unaudited" }, ...o });
+  it("a bare ⚠ copies its 12 shown digits, not the 13 of `full`", () => {
+    expect(copyFull(det(), {}, undefined)).toBe("-2654150553090");
+    expect(copyMark(det(), CTX)).toEqual({ mark: "⚠", warn: "unaudited" });
+  });
+  it("CAS: the same row (view cas) copies the same", () => {
+    expect(copyFull(det({ view: "cas" }))).toBe("-2654150553090");
+  });
+  it("controls: 2^100 whole and =, a 500-digit CAS exact integer whole, a checked ≈ integer its confirmed digits", () => {
+    const big = "1267650600228229401496703205376";
+    const pow = done({ latex: "2^{100}", text: "1.26765060023E30", full: big, fullExact: true, value: re(big), facts: { exact: true, reliableDigits: null } });
+    expect(copyFull(pow)).toBe(big);
+    expect(copyMark(pow, CTX)).toEqual({ mark: "=" });
+    const n500 = "7" + "3".repeat(499);
+    expect(copyFull(done({ view: "cas", text: n500, full: n500, fullExact: true, value: re(n500), facts: { exact: true, reliableDigits: null } }))).toBe(n500);
+    // 2654150553093 with 13 confirmed (no warning): a mark ≈, its 13 digits
+    const checked = det({ facts: { exact: false, reliableDigits: 13 } });
+    expect(copyFull(checked)).toBe("-2654150553093");
+    expect(copyMark(checked, CTX)).toEqual({ mark: "≈" });
+  });
+});
+
 describe("sessionText: a unit-view row (R63f2)", () => {
   // t04: 2π·25 mm to m = 0.1570796326794896619… (oracle, tasks.yaml t04); t10: 39.488 ± 1.2 m² (derived, decisions R61)
   const t04 = done({

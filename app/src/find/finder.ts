@@ -3,6 +3,7 @@
 // browser is idle after the engine is ready, or on the first Math press. The index is a Vite asset outside every
 // chunk (find-index.<hash>.json), fetched here and prepared once. No usage ranking and nothing stored (P11).
 import indexUrl from "./_gen/find-index.json?url";
+import type { UserName } from "../engine/defs.ts";
 import type { AppShell } from "../apps/shell.svelte.ts";
 import type { MenuItem } from "../apps/types.ts";
 import type { ClipActions } from "../clipboard/actions.svelte.ts";
@@ -16,6 +17,7 @@ import { showStore, storedText } from "../views/storeSheet.svelte.ts";
 import type { UserBinding, UserKeys } from "../keyboard/userKeys.svelte.ts";
 import { placeHits, placeRows, slotName } from "./slotPlaces.ts";
 import { CATEGORIES, categoryItems } from "./categories.ts";
+import { liveItem } from "./liveItem.ts";
 import { FIRST_KEYS, prepare, search, warmSearch, type PreparedIndex } from "./rank.ts";
 import type { FindItem, IndexItem } from "./types.ts";
 
@@ -108,6 +110,7 @@ export function preview(it: FindItem): string {
   const name = shownName(it);
   const parts: string[] = [];
   if (it.kind === "fn" || it.kind === "tmpl") parts.push(it.syntax ?? `${name}(…)`, it.desc ?? it.title);
+  else if (it.kind === "userfn") parts.push(`${name}(…)`, it.desc ?? ""); // R508: a library function, as Vars' preview writes it
   else if (it.kind === "const") parts.push(`${name} = ${it.value ?? "?"}${it.unit ? ` ${it.unit}` : ""}`, it.unc ? `± ${it.unc}` : t("exact"));
   else parts.push(it.title, it.si !== undefined ? t("factor", { si: it.si }) : (unitNote(it) ?? ""));
   if (it.where) parts.push(it.where); // R195: the key (or palette cell) that inserts it, as G230 writes it
@@ -123,8 +126,9 @@ export function itemRow(it: FindItem, pick: (it: FindItem) => void, copy?: (it: 
 }
 
 /** Find's sheet: the categories on an empty query, and the search for typed letters (in a category: its items only).
- *  An item's row is made once, so the sheet draws a hit that stays in the result as the same row. */
-export function findMenu(index: FindIndex, pick: (it: FindItem) => void, copy?: (it: FindItem) => void, places?: readonly MenuItem[]): { categories: MenuItem[]; search: (q: string) => MenuItem[] } {
+ *  R508 `live`: the library's functions, searched beside the index (one array for the whole time Find is open: rank.ts prepares it
+ *  once per array); never in a category. An item's row is made once, so the sheet draws a hit that stays in the result as the same row. */
+export function findMenu(index: FindIndex, pick: (it: FindItem) => void, copy?: (it: FindItem) => void, places?: readonly MenuItem[], live: readonly FindItem[] = []): { categories: MenuItem[]; search: (q: string) => MenuItem[] } {
   // one row object per item while Find is open: a hit that stays from key to key is the same row (R132, E3)
   const made = new Map<FindItem, MenuItem>();
   const rowOf = (it: FindItem): MenuItem => {
@@ -134,7 +138,7 @@ export function findMenu(index: FindIndex, pick: (it: FindItem) => void, copy?: 
   };
   const rows = (hits: readonly FindItem[]): MenuItem[] => hits.map(rowOf);
   const find = (q: string, within?: ReadonlySet<string>): MenuItem[] =>
-    rows(search(index.prepared, q, { limit: within ? index.items.length : 50 }).map((h) => h.item).filter((it) => !within || within.has(it.id)).slice(0, 50));
+    rows(search(index.prepared, q, { limit: within ? index.items.length : 50, ...(!within && live.length ? { live } : {}) }).map((h) => h.item).filter((it) => !within || within.has(it.id)).slice(0, 50));
   const categories = CATEGORIES.map((cat): MenuItem => {
     const items = categoryItems(cat, index.items, index.byId);
     const ids = new Set(items.map((it) => it.id));
@@ -185,6 +189,10 @@ export interface SlotTarget {
   readonly userKeys: UserKeys;
 }
 
+/** R508: the library's functions (a description is by rule: library.ts) as live items, listed in Math's Find as in Vars; a function typed
+ *  on a line has none and stays in Vars. None for a slot's Find (Settings › Your keys: a key is bound to an index item). */
+export const libraryItems = (names: readonly UserName[], slot: boolean): FindItem[] => (slot ? [] : names.filter((n) => n.kind === "fn" && n.desc).map(liveItem));
+
 /** Math (R4a): Find over the history or view, as a list that takes letters (decisions.md R21). A pick (docs/04 3.6)
  *  puts a constant on the line as a chip with its value and uncertainty, anything else as its insert (a function
  *  with the cursor in its first argument). R893: a unit or a prefix in Home or CAS (which have no units, docs/04 4.3) opens the unit
@@ -202,7 +210,8 @@ export function showFind(c: RouteCtx, index: FindIndex, slot?: SlotTarget): void
     putOnLine(entry, it);
   };
   const copy = (it: FindItem): void => c.withClip((x) => void (it.value !== undefined && x.copyValue(it.value))); // R815: a hold on a constant's row copies its value
-  const { categories, search } = findMenu(index, pick, copy, slot && placeRows(slot.userKeys, slot.id, slot.layer).map((r) => ({ ...r, run: () => (r.run?.(), back()) })));
+  const live = libraryItems(c.session.userNames, !!slot);
+  const { categories, search } = findMenu(index, pick, copy, slot && placeRows(slot.userKeys, slot.id, slot.layer).map((r) => ({ ...r, run: () => (r.run?.(), back()) })), live);
   shell.showFind(slot ? t("slot.title", { name: slotName(slot.id, slot.layer) }) : t("title"), categories, search);
   if (parent && shell.sheet?.id === "find") shell.sheet.toParent = () => void (shell.sheet = parent); // R847
   // R932, Settings › Appearance › Find opens full screen: the sheet opens filling the screen. It is open now: every caller
