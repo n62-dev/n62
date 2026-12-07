@@ -12,6 +12,7 @@ import type { Look } from "../theme/look.ts";
 import type { Session, Settings } from "./session.svelte.ts";
 import { DATA_VERSION, idbKv, readFailed, unstamp, type Migrations } from "./storage.ts";
 import type { RawRecord } from "./storageRaw.ts";
+import { isObject } from "./guards.ts";
 
 export { PRESET_GROUPS, PRESETS_KEY, type GroupValues, type Preset, type PresetGroup, type StoredPresets };
 
@@ -73,7 +74,6 @@ const canon = (v: unknown): string =>
   JSON.stringify(v, (_k, x: unknown) =>
     typeof x === "object" && x !== null && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x,
   );
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** Where each settings group's fields live in `Settings`: at the top, in `look`, or in `haptics`. */
 const PLACE: Partial<Record<PresetGroup, "top" | "look" | "haptics">> = { mode: "top", numbers: "top", look: "look", vibration: "haptics" };

@@ -8,7 +8,7 @@ import { LONG_PRESS_MS } from "../apps/longpress.ts";
 
 /** What a tap on the screen outside the layer's box still reaches; none of these writes the line: the undo note (R98), a running
  *  row's Cancel, the engine's Reload and the update's Restart. */
-export const THROUGH = '[data-testid="undo-note"], .history .cancel, [data-testid="engine-reload"], [data-testid="update-note"]';
+const THROUGH = '[data-testid="undo-note"], .history .cancel, [data-testid="engine-reload"], [data-testid="update-note"]';
 
 /** Guard the screen's taps while `up()` holds: outside `own` (and THROUGH) a click is swallowed in the capture phase and `dead`
  *  pulses (not after a hold). `then` runs after every tap on the screen while up, `refused` true for a swallowed one, `held`

@@ -27,7 +27,7 @@ export async function entriesOf(engine: MathEngine | undefined, names: readonly 
 
 /** `log` with the entries of `rows` (which applyDefChanges put at its end) moved back to their old places, the log's own
  *  version of each kept (a replay may have migrated it). */
-export function putBackDefs(log: DefEntry[], rows: readonly LoggedDef[]): DefEntry[] {
+function putBackDefs(log: DefEntry[], rows: readonly LoggedDef[]): DefEntry[] {
   const named = (e: DefEntry): boolean => e.kind !== "other" && rows.some((r) => r.entry.name === e.name);
   const mine = new Map(log.filter(named).map((e) => [e.name, e]));
   const out = log.filter((e) => !named(e));

@@ -4,7 +4,7 @@
 // by the snapshot's own `value`, so the start chunk draws stamped snapshots only.
 import { THIN_GAP, type AnsFixed } from "./ansForm.ts";
 
-export const isAnsFixed = (x: unknown): x is AnsFixed => x === "plain" || x === "grouped";
+const isAnsFixed = (x: unknown): x is AnsFixed => x === "plain" || x === "grouped";
 
 /** The numbers a text holds, each with its rounding step (half its last place), so a value drawn to fewer digits still
  *  matches. `latex`: `a\times10^{e}` is one number; else Giac's `1.5e-05`. */
@@ -34,7 +34,7 @@ const GROUP_SHAPE = /(?<!\d)\d{1,3}(?:\{,\}\d{3})+(?!\d)/g;
 /** A `shown` stored before R963, drawn in the mark of its Enter: its groups dropped; a `{,}` (or a list's `;`) read as the
  *  decimal comma or as a digit group, whichever gives the snapshot's own `value`; when neither does, a plain-decimal value
  *  itself, else the group when every `{,}` has a group's shape and the decimal comma when not. */
-export function legacyShown(a: { shown: string; value?: string }): { shown: string; grouped: boolean } {
+function legacyShown(a: { shown: string; value?: string }): { shown: string; grouped: boolean } {
   const bare = a.shown.replace(THIN_GAP, "").replace(/\\text\{'\}/g, "");
   const grouped = bare !== a.shown;
   if (!/\{,\}|;/.test(bare)) return { shown: bare, grouped };

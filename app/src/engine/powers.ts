@@ -98,7 +98,7 @@ export const EXPONENT_OVERFLOW = "Exponent overflow";
  *  digits keeps that error (Giac writes such a power as exp(n*ln(a)) without one); a base or exponent of any other kind
  *  (a name, a matrix, a float) keeps its power as Giac evaluates it. */
 export const BIG_POW = "pasbigpow";
-export const BIG_POW_DEFINITION =
+const BIG_POW_DEFINITION =
   `${BIG_POW}(pasa_,pasb_):={ local pasr_,pask_; ` +
   "if (type(pasb_)!=integer or (type(pasa_)!=integer and type(pasa_)!=rational)) return pasa_^pasb_; " +
   "try { pasr_:=pasa_^pasb_; } catch(pase_) { pask_:=ceil(evalf(log10(abs(pasb_)),15)); " +

@@ -50,7 +50,7 @@ export function yourKeysItems(env: SettingsEnv, mark: () => DecimalMark = () => 
 /** The section's rows, built once: the function gives the rows that show now (the level reads it on every draw, so the switch
  *  adds and drops the Alpha rows with the sheet open, R821, and a pick of another key refills the key's rows, R849). `pick`: the key
  *  whose slots show (a window of its own by default). */
-export function yourKeysRows(env: SettingsEnv, mark: () => DecimalMark = () => "point", pick = new KeyPick()): () => MenuItem[] {
+function yourKeysRows(env: SettingsEnv, mark: () => DecimalMark = () => "point", pick = new KeyPick()): () => MenuItem[] {
   const u = env.userKeys;
   if (!u) return () => [];
   const cells: MenuItem[] = [...(env.shell?.setBarSlot ? [slotCell(env)] : []), ...USER_KEY_IDS.map((id, i) => keyCell(u, pick, id, i + 1))];
@@ -180,7 +180,7 @@ export function slotRow(env: SettingsEnv, u: UserKeys, id: string, layer: Layer,
 const SLOT_LABEL: Record<Layer, FindMessageKey> = { primary: "keys.tap", shift: "keys.shiftSlot", alpha: "keys.alphaSlot" };
 
 /** R848: a free key's slot rows, named by their layer (Tap, Shift ⇧ and, with R821's switch on, Alpha α): the layers that show now. */
-export function keySlotRows(env: SettingsEnv, id: string): MenuItem[] {
+function keySlotRows(env: SettingsEnv, id: string): MenuItem[] {
   const u = env.userKeys;
   return u ? u.layers().map((layer) => slotRow(env, u, id, layer, t(SLOT_LABEL[layer]))) : [];
 }
@@ -289,4 +289,4 @@ function unitCellsItem(env: SettingsEnv): MenuItem {
 }
 
 /** `chooseFor`'s id for a unit pad cell: "cell:u1" (the free keys' own ids are "u1" …). */
-export const CELL_PREFIX = "cell:";
+const CELL_PREFIX = "cell:";
