@@ -162,6 +162,9 @@ describe.skipIf(!giacAvailable() || !indexItems)("the unit sweep on the hunt's i
     ["(pasupm(2894,8000)*{daraf})^(3)", "fix"],
     // a value of exponent 0 beside a σ past 12 digits, drawn plain in FIX: σ in E form like the headline's
     ["pasupm(5,12345678901234)*{m}", "fix"],
+    // R976f1: and in SCI and ENG, where the value is written with exponent 0
+    ["pasupm(3.7,12345678901234)*{m}", "sci"],
+    ["pasupm(5,12345678901234)*{m}", "eng"],
   ] as const)("R976: %s in %s: the row and the headline read the same σ, never plain past 12 digits", (input, format) => {
     expect(drawn(input, format)).toEqual([]);
   });
@@ -174,9 +177,14 @@ describe.skipIf(!giacAvailable() || !indexItems)("the unit sweep on the hunt's i
     expect(head.split(" ± ")[1]!.replace("⚠", "")).toBe("1.2E13");
   });
 
-  it("R976 control: SCI and ENG rows with a value of exponent 0 are as before (σ plain beside the E0), R976 does not touch them", () => {
-    expect(rowOf(q("pasupm(3.7,12345678901234)*{m}"), "sci", 12).text).toMatch(/^3\.7E0 ± ⚠?12000000000000 m$/);
-    expect(rowOf(q("pasupm(5,12345678901234)*{m}"), "eng", 12).text).toMatch(/^5E0 ± ⚠?12000000000000 m$/);
+  it.each([
+    ["pasupm(3.7,12345678901234)*{m}", "sci", "SCI", "3.7E0", "1.2E13"],
+    ["pasupm(5,12345678901234)*{m}", "eng", "ENG", "5E0", "12E12"],
+  ] as const)("R976f1: %s in %s: a value of exponent 0 takes σ's own E form, the headline's σ the same text", (input, format, name, value, sigma) => {
+    const r = q(input);
+    expect(rowOf(r, format, 12).text.replace("⚠", "")).toBe(`${value} ± ${sigma} m`);
+    const head = (shownOf(r, { format: name, digits: 12 }) as UnitShown).text;
+    expect(head.split(" ± ")[1]!.replace("⚠", "")).toBe(sigma);
   });
 
   it("R976 controls: 3 ± 120 stays plain, a σ of 12 digits plain stays", () => {
