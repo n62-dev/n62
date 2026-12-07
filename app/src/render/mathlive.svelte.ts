@@ -4,6 +4,7 @@
 // table (render/macros.ts, entry/macroTable.ts) loads with it, out of the start chunk (R791 fix round 1).
 import type * as MathLive from "mathlive";
 import type { renderOptions } from "./macros.ts";
+import type { drawLatex } from "../input/products.ts";
 import { loadParser } from "../input/parser.ts";
 import { loadShiftPalettes } from "../keyboard/palettes.ts";
 import { lazyOnce } from "../lazyOnce.ts";
@@ -12,10 +13,13 @@ class Lazy {
   mod = $state<typeof MathLive | undefined>(undefined);
   /** The options for `convertLatexToMarkup` (render/macros.ts), set before `mod`; undefined until then. */
   options: typeof renderOptions | undefined;
+  /** R354: a row's input with the dot at its products of names (input/products.ts), loaded with the options; undefined until then. */
+  products: typeof drawLatex | undefined;
   /** R263: a failed load is tried again by the next call. */
   private readonly loadMod = lazyOnce(() =>
-    Promise.all([import("mathlive"), import("./macros.ts")]).then(([m, r]) => {
+    Promise.all([import("mathlive"), import("./macros.ts"), import("../input/products.ts")]).then(([m, r, p]) => {
       this.options = r.renderOptions;
+      this.products = p.drawLatex;
       this.mod = m;
       return m;
     }),
