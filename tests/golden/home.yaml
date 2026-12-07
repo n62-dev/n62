@@ -1568,3 +1568,70 @@ cases:
   - { id: "g603f1-keep-product-k-1-0", input: "product(k,k,1,0)", oracle: "F(1)", expect: "1", mark: "=", source: "derived", note: "G603f1 control: the empty product of whole bounds" }
   - { id: "g603f1-keep-product-k-1-n", input: "product(k,k,1,n)", expect: "n!", source: "derived", note: "G603f1 control: a free bound n has no number to take ceil or floor of; Giac's closed form n!, today's text (phase-1 ee225b8e)" }
   - { id: "g603f1-keep-sum-k-1-2.5", input: "sum(k,k,1,2.5)", oracle: "F(3)", expect: "3", mark: "=", source: "derived", note: "G603f1 control: the sum the product now matches, 1+2 = 3" }
+  # --- hunt of the arch review 2026-11-10 (G509) ---
+  - { id: "hunt-1.1", input: "1/(1/4700+1/10000)", oracle: "F(4700*10000,14700)", expect: "3197.27891156", mark: "≈", source: "derived" }
+  - { id: "hunt-1.2", input: "5*(22000/(10000+22000))", oracle: "F(5*22000,32000)", expect: "3.4375", mark: "=", source: "derived" }
+  - { id: "hunt-1.3", input: "4700*100e-9", oracle: "F(47,100000)", expect: "0.00047", mark: "=", source: "derived" }
+  - { id: "hunt-1.4", input: "1/(((2*pi)*4700)*100e-9)", oracle: "1/(2*pi*4700*mpf('100e-9'))", expect: "338.627538493", mark: "≈", source: "oracle" }
+  - { id: "hunt-1.5", input: "12*(1-exp(-1.5))", oracle: "12*(1-exp(mpf('-1.5')))", expect: "9.32243807822", mark: "≈", source: "oracle" }
+  - { id: "hunt-1.6", input: "20*log10(0.707)", oracle: "20*log10(mpf('0.707'))", expect: "-3.01161172406", mark: "≈", source: "oracle" }
+  - { id: "hunt-1.7", input: "10^((-3)/20)", oracle: "mpf(10)**(mpf(-3)/20)", expect: "0.707945784384", mark: "≈", source: "oracle" }
+  - { id: "hunt-1.8", input: "((9.81-9.80665)/9.80665)*100", oracle: "(F('9.81')-F('9.80665'))/F('9.80665')*100", expect: "0.0341604931348", mark: "≈", source: "derived" }
+  - { id: "hunt-1.9", input: "1000*1.035^10", oracle: "1000*F('1.035')**10", expect: "1410.59876062", mark: "≈", source: "oracle" }
+  - { id: "hunt-1.10", input: "250000*(0.045/12)/(1-(1+0.045/12)^(-360))", oracle: "250000*(F('0.045')/12)/(1-(1+F('0.045')/12)**-360)", expect: "1266.71327456", mark: "≈", source: "oracle" }
+  - { id: "hunt-1.12", input: "125.5*tan(12.25)", settings: { angle: "deg" }, oracle: "mpf('125.5')*tan((mpf('12.25')*pi/180))", expect: "27.248721085", mark: "≈", source: "oracle" }
+  - { id: "hunt-1.13", input: "atan(3/4)", settings: { angle: "deg" }, oracle: "((atan(mpf(3)/4))*180/pi)", expect: "36.8698976458", mark: "≈", source: "oracle" }
+  - { id: "hunt-1.14", input: "sqrt(7^2+9^2-(2*7)*(9*cos(48)))", settings: { angle: "deg" }, oracle: "sqrt(49+81-126*cos((48*pi/180)))", expect: "6.75940408607", mark: "≈", source: "oracle" }
+  - { id: "hunt-1.17", input: "sin(45)^2", settings: { angle: "deg" }, oracle: "F(1,2)", expect: "0.5", mark: "=", source: "derived" }
+  - { id: "hunt-1.18", input: "(1/50)*sqrt(10e-3/100e-9)", oracle: "sqrt(mpf('10e-3')/mpf('100e-9'))/50", expect: "6.32455532034", mark: "≈", source: "oracle" }
+  - { id: "hunt-1.19", input: "((2*pi)*50)*0.15", oracle: "2*pi*50*mpf('0.15')", expect: "47.1238898038", mark: "≈", source: "oracle" }
+  - { id: "hunt-1.20", input: "325/sqrt(2)", oracle: "325/sqrt(2)", expect: "229.809703886", mark: "≈", source: "oracle" }
+  - { id: "hunt-3.1", oracle: "F(470000)", steps: [{"input": "1/(1/4700+1/10000)"}, {"input": "(470000/147)*147"}], expect: "470000", mark: "=", source: "derived" }
+  - { id: "hunt-3.2", input: "(470000)/470000", oracle: "F(1,1)", expect: "1", mark: "=", source: "derived" }
+  - { id: "hunt-3.3", oracle: "F(1)", steps: [{"input": "1/(((2*pi)*4700)*100e-9)"}, {"input": "(((1/(2*pi*4700/10000000))*(2*pi))*4700)*100e-9"}], expect: "1", mark: "=", source: "derived" }
+  - { id: "hunt-3.4", input: "338.627538493394331423156943345775238371", oracle: "1/(2*pi*4700*mpf('100e-9'))", expect: "338.627538493", mark: "≈", source: "oracle" }
+  - { id: "hunt-3.8", oracle: "F('1.6e-19')/3", steps: [{"input": "1.6e-19/3"}, {"input": "5.333333333333333333333333333333333333333e-20"}], expect: "5.33333333333E-20", mark: "≈", source: "derived" }
+  - { id: "hunt-3.11", oracle: "F(30)", steps: [{"input": "asin(0.5)", "angle": "deg"}, {"input": "(30)+0", "angle": "deg"}], expect: "30", mark: "=", source: "derived" }
+  - { id: "hunt-3.12", input: "(30)+0", oracle: "F(30)", expect: "30", mark: "=", source: "derived" }
+  - { id: "hunt-3.13", input: "(30)*2", oracle: "F(60)", expect: "60", mark: "=", source: "derived" }
+  - { id: "hunt-3.14", oracle: "((atan(mpf(3)/4))*180/pi)", steps: [{"input": "atan(3/4)", "angle": "deg"}, {"input": "(atan(3/4)/(pi/180))*1"}], expect: "36.8698976458", mark: "≈", source: "oracle" }
+  - { id: "hunt-3.15", oracle: "F(30)", steps: [{"input": "A:=asin(0.5)", "angle": "deg"}, {"input": "A"}], expect: "30", mark: "=", source: "derived" }
+  - { id: "hunt-3.16", oracle: "((atan(mpf(3)/4))*180/pi)", steps: [{"input": "B:=atan(3/4)", "angle": "deg"}, {"input": "B"}], expect: "36.8698976458", mark: "≈", source: "oracle" }
+  - { id: "hunt-3.17", oracle: "sin(((atan(mpf(3)/4))*180/pi))", steps: [{"input": "B:=atan(3/4)", "angle": "deg"}, {"input": "sin(B)"}], expect: "-0.737400824094", mark: "≈", source: "oracle" }
+  - { id: "hunt-3.18", oracle: "F(3,5)", steps: [{"input": "B:=atan(3/4)", "angle": "deg"}, {"input": "sin(B)", "angle": "deg"}], expect: "0.6", mark: "=", source: "derived" }
+  - { id: "hunt-4.1-a", input: "1/3+sqrt(2)", oracle: "mpf(1)/3+sqrt(2)", expect: "1.74754689571", mark: "≈", source: "oracle" }
+  - { id: "hunt-4.2-a", input: "exp(pi*sqrt(163))", oracle: "exp(pi*sqrt(163))", expect: "2.62537412641E17", mark: "≈", source: "oracle" }
+  - { id: "hunt-4.5-a", input: "ln(1.0000001)", oracle: "ln(mpf('1.0000001'))", expect: "9.9999995E-8", mark: "≈", source: "oracle" }
+  - { id: "hunt-4.6-a", input: "sin((10^22))", oracle: "sin(mpf(10)**22)", expect: "-0.852200849767", mark: "≈", source: "oracle" }
+  - { id: "hunt-4.7-a", input: "0.1+0.2-0.3", oracle: "F(0)", expect: "0", mark: "=", source: "derived" }
+  - { id: "hunt-4.8-a", input: "sqrt(10^30+1)-10^15", oracle: "D200(lambda: mp.sqrt(10**30+1)-10**15)", expect: "5E-16", mark: "≈", source: "oracle" }
+  - { id: "hunt-4.9-a", input: "tan((pi/2-10^(-10)))", oracle: "tan(pi/2-mpf(10)**-10)", expect: "10000000000", mark: "≈", source: "oracle" }
+  - { id: "hunt-4.10-a", input: "factorial(100)/factorial(98)", oracle: "F(9900)", expect: "9900", mark: "=", source: "derived" }
+  - { id: "hunt-10.23", input: "0.9999999999995", oracle: "F('0.9999999999995')", expect: "1", mark: "≈", source: "derived" }
+  - { id: "hunt-10.24", input: "1.0000000000005", oracle: "F('1.0000000000005')", expect: "1", mark: "≈", source: "derived" }
+  - { id: "hunt-10.25", input: "5/2", oracle: "F(5,2)", expect: "2.5", mark: "=", source: "derived" }
+  - { id: "hunt-10.27", input: "10^21", oracle: "F(10**21)", expect: "1E21", mark: "=", source: "derived" }
+  - { id: "hunt-10.28", input: "99999999999.95+0.05", oracle: "F(100000000000)", expect: "100000000000", mark: "=", source: "derived" }
+  - { id: "hunt-10.32", input: "cos((pi/3))", oracle: "F(1,2)", expect: "0.5", mark: "=", source: "derived" }
+  - { id: "hunt-10.33", input: "ln(exp(3))", oracle: "F(3)", expect: "3", mark: "=", source: "derived" }
+  - { id: "hunt-10.34", input: "(1/3)*10^(-5)", oracle: "F(1,300000)", expect: "3.33333333333E-6", mark: "≈", source: "derived" }
+  - { id: "hunt-10.35", input: "0*(-1)", oracle: "F(0)", expect: "0", mark: "=", source: "derived" }
+  - { id: "hunt-10.36", input: "sqrt(16)", oracle: "F(4)", expect: "4", mark: "=", source: "derived" }
+  - { id: "hunt-10.40", input: "pasmod(17,5)", oracle: "F(2)", expect: "2", mark: "=", source: "derived" }
+  - { id: "hunt-10.1", oracle: "mpf('6.67430e-11')*mpf('5.972e24')*70/mpf(6371000)**2", steps: [{"input": "(pasc_G*5.972e24)*70/6371000^2"}], consts: { G: { value: "6.67430E-11", unc: "0.00015E-11" } }, expect: "687.398139836", mark: "≈", source: "oracle" }
+  - { id: "hunt-9.1", oracle: "F(12)", steps: [{"input": "a:=3"}, {"input": "f(x):=a*x^2"}, {"input": "f(2)"}], expect: "12", mark: "=", source: "derived" }
+  - { id: "hunt-9.2", oracle: "F(20)", steps: [{"input": "a:=3"}, {"input": "f(x):=a*x^2"}, {"input": "g:=f(2)"}, {"input": "b:=a+1"}, {"input": "a:=5"}, {"input": "f(2)"}], expect: "20", mark: "=", source: "derived" }
+  - { id: "hunt-9.5", oracle: "F(3)", steps: [{"input": "f(x):=x+1"}, {"input": "f(2)"}], expect: "3", mark: "=", source: "derived" }
+  - { id: "hunt-9.6", oracle: "F(9)", steps: [{"input": "x:=2"}, {"input": "h(x):=x^2"}, {"input": "h(3)"}], expect: "9", mark: "=", source: "derived" }
+  - { id: "hunt-10b.h1", input: "int(abs(x-1),x,0,3)", oracle: "F(5,2)", expect: "2.5", mark: "=", source: "derived" }
+  - { id: "hunt-10b.h2", input: "int(abs(sin(x)),x,0,2*pi)", oracle: "F(4)", expect: "4", mark: "=", source: "derived" }
+  - { id: "hunt-10b.h3", input: "floor(10*log10(1000))", oracle: "F(30)", expect: "30", mark: "=", source: "derived" }
+  - { id: "hunt-10b.h4", input: "floor(sqrt(2)^2)", oracle: "F(2)", expect: "2", mark: "=", source: "derived" }
+  - { id: "hunt-10b.h5", input: "ceil(ln(exp(5)))", oracle: "F(5)", expect: "5", mark: "=", source: "derived" }
+  - { id: "hunt-10b.h6", input: "sign(sin(pi))", oracle: "F(0)", expect: "0", mark: "=", source: "derived" }
+  - { id: "hunt-10b.h9", input: "floor(-0.5)", oracle: "F(-1)", expect: "-1", mark: "=", source: "derived" }
+  - { id: "hunt-10b.h10", input: "int(sqrt(x^2),x,-1,2)", oracle: "F(5,2)", expect: "2.5", mark: "=", source: "derived" }
+  - { id: "hunt-10b.h11", input: "max(sqrt(2),1.41421356237309504880168872421)", oracle: "F('1.41421356237309504880168872421')", expect: "1.41421356237", mark: "≈", source: "oracle" }
+  - { id: "hunt-10b.h12", input: "floor(1/3*3)", oracle: "F(1)", expect: "1", mark: "=", source: "derived" }
+  - { id: "hunt-10b.h13", input: "iPart(7.99999999999)", oracle: "F(7)", expect: "7", mark: "⚠", source: "derived", note: "hunt-10b.h13: the right value under ⚠, as designed" }
+  - { id: "hunt-10b.h14", input: "floor(0.1*3*10)", oracle: "F(3)", expect: "3", mark: "=", source: "derived" }
