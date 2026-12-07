@@ -26,6 +26,7 @@ import type { NumberFormat } from "../calc/port.ts";
 import { shownDigits } from "./sigmaDigits.ts";
 import { complexToLatex, fractionToLatex, GROUP_LATEX, groupSepFor, homeResultToLatex, polarToLatex } from "../render/home.ts";
 import { setDraw } from "./drawFront.ts";
+import { isFormulaRow } from "../units/formulaRow.ts";
 import { commaResult, type DisplayContext, type Drawn, type FmtMode, type NumericResult, type Rational } from "./fmtModes.ts";
 export {
   commaResult,
@@ -154,8 +155,8 @@ function renderPoint(r: NumericResult, mode: FmtMode | undefined, ctx: DisplayCo
     // a numeric list or matrix: our formatter draws every element
     const p = precisionOf(r);
     const text = p?.items ? formatConfirmed(p, opts(base)) : null;
-    // R347: a formula row (a unit row with no value and no `full`) is drawn as itself, so Session.display adds its unit and key
-    if (r.units && r.full === undefined && !p?.items) return { text: r.text ?? "", latex: r.resultLatex ?? "" };
+    // R347: a formula row is drawn as itself, so Session.display adds its unit and key
+    if (isFormulaRow(r)) return { text: r.text ?? "", latex: r.resultLatex ?? "" };
     return text === null || text === undefined ? undefined : { text, latex: (p && gridLatex(p, opts(base), group)) || homeResultToLatex(text) };
   }
   if ((m === "frac" || m === "mixed") && r.rational) {

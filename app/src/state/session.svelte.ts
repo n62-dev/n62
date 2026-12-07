@@ -37,6 +37,7 @@ export { loadTidy } from "./tidyLoad.ts";
 import type { Copies, RemovedKind, RemovedRows } from "./removedRows.ts";
 import type { UnitRow } from "../units/types.ts";
 import { takeLeft } from "../units/kept.ts";
+import { isFormulaRow } from "../units/formulaRow.ts";
 import type { WordSetting } from "./wordSetting.ts";
 import { clampDigits, defaultSettings, firstLook, hapticsOf, migrateSettings, SETTINGS_SCHEMA, type DecimalMark, type EntryMode, type HapticsSettings, type Settings } from "./settingsModel.ts";
 export { clamp, defaultSettings, HAPTIC_MS_RANGE, MAX_DIGITS, migrateSettings, SETTING_CHOICES, SETTINGS_SCHEMA } from "./settingsModel.ts";
@@ -389,7 +390,7 @@ export class Session {
     if (!ans && this.hasResult(view) && usesAns) {
       // A finished result with no chip value (a symbolic text over 2 kB, R44): say why, not "no result yet"
       live.status = "error";
-      live.text = t(src?.units && !src.value ? "error.ansFormula" : "error.ansTooLong"); // R347: a unit view's formula row has no value
+      live.text = t(src && isFormulaRow(src) ? "error.ansFormula" : "error.ansTooLong"); // R347: a unit view's formula row has no value
       live.at = Date.now();
       this.saveHistory();
       return Promise.resolve();

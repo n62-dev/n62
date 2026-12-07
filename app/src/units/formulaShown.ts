@@ -4,7 +4,7 @@
 // the dimension, the mark (`=` exact, `≈` otherwise), and its key: each letter's unit ("m in g, v in km/h"), and "angles in
 // rad" when the formula ran in RAD and calls sin, cos or tan. The formula never goes anywhere without its key: Home's row
 // keeps both (formulaRow). Loaded with the unit view.
-import { mapNames, names } from "../engine/giacPrintStart.ts";
+import { mapNames } from "../engine/giacPrintStart.ts";
 import { isStandIn, typedName } from "../engine/standIns.ts";
 import { unitText } from "../i18n/enUnits.ts";
 import { unitLatex } from "../input/chipUnit.ts";
@@ -40,13 +40,8 @@ export interface FormulaShown {
   alts: readonly Alternative[];
 }
 
-const TRIG = new Set(["sin", "cos", "tan"]);
-
-/** Whether Giac's text `expression` calls sin, cos or tan. */
-export const callsTrig = (expression: string): boolean => [...names(expression, "printed")].some((n) => n.call && TRIG.has(n.name));
-
 /** The key line: each letter with its unit as typed (`[Giac name, unit text]`, in the order they first appear), then
- *  "angles in rad" when `rad` (the formula ran in RAD and calls sin, cos or tan); "" for none. */
+ *  "angles in rad" when `rad` (the formula ran in RAD and calls sin, cos or tan: FormulaResult.trig); "" for none. */
 export function formulaKey(units: readonly (readonly [string, string])[], rad: boolean): string {
   const parts = units.map(([name, unit]) => unitText("units.key.name", { name: typedName(name), unit }));
   if (rad) parts.push(unitText("units.key.rad"));

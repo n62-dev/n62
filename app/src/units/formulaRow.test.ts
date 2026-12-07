@@ -27,6 +27,8 @@ import { loadDraw } from "../state/drawFront.ts";
 import { dropLeft, keptSlots } from "./kept.ts";
 import { putRow } from "./row.ts";
 import { formulaRow } from "./formulaShown.ts";
+import { isFormulaRow } from "./formulaRow.ts";
+import { renderNumeric } from "../state/displayMode.ts";
 import { slotCatalogue } from "./slot.ts";
 import { unitTools } from "./tools.ts";
 import type { FormulaResult, Quantity, UnitError, UnitRequest, UnitSlot } from "./types.ts";
@@ -212,7 +214,7 @@ describe("the formula row in Home (R347)", () => {
 });
 
 describe("a formula row and the angle mode (R347, finding 6)", () => {
-  const SIN_DEG: FormulaResult = { expression: "sin(pi*t/180)", dimension: "", dimensionText: "1", unit: "", exact: true, free: ["t"], ms: 1 };
+  const SIN_DEG: FormulaResult = { expression: "sin(pi*t/180)", dimension: "", dimensionText: "1", unit: "", exact: true, free: ["t"], trig: true, ms: 1 };
   const SIN_RAD: FormulaResult = { ...SIN_DEG, expression: "sin(t)" };
 
   it("made in DEG from sin(t): sin(π·t/180), the same after a switch to RAD and after a relaunch", async () => {
@@ -248,4 +250,43 @@ describe("a formula row and the angle mode (R347, finding 6)", () => {
   it("a formula with no sin, cos or tan has no angle key in RAD", async () => {
     expect((await shownFor(F, LINE, CHIPS, "rad")).s.key).toBe(KEY);
   });
+
+  it("the key reads the result's trig (the bridge's heads, evaluate.ts formulaOf), never Giac's print", async () => {
+    // (fix round 2, P20) a print that calls sin with no trig from the bridge says nothing of angles; trig with no sin in the print does
+    expect((await shownFor({ ...SIN_RAD, trig: undefined }, "\\sin(t)", {}, "rad")).s.key).toBe("");
+    expect((await shownFor({ ...F, trig: true }, LINE, CHIPS, "rad")).s.key).toBe(`${KEY}, angles in rad`);
+  });
+});
+
+describe("one rule for a formula row (R347 fix round 2)", () => {
+  beforeEach(dropLeft);
+  const formula = (): Omit<HistoryItem, "id"> => row();
+  /** A unit row with its chip and no value: no formula row (its chip is Ans). */
+  const chipped = (): Omit<HistoryItem, "id"> => {
+    const r = row();
+    return { ...r, units: { ...r.units!, chip: { value: "5", exact: true } } };
+  };
+  /** A unit row with its number. */
+  const numeric = (): Omit<HistoryItem, "id"> => {
+    const r = row();
+    return { ...r, text: "5", resultLatex: "5", full: "5", fullExact: true, units: { ...r.units!, chip: { value: "5", exact: true } } };
+  };
+
+  for (const [name, make, is] of [["the formula row", formula, true], ["a unit row with its chip", chipped, false], ["a unit row with its number", numeric, false]] as const) {
+    it(`${name}: the session, the drawing and the session line give the predicate's answer (${is})`, async () => {
+      const s = await session(fakeKv([], { cloneReads: true }));
+      putRow(s, make());
+      const it = s.home[0] as HistoryItem;
+      expect(isFormulaRow(it)).toBe(is);
+      // the drawing (displayMode.ts renderPoint): a formula row is drawn as its text
+      const drawn = renderNumeric(it, undefined, s.displayContext());
+      expect(drawn?.text === it.text && it.value === undefined).toBe(is);
+      // the session line (sessionLine.ts), which Copy as Python reads
+      const line = JSON.parse(sessionLine(it, { t: new Date(0), app: "0.1.0" }) ?? "null") as PyRow;
+      expect(line.formula === true).toBe(is);
+      // Ans after it (Session.submit)
+      await s.submit("\\ans+1");
+      expect((s.home.at(-1) as HistoryItem).text === en["error.ansFormula"]).toBe(is);
+    });
+  }
 });

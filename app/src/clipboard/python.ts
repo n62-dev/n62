@@ -621,7 +621,7 @@ class Translator {
       if (!r.ok) no("N62 gave no result");
       // G216: a unit row (any of its fields; the session line writes them only for one) reads its slots back
       const isUnit = r.unit != null || r.dim != null || r.slots != null;
-      if (isUnit && isFormulaLine(r)) no("a formula with letters"); // R347: letters with units and no values bind nothing
+      if (r.formula === true) no("a formula with letters"); // R347: letters with units and no values bind nothing
       if (r.sigma && !isUnit) no("σ is not translated");
       const { table, keys } = markers(r, isUnit);
       let tree: Json;
@@ -678,10 +678,6 @@ function markers(r: PyRow, unit = false): { table: ChipTable; keys: string[] } {
 }
 
 const oneLine = (s: string): string => s.replace(/\s*[\r\n]+\s*/g, " ");
-
-/** R347: a unit row that is a formula result (units/row.ts formulaRow): no exact value, and a value (the formula's text,
- *  sessionLine.ts) that holds a name, where a number holds only digits, a point, E and i. */
-const isFormulaLine = (r: PyRow): boolean => r.exact == null && typeof r.value === "string" && /[A-DF-HJ-Za-df-hj-z_]/.test(r.value);
 
 /** G213's first line of a file, with the app's version. */
 export const pyHead = (app: string): string => `# N62 ${oneLine(app)} · Copy as Python · preview: the form of this file can change`;

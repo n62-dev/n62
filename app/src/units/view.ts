@@ -12,7 +12,7 @@ import { END, constLabels, slotFormula, unitRequest, type SlotFormula } from "..
 import type { Alternative } from "./alternatives.ts";
 import type { PadEmit } from "./pad.ts";
 import { shownOf, type Shown, type UnitFormat } from "./result.ts";
-import { callsTrig, formulaKey, formulaShownOf } from "./formulaShown.ts";
+import { formulaKey, formulaShownOf } from "./formulaShown.ts";
 import type { CellLeg } from "./userCells.svelte.ts";
 import { SlotModel, type PadAction, type Reading, type SlotCatalogue } from "./slot.ts";
 import { isFormula, type FormulaResult, type Quantity, type UnitError, type UnitRequest, type UnitSlot } from "./types.ts";
@@ -624,7 +624,7 @@ export class UnitView {
   /** R347: a formula result: drawn with its key (each letter's unit, and "angles in rad" for sin, cos or tan in RAD), and its
    *  Home row made with that key. */
   #showFormula(q: FormulaResult, alts: readonly Alternative[]): void {
-    const key = formulaKey(this.#letterUnits(), this.#host.angle?.() === "rad" && callsTrig(q.expression));
+    const key = formulaKey(this.#letterUnits(), this.#host.angle?.() === "rad" && q.trig === true); // (the bridge's heads, evaluate.ts formulaOf)
     this.shown = formulaShownOf(q, key, alts);
     this.#result = undefined; // (drawn with no format setting: R838's redraw leaves it)
     this.#host.result?.(q, key);

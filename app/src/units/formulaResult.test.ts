@@ -114,6 +114,10 @@ describe.skipIf(!giacAvailable() || !hasIndex)("the formula result (G387)", () =
     expect(bare).toMatchObject({ expression: "sin(pi*t/180)", dimension: "", unit: "", free: ["t"] });
     expect(formula("sin(pasdeg*(t*{deg}))", undefined, { slotted: ["t"] }, DEG)).toMatchObject({ expression: "sin(pi*t/180)", free: [] });
     expect(formula("sin(pasdeg*t)", undefined, {}).expression).toBe("sin(t)");
+    // R347: the bridge's heads say it calls sin (the key's "angles in rad"); control: m·v² does not
+    expect(formula("sin(pasdeg*t)", undefined, {}).trig).toBe(true);
+    expect(formula("cos(pasdeg*t)*tan(pasdeg*t)", undefined, {}, DEG).trig).toBe(true);
+    expect(formula("m*{g}*(v*{k:m / h})^2/2", "J", { slotted: ["m", "v"] }).trig).toBeUndefined();
   });
 
   it("a letter alone with °C (lone): T °C → K is T + 5463/20; T stored as 20 gives 293.15 K, a number; dB converts only", () => {
@@ -150,7 +154,7 @@ describe.skipIf(!giacAvailable() || !hasIndex)("the formula result (G387)", () =
 // G387 fix round 2 (P20): the formula's float leaf and free names come from the bridge's tree of pasuv's print, never
 // from Giac's text (a regex, lname split by a prefix rule). A bridge that answers otherwise than the print for that one
 // text shows which source the host reads: the print `2*x` holds no float and names x alone.
-describe.skipIf(!giacAvailable() || !hasIndex)("the formula result reads its tree through the bridge (G387, P20)", () => {
+describe.skipIf(!giacAvailable() || !hasIndex)("the formula result reads its tree through the bridge (G387, P20; R347: its heads)", () => {
   let host: EngineHost;
   const seen: string[] = [];
   beforeAll(async () => {
@@ -161,8 +165,8 @@ describe.skipIf(!giacAvailable() || !hasIndex)("the formula result reads its tre
         const p = L.bridge.parse(text);
         if (text !== "2*x") return p;
         seen.push(text);
-        // a float leaf the print does not show; our names, a stored name and a user name the print does not hold
-        return { ...p, float: true, reads: ["pasz1", "pcasans", "W", "x", "q"] };
+        // a float leaf the print does not show; our names, a stored name and a user name the print does not hold; R347: a sin head
+        return { ...p, float: true, reads: ["pasz1", "pcasans", "W", "x", "q"], heads: [...p.heads, "sin"] };
       },
     };
     host = new EngineHost(L.giac, bridge);
@@ -172,7 +176,7 @@ describe.skipIf(!giacAvailable() || !hasIndex)("the formula result reads its tre
     expect(host.home("W:=7", defaultHomeSettings).result.ok).toBe(true);
     const job = buildJob(requestOf("2*x*{m}", undefined, table, { letters: true, slotted: ["x"] }), table);
     const r = isUnitError(job) ? job : host.unitsOrFormula(job, defaultHomeSettings);
-    expect(r).toMatchObject({ expression: "2*x", exact: false, free: ["q"] });
+    expect(r).toMatchObject({ expression: "2*x", exact: false, free: ["q"], trig: true });
     expect(seen).toContain("2*x");
   });
 });

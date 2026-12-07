@@ -77,8 +77,9 @@ export interface NumericResult {
   /** The mode chosen with the Format key for this result; undefined: the global setting (Home) or exact (CAS). */
   fmt?: FmtMode;
   /** R327f1: a unit row's σ (units/types.ts UnitRow.unc): its "value ± σ" is drawn after the number, and counts for the mark. */
-  units?: { unc?: { shown?: unknown; text?: unknown } };
-  /** R347: a unit view's formula row (units/formulaShown.ts formulaRow) has no value: it is drawn as its text and LaTeX. */
+  units?: { unc?: { shown?: unknown; text?: unknown }; chip?: unknown };
+  /** R347: a unit view's formula row (units/formulaRow.ts isFormulaRow) has no value: it is drawn as its text and LaTeX. */
+  status?: string;
   full?: string;
   text?: string;
   resultLatex?: string;

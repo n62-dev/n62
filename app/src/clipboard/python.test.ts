@@ -150,6 +150,15 @@ describe("translateRows: anything else is not translated, and binds nothing", ()
     );
     expect(py([row("2\\times3", { exact: "6", unit: "m" })])).toBe(file("# N62 NOT TRANSLATED (a unit row that does not keep its slots is not translated): 2\\times3", "# N62: = 6 m"));
   });
+  it("R347: a formula row is refused by the session line's `formula` flag, never by the letters of its value", () => {
+    const slots = { u1: { tokens: [{ unit: "m" }] } };
+    // a formula whose text holds e and i alone (no other letter) is refused all the same, and binds nothing
+    expect(py([row("e\\cdot i\\,\\mathrm{m}", { mark: "=", value: "e*i", unit: "m", dim: "m1", slots, formula: true })])).toBe(
+      file("# N62 NOT TRANSLATED (a formula with letters): e\\cdot i\\,\\mathrm{m}", "# N62: = e*i m"),
+    );
+    // a unit row whose value prints as a word (inf) is no formula: not refused as one
+    expect(py([row("5", { mark: "≈", value: "inf", unit: "m", dim: "m1", slots })])).not.toContain("a formula with letters");
+  });
   it("a store that ended in an error leaves its name unknown", () => {
     const out = py([row("5\\blacktriangleright a", { exact: "5" }), { view: "home", input: "\\frac{1}{0}\\blacktriangleright a", ok: false, error: "Division by 0" }, row("a+1", { exact: "6", reads: [{ name: "a", value: "5", exact: true }] })]);
     expect(out).toBe(
