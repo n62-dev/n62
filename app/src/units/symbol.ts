@@ -28,7 +28,7 @@ function pieces(text: string, seps: string): { s: string; sym: boolean }[] {
 
 /** One symbol (no operator, space or power in it) as runs: the named ones whole, `base_X` as the base (an inner `_` a
  *  space: `fl_oz_UK` is "fl oz" with UK), anything else as it is. */
-export function symbolRuns(sym: string): SymbolRun[] {
+function symbolRuns(sym: string): SymbolRun[] {
   const name = NAMED[sym];
   if (OWN.has(sym)) return [{ t: sym }];
   if (name !== undefined) return [{ t: name }];

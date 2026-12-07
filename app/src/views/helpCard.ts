@@ -158,7 +158,7 @@ export function unitExprText(expr: string): string {
 }
 
 /** The units menu's category of a dimension (spec/units-menu.yaml: the first whose `dims` hold it), translated. */
-export function quantityOf(dim: string | undefined): string | undefined {
+function quantityOf(dim: string | undefined): string | undefined {
   const cat = dim === undefined ? undefined : categories.find((c) => c.dims.includes(dim));
   return cat && unitText(`units.cat.${cat.name}` as UnitMessageKey);
 }

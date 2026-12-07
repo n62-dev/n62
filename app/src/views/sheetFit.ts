@@ -33,7 +33,7 @@ export function showsReason(items: readonly MenuItem[], i: number): boolean {
 }
 
 /** The row has a value that the ◀ ▶ keys change in place (the Mode sheet, R21a). */
-export const hasValueAdjust = (item: MenuItem): boolean => item.adjust !== undefined && item.value !== undefined;
+const hasValueAdjust = (item: MenuItem): boolean => item.adjust !== undefined && item.value !== undefined;
 
 /** The row's colour dots go under its label, not beside the value (R50e: at 360 px the value and its end leave no room for
  *  them beside the label): a value row that steps (◀ ▶ buttons) or opens a list (Theme, R876). */
