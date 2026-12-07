@@ -342,6 +342,8 @@ is selected first. (4) A selection is deleted; a whole box leaves □. Del mirro
 
 **A number right after °, ′, ″, %, ‰ or ! is refused (R376, R725; owner, 2026-11-16):** a product the line shows no × for is a silent wrong answer (`30°15` was 450 in DEG); a letter or a bracket after a mark stays a product. In full: [archive](archive/04-built-2026-11.md) section 44.
 
+**A product of names is drawn with a dot (R354; owner, 2026-11-16):** names entered apart are a product (`ab`, `F1(2.5)`, `\Delta T`); one name only when entered as one (`\operatorname{…}`, Vars). A history row's input draws a muted `·` at each product of two names, or of a name and a digit after it (`input/products.ts` `productGaps`, read off the parser's tokens; the `\impprod` macro, loaded with MathLive); Copy writes `·` there and the `.tex` export `\cdot`. A number before a name (`2x`), a name before a bracket (`F(2.5)`, a call or a product), a function's name and a differential (`dx`) get none; the stored LaTeX never holds the dot.
+
 ---
 
 ## 6. Engine, workers and state
