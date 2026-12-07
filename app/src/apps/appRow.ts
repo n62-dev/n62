@@ -7,7 +7,7 @@
 // (state/appRowCheck.ts validAppRow: the start's reader drops a row that fails it, the backup check refuses one). Pure, no runes; never in the start chunk (the draw chunk,
 // the stored rows' reader, the clipboard chunk and the apps import it).
 import type { Chip } from "../input/chips.ts";
-import { typedName } from "../engine/standIns.ts";
+import { typedName } from "../engine/nameRegistryStart.ts";
 import { commaResult } from "../state/fmtModes.ts";
 
 /** A value's mark as the app showed it when the row was written (docs/04 2.4); kept, never worked out again. */
