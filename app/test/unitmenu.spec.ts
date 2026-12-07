@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R862: ☰ in the unit view opens the view's tools menu (owner, 2026-11-22, his list point 2; sandra's S3): a sheet titled
-// "Units" over the view with Tools' six rows in units/tools.ts's order, then Constants ›, each running what the units
+// "Units" over the view with Tools' five rows in units/tools.ts's order, then Constants ›, each running what the units
 // menu's row runs (R92, unitconst.spec.ts). A tool is ☰ then its digit; a second ☰ closes the sheet onto the view as it
 // was (R838's close path). The real engine (the fake one has no unit results). Expected values: derived (72 km/h is the
 // line's number in the slots' unit; g₀'s chip is R92's).
@@ -26,8 +26,8 @@ const slotText = (page: Page, id: string): Promise<string> =>
   }, id);
 const backOnView = (page: Page): Promise<unknown> =>
   page.waitForFunction(() => window.n62.shell.sheet === null && window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element);
-const TOOLS = ["utool:end", "utool:si", "utool:alts", "utool:unit", "utool:number", "utool:store"];
-const LABELS = ["Check against a unit", "The SI form", "The alternatives", "The unit alone", "The number into Home", "Store in a name", "Constants"];
+const TOOLS = ["utool:end", "utool:si", "utool:alts", "utool:number", "utool:store"];
+const LABELS = ["Check against a unit", "The SI form", "The alternatives", "The number into Home", "Store in a name", "Constants"];
 
 /** 72, the units key, k m ÷ h, Enter (evaluates in the last slot, R349): 72 km/h shown. */
 async function kmh(page: Page): Promise<void> {
@@ -48,7 +48,7 @@ for (const [w, h] of [[412, 915], [360, 740]] as const) {
       await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
     });
 
-    test("with a result, ☰ opens “Units” over the view: the six tools, then Constants ›; the slots stay in the DOM", async ({ page }) => {
+    test("with a result, ☰ opens “Units” over the view: the five tools, then Constants ›; the slots stay in the DOM", async ({ page }) => {
       await kmh(page);
       await tap(page, ["@menu"]);
       await expect(menu(page)).toBeVisible();
@@ -58,6 +58,7 @@ for (const [w, h] of [[412, 915], [360, 740]] as const) {
       expect(ids).toEqual([...TOOLS, "ucat:const"]);
       const labels = await menu(page).locator('[role="menuitem"] .label').allTextContents();
       expect(labels).toEqual(LABELS);
+      expect(labels).not.toContain("The unit alone"); // R507: UPART is not offered
       await expect(row(page, "utool:number")).not.toHaveAttribute("aria-disabled", "true");
       await expect(row(page, "utool:store")).not.toHaveAttribute("aria-disabled", "true");
       expect(await viewOpen(page)).toBe(true);
@@ -66,15 +67,15 @@ for (const [w, h] of [[412, 915], [360, 740]] as const) {
       await page.screenshot({ path: test.info().outputPath(`r862-units-menu-${w}.png`) });
     });
 
-    test("5 (the number into Home) leaves the view; Home's line holds the result's chip", async ({ page }) => {
+    test("4 (the number into Home) leaves the view; Home's line holds the result's chip", async ({ page }) => {
       await kmh(page);
-      await tap(page, ["@menu", "d5"]);
+      await tap(page, ["@menu", "d4"]);
       await page.waitForFunction(() => window.n62.unitView === undefined);
       await expect(menu(page)).toBeHidden();
       expect(await entryValue(page)).toMatch(/\\res\{/);
     });
 
-    test("with no result the number into Home and Store in are disabled with their reason; 5 and 6 on them run nothing", async ({ page }) => {
+    test("with no result the number into Home and Store in are disabled with their reason; 4 and 5 on them run nothing", async ({ page }) => {
       await tap(page, ["d7", "d2"]);
       await unitsKey(page);
       await tap(page, ["d4", "d9"]);
@@ -85,8 +86,8 @@ for (const [w, h] of [[412, 915], [360, 740]] as const) {
       await expect(menu(page)).toContainText("needs a result first");
       // a digit on a disabled row runs nothing and the sheet stays, as in every sheet (Sheet.activate; docs/05 3.1, 3.3)
       const rows = await page.evaluate(() => window.n62.session.home.length);
+      await tap(page, ["d4"]);
       await tap(page, ["d5"]);
-      await tap(page, ["d6"]);
       await page.waitForTimeout(300);
       await expect(menu(page)).toBeVisible();
       await expect(menu(page).getByTestId("sheet-title")).toHaveText("Units");
@@ -112,7 +113,7 @@ for (const [w, h] of [[412, 915], [360, 740]] as const) {
       await tap(page, ["d5"]);
       await unitsKey(page);
       await tap(page, ["d4", "d6"]); // k, g
-      await tap(page, ["@menu", "d7"]); // Constants ›
+      await tap(page, ["@menu", "d6"]); // Constants ›
       await expect(menu(page).getByTestId("sheet-title")).toHaveText("Units › Constants");
       await row(page, "uconst:Physics").tap();
       await row(page, "const:g_0").tap();

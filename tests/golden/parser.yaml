@@ -698,6 +698,12 @@ cases:
   - { id: "pal-arrow-01", latex: "x\\rightarrow x^2", expect: "(x)->x^2", source: "derived", group: "palettes" }
   - { id: "pal-arrow-02", latex: "\\left(x,y\\right)\\rightarrow x+y", expect: "(x,y)->x+y", source: "derived", group: "palettes" }
   - { id: "pal-arrow-03", latex: "2\\rightarrow x", error: true, source: "derived", group: "palettes", note: "a number is not a variable" }
+  - { id: "r525-arrow-store-01", latex: "x\\rightarrow a\\cdot x^{2}\\blacktriangleright f", expect: "f(x):=a*x^2", source: "derived", group: "palettes", note: "R525: x → body ▶ f defines the function f(x), as f(x):= does (it was the store inside the arrow's body, refused by Giac)" }
+  - { id: "r525-arrow-store-02", latex: "\\left(x,y\\right)\\rightarrow x\\cdot y\\blacktriangleright g", expect: "g(x,y):=x*y", source: "derived", group: "palettes", note: "R525: two variables" }
+  - { id: "r525-arrow-store-03", latex: "x\\to x^{2}+1\\blacktriangleright f", expect: "f(x):=x^2+1", source: "derived", group: "palettes", note: "R525: \\to, the same rule" }
+  - { id: "r525-define-control", latex: "f\\left(x\\right):=a\\cdot x^{2}", expect: "f(x):=a*x^2", source: "derived", group: "palettes", note: "R525 control: the working form" }
+  - { id: "r525-assign-arrow-control", latex: "f:=x\\to a\\cdot x^{2}", expect: "f:=(x)->a*x^2", source: "derived", group: "palettes", note: "R525 control: a function value stored in a name (a var)" }
+  - { id: "r525-store-control", latex: "5\\blacktriangleright A", expect: "A:=5", source: "derived", group: "palettes", note: "R525 control: ▶ with no arrow before it" }
   - { id: "pal-pct-01", latex: "5\\%", expect: "1/20", source: "derived", group: "palettes", note: "R110: the % cell of Shift + 9 inserts \\%; 5 % is 5/100" }
   - { id: "pal-pct-02", latex: "50\\%\\times200", expect: "100", source: "derived", group: "palettes", note: "R110: 1/2 of 200" }
   - { id: "pal-deg-01", latex: "30\\degree", expect: "pi/6", source: "derived", group: "palettes", note: "R10's degree rule: degrees in every angle mode" }

@@ -727,6 +727,12 @@ Digits:=40:; pc("g576-keep-daily-10y",'((1+1/365)^3650)',(217273331461/10^7),5/1
 Digits:=40:; pc("g576-keep-2^100000",'(2^100000)',(999002093014*10^30091),5*10^30090);
 // g620-keep-limit-exp-at-1 (home.yaml, derived)
 Digits:=40:; pc("g620-keep-limit-exp-at-1",'(limit((exp(1+x)-exp(1))/x,x,0))',(271828182846/10^11),5/10^12);
+// g603f1-keep-product-k-1-3 (home.yaml, derived)
+Digits:=40:; pc("g603f1-keep-product-k-1-3",'(product(k,k,1,3))',6,5/10^12);
+// g603f1-keep-product-k-1-0 (home.yaml, derived)
+Digits:=40:; pc("g603f1-keep-product-k-1-0",'(product(k,k,1,0))',1,5/10^12);
+// g603f1-keep-sum-k-1-2.5 (home.yaml, derived)
+Digits:=40:; pc("g603f1-keep-sum-k-1-2.5",'(sum(k,k,1,(25/10^1)))',3,5/10^12);
 // prec-20-sqrt2 (precision.yaml, oracle)
 Digits:=40:; pc("prec-20-sqrt2",'(sqrt(2))',(14142135623730950488/10^19),5/10^20);
 // prec-20-third (precision.yaml, oracle)

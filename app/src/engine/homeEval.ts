@@ -18,7 +18,7 @@ import { errorRefusal, floatBounds, invertRefusal, refusalOf, giacPair, hasDefin
 import { enEngine } from "../i18n/enEngine.ts";
 import { approxRange, elementAt, lostFloat, lostNumber, mayBeNumbers, powerPastRange, throughInfinity, underflow, zeroElements } from "./novalue.ts";
 import { climbedFacts, doubleElements } from "./doubleElements.ts";
-import { giacRefusesOurs, icdfAtEnd, icdfCalls, icdfEndCalls } from "./icdf.ts";
+import { giacRefusesOurs, icdfAnswer, icdfCalls } from "./icdf.ts";
 import { NO_BODIES, nonSquarePower, shapeRefusal, type Bodies } from "./nonsquare.ts";
 import { POLY_AT, POLY_AT_ANY_DEPTH, unaskedPoly } from "./polyvec.ts";
 import { listAsArguments } from "./listargs.ts";
@@ -477,8 +477,8 @@ export function homeEval(
   };
 
   // The input as one number through the polish (icdf.ts); null when it runs once or cannot be polished.
-  const polishedResult = (): HomeResult | null => {
-    const facts = once ? null : floatFacts(giac, ans, exactBody, { kind: "scalar" }, s.digits, s.digits, exactBody);
+  const polishedFacts = (): ElementFacts[] | null => (once ? null : floatFacts(giac, ans, exactBody, { kind: "scalar" }, s.digits, s.digits, exactBody));
+  const polishedResult = (facts = polishedFacts()): HomeResult | null => {
     if (!facts) return null;
     store();
     const b = build(facts, { kind: "scalar" }, s.digits, "exact", true);
@@ -607,17 +607,13 @@ export function homeEval(
   }
 
   const shape = shapeOfValue(value);
-  // G44f1: Giac's inverse distribution function gives ±infinity for some p inside (0, 1) (fisher_icdf(3,4,1-10^-20)):
-  // the polish computes the value; when it cannot, Giac's infinity is shown with ⚠. At p = 0 or 1 it is exact.
-  // G44f2: and undef (normald_icdf(10^-30) from about the third call on one engine): polished from the centre, and
-  // never an unmarked undef when the polish refuses.
-  if (/^([+-]?infinity|undef)$/.test(exactOut.trim()) && icdfEndCalls(exactBody).length) {
-    const atEnd = polishedResult();
-    if (atEnd) return atEnd;
+  // G44f1, G44f2, G828: an inverse distribution function Giac gives as ±infinity or undef, by icdf.ts icdfAnswer (as CAS):
+  // the polished value, Giac's infinity exact at the end of the support, else ⚠ (an undef the polish could not replace is lost).
+  const icdf = icdfAnswer(giac, exactBody, () => noValueOf(value).kind, s.digits, once, polishedFacts);
+  if (icdf !== null && typeof icdf === "object") return polishedResult(icdf.facts)!;
+  if (icdf !== null) {
     giac.eval(`${ans}:=${exactOut}`);
-    // Exact only when the polish itself gives the end of the support (p = 0 or 1); a polish refused, or one that
-    // converged at P but not at P + 20, leaves Giac's infinity unaudited.
-    return !once && icdfAtEnd(giac, exactBody, s.digits) ? symbolic() : symbolic("unaudited");
+    return icdf === "end" ? symbolic() : symbolic("unaudited");
   }
 
   // G148: approx or evalf of a finite value past MPFR's range (Giac's ±infinity, or a float 0) is refused as the bare value.

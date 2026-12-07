@@ -671,6 +671,17 @@ export function build(cases) {
     patched.push("// patch 0085-eigenvals-float-matrix-diagonal.patch", `// ${id} (${why})`, `Digits:=40:; pc("${id}",'${input}',${value},1/10^12);`);
     nPatched++;
   }
+  // Patch 0086 (G603f1, T6a F404), written lines: the golden rows reach product as exact bounds (Home's typed decimals are
+  // rationals); these give it a float bound and an irrational one, which the patch rounds inwards as _sum does. Derived: the whole
+  // k in [1, 2.5] are 1 and 2 (2); in [1, sqrt(10)] (sqrt(10) = 3.16...) 1, 2, 3 (6); in [0.5, 2.5] 1 and 2 (2).
+  for (const [id, input, value] of [
+    ["g603f1-product-float-bound", "product(k,k,1,2.5)", "2"],
+    ["g603f1-product-sqrt-bound", "product(k,k,1,sqrt(10))", "6"],
+    ["g603f1-product-float-both", "product(k,k,0.5,2.5)", "2"],
+  ]) {
+    patched.push("// patch 0086-product-number-bounds-whole-k.patch", `// ${id} (derived)`, `Digits:=40:; pc("${id}",'${input}',${value},1/10^30);`);
+    nPatched++;
+  }
   for (const [id, input, value] of [
     ["g803-keep-convert-129-2-8", "convert(129,2,8)", "[1,0,0,0,0,0,0,1]"],
     ["g803-keep-convert-123-base-8", "convert(123,base,8)", "[3,7,1]"],

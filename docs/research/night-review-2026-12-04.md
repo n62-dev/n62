@@ -1,6 +1,6 @@
 # Night review 2026-12-04
 
-**Status: decided 2026-12-04** (all eight answered as recommended; the answers are one entry in `decisions.md`; the packages are in the brief and `docs/shifts/packages/`).
+**Status: open** (the eight questions answered as recommended on 2026-12-04, one entry in `decisions.md`; the packages are in the brief and `docs/shifts/packages/`; open: the S1 and S2 lines that wait for room in the backlog, pass 302).
 
 Written 2026-12-04 by Claude (Opus, the coordinator) on `phase-1` `47fe12289`; ids minted and docs written on `fecd9caff`. Eight hunts, each checked by its own verifier; 16 packages (R968–R967, G821–G827, A288–A290) argued by an author and a reviewer in three rounds. Evidence by label: the run's `reports/` and `verified/` (`.tasks/night-review-2026-12-04/`, not in git); probes: `tools/probes/review-1204/`.
 
@@ -29,6 +29,8 @@ The backlog is FULL (59 B free). Nothing is written there but a pointer. Each li
 - **nr1204-be-1, -vr-1 (S1, `47fe12289`; G821, G822).** `LambertW(-0.36787944117144)` ≈ -1 (38 digits), right -0.999999887654547 (any x within at least 10⁻¹⁴ of -1/e, both branches); CAS: `f:=x^2+y`, `y:=3`, Memory delete f, Undo: f reads x^2+3, the log holds x^2+y. Rerun: `tools/probes/review-1204/author/rerun.sh nr1204-be-1` (`-vr-1`). Families 4, 2. Done: G821 (MPFR path; the rest is backlog F514), G822 (Home was hit too).
 - **nr1204-vg-1, -bu-1 (S1, `47fe12289`; R968, R963).** Copy › Python of a row that read a %, ‰ or ppm chip (or its Ans) writes the shown number (0.42 % × 200 computes 84, Home 0.84); a frozen Ans is read with today's decimal mark (comma → point copies `12345·2` for Ans 12.345). Rerun: `…/rerun.sh nr1204-vg-1` (`-bu-1`). Families 8, 2.
 - **nr1204-be-2, -vbe-1, -bu-2 (S2, `47fe12289`; G823, R964).** Solve takes the hole of `sin(x)/x=1` for a root (-8E-34, 0 digits) and refuses the root 1E-20 of `exp(x)-1=10^-20`; Restore silently replaces Function entries, own units, Your keys and Memory deletes made since the last restore. Rerun: `…/rerun.sh nr1204-be-2` (`-vbe-1`, `-bu-2`). Family 3.
+- **F312's rest (G559's report, pass 301).** `eigenvals` of a defective float matrix at Digits > 14 is `undef-undef*i` twice (`[[1,1],[0,1]]`) or Not invertible (`[[2,1,0],[0,2,1],[0,0,2]]`): `schur_eigenvectors` divides by d[j][j]−d[k][k] = 0 and its `minv` fails (patch 0085 takes the diagonal only after it). `eigenvects(approx([[1,2],[3,4]]))`'s second column is no unit vector (0.83697, −0.57428) and has no confirmed digit (⚠ 0). Phase-1 too. Family 5.
+- **F435's rest (G621, pass 301).** A pole of order 2 or more inside [a, b] whose singular points Giac cannot place shows Giac's words in Home and CAS, no number: `int(tan(1/x)^2/x^2,x,1/2,1)`, `int(tan(sqrt(x))^2/sqrt(x),x,1,3)` (`GIAC_ERROR: Unable to handle singularities…`); G621's `scaledStays` reads |h·f| steady (order 1) only, so a growing |h·f| could refuse them too. Family 5.
 - **R581 and R518** (decisions.md "Needs the user", no backlog line; the workers owed them, brief 0c rule 4): "1. R581: a plain-space integer and `1,234e5` stay refused?"; "20. R518: MathLive 0.111.4 now or after the release work?"; and one line per question of section 6.
 
 ## 4. To verify

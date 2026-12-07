@@ -175,43 +175,54 @@ export function search(index: PreparedIndex, query: string, ctx: FindContext = {
   const qc = compact(q);
   const qw = words(q);
   const filterKey = ctx.filter ? [...ctx.filter].join(" ") : "";
-  const memoKey = qc.length === 1 && !ctx.live?.length ? `${filterKey}|${(ctx.prefer ?? []).join(" ")}|${raw}` : undefined;
-  const memo = memoKey === undefined ? undefined : firstKeys.get(index)?.get(memoKey);
-  if (memo) {
-    last = qw.length ? { index, live: ctx.live, filter: filterKey, q, qc, qw, near: false, cands: memo.cands } : undefined;
-    return memo.hits.slice(0, ctx.limit ?? 50);
-  }
+  // one letter: the index's part is kept per index (the same letter always gives the same hits, P11), so a Find with live items
+  // (the library's, R508) keeps its first-key warm-up too: the live items, few, are read each time and merged in
+  const memoKey = qc.length === 1 ? `${filterKey}|${(ctx.prefer ?? []).join(" ")}|${raw}` : undefined;
   const filter = ctx.filter ? new Set(ctx.filter) : undefined;
   const prefer = new Set(ctx.prefer ?? []);
-  const hits: FindHit[] = [];
   const mode: UnitMode = !filter?.has("unit") ? undefined : isCompound(qc) ? { compound: bare(qc) } : "units";
-  const prev = typeof mode !== "object" && last !== undefined && last.index === index && last.live === ctx.live && last.filter === filterKey && narrows(last, q, qc, qw) ? last : undefined;
-  const lists = prev ? [prev.cands] : [preparedLive(ctx.live), index.items];
   const near = qc.length >= NEAR_FROM;
-  const cands: Prepared[] = [];
-  for (const list of lists) for (const p of list) {
-    if (filter && !filter.has(p.item.kind)) continue;
-    const { score, matched } = q ? level(p, q, qc, qw, rawc, mode) : { score: 1, matched: p.item.names[0] ?? "" };
-    if (!score) {
-      if (near && nearAny(p, qc)) cands.push(p);
-      continue;
+  const scan = (list: readonly Prepared[], hits: FindHit[], cands: Prepared[]): void => {
+    for (const p of list) {
+      if (filter && !filter.has(p.item.kind)) continue;
+      const { score, matched } = q ? level(p, q, qc, qw, rawc, mode) : { score: 1, matched: p.item.names[0] ?? "" };
+      if (!score) {
+        if (near && nearAny(p, qc)) cands.push(p);
+        continue;
+      }
+      cands.push(p);
+      hits.push({ item: p.item, score, matched });
     }
-    cands.push(p);
-    hits.push({ item: p.item, score, matched });
-  }
-  last = q && qw.length ? { index, live: ctx.live, filter: filterKey, q, qc, qw, near, cands } : undefined;
-  hits.sort((a, b) =>
+  };
+  const order = (a: FindHit, b: FindHit): number =>
     b.score - a.score
     || a.item.tier - b.item.tier
     || Number(prefer.has(b.item.kind)) - Number(prefer.has(a.item.kind))
     || a.matched.length - b.matched.length
-    || (a.item.id < b.item.id ? -1 : a.item.id > b.item.id ? 1 : 0));
+    || (a.item.id < b.item.id ? -1 : a.item.id > b.item.id ? 1 : 0);
   if (memoKey !== undefined) {
-    let m = firstKeys.get(index);
-    if (!m) firstKeys.set(index, (m = new Map()));
-    m.set(memoKey, { hits, cands });
+    let m = firstKeys.get(index)?.get(memoKey);
+    if (!m) {
+      const hits: FindHit[] = [];
+      const cands: Prepared[] = [];
+      scan(index.items, hits, cands);
+      hits.sort(order);
+      let k = firstKeys.get(index);
+      if (!k) firstKeys.set(index, (k = new Map()));
+      k.set(memoKey, (m = { hits, cands }));
+    }
+    const lh: FindHit[] = [];
+    const lc: Prepared[] = [];
+    scan(preparedLive(ctx.live), lh, lc);
+    last = qw.length ? { index, live: ctx.live, filter: filterKey, q, qc, qw, near: false, cands: lc.length ? [...lc, ...m.cands] : m.cands } : undefined;
+    return (lh.length ? [...m.hits, ...lh].sort(order) : m.hits).slice(0, ctx.limit ?? 50);
   }
-  return hits.slice(0, ctx.limit ?? 50);
+  const hits: FindHit[] = [];
+  const prev = typeof mode !== "object" && last !== undefined && last.index === index && last.live === ctx.live && last.filter === filterKey && narrows(last, q, qc, qw) ? last : undefined;
+  const cands: Prepared[] = [];
+  for (const list of prev ? [prev.cands] : [preparedLive(ctx.live), index.items]) scan(list, hits, cands);
+  last = q && qw.length ? { index, live: ctx.live, filter: filterKey, q, qc, qw, near, cands } : undefined;
+  return hits.sort(order).slice(0, ctx.limit ?? 50);
 }
 
 /** The letters and digits a Find query starts with, searched ahead (finder.ts, in idle moments). */

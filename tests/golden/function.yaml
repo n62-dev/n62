@@ -38,6 +38,9 @@ cases:
   - { id: "intersection-exp-line", kind: "intersection", f: "exp(x)", g: "x+2", x0: "-2", oracle: "(lambda r: [r, mp.exp(r)])(findroot(lambda t: mp.exp(t)-t-2, -1.8))", expect: ["-1.84140566044", "0.158594339563"], source: "oracle" }
   - { id: "g606-axis-sqrt2", kind: "intersection", f: "x^2-2", g: "2-x^2", x0: "1", expect: ["1.41421356237", "0"], source: "derived", note: "a crossing on the x-axis (G606): both are 0 at sqrt(2). Before G606: y -2E-50 ⚠ 0" }
   - { id: "g606-axis-tenth", kind: "intersection", f: "x^2-0.09", g: "0.09-x^2", x0: "0.2", expect: ["0.3", "0"], source: "derived", note: "a crossing on the x-axis (G606): both are 0 at 3/10. Before G606: y -3E-32 ⚠ 0" }
+  - { id: "g607-intersection-divergent", kind: "intersection", f: "integrate(1/t^2,t,-1,x)", g: "-2", x0: "0.5", expect: "no root found", source: "derived", note: "the integral diverges at every candidate x >= 0 (G607). Before G607: x 1, y -2" }
+  - { id: "g607-root-divergent", kind: "root", f: "integrate(1/t^2,t,-1,x)+2", x0: "0.5", expect: "no root found", source: "derived", note: "as g607-intersection-divergent, Plot Root of F1 + 2. Before G607: x 1, y 0" }
+  - { id: "g607-root-sum", kind: "root", f: "sum(k,k,1,x)-1", x0: "0.5", oracle: "[F(1), F(0)]", expect: ["1", "0"], source: "derived", note: "G607 control: Home's sum at 1 is 1, the root stands" }
   - { id: "slope-cubic", kind: "slope", f: "x^3-2*x", x0: "2", oracle: "F(10)", expect: "10", source: "derived" }
   - { id: "slope-sin", kind: "slope", f: "sin(x)", x0: "0.5", oracle: "cos(F(1,2))", expect: "0.87758256189", source: "oracle" }
   - { id: "slope-exp", kind: "slope", f: "exp(x)", x0: "1", oracle: "e", expect: "2.71828182846", source: "oracle" }

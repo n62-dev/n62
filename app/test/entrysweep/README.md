@@ -30,11 +30,11 @@ same rules on every template through ten fixed scenarios; the sweep runs them on
 | s3 | a Paste never makes a number that was neither on the line nor on the clipboard (`5×5`, Paste 36 gave `5×536`); a number the Paste split passes | docs/04 2.6 and R937: what goes on the line is one term; bug list 5 |
 | b1 | no ⌫ or Del that leaves the line unchanged and selects no new node, except at the line's edge and A1's press (⌫ right after a power goes into its exponent's end, R957) | the grid's (a); decisions.md "⌫ and Del follow one model": no press that only moves |
 | b2 | a ⌫ or Del removes at most one typed digit, except right after a press that selected a node (a 10ˣ's own 10 is no typed digit) | the grid's (b); rule 1 |
-| b3 | no press that adds no digit puts the digits of two boxes of one node side by side (`par(520)`) | the grid's (c) |
+| b3 | no press that adds no digit puts the digits of two boxes of one node side by side (`par(520)`); ∫'s `\,d` splits two of its boxes, a ∫ the gap holds whole is the line's own (`0∫□d□4` ⌫ is the typed 04, R973) | the grid's (c) |
 | b4 | after the sequence, ⇥ then ⌫ reach the empty line in at most the line's last offset + 1 presses | the grid's (d), with the caret places as its count |
 | b5 | a ⌫ or Del never leaves a separator (`,` `;`) outside its node: the separators outside `par( )` never grow | the grid's (e); rule 4 |
 | b6g | after a key that inserts, repeated ⌫ brings the line back to before the key (the bracket a power key put round its base may stay, A4) within the key's atoms (its last offset's growth) + 2 presses, never through an orphan the key's line did not have (lineProblems, a one-line caret ^ with no base, an exponent on an emptied base) and never deleting what stood before the key (its digits, letters, operators, scripts); not when the key took a selection. A walk the sequence leaves open goes on with ⌫ to its end before b4 | the owner, 2026-12-02, the G2 way (R957; it replaced b6, "one ⌫ per key press"); decisions.md "⌫ and Del follow one model", A1 to A5 |
-| b7 | a ⌫ or Del never leaves a stray the line before it did not have: a half template, a ^ or _ without its base (a one-line caret ^ too), a □ base beside a filled one (`8□^{-1}`) | R958 (F502, F503, F506): a ^ never stands without its base; the base box closes on its remaining atoms |
+| b7 | a ⌫ or Del never leaves a stray the line before it did not have: a half template, a ^ or _ without its base (a one-line caret ^ too), a □ base beside a filled one (`8□^{-1}`); a box lost next to = or → only in a subscript (a typed `0=` is the user's), ∫'s d only after its `\,` (the unit line's `1\mathrm{d}` is a day; R973) | R958 (F502, F503, F506): a ^ never stands without its base; the base box closes on its remaining atoms |
 
 The first failure ends the sequence. The shrinker then tries the shortest tail of the presses that still fails the same check,
 then drops one press at a time, at most 50 runs and none once the run's time is up (the night's 600 s: what is shrunk by then
@@ -82,11 +82,11 @@ bounds). No Enter outside Home and CAS (it ends the line under test), so s2 runs
 
 | Check | What | Rule |
 |---|---|---|
-| c1 | `walk`: no press stays put before the end, ▶ ends at the line's end, ◀ at its start; on a line without □ ▶ enters every box in reading order and ◀ goes through the same boxes back; with a □ on the line ▶ reaches every box with a □ and ◀ every box | docs/05 3.x; R27b (the caret stops only at a box); R10 (▶ goes on to the next □: entry/stops.ts) |
+| c1 | `walk`: no press stays put before the end (a ▶ that changed the line moved: at a Shift + 5 matrix's last cell it adds a column, the next ▶ takes it back at the same offset, R185; the grown line's boxes are left out), ▶ ends at the line's end, ◀ at its start; on a line without □ ▶ enters every box in reading order and ◀ goes through the same boxes back; with a □ on the line ▶ reaches every box with a □ and ◀ every box | docs/05 3.x; R27b (the caret stops only at a box); R10 (▶ goes on to the next □: entry/stops.ts) |
 | c2 | `turn`: ▶ then ◀, ◀ then ▶ come back, except at an edge; not asked while a □ is on the line (R10's jump comes back one step short by design) | owner, 2026-12-02 |
 | c3 | a digit typed at the caret: the caret's box gains exactly that digit (a □ takes it), no other box changes | bug list 5: `3÷4 ▶ xʸ 2 3 ◀◀ ⌫ 7` |
-| c4 | Select from a caret takes a whole term (one box, no number cut, not an operator alone); Select again holds it; Deselect goes back; a digit on a selection replaces exactly it | R279, R17, R26e's select step |
-| t1 | `touch`: the left half of a glyph puts the caret before it, the right half after it (not a glyph of a name, a chip, piecewise's `if ` or ∫'s d: no caret place beside them) | R277, R42; MathLive #3123 |
+| c4 | Select from a caret takes a whole term (one box, no number cut, not an operator alone); Select again holds it; Deselect goes back (to a caret in an empty box: its □ selected, as before Select); a digit on a selection replaces exactly it | R279, R17, R26e's select step |
+| t1 | `touch`: the left half of a glyph puts the caret before it, the right half after it; an empty box's □ beside it on that side, selected, is that caret (R47: a tap selects the □ at or right after the point) (not a glyph of a name, a chip, piecewise's `if ` or ∫'s d: no caret place beside them) | R277, R42; MathLive #3123 |
 
 The matrix cell's grid did not open in 7 of 20 resets: a reset that fails counts `not started`. The value sequences of a night have
 the comma on every other one (`independent.ts` reads `,` as the mark then).

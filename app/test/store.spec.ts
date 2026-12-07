@@ -249,3 +249,21 @@ test("R550: Store ▶ then the π key: the row is the refusal, π is still π", 
   await expect(done(page)).toHaveCount(1);
   await expect(lastResult(page)).toHaveAttribute("data-text", "6.28318530718");
 });
+
+// R525: the natural key order for "define f": x → x² ▶ f is the definition f(x):=x^2, a function in Vars, never the
+// store inside the arrow's body (the engine's "sto (x)->f not allowed").
+test("R525: x, →, x, x², Store ▶ f, Enter defines the function f; f(3) is 9", async ({ page }) => {
+  await tap(page, ["x", "shift", "d9"]);
+  await page.getByTestId("menu").locator('[data-id="arrow"]').tap();
+  await tap(page, ["x", "sq", "shift", "emark"]);
+  await page.evaluate(() => window.n62.entry.focus());
+  await page.keyboard.type("f");
+  await expect(store(page).getByTestId("sheet-filter")).toHaveText("f");
+  await tap(page, ["enter"]);
+  await expect(done(page)).toHaveCount(1);
+  await expect(page.locator('[data-status="error"]')).toHaveCount(0);
+  expect(await page.evaluate(() => window.n62.session.userNames.filter((u) => u.name === "f").map((u) => u.kind))).toEqual(["fn"]);
+  await page.evaluate(() => window.n62.entry.set("f\\left(3\\right)"));
+  await tap(page, ["enter"]);
+  await expect(lastResult(page)).toHaveAttribute("data-text", "9");
+});

@@ -1539,3 +1539,14 @@ cases:
   - { id: "g620-keep-limit-tan-pi/2", input: "limit(tan(x),x,pi/2)", expect: "infinity", source: "derived", note: "control: +infinity from the left, -infinity from the right, Giac's unsigned infinity as before" }
   - { id: "g620-keep-limit-sin-inv", input: "limit(sin(1/x),x,0)", expect: "No limit", source: "derived", note: "control: sin(1/x) has no limit at 0, refused as before (bounded_function)" }
   - { id: "g382-string-digits-kept", input: "list[x,\"0.1234567890123456789\",evalf(1/3)]", expect: "{x,\"0.1234567890123456789\",0.333333333333}", source: "derived", note: "G382 (F206): a string's digits are text, never rounded to the display digits (it showed \"0.123456789012\"); the float beside it rounds as before, 1/3 to 12 digits" }
+  # --- G603f1: a product with number bounds takes the whole k from ceil(a) to floor(b), as sum does (patch 0086). Giac's product
+  # interpolated non-whole number bounds through Gamma (maple.cc product: Γ(b+1)/Γ(a)), so Π_{k=1}^{2.5} k showed = 3.32335097045 ---
+  - { id: "g603f1-product-k-1-2.5", input: "product(k,k,1,2.5)", oracle: "F(2)", expect: "2", mark: "=", source: "derived", note: "G603f1: the whole k in [1, 2.5] are 1 and 2, 1*2 = 2 (as sum(k,k,1,2.5) = 1+2 = 3); it showed = 3.32335097045, Gamma(3.5)" }
+  - { id: "g603f1-product-k-1.5-3", input: "product(k,k,1.5,3)", oracle: "F(6)", expect: "6", mark: "=", source: "derived", note: "G603f1: the whole k in [1.5, 3] are 2 and 3, 2*3 = 6 (sum(k,k,3/2,3) = 2+3 = 5); it showed 6.77027500257, 12/sqrt(pi)" }
+  - { id: "g603f1-product-k-1-1/2", input: "product(k,k,1,1/2)", oracle: "F(1)", expect: "1", mark: "=", source: "derived", note: "G603f1: no whole k in [1, 1/2], the empty product 1 (as product(k,k,1,0)); it showed 0.886226925453, sqrt(pi)/2" }
+  - { id: "g603f1-product-k-1-5/2", input: "product(k,k,1,5/2)", oracle: "F(2)", expect: "2", mark: "=", source: "derived", note: "G603f1: the exact bound as 2.5, 1*2 = 2; it showed 3.32335097045, 15*sqrt(pi)/8" }
+  - { id: "g603f1-product-k-3/2-3", input: "product(k,k,3/2,3)", oracle: "F(6)", expect: "6", mark: "=", source: "derived", note: "G603f1: 2*3 = 6; it showed 6.77027500257, 12*sqrt(pi)/pi" }
+  - { id: "g603f1-keep-product-k-1-3", input: "product(k,k,1,3)", oracle: "F(6)", expect: "6", mark: "=", source: "derived", note: "G603f1 control: whole bounds, 1*2*3 = 6" }
+  - { id: "g603f1-keep-product-k-1-0", input: "product(k,k,1,0)", oracle: "F(1)", expect: "1", mark: "=", source: "derived", note: "G603f1 control: the empty product of whole bounds" }
+  - { id: "g603f1-keep-product-k-1-n", input: "product(k,k,1,n)", expect: "n!", source: "derived", note: "G603f1 control: a free bound n has no number to take ceil or floor of; Giac's closed form n!, today's text (phase-1 ee225b8e)" }
+  - { id: "g603f1-keep-sum-k-1-2.5", input: "sum(k,k,1,2.5)", oracle: "F(3)", expect: "3", mark: "=", source: "derived", note: "G603f1 control: the sum the product now matches, 1+2 = 3" }

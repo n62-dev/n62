@@ -118,8 +118,15 @@ export function sigmaDrawn(v: DecimalValue, sv: DecimalValue, o: FormatOptions, 
   }
   // σ in the value's prefix or exponent; an exponent of 0 is not written on σ (9.810E0 ± 0.050). A σ finer than the
   // value's confirmed digits: in its own form (3.14159265359E20 ± 3.0, not 0.000000000000000000030E20)
-  const sigma = last > k ? sigmaAlone(sv, o) : written(false, s2.digits, s2.exp, k, f, f.p === 0);
-  return sigma && { value, sigma };
+  if (last > k) {
+    const alone = sigmaAlone(sv, o);
+    return alone && { value, sigma: alone };
+  }
+  // R976: a σ that would be drawn plain past 12 digits beside a nonzero value (480000 ± 38000 divided by 10190 ± 34000 gives
+  // 374849718764 ± 12000000000000) takes the E form the headline's σ has, as a zero value's does above; only a value drawn
+  // plain (STD, FIX): SCI and ENG write E0 on the value, σ keeps its plain form beside it (3.7E0 ± 12000000000000)
+  const wide = plainValue && k + 2 > LONG;
+  return { value, sigma: written(false, s2.digits, s2.exp, k, wide ? { p: s2.exp } : f, f.p === 0 && !wide) };
 }
 
 /** σ alone: 2 significant digits in the format's own form for σ ("0.050", SCI "5.0E-2", ENG "50E-3", PFX "50 m";

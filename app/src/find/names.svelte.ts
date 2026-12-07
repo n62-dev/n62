@@ -11,8 +11,7 @@ import type { EntryController } from "../entry/controller.ts";
 import { findText as t } from "../i18n/enFind.ts";
 import { memoryText } from "../i18n/enMemory.ts";
 import { decimalFromString, ZERO_VALUE } from "../engine/format.ts";
-import { LETTER_NAMES } from "../engine/standIns.ts";
-import { homeResultToLatex, typedName } from "../render/home.ts";
+import { typedName } from "../render/home.ts";
 import { markFor, markText, type DisplayContext, type NumericResult } from "../state/displayMode.ts";
 import type { Session } from "../state/session.svelte.ts";
 import { symbol } from "../units/padCells.ts";
@@ -21,22 +20,13 @@ import type { UnitDef } from "../units/ownRecord.ts";
 import { Sheet, type Chip, type Level } from "../views/sheet.svelte.ts";
 import type { FindIndex } from "./finder.ts";
 import { entriesOf, restoreDefs, type LoggedDef } from "./undoDefs.ts";
-import { functionInsert, prepare, search } from "./rank.ts";
+import { insertOf, liveItem, nameLatex } from "./liveItem.ts";
+import { prepare, search } from "./rank.ts";
 import type { FindItem } from "./types.ts";
 
 const NO_INDEX = { items: [] };
 
-/** What an item inserts: a variable as the name the keys would type, a function as a call with the cursor in its
- *  argument, as `\operatorname` whatever the name's length: the parser reads it as a call and the box model as a name
- *  that owns its pair (R117: a one-letter `p\left(#0\right)` was a letter and a plain pair, so ⌫ left p3, p·3). R258: a
- *  value is drawn as one letter when the keys type it so (`A`, `x_1`, `k_B`, a Greek letter, which home.ts draws with a
- *  command); any other name (`rate`, `g0`, `beam_w`) goes in as `\operatorname{rate}`, one name, never r·a·t·e. */
-function insertOf(n: UserName): string {
-  // R260f1: a function e_ or i_ (the letters' stand-ins, R67) goes in as the letter typed, `\operatorname{e}` as a
-  // one-letter p; the parser reads it back as e_'s call while the session lists e_ as a function
-  if (n.kind !== "var") return functionInsert(`fn:${Object.values(LETTER_NAMES).includes(n.name) ? typedName(n.name) : n.name}`);
-  return nameLatex(n.name);
-}
+export { liveItem, nameLatex }; // (R508: they live in liveItem.ts, which Find's Math sheet reads without this file)
 
 /** Memory (R4b): purge these names from the engine and its definitions log. The list drops them at once, then reads
  *  the log again (a purge that failed brings a name back). R314: first their log entries are kept as the session's
@@ -118,23 +108,6 @@ export async function undoForget(session: Session): Promise<{ back: string[]; ta
   }
   await session.refreshNames();
   return { back, taken: rows.map((r) => r.entry.name).filter((n) => !back.includes(n)) };
-}
-
-/** A variable's name as the line takes it (R258; the store sheet types it after ▶, R281). R337: a stand-in e_ or i_ (R67)
- *  as the letter the keys type, which the parser reads back as the stand-in (`e_` itself would be e with an empty subscript). */
-export function nameLatex(name: string): string {
-  if (Object.values(LETTER_NAMES).includes(name)) return typedName(name);
-  const drawn = homeResultToLatex(name);
-  return /^[A-Za-z](_[A-Za-z0-9]*)?$/.test(name) || drawn.startsWith("\\") ? drawn : `\\operatorname{${name.replace(/_/g, "\\_")}}`;
-}
-
-/** A name as a Find live item (types.ts: kind `var` or `userfn`). Its value text is searched too (`desc`). R260: titled
- *  as typed (`beta_` β, render/home.ts typedName), found by both; the stored name stays first, which a pick reads. */
-export function liveItem(n: UserName): FindItem {
-  const desc = n.desc ?? n.preview;
-  const typed = typedName(n.name);
-  const names = typed === n.name ? [n.name] : [n.name, typed];
-  return { id: `${n.kind === "fn" ? "userfn" : "var"}:${n.name}`, kind: n.kind === "fn" ? "userfn" : "var", names, title: typed, ...(desc ? { desc } : {}), tier: 0, insert: insertOf(n) };
 }
 
 /** A unit slot as text for a line under a name: the symbols of its units, `·` between factors, `/` before the ones below the

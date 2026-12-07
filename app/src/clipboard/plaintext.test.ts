@@ -217,3 +217,15 @@ describe("plain text of what is shared (R134)", () => {
     for (const [latex, text] of cases) expect(entryText(latex), latex).toBe(text);
   });
 });
+
+describe("Copy writes a product of names with its dot (R354, K7)", () => {
+  it.each([
+    ["F1\\left(2.5\\right)", "F·1(2.5)"],
+    ["ab", "a·b"],
+    ["\\Delta T", "Δ·T"],
+    ["\\operatorname{\\Delta T}", "ΔT"],
+    ["2x", "2x"],
+  ])("%s is %s", (latex, text) => {
+    expect(entryText(latex)).toBe(text);
+  });
+});

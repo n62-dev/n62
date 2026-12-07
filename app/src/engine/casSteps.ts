@@ -30,6 +30,8 @@ import { plainRowsText, soleMatrixLatexOfText } from "./matrixType.ts";
 import { casSequence, nameBack } from "./sequences.ts";
 import { assumeAnswer } from "./assumeWords.ts";
 import { rootofDrawn } from "./rootofDecimals.ts";
+import { icdfAnswer, type IcdfAnswer } from "./icdf.ts";
+import { noValueOf } from "./bridge.ts";
 
 export type CasError = NonNullable<CasResult["error"]>;
 export type CasAnswer = { result: CasResult; defs: DefChange[] };
@@ -88,6 +90,8 @@ export interface CasChecked {
   square: ReturnType<typeof nonSquarePower>;
   climbed: ReturnType<typeof approxClimbed> | null;
   pastCap: boolean;
+  /** G828: an inverse distribution function's ±infinity or undef, by Home's rule (icdf.ts icdfAnswer); null otherwise. */
+  icdf: IcdfAnswer | null;
 }
 
 /** Giac answered the run with an error. */
@@ -208,8 +212,15 @@ export function casRefusals<P extends CasPost>(r: CasRun<P>, d: CasDecided): Cas
   if (listRefused) return fail(enEngine[`error.${listRefused}`], listRefused);
   // G106 (F78): Giac's polynomial of a list plus a number (`[1,4]+1` = poly1[1,5]), which the input did not ask for.
   if (unaskedPoly(giac, "pcasans", asg0 ? asg0.rhs : exactInput, r.text, userFn)) return fail(enEngine["error.listPlusNumber"], "listPlusNumber");
+  // G828 (G44f1, G44f2): an inverse distribution function Giac gives as ±infinity or undef, by Home's rule before Home's
+  // next steps: the polished value (pcasans holds it, a guarded name stores it below), Giac's infinity exact at the end of
+  // the support, else Giac's text with ⚠ (an undef the polish could not replace is lost, below).
+  const icdf = icdfAnswer(giac, r.body, () => noValueOf(giac.value("pcasans", [])).kind, digitsSet, onceRun, () =>
+    floatFacts(giac, "pcasans", r.body, { kind: "scalar" }, askedDigits(input) ?? digitsSet, digitsSet, r.body));
+  if (icdf !== null && typeof icdf !== "object") giac.eval(`pcasans:=${r.text}`);
+  const polished = icdf !== null && typeof icdf === "object";
   // G148: approx or evalf of a finite value past MPFR's range (±infinity, or a float 0) is refused as in Home.
-  const range0 = guarded || !single ? approxRange(giac, asg0 ? asg0.rhs : exactInput, r.text, valuePrecision(digitsSet), () => false, userFn) : null;
+  const range0 = icdf === null && (guarded || !single) ? approxRange(giac, asg0 ? asg0.rhs : exactInput, r.text, valuePrecision(digitsSet), () => false, userFn) : null;
   // G404: one finite higher up the climb is that number, climbed as in Home (approxClimb.ts); past its reach Giac's text, ⚠
   const climbed = range0 !== null && typeof range0 === "object" ? approxClimbed(giac, "pcasans", range0.bare, askedDigits(input) ?? digitsSet, digitsSet, performance.now() - t0) : null;
   const pastCap = climbed !== null && typeof climbed === "object" && "pastReach" in climbed;
@@ -218,7 +229,7 @@ export function casRefusals<P extends CasPost>(r: CasRun<P>, d: CasDecided): Cas
   if (range) return fail(enEngine[`error.${range}`], range);
   // G168 (F93): Giac's undef, or the call back with no free name (no number comes of it), is refused as in Home; an
   // assignment that ran once puts its name back, as a non-square power's (G171), so no name keeps Giac's word.
-  const lostAsked = !pastCap && (!!guarded || !single || (onceRun && !!asg0 && !form.noValue));
+  const lostAsked = !pastCap && !polished && (!!guarded || !single || (onceRun && !!asg0 && !form.noValue));
   const lost = lostAsked ? lostCas(giac, "pcasans", asg0 ? asg0.rhs : exactInput, r.text, () => false, userFn, digitsSet, !!guarded || !single, (t) => angleTooBig(giac, t, DOUBLE_DIGITS, "printed", userFn)) : null;
   if (lost && onceRun && asg0) giac.eval(logged ? putBack([], [logged]) : `purge(${asg0.name})`);
   if (lost) return fail(enEngine[`error.${lost}`], lost);
@@ -232,7 +243,7 @@ export function casRefusals<P extends CasPost>(r: CasRun<P>, d: CasDecided): Cas
     const stored = giac.eval(`${guarded.name}:=pcasans`);
     if (isError(stored)) return fail(stored, isTimeout(stored) ? "timeout" : "engine");
   }
-  return { refused, square, climbed, pastCap };
+  return { refused, square, climbed, pastCap, icdf };
 }
 
 /** The answer that passed every check: a climbed number, a checked number, or Giac's text with its mark. */
@@ -257,14 +268,16 @@ export function casAnswer<P extends CasPost>(r: CasRun<P>, d: CasDecided, c: Cas
   // A number with a float in it: checked like Home (the value as `numeric`, its text and LaTeX from our formatter).
   // `evalf(e,n)` alone is shown with the n digits it asks for, checked at that precision (decisions M4-6).
   // G103: its shape from bridge-3's kind and elements (one call, only for a text with a float)
-  const shape = hasFloat(r.text) && !pair ? shapeOfValue(giac.value("pcasans", [])) : null;
+  // G828: or the polished value of an inverse distribution function Giac gave as ±infinity or undef (casRefusals)
+  const polished = c.icdf !== null && typeof c.icdf === "object" ? c.icdf.facts : null;
+  const shape = polished ? ({ kind: "scalar" } as const) : hasFloat(r.text) && !pair ? shapeOfValue(giac.value("pcasans", [])) : null;
   if (shape) {
     const asked = askedDigits(input);
     const digits = asked ?? Math.trunc(s.digits);
     // G90: evalf of an integral whose exact answer keeps Giac's integrate(…) is its numeric integration of the typed
     // integrand (float bounds), ⚠ without a count, as in Home.
-    const integrated = !single && integratedNumerically(giac, exactInput, r.text);
-    const read = floatFacts(giac, "pcasans", single ? null : integrated ? floatBounds(exactInput) : (d.floatInput ?? exactInput), shape, digits, Math.trunc(s.digits), exactInput);
+    const integrated = !polished && !single && integratedNumerically(giac, exactInput, r.text);
+    const read = polished ?? floatFacts(giac, "pcasans", single ? null : integrated ? floatBounds(exactInput) : (d.floatInput ?? exactInput), shape, digits, Math.trunc(s.digits), exactInput);
     const facts = read && integrated ? integratedFacts(read) : read;
     if (facts) {
       let numeric = resultFromFacts(facts, shape, digits, "numeric", true, performance.now() - t0);
@@ -289,6 +302,7 @@ function casText<P extends CasPost>(r: CasRun<P>, d: CasDecided, c: CasChecked, 
   const { giac, exactInput, digitsSet, test, host, input, s, t0, fail } = r;
   const { decided, undecided } = d;
   const { refused, square, pastCap } = c;
+  const icdfWarn = c.icdf === "unaudited"; // G828: a polish that could not replace Giac's infinity: ⚠ as in Home
   // G38: a float in a non-number prints with the precision it was computed at (P). pcasans keeps the P result; the
   // text prints its floats at the setting (floatsShown), never by running the input again (that redid decisions).
   // G317: shownText.ts, the one path a side name's CAS preview takes too
@@ -309,8 +323,8 @@ function casText<P extends CasPost>(r: CasRun<P>, d: CasDecided, c: CasChecked, 
   const read = readFacts(host, input, post.reads);
   // G71 (N7): Giac's two-argument round and trunc work in a double; the integer trunc(x,0) prints is not exact.
   const doubled = doubleFormsIn(exactInput, "typed").length > 0;
-  const approximate = (test && giac.eval(EQ_INEXACT_FLAG) === "1") || unchecked || doubled || read !== null;
-  const own = decided?.warn ?? (doubled ? "unaudited" : unchecked ? "unchecked" : undefined);
+  const approximate = (test && giac.eval(EQ_INEXACT_FLAG) === "1") || unchecked || doubled || icdfWarn || read !== null;
+  const own = decided?.warn ?? (doubled || icdfWarn ? "unaudited" : unchecked ? "unchecked" : undefined);
   const warn = own === "unaudited" || read?.facts.warn === "unaudited" ? "unaudited" : (own ?? read?.facts.warn);
   const symWhy = symbolicWhy(own, testSides(exactInput));
   // G38: "decided at limited precision"; the value was computed, not compared, so `once` is not said.
@@ -333,6 +347,6 @@ function casText<P extends CasPost>(r: CasRun<P>, d: CasDecided, c: CasChecked, 
       ...(approximate ? { approximate } : {}),
       facts: { exact: false, reliableDigits: null, ...(warn ? { warn } : {}), ...(why ? { why } : {}) },
     },
-    defs: r.defsOf(post, shown, unchecked ? { exact: false, reliableDigits: null, warn: "unchecked", inexact: true } : null),
+    defs: r.defsOf(post, shown, unchecked || icdfWarn ? { exact: false, reliableDigits: null, warn: icdfWarn ? "unaudited" : "unchecked", inexact: true } : null),
   };
 }
