@@ -27,6 +27,8 @@ import { decimalFromString, ZERO_VALUE } from "../../engine/format.ts";
 import type { TextOptions } from "../../clipboard/text.ts";
 import { slotNames, SlotsState, type SlotsJson } from "../slots.svelte.ts";
 import { answerChip, answerShown } from "../toHome.ts";
+import type { RowMark, SolveRow } from "../appRow.ts";
+import { validChips } from "../../input/chips.ts";
 import type { AppHost, AppInstance, MenuItem, NavDir, ViewId } from "../types.ts";
 
 export interface SolveReport {
@@ -86,6 +88,9 @@ function enteredKnown(name: string, e: Entered): KnownValue {
   const f = parseDec(e.text) ? e.facts : { exact: true, reliableDigits: null, ...(e.facts.warn ? { warn: e.facts.warn } : {}) };
   return f.exact && !f.warn ? { name, value: e.text } : { name, value: e.text, facts: f };
 }
+
+/** R368: a stored value as an app's row keeps it: a plain decimal with `E` (the app's store writes `e`). */
+const rowDecimal = (v: string): string => v.replace(/e/i, "E");
 
 /** Significant digits a plain decimal shows (trailing zeros dropped, so never more than are confirmed). */
 const shownDigits = (v: string): number => decimalFromString(v.replace("E", "e"))?.digits.length ?? 0;
@@ -472,6 +477,7 @@ export class SolveApp implements AppInstance {
     const knowns: KnownValue[] = this.unknowns.filter((u) => !names.includes(u)).map((u) => this.known(u));
     this.countKnowns(knowns);
     this.report = { names, info: t("history.working"), warn: false, ok: true };
+    const asked = this.asked(knowns);
     const r = await this.job(() =>
       this.calc.solve({ kind: "equations", equations, unknowns: names, guesses: names.map((u) => this.value(u)), knowns }, this.host.settings),
     );
@@ -480,6 +486,27 @@ export class SolveApp implements AppInstance {
       return;
     }
     this.apply(names, r);
+    if (r.ok) void this.writeRow(asked, names);
+  }
+  /** R368: what a solve asked, for its row: the equations that were on (their LaTeX) and the knowns as shown. */
+  private asked(knowns: readonly KnownValue[]): Pick<SolveRow, "equations" | "knowns"> {
+    return {
+      equations: this.slots.active.filter((i) => (this.giac[i] ?? "") !== "").map((i) => this.slots.latex[i] ?? ""),
+      knowns: knowns.map((k) => ({ name: k.name, value: rowDecimal(this.value(k.name)) })),
+    };
+  }
+  /** R368: a solve that ends with an answer leaves one Home history row (apps/appRow.ts; one per visit, the host's put): the
+   *  answers with their marks and chips, once their full values are kept (the chip To Home would insert). */
+  private async writeRow(asked: Pick<SolveRow, "equations" | "knowns">, names: readonly string[]): Promise<void> {
+    await this.settled();
+    const answers = names.filter((n) => n in this.copies).map((name) => {
+      const k = this.known(name);
+      const chip = validChips({ "res:0": answerChip(k.value, k.facts) })?.["res:0"];
+      const mark: RowMark = this.warned[name] === true || chip?.warn ? "⚠" : chip?.exact ? "=" : "≈";
+      return chip && { name, value: rowDecimal(this.value(name)), mark, chip };
+    });
+    const ok = answers.filter((a) => a !== undefined);
+    if (ok.length && asked.equations.length) this.host.appRow?.({ kind: "solve", ...asked, answers: ok });
   }
 
   async polyRoots(): Promise<void> {
@@ -491,6 +518,7 @@ export class SolveApp implements AppInstance {
     const knowns: KnownValue[] = this.unknowns.filter((u) => u !== name).map((u) => this.known(u));
     this.countKnowns(knowns);
     this.report = { names: [name], info: t("history.working"), warn: false, ok: true };
+    const asked = this.asked(knowns);
     const r = await this.job(() => this.calc.solve({ kind: "poly", equation, unknown: name, knowns }, this.host.settings));
     if (!r) {
       this.report = undefined;
@@ -510,6 +538,7 @@ export class SolveApp implements AppInstance {
     if (r.ok && real.length === 1) {
       this.setFromResult(name, real[0]!.result.display, isWarned(real[0]!.result, s));
       this.settling = this.keepFull(name, real[0]!.result.display, real[0]!.result);
+      void this.writeRow(asked, [name]); // R368: the one real root is the answer, as a solve's
     }
   }
 

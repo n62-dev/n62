@@ -7,6 +7,7 @@
 // not recorded, says so on its own Angle line, R130f1); one paragraph says the format (also in the format for your AI, R59).
 // A value drawn in a base, or a step of a word op (R552), names the word in the header, and a signed negative one gives its decimal (R305): `0xFF` alone
 // reads as 255. Saved through the save port (files.ts). Loaded on the press only (ClipActions.exportWork), never at start.
+import { rowParts, rowText } from "../apps/appRow.ts";
 import type { AngleUnit } from "../calc/port.ts";
 import type { MarkInfo } from "../engine/format.ts";
 import { t } from "../i18n/index.ts";
@@ -66,6 +67,7 @@ function unitOf(item: HistoryItem): { input?: string; unit?: string } {
 
 /** A row's input as the history draws it (History.svelte drawnInput: a unit row's request, R100's comma rule), as text. */
 function inputOf(item: HistoryItem, look: ReportLook): string {
+  if (item.appRow) return rowText(item.appRow, look.decimalComma, (l) => entryText(l, look.decimalComma ? { decimalComma: true } : {})).input; // R368
   const u = item.status === "done" ? unitOf(item).input : undefined;
   return entryText(frozenInput(look.input(u ? { ...item, latex: u } : item), item.ans, { decimalComma: look.decimalComma }), look.decimalComma ? { decimalComma: true } : {});
 }
@@ -122,6 +124,11 @@ function step(item: HistoryItem, n: number, look: ReportLook, based: { any: bool
   if (item.readsWord && item.word && !sameWord(item.word, word)) out.push(field(tc("report.word"), wordName(item.word)));
   if (item.status === "error") {
     out.push(field(tc("report.error"), line(item.text)));
+    return out;
+  }
+  if (item.appRow) {
+    // R368: an app's row: its answers, each with the mark the app showed (apps/appRow.ts, as the row draws them)
+    for (const a of rowParts(item.appRow, look.decimalComma).answers) out.push(field(tc("report.value"), code(`${a.name} ${a.mark} ${a.text}`)));
     return out;
   }
   const why = whyLine(item, look.mark(item), look.settings.digits);

@@ -52,7 +52,7 @@ session.onLook = (look) => void import("./theme/lookApply.ts").then((m) => m.app
 session.onView = () => entry.freshUndo(); // R898: Home and CAS share the line, not its undo
 const shell = new AppShell(calc, idbKv, entry, () => session.settings, () => session.userNames);
 shell.onEvent = (n) => void session.taps.load().then((c) => c?.event(n)); // R361: an event that is no press, in the counter's chunk
-shell.onAns = () => session.lastChip("home"); // R367f1: Ans on an app's Num line
+shell.session = session; // R367f1: Ans on an app's Num line; R368: an app's row in Home's history (apps/shellOpen.ts host)
 entry.shell = shell; // R747: an app's line holds no chip: a constant goes in as its value (entry/appValue.ts)
 const place = shell.restorePlace();
 const settingsRead = session.restoreSettings();

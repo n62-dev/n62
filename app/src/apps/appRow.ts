@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// R368: an app's row in Home's history (docs/04 4.3 "The way back"), beside the unit view's (units/row.ts): HistoryItem.appRow.
+// Two cases: `solve` (a Solve answer: the equations that were on, the knowns with their values, the answers with their marks)
+// and `readout` (a Function readout taken To Home: the function, its slot, the readout's name, x, the value with its mark;
+// written by R369). The row is a muted note: never picked, never Ans; one tap puts its (first) answer on the line as To Home
+// does (the stored chip). Its drawing and its export text come from here (rowParts); its check is the stored rows' reader's
+// (state/appRowCheck.ts validAppRow: the start's reader drops a row that fails it, the backup check refuses one). Pure, no runes; never in the start chunk (the draw chunk,
+// the stored rows' reader, the clipboard chunk and the apps import it).
+import type { Chip } from "../input/chips.ts";
+import { typedName } from "../engine/standIns.ts";
+import { commaResult } from "../state/fmtModes.ts";
+
+/** A value's mark as the app showed it when the row was written (docs/04 2.4); kept, never worked out again. */
+export type RowMark = "=" | "≈" | "⚠";
+
+/** A value the row keeps: `value` a plain decimal as the app showed it (point, `E` exponent), `chip` what a tap inserts. */
+export interface RowValue {
+  value: string;
+  mark: RowMark;
+  chip: Chip;
+}
+
+export interface SolveRow {
+  kind: "solve";
+  /** The LaTeX of each equation that was on, in slot order (as typed in Symb). */
+  equations: string[];
+  /** The unknowns the solve did not move, each with the value it went in with (as shown). */
+  knowns: { name: string; value: string }[];
+  /** What the solve answered, the selected unknown first (the one a tap inserts). */
+  answers: (RowValue & { name: string })[];
+}
+
+export interface ReadoutRow {
+  kind: "readout";
+  /** The function's LaTeX and its slot (`F1`). */
+  fn: string;
+  slot: string;
+  /** The readout's name as the app shows it (Root, Extremum, …). */
+  name: string;
+  /** x as shown (a plain decimal), and the value there. */
+  x: string;
+  answer: RowValue;
+}
+
+export type AppRow = SolveRow | ReadoutRow;
+
+/** The count name of a row (`screen:<it>` for a tap on it, `event:<it>` for a row written: R368's removal test). */
+export const rowCount = (r: Pick<AppRow, "kind">): string => `${r.kind}-row`;
+
+// ---- the drawing and the export text
+/** A Giac name as LaTeX: the typed letter (β for beta), a longer name upright-free in \mathit, its index lowered. */
+function nameLatex(n: string): string {
+  const [base = "", sub] = typedName(n).split("_");
+  const b = [...base].length > 1 ? `\\mathit{${base}}` : base;
+  return sub ? `${b}_{${sub}}` : b;
+}
+const MARK_LATEX: Record<RowMark, string> = { "=": "=", "≈": "\\approx ", "⚠": "\\mathrel{\\text{⚠}}" };
+/** A plain decimal as LaTeX: `E-7` as ×10⁻⁷, with the decimal comma when that is the mark. */
+const valueLatex = (v: string, comma: boolean): string => {
+  const l = v.replace(/E\+?(-?\d+)$/, "\\times10^{$1}");
+  return comma ? commaResult(l, true) : l;
+};
+const valueText = (v: string, comma: boolean): string => (comma ? commaResult(v, false) : v);
+const latexText = (s: string): string => s.replace(/[\\&%$#_{}~^]/g, (c) => `\\${c === "\\" ? "backslash " : c}`);
+
+/** One answer as the row draws it and an export writes it. */
+export interface RowAnswer {
+  /** `V`, `F1(2.5)`: LaTeX and text. */
+  nameLatex: string;
+  name: string;
+  mark: RowMark;
+  /** The value: LaTeX, and text in the decimal mark (`9400`, `1,5E-7`). */
+  latex: string;
+  text: string;
+  /** The plain decimal (point), for a CSV's number cell before its own comma rule. */
+  value: string;
+  chip: Chip;
+}
+
+/** The row's parts: `request` the LaTeX of what was asked (the equations and the knowns; the function, the readout and x),
+ *  `answers` what came back. The one source of the drawing (rowShown, appRowItem) and of every export (rowText). */
+export function rowParts(r: AppRow, comma: boolean): { request: string; answers: RowAnswer[] } {
+  const sep = comma ? ";\\ " : ",\\ ";
+  const answer = (name: string, nameText: string, v: RowValue): RowAnswer => ({
+    nameLatex: name,
+    name: nameText,
+    mark: v.mark,
+    latex: valueLatex(v.value, comma),
+    text: valueText(v.value, comma),
+    value: v.value,
+    chip: v.chip,
+  });
+  if (r.kind === "readout") {
+    const x = valueLatex(r.x, comma);
+    return {
+      request: `${r.slot}(x)=${r.fn}\\quad\\text{${latexText(r.name)}}`,
+      answers: [answer(`${r.slot}(${x})`, `${r.slot}(${valueText(r.x, comma)})`, r.answer)],
+    };
+  }
+  const knowns = r.knowns.map((k) => `${nameLatex(k.name)}=${valueLatex(k.value, comma)}`).join(sep);
+  return {
+    request: r.equations.join(sep) + (knowns ? `\\quad\\mid\\quad ${knowns}` : ""),
+    answers: r.answers.map((a) => answer(nameLatex(a.name), typedName(a.name), a)),
+  };
+}
+
+/** The answers as LaTeX, each with its mark as the relation (`V=9400`, `X\approx 1.5`). */
+const answersLatex = (answers: readonly RowAnswer[], comma: boolean): string =>
+  answers.map((a) => `${a.nameLatex}${MARK_LATEX[a.mark]}${a.latex}`).join(comma ? ";\\ " : ",\\ ");
+
+/** The answers as text (`V = 9400`, `X ≈ 1.5; Y = 2` with the decimal comma): the row's shown text, and an export's value. */
+export const answersText = (answers: readonly RowAnswer[], comma: boolean): string => answers.map((a) => `${a.name} ${a.mark} ${a.text}`).join(comma ? "; " : ", ");
+
+/** The row's result as History draws it (Session.display through the draw chunk, state/displayMode.ts) and Copy as shown
+ *  writes it: the answers with their marks; the row's input is the request (appRowItem's `latex`). */
+export function rowShown(r: AppRow, comma: boolean): { text: string; latex: string } {
+  const { answers } = rowParts(r, comma);
+  return { text: answersText(answers, comma), latex: answersLatex(answers, comma) };
+}
+
+/** The row as an export writes it: the request as text (`plain`: the clipboard's LaTeX-to-text, plaintext.ts entryText) and
+ *  the answers. */
+export function rowText(r: AppRow, comma: boolean, plain: (latex: string) => string): { input: string; answers: RowAnswer[]; result: string } {
+  const { request, answers } = rowParts(r, comma);
+  return { input: plain(request.replace(/\\quad\\mid\\quad /, "\\mid ")), answers, result: answersText(answers, comma) };
+}
+
+/** The rest of the history row: Home's fields as a stored row needs them (a finished Home row: `latex` the request as its
+ *  input, `text` and `resultLatex` the answers, as rowShown draws them with the point; a reader that does not know `appRow`
+ *  draws these as they are). No value, facts or chip of Home's own: the row
+ *  is never Ans (state/pickRows.ts). */
+export function appRowItem(r: AppRow): { view: "home"; latex: string; status: "done"; resultLatex: string; text: string; approximate: boolean; appRow: AppRow; startedAt: number } {
+  const { request, answers } = rowParts(r, false);
+  return {
+    view: "home",
+    latex: request,
+    status: "done",
+    resultLatex: answersLatex(answers, false),
+    text: answersText(answers, false),
+    approximate: answers.some((a) => a.mark !== "="),
+    appRow: r,
+    startedAt: performance.now(),
+  };
+}
