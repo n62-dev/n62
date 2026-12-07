@@ -5,7 +5,7 @@
 // rad" when the formula ran in RAD and calls sin, cos or tan. The formula never goes anywhere without its key: Home's row
 // keeps both (formulaRow). Loaded with the unit view.
 import { mapNames } from "../engine/giacPrintStart.ts";
-import { isStandIn, typedName } from "../engine/standIns.ts";
+import { isStandIn, typedName } from "../engine/nameRegistry.ts";
 import { unitText } from "../i18n/enUnits.ts";
 import { unitLatex } from "../input/chipUnit.ts";
 import { homeResultToLatex } from "../render/home.ts";
