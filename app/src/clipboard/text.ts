@@ -22,7 +22,7 @@ import { decimalFromRational } from "../engine/rational.ts";
 import { defaultHomeSettings } from "../engine/homeDefaults.ts";
 import { exactRational, leafTexts } from "../engine/giacPrint.ts";
 import { mapNames } from "../engine/giacPrintStart.ts";
-import { isStandIn, typedName } from "../engine/standIns.ts";
+import { typedName, writtenAsDisplay } from "../engine/nameRegistry.ts";
 import type { ChipTable } from "../input/chips.ts";
 import { withUnit } from "../state/results.ts";
 import { commaResult, drawnFormat, markFor, modeOf, renderNumeric, type DisplayContext, type DrawnSettings, type FmtMode, type FormStep, type Rational, type ResultFacts } from "../state/displayMode.ts";
@@ -167,16 +167,17 @@ export function copyFull(i: CopySource, o: TextOptions = {}, seen?: NameSeen): s
   return v === undefined || !i.units ? v : withUnit({ text: v, latex: "" }, i.units, o.decimalComma ? commaResult : undefined).text;
 }
 
-/** G784f1: set by the copy writers when they turned a stand-in into its letter, so the text holds a name (Paste refuses it). */
+/** G784f1: set by the copy writers when they turned a name into its display, so the text holds a name (Paste refuses it). */
 export interface NameSeen {
   name: boolean;
 }
 
 /** G784: Giac's print with the parser's stand-ins (`i_`, `beta_`, `Pi_`, …; engine/standIns.ts) as the letters the screen
- *  draws (`i`, `β`, `Π`; typedName); any other name, and every string, as it is. `named` (G784f1): a stand-in was turned. */
+ *  draws (`i`, `β`, `Π`; typedName), and a registry pair as its display (G393: ΔT); any other name, and every string, as
+ *  it is. `named` (G784f1): a name was turned. */
 export function copyNames(text: string): { text: string; named: boolean } {
   let named = false;
-  const out = mapNames(text, (n) => (isStandIn(n.name) ? ((named = true), typedName(n.name)) : null), "printed");
+  const out = mapNames(text, (n) => (writtenAsDisplay(n.name) ? ((named = true), typedName(n.name)) : null), "printed");
   return { text: out, named };
 }
 

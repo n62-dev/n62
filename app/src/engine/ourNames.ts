@@ -3,7 +3,7 @@
 // every path that sends Giac text without the parser (the library import and its `// test:` lines, the export back).
 // No UI imports; only erasable TypeScript syntax.
 import { closing, isName, isProgramWord, leadingName, mapNames, names, outerGroups, topLevelArgs, topLevelOps, trailingName, walk, withoutStrings, type Quoting } from "./giacPrint.ts";
-import { isStandIn } from "./standIns.ts";
+import { isStandIn } from "./nameRegistry.ts";
 
 /** Giac's own `mod` is the modular-number constructor (an error as a call); Find's `mod` is irem (Euclidean,
  *  never negative: irem(-7,3) = 2), so the written word is renamed to our pasmod (homeEval.ts ENGINE_DEFINITIONS:

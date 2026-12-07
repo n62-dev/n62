@@ -125,7 +125,6 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 | C26b | [R986](packages/R986.md) line entry's x² and xʸ put a base that e … | ron, Opus | `p1/ron-linepower` | – |
 | C26c | [R988](packages/R988.md) a pasted value that is not one plain ter … | ron, Opus | `p1/ron-pasteempty` | – |
 | C26d | [R987](packages/R987.md) each ⌫ and Del press is its own undo ste … | ron, Opus | `p1/ron-undoperpress` | – |
-| C36 | [G393](packages/G393.md) the name registry: one module for every defi … | gorge, Opus | `p1/gorge-nameregistry` | – |
 | C37 | [G394](packages/G394.md) the registry is stored: the `names` key, the … | gorge, Opus | `p1/gorge-namestore` | G393 |
 | C39 | [G391](packages/G391.md) a mismatch names the units as well as the di … | gorge, Opus | `p1/gorge-mismatchunits` | – |
 | C40 | [G388](packages/G388.md) an equation in the unit view checks its unit … | gorge, Opus | `p1/gorge-unitequation` | – |

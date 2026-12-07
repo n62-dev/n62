@@ -344,6 +344,8 @@ is selected first. (4) A selection is deleted; a whole box leaves □. Del mirro
 
 **A product of names is drawn with a dot (R354; owner, 2026-11-16):** names entered apart are a product (`ab`, `F1(2.5)`), one name only when entered as one; a history row's input, a Symb slot, Copy and the `.tex` export show a dot at each (`input/products.ts`, the parser's tokens); the stored LaTeX never holds it. The entry line draws it too, R33's way (R355, `entry/productmarks.ts`): a padding and a painted dot on the leaf after the gap, drawing only. In full: [archive](archive/04-built-2026-11.md) section 56.
 
+**Names: one registry, `engine/nameRegistry.ts`; display ↔ engine name (G393; owner, 2026-11-16):** a defined name is a display (`ΔT`, `σmax`, `T_1`, `rate`) paired with an ASCII Giac name (`DeltaT`, …), a bijection; the single letters' stand-ins (θ `theta`, β `beta_`, e `e_`) are its built-in pairs. A new display takes its spelling, then that with `_`, `__`, … past a taken or Giac's own name; a plain word Giac reads (`PI`, `mean`) is refused. Only a pair whose display differs from its engine name is drawn specially; every other name as stored. `typedName`, `isStandIn`, both `nameLatex` and `typedLatex` read it; the design: [name-rules](archive/name-rules.md).
+
 ---
 
 ## 6. Engine, workers and state

@@ -4,9 +4,10 @@
 
 import type { FormattedComplex, FormattedFraction, FormattedNumber, FormattedPolar } from "../engine/format.ts";
 import { balanced, mapNames } from "../engine/giacPrintStart.ts";
+import { greekCommand, pairLatex } from "../engine/nameRegistryStart.ts";
 import { GREEK_NAMES } from "../engine/standIns.ts";
-/** R260: a stored name as typed (engine/standIns.ts, where library.ts reads it too). */
-export { typedName } from "../engine/standIns.ts";
+/** R260: a stored name as typed (G393: the name registry's start part; library.ts reads it through the registry). */
+export { typedName } from "../engine/nameRegistryStart.ts";
 
 /** R125, Settings › Numbers › Digit groups: the thin space (R55's, the default), the apostrophe or the comma. */
 export type GroupSep = "thin" | "apos" | "comma";
@@ -61,15 +62,13 @@ export function polarToLatex(p: FormattedPolar, group?: string): string {
   return `${n(p.r)}\\mathbin{\\measuredangle}${n(p.theta)}`;
 }
 
-const greekLetter = (name: string): string => {
-  const n = name.replace(/_$/, "");
-  return `\\${n === "epsilon" ? "varepsilon" : n === "phi" ? "varphi" : n} `;
-};
-
 /** G105f1: the names of Giac's print drawn as LaTeX (giacPrint.ts names: whole names, strings skipped): a Greek name
- *  as its letter, `x_1` with its subscript, `inf` and `infinity` (Giac prints ∞, R18: Shift + 9, as +infinity) as ∞. */
+ *  as its letter, `x_1` with its subscript, `inf` and `infinity` (Giac prints ∞, R18: Shift + 9, as +infinity) as ∞.
+ *  G393: a registry pair spelled differently (DeltaT ΔT) as its display's LaTeX; every other name as stored. */
 const nameLatex = ({ name }: { name: string }): string | null => {
-  if (GREEK_NAMES.includes(name)) return greekLetter(name);
+  const pair = pairLatex(name);
+  if (pair !== null) return pair;
+  if (GREEK_NAMES.includes(name)) return `${greekCommand(name)} `;
   if (name === "inf" || name === "infinity") return "\\infty";
   const sub = name.charAt(0) !== "_" && name.charAt(1) === "_" && name.length > 2 && !name.slice(2).includes("_") ? name : "";
   return sub ? `${sub.charAt(0)}_{${sub.slice(2)}}` : null;
