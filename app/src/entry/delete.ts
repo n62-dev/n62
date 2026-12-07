@@ -151,6 +151,7 @@ function enterEnd(mf: Field, b: Box): void {
  * `5 xʸ ⌫` gives 5‸: ⌫ goes on from there); `side` says it where the press does (rule 2).
  */
 function atBoxEdge(mf: Field, n: BoxNode, k: number, dir: -1 | 1, side?: "before" | "after"): void {
+  if (dir < 0 && dmsOnPair(mf, n, k)) return;
   const main = n.main === undefined ? undefined : (n.boxes[n.main] as Box);
   const caret = caretAfter(mf, n);
   if (caret !== undefined && main && k === n.main && bare(mf, n) && !holdsValue(mf, main)) return caretBase(mf, n.start, caret);
@@ -173,6 +174,23 @@ function atBoxEdge(mf: Field, n: BoxNode, k: number, dir: -1 | 1, side?: "before
     }
   } else if (holeAt(mf, n.start, n.reach)) mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
   else mf.executeCommand("deleteBackward");
+}
+
+/**
+ * R973f1: ⌫ in the empty box of a pair that is the degrees of a DMS with no value in its other boxes (`(□)‸°□′□″`, where DMS on a
+ * pair leaves the caret) takes the key back: the DMS goes, the pair typed before the key stays, its □ selected (b6g: rule 3 would
+ * take the pair and leave `□°□′□″`). True: handled.
+ */
+function dmsOnPair(mf: Field, n: BoxNode, k: number): boolean {
+  const b = n.boxes[k];
+  if (n.kind !== "pair" || k !== n.main || n.reach !== n.end || !b || holdsValue(mf, b) || n.end >= mf.lastOffset) return false;
+  const t = dmsMark(mf, n.end + 1);
+  const dms = t?.start === n.start && depthAt(mf, n.end + 1) === depthAt(mf, n.end) ? templateNode(mf, t) : undefined;
+  if (!dms || !bare(mf, dms)) return false;
+  mf.selection = { ranges: [[n.end, dms.reach]] };
+  mf.executeCommand("deleteBackward");
+  enterEnd(mf, b);
+  return true;
 }
 
 /**
