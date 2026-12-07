@@ -60,7 +60,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N24 | [R975](packages/R975.md) Copy writes an inexact all-digit row as the digits it shows … | ron, Sonnet | `p1/ron-copyfloatint` | – |
 | N25 | [R976](packages/R976.md) a unit row's σ past 12 plain digits takes the headline's form … | ron, Sonnet | `p1/ron-sigmalong` | – |
 | N26 | [R354](packages/R354.md) a product of letters is drawn with a dot in … | ron, Opus | `p1/ron-productdots` | – |
 | N27 | [R347](packages/R347.md) the unit view draws a formula result, and it … | ron, Opus | `p1/ron-formularesult` | – |
