@@ -26,7 +26,6 @@ import type { NumberFormat } from "../calc/port.ts";
 import { shownDigits } from "./sigmaDigits.ts";
 import { complexToLatex, fractionToLatex, GROUP_LATEX, groupSepFor, homeResultToLatex, polarToLatex } from "../render/home.ts";
 import { setDraw } from "./drawFront.ts";
-import { rowRequest, rowShown } from "../apps/appRow.ts";
 import { isFormulaRow } from "../units/formulaRow.ts";
 import { commaResult, type DisplayContext, type Drawn, type FmtMode, type NumericResult, type Rational } from "./fmtModes.ts";
 export {
@@ -126,6 +125,7 @@ export function renderNumeric(
   ctx: DisplayContext,
   grouped = false,
 ): Drawn | undefined {
+  if (r.app) return rows?.rowShown(r.app, ctx.decimalComma === true); // R368f1: an app's row from its parts, in the exports' decimal mark
   const out = renderPoint(r, mode, ctx, grouped);
   if (!out || !ctx.decimalComma) return out;
   return { ...out, text: commaResult(out.text, false), latex: commaResult(out.latex, true), ...(out.wrap ? { wrap: out.wrap.map((p) => commaResult(p, true)) } : {}) };
@@ -214,4 +214,16 @@ export function withSigmaText(m: MarkInfo | null, reliableDigits: number | null 
   return { mark: "⚠", n: Math.max(0, reliableDigits) };
 }
 
-setDraw({ renderNumeric, markFor, rowShown, rowRequest }); // R965: the session draws with this once it is in (state/drawFront.ts)
+const draw = { renderNumeric, markFor };
+setDraw(draw);
+/** R368f1: an app's row drawn from its parts (apps/appRow.ts), loaded by this chunk (a static import put its chunk's name in
+ *  the start chunk's preload lists, +60 B); handed in again once in, so the session draws its rows again. Until then (or
+ *  if it never loads) a row's result is the stored text in the decimal mark and its input the stored request (Session). */
+let rows: typeof import("../apps/appRow.ts") | undefined;
+import("../apps/appRow.ts").then(
+  (m) => {
+    rows = m;
+    setDraw({ ...draw, rowRequest: m.rowRequest });
+  },
+  () => undefined,
+); // R965: the session draws with this once it is in (state/drawFront.ts)

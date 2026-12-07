@@ -341,7 +341,7 @@ export class Session {
   }
   /** A row's input as recalled (and, with freezeAns, drawn): `;` for its argument commas in comma mode (R100, display only); Ans always live `\ans` (R836). */
   input(item: HistoryItem): string {
-    if (item.app && drawCode) return drawCode.rowRequest(item.app, this.decimalComma); // R368f1: an app's row, from its parts
+    if (item.app && drawCode?.rowRequest) return drawCode.rowRequest(item.app, this.decimalComma); // R368f1: an app's row, from its parts
     const latex = thawAns(item.latex); // R836: never an `\ansv` on the line (a recall resolves Ans again)
     return this.decimalComma ? commaInput(latex) : latex;
   }
@@ -500,8 +500,6 @@ export class Session {
    *  the Format key chose for that item; a CAS result changes only when the Format key has chosen a mode. `grouped`: the
    *  screen's row, and Copy as shown's text (R884: under "Rounded to σ" a value with σ drawn rounded to it). */
   display(item: HistoryItem, grouped = false, ctx = this.displayContext()): Drawn {
-    // R368f1: an app's row from its own parts, in the decimal mark the exports write it in (the CSV, the work report)
-    if (item.app && item.status === "done" && drawCode) return drawCode.rowShown(item.app, ctx.decimalComma === true);
     const shown = item.view === "home" || item.fmt !== undefined || item.form !== undefined || item.facts !== undefined;
     if (item.status === "done" && shown) {
       const r = (formsCode?.drawnIn ?? drawCode?.renderNumeric)?.(item, modeOf(item, this.settings), ctx, grouped); // R192: a base form, lazy

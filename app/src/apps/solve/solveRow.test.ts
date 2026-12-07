@@ -213,8 +213,9 @@ describe("R368f1: under the decimal comma the screen draws the row as the export
     ],
   };
   it("the result as the CSV's answers, the input's known in the decimal mark as the CSV's input", async () => {
-    await import("../../state/displayMode.ts"); // the draw chunk, as the start loads it
+    await import("../../state/displayMode.ts"); // the draw chunk, as the start loads it (it loads the row's drawing)
     const session = new Session(new FakeCalc(), fakeKv());
+    await vi.waitFor(() => expect(session.input({ ...appRowItem(two), id: 1 } as HistoryItem)).toContain("\\approx"));
     session.settings.decimalMark = "comma";
     session.home.push({ ...appRowItem(two), id: 1, uid: "r-1", angle: "rad", digits: 12 } as HistoryItem); // as the put path writes it
     const item = session.home[0]!;
