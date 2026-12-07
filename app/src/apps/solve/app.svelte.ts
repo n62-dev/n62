@@ -513,10 +513,12 @@ export class SolveApp implements AppInstance {
     };
   }
   /** R368f1: a known's mark: `⚠` when warned; `=` only when it is exact (no facts, or exact) and the decimal the row
-   *  writes is its value itself; else `≈` (R = 2π·50 or an exact 1/3 reads R ≈ 314.159265359, never a rounded `=`). */
+   *  writes is its value itself; else `≈` (R = 2π·50 or an exact 1/3 reads R ≈ 314.159265359, never a rounded `=`). An
+   *  entered known's value is its text (`4/2`): its kept decimal is compared (4÷2 is `=`). */
   private knownMark(k: KnownValue): RowMark {
     if (this.warned[k.name] === true || k.facts?.warn) return "⚠";
-    return (!k.facts || k.facts.exact) && sameDecimal(k.value, this.value(k.name)) ? "=" : "≈";
+    const e = k.name in this.copies ? undefined : this.entered[k.name];
+    return (!k.facts || k.facts.exact) && sameDecimal(e ? (e.decimal ?? k.value) : k.value, this.value(k.name)) ? "=" : "≈";
   }
   /** R368: a solve that ends with an answer leaves one Home history row (apps/appRow.ts; one per visit, the host's put): the
    *  answers with their marks and chips, once their full values are kept (the chip To Home would insert). */

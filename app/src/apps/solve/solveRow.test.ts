@@ -203,6 +203,13 @@ describe("R368f1: each known keeps the mark Num showed it with", () => {
     await vi.waitFor(() => expect(third.rows).toHaveLength(1));
     expect(knownsOf(third.rows)).toEqual([{ name: "I", value: "2", mark: "=" }, { name: "R", value: "0.333333333333", mark: "≈" }]);
   });
+  it("a known typed as 4÷2 (exact, entered through Home's path) is =: its kept decimal is the value written", async () => {
+    const a = solveApp(() => outcome([root("V", "9400")]));
+    a.app.entered = { I: { text: "4/2", facts: { exact: true, reliableDigits: null }, decimal: "2" } };
+    await a.app.solve();
+    await vi.waitFor(() => expect(a.rows).toHaveLength(1));
+    expect((a.rows[0] as Extract<AppRow, { kind: "solve" }>).knowns).toEqual([{ name: "I", value: "2", mark: "=" }, { name: "R", value: "4700", mark: "=" }]);
+  });
   it("an exact answer whose written decimal is rounded is ≈ too (a 17-digit integer; 9400 stays =, above)", async () => {
     const big = { ...root("V", "1.23456789012E16") };
     big.result = { ...big.result, full: "12345678901234567" } as typeof big.result;
