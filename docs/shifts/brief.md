@@ -80,6 +80,7 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | B70c | [G832](packages/G832.md) Home's float path after an exact timeout confirms 38 digits of inv(sin(M)) at 30 where 13 are right … | gorge, Opus | `p1/gorge-floatmatsin` | – |
+| B70c1 | [G833](packages/G833.md) Home's float path after an exact timeout confirms rank 3 of sin(10⁵·M) where it is 2 … | gorge, Opus | `p1/gorge-floatrank` | G832 |
 | B70d | [G831](packages/G831.md) the CAS check-back calls a point past the double's range not checkable … | gorge, Sonnet | `p1/gorge-casbackrange` | – |
 | B70e | [S96](packages/S96.md) an entry-field hunt: every way of entering f … | sandra, Opus | `p1/sandra-entryhunt` | – |
 | B71 | [G509](packages/G509.md) the arch review's hunt becomes golden rows, part 1: the converter and the Home tasks … | gorge, Sonnet | `p1/gorge-hunthome` | – |
