@@ -68,6 +68,7 @@ export const enData = {
   "part.rpn": "RPN stack", // R252
   "part.fmtSay": "Say the format", // R871
   "part.names": "Names", // G394: the name registry
+  "names.giacOwn": "⚠ {name} is now Giac's own name", // G394: the start's re-check (state/nameStore.ts), in Vars and on read
   // R128: Settings › Data › Sync folder, its notices and the start's offer (sync/backupSync.ts)
   "sync": "Sync folder",
   "sync.web": "Android only",

@@ -212,7 +212,7 @@ export class Session {
         if (info?.safeStart) this.note(t("engine.safeStart"));
         this.engineState = "ready";
         loadEntry().then((m) => (this.entryMod = m), () => {}); // R899: loaded ahead, so an Enter parses at once (a refused line stays without a flash)
-        void import("./nameStore.ts").then((m) => m.startNames(kv, calc)).catch(() => {}); // G394: the name registry, read or seeded, then checked
+        prefetchItems().then((m) => m.startNames(kv, calc)).catch(() => {}); // G394: the name registry, read or seeded, then checked
         return this.refreshNames().then(() => void (this.namesDone = true));
       },
       (e: unknown) => {

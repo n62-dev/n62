@@ -10,11 +10,14 @@ import { homeResultToLatex } from "../render/home.ts";
 import { casItem, chipFactsOf, homeItem } from "./resultItem.ts";
 import type { HistoryItem, Session, View } from "./session.svelte.ts";
 import { prefetchTidy, tidyOr } from "./tidyLoad.ts";
-import { ownedIn, typedName } from "../engine/nameRegistry.ts";
-import { parseText } from "../i18n/enParser.ts";
+import { ownedNote } from "../engine/nameRegistry.ts";
+import type { Kv } from "./storage.ts";
 
 const errorText = (code: CalcError | undefined, fallback: string): string => // G223: words only the worker has (enEngine.ts): its text
   code && hasMessage(`error.${code}`) ? t(`error.${code}` as MessageKey) : fallback;
+
+/** G394: the name registry's start (state/nameStore.ts), through this chunk so the start chunk holds no import of its own. */
+export const startNames = (kv: Kv, calc: Session["calc"]): Promise<void> => import("./nameStore.ts").then((m) => m.startNames(kv, calc));
 
 /** The parsed line `giac` to the engine, its answer on the pending row `live`; a Cancel meanwhile stands (the row is no longer
  *  pending). `defines`: the function the line defines, noted for the next parse at once (R56; refreshNames then reads the log's). */
@@ -22,8 +25,8 @@ export async function runJob(session: Session, live: HistoryItem, view: View, gi
   const st = session.settings;
   const s: CalcSettings = { digits: st.digits, angle: st.angle, format: st.format };
   // G394: a name the start's re-check found Giac's own now is refused on read, never read as Giac's value
-  const own = ownedIn(giac.match(/[A-Za-z_][A-Za-z0-9_]*/g) ?? []);
-  if (own !== undefined) return void Object.assign(live, { status: "error", text: parseText("parse.nowGiacOwn", { name: typedName(own) }) });
+  const own = ownedNote(...(giac.match(/[A-Za-z_][A-Za-z0-9_]*/g) ?? []));
+  if (own !== undefined) return void Object.assign(live, { status: "error", text: own });
   try {
     const tidy = prefetchTidy();
     if (view === "home") {

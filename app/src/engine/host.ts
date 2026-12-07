@@ -276,10 +276,7 @@ export class EngineHost implements FactsHost {
   }
 
   /** G394: for each name, whether Giac holds it free or it is the user's own (stored), in one Giac call (giacFree.ts). */
-  isGiacFree(names: readonly string[]): boolean[] {
-    return giacFree(this.giac, names, (n) => this.stored.has(n));
-  }
-
+  isGiacFree = (names: readonly string[]): boolean[] => giacFree(this.giac, names, (n) => this.stored.has(n));
   /** G46: what the last restore() changed in the entries it was given (flagged values resolved), for the client to
    *  keep and store; taken once (defsLog.ts). */
   takeMigrated(): DefChange[] {

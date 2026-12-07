@@ -144,15 +144,12 @@ export function setNames(table: NameTable): void {
 }
 export const currentNames = (): Names => current;
 
-/** G394: the engine names of pairs Giac now reads as its own (the start's re-check): drawn "⚠ X is now Giac's own name"
- *  in Vars and refused on read, never read as Giac's value. */
-let owned: ReadonlySet<string> = new Set();
-export function setOwned(names: Iterable<string>): void {
-  owned = new Set(names);
-}
-export const isOwned = (engine: string): boolean => owned.has(engine);
-/** The first name of `names` (a text's identifiers) that the re-check found Giac's own, or undefined. */
-export const ownedIn = (names: Iterable<string>): string | undefined => [...names].find((n) => owned.has(n));
+/** G394: the pairs Giac now reads as its own (the start's re-check, state/nameStore.ts), engine name → its note "⚠ X is now
+ *  Giac's own name": Vars shows the note, and a text that reads the name is refused with it, never read as Giac's value. */
+let owned: ReadonlyMap<string, string> = new Map();
+export const setOwned = (notes: ReadonlyMap<string, string>): void => void (owned = notes);
+/** The note of `engine`, or of the first of a text's names, the re-check found Giac's own; undefined: none. */
+export const ownedNote = (...names: string[]): string | undefined => owned.get(names.find((n) => owned.has(n)) ?? "");
 
 /** The display of engine name `engine`: a built-in letter's (`theta` θ, `beta_` β, `e_` e), a pair's, else the name as stored. */
 export function displayOf(engine: string, table: Names = current): string {

@@ -7,7 +7,7 @@
 // engine test (engine/giacFree.engine.test.ts) checks on the real engine: mean, pi, betad (tests/engine/name-scan.txt).
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { allocate, engineOf, displayOf, isOwned, MAX_SPELLED, NameTable, setOwned, validate, type NamePair } from "../engine/nameRegistry.ts";
+import { allocate, engineOf, displayOf, ownedNote, MAX_SPELLED, NameTable, setOwned, validate, type NamePair } from "../engine/nameRegistry.ts";
 import { liveItem } from "../find/liveItem.ts";
 import { checkBackup, makeBackup, partName, type CheckedBackup } from "./backup.ts";
 import { namesOk, namesRefusal, seedNames, seedSources } from "./names.ts";
@@ -206,8 +206,8 @@ describe("the start (G394)", () => {
   it("the re-check: a stored pair whose engine name Giac no longer holds free is drawn ⚠ in Vars and refused on read", async () => {
     const kv = memKv({ names: [{ display: "rate", engine: "rate" }, { display: "gain", engine: "gain" }] });
     await store.start(kv, async (ns) => ns.map((n) => n !== "rate")); // Giac took rate (simulated)
-    expect(isOwned("rate")).toBe(true);
-    expect(isOwned("gain")).toBe(false);
+    expect(ownedNote("rate")).toBe("⚠ rate is now Giac's own name");
+    expect(ownedNote("gain")).toBeUndefined();
     expect(liveItem({ name: "rate", kind: "var", preview: "5", view: "home", time: 1 }).desc).toBe("⚠ rate is now Giac's own name");
     expect(liveItem({ name: "gain", kind: "var", preview: "2", view: "home", time: 1 }).desc).toBe("2");
     const home = vi.fn();
@@ -217,6 +217,6 @@ describe("the start (G394)", () => {
     expect(live.status).toBe("error");
     expect(live.text).toBe("⚠ rate is now Giac's own name");
     expect(home).not.toHaveBeenCalled();
-    setOwned([]);
+    setOwned(new Map());
   });
 });

@@ -2,8 +2,7 @@
 // A user's name as a Find live item (types.ts: kind `var` or `userfn`) and the LaTeX a pick puts on the line. No runes,
 // so finder.ts (the Math key's Find, R508) uses it without Vars' sheet code (names.svelte.ts, which re-exports these).
 import type { UserName } from "../engine/defs.ts";
-import { isOwned, pairLatex } from "../engine/nameRegistry.ts";
-import { parseText } from "../i18n/enParser.ts";
+import { ownedNote, pairLatex } from "../engine/nameRegistry.ts";
 import { LETTER_NAMES } from "../engine/standIns.ts";
 import { homeResultToLatex, typedName } from "../render/home.ts";
 import { functionInsert } from "./rank.ts";
@@ -37,7 +36,7 @@ export function insertOf(n: UserName): string {
 export function liveItem(n: UserName): FindItem {
   const typed = typedName(n.name);
   // G394: a pair the start's re-check found Giac's own now says so in place of its value (it is refused on read)
-  const desc = isOwned(n.name) ? parseText("parse.nowGiacOwn", { name: typed }) : (n.desc ?? n.preview);
+  const desc = ownedNote(n.name) ?? n.desc ?? n.preview;
   const names = typed === n.name ? [n.name] : [n.name, typed];
   return { id: `${n.kind === "fn" ? "userfn" : "var"}:${n.name}`, kind: n.kind === "fn" ? "userfn" : "var", names, title: typed, ...(desc ? { desc } : {}), tier: 0, insert: insertOf(n) };
 }

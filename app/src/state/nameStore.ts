@@ -9,7 +9,8 @@
 import type { Calc, UserName } from "../calc/port.ts";
 import type { MathEngine } from "../engine/types.ts";
 import type { WorkerEngine } from "../engine/workerEngine.ts";
-import { allocate as allocatePure, MAX_SPELLED, NameTable, setNames, setOwned, spell, type Allocation, type NamePair } from "../engine/nameRegistry.ts";
+import { allocate as allocatePure, MAX_SPELLED, NameTable, setNames, setOwned, spell, typedName, type Allocation, type NamePair } from "../engine/nameRegistry.ts";
+import { dataText } from "../i18n/enData.ts";
 import { isOurName } from "../engine/ourNames.ts";
 import type { Kv } from "./storage.ts";
 import { namesOk, NAMES_KEY, SEED_KEYS, seedPairs, seedSources, type NamesRecord, type SeedSources } from "./names.ts";
@@ -71,7 +72,7 @@ class NameStore {
   async recheck(): Promise<void> {
     const engines = [...this.table.byEngine.keys()];
     const free = await this.free(engines);
-    setOwned(engines.filter((_, k) => free[k] !== true));
+    setOwned(new Map(engines.filter((_, k) => free[k] !== true).map((e) => [e, dataText("names.giacOwn", { name: typedName(e) })])));
   }
 
   private hand(table: NameTable): void {
