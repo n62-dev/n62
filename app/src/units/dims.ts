@@ -2,7 +2,7 @@
 // Dimensions of the unit view (P15, docs/04 4.2): the base dimensions of the Find index's `dim` keys, the Giac symbol
 // each becomes, and the key and text of a dimension. Plain TS, used on both sides of the worker. Only erasable
 // TypeScript syntax, so Node runs this file directly (the golden gate).
-import type { UnitSlot, UnitToken } from "./types.ts";
+import type { ShownUnit, UnitSlot, UnitToken } from "./types.ts";
 
 export interface BaseDimension {
   /** The base unit in the index's dimension key ("kg1m1s-2"). */
@@ -104,17 +104,14 @@ const PREFIXABLE: Readonly<Record<string, { symbol: string; exp10: number }>> = 
   K: { symbol: "K", exp10: 0 }, mol: { symbol: "mol", exp10: 0 }, cd: { symbol: "cd", exp10: 0 },
 };
 
-/** G389: the dimensions a product of base units is not named in: kg·m²/s² is a torque as often as an energy (G25: J
- *  would hide the torque), 1/s a decay constant as often as a frequency (docs/04 4.3: Hz never claims it). */
-const UNNAMED: ReadonlySet<string> = new Set(["kg1m2s-2", "s-1"]);
-
-/** G389 (owner, 2026-11-16): the named SI unit (N, W, Pa, C…) a product of typed tokens of the dimension `key` is shown
- *  in when every token is an SI base unit (kg, also as k·g, m, s, A, K, mol, cd, no other prefix; Find's m² and m³ ids
- *  count as m; so the factor is 1) and it holds two bases or more; undefined otherwise, and for UNNAMED. */
-export function namedOfBases(key: string, tokens: readonly UnitToken[]): string | undefined {
-  const base = (t: UnitToken): boolean =>
-    (t.prefix === undefined && (PREFIXABLE[t.unit] !== undefined || t.unit === "m^2" || t.unit === "m^3")) || (t.prefix === "k" && t.unit === "g");
-  return tokens.length && tokens.every(base) && !UNNAMED.has(key) && parseDimKey(key).size > 1 ? NAMED[key] : undefined;
+/** G389 (owner, 2026-11-16): a typed product (shownUnits) as its named SI unit (N, W, Pa, C…), when every token is an SI
+ *  base unit (kg, also as k·g, m, s, A, K, mol, cd, no other prefix; Find's m² and m³ ids count as m; so the factor is
+ *  1) and the product holds two bases or more (NAMED's keys do, but s-1); else none. Not kg·m²/s² (G25: a torque as often
+ *  as an energy, J would hide the torque) and not 1/s (a decay constant as often as a frequency, docs/04 4.3). */
+export function namedOfBases(u: ShownUnit): ShownUnit[] {
+  const named = NAMED[u.dim];
+  const base = (t: UnitToken): boolean => (t.prefix === undefined ? /^(kg|m(\^[23])?|s|A|K|mol|cd)$/.test(t.unit) : t.prefix === "k" && t.unit === "g");
+  return named && u.dim !== "kg1m2s-2" && u.dim !== "s-1" && u.slot.tokens.every(base) ? [{ text: named, dim: u.dim, factor: "1", slot: siSlot(u.dim) }] : [];
 }
 
 /** The coherent SI unit of a dimension as text ("N", "m/s", "kg·m²/s³"). `prefixable` is the symbol an SI prefix goes

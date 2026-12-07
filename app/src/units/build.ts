@@ -537,9 +537,7 @@ export function shownUnits(req: UnitRequest, table: FactorTable): ShownUnit[] {
   const out: ShownUnit[] = [];
   const all = shownOf(req.slots, table, (n, one, prefixed) => n === 1 || one || prefixed <= 1 || req.slots.length === 1);
   // G389: a product of SI base units is its named unit (kg·m/s² is N), the product itself next, among the alternatives
-  const named = all ? namedOfBases(all.dim, all.slot.tokens) : undefined;
-  if (named && all) out.push({ text: named, dim: all.dim, factor: "1", slot: siSlot(all.dim) });
-  if (all) out.push(all);
+  if (all) out.push(...namedOfBases(all), all);
   if (req.slots.length > 1) for (const s of req.slots) {
     const one = shownOf([s], table, () => true);
     if (one && !out.some((o) => o.text === one.text)) out.push(one);
