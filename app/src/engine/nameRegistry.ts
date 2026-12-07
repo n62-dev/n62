@@ -31,18 +31,23 @@ const greekEngine = (ch: string): string | undefined => {
   const n = GREEK_NAMES[greekIndex(ch)];
   return n === undefined || n === "-" ? undefined : n;
 };
+/** A Greek engine name's spelling: without its stand-in's `_` (`beta_` beta). */
+const spelling = (n: string): string => (n.endsWith("_") ? n.slice(0, -1) : n);
 const letterOfIndex = (k: number): string => String.fromCharCode(k < 25 ? 945 + k : 888 + k);
 /** A Greek letter's LaTeX command, as the keys and Giac's latex() draw it (ε and φ are \varepsilon and \varphi: \epsilon and
  *  \phi draw the other glyphs). */
 export const letterLatex = (ch: string): string | undefined => {
-  const n = greekEngine(ch)?.replace(/_$/, "");
+  const g = greekEngine(ch);
+  const n = g === undefined ? undefined : spelling(g);
   return n === undefined ? undefined : `\\${n === "epsilon" ? "varepsilon" : n === "phi" ? "varphi" : n}`;
 };
 
 const LETTER_STAND_INS: ReadonlySet<string> = new Set(Object.values(LETTER_NAMES));
-const isLatin = (ch: string): boolean => /^[A-Za-z]$/.test(ch);
+/** One ASCII letter or digit (by code: no pattern over text, P20's ratchet). */
+const isLatin = (ch: string): boolean => ch.length === 1 && ((ch >= "A" && ch <= "Z") || (ch >= "a" && ch <= "z"));
+const isDigit = (ch: string): boolean => ch.length === 1 && ch >= "0" && ch <= "9";
 const isNameLetter = (ch: string): boolean => isLatin(ch) || greekEngine(ch) !== undefined;
-const isNameChar = (ch: string): boolean => isNameLetter(ch) || /^[0-9]$/.test(ch);
+const isNameChar = (ch: string): boolean => isNameLetter(ch) || isDigit(ch);
 
 /** The grammar (section 1): a Latin or Greek letter first (never a digit, π, or a letter GREEK_NAMES marks `-`), then letters
  *  and digits, then at most one subscript `_` with letters or digits; no space, no operator. */
@@ -62,7 +67,7 @@ const BUILT_IN: ReadonlyMap<string, string> = new Map([
 const BUILT_IN_ENGINE: ReadonlyMap<string, string> = new Map([...BUILT_IN].map(([e, d]) => [d, e]));
 
 /** The engine name a display spells (section 3): each Greek letter as its spelling without `_`, the rest kept (`ΔT_1` DeltaT_1). */
-export const spell = (display: string): string => [...display].map((ch) => greekEngine(ch)?.replace(/_$/, "") ?? ch).join("");
+export const spell = (display: string): string => [...display].map((ch) => (greekEngine(ch) === undefined ? ch : spelling(greekEngine(ch) as string))).join("");
 
 /** The user's pairs, both ways (what the drawers read). */
 export interface Names {
@@ -93,7 +98,8 @@ export class NameTable implements Names {
   }
 }
 
-const ENGINE_NAME = /^[A-Za-z][A-Za-z0-9_]*$/;
+/** An ASCII Giac identifier: a Latin letter, then Latin letters, digits and `_`. */
+const isEngineName = (n: string): boolean => isLatin(n.charAt(0)) && [...n].every((ch) => isLatin(ch) || isDigit(ch) || ch === "_");
 
 /** Why `pairs` is not a valid registry (stored data, G394), or undefined: each display a name of the grammar and no built-in;
  *  each engine name an ASCII Giac identifier, not ours (`pas…`) and no stand-in; no display or engine name twice; at most
@@ -105,7 +111,7 @@ export function validate(pairs: readonly NamePair[]): string | undefined {
   for (const { display, engine } of pairs) {
     if (!isName(display)) return `${display} is not a name`;
     if (BUILT_IN_ENGINE.has(display) || BUILT_IN.has(engine)) return `${display} ${engine} is a built-in letter`;
-    if (!ENGINE_NAME.test(engine)) return `${engine} is not an ASCII Giac name`;
+    if (!isEngineName(engine)) return `${engine} is not an ASCII Giac name`;
     if (engine.startsWith(OUR_PREFIX)) return `${engine} starts with ${OUR_PREFIX}`;
     if (displays.has(display)) return `${display} twice`;
     if (engines.has(engine)) return `${engine} twice`;
@@ -158,9 +164,8 @@ const bodyLatex = (s: string): string =>
 /** A display as LaTeX (section 3, Drawing): one letter as itself or its command, a longer body as one upright atom
  *  `\operatorname{…}`, a subscript braced: `ΔT_1` \operatorname{\Delta T}_{1}, `T_1` T_{1}, `θ` \theta. */
 export function latexOf(display: string): string {
-  const at = display.indexOf("_");
-  const body = at < 0 ? display : display.slice(0, at);
-  const sub = at < 0 ? "" : display.slice(at + 1);
+  const [body = "", ...rest] = display.split("_");
+  const sub = rest.join("_");
   const b = [...body].length === 1 ? bodyLatex(body) : `\\operatorname{${bodyLatex(body)}}`;
   return sub ? `${b}_{${bodyLatex(sub)}}` : b;
 }
@@ -174,9 +179,11 @@ export function pairLatex(engine: string, table: Names = current): string | null
 
 /** The Greek commands the keys and MathLive write, by name (the var forms are the same letters, as input/parseTables.ts GREEK). */
 const GREEK_COMMANDS: ReadonlyMap<string, string> = /* @__PURE__ */ new Map([
-  ...GREEK_NAMES.flatMap((n, k): [string, string][] => (n === "-" ? [] : [[n.replace(/_$/, ""), letterOfIndex(k)]])),
+  ...GREEK_NAMES.flatMap((n, k): [string, string][] => (n === "-" ? [] : [[spelling(n), letterOfIndex(k)]])),
   ["varepsilon", "ε"], ["vartheta", "θ"], ["varphi", "φ"],
 ]);
+
+const BRACES: ReadonlySet<string> = new Set(["{", "}"]);
 
 /** A token as the parser's tokenizer gives it (input/tokenize.ts Tok; engine/ imports nothing from input/). */
 export interface NameToken {
@@ -195,7 +202,7 @@ export function displayOfGroup(tokens: readonly NameToken[]): string | undefined
       const g = GREEK_COMMANDS.get(tok.v);
       if (g === undefined) return undefined;
       s += g;
-    } else if (tok.t === "ch" && (tok.v === "{" || tok.v === "}")) continue;
+    } else if (tok.t === "ch" && BRACES.has(tok.v)) continue;
     else if (tok.t === "open" || tok.t === "close") return undefined;
     else s += tok.v;
   }
