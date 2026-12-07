@@ -927,8 +927,8 @@ export class EngineHost implements FactsHost {
       // the stored names read (not a chip, not ours): G387's mark reads their facts; R121: a name read as a chip with its
       // unit (R315f2) or one that took a slot (G387) is no pure number
       const stored = (): string[] => readsFrom(this.bridge.parse(job.expr)).names.filter((n) => this.stored.has(n) && !this.chipFacts.has(n) && !isOurs(n));
-      // G387 (P20): the formula result's float leaf and free names (not ours, not stored) from the tree of pasuv's print
-      const tree = (p: GiacParse): ReturnType<FormulaReader["tree"]> => ({ float: p.float, free: p.reads.filter((n) => !isOurs(n) && !this.stored.has(n)) });
+      // G387 (P20): the formula result's float leaf and free names (not ours, not stored) from the tree of pasuv's print; R347: its heads
+      const tree = (p: GiacParse): ReturnType<FormulaReader["tree"]> => ({ float: p.float, free: p.reads.filter((n) => !isOurs(n) && !this.stored.has(n)), heads: p.heads });
       const reader: FormulaReader = { inexactNames: () => stored().some((n) => this.byName.get(n)?.facts !== undefined), tree: (text) => tree(this.bridge.parse(text)) };
       return withNames(unitEval(this.strict, job, s, reader), () => stored().filter((n) => !job.names?.includes(n) && !job.slotted?.includes(n)));
     } catch (e) {

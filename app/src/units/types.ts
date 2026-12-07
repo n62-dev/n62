@@ -201,6 +201,9 @@ export interface FormulaResult {
   exact: boolean;
   /** The free names with no unit (not slotted), in the order they appear: each a pure number (the note says so). */
   free: string[];
+  /** R347: the formula calls sin, cos or tan (the bridge's heads of its print, evaluate.ts formulaOf): in RAD its key says
+   *  "angles in rad". */
+  trig?: true;
   /** The symbols of the constants with a σ: σ needs values (the note says so). */
   sigmaConsts?: string[];
   note?: UnitNote;

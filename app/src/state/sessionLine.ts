@@ -35,6 +35,8 @@
 //            row keeps them (input/unitFormula.ts puts the prompts in `input`); absent on another row
 //   slotNames  R315f1: a unit-view row's stored names with a unit that took a slot (Giac names, in the order they first
 //            appear in `input`), so a reader gives them the slots `slots` names; absent when there is none
+//   formula  R347: `true` on a unit-view row whose result is a formula with letters and no values (units/formulaRow.ts):
+//            `value` is its text, no number; absent on another row
 //   angle    `rad` or `deg`, the angle mode the row was worked out in; null when the row does not keep it. It applies
 //            to `input` and `value` only, never to `giac` or `exact` (radians)
 //   digits   the digits setting of the row; null when the row does not keep it
@@ -54,6 +56,7 @@ import { markFor, modeOf, type DisplayContext } from "./displayMode.ts";
 import type { HistoryItem } from "./session.svelte.ts";
 import type { Chip } from "../input/chips.ts";
 import { pureChip } from "../input/ratioChip.ts";
+import { isFormulaRow } from "../units/formulaRow.ts";
 
 /** The format's version (see the header): 0, a preview. */
 const SESSION_LINE_VERSION = 0;
@@ -137,6 +140,7 @@ export function sessionLine(item: HistoryItem, o: LineOptions): string | undefin
     sigmaWhy: str(u?.unc?.why),
     slots: u?.slots && typeof u.slots === "object" ? u.slots : undefined,
     slotNames: Array.isArray(u?.slotNames) && u.slotNames.length ? u.slotNames.filter((n): n is string => typeof n === "string") : undefined,
+    formula: isFormulaRow(item) || undefined,
     angle: item.angle ?? null,
     digits: item.digits ?? null,
     word: item.word ?? null,

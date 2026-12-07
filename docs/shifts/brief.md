@@ -60,7 +60,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N27 | [R347](packages/R347.md) the unit view draws a formula result, and it … | ron, Opus | `p1/ron-formularesult` | – |
 | N28 | [R315](packages/R315.md) the unit view reads a stored name with a uni … | ron, Opus | `p1/ron-nameslot` | – |
 | N29 | [R367](packages/R367.md) a Solve known takes an expression, Ans or a … | ron, Opus | `p1/ron-solveknowns` | – |
 | N30 | [R355](packages/R355.md) a product of letters is drawn with a dot on … | ron, Opus | `p1/ron-productline` | R354 |
@@ -81,6 +80,7 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | B70c | [G832](packages/G832.md) Home's float path after an exact timeout confirms 38 digits of inv(sin(M)) at 30 where 13 are right … | gorge, Opus | `p1/gorge-floatmatsin` | – |
+| B70c1 | [G833](packages/G833.md) Home's float path after an exact timeout confirms rank 3 of sin(10⁵·M) where it is 2 … | gorge, Opus | `p1/gorge-floatrank` | G832 |
 | B70d | [G831](packages/G831.md) the CAS check-back calls a point past the double's range not checkable … | gorge, Sonnet | `p1/gorge-casbackrange` | – |
 | B70e | [S96](packages/S96.md) an entry-field hunt: every way of entering f … | sandra, Opus | `p1/sandra-entryhunt` | – |
 | B71 | [G509](packages/G509.md) the arch review's hunt becomes golden rows, part 1: the converter and the Home tasks … | gorge, Sonnet | `p1/gorge-hunthome` | – |
