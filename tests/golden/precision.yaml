@@ -2235,3 +2235,11 @@ cases:
   - { id: "g821-keep-w0-at-branch-point", input: "LambertW(-exp(-1))", oracle: "F(-1)", expect: "-1", mark: "=", source: "derived", note: "G821 control: W(-1/e) = -1 exactly (-1*e^-1 = -1/e); Giac's exact rule" }
   - { id: "g821-keep-w0-0", input: "LambertW(0)", oracle: "F(0)", expect: "0", mark: "=", source: "derived", note: "G821 control: W(0) = 0 exactly" }
   - { id: "g821-keep-w0-half-neg-inv-e", input: "LambertW(-exp(-1)/2)", oracle: "D200(lambda: mp.lambertw(-mp.exp(-1)/2))", expect: "-0.231960952987", mark: "≈", source: "oracle", note: "G821 control: away from the branch point (1+e*x = 1/2), Giac's own Halley from the double guess" }
+  # --- G603f1: a product with number bounds takes the whole k from ceil(a) to floor(b), as sum does (patch 0086), in CAS too ---
+  - { id: "g603f1-cas-product-k-1-2.5", kind: "cas", input: "product(k,k,1,2.5)", expect: "2", source: "derived", note: "G603f1: the whole k in [1, 2.5], 1*2 = 2; CAS showed 15*sqrt(pi)/8, Gamma(7/2)" }
+  - { id: "g603f1-cas-product-k-1.5-3", kind: "cas", input: "product(k,k,1.5,3)", expect: "6", source: "derived", note: "G603f1: the whole k in [1.5, 3], 2*3 = 6; CAS showed 12/sqrt(pi)" }
+  - { id: "g603f1-cas-product-k-1-1/2", kind: "cas", input: "product(k,k,1,1/2)", expect: "1", source: "derived", note: "G603f1: no whole k in [1, 1/2], the empty product; CAS showed sqrt(pi)/2" }
+  - { id: "g603f1-cas-keep-product-k-1-3", kind: "cas", input: "product(k,k,1,3)", expect: "6", source: "derived", note: "G603f1 control: 1*2*3" }
+  - { id: "g603f1-cas-keep-product-k-1-0", kind: "cas", input: "product(k,k,1,0)", expect: "1", source: "derived", note: "G603f1 control: the empty product" }
+  - { id: "g603f1-cas-keep-product-k-1-n", kind: "cas", input: "product(k,k,1,n)", expect: "n!", source: "derived", note: "G603f1 control: a free bound, today's text (phase-1 ee225b8e)" }
+  - { id: "g603f1-cas-keep-sum-k-1-2.5", kind: "cas", input: "sum(k,k,1,2.5)", expect: "3", source: "derived", note: "G603f1 control: 1+2 = 3" }

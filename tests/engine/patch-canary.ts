@@ -334,6 +334,9 @@ const CANARIES: [string, string, RegExp, string][] = [
   // which leaves d the diagonalised Schur matrix even when only the eigenvalues are asked, so eigenvals(evalf([[1,2],[3,4]])) at
   // Digits 40 was [5.37…,0],[0,-0.372…]; the canary is that return
   ["0085-eigenvals-float-matrix-diagonal.patch", "giac-2.1.0/src/vecteur.cc", /std_matrix_gen2matrice_destroy\(H,d\);\s*return ans && schur_eigenvectors\(p,d,eps,contextptr\);\s*\}\s*\} \/\/ end if \(numeric_matrix\)/, "matrix_complex_double H2;"],
+  // G603f1 (T6a F404), patch 0086: _product sends a number bound that is not whole straight from quote_eval to the polynomial route,
+  // which interpolates through Gamma (product(k,k,1,5/2) = 15*sqrt(pi)/8), where _sum takes ceil and floor; the canary is that step
+  ["0086-product-number-bounds-whole-k.patch", "giac-2.1.0/src/ti89.cc", /v=quote_eval\(v,makevecteur\(v\[1\]\),contextptr\);\s*gen n=v\[1\];\s*vecteur lv\(1,n\);/, "gen _product(const gen & g,GIAC_CONTEXT){"],
 ];
 
 const tar = tarball(SOURCES.giac);

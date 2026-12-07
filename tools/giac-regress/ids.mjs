@@ -572,7 +572,9 @@ export const PATCHED_IDS = new Map([
   // G821 (nr1204-be-1): moyal.cc's MPFR LambertW landed on -1 within 1e-13 of -1/e (and never stopped from 1e-13 to 1e-11); the
   // g821-keep-* rows and g821-*-1e-40-12 (whose true value rounds to -1 at 12 digits) pass on stock and stay in the check file
   ...["w0-1e-14", "wm1-1e-14", "w0-1e-15", "wm1-1e-15", "w0-1e-20", "wm1-1e-20"].flatMap((k) => [`g821-${k}-12`, `g821-${k}-30`]).map((id) => [id, "0084-lambertw-branch-point.patch"]),
-  ...["w0-1e-11-12", "w0-1e-13-12", "w0-below-1e-20-12", "wm1-below-1e-20-12", "w0-typed-decimal", "w0-1e-20-plus-1"].map((k) => [`g821-${k}`, "0084-lambertw-branch-point.patch"]),
+  ...["w0-1e-11-12", "w0-1e-13-12", "w0-below-1e-20-12", "wm1-below-1e-20-12", "w0-typed-decimal", "w0-1e-20-plus-1"].map((k) => [`g821-${k}`, "0084-lambertw-branch-point.patch"]),  // G603f1 (T6a F404): ti89.cc _product took a number bound that is not whole through Gamma (product(k,k,1,5/2) = 15*sqrt(pi)/8);
+  // the g603f1-keep-* rows pass on stock and stay in the check file
+  ...["product-k-1-2.5", "product-k-1.5-3", "product-k-1-1/2", "product-k-1-5/2", "product-k-3/2-3"].map((k) => [`g603f1-${k}`, "0086-product-number-bounds-whole-k.patch"]),
 ]);
 // G122: Giac's exact answer is right (patch 0014), but pc()'s evalf of it at Digits 40 cancels the digits of a large k*pi
 // (asin(cos(30!)) = -pi/2+30!-k*pi with k of 32 digits keeps about 7, -pi/2+10^50-k*pi none); Home raises the precision
