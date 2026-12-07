@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
   // Symb view: the slots of an app, each with its on/off toggle. The selected slot is edited on the shared
-  // entry line (the app loads it there); tapping a slot selects it.
+  // entry line (the app loads it there); tapping a slot selects it. R354: a slot is typed input, so a product of names is
+  // drawn with its dot, as in a history row (render/Math.svelte `products`); the stored LaTeX is unchanged.
   import { t } from "../i18n/index.ts";
   import { numText } from "../i18n/enNum.ts";
   import Math from "../render/Math.svelte";
@@ -43,7 +44,7 @@
       ></button>
       <button type="button" class="body" onpointerdown={(e) => e.preventDefault()} onclick={() => onselect(i)}>
         <span class="name">{label(i)}</span>
-        {#if slots.latex[i]}<Math latex={slots.latex[i] ?? ""} />{/if}
+        {#if slots.latex[i]}<Math latex={slots.latex[i] ?? ""} products />{/if}
       </button>
       {#if slots.errors[i]}<span class="error" role="alert">{slots.errors[i]}</span>{/if}
     </li>
