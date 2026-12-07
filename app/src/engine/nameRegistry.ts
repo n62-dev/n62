@@ -7,7 +7,7 @@
 // (T2, T4: `psia`, `alphabet` never turn Greek). typedName, isStandIn, both nameLatex and typedLatex read names here.
 // Pure, no UI. The start chunk holds only nameRegistryStart.ts (typedName, pairLatex), never this file.
 import type { ParseKey } from "../i18n/enParser.ts";
-import { greekCommand, setSpelled, typedName } from "./nameRegistryStart.ts";
+import { greekCommand, SPELLED, typedName } from "./nameRegistryStart.ts";
 import { GREEK_NAMES, LETTER_NAMES } from "./standIns.ts";
 export { pairLatex, typedName } from "./nameRegistryStart.ts";
 
@@ -125,7 +125,8 @@ export function validate(pairs: readonly NamePair[]): string | undefined {
 let current: Names = new NameTable();
 export function setNames(table: NameTable): void {
   current = table;
-  setSpelled(new Map(table.pairs.filter((p) => p.display !== p.engine).map((p) => [p.engine, [p.display, latexOf(p.display)]])));
+  SPELLED.clear();
+  for (const p of table.pairs) if (p.display !== p.engine) SPELLED.set(p.engine, [p.display, latexOf(p.display)]);
 }
 export const currentNames = (): Names => current;
 
