@@ -135,6 +135,26 @@ export function entryShots(): LookShot[] {
   );
 }
 
+/** R355: a product of names on the entry line, drawn with its dot (entry/productmarks.ts): ab, and F1(2.5) (F times 1 times
+ *  2.5 when F is a name), in N62's Dark and Light; the two images of each are the light and the dark system. */
+export function productShots(): LookShot[] {
+  const cases: [string, string][] = [["ab", "ab"], ["F1", "F1(2.5"]];
+  return (["dark", "light"] as const).flatMap((brightness) =>
+    cases.map(([id, typed]) => ({
+      id: `product-${brightness}-${id}`,
+      group: "A product of names on the entry line (R355)",
+      title: `N62 ${name(brightness)}: ${typed.replace(/\($/, "(2.5)")} typed, a dot at each product`,
+      element: ".entry",
+      setup: async (p: Page) => {
+        await setLook(p, { family: "n62", brightness });
+        await p.waitForFunction(() => !!window.n62.entry.field);
+        await p.keyboard.type(typed);
+        await p.waitForTimeout(300);
+      },
+    })),
+  );
+}
+
 /** R154: the entry field's outline at rest, with Shift armed, with Alpha armed, and after an error row (1ᴇ2.5), in every
  *  family's Dark and Light. */
 export function ringShots(): LookShot[] {
