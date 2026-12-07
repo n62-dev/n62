@@ -11,7 +11,6 @@ import type { MathEngine } from "../engine/types.ts";
 import type { WorkerEngine } from "../engine/workerEngine.ts";
 import { allocate as allocatePure, MAX_SPELLED, NameTable, ownedNote, setNames, setOwned, spell, typedName, type Allocation, type NamePair } from "../engine/nameRegistry.ts";
 import { dataText } from "../i18n/enData.ts";
-import { isOurName } from "../engine/ourNames.ts";
 import type { Kv } from "./storage.ts";
 import { namesOk, NAMES_KEY, SEED_KEYS, seedPairs, seedSources, type NamesRecord, type SeedSources } from "./names.ts";
 
@@ -115,12 +114,12 @@ class NameStore {
   }
 
   /** The engine name of a new display (G393's allocate), with Giac's free test asked once for every candidate. */
-  async allocate(display: string, stored: Iterable<string>): Promise<Allocation> {
+  async allocate(display: string, stored: Iterable<string>, ours: (engine: string) => boolean): Promise<Allocation> {
     const base = spell(display);
     const candidates = [base, ...Array.from({ length: 64 }, (_, k) => base + "_".repeat(k + 1))];
     const answers = await this.free(candidates);
     const free = new Map(candidates.map((c, k) => [c, answers[k] === true]));
-    return allocatePure(display, { table: this.table, stored, ours: isOurName }, (c) => free.get(c) === true);
+    return allocatePure(display, { table: this.table, stored, ours }, (c) => free.get(c) === true);
   }
 }
 
@@ -134,8 +133,9 @@ export function startNames(kv: Kv, calc: Calc, refuse: (note: typeof ownedNote) 
   return names.start(kv, freeTestOf(calc.engine));
 }
 
-/** The Calc port's allocate: the engine name for a new display, the stored names taken (the store sheet, R356, R357). */
-export async function allocate(calc: Calc, display: string): Promise<Allocation> {
+/** The Calc port's allocate: the engine name for a new display, the stored names taken (the store sheet, R356, R357); `ours`:
+ *  N62's own tables (engine/ourNames.ts isOurName), which the caller holds. */
+export async function allocate(calc: Calc, display: string, ours: (engine: string) => boolean): Promise<Allocation> {
   await names.started;
-  return names.allocate(display, (await calc.names()).map((n) => n.name));
+  return names.allocate(display, (await calc.names()).map((n) => n.name), ours);
 }
