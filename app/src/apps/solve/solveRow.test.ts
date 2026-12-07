@@ -187,6 +187,31 @@ describe("R368f1: each known keeps the mark Num showed it with", () => {
     const warned = await twoSolves({ exact: false, reliableDigits: 5 });
     expect((warned[1] as Extract<AppRow, { kind: "solve" }>).knowns).toEqual([{ name: "X", value: "1.41421356237", mark: "⚠" }]);
   });
+  it("an exact known whose written decimal is rounded is ≈ (R = 2π·50, an exact 1/3 copy); a typed 2 stays =", async () => {
+    const knownsOf = (rs: AppRow[]) => (rs[0] as Extract<AppRow, { kind: "solve" }>).knowns;
+    const pi = solveApp(() => outcome([root("V", "628.318530718", { exact: false, reliableDigits: 15 })]));
+    pi.app.values = { ...pi.app.values, R: "314.159265359" };
+    pi.app.entered = { R: { text: "2*pi*50", facts: { exact: true, reliableDigits: null }, decimal: "314.1592653589793238462643383279502884197" } };
+    await pi.app.solve();
+    await vi.waitFor(() => expect(pi.rows).toHaveLength(1));
+    expect(knownsOf(pi.rows)).toEqual([{ name: "I", value: "2", mark: "=" }, { name: "R", value: "314.159265359", mark: "≈" }]);
+    const third = solveApp(() => outcome([root("V", "0.666666666667", { exact: false, reliableDigits: 15 })]));
+    third.app.values = { ...third.app.values, R: "0.333333333333" };
+    third.app.copies = { R: `0.${"3".repeat(40)}` };
+    third.app.confirmed = { R: "exact" };
+    await third.app.solve();
+    await vi.waitFor(() => expect(third.rows).toHaveLength(1));
+    expect(knownsOf(third.rows)).toEqual([{ name: "I", value: "2", mark: "=" }, { name: "R", value: "0.333333333333", mark: "≈" }]);
+  });
+  it("an exact answer whose written decimal is rounded is ≈ too (a 17-digit integer; 9400 stays =, above)", async () => {
+    const big = { ...root("V", "1.23456789012E16") };
+    big.result = { ...big.result, full: "12345678901234567" } as typeof big.result;
+    const a = solveApp(() => outcome([big]));
+    await a.app.solve();
+    await vi.waitFor(() => expect(a.rows).toHaveLength(1));
+    const ans = (a.rows[0] as Extract<AppRow, { kind: "solve" }>).answers[0];
+    expect([ans?.value, ans?.mark, ans?.chip.exact]).toEqual(["1.23456789012E16", "≈", true]);
+  });
   it("Polynomial roots records only the equation it solves (the first on)", async () => {
     const { app, rows } = solveApp(() => outcome([root("X", "-1")]));
     app.define(0, "X^2+2X+1=0");

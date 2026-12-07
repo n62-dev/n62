@@ -100,6 +100,13 @@ function enteredKnown(name: string, e: Entered): KnownValue {
 /** R368: a stored value as an app's row keeps it: a plain decimal with `E` (the app's store writes `e`). */
 const rowDecimal = (v: string): string => v.toUpperCase(); // digits, a point, a sign and the exponent's e
 
+/** R368f1: two texts are the same plain decimal (parseDec; `2.50` is `2.5`); an expression (`2*pi*50`) is none. */
+function sameDecimal(a: string, b: string): boolean {
+  const x = parseDec(a);
+  const y = parseDec(b);
+  return !!x && !!y && x.m * 10n ** BigInt(y.scale) === y.m * 10n ** BigInt(x.scale);
+}
+
 /** Significant digits a plain decimal shows (trailing zeros dropped, so never more than are confirmed). */
 const shownDigits = (v: string): number => decimalFromString(v.replace("E", "e"))?.digits.length ?? 0;
 
@@ -505,10 +512,11 @@ export class SolveApp implements AppInstance {
       knowns: knowns.map((k) => ({ name: k.name, value: rowDecimal(this.value(k.name)), mark: this.knownMark(k) })),
     };
   }
-  /** R368f1: a known's mark as Num shows it: `⚠` when warned, `=` with no facts or exact, else `≈`. */
+  /** R368f1: a known's mark: `⚠` when warned; `=` only when it is exact (no facts, or exact) and the decimal the row
+   *  writes is its value itself; else `≈` (R = 2π·50 or an exact 1/3 reads R ≈ 314.159265359, never a rounded `=`). */
   private knownMark(k: KnownValue): RowMark {
     if (this.warned[k.name] === true || k.facts?.warn) return "⚠";
-    return !k.facts || k.facts.exact ? "=" : "≈";
+    return (!k.facts || k.facts.exact) && sameDecimal(k.value, this.value(k.name)) ? "=" : "≈";
   }
   /** R368: a solve that ends with an answer leaves one Home history row (apps/appRow.ts; one per visit, the host's put): the
    *  answers with their marks and chips, once their full values are kept (the chip To Home would insert). */
@@ -517,7 +525,7 @@ export class SolveApp implements AppInstance {
     const answers = names.filter((n) => n in this.copies).map((name) => {
       const k = this.known(name);
       const chip = validChips({ "res:0": answerChip(k.value, k.facts) })?.["res:0"];
-      const mark: RowMark = this.warned[name] === true || chip?.warn ? "⚠" : chip?.exact ? "=" : "≈";
+      const mark: RowMark = this.warned[name] === true || chip?.warn ? "⚠" : chip?.exact && sameDecimal(k.value, this.value(name)) ? "=" : "≈";
       return chip && { name, value: rowDecimal(this.value(name)), mark, chip };
     });
     const ok = answers.filter((a) => a !== undefined);
