@@ -34,6 +34,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 25. **R330** (decisions.md): t09's budget of 64 presses, and t09 goes active?
 26. **A241** (decisions.md): the mis-tap threshold, 3 % over four weeks?
 27. **G823** (decisions.md): a tiny Solve root under cancellation noise keeps its honest ⚠ n, or a second polish for 12 digits?
+28. **u05** (decisions.md, R509): the digits number in `STD 12 ▾` opens the digits list (2 taps)?
 
 ### Upstream reports (owner; drafts in `../outreach/upstream-reports.md`)
 - **MathLive**, filed 2026-10-19: [#3122](https://github.com/arnog/mathlive/issues/3122) (⌫ at `\left…\right`), [#3123](https://github.com/arnog/mathlive/issues/3123) (touch caret), [#3124](https://github.com/arnog/mathlive/issues/3124) (focus restore); [#3125](https://github.com/arnog/mathlive/issues/3125) (Redo after ⌫, 2026-10-20); M5, M7 (`isImplicitArg` takes no matrix, F68, nor i or e, F184) drafted by R75, R334; M6 (no public sideways scroll) drafted by R277.
@@ -56,11 +57,11 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F215, no package (G328's rest, run 1033).** A name set beside the result keeps the line's ⚠ after a decision or inexact chip: `(A:=5)*floor(sin(10^100)*10^12)`. Family 1.
 - **F221 (G322; pass 141).** An inequality's bound shows as Giac's rootof: `solve(x^3-x-1<0,x)` is `{x<(-rootof(…)/54)}`, not x<1.32471795724. After the tag.
 - **F209, no package (G179's Not done).** A stored ≈ float through a user function is ⚠: `H:=evalf(sqrt(2))`, `f(t):=t`, `f(H)` (why: f unaudited). A rule needs care: such a line can still rest on an unaudited decision (`when`). Family 1.
-- **F256 (night review K7, 2026-11-16; R354, R355).** With F stored, `F1(2.5)` reads `F*1*(2.5)` and shows `= 25` unmarked; the line looks like a call of F1. Copy gives "Δ T" for both the product and the name ΔT.
-- **F172, A73f2.** Stored history costs nothing, the rows drawn at start do (bar 1.5 s): a CAS-last cold start is 1507 ms against Home's 1323; A73f2 says where.
+- **F256 (night review K7):** [R354](shifts/packages/R354.md), R355 and R370 hold the evidence (pass 302 folded it).
+- **F172:** [A73f2](shifts/packages/A73f2.md) holds the evidence (pass 302 folded it).
 - **F196, G301 built.** CAS DEG reduces a constant's `pi/180` quotient; a free name or Home keeps it, 5+ `sqrt` are slow (open).
 - **F198, no package (named limit).** `1/0`, `tan(90°)` show `infinity` unmarked; `0/0` is refused (G168).
-- **F252 (G537, S20).** Home `floor((1+10^-100)^(10^100))` shows **= 1**, right 2 (source: derived: the power lies in (2, 3)); G156's and G403's raised starts miss the loss. An MPFI interval decides 2 ([r22](archive/r22-mpfi.md) 4). Family 3.
+- **F252:** [G537](shifts/packages/G537.md) holds the evidence (S20; pass 302 folded it).
 - **nr1116-vg.** Left: a tiny value in a name, or one the double cannot size (S20).
 - **Night review 2026-12-04:** [its note](research/night-review-2026-12-04.md): S1 lines nr1204-* and the F312, F435 rests (pass 301) wait for room.
 - **F460 (G557's report).** `normal((i*sqrt(-2))^(1/3))` is a rootof worth 1.12246204831·i, stock too (right 0.561231024155+0.972080648620·i). Family 5.
@@ -102,6 +103,7 @@ Its lines: [research/background-stream.md](research/background-stream.md) (moved
 - **Pass 286:** `tools/giac-regress/run.mjs` lists patches to 0070 only (G560). A ⚠ 0 repeated root of float coefficients shows the rejected Newton step: `expand((X-evalf(1/7))^3)=0` "0.03", was "0.1" (G600).
 - **gallery/ outside typecheck (R373, pass 289):** app/tsconfig.json includes no `gallery/`, so svelte-check never reads the shot modules; add it, and fix the two dynamic import strings R373 found.
 - **A review's probes skip typecheck (pass 292):** review 12-04 merged `tools/probes/review-1204` imports of its worktree; phase-1's typecheck was red until G578f1 (7b840c61c). Its merge should run probe-imports.
+- **pydiff.test.ts without the Find index (R506f1, pass 302):** its 3 cases fail on a tree without `npm run index`; skip them there unless FIND_INDEX=required, as queries.test.ts does.
 - **C3. CI** (needs your OK);
 
 ### MVP release (docs/02 section 8)
