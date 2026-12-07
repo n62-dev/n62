@@ -667,6 +667,23 @@ export function outerGroups(s: string, q: Quoting): { open: number; close: numbe
   return out;
 }
 
+/** G832: every `[` of `s` (at any depth, outside strings) that indexes nothing, so it opens a vector or matrix literal
+ *  (`[1,2]`, `inv([[…]])`, both of `[[1,2]][0]`'s inner brackets), with where it closes. A `[` right after a name or
+ *  number, `]`, `)` or a string's end (spaces between allowed) indexes: `a[1]`, `a [1]`, `f(x)[0]`, `"a]"[0]`.
+ *  Stops at one that does not close. */
+export function vectorLiterals(s: string, q: Quoting): { open: number; close: number }[] {
+  const out: { open: number; close: number }[] = [];
+  walk(s, 0, (k, _d, ch) => {
+    if (ch !== "[") return false;
+    const close = closing(s, k, q);
+    if (close < 0) return true;
+    const last = s.slice(0, k).trimEnd().slice(-1);
+    if (!(isNameChar(last) || last === "]" || last === ")" || last === '"')) out.push({ open: k, close });
+    return false;
+  }, q);
+  return out;
+}
+
 /** G377: the name `s` ends with ("" when it ends in another character). */
 export function trailingName(s: string): string {
   let i = s.length;

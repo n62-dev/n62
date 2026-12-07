@@ -22,7 +22,10 @@ describe("G832: floatBesideVector", () => {
     expect(floatBesideVector("l[0]*0.5")).toBe(false);
     expect(floatBesideVector("f(x)[1]+2.5")).toBe(false);
     expect(floatBesideVector('["a 2.5",1]/3')).toBe(false);
-    expect(floatBesideVector("[x1,2]/3")).toBe(false);
+    expect(floatBesideVector("[x1e5,2]/3")).toBe(false); // x1e5 and a2E3 are names: their digits are no typed float
+    expect(floatBesideVector("[a2E3,1]/3")).toBe(false);
+    expect(floatBesideVector("[x1e5,2]/3.5")).toBe(true); // the control: a real decimal beside the same vector
+    expect(floatBesideVector('"a]"[0]*0.5')).toBe(false); // a string indexed, not a literal
     expect(floatBesideVector(`inv(sin(${M.replace("0.1", "1/10")}))`)).toBe(false);
   });
 });

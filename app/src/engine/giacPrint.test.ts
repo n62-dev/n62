@@ -20,6 +20,7 @@ import {
   noneOpen,
   opening,
   outerGroups,
+  vectorLiterals,
   powersIn,
   programParams,
   renameCalls,
@@ -67,6 +68,12 @@ describe("brackets", () => {
     expect(balanced('f(")")', "typed")).toBe(true);
     expect(noneOpen("x)", "typed")).toBe(true);
     expect(noneOpen("f(x", "typed")).toBe(false);
+  });
+  it("G832: vectorLiterals gives every [ that indexes nothing, at any depth, outside strings", () => {
+    expect(vectorLiterals("inv([[1,2],[3,4]])", "typed")).toEqual([{ open: 4, close: 16 }, { open: 5, close: 9 }, { open: 11, close: 15 }]);
+    expect(vectorLiterals("[1,2][0]", "typed")).toEqual([{ open: 0, close: 4 }]);
+    for (const index of ["l[0]", "l [0]", "f(x)[1]", "m[0][1]", '"a]"[0]', "x1[2]", '"[1,2]"']) expect(vectorLiterals(index, "typed")).toEqual([]);
+    expect(vectorLiterals("[1,2", "typed")).toEqual([]);
   });
   it("G377: outerGroups gives the outer brackets with the name that calls each, skips strings, stops at an unclosed one", () => {
     expect(outerGroups('piecewise(x==1,2,3)+[a,(b)]-"(" + {c}', "typed")).toEqual([
