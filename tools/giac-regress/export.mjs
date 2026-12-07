@@ -682,6 +682,15 @@ export function build(cases) {
     patched.push("// patch 0086-product-number-bounds-whole-k.patch", `// ${id} (derived)`, `Digits:=40:; pc("${id}",'${input}',${value},1/10^30);`);
     nPatched++;
   }
+  // Patch 0087 (G830, F515), written lines: 0^x asks sign(x), and the root of a negative constant has real part 0, so 0 to it is
+  // undef as 0^i (the golden rows are refusals, which the export leaves out). Derived: sin 4 < 0, cos 10 < 0.
+  for (const [id, input] of [
+    ["g830-zero-pow-sqrt-sin4-undef", "0^(sqrt(sin(4)))"],
+    ["g830-zero-pow-5fact-pow-sqrt-cos10-undef", "(0^(5!))^(sqrt(cos(10)))"],
+  ]) {
+    patched.push("// patch 0087-sign-even-root-constant-radicand.patch", `// ${id} (derived: an exponent of real part 0)`, `Digits:=40:; pc("${id}",'when(string(${input})=="undef",1,0)',1,1/10^30);`);
+    nPatched++;
+  }
   for (const [id, input, value] of [
     ["g803-keep-convert-129-2-8", "convert(129,2,8)", "[1,0,0,0,0,0,0,1]"],
     ["g803-keep-convert-123-base-8", "convert(123,base,8)", "[3,7,1]"],
