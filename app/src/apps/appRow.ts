@@ -57,11 +57,14 @@ function nameLatex(n: string): string {
 const MARK_LATEX: Record<RowMark, string> = { "=": "=", "≈": "\\approx ", "⚠": "\\mathrel{\\text{⚠}}" };
 /** A plain decimal as LaTeX: `E-7` as ×10⁻⁷, with the decimal comma when that is the mark. */
 const valueLatex = (v: string, comma: boolean): string => {
-  const l = v.replace(/E\+?(-?\d+)$/, "\\times10^{$1}");
+  const [m = "", e] = v.split("E"); // our own plain decimal (the check's form), read by its parts
+  const l = e === undefined ? m : `${m}\\times10^{${e.startsWith("+") ? e.slice(1) : e}}`;
   return comma ? commaResult(l, true) : l;
 };
 const valueText = (v: string, comma: boolean): string => (comma ? commaResult(v, false) : v);
-const latexText = (s: string): string => s.replace(/[\\&%$#_{}~^]/g, (c) => `\\${c === "\\" ? "backslash " : c}`);
+const SPECIAL = "\\&%$#_{}~^";
+/** Text inside `\text{}`: each character LaTeX reads as a command escaped. */
+const latexText = (s: string): string => [...s].map((c) => (!SPECIAL.includes(c) ? c : c === "\\" ? "\\backslash " : `\\${c}`)).join("");
 
 /** One answer as the row draws it and an export writes it. */
 export interface RowAnswer {

@@ -345,7 +345,7 @@ test("Solve: Menu › To Home puts the answer on Home's line as one chip; ×2 gi
   await toHome(page);
   expect(await entryValue(page)).toMatch(/^\\res\{\d+\}\{1\.41421356237\}$/);
   await tap(page, ["mul", "d2", "enter"]);
-  await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+  await expect(page.locator('[data-status="done"]:not([data-count])')).toHaveCount(1);
   // 2·√2 = 2.828427124746190… (oracle, mpmath): the chip carries every confirmed digit, so the 12th rounds up
   await expect(page.locator('[data-status="done"]').last().locator(".result")).toHaveAttribute("data-text", "2.82842712475");
   await expect(lastMark(page)).toHaveAttribute("data-mark", "≈");
@@ -366,7 +366,7 @@ test("Solve: a ⚠ answer goes to Home with its ⚠, and the next line keeps it 
   expect(chip?.warn).toBe("unchecked");
   expect(chip?.reliableDigits).toBe(5);
   await tap(page, ["mul", "d2", "enter"]);
-  await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+  await expect(page.locator('[data-status="done"]:not([data-count])')).toHaveCount(1);
   await expect(lastMark(page)).toHaveAttribute("data-mark", "⚠");
 });
 
@@ -414,4 +414,45 @@ test("Solve: Home's R = 4700 starts R in Num; I typed as 4÷2 solves V = 9400; t
   await page.evaluate(() => window.n62.entry.set("R"));
   await tap(page, ["enter"]);
   await expect(page.locator('[data-status="done"]').last().locator(".result")).toHaveAttribute("data-text", "4700");
+});
+
+// R368: a Solve answer leaves one Home history row (fh-8): the equations, the knowns and the answer with its mark, a muted note
+// row; a tap on it puts the answer's chip on the line as To Home does; the counts export holds event:solve-row (a row written)
+// and screen:solve-row (a tap on it): the removal test. Expected values derived: V = I·R = 2·4700 = 9400. Its mark is the
+// answer's: a Solve root is numeric, confirmed to its digits and never claimed exact (engine/solve.ts), so ≈ (every digit
+// shown confirmed), as To Home's chip carries it; the package's text said "=", which the root does not claim (principle 3).
+test("Solve: V = I·R with I = 2, R = 4700 solved leaves one Home row V ≈ 9400 with its mark; a tap puts the chip on the line (R368)", async ({ page }) => {
+  const counts = (): Promise<Record<string, number>> =>
+    page.evaluate(async () => {
+      const { countsText } = (await (0, eval)('import("/src/state/countsFile.ts")')) as typeof import("../src/state/countsFile.ts");
+      return (JSON.parse(countsText(window.n62.session.taps.counts)) as { keys: Record<string, number> }).keys;
+    });
+  await openSolve(page);
+  await page.evaluate(() => (window.n62.shell.loaded.solve!.instance as unknown as { define(i: number, l: string): void }).define(0, "V=I\\cdot R"));
+  await tap(page, ["@num"]);
+  await expect(page.locator('[data-testid="solve-table"] tr[data-name]')).toHaveCount(3);
+  await setValue(page, "I", ["d2"]);
+  await setValue(page, "R", ["d4", "d7", "d0", "d0"]);
+  await page.locator('[data-testid="solve-table"] tr[data-name="V"] th button').tap();
+  await tap(page, ["@menu", "d1"]); // Solve
+  await expect(value(page, "V")).toHaveAttribute("data-value", "9400");
+  await expect.poll(async () => (await counts())["event:solve-row"]).toBe(1);
+  await tap(page, ["@home"]);
+  const row = page.locator('[data-count="solve-row"]');
+  await expect(row).toHaveCount(1);
+  await expect(row.locator(".in .math")).toHaveAttribute("data-latex", "V=I\\cdot R\\quad\\mid\\quad I=2,\\ R=4700");
+  await expect(row.locator(".result")).toHaveAttribute("data-text", "V ≈ 9400");
+  await expect(row.locator(".result .math")).toHaveAttribute("data-latex", "V\\approx 9400"); // the answer's mark as its relation
+  // muted: the note colour, as History's notes (the theme's --muted)
+  expect(await row.evaluate((el) => getComputedStyle(el).color)).toBe(await page.evaluate(() => { const p = document.createElement("p"); p.style.color = "var(--muted)"; document.querySelector(".history")!.append(p); const c = getComputedStyle(p).color; p.remove(); return c; }));
+  expect((await counts())["screen:solve-row"] ?? 0).toBe(0);
+  await row.locator(".result").tap();
+  await expect.poll(() => lineChips(page)).toBe(1);
+  expect(await entryValue(page)).toMatch(/^\\res\{\d+\}\{9400\}$/);
+  expect((await counts())["screen:solve-row"]).toBe(1);
+  await tap(page, ["enter"]);
+  await expect(page.locator('[data-status="done"]')).toHaveCount(2);
+  await expect(page.locator('[data-status="done"]').last().locator(".result")).toHaveAttribute("data-text", "9400");
+  await expect(lastMark(page)).toHaveAttribute("data-mark", "≈"); // the chip's facts, as To Home's
+  expect((await counts())["event:solve-row"]).toBe(1);
 });

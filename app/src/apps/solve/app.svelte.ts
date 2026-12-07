@@ -90,7 +90,7 @@ function enteredKnown(name: string, e: Entered): KnownValue {
 }
 
 /** R368: a stored value as an app's row keeps it: a plain decimal with `E` (the app's store writes `e`). */
-const rowDecimal = (v: string): string => v.replace(/e/i, "E");
+const rowDecimal = (v: string): string => v.toUpperCase(); // digits, a point, a sign and the exponent's e
 
 /** Significant digits a plain decimal shows (trailing zeros dropped, so never more than are confirmed). */
 const shownDigits = (v: string): number => decimalFromString(v.replace("E", "e"))?.digits.length ?? 0;
