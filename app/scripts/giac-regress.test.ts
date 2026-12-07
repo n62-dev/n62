@@ -84,10 +84,12 @@ describe("giac-regress exporter", () => {
     // G619f1: its two written g619f1-sum-* lines (a sum of terms that fall like -1/k is -infinity, not the unsigned one)
     // G559: patch 0085's three written g559-eigenvals-evalf-* lines (element 0 of eigenvals of a float matrix at Digits 40)
     // G603f1: patch 0086's three written g603f1-product-* lines (a float bound, an irrational one, two float bounds)
-    expect([r.nCheck, r.nPatched]).toEqual([5, 209]);
+    // G830: patch 0087's two written g830-*-undef lines (0 to a root of a negative constant)
+    expect([r.nCheck, r.nPatched]).toEqual([5, 211]);
     expect(r.patched.match(/\/\/ patch 0081-int-mobius-substitution-remainder-factor\.patch\n/g)).toHaveLength(3);
     expect(r.patched.match(/\/\/ patch 0082-sum-residue-assumed-index\.patch\n/g)).toHaveLength(5);
     expect(r.patched.match(/\/\/ patch 0085-eigenvals-float-matrix-diagonal\.patch\n/g)).toHaveLength(3);
+    expect(r.patched.match(/\/\/ patch 0087-sign-even-root-constant-radicand\.patch\n/g)).toHaveLength(2);
     expect(r.patched.match(/\/\/ patch 0086-product-number-bounds-whole-k\.patch\n/g)).toHaveLength(3);
     expect(r.patched.match(/\/\/ patch 0072-hamdist-signed-opposite-signs\.patch\n/g)).toHaveLength(6);
     expect(r.patched.match(/\/\/ patch 0076-float-pivot-lost-not-invertible\.patch\n/g)).toHaveLength(2);
