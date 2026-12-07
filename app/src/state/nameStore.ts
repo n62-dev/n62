@@ -9,7 +9,7 @@
 import type { Calc, UserName } from "../calc/port.ts";
 import type { MathEngine } from "../engine/types.ts";
 import type { WorkerEngine } from "../engine/workerEngine.ts";
-import { allocate as allocatePure, MAX_SPELLED, NameTable, setNames, setOwned, spell, typedName, type Allocation, type NamePair } from "../engine/nameRegistry.ts";
+import { allocate as allocatePure, MAX_SPELLED, NameTable, ownedNote, setNames, setOwned, spell, typedName, type Allocation, type NamePair } from "../engine/nameRegistry.ts";
 import { dataText } from "../i18n/enData.ts";
 import { isOurName } from "../engine/ourNames.ts";
 import type { Kv } from "./storage.ts";
@@ -127,8 +127,12 @@ class NameStore {
 /** The session's registry (one per page). */
 export const names = new NameStore();
 
-/** The session's start: the registry read or seeded, then checked (Session, once the engine is ready). */
-export const startNames = (kv: Kv, calc: Calc): Promise<void> => names.start(kv, freeTestOf(calc.engine));
+/** The session's start: the registry read or seeded, then checked (Session, once the engine is ready, through
+ *  state/jobRun.ts, which `refuse` hands the re-check's notes for the rows' reads). */
+export function startNames(kv: Kv, calc: Calc, refuse: (note: typeof ownedNote) => void): Promise<void> {
+  refuse(ownedNote);
+  return names.start(kv, freeTestOf(calc.engine));
+}
 
 /** The Calc port's allocate: the engine name for a new display, the stored names taken (the store sheet, R356, R357). */
 export async function allocate(calc: Calc, display: string): Promise<Allocation> {

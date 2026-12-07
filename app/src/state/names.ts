@@ -5,34 +5,13 @@
 // `rate` too) is never given to a new display. Nothing else stored is rewritten. Pure: the seed's Giac free test is
 // handed in (state/nameStore.ts asks the engine). Loaded with the backup's check and the names' start, never in the start
 // chunk.
-import { invalid, isName, MAX_SPELLED, type Invalid, type NamePair, displayOfGroup, type NameToken } from "../engine/nameRegistry.ts";
+import { invalid, isName, MAX_SPELLED, type NamePair, displayOfGroup, type NameToken } from "../engine/nameRegistry.ts";
 import { functionsIn, namesIn } from "../engine/giacPrint.ts";
 import { tokenize, type Tok } from "../input/tokenize.ts";
 
-/** The stored key (backup.ts BACKUP_KEYS, docs/04 6.2). */
-export const NAMES_KEY = "names";
-
-/** What the key holds: the pairs, or null until they are seeded. */
-export type NamesRecord = NamePair[] | null;
+export { NAMES_KEY, namesOk, namesRefusal, type NamesRecord } from "./namesRecord.ts";
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-
-/** Why a stored `names` value is refused (the backup's check, one reason per refusal), or undefined: a list of
- *  `{display, engine}` (an alias `alias: true`, nothing else) that nameRegistry.ts validate takes; null is "seed me". */
-export function namesRefusal(v: unknown): Invalid | "shape" | undefined {
-  if (v === null) return undefined;
-  if (!Array.isArray(v)) return "shape";
-  const shaped = v.every(
-    (p) =>
-      isObject(p) &&
-      typeof p["display"] === "string" &&
-      typeof p["engine"] === "string" &&
-      (p["alias"] === undefined || p["alias"] === true) &&
-      Object.keys(p).every((k) => k === "display" || k === "engine" || k === "alias"),
-  );
-  return shaped ? invalid(v as NamePair[])?.why : "shape";
-}
-export const namesOk = (v: unknown): boolean => namesRefusal(v) === undefined;
 
 /** The keys whose stored LaTeX or names the seed reads (docs/archive/name-rules.md section 4). */
 export const SEED_KEYS: readonly string[] = ["defs", "history", "entry", "app.function", "app.solve", "userKeys", "presets", "rpn"];

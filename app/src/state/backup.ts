@@ -17,7 +17,7 @@ import { MIGRATIONS } from "./migrations.ts";
 import { HISTORY_LIMIT } from "./results.ts";
 import { HAPTIC_MS_RANGE, MAX_DIGITS } from "./session.svelte.ts";
 import { kvGetRaw, type RawRecord } from "./storageRaw.ts";
-import { NAMES_KEY, namesOk, namesRefusal } from "./names.ts";
+import { NAMES_KEY, namesOk, namesRefusal } from "./namesRecord.ts";
 
 /** The keys a backup holds (docs/04 6.2). A new key joins by being added here; the unit test fails until it is here or
  *  in LEFT_OUT. */

@@ -10,14 +10,18 @@ import { homeResultToLatex } from "../render/home.ts";
 import { casItem, chipFactsOf, homeItem } from "./resultItem.ts";
 import type { HistoryItem, Session, View } from "./session.svelte.ts";
 import { prefetchTidy, tidyOr } from "./tidyLoad.ts";
-import { ownedNote } from "../engine/nameRegistry.ts";
-import type { Kv } from "./storage.ts";
+
 
 const errorText = (code: CalcError | undefined, fallback: string): string => // G223: words only the worker has (enEngine.ts): its text
   code && hasMessage(`error.${code}`) ? t(`error.${code}` as MessageKey) : fallback;
 
-/** G394: the name registry's start (state/nameStore.ts), through this chunk so the start chunk holds no import of its own. */
-export const startNames = (kv: Kv, calc: Session["calc"]): Promise<void> => import("./nameStore.ts").then((m) => m.startNames(kv, calc));
+/** G394: the note of the first name of a Giac text's words that the name registry's start re-check found Giac's own now
+ *  (engine/nameRegistry.ts ownedNote), set by that start; none until it ran. */
+let ownedNote = (..._: string[]): string | undefined => undefined;
+/** G394: the name registry's start (state/nameStore.ts), through this chunk: the start chunk holds no import of its own,
+ *  and this chunk none of the registry (its preload list is the start chunk's). */
+export const startNames = (session: Session): Promise<void> =>
+  import("./nameStore.ts").then((m) => m.startNames(session.kv, session.calc, (note) => (ownedNote = note)));
 
 /** The parsed line `giac` to the engine, its answer on the pending row `live`; a Cancel meanwhile stands (the row is no longer
  *  pending). `defines`: the function the line defines, noted for the next parse at once (R56; refreshNames then reads the log's). */

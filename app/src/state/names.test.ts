@@ -12,7 +12,7 @@ import { liveItem } from "../find/liveItem.ts";
 import { checkBackup, makeBackup, partName, type CheckedBackup } from "./backup.ts";
 import { namesOk, namesRefusal, seedNames, seedSources } from "./names.ts";
 import { names as store } from "./nameStore.ts";
-import { runJob } from "./jobRun.ts";
+import { runJob, startNames } from "./jobRun.ts";
 import { stamp, type Kv } from "./storage.ts";
 import type { HistoryItem, Session } from "./session.svelte.ts";
 import type { Calc } from "../calc/port.ts";
@@ -205,13 +205,15 @@ describe("the start (G394)", () => {
 
   it("the re-check: a stored pair whose engine name Giac no longer holds free is drawn ⚠ in Vars and refused on read", async () => {
     const kv = memKv({ names: [{ display: "rate", engine: "rate" }, { display: "gain", engine: "gain" }] });
+    const home = vi.fn();
+    const session = { kv, settings: { digits: 12, angle: "rad", format: "std" }, calc: { home, cas: home } as unknown as Calc } as unknown as Session;
+    await startNames(session); // the session's start (no engine here: every name free), which hands the rows' check over
+    expect(ownedNote("rate")).toBeUndefined();
     await store.start(kv, async (ns) => ns.map((n) => n !== "rate")); // Giac took rate (simulated)
     expect(ownedNote("rate")).toBe("⚠ rate is now Giac's own name");
     expect(ownedNote("gain")).toBeUndefined();
     expect(liveItem({ name: "rate", kind: "var", preview: "5", view: "home", time: 1 }).desc).toBe("⚠ rate is now Giac's own name");
     expect(liveItem({ name: "gain", kind: "var", preview: "2", view: "home", time: 1 }).desc).toBe("2");
-    const home = vi.fn();
-    const session = { settings: { digits: 12, angle: "rad", format: "std" }, calc: { home, cas: home } as unknown as Calc } as unknown as Session;
     const live = { id: 1, view: "home", latex: "", status: "pending", resultLatex: "", text: "", approximate: false, startedAt: 0 } as HistoryItem;
     await runJob(session, live, "home", "rate*2");
     expect(live.status).toBe("error");
