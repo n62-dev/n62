@@ -23,14 +23,21 @@ let namesStart: Promise<void> | undefined;
 /** G394: the name registry's start (state/nameStore.ts), once the engine is ready, once per page: the session asks it then, and
  *  the first job waits for it, so the seed never reads a row or a store of this session as old data. Through this chunk: the
  *  start chunk holds no import of its own, and this chunk none of the registry (its preload list is the start chunk's). */
-export const startNames = (session: Session): Promise<void> =>
-  (namesStart ??= Promise.resolve()
+export const startNames = (session: Session): Promise<void> => {
+  if (namesStart) return namesStart;
+  namesStart = Promise.resolve()
     .then(() => session.calc.ready())
     .then(() => import("./nameStore.ts"))
     .then((m) => m.startNames(session.kv, session.calc, (r) => (refusal = r)))
     // Vars and Find draw the names again, now as the registry shows them (a sheet opened before the start ended)
     .then(() => void (session.userNames = [...(session.userNames ?? [])]))
-    .catch(() => undefined));
+    .catch(() => undefined);
+  // the Calc port refuses every view's job with it too (Solve, Function, the unit view; calc/readRefusal.ts, in the word
+  // store's chunk, which each port call loads before it sends anything), once it ran
+  const check = namesStart.then(() => refusal);
+  void import("./cycleForms.ts").then((m) => m.setReadRefusal(check), () => undefined);
+  return namesStart;
+};
 
 /** G394: the Calc port's allocate (calc/engine.ts), in the registry's chunk; N62's own names (`pas…`, our definitions') taken. */
 export const allocateName = (calc: Calc, display: string): Promise<Allocation> =>

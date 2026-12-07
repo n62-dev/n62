@@ -16,11 +16,9 @@ export function unitErrorMessage(e: UnitError): string {
     case "scales":
       return unitText("units.scales", { a: e.units[0], b: e.units[1] });
     case "logarithmic":
-      return unitText("units.logarithmic", { unit: e.unit });
     case "absoluteInSum":
-      return unitText("units.absoluteInSum", { unit: e.unit });
     case "nofactor":
-      return unitText("units.nofactor", { unit: e.unit });
+      return unitText(`units.${e.error}`, { unit: e.unit });
     case "sigmadim":
       return unitText("units.sigmadim", { dims: e.dims.map(dimensionText).join(unitText("units.mismatchSep")) });
     case "minus":
@@ -31,6 +29,8 @@ export function unitErrorMessage(e: UnitError): string {
       // Home's words (en.ts holds enEngine): the start chunk's table, so enEngine is no chunk of its own (G319 fix 1);
       // G618's words are in no app table (the start chunk's pin), so they come from their own module
       return e.code === "sumUnchecked" ? SUM_UNCHECKED : t(`error.${e.code}`);
+    case "owned":
+      return e.note; // G394: the re-check's own words (state/nameStore.ts)
     case "own":
       return unitText("units.own.gone", { name: e.name });
     // the refusals without a value (power, temperature, …, G387's uncletters and toolong): their key is the error's

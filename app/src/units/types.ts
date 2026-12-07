@@ -304,6 +304,8 @@ export type UnitError =
   | { error: "toolong" }
   /** The number part is not a number (a free name): Giac's text of it. */
   | { error: "symbolic"; detail: string }
+  /** G394: the formula reads a name Giac holds now (the name registry's re-check, calc/readRefusal.ts): its note. */
+  | { error: "owned"; note: string }
   /** G319: Home's refusal of the formula's number part (a division by zero through an infinity, a divergent integral or
    *  series, no limit, no value found): worded with Home's message (`error.<code>`, enEngine.ts). */
   | { error: "refused"; code: CheckRefusal }

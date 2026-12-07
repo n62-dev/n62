@@ -148,6 +148,8 @@ export const currentNames = (): Names => current;
  *  Giac's own name": Vars shows the note, and a text that reads the name is refused with it, never read as Giac's value. */
 let owned: ReadonlyMap<string, string> = new Map();
 export const setOwned = (notes: ReadonlyMap<string, string>): void => void (owned = notes);
+/** The notes as they stand (a row's new pairs join them, state/nameStore.ts commit). */
+export const ownedNotes = (): ReadonlyMap<string, string> => owned;
 /** The note of `engine`, or of the first of a text's names, the re-check found Giac's own; undefined: none. */
 export const ownedNote = (...names: string[]): string | undefined => owned.get(names.find((n) => owned.has(n)) ?? "");
 

@@ -318,12 +318,13 @@ export function checkBackup(bytes: Uint8Array, validators: Validators = VALIDATO
   }
   const up = (k: string, stored: unknown): unknown => unstamp(k, stored, steps).value;
   const values: Record<string, unknown> = {};
-  let before = false; // G394: a part made before the name registry
+  // G394: the envelope says whether the file was made before the name registry (a part's own stamp does not: a record
+  // read lazily, Solve's or the unit view's, keeps the stamp it was stored with until it is read again)
+  const dataVersion = typeof f["dataVersion"] === "number" ? f["dataVersion"] : 0;
   for (const [key, rec] of Object.entries(parts)) {
     let value: unknown;
     try {
       const from = (rec as Record<string, unknown>)[stampField(rec as Record<string, unknown>)] as number;
-      before ||= from < NAMES_SINCE;
       value = up(key, { [STAMP]: from, value: (rec as Record<string, unknown>)["value"] }); // an old stamp, as the store's own (R138)
       if (key === PRESETS_KEY) value = renamedLooks(migratePresetKeys(value, from, (k, v, at) => up(k, { [STAMP]: at, value: v })));
       if (key === "settings" && isObject(value) && "look" in value) value = { ...value, look: renamedLook(value["look"]) }; // R138
@@ -333,8 +334,8 @@ export function checkBackup(bytes: Uint8Array, validators: Validators = VALIDATO
     if (!validators[key]?.(value)) return no(key === NAMES_KEY && namesRefusal(value) === "cap" ? "refuse.nameCap" : "refuse.invalid", key);
     values[key] = value;
   }
-  // G394: a file made before the registry (no part, a part stamped older) restores its names through the seed: null, seeded
+  // G394: a file made before the registry (its envelope's dataVersion) restores its names through the seed: null, seeded
   // at the next start; a newer file without the part (unticked, or the AI format's keys alone) leaves the registry as it is
-  if (before && !(NAMES_KEY in values)) values[NAMES_KEY] = null;
-  return { ok: true, made: typeof f["made"] === "string" ? f["made"] : "", dataVersion: typeof f["dataVersion"] === "number" ? f["dataVersion"] : 0, parts: values };
+  if (dataVersion < NAMES_SINCE && !(NAMES_KEY in values)) values[NAMES_KEY] = null;
+  return { ok: true, made: typeof f["made"] === "string" ? f["made"] : "", dataVersion, parts: values };
 }

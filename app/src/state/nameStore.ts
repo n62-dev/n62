@@ -9,9 +9,9 @@
 import type { Calc, UserName } from "../calc/port.ts";
 import type { MathEngine } from "../engine/types.ts";
 import type { WorkerEngine } from "../engine/workerEngine.ts";
-import { allocate as allocatePure, displayOf, MAX_SPELLED, MAX_TRIES, NameTable, ownedNote, setNames, setOwned, spell, type Allocation, type NamePair } from "../engine/nameRegistry.ts";
+import { allocate as allocatePure, displayOf, MAX_SPELLED, MAX_TRIES, NameTable, ownedNote, ownedNotes, setNames, setOwned, spell, type Allocation, type NamePair } from "../engine/nameRegistry.ts";
 import { dataText } from "../i18n/enData.ts";
-import { functionsIn, namesIn } from "../engine/giacPrint.ts";
+import { functionsIn, leadingName, namesIn, wholeCall } from "../engine/giacPrint.ts";
 import type { Kv } from "./storage.ts";
 import { namesOk, NAMES_KEY, SEED_KEYS, seedPairs, seedSources, type NamesRecord, type SeedSources } from "./names.ts";
 
@@ -82,7 +82,14 @@ class NameStore {
 
   /** Add `pairs` (a row's seed, an allocation) and store the registry: a display it holds is kept; a Greek display whose
    *  engine name is a plain pair's is its alias; past the cap a spelled one is left out. */
-  async commit(pairs: readonly NamePair[]): Promise<void> {
+  commit(pairs: readonly NamePair[]): Promise<void> {
+    // one at a time: a commit waits for Giac's free test, and the next one builds on the table it leaves
+    const run = (): Promise<void> => this.commitNow(pairs);
+    return (this.commits = this.commits.then(run, run));
+  }
+  private commits: Promise<void> = Promise.resolve();
+
+  private async commitNow(pairs: readonly NamePair[]): Promise<void> {
     let t = this.table;
     for (const p of pairs) {
       if (t.byDisplay.has(p.display)) continue;
@@ -93,6 +100,13 @@ class NameStore {
       else if (owner === p.engine && spelled) t = t.add({ display: p.display, engine: p.engine, alias: true });
     }
     if (t === this.table) return;
+    // the free test of each new pair's engine name, as the start's re-check asks it: a Greek group joins with no test of
+    // its own (seedPairs), and one Giac holds (`\operatorname{\beta d}`: betad) is refused on read from now on, as after a
+    // relaunch, never read as Giac's value
+    const added = [...new Set(t.pairs.filter((p) => !this.table.byDisplay.has(p.display)).map((p) => p.engine))];
+    const free = await this.free(added);
+    const taken = added.filter((_, k) => free[k] !== true);
+    if (taken.length) setOwned(new Map([...ownedNotes(), ...taken.map((e) => [e, dataText("names.giacOwn", { name: displayOf(e, t) })] as const)]));
     this.hand(t);
     await this.kv?.set(NAMES_KEY, [...t.pairs]);
   }
@@ -130,7 +144,14 @@ export const names = new NameStore();
 
 /** The read refusal of a row's Giac text: the re-check's note of the first of its names (giacPrint.ts, G105: its names and
  *  called names, not a string's words or a number's exponent) that Giac holds now; none when all are free. */
-export const refusal = (giac: string): string | undefined => ownedNote(...namesIn(giac, "typed"), ...functionsIn(giac, "typed"));
+export const refusal = (giac: string): string | undefined => {
+  // a purge of the names is the way out of the note (Memory's Delete), never refused
+  const head = leadingName(giac);
+  if (head !== null && PURGES.has(head) && wholeCall(giac, head, "typed") !== null) return undefined;
+  return ownedNote(...namesIn(giac, "typed"), ...functionsIn(giac, "typed"));
+};
+/** The heads that remove names (engine/stores.ts STATE_HEADS' purges). */
+const PURGES: ReadonlySet<string> = new Set(["purge", "DelVar", "del", "unassign"]);
 
 /** The session's start: the registry read or seeded, then checked (Session, once the engine is ready, through
  *  state/jobRun.ts, which `refuse` hands the read refusal for the rows). */

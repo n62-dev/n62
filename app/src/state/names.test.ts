@@ -17,6 +17,10 @@ import { stamp, type Kv } from "./storage.ts";
 import type { HistoryItem, Session } from "./session.svelte.ts";
 import type { Calc } from "../calc/port.ts";
 import { FakeCalc } from "../calc/fake.ts";
+import { EngineCalc } from "../calc/engine.ts";
+import { setReadRefusal } from "../calc/readRefusal.ts";
+import { refusal } from "./nameStore.ts";
+import type { MathEngine } from "../engine/types.ts";
 
 type File = { dataVersion: number; parts: Record<string, { "@pascaline"?: number; "@n62"?: number; value: unknown }> };
 const fixture = (): File => JSON.parse(readFileSync(new URL("./fixtures/backup-2026-11.json", import.meta.url), "utf8")) as File;
@@ -127,6 +131,10 @@ describe("the backup's names part (G394)", () => {
 
   it("a file made now without the part (unticked, the AI format's keys alone) leaves the registry as it is", async () => {
     expect(checked(await makeBackup(read({ view: "home" }), new Date(0))).parts).not.toHaveProperty("names");
+    // a record read lazily (Solve's, the unit view's) keeps its old stamp in a file made now: the envelope decides
+    const lazy = { "n62-backup": 1, dataVersion: 8, made: "", parts: { view: stamp("home"), "app.solve": stamp({ slots: {} }, 7) } };
+    expect(checked(lazy).parts).not.toHaveProperty("names");
+    expect(checked({ ...lazy, dataVersion: 7 }).parts["names"]).toBeNull();
   });
 
   it.each([
@@ -234,6 +242,43 @@ describe("the start (G394)", () => {
       expect(row.text, giac).toBe("the engine ran it");
     }
     expect(home).toHaveBeenCalledTimes(2);
+    setOwned(new Map());
+  });
+
+  it("a row's Greek group whose engine name Giac holds (βd: betad) is refused on read from then on, as after a relaunch", async () => {
+    setOwned(new Map());
+    const kv = memKv({ names: [] });
+    await store.start(kv, async (ns) => free(ns));
+    await store.noteRow("\\operatorname{\\beta d}\\left(1,2,0.5\\right)", []);
+    expect(store.table.byEngine.get("betad")).toBe("βd");
+    expect(ownedNote("betad")).toBe("⚠ βd is now Giac's own name");
+    // the relaunch's re-check says the same
+    await store.start(kv, async (ns) => free(ns));
+    expect(ownedNote("betad")).toBe("⚠ βd is now Giac's own name");
+    setOwned(new Map());
+  });
+
+  it("the read refusal is the Calc port's: Solve, the Function app, its table and the unit view are refused too", async () => {
+    setReadRefusal(Promise.resolve(refusal));
+    setOwned(new Map([["rate", "⚠ rate is now Giac's own name"]]));
+    const called = vi.fn(async () => {
+      throw new Error("sent to the engine");
+    });
+    const engine = { solve: called, analyze: called, table: called, home: called, cas: called, units: called } as unknown as MathEngine;
+    const calc = new EngineCalc(engine, { findIndex: async () => [] });
+    const s = { digits: 12, angle: "rad", format: "std" } as const;
+    const note = "⚠ rate is now Giac's own name";
+    expect(await calc.solve({ kind: "equations", equations: ["rate*x-(10)"], unknowns: ["x"], guesses: ["1"] }, s)).toMatchObject({ ok: false, info: note });
+    expect(await calc.analyze({ kind: "root", f: "rate*x-1", x0: "0" }, s)).toMatchObject({ ok: false, info: note });
+    expect((await calc.table({ fns: ["rate*x"], xs: ["0", "1"] }, s)).flat().map((c) => c.display)).toEqual([note, note]);
+    expect(await calc.units({ formula: "rate*2", slots: [] }, s)).toEqual({ error: "owned", note });
+    expect(await calc.home("rate+1", s)).toMatchObject({ ok: false, display: note });
+    expect(await calc.cas("rate+1", s)).toMatchObject({ ok: false, text: note });
+    expect(called).not.toHaveBeenCalled();
+    // Memory's Delete of the name is the way out of the note, never refused
+    await expect(calc.home("purge(rate)", s)).rejects.toThrow();
+    expect(called).toHaveBeenCalledTimes(1);
+    setReadRefusal(Promise.resolve(undefined));
     setOwned(new Map());
   });
 
