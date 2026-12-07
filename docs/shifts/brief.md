@@ -60,7 +60,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N23 | [R974](packages/R974.md) the entry sweep's caret and selection failures from nights 296 and 298 … | ron, Opus | `p1/ron-sweepcaret` | R973 |
 | N24 | [R975](packages/R975.md) Copy writes an inexact all-digit row as the digits it shows … | ron, Sonnet | `p1/ron-copyfloatint` | – |
 | N25 | [R976](packages/R976.md) a unit row's σ past 12 plain digits takes the headline's form … | ron, Sonnet | `p1/ron-sigmalong` | – |
 | N26 | [R354](packages/R354.md) a product of letters is drawn with a dot in … | ron, Opus | `p1/ron-productdots` | – |
@@ -113,7 +112,6 @@ Wave 1 (owner, 2026-12-02); wave 2 (owner, 2026-12-06) adds G393 and G394 here, 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | C27 | [R267](packages/R267.md) dead exports and copies in `app/src`, part 1: review-only merge of the kept branch (`--no-worker`, pass 299) … | ron, Sonnet | `p1/ron-deadexports` | R317 |
-| C32 | [R525](packages/R525.md) `x → a·x² ▶ f` stores the function f … | ron, Sonnet | `p1/ron-arrowstore` | – |
 | C33 | [R507](packages/R507.md) the units menu's disabled "The unit alone" row goes … | ron, Sonnet | `p1/ron-unitalone` | – |
 | C34 | [R508](packages/R508.md) the Math key's Find lists the library's functions too … | ron, Sonnet | `p1/ron-libfind` | – |
 | C35 | [R970](packages/R970.md) the rest of R267: the copies and exports it left in files open packages named … | ron, Sonnet | `p1/ron-deadexports2` | R267 |

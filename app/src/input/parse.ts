@@ -121,8 +121,9 @@ class Parser implements CalcParser, ValueParser {
   }
 
   // ---- levels ----
-  /** The lowest level: definitions and stores, then the function arrow, then logic, then one comparison. */
-  relation(): Json {
+  /** The lowest level: definitions and stores, then the function arrow, then logic, then one comparison. `noStore`: an
+   *  arrow's body stops before ▶, which belongs to the whole arrow (R525). */
+  relation(noStore = false): Json {
     const def = this.definitionName();
     if (def) this.user = new Set([...this.user, def]);
     const left = this.logicOr();
@@ -131,20 +132,26 @@ class Parser implements CalcParser, ValueParser {
       this.pos++;
       const vars = Array.isArray(left) && left[0] === "Tuple" ? left.slice(1) : [left];
       if (!vars.every((v) => typeof v === "string")) throw parseError("parse.needsAVariable");
-      return ["Lambda", ["Tuple", ...vars], this.relation()];
+      const body = this.relation(true);
+      // R525: x → body ▶ f defines the function f(x), as f(x):= does (the host logs it as a function)
+      if (noStore || !this.isCmd("blacktriangleright")) return ["Lambda", ["Tuple", ...vars], body];
+      return ["Assign", ["Call", this.storedName(), ...vars], body];
     }
     // P4: store, value ▶ name (shift of the exponent key); the same as name := value.
-    if (this.isCmd("blacktriangleright")) {
-      this.pos++;
-      const name = this.storeName() ?? this.additive();
-      if (typeof name !== "string") this.fail("parse.expectedAName");
-      return ["Assign", refuseConstTarget(name), left]; // R550: π, i, e and ∞ are our atoms, Giac keeps them
-    }
+    if (!noStore && this.isCmd("blacktriangleright")) return ["Assign", this.storedName(), left];
     if (this.isCh(":") && this.isCh("=", 1)) {
       this.pos += 2;
       return ["Assign", refuseConstTarget(left), this.relation()];
     }
     return left;
+  }
+
+  /** The name after ▶ (the ▶ is the current token); R550: π, i, e and ∞ are our atoms, Giac keeps them. */
+  private storedName(): string {
+    this.pos++;
+    const name = refuseConstTarget(this.storeName() ?? this.additive());
+    if (typeof name !== "string") this.fail("parse.expectedAName");
+    return name;
   }
 
   /** R18: a OR b, a XOR b (the Shift + 6 palette), left to right; AND binds tighter, as in Giac. */

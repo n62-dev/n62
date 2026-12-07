@@ -43,3 +43,17 @@ describe("R260: e and i as function names", () => {
     expect(latexToGiac("\\operatorname{e}\\left(2\\right)", { userFunctions: userFunctionsOf([{ name: "e_", kind: "var" }]) })).toBe(before);
   });
 });
+
+describe("R525: x → body ▶ f defines the function f", () => {
+  it("the store after an arrow is the definition f(x):= (derived: as f(x):=body)", () => {
+    const r = latexToGiacInfo("x\\rightarrow x^{2}\\blacktriangleright f");
+    expect(r.giac).toBe("f(x):=x^2");
+    expect(r.defines).toBe("f");
+  });
+
+  it("controls: f:=x→body stays a value, 5 ▶ A a plain store", () => {
+    expect(latexToGiacInfo("f:=x\\to x^{2}").giac).toBe("f:=(x)->x^2");
+    expect(latexToGiacInfo("f:=x\\to x^{2}").defines).toBeUndefined();
+    expect(latexToGiac("5\\blacktriangleright A")).toBe("A:=5");
+  });
+});
