@@ -15,13 +15,16 @@ import type { AngleUnit } from "../calc/port.ts";
 import type { AnsSnapshot, HistoryItem, Session } from "../state/session.svelte.ts";
 import { quantityChip } from "./chip.ts";
 import { unitNamesText, unitWhyText } from "./messages.ts";
-import type { Quantity, UnitRow, UnitSlot } from "./types.ts";
+import type { FormulaResult, Quantity, UnitRow, UnitSlot } from "./types.ts";
 
 export interface RowIn {
   /** The entry line the view was opened on, and its chips. */
   line: string;
   chips: ChipTable;
-  q: Quantity;
+  /** R347: a formula result (G387) makes a row with no value (units/formulaShown.ts formulaRow). */
+  q: Quantity | FormulaResult;
+  /** R347: a formula result's key line (formulaShown.ts formulaKey), which its row keeps beside the formula. */
+  key?: string | undefined;
   /** The filled slots and end slot by prompt id (UnitView.filled). */
   slots: Record<string, UnitSlot>;
   /** The request as drawn (UnitView.drawn). */
@@ -38,7 +41,7 @@ export interface RowIn {
 }
 
 /** The row of a unit result (no id yet: putRow gives it one). */
-export function unitRow({ line, chips, q, slots, input, digits, job, ans }: RowIn): Omit<HistoryItem, "id"> {
+export function unitRow({ line, chips, q, slots, input, digits, job, ans }: RowIn & { q: Quantity }): Omit<HistoryItem, "id"> {
   // a σ (an uncertain input or a constant with one) or a value flagged inexact went in: never "=" (as quantityChip)
   const inexact = q.unc !== undefined || q.value.facts.inexact === true;
   const chip = quantityChip(q);

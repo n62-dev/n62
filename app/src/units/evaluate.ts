@@ -542,8 +542,18 @@ export function withNames<Q extends Quantity | FormulaResult>(q: Q | UnitError, 
  *  print of `pasuv`) whether a float literal occurs and its free user names (`isOurs` and stored names left out). */
 export interface FormulaReader {
   inexactNames(): boolean;
-  tree(text: string): { float: boolean; free: readonly string[] };
+  tree(text: string): FormulaTree;
 }
+
+/** G387: what the bridge's tree of a formula's print says: a float leaf, the free user names; R347: its heads (sin, cos, tan). */
+export interface FormulaTree {
+  float: boolean;
+  free: readonly string[];
+  heads: readonly string[];
+}
+
+/** R347: the heads that make a formula's key say "angles in rad" in RAD. */
+const TRIG_HEADS: ReadonlySet<string> = new Set(["sin", "cos", "tan"]);
 
 /** G387: `free` in the order `job.expr` names them, the rest after. */
 function inOrder(job: UnitJob, free: readonly string[]): string[] {
@@ -565,7 +575,7 @@ interface FormulaParts {
 /** G387 (docs/04 4.2): the formula result of `pasuv`, which holds the free names `held`: refused with a ± that is not a
  *  constant's (σ needs every value) or a text past FULL_LIMIT; else Giac's text as it stands (radians: DEG's angles were
  *  written out by pasua, never by withAngles' pasusin), exact without a constant's σ, a float or an inexact stored name. */
-function formulaOf(job: UnitJob, text: string, tree: { float: boolean; free: readonly string[] }, p: FormulaParts, reader: FormulaReader): FormulaResult | UnitError {
+function formulaOf(job: UnitJob, text: string, tree: FormulaTree, p: FormulaParts, reader: FormulaReader): FormulaResult | UnitError {
   // an uncertain input that is no constant's (a typed ±, a chip's or a stored name's σ, a σ chip: no key, or a chip's)
   if (job.unc?.vars.some((v) => v.chip || v.key === undefined || isChipName(v.key))) return { error: "uncletters" };
   if (text.length > FULL_LIMIT) return { error: "toolong" };
@@ -581,6 +591,7 @@ function formulaOf(job: UnitJob, text: string, tree: { float: boolean; free: rea
     ...(p.shownSlot ? { shownSlot: p.shownSlot } : {}),
     exact,
     free: held.filter((n) => !slotted.has(n)),
+    ...(tree.heads.some((h) => TRIG_HEADS.has(h)) ? { trig: true as const } : {}),
     ...(sc.length ? { sigmaConsts: sc } : {}),
     ...(p.note ? { note: p.note } : {}),
     ms: performance.now() - p.t0,

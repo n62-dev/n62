@@ -82,6 +82,7 @@ export const en = {
   "error.syntax": "Syntax error",
   "error.engine": "The calculation failed",
   "error.ansTooLong": "Ans: the last result is too long to reuse (over 2 kB)",
+  "error.ansFormula": "The last result is a formula: no value", // R347: a unit view's formula row has no value for Ans
   "engine.starting": "Starting the engine…",
   "engine.error": "The engine failed to start.",
   /** R284: the failure note's button (in the start chunk: it must show when the note's own chunk did not load). */

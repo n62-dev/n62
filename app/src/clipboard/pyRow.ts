@@ -29,6 +29,8 @@ export interface PyRow {
   slots?: Readonly<Record<string, unknown>> | null;
   /** R315f1: a unit row's stored names with a unit that took a slot (Giac names), as the session line keeps them. */
   slotNames?: readonly unknown[] | null;
+  /** R347: the row's result is a formula with letters and no values (the session line's `formula`): it binds nothing. */
+  formula?: boolean | null;
   /** G219: this many earlier lines were dropped before this one. */
   gap?: number | null;
   /** G211: `rad` or `deg`, the angle mode the row was worked out in; null when the row does not keep it. */

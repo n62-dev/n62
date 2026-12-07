@@ -621,6 +621,7 @@ class Translator {
       if (!r.ok) no("N62 gave no result");
       // G216: a unit row (any of its fields; the session line writes them only for one) reads its slots back
       const isUnit = r.unit != null || r.dim != null || r.slots != null;
+      if (r.formula === true) no("a formula with letters"); // R347: letters with units and no values bind nothing
       if (r.sigma && !isUnit) no("σ is not translated");
       const { table, keys } = markers(r, isUnit);
       let tree: Json;
