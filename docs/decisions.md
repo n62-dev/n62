@@ -43,6 +43,7 @@ The owner's other open items are in [backlog.md](backlog.md), "Needs the user". 
 
 ### Units (milestone 5)
 - **Pick and Paste as one term (owner, 2026-11-28, R937):** a picked input or result and a Paste on a line with text go in as one term, never glued (`5×5` + `6×6` is `5×5×(6×6)` = 900, not 1680); the G2 glues, we depart (principle 3).
+- **Named SI units (owner, 2026-11-16, G389; G25's line in [archive/decisions-2026-11.md](archive/decisions-2026-11.md)):** without an end slot, a typed product of SI base units (kg, m, s, A, K, mol, cd, no other prefix; factor 1; two bases or more) is shown as its named unit (N, W, Pa, C, V…); two exceptions stay as typed: kg·m²/s² (no J, a torque as often as an energy, G25's own reason) and 1/s (no Hz, a decay constant as often, docs/04 4.3).
 
 ## Defaults
 

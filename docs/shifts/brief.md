@@ -117,7 +117,6 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 | C26 | [A292](packages/A292.md) the release notes of 0.1.0 (first: owner, 2026-12-07, before tag preview.4) … | annabell, Opus | `p1/annabell-notes010b` | – |
 | C36 | [G393](packages/G393.md) the name registry: one module for every defi … | gorge, Opus | `p1/gorge-nameregistry` | – |
 | C37 | [G394](packages/G394.md) the registry is stored: the `names` key, the … | gorge, Opus | `p1/gorge-namestore` | G393 |
-| C38 | [G389](packages/G389.md) a typed product of SI base units is shown as … | gorge, Opus | `p1/gorge-namedsi` | – |
 | C39 | [G391](packages/G391.md) a mismatch names the units as well as the di … | gorge, Opus | `p1/gorge-mismatchunits` | – |
 | C40 | [G388](packages/G388.md) an equation in the unit view checks its unit … | gorge, Opus | `p1/gorge-unitequation` | – |
 | C41 | [G527](packages/G527.md) rule C: a polynomial equation shows as many … | gorge, Opus | `p1/gorge-rootcount` | – |
