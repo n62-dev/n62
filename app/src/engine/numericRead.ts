@@ -9,7 +9,7 @@ import { confirmedDigits, decimalFromString, isZero, type ComplexValue, type Dec
 import { decimalFromRational } from "./rational.ts";
 import { binary64Of } from "./binary64.ts";
 import type { GiacValue } from "./bridge.ts";
-import { callsOf, functionsIn, isError, LIST_TYPE, mapNumbers, matrixTyped, type Quoting, RATIONAL, topLevelArgs, wholeCall, withoutStrings } from "./giacPrint.ts";
+import { callsOf, functionsIn, isError, LIST_TYPE, mapNumbers, matrixTyped, numbers, outerGroups, type Quoting, RATIONAL, topLevelArgs, trailingName, wholeCall, withoutStrings } from "./giacPrint.ts";
 import { complexReplacedIn, partsOf } from "./complex.ts";
 import { AUDITED_FUNCTIONS } from "./names.ts";
 import { noisePart, ZERO } from "./rootofNoise.ts";
@@ -49,10 +49,18 @@ export function hasFloat(text: string): boolean {
  *  (`[0.1,1]/3` holds 0.33333333333333, `[[0.1,1],[2,3]]^-1` is all doubles), so a read at W and one at W + 20 share
  *  those doubles and agree on their noise: inv(sin(M)) confirmed 38 digits where 13 are right. */
 export function floatBesideVector(text: string): boolean {
-  const t = text.includes('"') ? withoutStrings(text, '""', "typed") : text;
-  return /(?:^|[^\w\])\s])\s*\[/.test(t) && TYPED_FLOAT.test(t);
+  return vectorLiteralIn(text) && [...numbers(text, "typed")].some((n) => n.mant.includes(".") || n.exp !== undefined);
 }
-const TYPED_FLOAT = new RegExp(FLOAT_LITERAL.source, "i");
+
+/** A `[` in typed `s`, outside strings, that indexes nothing: no name, `]` or `)` right before it (`[1,2]`, `inv([[…]])`;
+ *  not `a[1]`, `f(x)[0]`). */
+function vectorLiteralIn(s: string): boolean {
+  return outerGroups(s, "typed").some(({ open, close }) => {
+    const before = s.slice(0, open).trimEnd();
+    const literal = s.startsWith("[", open) && trailingName(before) === "" && !before.endsWith("]") && !before.endsWith(")");
+    return literal || vectorLiteralIn(s.slice(open + 1, close));
+  });
+}
 
 /**
  * G38: `text` (Giac's print of a value computed at P digits) with every float printed as Giac prints it at the display
