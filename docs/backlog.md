@@ -20,21 +20,9 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 8. **Later:** the outside rounds (two 30-minute rounds after R4b and R24c, [r18](research/r18-outside-test.md)); at milestone 5, time ten tasks by hand (E-notation against units).
 9. **R779** (decisions.md): the line's drag on the Fairphone.
 10. **A266's device step:** plug the Tab One (HA24BZ2Y) in; `adb devices` from WSL must list it (the adb server restarts itself after `adb kill-server`, a gap of about 6 s). Then A266f1 runs by day (does the WebView run under the bars, the five looks with shots), and R701's rerun its `folder.rec.ts` step (pass 252); no gate compiles N62BarsPlugin.java until then.
-11. **G784** (decisions.md): should Paste read a copied name back?
 12. **On the Fairphone at the next APK (pass 234):** R843's orange Enter in N62 Light; R866's slot line on the unit pad's prefix keys; R863's ⚙ draws as text, not a colour emoji (else R863f1: an inline SVG); R867's drag feel per number or name (decisions.md); R872's Enters in Black & White and Solarized (rest, Shift armed, Alpha locked); R874's faint mark on an empty history (B&W Dark, N62 Dark; the hint's colour, 1.25:1); R933's darker non-digit keys in Solarized Dark and Light and B&W Light (should High contrast follow?); R871's Shift + Fmt legend Cycle; R881's rainbow turns smoothly, grey key texts; R840's window edge; R742's picked row at arm's length (N62 Light, Solarized Dark; Tab One too), its zebra shots; R728's Alpha state, CAS keypad shot; R729's ring and fill, R864's italic x and raised ⁿ, R865's lens and foot bar on Find (main, unit view), R781's Hand = Left.
-13. **The release bar's week** (decisions.md, pass 241): count a night by cause?
-14. **A278** (decisions.md): e2e on a built app, after the tag?
-16. **R781** (decisions.md): Hand = Left mirrors the digits (9 8 7) too?
-17. **G315's cycle** (decisions.md): a ron package?
-18. **docs/06 line 30** (decisions.md, R821): Alpha with a switch? Then try it on your phone.
 19. **R834's ✕** (decisions.md): on your phone tap it (deletes, Undo note), tap just left of it (pick or delete?) and swipe from it; keep its ~38 px reach?
-21. **R955's c1** (decisions.md, after R955): ▶ stops at every place, or R10's jump stays?
 22. **R910** (decisions.md): N62 Light's Shift 0.079 from its key text, or Enter nearer Shift?
-23. **R364** (decisions.md): a backup over 9 MiB: Save and the leave say so?
-25. **R330** (decisions.md): t09's budget of 64 presses, and t09 goes active?
-26. **A241** (decisions.md): the mis-tap threshold, 3 % over four weeks?
-27. **G823** (decisions.md): a tiny Solve root under cancellation noise keeps its honest ⚠ n, or a second polish for 12 digits?
-28. **u05** (decisions.md, R509): the digits number in `STD 12 ▾` opens the digits list (2 taps)?
 
 ### Upstream reports (owner; drafts in `../outreach/upstream-reports.md`)
 - **MathLive**, filed 2026-10-19: [#3122](https://github.com/arnog/mathlive/issues/3122) (⌫ at `\left…\right`), [#3123](https://github.com/arnog/mathlive/issues/3123) (touch caret), [#3124](https://github.com/arnog/mathlive/issues/3124) (focus restore); [#3125](https://github.com/arnog/mathlive/issues/3125) (Redo after ⌫, 2026-10-20); M5, M7 (`isImplicitArg` takes no matrix, F68, nor i or e, F184) drafted by R75, R334; M6 (no public sideways scroll) drafted by R277.
