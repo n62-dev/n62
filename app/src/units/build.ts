@@ -474,6 +474,9 @@ interface Factor {
 
 const RATIONAL = /^(\d+)(?:\/(\d+))?$/;
 
+/** G389f1: Find's m² and m³ ids, m to the power 2 and 3. */
+const FIND_M_POWERS: ReadonlyMap<string, bigint> = new Map([["m^2", 2n], ["m^3", 3n]]);
+
 /** The units of some slots as one ShownUnit, or null: a fractional power, a unit with no exact factor or dimension, or
  *  nothing left. `accept` decides from the merged factors and whether the factor to SI is exactly 1. */
 function shownOf(slots: readonly UnitSlot[], table: FactorTable, accept: (n: number, one: boolean, prefixed: number) => boolean): ShownUnit | null {
@@ -485,11 +488,11 @@ function shownOf(slots: readonly UnitSlot[], table: FactorTable, accept: (n: num
     for (const [i, t] of slot.tokens.entries()) {
       const p = signed(t.power ?? "1", i >= per);
       if (!/^-?\d+$/.test(p)) return null;
-      const area = !t.prefix && /^m\^[23]$/.test(t.unit) && !!(slots[1] ?? slot.tokens[1]);
-      const unit = area ? "m" : t.unit;
+      const area = t.prefix === undefined && (slots[1] ?? slot.tokens[1]) !== undefined ? FIND_M_POWERS.get(t.unit) : undefined;
+      const unit = area === undefined ? t.unit : "m";
       const key = `${t.prefix ?? ""}:${unit}`;
       const f = merged.get(key) ?? { token: { ...(t.prefix !== undefined ? { prefix: t.prefix } : {}), unit }, power: 0n };
-      f.power += BigInt(p) * BigInt(area ? t.unit[2]! : 1);
+      f.power += BigInt(p) * (area ?? 1n);
       merged.set(key, f);
     }
   }
