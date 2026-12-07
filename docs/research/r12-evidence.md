@@ -12,7 +12,7 @@ Each became a regression case before its fix (CLAUDE.md); #7 was Python's `calc.
 | # | Input and path | Shown before the fix | Correct value | Fix |
 |---|---|---|---|---|
 | 1 | Home, keys `0` `x` Alpha-F Alpha-F: `0*x*F*F` | `0`, exact | 255 (`derived`) | R2: `0x`/`0b`/`0o` with letters is an error; a literal in EN6 |
-| 2 | Home `normald_icdf(10^-10)`, 12 digits | `-6.36134035799`, no mark | −6.36134090240… (`oracle`): wrong from the 8th digit; Giac's two evaluations agree on 9 digits | mark: `⚠`, unaudited (`715e1e8`); then G44: Newton from Giac's value on our MPFR normal CDF (erf series, erfc continued fraction), checked at P and P + 20: `≈ -6.3613409024`, all 12 digits (and 30 at 30 digits); `prec-2-normald_icdf-value` on. Closed. |
+| 2 | Home `normald_icdf(10^-10)`, 12 digits | `-6.36134035799`, no mark | −6.36134090240… (`oracle`): wrong from the 8th digit; Giac's two evaluations agree on 9 digits | mark: `⚠`, unaudited (`715e1e8`); then G44: Newton from Giac's value on our MPFR normal CDF (erf series, erfc continued fraction), checked at P and P + 20: `≈ -6.3613409024`, all 12 digits (and 30 at 30 digits); `prec-2-normald_icdf-value` on. Home and CAS (G828) alike for Giac's ±infinity or undef (`icdfAnswer`). Closed. |
 | 3 | Home `UTPN(10)` at 30 digits | wrong from the 17th digit | 7.619853024160526065973…E-24 (`oracle`) | agreement check at P, P+20, P+40 (`715e1e8`) |
 | 4 | Home `romberg(exp(-x^2),x,0,1)` at 30 digits | wrong from the 17th digit | 0.746824132812427025399467436132 (`oracle`) | `⚠` until romberg is audited (2.4 rule 3, M4-1) |
 | 5 | Home `BesselJ(1,2)` at 15–30 digits | the input as text (no MPFR path) | 0.576724807757 (`oracle`) | a ≤ 14-digit fallback with `⚠` |
