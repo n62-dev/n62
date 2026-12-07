@@ -474,18 +474,25 @@ interface Factor {
 
 const RATIONAL = /^(\d+)(?:\/(\d+))?$/;
 
+/** G389f1: Find's m² and m³ ids (the index's symbols m^2, m^3) as the unit m and their power, so a product merges them
+ *  with m and draws m with its superscript (m·m² is m³, kg·m²/s², not kg·m^2/s²). */
+const POWER_OF: Readonly<Record<string, readonly [string, bigint]>> = { "m^2": ["m", 2n], "m^3": ["m", 3n] };
+
 /** The units of some slots as one ShownUnit, or null: a fractional power, a unit with no exact factor or dimension, or
  *  nothing left. `accept` decides from the merged factors and whether the factor to SI is exactly 1. */
 function shownOf(slots: readonly UnitSlot[], table: FactorTable, accept: (n: number, one: boolean, prefixed: number) => boolean): ShownUnit | null {
   const merged = new Map<string, Factor>();
+  // G389f1: a lone m² or m³ token is shown as before; among other tokens it is m to its power
+  const lone = slots.reduce((n, s) => n + s.tokens.length, 0) === 1;
   for (const slot of slots) {
     const per = slot.per ?? slot.tokens.length;
     for (const [i, t] of slot.tokens.entries()) {
       const p = signed(t.power ?? "1", i >= per);
       if (!/^-?\d+$/.test(p)) return null;
-      const key = `${t.prefix ?? ""}:${t.unit}`;
-      const f = merged.get(key) ?? { token: { ...(t.prefix !== undefined ? { prefix: t.prefix } : {}), unit: t.unit }, power: 0n };
-      f.power += BigInt(p);
+      const [unit, times] = (!lone && t.prefix === undefined ? POWER_OF[t.unit] : undefined) ?? [t.unit, 1n];
+      const key = `${t.prefix ?? ""}:${unit}`;
+      const f = merged.get(key) ?? { token: { ...(t.prefix !== undefined ? { prefix: t.prefix } : {}), unit }, power: 0n };
+      f.power += BigInt(p) * times;
       merged.set(key, f);
     }
   }
