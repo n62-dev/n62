@@ -44,6 +44,16 @@ export function hasFloat(text: string): boolean {
   return FLOAT_LITERAL.test(text.includes('"') ? withoutStrings(text, '""', "printed") : text); // G172: `"1.5"` is text
 }
 
+/** G832 (F521): typed `text` holds a vector or matrix literal (a `[` that indexes nothing) and a typed decimal (`0.1`,
+ *  `2E3`). Giac's arithmetic on a vector that mixes floats and exact entries runs in doubles at every Digits
+ *  (`[0.1,1]/3` holds 0.33333333333333, `[[0.1,1],[2,3]]^-1` is all doubles), so a read at W and one at W + 20 share
+ *  those doubles and agree on their noise: inv(sin(M)) confirmed 38 digits where 13 are right. */
+export function floatBesideVector(text: string): boolean {
+  const t = text.includes('"') ? withoutStrings(text, '""', "typed") : text;
+  return /(?:^|[^\w\])\s])\s*\[/.test(t) && TYPED_FLOAT.test(t);
+}
+const TYPED_FLOAT = new RegExp(FLOAT_LITERAL.source, "i");
+
 /**
  * G38: `text` (Giac's print of a value computed at P digits) with every float printed as Giac prints it at the display
  * digits `n` (the host's Digits must be `n`): each literal is rounded to n significant digits here and read back by
@@ -133,8 +143,8 @@ export function unreadPrecision(input: string): boolean {
   return unread;
 }
 
-/** G91: the facts of a value whose input holds an unread precision (unreadPrecision): ⚠ without a count, why
- *  "unchecked" (a warning it already has is kept). */
+/** G91: the facts of a value whose input holds an unread precision (unreadPrecision), or, on the float path, a float
+ *  beside a vector (floatBesideVector, G832): ⚠ without a count, why "unchecked" (a warning it already has is kept). */
 export function unreadFacts(facts: readonly ElementFacts[]): ElementFacts[] {
   return facts.map((f) => (f.exact ? f : { ...f, reliableDigits: null, warn: f.warn ?? ("unchecked" as const) }));
 }

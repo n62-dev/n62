@@ -37,6 +37,7 @@ import {
   denoised,
   DOUBLE_DIGITS,
   isAudited,
+  floatBesideVector,
   isDouble,
   numbersAt,
   rationalOf,
@@ -629,7 +630,8 @@ export function floatPathFacts(
     const value = erfValueText(giac, safe, "typed");
     if (value !== safe) giac.eval(`${ICDF_FAILED}:=0`);
     let out = floatPathFactsOf(giac, name, value, once, W, digits);
-    if (!("error" in out) && unreadPrecision(safe)) out = { ...out, facts: unreadFacts(out.facts) };
+    // G832: a vector literal beside a typed decimal may hold Giac's doubles at W and W + 20 alike: nothing confirmed
+    if (!("error" in out) && (unreadPrecision(safe) || floatBesideVector(safe))) out = { ...out, facts: unreadFacts(out.facts) };
     if (value !== safe) {
       // A non-real argument is Giac's own erf (the flag): not audited.
       const failed = giac.eval(ICDF_FAILED).trim() !== "0";
