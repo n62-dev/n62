@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// R973: the lines the entry sweep left wrong on nights 296 and 298 (an orphan after ⌫ or a key on a selection, ⌫ taking or
+// gluing what stood before the key). Each case presses its shrunk key sequence through the sweep's runner (entrysweep/runner.ts:
+// every check after every press, the G2 walk b6g, then ⇥ and ⌫ to the empty line, b4) and asks for no failure; then the same
+// presses by hand, with the line the last press must leave (bksp-struct.spec.ts's way).
+import { expect, test, type Page } from "@playwright/test";
+import { open } from "./helpers.ts";
+import { pressOf, type Line } from "./entrysweep/gen.ts";
+import { FIELD_SRC, pressOn, reset, runnerOf, runSequence, type Runner } from "./entrysweep/runner.ts";
+
+test.use({ viewport: { width: 412, height: 915 }, permissions: ["clipboard-read", "clipboard-write"] });
+
+interface Seq { view: Line; entry: "textbook" | "line"; comma: boolean; clip: string; presses: ReturnType<typeof pressOf>[] }
+/** A night's id: `<view> <entry>[ comma][, clip <c>]: <presses>`. */
+function sequenceOf(id: string): Seq {
+  const m = /^(\w+) (textbook|line)( comma)?(?:, clip (\S+))?: (.+)$/.exec(id);
+  if (!m) throw new Error(`not an id: ${id}`);
+  return { view: m[1] as Line, entry: m[2] as Seq["entry"], comma: m[3] !== undefined, clip: m[4] ?? "", presses: (m[5] as string).split(" ").map(pressOf) };
+}
+
+/** The sequence's presses on a fresh line; the line after each (the unit view's: its hook's line) and its selection's LaTeX. */
+async function lines(page: Page, id: string): Promise<[string, string][]> {
+  const s = sequenceOf(id);
+  await reset(page, s);
+  const out: [string, string][] = [];
+  for (const p of s.presses) {
+    await pressOn(page, p);
+    out.push(await page.evaluate((src) => {
+      const u = window.n62.unitView?.line;
+      if (u) return [u.line(), ""] as [string, string];
+      const mf = (0, eval)(src) as { value: string; selectionIsCollapsed: boolean; selection: unknown; getValue: (s: unknown, f: string) => string };
+      return [mf.value, mf.selectionIsCollapsed ? "" : mf.getValue(mf.selection, "latex")] as [string, string];
+    }, FIELD_SRC));
+  }
+  return out;
+}
+
+const PH = "\\placeholder{}";
+const ROWS: [string, string][] = [
+  ["evaluate-at's base", "home textbook: tmpl:evalat d2 select select bksp"],
+  ["evaluate-at's base", "cas textbook: tmpl:evalat select bksp"],
+  ["mixed fraction", "solve textbook comma: shift+d2 d5 tmpl:mixed d1 bksp d0 shift+dot shift+d5 bksp"],
+  ["unit line", "unit line comma: shift+pow shift+sq bksp sq div turn sin d4 d4 walk shift+enter neg bksp sq shift+neg bksp d7 shift+comma bksp u5"],
+  ["a key on a selection", "home textbook: d8 shift+paren shift+div select select pow"],
+  ["b6g", "home line comma, clip 7: shift+deselect touch:30l shift+d8 touch:82l d2 bksp tmpl:mixed bksp"],
+  ["b3", "cas line: d4 left d0 tmpl:integral bksp"],
+];
+
+let r: Runner;
+test.beforeEach(async ({ page }) => {
+  await open(page);
+  r = runnerOf(page);
+});
+
+for (const [what, id] of ROWS) {
+  test(`R973 ${what}: the sweep finds nothing on ${id}`, async ({ page }) => {
+    const s = sequenceOf(id);
+    const hit = await runSequence(r, { id: `r973`, ...s });
+    const shown = process.env["STRUCT_PROBE"] !== undefined ? ` (lines: ${(await lines(page, id)).map(([v]) => v).join(" | ")})` : "";
+    expect(hit === null ? "" : `[${hit.check}] press ${hit.index}: ${hit.detail}; ${hit.before || "(empty)"} → ${hit.after || "(empty)"}${shown}`).toBe("");
+  });
+}
+
+// ---- the rules, line by line: the line and the selection the last press leaves -------------------------------------------
+const EVAL2 = `\\left.2\\right|_{${PH}=${PH}}`;
+const EVALPH = `\\left.${PH}\\right|_{${PH}=${PH}}`;
+const PAR = `\\operatorname{par}\\left(8,\\left(${PH}\\right)^{-1}\\right)`;
+const LINES: [string, string, string, string][] = [
+  ["⌫ on a Select that stopped on evaluate-at's bar selects all of it", "home textbook: tmpl:evalat d2 select select bksp", EVAL2, EVAL2],
+  ["(its body empty)", "cas textbook: tmpl:evalat select bksp", EVALPH, EVALPH],
+  ["the next ⌫ deletes it", "home textbook: tmpl:evalat d2 select select bksp bksp", "", ""],
+  ["a key on par's whole body takes all of par", "home textbook: d8 shift+paren shift+div select select pow", `\\left(\\operatorname{\\mathrm{par}}\\left(8,\\left(${PH}\\right)^{-1}\\right)\\right)^{${PH}}`, PH],
+  ["⌫ on par's whole body selects all of par", "home textbook: d8 shift+paren shift+div select select bksp", PAR, PAR],
+  ["the next ⌫ deletes it", "home textbook: d8 shift+paren shift+div select select bksp bksp", "", ""],
+  ["a mixed number that took { } before it puts the caret in its numerator: ⌫ takes the key back", "home line comma: d7 left shift+d8 right tmpl:mixed bksp", `\\left\\{${PH}\\right\\}7`, ""],
+  // (the line as it stood before the key: the checks learnt them, scripts/entrysweep-checks.test.ts)
+  ["⌫ on an empty ∫ typed between 0 and 4 leaves the 04 the user typed", "cas line: d4 left d0 tmpl:integral bksp", "04", ""],
+  ["⌫ in a vector typed after Solve's = leaves the typed =", "solve textbook comma: shift+d2 d5 tmpl:mixed d1 bksp d0 shift+dot shift+d5 bksp", `\\imaginaryI5\\tfrac{0=}{${PH}}`, ""],
+];
+for (const [rule, id, line, sel] of LINES) {
+  test(`R973 ${rule}: ${id} leaves ${line || "(empty)"}`, async ({ page }) => {
+    expect((await lines(page, id)).at(-1)).toEqual([line, sel]);
+  });
+}

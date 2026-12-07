@@ -60,7 +60,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N22 | [R973](packages/R973.md) the entry sweep's lines left wrong from nights 296 and 298 (orphans, ⌫ taking what stood before) … | ron, Opus | `p1/ron-sweeplines` | – |
 | N23 | [R974](packages/R974.md) the entry sweep's caret and selection failures from nights 296 and 298 … | ron, Opus | `p1/ron-sweepcaret` | R973 |
 | N24 | [R975](packages/R975.md) Copy writes an inexact all-digit row as the digits it shows … | ron, Sonnet | `p1/ron-copyfloatint` | – |
 | N25 | [R976](packages/R976.md) a unit row's σ past 12 plain digits takes the headline's form … | ron, Sonnet | `p1/ron-sigmalong` | – |
@@ -87,7 +86,6 @@ ron's non-entry rows 926a to 885b moved here from lane A (owner, 2026-12-02), so
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B70a | [G828](packages/G828.md) CAS answers an inverse distribution's Giac infinity or undef as Home does, never an unm … | gorge, Opus | `p1/gorge-casicdf` | – |
 | B70b | [G830](packages/G830.md) the sign of a square root of a negative constant is not 1 (sign(√(sin 4)) = 1, 0^√(sin 4) = 0 unmarked) … | gorge, Opus | `p1/gorge-sqrtsign` | – |
 | B70c | [G832](packages/G832.md) Home's float path after an exact timeout confirms 38 digits of inv(sin(M)) at 30 where 13 are right … | gorge, Opus | `p1/gorge-floatmatsin` | – |
 | B70d | [G831](packages/G831.md) the CAS check-back calls a point past the double's range not checkable … | gorge, Sonnet | `p1/gorge-casbackrange` | – |

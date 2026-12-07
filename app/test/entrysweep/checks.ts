@@ -69,13 +69,29 @@ export function lineProblems(raw: string): string[] {
   // no box deleted: an empty group, an empty slot next to a mark, two marks side by side
   if (/\{\}/.test(line)) out.push("empty group");
   if (/[(,;]\s*[,;]|[,;]\s*\\right\)|\\left\(\s*[,;]/.test(line)) out.push("EQ without a box");
-  if (/(\{|\\to|=)\s*(\\to|=|\})/.test(line.replace(/\\to\}/g, "\\to }"))) out.push("a box lost next to →, = or }");
+  // (R973: a template's = and → stand in a subscript, Σ's, Π's, evaluate-at's and lim's; a typed = at a box's edge, Solve's `0=` in
+  // a numerator, is the user's own line)
+  if (/(\\to|=)\s*(\\to|=)/.test(line) || subscriptsOf(line).some((c) => /^\s*(\\to|=)|(\\to|=)\s*$/.test(c))) out.push("a box lost next to →, = or }");
   // (degrees lost: a ° at the start of the line or a box, or after an operator; a ″ right before a ° is a DMS that fills
   // another's degrees, as a DMS inserted on its □ leaves it)
   if (/\\(degree|prime)\s*\\(prime|doubleprime)|(^|[{+\-=,&]|\\times|\\div|\\left[(|.])\s*\\degree/.test(line)) out.push("a DMS box lost");
   if (/(\\begin\{[a-z]+\}|\\\\|&)\s*(&|\\\\|\\end)/.test(line)) out.push("a matrix or piecewise cell lost");
   if (/\\text\{if \}\s*(\\\\|\\end)/.test(line)) out.push("piecewise condition lost");
-  if (/\\partial\}|\\mathrm\{d\}\s*$|\\,\s*\\mathrm\{d\}\s*\}/.test(line)) out.push("∂ or d without its box");
+  // (∫'s d follows its thin space; a d alone is the unit day, R973: the unit line's `1\mathrm{d}`)
+  if (/\\partial\}|\\,\s*\\mathrm\{d\}\s*(?:$|\})/.test(line)) out.push("∂ or d without its box");
+  return out;
+}
+
+/** The contents of the line's subscripts (`_{…}`, nested braces kept), each without its braces. */
+function subscriptsOf(line: string): string[] {
+  const out: string[] = [];
+  for (const m of line.matchAll(/_\{/g)) {
+    const s = (m.index as number) + 2;
+    let depth = 1;
+    let e = s;
+    for (; e < line.length && depth > 0; e++) depth += line[e] === "{" ? 1 : line[e] === "}" ? -1 : 0;
+    out.push(line.slice(s, e - 1));
+  }
   return out;
 }
 
@@ -109,7 +125,13 @@ export const nDigits = (line: string): number => count(digitsOf(line), /\d/g);
  *  (par's). A gap that only opens (a bare node's main content meeting the box before it: `5\sin(23)`), only closes, or holds a
  *  whole node (`\left(\right)`, `\sin\left(\right)`) is the line's own: the digits around it are not boxes of one node. */
 export function partialGap(raw: string): boolean {
-  const gap = raw.replace(/\\(left|right)(?:\\[{}]|[()[\]|.])/g, "\\$1");
+  // (R973: ∫'s `\,d` splits its integrand from its variable, as a separator; ∫ itself opens a node that never closes on the line,
+  // its variable box ending with it; a thin or thick space alone is no separator: `0∫□d□4` holds a whole ∫ between 0 and 4)
+  const gap = raw
+    .replace(/\\(left|right)(?:\\[{}]|[()[\]|.])/g, "\\$1")
+    .replace(/\\,\s*\\mathrm\{d\}/g, "&")
+    .replace(/(?<!\\)\\[,;:!]/g, " ")
+    .replace(/\\int(?![A-Za-z])/g, "\\left");
   let depth = 0;
   let low = 0;
   for (const m of gap.matchAll(/\\left|\\right|[{[}\]]|\\\\|[,;&]/g)) {
