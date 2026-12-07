@@ -37,6 +37,11 @@
 //            appear in `input`), so a reader gives them the slots `slots` names; absent when there is none
 //   formula  R347: `true` on a unit-view row whose result is a formula with letters and no values (units/formulaRow.ts):
 //            `value` is its text, no number; absent on another row
+//   row      R368: `solve` or `readout` on an app's row (apps/appRow.ts, a Solve answer, a Function readout): `input` is then its
+//            request as text (the equations and the knowns, `V = I·R | I = 2, R = 4700`), no LaTeX; `mark` the worst of its
+//            answers' (a ⚠ is never hidden), `value` the one answer's (absent with several); Copy as Python leaves it untranslated
+//   answers  R368: an app's row's answers, each `{"name":…,"mark":…,"value":…,"chip":{"value":…,"exact":b}}`: its own mark
+//            as the app showed it, its plain decimal (`.`, `E`) and the chip a tap on the row inserts; absent on another row
 //   angle    `rad` or `deg`, the angle mode the row was worked out in; null when the row does not keep it. It applies
 //            to `input` and `value` only, never to `giac` or `exact` (radians)
 //   digits   the digits setting of the row; null when the row does not keep it
@@ -51,7 +56,8 @@
 //            of its value before the row ran (radians, as `exact`) and whether it is exact; `[]` when it read none; a
 //            value over 2 kB is left out. Absent on a line written before G213f1: such a line says nothing of its names
 import { DECIMAL_KEEP } from "../engine/format.ts";
-import { copyFull, copyMark, type CopySource } from "../clipboard/text.ts";
+import { copyFull, copyMark, entryText, type CopySource } from "../clipboard/text.ts";
+import { rowText, type RowAnswer, type RowMark } from "../apps/appRow.ts";
 import { markFor, modeOf, type DisplayContext } from "./displayMode.ts";
 import type { HistoryItem } from "./session.svelte.ts";
 import type { Chip } from "../input/chips.ts";
@@ -107,6 +113,9 @@ function taken(c: Chip, unitRow: boolean): Chip {
   return p === c ? c : { ...p, value: lowest(p.value), ...(p.unc !== undefined ? { unc: lowest(p.unc) } : {}) };
 }
 
+/** R368: the worst of an app row's marks (⚠ over ≈ over =): the line's one `mark` never hides an answer's ⚠. */
+const worst = (answers: readonly RowAnswer[]): RowMark => answers.reduce<RowMark>((m, a) => ("=≈⚠".indexOf(a.mark) > "=≈⚠".indexOf(m) ? a.mark : m), "=");
+
 /** One result as one line of the session format (v0), without its `\n`; undefined for a row that is no result
  *  (pending, a note). */
 export function sessionLine(item: HistoryItem, o: LineOptions): string | undefined {
@@ -117,6 +126,7 @@ export function sessionLine(item: HistoryItem, o: LineOptions): string | undefin
   // R963: a unit row's Ans with a unit or σ (the view reads R61's chip) is no number: not written, so Python refuses it
   const ans = item.ans && !(u && (item.ans.unit || item.ans.unc !== undefined)) ? taken(item.ans, !!u) : undefined;
   const src: CopySource = { ...item, units: undefined };
+  const a = done && item.app ? rowText(item.app, false, (l) => entryText(l)) : undefined; // R368: an app's row, from its own parts
   const used = item.uses ?? item.defsUsed; // G212: a Home row's own field (HistoryItem.defsUsed)
   const line = {
     v: SESSION_LINE_VERSION,
@@ -124,14 +134,14 @@ export function sessionLine(item: HistoryItem, o: LineOptions): string | undefin
     id: item.uid ?? null,
     t: o.t.toISOString(),
     view: item.view,
-    input: item.latex,
+    input: a ? a.input : item.latex,
     giac: item.giac ?? null,
     chips,
     ok: done,
     error: done ? undefined : item.text,
     exact: done && item.fullExact ? item.full : undefined,
-    value: done ? copyFull(src, { kept: true }) : undefined,
-    mark: done ? markOfRow(item) : undefined,
+    value: a ? (a.answers.length === 1 ? a.answers[0]?.value : undefined) : done ? copyFull(src, { kept: true }) : undefined,
+    mark: a ? worst(a.answers) : done ? markOfRow(item) : undefined,
     warn: done ? item.facts?.warn : undefined,
     reliableDigits: done ? item.facts?.reliableDigits : undefined,
     unit: str(u?.unit),
@@ -141,6 +151,8 @@ export function sessionLine(item: HistoryItem, o: LineOptions): string | undefin
     slots: u?.slots && typeof u.slots === "object" ? u.slots : undefined,
     slotNames: Array.isArray(u?.slotNames) && u.slotNames.length ? u.slotNames.filter((n): n is string => typeof n === "string") : undefined,
     formula: isFormulaRow(item) || undefined,
+    row: a && item.app?.kind,
+    answers: a?.answers.map((x) => ({ name: x.name, mark: x.mark, value: x.value, chip: { value: x.chip.value, exact: x.chip.exact, ...(x.chip.unc !== undefined ? { unc: x.chip.unc } : {}) } })),
     angle: item.angle ?? null,
     digits: item.digits ?? null,
     word: item.word ?? null,

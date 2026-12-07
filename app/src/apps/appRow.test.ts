@@ -9,6 +9,8 @@ import { DATA_VERSION } from "../state/storage.ts";
 import { restoredItem, restoredLists, validAppRow } from "../state/storedItem.ts";
 import type { HistoryItem } from "../state/session.svelte.ts";
 import { appRowItem, rowCount, rowParts, rowShown, rowText, type AppRow } from "./appRow.ts";
+import { sessionLine } from "../state/sessionLine.ts";
+import { pythonText } from "../clipboard/pyExport.ts";
 
 const solveItem = fixture.solve as unknown as HistoryItem;
 const readoutItem = fixture.readout as unknown as HistoryItem;
@@ -118,5 +120,41 @@ describe("R368: the row's drawing and its export text, from one place", () => {
   it("the count names: screen:<it> for a tap, event:<it> for a row written", () => {
     expect(rowCount(solve)).toBe("solve-row");
     expect(rowCount(readout)).toBe("readout-row");
+  });
+});
+
+// R368 fix round 2: the sync folder's line and Copy as Python read an app's row from its own parts, never as a Home row: a ⚠
+// answer keeps its ⚠ there (the Home row's reading gave `"mark":"≈"`, its answers as one value, and parsed the request as an entry)
+describe("R368: an app's row in the session line and in Copy as Python", () => {
+  const warned: AppRow = {
+    kind: "solve",
+    equations: ["X+Y=1", "X-Y=0.2"],
+    knowns: [{ name: "alpha", value: "1.5" }],
+    answers: [
+      { name: "X", value: "0.6", mark: "≈", chip: { value: "0.6", exact: false, reliableDigits: 15 } },
+      { name: "Y", value: "4E-7", mark: "⚠", chip: { value: "4e-7", exact: false, reliableDigits: 1, warn: "unchecked" } },
+    ],
+  };
+  const item = { ...appRowItem(warned), id: 1, uid: "r-1", angle: "rad", digits: 12 } as HistoryItem;
+  const line = (i: HistoryItem): Record<string, unknown> => JSON.parse(sessionLine(i, { t: new Date(0), app: "0.1.0" }) ?? "null") as Record<string, unknown>;
+  it("the line keeps each answer with its own mark, value and chip; its mark is the worst, ⚠; the request is text", () => {
+    const l = line(item);
+    expect(l["mark"]).toBe("⚠");
+    expect(l["value"]).toBeUndefined(); // two answers: no one value
+    expect(l["row"]).toBe("solve");
+    expect(l["input"]).toBe("X+Y=1, X-Y=0.2 | α = 1.5");
+    expect(l["answers"]).toEqual([
+      { name: "X", mark: "≈", value: "0.6", chip: { value: "0.6", exact: false } },
+      { name: "Y", mark: "⚠", value: "4E-7", chip: { value: "4e-7", exact: false } },
+    ]);
+  });
+  it("one answer: its mark and its value", () => {
+    expect([line(solveItem)["mark"], line(solveItem)["value"], line(solveItem)["input"]]).toEqual(["=", "9400", "V=I· R | I = 2, R = 4700"]);
+    expect(line(readoutItem)["mark"]).toBe("≈");
+  });
+  it("Copy as Python leaves it untranslated and writes each answer with its mark, ⚠ kept", () => {
+    const py = pythonText([item], "0.1.0", new Date(0));
+    expect(py).toContain("# N62 NOT TRANSLATED (an app's row): X+Y=1, X-Y=0.2 | α = 1.5\n# N62: X ≈ 0.6, Y ⚠ 4E-7");
+    expect(py).not.toMatch(/^_1 = /m);
   });
 });

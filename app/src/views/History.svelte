@@ -249,8 +249,8 @@
       data-selected={at === selected ? "true" : undefined}
       data-part={at === selected ? part : undefined}>
       {#if onswipe && item.status !== "pending"}
-        <!-- R834: the visible delete (the blind use ☰ Delete, R830: aria-hidden, out of the focus order); a swipe or hold that starts here is the row's -->
-        <button type="button" class="rowx" aria-hidden="true" tabindex="-1" onpointerdown={noFocus} onclick={(e) => removeRow(e, item)}>✕</button>
+        <!-- R834: the visible delete (the blind use ☰ Delete, R830: aria-hidden, out of the focus order); a swipe or hold that starts here is the row's; R368: its tap counts as a button, never as the app row's (screen:solve-row) -->
+        <button type="button" class="rowx" data-count="button" aria-hidden="true" tabindex="-1" onpointerdown={noFocus} onclick={(e) => removeRow(e, item)}>✕</button>
       {/if}
       <button type="button" class="in" title={t("history.recall")} use:edgeFade use:rowHold={hold(item, "input", drawn(item))} onpointerdown={noFocus}>
         <Math latex={drawn(item)} label={spokenIn(item)} products />

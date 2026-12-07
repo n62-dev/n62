@@ -455,4 +455,11 @@ test("Solve: V = I·R with I = 2, R = 4700 solved leaves one Home row V ≈ 9400
   await expect(page.locator('[data-status="done"]').last().locator(".result")).toHaveAttribute("data-text", "9400");
   await expect(lastMark(page)).toHaveAttribute("data-mark", "≈"); // the chip's facts, as To Home's
   expect((await counts())["event:solve-row"]).toBe(1);
+  // its ✕ deletes it and counts as a button, never as a use of the row (the removal test reads screen:solve-row)
+  const before = (await counts())["screen:button"] ?? 0;
+  const x = await row.locator(".rowx").boundingBox();
+  await page.touchscreen.tap(x!.x + x!.width / 2, x!.y + x!.height / 2);
+  await expect(row).toHaveCount(0);
+  await expect.poll(async () => (await counts())["screen:button"] ?? 0).toBe(before + 1);
+  expect((await counts())["screen:solve-row"]).toBe(1);
 });

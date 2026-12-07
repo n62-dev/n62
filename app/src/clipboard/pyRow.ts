@@ -31,6 +31,10 @@ export interface PyRow {
   slotNames?: readonly unknown[] | null;
   /** R347: the row's result is a formula with letters and no values (the session line's `formula`): it binds nothing. */
   formula?: boolean | null;
+  /** R368: an app's row (`solve`, `readout`): its input is the request as text; it is never translated. */
+  row?: string | null;
+  /** R368: an app's row's answers, each with its own mark and plain decimal (the session line's `answers`). */
+  answers?: readonly { name: string; mark: string; value: string }[] | null;
   /** G219: this many earlier lines were dropped before this one. */
   gap?: number | null;
   /** G211: `rad` or `deg`, the angle mode the row was worked out in; null when the row does not keep it. */
