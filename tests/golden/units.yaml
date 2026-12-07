@@ -229,7 +229,9 @@ cases:
   - { id: "ns04", input: "2*{A}*3*{s}", oracle: "F(6)", expect: "6", mark: "=", exact: "6", dim: "A1s1", unit: "C", source: "derived", note: "Q = I·t: 6 C (was 6 A·s)" }
   - { id: "ns05", input: "5*{k:g}*2*{m / s^2}", oracle: "F(10)", expect: "10", mark: "=", exact: "10", dim: "kg1m1s-2", unit: "N", source: "derived", note: "the kilogram typed as k and g is a base unit too" }
   - { id: "ns13", input: "2*{kg}*3*{m^2 / s^3}", oracle: "F(6)", expect: "6", mark: "=", exact: "6", dim: "kg1m2s-3", unit: "W", source: "derived", note: "Find's m² (the pad's key) counts as m: 6 W" }
-  - { id: "ns06", input: "2*{kg}*3*{m^2 / s^2}", oracle: "F(6)", expect: "6", mark: "=", exact: "6", dim: "kg1m2s-2", unit: "kg·m^2/s²", source: "derived", note: "control: no J, a torque as often as an energy (G25); m^2 is the symbol of Find's m² id as tokenSymbol writes it in a product, on phase-1 too" }
+  - { id: "ns06", input: "2*{kg}*3*{m^2 / s^2}", oracle: "F(6)", expect: "6", mark: "=", exact: "6", dim: "kg1m2s-2", unit: "kg·m²/s²", source: "derived", note: "control: no J, a torque as often as an energy (G25); G389f1: Find's m² merges as m² (was kg·m^2/s², the id's symbol)" }
+  - { id: "ns14", input: "3*{m}*2*{m^2}", oracle: "F(6)", expect: "6", mark: "=", exact: "6", dim: "m3", unit: "m³", source: "derived", note: "G389f1: m·m² is m³ (Find's m² counts as m to the power 2)" }
+  - { id: "ns15", input: "2*{m^3}*3*{m^-1}", oracle: "F(6)", expect: "6", mark: "=", exact: "6", dim: "m2", unit: "m²", source: "derived", note: "G389f1: m³·m⁻¹ is m² (Find's m³ counts as m to the power 3)" }
   - { id: "ns06b", input: "2*{kg}*3*{m}*{m / s^2}", oracle: "F(6)", expect: "6", mark: "=", exact: "6", dim: "kg1m2s-2", unit: "kg·m²/s²", source: "derived", note: "control: no J from base units alone either" }
   - { id: "ns07", input: "2*{s^-1}", oracle: "F(2)", expect: "2", mark: "=", exact: "2", dim: "s-1", unit: "1/s", source: "derived", note: "control: no Hz, a decay constant as often as a frequency" }
   - { id: "ns08", input: "3*{m}*2*{m}", oracle: "F(6)", expect: "6", mark: "=", exact: "6", dim: "m2", unit: "m²", source: "derived", note: "control: one base unit" }
