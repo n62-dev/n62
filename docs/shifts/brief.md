@@ -61,8 +61,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | N28 | [R315](packages/R315.md) the unit view reads a stored name with a uni … | ron, Opus | `p1/ron-nameslot` | – |
-| N29 | [R367](packages/R367.md) a Solve known takes an expression, Ans or a … | ron, Opus | `p1/ron-solveknowns` | – |
-| N30 | [R355](packages/R355.md) a product of letters is drawn with a dot on … | ron, Opus | `p1/ron-productline` | R354 |
 | N31 | [R368](packages/R368.md) a Solve answer leaves one Home history row ( … | ron, Opus | `p1/ron-solverow` | R367 |
 | N32 | [R356](packages/R356.md) the parser reads every name token through th … | ron, Opus | `p1/ron-nametoken` | G394 |
 | N33 | [R357](packages/R357.md) the name field takes any defined name (Store … | ron, Opus | `p1/ron-namefield` | R356 |
@@ -84,6 +82,17 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 |---|---|---|---|---|
 | B70c | [G832](packages/G832.md) Home's float path after an exact timeout confirms 38 digits of inv(sin(M)) at 30 where 13 are right … | gorge, Opus | `p1/gorge-floatmatsin` | – |
 | B70c1 | [G833](packages/G833.md) Home's float path after an exact timeout confirms rank 3 of sin(10⁵·M) where it is 2 … | gorge, Opus | `p1/gorge-floatrank` | G832 |
+| B70f | [G834](packages/G834.md) the discrete icdfs are exact in their ta … | gorge, Opus | `p1/gorge-discreteicdf` | – |
+| B70g | [G835](packages/G835.md) `gammad_icdf` and `betad_icdf` join G44' … | gorge, Sonnet | `p1/gorge-icdfpolish2` | – |
+| B70h | [G836](packages/G836.md) the Function app's Area shows only the d … | gorge, Opus | `p1/gorge-areadigits` | – |
+| B70i | [G837](packages/G837.md) `(x^n)^(p/n)` with odd n is not folded t … | gorge, Opus | `p1/gorge-oddrootfold` | – |
+| B70j | [G838](packages/G838.md) Solve accepts a bracketed root whose f′ … | gorge, Opus | `p1/gorge-rootnoderiv` | – |
+| B70k | [G840](packages/G840.md) a huge exact fraction goes to the float … | gorge, Sonnet | `p1/gorge-hugerational` | – |
+| B70l | [G841](packages/G841.md) an integral of an identically zero integ … | gorge, Sonnet | `p1/gorge-zerointegral` | – |
+| B70m | [G839](packages/G839.md) the Area never claims divergence it did … | gorge, Sonnet | `p1/gorge-areafallback` | G836 |
+| B70n | [G842](packages/G842.md) Solve finds a root near a domain edge, a … | gorge, Sonnet | `p1/gorge-edgeroots` | G838 |
+| B70o | [G843](packages/G843.md) Solve answers the root nearest the guess … | gorge, Sonnet | `p1/gorge-nearestroot` | G842 |
+| B70p | [G844](packages/G844.md) Solve's and the Plot's info lines say wh … | gorge, Sonnet | `p1/gorge-solvecorners` | G505, G838 |
 | B71 | [G509](packages/G509.md) the arch review's hunt becomes golden rows, part 1: the converter and the Home tasks … | gorge, Sonnet | `p1/gorge-hunthome` | – |
 | B72 | [G533](packages/G533.md) the hunt's golden rows, part 2: HUNT-2's rows with an oracle, in Home and CAS at 12 and 30 … | gorge, Sonnet | `p1/gorge-huntdecisions` | G509 |
 | B73 | [G534](packages/G534.md) the hunt's golden rows, part 3: CAS, units, Solve and the Function views … | gorge, Sonnet | `p1/gorge-huntviews` | G509 |
@@ -112,7 +121,10 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C36 | [G393](packages/G393.md) the name registry: one module for every defi … | gorge, Opus | `p1/gorge-nameregistry` | – |
+| C26a | [R985](packages/R985.md) a digit typed straight before a fraction … | ron, Opus | `p1/ron-digitfrac` | – |
+| C26b | [R986](packages/R986.md) line entry's x² and xʸ put a base that e … | ron, Opus | `p1/ron-linepower` | – |
+| C26c | [R988](packages/R988.md) a pasted value that is not one plain ter … | ron, Opus | `p1/ron-pasteempty` | – |
+| C26d | [R987](packages/R987.md) each ⌫ and Del press is its own undo ste … | ron, Opus | `p1/ron-undoperpress` | – |
 | C37 | [G394](packages/G394.md) the registry is stored: the `names` key, the … | gorge, Opus | `p1/gorge-namestore` | G393 |
 | C39 | [G391](packages/G391.md) a mismatch names the units as well as the di … | gorge, Opus | `p1/gorge-mismatchunits` | – |
 | C40 | [G388](packages/G388.md) an equation in the unit view checks its unit … | gorge, Opus | `p1/gorge-unitequation` | – |

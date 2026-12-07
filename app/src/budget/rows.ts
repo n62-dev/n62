@@ -11,7 +11,7 @@ import { uncText } from "../i18n/enUnc.ts";
 import { storedNameOf } from "../engine/ourNames.ts";
 import { parseLatexInfo, type UnitsInfo } from "../input/parse.ts";
 import { END, nameTable, slotFormula, type SlotFormula } from "../input/unitFormula.ts";
-import { typedName } from "../engine/standIns.ts";
+import { typedName } from "../engine/nameRegistry.ts";
 import { commaResult, type FmtMode } from "../state/displayMode.ts";
 import type { HistoryItem } from "../state/session.svelte.ts";
 import { sigmaShown } from "../state/sigmaLine.ts";
