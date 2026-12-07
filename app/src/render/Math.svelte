@@ -9,7 +9,7 @@
   /** `size`: the length of the result's text, for the note (default: the LaTeX's own). R158: `pieces` are `latex` cut at
    *  its group gaps; each is drawn on its own and the row wraps between them (`gap`: the thin space between). R354: `products`, an
    *  input as typed: a product of names is drawn with its dot (input/products.ts), `latex` itself unchanged. */
-  let { latex, label = "", size, pieces, gap = false, products = false }: { latex: string; label?: string; size?: number; pieces?: string[]; gap?: boolean; products?: boolean } = $props();
+  let { latex, label = "", size, pieces, gap = false, products }: { latex: string; label?: string; size?: number; pieces?: string[]; gap?: boolean; products?: boolean } = $props();
 
   /** The markup of one LaTeX; "" before MathLive is up (the plain text shows); null: not drawn, the note shows. */
   function draw(l: string): string | null {
@@ -19,7 +19,7 @@
       renderStats.count++;
       // chips in a history entry (\res, \ans, \const) and the exponent mark ᴇ draw as on the entry line, MathLive's own
       // macros (\exponentialE, \imaginaryI) beside them (R152); the options load with MathLive (render/mathlive.svelte.ts)
-      return lib.convertLatexToMarkup(products && mathlive.products ? mathlive.products(l) : l, mathlive.options?.(lib));
+      return lib.convertLatexToMarkup((products && mathlive.products?.(l)) || l, mathlive.options?.(lib));
     } catch {
       return null;
     }
