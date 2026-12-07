@@ -167,6 +167,41 @@ describe.skipIf(!full)("Find on the generated index", () => {
   });
 });
 
+// R508: the library's functions (a user function with a description) are in the Math key's Find too
+describe.skipIf(!full)("Find with live items (R508)", () => {
+  const index = makeIndex(raw);
+  const pump: FindItem = { id: "userfn:pump_head", kind: "userfn", names: ["pump_head"], title: "pump_head", desc: "pump curve of P-101", tier: 0, insert: "\\operatorname{pump\\_head}\\left(#0\\right)" };
+  const live = [pump];
+  const menu = findMenu(index, () => {}, undefined, undefined, live);
+
+  it("a library function is found by its name and by a word of its description, with the description in its preview", () => {
+    expect(menu.search("pump")[0]?.id).toBe("userfn:pump_head");
+    expect(menu.search("curve").map((r) => r.id)).toContain("userfn:pump_head");
+    const r = menu.search("pump").find((x) => x.id === "userfn:pump_head");
+    expect(r?.preview).toBe("pump_head(…) · pump curve of P-101");
+  });
+
+  it("a built-in still comes first on an equal match", () => {
+    expect(menu.search("sin")[0]?.id).toBe("fn:sin");
+    const tie: FindItem = { ...pump, id: "userfn:sin", names: ["sin"], title: "sin" };
+    const ids = findMenu(index, () => {}, undefined, undefined, [tie]).search("sin").map((r) => r.id);
+    expect(ids.indexOf("fn:sin")).toBeLessThan(ids.indexOf("userfn:sin"));
+  });
+
+  it("without live items nothing of the user's is listed, and the categories are unchanged", () => {
+    const plain = findMenu(index, () => {});
+    expect(plain.search("pump").map((r) => r.id)).not.toContain("userfn:pump_head");
+    expect(menu.categories.map((c) => c.id)).toEqual(plain.categories.map((c) => c.id));
+    expect(menu.categories).toHaveLength(12);
+  });
+
+  it("a pick of a live row runs the pick with its item", () => {
+    const picked: FindItem[] = [];
+    findMenu(index, (it) => void picked.push(it), undefined, undefined, live).search("pump")[0]?.run?.();
+    expect(picked.map((it) => it.id)).toEqual(["userfn:pump_head"]);
+  });
+});
+
 describe.skipIf(!full)("the idle load", () => {
   it("prepares the index a slice per idle moment, never in one long task, and gives the same index", async () => {
     let calls = 0;
