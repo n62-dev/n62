@@ -210,7 +210,7 @@ describe("the start (G394)", () => {
   it("the re-check: a stored pair whose engine name Giac no longer holds free is drawn ⚠ in Vars and refused on read", async () => {
     const kv = memKv({ names: [{ display: "rate", engine: "rate" }, { display: "gain", engine: "gain" }] });
     const home = vi.fn();
-    const session = { kv, settings: { digits: 12, angle: "rad", format: "std" }, calc: { home, cas: home } as unknown as Calc } as unknown as Session;
+    const session = { kv, settings: { digits: 12, angle: "rad", format: "std" }, calc: { home, cas: home, ready: async () => undefined } as unknown as Calc } as unknown as Session;
     await startNames(session); // the session's start (no engine here: every name free), which hands the rows' check over
     expect(ownedNote("rate")).toBeUndefined();
     await store.start(kv, async (ns) => ns.map((n) => n !== "rate")); // Giac took rate (simulated)

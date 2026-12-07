@@ -18,10 +18,18 @@ const errorText = (code: CalcError | undefined, fallback: string): string => // 
 /** G394: the note of the first name of a Giac text's words that the name registry's start re-check found Giac's own now
  *  (engine/nameRegistry.ts ownedNote), set by that start; none until it ran. */
 let ownedNote = (..._: string[]): string | undefined => undefined;
-/** G394: the name registry's start (state/nameStore.ts), through this chunk: the start chunk holds no import of its own,
- *  and this chunk none of the registry (its preload list is the start chunk's). */
+let namesStart: Promise<void> | undefined;
+/** G394: the name registry's start (state/nameStore.ts), once the engine is ready, once per page: the session asks it then, and
+ *  the first job waits for it, so the seed never reads a row or a store of this session as old data. Through this chunk: the
+ *  start chunk holds no import of its own, and this chunk none of the registry (its preload list is the start chunk's). */
 export const startNames = (session: Session): Promise<void> =>
-  import("./nameStore.ts").then((m) => m.startNames(session.kv, session.calc, (note) => (ownedNote = note)));
+  (namesStart ??= Promise.resolve()
+    .then(() => session.calc.ready())
+    .then(() => import("./nameStore.ts"))
+    .then((m) => m.startNames(session.kv, session.calc, (note) => (ownedNote = note)))
+    // Vars and Find draw the names again, now as the registry shows them (a sheet opened before the start ended)
+    .then(() => void (session.userNames = [...(session.userNames ?? [])]))
+    .catch(() => undefined));
 
 /** The parsed line `giac` to the engine, its answer on the pending row `live`; a Cancel meanwhile stands (the row is no longer
  *  pending). `defines`: the function the line defines, noted for the next parse at once (R56; refreshNames then reads the log's). */
@@ -29,6 +37,8 @@ export async function runJob(session: Session, live: HistoryItem, view: View, gi
   const st = session.settings;
   const s: CalcSettings = { digits: st.digits, angle: st.angle, format: st.format };
   // G394: a name the start's re-check found Giac's own now is refused on read, never read as Giac's value
+  await startNames(session);
+  if (live.status !== "pending") return; // (a Cancel meanwhile stands)
   const own = ownedNote(...(giac.match(/[A-Za-z_][A-Za-z0-9_]*/g) ?? []));
   if (own !== undefined) return void Object.assign(live, { status: "error", text: own });
   try {
