@@ -1660,11 +1660,21 @@ done
 gen_sources() {
   local tool
   case "$1" in
-    app/src/find/_gen/find-index.json) tool=tools/find-index;;  # app/package.json "index": tools/find-index/generate.mjs
+    app/src/find/_gen/*/*) return 1;;
+    app/src/find/_gen/*) tool=tools/find-index;;  # R506f2: every file the Find index generator writes beside its OUT (find-index.json, leaf-labels.json); app/package.json "index": tools/find-index/generate.mjs
     *) return 1;;
   esac
   echo "$tool/"; grep -rhoE '(loadYaml\(|REPO, )"[^"]+"' "$repo/$tool" | sed -E 's/^[^"]*"//; s/"$//' | grep -vE '_downloads|_out|_gen' | sort -u
 }
+# R506f2: every file generate.mjs writes is app/src/find/_gen/<name> (OUT, or join(dirname(OUT), "<name>")) and has a gen_sources row: a third generated file
+# without one fails here, not in a later branch's build scan. A writeFileSync that is neither is counted and fails the same way.
+gen_js="$repo/tools/find-index/generate.mjs"
+gen_names="$(grep -oE 'join\(dirname\(OUT\), "[^"]+"\)' "$gen_js" | sed -E 's/.*, "//; s/"\)$//'; grep -oE 'join\(REPO, "app/src/find/_gen/[^"]+"\)' "$gen_js" | sed -E 's|.*_gen/||; s/"\)$//')"
+[[ -n "$gen_names" && "$(grep -c 'writeFileSync(' "$gen_js")" -eq $(( $(wc -l <<<"$gen_names") )) ]] || fail "R506f2: generate.mjs has $(grep -c 'writeFileSync(' "$gen_js") writeFileSync calls but $(wc -l <<<"$gen_names") are to a file beside OUT (join(dirname(OUT), \"name\") or the default OUT); map a new write to a name in app/src/find/_gen"
+while IFS= read -r n; do
+  [[ -n "$n" ]] || continue
+  gen_sources "app/src/find/_gen/$n" >/dev/null || fail "R506f2: generate.mjs writes $n beside its OUT file but gen_sources has no row for app/src/find/_gen/$n"
+done <<<"$gen_names"
 gen_misses() {  # <e2e|build>: a line for each source of a generated file the kind's files read that E2E_RE (build: or BUILD_RE) does not select
   local p g s srcs
   while IFS= read -r p; do
