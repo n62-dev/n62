@@ -136,17 +136,24 @@ export function displayOf(engine: string, table: Names = current): string {
 }
 
 /** The engine name of `display`: a built-in letter's, a pair's, a plain name itself (letters, digits, a subscript, no Greek);
- *  undefined for a display with Greek letters that has no pair yet (allocate gives it one), or no name at all. */
+ *  undefined for a display with Greek letters that has no pair yet, a plain one whose letters are another display's engine
+ *  name (`DeltaT` beside ΔT, `theta`; allocate gives it one), or no name at all. */
 export function engineOf(display: string, table: Names = current): string | undefined {
   const e = BUILT_IN_ENGINE.get(display) ?? table.byDisplay.get(display);
   if (e !== undefined) return e;
-  return isName(display) && spell(display) === display ? display : undefined;
+  return isName(display) && spell(display) === display && !BUILT_IN.has(display) && !table.byEngine.has(display) ? display : undefined;
 }
 
 /** G311: whether `name` is a stand-in: an engine name of a built-in letter or of a pair that ends in `_` (`beta_`, `e_`,
  *  `DeltaT_`): the user's name, though it ends in `_`. */
 export function isStandIn(name: string, table: Names = current): boolean {
   return name.endsWith("_") && (BUILT_IN.has(name) || table.byEngine.has(name));
+}
+
+/** Whether a text written from Giac's print (Copy, the formula's text) has `name` as its display: a built-in stand-in (a
+ *  Greek name without `_` stays as it is, G784), or a pair spelled differently, whatever its engine name ends in. */
+export function writtenAsDisplay(name: string, table: Names = current): boolean {
+  return BUILT_IN.has(name) ? name.endsWith("_") : (table.byEngine.get(name) ?? name) !== name;
 }
 
 /** R260 (vr-2): a stored name as the user typed it (Vars, the unit note, the uses line, a library's descriptions): displayOf. */

@@ -5,7 +5,7 @@
 // rad" when the formula ran in RAD and calls sin, cos or tan. The formula never goes anywhere without its key: Home's row
 // keeps both (formulaRow). Loaded with the unit view.
 import { mapNames } from "../engine/giacPrintStart.ts";
-import { isStandIn, typedName } from "../engine/nameRegistry.ts";
+import { typedName, writtenAsDisplay } from "../engine/nameRegistry.ts";
 import { unitText } from "../i18n/enUnits.ts";
 import { unitLatex } from "../input/chipUnit.ts";
 import { homeResultToLatex } from "../render/home.ts";
@@ -53,8 +53,9 @@ const UPRIGHT = new Set(["sin", "cos", "tan", "asin", "acos", "atan", "sinh", "c
 const drawnLatex = (expression: string): string =>
   homeResultToLatex(mapNames(expression, (n) => (n.name === "pi" && !n.call ? "\\pi " : n.call && UPRIGHT.has(n.name) ? `\\${n.name}` : null), "printed"));
 
-/** Giac's text with each stand-in as the letter typed (`beta_` as β), as Copy writes a result (clipboard/text.ts copyNames). */
-const typedText = (expression: string): string => mapNames(expression, (n) => (isStandIn(n.name) ? typedName(n.name) : null), "printed");
+/** Giac's text with each stand-in as the letter typed (`beta_` as β) and each pair as its display, as Copy writes a result
+ *  (clipboard/text.ts copyNames). */
+const typedText = (expression: string): string => mapNames(expression, (n) => (writtenAsDisplay(n.name) ? typedName(n.name) : null), "printed");
 
 /** A formula result as the view shows it; `key` is formulaKey's, `alts` the row (alternatives.ts, no SI with a prefix). */
 export function formulaShownOf(f: FormulaResult, key: string, alts: readonly Alternative[] = []): FormulaShown {

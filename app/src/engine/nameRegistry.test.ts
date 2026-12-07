@@ -2,6 +2,7 @@
 // G393 (docs/archive/name-rules.md sections 1 and 3; owner 2026-11-16): the one registry of defined names. The grammar,
 // display ↔ LaTeX, the allocation of engine names, Giac's own words (T1), drawing only through pairs (T2, T4), the
 // bijection and its cap, and the delegation of typedName, isStandIn, both nameLatex and typedLatex.
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { FakeCalc } from "../calc/fake.ts";
 import { nameLatex } from "../find/liveItem.ts";
@@ -11,15 +12,20 @@ import { tokenize } from "../input/tokenize.ts";
 import { homeResultToLatex } from "../render/home.ts";
 import { Session } from "../state/session.svelte.ts";
 import type { Kv } from "../state/storage.ts";
+import { formulaShownOf } from "../units/formulaShown.ts";
 import { typedLatex } from "../views/storeSheet.svelte.ts";
 import type { UserName } from "./defs.ts";
 import { allocate, displayOf, displayOfGroup, engineOf, isName, isStandIn, latexOf, MAX_SPELLED, NameTable, setNames, typedName, validate, type Allocation, type NamePair, type Taken } from "./nameRegistry.ts";
 import { isOurName, OUR_OTHER_NAMES } from "./ourNames.ts";
+import { GREEK_NAMES } from "./standIns.ts";
 
-/** Giac's free test as tools/probes/name-scan.mjs measured it (32 spellings × 62 rests = 1,984 names on the dev engine,
- *  2026-12-07: only these three fail), with the plain words of T1 that the design note's smoke run showed Giac reads
+/** Giac's free test as tools/probes/name-scan.mjs measured it on the engine (its output as it wrote it: a summary line,
+ *  then one failing name a line), with the plain words of T1 that the design note's smoke run showed Giac reads
  *  (`[X,evalf(X),type(X)]`: PI [pi,3.14159265359,identifier], DIGITS [12,12.0,integer], mean ['mean','mean',func], …). */
-const SCAN_TAKEN = ["betad", "gammad", "mul"];
+const [SCAN_HEAD = "", ...SCAN_ROWS] = readFileSync(new URL("../../../tests/engine/name-scan.txt", import.meta.url), "utf8")
+  .split("\n")
+  .filter((l) => l !== "" && !l.startsWith("#"));
+const SCAN_TAKEN = SCAN_ROWS.map((l) => l.split("\t")[0] as string);
 const GIAC_OWN = ["PI", "Pi", "DIGITS", "Digits", "epsilon", "inf", "MAX", "mean"];
 const isGiacFree = (n: string): boolean => !SCAN_TAKEN.includes(n) && !GIAC_OWN.includes(n);
 const ours = (n: string): boolean => isOurName(n) || OUR_OTHER_NAMES.includes(n);
@@ -59,6 +65,11 @@ describe("display ↔ LaTeX", () => {
 });
 
 describe("allocation (pure, Giac's free test injected)", () => {
+  it("the scan's output is whole and covers every Greek spelling there is (else run the probe again with WRITE=1)", () => {
+    const spellings = GREEK_NAMES.filter((n) => n !== "-").length;
+    expect(SCAN_HEAD).toBe(`${spellings} spellings × 62 rests = ${spellings * 62} names, ${SCAN_TAKEN.length} fail`);
+    expect(SCAN_TAKEN).toContain("mul");
+  });
   it("a display takes its spelling: ΔT DeltaT, σmax sigmamax, ΔT_1 DeltaT_1, ω_n omega_n", () => {
     expect(engine(allocate("ΔT", taken(), isGiacFree))).toBe("DeltaT");
     expect(engine(allocate("σmax", taken(), isGiacFree))).toBe("sigmamax");
@@ -117,6 +128,21 @@ describe("drawing only through pairs (T2, T4)", () => {
   });
 });
 
+describe("the bijection holds for engineOf: a plain display never reads another display's engine name", () => {
+  it("with the pair ΔT DeltaT, a typed DeltaT is not ΔT: no engine name until allocate gives it DeltaT_", () => {
+    const pair = { display: "ΔT", engine: "DeltaT" };
+    const table = new NameTable([pair]);
+    expect(engineOf("DeltaT", table)).toBeUndefined();
+    expect(engine(allocate("DeltaT", taken([pair]), isGiacFree))).toBe("DeltaT_");
+    setNames(table);
+    expect(typedLatex("DeltaT", [])).toBe("\\operatorname{DeltaT}");
+  });
+  it("a built-in letter's engine name is its letter's alone: theta, alpha, Omega have none as plain displays", () => {
+    expect([engineOf("theta"), engineOf("alpha"), engineOf("Omega")]).toEqual([undefined, undefined, undefined]);
+    expect([engineOf("θ"), engineOf("rate"), engineOf("x_1")]).toEqual(["theta", "rate", "x_1"]);
+  });
+});
+
 describe("the bijection and its cap", () => {
   it("a second display for an engine name throws, and a second engine name for a display", () => {
     const t = new NameTable([{ display: "ΔT", engine: "DeltaT" }]);
@@ -144,6 +170,14 @@ describe("the bijection and its cap", () => {
     expect(engine(allocate("DeltaT0", full, isGiacFree))).toBe("refused: N62 keeps at most 1,000 names spelled differently from their letters");
     expect(engine(allocate("rate", full, isGiacFree))).toBe("rate"); // plain: no new spelling
     expect(engine(allocate("ΔT7", full, isGiacFree))).toBe("DeltaT7"); // already a pair
+  });
+});
+
+describe("a formula's text (R347) writes a pair by its display", () => {
+  it.each(["DeltaT", "DeltaT_"])("ΔT stored as %s; theta and rate as Giac prints them", (e) => {
+    setNames(new NameTable([{ display: "ΔT", engine: e }]));
+    const f = { expression: `${e}*theta*beta_*rate`, dimension: "", dimensionText: "1", unit: "", exact: true, free: [], ms: 0 };
+    expect(formulaShownOf(f, "").text).toBe("ΔT*theta*β*rate");
   });
 });
 
