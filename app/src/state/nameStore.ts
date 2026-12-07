@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// G394: the session's name registry, stored under `names` (state/names.ts) and handed to G393's module (engine/nameRegistry.ts
+// setNames) at load and after every commit. At start, once the engine has replayed the definitions: the record is read,
+// or seeded from old data when there is none (the DATA_VERSION 8 step, or a restored backup made before it); then every
+// pair is checked again with Giac's free test, and one Giac now reads as its own (an unstored name that is not free, a
+// stored one whose value is no longer the user's) is drawn "⚠ X is now Giac's own name" in Vars and refused on read
+// (setOwned). After a row, the names it reads join the registry by the seed's rule (until the parser reads names through
+// the registry, R356). A lazy chunk: the session loads it once the engine is ready.
+import type { Calc, UserName } from "../calc/port.ts";
+import type { MathEngine } from "../engine/types.ts";
+import type { WorkerEngine } from "../engine/workerEngine.ts";
+import { allocate as allocatePure, MAX_SPELLED, NameTable, setNames, setOwned, spell, type Allocation, type NamePair } from "../engine/nameRegistry.ts";
+import { isOurName } from "../engine/ourNames.ts";
+import type { Kv } from "./storage.ts";
+import { namesOk, NAMES_KEY, SEED_KEYS, seedPairs, seedSources, type NamesRecord, type SeedSources } from "./names.ts";
+
+/** The engine's free test (one call for all names). An engine without a worker (the fake engine) holds every name free. */
+export type FreeTest = (names: readonly string[]) => Promise<boolean[]>;
+
+/** The worker's `giacFree` request on `engine` (engine/giacFree.ts); every name free where there is no worker. */
+export function freeTestOf(engine: MathEngine | undefined): FreeTest {
+  return async (names) => {
+    if (names.length === 0) return [];
+    if (!engine || !("call" in engine)) return names.map(() => true);
+    const r = await (engine as WorkerEngine).call({ type: "giacFree", names: [...names] });
+    if (r.type !== "giacFree") throw new Error(`unexpected ${r.type}`);
+    return r.result;
+  };
+}
+
+/** The seed's free test, asked once for all its plain names. */
+async function seeded(src: SeedSources, free: FreeTest): Promise<NamePair[]> {
+  const asked = [...new Set(src.plain)];
+  const answers = await free(asked);
+  const by = new Map(asked.map((n, k) => [n, answers[k] === true]));
+  return seedPairs(src, (names) => names.map((n) => by.get(n) === true));
+}
+
+/** The registry of this session and where it is stored. */
+class NameStore {
+  table = new NameTable();
+  private kv: Kv | undefined;
+  private free: FreeTest = async (names) => names.map(() => true);
+  /** Settles once the registry was read or seeded and checked (a row's names wait for it). */
+  started: Promise<void> = Promise.resolve();
+
+  /** Read (or seed) the registry, hand it to the drawers, check every pair against Giac. */
+  start(kv: Kv, free: FreeTest): Promise<void> {
+    this.kv = kv;
+    this.free = free;
+    return (this.started = this.load());
+  }
+
+  private async load(): Promise<void> {
+    const kv = this.kv as Kv;
+    const rec = await kv.get<NamesRecord>(NAMES_KEY);
+    let pairs: NamePair[];
+    if (Array.isArray(rec) && namesOk(rec)) pairs = rec;
+    else {
+      // the step (DATA_VERSION 8) or a restored backup made before it: seed from what old data reaches, and keep it
+      const parts: Record<string, unknown> = {};
+      for (const k of SEED_KEYS) parts[k] = await kv.get(k);
+      pairs = await seeded(seedSources(parts), this.free);
+      await kv.set(NAMES_KEY, pairs);
+    }
+    this.hand(new NameTable(pairs));
+    await this.recheck();
+  }
+
+  /** The re-check: each pair's engine name, free or the user's own, else Giac's now. */
+  async recheck(): Promise<void> {
+    const engines = [...this.table.byEngine.keys()];
+    const free = await this.free(engines);
+    setOwned(engines.filter((_, k) => free[k] !== true));
+  }
+
+  private hand(table: NameTable): void {
+    this.table = table;
+    setNames(table);
+  }
+
+  /** Add `pairs` (a row's seed, an allocation) and store the registry: a display it holds is kept; a Greek display whose
+   *  engine name is a plain pair's is its alias; past the cap a spelled one is left out. */
+  async commit(pairs: readonly NamePair[]): Promise<void> {
+    let t = this.table;
+    for (const p of pairs) {
+      if (t.byDisplay.has(p.display)) continue;
+      const owner = t.byEngine.get(p.engine);
+      const spelled = p.display !== p.engine;
+      if (spelled && t.spelled >= MAX_SPELLED) continue;
+      if (owner === undefined && !p.alias) t = t.add({ display: p.display, engine: p.engine });
+      else if (owner === p.engine && spelled) t = t.add({ display: p.display, engine: p.engine, alias: true });
+    }
+    if (t === this.table) return;
+    this.hand(t);
+    await this.kv?.set(NAMES_KEY, [...t.pairs]);
+  }
+
+  /** After a finished row: the names its LaTeX reads and the stored names, by the seed's rule, join the registry. */
+  async noteRow(latex: string, stored: readonly UserName[]): Promise<void> {
+    await this.started;
+    const src = seedSources({ defs: stored.map((n) => ({ name: n.name })), history: { home: [{ latex }] } });
+    const fresh: SeedSources = {
+      stored: src.stored.filter((n) => !this.table.byDisplay.has(n) && !this.table.byEngine.has(n)),
+      plain: src.plain.filter((n) => !this.table.byDisplay.has(n) && !this.table.byEngine.has(n)),
+      greek: src.greek.filter((g) => !this.table.byDisplay.has(g.display)),
+    };
+    if (fresh.stored.length + fresh.plain.length + fresh.greek.length === 0) return;
+    // a Greek group whose engine name is already a plain pair's is that pair's alias (seedPairs needs the plain name)
+    const plainOf = fresh.greek.map((g) => g.engine).filter((e) => this.table.byEngine.get(e) === e);
+    await this.commit(await seeded({ ...fresh, stored: [...fresh.stored, ...plainOf] }, this.free));
+  }
+
+  /** The engine name of a new display (G393's allocate), with Giac's free test asked once for every candidate. */
+  async allocate(display: string, stored: Iterable<string>): Promise<Allocation> {
+    const base = spell(display);
+    const candidates = [base, ...Array.from({ length: 64 }, (_, k) => base + "_".repeat(k + 1))];
+    const answers = await this.free(candidates);
+    const free = new Map(candidates.map((c, k) => [c, answers[k] === true]));
+    return allocatePure(display, { table: this.table, stored, ours: isOurName }, (c) => free.get(c) === true);
+  }
+}
+
+/** The session's registry (one per page). */
+export const names = new NameStore();
+
+/** The session's start: the registry read or seeded, then checked (Session, once the engine is ready). */
+export const startNames = (kv: Kv, calc: Calc): Promise<void> => names.start(kv, freeTestOf(calc.engine));
+
+/** The Calc port's allocate: the engine name for a new display, the stored names taken (the store sheet, R356, R357). */
+export async function allocate(calc: Calc, display: string): Promise<Allocation> {
+  await names.started;
+  return names.allocate(display, (await calc.names()).map((n) => n.name));
+}

@@ -17,6 +17,7 @@ import { MIGRATIONS } from "./migrations.ts";
 import { HISTORY_LIMIT } from "./results.ts";
 import { HAPTIC_MS_RANGE, MAX_DIGITS } from "./session.svelte.ts";
 import { kvGetRaw, type RawRecord } from "./storageRaw.ts";
+import { NAMES_KEY, namesOk, namesRefusal } from "./names.ts";
 
 /** The keys a backup holds (docs/04 6.2). A new key joins by being added here; the unit test fails until it is here or
  *  in LEFT_OUT. */
@@ -39,6 +40,7 @@ export const BACKUP_KEYS: readonly string[] = [
   "word",
   "rpn", // R252: the RPN stack (entry/rpnStore.ts)
   "fmtSay", // R871: Say the format on each Fmt press (state/fmtSay.svelte.ts)
+  NAMES_KEY, // G394: the name registry (state/names.ts); a file without it is seeded at the next start
 ];
 
 /** Parts an older app wrote that this one no longer keeps: an old file's part is skipped, never refused (R122;
@@ -253,6 +255,7 @@ export const VALIDATORS: Validators = {
   [UNITS_OWN]: recordOk, // G234: `{ units: [{ name, factor, of }] }` as strict as the start's read (units/ownRecord.ts)
   rpn: (v) => isObject(v) && Array.isArray(v["levels"]) && v["levels"].every(levelOk), // R252
   fmtSay: bool, // R871: the switch (fmtSay.svelte.ts reads anything else as off)
+  [NAMES_KEY]: namesOk, // G394: the registry's own check (engine/nameRegistry.ts validate), or null: seed at the next start
   word: (v) => isObject(v) && Object.keys(v).length === 2 && fields(v, { bits: (n) => n === 8 || n === 16 || n === 32 || n === 64, signed: bool }), // R194: both fields, a size of 8, 16, 32 or 64, a boolean sign (the same rule as wordSetting.ts validWord, the start's check; word.test.ts runs both on one table; this file stays off its chunk)
 };
 
@@ -325,8 +328,10 @@ export function checkBackup(bytes: Uint8Array, validators: Validators = VALIDATO
     } catch {
       return no("refuse.invalid", key); // a migration step that cannot read the value
     }
-    if (!validators[key]?.(value)) return no("refuse.invalid", key);
+    if (!validators[key]?.(value)) return no(key === NAMES_KEY && namesRefusal(value) === "cap" ? "refuse.nameCap" : "refuse.invalid", key);
     values[key] = value;
   }
+  // G394: a file made before the registry (no part) restores its names through the seed: null, seeded at the next start
+  if (!(NAMES_KEY in values)) values[NAMES_KEY] = null;
   return { ok: true, made: typeof f["made"] === "string" ? f["made"] : "", dataVersion: typeof f["dataVersion"] === "number" ? f["dataVersion"] : 0, parts: values };
 }

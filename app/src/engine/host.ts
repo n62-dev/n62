@@ -52,6 +52,7 @@ import { DefsReplay } from "./defsReplay.ts";
 import { CONSTANT_NAMES, DefsLog } from "./defsLog.ts";
 import { casAnswer, casDecide, casErrorAnswer, casRefusals, type CasError, type CasRun } from "./casSteps.ts";
 import { deadEngine, startDead } from "./dead.ts";
+import { giacFree } from "./giacFree.ts";
 
 export { REPLAY_BATCH } from "./defsReplay.ts";
 
@@ -272,6 +273,11 @@ export class EngineHost implements FactsHost {
     this.commit(post);
     this.defsLog.otherToNames(entries, post);
     return performance.now() - t0;
+  }
+
+  /** G394: for each name, whether Giac holds it free or it is the user's own (stored), in one Giac call (giacFree.ts). */
+  isGiacFree(names: readonly string[]): boolean[] {
+    return giacFree(this.giac, names, (n) => this.stored.has(n));
   }
 
   /** G46: what the last restore() changed in the entries it was given (flagged values resolved), for the client to
@@ -1075,6 +1081,9 @@ export function createRequestHandler(load: GiacLoader, post: (r: Response) => vo
           break;
         case "libraryExport":
           post({ id: req.id, type: "libraryExport", ...exportText(req.log, req) });
+          break;
+        case "giacFree":
+          post({ id: req.id, type: "giacFree", result: host.isGiacFree(req.names) });
           break;
       }
     } catch (e) {

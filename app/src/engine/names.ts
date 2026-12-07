@@ -59,11 +59,14 @@ export function namePrint(giac: Giac, name: string): string {
   if (!fixed) FIXED_PRINTS.set(giac, (fixed = new Map()));
   const known = fixed.get(name);
   if (known !== undefined) return known;
-  if (RUNS_BARE.has(name) || KEYWORDS.has(name) || isAlias(name)) return `'${name}'`;
+  if (askedBare(name)) return `'${name}'`;
   const out = giac.eval(name).trim();
   if (out === `'${name}'`) fixed.set(name, out);
   return out;
 }
+
+/** G394: a word Giac must never be asked alone (namePrint): it runs (RUNS_BARE), or Giac's parser refuses it bare. */
+export const askedBare = (name: string): boolean => RUNS_BARE.has(name) || KEYWORDS.has(name) || isAlias(name);
 
 /** A predicate for "`name` is not a Giac built-in" (a stored function, or a name Giac does not know): Giac prints a
  *  built-in quoted (`sin` → `'sin'`) and a stored function as its definition (`f` → `(x)->floor(x*10^12)`). */

@@ -95,6 +95,7 @@ export const enParser = {
   "parse.notAName": "{name} is not a name: a letter first, then letters and digits, one subscript at the end",
   "parse.giacOwnName": "{name} is Giac's own name",
   "parse.nameCap": "N62 keeps at most 1,000 names spelled differently from their letters",
+  "parse.nowGiacOwn": "⚠ {name} is now Giac's own name", // G394: the start's re-check (state/nameStore.ts)
   "parse.unsupportedNode2": "unsupported node",
   "parse.unsupported": "unsupported {h}",
   "parse.cannotPlot": "cannot plot: {msg}",

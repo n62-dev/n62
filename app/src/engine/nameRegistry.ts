@@ -11,10 +11,13 @@ import { greekCommand, SPELLED, typedName } from "./nameRegistryStart.ts";
 import { GREEK_NAMES, LETTER_NAMES } from "./standIns.ts";
 export { pairLatex, typedName } from "./nameRegistryStart.ts";
 
-/** One defined name: as shown, and as Giac knows it. */
+/** One defined name: as shown, and as Giac knows it. G394: `alias`, a read-only display of a plain pair's engine name (old
+ *  data held both a pasted `\operatorname{\Delta T}` and a plain `DeltaT`, which v0.1.0 read alike): it reads as that
+ *  engine name, never draws it (the plain pair does), and takes no engine name of its own. */
 export interface NamePair {
   display: string;
   engine: string;
+  alias?: true;
 }
 
 /** The most pairs whose display differs from their engine name (decided with the design note, section 4). */
@@ -83,7 +86,7 @@ export class NameTable implements Names {
     const why = validate(pairs);
     if (why) throw new Error(`name registry: ${why}`);
     this.pairs = pairs;
-    this.byEngine = new Map(pairs.map((p) => [p.engine, p.display]));
+    this.byEngine = new Map(pairs.flatMap((p) => (p.alias ? [] : [[p.engine, p.display] as const])));
     this.byDisplay = new Map(pairs.map((p) => [p.display, p.engine]));
   }
   /** The table with `pair` added (the same pair again: this table). */
@@ -99,25 +102,37 @@ export class NameTable implements Names {
 /** An ASCII Giac identifier: a Latin letter, then Latin letters, digits and `_`. */
 const isEngineName = (n: string): boolean => isLatin(n.charAt(0)) && [...n].every((ch) => isLatin(ch) || isDigit(ch) || ch === "_");
 
-/** Why `pairs` is not a valid registry (stored data, G394), or undefined: each display a name of the grammar and no built-in;
- *  each engine name an ASCII Giac identifier, not ours (`pas…`) and no stand-in; no display or engine name twice; at most
- *  MAX_SPELLED pairs whose display differs from their engine name (a plain pair, display = engine, never counts). */
+/** Why `pairs` is not a valid registry, or undefined. */
 export function validate(pairs: readonly NamePair[]): string | undefined {
+  return invalid(pairs)?.text;
+}
+
+/** Why a registry is refused (stored data, G394: the backup's names part names the reason, the cap in its own words). */
+export type Invalid = "grammar" | "builtIn" | "ascii" | "ours" | "display" | "engine" | "alias" | "cap";
+
+/** Why `pairs` is not a valid registry (stored data, G394), or undefined: each display a name of the grammar and no built-in;
+ *  each engine name an ASCII Giac identifier, not ours (`pas…`) and no stand-in; no display or engine name twice (an alias
+ *  takes none: its engine name is a plain pair's); at most MAX_SPELLED pairs whose display differs from their engine name
+ *  (a plain pair, display = engine, never counts). */
+export function invalid(pairs: readonly NamePair[]): { why: Invalid; text: string } | undefined {
   const displays = new Set<string>();
   const engines = new Set<string>();
+  const no = (why: Invalid, text: string): { why: Invalid; text: string } => ({ why, text });
   let spelled = 0;
-  for (const { display, engine } of pairs) {
-    if (!isName(display)) return `${display} is not a name`;
-    if (BUILT_IN_ENGINE.has(display) || BUILT_IN.has(engine)) return `${display} ${engine} is a built-in letter`;
-    if (!isEngineName(engine)) return `${engine} is not an ASCII Giac name`;
-    if (engine.startsWith(OUR_PREFIX)) return `${engine} starts with ${OUR_PREFIX}`;
-    if (displays.has(display)) return `${display} twice`;
-    if (engines.has(engine)) return `${engine} twice`;
+  for (const { display, engine, alias } of pairs) {
+    if (!isName(display)) return no("grammar", `${display} is not a name`);
+    if (BUILT_IN_ENGINE.has(display) || BUILT_IN.has(engine)) return no("builtIn", `${display} ${engine} is a built-in letter`);
+    if (!isEngineName(engine)) return no("ascii", `${engine} is not an ASCII Giac name`);
+    if (engine.startsWith(OUR_PREFIX)) return no("ours", `${engine} starts with ${OUR_PREFIX}`);
+    if (displays.has(display)) return no("display", `${display} twice`);
+    if (!alias && engines.has(engine)) return no("engine", `${engine} twice`);
     displays.add(display);
-    engines.add(engine);
-    if (display !== engine && ++spelled > MAX_SPELLED) return `more than ${MAX_SPELLED} names spelled differently`;
+    if (!alias) engines.add(engine);
+    if (display !== engine && ++spelled > MAX_SPELLED) return no("cap", `more than ${MAX_SPELLED} names spelled differently`);
   }
-  return undefined;
+  const plain = new Set(pairs.filter((p) => !p.alias && p.display === p.engine).map((p) => p.engine));
+  const stray = pairs.find((p) => p.alias && !plain.has(p.engine));
+  return stray && no("alias", `${stray.display} is an alias of no plain ${stray.engine}`);
 }
 
 /** The session's pairs (G394 sets them once the stored key is read; until then none, so every name draws as stored). */
@@ -125,9 +140,19 @@ let current: Names = new NameTable();
 export function setNames(table: NameTable): void {
   current = table;
   SPELLED.clear();
-  for (const p of table.pairs) if (p.display !== p.engine) SPELLED.set(p.engine, [p.display, latexOf(p.display)]);
+  for (const p of table.pairs) if (p.display !== p.engine && !p.alias) SPELLED.set(p.engine, [p.display, latexOf(p.display)]);
 }
 export const currentNames = (): Names => current;
+
+/** G394: the engine names of pairs Giac now reads as its own (the start's re-check): drawn "⚠ X is now Giac's own name"
+ *  in Vars and refused on read, never read as Giac's value. */
+let owned: ReadonlySet<string> = new Set();
+export function setOwned(names: Iterable<string>): void {
+  owned = new Set(names);
+}
+export const isOwned = (engine: string): boolean => owned.has(engine);
+/** The first name of `names` (a text's identifiers) that the re-check found Giac's own, or undefined. */
+export const ownedIn = (names: Iterable<string>): string | undefined => [...names].find((n) => owned.has(n));
 
 /** The display of engine name `engine`: a built-in letter's (`theta` θ, `beta_` β, `e_` e), a pair's, else the name as stored. */
 export function displayOf(engine: string, table: Names = current): string {

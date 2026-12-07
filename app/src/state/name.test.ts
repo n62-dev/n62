@@ -96,12 +96,12 @@ describe("the backup (R138)", () => {
     const b = await makeBackup(async (k) => (k === "view" ? { "@n62": DATA_VERSION, value: "cas" } : undefined), day);
     expect(b).toMatchObject({ "n62-backup": 1, parts: { view: { "@n62": DATA_VERSION, value: "cas" } } });
     expect(b).not.toHaveProperty("pascaline-backup");
-    expect(checked(b).parts).toEqual({ view: "cas" });
+    expect(checked(b).parts).toEqual({ view: "cas", names: null }); // G394: no names part, seeded at the next start
   });
   it("the fixture (old marker, old stamps) reads as before", () => {
     const f = fixture();
     expect(f).toHaveProperty("pascaline-backup", 1);
-    expect(Object.keys(checked(f).parts).sort()).toEqual(Object.keys(f.parts).sort());
+    expect(Object.keys(checked(f).parts).sort()).toEqual([...Object.keys(f.parts), "names"].sort()); // G394: names null, the seed
   });
   it("its look and a preset's look of family pascaline read as family n62", () => {
     const f = fixture();

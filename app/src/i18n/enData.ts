@@ -48,6 +48,7 @@ export const enData = {
   "refuse.stamp": "{part}: a broken version stamp",
   "refuse.newer": "{part}: made by a newer N62 (version {v}; this one reads up to {max})",
   "refuse.invalid": "{part}: holds data this version cannot read",
+  "refuse.nameCap": "{part}: holds more than 1,000 names spelled differently from their letters", // G394
   "part.settings": "Settings",
   "part.view": "Open view",
   "part.place": "Open app",
@@ -66,6 +67,7 @@ export const enData = {
   "part.word": "Word size and sign",
   "part.rpn": "RPN stack", // R252
   "part.fmtSay": "Say the format", // R871
+  "part.names": "Names", // G394: the name registry
   // R128: Settings › Data › Sync folder, its notices and the start's offer (sync/backupSync.ts)
   "sync": "Sync folder",
   "sync.web": "Android only",
