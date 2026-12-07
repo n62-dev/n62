@@ -4,9 +4,10 @@
 
 import type { FormattedComplex, FormattedFraction, FormattedNumber, FormattedPolar } from "../engine/format.ts";
 import { balanced, mapNames } from "../engine/giacPrintStart.ts";
-import { letterLatex, pairLatex, typedName } from "../engine/nameRegistry.ts";
-/** R260: a stored name as typed (G393: engine/nameRegistry.ts, where library.ts reads it too). */
-export { typedName } from "../engine/nameRegistry.ts";
+import { greekCommand, pairLatex } from "../engine/nameRegistryStart.ts";
+import { GREEK_NAMES } from "../engine/standIns.ts";
+/** R260: a stored name as typed (G393: the name registry's start part; library.ts reads it through the registry). */
+export { typedName } from "../engine/nameRegistryStart.ts";
 
 /** R125, Settings › Numbers › Digit groups: the thin space (R55's, the default), the apostrophe or the comma. */
 export type GroupSep = "thin" | "apos" | "comma";
@@ -67,8 +68,7 @@ export function polarToLatex(p: FormattedPolar, group?: string): string {
 const nameLatex = ({ name }: { name: string }): string | null => {
   const pair = pairLatex(name);
   if (pair !== null) return pair;
-  const greek = letterLatex(typedName(name));
-  if (greek !== undefined) return `${greek} `; // a built-in Greek letter (typedName gives a letter only for those)
+  if (GREEK_NAMES.includes(name)) return `${greekCommand(name)} `;
   if (name === "inf" || name === "infinity") return "\\infty";
   const sub = name.charAt(0) !== "_" && name.charAt(1) === "_" && name.length > 2 && !name.slice(2).includes("_") ? name : "";
   return sub ? `${sub.charAt(0)}_{${sub.slice(2)}}` : null;

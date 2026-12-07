@@ -5,9 +5,11 @@
 // standIns.ts (θ theta, β beta_, e e_, i i_), fixed and never stored; the user's pairs are a snapshot the session sets
 // (G394). Only a pair whose display differs from its engine name is drawn specially: any other name is drawn as stored
 // (T2, T4: `psia`, `alphabet` never turn Greek). typedName, isStandIn, both nameLatex and typedLatex read names here.
-// Pure, no UI, no imports but the tables; the start chunk holds it through render/home.ts.
+// Pure, no UI. The start chunk holds only nameRegistryStart.ts (typedName, pairLatex), never this file.
 import type { ParseKey } from "../i18n/enParser.ts";
+import { greekCommand, setSpelled, typedName } from "./nameRegistryStart.ts";
 import { GREEK_NAMES, LETTER_NAMES } from "./standIns.ts";
+export { pairLatex, typedName } from "./nameRegistryStart.ts";
 
 /** One defined name: as shown, and as Giac knows it. */
 export interface NamePair {
@@ -33,13 +35,10 @@ const greekEngine = (ch: string): string | undefined => {
 };
 /** A Greek engine name's spelling: without its stand-in's `_` (`beta_` beta). */
 const spelling = (n: string): string => (n.endsWith("_") ? n.slice(0, -1) : n);
-const letterOfIndex = (k: number): string => String.fromCharCode(k < 25 ? 945 + k : 888 + k);
-/** A Greek letter's LaTeX command, as the keys and Giac's latex() draw it (ε and φ are \varepsilon and \varphi: \epsilon and
- *  \phi draw the other glyphs). */
-export const letterLatex = (ch: string): string | undefined => {
+/** A Greek letter's LaTeX command, undefined for any other character. */
+const letterLatex = (ch: string): string | undefined => {
   const g = greekEngine(ch);
-  const n = g === undefined ? undefined : spelling(g);
-  return n === undefined ? undefined : `\\${n === "epsilon" ? "varepsilon" : n === "phi" ? "varphi" : n}`;
+  return g === undefined ? undefined : greekCommand(g);
 };
 
 const LETTER_STAND_INS: ReadonlySet<string> = new Set(Object.values(LETTER_NAMES));
@@ -61,7 +60,7 @@ export function isName(display: string): boolean {
 
 /** The built-in pairs: each single letter's stand-in (GREEK_NAMES, LETTER_NAMES), engine name → display. */
 const BUILT_IN: ReadonlyMap<string, string> = new Map([
-  ...GREEK_NAMES.flatMap((n, k): [string, string][] => (n === "-" ? [] : [[n, letterOfIndex(k)]])),
+  ...GREEK_NAMES.flatMap((n): [string, string][] => (n === "-" ? [] : [[n, typedName(n)]])),
   ...Object.entries(LETTER_NAMES).map(([letter, n]): [string, string] => [n, letter]),
 ]);
 const BUILT_IN_ENGINE: ReadonlyMap<string, string> = new Map([...BUILT_IN].map(([e, d]) => [d, e]));
@@ -122,11 +121,11 @@ export function validate(pairs: readonly NamePair[]): string | undefined {
   return undefined;
 }
 
-/** The session's pairs (G394 sets them once the stored key is read; until then none, so every name draws as stored). Plain
- *  data, not a NameTable, so the start chunk holds no validator. */
-let current: Names = { pairs: [], byEngine: new Map(), byDisplay: new Map() };
+/** The session's pairs (G394 sets them once the stored key is read; until then none, so every name draws as stored). */
+let current: Names = new NameTable();
 export function setNames(table: NameTable): void {
   current = table;
+  setSpelled(new Map(table.pairs.filter((p) => p.display !== p.engine).map((p) => [p.engine, [p.display, latexOf(p.display)]])));
 }
 export const currentNames = (): Names => current;
 
@@ -156,9 +155,6 @@ export function writtenAsDisplay(name: string, table: Names = current): boolean 
   return BUILT_IN.has(name) ? name.endsWith("_") : (table.byEngine.get(name) ?? name) !== name;
 }
 
-/** R260 (vr-2): a stored name as the user typed it (Vars, the unit note, the uses line, a library's descriptions): displayOf. */
-export const typedName = (name: string): string => displayOf(name);
-
 const bodyLatex = (s: string): string =>
   [...s]
     .map((ch) => {
@@ -177,16 +173,9 @@ export function latexOf(display: string): string {
   return sub ? `${b}_{${bodyLatex(sub)}}` : b;
 }
 
-/** The LaTeX of engine name `engine` when a pair draws it specially (its display differs from it and it is no built-in
- *  letter), else null: the drawers keep their own form for the built-ins and draw every other name as stored. */
-export function pairLatex(engine: string, table: Names = current): string | null {
-  const d = BUILT_IN.has(engine) ? undefined : table.byEngine.get(engine);
-  return d === undefined || d === engine ? null : latexOf(d);
-}
-
 /** The Greek commands the keys and MathLive write, by name (the var forms are the same letters, as input/parseTables.ts GREEK). */
-const GREEK_COMMANDS: ReadonlyMap<string, string> = /* @__PURE__ */ new Map([
-  ...GREEK_NAMES.flatMap((n, k): [string, string][] => (n === "-" ? [] : [[spelling(n), letterOfIndex(k)]])),
+const GREEK_COMMANDS: ReadonlyMap<string, string> = new Map([
+  ...GREEK_NAMES.flatMap((n): [string, string][] => (n === "-" ? [] : [[spelling(n), typedName(n)]])),
   ["varepsilon", "ε"], ["vartheta", "θ"], ["varphi", "φ"],
 ]);
 

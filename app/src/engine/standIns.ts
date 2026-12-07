@@ -2,7 +2,7 @@
 // G311: the parser's names for letters (input/parseTables.ts re-exports them for the parser, input/ -> engine/ being the
 // allowed direction): the library reader (library.ts) takes the stand-ins among them as the user's names. R260f1: the
 // Greek names in Unicode's order. G393: the kept-for-good data of the name registry's built-in pairs (nameRegistry.ts,
-// which holds typedName and isStandIn now). No imports; the start chunk holds it through render/home.ts, so the
+// whose isStandIn and, in nameRegistryStart.ts, typedName read them). No imports; the start chunk holds it through render/home.ts, so the
 // parser's map of commands to these names (GREEK) is input/parseTables.ts's, read off GREEK_NAMES in the parser's chunk.
 
 /** The Greek variable names as Giac prints them (the values of input/parseTables.ts GREEK), in Unicode's order (R260):
