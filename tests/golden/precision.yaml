@@ -2243,3 +2243,16 @@ cases:
   - { id: "g603f1-cas-keep-product-k-1-0", kind: "cas", input: "product(k,k,1,0)", expect: "1", source: "derived", note: "G603f1 control: the empty product" }
   - { id: "g603f1-cas-keep-product-k-1-n", kind: "cas", input: "product(k,k,1,n)", expect: "n!", source: "derived", note: "G603f1 control: a free bound, today's text (phase-1 ee225b8e)" }
   - { id: "g603f1-cas-keep-sum-k-1-2.5", kind: "cas", input: "sum(k,k,1,2.5)", expect: "3", source: "derived", note: "G603f1 control: 1+2 = 3" }
+  - { id: "g830-cas-sign-sqrt-sin4", kind: "cas", input: "sign(sqrt(sin(4)))", expect: "i", source: "derived", note: "G830 (F515): sin 4 < 0, so sqrt(sin(4)) = 0.869943961016*i and its sign is i; CAS showed 1 (Giac's sign took a root with an even denominator as non-negative, patch 0087)" }
+  - { id: "g830-cas-sign-sqrt-sin4-30", kind: "cas", input: "sign(sqrt(sin(4)))", settings: { digits: 30 }, expect: "i", source: "derived", note: "G830 at 30 digits; CAS showed 1" }
+  - { id: "g830-cas-sign-sin4-pow-3-2", kind: "cas", input: "sign(sin(4)^(3/2))", expect: "-i", source: "derived", note: "G830: the principal power b^(3/2) of a negative b has sign exp(3*i*pi/2) = -i; CAS showed -1" }
+  - { id: "g830-cas-zero-pow-sqrt-sin4", kind: "cas", input: "0^(sqrt(sin(4)))", expect: "error: noValue", source: "derived", note: "G830: an exponent of real part 0 gives 0 no value, as 0^i; CAS showed 0" }
+  - { id: "g830-cas-zero-pow-sqrt-sin4-30", kind: "cas", input: "0^(sqrt(sin(4)))", settings: { digits: 30 }, expect: "error: noValue", source: "derived", note: "G830 at 30 digits; CAS showed 0" }
+  - { id: "g830-cas-zero-pow-5fact-pow-sqrt-cos10", kind: "cas", input: "(0^(5!))^(sqrt(cos(10)))", expect: "error: noValue", source: "derived", note: "G830: cos 10 < 0, the exponent has real part 0; CAS showed 0" }
+  - { id: "g830-cas-zero-pow-5fact-pow-sqrt-cos10-30", kind: "cas", input: "(0^(5!))^(sqrt(cos(10)))", settings: { digits: 30 }, expect: "error: noValue", source: "derived", note: "G830 at 30 digits, as NIGHTLY 298 ran it; CAS showed 0" }
+  - { id: "g830-cas-keep-sign-sqrt-x", kind: "cas", input: "sign(sqrt(x))", expect: "1", source: "derived", note: "G830 control: a free name keeps Giac's real-variable rule" }
+  - { id: "g830-cas-keep-zero-pow-sqrt-x", kind: "cas", input: "0^(sqrt(x))", expect: "0", source: "derived", note: "G830 control: a free name keeps Giac's real-variable rule" }
+  - { id: "g830-cas-keep-sign-sqrt2", kind: "cas", input: "sign(sqrt(2))", expect: "1", source: "derived", note: "G830 control: a positive radicand" }
+  - { id: "g830-cas-keep-zero-pow-cos10", kind: "cas", input: "0^(cos(10))", expect: "infinity", source: "derived", note: "G830 control: Giac's unsigned infinity for a negative real exponent (F198), unchanged" }
+  - { id: "g830-cas-keep-abs-sqrt-sin4", kind: "cas", input: "abs(sqrt(sin(4)))", expect: "sqrt(-sin(4))", source: "derived", note: "G830 control: abs was right" }
+  - { id: "g830-cas-keep-sqrt-sin4-squared", kind: "cas", input: "sqrt(sin(4))^2", expect: "sin(4)", source: "derived", note: "G830 control: the square of the root is the radicand" }

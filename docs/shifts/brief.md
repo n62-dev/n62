@@ -80,7 +80,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B70b | [G830](packages/G830.md) the sign of a square root of a negative constant is not 1 (sign(√(sin 4)) = 1, 0^√(sin 4) = 0 unmarked) … | gorge, Opus | `p1/gorge-sqrtsign` | – |
 | B70c | [G832](packages/G832.md) Home's float path after an exact timeout confirms 38 digits of inv(sin(M)) at 30 where 13 are right … | gorge, Opus | `p1/gorge-floatmatsin` | – |
 | B70d | [G831](packages/G831.md) the CAS check-back calls a point past the double's range not checkable … | gorge, Sonnet | `p1/gorge-casbackrange` | – |
 | B70e | [S96](packages/S96.md) an entry-field hunt: every way of entering f … | sandra, Opus | `p1/sandra-entryhunt` | – |

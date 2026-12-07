@@ -574,7 +574,9 @@ export const PATCHED_IDS = new Map([
   ...["w0-1e-14", "wm1-1e-14", "w0-1e-15", "wm1-1e-15", "w0-1e-20", "wm1-1e-20"].flatMap((k) => [`g821-${k}-12`, `g821-${k}-30`]).map((id) => [id, "0084-lambertw-branch-point.patch"]),
   ...["w0-1e-11-12", "w0-1e-13-12", "w0-below-1e-20-12", "wm1-below-1e-20-12", "w0-typed-decimal", "w0-1e-20-plus-1"].map((k) => [`g821-${k}`, "0084-lambertw-branch-point.patch"]),  // G603f1 (T6a F404): ti89.cc _product took a number bound that is not whole through Gamma (product(k,k,1,5/2) = 15*sqrt(pi)/8);
   // the g603f1-keep-* rows pass on stock and stay in the check file
-  ...["product-k-1-2.5", "product-k-1.5-3", "product-k-1-1/2", "product-k-1-5/2", "product-k-3/2-3"].map((k) => [`g603f1-${k}`, "0086-product-number-bounds-whole-k.patch"]),
+  ...["product-k-1-2.5", "product-k-1.5-3", "product-k-1-1/2", "product-k-1-5/2", "product-k-3/2-3"].map((k) => [`g603f1-${k}`, "0086-product-number-bounds-whole-k.patch"]),  // G830 (F515): gen.cc sign took b^(p/q), q even, as 1 without the radicand's sign (sign(sqrt(sin(4))) = 1); the g830-keep-* rows
+  // pass on stock and stay in the check file; 0^ of such a root is a written line (undef)
+  ...["sign-sqrt-sin4", "sign-sqrt-2-minus-pi", "sign-sin4-pow-3-2"].map((k) => [`g830-${k}`, "0087-sign-even-root-constant-radicand.patch"]),
 ]);
 // G122: Giac's exact answer is right (patch 0014), but pc()'s evalf of it at Digits 40 cancels the digits of a large k*pi
 // (asin(cos(30!)) = -pi/2+30!-k*pi with k of 32 digits keeps about 7, -pi/2+10^50-k*pi none); Home raises the precision
