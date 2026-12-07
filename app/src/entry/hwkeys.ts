@@ -37,6 +37,7 @@
 import type { MathfieldElement } from "mathlive";
 import type { Where } from "./appValue.ts";
 import { numberRunStart } from "./numberRun.ts";
+import { depthAt } from "./boxes.ts";
 import { EMARK } from "./macros.ts";
 import { keyboard, type Key, type Layer, type Special } from "../keyboard/keyboard.ts";
 import { chordOf, desktop, type DeskTarget } from "../keyboard/desktopKeys.ts";
@@ -108,16 +109,6 @@ export function controlKey(ev: Pick<KeyboardEvent, "key" | "shiftKey">): readonl
   if (k === "Escape") return ["esc", "primary"];
   const arrow = ARROWS[k];
   return arrow && !ev.shiftKey ? [arrow, "primary"] : undefined;
-}
-
-/** R119: the keypad key that Ctrl+Z (Undo) or Ctrl+Y and Ctrl+Shift+Z (Redo, a key of its own since R146) press, on its
- *  tap layer (Cmd for Ctrl on a Mac); undefined for every other key. From the table (R131). */
-export function undoKey(ev: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey"> & { code?: string }): "undo" | "redo" | undefined {
-  if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return undefined;
-  // field by field: a real KeyboardEvent keeps key, ctrlKey and the rest as getters on its prototype, which a spread skips
-  const name = chordOf({ key: ev.key, code: ev.code ?? "", ctrlKey: ev.ctrlKey, metaKey: ev.metaKey, altKey: ev.altKey, shiftKey: ev.shiftKey });
-  const t = name === undefined ? undefined : desktop.byName.get(name);
-  return t && "key" in t && t.layer === "primary" && (t.key === "undo" || t.key === "redo") ? t.key : undefined;
 }
 
 /** The keypad key (and its layer) that types `ch` (R24c: the unit view's field takes the same path). */
@@ -358,20 +349,19 @@ function afterNumber(mf: MathfieldElement): boolean {
 /** `)`, `|`, `}` or `]`: put the cursor after the innermost pair around it whose LaTeX `open` matches (CLOSES). False:
  *  none. */
 function leave(mf: MathfieldElement, open: RegExp): boolean {
-  const depthAt = (o: number): number => mf.getElementInfo(o)?.depth ?? 0;
   let pos = mf.position;
-  let d = depthAt(pos);
+  let d = depthAt(mf, pos);
   while (d > 0) {
     // the parent atom is the first one after the cursor that sits higher up (offsets list an atom's parts first)
     let o = pos + 1;
-    while (o <= mf.lastOffset && depthAt(o) >= d) o++;
+    while (o <= mf.lastOffset && depthAt(mf, o) >= d) o++;
     if (o > mf.lastOffset) return false;
     if (open.test(mf.getElementInfo(o)?.latex ?? "")) {
       mf.position = o;
       return true;
     }
     pos = o;
-    d = depthAt(o);
+    d = depthAt(mf, o);
   }
   return false;
 }

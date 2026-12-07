@@ -59,7 +59,7 @@ import { pureChip } from "../input/ratioChip.ts";
 import { isFormulaRow } from "../units/formulaRow.ts";
 
 /** The format's version (see the header): 0, a preview. */
-export const SESSION_LINE_VERSION = 0;
+const SESSION_LINE_VERSION = 0;
 
 export interface LineOptions {
   /** When the line is written. */
