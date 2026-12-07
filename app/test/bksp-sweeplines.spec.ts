@@ -46,6 +46,7 @@ const ROWS: [string, string][] = [
   ["b3", "cas line: d4 left d0 tmpl:integral bksp"],
   ["b6g, DMS on a pair", "home textbook: paren right tmpl:dms bksp"],
   ["b6g, DMS on a pair", "home line: paren right tmpl:dms bksp"],
+  ["b6g, ( ) on DMS's degrees", "home textbook: tmpl:dms paren bksp"],
 ];
 
 let r: Runner;
@@ -83,6 +84,9 @@ const LINES: [string, string, string, string][] = [
   ["DMS on a digit", "home textbook: d5 tmpl:dms bksp", "5", ""],
   ["DMS on a filled pair", "home textbook: paren d3 right tmpl:dms bksp", "\\left(3\\right)", ""],
   ["DMS on an empty line", "home textbook: tmpl:dms bksp", "", ""],
+  // (the same line made the other way round: ( ) on DMS's degrees, typed last, is what ⌫ takes back, b6g; and a caret back in the pair later)
+  ["( ) on DMS's degrees: ⌫ takes back the ( )", "home textbook: tmpl:dms paren bksp", `${PH}\\degree${PH}\\prime${PH}\\doubleprime`, PH],
+  ["a caret back in the pair after ▶ ◀: rule 3, the pair goes", "home textbook: paren right tmpl:dms right left bksp", `${PH}\\degree${PH}\\prime${PH}\\doubleprime`, PH],
   // (the line as it stood before the key: the checks learnt them, scripts/entrysweep-checks.test.ts)
   ["⌫ on an empty ∫ typed between 0 and 4 leaves the 04 the user typed", "cas line: d4 left d0 tmpl:integral bksp", "04", ""],
   ["⌫ in a vector typed after Solve's = leaves the typed =", "solve textbook comma: shift+d2 d5 tmpl:mixed d1 bksp d0 shift+dot shift+d5 bksp", `\\imaginaryI5\\tfrac{0=}{${PH}}`, ""],
