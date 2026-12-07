@@ -5,8 +5,8 @@
 //   ∫_{-1}^{x} 1/t² dt diverges for every x ≥ 0 (a non-integrable pole at t = 0), Home's refusal; at −0.5: [−1/t] = 2 − 1 = 1.
 //   ∫_{1}^{x} 1/t dt at −1 crosses the pole at 0, refused; at 2 it is ln 2 = 0.693147180559945… → 0.69314718056 (12 digits).
 //   Σ_{k=1}^{x} k as Home sums it: the k up to x, 1+2 = 3 at 2.5, none (0) at 0.1, 10 at 4. Σ_{k=0}^{2.5}(−1)^k = 1 − 1 + 1 = 1.
-//   Π_{k=1}^{x} k at 2.5: the cell is Home's line for Π_{k=1}^{2.5} k, whatever that is. The package expected 2 (1·2) from
-//   Home; this engine's Home gives Giac's Γ(3.5) = 3.32335097045 for product(k,k,1,2.5) (a Home question, in the report).
+//   Π_{k=1}^{x} k as Home multiplies it: the whole k from 1 up to x, 1·2 = 2 at 2.5, as Σ takes them (G603f1, patch 0086;
+//   Giac's product interpolated a bound that is not whole through Γ: Γ(3.5) = 3.32335097045).
 //   Controls: (x³)′ = 3x² = 12 at 2; ∫₀ˣ sin t dt = 1 − cos 2 = 1.41614683654714… → 1.41614683655; sin 30° = 0.5;
 //   0.1³ − 0.2 = −0.199.
 import { beforeAll, describe, expect, it } from "vitest";
@@ -43,6 +43,7 @@ describe.skipIf(!giacAvailable())("G603: a Num cell is Home's line for the defin
     ["\\sum_{k=1}^{x}k", "0.1", "0"],
     ["\\sum_{k=1}^{x}k", "4", "10"],
     ["\\sum_{k=0}^{x}\\left(-1\\right)^k", "2.5", "1"],
+    ["\\prod_{k=1}^{x}k", "2.5", "2"],
     // controls (pass before G603)
     ["\\frac{d}{dx}x^3", "2", "12"],
     ["\\int_0^{x}\\sin\\left(t\\right)\\,dt", "2", "1.41614683655"],
