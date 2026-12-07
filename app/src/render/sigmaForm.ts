@@ -123,8 +123,9 @@ export function sigmaDrawn(v: DecimalValue, sv: DecimalValue, o: FormatOptions, 
     return alone && { value, sigma: alone };
   }
   // R976: a σ that would be drawn plain past 12 digits beside a nonzero value (480000 ± 38000 divided by 10190 ± 34000 gives
-  // 374849718764 ± 12000000000000) takes the E form the headline's σ has, as a zero value's does above
-  const wide = f.p === 0 && f.prefix === undefined && k + 2 > LONG;
+  // 374849718764 ± 12000000000000) takes the E form the headline's σ has, as a zero value's does above; only a value drawn
+  // plain (STD, FIX): SCI and ENG write E0 on the value, σ keeps its plain form beside it (3.7E0 ± 12000000000000)
+  const wide = plainValue && k + 2 > LONG;
   return { value, sigma: written(false, s2.digits, s2.exp, k, wide ? { p: s2.exp } : f, f.p === 0 && !wide) };
 }
 

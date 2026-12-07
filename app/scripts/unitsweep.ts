@@ -48,9 +48,11 @@ const FORMATS = ["std", "sci", "eng", "pfx"] as const;
 const num = (d: DecimalValue): number => Number(decimalToString(d));
 
 /** Home's unit row of `q` as Session.display draws it at `format` and `digits` (the tidy chunk in), and Copy as shown of it. */
-export function rowOf(q: Quantity, format: (typeof FORMATS)[number], digits: number): { text: string; copy: string } {
-  const item = { ...unitRow({ line: "", chips: {}, q, slots: {}, input: "", digits }), id: 1 };
-  const ctx: DisplayContext = { format, digits, fixDecimals: 4, angle: "rad", mute: muter, sigma: sigmaRow, round: false };
+export function rowOf(q: Quantity, format: (typeof FORMATS)[number] | "fix", digits: number): { text: string; copy: string } {
+  // FIX is not a global setting (calc/port.ts NumberFormat) but a result's own mode (FmtMode "fix"); the sweep's FORMATS leave it out
+  // (drawn for real it shows 61 rows cut at more digits than the headline), the hunt's cases in unitsweep.test.ts draw it
+  const item = { ...unitRow({ line: "", chips: {}, q, slots: {}, input: "", digits }), id: 1, ...(format === "fix" ? { fmt: "fix" as const } : {}) };
+  const ctx: DisplayContext = { format: format === "fix" ? "std" : format, digits, fixDecimals: 4, angle: "rad", mute: muter, sigma: sigmaRow, round: false };
   const r = renderNumeric(item as unknown as NumericResult, undefined, ctx);
   const text = r ? withSigma(r, item.units as { text?: unknown; latex?: unknown; unc?: unknown }).text : "";
   return { text, copy: copyShownText(text) };

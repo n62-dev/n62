@@ -158,6 +158,11 @@ describe("sigmaDrawn: the row's σ past 12 plain digits beside a nonzero value t
     const h = sigmaDrawn(dec(v), dec(s), STD(), null, true);
     expect(toText(h!.sigma)).toBe(want.split(" ± ")[1]);
   });
+  it("SCI and ENG with a value of exponent 0 keep σ plain (3.7E0 ± 12000000000000), the value drawn plain in FIX switches", () => {
+    expect(row("3.7", "12345678901234", { format: "SCI", digits: 12 })).toBe("3.7E0 ± 12000000000000");
+    expect(row("5", "12345678901234", { format: "ENG", digits: 12 })).toBe("5E0 ± 12000000000000");
+    expect(row("5", "12345678901234", { format: "FIX", digits: 12, fixed: 0 })).toBe("5 ± 1.2E13");
+  });
   it("SCI, ENG and PFX rows stay as they were", () => {
     expect(row("374849718764", "12345678901234", { format: "SCI", digits: 12 })).toBe("3.74849718764E11 ± 120E11");
     expect(row("374849718764", "12345678901234", { format: "ENG", digits: 12 })).toBe("374.849718764E9 ± 12000E9");

@@ -130,7 +130,7 @@ Cost: one `evalf` more (~1 ms, desktop) per irrational or float result.
 | Units result (m5) | `20 m/s`, `39.488 ± 1.2 m²`: the value full, then the row's own ` ± σ unit` as drawn (As shown and Share too; R269); Paste reads it back (R325) | yes | `(1397/3125) m/s` | yes |
 | Session (Menu, Share) | text: one line per entry, `input = result` with the mark, full values ± σ | — | — | — |
 
-**A value with σ** (R885, R883, R935, `render/sigmaForm.ts`): σ at 2 significant digits, the value drawn to σ's last digit and in σ's form, never below its confirmed digits; a σ that would pass 12 digits drawn plain takes its own E form, in the row as in the headline (R976); the unit row, Copy as shown and the unit view draw through it. Details: [archive](archive/04-built-2026-11.md) section 38.
+**A value with σ** (R885, R883, R935, `render/sigmaForm.ts`): σ at 2 significant digits, the value drawn to σ's last digit and in σ's form, never below its confirmed digits; a σ that would pass 12 digits drawn plain beside a value drawn plain (STD, FIX) takes its own E form, in the row as in the headline (R976; SCI and ENG keep it plain beside E0); the unit row, Copy as shown and the unit view draw through it. Details: [archive](archive/04-built-2026-11.md) section 38.
 
 **Names as typed** (G784): the stand-ins e_, i_, beta_ … are copied as their letters (`2*i`, `β*2`) in every copy, Share and the CSV; Copy as Python keeps Giac's names.
 

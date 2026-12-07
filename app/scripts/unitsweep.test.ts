@@ -132,7 +132,7 @@ describe.skipIf(!giacAvailable() || !indexItems)("the unit sweep on the hunt's i
     if (isUnitError(r)) throw new Error(JSON.stringify(r));
     return r;
   };
-  const drawn = (input: string, format: "std" | "sci" | "eng" | "pfx", digits = 12): string[] => {
+  const drawn = (input: string, format: "std" | "fix" | "sci" | "eng" | "pfx", digits = 12): string[] => {
     const r = q(input, digits);
     const row = rowOf(r, format, digits);
     const h = shownOf(r, { format: format.toUpperCase() as "STD", digits }) as UnitShown;
@@ -158,6 +158,10 @@ describe.skipIf(!giacAvailable() || !indexItems)("the unit sweep on the hunt's i
     ["pasupm(480000,38000)*{Oe}/(pasupm(10190,34000)*{Mx})", "sci"],
     ["pasupm(480000,38000)*{Oe}/(pasupm(10190,34000)*{Mx})", "eng"],
     ["pasupm(480000,38000)*{Oe}/(pasupm(10190,34000)*{Mx})", "pfx"],
+    ["pasupm(480000,38000)*{Oe}/(pasupm(10190,34000)*{Mx})", "fix"],
+    ["(pasupm(2894,8000)*{daraf})^(3)", "fix"],
+    // a value of exponent 0 beside a σ past 12 digits, drawn plain in FIX: σ in E form like the headline's
+    ["pasupm(5,12345678901234)*{m}", "fix"],
   ] as const)("R976: %s in %s: the row and the headline read the same σ, never plain past 12 digits", (input, format) => {
     expect(drawn(input, format)).toEqual([]);
   });
@@ -168,6 +172,11 @@ describe.skipIf(!giacAvailable() || !indexItems)("the unit sweep on the hunt's i
     const head = (shownOf(r, { format: "STD", digits: 12 }) as UnitShown).text;
     expect(row).toMatch(/ ± ⚠?1\.2E13 /);
     expect(head.split(" ± ")[1]!.replace("⚠", "")).toBe("1.2E13");
+  });
+
+  it("R976 control: SCI and ENG rows with a value of exponent 0 are as before (σ plain beside the E0), R976 does not touch them", () => {
+    expect(rowOf(q("pasupm(3.7,12345678901234)*{m}"), "sci", 12).text).toMatch(/^3\.7E0 ± ⚠?12000000000000 m$/);
+    expect(rowOf(q("pasupm(5,12345678901234)*{m}"), "eng", 12).text).toMatch(/^5E0 ± ⚠?12000000000000 m$/);
   });
 
   it("R976 controls: 3 ± 120 stays plain, a σ of 12 digits plain stays", () => {
