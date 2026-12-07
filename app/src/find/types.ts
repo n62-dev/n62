@@ -72,7 +72,7 @@ export interface FindContext {
   /** Kinds this context prefers on a tie (units in the unit view). */
   prefer?: FindKind[];
   /** Live items (variables, user functions), merged at query time. */
-  live?: FindItem[];
+  live?: readonly FindItem[];
   /** At most this many hits (default 50). */
   limit?: number;
 }
