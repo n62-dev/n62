@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R973: the lines the entry sweep left wrong on nights 296 and 298 (an orphan after ⌫ or a key on a selection, ⌫ taking or
+// R973 (R989: night 303): the lines the entry sweep left wrong on nights 296 and 298 (an orphan after ⌫ or a key on a selection, ⌫ taking or
 // gluing what stood before the key). Each case presses its shrunk key sequence through the sweep's runner (entrysweep/runner.ts:
 // every check after every press, the G2 walk b6g, then ⇥ and ⌫ to the empty line, b4) and asks for no failure; then the same
 // presses by hand, with the line the last press must leave (bksp-struct.spec.ts's way).
@@ -47,6 +47,14 @@ const ROWS: [string, string][] = [
   ["b6g, DMS on a pair", "home textbook: paren right tmpl:dms bksp"],
   ["b6g, DMS on a pair", "home line: paren right tmpl:dms bksp"],
   ["b6g, ( ) on DMS's degrees", "home textbook: tmpl:dms paren bksp"],
+  // R989: night 303's
+  ["b7, ∂ keeps its box", "home line: tmpl:deriv shift+d3 bksp select shift+ln"],
+  ["b3, an emptied vector between digits", "home line comma: tmpl:cases bksp bksp d5 bksp d3 d6 bksp left d3 tmpl:colvec bksp"],
+  ["b3, an emptied matrix between digits", "cas textbook: d4 touch:49l d6 tmpl:matrix22 bksp"],
+  ["b3, a comma", "solve line, clip {1,16}: shift+deselect touch:35r bksp"],
+  ["b6g, x² then the matrix key", "cas textbook comma: sq shift+d5 bksp"],
+  ["c1, a matrix's last cell", "function line comma: shift+d5 shift+tan d6 walk"],
+  ["c1, a matrix's cell with a power", "function textbook: d1 shift+pow bksp shift+d5 d2 d9 sq bksp touch:97l sin alpha+vars right d6 bksp shift+paren tmpl:mixed bksp tmpl:integral touch:18l walk"],
 ];
 
 let r: Runner;
