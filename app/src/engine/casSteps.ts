@@ -31,7 +31,6 @@ import { casSequence, nameBack } from "./sequences.ts";
 import { assumeAnswer } from "./assumeWords.ts";
 import { rootofDrawn } from "./rootofDecimals.ts";
 import { icdfAnswer, type IcdfAnswer } from "./icdf.ts";
-import { noValueOf } from "./bridge.ts";
 
 export type CasError = NonNullable<CasResult["error"]>;
 export type CasAnswer = { result: CasResult; defs: DefChange[] };
@@ -219,7 +218,7 @@ export function casRefusals<P extends CasPost>(r: CasRun<P>, d: CasDecided): Cas
   // the support, else Giac's text with ⚠ (an undef the polish could not replace is lost, below).
   // G835: or a cut-off 0 or 1 (gammad_icdf, betad_icdf), and the polish's own infinity in its place.
   let icdfShape: Shape | null = null;
-  const icdf = icdfAnswer(giac, r.body, () => noValueOf(giac.value("pcasans", [])).kind, r.test ? null : r.text, digitsSet, onceRun, (stored) => {
+  const icdf = icdfAnswer(giac, r.body, () => giac.value("pcasans", []), r.test ? null : r.text, digitsSet, onceRun, (stored) => {
     if (stored !== undefined) giac.eval(`pcasans:=${stored}`);
     icdfShape = shapeOfValue(giac.value("pcasans", [])) ?? { kind: "scalar" };
     return floatFacts(giac, "pcasans", r.body, icdfShape, askedDigits(input) ?? digitsSet, digitsSet, r.body);
@@ -278,7 +277,8 @@ export function casAnswer<P extends CasPost>(r: CasRun<P>, d: CasDecided, c: Cas
   // G103: its shape from bridge-3's kind and elements (one call, only for a text with a float)
   // G828: or the polished value of an inverse distribution function Giac gave as ±infinity or undef (casRefusals)
   const polished = c.icdf !== null && typeof c.icdf === "object" && "facts" in c.icdf ? c.icdf.facts : null;
-  const shape = polished ? c.icdfShape : hasFloat(r.text) && !pair ? shapeOfValue(giac.value("pcasans", [])) : null;
+  // G835: an "unaudited" one is Giac's text (casText), a float in it too: no float path, whose facts would drop the ⚠
+  const shape = polished ? c.icdfShape : hasFloat(r.text) && !pair && c.icdf !== "unaudited" ? shapeOfValue(giac.value("pcasans", [])) : null;
   if (shape) {
     const asked = askedDigits(input);
     const digits = asked ?? Math.trunc(s.digits);

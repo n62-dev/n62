@@ -10,10 +10,10 @@
 // |F(x) − p|/min(p, 1 − p) is above 10^−digits, the definition returns Giac's value and sets the flag ICDF_FAILED:
 // the caller keeps today's ⚠ (the unaudited check). G835: gammad_icdf and betad_icdf are the same polish of χ² and Fisher
 // (2βX is χ²(2α); bX/(a(1−X)) is F(2a, 2b)). Synchronous, UI-free; only erasable TypeScript syntax.
-import type { NoValueKind } from "./bridge.ts";
+import { noValueOf, type GiacKind, type GiacValue } from "./bridge.ts";
 import type { ElementFacts, Giac } from "./numeric.ts";
 import { callsOf, closing, functionsIn, isError, renameCalls, withoutStrings, type Quoting } from "./giacPrint.ts";
-import { hasFloat } from "./numericRead.ts";
+import { hasFloat, shapeOfValue, valuePrecision } from "./numericRead.ts";
 
 /** G221 (F195): the forward functions read from pasicdft at Digits, with Giac's aliases (`MODE=raw`). */
 const CDF_REPLACED: Readonly<Record<string, string>> = {
@@ -46,6 +46,8 @@ export const ICDF_REPLACED: Readonly<Record<string, string>> = {
 export const ICDF_FAILED = "pasicdff";
 /** The digits the residual is checked against (the display digits); Digits − 10 when unset. */
 export const ICDF_DIGITS = "pasicdfd";
+/** G835: when set, our gamma and beta inverses give their value times 1 + this, to see whether a decision hangs on it. */
+export const ICDF_NUDGE = "pasicdfn";
 
 /** A real number: a float, or an exact integer or rational (evalf(0) stays the integer 0). */
 const REAL = (v: string) => `(type(${v})==integer or type(${v})==rational or type(evalf(${v}))==DOM_FLOAT)`;
@@ -186,9 +188,10 @@ export const ICDF_DEFINITIONS: Readonly<Record<string, string>> = {
     `if (not(${REAL("pasp_")}) or not(${REAL("pasa_")}) or not(${REAL("pasb_")})) { ${ICDF_FAILED}:=1; return 0; } ` +
     `if (pasa_<=0 or pasb_<=0 or pasp_<0 or pasp_>1) { ${ICDF_FAILED}:=1; return 0; } ` +
     "if (pasp_==0) return 0; if (pasp_==1) { if (pask_==2) return plus_inf; return 1; } " +
-    "if (pask_==2) return pasicdf(2,2*pasa_,1,pasp_,-1)/(2*pasb_); " +
+    "if (pask_==2) pasx_:=pasicdf(2,2*pasa_,1,pasp_,-1)/(2*pasb_); else { " +
     "pasm_:=0; pasc_:=pasa_; pasd_:=pasb_; pasq_:=pasp_; if (pasp_>pasibeta(evalf(pasa_),evalf(pasb_),evalf(1/2),evalf(1/2))[0]) { pasm_:=1; pasc_:=pasb_; pasd_:=pasa_; pasq_:=1-pasp_; } " +
-    "pasx_:=pasicdf(3,2*pasc_,2*pasd_,pasq_,-1); pasx_:=pasc_*pasx_/(pasc_*pasx_+pasd_); if (pasm_==1) return 1-pasx_; return pasx_; }",
+    "pasx_:=pasicdf(3,2*pasc_,2*pasd_,pasq_,-1); pasx_:=pasc_*pasx_/(pasc_*pasx_+pasd_); if (pasm_==1) pasx_:=1-pasx_; } " +
+    `if (type(${ICDF_NUDGE})!=DOM_IDENT) return pasx_*(1+${ICDF_NUDGE}); return pasx_; }`,
   // (a,b,p), p a list too (element by element), and (a,b,p,q) = icdf(q) − icdf(p), as Giac reads them.
   pasgammad_icdf:
     "pasgammad_icdf(pasl_):={ local pasv_,pasr_,pasj_,pasx_; pasv_:=[pasl_]; if (size(pasv_)==4) return pasgammad_icdf(pasv_[0],pasv_[1],pasv_[3])-pasgammad_icdf(pasv_[0],pasv_[1],pasv_[2]); " +
@@ -299,19 +302,46 @@ export function giacCutsOurs(text: string): boolean {
   return icdfCalls(text).some((f) => EXACT_CUT.includes(f));
 }
 
-/** The polish of `text` at P = max(40, digits + 10): its value as Giac prints it, and whether a call fell back. */
-function polishedAt(giac: Giac, text: string, digits: number): { value: string; failed: boolean } {
+/** A part of an answer as the bridge reads it: the answer itself, or each element of a list or matrix. */
+type Leaf = { kind: GiacKind; text: string };
+const leavesOf = (v: GiacValue): Leaf[] =>
+  v.shape && v.elements && v.kinds ? v.elements.map((text, k) => ({ kind: v.kinds![k]!, text })) : [{ kind: v.kind, text: v.text }];
+const floating = (l: Leaf): boolean => l.kind === "float" || hasFloat(l.text);
+/** The kinds a polished answer is exact in (a boolean is Giac's integer of that subtype). */
+const EXACT_KINDS: readonly GiacKind[] = ["integer", "rational", "infinity", "boolean"];
+
+type Polished = { print: string; leaves: Leaf[]; failed: boolean };
+
+/** The polish of `text` at P digits, our gamma and beta values nudged by `nudge`·10^(10−P): its value as Giac prints it,
+ *  its parts, and whether a call fell back. */
+function polishedAt(giac: Giac, text: string, digits: number, P = valuePrecision(digits), nudge: -1 | 0 | 1 = 0): Polished {
   const polished = icdfPolished(giac, text);
   giac.eval(`${ICDF_FAILED}:=0`);
   giac.eval(`${ICDF_DIGITS}:=${digits}`);
-  giac.eval(`Digits:=${Math.max(40, digits + 10)}`);
+  if (nudge) giac.eval(`${ICDF_NUDGE}:=${nudge}*10^(${10 - P})`);
+  giac.eval(`Digits:=${P}`);
   try {
-    const value = giac.eval(`pasicdfr:=(${polished})`).trim();
-    return { value, failed: giac.eval(ICDF_FAILED).trim() !== "0" };
+    const print = giac.eval(`pasicdfr:=(${polished})`).trim();
+    const failed = giac.eval(ICDF_FAILED).trim() !== "0";
+    return { print, failed, leaves: isError(print) ? [] : leavesOf(giac.value("pasicdfr", [])) };
   } finally {
     giac.eval(`Digits:=${digits}`);
-    giac.eval(`purge(pasicdfr,${ICDF_FAILED},${ICDF_DIGITS})`);
+    giac.eval(`purge(pasicdfr,${ICDF_FAILED},${ICDF_DIGITS},${ICDF_NUDGE})`);
   }
+}
+
+/** G835 (family 3): whether what `a` decided, every part with no float, holds at P + 20 and with our value a little above
+ *  and below (10^(10−P), far more than the polish's error). Two precisions alone agree by chance on a tie:
+ *  sign(betad_icdf(1,1,10^-14)-10^-14) is 1 at 40 digits and at 60, right 0. */
+function decisionHolds(giac: Giac, expr: string, digits: number, a: Polished): boolean {
+  const P = valuePrecision(digits);
+  const same = (b: Polished): boolean => {
+    if (b.failed || b.leaves.length !== a.leaves.length) return false;
+    // no float at all: the whole print, which the bridge does not cut
+    if (!a.leaves.some(floating)) return b.print === a.print;
+    return a.leaves.every((x, k) => floating(x) === floating(b.leaves[k]!) && (floating(x) || x.text === b.leaves[k]!.text));
+  };
+  return same(polishedAt(giac, expr, digits, P + 20)) && same(polishedAt(giac, expr, digits, P, 1)) && same(polishedAt(giac, expr, digits, P, -1));
 }
 
 const INFINITE = /^[+-]?infinity$/;
@@ -320,8 +350,8 @@ const INFINITE = /^[+-]?infinity$/;
  *  Giac's infinity is the exact end of the support. False for a refused polish (an argument out of range, Newton not
  *  converging) and for one that converged to a finite number. */
 export function icdfAtEnd(giac: Giac, text: string, digits: number): boolean {
-  const { value, failed } = polishedAt(giac, text, digits);
-  return !failed && INFINITE.test(value);
+  const { print, failed } = polishedAt(giac, text, digits);
+  return !failed && INFINITE.test(print);
 }
 
 /** G828: what an inverse distribution function's input shows when Giac's own answer cannot stand, in Home and CAS alike:
@@ -332,31 +362,38 @@ export type IcdfAnswer = { facts: ElementFacts[] } | { exact: string } | "end" |
 /**
  * G44f1, G44f2, G828 (family 8: one rule for both views): Giac's inverse distribution functions give ±infinity for some
  * p inside (0, 1) (fisher_icdf(3,4,1-10^-20)) and undef (normald_icdf(10^-30) from about the third call on one engine).
- * `kind` reads the bridge's kind (bridge.ts noValueOf) of the run's answer to `expr` (decimals exact), asked only when
- * `expr` calls one of them. `polish` gives the facts of `expr` through the polish (numeric.ts floatFacts, which stores the
+ * `answer` reads the bridge's value of the run's answer to `expr` (decimals exact), asked only when `expr` calls one of
+ * them; its kinds (noValueOf, shapeOfValue) say what it is, never its text. `polish` gives the facts of `expr` through the polish (numeric.ts floatFacts, which stores the
  * value in the caller's Ans), null when it cannot. The value is the polished one; else Giac's infinity is exact only when
  * the polish itself gives the end of the support (p = 0 or 1, icdfAtEnd), and every other case (a refused polish, one that
  * converged at P but not at P + 20, an input that runs once) is Giac's text with ⚠ unaudited.
  * G835: an answer (`out`, Giac's print) of an input that calls one of EXACT_CUT, with no float or in a list (a cut 0 beside
- * floats would be kept as exact), stands only when the polish prints the same (p = 0, betad_icdf at p = 1); the polish's
- * own exact answer replaces it (gammad_icdf at p = 1), else the facts decide.
- * `out` is null for an equality test, which its sides decide. Null when Giac's answer stands: no such call, a test, or a
- * float scalar, which the float path polishes.
+ * floats would be kept as exact), stands only when the polish prints the same (p = 0, betad_icdf at p = 1). The polish's
+ * own answer replaces it as exact only when it is made of EXACT_KINDS (gammad_icdf at p = 1); floats take the facts; any
+ * other kind is Giac's text with ⚠. Whatever the polish decided must hold (decisionHolds), else ⚠.
+ * `out` is null for an equality test, which its sides decide. Null when Giac's answer stands: no such call, a test, a
+ * string (its digits are Giac's text, not a value to polish) or a float scalar, which the float path polishes.
  */
-export function icdfAnswer(giac: Giac, expr: string, kind: () => NoValueKind | undefined, out: string | null, digits: number, once: boolean, polish: (stored?: string) => ElementFacts[] | null): IcdfAnswer | null {
+export function icdfAnswer(giac: Giac, expr: string, answer: () => GiacValue, out: string | null, digits: number, once: boolean, polish: (stored?: string) => ElementFacts[] | null): IcdfAnswer | null {
   const calls = icdfEndCalls(expr);
   if (!calls.length) return null;
+  const v = answer();
   let stored: string | undefined;
-  if (kind() === undefined) {
-    // a float answer takes the float path's polish; an answer that keeps a call (a definition, quote) has no value
-    if (out === null || !calls.some((f) => EXACT_CUT.includes(f)) || (hasFloat(out) && !out.includes("[")) || icdfCalls(out).length) return null;
+  if (noValueOf(v).kind === undefined) {
+    // an answer that keeps a call (a definition, quote) has no value
+    if (out === null || !calls.some((f) => EXACT_CUT.includes(f)) || icdfCalls(out).length) return null;
+    if (v.kind === "string" || (shapeOfValue(v)?.kind === "scalar" && hasFloat(out))) return null;
     if (once) return "unaudited";
-    const { value, failed } = polishedAt(giac, expr, digits);
-    // our names never show (string(quote(…)) prints the call it was given)
-    if (!failed && (value === out.trim() || Object.values(ICDF_REPLACED).some((n) => value.includes(n)))) return null;
-    if (!failed && !isError(value) && !hasFloat(value) && value !== "undef") return { exact: value };
-    // the facts keep an exact element of the stored answer as it is: the polished one, not Giac's cut 0
-    if (!failed && !isError(value)) stored = value;
+    const a = polishedAt(giac, expr, digits);
+    if (!a.failed && !isError(a.print)) {
+      // our names never show (a quoted call inside a list prints the call it was given)
+      if (Object.values(ICDF_REPLACED).some((n) => a.print.includes(n))) return null;
+      if (!a.leaves.every(floating) && !decisionHolds(giac, expr, digits, a)) return "unaudited";
+      if (a.print === out.trim()) return null;
+      if (!a.leaves.some(floating)) return a.leaves.every((l) => EXACT_KINDS.includes(l.kind)) ? { exact: a.print } : "unaudited";
+      // the facts keep an exact element of the stored answer as it is: the polished one, not Giac's cut 0
+      stored = a.print;
+    }
   }
   const facts = once ? null : polish(stored);
   if (facts) return { facts };

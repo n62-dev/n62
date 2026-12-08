@@ -10,6 +10,7 @@ import { ICDF_DEFINITIONS, icdfAnswer, icdfPolished } from "./icdf.ts";
 import { engineGiac, giacAvailable, loadNodeGiac } from "./nodeGiac.ts";
 import { decimalFromString } from "./format.ts";
 import type { ElementFacts } from "./numeric.ts";
+import type { GiacValue } from "./bridge.ts";
 
 describe.skipIf(!giacAvailable())("CAS: an inverse distribution function Giac gives as infinity, as Home (G828)", () => {
   const fresh = async (): Promise<EngineHost> => {
@@ -87,6 +88,7 @@ describe.skipIf(!giacAvailable())("CAS: an inverse distribution function Giac gi
         h.cas(input, { ...defaultCasSettings, digits });
         expect([h.giac.eval("Digits"), h.giac.eval("epsilon")]).toEqual(before);
         expect([h.giac.eval("pasicdff"), h.giac.eval("pasicdfd"), h.giac.eval("pasicdfr")]).toEqual(["pasicdff", "pasicdfd", "pasicdfr"]);
+        expect(h.giac.eval("pasicdfn")).toBe("pasicdfn");
         expect(h.giac.eval("rand(10^9)")).toBe(want.rand);
       }
     }
@@ -95,7 +97,7 @@ describe.skipIf(!giacAvailable())("CAS: an inverse distribution function Giac gi
   it("icdfAnswer: the rule itself, an undef included (Giac's normald_icdf(10^-30) from about the third call)", () => {
     const g = host.giac;
     let asked = 0;
-    const kind = (k: "undef" | "infinity" | undefined) => () => (asked++, k);
+    const kind = (k: "undef" | "infinity" | undefined) => (): GiacValue => (asked++, { kind: k ?? "float", text: "" });
     const facts: ElementFacts[] = [{ value: { re: decimalFromString("1", 40)!, im: decimalFromString("0", 40)! }, exact: false, reliableDigits: 40, big: false }];
     // no inverse function called: the kind is not even asked
     expect(icdfAnswer(g, "1/0", kind("infinity"), "+infinity", 12, false, () => null)).toBeNull();
@@ -164,6 +166,44 @@ describe.skipIf(!giacAvailable())("gamma and beta inverses (G835)", () => {
   it("a decision on a cut value is taken on the polished one (x > 0, and 10^8·x = 14.9…)", () => {
     expect(both("when(gammad_icdf(2,3,10^-13)>0,1,2)")).toEqual(["1", "1"]);
     expect(both("floor(10^8*gammad_icdf(2,3,10^-13))")).toEqual(["14", "14"]);
+  });
+
+  it("a string holds Giac's own digits: it stays Giac's, never a 40-digit one", () => {
+    for (const digits of [12, 30]) {
+      const input = "string(gammad_icdf(2,3,1/2))";
+      const want = cas("string(evalf(gammad_icdf(2,3,1/2)))", digits).text;
+      expect([cas(input, digits).text, home(input, digits).display], `${input} at ${digits}`).toEqual([want, want]);
+    }
+    // Giac's double, 14 digits (mpmath: 0.5594489966722202…), as phase-1 shows it
+    expect(both("string(gammad_icdf(2,3,1/2))")).toEqual(['"0.55944899667222"', '"0.55944899667222"']);
+  });
+
+  // betad_icdf(1,1,p) = p, so each of these sits on a tie: the floor is 1, the sign 0. Our x is p·(1 ± about 1E-35), and
+  // Giac's own answer (0, -1) is of its cut 0.
+  it("a decision on a tie of the polished value is Giac's text with ⚠, never exact", () => {
+    const cases = [
+      // 0 at 40 digits (Giac's cut answer's equal), 1 at 60
+      ["floor(10^15*betad_icdf(1,1,10^-15))", "0"],
+      // 1 at 40 and at 60 digits: only the nudge sees it
+      ["sign(betad_icdf(1,1,10^-14)-10^-14)", "-1"],
+      ["floor(10^14*betad_icdf(1,1,10^-14))", "0"],
+    ] as const;
+    for (const [input, giac] of cases) {
+      const c = cas(input);
+      expect([c.text, c.approximate, c.facts.warn], input).toEqual([giac, true, "unaudited"]);
+      const h = home(input);
+      expect([h.display, h.approximate, h.facts.warn], input).toEqual([giac, true, "unaudited"]);
+    }
+    // a float beside the tie: Giac's list with ⚠, its 0 not taken as exact
+    const list = "[floor(10^15*betad_icdf(1,1,10^-15)),betad_icdf(2,3,1/2)]";
+    expect([cas(list).text, cas(list).facts.warn]).toEqual(["[0,0.385727568132]", "unaudited"]);
+    expect([home(list).display, home(list).facts.warn]).toEqual(["[0,0.385727568132]", "unaudited"]);
+  });
+
+  it("only an integer, a rational or an infinity replaces Giac's answer as exact: another kind is its text with ⚠", () => {
+    const c = cas("sqrt(2)*sign(gammad_icdf(2,3,10^-13))");
+    expect([c.text, c.facts.warn]).toEqual(["0", "unaudited"]);
+    expect(both("gammad_icdf(2,3,10^-13)>0")).toEqual(["true", "true"]);
   });
 
   it("an assignment stores the polished value, and p = 1 stores the infinity", () => {
