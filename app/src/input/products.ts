@@ -23,8 +23,6 @@ const SKIP: Readonly<Record<string, number>> = {
 
 /** R358: the group of a free word, `{RATE}` (MathLive may write `{\mathrm{RATE}}`): Latin letters and digits, a letter first. */
 const WORD = /^\{(?:\\mathrm\{[A-Za-z][A-Za-z0-9]*\}|[A-Za-z][A-Za-z0-9]*)\}$/;
-/** R358: a free word's name, as the field draws it (`\operatorname{\mathrm{RATE}}` is RATE); undefined for any other LaTeX. */
-export const wordName = (s: string): string | undefined => (s.startsWith("\\operatorname") && WORD.test(s.slice(13)) ? s.slice(13).replace(/\\mathrm|[{}]/g, "") : undefined);
 
 const isLetter = (t: Tok | undefined): boolean => t?.t === "ch" && /^[A-Za-z]$/.test(t.v);
 const isCh = (t: Tok | undefined, v: string): boolean => t?.t === "ch" && t.v === v;

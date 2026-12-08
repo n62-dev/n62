@@ -495,11 +495,8 @@ function modifier(c: RouteCtx, name: "shift" | "alpha", layer: Layer | undefined
 
 /** R358: under Alpha lock a letter and ⌫ carry the lock's word run, so the run's letters make one name (entry/alphaWord.ts);
  *  any other key ends the word. */
-function wordKey(session: Session, a: ActionBody): ActionBody {
-  if (session.alphaLock && ((a.kind === "type" && /^[A-Za-z]$/.test(a.text)) || (a.kind === "cmd" && a.name === "deleteBackward"))) return { ...a, word: session.wordRun };
-  session.endWord();
-  return a;
-}
+const wordKey = (s: Session, a: ActionBody): ActionBody =>
+  s.alphaLock && (a.kind === "type" ? /^[A-Za-z]$/.test(a.text) : a.kind === "cmd" && a.name === "deleteBackward") ? ({ ...a, word: s.wordRun } as ActionBody) : (s.endWord(), a);
 
 /** The key's action in the layer it was pressed in. */
 export function run(c: RouteCtx, key: Key, mods: Mods): void {

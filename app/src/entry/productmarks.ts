@@ -11,7 +11,7 @@
 import type { MathfieldElement } from "mathlive";
 import { GREEK_NAMES } from "../engine/standIns.ts";
 import { GREEK } from "../input/parseTables.ts";
-import { productGaps, wordName } from "../input/products.ts";
+import { productGaps } from "../input/products.ts";
 
 /** One child of a row of the drawing: a name's letter (Latin, or Greek with its name), a digit, a subscript after a
  *  letter (it goes with its name), a free word drawn as one (R358: `\operatorname{RATE}`, its text the word), the empty
@@ -35,8 +35,8 @@ export function letterName(ch: string): string | undefined {
 
 /** A side of a gap in the LaTeX (`x_{1}`, `\Delta`, `12`): the name or digit it starts with, as letterName reads it. */
 function sideName(s: string): string {
-  const word = wordName(s); // R358: a free word, by its letters
-  if (word !== undefined) return word;
+  const word = /^\\operatorname\{(?:\\mathrm\{)?([A-Za-z][A-Za-z0-9]*)\}?\}$/.exec(s); // R358: a free word, by its letters (products.ts WORD)
+  if (word) return word[1] as string;
   const cmd = /^\\([A-Za-z]+)/.exec(s);
   return cmd ? (GREEK[cmd[1] as string] ?? s) : s.charAt(0);
 }
