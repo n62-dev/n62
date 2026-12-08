@@ -4,7 +4,7 @@
 // prefixed unit as a prefix and a unit), the units that are not on the pad each within the probe's Find count, a user
 // cell is set from a Find hit ("Put on the unit pad": the cell, then its tap, up or down) and from Settings › Your keys ›
 // Unit pad cells, survives a restart and resets to its default, an empty user cell opens Find, and a unit without an exact
-// factor is marked in its row.
+// factor is marked in its row. G402: a word a keyboard types in the slot's Find is no unit one edit off a short symbol.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -23,7 +23,7 @@ const unitsKey = async (page: Page): Promise<void> => {
 };
 const find = (page: Page) => page.getByTestId("find");
 const rows = (page: Page) => find(page).getByRole("menuitem");
-const row = (page: Page, id: string) => find(page).locator(`[role="menuitem"][data-id="${id}"]`);
+const row = (page: Page, id: string) => find(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const slot = (page: Page, id = "u1"): Promise<{ tokens: Tok[]; per?: number } | undefined> =>
   page.evaluate((id) => window.n62.unitView?.view.model(id)?.slot, id);
 const tokens = async (page: Page): Promise<Tok[]> => (await slot(page))?.tokens ?? [];
@@ -97,8 +97,7 @@ test.describe("Find in a slot", () => {
     await expect(find(page)).toBeHidden();
     expect(await tokens(page)).toEqual([{ prefix: "M", unit: "Pa" }]);
     await expect(page.getByTestId("unit-reading")).toHaveText("megapascal");
-    await tap(page, ["bksp"]); // the unit goes, the prefix is armed again, as for two presses
-    await tap(page, ["bksp"]);
+    await tap(page, ["bksp"]); // the pair goes whole, its prefix with it (R808); the slot is empty
     expect(await tokens(page)).toEqual([]);
     await openFind(page, "d1", "d7"); // Prefixes, 7: M
     expect(await page.evaluate(() => window.n62.unitView?.view.model("u1")?.armed)).toEqual({ prefix: "M", sqrt: false });
@@ -186,6 +185,21 @@ test.describe("Find in a slot", () => {
     await expect(page.getByTestId("unit-reading")).toHaveText("percent");
     expect(await page.evaluate(() => window.n62.unitView?.view.model("u1")?.latex)).toBe("\\mathrm{\\%}"); // drawn as %
   });
+
+  test("G402: on a keyboard in the slot's Find, mach finds no unit (not mAh, one edit off) and lbm is the pound; Enter puts lb in the slot", async ({ page }) => {
+    await tap(page, ["d3"]);
+    await unitsKey(page);
+    await openFind(page);
+    await page.keyboard.type("mach");
+    await expect(find(page)).toContainText("mach");
+    await expect(rows(page)).toHaveCount(0);
+    for (let i = 0; i < 4; i++) await page.keyboard.press("Backspace");
+    await page.keyboard.type("lbm");
+    await expect(rows(page).first()).toHaveAttribute("data-id", "unit:lb");
+    await tap(page, ["enter"]);
+    await expect(find(page)).toBeHidden();
+    expect((await tokens(page)).map((t) => `${t.prefix ?? ""}${t.unit}`).join(" ")).toBe("lb");
+  });
 });
 
 test.describe("the user cells", () => {
@@ -240,13 +254,13 @@ test.describe("the user cells", () => {
   test("Settings › Your keys › Unit pad cells sets a leg from Find, empties it, and gives it its default back", async ({ page }) => {
     await tap(page, ["help", "d5"]);
     await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Your keys");
-    await page.locator('[role="menuitem"][data-id="unitcells"]').tap();
+    await page.locator('[role^="menuitem"][data-id="unitcells"]').tap();
     await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Your keys › Unit pad cells");
-    const leg = (id: string) => page.locator(`[role="menuitem"][data-id="${id}"]`);
+    const leg = (id: string) => page.locator(`[role^="menuitem"][data-id="${id}"]`);
     await expect(leg("u1:primary").getByTestId("sheet-value")).toHaveText("dB");
     await expect(leg("u4:shift").getByTestId("sheet-value")).toHaveText("eV");
     await leg("u1:alpha").tap();
-    await page.locator('[role="menuitem"][data-id="find"]').tap();
+    await page.locator('[role^="menuitem"][data-id="find"]').tap();
     await expect(find(page)).toBeVisible();
     await typeFind(page, "kwh");
     await tap(page, ["enter"]);
@@ -261,9 +275,9 @@ test.describe("the user cells", () => {
     // empty the tap in Settings: the cell is a "+" and opens Find
     await tap(page, ["esc"]);
     await tap(page, ["help", "d5"]);
-    await page.locator('[role="menuitem"][data-id="unitcells"]').tap();
+    await page.locator('[role^="menuitem"][data-id="unitcells"]').tap();
     await leg("u1:primary").tap();
-    await page.locator('[role="menuitem"][data-id="empty"]').tap();
+    await page.locator('[role^="menuitem"][data-id="empty"]').tap();
     await page.evaluate(() => window.n62.shell.closeSheet());
     await unitsKey(page);
     await expect(cell(page, "u1").locator(".main")).toHaveText("+");
@@ -277,9 +291,9 @@ test.describe("the user cells", () => {
     // back to the default
     await tap(page, ["esc"]);
     await tap(page, ["help", "d5"]);
-    await page.locator('[role="menuitem"][data-id="unitcells"]').tap();
+    await page.locator('[role^="menuitem"][data-id="unitcells"]').tap();
     await leg("u1:primary").tap();
-    await page.locator('[role="menuitem"][data-id="default"]').tap();
+    await page.locator('[role^="menuitem"][data-id="default"]').tap();
     await page.evaluate(() => window.n62.shell.closeSheet());
     await unitsKey(page);
     await expect(cell(page, "u1").locator(".main")).toHaveText("dB");
@@ -365,7 +379,8 @@ test.describe("a unit picked from Find outside the view (R893)", () => {
   test("control: a constant picked in Home goes on the line as its chip, as before; no unit view", async ({ page }) => {
     await tap(page, ["d3", "math", "tmpl", "enter"]);
     await expect(find(page)).toBeHidden();
-    expect(await page.evaluate(() => window.n62.entry.value)).toBe("3\\const{c}{c}");
+    // (the chip is on the line a moment after Find hides, under load later: poll, R956)
+    await expect.poll(() => page.evaluate(() => window.n62.entry.value)).toBe("3\\const{c}{c}");
     await page.waitForTimeout(300);
     expect(await page.evaluate(() => window.n62.unitView)).toBeUndefined();
   });

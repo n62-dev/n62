@@ -13,11 +13,13 @@ interface ChipMacro {
   expand: false;
 }
 
-export const CHIP_MACROS: Record<"res" | "ans" | "const" | "unit" | "pfx", ChipMacro> = {
+export const CHIP_MACROS: Record<"res" | "ans" | "ansv" | "const" | "unit" | "pfx", ChipMacro> = {
   /** `\res{k}{shown}`: a history result; its value is the chip table's `res:k`. */
   res: { def: `\\htmlStyle{${CHIP_STYLE}}{#2}`, args: 2, captureSelection: true, expand: false },
   /** `\ans`: the view's last result, read when Enter is pressed. */
   ans: { def: `\\htmlStyle{${CHIP_STYLE}}{\\mathrm{Ans}}`, args: 0, captureSelection: true, expand: false },
+  /** `\ansv{shown}` (R836): the value Ans had, in a history row's drawing only (entry/macros.ts ansvChip); like a `\res` chip. */
+  ansv: { def: `\\htmlStyle{${CHIP_STYLE}}{#1}`, args: 1, captureSelection: true, expand: false },
   /** `\const{ID}{symbol}`: a constant from Find; its value is the chip table's `const:ID`. */
   const: { def: `\\htmlStyle{${CHIP_STYLE}}{\\mathrm{#2}}`, args: 2, captureSelection: true, expand: false },
   /** `\unit{ID}{symbol}`: a unit from Find (R4a); `symbol` is upright LaTeX already (`\mathrm{km/h}`). */
@@ -35,9 +37,14 @@ const EMARK_MACRO: ChipMacro = { def: "\\mathopen{\u1D07}", args: 0, captureSele
  */
 const AA_MACRO: ChipMacro = { def: "\\mathrm{\u00C5}", args: 0, captureSelection: true, expand: false };
 
+/** R354: the dot a drawn row puts between two names the parser multiplies (input/products.ts drawLatex): a `\cdot` with a
+ *  hair of room (no operator spacing), in the muted colour (render/Math.svelte `.impprod`). Drawing only; the stored LaTeX never holds it. */
+const PRODUCT_MACRO: ChipMacro = { def: "\\class{impprod}{\\mkern1mu{\\cdot}\\mkern1mu}", args: 0, captureSelection: true, expand: false };
+
 /** Every macro of the entry line, for the field and for the static renderer. */
-export const ENTRY_MACROS: Record<"res" | "ans" | "const" | "unit" | "pfx" | "emark" | "AA", ChipMacro> = {
+export const ENTRY_MACROS: Record<"res" | "ans" | "ansv" | "const" | "unit" | "pfx" | "emark" | "AA" | "impprod", ChipMacro> = {
   ...CHIP_MACROS,
   emark: EMARK_MACRO,
   AA: AA_MACRO,
+  impprod: PRODUCT_MACRO,
 };

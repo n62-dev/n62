@@ -1,16 +1,4 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # G63: the failures the view sweep (app/scripts/viewsweep.ts, seed 20261022, 100 trees) finds today. id = "<angle> <x, interval, [list xs], matrix or pinned> <keyboard LaTeX>" (a leak: "<angle> <call> <LaTeX>"),
 # check = num|cas|plot|slope|area|root|leak|mark|markapprox|copy, package = the open backlog id whose fix removes the entry. The stage passes when its failures are exactly these.
-# F66: x/x has no value at x = 0, and Home refuses it there (G168: a division by an exact 0), but Giac simplifies x/x to 1 first: Num shows the number, the plot evaluator has NaN
-# (CAS, asked with 0 in place of x since G799, refuses as Home does).
-# G799 (copy): F484, Copy of a CAS fraction drawn in DEG writes its text (-15/2), which Paste refuses, where docs/04 2.6 has its digits
-# (family 1; its backlog line is in G799's fix-round report, run 1588: backlog.md was full). G796 took the ⚠ rows nobody checked (their 34 rows).
-known:
-  - { id: "rad 0 x\\times \\frac{x}{x}", check: plot, package: F66 }
-  - { id: "rad 0 x\\times \\frac{x}{x}", check: num, package: F66 }
-  - { id: "rad 0 \\left(x-\\pi\\right)-\\frac{x}{x}", check: plot, package: F66 }
-  - { id: "rad 0 \\left(x-\\pi\\right)-\\frac{x}{x}", check: num, package: F66 }
-  - { id: "deg -0.5 \\left(3.7+1\\right)-\\arccos\\left(x\\right)", check: copy, package: F484 }
-  - { id: "deg -1 \\arcsin\\left(x\\right)\\times \\left(12^{x}\\right)", check: copy, package: F484 }
-  - { id: "deg -1 \\left(3.7+1\\right)-\\arccos\\left(x\\right)", check: copy, package: F484 }
-  - { id: "deg 0 \\left(3.7+1\\right)-\\arccos\\left(x\\right)", check: copy, package: F484 }
+known: []

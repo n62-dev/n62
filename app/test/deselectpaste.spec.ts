@@ -3,7 +3,7 @@
 // takes Paste's own path (clipboard/actions.svelte.ts paste: the clipboard as one number onto the entry line), so a hold on
 // a result then a flick up on Deselect puts that result on the line, in Home and in Solve Symb; the keys pressed meanwhile
 // wait for the paste (holdKeys), and where no entry line shows (Plot) it is a dead press. Controls: Vars' tap still opens
-// Find on the user's names, Shift + Deselect pastes (the core list's cases), and Shift + a b/c, 7, Fmt and Vars are reserved. Key
+// Find on the user's names, Shift + Deselect pastes (the core list's cases), and Shift + a b/c is reserved (7, Fmt and Vars were). Key
 // sequences on the real engine; the expected values are derived (9 + 1 = 10, 12 ÷ 4 = 3).
 import { expect, test, type Page } from "@playwright/test";
 import { finger } from "./core-lib.ts";
@@ -41,6 +41,19 @@ test("Home: Shift, Deselect pastes too, and ÷ pressed at once waits for the pas
   await expect.poll(() => entryValue(page)).toMatch(/^\\frac\{12\}\{/);
   await tap(page, ["d4", "right", "enter"]);
   await resultIs(page, "3", 1);
+});
+
+test("R950: a copied 2^4500 (1355 digits) pastes back as the same integer; the line stays responsive (timed)", async ({ page }) => {
+  const big = (2n ** 4500n).toString();
+  await setClipboard(page, big);
+  const t0 = Date.now();
+  await tap(page, ["shift", "deselect"]);
+  await expect.poll(() => entryValue(page)).toBe(big);
+  const pasted = Date.now() - t0;
+  await tap(page, ["d1", "enter"]); // a key after the paste: the line takes it at once
+  await expect(page.locator('[data-status="done"]')).toHaveCount(1, { timeout: 15_000 });
+  console.log(`R950 paste of ${big.length} digits: line holds it after ${pasted} ms; next key + result after ${Date.now() - t0} ms`);
+  await expect(lastResult(page)).toHaveAttribute("data-text", /^4\.3149968987\dE1355$/); // 10 × 2^4500 + 1, drawn to 12 digits (2^4500 ≈ 4.3149968987E1354)
 });
 
 test("Solve Symb: the copied result goes on the equation's line, as its ☰ Paste row puts it", async ({ page }) => {
@@ -81,7 +94,7 @@ test("Deselect's Shift legend reads Paste and fits its face, no ▾ (it opens no
   await expect(page.locator('[data-key="deselect"]')).not.toHaveAttribute("data-dead", "true");
 });
 
-test("controls: Vars' tap opens Find on your names; Shift + Deselect pastes; Shift + a b/c and 7 are reserved (dimmed), Vars is Chars (R725), Fmt its cycle's page (R871)", async ({ page }) => {
+test("controls: Vars' tap opens Find on your names; Shift + Deselect pastes; Shift + a b/c is reserved (dimmed; 7 is the list sheet, R330), Vars is Chars (R725), Fmt its cycle's page (R871)", async ({ page }) => {
   await tap(page, ["vars"]);
   await expect(page.getByTestId("find")).toBeVisible();
   await tap(page, ["esc"]);
@@ -90,6 +103,6 @@ test("controls: Vars' tap opens Find on your names; Shift + Deselect pastes; Shi
   await tap(page, PASTE);
   await expect.poll(() => entryValue(page)).toBe("6");
   await tap(page, ["shift"]);
-  for (const id of ["frac", "d7"]) await expect(page.locator(`[data-key="${id}"]`), id).toHaveAttribute("data-dead", "true");
+  for (const id of ["frac"]) await expect(page.locator(`[data-key="${id}"]`), id).toHaveAttribute("data-dead", "true");
   for (const id of ["vars", "fmt"]) await expect(page.locator(`[data-key="${id}"]`), id).not.toHaveAttribute("data-dead", "true");
 });

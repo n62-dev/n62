@@ -2,8 +2,8 @@
 // G54: our replacements for Giac functions, by the name the user writes. One map for the parser (input/emit.ts) and for
 // every path that sends Giac text without the parser (the library import and its `// test:` lines, the export back).
 // No UI imports; only erasable TypeScript syntax.
-import { closing, isProgramWord, leadingName, mapNames, names, outerGroups, topLevelArgs, topLevelOps, trailingName, walk, withoutStrings, type Quoting } from "./giacPrint.ts";
-import { isStandIn } from "./standIns.ts";
+import { closing, isName, isProgramWord, leadingName, mapNames, names, outerGroups, topLevelArgs, topLevelOps, trailingName, walk, withoutStrings, type Quoting } from "./giacPrint.ts";
+import { isStandIn } from "./nameRegistry.ts";
 
 /** Giac's own `mod` is the modular-number constructor (an error as a call); Find's `mod` is irem (Euclidean,
  *  never negative: irem(-7,3) = 2), so the written word is renamed to our pasmod (homeEval.ts ENGINE_DEFINITIONS:
@@ -206,12 +206,20 @@ export const EQ_VERDICT = "pasverdict";
 export const CHIP_PREFIX = "pasr_";
 /** The prefix of a constant sent by name (G26's `pasc_<id>`, R40: input/chip-giac.ts; engine/constUnc.ts). */
 export const CONST_PREFIX = "pasc_";
+/** The prefix of a stored name's σ input (G371's `pasn_<name>`, engine/nameSigma.ts; R315: the unit view's key of a name
+ *  stored with a unit, input/chip-giac.ts chipName). */
+export const NAME_PREFIX = "pasn_";
+/** R551: the stored name a σ key (`pasn_<name>`) stands for, as Giac holds it (the reader of G371's key, for the σ sheet);
+ *  undefined for any other key. */
+export const storedNameOf = (key: string): string | undefined => (key.startsWith(NAME_PREFIX) ? key.slice(NAME_PREFIX.length) : undefined);
 /** The part after CHIP_PREFIX that names Ans's chip (`pasr_ans`); a result chip's is its row number k. */
 export const CHIP_ANS = "ans";
 
 /** R115: whether `name` is a chip name the parser writes (input/chip-giac.ts chipName): CHIP_PREFIX then digits, or
- *  CHIP_ANS. The unit view's `pasupm(value,sigma,key)` takes no other key. */
+ *  CHIP_ANS; R315: NAME_PREFIX then a name (a stored name with a unit, read as a chip in the unit view). The unit view's
+ *  `pasupm(value,sigma,key)` takes no other key. */
 export function isChipName(name: string): boolean {
+  if (name.startsWith(NAME_PREFIX)) return isName(name.slice(NAME_PREFIX.length), true);
   if (!name.startsWith(CHIP_PREFIX)) return false;
   const k = name.slice(CHIP_PREFIX.length);
   return k === CHIP_ANS || (k !== "" && [...k].every((c) => c >= "0" && c <= "9"));

@@ -20,12 +20,12 @@ export const showUncertainty = (c: RouteCtx, row = c.shell.app === null ? c.sess
 
 /** The template drawn with an empty box for every slot (#? a placeholder, #@ and #0 what the cursor would take).
  *  A box, not \placeholder: MathLive's static renderer draws a placeholder as nothing. */
-export function cellLatex(latex: string): string {
+function cellLatex(latex: string): string {
   return latex.replace(/#[?@0]/g, "\\square ");
 }
 
 /** What a cell inserts: its action, or the one-line form when the entry is linear and the cell has one. */
-export function paletteAction(p: PaletteItem, oneLine: boolean): ActionBody {
+function paletteAction(p: PaletteItem, oneLine: boolean): ActionBody {
   const a = p.action;
   return oneLine && a.line ? a.line : a;
 }

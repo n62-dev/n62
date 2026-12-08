@@ -8,20 +8,34 @@ import type { EntryController } from "../entry/controller.ts";
 import { Session } from "../state/session.svelte.ts";
 import type { Kv } from "../state/storage.ts";
 import { Sheet } from "../views/sheet.svelte.ts";
-import { liveItem, nameLatex, showNames } from "./names.svelte.ts";
+import { nameRow, liveItem, nameLatex, showNames } from "./names.svelte.ts";
 
 const kv = (): Kv => ({ get: () => Promise.resolve(undefined), set: () => Promise.resolve() });
 const name = (n: string, kind: UserName["kind"], preview: string, time: number): UserName => ({ name: n, kind, preview, view: "home", time });
 
 function setup(memory: boolean) {
+  const copied: string[] = [];
+  const withClip = (run: (c: never) => void): void => run({ copyName: (n: string) => void copied.push(n) } as never);
   const session = new Session(new FakeCalc(), kv());
   session.userNames = [{ ...name("A", "var", "5", 1), mark: "=" }, { ...name("b_1", "var", "7", 2), mark: "=" }, name("p", "fn", "done", 3), name("area", "fn", "done", 4)];
   const inserted: string[] = [];
   const entry = { run: (a: { kind: string; latex?: string }) => void inserted.push(a.latex ?? "") } as unknown as EntryController;
   const shell: { sheet: Sheet | null } = { sheet: null };
-  showNames(shell, entry, session, memory);
-  return { session, inserted, sheet: shell.sheet as Sheet };
+  showNames(shell, entry, session, memory, withClip);
+  return { session, inserted, copied, sheet: shell.sheet as Sheet };
 }
+
+describe("R818: the tag of a name's row", () => {
+  const ctx = new Session(new FakeCalc(), kv()).displayContext();
+  const tag = (preview: string, shape?: UserName["shape"], kind: UserName["kind"] = "var") => nameRow({ ...name("N", kind, preview, 1), ...(shape ? { shape } : {}) }, ctx, "var:N", false).tag;
+  it("carries the word for what the name holds, a plain number none", () => {
+    expect([tag("{1,2}", "list"), tag("[[1,2],[3,4]]", "matrix"), tag("3+4i", "complex"), tag("done", "function", "fn"), tag("12", "unit")]).toEqual(["list", "matrix", "complex", "function", "unit"]);
+    expect(tag("5")).toBeUndefined();
+  });
+  it("the cell of the grid carries it too (the line under the grid shows it)", () => {
+    expect(nameRow({ ...name("L", "var", "{1,2}", 1), shape: "list" }, ctx, "var:L", true)).toMatchObject({ cell: true, tag: "list" });
+  });
+});
 
 describe("live items", () => {
   it("a variable inserts its name as the keys type it, a function a call with the cursor in the argument", () => {
@@ -166,12 +180,21 @@ describe("marks (S53f1, store-bu-1)", () => {
 });
 
 describe("Memory", () => {
-  it("a pick deletes the name and the sheet stays; the hits are read again", () => {
+  it("a pick copies the name's value (R815): nothing is deleted and the sheet stays", () => {
+    const { sheet, session, copied } = setup(true);
+    sheet.level.type("a");
+    expect(sheet.activate(0)).toEqual({ kind: "stay" });
+    expect(copied).toEqual(["A"]);
+    expect(session.userNames.map((u) => u.name)).toEqual(["A", "b_1", "p", "area"]);
+    expect(sheet.level.items.map((r) => r.id)).toEqual(["var:A", "userfn:area"]);
+  });
+
+  it("a swipe deletes the name and the sheet stays; the hits are read again", () => {
     const { sheet, session } = setup(true);
     expect(sheet.level.items.at(-1)?.id).toBe("clearall");
     sheet.level.type("a");
     expect(sheet.level.items.map((r) => r.id)).toEqual(["var:A", "userfn:area"]);
-    expect(sheet.activate(0)).toEqual({ kind: "stay" });
+    sheet.level.items[0]?.swipe?.();
     expect(session.userNames.map((u) => u.name)).toEqual(["b_1", "p", "area"]);
     expect(sheet.level.items.map((r) => r.id)).toEqual(["userfn:area"]);
     expect(sheet.level.highlight).toBe(0);
@@ -192,8 +215,45 @@ describe("Memory", () => {
   it("deleting a row disarms Clear all", () => {
     const { sheet } = setup(true);
     sheet.activate(sheet.level.items.length - 1);
-    sheet.activate(0);
+    sheet.level.items[0]?.swipe?.();
     expect(sheet.level.items.at(-1)?.label).toBe("Clear all");
+  });
+});
+
+// R813: a swipe left on a name's row in Memory deletes it (Sheet.svelte turns an item's `swipe` into rowSwipe); Vars, a search's
+// hits in Vars, Clear all and the Undo row carry none.
+describe("R815: Memory's and Vars' rows copy", () => {
+  it("every name row of Memory and of Vars (list and cells) carries `copy`, which asks the clipboard for that name; Clear all does not", () => {
+    const m = setup(true);
+    expect(m.sheet.level.items.filter((i) => i.copy).map((i) => i.id)).toEqual(["userfn:area", "userfn:p", "var:b_1", "var:A"]);
+    expect(m.sheet.level.items.find((i) => i.id === "clearall")?.copy).toBeUndefined();
+    m.sheet.level.items.find((i) => i.id === "var:b_1")?.copy?.();
+    expect(m.copied).toEqual(["b_1"]);
+    const v = setup(false);
+    expect(v.sheet.level.items.filter((i) => i.copy).map((i) => i.id).sort()).toEqual(["userfn:area", "userfn:p", "var:A", "var:b_1"]);
+    v.sheet.level.items.find((i) => i.id === "var:A")?.copy?.();
+    expect(v.copied).toEqual(["A"]);
+    expect(v.inserted).toEqual([]); // a hold inserts nothing
+  });
+});
+
+describe("R813: Memory's swipe", () => {
+  it("only Memory's name rows carry a swipe; Vars' rows and cells do not, nor Clear all", () => {
+    const m = setup(true).sheet.level.items;
+    expect(m.filter((i) => i.swipe).map((i) => i.id)).toEqual(["userfn:area", "userfn:p", "var:b_1", "var:A"]);
+    expect(m.find((i) => i.id === "clearall")?.swipe).toBeUndefined();
+    const v = setup(false).sheet;
+    expect(v.level.items.some((i) => i.swipe)).toBe(false);
+    v.level.type("a");
+    expect(v.level.items.some((i) => i.swipe)).toBe(false);
+  });
+
+  it("the swipe deletes that name and leaves the sheet open on the others", () => {
+    const { sheet, session } = setup(true);
+    sheet.level.items.find((i) => i.id === "var:A")?.swipe?.();
+    expect(session.userNames.map((u) => u.name)).toEqual(["b_1", "p", "area"]);
+    expect(sheet.level.items.some((i) => i.id === "var:A")).toBe(false);
+    expect(sheet.level.items.at(-1)?.id === "clearall" || sheet.level.items.at(-1)?.id === "undo").toBe(true);
   });
 });
 
@@ -218,5 +278,80 @@ describe("R260: a stand-in shown as the letter typed", () => {
   it("control: a name without a stand-in is shown as stored", () => {
     expect(liveItem(name("rate", "var", "2", 0)).title).toBe("rate");
     expect(liveItem(name("A", "var", "2", 0)).title).toBe("A");
+  });
+});
+
+// R819: filter chips at the top of Vars and Memory, over R818's shape: All, then a chip per kind a stored name has.
+describe("R819: the filter chips", () => {
+  const open = (memory: boolean, names?: UserName[]) => {
+    const session = new Session(new FakeCalc(), kv());
+    session.userNames = names ?? [
+      { ...name("A", "var", "5", 1), mark: "=" },
+      { ...name("L", "var", "{1,2}", 2), shape: "list" },
+      { ...name("M", "var", "[[1,2],[3,4]]", 3), shape: "matrix" },
+    ];
+    const shell: { sheet: Sheet | null } = { sheet: null };
+    showNames(shell, { run: () => {} } as unknown as EntryController, session, memory);
+    const level = (shell.sheet as Sheet).level;
+    const shown = (): string[] => level.items.filter((i) => !i.id.startsWith("name:") && i.id !== "clearall").map((i) => i.id);
+    return { level, session, shell, shown };
+  };
+  for (const memory of [false, true])
+    describe(memory ? "Memory" : "Vars", () => {
+      it("the chips are All, Lists, Matrices; Lists leaves L, All and a second tap on the chip bring everything back", () => {
+        const { level, shown } = open(memory);
+        expect(level.chips?.().map((c) => c.label)).toEqual(["All", "Lists", "Matrices"]);
+        expect(shown().sort()).toEqual(["var:A", "var:L", "var:M"]);
+        level.pickChip("list");
+        expect(level.chip).toBe("list");
+        expect(shown()).toEqual(["var:L"]);
+        level.pickChip("");
+        expect(shown().sort()).toEqual(["var:A", "var:L", "var:M"]);
+        level.pickChip("matrix");
+        expect(shown()).toEqual(["var:M"]);
+        level.pickChip("matrix"); // the chosen chip again: everything
+        expect(level.chip).toBe("");
+        expect(shown()).toHaveLength(3);
+      });
+      it("typed letters search within the chip's names", () => {
+        const { level, shown } = open(memory);
+        level.pickChip("list");
+        level.type("l");
+        expect(shown()).toEqual(["var:L"]);
+        level.backspace();
+        level.type("m"); // M is a matrix, not in Lists
+        expect(shown()).toEqual([]);
+      });
+      it("each chip has a spoken name, 'Lists, filter'", () => {
+        expect(open(memory).level.chips?.().map((c) => c.spoken)).toEqual(["All, filter", "Lists, filter", "Matrices, filter"]);
+      });
+      it("control: with only plain numbers, or only one kind, there is no chip row", () => {
+        expect(open(memory, [{ ...name("A", "var", "5", 1), mark: "=" }, { ...name("B", "var", "6", 2), mark: "=" }]).level.chips?.()).toEqual([]);
+        expect(open(memory, [{ ...name("L", "var", "{1}", 1), shape: "list" }, { ...name("K", "var", "{2}", 2), shape: "list" }]).level.chips?.()).toEqual([]);
+        expect(open(memory, []).level.chips?.()).toEqual([]);
+      });
+      it("a kind nobody has shows no chip; a function and a complex number are chips when present", () => {
+        const names = [{ ...name("A", "var", "5", 1), mark: "=" as const }, { ...name("z", "var", "3+4i", 2), shape: "complex" as const }, { ...name("f", "fn", "done", 3), shape: "function" as const }];
+        expect(open(memory, names).level.chips?.().map((c) => c.label)).toEqual(["All", "Complex", "Functions"]);
+      });
+      it("a chip whose last name was deleted falls back to All", () => {
+        const { level, session, shown } = open(memory);
+        level.pickChip("list");
+        session.userNames = session.userNames.filter((u) => u.name !== "L");
+        level.refresh();
+        expect(shown().sort()).toEqual(["var:A", "var:M"]);
+      });
+    });
+  it("Vars' grid shows only the cells of the chosen kind; the rest follow", () => {
+    const { level } = open(false, [{ ...name("L", "var", "{1}", 1), shape: "list" }, { ...name("rate", "var", "{2}", 2), shape: "list" }, { ...name("M", "var", "[[1]]", 3), shape: "matrix" }]);
+    level.pickChip("list");
+    expect(level.items.map((i) => i.id)).toEqual(["var:L", "var:rate"]);
+    expect(level.items.map((i) => i.cell === true)).toEqual([true, false]);
+    level.pickChip("list");
+    expect(level.items.filter((i) => i.cell).length).toBe(26);
+  });
+  it("control: the store sheet's names have no chips", async () => {
+    const sheet = new Sheet("find", "Store", () => [], {});
+    expect(sheet.level.chips).toBeUndefined();
   });
 });

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // G63: the view sweep as a gate stage (r16 Appendix B "Plot comparison"): expressions in x are asked for the same value from Home (x stored),
-// CAS evalf, Num, the plot evaluator (against Giac's evalf(…, 20)), Solve (residual), Slope and Area (against Home's diff and int), each
+// CAS evalf, Num, the plot evaluator (against Home's value, G812), Solve (residual, by the engine), Slope and Area (against Home's diff and int), each
 // compared within the digits it claims (tools/probes/sweep/views.ts, viewrun.ts). The CAS view is the input with the number in place of x,
 // inside approx (Shift+Enter).
 // G799: what each row says of itself (tools/probes/sweep/agree.ts). Marks agree: Home and CAS of the same text (as typed, and inside approx)
@@ -78,7 +78,8 @@ const reportNightly = (r: ViewSweepResult, secs: number, parts = ""): never => {
     if (p === undefined) fresh++;
     console.log(`${p === undefined ? "FINDING" : `known (${p})`} ${f.id} [${f.check}]: ${f.detail}`);
   }
-  console.log(`VIEWSWEEP NIGHTLY: ${r.failures.length} failures (${fresh} not in the known files); ${r.compared} runs (comparisons) of ${r.cases} expressions (seed ${seed}), total ${secs.toFixed(1)} s; ${engines}${parts}`);
+  for (const k of r.skipped) console.log(`skipped ${k.id} [${k.check}]: ${k.detail}`);
+  console.log(`VIEWSWEEP NIGHTLY: ${r.failures.length} failures (${fresh} not in the known files); ${r.compared} runs (comparisons) of ${r.cases} expressions (seed ${seed}), total ${secs.toFixed(1)} s; ${engines}; ${r.skipped.length} points skipped${parts}`);
   return process.exit(0);
 };
 if (join) {

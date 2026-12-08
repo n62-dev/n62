@@ -12,6 +12,9 @@ Moved here as they stood (links adjusted to this folder): decided entries of Opu
 - **G557 (Opus pass 213): patch 0045's dropped square root is a fix, not a plan change:** `normal(sqrt(2^(1/3)+3^(1/3)))` and two more show `= 1` (right 1.64382803851; mpmath), an exact wrong answer of our own patch, so G340f1 fixes 0045 at its cause before features (brief 0's order; a fix row after the freeze). Would change if: the cause is past a day of work (then Needs the user). Done: G340f1 (run 1355), cause under a day.
 - **G78 (Opus pass 45; F50, F51):** `√(asinh(asin 3.7))` stays refused at Home's budget; a series or limit at ±∞ keeps Giac's infinity. Archived, "Opus pass 106". Would change if: the owner wants these refused or computed.
 
+## Moved 2026-11-27 (Opus pass 254: decisions.md over 39 kB; its rule stands in docs/05 3.5)
+- **R98, Clear and Delete:** rule: docs/05 3.5 (cancelled and note rows too; one Undo copy per view; a backup never holds it). Archived.
+
 ## Moved 2026-11-22 (coord, owner's yes: room for the 2026-11-22 packages)
 
 - **R780's `.` and space in Find (pass 225):** on an empty query they pick rows 11 and 12, as the digits pick 1–10; a hardware `.` or space there picks too (Shift + `.` types `.`); with a typed query they do what they did before. Would change if: a query needs `.` first.
@@ -58,3 +61,156 @@ Moved here as they stood (links adjusted to this folder): decided entries of Opu
 
 - **Owner answers of 2026-10-25 and 2026-11-02 to 11-08 (pipeline):** built; a 1507 ms CAS-last cold start does not hold v0.1.0. Archived.
 - **R153–R155:** the generator's moves stand. Archived. Would change if: the owner's look after R24d.
+
+## Moved 2026-11-27 (Opus pass 251: decisions.md over 39 kB; built, their sections in decisions-2026-10.md "Shortened 2026-11-12, evening")
+
+- **Built, archived ("2026-11-12, evening"):** A73f1; R140–R150, R53; R95, R100, R94, R110; S12 (R66–R68, G45); R34, R43, R7, A4a points 3 and 4.
+- **Built, archived ("2026-11-12, evening"):** G78f1, G68, G84, G70, G71, G67, G65; A20 (G82); A12 and A62 (G83); A16 after G53; F50, F51 (G78); G33 and R56; A4a point 1 (G52); G20 (G28).
+- **Built, archived ("2026-11-12, evening"):** G81, R24d, R24b and R24c, G37, G15 and G25, the units menu ([spec/units-menu.yaml](../../spec/units-menu.yaml)).
+
+## Moved 2026-11-27 (Opus pass 253: decisions.md over 39 kB; built, the rules in code)
+
+- **G212:** a Home row keeps its stored values as `defsUsed` (the session line's `defs`), not drawn; +10 B at start accepted. Would change if: the owner wants them drawn.
+- **The LaTeX export (G232):** only a ⚠ row gets its reason (whyLine) after the result; `\approx` and `=` stand alone, as the CSV's mark column. Would change if: the owner wants the rounding reason in a document.
+
+## Moved 2026-11-28 (Opus pass 261: decisions.md over 39 kB; built, the rules in docs/05 3.5, docs/04 5.5 and docs/06 3b)
+
+- **Touch, keys and Store (owner, 2026-11-10; the keys 2026-11-12):** as built (docs/05 3.5; docs/04 5.5); the keys: [06-keypad-vs-g2.md](../06-keypad-vs-g2.md) section 3b. Archived. Would change if: A139 shows the gestures clash on a real WebView.
+
+## Moved 2026-11-29 (Opus pass 264: decisions.md over 39 kB; built, the rules in code, docs/04 2.4 and 4.3, docs/05)
+
+- **Owner answers of 2026-11-02 (vision; interview with sandra).** A working engineer, phone first; units and constants first; no AI in the app; marks, σ and digit groups each a setting. Archived. Would change if: an outside round shows another first user.
+- **Owner answers of 2026-11-02.** Stored names (R33) get a colour token per theme; the app's switch alone decides key vibration (A9, R112); the splash Dark (A59); the bars follow the look (owner, 2026-11-22, A266). Archived. Would change if: users want the system switch to mute the keys.
+
+## Moved 2026-11-30 (Opus pass 268: decisions.md over 39 kB; built, the rules in code, docs/04 2.4 and docs/05)
+
+- **Grouped by Opus pass 265 (October entry and keys, built):** R9 flicks arm at 20 px; Alpha twice locks capitals; R58 CAS Alpha is lower case; R17 a selection is the key's argument, L8 a power brackets the term before it; R14 `ᴇ` is one number literal, its exponent an integer; R10 one toggle per result type; Enter during a job starts nothing; R7, R8, R21a; R15b a slot is `{ label, action }`; R6 dimmed legends, 4.5:1; R34 the kept line per view; R76 an app's line stays with the app; F8 Working… after 150 ms; one-line `^`, radians by default. Full text: [archive](decisions-2026-10.md).
+- **Honest precision** (G2): rule: docs/04 2.4 rules 2–3; assignments evaluated once. **G44, G23:** the inverse distributions are solved against our MPFR forward functions, every fallback keeps ⚠. Archived. Would change if: a G2 user types Giac's aliases.
+- **G18:** ± is `pasupm(value,sigma)`, each an independent standard uncertainty in the slot's unit; ± inside sin, cos, tan works. **G25:** a typed product is kept when at most one token carries a prefix or its factor is 1 (N·m, kW·h), else SI with a prefix; **G389** (owner, 2026-11-16): a product of SI base units (kg, m, s, A, K, mol, cd; two or more) is shown as its named unit (N, W, Pa, C), except kg·m²/s² (no J: a torque as often as an energy) and 1/s (no Hz: a decay constant as often, docs/04 4.3), the typed product next among the alternatives.
+
+## Moved 2026-11-30 (Opus pass 271: decisions.md over 39 kB; built, the rules in docs/05 3.1 "Scroll, no shrinking" and in input/emit.ts, emit-js.ts and their tests)
+
+- **A sheet that cannot fit at its floor scrolls, at 360 × 740 too** (R148f1; docs/05 3.1). Archived.
+- **R39 (Function, Solve; S12):** a literal fraction exponent is reduced first (`(-8)^(2/6)` = −2); the root template stays the real root in every view.
+
+## Moved 2026-12-02 (Opus pass 278: decisions.md over 39 kB; the rules stand in must-have.md, release-0.1.0.md, brief section 0c and the package files)
+
+- **Owner answers of 2026-11-15, evening:** RPN (mh-D1) before the freeze, with units and ± on the stack; Geometry and a second keypad not planned; the test nights one lane, fixes only: [must-have.md](../must-have.md) sections A, D and E, [release-0.1.0.md](../release-0.1.0.md).
+- **The Ultra terminals' answers (owner, 2026-11-16; T1 to T6):** [the archive](owner-answers-2026-11-16.md); each package file and the brief's rows state the answer they build.
+
+## Moved 2026-12-03 (Opus pass 281: decisions.md over 39 kB; built, the rules in docs/04 1.1 P3 and 2.4 (G524, G618), docs/05 (R224, R201, G392), must-have.md (R198), input/parse.ts (R58b) and scripts/golden/rpn.ts (G302))
+
+- **G524:** after a rejected pole the search goes on, so a real root found may not be the nearest; "no root found" only when no bracket holds one. Archived. Would change if: the owner wants the nearest root.
+- **G618 (run 1361):** Σ to ∞ is checked against its terms only for a term rational in k, or (−1)^k times one, poles left of start + 100. Archived. Would change if: the owner wants every term estimated.
+- **R224's wide layout:** the keypad in a 42 % column of 400–560 px (`--keys-wide`). Archived. Would change if: the owner's look on the Tab One.
+- **R201, R353:** Made of is typed text; a unit is not renamed; Store ▶'s title keeps the mark. Archived. Would change if: the owner, after his try on the phone.
+- **G392's note:** "unit dropped" rides in the row, never in Copy as shown (R325). Archived.
+- **R58b (2026-10-19; built by R67): a letter typed with Alpha is always a name,** in CAS too; e and i come only from their keys. Archived.
+- **R198's typed names:** a typed FUNCS or Find function name before `(` is the function, drawn by name; Giac's program words stay letters (R198f1). Archived.
+- **`full` of a result that is not exact (G302):** the rpn stage compares it by value, an exact one as text. Archived. Would change if: a user sees the two forms differ.
+
+## Moved 2026-12-03 (Opus pass 279: decisions.md over 39 kB; the release's rules stand in release-0.1.0.md and brief section 0c, "full steam to 12-20")
+
+- **v0.1.0 (owner, 2026-11-12 and 2026-11-17):** the beta after the layout rows and R744, the release candidate Mon 11-23, the tag Tue 11-24, no history rewrite; before the tag only what the layout lock pins, the rest in v0.1.1; the bar and what v0.1.0 keeps for good (point 7): [release-0.1.0.md](../release-0.1.0.md).
+
+## Moved 2026-12-03 (Opus pass 280: decisions.md over 39 kB; the rule stands in docs/05 3.1, "Chars")
+
+- **Chars on Shift + Vars (owner, 2026-11-17, R725):** a sheet of Greek letters and an engineer's symbols over the view, the digit keys uncovered (docs/05 3.1); a cell the parser refuses (≈, Å; µ on a maths line) types nothing and the notice gives the parser's message; in a name prompt every cell types. Would change if: under 10 picks in four weeks (`vars:shift`; the sheet goes and the cell is reserved again).
+  - **Its questions:** the unit view's pad keeps yd on Shift + Vars (a typed µ is the prefix there, Ω the ohm); ± from the sheet in an app inserts and the parser says why. Would change if: the owner wants Chars on the pad.
+
+## Moved 2026-12-03 (Opus pass 282: decisions.md over 36 kB, S55's target; settled before 11-19, the rules in docs/04 4.3 (R28, G370), docs/05 3.2, 3.7, 3.10 and docs/06 3b (the keys, legends, gestures, tips), and code (R60 units/alternatives.ts, R361f1, G576, R163, R53); the release key in android/release-cert.sha256; the archived pointers R27b, R280, Releases and Tests in archive/decisions-2026-10.md)
+
+- **Key legends (owner, 2026-11-17, R729):** nothing on a key moves: the face is the tap, the corners their layers; armed a ring, locked a fill on keys and bar; the rest dims (docs/05 3.7, 3.10; [the mockup](../mockups/key-legends.html)). Would change if: the 11 px lit legends misread in daily use.
+- **Keys of 2026-11-17 (owner, R723):** row 0, col 4 is Settings (⚙), Shift Help since R863; Shift + Select is Copy, Shift + Deselect Paste, Shift + Vars Chars (R725; its entry archived, rule docs/05 3.1); Mode has no key (`STD 12 ▾`, an app's ☰ › Mode, a user key, Alt + Shift + O). Rule: docs/06 3b, docs/05 3.2. Would change if: Shift + Select is pressed fewer than 10 times in four weeks (`select:shift` and `select:up`); then that cell is reserved.
+- **P24 (2026-11-08): commercial reuse of our Giac fixes** is permitted to B. Parisse (email 13). Archived. Would change if: a contributor other than the owner writes a Giac fix.
+- **Ans in the unit view (R259; owner, 2026-11-12):** no slot before v0.1.0; an Ans with a unit or σ is refused, naming its row's chip. Would change if: daily use asks (≈0.5 d).
+- **Formula, then units (owner, 2026-11-16):** letters get unit slots; → Check turns the end slot on (R349); Store ▶ in the view (R353); SI names, no J or Hz (G389).
+- **R299's lock:** `UNPINNED_LISTS` stands; Plot's and Solve Num's ☰ are pinned with their last rows. Would change if: one of those lists gets a fixed row.
+- **R130's tenth ☰ row:** it keeps the 36 px floor and scrolls; rows 1–9 stay, key 0 opens Export › (docs/06 3b rule 2). Would change if: the owner's look on a phone.
+- **Row gestures (R276):** a hold copies at 500 ms, a swipe goes at 40 % of the row; delete from the right only, behind a red strip; right is reserved (owner, 2026-11-17, R743); would change if over 10 % of row swipes in four weeks go right (R70's counters `swipe.right`, `swipe.left`). A ✕ on each row (owner, 2026-11-20, R834); would change if `row.x` deletes are undone more than 10 % of the time (mis-taps). Archived.
+- **Nothing takes focus while the app is away** (R25a–c) and **Focus on return:** MathLive's own restore is off (R22). Would change if: a desktop browser loses the caret after switching windows.
+- **The tips' text stops at 17 px** (R171, R722): seven cards (R352) fit 360 × 740 at scale 2.0 with a 6 px gap, 8 px padding. Would change if: the owner wants them to scroll.
+  - **Under 1000 px tall with R722's 43 px rows too (R722's question):** Plot's ☰ after a Root, Mode › Digits, Numbers and Appearance scroll at their floor at 412 × 915 and on the Fairphone 6. Would change if: the owner's look at the beta wants them whole (a 32 px floor, measured by R722, brings back Plot's ☰ and Digits).
+- **R28:** rule: docs/04 4.3 (slot order, the end slot, there only after → Check, R349; a formula with no number keeps it and hides the button: Enter has no other slot); a slot only right after a number literal; σ is a number literal, `n %` of the value (R104) or a result chip (R271, R271f1; both docs/04 4.2); a product with a slot keeps its brackets.
+- **R60:** the alternatives row (units/alternatives.ts) takes a temperature's three units (absolute K, °C, °F; interval K, Δ°C, Δ°F) and no target; Δ°C is K's Find alias, so its tap shows K. Would change if: R62 labels the alias.
+- **G370's shape (G385):** a bracketed `(T1 − T2)` of one absolute scale takes part in arithmetic, nested too (owner, 2026-11-16): an interval in K, each side checked against 0 K; unbracketed in a longer formula it is refused, the words asking for brackets; a side is a number with no × or ÷ outside brackets times its unit (`2*80 °C − 20 °C` is no difference, was 140 K). Rule: docs/04 4.3.
+- **R163, Key pop-ups (ron, run 763):** one switch for both bubbles over the keypad; a look stored before R163 has it on. Would change if: the owner wants the pop and the flick bubble apart.
+- **R53, R159:** Counters: Shift and Alpha share a row (seven rows); `uses` is not backed up. Would change if: the owner wants the counts apart.
+- **R361f1:** the names a Plot slot reads are Giac's tree of its text (a bound k or t is none); a call of a function with no definition (`f(x)`) notes "F1 uses f: not drawn, it holds no value"; a stored user function stays silent. Would change if: user functions are drawn (after the tag).
+- **G576:** a power past Home's power limit is ≈ even when the input makes it exact (`10^(10^6)` ≈ 1E1000000): the float path proves no exactness and ≈ is never false (principle 3); no package. Would change if: the exact path can state such a power.
+- **The release key (owner, 2026-11-16):** alias `n62` (`android/release-cert.sha256`) replaces the Pascaline one before any release; the four secrets keep their names.
+- **The cursor stops only at a box** (R27b) **and goes where the user aims** (R42, R43). Archived. Would change if: G2 items 50 or 57 differ.
+- **Store ▶ on a picked row (R280):** every key holding ▶ stores as Shift + ᴇ does; no result: the double haptic. Archived. Would change if: the G2 differs (store-design.md 1).
+- **Releases:** the engine built in the pinned container (P2), `setarch -R`, bit-reproducible. **Minimum WebView:** Chrome 111 (R160; minSdk 24). Archived.
+- **Tests:** the golden gate as docs/04 7.3; values `derived` or `oracle`; timing tests skip their assertion under load; a DOM count is a Playwright test (R132). Archived.
+
+## Moved 2026-12-04 (Opus pass 286: settled more than two weeks, for S55's target; the rules in CLAUDE.md, brief sections 0 and 0c, docs/rules-core.md, docs/04 2.4, docs/05 3.1, tests/core/README.md)
+- **F-Droid Reproducible Builds (owner, 2026-11-15):** unticked at v0.1.0 (A158). Archived. Would change if: a deterministic engine build exists before the F-Droid request (the box cannot be ticked later).
+- **The name N62 (owner, 2026-11-05):** id `dev.n62.calc`, never changed after the v0.1.0 tag; the web `https://n62.dev/` from a release tag (A45); repo `n62-dev/n62`; spelling: docs/rules-core.md. Archived. Would change if: TMview finds N62 in class 9; the domain lapses.
+- **Store ▶ keeps the fold (owner, 2026-11-17, R740):** the sheet "Store in" opens over the history with the keys down; a folded sheet ends with New name…, which brings them up. Would change if `store.new` is over half of folded stores in four weeks (then Store ▶ unfolds again).
+
+## Moved 2026-12-04 (Opus pass 287: settled more than two weeks, for S55's target; the rules in CLAUDE.md, spec/keyboard.yaml (▲), docs/04 1.1, 2.9 and 5.1, docs/05 3.1)
+- **Modifier locks (owner, 2026-11-17, R726; 2026-11-20, R783):** a Shift tap arms, a second locks, a third ends it, as Alpha's; with Alpha on, Shift stays one-shot; the sign's tap is a screen press (docs/04 5.2). Rule: docs/05 3.2, 3.10; docs/06 section 2, 3b. Would change if: the owner, after two weeks of daily use, misses the one-tap undo of a stray Shift.
+- **R144, R146, changed by R770 (owner, 2026-11-19: every window in the viewport):** the keys stay live below an open sheet and drive it; a key it does not use is dead and the sheet stays. Rule: docs/05 3.1. Archived.
+
+## Moved 2026-12-04 (Opus pass 290: settled more than two weeks, for S55's target; the rules in brief section 0 and rules section 4a, docs/04 2.8 and docs/05 3.2)
+- **P25 (owner, 2026-11-08): auto or hands-on, around the clock; on Max since 2026-11-20 (Pro 11-19 to 11-20, A262).** Rule and numbers: brief section 0; the daily stop (05:00, 07:00) and the day's budget: rules section 4a. Would change if: the plan cannot carry the queue.
+- **Window edge (owner, 2026-11-20, R840):** every window that pops up has a 2 px edge in the theme's accent (`--sheet-edge`), not orange (Shift's); would change if the owner asks for orange after seeing it.
+- **⌄'s place (R724's question):** owner, 2026-11-20: ⌄ on the bar, a 28 px target, so the entry line keeps its full width and a tap on the first term is the line's. Would change if: annabell's Fairphone check finds ⌄ hard to hit.
+- **Ans in history (owner, 2026-11-20, G642/R836):** frozen in the history row, live on the entry line, a recalled row comes back live. Rejected: literal digits (1/3 ×3 gives 0.999999999999 or ≈1, σ and unit lost), Giac text (radians, no text over 2 kB), numbered ans1/ans2 (numbers shift when rows are deleted). Would change if: the G2 re-resolves a recalled Ans differently (tests/golden/g2.yaml question) or daily use asks.
+- **R795, Plain keys (owner K3, 2026-11-20):** the keys keep their family's fills (Black & White its two neutral tones, unchanged); only the legends' colour coding goes (it reverses R50's "one neutral tone"). Would change if: the owner's look on his phone.
+
+## Moved 2026-12-05 (Opus pass 291: settled more than two weeks, for S55's target; the rules in docs/05 3.4 and 3.5, docs/04 2.4 and 2.8, and the code each names)
+- **Owner answers of 2026-11-15 (Needs the user), still binding:** the unit view's raise (entries 42 kB, pin 78.55 kB; the first unit result < 1 s on the Tab One), G164's sources "to verify" at v0.1.0, S45 (units in Solve, [the note](r-solveunits.md)) and R330 after the tag (built: Shift + 7's list sheet), S50's G2 column from the owner's G2 (`source: device`), Shift + a b/c and Fmt reserved. Archived.
+- **User keys: two layers, a switch for the third (owner, 2026-11-20, R821):** U1–U6 have tap and Shift; Alpha (a flick down, its legend bottom left) is Settings › Your keys › Third layer (Alpha), off first, on once when an Alpha slot is stored; a stored slot is kept while off. Rule: docs/05 3.4. Would change if: users set Alpha slots often.
+- **History pick by part (owner, 2026-11-20, R832):** a tap lights the input or result it hits (the input's and the result's lines, full width; owner 2026-11-22, R859), else the whole row; the keys take what is lit, Delete and Share the row; the notice names the copy's start, with a digit count only for one plain real (R904). Rule: docs/05 3.5 (R858). Would change if: keys-only users cannot light an input (then ◀ ▶ switch a pick's part).
+- **N62 Light's Enter orange (owner, 2026-11-20, R843):** #c26a00 with a black label (his pick A from R842's page, 2026-11-22); Dark keeps #529997. The family's `edge` (#529997) keeps the unit pad's prefix cells teal (and R840's window edge). Would change if: users press Shift for Enter (or the reverse) in Light.
+- **G307 past the cap:** a huge `pi^n` or `exp(n)` past `MAX_EVAL_DIGITS` counts for the value only in a small value or an argument read modulo 2π (G348); then ⚠; a decision always counts it. Archived. Would change if: S20.
+- **Home and CAS share one Giac context, each with its own Ans** (`pasans`, `pcasans`). Would change if: G2 item 52 shows separate variables.
+- **Time limits:** CAS 10 s soft budget, Giac's 600 s net; Solve and analysis 30 s; Home and units a 4 s watchdog from engine-ready (G185); Cancel replays the definitions only. Archived.
+- **arg(0) and atan2(0, 0) (G362):** both are 0, as Giac gives them and as C's atan2 and Python's cmath.phase do; Find's lines say so. Would change if: the owner wants the angle of 0 refused.
+
+## Moved 2026-12-05 (Opus pass 292: decisions.md over S55's 36 kB; pointer lines, their entries in archive/decisions-2026-10.md)
+
+- **Built, archived ("2026-11-17, the fix lane"):** R140's colour-vision floors (owner, 2026-11-07); R50 (owner 2026-11-07): three themes; Redo after ⌫ (R15c2).
+- **Built, archived ("2026-11-16, Ultra"):** Shift + 5's matrix (R185, R186); R194's word; The matrix grid (R188, R189, R300); R277's line scroll; R279's Select; R116, the entry's highlights; View keys and the load queue.
+- **Built, archived ("2026-11-16, Ultra"):** G154; G148, G148f1, G148f2; The session line (G210, G211); Copy as Python (G213, G214); A stored name's mark in Vars (S53f1); R258: a stored value of more than one letter is `\operatorname{name}`. The Plot draws a stored real value (owner, 2026-11-16; R361); user functions are not drawn.
+- **Built, archived ("2026-11-17, the fix lane"):** G22, G26, G371; G92, G93; The angle mode, route R (S14, R64, G46); R18; Home number formats; Solve and Plot; Function app; Parser (L6); Discrete distributions (G113, G113f1); G140; R55; R36f1; t06 and Find (R221); G158; Unequal shapes are refused.
+- **Built, archived ("2026-11-17, the fix lane"):** G17; G13, G7; R24a, R24af1; R61; R63; R92; The deep check of 2026-10-19 (G41). **("2026-11-16, Ultra"):** G161; G143: σ through a step function.
+- **Built, archived ("2026-11-17, the fix lane"):** R59, R59f1; R89; R40, R124, R125 (owner, 2026-11-04); R156; A66; G218, G219, G233, G234.
+- **Built, archived ("2026-11-16, Ultra"):** A47b; A45; R38b, R88; G119; G172; A101.
+
+## Moved 2026-12-05 (Opus pass 294: settled two weeks, for S55's target; the rules built in the code each names, G369's in docs/04 2.6)
+
+- **Owner answers of 2026-11-21, night:** R128: another device's newer backup is offered as soon as the folder is chosen (the same one offer; R855). R770: a sheet under 120 px drops its margins, as built. R780: `.` and the space bar pick rows 11 and 12; longer lists number 1–10 and take letters, as built. G369: a % chip in Home is its pure number (0.42 % is 0.0042; G782).
+
+## Moved 2026-12-06 (Opus pass 296: settled two weeks, for S55's target; the rules in docs/05 3.3, 3.4 and 3.10, the values in theme-gen.test.ts)
+
+- **Enter's rule (owner, 2026-11-22, R872):** docs/05 3.10; values: theme-gen.test.ts. Would change if: his phone.
+- **Round pad and key line floors (owner, 2026-11-22, R873):** docs/05 3.10; values: theme-gen.test.ts. Would change if: his phone.
+- **Bulk resets ask once (owner, 2026-11-22, R857); one-slot clears do not.** Archived. Rule: docs/05 3.4.
+- **Home/CAS ☰ of five rows (owner, 2026-11-20, R830; row 5 2026-11-28, R939):** Delete, Share session, Clear history, Export ›, Copy as ›; built; titled History, row 1 names its target (owner, 2026-11-22, R879). Rule: docs/05 3.3, 3.5. Archived ("Moved 2026-11-23"). Would change if: the counters show keys-only users missing Copy or Paste on ☰.
+
+## Moved 2026-12-06 (Opus pass 298: settled two weeks, for S55's target; the rules in docs/05 3.4 and 3.10, docs/04 sections 2 and 4)
+
+- **The rainbow egg (owner, 2026-11-22, point 18; R881):** rainbow then Enter, for the session only (never stored); typed again, a theme pick or a restart ends it; a stored one-letter name among its letters keeps it a calculation; its turning keypad is an exception to docs/05 rule 6, still under reduced motion. The key texts are grey while it is on (pass 248: the one way found that keeps 4.5:1 at every turn). Rule: docs/05 "Rainbow". Would change if: the owner's look on the phone.
+- **Template letters italic (owner, 2026-11-22, R864):** R142 also covers the letter that stands for the operand (x², xʸ, ⁿ√, |x|, x⁻¹, eˣ, 10ˣ, the unit pad's powers) and the Alpha key's a and A; a b/c stays upright (docs/05 3.10). Would change if: a legend becomes hard to read at 360 px.
+- **Your keys is one window (owner, 2026-11-22; slot 2 added 2026-11-23, R849):** the six keys in their keypad places, the picked key's slots under them, Clear for one key; a pick from Find comes back to the window; docs/05 3.4.
+- **Fmt names its notation only on request: Shift + Fmt opens the cycle's page, its switch Say the format (off) (owner, 2026-11-22, R871).** The notice's words are short (Std, Sci, Eng, Pfx, Fix; Exact for a CAS row; pass 248). Rule: docs/05 3.4.
+- **Find stands out, way A (owner, 2026-11-22, R865):** a lens in the Find key's top-right corner and a 4 px foot bar, in `--ring`, in every view; no fill (Enter's) and no ring (armed). Rule: docs/05 3.10. Would change if: the bar is read as "armed".
+- **Settings rows: one kind per row; a row that opens a list has no ◀ ▶ buttons (owner, 2026-11-22, R876–R878):** go-to row (value ›, the whole row opens; the ◀ ▶ keys still step it), choice row (two to four short values as buttons; in Settings the sheet stays), step row (◀ value ▶), switch, info and action rows. Theme, Digits and Preset go to; Brightness, Decimal mark and Uncertainty choose. [Mock-up](../mockups/settings-rows.html), docs/05 3.4. Uncertainty's buttons go in its ◀ ▶ order (σ on tap, Muted, Rounded), so a tap and a key step the same way; Hand becomes a choice row in R877 (pass 264). A box marks any row of a set where several may be on (the Fmt cycle, Preset groups, Restore's parts), a ✓ only the current one of a list (pass 266).
+- **T + ΔT gives a temperature (owner, 2026-11-16, G577; G17's "other temperature mixes are refused" otherwise stands):** one absolute °C or °F, not subtracted, plus intervals in K or bracketed T1 − T2: 20 °C + 5 K = 25 °C, 80 °C − 5 K = 75 °C (K22); any other absolute temperature in a sum is refused with words that say what to write.
+- **Unequal shapes are refused, `/` too (G555; owner, 2026-11-16):** Giac's `/` of two lists is element by element; a list or matrix over a matrix is refused with "write A·B⁻¹ or B⁻¹·A, or ./" (both are meant, so neither is guessed); a flat list over a matrix with another row count, a matrix over a flat list, and two flat lists of different lengths get "The sizes do not match" (as `./`, G352). Kept: two flat lists of one length (pointwise, as before), a number over a matrix (a·M⁻¹), a matrix over a number. Would change if: the owner wants `A/B` read as A·B⁻¹.
+
+## Moved 2026-12-07 (Opus pass 301: settled two weeks, for S55's target; the rules in docs/05 and docs/06 3b)
+- **Help explains the highlight (owner, 2026-11-22):** cursor, Find's row, then the unit view; cards from the index only (R869, R870).
+- **Super mode dropped (owner, 2026-11-22):** no super mode; Select then ⌫ deletes a block; the unit view's slot buttons (R853), Your keys one window (R849, R848), N62 Light's Enter (R843). Built; full text above.
+- **Settings on the tap of row 0, col 4, Help on Shift (owner, 2026-11-22, R863):** the face is ⚙ (U+2699 U+FE0E, text style; the word fits the key at 360 px only at 10.7 px), the legend Help; the id stays `help`; F1 stays Help, Alt + Shift + M Settings. Two moves in spec/layout-lock.yaml (v0.1.1). Rule: docs/06 3b, docs/05 3.2. Would change if: people reach for Help by the tap, or the ⚙ draws as a colour emoji on the Fairphone (R863f1: an inline SVG).
+- **The pad's sideways drag steps per number or name (owner, 2026-11-22, R867):** a token is a digit run, the ᴇ mark with its sign, or a letter run; boxes, chips, names and operators as before; taps, the hardware arrows and a tap on the line stay one character; Ctrl+← → the same as a drag. Changes P7 (1). Would change if: the owner finds the overshoot worse than the gain on the Fairphone.
+
+## Moved 2026-12-07 (Opus pass 303: settled two weeks, for S55's target; the rules in docs/05 3.4, docs/04 and code)
+- **A sheet opened at a deep level closes on Back and Esc (owner, 2026-11-16, R704):** changes R86 ("the chip opens the list itself, Mode under it") for Back and Esc only: the format chip, Shift + Fmt and a user key's Mode or path close the sheet from the level they opened (`Sheet.setFloor`, `backOut`); ‹, ◀ and the title's crumbs still go below it, so the path stays true; the ⚙ key and every ☰ menu open at the root as before. Rule: docs/05 3.4. Would change if: people want Back to walk through Settings after the chip.
+- **R4b's four defaults, as built:** Memory's tap, Enter or hold copies a name's full value (R815); deleting is its swipe or Shift + ⌫ (R813, R814), without asking (Clear all asks once), with a one-level Undo (R314); a Find pick for a slot closes the sheets; a key's constant keeps its value and σ; Vars is dead without an entry line. Archived.
+- **A complex element in median and the quartiles (pass 229, principle 3):** refused, never sorted as 0 (`median([1+i,2+i,3+i])` was 0); built by G786f1 (patch 0058). Would change if: the owner wants an order on complex data.
+- **A ratio chip (G369, G782; pass 229):** its pure number wherever it goes, the unit view's slot and Store ▶ too. Built, archived.
+- **U1–U6 over the unit pad (R838; pass 230):** while the pad is up they are its cells (R24d), so a user key that holds Settings or Mode does not open it there; Shift + Help, the bar's chip and Alt + Shift + O do. Would change if: the owner wants his user keys over the pad.

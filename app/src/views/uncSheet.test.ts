@@ -10,7 +10,8 @@ import { describe, expect, it } from "vitest";
 import { decimalFromString, type DecimalValue } from "../engine/format.ts";
 import type { HistoryItem } from "../state/session.svelte.ts";
 import type { UnitRow } from "../units/types.ts";
-import { hasSigma, uncHead, type HeadCtx } from "./uncSheet.ts";
+import { uncRows } from "../budget/rows.ts";
+import { hasSigma, leafLabels, uncCopyText, uncHead, type HeadCtx } from "./uncSheet.ts";
 
 const dec = (s: string): DecimalValue => decimalFromString(s) as DecimalValue;
 const ZERO = dec("0");
@@ -116,5 +117,95 @@ describe("R327: the uncertainty sheet's head", () => {
     const half = row("1", { facts: { exact: false, reliableDigits: null, uncSigma: "0.1" } });
     expect(hasSigma(half)).toBe(false);
     expect(hasSigma({ ...T10, status: "error" })).toBe(false);
+  });
+});
+
+// R505: Copy of the sheet as plain text. t10 = (12.34 ± 0.05) m × (3.2 ± 0.1) m: value 39.488 m², first-order σ² =
+// (3.2·0.05)² + (12.34·0.1)² = 0.0256 + 1.522756 = 1.548356 m⁴, σ ≈ 1.2443 m², relative σ ≈ 3.15 %, shares 1.65 % and
+// 98.35 % (before the second-order term (0.05·0.1)² = 2.5ᴇ-5). The numbers below are read from uncHead and uncRows.
+const T10_ROW = row("39.488", {
+  latex: "12.34\\pm0.05\\times3.2\\pm0.1",
+  units: {
+    slots: {},
+    unit: "m²",
+    dim: "m2",
+    dimText: null,
+    unc: { text: "1.2", shown: "39.5 ± 1.2", expanded: "2.5", relative: "3.2", short: "39.5(12)", terms: [{ t: "0.0256", uy: "0.16" }, { t: "1.522756", uy: "1.234" }], second: "0.000025" },
+    latex: "",
+    text: "",
+    input: "12.34\\pm0.05\\,\\mathrm{m}\\times3.2\\pm0.1\\,\\mathrm{m}",
+  },
+});
+
+describe("R505: the uncertainty sheet as plain text", () => {
+  it("t10: the title with mark and value and the short form, the head rows as label: value, the table with ` | `, no k = 1", () => {
+    const h = uncHead(T10_ROW, ctx("39.488"));
+    const t = uncRows(T10_ROW, false);
+    if (!h || !t) throw new Error("no sheet");
+    const [a, b, s] = t.rows;
+    expect(uncCopyText(h, t)).toBe(
+      [
+        `Uncertainty: ${h.of}  (${h.short})`,
+        `standard uncertainty (σ): ${value(h, "sigma")}`,
+        `expanded: ${value(h, "expanded")}`,
+        `relative σ: ${value(h, "relative")}`,
+        "Input | uᵢ | % of σ²",
+        `${a?.label} | ${a?.uy} | ${a?.share}`,
+        `${b?.label} | ${b?.uy} | ${b?.share}`,
+        `second order | | ${s?.share}`,
+      ].join("\n"),
+    );
+    expect(uncCopyText(h, t)).not.toContain("k = 1");
+    expect(uncCopyText(h, t)).toContain("expanded: U = 2σ = 2.5 m² (k = 2)");
+    expect(uncCopyText(h, t)).toContain("3.2 ± 0.1 m | 1.2 m² | 98.3 %");
+  });
+
+  it("a row's sub and note in brackets after its label; the second-order row writes its signed share; lines follow, one each", () => {
+    const h = uncHead(T10_ROW, ctx("39.488"));
+    if (!h) throw new Error("no head");
+    const table = {
+      columns: ["Input", "uᵢ", "% of σ²"] as const,
+      rows: [
+        { id: "in1", label: "2.000 ± 0.005 m", sub: "result chip", note: "treated as independent", uy: "1.2 m²", share: "104.2 %", bar: { width: 100, over: true as const } },
+        { id: "second", label: "second order", uy: "", share: "−4.2 %", bar: { width: 4.2, neg: true as const }, second: true as const },
+      ],
+      lines: ["first line", "second line"],
+    };
+    expect(uncCopyText(h, table).split("\n").slice(4)).toEqual([
+      "Input | uᵢ | % of σ²",
+      "2.000 ± 0.005 m (result chip) (treated as independent) | 1.2 m² | 104.2 %",
+      "second order | | −4.2 %",
+      "first line",
+      "second line",
+    ]);
+  });
+
+  it("no rows (unc.rows.jump): the head and that one line; no table: the head alone", () => {
+    const h = uncHead(T10_ROW, ctx("39.488"));
+    if (!h) throw new Error("no head");
+    const jump = { columns: ["Input", "uᵢ", "% of σ²"] as const, rows: [], lines: ["No shares: jump."] };
+    const lines = uncCopyText(h, jump).split("\n");
+    expect(lines.length).toBe(5);
+    expect(lines.at(-1)).toBe("No shares: jump.");
+    expect(uncCopyText(h, null).split("\n").length).toBe(4);
+  });
+
+  it("the decimal comma: the numbers carry it, the separator stays ` | `", () => {
+    const h = uncHead(T10_ROW, ctx("39,488", { comma: true }));
+    // (a session with the comma types `12{,}34`, in the line and so in the request drawn from it; R365: the labels read the line)
+    const typed = { ...T10_ROW, latex: "12{,}34\\pm0{,}05\\times3{,}2\\pm0{,}1", units: { ...T10_ROW.units!, input: "12{,}34\\pm0{,}05\\,\\mathrm{m}\\times3{,}2\\pm0{,}1\\,\\mathrm{m}" } };
+    const t = uncRows(typed, true);
+    if (!h || !t) throw new Error("no sheet");
+    const text = uncCopyText(h, t);
+    expect(text).toContain("standard uncertainty (σ): 1,2 m²");
+    expect(text).toContain("3,2 ± 0,1 m | 1,2 m² | 98,3 %");
+    expect(text.split("\n")[4]).toBe("Input | uᵢ | % of σ²");
+  });
+});
+
+describe("R506f1: the leaf table the sheet loads", () => {
+  it("is an object whose entries have a sym and a name (empty on a tree without the Find index, never an error)", () => {
+    expect(typeof leafLabels).toBe("object");
+    for (const v of Object.values(leafLabels)) expect(Object.keys(v).sort()).toEqual(["name", "sym"]);
   });
 });

@@ -32,15 +32,40 @@ export function showsReason(items: readonly MenuItem[], i: number): boolean {
   return !(next?.disabled && next.reason === item.reason);
 }
 
-/** The row has a second line: its reason (showsReason), its hint (R49), or the colour dots of a row with ◀ ▶ buttons (R50e:
- *  at 360 px the buttons and the name leave no room for them beside the label). */
+/** The row has a value that the ◀ ▶ keys change in place (the Mode sheet, R21a). */
+const hasValueAdjust = (item: MenuItem): boolean => item.adjust !== undefined && item.value !== undefined;
+
+/** The row's colour dots go under its label, not beside the value (R50e: at 360 px the value and its end leave no room for
+ *  them beside the label): a value row that steps (◀ ▶ buttons) or opens a list (Theme, R876). */
+export const dotsUnder = (item: MenuItem): boolean => item.dots !== undefined && hasValueAdjust(item);
+
+/** The row has a second line: its reason (showsReason), its hint (R49), or its colour dots (dotsUnder). */
 export const twoLines = (items: readonly MenuItem[], i: number): boolean => {
   const item = items[i];
-  return showsReason(items, i) || item?.hint !== undefined || (item !== undefined && item.dots !== undefined && hasSteps(item));
+  return showsReason(items, i) || item?.hint !== undefined || (item !== undefined && dotsUnder(item));
 };
 
 /** The row draws a button per value (R86). */
 export const hasOptions = (item: MenuItem): boolean => item.options !== undefined;
 
-/** The row has a value that ◀ ▶ change in place (the Mode sheet, R21a). */
-export const hasSteps = (item: MenuItem): boolean => item.adjust !== undefined && item.value !== undefined;
+/** The row draws ◀ ▶ buttons round its value (a step row, R21a): not a row that opens a list (a go-to row, R876: value ›, the
+ *  whole row opens; the ◀ ▶ keys still step it, `adjust` stays). */
+export const hasSteps = (item: MenuItem): boolean => hasValueAdjust(item) && item.submenu === undefined;
+
+/** The row has an end that can give way (R909): value buttons or a value. When label and end do not both fit one line, the end
+ *  goes on a second line under the label (CSS wraps it; the row's height is then a minimum), so the label is never cut. */
+export const hasWrapEnd = (item: MenuItem): boolean => item.options !== undefined || item.value !== undefined;
+
+/** R877: an info row: a value (or a line) to read, no way to change it: `keep` (a tap does nothing) with no run, adjust, submenu,
+ *  options, tick, swipe or copy. Its value is drawn in --muted (orange marks a value you change); a row with no value is a line
+ *  of text (`line`: Data's store state), so its label is; any other row keeps its label in --text. */
+export const isInfo = (item: MenuItem): boolean =>
+  item.keep === true && item.run === undefined && item.adjust === undefined && item.submenu === undefined && item.options === undefined && item.selected === undefined && item.swipe === undefined && item.copy === undefined && item.confirm === undefined;
+
+/** R877: the row's `data-info`: "value" (an info row: only its value is muted), "line" (an info row that is Data's line of text, marked
+ *  `line`: its whole label is muted), else none. A kept text row with no value that is not marked keeps its label in --text. */
+export const infoKind = (item: MenuItem): "line" | "value" | undefined => (!isInfo(item) ? undefined : item.line === true && item.value === undefined ? "line" : "value");
+
+/** R877: the row's ARIA role: a switch or box row is a checkbox, a pick in a list (a ✓) a radio. */
+export const rowRole = (item: MenuItem): "menuitem" | "menuitemcheckbox" | "menuitemradio" =>
+  item.kind !== undefined ? "menuitemcheckbox" : item.selected !== undefined ? "menuitemradio" : "menuitem";

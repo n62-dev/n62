@@ -3,7 +3,7 @@
 
 The UI talks to maths only through `MathEngine` (`types.ts`); `WorkerEngine` is the implementation.
 
-**Import direction (G147, checked by the gate's `rules` stage, `app/scripts/import-rules.ts`).** What the start chunk reaches imports from here only `types`, `format`, `defs`, `giacPrintStart`, `workerEngine`, `protocol`, `homeDefaults`, `pasdeg` and `standIns`; everything else loads in the Worker or in a lazy chunk. Nothing here imports from `views/`, `state/`, `keyboard/`, `entry/`, `apps/`, `render/` or `input/` (those import from here); the only edges into `units/` are named in the check (`units/types.ts` for the unit job's types, `units/evaluate.ts` for the unit evaluator that runs in the Worker). Stored data (the library's version and migration) is passed in, not imported.
+**Import direction (G147, checked by the gate's `rules` stage, `app/scripts/import-rules.ts`).** What the start chunk reaches imports from here only `types`, `format`, `defs`, `giacPrintStart`, `workerEngine`, `protocol`, `homeDefaults`, `pasdeg`, `standIns` and `nameRegistryStart`; everything else loads in the Worker or in a lazy chunk. Nothing here imports from `views/`, `state/`, `keyboard/`, `entry/`, `apps/`, `render/` or `input/` (those import from here); the only edges into `units/` are named in the check (`units/types.ts` for the unit job's types, `units/evaluate.ts` for the unit evaluator that runs in the Worker). Stored data (the library's version and migration) is passed in, not imported.
 
 One line per module: what it owns, who calls it. Groups as in docs/04 section 6.1.
 
@@ -16,7 +16,10 @@ One line per module: what it owns, who calls it. Groups as in docs/04 section 6.
 | `protocol.ts` | messages between `workerEngine.ts` and `host.ts` (via `giac.worker.ts`) |
 | `homeDefaults.ts` | Home's default settings, `HOME_BUDGET_STEPS`, `safePrecision` (R103): what `calc/` reads without `homeEval.ts`'s graph |
 | `pasdeg.ts` | the name of the degree factor alone; read by `state/session.svelte.ts` and `angles.ts` |
-| `standIns.ts` | G311, R260: the parser's letter tables, `GREEK_NAMES` (Unicode order) and `LETTER_NAMES`, with `isStandIn`, by which `library.ts` takes `beta_`, `e_`, … as the user's names, and `typedName` (a stored name as typed), read by `render/home.ts` and by `library.ts` for the export's descriptions; `input/parseTables.ts` builds `GREEK` from `GREEK_NAMES` and re-exports `LETTER_NAMES`; no imports |
+| `standIns.ts` | G311, R260: the parser's letter tables, `GREEK_NAMES` (Unicode order) and `LETTER_NAMES`, the kept-for-good data of `nameRegistry.ts`'s built-in pairs; `input/parseTables.ts` builds `GREEK` from `GREEK_NAMES` and re-exports `LETTER_NAMES`; no imports |
+| `nameRegistry.ts` | G393: the one registry of defined names, display ↔ engine name (`ΔT` `DeltaT`): the grammar, the built-in pairs (from `standIns.ts`), `displayOf`, `engineOf`, `latexOf`, `displayOfGroup`, `allocate` (Giac's free test injected), `validate`, the session's snapshot (`setNames`, G394); `isStandIn` (by which `ourNames.ts` takes `beta_`, `e_`, … as the user's names), `writtenAsDisplay` (Copy and the formula text); `typedName` and `pairLatex` re-exported from `nameRegistryStart.ts`; only a pair spelled differently is drawn specially; pure; not in the start chunk |
+| `giacFree.ts` | G394: Giac's free test of engine names, one Giac call for all (`[X,evalf(X),type(X)]` prints `[X,X,identifier]`, or the user's own stored name); the host's `isGiacFree` and the worker's `giacFree` request; the registry's start re-check and allocate ask it (`state/nameStore.ts`) |
+| `nameRegistryStart.ts` | G393: the registry's part the start chunk reads: `typedName`, `pairLatex`, `greekCommand` and the pairs spelled differently as `setNames` leaves them (engine name → display, LaTeX); `render/home.ts` draws with it |
 | `exactLiterals.ts` | G163: decimal literals as exact rationals (`toExactLiterals`), pure text with no engine; `homeEval.ts` re-exports it, the unit view's chunks read it from here |
 | `precisionFacts.ts` | G163: `precisionFacts()` maps a Home result to the facts `format.ts` reads; pure, a module of its own so the start chunk does not carry it; `homeEval.ts` re-exports it |
 | `format.ts` | Home number formatter (D5): STD/SCI/ENG/FIX/PFX from a BigInt-derived `DecimalValue`, no engine round trip; `markOf()` and `formatConfirmed()` turn the engine's facts into the mark and the digits shown; called by `state/`, `render/`, `apps/`, `clipboard/` |
@@ -24,7 +27,7 @@ One line per module: what it owns, who calls it. Groups as in docs/04 section 6.
 | `formatBase.ts` | G228: `formatBase()` writes an integer text as `0x…`, `0b…` or `0o…` in a word of n bits (BigInt on the digits, never `Number`; an error value for a non-integer or a value outside the word); pure, loaded lazily by the base display |
 | `defs.ts` | the definitions log (docs/04 6.2): plain data and pure functions used on both sides; called by `workerEngine.ts`, `host.ts`, `find/`; the stored log's load check `validDefs` is `defsCheck.ts` |
 | `defsCheck.ts` | R782: `validDefs`, the stored log's load check, out of `defs.ts` so the start chunk does not carry it; `workerEngine.ts` imports it dynamically while the store is read; `state/backup.ts` calls it too |
-| `rational.ts` | R832: `decimalFromRational`, a rational as a DecimalValue, out of `format.ts` so the start chunk does not carry it; called by `numeric.ts`, `homeEval.ts`, `polarDigits.ts`, `state/resultItem.ts`, `clipboard/text.ts` |
+| `rational.ts` | R832: `decimalFromRational`, a rational as a DecimalValue, out of `format.ts` so the start chunk does not carry it; called by `numeric.ts`, `homeResult.ts`, `polarDigits.ts`, `state/resultItem.ts`, `clipboard/text.ts` |
 | `readFacts.ts` | R832: `readValueFacts`, stored facts read back as ValueFacts, out of `types.ts` so the start chunk does not carry it; called by `defsCheck.ts` and `state/storedItem.ts` |
 | `giacPrint.ts` | G105: the one reader of Giac text (string skip, bracket walk, names, lists, G363's arithmetic tree `arithmeticOf`); imports only `giacPrintStart.ts`, its own part; used by nearly every module here and by `state/resultItem.ts`, `units/` |
 | `giacPrintStart.ts` | R264: `giacPrint.ts`'s part the start chunk reads (the string skip, the walk, the name pattern, `balanced`, `isName`, `names`, `mapNames`, `RATIONAL`), re-exported by `giacPrint.ts`; no imports; used at start by `render/home.ts`, `state/results.ts` |
@@ -35,16 +38,23 @@ One line per module: what it owns, who calls it. Groups as in docs/04 section 6.
 |---|---|
 | `giac.worker.ts` | the Web Worker: loads `engine/giac.mjs` (copied to `app/public/engine/` by `npm run engine:copy`) and runs `host.ts`; started by `workerEngine.ts` |
 | `host.ts` | engine side, synchronous, UI-free: Home/CAS modes (D3), syntax-error detection, replay log; also runs in Node (golden runner, tests) |
-| `storedMark.ts` | S53f1, G317: `storedMark()` gives the mark (equals or approx) a stored variable carries into Vars, and `sideShown()` the preview and mark of a name set beside the result (its own value as Home shows it, Ans kept); worker side only, called by `host.ts`; `defs.ts` must not import it, as that would pull the formatter into the start chunk |
+| `defsReplay.ts` | G314: the definitions replay over `EngineHost`'s state: our definitions on first use (`needOurs`), the user's functions that wait until an input names them (G83, `need`), the log's entries in batches of `REPLAY_BATCH` (G29, `replay`); called by `host.ts` (`need`, `restore`) |
+| `defsLog.ts` | G827: this engine's copy of the definitions log over `EngineHost`'s state: `byName`, what an input that may store changed (`defsAfter`, a variable's value as its command in `snapshot`), the entries `restore` migrates (G46, G67, F58; `takeMigrated`) and the purges of names a command cleared (G93, `followLost`); called by `host.ts` |
+| `casSteps.ts` | G314: `casRun`'s steps after its first run: Giac's error, the decisions taken again, Home's refusals, the result as a checked number or Giac's text; `host.ts` sets the run up and passes a `CasRun` |
+| `storedMark.ts` | S53f1, G317: `storedMark()` gives the mark (equals or approx) a stored variable carries into Vars, and `sideShown()` the preview and mark of a name set beside the result (its own value as Home shows it, Ans kept); worker side only, called by `host.ts`, `defsLog.ts`; `defs.ts` must not import it, as that would pull the formatter into the start chunk |
 | `shownText.ts` | G317: the CAS view's text of a value that is not one checked number (floats at the view's digits, regrouped, DEG text, `when`, list braces), one path for the CAS result and for a name set beside a result (`nameShown()`, never Giac's print at P); called by `host.ts` and `storedMark.ts` |
 | `dead.ts` | G183: `deadEngine()`, whether a throw out of a request left the engine dead (`memory` G24, or `crash`: a wasm trap or a stack overflow), so the client restarts it; called by `host.ts` |
 | `homeEval.ts` | exact-first Home (from the Phase 0 spike): results carry a `value` and the precision facts; `sigfig` and our other engine definitions; called by `host.ts`, `solve.ts`, `analysis.ts`, `units/` |
-| `numeric.ts` | honest precision (docs/04 2.4): values, shapes, the agreement check at two precisions, the re-evaluation of floats, the double fallback; called by `homeEval.ts` and most guards |
+| `homeResult.ts` | G372: `HomeResult` and a numeric result built from its element facts (`resultFromFacts`), with the proofs that make an exact scalar rational and the ⚠ of an undecided result; out of `homeEval.ts`, which runs them and re-exports the type and `resultFromFacts` |
+| `numeric.ts` | honest precision (docs/04 2.4): the agreement check at two precisions, the re-evaluation of floats, the double fallback; re-exports `numericRead.ts`; called by `homeEval.ts` and most guards |
+| `numericRead.ts` | G826: `numeric.ts`'s first part, the `Giac` handle, the precision an input asks for (`askedDigits`, `isAudited`, `whyOf`), shapes and the readers of a value's parts (`atParts`, `valueAt`, `ElementFacts`); called by `numeric.ts`, which re-exports it |
+| `names.ts` | G315: the lists of Giac's names (`AUDITED_FUNCTIONS`, `PERIODIC`) and the prints of names (`namePrint`, `notBuiltin`), out of `numeric.ts` and `converge.ts` so engine/ has no import cycle (`importCycle.test.ts`); called by `numeric.ts`, `complex.ts`, `converge.ts`, `literalPrec.ts`, `degrees.ts` and the guards |
 | `lname.ts` | G771: `namesOf`, Giac's lname of an expression (the names in it) from the bridge's elements; called by `converge.ts`, `novalue.ts` |
 | `decisions.ts` | G38: the decisions Giac makes inside an exact evaluation, and their second run at P+20 and P+40; called by `homeEval.ts`, `host.ts` |
 | `counts.ts` | G405: `size`, `dim`, `nops` of a list Giac computed with floats take the list's mark (⚠ when a function in it is not audited, else ≈), never =; called by `homeEval.ts` |
 | `decisionAlias.ts` | G360: Giac's other spellings of the decision functions (`ceiling`, `IP`, `FP`, …) → the canonical name (`DECISION_ALIAS`, census in `tools/probes/g360/`), the angle commands' through `angles.ts`; called by `decisions.ts`, `numeric.ts`, `converge.ts` |
 | `facts.ts` | the mark facts that stored names lend (M4-7); called by `host.ts` |
+| `nameShape.ts` | R818: `shapeOfName`, what a stored name holds (list, matrix, complex) from the bridge's kind and `subtype` (the one eval, reason in its header); called by `defsLog.ts` when a name is stored (snapshot) |
 | `stateRead.ts` | G65: which names an input stored and read, from Giac's own state; called by `host.ts`, `facts.ts` |
 | `chipFacts.ts` | G49: a result reused through Ans or a chip (`pasr_<k>`) keeps its facts; called by `host.ts`, `workerEngine.ts` |
 | `nameSigma.ts` | G371: a name stored from a result keeps its σ and its unit chip's unit; a Home read of it takes its σ as a chip's; called by `host.ts` |
@@ -54,15 +64,18 @@ One line per module: what it owns, who calls it. Groups as in docs/04 section 6.
 | `icdf.ts` | G44: inverse distributions polished by substituting back; called by `homeEval.ts`, `numeric.ts` |
 | `eseries.ts` | IEC 60063 E-series as published (G30); called by `homeEval.ts`, `decisions.ts`, `host.ts` |
 | `binary64.ts` | G140: whether a part Giac printed holds only a double's bits (exact BigInt); called by `numeric.ts` |
+| `hugeAngle.ts` | G814: a periodic call whose angle is past the cap, sized by MPFR's log10 without a reduction (`angleTooBig`, `namedAngleTooBig`), a decision on one (`decidesOnHugeAngle`) and Home's ⚠ 0 answer (`hugeAnswer`, `NO_DIGIT`); called by `homeEval.ts`, `host.ts`, `defsLog.ts` |
 | `literalPrec.ts` | G141: where the agreement check starts for an input with a long exact literal (its digits plus P); called by `numeric.ts` |
 | `constDouble.ts` | G363: the double value and the log10 magnitude (past the double's range) of a constant expression as `giacPrint.ts` `arithmeticOf` reads it (numbers, `pi`, `euler_gamma`, elementary functions; any other name gives NaN), the magnitude bound of a power of a constant base; called by `literalPrec.ts` |
 | `rootofNoise.ts` | G60's rounding-noise rule for a part of a non-real value; G324: a part 0 in the double and not at P is read at P + 20 and shown as 0 when it is noise; called by `numeric.ts` |
+| `rootofDecimals.ts` | G624: the decimal drawn beside each rootof element of an exact CAS answer (`1/54·rootof(…) ≈ -1.879…`; text, `full` and Ans stay Giac's); called by `host.ts` |
 | `doubleElements.ts` | G172: the double fallback of a result with no MPFR value, element by element in a list or matrix; called by `homeEval.ts` |
 | `approxClimb.ts` | G404: CAS's approx or evalf of a value finite only higher up the climb (`approxClimbed`: decided again, facts from `doubleElements.ts` climbedFacts, the number kept); called by `host.ts` |
 | `complex.ts` | G50, G60: the complex workaround (our atan); called by `numeric.ts`, `homeEval.ts`, `stateRead.ts` |
 | `powers.ts` | G59f1: powers that Giac's exact evaluation may move to another branch; called by `homeEval.ts` |
 | `asked.ts` | G91: the precision an `evalf(e,n)`/`approx(e,n)` asks for, made a literal; called by `host.ts` |
 | `assumed.ts` | G92: an assumption Giac's `simplify` leaves is put back; called by `host.ts`, `stateRead.ts` |
+| `assumeWords.ts` | G623: about(x) and purge(x) of an assumed name (Giac's assume vector) said in words, Ans the name; called by `casSteps.ts`, `homeEval.ts` |
 
 **Worker side: what Giac must not answer as text (guards of docs/04 6.1)**
 
@@ -98,6 +111,7 @@ One line per module: what it owns, who calls it. Groups as in docs/04 section 6.
 | File | Role |
 |---|---|
 | `solve1.ts` | Solve-app strategy for one equation in one unknown; called by `solve.ts`, `analysis.ts` |
+| `rootAtHome.ts` | G607: a root of an equation with the unknown in an integral's, sum's or product's bound substituted back on Home's road (every unknown and known put into the text first), one equation and systems; `keepingAns`; called by `solve.ts`, `analysis.ts` |
 | `solve.ts` | Solve app engine side: systems, polynomials, every candidate polished; called by `host.ts` |
 | `analysis.ts` | Function app: the Num table and the Plot analysis menu (root, extremum, intersection, slope, area); called by `host.ts` |
 | `matrixRead.ts` | R188: the matrix sheet's reads through the bridge: which names hold a matrix, their sizes and elements with Home's facts; called by `host.ts` (posted by `calc/matrices.ts`) |

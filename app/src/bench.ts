@@ -7,16 +7,11 @@
 import raw from "../../tests/golden/bench.yaml";
 import type { Session, HistoryItem } from "./state/session.svelte.ts";
 import { mark } from "./marks.ts";
+import { pct, r1, sleep } from "./benchMath.ts";
 import { asGiac } from "./engine/library.ts";
 
 interface Case { id: string; input: string; expect?: string }
-const r1 = (x: number): number => Math.round(x * 10) / 10;
-const pct = (xs: number[], p: number): number => {
-  const s = [...xs].sort((a, b) => a - b);
-  return s[Math.min(s.length - 1, Math.ceil((p / 100) * s.length) - 1)] ?? 0;
-};
 const frame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 /** Enter -> result drawn, in ms; the item is the history entry it created. */
 async function enter(session: Session, giac: string): Promise<{ ms: number; item: HistoryItem }> {

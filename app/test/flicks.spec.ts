@@ -3,7 +3,7 @@
 // the lock flicks on Shift and Alpha, the bubble, one motion with no wait, two thumbs, the tap counter, and
 // keys typed while an app loads keeping their layer. Synthetic touches through CDP, as in gestures.spec.ts.
 import { expect, test, type CDPSession, type Page } from "@playwright/test";
-import { entryValue, flick, hwOn, open, recordVibrations, tap, touch, vibrations } from "./helpers.ts";
+import { deadTap, entryValue, flick, hwOn, open, recordVibrations, tap, touch, vibrations } from "./helpers.ts";
 
 test.beforeEach(async ({ page }) => {
   await recordVibrations(page);
@@ -39,7 +39,7 @@ test("flick up types the shift function, flick down the letter (capital); a tap 
 });
 
 test("a flick in a direction with no function does nothing (the bubble says ✕)", async ({ page }) => {
-  const f = await touch(page, "d7"); // 7 has no shift function (reserved, docs/06 3b; 5 has Shift + 5 since R185)
+  const f = await touch(page, "frac"); // a b/c has no shift function (reserved, docs/06 3b; 7 has Shift + 7 since R330)
   await f.move(0, -35);
   await expect(bubble(page)).toHaveText("✕");
   await expect(bubble(page)).toHaveAttribute("data-none", "true");
@@ -52,8 +52,12 @@ test("the removed layers are dead: ◀ and ▶ have no shift layer, 0 has no quo
   await f.move(0, 35);
   await expect(bubble(page)).toHaveText("✕");
   await f.end();
-  await tap(page, ["shift", "left", "shift", "right"]); // |◀ and ▶| are gone: the arrows stay one step
-  await tap(page, ["alpha", "d0"]); // alpha does not fall back to 0 either
+  await tap(page, ["shift"]);
+  await deadTap(page, "left");
+  await tap(page, ["shift"]);
+  await deadTap(page, "right"); // |◀ and ▶| are gone: the arrows stay one step
+  await tap(page, ["alpha"]);
+  await deadTap(page, "d0"); // alpha does not fall back to 0 either
   expect(await entryValue(page)).toBe("");
   await expect(page.locator('[data-key="left"][data-dead="true"]')).toHaveCount(0); // dim only in the shifted layer
   await tap(page, ["shift"]);
@@ -326,7 +330,8 @@ test("a typed key waiting for the load keeps its layer, and a Shift pressed afte
 });
 
 test("F40: Shift + Alpha shows and types lower case; Alpha alone capitals; the lower-case lock until released", async ({ page }) => {
-  const face = (id: string) => page.locator(`[data-key="${id}"] .main`);
+  // (R729: the letter line shows what Alpha types; the face stays the tap)
+  const face = (id: string) => page.locator(`[data-key="${id}"] .alphalegend`);
   await tap(page, ["alpha"]);
   await expect(face("vars")).toHaveText("A");
   await tap(page, ["vars"]);
@@ -339,7 +344,7 @@ test("F40: Shift + Alpha shows and types lower case; Alpha alone capitals; the l
   await expect(face("vars")).toHaveText("a");
   expect(await entryValue(page)).toBe("Aaa");
   await tap(page, ["alpha"]); // released
-  await expect(face("vars")).not.toHaveText("a");
+  await expect(face("vars")).toHaveText("A");
 });
 
 // R905: the bubble is clamped to the screen as the key pop is (keypop.spec.ts): on phase-1 at 360 px Esc up, Redo down and

@@ -1,0 +1,110 @@
+# Upstream: giac 2.1.0 vecteur.cc rref_reduce, float_pivot_check (patch 0071), minv and solve.cc _linsolve (nightly 259, sandra chunk C2; G622f2): a float matrix singular but for its rounding was inverted and solved as if its last pivot were one. A = [[10!,3,0],[5,pi,0.001],[10!+5,3+pi,0.001]] has row 3 = row 1 + row 2, so A^2 is singular, yet at Digits 40 inv(evalf(A)^2) was a matrix of 1.7e27 to 6.4e36 entries and linsolve(evalf(A)^2,[3,1,pi]) [-1.45e27,1.75e33,-5.51e36] (right: no inverse, and no solution, as 3+1 is not pi): the reduction kept a pivot at or below 2^(12-prec) of its column's largest entry, patch 0071's window, which is rounding and nothing else. (1) A float row reduction now counts the pivots it lost to the rounding: such a kept pivot (float_pivot_check), and a column left without a pivot once the rounding made a 0 in the reduction (lc_sum's cancelled sum or two products that rounded alike, patch 0071; linsolve(evalf(A),[3,1,pi]) found no solution only through such a 0). (2) minv and _linsolve say Not invertible when their reduction lost one; a 0 the rounding made in a column that keeps a pivot is no loss (inv(evalf([[pi,e,0],[pi,e,1],[1,0,0]])), det e, keeps its inverse though pi*e rounds alike twice). (3) At Digits <= 14 the double path inverts its LU factors whatever its pivots, so a pivot it took for 0 gave undef and infinity entries (inv(evalf([[1,2],[2,4]])) at Digits 12 was [[infinity,infinity],[infinity,infinity]], inv(evalf(10^-13*[[3,0],[9.81,0]])) [[undef,undef],[infinity,infinity]]); minv now says Not invertible there, as the MPFR path does. rank, det, rref and ker keep their answers (0071's warning).
+# Changed by Pascaline contributors, 2026-11-29
+--- a/src/vecteur.cc
++++ b/src/vecteur.cc
+@@ -5146,6 +5146,12 @@
+     if (float_pivot_rounded!=before)
+       *logptr(contextptr) << "Warning: a pivot of this float matrix was decided within the rounding of its entries" << '\n';
+   }
++  // N62 (G622f2): the pivots of a float row reduction lost to the rounding: one kept within the rounding of its column
++  // (float_pivot_check), or a column left without a pivot once the rounding made a 0 in the reduction (rref_reduce).
++  // minv and _linsolve say "Not invertible" when theirs lost one: the inverse of a matrix singular but for its rounding
++  // was noise of 1e27 to 1e37 (inv(approx(A)^2), A = [[10!,3,0],[5,pi,0.001],[10!+5,3+pi,0.001]], row 3 = row 1 + row 2)
++  static unsigned float_pivot_lost=0;
++  unsigned float_pivot_lost_count(){ return float_pivot_lost; }
+ #if defined HAVE_LIBMPFR && !defined BF2GMP_H
+   // the largest exponent of the MPFR parts of g (any: one was nonzero) and their largest precision
+   static void fp_scale(const gen & g,long & e,bool & any,long & prec){
+@@ -5200,8 +5206,10 @@
+       pe-=be;
+     else if (!is_one(prev))
+       return;
+-    if (pe<=colexp[j]-pp+12)
++    if (pe<=colexp[j]-pp+12){
+       ++float_pivot_rounded;
++      ++float_pivot_lost; // N62 (G622f2)
++    }
+ #endif
+   }
+   // N62 (G806): the scale mrref divides a float row by, its largest entry, as the power of 2 at or below it when that is
+@@ -7253,6 +7261,7 @@
+     // N62 (G806): each column's scale before elimination, for float_pivot_check; the precision of the float entries
+     std::vector<long> colexp;
+     long fprec=num_mat?float_col_scale(M,l,lmax,c,cmax,colexp):0;
++    unsigned rounded0=float_pivot_rounded; // N62 (G622f2): the rounding's zeros of this reduction
+     for (;(l<lmax) && (c<cmax);){
+ #ifdef TIMEOUT
+       control_c();
+@@ -7424,6 +7433,8 @@
+       }
+       else { // if pivot is 0 increment either the line or the col
+ 	status=3;
++	if (num_mat && float_pivot_rounded!=rounded0)
++	  ++float_pivot_lost; // N62 (G622f2): no pivot left in this column, after the rounding made a 0
+ 	if (rref_or_det_or_lu==1){
+ 	  // N62 (G806): a float matrix's det is a float 0 at its precision, as the last pivot's cancellation gives
+ 	  // (det(approx([[1,1],[1,1]]))); the exact 0 read as exact: det(exp(approx([[9.81,2,10!],[pi,7,pi],[0.3,pi,2.5]])))
+@@ -12296,11 +12307,17 @@
+     int s=int(a.size());
+     gen det;
+     vecteur pivots;
++    unsigned lost=float_pivot_lost; // N62 (G622f2)
+     int ok=mrref(arref,res,pivots,det,0,s,0,2*s,
+ 		 /* fullreduction */2*256,0,convert_internal,algorithm,0,
+ 		 contextptr);
+     if (!ok)
+       return false;
++    // N62 (G622f2): a float matrix whose reduction lost a pivot to the rounding has no inverse at this precision; the
++    // double path (ok 2) inverts its LU factors whatever its pivots, so a pivot it took for 0 (det 0) gave undef and
++    // infinity entries (inv(evalf([[3e-13,0],[9.81e-13,0]])) at Digits 12 was [[undef,undef],[infinity,infinity]])
++    if (float_pivot_lost!=lost || (ok==2 && det.type==_DOUBLE_ && det._DOUBLE_val==0))
++      return false;
+     if (debug_infolevel)
+       CERR << CLOCK()*1e-6 << " remove identity" << '\n';
+     if (ok!=2 && !remove_identity(res,ok!=3,contextptr))
+--- a/src/vecteur.h
++++ b/src/vecteur.h
+@@ -349,6 +349,8 @@
+   // N62 (G806): the count of float pivot decisions the rounding made, and the warning when it moved since `before`
+   unsigned float_pivot_rounding_count();
+   void float_pivot_rounding_warn(unsigned before,GIAC_CONTEXT);
++  // N62 (G622f2): the count of float pivots a row reduction lost to the rounding (minv and _linsolve read it)
++  unsigned float_pivot_lost_count();
+   gen _rref(const gen & a,GIAC_CONTEXT); // first non 0 elem in row is 1
+   extern const unary_function_ptr * const  at_rref ;
+   void add_identity(matrice & arref);
+--- a/src/solve.cc
++++ b/src/solve.cc
+@@ -5997,8 +5997,7 @@
+     }
+   }
+ 
+-  gen _linsolve(const gen & args,GIAC_CONTEXT){
+-    if ( args.type==_STRNG && args.subtype==-1) return  args;
++  static gen linsolve_args(const gen & args,GIAC_CONTEXT){
+     vecteur v(plotpreprocess(args,contextptr));
+     if (is_undef(v))
+       return v;
+@@ -6121,6 +6120,22 @@
+       res=_list2exp(makesequence(res,v[1]),contextptr);
+     return res;
+   }
++  // N62 (G622f2): a float system whose row reduction lost a pivot to the rounding (vecteur.cc float_pivot_lost) is not
++  // solved at this precision: its matrix is singular but for the rounding, or nearly so, and the solution was noise
++  // (linsolve(approx(A)^2,[3,1,pi]) for A = [[10!,3,0],[5,pi,0.001],[10!+5,3+pi,0.001]], row 3 = row 1 + row 2, was
++  // [-1.45e27,1.75e33,-5.51e36] at Digits 40; right: no solution, as 3+1 is not pi)
++  gen _linsolve(const gen & args,GIAC_CONTEXT){
++    if ( args.type==_STRNG && args.subtype==-1) return  args;
++    unsigned lost=float_pivot_lost_count();
++    gen res=linsolve_args(args,contextptr);
++    if (float_pivot_lost_count()!=lost && !is_undef(res)){
++#ifndef NO_STDEXCEPT
++      setsizeerr(gettext("Not invertible")); // thrown, as inv's is: a try block in a program catches it
++#endif
++      return gensizeerr(gettext("Not invertible"));
++    }
++    return res;
++  }
+   static const char _linsolve_s []="linsolve";
+   static define_unary_function_eval_quoted (__linsolve,&_linsolve,_linsolve_s);
+   define_unary_function_ptr5( at_linsolve ,alias_at_linsolve,&__linsolve,_QUOTE_ARGUMENTS,true);

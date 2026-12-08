@@ -39,7 +39,22 @@ export interface UnitRequest {
   sigmas?: SigmaChip[];
   /** R271f1: the facts of the σ chips that went in as values (Chip.uncFacts): they limit σ as a chip after ± does. */
   uncChips?: SigmaFacts[];
+  /** R315f1: the stored names with a unit read as result chips with a slot (input/unitFormula.ts SlotFormula.names), for
+   *  the row (units/row.ts UnitRow.slotNames) and the job (UnitJob.names). */
+  names?: string[];
+  /** G387: a formula result is asked for (R346's parser sets it; nothing in the app does before): letters with units and
+   *  no values give a FormulaResult instead of "Not a number". Calc.units types the answer by it (calc/port.ts). */
+  letters?: true;
+  /** G387: the names that took a slot (R346's parser): a free one has that unit, a free one not in it is a pure number
+   *  (FormulaResult.free); R121's note leaves out a stored one. */
+  slotted?: string[];
+  /** G387: the whole formula is one name times slots[lone] (R346's parser): °C or °F alone in that slot read the name as
+   *  their number (`T*{oC}` → K is T + 5463/20), as they read a typed number. */
+  lone?: number;
 }
+
+/** G387: a request typed without the formula result (every request until R346): Calc.units answers it with a Quantity. */
+export type NumberRequest = UnitRequest & { letters?: never };
 
 /** R271: a result chip as the σ of a typed value: the value's unit slot (index in `slots`, null for none), the chip's
  *  unit (absent: none, so σ is in the value's unit) and the facts it was shown with. */
@@ -71,9 +86,9 @@ export interface UnitJob {
   endLog?: string;
   /** The source is an absolute temperature (°C, °F), already in K: a value below 0 K is refused. */
   absTemp?: true;
-  /** G370: the job is a temperature difference T1 − T2 (its slots intervals): each temperature as a number in K; one
-   *  below 0 K is refused. */
-  kelvin?: [string, string];
+  /** G370, G385: the job holds temperature differences T1 − T2 (the whole formula or bracketed groups, their slots
+   *  intervals): each temperature as a number in K; one below 0 K is refused. */
+  kelvin?: string[];
   /** G316: the dimension key of an absolute temperature source (K1). Its job has no `check`, and at absolute zero its
    *  value is an exact 0, which holds no dimension symbol: the 0 has this dimension, not a pure number's. */
   sourceDim?: string;
@@ -99,6 +114,14 @@ export interface UnitJob {
   /** Uncertain inputs (G18): `expr` is the formula with a free symbol per uncertain value, which the worker
    *  differentiates; `expr` above has them replaced by their values. */
   unc?: { expr: string; vars: UncVar[]; chip?: SigmaFacts };
+  /** R315f2: UnitRequest.names, the stored names read as result chips with their unit: R121's note leaves out exactly these
+   *  (engine/host.ts units), so a name the view read as a plain number (no unit stored, or one it cannot read) is named. */
+  names?: string[] | undefined;
+  /** G387: UnitRequest.letters; UnitRequest.slotted (R121's note leaves them out, a formula result's `free` too). */
+  letters?: true | undefined;
+  slotted?: string[] | undefined;
+  /** G387, with `letters`: the symbols of the constants with a σ, once per use (FormulaResult.sigmaConsts). */
+  sigmaConsts?: string[];
 }
 
 /** R271: the worst facts of the result chips read as a σ: the fewest confirmed digits, and a ⚠ reason. */
@@ -163,6 +186,37 @@ export interface Quantity {
   ms: number;
 }
 
+/** G387 (docs/04 4.2): the answer to a request with `letters` whose value holds free names only: the formula in the shown
+ *  unit, never a number. */
+export interface FormulaResult {
+  /** Giac's text of the value in `unit`, as Giac left it: in radians, DEG's angles written out (`sin(pi*t/180)`). */
+  expression: string;
+  /** As Quantity's (a formula is never 0, so never null). */
+  dimension: string;
+  dimensionText: string;
+  /** The end slot, else the typed unit that fits, else coherent SI without a prefix (a formula has no size). */
+  unit: string;
+  shownSlot?: UnitSlot;
+  /** No constant with a σ, no float in the expression, no stored name with inexact facts. */
+  exact: boolean;
+  /** The free names with no unit (not slotted), in the order they appear: each a pure number (the note says so). */
+  free: string[];
+  /** R347: the formula calls sin, cos or tan (the bridge's heads of its print, evaluate.ts formulaOf): in RAD its key says
+   *  "angles in rad". */
+  trig?: true;
+  /** The symbols of the constants with a σ: σ needs values (the note says so). */
+  sigmaConsts?: string[];
+  note?: UnitNote;
+  /** R121: as Quantity's. */
+  names?: string[];
+  ms: number;
+}
+
+/** G387: the answer is a formula, not a Quantity. */
+export function isFormula(r: Quantity | FormulaResult | UnitError): r is FormulaResult {
+  return "expression" in r;
+}
+
 /** G40 (decisions.md "Angles in the unit view"). */
 export type UnitNote =
   /** The end slot's dimension differs from the result's by one rad (ω·r → m/s, τ·θ → J): rad = 1 was dropped. */
@@ -222,6 +276,10 @@ export type UnitError =
   | { error: "temperature" | "logarithmic" | "nofactor"; unit: string }
   /** G370: T1 − T2 of two temperature scales (K − °C, °C − °F): their symbols, as typed. */
   | { error: "scales"; units: [string, string] }
+  /** G385: T1 − T2 of one scale among more terms without brackets (80 °C − 20 °C + 5 K): brackets make it a difference. */
+  | { error: "bracket" }
+  /** G577: an absolute temperature (°C, °F) refused in a formula that holds a sum (20 °C + 30 °C): `unit` its symbol. */
+  | { error: "absoluteInSum"; unit: string }
   /** G32: rpm or rev against an angle (rad); `unit` is its symbol. */
   | { error: "cycle"; unit: string }
   /** G161: W, VA and var meet (a conversion or a sum): they differ by the power factor, not by a unit factor. */
@@ -240,8 +298,14 @@ export type UnitError =
   | { error: "sigmadim"; dims: [string, string] }
   /** G35: a minus before a bracketed °C, °F or level quantity, −(5 °C): the minus belongs on the number. */
   | { error: "minus"; unit: string }
+  /** G387: a formula result with a ± (typed, a chip's or a stored name's σ) beside a free letter: σ needs every value. */
+  | { error: "uncletters" }
+  /** G387: a formula result whose text passes FULL_LIMIT (state/results.ts). */
+  | { error: "toolong" }
   /** The number part is not a number (a free name): Giac's text of it. */
   | { error: "symbolic"; detail: string }
+  /** G394: the formula reads a name Giac holds now (the name registry's re-check, calc/readRefusal.ts): its note. */
+  | { error: "owned"; note: string }
   /** G319: Home's refusal of the formula's number part (a division by zero through an infinity, a divergent integral or
    *  series, no limit, no value found): worded with Home's message (`error.<code>`, enEngine.ts). */
   | { error: "refused"; code: CheckRefusal }
@@ -274,6 +338,9 @@ export interface UnitRow {
   note?: UnitNote;
   /** R121: the note on the names the formula read as pure numbers, as the view showed it (messages.ts unitNamesText). */
   names?: string;
+  /** R315f1: the stored names with a unit the formula read as result chips, each with its slot (input/unitFormula.ts
+   *  SlotFormula.names): Giac names in the order they first appear. The slot ids in `slots` follow from them. */
+  slotNames?: string[];
   /** R886: σ's warning as the view showed it (messages.ts unitWhyText of `unc.why`): the row's reason line. */
   why?: string;
   /** What the row draws after Home's number: ± σ (± ⚠σ with a `why`, R886), then the unit set apart (smaller, muted, upright). */

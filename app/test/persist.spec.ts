@@ -402,7 +402,7 @@ test("R255f1: 5 then the units key before the field: the unit view opens on the 
 // input reads the queued keys as text on the line (R273: text on the line stays, the pick drops).
 test.describe("R298: inserts before the field", () => {
   test.use({ permissions: ["clipboard-read", "clipboard-write"] });
-  test("R298: 2, then Paste of 3 before the field: Enter gives 23", async ({ page }) => {
+  test("R298, R937: 2, then Paste of 3 before the field: one term, Enter gives 2×3 = 6", async ({ page }) => {
     const { next, release, releaseAlso } = await heldStart(page, ["d5"], [], /\/src\/clipboard\/actions\.svelte\.ts/);
     await setClipboard(next, "3");
     await tap(next, ["d2", ...PASTE, "enter"]);
@@ -415,7 +415,7 @@ test.describe("R298: inserts before the field", () => {
     await fieldUp(next, release);
     // (the rows with their status and the line, so a miss says what happened)
     const state = (): Promise<unknown> => next.evaluate(() => [window.n62.session.items.map((i) => `${i.status}:${i.text ?? ""}`), window.n62.entry.value]);
-    await expect.poll(state, { timeout: 20_000 }).toEqual([["done:5", "done:23"], ""]); // derived: the digits in the order pressed
+    await expect.poll(state, { timeout: 20_000 }).toEqual([["done:5", "done:6"], ""]); // derived: 2×3 (R937: a Paste is one term, never glued to the 2)
   });
 });
 
@@ -443,12 +443,12 @@ test("R298: 5, Store ▶, a tap on A in the store sheet before the field: A hold
   expect(await entryValue(next)).toBe("");
 });
 
-test("R298, R858: 2, then two taps on a row's input before the field: the 2 is text, the input goes in after it, the pick drops", async ({ page }) => {
+test("R298, R858, R937: 2, then two taps on a row's input before the field: the 2 is text, the input goes in after it as one term, the pick drops", async ({ page }) => {
   const { next, release } = await heldStart(page, ["d7"]);
   await tap(next, ["d2"]);
   await tapTwice(next.locator("article.item .in").last());
   await fieldUp(next, release);
-  await expect.poll(() => entryValue(next)).toBe("27"); // (no recall over the queued 2: at the caret, as Enter on a lit input)
+  await expect.poll(() => entryValue(next)).toBe("2\\times7"); // (no recall over the queued 2: at the caret, as Enter on a lit input; R937: a × between, never 27)
   await expect(next.locator('article.item[data-selected="true"]')).toHaveCount(0);
   expect(await results(next)).toEqual(["7"]);
 });
@@ -487,6 +487,8 @@ test.describe("R302: a cell edit keeps the user's line through a kill", () => {
     await p.waitForFunction(() => window.n62.session.userNames.some((u) => u.name === "M"), undefined, { timeout: 20_000 });
     if (draft.length > 0) await tap(p, draft);
     await tap(p, ["shift", "d4"]);
+    // (a key sent before the sheet has drawn its rows is not the sheet's: wait for M's row)
+    await expect(sheet(p).locator('[data-id="matrix:M"]')).toBeVisible();
     await sheetKey(p, ["d0"]);
     await expect(grid(p).locator("td[data-cell]")).toHaveCount(4);
     await tap(p, ["down"]);
@@ -505,7 +507,7 @@ test.describe("R302: a cell edit keeps the user's line through a kill", () => {
     await tap(page, ["d9"]);
     await expect(grid(page).locator('td[data-cell="2,1"]')).toHaveAttribute("data-editing", "true");
     expect(await entryValue(page)).toBe("9");
-    await hide(page);
+    await hide(page, "2+3"); // (the kept line's write waited for: slow on a loaded host)
     expect(await after(page)).toEqual(["2+3", "[[1,2],[3,4]]"]);
   });
 
@@ -521,7 +523,7 @@ test.describe("R302: a cell edit keeps the user's line through a kill", () => {
     await gridOpen(page, ["d2", "add", "d3"]);
     await tap(page, ["d9", "shift", "esc"]);
     expect(await entryValue(page)).toBe("");
-    await hide(page);
+    await hide(page, "2+3"); // (the kept line's write waited for: slow on a loaded host)
     expect(await after(page)).toEqual(["2+3", "[[1,2],[3,4]]"]);
   });
 
@@ -529,7 +531,7 @@ test.describe("R302: a cell edit keeps the user's line through a kill", () => {
     await gridOpen(page, ["d2", "add", "d3"]);
     await tap(page, ["d9", "esc"]);
     expect(await entryValue(page)).toBe("2+3");
-    await hide(page);
+    await hide(page, "2+3"); // (the kept line's write waited for: slow on a loaded host)
     expect(await after(page)).toEqual(["2+3", "[[1,2],[3,4]]"]);
   });
 
@@ -539,13 +541,13 @@ test.describe("R302: a cell edit keeps the user's line through a kill", () => {
     await expect(grid(page).locator('td[data-cell="2,1"]')).toHaveAttribute("data-text", "9");
     expect(await entryValue(page)).toBe("2+3");
     await page.waitForTimeout(800); // the definitions log is written asynchronously
-    await hide(page);
+    await hide(page, "2+3"); // (the kept line's write waited for: slow on a loaded host)
     expect(await after(page)).toEqual(["2+3", "[[1,2],[9,4]]"]);
   });
 
   test("control: a hide with the grid open and no edit keeps 2+3", async ({ page }) => {
     await gridOpen(page, ["d2", "add", "d3"]);
-    await hide(page);
+    await hide(page, "2+3"); // (the kept line's write waited for: slow on a loaded host)
     expect(await after(page)).toEqual(["2+3", "[[1,2],[3,4]]"]);
   });
 });

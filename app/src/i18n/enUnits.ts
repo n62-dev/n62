@@ -11,6 +11,10 @@ export const enUnits = {
   "units.temperature": "Use K or Δ°C for a temperature difference",
   // G370: T1 − T2 of two temperature scales; {a}, {b} their symbols as typed ("K", "°C")
   "units.scales": "{a} and {b} are two scales: write both temperatures in one",
+  // G385: T1 − T2 of one scale among more terms, unbracketed (80 °C − 20 °C + 5 K)
+  "units.bracket": "Put the temperature difference in brackets: (T1 − T2)",
+  // G577: an absolute temperature in a sum that is not T + ΔT (20 °C + 30 °C); {unit} its symbol ("°C")
+  "units.absoluteInSum": "{unit} here is a temperature, not a difference: write a difference in K or as (T1 − T2)",
   "units.logarithmic": "{unit} converts only",
   "units.level": "A level needs a positive value",
   "units.belowzero": "Below absolute zero",
@@ -22,6 +26,9 @@ export const enUnits = {
   "units.sigmadim": "The result after ± doesn't fit the value's unit: {dims}",
   "units.minus": "Put the minus on the number, not before the bracket around {unit}",
   "units.symbolic": "Not a number: {detail}",
+  // G387: a formula result (letters with units and no values)
+  "units.uncletters": "± needs a value for every letter",
+  "units.toolong": "The formula is too long to show",
   // G390: a store on the unit view's line (R353: the way the view stores)
   "units.store": "The unit view stores from its result: Eval, then Store ▶",
   // R353: Store ▶ in the view (the key, the button beside the result, Tools › Store in a name)
@@ -57,6 +64,9 @@ export const enUnits = {
   "units.slot.perEmpty": "÷ needs a unit after it",
   "units.slot.secondPer": "One ÷ per unit: the rest is already below it",
   "units.slot.powerAlone": "A power needs a unit before it",
+  // R808: ⌫ where the caret has nothing before it in its part
+  "units.slot.denHasUnits": "The denominator still has units",
+  "units.slot.nothingBefore": "Nothing before the caret to remove",
   "units.slot.unknown": "{unit} is not in Find's unit list",
   // R313: letters typed on a hardware keyboard that read as no unit (units/slot.ts readSymbol); {letters} as typed
   "units.slot.notUnit": "{letters} is not a unit",
@@ -129,13 +139,16 @@ export const enUnits = {
   "units.tool.end": "Check against a unit",
   "units.tool.si": "The SI form",
   "units.tool.alts": "The alternatives",
-  "units.tool.unit": "The unit alone",
   "units.tool.number": "The number into Home",
   "units.tool.store": "Store in a name",
   "units.tool.needsResult": "needs a result first",
   "units.tool.needsUnit": "needs a result with a unit",
   "units.tool.isSI": "the result is in its SI form",
-  "units.tool.notBuilt": "not built yet",
+  // R347: a formula result has no number for Home or a name
+  "units.tool.needsNumber": "needs a number",
+  // R347: a formula result's key: each letter's unit ({name} as typed, {unit} its symbol), then the angle unit of sin, cos, tan
+  "units.key.name": "{name} in {unit}",
+  "units.key.rad": "angles in rad",
   // G233: a unit of your own refused (units/userUnits.ts): {name} as given, {unit} and {prefix} Find's symbols
   "units.own.name": "A name is letters, digits and _, a letter first (at most 24)",
   "units.own.clash": "Find already has {name} ({unit})",

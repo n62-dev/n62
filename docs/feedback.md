@@ -18,7 +18,7 @@ Rows 1–55 (2026-10-13 to 2026-10-18) are triaged; their text is in git at `655
 
 ### 2026-11-16: T4's own run of the open sessions (found by T4, not the owner)
 
-The owner's `todo.txt` held no `+N62` line on 2026-11-16 (the sessions are dropped: owner-testing.md), so no owner report was processed. T4 ran the sessions itself (Playwright at phone size, real engine, phase-1 e93dec77); the words are T4's, kept here so the owner can confirm or drop each.
+The owner's `todo.txt` held no `+N62` line on 2026-11-16 (the sessions are dropped), so no owner report was processed. T4 ran the sessions itself (Playwright at phone size, real engine, phase-1 e93dec77); the words are T4's, kept here so the owner can confirm or drop each.
 
 | # | Date | Point (T4's words) | Triage |
 |---|---|---|---|

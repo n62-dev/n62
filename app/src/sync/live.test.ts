@@ -20,6 +20,7 @@ const fake = vi.hoisted(() => ({
   chosen: false,
   pick: "cancelled" as unknown,
   kv: undefined as unknown,
+  raw: new Map<string, unknown>(), // the store's records live.ts reads for the backup (R964)
 }));
 vi.mock("../clipboard/folder.ts", async (orig) => ({
   ...(await orig<typeof import("../clipboard/folder.ts")>()),
@@ -38,19 +39,21 @@ vi.mock("../clipboard/folder.ts", async (orig) => ({
   },
   folderWrite: async (name: string, text: string) => (fake.chosen ? (fake.files.set(name, text), "written" as const) : ("unavailable" as const)),
   folderModel: async () => "Pixel 7",
+  forgetFolder: async () => void (fake.chosen = false),
 }));
 vi.mock("../state/storage.ts", async (orig) => {
   const m = await orig<typeof import("../state/storage.ts")>();
   const kv: import("../state/storage.ts").Kv = { get: (k) => (fake.kv as typeof kv).get(k), set: (k, v) => (fake.kv as typeof kv).set(k, v) };
   return { ...m, idbKv: kv };
 });
-vi.mock("../state/storageRaw.ts", async (orig) => ({ ...(await orig<typeof import("../state/storageRaw.ts")>()), kvGetRaw: async () => undefined }));
+vi.mock("../state/storageRaw.ts", async (orig) => ({ ...(await orig<typeof import("../state/storageRaw.ts")>()), kvGetRaw: async (k: string) => fake.raw.get(k) as never }));
 
 beforeEach(() => {
   fake.files.clear();
   fake.chosen = false;
   fake.pick = "cancelled";
   fake.kv = memKv();
+  fake.raw.clear();
 });
 
 function kept(): Pick<Storage, "getItem" | "setItem" | "removeItem"> & { map: Map<string, string> } {
@@ -99,7 +102,7 @@ function shown(): { shell: Parameters<typeof syncJob>[2]; log: string[] } {
   const log: string[] = [];
   const shell = {
     calc: new FakeCalc(),
-    showMenu: (title: string, items: { label: string }[]) => void log.push(`sheet ${title}: ${items[0]?.label ?? ""}`),
+    showMenu: (title: string, items: { label: string }[]) => void log.push(`sheet ${title}: ${items.map((i) => i.label).join(" | ")}`),
     clip: { say: (m: string) => void log.push(`say ${m}`) },
   } as unknown as Parameters<typeof syncJob>[2];
   return { shell, log };
@@ -122,6 +125,15 @@ describe("Choose folder looks at the other devices' backups at once (R855)", () 
     await syncJob("pick", session, shell, k); // the same folder again: the same one offer, not a second
     expect(log).toEqual([log[0], log[1], log[0]]);
   });
+  it("R964: the offer names the parts the user makes that the file would change here", async () => {
+    const fn = (F1: string) => ({ "@n62": DATA_VERSION, value: { F1 } });
+    fake.raw.set("app.function", fn("x^3"));
+    fake.files.set(OTHER, JSON.stringify(await makeBackup(async (k) => (k === "app.function" ? fn("x^2") : undefined), new Date("2026-11-20T08:00:00Z"))));
+    fake.pick = { name: "Sync" };
+    const { shell, log } = shown();
+    await syncJob("pick", new Session(new FakeCalc(), fakeKv()), shell, kept());
+    expect(log[1]).toContain(` | ${dataText("sync.differs", { parts: dataText("part.app.function") })} | ${dataText("sync.restore")}`);
+  });
   it("a cancelled pick looks at nothing", async () => {
     fake.chosen = true; // a folder kept from before
     fake.files.set(OTHER, await other("2026-11-20T08:00:00Z"));
@@ -140,5 +152,26 @@ describe("Choose folder looks at the other devices' backups at once (R855)", () 
     fake.pick = { name: "Sync" };
     await syncJob("pick", session, shell, kept());
     expect(log).toEqual([`say ${dataText("sync.chosen", { name: "Sync" })}`]);
+  });
+});
+
+describe("a new folder gets this device's files at the next write (R364)", () => {
+  it("Write now after Stop syncing and Choose folder, or after a second Choose folder, writes over an old copy there", async () => {
+    fake.chosen = true;
+    const session = new Session(new FakeCalc(), fakeKv());
+    const { shell } = shown();
+    expect(await syncJob("now", session, shell)).toBe(dataText("sync.writtenOne"));
+    const own = [...fake.files.keys()][0] as string;
+    const current = fake.files.get(own);
+    const stale = await other("2026-11-01T08:00:00Z"); // this device's file as an earlier write left it in that folder
+    for (const stop of [true, false]) {
+      if (stop) expect(await syncJob("stop", session, shell)).toBe(dataText("sync.stopped"));
+      fake.files.clear(); // the other folder
+      fake.files.set(own, stale);
+      fake.pick = { name: "Y" };
+      await syncJob("pick", session, shell, kept());
+      expect(await syncJob("now", session, shell), stop ? "stop, then choose" : "choose again").toBe(dataText("sync.writtenOne"));
+      expect(JSON.parse(fake.files.get(own) ?? "").parts).toEqual(JSON.parse(current ?? "").parts);
+    }
   });
 });

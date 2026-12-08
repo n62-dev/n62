@@ -12,10 +12,13 @@ import { END, constLabels, slotFormula, unitRequest, type SlotFormula } from "..
 import type { Alternative } from "./alternatives.ts";
 import type { PadEmit } from "./pad.ts";
 import { shownOf, type Shown, type UnitFormat } from "./result.ts";
+import { formulaKey, formulaShownOf } from "./formulaShown.ts";
 import type { CellLeg } from "./userCells.svelte.ts";
 import { SlotModel, type PadAction, type Reading, type SlotCatalogue } from "./slot.ts";
-import type { Quantity, UnitError, UnitRequest, UnitSlot } from "./types.ts";
-import { leaveLine } from "./kept.ts"; // R902: the line left with slots, for Home's note
+import { isFormula, type FormulaResult, type Quantity, type UnitError, type UnitRequest, type UnitSlot } from "./types.ts";
+import type { AltSource } from "./alternatives.ts";
+import type { AngleUnit } from "../calc/port.ts";
+import { keptSlots, leaveLine } from "./kept.ts"; // R902: the line left with slots, for Home's note; R760: and the slots, while it stands
 
 export { shownOf, type Shown } from "./result.ts";
 
@@ -23,14 +26,15 @@ export { shownOf, type Shown } from "./result.ts";
 export interface ViewHost {
   /** Write a slot's LaTeX into its prompt (the field's setPromptValue). */
   write(id: string, latex: string): void;
-  evaluate(req: UnitRequest): Promise<Quantity | UnitError>;
+  /** G387: Calc.units; R347: a request with `letters` (R346) may get a FormulaResult, which the view draws. */
+  evaluate(req: UnitRequest): Promise<Quantity | FormulaResult | UnitError>;
   /** Math: Find on units; a pick comes back through `apply`. `into`: an empty user cell was pressed (R24d), the pick sets it.
    *  `dim`: R62's "More…", only the units of that dimension. */
   find(into?: { key: string; leg: CellLeg }, dim?: string): void;
   /** R62: the format Home shows numbers in (the digits setting); R120: with the decimal mark and the screen's groups. */
   format(): UnitFormat;
   /** R62: the row of units the result can be shown in (units/alternatives.ts); none when it cannot be built. */
-  alternatives(q: Quantity, req: UnitRequest): Promise<readonly Alternative[]>;
+  alternatives(q: AltSource, req: UnitRequest): Promise<readonly Alternative[]>;
   /** R62: a tap on a chip: the unit last used for the dimension (`units.targets`). */
   remember(dim: string, slot: UnitSlot): Promise<void>;
   dead(): void;
@@ -43,22 +47,39 @@ export interface ViewHost {
   values?(): ReadonlySet<string>;
   /** R929: a constant's own unit as the result shows it (J·s for `planck`), drawn muted after its chip; none for a pure number. */
   constUnit?(id: string): string | undefined;
-  /** R63: a result is in (as shown: the unit a tapped chip names): it becomes Home's history row of this visit. */
-  result?(q: Quantity): void;
+  /** R63: a result is in (as shown: the unit a tapped chip names): it becomes Home's history row of this visit. R347: a
+   *  formula result with its key line (FormulaShown.key), which the row keeps beside it. */
+  result?(q: Quantity | FormulaResult, key?: string): void;
+  /** R347: the angle unit of the request (a formula that calls sin, cos or tan in RAD says "angles in rad"), and a slot's
+   *  unit as the app writes it (build.ts slotText: `km/h`), for a formula's key line. */
+  angle?(): AngleUnit;
+  slotText?(slot: UnitSlot): string;
 }
 
 /** The active slot's look: drawn inline, since a class does not reach into the field's shadow root. */
 const ACTIVE = "background:var(--pick);border-radius:4px";
 
-/** The slots a line keeps (docs/04 4.3 "The way back": the units key shows them again), by the line's LaTeX. */
-const kept = new Map<string, Readonly<Record<string, UnitSlot>>>();
+/** R807: the slot model's marks (slot.ts `latex`: \class) drawn in the field's shadow root, which no stylesheet of the page reaches
+ *  (units/open.ts appends this one): an armed prefix or √ as the armed keys are (--key-on), a pair outside Find's list in the warning
+ *  colour as the reading marks it, an empty denominator's □ muted. Theme tokens only. */
+export const SLOT_MARKS =
+  ".pas-armed{background:var(--key-on);color:var(--on-key-on)}.pas-rare{color:var(--warn)}.pas-empty{color:var(--muted)}" +
+  ".pas-caret{border-left:1.5px solid var(--text)}";
 
-/** R92: the line's text changed by a chip put on it from the units menu (a chip adds no slot, so the slot ids keep their
- *  order): the slots `from` kept go with the new text. */
-export function carry(from: string, to: string): void {
-  const s = kept.get(from);
-  if (s && from !== to) kept.set(to, s);
-}
+/** R807: the active slot's caret, a thin bar the height of a letter (`pas-caret`, in SLOT_MARKS). It is drawn only here, never in
+ *  `SlotModel.latex`, which the history row, Copy and Share read. */
+const CARET = "\\class{pas-caret}{\\vphantom{m}}";
+
+/** R896: Undo and Redo keep this many edits. */
+const UNDO_DEPTH = 50;
+
+
+/** R92: the slots a chip put on the line from the units menu carries to the line's new text, for the view that opens on it at once
+ *  (the field's own input event for the edit comes after and drops the kept ones, R760): `slots` are the view's `filled()`. */
+let carried: [string, Readonly<Record<string, UnitSlot>>] | undefined;
+export const carry = (line: string, slots: Readonly<Record<string, UnitSlot>>): void => void (carried = [line, slots]);
+/** The view that opens on the carried text has taken them (or did not open). */
+export const uncarry = (): void => void (carried = undefined);
 
 export class UnitView {
   readonly line: string;
@@ -82,6 +103,9 @@ export class UnitView {
   /** R62: the chip last tapped: while the end slot is still its slot, the result reads the unit as the chip did ("ton", "cal"). */
   #picked: Alternative | undefined;
   #fit: number | undefined;
+  /** R896: the slots before each edit (Undo takes the last), and what Undo took (Redo); an edit drops the Redo. */
+  #undo: string[] = [];
+  #redo: string[] = [];
   /** R838: what the result shown was drawn from (the engine's answer, its row and the format as JSON), for a redraw with no request. */
   #result: [Quantity | UnitError, readonly Alternative[], string] | undefined;
 
@@ -98,7 +122,9 @@ export class UnitView {
   get active(): number {
     return this.#active;
   }
+  /** R808f1: a slot that becomes active has its caret at its end (a ◀ ▶ walk, `#go`, sets its place after this). */
   set active(n: number) {
+    if (n !== this.#active) this.#models.get(this.ids[n] as string)?.caretTo("end");
     this.#active = n;
     this.#host.changed();
   }
@@ -125,20 +151,21 @@ export class UnitView {
   /** The chips on screen, "More…" not counted. */
   get chips(): number {
     const s = this.#shown;
-    return s.kind === "result" && s.dimension !== "" ? Math.min(s.alts.length, this.#fit ?? s.alts.length) : 0;
+    return (s.kind === "result" || s.kind === "formula") && s.dimension !== "" ? Math.min(s.alts.length, this.#fit ?? s.alts.length) : 0;
   }
 
   /** `seed`: the slots to start with (a picked unit row's, R63); else the ones this line kept. A slot after a result
-   *  chip that neither fills starts with the chip's unit (R63, r17 section 2), which the user can change. */
+   *  chip that neither fills starts with the chip's unit (R63, r17 section 2), which the user can change; R315: a stored
+   *  name's with a unit too (its `name:` chip in `chips`). */
   constructor(catalogue: SlotCatalogue, line: string, chips: ChipTable, host: ViewHost, seed?: Readonly<Record<string, UnitSlot>>) {
     this.line = line;
-    const on = slotFormula(line, true);
-    this.#forms = [slotFormula(line, false), on];
+    const on = slotFormula(line, true, chips); // R315: a stored name with a unit has a slot too
+    this.#forms = [slotFormula(line, false, chips), on];
     this.#ids = [on.slots, [...on.slots, END]];
     this.#cat = catalogue;
     this.#chips = chips;
     this.#host = host;
-    const from = seed ?? kept.get(line);
+    const from = seed ?? keptSlots(line) ?? (carried?.[0] === line ? carried[1] : undefined);
     // R349: on for a row or a line kept with an end slot (every row saved before R349 restores as a check), and for a
     // formula with no number (no slot to evaluate in but the end slot)
     this.#checking = from?.[END] !== undefined || !this.canCheck;
@@ -198,10 +225,12 @@ export class UnitView {
       this.shown = { kind: "none" };
     }
     this.#more = false;
+    this.#undo = [];
+    this.#redo = []; // (the slots the snapshots hold are no longer these)
     this.#models.set(END, new SlotModel(this.#cat));
     this.#checking = on;
     this.#host.reset?.(this.fieldLatex, this.ids);
-    this.#active = on ? this.ids.length - 1 : Math.min(this.#active, this.ids.length - 1);
+    this.active = on ? this.ids.length - 1 : Math.min(this.#active, this.ids.length - 1);
     for (const id of this.ids) this.#draw(id);
     this.#host.changed();
   }
@@ -240,6 +269,7 @@ export class UnitView {
         // so its result is dropped (R24cf1).
         if (this.#more === "asked") this.#more = false; // (Find of More… closed without a pick: an ordinary press)
         const m = this.#models.get(this.activeId) as SlotModel;
+        const before = this.#snap();
         const r = m.apply(e);
         if (r.ok && r.back) return this.#back(); // (nothing changed: a running evaluation still answers)
         this.#run++;
@@ -248,6 +278,7 @@ export class UnitView {
           this.shown = { kind: "message", text: r.message };
           return this.#host.dead();
         }
+        this.#note(before);
         this.shown = { kind: "none" };
         this.#draw(this.activeId);
         this.#read();
@@ -294,9 +325,56 @@ export class UnitView {
   #retype(f: (m: SlotModel) => void): void {
     this.#run++;
     this.#picked = undefined;
+    const before = this.#snap();
     f(this.#models.get(this.activeId) as SlotModel);
+    this.#note(before);
     this.shown = { kind: "none" };
     this.#draw(this.activeId);
+    this.#read();
+  }
+
+  /** R896: the active slot and every slot's state as one string, so two equal states are equal strings. */
+  #snap(): string {
+    return JSON.stringify([this.#active, this.ids.map((id) => (this.#models.get(id) as SlotModel).snapshot())]);
+  }
+
+  /** R896: an edit was made: when it changed a slot, the state before it is what Undo brings back (the Redo is dropped). */
+  #note(before: string): void {
+    if (this.#snap() === before) return;
+    this.#undo.push(before);
+    if (this.#undo.length > UNDO_DEPTH) this.#undo.shift();
+    this.#redo = [];
+  }
+
+  /** R896: Clear (Shift + Esc) empties the active slot; with the active slot empty already, every slot. A press that changes
+   *  nothing is a dead one. It is an edit: Undo brings the slots back. */
+  clear(): void {
+    const before = this.#snap();
+    const empty = new SlotModel(this.#cat).snapshot();
+    for (const id of (this.#models.get(this.activeId) as SlotModel).empty ? this.ids : [this.activeId]) (this.#models.get(id) as SlotModel).restore(empty);
+    if (this.#snap() === before) return this.#host.dead();
+    this.#note(before);
+    this.#drawAll();
+  }
+
+  /** R896: Undo (-1) and Redo (+1): the slots as before the last edit, or as that edit left them; none left is a dead press. */
+  undoBy(by: -1 | 1): void {
+    const [from, to] = by < 0 ? [this.#undo, this.#redo] : [this.#redo, this.#undo];
+    const s = from.pop();
+    if (!s) return this.#host.dead();
+    to.push(this.#snap());
+    const [active, slots] = JSON.parse(s) as [number, unknown[][]];
+    this.active = active; // (before the slots, so the caret is the snapshot's)
+    this.ids.forEach((id, i) => (this.#models.get(id) as SlotModel).restore(slots[i] as unknown[]));
+    this.#drawAll();
+  }
+
+  /** R896: the slots were changed whole (Clear, Undo, Redo): what was shown and asked for no longer stands. */
+  #drawAll(): void {
+    this.#run++;
+    this.#picked = undefined;
+    this.shown = { kind: "none" };
+    for (const id of this.ids) this.#draw(id);
     this.#read();
   }
 
@@ -309,7 +387,8 @@ export class UnitView {
     return Promise.resolve();
   }
 
-  /** ◀ (-1) and ▶ (+1): the slot before or after; none there is a dead key. */
+  /** ◀ (-1) and ▶ (+1) (R808): the caret one factor (the slot model's `move`); at the slot's edge the slot before or after,
+   *  ◀ landing at its end and ▶ at its start; none there is a dead key. A prefix or √ armed refuses the move. */
   move(by: -1 | 1): void {
     if (this.#row >= 0) {
       const to = this.#row + by;
@@ -317,8 +396,36 @@ export class UnitView {
       this.#row = to;
       return this.#host.changed();
     }
+    const w = (this.#models.get(this.activeId) as SlotModel).move(by);
+    if (!w.ok) return this.#refuse(w.message);
+    if (w.moved) return this.#draw(this.activeId);
     if (this.active + by < 0 || this.active + by >= this.ids.length) return this.#host.dead();
-    this.#move(by);
+    this.#move(by, by < 0 ? "end" : "start");
+  }
+
+  /** ▲ (R808): from the chip row out of it; in a denominator the caret goes to the numerator's end; else a dead key. */
+  arrowUp(): void {
+    if (this.#row < 0 && this.#walk("up")) return;
+    this.up();
+  }
+
+  /** ▼ (R808): in a numerator with a ÷ the caret goes to the denominator's end; anywhere else `down`'s job (the chips). */
+  arrowDown(): void {
+    if (this.#row < 0 && this.#walk("down")) return;
+    this.down();
+  }
+
+  /** The active slot's caret goes up or down; false: it does not (the key's other job), a refusal is shown (true). */
+  #walk(to: "up" | "down"): boolean {
+    const w = (this.#models.get(this.activeId) as SlotModel).vertical(to);
+    if (!w.ok) this.#refuse(w.message);
+    else if (w.moved) this.#draw(this.activeId);
+    return !w.ok || w.moved;
+  }
+
+  #refuse(message: string): void {
+    this.shown = { kind: "message", text: message };
+    this.#host.dead();
   }
 
   /** ▼: from a result with a row into it (the first chip); anywhere else a dead key. */
@@ -347,7 +454,7 @@ export class UnitView {
    *  dimension remembers it (`units.targets`) and the request runs again. */
   async pick(i: number): Promise<void> {
     const s = this.#shown;
-    if (s.kind !== "result") return;
+    if (s.kind !== "result" && s.kind !== "formula") return;
     const alt = s.alts[i];
     if (!alt || i >= this.chips) return this.more(s.dimension);
     return this.#use(alt, s.dimension);
@@ -356,7 +463,7 @@ export class UnitView {
   /** R92's Tools › the SI form: a chip of the shown result's row, whether it fits on screen or not. */
   pickAlt(alt: Alternative): Promise<void> {
     const s = this.#shown;
-    return s.kind === "result" && s.alts.includes(alt) ? this.#use(alt, s.dimension) : Promise.resolve();
+    return (s.kind === "result" || s.kind === "formula") && s.alts.includes(alt) ? this.#use(alt, s.dimension) : Promise.resolve();
   }
 
   async #use(alt: Alternative, dimension: string): Promise<void> {
@@ -367,10 +474,12 @@ export class UnitView {
     } catch {
       return this.#host.dead(); // (a unit the catalogue does not read)
     }
+    const before = this.#checking ? this.#snap() : undefined; // (the end slot coming clears Undo)
     if (!this.#checking) this.#setEnd(true); // R349: a chip writes the end slot, which comes with it
     this.#more = false;
     this.#picked = alt;
     this.#models.set(END, m);
+    if (before) this.#note(before);
     this.active = this.ids.length - 1;
     this.#draw(was);
     this.#draw(END);
@@ -441,15 +550,17 @@ export class UnitView {
     this.goTo(to);
   }
 
-  #move(by: -1 | 1): void {
-    this.#go(this.active + by);
+  #move(by: -1 | 1, place: "start" | "end" = "end"): void {
+    this.#go(this.active + by, place);
   }
 
-  /** The active slot becomes slot `to` (an index into `ids`), both slots drawn and the reading follows. */
-  #go(to: number): void {
+  /** The active slot becomes slot `to` (an index into `ids`) with its caret at `place` (R808), both slots drawn and the
+   *  reading follows. */
+  #go(to: number, place: "start" | "end" = "end"): void {
     if (!this.#leavable()) return;
     const was = this.activeId;
     this.active = to;
+    (this.#models.get(this.activeId) as SlotModel).caretTo(place);
     this.#draw(was);
     this.#draw(this.activeId);
     this.#read();
@@ -460,8 +571,7 @@ export class UnitView {
     const m = this.#models.get(this.activeId) as SlotModel;
     const r = m.check();
     if (r.ok) return m.endRun().ok; // (R313: a run that reads as a unit ends with its slot)
-    this.shown = { kind: "message", text: r.message };
-    this.#host.dead();
+    this.#refuse(r.message);
     return false;
   }
 
@@ -495,11 +605,13 @@ export class UnitView {
     this.shown = { kind: "working" };
     try {
       const got = await this.#host.evaluate(req);
-      const alts = "error" in got ? [] : await this.#host.alternatives(got, req).catch(() => []);
+      // R347: a formula's row has no SI with a prefix (a formula has no size to pick one by)
+      const alts = "error" in got ? [] : await this.#host.alternatives(isFormula(got) ? { dimension: got.dimension, shownSlot: got.shownSlot, siPrefixed: "" } : got, req).catch(() => []);
       // the chip's own text is the unit (the index's symbol for ton is s_ton)
       const p = this.#picked;
       const q = !("error" in got) && p && got.shownSlot && JSON.stringify(got.shownSlot) === JSON.stringify(p.slot) ? { ...got, unit: p.text } : got;
       if (run !== this.#run) return;
+      if (!("error" in q) && isFormula(q)) return this.#showFormula(q, alts);
       const f = this.#host.format();
       this.shown = shownOf(q, f, alts);
       this.#result = [q, alts, JSON.stringify(f)];
@@ -507,6 +619,28 @@ export class UnitView {
     } catch (e) {
       if (run === this.#run) this.shown = { kind: "message", text: unitText("units.engine") };
     }
+  }
+
+  /** R347: a formula result: drawn with its key (each letter's unit, and "angles in rad" for sin, cos or tan in RAD), and its
+   *  Home row made with that key. */
+  #showFormula(q: FormulaResult, alts: readonly Alternative[]): void {
+    const key = formulaKey(this.#letterUnits(), this.#host.angle?.() === "rad" && q.trig === true); // (the bridge's heads, evaluate.ts formulaOf)
+    this.shown = formulaShownOf(q, key, alts);
+    this.#result = undefined; // (drawn with no format setting: R838's redraw leaves it)
+    this.#host.result?.(q, key);
+  }
+
+  /** R347: each name with a slot (R315's stored names, R346's letters: SlotFormula.names, their ids after the numbers' in
+   *  that order) whose slot is filled, as `[Giac name, the unit as typed]`. */
+  #letterUnits(): [string, string][] {
+    const f = this.formula;
+    const names = f.names ?? [];
+    const n = f.slots.length - names.length;
+    return names.flatMap((name, i): [string, string][] => {
+      const m = this.#models.get(`u${n + i + 1}`);
+      const text = m && !m.empty && m.check().ok ? this.#host.slotText?.(m.slot) : undefined;
+      return text ? [[name, text]] : [];
+    });
   }
 
   /** R838: a setting the result is only drawn with changed (the format, the decimal mark, the digit groups; Settings or Mode
@@ -527,9 +661,7 @@ export class UnitView {
   keep(): void {
     const slots = this.filled();
     const any = Object.keys(slots).length > 0;
-    if (any) kept.set(this.line, slots);
-    else kept.delete(this.line);
-    leaveLine(any ? this.line : undefined); // R902: the note on this line's Enter, while it stands unchanged
+    leaveLine(any ? this.line : undefined, slots); // R902: the note on this line's Enter, while it stands unchanged; R760: the slots go with it
   }
 
   /** The complete, filled slots and end slot by prompt id. */
@@ -556,8 +688,8 @@ export class UnitView {
 
   #draw(id: string): void {
     const m = this.#models.get(id) as SlotModel;
-    const body = m.empty ? "" : m.latex;
-    this.#host.write(id, id === this.activeId ? `\\htmlStyle{${ACTIVE}}{${body || "\\square"}}` : body);
+    // R807: the active slot draws its caret, an empty one the caret before its □
+    this.#host.write(id, id === this.activeId ? `\\htmlStyle{${ACTIVE}}{${m.latexWith(CARET)}}` : m.empty ? "" : m.latex);
   }
 
   #read(): void {

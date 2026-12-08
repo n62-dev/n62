@@ -19,7 +19,7 @@ import { freshHost, root } from "./golden/lib.ts";
 import { requestOf } from "./unit-case.ts";
 import { drawingCheck, placeOf, readNumber, sigmaCheck, sigmaOracle, tripCheck, type DrawingIn } from "./unitsweep-checks.ts";
 import { generateUnitCases, poolsOf } from "./unitsweep-gen.ts";
-import { loadUnitKnown, rowOf, unitSweep } from "./unitsweep.ts";
+import { rowOf, unitSweep } from "./unitsweep.ts";
 
 const dec = (s: string): DecimalValue => decimalFromString(s)!;
 const ts = " ";
@@ -66,6 +66,12 @@ describe("the drawing check (G800)", () => {
     expect(checks({ ...at, row: "3E18 ± 120E18 m", head: "0 ± 120000000000000000000" })).toEqual(["long"]);
     expect(checks({ ...at, row: "3E18 ± 120E18 m", head: "0E18 ± 120E18" })).toEqual([]);
     expect(checks({ value: dec("3"), sigma: dec("120"), row: "3 ± 120 m", head: "0 ± 120" })).toEqual([]);
+  });
+
+  it("R976: a σ of 13 digits plain beside a plain value fails; in its own E form it passes", () => {
+    const at = { value: dec("24237932984"), sigma: dec("1100000000000"), unit: "" };
+    expect(checks({ ...at, row: "24237932984 ± 1100000000000", head: "0 ± 1.1E12" })).toEqual(expect.arrayContaining(["long", "same"]));
+    expect(checks({ ...at, row: "24237932984 ± 1.1E12", head: "0 ± 1.1E12" })).toEqual([]);
   });
 
   it("reads the forms the screen draws", () => {
@@ -126,7 +132,7 @@ describe.skipIf(!giacAvailable() || !indexItems)("the unit sweep on the hunt's i
     if (isUnitError(r)) throw new Error(JSON.stringify(r));
     return r;
   };
-  const drawn = (input: string, format: "std" | "sci" | "eng" | "pfx", digits = 12): string[] => {
+  const drawn = (input: string, format: "std" | "fix" | "sci" | "eng" | "pfx", digits = 12): string[] => {
     const r = q(input, digits);
     const row = rowOf(r, format, digits);
     const h = shownOf(r, { format: format.toUpperCase() as "STD", digits }) as UnitShown;
@@ -144,17 +150,58 @@ describe.skipIf(!giacAvailable() || !indexItems)("the unit sweep on the hunt's i
     expect(drawn(input, format)).toEqual([]);
   });
 
+  // R976 (F519, nightlies 296 and 298): a σ far above the value would draw plain with 13 and 14 digits in the row while the headline
+  // writes it in E form; the row takes σ's own E form (sigmaAlone), the value cut as before
+  it.each([
+    ["pasupm(480000,38000)*{Oe}/(pasupm(10190,34000)*{Mx})", "std"],
+    ["(pasupm(2894,8000)*{daraf})^(3)", "std"],
+    ["pasupm(480000,38000)*{Oe}/(pasupm(10190,34000)*{Mx})", "sci"],
+    ["pasupm(480000,38000)*{Oe}/(pasupm(10190,34000)*{Mx})", "eng"],
+    ["pasupm(480000,38000)*{Oe}/(pasupm(10190,34000)*{Mx})", "pfx"],
+    ["pasupm(480000,38000)*{Oe}/(pasupm(10190,34000)*{Mx})", "fix"],
+    ["(pasupm(2894,8000)*{daraf})^(3)", "fix"],
+    // a value of exponent 0 beside a σ past 12 digits, drawn plain in FIX: σ in E form like the headline's
+    ["pasupm(5,12345678901234)*{m}", "fix"],
+    // R976f1: and in SCI and ENG, where the value is written with exponent 0
+    ["pasupm(3.7,12345678901234)*{m}", "sci"],
+    ["pasupm(5,12345678901234)*{m}", "eng"],
+  ] as const)("R976: %s in %s: the row and the headline read the same σ, never plain past 12 digits", (input, format) => {
+    expect(drawn(input, format)).toEqual([]);
+  });
+
+  it("R976: the row's σ is the headline's, in E form (STD)", () => {
+    const r = q("pasupm(480000,38000)*{Oe}/(pasupm(10190,34000)*{Mx})");
+    const row = rowOf(r, "std", 12).text;
+    const head = (shownOf(r, { format: "STD", digits: 12 }) as UnitShown).text;
+    expect(row).toMatch(/ ± ⚠?1\.2E13 /);
+    expect(head.split(" ± ")[1]!.replace("⚠", "")).toBe("1.2E13");
+  });
+
+  it.each([
+    ["pasupm(3.7,12345678901234)*{m}", "sci", "SCI", "3.7E0", "1.2E13"],
+    ["pasupm(5,12345678901234)*{m}", "eng", "ENG", "5E0", "12E12"],
+  ] as const)("R976f1: %s in %s: a value of exponent 0 takes σ's own E form, the headline's σ the same text", (input, format, name, value, sigma) => {
+    const r = q(input);
+    expect(rowOf(r, format, 12).text.replace("⚠", "")).toBe(`${value} ± ${sigma} m`);
+    const head = (shownOf(r, { format: name, digits: 12 }) as UnitShown).text;
+    expect(head.split(" ± ")[1]!.replace("⚠", "")).toBe(sigma);
+  });
+
+  it("R976 controls: 3 ± 120 stays plain, a σ of 12 digits plain stays", () => {
+    expect(rowOf(q("pasupm(3,120)*{m}"), "std", 12).text).toMatch(/^3 ± 120 m$|^3 ± ⚠120 m$/);
+    expect(drawn("pasupm(3,120)*{m}", "std")).toEqual([]);
+    expect(drawn("pasupm(3000000000000,120000000000)*{m}", "std")).toEqual([]);
+  });
+
   it("the hunt's ln(1 ± 0.5): the view's ⚠ is in the row", () => {
     const r = q("ln(pasupm(1,0.5))");
     expect(rowOf(r, "std", 12).text).toBe("0.00 ± ⚠0.64");
   });
 
-  it("twenty cases of the gate's seed fail only as the known file says (F490: σ below 1E-154)", async () => {
+  it("twenty cases of the gate's seed pass, the σ of 3.8E-178 among them (G807, F490: σ below 1E-154)", async () => {
     const cases = generateUnitCases(20261123, 20, poolsOf(indexItems!));
     const r = await unitSweep(cases, table, host);
-    const known = new Set(loadUnitKnown(root).map((k) => `${k.id} ${k.check}`));
-    expect(r.failures.filter((f) => !known.has(`${f.id} ${f.check}`))).toEqual([]);
-    expect(r.failures.map((f) => f.check).sort()).toEqual(["sigma1", "sigmawarn"]);
+    expect(r.failures).toEqual([]);
     expect(r.runs).toBeGreaterThan(60);
   });
 });

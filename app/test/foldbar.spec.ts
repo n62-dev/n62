@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R724, R786 (decisions.md P16; owner 2026-11-17, 2026-11-20): ⌄ at the bar's left end folds by a tap, and folded the bar
-// and the slice are one 44 px row: ⌃ · Home | CAS · the free stretch · ⇧/α · Store ▶ · Copy › (with a pick) · ☰.
+// and the slice are one 44 px row: ⌃ · Home | CAS · the free stretch · ⇧/α · the modes · ☰ (R940: a pick adds nothing).
 // The fake engine; touches through CDP (helpers.ts `touch`).
 import { expect, test, type Page } from "@playwright/test";
 import { open, sheet, tap, touch } from "./helpers.ts";
@@ -108,17 +108,18 @@ test("folded at 412 × 815: one 44 px row at the bottom holds ⌃, Home, CAS, th
   expect(s.x).toBeLessThan(b.x + 1); // ⌃ in ⌄'s spot, at the bar's left end
 });
 
-test("☰ while folded opens Home's four rows with the keys still down", async ({ page }) => {
+test("☰ while folded opens Home's five rows with the keys still down", async ({ page }) => {
   await rows(page);
   await fold(page);
   await fbar(page).getByTestId("menu-button").tap();
-  await expect(sheet(page).getByRole("menuitem")).toHaveCount(4);
+  await expect(sheet(page).getByRole("menuitem")).toHaveCount(5);
+  await expect(sheet(page).getByRole("menuitem").nth(4)).toContainText("Copy as");
   await isFolded(page, true);
   const m = await box(page, '[data-testid="menu"]');
   expect(m.y + m.height).toBeLessThanOrEqual((await box(page, FBAR)).y + 1); // over the history, the folded bar uncovered
 });
 
-test("a pick while folded: Store ▶ · Copy › in the folded bar; Copy › Full value writes what a hold copies, the keys stay down; Store ▶ opens Store in", async ({ page }) => {
+test("a pick while folded: no buttons in the folded bar; Copy as › Full value writes what a hold copies, the keys stay down; Shift + ᴇ opens Store in", async ({ page }) => {
   await rows(page);
   await fold(page);
   await finger(page, "result:last", { ms: 700 }); // a hold copies
@@ -126,22 +127,19 @@ test("a pick while folded: Store ▶ · Copy › in the folded bar; Copy › Ful
   const held = await clipboard(page);
   await page.evaluate(() => navigator.clipboard.writeText("-"));
   await results(page).last().tap();
-  const actions = fbar(page).getByTestId("row-actions");
-  await expect(actions.getByRole("button")).toHaveText(["Store ▶", "Copy ›"]);
-  const a = await box(page, `${FBAR} [data-testid="row-actions"]`), b = await box(page, FBAR);
-  expect(a.y).toBeGreaterThanOrEqual(b.y - 0.5); // in the bar, not over the line
-  expect(a.y + a.height).toBeLessThanOrEqual(b.y + b.height + 0.5);
-  await actions.getByRole("button", { name: "Copy ›" }).tap();
+  await expect(page.getByTestId("row-actions")).toHaveCount(0);
+  await fbar(page).getByTestId("menu-button").tap();
+  await sheet(page).locator('[data-id="copy-as"]').tap();
   await sheet(page).locator('[data-id="full"]').tap();
   await expect.poll(() => clipboard(page)).toBe(held);
   await isFolded(page, true);
   await results(page).last().tap();
-  await fbar(page).getByRole("button", { name: "Store ▶" }).tap();
+  await page.keyboard.press("Alt+Shift+E"); // Shift + ᴇ: no key is on screen folded, so the chord
   await expect(page.getByTestId("store")).toBeVisible();
   await isFolded(page, true);
 });
 
-test("unfolding from the folded bar: ⌃ and a 30 px drag up from Copy › that copies nothing, on the lift; a tap on the free stretch does nothing (R773)", async ({ page }) => {
+test("unfolding from the folded bar: ⌃ and a 30 px drag up from ☰ that opens nothing, on the lift; a tap on the free stretch does nothing (R773)", async ({ page }) => {
   await rows(page);
   await fold(page);
   await fbar(page).getByTestId("fold-slice").tap();
@@ -152,14 +150,14 @@ test("unfolding from the folded bar: ⌃ and a 30 px drag up from Copy › that 
   await isFolded(page, true); // owner, 2026-11-19: the free stretch is no control
   await page.evaluate(() => navigator.clipboard.writeText("-"));
   await results(page).last().tap();
-  const f = await touch(page, `${FBAR} [data-testid="row-actions"] button:last-child`);
+  const f = await touch(page, `${FBAR} [data-testid="menu-button"]`);
   await f.move(0, -30, 4);
   await page.waitForTimeout(150);
   await isFolded(page, true); // armed, not acted: the finger is still down
   await f.end();
   await isFolded(page, false);
   await page.waitForTimeout(200);
-  await expect(sheet(page)).toBeHidden(); // no Copy › list
+  await expect(sheet(page)).toBeHidden(); // no ☰ list
   expect(await clipboard(page)).toBe("-");
 });
 
@@ -180,20 +178,20 @@ test("the folded bar's states: the busy ring on the current tile, Shift in the s
   await isFolded(page, true);
 });
 
-test("at 360 × 740 the folded bar fits with a pick: every target at least 44 px high and 32 px wide, none overlapping", async ({ page }) => {
+test("at 360 × 740 the folded bar fits with a pick, the same as without: every target at least 44 px high and 32 px wide, none overlapping (R940)", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await rows(page);
   await fold(page);
   await results(page).last().tap();
-  await expect(fbar(page).getByTestId("row-actions").getByRole("button")).toHaveCount(2);
+  await expect(page.getByTestId("row-actions")).toHaveCount(0);
   const boxes = await fbar(page).locator("button").evaluateAll((els) => els.map((e) => {
     const r = e.getBoundingClientRect();
     return { id: (e as HTMLElement).dataset["testid"] ?? e.textContent ?? "", x: r.x, y: r.y, width: r.width, height: r.height };
   }).filter((b, i) => b.width > 0 && (els[i] as HTMLElement).checkVisibility({ visibilityProperty: true })).sort((a, b) => a.x - b.x));
-  expect(boxes.length).toBe(6); // ⌃, Home, slot 2, Store ▶, Copy ›, ☰
+  expect(boxes.length).toBe(6); // ⌃, Home, slot 2, the mode chip, the angle word, ☰ (R940: no Store ▶ · Copy ›; the modes stay)
   const items = await fbar(page).locator("[data-item]").evaluateAll((els) =>
     els.filter((e) => (e as HTMLElement).checkVisibility({ visibilityProperty: true })).map((e) => ({ n: (e as HTMLElement).dataset["item"], r: e.getBoundingClientRect() })).filter((e) => e.r.width > 0).sort((a, b) => a.r.x - b.r.x).map((e) => e.n));
-  expect(items).toEqual(["unfold", "home", "slot", "store", "copy", "menu"]); // the lock's folded-bar: (barItems.ts FOLDED_BAR_ITEMS)
+  expect(items).toEqual(["unfold", "home", "slot", "mode", "angle", "menu"]); // the lock's folded-bar: (barItems.ts FOLDED_BAR_ITEMS)
   for (const b of boxes) {
     expect(b.height, b.id).toBeGreaterThanOrEqual(44);
     expect(b.width, b.id).toBeGreaterThanOrEqual(32);
@@ -223,7 +221,7 @@ test("a drag up that unfolds leaves no stale drag: Alt+K folds, Tab to ⌃, Ente
   await rows(page);
   await fold(page);
   await results(page).last().tap();
-  const f = await touch(page, `${FBAR} [data-testid="row-actions"] button:last-child`);
+  const f = await touch(page, `${FBAR} [data-testid="menu-button"]`);
   await f.move(0, -30, 4);
   await f.end(); // a moved touch: no click follows
   await isFolded(page, false);
@@ -236,11 +234,11 @@ test("a drag up that unfolds leaves no stale drag: Alt+K folds, Tab to ⌃, Ente
   await isFolded(page, false);
 });
 
-test("Tab walks the folded bar with a pick in its pinned order: ⌃, Home, slot 2, Store ▶, Copy ›, ☰", async ({ page }) => {
+test("Tab walks the folded bar with a pick in its pinned order: ⌃, Home, slot 2, the mode chip, the angle word, ☰", async ({ page }) => {
   await rows(page);
   await fold(page);
   await results(page).last().tap();
-  await expect(fbar(page).getByTestId("row-actions").getByRole("button")).toHaveCount(2);
+  await expect(page.getByTestId("row-actions")).toHaveCount(0);
   await page.evaluate(() => window.n62.entry.focus());
   await tabToUnfold(page);
   const walk = ["unfold"];
@@ -248,7 +246,7 @@ test("Tab walks the folded bar with a pick in its pinned order: ⌃, Home, slot 
     await page.keyboard.press("Tab");
     walk.push(await focused(page));
   }
-  expect(walk).toEqual(["unfold", "home", "slot", "store", "copy", "menu"]);
+  expect(walk).toEqual(["unfold", "home", "slot", "mode", "angle", "menu"]);
 });
 
 test("the swipe down on the line acts on the lift: still folded-not while the finger is down; back to the start and lifting cancels (R773)", async ({ page }) => {
@@ -315,7 +313,7 @@ test("the folded bar's other ways back: Esc and Back unfold; the history still s
 });
 
 for (const [width, height] of [[360, 740], [412, 915]] as const)
-  test(`R856: folded, the modes group stands in the free stretch, the word at the open bar's x; a pick gives it way to Store ▶ · Copy › at ${width} × ${height}`, async ({ page }) => {
+  test(`R856: folded, the modes group stands in the free stretch, the word at the open bar's x; a pick leaves it as it is (R940) at ${width} × ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await rows(page);
     const open = await box(page, '[data-testid="chip-angle"]');
@@ -336,9 +334,9 @@ for (const [width, height] of [[360, 740], [412, 915]] as const)
     await fbar(page).getByTestId("chip-angle").tap(); // a tap on the word works folded too
     await expect(fbar(page).getByTestId("chip-angle")).toHaveText("DEG");
     await results(page).last().tap();
-    await expect(fbar(page).getByTestId("row-actions").getByRole("button")).toHaveCount(2);
-    await expect(group).toBeHidden();
-    await expect(fbar(page).getByTestId("chip-angle")).toBeHidden();
+    await expect(page.getByTestId("row-actions")).toHaveCount(0);
+    await expect(group).toBeVisible(); // R940: the pick leaves the modes group as it was
+    await expect(fbar(page).getByTestId("chip-angle")).toBeVisible();
   });
 
 /** One finger at (x, y): down, `ms` still, then up (no move). */

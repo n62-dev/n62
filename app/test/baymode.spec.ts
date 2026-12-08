@@ -5,7 +5,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { open, sheet, tap } from "./helpers.ts";
 
-const active = (page: Page) => sheet(page).locator('[role="menuitem"][data-active="true"]');
+const active = (page: Page) => sheet(page).locator('[role^="menuitem"][data-active="true"]');
 const inApp = (page: Page) => page.waitForFunction(() => window.n62.shell.app === "function" && window.n62.shell.loading === null);
 
 /** Every bar button's box: at least 28 × 28, none over another, none outside the bar. */
@@ -66,7 +66,7 @@ for (const width of [360, 392, 412] as const)
       expect(plot.x + plot.width).toBeLessThanOrEqual(num.x + 0.5);
       for (const v of [symb, plot, num]) expect(v.width).toBeGreaterThanOrEqual(28);
       await page.getByTestId("menu-button").tap();
-      const rows = sheet(page).locator('[role="menuitem"][data-id]');
+      const rows = sheet(page).locator('[role^="menuitem"][data-id]');
       await rows.first().waitFor();
       const ids = await rows.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset["id"]));
       expect(ids[ids.length - 1]).toBe("mode");

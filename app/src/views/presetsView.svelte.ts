@@ -386,6 +386,7 @@ function pageRow(m: Presets, p: Preset, host: PresetsHost): MenuItem {
     id: g,
     label: pt(GROUP_LABEL[g]),
     keep: true,
+    kind: "box", // R877
     get selected() {
       return now()?.groups[g] !== undefined;
     },

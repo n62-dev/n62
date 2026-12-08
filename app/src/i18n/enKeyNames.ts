@@ -6,13 +6,13 @@
 export const enKeyNames = {
   "layer.shift": "Shift",
   "layer.alpha": "Alpha",
-  // the upper cluster (R705: a free key's name while its tap is empty; a set one is named by its face, keyNames.ts)
-  u1: "Free key 1, empty: tap to set it",
-  u2: "Free key 2, empty: tap to set it",
-  u3: "Free key 3, empty: tap to set it",
-  u4: "Free key 4, empty: tap to set it",
-  u5: "Free key 5, empty: tap to set it",
-  u6: "Free key 6, empty: tap to set it",
+  // the upper cluster (R705, R848: a free key's name while its tap is empty; a set one is named by its face, keyNames.ts)
+  u1: "U1, empty: double-tap to set it",
+  u2: "U2, empty: double-tap to set it",
+  u3: "U3, empty: double-tap to set it",
+  u4: "U4, empty: double-tap to set it",
+  u5: "U5, empty: double-tap to set it",
+  u6: "U6, empty: double-tap to set it",
   up: "Up",
   down: "Down",
   left: "Left",
@@ -66,6 +66,7 @@ export const enKeyNames = {
   emark: "E for the exponent",
   "emark.shift": "Store",
   d7: "7",
+  "d7.shift": "List functions",
   d8: "8",
   "d8.shift": "List braces",
   d9: "9",
@@ -106,3 +107,18 @@ export const enKeyNames = {
 } as const;
 
 export type KeyNameKey = keyof typeof enKeyNames;
+
+/**
+ * R709: the words for a face with no letter (or a bare abbreviation) that the app draws on a key in place of the spec's
+ * (keyboard/keyNames.ts): by `<key id> <face>` first, else by the face. The unit pad's operator and control cells take the
+ * main pad's names instead.
+ */
+export const enFaceNames: Readonly<Record<string, string>> = {
+  // the decimal comma (R57): the `.` key types the comma, the `,` key the argument separator
+  "dot ,": "Decimal comma",
+  ",": "Comma",
+  ";": "Semicolon",
+  // the unit pad's cells: the angle (deg) and the power cell's Alpha leg, the ton of refrigeration
+  "°": "Degree sign",
+  TR: "Ton of refrigeration, TR",
+};

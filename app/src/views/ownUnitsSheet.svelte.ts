@@ -67,6 +67,7 @@ export function ownUnitsRows(env: SettingsEnv, mark: () => DecimalMark): MenuIte
       id: "new",
       label: unitText("units.sheet.new"),
       keep: true,
+      opens: true,
       run: () => openForm(env, mark, { orig: null, name: "", factor: "", ofText: "", of: undefined, refusal: undefined }),
     },
     ...ownUnits.list().map(
@@ -78,6 +79,7 @@ export function ownUnitsRows(env: SettingsEnv, mark: () => DecimalMark): MenuIte
           value: `${shown(def.factor, mark())} ${ofText(def.of)}`,
           ...(note !== undefined ? { hint: note } : {}),
           keep: true,
+          opens: true,
           run: () => openForm(env, mark, { orig: def.name, name: def.name, factor: shown(def.factor, mark()), ofText: ofText(def.of), of: def.of, refusal: undefined }),
         };
       },

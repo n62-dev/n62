@@ -91,7 +91,7 @@ item("CAS history: d/dx x³ result", (await results(page)).at(-1), "3*x^2");
 item("names: stored value, function, CAS definition", await page.evaluate(() => window.n62.session.userNames.map((u) => `${u.name}:${u.kind}`).sort()), ["A:var", "h:fn", "p:fn"]);
 // Home
 await page.getByTestId("place").tap();
-await page.getByTestId("apps").locator('[role="menuitem"][data-id="home"]').tap();
+await page.getByTestId("apps").locator('[role^="menuitem"][data-id="home"]').tap();
 await page.waitForTimeout(500);
 item("Home history: 3 entries", await page.locator('[data-status="done"]').count(), 3);
 item("Home history: 1+2 result", (await results(page)).at(-1), "3");

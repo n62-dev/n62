@@ -7,10 +7,11 @@ import { safePrecision, toExactLiterals, type Giac, type HomeResult, type HomeSe
 import { confirmedDigits, decimalFromString, decimalToString, formatComplex, formatConfirmed, isZero, type ComplexValue, type DecimalValue } from "./format.ts";
 import { valuePrecision } from "./numeric.ts";
 import { splitList } from "./giacPrint.ts";
-import { defaultSolveSettings, negZero, num, solve1, type SolveSettings } from "./solve1.ts";
+import { asExact, defaultSolveSettings, negZero, num, solve1, type SolveSettings } from "./solve1.ts";
 import { IDENT, type KnownValue, type SolveOutcome, type SolveRequest } from "./types.ts";
 import { PASDEG } from "./angles.ts";
 import { OUR_BOUND as K } from "./ourNames.ts";
+import { exactAt, hasBoundUnknown, pasxAtHome, rootAtHome } from "./rootAtHome.ts";
 
 /** Giac's own interrupt for one call inside Solve and Function analysis: a safety net only; the
  *  solvers keep their own budgets and the user has Cancel. */
@@ -101,12 +102,12 @@ export function numericResult(giac: Giac, expr: string, digits: number, work: nu
 }
 
 /** `name=value` substitutions for the known variables (exact literals). */
-function knownSubst(knowns: KnownValue[] | undefined): { names: string[]; wrap: (e: string) => string } {
+function knownSubst(knowns: KnownValue[] | undefined): { names: string[]; vals: string[]; wrap: (e: string) => string } {
   const ks = knowns ?? [];
-  if (!ks.length) return { names: [], wrap: (e) => e };
+  if (!ks.length) return { names: [], vals: [], wrap: (e) => e };
   const names = ks.map((k) => k.name);
   const vals = ks.map((k) => `(${toExactLiterals(k.value)})`);
-  return { names, wrap: (e) => `subst(${e},[${names.join(",")}],[${vals.join(",")}])` };
+  return { names, vals, wrap: (e) => `subst(${e},[${names.join(",")}],[${vals.join(",")}])` };
 }
 
 /** The confirmed digits of a known the check moves (G68f1); undefined: typed or exact, never moved. */
@@ -198,8 +199,8 @@ export function solveRequest(giac: Giac, req: SolveRequest, h: HomeSettings, ext
     if (r.kind === "poly") return polyRoots(giac, r.equation, r.unknown, k.wrap, s, t0);
     if (r.equations.length !== r.unknowns.length || r.guesses.length !== r.unknowns.length || !r.unknowns.length)
       return fail("bad-input", "need as many equations and guesses as unknowns", t0);
-    if (r.unknowns.length === 1) return one(giac, r.equations[0]!, r.unknowns[0]!, r.guesses[0]!, k, s, t0);
-    return system(giac, r.equations, r.unknowns, r.guesses, k.wrap, s, t0);
+    if (r.unknowns.length === 1) return one(giac, r.equations[0]!, r.unknowns[0]!, r.guesses[0]!, k, s, h, t0);
+    return system(giac, r.equations, r.unknowns, r.guesses, k, s, h, t0);
   };
   try {
     return withUnassigned(giac, [...vars, ...ks.names], () => checkByKnowns(run(req), req, s.digits, run));
@@ -208,9 +209,12 @@ export function solveRequest(giac: Giac, req: SolveRequest, h: HomeSettings, ext
   }
 }
 
-function one(giac: Giac, eq: string, v: string, guess: string, ks: ReturnType<typeof knownSubst>, s: SolveSettings, t0: number): SolveOutcome {
+function one(giac: Giac, eq: string, v: string, guess: string, ks: ReturnType<typeof knownSubst>, s: SolveSettings, h: HomeSettings, t0: number): SolveOutcome {
+  // G607: a root of an integral, sum or product to v is substituted back on Home's road too, the knowns put in by name.
+  const knowns = new Map(ks.names.map((n, i) => [n, ks.vals[i]!]));
+  const check = hasBoundUnknown(eq, v) ? () => pasxAtHome(giac, eq, v, knowns, h, s.workDigits, SOLVE_HARD_TIMEOUT_S) : undefined;
   // solve1 makes its own literals exact; knowns go in as a subst() around the equation.
-  const r = solve1(giac, ks.names.length ? ks.wrap(`(${eq})`) : eq, v, toExactLiterals(guess), s);
+  const r = solve1(giac, ks.names.length ? ks.wrap(`(${eq})`) : eq, v, toExactLiterals(guess), s, undefined, check);
   if (!r.ok) {
     const error = r.info === "bad equation" ? "syntax" : r.display.startsWith("guess") ? "bad-input" : "no-root";
     return { ok: false, roots: [], method: "none", info: r.info || r.display, warn: false, error, ms: performance.now() - t0 };
@@ -235,8 +239,9 @@ function realList(out: string, n: number): number[] | null {
   return xs.length === n && xs.every((x) => x !== undefined) ? (xs as number[]) : null;
 }
 
-function system(giac: Giac, eqs: string[], vars: string[], guesses: string[], wrap: (e: string) => string, s: SolveSettings, t0: number): SolveOutcome {
+function system(giac: Giac, eqs: string[], vars: string[], guesses: string[], ks: ReturnType<typeof knownSubst>, s: SolveSettings, h: HomeSettings, t0: number): SolveOutcome {
   const ev = (x: string) => giac.eval(x);
+  const wrap = ks.wrap;
   const n = vars.length;
   const V = `[${vars.join(",")}]`;
   const parts = eqs.map((e) => difference(e, wrap));
@@ -276,6 +281,7 @@ function system(giac: Giac, eqs: string[], vars: string[], guesses: string[], wr
     { m: "hybrids", arg: ",hybrids_solver" },
     { m: "giac-newton", arg: "" },
   ];
+  const via = (m: (typeof methods)[number]["m"]): string => ({ hybridsj: "GSL hybridsj (exact Jacobian)", hybrids: "GSL hybrids", "giac-newton": "Giac Newton" })[m];
   const tried: string[] = [];
   let best: { m: (typeof methods)[number]["m"]; rr: number; x: string } | null = null;
   for (const { m, arg } of methods) {
@@ -288,7 +294,8 @@ function system(giac: Giac, eqs: string[], vars: string[], guesses: string[], wr
       continue;
     }
     ev(`Digits:=${s.workDigits}`);
-    ev(`pasX:=evalf(exact([${x.join(",")}]),${s.workDigits})`);
+    // By its digits: never Giac's exact() on a computed number, it rounds to a nearby fraction (G605).
+    ev(`pasX:=evalf([${x.map((xi) => asExact(String(xi))).join(",")}],${s.workDigits})`);
     if (!polish()) {
       tried.push(`${m}: polish failed`);
       continue;
@@ -302,6 +309,20 @@ function system(giac: Giac, eqs: string[], vars: string[], guesses: string[], wr
     return { ...fail("no-root", `no solution found from the guesses (${tried.join("; ")})`, t0), residualRel: best?.rr };
   }
   ev(`pasX:=${best.x}`);
+  // G607: an equation with an unknown in an integral's, sum's or product's bound is checked as typed at the solution,
+  // every unknown and known put in by name: Giac's closed form of it may have a root the typed equation has not.
+  const typed = eqs.map((e, k) => (vars.some((v) => hasBoundUnknown(e, v)) ? k : -1)).filter((k) => k >= 0);
+  if (typed.length) {
+    const values = new Map([...ks.names.map((n, i): [string, string] => [n, ks.vals[i]!]), ...vars.map((v, k): [string, string] => [v, exactAt(giac, `pasX[${k}]`, s.workDigits)])]);
+    for (const k of typed) {
+      const scale = num(ev(`evalf(max(1,abs(subst(pasL[${k}],${V},pasX)),abs(subst(pasR[${k}],${V},pasX))),${s.workDigits})`)) ?? 1;
+      const c = rootAtHome(giac, eqs[k]!, values, scale, h, s.workDigits, SOLVE_HARD_TIMEOUT_S);
+      if (!c.ok) {
+        const why = `${via(best.m)}: solution of Giac's closed form refused as typed (${c.why ?? "refused"})`;
+        return { ...fail("no-root", `no solution found from the guesses (${[...tried, why].join("; ")})`, t0), residualRel: best.rr };
+      }
+    }
+  }
   const warn = best.rr > s.warnRel;
   // M4-8: polished again at work precision + 20; the digits on which the two agree are shown.
   const W2 = s.workDigits + SECOND_POLISH;
@@ -312,16 +333,37 @@ function system(giac: Giac, eqs: string[], vars: string[], guesses: string[], wr
     name,
     result: numericResult(giac, `pasX[${k}]`, s.digits, s.workDigits, 0, again ? { expr: `pasX2[${k}]`, work: W2 } : undefined),
   }));
-  const via = { hybridsj: "GSL hybridsj (exact Jacobian)", hybrids: "GSL hybrids", "giac-newton": "Giac Newton" }[best.m];
   return {
     ok: roots.every((r) => r.result.ok),
     roots,
     method: best.m,
-    info: `${via}, polished and substituted back${tried.length ? ` (before: ${tried.join("; ")})` : ""}`,
+    info: `${via(best.m)}, polished and substituted back${tried.length ? ` (before: ${tried.join("; ")})` : ""}`,
     residualRel: best.rr,
     warn,
     ms: performance.now() - t0,
   };
+}
+
+/**
+ * G600: the factors of pasp that hold `v`, each with its power, from `factors(sqrfree(pasp))` (pasfa); a repeated root is
+ * a simple root of its factor. Float coefficients, an error or powers that do not add up to `deg`: pasp itself, power 1.
+ */
+function squareFree(giac: Giac, v: string, deg: number): { f: string; power: number; deg: number }[] {
+  const whole = [{ f: "pasp", power: 1, deg }];
+  const isFloat = "type(re(pasa_))==DOM_FLOAT or type(im(pasa_))==DOM_FLOAT";
+  if (giac.eval(`count(pasa_->${isFloat},pasc)`) !== "0") return whole;
+  if (giac.eval("pasfa:=factors(sqrfree(pasp))").startsWith("GIAC_ERROR")) return whole;
+  const size = num(giac.eval("size(pasfa)")) ?? 0;
+  const out: { f: string; power: number; deg: number }[] = [];
+  for (let j = 0; j + 1 < size; j += 2) {
+    const d = num(giac.eval(`degree(pasfa[${j}],${v})`));
+    const power = num(giac.eval(`pasfa[${j + 1}]`));
+    if (d === undefined || power === undefined || !Number.isInteger(d) || !Number.isInteger(power)) return whole;
+    if (d === 0) continue; // a constant factor (its power may be -1)
+    if (power < 1) return whole;
+    out.push({ f: `pasfa[${j}]`, power, deg: d });
+  }
+  return out.reduce((n, x) => n + x.deg * x.power, 0) === deg ? out : whole;
 }
 
 function polyRoots(giac: Giac, eq: string, v: string, wrap: (e: string) => string, s: SolveSettings, t0: number): SolveOutcome {
@@ -335,43 +377,71 @@ function polyRoots(giac: Giac, eq: string, v: string, wrap: (e: string) => strin
   if (!ok) return fail("bad-input", `not a polynomial in ${v} with numeric coefficients`, t0);
   const deg = num(ev("size(pasc)-1")) ?? 0;
   if (deg < 1) return fail("no-root", "constant: no roots", t0);
-  ev(`pasr:=proot(pasc)`);
-  // Polish each root with Newton on p (complex arithmetic), then the backward error |p(r)| / Σ|a_k||r|^k.
-  const count = num(ev("size(pasr)")) ?? 0;
-  if (count !== deg) return fail("engine", `proot returned ${count} roots for degree ${deg}`, t0);
-  ev(`pasdc:=coeff(diff(pasp,${v}),${v})`);
-  ev("pasac:=abs(pasc)");
-  let worst = 0;
-  for (let k = 0; k < count; k++) {
-    ev(`pasz:=evalf(exact(pasr[${k}]),${s.workDigits})`); // proot may answer in double precision
-    for (let i = 0; i < 3; i++) {
-      const d = ev("pasdz:=horner(pasdc,pasz)");
-      if (ev("pasdz==0") === "true" || d.startsWith("GIAC_ERROR")) break;
-      ev("pasz:=evalf(pasz-horner(pasc,pasz)/pasdz)");
-    }
-    const rr = num(ev("evalf(abs(horner(pasc,pasz))/max(1e-300,horner(pasac,abs(pasz))))")) ?? Infinity;
-    worst = Math.max(worst, rr);
-    // Imaginary part below the work precision relative to |z|: a real root.
-    if (ev(`abs(im(pasz))<=abs(pasz)*10^(-${s.workDigits - 5})`) === "true") ev("pasz:=re(pasz)");
-    ev(`pasr[${k}]:=pasz`);
-  }
-  // Reals first (ascending), then complex by real part, then imaginary part.
-  ev("pasr:=sort(pasr,(pasa_,pasb_)->when(im(pasa_)==0,when(im(pasb_)==0,re(pasa_)<re(pasb_),true),when(im(pasb_)==0,false,when(abs(re(pasa_)-re(pasb_))<=10^(-20)*max(1,abs(pasa_),abs(pasb_)),im(pasa_)<im(pasb_),re(pasa_)<re(pasb_)))))");
-  // M4-8: each root polished again at work precision + 20 (pasr2); the digits on which the two agree are shown.
+  // G600: the roots are found on the square-free factors, where they are simple: at a repeated root Newton converges
+  // only linearly and p, p' are rounding noise there (proot splits (x-1.2)^2 into 1.2 ± 2.5E-15·i).
+  const factors = squareFree(giac, v, deg);
+  // The lists horner and proot see are floats at W (and W+20), each from the exact list: horner with a symbolic
+  // coefficient (pi, sqrt(2), e) is a double in a Giac without patch 0070, so the root stayed a double that both
+  // polishes confirmed (G608, F412). pasc stays exact for squareFree's float test.
+  ev(`pascw:=evalf(pasc,${s.workDigits})`);
+  ev("pasac:=abs(pascw)");
   const W2 = s.workDigits + SECOND_POLISH;
-  ev(`Digits:=${W2}`);
-  ev("pasr2:=pasr");
-  for (let k = 0; k < count; k++) {
-    ev(`pasz:=evalf(pasr[${k}],${W2})`);
-    for (let i = 0; i < 4; i++) {
-      const d = ev("pasdz:=horner(pasdc,pasz)");
-      if (ev("pasdz==0") === "true" || d.startsWith("GIAC_ERROR")) break;
-      ev("pasz:=evalf(pasz-horner(pasc,pasz)/pasdz)");
+  /**
+   * Newton on p (coefficients `c`, of p' `dc`) from pasz. A step that makes |p| larger is rounding noise: the loop stops
+   * at the old z (G600). True when the first step was such a step (left in pasz1) though p(z) is not 0.
+   */
+  const newton = (c: string, dc: string, steps: number): boolean => {
+    for (let i = 0; i < steps; i++) {
+      const d = ev(`pasdz:=horner(${dc},pasz)`);
+      if (ev("pasdz==0") === "true" || d.startsWith("GIAC_ERROR")) return false;
+      ev(`pasz1:=evalf(pasz-horner(${c},pasz)/pasdz)`);
+      if (ev(`abs(horner(${c},pasz1))<abs(horner(${c},pasz))`) !== "true") return i === 0 && ev(`horner(${c},pasz)==0`) !== "true";
+      ev("pasz:=pasz1");
     }
-    ev(`pasr2[${k}]:=pasz`);
+    return false;
+  };
+  let worst = 0;
+  ev("pasrr:=[]"); // [root at W, root polished again at W+20], each as often as its factor's power
+  for (const { f: fac, power, deg: fdeg } of factors) {
+    ev(`Digits:=${s.workDigits}`);
+    ev(`pasfx:=coeff(${fac},${v})`); // exact
+    ev(`pasfdx:=coeff(diff(${fac},${v}),${v})`);
+    ev(`pasfc:=evalf(pasfx,${s.workDigits})`);
+    ev(`pasfd:=evalf(pasfdx,${s.workDigits})`);
+    // From the exact lists for the second polish: Giac computes a float of W digits times one of W+20 at W digits.
+    ev(`pasfc2:=evalf(pasfx,${W2})`);
+    ev(`pasfd2:=evalf(pasfdx,${W2})`);
+    ev("pasfr:=proot(pasfc)");
+    const n = num(ev("size(pasfr)")) ?? 0;
+    if (n !== fdeg) return fail("engine", `proot returned ${n} roots for degree ${fdeg}`, t0);
+    for (let k = 0; k < n; k++) {
+      ev(`Digits:=${s.workDigits}`);
+      // proot may answer in double precision: its printed digits, widened to W. Never Giac's exact() on a computed
+      // number: it rounds to a nearby fraction (G605; 1 for 1 - 10^-10, where p' = 0 stops Newton).
+      ev(`pasz:=evalf(${asExact(ev(`pasfr[${k}]`))},${s.workDigits})`);
+      newton("pasfc", "pasfd", 3);
+      // The backward error |p(r)| / Σ|a_k||r|^k on the whole polynomial.
+      const rr = num(ev("evalf(abs(horner(pascw,pasz))/max(1e-300,horner(pasac,abs(pasz))))")) ?? Infinity;
+      worst = Math.max(worst, rr);
+      // Imaginary part below the work precision relative to |z|: a real root.
+      if (ev(`abs(im(pasz))<=abs(pasz)*10^(-${s.workDigits - 5})`) === "true") ev("pasz:=re(pasz)");
+      ev("paszw:=pasz");
+      // M4-8: polished again at work precision + 20; the digits on which the two agree are shown.
+      ev(`Digits:=${W2}`);
+      ev(`pasz:=evalf(paszw,${W2})`);
+      // A z from W that W+20 cannot improve though p(z) is not 0 is no root there (float coefficients at a repeated
+      // root: the root at W may be the root meant, not the stored polynomial's): the rejected step stands for the
+      // second polish, so the two disagree; else both would stop at z and agree on every digit.
+      if (newton("pasfc2", "pasfd2", 4)) ev("pasz:=pasz1");
+      for (let m = 0; m < power; m++) ev("pasrr:=append(pasrr,[paszw,pasz])");
+    }
   }
+  const count = num(ev("size(pasrr)")) ?? 0;
+  if (count !== deg) return fail("engine", `found ${count} roots for degree ${deg}`, t0);
+  // Reals first (ascending), then complex by real part, then imaginary part.
+  ev("pasrr:=sort(pasrr,(pasa_,pasb_)->when(im(pasa_[0])==0,when(im(pasb_[0])==0,re(pasa_[0])<re(pasb_[0]),true),when(im(pasb_[0])==0,false,when(abs(re(pasa_[0])-re(pasb_[0]))<=10^(-20)*max(1,abs(pasa_[0]),abs(pasb_[0])),im(pasa_[0])<im(pasb_[0]),re(pasa_[0])<re(pasb_[0])))))");
   const roots = Array.from({ length: count }, (_, k) => ({
-    result: numericResult(giac, `pasr[${k}]`, s.digits, s.workDigits, 0, { expr: `pasr2[${k}]`, work: W2 }),
+    result: numericResult(giac, `pasrr[${k}][0]`, s.digits, s.workDigits, 0, { expr: `pasrr[${k}][1]`, work: W2 }),
   }));
   const warn = worst > s.warnRel;
   return {

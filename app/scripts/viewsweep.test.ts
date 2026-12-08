@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // G63: the comparison of the view sweep on fixed values (tools/probes/sweep/views.ts). F56: Area refused ∫₀¹ ln x where Home shows −1.
-import { describe, expect, it } from "vitest";
+// G812: the sweep's references on a stand-in engine (tools/probes/sweep/viewrun.ts).
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { beforeAll, describe, expect, it } from "vitest";
+import { compileDefinition, definitionAt } from "../src/apps/function/compile.ts";
+import { viewSweep, type ViewFailure, type ViewSweepResult } from "../../tools/probes/sweep/viewrun.ts";
 import { compareViews, comparePlot, decimalToNumber, numView, type View } from "../../tools/probes/sweep/views.ts";
 
 const num = (v: number, claim: number | null = 12): View => ({ kind: "num", v, claim });
@@ -32,12 +37,15 @@ describe("compareViews", () => {
 });
 
 describe("comparePlot", () => {
-  it("10⁻⁹ relative where Giac's value is real", () => {
-    expect(comparePlot(2.0000000001, 2)).toBeNull();
-    expect(comparePlot(2.00001, 2)).toMatch(/against Giac/);
-    expect(comparePlot(NaN, 2)).toMatch(/NaN/);
-    expect(comparePlot(NaN, NaN)).toBeNull(); // Giac's value is not real: not compared
-    expect(comparePlot(1e-17, 0)).toBeNull();
+  it("10⁻⁹ relative where Home's value is real (G812: Home is the reference), or Home's claimed digits when it claims fewer", () => {
+    expect(comparePlot(2.0000000001, num(2))).toBeNull();
+    expect(comparePlot(2.00001, num(2))).toBe("plot evaluator 2.00001 against Home 2");
+    expect(comparePlot(2.00001, num(2, 4))).toBeNull();
+    expect(comparePlot(NaN, num(2))).toMatch(/NaN/);
+    expect(comparePlot(NaN, refused)).toBeNull(); // Home refuses (a hole): not compared
+    expect(comparePlot(NaN, { kind: "other" })).toBeNull(); // Home's value is complex: not compared
+    expect(comparePlot(3, num(2, null))).toBeNull(); // a bare ⚠ claims no digit
+    expect(comparePlot(1e-17, num(0))).toBeNull();
   });
 });
 
@@ -48,5 +56,66 @@ describe("numView", () => {
     const z = { digits: "", neg: false, exp: 0, sticky: false };
     expect(numView({ re, im: z }, 12)).toEqual({ kind: "num", v: -1.25, claim: 12 });
     expect(numView({ re, im: { ...re, neg: false } }, 12)).toEqual({ kind: "other" });
+  });
+});
+
+// G812 (nightly 259, chunk D S1, S2, B'): the plot's reference is Home's value at that x, not evalf(subst(f,x=x0),20), which keeps typed
+// decimals as doubles and simplifies with x free; Solve's residual is the engine's, not the plot evaluator's (doubles); a real point with
+// non-real values on both sides cannot be drawn and is skipped with its reason. A stand-in host (viewsweep-standin.ts) gives the answers
+// the engine gave on 2026-11-29 (x/x at 0: Home "Division by zero", the old reference 1; x^5+(10×0.1) at -1: Home 0, the old reference
+// -3.5527136788e-15) or the oracle's (D-report: DEG cos(x+2ᴇ22) root 70, residual -9.8e-42; (acos x)^x at 2 is -1.73437810227, complex at
+// 2.1).
+describe("the view sweep's references (G812)", () => {
+  const standIn = resolve(dirname(fileURLToPath(import.meta.url)), "viewsweep-standin.ts");
+  const hole = "\\frac{x}{x}";
+  const tenth = "x^{5}+\\left(10\\times 0.1\\right)";
+  const huge = "\\cos\\left(x+2ᴇ22\\right)";
+  const acos = "\\left(\\arccos\\left(x\\right)\\right)^{x}";
+  const line = "x-1";
+  const sqrt = "\\sqrt{x-3}"; // R949: (acos x)^x at 2 now draws (the retry in complex finds the real -1.734), so the skip needs a NaN that stays
+  const g = (latex: string, angle: "rad" | "deg" = "rad"): string => compileDefinition(latex, angle).giac;
+  const answers: Record<string, string | number> = {
+    [`eval evalf(subst(${g(hole)},x=(0)),20)`]: "1.0000000000000000000",
+    [`x=0 ${g(hole)}`]: "refused",
+    [`eval evalf(subst(${g(tenth)},x=(-1)),20)`]: "-3.5527136788e-15",
+    [`x=-1 ${g(tenth)}`]: 0,
+    [`x=2 ${g(tenth)}`]: 99, // a false Home value: the plot (33) is compared with it
+    [`solve (${g(huge, "deg")})=0`]: 70,
+    [definitionAt(huge, "70")]: -9.8e-42,
+    [`subst(diff(${g(huge, "deg")},x),x=(70))`]: 0.0174532925199,
+    [`solve (${g(line)})=0`]: 1,
+    [definitionAt(line, "1")]: 0.5, // a false residual: Solve's residual is asked of the engine, which says 0.5
+    [`eval evalf(subst(${g(acos)},x=(2)),20)`]: "-1.7343781022700000000",
+    [`x=2 ${g(acos)}`]: -1.73437810227,
+    [definitionAt(acos, "1.999998")]: "complex",
+    [definitionAt(acos, "2.000002")]: "complex",
+    [`x=2 ${g(sqrt)}`]: 0.5, // a false Home value: the plot's NaN (√-1) is compared with it
+    [definitionAt(sqrt, "1.999998")]: "complex",
+    [definitionAt(sqrt, "2.000002")]: "complex",
+  };
+  const cases = [hole, tenth, huge, acos, line, sqrt].map((latex) => ({ latex, mp: "", angle: latex === huge }));
+  let r: ViewSweepResult;
+  beforeAll(async () => {
+    r = await viewSweep(1, 0, { roots: 10, slopes: 0, areas: 0 }, { logDir: null, host: standIn, hostArg: { answers }, cases });
+  }, 60_000);
+  const of = (check: string, id: string): ViewFailure | undefined => r.failures.find((f) => f.check === check && f.id === id);
+  it("x/x at 0 is not compared (Home refuses: one sample at a hole is no visible claim)", () => {
+    expect(of("plot", `rad 0 ${hole}`)).toBeUndefined();
+  });
+  it("x^5+(10×0.1) at -1 has the reference 0, and the plot is compared with Home's value", () => {
+    expect(of("plot", `rad -1 ${tenth}`)).toBeUndefined();
+    expect(of("plot", `rad 2 ${tenth}`)?.detail).toBe("plot evaluator 33 against Home 99");
+  });
+  it("DEG cos(x+2ᴇ22)=0: the root 70 passes, Solve's residual being the engine's", () => {
+    expect(of("solve", `deg solve ${huge}`)).toBeUndefined(); // f(70) = -9.8e-42 by the engine; the plot evaluator's doubles say 0.998
+    expect(of("solve", `rad solve ${line}`)?.detail).toMatch(/^f\(1\) = 5\.00e-1, tolerance /);
+  });
+  it("an isolated real point is skipped with its reason", () => {
+    expect(of("plot", `rad 2 ${sqrt}`)).toBeUndefined();
+    expect(r.skipped).toEqual([{ id: `rad 2 ${sqrt}`, check: "plot", detail: "an isolated real point (0.5): Home is not real at 1.999998 and 2.000002, so no curve shows it" }]);
+  });
+  it("(acos x)^x at 2, real through a complex intermediate, is drawn as Home has it (R949)", () => {
+    expect(of("plot", `rad 2 ${acos}`)).toBeUndefined();
+    expect(r.skipped.some((k) => k.id === `rad 2 ${acos}`)).toBe(false);
   });
 });

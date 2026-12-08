@@ -7,12 +7,12 @@
 // keypad; in Settings › Your keys a free key still goes to its row (R4b); the status line's ☰, place and view tabs keep
 // their jobs. Expected values derived from the rule.
 import { expect, test, type Page } from "@playwright/test";
-import { drag, entryValue, open, sheet, tap, touch, closeSheet, historyPoint, tapHistory } from "./helpers.ts";
+import { deadTap, drag, entryValue, open, sheet, tap, touch, closeSheet, historyPoint, tapHistory } from "./helpers.ts";
 
 test.beforeEach(async ({ page }) => {
   await open(page);
   await tap(page, ["d1", "add", "d1", "enter", "d7", "d8"]); // one history row, and 78 on the line
-  await expect(page.locator("[data-status]")).toHaveCount(1);
+  await expect(page.locator('[data-status="done"]')).toHaveCount(1);
   expect(await entryValue(page)).toBe("78");
 });
 
@@ -25,20 +25,20 @@ const OPENERS: Record<string, (page: Page) => Promise<void>> = {
 };
 /** An on-screen tap on a key the sheet does not use. */
 const DEAD: Record<string, (page: Page) => Promise<void>> = {
-  Undo: (page) => page.locator('[data-key="undo"]').tap(),
-  "Settings (the ⚙ key's tap, R863)": (page) => page.locator('[data-key="help"]').tap(),
+  Undo: (page) => deadTap(page, "undo"),
+  "Settings (the ⚙ key's tap, R863)": (page) => deadTap(page, "help"),
   "Help (Shift, the ⚙ key; R723, R863)": async (page) => {
     await tap(page, ["shift"]);
-    await page.locator('[data-key="help"]').tap();
+    await deadTap(page, "help");
   },
-  Select: (page) => page.locator('[data-key="select"]').tap(),
-  Deselect: (page) => page.locator('[data-key="deselect"]').tap(),
+  Select: (page) => deadTap(page, "select"),
+  Deselect: (page) => deadTap(page, "deselect"),
   "⇤ (Shift, Undo)": async (page) => {
     await tap(page, ["shift"]);
-    await page.locator('[data-key="undo"]').tap();
+    await deadTap(page, "undo");
   },
-  U1: (page) => page.locator('[data-key="u1"]').tap(),
-  sin: (page) => page.locator('[data-key="sin"]').tap(),
+  U1: (page) => deadTap(page, "u1"),
+  sin: (page) => deadTap(page, "sin"),
 };
 
 /** What a closing tap must leave as it was: the line, the history and every setting. */
@@ -110,6 +110,7 @@ test.describe("360 × 740: a sheet that fills the view leaves no history to tap 
   test.use({ viewport: { width: 360, height: 740 } });
   const FULL: Record<string, (page: Page) => Promise<void>> = {
     Mode: (page) => tap(page, ["@mode"]),
+    "Home ☰ (R939: five rows fill the 360 × 740 view; the tap on the history is the 412 × 915 case above)": (page) => tap(page, ["@menu"]),
     Settings: (page) => tap(page, ["help"]),
     "Plot ☰": async (page) => {
       await tap(page, ["@symb", "@plot"]);
@@ -129,14 +130,6 @@ test.describe("360 × 740: a sheet that fills the view leaves no history to tap 
       expect(await entryValue(page)).toBe(line);
     });
   }
-  test("Home ☰ fits on the bar with the line's room (R891): a tap on the history above it closes it", async ({ page }) => {
-    await tap(page, ["@menu"]);
-    await expect(sheet(page)).toBeVisible();
-    const line = await entryValue(page);
-    await tapHistory(page);
-    await expect(sheet(page)).toHaveCount(0);
-    expect(await entryValue(page)).toBe(line);
-  });
   test("a short sheet still closes by a tap on the history", async ({ page }) => {
     await page.evaluate(() => window.n62.shell.showMenu("Test", [{ id: "a", label: "A", run: () => {} }, { id: "b", label: "B", run: () => {} }]));
     await expect(sheet(page)).toBeVisible();
@@ -152,7 +145,7 @@ test("a trackpad drag moves the highlight of an open sheet: it stays open and pi
   await tap(page, ["@menu"]);
   await drag(page, '[data-testid="pad-hub"]', 0, 30);
   await expect(sheet(page)).toBeVisible();
-  await expect(page.getByTestId("row-actions")).toHaveCount(0);
+  await expect(page.locator('[data-selected="true"]')).toHaveCount(0);
 });
 
 test("a held ⌫ over a short sheet leaves it open and the line as it was", async ({ page }) => {
@@ -166,8 +159,9 @@ test("a held ⌫ over a short sheet leaves it open and the line as it was", asyn
 });
 
 test("Esc on screen goes back one level from a submenu, then closes the root", async ({ page }) => {
-  await page.getByTestId("chip-format").tap(); // Settings › Mode (R927)
-  await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Mode");
+  await page.locator('[data-key="help"]').tap(); // Settings, then Numbers (R704: the chip's Mode would close at once)
+  await page.locator('[data-key="d3"]').tap();
+  await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Numbers");
   await page.locator('[data-key="esc"]').tap();
   await expect(page.getByTestId("sheet-title")).toHaveText("Settings");
   await page.locator('[data-key="esc"]').tap();
@@ -209,7 +203,7 @@ test("☰, the place name and a view tab keep their jobs over an open sheet", as
   await tap(page, ["tmpl"]);
   await page.getByTestId("place").tap(); // the place name opens the Apps sheet in its place
   await expect(page.getByTestId("apps")).toBeVisible();
-  await page.locator('[data-testid="apps"] [role="menuitem"][data-id="function"]').tap();
+  await page.locator('[data-testid="apps"] [role^="menuitem"][data-id="function"]').tap();
   await expect(page.getByTestId("place")).toHaveAttribute("data-app", "function");
   await tap(page, ["tmpl"]);
   await page.getByTestId("tab-plot").tap(); // a view tab closes the sheet and goes there

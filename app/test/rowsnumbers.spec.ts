@@ -4,7 +4,7 @@
 // rows (a data list that takes letters) numbers 1…10 only and its `.` and space keys stay dead. The longest fixed menu is the
 // 12 categories of Find (and Help), measured in the report (R780).
 import { expect, test, type Page } from "@playwright/test";
-import { open, tap } from "./helpers.ts";
+import { deadTap, open, tap } from "./helpers.ts";
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -42,7 +42,8 @@ test("a list of more than 12 rows numbers 1…10 only, and . and the space bar s
   await expect(page.locator('[data-key="dot"]')).toHaveAttribute("data-dead", "true");
   await expect(page.locator('[data-key="space"]')).toHaveAttribute("data-dead", "true");
   const before = await title(page).textContent();
-  await tap(page, ["dot", "space"]);
+  await deadTap(page, "dot");
+  await deadTap(page, "space");
   await expect(title(page)).toHaveText(before as string);
 });
 

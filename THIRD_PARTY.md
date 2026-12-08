@@ -16,7 +16,7 @@ Everything here is built from source by scripts in this repository. Spike-only t
 
 | Component | Version | Licence | Source | Notes | Copyright |
 |---|---|---|---|---|---|
-| MPFI | 1.5.4 (the 2022-04-01 snapshot `mpfi-1.5.4.tar.xz`, SHA-256 `819e98bc…5306a`; its SHA-512 is the one Gentoo's Manifest gives) | LGPL-3.0-or-later | https://perso.ens-lyon.fr/nathalie.revol/softwares/mpfi-1.5.4.tar.xz | S20 spike variant `_out/mpfi` only (`WITH_MPFI=1`), not shipped: interval arithmetic behind Giac's `real_interval` ([r22](docs/research/r22-mpfi.md)). Its files are LGPL-2.1-or-later, `clears.c`, `inits.c` and `inits2.c` LGPL-3.0-or-later: the library as linked is LGPL-3.0-or-later | Copyright © 1999–2022 N. Revol, F. Rouillier, S. Chevillard, Ch. Lauter, H. D. Nguyen, Ph. Théveny (Inria, ENS Lyon, Univ. Lille); © 2018 Free Software Foundation, Inc. (the three LGPL-3.0 files) |
+| MPFI | 1.5.4 (the 2022-04-01 snapshot `mpfi-1.5.4.tar.xz`, SHA-256 `819e98bc…5306a`; its SHA-512 is the one Gentoo's Manifest gives) | LGPL-3.0-or-later | https://perso.ens-lyon.fr/nathalie.revol/softwares/mpfi-1.5.4.tar.xz | S20 spike variant `_out/mpfi` only (`WITH_MPFI=1`), not shipped: interval arithmetic behind Giac's `real_interval` ([r22](docs/archive/r22-mpfi.md)). Its files are LGPL-2.1-or-later, `clears.c`, `inits.c` and `inits2.c` LGPL-3.0-or-later: the library as linked is LGPL-3.0-or-later | Copyright © 1999–2022 N. Revol, F. Rouillier, S. Chevillard, Ch. Lauter, H. D. Nguyen, Ph. Théveny (Inria, ENS Lyon, Univ. Lille); © 2018 Free Software Foundation, Inc. (the three LGPL-3.0 files) |
 
 ## Units and constants data (data only: not part of `./build.sh` since A21; engine/qalc/build-wasm.sh is a developer tool; not shipped in the app, P15)
 

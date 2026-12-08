@@ -37,14 +37,16 @@
 #                                  Any action may carry `line: <action>`, used instead of it when the
 #                                  one-line entry mode is on (a linear form of the same key).
 #   { cmd: "moveToNextChar" }      a MathLive editing command
-#   { special: shift|alpha|enter|clear|esc|home|cas|switch|settings|mode|fmtSettings|apps|symb|plot|num|menu|copy|paste|tmpl|relations|symbols|chars|units|selectGrow|selectShrink|help|uncertainty|none }
+#   { special: shift|alpha|enter|clear|esc|home|cas|switch|settings|mode|fmtSettings|apps|symb|plot|num|menu|copy|paste|approxLine|tmpl|lists|relations|symbols|chars|units|selectGrow|selectShrink|help|uncertainty|none }
 #                                  handled by the app (home, cas: go to that view, from an app too; switch: Home <-> CAS,
 #                                  or back to Home/CAS from an app; apps, symb, plot, num, menu, mode: the status line's
 #                                  controls, R15c1, and what a user key may hold; selectGrow, selectShrink: Select grows
 #                                  the entry line's selection by the box model, Deselect walks it back, R279, entry/grow.ts;
 #                                  help: the syntax and example of the function at the cursor, else Find, R197;
 #                                  copy: what a hold on the picked or last row's result copies, R723; paste: Shift + Deselect, Paste's own path (paste.ts);
-#                                  uncertainty: the uncertainty sheet of a result with σ, R327; fmtSettings: Settings › Numbers ›
+#                                  approxLine: Shift + Enter ≈, the line's decimal: approx() of the whole line, entered at once; of Ans on an empty
+#                                  line in a view with a result; at the cursor around a selection, or as approx(□) with no result, R576;
+#                                  uncertainty: the uncertainty sheet of a result with σ, R327; lists: the list sheet, R330; fmtSettings: Settings › Numbers ›
 #                                  Fmt key cycle, R871)
 # User keys (R15b, R15c): a key with `user: true` is a free key (U1-U6). Its layers here are only its defaults: the
 # user's own action for a layer (Settings > User keys, from Find, R4b) replaces the default, stored with a stamp in
@@ -57,7 +59,10 @@
 # Letters: Alpha types the capital in the alpha layer, Shift + Alpha its lower case (as on the reference); in the CAS
 # view the case is swapped (R58): Alpha alone is lower case, Shift + Alpha the capital. The letter line (bottom left)
 # draws the letter in the case Alpha and a flick down type in the view: lower case in CAS (R728).
-# `label` entries starting with "$" are i18n keys (app/src/i18n), anything else is shown as is.
+# `label` entries starting with "$" are i18n keys (app/src/i18n), anything else is shown as is, except a backtick pair (R864): the
+# letter between them stands for the template's operand, a variable, drawn in the variable face as R142's letters ("`x`²", "|`x`|"); a
+# modifier letter there (ʸ ˣ ⁿ: "`x``ʸ`", "e`ˣ`") is drawn as its letter, raised (keyboard/variable.ts parts). Spoken names and the
+# desktop keys' list read the label without the backticks; a user key's own label is never parsed. a b/c has none: no operand letter.
 #
 # Gestures (docs/decisions.md P7, P11; app/src/keyboard/gestures.ts and Keypad.svelte; tests app/test/gestures.spec.ts
 # and app/test/flicks.spec.ts):
@@ -72,7 +77,8 @@
 #     press-slide-lift is a flick. While armed, a bubble above the key shows what the lift fires (✕ = nothing) and a
 #     haptic tick marks the threshold; sliding back within 12 px of the touch point cancels (nothing fires). A
 #     sideways slip or a long hold is still a tap. No left/right flicks; the trackpad and `bksp` have none.
-#     Legends: the shift layer at the top left of the key, the letter at the bottom left.
+#     Legends (R729): the face is always the tap; the shift layer at the top left, the letter at the bottom left in the case
+#     Alpha types in the view and state; Shift shows ⇧ and Alpha a and A there (their lock flicks); an empty corner is an empty layer.
 #     Lock flicks: up on `shift` = shift lock; down on `alpha` = capitals lock, up on `alpha` = lower-case lock; the
 #     same flick again, or a tap on that key, unlocks. A tap on Shift or Alpha arms it for one key, a second tap locks it, a
 #     third ends it (R726; while Alpha is on, Shift's second tap flips the case again); a tap on the bar's ⇧/α sign ends any.
@@ -166,7 +172,7 @@ keys:
     row: 4
     col: 0
     cls: fn
-    label: { primary: "xʸ", shift: "ⁿ√", alpha: F }
+    label: { primary: "`x``ʸ`", shift: "`ⁿ`√", alpha: F }
     primary:
       insert: "#@^{#?}"
       sample: ["3^{2}", "3^2"]
@@ -205,7 +211,7 @@ keys:
     row: 4
     col: 4
     cls: fn
-    label: { primary: ln, shift: "eˣ", alpha: J }
+    label: { primary: ln, shift: "e`ˣ`", alpha: J }
     primary: { insert: "\\ln\\left(#0\\right)", sample: ["\\ln\\left(2\\right)", "ln(2)"] }
     shift: { insert: "\\exponentialE^{#0}", sample: ["\\exponentialE^{2}", "exp(2)"] }
     alpha: { type: J }
@@ -214,7 +220,7 @@ keys:
     row: 4
     col: 5
     cls: fn
-    label: { primary: log, shift: "10ˣ", alpha: K }
+    label: { primary: log, shift: "10`ˣ`", alpha: K }
     primary: { insert: "\\log\\left(#0\\right)", sample: ["\\log\\left(100\\right)", "log10(100)"] }
     shift: { insert: "10^{#0}", sample: ["10^{2}", "10^2"] }
     alpha: { type: K }
@@ -225,7 +231,7 @@ keys:
     row: 5
     col: 0
     cls: fn
-    label: { primary: "x²", shift: "√", alpha: L }
+    label: { primary: "`x`²", shift: "√", alpha: L }
     primary:
       insert: "#@^{2}"
       sample: ["3^{2}", "3^2"]
@@ -240,7 +246,7 @@ keys:
     row: 5
     col: 1
     cls: fn
-    label: { primary: "(−)", shift: "|x|", alpha: M }
+    label: { primary: "(−)", shift: "|`x`|", alpha: M }
     primary: { type: "-" }
     shift: { insert: "\\left|#0\\right|", sample: ["\\left|-3\\right|", "abs(-3)"] }
     alpha: { type: M }
@@ -270,8 +276,8 @@ keys:
     source: virtual-calc  # r6c4 (shift Eval not ours; ± is ours, assumed)
   - { id: enter, row: 5, col: 4, span: 2, cls: enter, label: { primary: "$key.enter", shift: "≈" },
       primary: { special: enter },
-      shift: { insert: "\\operatorname{approx}\\left(#0\\right)", sample: ["\\operatorname{approx}\\left(\\frac{1}{3}\\right)", "approx(1/3)"] },
-      source: virtual-calc }  # r6c5 (wide; shift inserts approx())
+      shift: { special: approxLine },
+      source: virtual-calc }  # r6c5 (wide; Shift + Enter ≈: approx() of the line, entered at once, R576; app/src/keyboard/route.ts approxLine)
 
   # ---- rows 6-9 (r7-r10): five keys per row. The ÷ key makes a stacked fraction (seen on a G2, 2026-10-11).
   - id: emark
@@ -285,7 +291,10 @@ keys:
     shift: { insert: "\\blacktriangleright", opens: true, sample: ["5\\blacktriangleright A", "A:=5"] }
     alpha: { type: P }
     source: virtual-calc  # r7c1 (exponent mark ᴇ, a leading 1 on an empty line; shift store ▶: value, ▶, name)
-  - { id: d7, row: 6, col: 1, cls: num, label: { primary: "7", alpha: Q }, primary: { type: "7" }, alpha: { type: Q }, source: virtual-calc }  # r7c2 (shift List not ours)
+  # Shift + 7 (R330, the owner 2026-11-15; a reserved cell filled, docs/06 section 3b): the list sheet, the list functions of Find as its
+  # fixed rows 1 to 7, then the stored lists, a pick inserting the name (views/listSheet.ts); not a Statistics editor
+  - { id: d7, row: 6, col: 1, cls: num, label: { primary: "7", shift: "$key.list", alpha: Q }, primary: { type: "7" }, shift: { special: lists }, alpha: { type: Q },
+      source: virtual-calc }  # r7c2 (shift List, the reference's list editor: here a sheet of the list functions and the stored lists, assumed)
   # Shift + 8: the list braces { } (R54; docs/04 5.1), a template whose body is a comma-separated list
   - id: d8
     row: 6
@@ -305,7 +314,7 @@ keys:
     row: 6
     col: 4
     cls: op
-    label: { primary: "÷", shift: "x⁻¹", alpha: T }
+    label: { primary: "÷", shift: "`x`⁻¹", alpha: T }
     primary:
       insert: "\\frac{#@}{#?}"
       sample: ["\\frac{5}{5}", "5/5"]
@@ -429,7 +438,7 @@ desktop:
     comma: { primary: ",", shift: Alt+Shift+N, alpha: O }
     enter: { primary: Enter, shift: Shift+Enter }
     emark: { primary: Alt+E, shift: Alt+Shift+E, alpha: P }
-    d7: { primary: "7", alpha: Q }
+    d7: { primary: "7", shift: Alt+Shift+7, alpha: Q }  # R330: no letter of its own is free
     d8: { primary: "8", shift: "{", alpha: R }
     d9: { primary: "9", shift: Alt+Y, alpha: S }
     div: { primary: /, shift: Alt+X, alpha: T }

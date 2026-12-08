@@ -3,7 +3,20 @@
 // the two switches on Home; R116, the entry line's highlights in every family's Dark and Light; R124, the mark styles;
 // R125, the digit-group separators.
 import type { Page } from "@playwright/test";
-import { sheetKey, tap } from "../test/helpers.ts";
+import { hwOn, sheetKey, tap } from "../test/helpers.ts";
+
+/** A tap at the row's bottom edge, at the ✕'s column less 24 px: the row's own part (R859: the padding no line owns), and clear of the ✕, which
+ *  Chrome's touch adjustment reaches ~ 10 px past its box (decisions.md). Waits for the whole row lit and checks nothing was deleted. */
+export async function tapRowGap(p: Page): Promise<void> {
+  const rows = p.locator("article.item");
+  const n = await rows.count();
+  const row = await rows.last().boundingBox();
+  const x = await p.locator("article.item .rowx").last().boundingBox();
+  if (!row || !x) throw new Error("no row");
+  await p.touchscreen.tap(x.x - 24, row.y + row.height - 1.5);
+  await p.locator('article.item[data-selected="true"][data-part="row"]').waitFor({ timeout: 5000 });
+  if ((await rows.count()) !== n) throw new Error("the tap deleted a row (it hit the ✕)");
+}
 
 export interface LookShot {
   readonly id: string;
@@ -122,6 +135,26 @@ export function entryShots(): LookShot[] {
   );
 }
 
+/** R355: a product of names on the entry line, drawn with its dot (entry/productmarks.ts): ab, and F1(2.5) (F times 1 times
+ *  2.5 when F is a name), in N62's Dark and Light; the two images of each are the light and the dark system. */
+export function productShots(): LookShot[] {
+  const cases: [string, string][] = [["ab", "ab"], ["F1", "F1(2.5"]];
+  return (["dark", "light"] as const).flatMap((brightness) =>
+    cases.map(([id, typed]) => ({
+      id: `product-${brightness}-${id}`,
+      group: "A product of names on the entry line (R355)",
+      title: `N62 ${name(brightness)}: ${typed.replace(/\($/, "(2.5)")} typed, a dot at each product`,
+      element: ".entry",
+      setup: async (p: Page) => {
+        await setLook(p, { family: "n62", brightness });
+        await p.waitForFunction(() => !!window.n62.entry.field);
+        await p.keyboard.type(typed);
+        await p.waitForTimeout(300);
+      },
+    })),
+  );
+}
+
 /** R154: the entry field's outline at rest, with Shift armed, with Alpha armed, and after an error row (1ᴇ2.5), in every
  *  family's Dark and Light. */
 export function ringShots(): LookShot[] {
@@ -232,6 +265,67 @@ export function eiShots(): LookShot[] {
       await p.waitForTimeout(250);
     },
   }));
+}
+
+/** R836: a history row that used Ans draws the value Ans had: `[5]² = 25`, and a σ row (G × 5.972ᴇ24, then Ans × 2) with the value
+ *  and σ its source row drew, in the result-chip style (light and dark come with every shot). */
+export function ansShots(): LookShot[] {
+  const done = (n: number) => (p: Page) => p.waitForFunction((k) => document.querySelectorAll('[data-status="done"]').length >= k, n);
+  return [
+    {
+      id: "home-history-ans",
+      group: "Ans in the history (R836)",
+      title: "Home: 5, then Ans² draws [5]² = 25 (the value Ans had, in a chip)",
+      setup: async (p) => {
+        await p.evaluate(() => window.n62.session.submit("5"));
+        await done(1)(p);
+        await p.evaluate(() => window.n62.session.submit("\\ans^{2}"));
+        await done(2)(p);
+        await p.waitForTimeout(250);
+      },
+    },
+    {
+      id: "home-history-ans-sigma",
+      group: "Ans in the history (R836)",
+      title: "Home: G × 5.972ᴇ24, then Ans × 2: the chip is the source row's value with its σ",
+      setup: async (p) => {
+        await p.evaluate(async () => {
+          const url = "/src/find/finder.ts";
+          const f = (await import(/* @vite-ignore */ url)) as { loadIndex(u: boolean): Promise<{ byId: Map<string, unknown> }>; putOnLine(e: unknown, it: unknown): void };
+          f.putOnLine(window.n62.entry, (await f.loadIndex(true)).byId.get("const:G"));
+        });
+        await tap(p, ["mul", "d5", "dot", "d9", "d7", "d2", "emark", "d2", "d4", "enter"]);
+        await done(1)(p);
+        await p.evaluate(() => window.n62.session.submit("\\ans\\times2"));
+        await done(2)(p);
+        await p.waitForTimeout(250);
+      },
+    },
+  ];
+}
+
+/** R729: the key legends in the five states and CAS (N62 at 412 wide; light and dark come with every shot), the keys with the bar, its
+ *  ⇧/α sign shown as with a hardware keyboard in use; Shift armed and locked again with Plain keys and with High contrast. */
+export function legendShots(): (LookShot & { viewport: { width: number; height: number } })[] {
+  const states: [string, string, string[]][] = [
+    ["rest", "at rest", []], ["shift", "Shift armed", ["shift"]], ["shift-lock", "Shift locked", ["shift", "shift"]],
+    ["alpha", "Alpha armed", ["alpha"]], ["alpha-lock", "Alpha locked", ["alpha", "alpha"]], ["cas", "CAS, at rest", ["@cas"]],
+  ];
+  const looks: [string, string, Record<string, unknown>][] = [["n62", "N62", {}], ["plain", "Plain keys", { plain: true }], ["high", "High contrast", { contrast: true }]];
+  return looks.flatMap(([id, look, patch]) =>
+    states.filter(([k]) => id === "n62" || k.startsWith("shift")).map(([k, t, keys]) => ({
+      id: `legends-${id}-${k}`,
+      group: "The key legends (R729): armed a ring, locked a fill, the rest dimmed",
+      title: `${look}, ${t}`,
+      viewport: { width: 412, height: 915 },
+      element: '[data-testid="keys"]',
+      setup: async (p: Page) => {
+        if (Object.keys(patch).length > 0) await setLook(p, patch);
+        await tap(p, keys);
+        await hwOn(p);
+      },
+    })),
+  );
 }
 
 /** R143: the ▾ on every legend that opens a menu, the keypad alone at both phone sizes (360 and 412 wide), tap layer and Shift

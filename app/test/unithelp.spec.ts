@@ -12,7 +12,7 @@ import { flick, open, tap } from "./helpers.ts";
 const HELP = ["shift", "help"];
 const sheet = (page: Page) => page.getByTestId("menu");
 const title = (page: Page) => sheet(page).getByTestId("sheet-title");
-const row = (page: Page, id: string) => sheet(page).locator(`[role="menuitem"][data-id="${id}"]`);
+const row = (page: Page, id: string) => sheet(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 /** A row's label (the row's text starts with its pick number). */
 const label = (page: Page, id: string) => row(page, id).locator(".label");
 const up = (page: Page): Promise<unknown> =>
@@ -130,11 +130,11 @@ for (const [width, height] of [[412, 915], [360, 740]] as const) {
       const find = page.getByTestId("find");
       await expect(find).toBeVisible();
       await flick(page, "d9", "down"); // s
-      for (let i = 0; i < 12 && (await find.locator('[role="menuitem"][data-active="true"]').getAttribute("data-id")) !== "unit:s"; i++) await tap(page, ["down"]);
-      await expect(find.locator('[role="menuitem"][data-active="true"]')).toHaveAttribute("data-id", "unit:s");
+      for (let i = 0; i < 12 && (await find.locator('[role^="menuitem"][data-active="true"]').getAttribute("data-id")) !== "unit:s"; i++) await tap(page, ["down"]);
+      await expect(find.locator('[role^="menuitem"][data-active="true"]')).toHaveAttribute("data-id", "unit:s");
       await tap(page, HELP);
       await expect(find.getByTestId("sheet-title")).toHaveText(/Help: Second$/);
-      await expect(find.locator('[role="menuitem"][data-id="value"]')).toContainText("1 s = 1 s");
+      await expect(find.locator('[role^="menuitem"][data-id="value"]')).toContainText("1 s = 1 s");
     });
   });
 }

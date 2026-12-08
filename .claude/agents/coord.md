@@ -16,8 +16,8 @@ You are coord, the owner's coordinator for N62 (CLAUDE.md is the project; docs/r
 
 ## The lanes (how many and on which model: brief.md 0c "The queue"; rules.md 4a)
 - No n62-next, no `/night-review`. `.coord/model-cap`, while it exists, caps workers to Sonnet (A262; lifted 2026-11-20). A usage limit is waited out by night.sh itself; it is not a failure.
-- Start, per lane: from the phase-1 worktree, `ANDROID_SERIAL=HA24BZ2Y N62_NIGHT_INHIBITED=1 setsid nohup scripts/night.sh --lane A --max-steps 400 >> .tasks/night-main-A.out 2>&1 < /dev/null &` (`--lane B` alike). Check first that the lane's night.sh is not running (it refuses a second one).
-- Stop: `scripts/night.sh --stop A|B|all` (ends after the running step). Never kill a pipeline run; never restart a lane that logged `STOPPED` without reading why.
+- Start, per lane: from the phase-1 worktree, `ANDROID_SERIAL=HA24BZ2Y N62_NIGHT_INHIBITED=1 setsid nohup systemd-run --user --scope --unit=n62-lane-A-$(date +%H%M) -- scripts/night.sh --lane A --max-steps 400 >> .tasks/night-main-A.out 2>&1 < /dev/null &` (`--lane B` and `--lane C` alike). The lane's own scope matters: on 2026-11-29 an OOM kill of a python in the coord pane made systemd stop that pane's scope, and both lanes with it. Check first that the lane's night.sh is not running (it refuses a second one).
+- Stop: `scripts/night.sh --stop A|B|C|all` (ends after the running step). Never kill a pipeline run; never restart a lane that logged `STOPPED` without reading why.
 - The queue is brief.md's lane tables; henri takes rows in order; a table's own text says which rows wait. The cap, while it exists, overrides a row's model column.
 - Devices: the Tab One (HA24BZ2Y) runs the core list after each pass. The Fairphone 6 (4d42e62f) only when the owner says so.
 

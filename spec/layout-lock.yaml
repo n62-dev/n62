@@ -12,15 +12,18 @@
 # a live line pinned there is missing or edited.
 #
 # Sections (`section/slot`): layers `<key id>.<layer>` = `<kind> <name>` | reserved; tmpl, relations, symbols, chars (the palettes of
-# Tmpl, Shift + 6, Shift + 9, Shift + Vars): `row,col` = the cell's id; home-menu, home-copy (☰ in Home and CAS, four rows since R830, and the picked row's Copy ›), mode (Mode's rows),
+# Tmpl, Shift + 6, Shift + 9, Shift + Vars): `row,col` = the cell's id; home-menu, home-copy (☰ in Home and CAS, four rows since R830 and Copy as › at 5 since R939, and the picked row's Copy ›), mode (Mode's rows),
 # settings (Settings' sections: Your keys and Data are in the shipped app, so all seven are pinned), apps, base (Shift + −),
-# matrix (Shift + 4; New is row 9), function-symb / function-plot / function-num and solve-symb / solve-num (each app view's ☰, Plot
+# matrix (Shift + 4; New is row 9), lists (Shift + 7, R330), function-symb / function-plot / function-num and solve-symb / solve-num (each app view's ☰, Plot
 # with an answer and Solve with an unknown selected, so their last rows are there), stat-linreg and stat-stats1 (R184's sheets),
 # units-menu (the unit Find's category rows), units-cell (its "put on a cell" sheet, U1 to U6), units-view (the unit view's ☰,
-# R862: Tools' six rows, then Constants), bar (the bar's controls left to
-# right, R722), folded-bar (the folded bar's, R724) and folded-bar-app (Plot's, R928): `digit` = the row's id. Rows of stored content (names, matrices) are not pinned.
+# R862: Tools' rows, then Constants), bar (the bar's controls left to
+# right, R722), folded-bar (the folded bar's, R724; R940: no Store or Copy) and folded-bar-app (Plot's, R928): `digit` = the row's id. Rows of stored content (names, matrices) are not pinned.
 # modifiers (R726): `<key>.<gesture>` = the state it leaves (off, arm, lock, capsLock, lowerLock, lower), built by running a Session.
 # app/src/keyboard/layoutLock.ts LIST_BUILDERS names the files that build each list; a file that opens a new one must be there.
+# Hand (R781; owner's yes 2026-11-20; docs/06 section 3b): Settings › Appearance › Hand = Left draws this layout mirrored, every key's
+# column and the bar's order right to left (`bar:`, `folded-bar:`, `folded-bar-app:` keep their digits). These lines pin Right, the default;
+# Left is no move: no layer, row, digit or id changes, and the round pad's ◀ ▶ zones keep their sides.
 schema: 1
 layers:
   "up.primary": "cmd moveUp"
@@ -87,12 +90,12 @@ layers:
   "comma.shift": "insert \\pm"
   "comma.alpha": "type O"
   "enter.primary": "special enter"
-  "enter.shift": "insert \\operatorname{approx}\\left(#0\\right)"
+  "enter.shift": "special approxLine"
   "emark.primary": "insert \\emark"
   "emark.shift": "insert \\blacktriangleright"
   "emark.alpha": "type P"
   "d7.primary": "type 7"
-  "d7.shift": "reserved"
+  "d7.shift": "special lists"
   "d7.alpha": "type Q"
   "d8.primary": "type 8"
   "d8.shift": "insert \\left\\{#0\\right\\} | line insert \\left\\{#0\\right\\}"
@@ -249,6 +252,7 @@ home-menu:
   "2": "share"
   "3": "clear"
   "4": "export"
+  "5": "copy-as"
 home-copy:
   "1": "full"
   "2": "shown"
@@ -291,6 +295,14 @@ matrix:
   "7": "fn:det"
   "8": "fn:inv"
   "9": "matrix:new"
+lists:
+  "1": "fn:stats1"
+  "2": "fn:linreg"
+  "3": "fn:mean"
+  "4": "fn:median"
+  "5": "fn:stddevp"
+  "6": "fn:stddev"
+  "7": "fn:sem"
 
 function-symb:
   "1": "clear"
@@ -441,3 +453,10 @@ moves:
   - { entry: settings/5, from: "data", to: "keys", version: v0.1.0, decision: "Settings over Mode" }
   - { entry: settings/6, from: "counters", to: "data", version: v0.1.0, decision: "Settings over Mode" }
   - { entry: settings/7, from: "help", to: "counters", version: v0.1.0, decision: "Settings over Mode" }
+  - { entry: folded-bar/6, from: "store", to: "menu", version: v0.1.1, decision: "No buttons on a picked row" }
+  - { entry: folded-bar/7, from: "copy", to: "reserved", version: v0.1.1, decision: "No buttons on a picked row" }
+  - { entry: folded-bar/8, from: "menu", to: "reserved", version: v0.1.1, decision: "No buttons on a picked row" }
+  - { entry: units-view/4, from: "utool:unit", to: "utool:number", version: v0.1.1, decision: "The unit alone row is gone" }
+  - { entry: units-view/5, from: "utool:number", to: "utool:store", version: v0.1.1, decision: "The unit alone row is gone" }
+  - { entry: units-view/6, from: "utool:store", to: "ucat:const", version: v0.1.1, decision: "The unit alone row is gone" }
+  - { entry: units-view/7, from: "ucat:const", to: "reserved", version: v0.1.1, decision: "The unit alone row is gone" }

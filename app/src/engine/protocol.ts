@@ -2,7 +2,7 @@
 // Messages between WorkerEngine (main thread) and the engine host (inside the worker).
 import type { DefChange, DefEntry } from "./defs.ts";
 import type { AnalysisRequest, AnalysisResult, CasResult, CasSettings, HomeResult, HomeSettings, SolveOutcome, SolveRequest, TableRequest } from "./types.ts";
-import type { Quantity, UnitError, UnitJob } from "../units/types.ts";
+import type { FormulaResult, Quantity, UnitError, UnitJob } from "../units/types.ts";
 import type { ConstTable } from "./constUnc.ts";
 import type { ChipFactsTable } from "./chipFacts.ts";
 import type { LibraryReply } from "./library.ts";
@@ -14,7 +14,7 @@ export type Request =
   /** The stored definitions, read after the worker was started (first launch): replayed before any other request. */
   | { id: number; type: "define"; defs: DefEntry[] }
   | { id: number; type: "eval"; input: string }
-  | { id: number; type: "home"; input: string; settings: HomeSettings; consts?: ConstTable; chips?: ChipFactsTable }
+  | { id: number; type: "home"; input: string; settings: HomeSettings; consts?: ConstTable; chips?: ChipFactsTable; valueOnly?: boolean }
   | { id: number; type: "cas"; input: string; settings: CasSettings }
   | { id: number; type: "solve"; req: SolveRequest; settings: HomeSettings }
   | { id: number; type: "unknowns"; equations: string[] }
@@ -29,7 +29,9 @@ export type Request =
   | { id: number; type: "plotValues"; texts: string[]; settings: HomeSettings }
   /** R59: a library file's text at `version`, imported against the client's log (library.ts importText). */
   | { id: number; type: "library"; input: Uint8Array | string; version: number; written: number; log: DefEntry[]; replace: boolean }
-  | { id: number; type: "libraryExport"; version: number; written: number; log: DefEntry[] };
+  | { id: number; type: "libraryExport"; version: number; written: number; log: DefEntry[] }
+  // G394: Giac's free test of engine names (giacFree.ts), one call for all
+  | { id: number; type: "giacFree"; names: string[] };
 
 /** `defs`: what an input defined or purged (defs.ts); the client keeps the log, stores it and gives it to a fresh
  *  worker after a Cancel, a crash or a relaunch. */
@@ -43,11 +45,12 @@ export type Response =
   | { id: number; type: "unknowns"; result: string[] }
   | { id: number; type: "analyze"; result: AnalysisResult }
   | { id: number; type: "table"; result: HomeResult[][] }
-  | { id: number; type: "units"; result: Quantity | UnitError }
+  | { id: number; type: "units"; result: Quantity | FormulaResult | UnitError }
   | { id: number; type: "matrices"; result: MatrixRead[] }
   | { id: number; type: "plotValues"; result: PlotValue[][] }
   | ({ id: number; type: "library" } & LibraryReply)
   | { id: number; type: "libraryExport"; text: string; skipped: { name: string; why: string }[] }
+  | { id: number; type: "giacFree"; result: boolean[] }
   /** `dead` (G24, G183): the engine is not trusted after this throw (out of memory, a wasm trap, a stack overflow); the
    *  client restarts the worker. Absent: a plain error, the worker is kept. A failed init is always dead (G318,
    *  dead.ts startDead), "load" when the engine did not load. */

@@ -2,9 +2,9 @@
 // The builder of the unit view (P15, docs/04 4.2): a UnitRequest (the formula with a placeholder per slot and per
 // constant, the slots as tokens) becomes a UnitJob, Giac text in which every unit is its exact SI factor from the
 // Find index times the dimension symbols of dims.ts. Main thread, plain TS, no engine.
-import { BASES, dimKeyOf, dimSymbols, isExponent, parseDimKey, siSlot, unitProduct } from "./dims.ts";
+import { BASES, dimKeyOf, dimSymbols, isExponent, namedOfBases, parseDimKey, siSlot, unitProduct } from "./dims.ts";
 import { isOwnId, OWN_PREFIX, type FactorTable, type UnitFactor } from "./factors.ts";
-import { balanced, callsOf, closing, mapNames, names, topLevelArgs, unbracket, walk } from "../engine/giacPrint.ts";
+import { balanced, callsOf, closing, isName, mapNames, names, outerGroups, topLevelArgs, unbracket, walk } from "../engine/giacPrint.ts";
 import { basisGiac, basisOf, correlated, LEAF_PREFIX } from "../engine/constBasis.ts";
 import { isChipName } from "../engine/ourNames.ts";
 import { PASDEG } from "../engine/pasdeg.ts";
@@ -123,7 +123,8 @@ function plainNumber(num: string): boolean {
 }
 
 /** G370: one side of T1 − T2: `number*pasuN` (or `pasuN`), in brackets or not, where the number may hold ± values
- *  (`pasupm(…)`, each a number here). Its slot index and its number with each ± value as its value, else null. */
+ *  (`pasupm(…)`, each a number here). Its slot index and its number with each ± value as its value, else null. G385: no
+ *  × or ÷ outside brackets in the number (2*80 °C reads as 2·(80 °C), no temperature). */
 function tempSide(term: string): { slot: number; num: string } | null {
   const m = numberTimesSlot(unbracket(term, "typed"));
   if (!m) return null;
@@ -141,7 +142,8 @@ function tempSide(term: string): { slot: number; num: string } | null {
   }
   num += raw.slice(i);
   plain += raw.slice(i);
-  return plainNumber(plain) ? { slot: m.slot - 1, num } : null;
+  const product = walk(plain, 0, (_k, d, c) => d === 0 && (c === "*" || c === "/"), "typed") >= 0;
+  return plainNumber(plain) && !product ? { slot: m.slot - 1, num } : null;
 }
 
 /** A slot that is one temperature unit alone (°C, °F, K, °R: no prefix, power or ÷), or null. */
@@ -151,22 +153,95 @@ function bareTemperature(slot: UnitSlot | undefined, table: FactorTable): { id: 
   return t && u?.dim === "K1" ? { id: t.unit, u } : null;
 }
 
-/** G370 (owner, 2026-11-14): a formula that is exactly two temperatures joined by −, T1 − T2, in brackets or not, one
- *  of them absolute (°C or °F). Of one scale (°C − °C, °F − °F) it is a difference, a point minus a point: the two slots
- *  are intervals (G37) and `kelvin` holds each temperature as a number in K, for the check that none is below 0 K. Of
- *  two scales (K − °C, °C − °F) `scales` names them as typed. Null for every other formula: a sum, a product, a power, a
- *  third term, a constant (G17 refuses those); K − K and °R − °R need no rule, K and °R have no offset. */
-export function tempDifference(req: UnitRequest, table: FactorTable): { kelvin: [string, string] } | { scales: [string, string] } | null {
-  if (req.slots.length !== 2 || req.consts?.length) return null;
-  const terms = splitTop(unbracket(req.formula, "typed"), "terms");
-  if (terms.length !== 2 || !terms[1]!.startsWith("-") || terms[0]!.startsWith(",")) return null;
-  const a = tempSide(terms[0]!);
-  const b = tempSide(terms[1]!.slice(1));
+/** Two terms of a sum, T1 − T2, each one temperature alone (`number*pasuN`, bareTemperature), one of them absolute (°C
+ *  or °F): its sides, else null. K − K and °R − °R need no rule, K and °R have no offset. */
+function tempPair(first: string, second: string, req: UnitRequest, table: FactorTable) {
+  if (!second.startsWith("-") || first.startsWith(",")) return null;
+  const a = tempSide(first.startsWith("+") ? first.slice(1) : first);
+  const b = tempSide(second.slice(1));
   if (!a || !b || a.slot === b.slot) return null;
   const [ta, tb] = [bareTemperature(req.slots[a.slot], table), bareTemperature(req.slots[b.slot], table)];
-  if (!ta || !tb || (!isAffine(ta.u) && !isAffine(tb.u))) return null;
-  if (ta.id !== tb.id) return { scales: [ta.u.symbol, tb.u.symbol] };
-  return { kelvin: [specialSource(ta.id, ta.u, a.num, numberDims), specialSource(tb.id, tb.u, b.num, numberDims)] };
+  return ta && tb && (isAffine(ta.u) || isAffine(tb.u)) ? { a, b, ta, tb } : null;
+}
+
+/** The text and the inside of every round bracket in it that is no call's (`(…)`, `((…))`, not `sin(…)`), at any depth. */
+function groupTexts(text: string): string[] {
+  return [text, ...outerGroups(text, "typed").flatMap((g) => {
+    const inside = groupTexts(text.slice(g.open + 1, g.close));
+    return g.caller === "" && text.startsWith("(", g.open) ? inside : inside.slice(1);
+  })];
+}
+
+/** G370 (owner, 2026-11-14), G385 (owner, 2026-11-16): a group that is exactly two temperatures joined by −, T1 − T2,
+ *  one of them absolute (°C or °F): the whole formula, in brackets or not, or any bracket in it. Of one scale (°C − °C,
+ *  °F − °F) it is a difference, a point minus a point, an interval in K that takes part in arithmetic: its two slots
+ *  are intervals (G37, `slots`) and `kelvin` holds each temperature as a number in K, for the check that none is below
+ *  0 K. A group of two scales (K − °C, °C − °F) is refused: `scales` names them as typed. Null without a group: an
+ *  absolute temperature anywhere else stays refused (G17), a sum of two, an unbracketed T1 − T2 in a longer formula. */
+export function tempDifference(req: UnitRequest, table: FactorTable): { kelvin: string[]; slots: Set<number> } | { scales: [string, string] } | null {
+  const kelvin: string[] = [];
+  const slots = new Set<number>();
+  for (const text of groupTexts(req.formula)) {
+    const terms = splitTop(unbracket(text, "typed"), "terms");
+    const p = terms.length === 2 ? tempPair(terms[0]!, terms[1]!, req, table) : null;
+    if (!p || slots.has(p.a.slot)) continue;
+    if (p.ta.id !== p.tb.id) return { scales: [p.ta.u.symbol, p.tb.u.symbol] };
+    kelvin.push(specialSource(p.ta.id, p.ta.u, p.a.num, numberDims), specialSource(p.tb.id, p.tb.u, p.b.num, numberDims));
+    slots.add(p.a.slot).add(p.b.slot);
+  }
+  return slots.size ? { kelvin, slots } : null;
+}
+
+/** G577 (owner, 2026-11-16: "T + ΔT gives a temperature"): the formula, in brackets or not, a sum A ± D₁ ± D₂ … with
+ *  exactly one absolute temperature A (°C or °F alone, `number*pasuN` as tempSide reads it; not subtracted, a first
+ *  term's minus is its number's) and every other term an interval: K alone, or a bracketed T1 − T2 of one scale (G385).
+ *  It is the absolute temperature A + ΣD: A's slot an interval (`slots`, with the groups' slots) plus the offset of A's
+ *  scale in K (`offset`); `kelvin` holds A and the groups' temperatures in K, each checked against 0 K. Null otherwise
+ *  (a group of two scales: tempDifference names them). */
+export function tempSum(req: UnitRequest, table: FactorTable): { offset: string; kelvin: string[]; slots: Set<number> } | null {
+  const terms = splitTop(unbracket(req.formula, "typed"), "terms");
+  if (terms.length < 2 || terms.some((t) => t.startsWith(","))) return null;
+  let abs: { slot: number; offset: string; kelvin: string } | null = null;
+  const kelvin: string[] = [];
+  const slots = new Set<number>();
+  for (const [i, raw] of terms.entries()) {
+    const term = raw.trim();
+    const group = term.startsWith("+") || term.startsWith("-") ? term.slice(1) : term;
+    const inner = unbracket(group, "typed");
+    const pair = inner !== group.trim() ? splitTop(inner, "terms") : [];
+    const p = pair.length === 2 ? tempPair(pair[0]!, pair[1]!, req, table) : null;
+    if (p) {
+      if (p.ta.id !== p.tb.id) return null;
+      kelvin.push(specialSource(p.ta.id, p.ta.u, p.a.num, numberDims), specialSource(p.tb.id, p.tb.u, p.b.num, numberDims));
+      slots.add(p.a.slot).add(p.b.slot);
+      continue;
+    }
+    const side = tempSide(i > 0 || term.startsWith("+") ? group : term);
+    const t = side ? bareTemperature(req.slots[side.slot], table) : null;
+    if (!side || !t) return null;
+    if (t.id === "K") continue;
+    if (!isAffine(t.u) || abs || (i > 0 && term.startsWith("-"))) return null;
+    abs = { slot: side.slot, offset: t.u.si!.split("+")[1]!, kelvin: specialSource(t.id, t.u, side.num, numberDims) };
+  }
+  return abs ? { offset: abs.offset, kelvin: [abs.kelvin, ...kelvin], slots: slots.add(abs.slot) } : null;
+}
+
+/** G385: an unbracketed T1 − T2 of one scale among more terms (80 °C − 20 °C + 5 K), in the formula or a bracket: the
+ *  refusal asks for brackets around it. A list (a comma) is arguments, not terms. */
+function bareDifference(req: UnitRequest, table: FactorTable): boolean {
+  return groupTexts(req.formula).some((text) => {
+    const terms = splitTop(unbracket(text, "typed"), "terms");
+    return terms.length > 2 && !terms.some((t) => t.startsWith(",")) && terms.slice(1).some((t, i) => {
+      const p = tempPair(terms[i]!, t, req, table);
+      return p !== null && p.ta.id === p.tb.id;
+    });
+  });
+}
+
+/** G577: whether the formula, or a bracket in it that is no call's, holds a sum (two terms or more; a comma separates
+ *  arguments, not terms). */
+function holdsSum(formula: string): boolean {
+  return groupTexts(formula).some((text) => splitTop(unbracket(text, "typed"), "terms").filter((t) => !t.startsWith(",")).length > 1);
 }
 
 /** A source quantity that is alone and absolute: °C, °F by K = a·x + b, a logarithmic unit by its level's ratio; with
@@ -207,10 +282,10 @@ function uncVar(key: string, value: string, sigma: string, vars: UncVar[], seen:
 }
 
 /** A constant as Giac text: its value times its dimension symbols (the worker makes the decimal exact). A constant
- *  with a CODATA uncertainty is an uncertain input: its number is the symbol `uncVar` names, once per constant. G81:
+ *  with a CODATA uncertainty is an uncertain input (`sigma`: its symbol, G387's note): its number is the symbol `uncVar` names, once per constant. G81:
  *  one in `through` (it shares a leaf with another constant of the formula) is its basis instead, each leaf an
  *  uncertain input once (`pasl_<leaf>` in `seen`), so the two are correlated; a leaf of zero uncertainty is its value. */
-function constGiac(id: string, table: FactorTable, vars: UncVar[], seen: Map<string, string>, through: ReadonlySet<string>): { giac: string; number: string; inexact: boolean } {
+function constGiac(id: string, table: FactorTable, vars: UncVar[], seen: Map<string, string>, through: ReadonlySet<string>): { giac: string; number: string; sigma?: string } {
   const c = table.consts.get(id);
   if (!c) throw new Refused({ error: "engine", detail: `no constant ${id} in the index` });
   if (c.dim === undefined) throw new Refused({ error: "nofactor", unit: c.symbol });
@@ -220,7 +295,7 @@ function constGiac(id: string, table: FactorTable, vars: UncVar[], seen: Map<str
     number = `(${basisGiac(c, basis, (l, leaf) => uncVar(`${LEAF_PREFIX}${l}`, leaf.value, leaf.unc, vars, seen))})`;
   } else if (c.unc !== undefined) number = uncVar(id, c.value, c.unc, vars, seen);
   const times = (d: string): string => `(${number}${d ? `*${d}` : ""})`;
-  return { giac: times(dimSymbols(c.dim)), number: times(numberDims(c.dim)), inexact: c.unc !== undefined };
+  return { giac: times(dimSymbols(c.dim)), number: times(numberDims(c.dim)), ...(c.unc !== undefined ? { sigma: c.symbol } : {}) };
 }
 
 /** `pasupm(value,sigma)` calls of a formula (G18) become the symbols pasv<n>, appended to `vars`: every typed one an
@@ -399,18 +474,25 @@ interface Factor {
 
 const RATIONAL = /^(\d+)(?:\/(\d+))?$/;
 
+/** G389f1: Find's m² and m³ ids, m to the power 2 and 3. */
+const FIND_M_POWERS: ReadonlyMap<string, bigint> = new Map([["m^2", 2n], ["m^3", 3n]]);
+
 /** The units of some slots as one ShownUnit, or null: a fractional power, a unit with no exact factor or dimension, or
  *  nothing left. `accept` decides from the merged factors and whether the factor to SI is exactly 1. */
 function shownOf(slots: readonly UnitSlot[], table: FactorTable, accept: (n: number, one: boolean, prefixed: number) => boolean): ShownUnit | null {
   const merged = new Map<string, Factor>();
+  // G389f1: Find's m² and m³ ids (the index's symbols m^2, m^3) among other tokens are m to the power 2 or 3, so a product
+  // merges them with m and draws m with its superscript (m·m² is m³; kg·m²/s², not kg·m^2/s²); a lone one as before
   for (const slot of slots) {
     const per = slot.per ?? slot.tokens.length;
     for (const [i, t] of slot.tokens.entries()) {
       const p = signed(t.power ?? "1", i >= per);
       if (!/^-?\d+$/.test(p)) return null;
-      const key = `${t.prefix ?? ""}:${t.unit}`;
-      const f = merged.get(key) ?? { token: { ...(t.prefix !== undefined ? { prefix: t.prefix } : {}), unit: t.unit }, power: 0n };
-      f.power += BigInt(p);
+      const area = t.prefix === undefined && (slots[1] ?? slot.tokens[1]) !== undefined ? FIND_M_POWERS.get(t.unit) : undefined;
+      const unit = area === undefined ? t.unit : "m";
+      const key = `${t.prefix ?? ""}:${unit}`;
+      const f = merged.get(key) ?? { token: { ...(t.prefix !== undefined ? { prefix: t.prefix } : {}), unit }, power: 0n };
+      f.power += BigInt(p) * (area ?? 1n);
       merged.set(key, f);
     }
   }
@@ -456,11 +538,13 @@ function shownOf(slots: readonly UnitSlot[], table: FactorTable, accept: (n: num
 }
 
 /** The typed units a result without an end slot may be shown in, best first (G25): all slots together when they come
- *  to one unit, to a product with factor 1 (N·m), to a product with at most one prefixed token (kN·m, kW·h, lbf·ft; not kΩ·nF) or are the only slot; then each slot alone (a sum of km and km). */
+ *  to one unit, to a product with factor 1 (N·m), to a product with at most one prefixed token (kN·m, kW·h, lbf·ft; not kΩ·nF) or are the only slot, a product of SI
+ *  base units as its named unit first (G389, namedOfBases: N, not kg·m/s²); then each slot alone (a sum of km and km). */
 export function shownUnits(req: UnitRequest, table: FactorTable): ShownUnit[] {
   const out: ShownUnit[] = [];
   const all = shownOf(req.slots, table, (n, one, prefixed) => n === 1 || one || prefixed <= 1 || req.slots.length === 1);
-  if (all) out.push(all);
+  // G389: a product of SI base units is its named unit (kg·m/s² is N), the product itself next, among the alternatives
+  if (all) out.push(...namedOfBases(all), all);
   if (req.slots.length > 1) for (const s of req.slots) {
     const one = shownOf([s], table, () => true);
     if (one && !out.some((o) => o.text === one.text)) out.push(one);
@@ -581,6 +665,10 @@ function sumMixesPowers(text: string, kindsOf: (n: number) => readonly string[])
 export function buildJob(req: UnitRequest, table: FactorTable): UnitJob | UnitError {
   const job = jobOf(req, table);
   if ("error" in job) return job;
+  job.names = req.names; // R315f2: the names read as chips, for R121's note
+  // G387: the names that took a slot (R121's note leaves them out too); a formula result asked for
+  job.slotted = req.slotted;
+  job.letters = req.letters;
   const powers = powerKinds([...req.slots, ...(req.end ? [req.end] : [])], table);
   if (powers.length < 2) return job;
   const mixed = (req.end && endMixesPowers(req.slots, req.end, table)) || sumMixesPowers(req.formula, (n) => (req.slots[n] ? powerKinds([req.slots[n]], table) : []));
@@ -589,16 +677,19 @@ export function buildJob(req: UnitRequest, table: FactorTable): UnitJob | UnitEr
 
 function jobOf(req: UnitRequest, table: FactorTable): UnitJob | UnitError {
   try {
-    // G370: T1 − T2 of one scale is a difference (its slots intervals, and an end slot no absolute temperature); of two
-    // scales it is refused, naming them.
-    const diff = tempDifference(req, table);
+    // G370, G385: T1 − T2 of one scale, the whole formula or a bracket, is a difference (its slots intervals, and an end
+    // slot no absolute temperature); of two scales it is refused, naming them.
+    // G577: T + ΔT is an absolute temperature (A's slot an interval plus its offset), an absolute end slot allowed.
+    const plus = tempSum(req, table);
+    const diff = plus ?? tempDifference(req, table);
     if (diff && "scales" in diff) throw new Refused({ error: "scales", units: diff.scales });
-    if (diff && req.end) {
+    if (diff && req.end && !plus) {
       const e = specialIn(req.end, table);
       if (e) throw refuseSpecial(e.id, e.u);
     }
+    const inGroup = (i: number): boolean => diff?.slots.has(i) === true;
     // An absolute temperature or a logarithmic unit is allowed only alone, as the whole quantity.
-    const sp = diff ? [] : req.slots.map((s) => specialIn(s, table));
+    const sp = req.slots.map((s, i) => (inGroup(i) ? null : specialIn(s, table)));
     const alone = sp.findIndex((x) => x !== null);
     if (alone >= 0) {
       const x = sp[alone]!;
@@ -611,13 +702,19 @@ function jobOf(req: UnitRequest, table: FactorTable): UnitJob | UnitError {
       const pmMatch = withPm && uvars.length === 1 ? new RegExp(`^\\s*(pasv1|\\(\\s*-\\s*pasv1\\s*\\))\\s*\\*\\s*pasu${alone + 1}\\s*$`).exec(symbolic) : null;
       const pm = pmMatch !== null;
       const minus = pmMatch?.[1] !== "pasv1";
-      const num = pm ? "pasv1" : lone && !withPm ? aloneNumber(req.formula, alone + 1) : null;
+      // G387: `lone` (one name times this slot, R346's parser) reads the name as °C's or °F's number (a level never)
+      const named = numberTimesSlot(req.formula);
+      const num = pm ? "pasv1" : lone && !withPm ? (aloneNumber(req.formula, alone + 1) ?? (req.lone === alone && isAffine(x.u) && named?.slot === alone + 1 && isName(named.num, true) ? named.num : null)) : null;
       if (num === null) {
         // G35: −(5 °C) is a minus before the whole quantity; say where it goes rather than "use K".
         const neg = lone ? /^\s*-\s*\(([\s\S]*)\)\s*$/.exec(req.formula) : null;
         const slot = `pasu${alone + 1}`;
         if (neg && (aloneNumber(neg[1]!, alone + 1) !== null || new RegExp(`^\\s*pasupm\\([^()]*\\)\\s*\\*\\s*${slot}\\s*$`).test(neg[1]!)))
           throw new Refused({ error: "minus", unit: x.u.symbol });
+        // G385: 80 °C − 20 °C + 5 K takes part in arithmetic only in brackets
+        if (isAffine(x.u) && bareDifference(req, table)) throw new Refused({ error: "bracket" });
+        // G577: in a sum an absolute temperature is no difference (20 °C + 30 °C); the message names the last one
+        if (isAffine(x.u) && holdsSum(req.formula)) throw new Refused({ error: "absoluteInSum", unit: [...sp].reverse().find((y) => y !== null && isAffine(y.u))!.u.symbol });
         throw refuseSpecial(x.id, x.u);
       }
       // No end slot: °C, °F give K, dBm, dBW give W; a dB, bel or Np ratio has no SI unit (20 dB is not 10).
@@ -633,21 +730,24 @@ function jobOf(req: UnitRequest, table: FactorTable): UnitJob | UnitError {
       }
       return { expr: specialSource(x.id, x.u, num), number: specialSource(x.id, x.u, num, numberDims), ...endJob(req, table), ...abs, inexact: false };
     }
-    const slots = req.slots.map((s) => slotGiac(s, table, dimSymbols, diff !== null));
-    const slotNumbers = req.slots.map((s) => slotGiac(s, table, numberDims, diff !== null));
+    const slots = req.slots.map((s, i) => slotGiac(s, table, dimSymbols, inGroup(i)));
+    const slotNumbers = req.slots.map((s, i) => slotGiac(s, table, numberDims, inGroup(i)));
     const vars: UncVar[] = [];
     const formula = uncertainValues(req.formula, vars, sigmaIn(req, table));
     const seen = new Map<string, string>();
     const through = correlated((req.consts ?? []).map((id) => [id, table.consts.get(id) ?? {}] as const));
     const consts = (req.consts ?? []).map((id) => constGiac(id, table, vars, seen, through));
     const used = new Set<string>();
-    const sym = formula.replace(PLACEHOLDER, (all, kind: string, n: string) => {
+    const replaced = formula.replace(PLACEHOLDER, (all, kind: string, n: string) => {
       const k = Number(n) - 1;
       const out = kind === "u" ? slots[k] : consts[k]?.giac;
       if (out === undefined) throw new Refused({ error: "engine", detail: `${all} has no slot or constant` });
       used.add(all);
       return out;
     });
+    // G577: T + ΔT, the offset of A's scale in K added to the sum of intervals
+    const offset = (dims: (key: string) => string): string => (plus ? `+((${plus.offset})${dims("K1") ? `*${dims("K1")}` : ""})` : "");
+    const sym = plus ? `(${replaced})${offset(dimSymbols)}` : replaced;
     if (used.size !== slots.length + consts.length) throw new Refused({ error: "engine", detail: "a slot or constant is not in the formula" });
     // R64, G46: the parser's degree factor `pasdeg` is ours to read, as are the dimension symbols
     if ([...names(sym, "typed")].some((w) => w.name.startsWith("pas") && !ourSymbol(w.name))) throw new Refused({ error: "engine", detail: "a reserved name in the formula" });
@@ -655,7 +755,8 @@ function jobOf(req: UnitRequest, table: FactorTable): UnitJob | UnitError {
     const values = (t: string): string => (vars.length ? mapNames(t, (w) => (uncName(w.name) ? `(${vars[Number(w.name.slice(4)) - 1]!.value})` : null), "typed") : t);
     const expr = values(sym);
     // G319: the number part, each slot and constant as its factor, for Home's refusals in the worker.
-    const number = values(formula.replace(PLACEHOLDER, (_, kind: string, n: string) => (kind === "u" ? slotNumbers[Number(n) - 1]! : consts[Number(n) - 1]!.number)));
+    const numbers = formula.replace(PLACEHOLDER, (_, kind: string, n: string) => (kind === "u" ? slotNumbers[Number(n) - 1]! : consts[Number(n) - 1]!.number));
+    const number = values(plus ? `(${numbers})${offset(numberDims)}` : numbers);
     // G35: the dimension check's text, the slots and constants put in as in `sym`.
     const count = { k: 0, sum: false };
     const form = dimensionForm(formula, count);
@@ -674,7 +775,10 @@ function jobOf(req: UnitRequest, table: FactorTable): UnitJob | UnitError {
       ...(cycle ? { cycle } : {}),
       ...(hasCycles([...req.slots, ...(req.end ? [req.end] : [])]) ? { cycles: true as const } : {}),
       ...(diff ? { kelvin: diff.kelvin } : {}),
-      inexact: vars.length > 0 || consts.some((c) => c.inexact),
+      ...(plus ? { absTemp: true as const, sourceDim: "K1" } : {}),
+      inexact: vars.length > 0 || consts.some((c) => c.sigma),
+      // G387: a formula result's note names the constants with a σ
+      ...(req.letters && { sigmaConsts: consts.flatMap((c) => c.sigma ?? []) }),
       ...(vars.length ? { unc: { expr: sym, vars, ...(chip ? { chip } : {}) } } : {}),
     };
   } catch (e) {

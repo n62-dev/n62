@@ -3,10 +3,19 @@
      entry line (foldSwipe.ts) folds and unfolds; ⌄ at the bar's left end (views/StatusLine.svelte, R786) folds by a tap. Folded: the folded
      bar, one 44 px row over the hidden keypad: ⌃, the bar's tabs (views/StatusLine.svelte with `folded`), a free stretch
      (a tap on it does nothing, R773), the bar's ⇧ α slot and modes group (R856: `STD 12 ▾ │ RAD`, the word where it stands open;
-     hidden while a row is picked), the picked row's Store ▶ · Copy › (views/RowBar.svelte moves them in), the bar's ☰. ⌃ unfolds, and so does a drag up of FOLD_PX begun anywhere on the row, on its lift (it drops the click
+     a picked row changes none of it, R940), the bar's ☰. ⌃ unfolds, and so does a drag up of FOLD_PX begun anywhere on the row, on its lift (it drops the click
      of the button it began on). Its own chunk, loaded when the browser is idle after the start, so the start chunk carries only the fold's state. -->
+<script module lang="ts">
+  import { foldTap } from "./foldHint.ts";
+  /** The mounted component's `onfold` (App.svelte's fold; mounted as soon as this chunk is in, so before ⌄ is drawn). */
+  let foldBy: ((as: "fold.tap") => void) | undefined;
+  /** R882: ⌄'s tap (App.svelte hands it to the bar): the fold hint the first time on this device, the fold at once after that (foldHint.ts). */
+  export const tap = (): void => void (foldBy && foldTap(foldBy));
+</script>
+
 <script lang="ts">
   import { tick } from "svelte";
+  import { swipedFold } from "./foldHint.ts";
   import type { Key, Layer } from "./keyboard.ts";
   import type { EntryController } from "../entry/controller.ts";
   import type { RouteCtx } from "./route.ts";
@@ -29,6 +38,25 @@
     onpress: (key: Key, layer: Layer) => void;
   } = $props();
 
+  /** R938: a fold or unfold by the swipe or ⌃ (not Esc, Back, a tap on the line, ⌄ or a key) brings the history's newest row into view,
+   *  or keeps the picked row in view (the fold changes the viewport); the history is not scrolled by any other way of folding. */
+  const bring = (): void =>
+    void tick().then(() => {
+      const h = document.querySelector<HTMLElement>("section.history");
+      const row = h?.querySelector('[data-selected="true"]');
+      if (row) row.scrollIntoView({ block: "nearest" });
+      else if (h) h.scrollTop = h.scrollHeight;
+    });
+  const swipeFold = (): void => {
+    if (!folded) bring();
+    swipedFold(); // R882: the fold hint shows the swipe, which is known now
+    onfold();
+  };
+  const swipeUnfold = (tap?: boolean): void => {
+    if (folded && !tap) bring();
+    onunfold();
+  };
+
   /** A drag up anywhere on the row arms the unfold when it is FOLD_PX up and mostly vertical; the lift acts if the finger is
    *  still that far up, and a finger back within BACK_PX of its start cancels (R773). The click of the button the drag began
    *  on is dropped, armed or cancelled. */
@@ -49,7 +77,7 @@
       const f = from;
       from = undefined;
       setTimeout(() => (dragged = false));
-      if (f?.armed && u.type === "pointerup" && liftOf(u.clientX - f.x, u.clientY - f.y) === "up") onunfold();
+      if (f?.armed && u.type === "pointerup" && liftOf(u.clientX - f.x, u.clientY - f.y) === "up") swipeUnfold();
     };
     addEventListener("pointerup", lift, true);
     addEventListener("pointercancel", lift, true);
@@ -71,15 +99,11 @@
    *  hand it back to the line (a touch never takes it: `start` prevents the pointerdown's focus). */
   const show = (e: MouseEvent): void => {
     const was = e.currentTarget === document.activeElement;
-    onunfold();
+    swipeUnfold();
     if (was) void tick().then(() => entry.focus());
   };
 
-  /** The row buttons' slot goes just before the bar's ☰, so the page order (Tab, TalkBack) is the row's: ⌃, Home, CAS, the
-   *  modes (R856), Store ▶, Copy ›, ☰ (the lock's `folded-bar:`; the modes are hidden while the row buttons are in). Done here, not in StatusLine, which is in the start chunk. */
-  const beforeMenu = (node: HTMLElement): void => {
-    node.parentElement?.querySelector('[data-testid="menu-button"]')?.before(node);
-  };
+  $effect(() => void (foldBy = onfold));
 
   // a new fold starts clean
   $effect(() => {
@@ -89,6 +113,7 @@
   // The swipe on the entry line: down folds, up unfolds, both on the lift; folded, a finger's tap unfolds (R868); any other pointer is the line's
   $effect(() => {
     if (!line) return;
+    line.dataset["hint"] = "line"; // R882: the fold hint's target (views/hintRegistry.ts), marked from this chunk, not the start chunk
     return foldSwipe(line, {
       on: swipes,
       snapshot: () => entry.field?.selection,
@@ -96,7 +121,7 @@
         const f = entry.field;
         if (f && s) f.selection = s as typeof f.selection;
       },
-      fire: (dir) => (dir === "down" ? onfold() : onunfold()),
+      fire: (dir, tap) => (dir === "down" ? swipeFold() : swipeUnfold(tap)),
       tapUnfolds: () => folded,
     });
   });
@@ -109,8 +134,6 @@
     </button>
     <StatusLine session={ctx.session} shell={ctx.shell} {busy} cas={ctx.casKeys} {onpress} onmode={(at) => ctx.openMode(at)} folded />
     <span class="free" data-testid="fold-free" aria-hidden="true"></span>
-    <!-- the picked row's Store ▶ · Copy ›: views/RowBar.svelte moves its buttons in here while folded -->
-    <span class="acts" data-fold-acts use:beforeMenu></span>
   </div>
 {/if}
 
@@ -140,8 +163,16 @@
     justify-content: flex-start;
     font: inherit;
   }
-  /* the row's order (views/StatusLine.svelte places the tabs 1, the slot and the modes 3 and ☰ 5; `beforeMenu` puts the row buttons'
-     slot just before ☰, so the page order is the row's but for the free stretch, which no focus reaches) */
+  /* R781: Hand = Left mirrors the row (StatusLine.svelte mirrors its margins): ⌃ at the right end, its icon where ⌄'s is */
+  :global(:root[data-hand="left"]) .folded {
+    flex-direction: row-reverse;
+  }
+  :global(:root[data-hand="left"]) .unfold {
+    padding: 0 calc((var(--bar-h) - var(--icon-w)) / 2) 0 0;
+    justify-content: flex-end;
+  }
+  /* the row's order (views/StatusLine.svelte places the tabs 1, the slot and the modes 3 and ☰ 5; the page order is the row's but
+     for the free stretch, which no focus reaches) */
   .unfold {
     order: 0;
   }
@@ -149,14 +180,6 @@
     order: 2;
     flex: 1;
     min-width: 0;
-  }
-  .acts {
-    order: 4;
-    display: flex;
-  }
-  /* R856: a picked row's Store ▶ · Copy › take the modes' room */
-  .folded:has(.acts :global([data-testid="row-actions"])) :global([data-testid="bar-modes"]) {
-    display: none;
   }
   svg {
     width: var(--icon-w);

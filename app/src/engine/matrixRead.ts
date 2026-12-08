@@ -12,8 +12,8 @@
 import { dropAngleFactor } from "./angles.ts";
 import type { GiacParse, GiacValue } from "./bridge.ts";
 import { ZERO_VALUE, type ComplexValue } from "./format.ts";
-import { floatsAsEvalf, unquote } from "./homeEval.ts";
-import { mapNumbers, typedFromPrinted } from "./giacPrint.ts";
+import { floatsAsEvalf } from "./homeEval.ts";
+import { mapNumbers, typedFromPrinted, unquote } from "./giacPrint.ts";
 import { DECIMAL_EMARK, decimalLatex } from "./decimalLatex.ts";
 import { DOUBLE_DIGITS, floatsAtDigits, floatsShown, hasFloat, partValue, valuePrecision, withDigits, type Giac } from "./numeric.ts";
 import type { ValueFacts } from "./types.ts";

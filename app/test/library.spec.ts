@@ -59,7 +59,7 @@ test("beams.txt through the picker: beam_M is in Find with its description, and 
   const find = page.getByTestId("find");
   await expect(find.getByTestId("sheet-filter")).toHaveText("beam");
   await expect(find.locator('[role="menuitem"]').first()).toHaveAttribute("data-id", "userfn:beam_M");
-  await expect(find.locator('[role="menuitem"][data-id="userfn:beam_w"]')).toBeVisible();
+  await expect(find.locator('[role^="menuitem"][data-id="userfn:beam_w"]')).toBeVisible();
   await expect(find.getByTestId("find-preview")).toHaveText("beam_M(…) · Maximum bending moment of a simply supported beam under a uniform load q over span L: q·L²/8");
   await tap(page, ["esc"]);
 
@@ -141,7 +141,7 @@ test("R258: a library value of more than one letter: Vars puts it on the line as
   await tap(page, ["esc"]);
   await tap(page, ["vars"]);
   const find = page.getByTestId("find");
-  await expect(find.locator('[role="menuitem"][data-active="true"]')).toHaveAttribute("data-id", "var:rate");
+  await expect(find.locator('[role^="menuitem"][data-active="true"]')).toHaveAttribute("data-id", "var:rate");
   await tap(page, ["enter"]);
   await expect(find).toBeHidden();
   expect(await entryValue(page)).toMatch(/^\\operatorname\{(\\mathrm\{)?rate\}?\}$/);
@@ -153,4 +153,39 @@ test("R258: a library value of more than one letter: Vars puts it on the line as
   expect(await entryValue(page)).toMatch(/rate/);
   await tap(page, ["bksp"]);
   expect(await entryValue(page)).toBe("");
+});
+
+test("R508: the Math key's Find lists a library function by a word of its description; Enter puts its call form on the line, as Vars' pick does", async ({ page }) => {
+  await start(page);
+  await fromClipboard(page, readFileSync(BEAMS, "utf8"));
+  await expect(notice(page)).toContainText("4 new");
+  // a function typed on a line has no description and stays in Vars only
+  await tap(page, ["esc"]);
+  await page.evaluate(() => window.n62.session.setView("cas"));
+  await page.evaluate(() => window.n62.session.submit("tw", "tw(x):=2*x"));
+  await expect.poll(() => page.evaluate(() => window.n62.session.userNames.some((u) => u.name === "tw"))).toBe(true);
+
+  await page.evaluate(() => window.n62.session.setView("home"));
+  await tap(page, ["math"]);
+  const find = page.getByTestId("find");
+  await expect(find).toBeVisible();
+  // Find's rows are the index's and the library's only: no typed function
+  await page.keyboard.type("tw");
+  await expect(find.getByTestId("sheet-filter")).toHaveText("tw");
+  await expect(find.locator('[data-id="userfn:tw"]')).toHaveCount(0);
+  for (let i = 0; i < 2; i++) await page.keyboard.press("Backspace");
+  // a library variable stays out too: g0's description ("Standard gravity …") is searched, but only functions are listed
+  await page.keyboard.type("gravity");
+  await expect(find.getByTestId("sheet-filter")).toHaveText("gravity");
+  await expect(find.locator('[data-id="var:g0"]')).toHaveCount(0);
+  for (let i = 0; i < 7; i++) await page.keyboard.press("Backspace");
+  await page.keyboard.type("deflection");
+  await expect(find.locator('[role^="menuitem"]').first()).toHaveAttribute("data-id", "userfn:beam_w");
+  await expect(find.getByTestId("find-preview")).toContainText("beam_w(…) · Mid-span deflection of that beam");
+  await page.keyboard.press("Enter");
+  await expect(find).toBeHidden();
+  expect(await entryValue(page)).toMatch(/beam.*w.*\\left\(/);
+  // the cursor is in the first argument: 384, 1, 5, 1 gives 1 (beam_w(384,1,5,1) == 1)
+  await tap(page, ["d3", "d8", "d4", "comma", "d1", "comma", "d5", "comma", "d1", "enter"]);
+  await expect(lastResult(page)).toHaveAttribute("data-text", "1");
 });

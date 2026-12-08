@@ -365,7 +365,7 @@ test("Function Symb: Menu › Clear empties F1, Undo brings it back (R261)", asy
 });
 
 // R262: Plot's Menu › To Home takes the readout's answer to Home's line as a chip with its facts.
-const menuRow = (page: Page, id: string) => page.getByTestId("menu").locator(`[role="menuitem"][data-id="${id}"]`);
+const menuRow = (page: Page, id: string) => page.getByTestId("menu").locator(`[role^="menuitem"][data-id="${id}"]`);
 test("Function: a Root readout, Menu › To Home: one chip on Home's line; ×2 gives 2.82842712475 ≈ (R262, oracle)", async ({ page }) => {
   await tap(page, ["@symb"]);
   await expect(page.getByTestId("entry-label")).toHaveText("F1(x)=");
@@ -396,6 +396,26 @@ test("Function: a Root readout, Menu › To Home: one chip on Home's line; ×2 g
   await expect(page.getByTestId("mark").last()).toHaveAttribute("data-mark", "≈");
 });
 
+// G603 (T6a F404): a Num cell is Home's line for the definition with x put in first. ∫_{-1}^{x} 1/T² dT diverges for
+// every x ≥ 0 (a non-integrable pole at T = 0; derived): at x = 1 the cell is refused as Home refuses the typed
+// integral, never Giac's closed form −1/x − 1 at 1, −2.
+test("Function: F1 = ∫_{-1}^{x} 1/T² dT, Num at x = 1 is refused (the integral does not converge), not -2 (G603)", async ({ page }) => {
+  await tap(page, ["@symb"]);
+  await expect(page.getByTestId("entry-label")).toHaveText("F1(x)=");
+  await page.evaluate((l) => window.n62.entry.run({ kind: "insert", latex: l }), "\\int_{#?}^{#?}#0\\,\\mathrm{d}#?"); // the Tmpl palette's ∫
+  await tap(page, ["neg", "d1", "right", "x", "right", "d1", "div", "alpha", "div", "sq", "right", "right", "alpha", "div"]);
+  expect(await entryValue(page)).toBe("\\int_{-1}^{x}\\frac{1}{T^2}\\,\\mathrm{d}T");
+  await tap(page, ["enter", "@num"]);
+  await tap(page, ["@menu", "d2", "d0", "dot", "d5", "enter"]); // step 0.5
+  const cell = page.locator('[data-testid="num-table"] tr:has(td[data-x="1"]) td').nth(1);
+  await expect(cell).toHaveAttribute("data-text", "undefined"); // Num's word for any refused cell (no new words)
+  const at1 = await page.evaluate(() => {
+    const a = window.n62.shell.loaded.function!.instance as unknown as { numXs: string[]; numCell(r: number, c: number): { ok: boolean; error?: string } | undefined };
+    return a.numCell(a.numXs.indexOf("1"), 0);
+  });
+  expect(at1).toMatchObject({ ok: false, error: "integralDiverges" }); // the reason Home gives: the integral does not converge
+});
+
 // R601 (F414): a Num cell reads the names in its function as they are now: Home stores a new A, Num shows the new value.
 test("Function: Home 3▶A, F1 = A·x, Num at x = 1 is 3; Home 5▶A, back to Num: 5 (R601, derived)", async ({ page }) => {
   const storeA = async (d: string, n: number, replace = false): Promise<void> => {
@@ -417,6 +437,19 @@ test("Function: Home 3▶A, F1 = A·x, Num at x = 1 is 3; Home 5▶A, back to Nu
   await tap(page, ["@num"]); // back to the app, Num view
   await expect(page.locator('[data-app="function"]')).toBeVisible();
   await expect(cell).toHaveAttribute("data-text", "5");
+});
+
+// R600 (F407): a letter the user defined as a function is a call in a definition, as in Solve: A(x+1) at x = 2 is A(3) = 9.
+test("Function: Home A(x):=x², F1 = A(x+1), Num at x = 2 is 9 (R600, derived)", async ({ page }) => {
+  await tap(page, ["alpha", "vars", "paren", "x", "right", "alpha", "sub", "shift", "dot", "x", "sq", "enter"]); // A(x):=x²
+  await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+  await page.waitForFunction(() => window.n62.session.userNames.some((u) => u.name === "A" && u.kind === "fn"));
+  await tap(page, ["@symb"]);
+  await expect(page.getByTestId("entry-label")).toHaveText("F1(x)=");
+  await tap(page, ["alpha", "vars", "paren", "x", "add", "d1", "enter"]); // A(x+1)
+  await tap(page, ["@num"]);
+  await tap(page, ["@menu", "d2", "d1", "enter"]); // step 1
+  await expect(page.locator('[data-testid="num-table"] tr:has(td[data-x="2"]) td').nth(1)).toHaveAttribute("data-text", "9");
 });
 
 // R361 (owner, 2026-11-16; decisions.md "R258"): the Plot draws a function that reads a value stored in Home, at the
@@ -526,5 +559,108 @@ test.describe("the Plot draws a stored value (R361)", () => {
     await page.evaluate(() => (window.n62.shell.loaded.function!.instance as unknown as { slots: { toggle(i: number): void } }).slots.toggle(0));
     await tap(page, ["@plot"]);
     await expect(page.locator(".note")).toHaveText("Define a function in Symb to draw it.");
+  });
+});
+
+// R371: Plot ☰ › Window: x range, y range, Fit y, Go to x, Default, each typed on the labelled entry line (as Num's Start and Step)
+const boxOf = (page: Page): Promise<number[]> => page.evaluate(() => (window.n62.plot.board?.getBoundingBox() ?? []) as number[]);
+async function plotOf(page: Page, keys: string[]): Promise<void> {
+  await tap(page, ["@symb", ...keys, "enter", "@plot"]);
+  await page.waitForFunction(() => window.n62.plot.board !== undefined);
+}
+test.describe("Plot ☰ › Window (R371)", () => {
+  test("Window is the sixth row and opens x range, y range, Fit y, Go to x, Default; Plot stays nine rows plus Mode", async ({ page }) => {
+    await plotOf(page, ["x", "sq"]);
+    await tap(page, ["@menu"]);
+    await expect(page.getByTestId("menu").getByRole("menuitem")).toHaveCount(10);
+    await expect(page.getByTestId("menu").getByRole("menuitem", { name: /^6 Window/ })).toBeVisible();
+    await tap(page, ["d6"]);
+    await expect(page.getByTestId("menu").getByRole("menu")).toHaveAttribute("aria-label", "Window");
+    await expect(page.getByTestId("menu").getByRole("menuitem")).toHaveText([/x range/, /y range/, /Fit y/, /Go to x/, /Default/]);
+  });
+
+  test("x range: 0 then 0.01 on the labelled line sets x to [0, 0.01]; y stays", async ({ page }) => {
+    await plotOf(page, ["x", "sq"]);
+    const before = await boxOf(page);
+    await tap(page, ["@menu", "d6", "d1"]);
+    await expect(page.getByTestId("entry-label")).toHaveText("x min:");
+    await tap(page, ["d0", "enter"]);
+    await expect(page.getByTestId("entry-label")).toHaveText("x max:");
+    await tap(page, ["d0", "dot", "d0", "d1", "enter"]);
+    await expect(page.getByTestId("entry-label")).toHaveCount(0);
+    await expect.poll(async () => (await boxOf(page))[0]).toBeCloseTo(0, 9);
+    const b = await boxOf(page);
+    expect(b[2]).toBeCloseTo(0.01, 9);
+    expect(b[1]).toBeCloseTo(before[1] as number, 6); // ymax unchanged (ymin follows the board's height as the entry line comes and goes, R928)
+  });
+
+  test("y range: -2 then 30 sets y to [-2, 30]; a max below the min is refused with a notice", async ({ page }) => {
+    await plotOf(page, ["x", "sq"]);
+    await tap(page, ["@menu", "d6", "d2"]);
+    await expect(page.getByTestId("entry-label")).toHaveText("y min:");
+    await tap(page, ["sub", "d2", "enter", "d3", "d0", "enter"]);
+    await expect.poll(async () => (await boxOf(page))[3]).toBeCloseTo(-2, 9);
+    expect((await boxOf(page))[1]).toBeCloseTo(30, 9);
+    // a max not above the min: refused, the window stays
+    await tap(page, ["@menu", "d6", "d2", "d5", "enter", "d1", "enter"]);
+    await expect(page.getByTestId("entry-label")).toHaveText("y max:");
+    expect((await boxOf(page))[1]).toBeCloseTo(30, 9); // ymax unchanged
+  });
+
+  test("Fit y: x² over x in [0, 2] gives y from the engine's values 0…4, with a 5 % margin", async ({ page }) => {
+    await plotOf(page, ["x", "sq"]);
+    await tap(page, ["@menu", "d6", "d1", "d0", "enter", "d2", "enter"]);
+    await expect.poll(async () => (await boxOf(page))[2]).toBeCloseTo(2, 9);
+    await tap(page, ["@menu", "d6", "d3"]);
+    await expect.poll(async () => (await boxOf(page))[3]).toBeCloseTo(-0.2, 6);
+    const b = await boxOf(page);
+    expect(b[1]).toBeCloseTo(4.2, 6);
+    expect(b[0]).toBeCloseTo(0, 9);
+    expect(b[2]).toBeCloseTo(2, 9);
+  });
+
+  test("Fit y with no function on is off, with its reason", async ({ page }) => {
+    await tap(page, ["@plot"]);
+    await page.waitForFunction(() => window.n62.plot.board !== undefined);
+    await tap(page, ["@menu", "d6"]);
+    await expect(page.getByTestId("menu").locator('[data-id="fit"]')).toBeDisabled();
+  });
+
+  test("Go to x: 2.5 puts the trace at 2.5 and its readout is the engine's value (x² = 6.25)", async ({ page }) => {
+    await plotOf(page, ["x", "sq"]);
+    await tap(page, ["@menu", "d6", "d4"]);
+    await expect(page.getByTestId("entry-label")).toHaveText("Go to x:");
+    await tap(page, ["d2", "dot", "d5", "enter"]);
+    await expect(page.getByTestId("trace-x")).toHaveText("2.5");
+    await expect(page.getByTestId("trace-y")).toHaveAttribute("data-text", "6.25");
+    await expect(page.getByTestId("entry-label")).toHaveCount(0);
+  });
+
+  test("Go to x outside the window moves the window to it", async ({ page }) => {
+    await plotOf(page, ["x", "sq"]);
+    await tap(page, ["@menu", "d6", "d4", "d5", "d0", "enter"]);
+    await expect(page.getByTestId("trace-x")).toHaveText("50");
+    await expect.poll(async () => { const b = await boxOf(page); return (b[0] as number) < 50 && 50 < (b[2] as number); }).toBe(true);
+  });
+
+  test("Default resets the window to x in [-10, 10]", async ({ page }) => {
+    await plotOf(page, ["x", "sq"]);
+    await tap(page, ["@menu", "d6", "d1", "d0", "enter", "d2", "enter"]);
+    await expect.poll(async () => (await boxOf(page))[2]).toBeCloseTo(2, 9);
+    await tap(page, ["@menu", "d6", "d5"]);
+    await expect.poll(async () => (await boxOf(page))[0]).toBeCloseTo(-10, 6);
+    expect((await boxOf(page))[2]).toBeCloseTo(10, 6);
+  });
+
+  test("controls: no labelled line in Plot until a Window row asks for one; typing there stays dead; an arrow leaves the edit", async ({ page }) => {
+    await plotOf(page, ["x", "sq"]);
+    await expect(page.getByTestId("entry-label")).toHaveCount(0);
+    await tap(page, ["d5"]);
+    expect(await entryValue(page)).toBe("");
+    await tap(page, ["@menu", "d6", "d4"]);
+    await expect(page.getByTestId("entry-label")).toHaveText("Go to x:");
+    await tap(page, ["right"]); // not edited: leaves the edit and moves the trace as before
+    await expect(page.getByTestId("entry-label")).toHaveCount(0);
+    await expect(page.getByTestId("trace-x")).toHaveText("0.1");
   });
 });

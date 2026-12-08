@@ -7,6 +7,9 @@
 import type * as MathLive from "mathlive";
 import { ENTRY_MACROS } from "../entry/macroTable.ts";
 
+/** R354: a row's products of names drawn with their dot, loaded with the macro table (render/mathlive.svelte.ts). */
+export { drawLatex } from "../input/products.ts";
+
 type Macros = NonNullable<NonNullable<Parameters<typeof MathLive.convertLatexToMarkup>[1]>["macros"]>;
 
 /** The entry line's table: MathLive's defaults, the entry's own macros last (the field's order). */

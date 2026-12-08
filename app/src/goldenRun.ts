@@ -35,6 +35,8 @@ export interface Case {
   eq?: string | string[];
   var?: string | string[];
   guess?: string | string[];
+  /** solve.yaml (R367): the knowns the Solve app sends, each as Home keeps it (an exact text such as `2*pi*50`, or digits). */
+  knowns?: Record<string, string>;
   f?: string | string[];
   g?: string;
   x0?: string;
@@ -81,6 +83,9 @@ export interface Case {
   consts?: ConstTable;
   /** precision.yaml, kind cas: the stored names the CAS result must list as used (G20); [] means none. */
   uses?: string[];
+  /** precision.yaml, kind cas (G624): substrings the drawn LaTeX (`CasResult.latex`) must hold, and `latexNo` ones it must not. */
+  latexHas?: string[];
+  latexNo?: string[];
   /** units.yaml: the end slot; the exact text, the dimension key (a result 0 keeps its terms' one, G35), the SI value's exact text with
    *  an end slot (si_oracle checks it in oracle.py) and a refusal's message. */
   to?: string;
@@ -110,9 +115,20 @@ export interface Case {
   /** units.yaml, G41: the why-line of a σ shown with ⚠ (the text the user reads); a σ with one and a case without it
    *  fails, and the other way round. */
   unc_why?: string;
+  /** units.yaml, G556: each input's term t of σ² (G271) at 2 significant digits in input order, then the second-order
+   *  part's ("0" for an exact 0): σ 0 has every one 0, never evalf's noise. */
+  unc_terms?: string[];
   /** units.yaml, G40: the note the result carries (the text the user reads); a result with a note and a case without
    *  one fails, and the other way round. */
   notice?: string;
+  /** units.yaml, G387: a formula result is asked for (UnitRequest.letters, .slotted, .lone as R346's parser sets them);
+   *  `expression` is Giac's text of the result (FormulaResult.expression), `expression_oracle` a sympy expression
+   *  oracle.py proves equal to it (their difference simplifies to 0). */
+  letters?: boolean;
+  slotted?: string[];
+  lone?: number;
+  expression?: string;
+  expression_oracle?: string;
   message?: string;
   /** bench.yaml (G46): the CAS text in DEG, where it differs from the RAD one. */
   deg?: string;
@@ -277,6 +293,8 @@ export async function runPrecisionCase(c: Case, shared: EngineHost, fresh: () =>
       const got = (r.uses ?? []).map((u) => u.name).join(",");
       if (got !== c.uses.join(",")) problems.push(`uses [${got}], expect [${c.uses.join(",")}]`);
     }
+    for (const t of c.latexHas ?? []) if (!r.latex.includes(t)) problems.push(`latex lacks ${t}`);
+    for (const t of c.latexNo ?? []) if (r.latex.includes(t)) problems.push(`latex holds ${t}`);
     shown = r.ok ? r.text : `error: ${r.error ?? "engine"}`;
     mark = casMark(r, digits);
   } else {

@@ -5,7 +5,7 @@
 // (UnitPad.route), then this view for the keys that are no cell (◀ ▶ between slots, Esc leaves and the line keeps its
 // slots, a key that changes place leaves first, Settings and Mode open over the view and close back onto it, R838, Store ▶
 // stores the result with its unit, R353, ☰ opens its tools and Constants over it, R862, Help the active slot's units with their exact
-// sizes or the units tip on an empty slot, R870 (units/slotHelp.ts); any other key is dead). A hardware key on the field takes the keypad's
+// sizes or the units tip on an empty slot, R870 (units/slotHelp.ts); any other key is dead: the table, units/layer.ts, R923). A hardware key on the field takes the keypad's
 // path through the entry line's own map (entry/hwkeys.ts, `onKey`), so it reaches the pad's actions or does nothing, and
 // does on the field what it does on the line; R313: letters first go into the slot as a unit's symbol (units/typed.ts).
 // The view writes a slot only with setPromptValue. What it takes from the start chunk is the route context `c` alone,
@@ -14,35 +14,41 @@
 // (r21 item 4, tools/probes/chunk-groups.mjs restore:pad): pad.ts behind import() no longer splits the start chunk (one
 // file, −19 B gzip) but costs the first open +0.4 kB gzip and a fetch more, so it stays static.
 import type { MathfieldElement } from "mathlive";
-import type { Key } from "../keyboard/keyboard.ts";
-import { lazy, type Mods, type RouteCtx } from "../keyboard/route.ts";
+import { lazyOnce } from "../lazyOnce.ts";
+import { lazy, type RouteCtx } from "../keyboard/route.ts";
+import { followCaret } from "../entry/field.ts";
 import type { HistoryItem } from "../state/session.svelte.ts";
 import type { FindItem } from "../find/types.ts";
+import { isFormula } from "./types.ts";
+import { formulaRow } from "./formulaShown.ts";
 import { engineFormat } from "../calc/port.ts";
-import { ANS_KEY, type ChipTable } from "../input/chips.ts";
-import { END } from "../input/unitFormula.ts";
+import { ANS_KEY, chipKeysIn, type ChipTable } from "../input/chips.ts";
+import { END, nameChips } from "../input/unitFormula.ts";
 import { openLayer } from "../input/backLayer.ts";
 import { userValuesOf } from "../input/latex-to-giac.ts";
 import { unitText } from "../i18n/enUnits.ts";
 import { idbKv } from "../state/storage.ts";
-import { loadSheetView } from "../views/sheetView.svelte.ts";
+import { loadSheetView, sheetChunk } from "../views/sheetView.svelte.ts";
 import { guardTaps } from "../input/tapGuard.ts";
 import { alternatives, readTargets, writeTarget } from "./alternatives.ts";
 import { storeChip } from "./chip.ts";
-import { constUnits } from "./build.ts";
+import { constUnits, slotText } from "./build.ts";
 import { factorTable } from "./factors.ts";
 import { userUnitCells } from "./padCells.ts";
 import { UnitPad, padUnitList } from "./pad.ts";
 import { unitPad, watchSheet } from "./padView.svelte.ts";
 import { slotCatalogue } from "./slot.ts";
-import { makePanel } from "./panel.ts";
+import { makePanel, type PanelCopy } from "./panel.ts";
 import { ownUnits } from "./ownUnits.ts";
 import { unitCells } from "./userCells.svelte.ts";
 import { putRow, rowSlots, unitRow, type RowIn } from "./row.ts";
+import { targetRow } from "../state/pickRows.ts";
 import type { ConstPick } from "./menu.ts";
 import { unitTools, type UnitTool } from "./tools.ts";
 import { HwTyping } from "./typed.ts";
-import { UnitView, carry, type Shown, type ViewHost } from "./view.ts";
+import { layerAction, unitJob, type UnitJob } from "./layer.ts";
+import { SLOT_MARKS, UnitView, carry, uncarry, type Shown, type ViewHost } from "./view.ts";
+import { unitLineOf, type UnitLineHook } from "./lineHook.ts";
 
 /** The open unit view (window.n62.unitView in the e2e). */
 export interface OpenUnitView {
@@ -52,6 +58,8 @@ export interface OpenUnitView {
   readonly element: HTMLElement;
   /** Leave; the line keeps its slots. */
   close(): void;
+  /** R959: the entry sweep's hook on the formula line (its LaTeX, the caret as the view holds it, a reset), on the dev server only. */
+  readonly line?: UnitLineHook;
 }
 
 let current: OpenUnitView | null = null;
@@ -71,19 +79,7 @@ const hooks = (): UnitHooks | undefined => (import.meta.env.DEV ? window.n62.uni
  *  the view opens, so a tap waits on no module fetch (R121 fix round 2: More… under load showed no Find within 5 s; R125
  *  fix round 1: the sheet's view, fetched only when the browser is idle, was not in yet, so the open Find was not drawn).
  *  A failed import is tried again. */
-let findChunk: Promise<typeof import("./find.ts")> | null = null;
-const unitFind = (): Promise<typeof import("./find.ts")> =>
-  (findChunk ??= Promise.all([import("./find.ts"), loadSheetView()]).then(([m]) => m).catch((e: unknown) => {
-    findChunk = null;
-    throw e;
-  }));
-
-/** Store ▶'s LaTeX (Shift + ᴇ, spec/keyboard.yaml). */
-const STORE_ARROW = "\\blacktriangleright";
-
-/** Keys that change place: the unit view closes first, then they do their job. Settings and Mode are none (R838): their
- *  sheet opens over the view, which stays as it is (`unitPad.other`). */
-const PLACES: readonly string[] = ["home", "cas", "switch", "apps", "slot", "symb", "plot", "num"];
+const unitFind = lazyOnce((): Promise<typeof import("./find.ts")> => Promise.all([import("./find.ts"), loadSheetView()]).then(([m]) => m));
 
 /** R918: the line's writes a history row reaches (App.svelte tapped: the recall, the input at the caret, the result's chip
  *  or its drawn text). */
@@ -114,7 +110,10 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
   // view's own rows never feed it. Only the parse gets it (unread unless the line holds \ans); the Home row keeps the
   // line's chips (Ans is never stored)
   const ans = session.lastChip();
-  const parseChips: ChipTable = ans ? { ...chips, [ANS_KEY]: ans } : chips;
+  // R963 (bu-3): the row keeps that Ans as a Home row does (Session.ansOf: the drawing, Copy and Python read the value it had)
+  const ansSnap = ans && chipKeysIn(line).has(ANS_KEY) ? session.ansOf(targetRow(session.items)!, ans) : undefined;
+  // R315: and the stored names with a unit, each read as a result chip (input/unitFormula.ts nameChips)
+  const parseChips: ChipTable = { ...nameChips(session.userNames), ...chips, ...(ans && { [ANS_KEY]: ans }) };
   // R894: the result is one Home row (docs/04 4.3), so from CAS the view opens in Home, where the row shows under it and
   // after Esc. As the place key does outside an app (route.ts "switch"): the pick goes (it names a CAS row), then
   // session.setView; not App's goTo, whose shell.close clears a line not typed (a picked row's input) and is for apps
@@ -145,6 +144,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
     shown?.remove();
     fieldEl.style.display = "";
     window.n62.unitView = undefined;
+    sheetChunk.units = null;
     if (c.entry.value !== line) {
       console.warn("R917: the line given back", c.entry.value);
       c.entry.set(line, chips);
@@ -160,13 +160,14 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
     void unitFind().catch(() => undefined);
     // MathLive comes with the entry line (its field is up once `ready`): the class is taken from the element registry
     // G234: your units are Find's items in the slot too (the store is read first: the list is as it was left)
-    const [, { finder, index }, hw, , , pf] = await Promise.all([
+    const [, { finder, index }, hw, , , pf, place] = await Promise.all([
       c.entry.ready,
       Promise.all([import("../find/finder.ts"), ownUnits.restore()]).then(async ([m]) => ({ finder: m, index: m.withOwnUnits(await m.loadIndex(true), ownUnits.list()) })),
       import("../entry/hwkeys.ts"),
       unitCells.restore(),
       hooks()?.hold?.(),
       unit && unitFind(),
+      import("../views/UnitPlace.svelte").then((m) => m.default), // R707: the bar's segment, a chunk of its own
     ]);
     const Field = customElements.get("math-field") as typeof MathfieldElement | undefined;
     if (!Field) return c.dead();
@@ -187,7 +188,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
       write: (id, latex) => mf.setPromptValue(id, latex, {}),
       evaluate: (req) => {
         was = asked();
-        job = { angle: session.settings.angle, formula: req.formula };
+        job = { ...req, angle: session.settings.angle }; // (its formula, and the names that took a slot, R315f1)
         return c.shell.calc.units(req, session.settings);
       },
       find: (into, dim) =>
@@ -207,20 +208,26 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
       remember: (dim, slot) => writeTarget(idbKv, dim, slot).then(() => undefined),
       dead: () => c.dead(),
       values: () => userValuesOf(session.userNames),
-      changed: () => panel.draw(),
+      changed: () => (panel.draw(), followCaret(mf)), // R577: the line follows the active slot
       reset: (latex, ids) => lockedValue(mf, latex, ids),
       constUnit: (id) => constUnits({ formula: "", slots: [], consts: [id] }, table)[0]?.text, // R929
-      result: (q) => void (rowId = putRow(session, unitRow({ line, chips, q, slots: view.filled(), input: view.drawn(), digits: session.settings.digits, job }), rowId)),
+      result: (q, key) => {
+        const r = { line, chips, key, slots: view.filled(), input: view.drawn(), digits: session.settings.digits, job, ans: ansSnap };
+        rowId = putRow(session, isFormula(q) ? formulaRow(r, q) : unitRow({ ...r, q }), rowId); // R347: a formula's row (its chunk is in)
+      },
+      angle: () => session.settings.angle, // R347: a formula's key says "angles in rad"
+      slotText: (slot) => slotText(slot, table), // R347: and each letter's unit
     };
     /** R92: a constant from the units menu goes on Home's line at its cursor (Find's own pick path); the view leaves
      *  keeping its slots, they go with the new line text, and the view opens again on it. */
     const constant = (k: ConstPick): void => {
       if (current?.view !== view) return;
       close();
+      const slots = view.filled(); // (the edit below drops the line's kept slots, R760)
       if ("item" in k) finder.putOnLine(c.entry, k.item);
       else c.entry.run({ kind: "insert", latex: k.latex });
-      carry(view.line, c.entry.value);
-      lazy(c, openUnits(c)); // (the keys pressed while it opens wait for it, R8)
+      carry(c.entry.value, slots);
+      lazy(c, openUnits(c).finally(uncarry)); // (the keys pressed while it opens wait for it, R8)
     };
     /** R92: Tools › the number into Home: the view leaves, the result goes on the line as Home's chip (the way back). */
     const home = (): void => {
@@ -233,8 +240,9 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
     const tools = (): UnitTool[] => unitTools(view.shown, { end: () => view.toEnd(), alt: (a) => void view.pickAlt(a), alts: () => view.down(), home, store, storeRefused });
     /** R353: the result's row (this visit's, while a result is shown) and the reason a store of it is refused. */
     const resultRow = (): HistoryItem | undefined =>
-      rowId === undefined || view.shown.kind !== "result" ? undefined : session.home.find((r) => r.id === rowId && r.status === "done");
+      rowId === undefined || (view.shown.kind !== "result" && view.shown.kind !== "formula") ? undefined : session.home.find((r) => r.id === rowId && r.status === "done");
     const storeRefused = (): string | undefined => {
+      if (view.shown.kind === "formula") return unitText("units.tool.needsNumber"); // R347: a formula has no value to store
       const item = resultRow();
       // R915 (F376): a result is shown but its Home row was deleted (a swipe, Delete): say so, not "Eval first"
       if (!item) return unitText(rowId !== undefined && view.shown.kind === "result" ? "units.store.rowGone" : "units.store.first");
@@ -259,7 +267,30 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
       c.entry.clear();
       c.withClip((x) => void (x.storeRow(item) || c.dead()));
     };
-    const panel = makePanel(() => made, () => session.settings.marks, { run: store, said: () => (said && made?.shown === said.on ? said.text : undefined) });
+    /** R797: a hold on the result, and the Copy key (Shift + Select) in the view: what a hold on its Home row copies
+     *  (clipboard/actions.svelte.ts holdCopy); no result shown, or its row deleted: the dead press. */
+    const copyResult = (): void => {
+      const item = current?.view === view ? resultRow() : undefined;
+      if (!item) return c.dead();
+      c.withClip((x) => void x.holdCopy(item, "result", ""));
+    };
+    /** R797: a slot's unit as the app writes it (slotText: `km/h`, `kg·m/s²`, what Copy writes and Paste reads, R325);
+     *  none for an empty slot or one that is not complete (a prefix or √ armed alone, a ÷ with nothing after it). */
+    const unitOf = (id: string | undefined): string | undefined => {
+      const m = id === undefined ? undefined : view.model(id);
+      if (!m || m.empty || !m.check().ok || !m.slot.tokens.length) return undefined;
+      return slotText(m.slot, table) || undefined;
+    };
+    /** R797: a hold in the panel copies, named in the notice: the reading the active slot's unit, a slot's box that slot's
+     *  (found as a tap finds it, R801; the active slot stays), a message its text, the result its Home row's string. */
+    const copy = (w: PanelCopy): void => {
+      if (current?.view !== view) return;
+      if (w.on === "result") return copyResult();
+      const text = w.on === "message" ? w.text : unitOf(w.on === "reading" ? view.activeId : slotAt(mf, view.ids, w.x, w.y));
+      if (!text) return c.dead();
+      c.withClip((x) => void x.copyText(text));
+    };
+    const panel = makePanel(() => made, () => session.settings.marks, { run: store, said: () => (said && made?.shown === said.on ? said.text : undefined) }, copy);
     const cat = slotCatalogue(index.items);
     const table = factorTable(index.items);
     const view = new UnitView(cat, line, parseChips, host, seed);
@@ -277,6 +308,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
     panel.formula.append(mf);
     await mounted;
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    mf.shadowRoot?.append(Object.assign(document.createElement("style"), { textContent: SLOT_MARKS })); // R807
     setUp(mf, element, c, hw, new HwTyping(view));
     lockedValue(mf, view.fieldLatex, view.ids);
     view.start();
@@ -292,15 +324,16 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
     };
     current = { view, field: mf, element, close };
     layer();
-    window.n62.unitView = current;
+    window.n62.unitView = import.meta.env.DEV ? { ...current, line: unitLineOf(view) } : current; // R959: no byte in a build
+    sheetChunk.units = place; // R707: the bar names the view
     // every press keeps the focus on the view (as the entry line's keys keep it on the line), for the hardware keys
     const keep = (): void => element.focus({ preventScroll: true });
     /** R801: a tap on the screen while the view is up (no sheet over it): on a slot's box it makes that slot the active one
      *  (refused as ◀ ▶ is, view.goTo); wherever it lands the focus comes back to the view, so the next hardware key goes
-     *  to the view. A hold stays R797's: it gives no click. R918: outside the view's box (the entry's) a tap is the dead
+     *  to the view. A hold copies (R797, `copy`) and makes no slot active. R918: outside the view's box (the entry's) a tap is the dead
      *  press (input/tapGuard.ts, shared with a name prompt, R921f1): no pick, no row bar, nothing on the lent line. */
-    const unguard = guardTaps(entryEl, () => c.dead(), () => current?.view === view && c.shell.sheet === null, (ev, refused) => {
-      if (!refused && ev.composedPath().includes(mf)) {
+    const unguard = guardTaps(entryEl, () => c.dead(), () => current?.view === view && c.shell.sheet === null, (ev, refused, wasHeld) => {
+      if (!refused && !wasHeld && ev.composedPath().includes(mf)) {
         const id = slotAt(mf, view.ids, ev.clientX, ev.clientY);
         if (id !== undefined) view.goTo(id);
       }
@@ -320,7 +353,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
      *  the decimal mark, the digit groups, the marks) draws it again with no request. The focus comes back once no sheet is up. */
     unwatch = watchSheet(c.shell, asked, () => {
       if (current?.view !== view) return;
-      if (was !== asked() && (view.shown.kind === "result" || view.shown.kind === "working")) void view.evaluate();
+      if (was !== asked() && (view.shown.kind === "result" || view.shown.kind === "formula" || view.shown.kind === "working")) void view.evaluate();
       else view.redraw();
       panel.draw();
       if (c.shell.sheet === null) keep();
@@ -330,44 +363,41 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
       if (current?.view === view && e.do !== "find") keep();
     };
     unitPad.other = (c2, key, mods) => {
-      const a = layerAction(key, mods);
-      // a sheet over the view takes the keys, as over the cells (UnitPad.route); R838: Settings and Mode do their job, over the view
-      if (c2.shell.sheet || (a?.kind === "special" && (a.name === "settings" || a.name === "mode"))) return false;
-      if (a?.kind === "special" && PLACES.includes(a.name)) {
+      // R923: the key's verdict (units/layer.ts); a sheet over the view takes the keys, Settings and Mode open over it (R838)
+      const job = unitJob(layerAction(key, mods), !!c2.shell.sheet);
+      if (job === "pass") return false;
+      if (job === "leave") {
         close();
         return false; // the key does its job
       }
       c2.session.clearModifiers();
-      const cmd = a?.kind === "cmd" ? a.name : undefined;
-      if (cmd === "moveToPreviousChar") view.move(-1);
-      else if (cmd === "moveToNextChar") view.move(1);
-      else if (cmd === "moveDown") view.down();
-      else if (cmd === "moveUp") view.up();
-      else if (a?.kind === "special" && a.name === "esc") {
-        if (!view.escape()) close();
-      }
-      else if (a?.kind === "insert" && a.latex === STORE_ARROW) store();
-      else if (a?.kind === "special" && a.name === "menu") {
+      const act: Record<Exclude<UnitJob, "pass" | "leave">, () => unknown> = {
+        left: () => view.move(-1), right: () => view.move(1), down: () => view.arrowDown(), up: () => view.arrowUp(),
+        esc: () => view.escape() || close(),
+        clear: () => view.clear(), // R896
+        undo: () => view.undoBy(-1), redo: () => view.undoBy(1), store, paste: () => refusePaste(c2),
+        copy: copyResult, // R797: Shift + Select, as a hold on the result
         // R862: the view's tools and Constants over it (a second ☰, Esc or Back closes the sheet: sheetKeys.ts, watchSheet)
-        void unitFind().then((m) => current?.view === view && c2.shell.sheet === null && m.showUnitMenu(c2.shell, index, tools(), constant), () => c2.dead());
-      }
-      else if (a?.kind === "special" && a.name === "help") {
+        menu: () => unitFind().then((m) => current?.view === view && c2.shell.sheet === null && m.showUnitMenu(c2.shell, index, tools(), constant), () => c2.dead()),
         // R870: the active slot's units with their exact sizes, or the units tip, as a sheet over the view (R838's path; Esc, Back, ×
         // or a second Help close it: sheetKeys.ts, watchSheet). A chunk of its own, and for an empty slot the tip from the tips' chunk
         // (views/tipsHost.ts); the keys pressed while they load wait for them
-        const id = view.activeId;
-        lazy(c2, import("./slotHelp.ts").then(async (h) => {
-          const m = view.model(id);
-          const tip = m && h.wantsTip(m) ? (await import("../views/tipsHost.ts")).tipsText("tips.units") : undefined;
-          if (m && current?.view === view && c2.shell.sheet === null) h.showSlotHelp(c2.shell, h.slotHelp(m, id === END, { byId: index.byId, cat, table, tip }));
-          else c2.dead();
-        }));
-      }
-      else if (a?.kind === "special" && a.name === "uncertainty") {
-        const row = rowId === undefined ? undefined : c2.session.home.find((r) => r.id === rowId); // R327: the result's row
-        lazy(c2, import("../views/uncSheet.ts").then((m) => m.showUncertainty(c2, row)));
-      }
-      else c2.dead();
+        help: () => {
+          const id = view.activeId;
+          lazy(c2, import("./slotHelp.ts").then(async (h) => {
+            const m = view.model(id);
+            const tip = m && h.wantsTip(m) ? (await import("../views/tipsHost.ts")).tipsText("tips.units") : undefined;
+            if (m && current?.view === view && c2.shell.sheet === null) h.showSlotHelp(c2.shell, h.slotHelp(m, id === END, { byId: index.byId, cat, table, tip }));
+            else c2.dead();
+          }));
+        },
+        uncertainty: () => {
+          const row = rowId === undefined ? undefined : c2.session.home.find((r) => r.id === rowId); // R327: the result's row
+          lazy(c2, import("../views/uncSheet.ts").then((m) => m.showUncertainty(c2, row)));
+        },
+        dead: () => c2.dead(),
+      };
+      act[job]();
       if (current?.view === view) keep();
       return true;
     };
@@ -402,16 +432,13 @@ function lockedValue(mf: MathfieldElement, latex: string, ids: readonly string[]
   for (const id of ids) mf.setPromptState(id, "undefined", true);
 }
 
-/** The action of a key that is no cell, in the layer it was pressed in (keyboard.ts actionFor, for the keys the view
- *  reads: ◀ ▶, Esc and the place keys; Alpha falls back to the tap). */
-function layerAction(key: Key, mods: Mods): Key["actions"]["primary"] {
-  return mods.alpha ? (key.actions.alpha ?? key.actions.primary) : mods.shift ? key.actions.shift : key.actions.primary;
-}
+/** R895: Paste (the key, a system paste) has no place in the view: the notice says why, the view stays. */
+const refusePaste = (c: RouteCtx): void => c.withClip((x) => x.refusePaste());
 
 /** The field: read-only, never MathLive's keyboard nor the system keyboard (inputmode none, as the entry line), with
  *  the entry line's macros (chips, ᴇ). The view's element holds the focus (tabindex -1, nothing editable in it, so no system
  *  keyboard) and its capture keydown gives a hardware key to the view's typing (R313, units/typed.ts: letters into the
- *  slot) and else down the keypad's path (entry/hwkeys.ts unitViewKey), from the field too; a paste, a drop,
+ *  slot) and else down the keypad's path (entry/hwkeys.ts unitViewKey), from the field too; a paste (with the notice why, R895), a drop,
  *  a cut and the browser's own text input (an IME) are stopped. MathLive's own beforeinput for setPromptValue is not
  *  trusted and goes through (cancelling it would cancel the write). */
 function setUp(mf: MathfieldElement, element: HTMLElement, c: RouteCtx, hw: Hw, typing: HwTyping): void {
@@ -433,10 +460,11 @@ function setUp(mf: MathfieldElement, element: HTMLElement, c: RouteCtx, hw: Hw, 
     if (c.shell.sheet === null && typing.key(ev)) {
       ev.preventDefault();
       ev.stopPropagation();
-    } else hw.unitViewKey(ev, c.entry, c.shell.sheet !== null, () => c.dead()); // (R303: in hwkeys.ts)
+    } else hw.unitViewKey(ev, c.entry, c.shell.sheet !== null, () => refusePaste(c)); // (R303: in hwkeys.ts)
   }, { capture: true });
   const stop = (ev: Event): void => {
     if (ev.type === "beforeinput" && !ev.isTrusted) return;
+    if (ev.type === "paste") refusePaste(c); // R895: stopped with its reason
     ev.preventDefault();
     ev.stopPropagation();
   };

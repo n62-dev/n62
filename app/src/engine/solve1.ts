@@ -17,6 +17,7 @@
 import { toExactLiterals, type Giac } from "./homeEval.ts";
 import { decimalFromString, formatReal, toText } from "./format.ts";
 import { splitList } from "./giacPrint.ts";
+import type { HomeCheck } from "./rootAtHome.ts";
 
 export interface SolveSettings {
   digits: number;
@@ -39,6 +40,9 @@ export const defaultSolveSettings: SolveSettings = {
 
 /** A residual up to this many times the estimated rounding noise of f counts as 0 (SB1). */
 const NOISE_FACTOR = 100;
+/** The growth test's step is at least this many times x's uncertainty noise/|f'| (G823): beyond NOISE_FACTOR, so a
+ *  root's |f| climbs above the noise-level f(x) on both sides. */
+const GROWTH_FACTOR = 10 * NOISE_FACTOR;
 
 export type SolveMethod = "exact-zero" | "brent" | "newton" | "none";
 
@@ -77,6 +81,13 @@ function pt(x: number): string {
   return d ? toText(formatReal(d, { format: "STD", digits: 12 })) : "?";
 }
 
+/** A computed number (a JS number's String, a decimal, Giac's printed float, complex parts included) as the exact
+ *  fraction of its own digits. Never Giac's exact() on a computed number: it rounds to a nearby fraction (G605;
+ *  exact(0.9999999999) is 1, exact(evalf(2/3+10^(-11),30)) is 2/3). */
+export function asExact(text: string): string {
+  return toExactLiterals(negZero(text.trim()));
+}
+
 export function solve1(
   giac: Giac,
   equation: string,
@@ -84,11 +95,18 @@ export function solve1(
   guess: string,
   s: SolveSettings = defaultSolveSettings,
   now: () => number = () => performance.now(),
+  /** G607: a last check of the root in pasx (rootAtHome.ts), run after the others and after snap; a refusal rejects
+   *  the root and the search goes on. Only for equations that need it: it costs a Home evaluation per root. */
+  check?: () => HomeCheck,
 ): SolveResult {
   const t0 = now();
   const v = variable;
   const ev = (x: string) => giac.eval(x);
   let rejected = 0;
+  /** Points where f is undefined that a cancellation "root" stood for (G823): removable singularities. */
+  const holes: string[] = [];
+  let holeRejected = 0; // sign changes rejected for a hole (counted in `rejected` too)
+  const refused: string[] = []; // G607: why each root that passed the checks was refused by `check`
   const done = (r: Omit<SolveResult, "ms" | "rejected">): SolveResult => {
     ev(`Digits:=${s.digits}`);
     return { ...r, rejected, ms: now() - t0 };
@@ -107,10 +125,11 @@ export function solve1(
   ev(`Digits:=${s.digits}`);
 
   // Sign tests run at workDigits on the exact point: at 12 digits an expanded degree-20 polynomial is rounding
-  // noise near x = 15, which made the bracket search see sign changes that are not there (SB3).
+  // noise near x = 15, which made the bracket search see sign changes that are not there (SB3). The point goes in by
+  // its digits (asExact), so bisection tests x itself, not a nearby fraction (G605).
   const f = (x: number) => {
     ev(`Digits:=${s.workDigits}`);
-    const r = num(ev(`evalf(subst(pasf,${v}=exact(${x})))`));
+    const r = num(ev(`evalf(subst(pasf,${v}=${asExact(String(x))}))`));
     ev(`Digits:=${s.digits}`);
     return r;
   };
@@ -169,10 +188,11 @@ export function solve1(
   };
 
   /** Set pasx from an internal number or Giac numeral, as a workDigits MPFR value. A value assigned
-   *  at Digits:=12 stays a double even after Digits:=30, so go through exact() first. */
+   *  at Digits:=12 stays a double even after Digits:=30, so it goes in as the exact fraction of its digits first; never
+   *  Giac's exact() on a computed number: it rounds to a nearby fraction (G605). */
   const setX = (val: string) => {
     ev(`Digits:=${s.workDigits}`);
-    ev(`pasx:=evalf(exact(${val}),${s.workDigits})`);
+    ev(`pasx:=evalf(${asExact(val)},${s.workDigits})`);
   };
 
   /** f, f', f'' at pasx widened to workDigits+20 (the same point, evaluated with 10^20 times less rounding noise). */
@@ -186,27 +206,39 @@ export function solve1(
     return w.every((x) => x !== undefined) ? (w as [number, number, number]) : undefined;
   };
 
-  /** SB1. f(pasx) failed the residual check, but is it only the rounding noise of evaluating f at workDigits?
-   *  The noise is estimated as |f_W(x) − f_{W+20}(x)| (an expanded product of 25 factors loses ~15 digits to
-   *  cancellation). A residual within NOISE_FACTOR times that is indistinguishable from 0 at this precision. A pole,
+  /** SB1. f(pasx) failed the residual check, but is it only the rounding noise of f at workDigits?
+   *  The noise is the larger of two estimates. The evaluation noise |f_W(x) − f_{W+20}(x)| (an expanded product of 25
+   *  factors loses ~15 digits to cancellation). And x's own rounding |f'(x)|·|x|·10^-W (G602): a W-digit x is up to
+   *  |x|·10^-W from the root, so f there is that large however well the polish converges (e^x − 10^15 at x ≈ 34.5:
+   *  1.7e-14 against the absolute residual's 1e-15 when f has no right side). A residual within NOISE_FACTOR times the
+   *  noise is indistinguishable from 0 at this precision. A pole,
    *  a jump or a wrong root of an unscaled f has f_W = f_{W+20} (noise ~ 1e-30·|f|), so the residual stays far above
    *  the bound. A pole of a scaled f (tan(x/1000), every trig function in DEG) does not: the rounding of x/1000 at W
    *  digits is as large as the distance to the pole, so f_W and f_{W+20} differ by about f itself (G524). The growth
    *  test catches it: at a root |f| grows on both sides (|f(x±δ)| ≈ |f'|·δ, far above the noise-level f(x)); at a pole
    *  it falls (|f(x±δ)| ≈ 1/δ-sized, far below |f(x)| ≈ 1e28). δ is relative to x, so the test is scale-free. */
-  const noiseLimited = (): boolean => {
+  const noiseLimited = (): number | undefined => {
     ev(`Digits:=${s.workDigits}`);
     const fW = num(ev(`evalf(subst(pasf,${v}=pasx))`));
     const w = evalWide();
-    if (fW === undefined || w === undefined) return false;
-    const noise = Math.abs(fW - w[0]);
-    if (!(noise > 0 && Math.abs(fW) <= NOISE_FACTOR * noise)) return false;
-    // Growth test at W+20 (evalWide left pasxh and pasvh there).
+    if (fW === undefined || w === undefined) return undefined;
+    const xv = num(ev("pasx"));
+    const ax = xv === undefined ? 0 : Math.max(Math.abs(xv), 1e-300);
+    // At a pole |f'|·|x|·10^-W is about |f| too (|f'| ≈ |f|/distance, distance ≈ |x|·10^-W): the growth test decides.
+    const xRound = Math.abs(w[1]) * ax * 10 ** -s.workDigits;
+    const noise = Math.max(Math.abs(fW - w[0]), xRound);
+    if (!(noise > 0 && Math.abs(fW) <= NOISE_FACTOR * noise)) return undefined;
+    // Growth test at W+20 (evalWide left pasxh and pasvh there). The step is at least GROWTH_FACTOR times x's
+    // uncertainty noise/|f'| (G823): exp(x)−1−10^-20 has noise 1e-30 at the root 1e-20, so a step of |x|·10^-15 = 1e-35
+    // only walks inside the noise and f does not grow. At a pole |f'| ≈ |f|/distance is huge and the step stays a
+    // small multiple of the distance, so |f| still falls on both sides.
+    const byNoise = (GROWTH_FACTOR * noise) / Math.abs(w[1]);
+    const d = Math.max(ax * 10 ** -Math.floor(s.workDigits / 2), Number.isFinite(byNoise) ? byNoise : 0);
     ev(`Digits:=${s.workDigits + 20}`);
-    ev(`pasdw:=evalf(max(abs(pasxh),10^(-300))*10^(-${Math.floor(s.workDigits / 2)}))`);
+    ev(`pasdw:=evalf(${asExact(String(d))})`);
     const grows = ev(`evalf(abs(subst(pasf,${v}=pasxh+pasdw)))>abs(pasvh[0]) and evalf(abs(subst(pasf,${v}=pasxh-pasdw)))>abs(pasvh[0])`) === "true";
     ev(`Digits:=${s.workDigits}`);
-    return grows;
+    return grows ? d : undefined;
   };
 
   /** SB2. f is exactly 0 on a plateau around pasx (a multiple root: (x−1/3)^4 is 0 at 30 digits for |x−1/3| < 1e-8).
@@ -221,7 +253,8 @@ export function solve1(
     return Number.isFinite(m) && m >= 1.9 && m <= 16 && Math.abs(m - Math.round(m)) < 0.15;
   };
 
-  /** Converged polish (or f exactly 0) and a small residual: pasx is a root. */
+  /** Converged polish (or f exactly 0) and a small residual: pasx is a root. A point accepted only because f is 0
+   *  by cancellation there (a plateau of exact zeros, or noise) must also pass the hole test (G823). */
   const accept = (): { ok: boolean; rr: number } => {
     const rel = polish(8);
     const rr = residual();
@@ -231,7 +264,8 @@ export function solve1(
       if (snap()) return { ok: true, rr: 0 };
       ev(`pasdl:=evalf(max(abs(pasx),1e-300)*10^(-${s.workDigits - 5}))`);
       const isolated = ev(`evalf(subst(pasf,${v}=pasx+pasdl))!=0 and evalf(subst(pasf,${v}=pasx-pasdl))!=0`) === "true";
-      if (!isolated && multipleRoot()) return { ok: true, rr: 0 };
+      // A point c is in the plateau when f is exactly 0 halfway to it too.
+      if (!isolated && multipleRoot()) return noHole((c) => ev(`evalf(subst(pasf,${v}=(pasx+${c})/2))==0`) === "true") ? { ok: true, rr: 0 } : { ok: false, rr };
       return { ok: isolated, rr };
     }
     if (rel < 1e-20 && rr <= s.warnRel) return { ok: true, rr };
@@ -239,9 +273,40 @@ export function solve1(
     // relative step never shrinks. Accept only when the CAS proves the nearby integer is an exact root.
     if (snap()) return { ok: true, rr: 0 };
     // The polish stopped at the noise of f (relative step ≥ 1e-20) and f(root) is that noise: accept. The digits
-    // are then checked by the second polish (finish), which shows only the digits both agree on.
-    if (rel < 1e-8 && noiseLimited()) return { ok: true, rr: 0 };
+    // are then checked by the second polish (finish), which shows only the digits both agree on. A root as small as
+    // its own uncertainty (exp(x)−1 = 10^-30: noise 1e-30) has a relative step near 1: the step must then lie within
+    // the growth test's step d instead (G823).
+    if (Number.isFinite(rel)) {
+      const d = noiseLimited();
+      const x = num(ev("pasx")) ?? NaN;
+      if (d !== undefined && (rel < 1e-8 || rel * Math.abs(x) <= d))
+        return noHole((c) => Math.abs(x - num(ev(`evalf(${c})`))!) <= d) ? { ok: true, rr: 0 } : { ok: false, rr };
+    }
     return { ok: false, rr };
+  };
+
+  /** G823. pasx was accepted although f is 0 there only by cancellation, so it stands for any point within its
+   *  uncertainty (`near`): the nearest integer, the simple fraction Giac's exact() reads (a probe only, never the
+   *  root shown, G605), or an exact zero of f's denominator. When f is undefined at such a point (sin(x)/x−1 at 0),
+   *  the equation holds only in the limit: a removable singularity, no root. Returns false and records the point. */
+  const noHole = (near: (c: string) => boolean): boolean => {
+    const x = num(ev("pasx"));
+    if (x === undefined) return true;
+    const cands = [String(Math.round(x))];
+    const q = ev("pasxq:=exact(pasx)");
+    if (ev("type(pasxq)") === "rational") cands.push(q);
+    // The exact zeros of f's denominator: an irrational hole (sin(x−√2)/(x−√2) at √2).
+    ev("pasden:=denom(pasf)");
+    if (ev(`has(pasden,${v})`) === "1") cands.push(...(splitList(ev(`solve(pasden=0,${v})`)) ?? []));
+    for (const c of cands) {
+      if (!near(c)) continue;
+      const fc = ev(`pasfc:=subst(pasf,${v}=${c})`);
+      if (fc.startsWith("GIAC_ERROR") || ev("pasfc==undef or abs(pasfc)==infinity") === "true") {
+        holes.push(c);
+        return false;
+      }
+    }
+    return true;
   };
 
   /** Snap to 0 or to the nearest integer when Giac proves it is an exact root of the equation
@@ -257,6 +322,15 @@ export function solve1(
     if (ev(`simplify(subst(${lhsMinusRhs},${v}=${n}))==0`) !== "true") return false;
     ev(`pasx:=${n}`);
     return true;
+  };
+
+  /** G607: the accepted root (snapped to an integer when the CAS proves one, as finish shows it) passes `check`. */
+  const checked = (): boolean => {
+    if (!check) return true;
+    snap();
+    const c = check();
+    if (!c.ok) refused.push(c.why ?? "refused");
+    return c.ok;
   };
 
   const finish = (method: SolveMethod, info: string, rr: number, bracket?: [number, number]): SolveResult => {
@@ -316,6 +390,7 @@ export function solve1(
     // solve each and keep the root nearest the guess.
     let best: { root: string; dist: number; br: (typeof found)[number]; rr: number } | null = null;
     for (const br of found) {
+      const h0 = holes.length;
       if (br.zero) {
         setX(k < 0 ? toExactLiterals(guess) : String(br.a));
       } else {
@@ -347,8 +422,10 @@ export function solve1(
       }
       if (!a.ok) {
         rejected++; // a sign change (or double-precision zero) that isn't a root: pole, jump or underflow
+        if (holes.length > h0) holeRejected++;
         continue;
       }
+      if (!checked()) continue;
       const root = ev("pasx");
       const dist = Math.abs((num(root) ?? Infinity) - x0);
       if (!best || dist < best.dist) best = { root, dist, br, rr: a.rr };
@@ -360,6 +437,15 @@ export function solve1(
       return finish(br.zero ? "exact-zero" : "brent", br.zero ? `f(${pt(br.a)})=0` : `sign change in [${pt(br.a)}, ${pt(br.b)}]`, rr, br.zero ? undefined : [br.a, br.b]);
     }
   }
+
+  /** Why no root: removable singularities first (G823), then the other rejected sign changes. */
+  const noRootInfo = (): string => {
+    const other = rejected - holeRejected;
+    const parts = [...new Set(holes)].map((c) => `no root (removable singularity at ${c})`);
+    if (other > 0) parts.push(`${other} sign change(s) without a root (pole, jump or underflow)`);
+    if (refused.length) parts.push(`root(s) of Giac's closed form refused as typed (${[...new Set(refused)].join("; ")})`);
+    return parts.length ? parts.join("; ") : "no sign change, Newton did not converge";
+  };
 
   // 3b. no usable bracket: damped Newton from the guess, then the same polish
   setX(toExactLiterals(guess));
@@ -381,8 +467,8 @@ export function solve1(
   }
   const a = accept();
   const xn = num(ev("pasx"));
-  if (!a.ok || xn === undefined || xn < lo || xn > hi) {
-    return done({ ok: false, display: "no root found", method: "none", info: rejected ? `${rejected} sign change(s) without a root (pole, jump or underflow)` : "no sign change, Newton did not converge", warn: false });
+  if (!a.ok || xn === undefined || xn < lo || xn > hi || !checked()) {
+    return done({ ok: false, display: "no root found", method: "none", info: noRootInfo(), warn: false });
   }
   return finish("newton", "no sign change: Newton + polish (even-multiplicity root or touch)", a.rr);
 }

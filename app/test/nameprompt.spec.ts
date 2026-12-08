@@ -8,7 +8,7 @@ import { entryValue, open, sheet, tap } from "./helpers.ts";
 const HINT = "Type a name. Enter saves, Esc cancels.";
 const label = (page: Page) => page.getByTestId("entry-label");
 const hint = (page: Page) => page.getByTestId("prompt-hint");
-const row = (page: Page, id: string) => sheet(page).locator(`[role="menuitem"][data-id="${id}"]`);
+const row = (page: Page, id: string) => sheet(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const alphaKey = (page: Page) => page.locator('[data-key="alpha"]');
 const mods = (page: Page) => page.evaluate(() => ({ alpha: window.n62.session.alpha, lock: window.n62.session.alphaLock, caps: window.n62.session.capsLock }));
 

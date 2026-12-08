@@ -4,8 +4,8 @@
 //  - a PENDING task replays its `baseline` (today's best sequence), so the baseline stays true and its count is printed;
 //  - every run prints one table: task, status, baseline presses, target presses, budget.
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, tap } from "./helpers.ts";
-import { countPresses, keyIds, loadTasks, validate, withinBudget, type Baseline, type Step, type Task } from "./tasks-lib.ts";
+import { flick, open, sheet, tap } from "./helpers.ts";
+import { countPresses, keyIds, loadTasks, validate, withinBudget, type Baseline, type Step, type Task, type UiState } from "./tasks-lib.ts";
 
 const tasks = loadTasks();
 const rows: string[] = [];
@@ -20,6 +20,12 @@ async function play(page: Page, steps: readonly Step[]): Promise<void> {
       await ("up" in s ? flick(page, s.up, "up") : flick(page, s.down, "down"));
     } else if ("tap" in s && s.tap === "result:last") {
       await page.locator('[data-testid="result"]').last().locator(".result").tap();
+    } else if ("tap" in s && s.tap.startsWith("chip:")) {
+      await page.getByTestId(`chip-${s.tap.slice(5)}`).tap(); // R509: a bar chip (`chip:angle`, `chip:format`), 1 tap
+    } else if ("tap" in s && s.tap.startsWith("row:")) {
+      await page.locator('[data-testid="result"]').nth(-Number(s.tap.slice(4))).locator(".result").tap(); // the n-th result row from the end (1 = the last); a first tap picks it, a second inserts it (R147)
+    } else if ("tap" in s && s.tap.startsWith("item:")) {
+      await sheet(page).locator('[role^="menuitem"]').nth(Number(s.tap.slice(5)) - 1).tap(); // the n-th row of the open sheet's list
     } else if ("tap" in s && s.tap.startsWith("alt:")) {
       // R63: a chip of the unit view's alternatives row (R62): `alt:si` is the first (the coherent SI unit, r17 0.2),
       // `alt:<unit>` the chip with that text; it is one touch press
@@ -54,17 +60,49 @@ async function replayMany(page: Page, b: Baseline): Promise<string[]> {
   return all.slice(-n);
 }
 
-async function replay(page: Page, steps: readonly Step[], want?: string): Promise<string> {
+/** `want` is the unit the task names (the unit view's text then reads "<value> <unit>"); `text` is the value it must show:
+ *  given, every read waits until the view shows it (a result is drawn first without σ or in its first form, then settled). */
+async function replay(page: Page, steps: readonly Step[], want?: string, text?: string): Promise<string> {
   await play(page, steps);
+  // the view has settled once the unit view shows its result or one Home row is done
+  const unit = page.getByTestId("unit-result");
+  const done = page.locator('[data-status="done"]');
+  await expect.poll(async () => ((await unit.count()) > 0 ? "unit" : (await done.count()) > 0 ? "home" : "wait")).not.toBe("wait");
   // a task in the unit view (R24c): its result as the view shows it, in the unit it names
-  if ((await page.getByTestId("unit-view").count()) > 0) {
-    const unit = page.getByTestId("unit-result");
+  if ((await unit.count()) > 0) {
     await expect(unit).toHaveCount(1);
+    if (text !== undefined) await expect(unit).toHaveAttribute("data-text", text);
+    if (text !== undefined && want !== undefined) await expect(unit).toHaveAttribute("data-unit", want);
     return `${(await unit.getAttribute("data-text")) ?? ""}${want === undefined ? "" : ` ${(await unit.getAttribute("data-unit")) ?? ""}`}`;
   }
-  await expect(page.locator('[data-status="done"]')).toHaveCount(1);
-  const text = await page.locator('[data-testid="result"]').last().locator(".result").getAttribute("data-text");
-  return text ?? "";
+  await expect(done).toHaveCount(1);
+  const result = page.locator('[data-testid="result"]').last().locator(".result");
+  if (text !== undefined) await expect(result).toHaveAttribute("data-text", text);
+  return (await result.getAttribute("data-text")) ?? "";
+}
+
+/** R509: one state a `kind: ui` task reads (`expect.state`): the angle and digits settings, the clipboard's text, the entry line
+ *  with every `\res{n}{v}` chip read as `v`, Plot's readout x. */
+async function readState(page: Page, key: keyof UiState): Promise<string | number> {
+  switch (key) {
+    case "angle": return page.evaluate(() => window.n62.session.settings.angle);
+    case "digits": return page.evaluate(() => window.n62.session.settings.digits);
+    case "clipboard": return page.evaluate(() => navigator.clipboard.readText());
+    case "line": return (await page.evaluate(() => window.n62.entry.value)).replace(/\\res\{\d+\}\{([^}]*)\}/g, "$1");
+    case "readout": return (await page.getByTestId("readout-x").textContent()) ?? "";
+  }
+}
+
+/** R509: play a ui task's `setup` (not counted), then its `keys`; every state of `expect.state` must come to read as given
+ *  (polled: a copy and a readout arrive late). Returns the presses the app counted for the keys alone. */
+async function replayUi(page: Page, t: Task): Promise<number> {
+  await play(page, t.setup ?? []);
+  const before = await pressed(page);
+  await play(page, t.keys ?? []);
+  const n = (await pressed(page)) - before;
+  for (const [key, want] of Object.entries(t.expect.state ?? {}) as [keyof UiState, string | number][])
+    await expect.poll(() => readState(page, key), { message: `${t.id}: state ${key}` }).toBe(want);
+  return n;
 }
 
 /** The counter of every press (R70): what the app counted since the page opened. */
@@ -76,9 +114,24 @@ async function start(page: Page): Promise<void> {
 }
 
 test.describe("task list", () => {
-  test("tasks.yaml is well formed: ten tasks, real key ids, budgets, sources", () => {
-    expect(tasks.map((t) => t.id)).toEqual(["t01", "t02", "t03", "t04", "t05", "t06", "t07", "t08", "t09", "t10"]);
+  test("tasks.yaml is well formed: ten t tasks and five ui tasks, real key ids, budgets, sources", () => {
+    expect(tasks.filter((t) => t.kind === undefined).map((t) => t.id)).toEqual(["t01", "t02", "t03", "t04", "t05", "t06", "t07", "t08", "t09", "t10"]);
+    const ui = tasks.filter((t) => t.kind === "ui");
+    expect(ui.map((t) => t.id)).toEqual(["u01", "u02", "u03", "u04", "u05"]);
+    for (const t of ui) expect([t.status, t.budget, t.source], t.id).toEqual([t.id === "u05" ? "pending" : "active", 2, "derived"]);
+    expect(tasks.length).toBe(15);
     expect(validate(tasks, keyIds())).toEqual([]);
+  });
+
+  // R509: a ui task (docs/05 rule 5) reads a state, not a Home result; its budget is at most 2.
+  test("validate() takes a ui task with expect.state and compare null, and refuses a value, a budget over 2 or a wrong id", () => {
+    const u: Task = { id: "u90", kind: "ui", title: "x", milestone: 5, status: "active", budget: 2, keys: [{ tap: "chip:angle" }], expect: { state: { angle: "deg" } }, source: "derived", baseline: null, compare: null };
+    expect(validate([u], keyIds())).toEqual([]);
+    expect(validate([{ ...u, expect: { state: { angle: "deg" }, value: "1" } }], keyIds()).some((m) => m.includes("no expect.value"))).toBe(true);
+    expect(validate([{ ...u, expect: {} }], keyIds()).some((m) => m.includes("needs expect.state"))).toBe(true);
+    expect(validate([{ ...u, budget: 3, keys: ["d1", "d2", "d3"] }], keyIds()).some((m) => m.includes("docs/05 rule 5"))).toBe(true);
+    expect(validate([{ ...u, id: "t90" }], keyIds()).some((m) => m.includes("id missing"))).toBe(true);
+    expect(validate([{ ...u, setup: ["zz"] }], keyIds()).some((m) => m.includes('setup: no key "zz"'))).toBe(true);
   });
 
   test("presses are counted by §5.2: every step, Shift and Alpha included, taps, holds and flicks count 1", () => {
@@ -146,9 +199,9 @@ test.describe("replay", () => {
     expect(await pressed(page)).toBe(countPresses(t05.keys ?? []));
     expect(await pressed(page)).toBe(4);
     await tap(page, ["@menu"]); // 1 more: the ☰ button, a tap on the screen
-    await page.getByTestId("sheet-gear").tap(); // Settings (R145: the ⚙ in the title row): 1 more
+    await page.getByTestId("sheet-gear").tap(); // Settings (R145: the Settings › button in the title row): 1 more
     await page.getByTestId("menu").locator('[data-id="counters"]').tap(); // Counters: 1 more
-    await expect(page.getByTestId("sheet-title")).toHaveText("Home menu › Settings › Counters");
+    await expect(page.getByTestId("sheet-title")).toHaveText("History › Settings › Counters");
     const value = page.getByTestId("menu").locator('[data-id="presses"]').getByTestId("sheet-value");
     await expect(value).toHaveText("7");
     await page.getByTestId("menu").locator('[data-id="reset"]').tap(); // R857: the first tap arms, the second clears
@@ -189,12 +242,12 @@ test.describe("replay", () => {
     expect(countPresses(steps)).toBe(4);
   });
 
-  for (const t of tasks) {
+  for (const t of tasks.filter((t) => t.kind === undefined)) {
     if (t.status === "active") {
       test(`${t.id} (active) ${t.title}: result and budget`, async ({ page }) => {
         const steps = t.keys ?? [];
         const unit = typeof t.expect.unit === "string" ? t.expect.unit : undefined;
-        expect(await replay(page, steps, unit)).toBe(unit === undefined ? t.expect.text : `${t.expect.text} ${unit}`);
+        expect(await replay(page, steps, unit, t.expect.text as string)).toBe(unit === undefined ? t.expect.text : `${t.expect.text} ${unit}`);
         // R63: a task with σ shows it as the value line does (t10: 39.5 ± 1.2)
         if (typeof t.expect.shown === "string") await expect(page.getByTestId("unit-result").locator(".value")).toHaveText(t.expect.shown);
         const n = countPresses(steps);
@@ -213,6 +266,27 @@ test.describe("replay", () => {
       rows.push(`${t.id} | pending | - | ${t.keys ? countPresses(t.keys) : "-"} | ${t.budget ?? "-"}`);
     }
   }
+});
+
+// R509: docs/05's five UI tasks (rule 5: at most 2 key presses or 1 tap). Each replays after `setup` (not counted) and reads
+// its state; an active one fails over its budget with its count in the message, a pending one prints today's count.
+function uiTest(t: Task): void {
+  test(`${t.id} (${t.status}, ui) ${t.title}: state and budget`, async ({ page }) => {
+    const n = await replayUi(page, t);
+    rows.push(`${t.id} | ${t.status === "active" ? "active " : "pending"} | - | ${countPresses(t.keys ?? [])} | ${t.budget}`);
+    expect(n, `${t.id}: the app counted ${n} presses, planned ${countPresses(t.keys ?? [])}`).toBe(countPresses(t.keys ?? []));
+    if (t.status === "active") expect(n, `${t.id} takes ${n} presses, budget ${t.budget}`).toBeLessThanOrEqual(t.budget ?? 0);
+  });
+}
+const uiTasks = tasks.filter((t) => t.kind === "ui");
+test.describe("ui tasks", () => {
+  test.beforeEach(async ({ page }) => start(page));
+  for (const t of uiTasks.filter((t) => t.expect.state?.clipboard === undefined)) uiTest(t);
+});
+test.describe("ui tasks, the clipboard", () => {
+  test.use({ permissions: ["clipboard-read", "clipboard-write"] }); // as copy.spec.ts; open() gives each test its own clipboard (A281)
+  test.beforeEach(async ({ page }) => start(page));
+  for (const t of uiTasks.filter((t) => t.expect.state?.clipboard !== undefined)) uiTest(t);
 });
 
 test.afterAll(() => {

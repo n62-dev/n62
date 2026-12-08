@@ -14,6 +14,21 @@ audited_head_check() {
   return 0
 }
 
+# sync_diff <worktree> <sha> (A256): the audit input of a --sync run, on stdout: (1) the merge commits on the branch's own line since
+# phase-1 with their --remerge-diff (only the hunks resolved by hand; first-parent, so the commits a merge brought in are not walked), or
+# the one line "no conflicts: the merge resolved nothing by hand"; (2) the run's own non-merge commits on that line in full (a merge-back's
+# reverts, a sync's fix rounds); (3) one stat of phase-1...<sha>, headed "audited where it was made".
+sync_diff() {
+  local wt="$1" sha="$2" merges
+  merges="$(git -C "$wt" log --first-parent --merges -p --diff-merges=remerge -U5 --format='### merge commit %h %s' "phase-1..$sha")"
+  echo "## Merge commits: conflict resolutions (git log --first-parent --merges --remerge-diff -U5 phase-1..$sha)"
+  if grep -q '^diff ' <<<"$merges"; then printf '%s\n' "$merges"; else echo "no conflicts: the merge resolved nothing by hand"; fi
+  echo; echo "## The run's own commits, in full (git log -p --no-merges --first-parent -U5 phase-1..$sha)"
+  git -C "$wt" log --first-parent --no-merges -p -U5 --format='### commit %h %s' "phase-1..$sha"
+  echo; echo "## The rest of phase-1...$sha, audited where it was made (git diff --stat phase-1...$sha)"
+  git -C "$wt" diff --stat "phase-1...$sha"
+}
+
 # from_opus_pass <reply file>: the reply from its last OPUS PASS line on (a line before it breaks the brief's form;
 # passes 20, 21, 24 and 27 began with one; pass 91's reply held three blocks, A85). A reply without that line is printed whole.
 from_opus_pass() {
@@ -400,10 +415,10 @@ quiet_wait() {
 }
 # rerun_kind (A129) <check> <log>: prints why the failing check runs once more before a fix round, "timing" (every failing item is a
 # wall-clock test, timing_only) or "flake" (e2e only: 1 to 5 failing tests whose specs the branch did not change, no shared test
-# helper changed, nothing interrupted, rerunnable in pipeline-logs.ts; `changed` is the branch's diff); 1 for neither.
+# helper the failing specs import changed (A284), nothing interrupted, rerunnable in pipeline-logs.ts; `changed` is the branch's diff); 1 for neither.
 rerun_kind() {
   if timing_only "$1" "$2"; then echo timing
-  elif [[ "$1" == e2e ]] && changed | node "$wt/app/scripts/pipeline-logs.ts" rerunnable e2e "$2"; then echo flake
+  elif [[ "$1" == e2e ]] && changed | node "$wt/app/scripts/pipeline-logs.ts" rerunnable e2e "$2" "$wt"; then echo flake
   else return 1; fi
 }
 # flake_log (A129) <kind> <log>: after a rerun of kind "flake" that passed, one log line per test that failed first; the failing
@@ -418,8 +433,11 @@ _lib_log() { if declare -F log >/dev/null; then log "$*"; fi; }
 # a last line `<TOOL> NIGHTLY: ...` with its runs (`N runs` or `N checked`), failures (`N failures` or `N failed`), the new ones (`N not in the
 # known files` or `; N new` at the end) and `seed S`; G805: viewsweep (G799's checks; its runs are its comparisons) at count 300 (178.5 s on
 # 2026-11-25, seed 20782; its default 600 ran past 600 s with 30 engine hangs and crashes, near the 1200 s limit); G800: unitsweep (round trips,
-# σ against the GUM, one drawing; its runs are its checks) at its default 2000 cases (about 30 s on 2026-11-27).
-NIGHTLY_TOOLS=(sweep:scripts/sweep.ts casback:scripts/casback.ts "viewsweep:scripts/viewsweep.ts --count 300" unitsweep:scripts/unitsweep.ts)
+# σ against the GUM, one drawing; its runs are its checks) at its default 2000 cases (about 30 s on 2026-11-27); R953: entrysweep (random key
+# sequences through the real keypad and line; its runs are its sequences) as many as fit in its own 600 s (app/test/entrysweep/README.md).
+# The list is the order they run in. A291: entrysweep first (a night without it does not count for the beta bar, docs/entry-sweep.md), so a
+# host-cpu wait that ends the step at a later tool does not cost the night.
+NIGHTLY_TOOLS=(entrysweep:scripts/entrysweep.ts sweep:scripts/sweep.ts casback:scripts/casback.ts "viewsweep:scripts/viewsweep.ts --count 300" unitsweep:scripts/unitsweep.ts)
 # nightly_counts <output file>: "<runs> <known> <new> <seed>" from the tool's last NIGHTLY line (known = failures - new), else fails.
 nightly_counts() {
   local l runs failed new seed
@@ -432,7 +450,7 @@ nightly_counts() {
   echo "$runs $((failed - new)) $new $seed"
 }
 # The shell tests (A47a): run by `pipeline.sh selftest` and by the check `shell`. N62_SELFTEST_TESTS (absolute paths) overrides.
-SELFTESTS=(scripts/pipeline.test.sh scripts/night.test.sh scripts/gc.test.sh tools/devlock.test.sh tools/manifest-backup.test.sh tools/release-gate.test.sh tools/release-guard.test.sh)
+SELFTESTS=(scripts/pipeline.test.sh scripts/pipeline-books.test.sh scripts/night.test.sh scripts/gc.test.sh tools/devlock.test.sh tools/manifest-backup.test.sh tools/release-gate.test.sh tools/release-guard.test.sh)
 # selftest_run <repo dir> <log>: runs each test (clean of the pipeline's own environment); prints "PASSED", or
 # "FAILED (<test>: <first failing line>)" and fails.
 selftest_run() {
@@ -542,7 +560,7 @@ preflight_lint() {
   return $bad
 }
 # A275: the third mechanical audit FIX: "the diff does not touch docs/05" (six FIXes in two days). docs_step_lint <worktree> <bundle>: the
-# files the task's Docs step names must be in the branch's diff against phase-1, or a report commit must say `Docs not changed: <path>: at its budget` (A275f1: only a file with a docs-check budget, docs_budget_files).
+# files the task's Docs step names must be in the branch's diff against phase-1 (A287: no "at its budget" way out; a run's docs check warns on a full file).
 # The step is the first task-section line that starts with an optional "N. " or "- " and **Docs:**, else the sentence after `Docs:` in the task text.
 # `docs/NN` (a :line, 's or a section after it; with or without -<name>.md) is the one docs/NN-*.md, `docs/<path>.md` itself, a bare
 # decisions.md docs/decisions.md; docs/backlog.md (a tick waits for the pass when the file is full) and a name that is no file are skipped.
@@ -567,19 +585,12 @@ docs_step_files() {  # <worktree> <bundle>: the docs files the step names, one p
     grep -qE '(^|[^A-Za-z0-9_/.-])decisions\.md' <<<"$t" && echo docs/decisions.md
   } | { grep -vxE 'docs/backlog\.md|docs/shifts/packages/.*' || true; } | sort -u
 }
-# docs_budget_files: the files with a size budget in tools/docs-check.mjs's BUDGETS (the one list), one path a line.
-docs_budget_files() {
-  grep -oE '^ *\{ file: "[^"]+"' "$(dirname "${BASH_SOURCE[0]}")/../tools/docs-check.mjs" 2>/dev/null | sed -E 's/^.*"([^"]+)"$/\1/'
-}
 docs_step_lint() {  # <worktree> <bundle>
-  local wt="$1" f bad=0 changed bodies budgeted
-  budgeted="$(docs_budget_files)"
+  local wt="$1" f bad=0 changed
   changed="$(git -C "$wt" diff --name-only phase-1...HEAD 2>/dev/null || true)"
-  bodies="$(git -C "$wt" log --format=%b phase-1..HEAD 2>/dev/null || true)"
   while IFS= read -r f; do
     [[ -n "$f" ]] || continue
     grep -qxF "$f" <<<"$changed" && continue
-    if grep -qxF "$f" <<<"$budgeted" && grep -qE "^[-*# ]*Docs not changed: $f: at its budget" <<<"$bodies"; then continue; fi
     echo "lint: the Docs step names $f and the branch does not change it"; bad=1
   done < <(docs_step_files "$wt" "$2")
   return $bad
@@ -618,12 +629,12 @@ head_is() {  # <dir> <sha>
 # the golden gate or its engine stages run (golden.ts and golden/, golden-*.ts, invariants, calls-budget, behaviour-diff, the sweeps and their
 # known/parts files), and the app modules outside those directories that the gate or a stage imports (A136: what a mark, a chip and a Copy are
 # built from; A277: apps/function/compile.ts, which casback and viewsweep compile plots with); scripts/pipeline.test.sh walks the import closure
-# of all of them (tools/golden-closure.mjs: golden.ts, the six stages and behaviour-diff.ts) and fails when one is missing here.
+# of all of them (tools/golden-closure.mjs: golden.ts, the six stages and behaviour-diff.ts) and fails when one is missing here (A285: golden_closure_missing, which the golden check of pipeline.sh runs on every branch and fails the round on).
 # A277: app/src/input/ and app/src/units/ are not listed whole: a file there plans golden only when it is in that closure (golden_selected
 # runs the tool once per plan) or is a data file (.yaml, .json: GOLDEN_DATA_RE); a tool that fails plans golden for both folders.
 # A277f1: what the gate starts as a child process or reads by a path (tools/giac-regress/, run by engine.ts; spec/keyboard.yaml and
 # spec/unit-pad.yaml, read by the rpn and units stages; behaviour-diff's Worker) is listed too: golden-closure.mjs --children finds them.
-GOLDEN_RE='^(engine/|app/src/engine/|app/src/(apps/function/compile|clipboard/(exact|paste|plaintext|strings|text|whyLine)|entry/(macros|rpn|rpnCompose)|goldenRun|i18n/(en|enEngine|enParser|enUnc|enUnits|index|sumWords)|render/(home|groupText|sigmaForm|tidy|uncMute)|state/(displayMode|resultItem|results|sigmaDigits|sigmaLine))\.ts|tests/golden/|find/|tools/find-index/|tools/giac-regress/|spec/(keyboard|unit-pad)\.yaml|tools/probes/(giac-check\.mjs|giaccheck/|sweep/|casback/|findcensus/)|tests/engine/|app/scripts/(unit-case\.ts|golden\.ts|golden/.*\.ts|golden-[a-z-]+\.ts|invariants\.ts|calls-budget\.ts|behaviour-diff(-worker)?\.ts|sweep(-[a-z]+)?\.ts|seqsweep\.ts|casback\.ts|viewsweep(-[a-z]+)?\.ts|findcensus\.ts|unitsweep(-[a-z]+)?\.ts))'
+GOLDEN_RE='^(engine/|app/src/engine/|app/src/(apps/(appRow|decimal|function/compile)|clipboard/(exact|paste|plaintext|rowSigma|strings|text|whyLine)|entry/(ansForm|approx|macros|rpn|rpnCompose)|goldenRun|lazyOnce|i18n/(en|enEngine|enParser|enUnc|enUnits|formulaWords|index|sumWords)|render/(home|groupText|sigmaForm|tidy|uncMute)|state/(displayMode|drawFront|fmtModes|guards|resultItem|results|sigmaDigits|sigmaLine))\.ts|tests/golden/|find/|tools/find-index/|tools/giac-regress/|spec/(keyboard|unit-pad)\.yaml|tools/probes/(giac-check\.mjs|giaccheck/|sweep/|casback/|findcensus/)|tests/engine/|app/scripts/(unit-case\.ts|pipeline-logs\.ts|golden\.ts|golden/.*\.ts|golden-[a-z-]+\.ts|invariants\.ts|calls-budget\.ts|behaviour-diff(-worker)?\.ts|sweep(-[a-z]+)?\.ts|seqsweep\.ts|casback\.ts|viewsweep(-[a-z]+)?\.ts|findcensus\.ts|unitsweep(-[a-z]+)?\.ts))'
 GOLDEN_DIRS_RE='^app/src/(input|units)/'
 GOLDEN_DATA_RE='\.(yaml|json)$'
 golden_lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -645,6 +656,19 @@ golden_selected() {
   return 1
 }
 
+# golden_closure_missing (A285): the files of the golden closure (tools/golden-closure.mjs, or GOLDEN_CLOSURE_LIST) that golden_selected does not
+# select, one per line; nothing when GOLDEN_RE covers them all. The golden check of pipeline.sh fails a round on any (A136), pipeline.test.sh calls it
+# too. A tool failure is printed on stderr and fails (exit 1); the golden check logs it and runs the gate.
+golden_closure_missing() {
+  local closure f
+  closure="${GOLDEN_CLOSURE_LIST:-}"
+  [[ -n "$closure" ]] || closure="$(node "$golden_lib_dir/../tools/golden-closure.mjs")" || { echo "golden_closure_missing: tools/golden-closure.mjs failed" >&2; return 1; }
+  while IFS= read -r f; do
+    printf '%s\n' "$f" | GOLDEN_CLOSURE_LIST="$closure" golden_selected || printf '%s\n' "$f"
+  done <<<"$closure"
+  return 0
+}
+
 # A280: the paths outside the engine and golden list whose change plans e2e or size, though no file under app/ changed. E2E_RE: app/, the
 # layout files and the lists the e2e specs read (spec/, tests/core/, tests/tasks/, tests/fixtures/, the probes they run, tools/trust/, which the app
 # imports at run time); BUILD_RE: what the app's build reads (size): app/, spec/, tests/golden/, tests/tasks/, tools/trust/, tools/third-party/,
@@ -652,7 +676,8 @@ golden_selected() {
 # fails when one is missing here; docs/backlog.md is the one read left out (core.spec checks the `known:` ids against it, every package ticks it).
 # A280f1: both hold find/ and tools/find-index/, the sources of the Find index (app/src/find/_gen/find-index.json: gitignored, so in no diff),
 # which the app imports (find/finder.ts) and the build holds as an asset; the test's scan maps a generated file to its sources (gen_sources).
-E2E_RE='^(app/|spec/|find/|tests/(core|tasks|fixtures)/|tools/(trust/|find-index/|probes/(library/|find-cost\.mjs$|unit-presses\.mjs$)))'
+# R953: the entry sweep's spec reads its known rows (tests/golden/entrysweep-known.yaml) and the sweep's PRNG (tools/probes/sweep/gen.ts).
+E2E_RE='^(app/|spec/|find/|tests/(core|tasks|fixtures)/|tests/golden/entrysweep-known\.yaml$|tools/(trust/|find-index/|probes/(library/|find-cost\.mjs$|unit-presses\.mjs$|sweep/gen\.ts$)))'
 BUILD_RE='^(app/|spec/|find/|tests/(golden|tasks)/|tools/(trust|third-party|find-index)/|THIRD_PARTY\.md$|LICENSES/|engine/giac/patches/)'
 # e2e_selected, build_selected: succeed when a changed file (one per line, on stdin) plans the e2e or the size check.
 e2e_selected() { grep -qE "$E2E_RE"; }
@@ -689,25 +714,32 @@ behaviour_section() {
 # The gate's engine stages, run after golden (A25; app/scripts/gate.ts).
 ENGINE_STAGES=(sweep seqsweep casback viewsweep findcensus unitsweep)
 # stage_findings <log>: prints the lines naming a NEW, NOW PASSING, CHANGED or GONE entry of a stage and succeeds when there are any.
-stage_findings() { grep -E '^ {2}(sweep|seq|casback|viewsweep|findcensus|unitsweep) (NEW|NOW PASSING|CHANGED|GONE)' "$1"; }
+# (R953: entrysweep's lines too, from its nightly run and its gate script)
+stage_findings() { grep -E '^ {2}(sweep|seq|casback|viewsweep|findcensus|unitsweep|entrysweep) (NEW|NOW PASSING|CHANGED|GONE)' "$1"; }
 
 # ---- A47c: night lanes ----
-# lane_tag: "[A] " or "[B] " when N62_LANE (exported by `night.sh --lane`) names a lane, else nothing; every log line of a lane
+# NIGHT_LANES (A286): the night's lanes, one letter each, in one place: night.sh's checks, lane_tag, henri_input and after_ids read it
+# (as a bracket class, [$NIGHT_LANES]); a lane is one night.sh --lane <letter> with its own table "### Lane <letter> queue".
+NIGHT_LANES=ABC
+# lanes_text [<word>] (A286): the lanes as words, "A, B or C" (with <word> "and": "A, B and C").
+lanes_text() { local w="${1:-or}" s="" i n=${#NIGHT_LANES}; for ((i = 0; i < n; i++)); do s+="${s:+$([[ $i -eq $((n - 1)) ]] && echo " $w " || echo ", ")}${NIGHT_LANES:i:1}"; done; echo "$s"; }
+# lane_tag: "[A] ", "[B] " or "[C] " when N62_LANE (exported by `night.sh --lane`) names a lane, else nothing; every log line of a lane
 # starts with it after the time.
-lane_tag() { if [[ "${N62_LANE:-}" =~ ^[AB]$ ]]; then printf '[%s] ' "$N62_LANE"; fi; }
+lane_tag() { if [[ "${N62_LANE:-}" =~ ^[$NIGHT_LANES]$ ]]; then printf '[%s] ' "$N62_LANE"; fi; }
 # henri_input <log> <lane> [<n>]: henri's stdin in a lane: his lane's lines (its tagged lines with their indented continuation lines,
 # untagged lines and headers) from its newest `Opus pass <k> reply:` line on, at least the last <n> (80) and at most the last 400
-# (A260: a pass per six packages, which 80 lines do not hold), and every MERGED, NOT MERGED or SKIPPED line of the other lane since
+# (A260: a pass per six packages, which 80 lines do not hold), and every MERGED, NOT MERGED or SKIPPED line of the other lanes since
 # the newest night header, in log order. With <lane> empty (a night without lanes) the untagged lines are his.
 henri_input() {
-  awk -v me="$2" -v keep="${3:-80}" -v most=400 '
+  awk -v me="$2" -v keep="${3:-80}" -v most=400 -v tagged="^- [0-9][0-9]:[0-9][0-9] \\\\[[$NIGHT_LANES]\\\\] " \
+    -v passre="^- [0-9][0-9]:[0-9][0-9] (\\\\[[$NIGHT_LANES]\\\\] )?Opus pass [0-9]+ reply:" '
     { line[NR] = $0
       if ($0 ~ /^## .* night/) { night = NR; cur = ""; lane[NR] = "" }
       else if ($0 ~ /^#/) { cur = ""; lane[NR] = "" }
-      else if ($0 ~ /^- [0-9][0-9]:[0-9][0-9] \[[AB]\] /) { cur = substr($0, 10, 1); lane[NR] = cur }
+      else if ($0 ~ tagged) { cur = substr($0, 10, 1); lane[NR] = cur }
       else if ($0 ~ /^- /) { cur = ""; lane[NR] = "" }
       else lane[NR] = cur
-      if (lane[NR] == me && $0 ~ /^- [0-9][0-9]:[0-9][0-9] (\[[AB]\] )?Opus pass [0-9]+ reply:/) pass = NR }
+      if (lane[NR] == me && $0 ~ passre) pass = NR }
     END {
       if (pass) { c = 0; for (i = pass; i <= NR; i++) if (lane[i] == "" || lane[i] == me) c++; if (c > keep) keep = c < most ? c : most }
       k = 0; for (i = NR; i >= 1 && k < keep; i--) if (lane[i] == "" || lane[i] == me) { own[i] = 1; k++ }
@@ -715,25 +747,25 @@ henri_input() {
         if (own[i] || (i > night && lane[i] != "" && lane[i] != me && line[i] ~ /^- / && line[i] ~ /MERGED|SKIPPED/)) print line[i]
     }' "$1"
 }
-# night_section <log>: the report writer's stdin: from the newest night header on (both lanes' lines), never less than the last 400 lines.
+# night_section <log>: the report writer's stdin: from the newest night header on (every lane's lines), never less than the last 400 lines.
 night_section() {
   awk '/^## .* night/ { h = NR } { l[NR] = $0 } END { s = NR - 399; if (h && h < s) s = h; if (s < 1) s = 1; for (i = s; i <= NR; i++) print l[i] }' "$1"
 }
 
 # ---- A127: a row waits for its After ----
 # after_ids <brief file> <package id>: the ids (one a line) in the After column of the package's row in a lane table of brief 0c
-# (the tables under "### Lane A queue", "### Lane B queue", or "### The queue"); a row is the one whose What column starts with the id, bare or as
+# (the tables under "### Lane <X> queue" for each lane of NIGHT_LANES, or "### The queue"); a row is the one whose What column starts with the id, bare or as
 # a link `[ID](...)`. Plain words in the column ("the v0.1.0 tag") and "–" give none; an id with no row gives none.
 after_ids() {
-  awk -F'|' -v id="$2" '
-    /^###? / { lane = ($0 ~ /^### (Lane [AB] queue|The queue)/); next }
+  awk -F'|' -v id="$2" -v tables="^### (Lane [$NIGHT_LANES] queue|The queue)" '
+    /^###? / { lane = ($0 ~ tables); next }
     lane && NF >= 6 {
       w = $3; gsub(/^[ \t]+|[ \t]+$/, "", w)
       if (w ~ ("^\\[?" id "([]) ]|$)")) { a = $(NF - 1); while (match(a, /[AGRS][0-9]+[a-z0-9]*/)) { print substr(a, RSTART, RLENGTH); a = substr(a, RSTART + RLENGTH) } }
     }' "$1"
 }
 # id_merged <id> <git ref>: succeeds when the id counts as merged on the ref: a merge subject `: <id> (pipeline run` or `: <id>f<k> (pipeline run`,
-# or a package-shaped id (no f<k> suffix) with no package file on the ref (merged before the subjects, or its file deleted by A75).
+# or a package-shaped id (no f<k> suffix) with no package file on the ref (merged before the subjects, or its file deleted by the books after its merge, A287).
 id_merged() {
   local s; s="$(git log "$2" --format=%s 2>/dev/null)"  # captured first: grep -q would SIGPIPE git log under pipefail (a long history)
   ! grep -qE ": $1(f[0-9]+)? \(pipeline run" <<<"$s" || return 0

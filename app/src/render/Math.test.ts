@@ -70,3 +70,36 @@ describe("tooLongNote", () => {
     expect(tooLongNote(120)).toContain("(1 kB)");
   });
 });
+
+describe("Math: a product of names is drawn with its dot (R354, K7)", () => {
+  const real = async (): Promise<void> => {
+    const ssr = await import("mathlive/ssr");
+    const { ENTRY_MACROS } = await import("../entry/macroTable.ts");
+    mathlive.mod = { convertLatexToMarkup: ssr.convertLatexToMarkup } as unknown as typeof MathLive;
+    mathlive.options = () => ({ macros: ENTRY_MACROS }) as never;
+    mathlive.products = (await import("../input/products.ts")).drawLatex;
+  };
+  afterEach(() => {
+    mathlive.options = undefined;
+    mathlive.products = undefined;
+  });
+  /** The markup's text between the a and the b MathLive draws (the ML__mathit runs). */
+  const between = (html: string): string => /ML__mathit">a<\/span>([\s\S]*?)<span class="ML__mathit">b</.exec(html)?.[1] ?? "(a and b merged)";
+  it("ab: the dot between a and b, muted; the LaTeX as typed", async () => {
+    await real();
+    const html = draw("ab", { products: true });
+    expect(between(html)).toContain('class="impprod"');
+    expect(between(html)).toContain("⋅");
+    expect(html).toContain('data-latex="ab"');
+  });
+  it("\\operatorname{ab}, a name entered as one: no dot", async () => {
+    await real();
+    const html = draw("\\operatorname{ab}", { products: true });
+    expect(html).not.toContain("impprod");
+    expect(html).not.toContain("⋅");
+  });
+  it("a result (no `products`) is drawn as it is", async () => {
+    await real();
+    expect(draw("ab")).not.toContain("impprod");
+  });
+});

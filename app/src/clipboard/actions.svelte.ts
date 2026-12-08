@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copy, paste and share as the menus and gestures use them (docs/04 section 2.6): the Home/CAS ☰ menu (four rows, R830; Copy and Paste
-// have Shift + Select and Shift + Deselect since R723), the picked row's buttons, a hold on a history row's input or result (R276), and the Num table. The texts come from text.ts and paste.ts; the delivery is the
+// Copy, paste and share as the menus and gestures use them (docs/04 section 2.6): the Home/CAS ☰ menu (five rows, R830, R939; Copy and Paste
+// have Shift + Select and Shift + Deselect since R723), the picked row's why line, a hold on a history row's input or result (R276), and the Num table. The texts come from text.ts and paste.ts; the delivery is the
 // ClipboardPort. Every action ends in a short notice, so a refusal is never silent.
+import type { AppRow } from "../apps/appRow.ts";
 import type { EntryController } from "../entry/controller.ts";
 import { tc } from "./strings.ts";
 import type { AppShell } from "../apps/shell.svelte.ts";
@@ -9,18 +10,22 @@ import type { MenuItem } from "../apps/types.ts";
 import { loadForms, type HistoryItem, type Session } from "../state/session.svelte.ts";
 import type { TapCounts } from "../state/taps.svelte.ts";
 import { drawnInput, targetRow, type PickPart } from "../state/pickRows.ts";
-import { noDigit } from "../state/displayMode.ts";
+import { commaResult, noDigit } from "../state/displayMode.ts";
 import { groupMarked } from "../render/groupText.ts";
 import { groupSepFor } from "../render/home.ts";
 import { tooLongToInsert, tooLongToInsertNote } from "../render/longInsert.ts";
 import { copyExact } from "./exact.ts";
 import { whyLine } from "./whyLine.ts";
 import { copiedNotice, drawnDigits } from "./noticeText.ts";
+import { frozenInput } from "../entry/ansForm.ts";
 import { entryText } from "./plaintext.ts";
 import type { ClipboardPort } from "./port.ts";
 import type { CopySource, NameSeen, TextOptions } from "./text.ts";
 import type { LibrarySource } from "../views/libraryJobs.ts";
-/** The picked row's buttons draw the row actions below, so they come in this chunk, not the start chunk (R147). */
+import { isFormulaRow } from "../units/formulaRow.ts";
+import { leaveLine } from "../units/kept.ts";
+import { validSlots } from "../input/chipUnit.ts";
+/** The picked row's why line (R36), so it comes in this chunk, not the start chunk (R147). */
 export { default as RowBar } from "../views/RowBar.svelte";
 
 /** A history item as the copy texts read it: the engine's facts (R3 keeps them in `facts`) on the item itself. */
@@ -199,6 +204,10 @@ export class ClipActions {
   private noNumber(i: HistoryItem | undefined): boolean {
     return i !== undefined && i.status === "done" && noDigit(this.session.mark(i));
   }
+  /** R895: Paste in the unit view (the key, a system paste): the view holds units, not a number the line takes. */
+  refusePaste(): void {
+    this.say(tc("unit.pasteRefused"));
+  }
   private refuseNoDigit(): false {
     this.say(tc("clip.noDigit"));
     return false;
@@ -220,16 +229,23 @@ export class ClipActions {
     const text = entryText(latex, this.opts);
     return this.copyRaw(text, text ? this.named(text) : undefined, true);
   }
+  /** R797: a text as it stands (a unit view's slot as slotText writes it, a message), named in the notice as a hold's
+   *  copy is; counted as one. */
+  copyText(text: string): Promise<boolean> {
+    this.ops.acted?.("copy");
+    return this.copyRaw(text, this.named(text), true);
+  }
   /** What a hold on the row's input copies: its plain text, the units in it (R63); the row's own, not Home's recall. */
   private inputLatex(item: HistoryItem): string {
-    return drawnInput(item, (i) => this.session.input(i));
+    return drawnInput(item, (i) => frozenInput(this.session.input(i), i.ans, { decimalComma: this.session.decimalComma })); // R836: a hold copies the value Ans had (R963: in today's mark)
   }
-  /** Shift + Select (R723): the entry line's selection (R727) as plain text, else what a hold on the row's result copies, of `row` (the picked one), else of the last finished
+  /** Shift + Select (R723): the entry line's selection (R727) as plain text (with `row` picked, not a lone □: R960), else what a hold on the row's result copies, of `row` (the picked one), else of the last finished
    *  row; `dead` (the dead press), and nothing written, when there is no such row or an app is open (its rows are not Home's). */
   keyCopy(dead: () => void, row?: HistoryItem, letGo?: () => void, lit: PickPart = "row"): void {
     const mf = this.shell.app === null || this.shell.showsEntry ? this.entry.field : null;
     const selection = mf && !mf.selectionIsCollapsed ? mf.getValue(mf.selection, "latex") : "";
-    if (selection) return void this.lineCopy(selection);
+    // R960 (F512): the caret in an empty box shows its □ selected; with a pick that is the caret, and the keys take what is lit
+    if (selection && !(row && selection.trim() === "\\placeholder{}")) return void this.lineCopy(selection);
     letGo?.(); // no selection: the picked row is let go (R723)
     if (lit === "input" && row && row.status !== "pending" && this.shell.app === null) return void this.holdCopy(row, "input", this.inputLatex(row)); // R832: the lit input, as a hold on it
     const i = this.shell.app === null ? this.target(row) : undefined;
@@ -248,6 +264,21 @@ export class ClipActions {
     const seen: NameSeen = { name: false }; // G784f1
     const text = i && m ? m.copyFull(source(i), this.opts, seen) : undefined;
     return this.put(text, named && text ? this.named(text, shown, true) : undefined, named, seen.name); // R904: the copied text, not the drawing
+  }
+  /** R815: a stored name's full value (Memory's tap, Enter and hold, Vars' hold, the Copy key in a sheet), as a hold on a history row's
+   *  result copies it; the notice names it. Nothing to copy (the name went, or reading it failed) says so. */
+  copyName(name: string): Promise<boolean> {
+    return this.serial(async () => {
+      const got = await (await impl()).nameCopy(this.session, name, this.opts);
+      if (got?.noDigit) return this.refuseNoDigit(); // principle 3: no number is shown, so none is copied
+      return got ? this.put(got.text, this.named(got.text, got.shown, true), true, got.named) : this.put(undefined);
+    });
+  }
+  /** R815: a value of a sheet's row (a constant's) named in the notice; a hold on the row. Its decimal point is the setting's mark, as
+   *  every Copy writes it (`8,8541878188E-12`). */
+  copyValue(text: string): Promise<boolean> {
+    const t = this.decimalComma() ? commaResult(text, false) : text;
+    return this.copyRaw(t, this.named(t), true);
   }
   /** `named` (R832): the notice names the copy (the bar's rows, Shift + Select, a hold). */
   copyShown(item?: HistoryItem, named = false): Promise<boolean> {
@@ -306,6 +337,21 @@ export class ClipActions {
       return clip;
     });
   }
+  /** R816: the clipboard as one number for Memory's replace: its LaTeX as the keys type it and its text as the question shows it
+   *  (`2.5`); a refusal says its notice as Paste on the line does (a text that is no number, a copied name, a clipboard that cannot be
+   *  read) and gives null. Nothing goes on the entry line. */
+  readNumber(): Promise<{ latex: string; text: string } | null> {
+    return this.serial(async () => {
+      const clip = await (await this.port()).readText();
+      const refuse = (key: "clip.unavailable" | "clip.copiedName" | "clip.notNumber"): null => (this.say(tc(key)), null);
+      if (clip === null) return refuse("clip.unavailable");
+      if (this.copiedName(clip)) return refuse("clip.copiedName");
+      const m = await impl();
+      const n = m.parsePastedNumber(clip, this.opts);
+      if (!n) return refuse("clip.notNumber");
+      return { latex: n.latex, text: m.pasteText(clip) ?? clip.trim() };
+    });
+  }
   /** ☰ → Paste, Home's and the apps' (R278f1): the paste, and the keys pressed meanwhile wait for it. */
   pasteHeld(): void {
     this.ops.hold?.(this.paste());
@@ -323,7 +369,7 @@ export class ClipActions {
     }
     const n = (await impl()).parsePastedNumber(clip, this.opts);
     if (!n) return this.pasteQuantity(clip);
-    if (this.shell.showsEntry) this.entry.insert(n.latex);
+    if (this.shell.showsEntry) this.entry.insert(n.latex, "paste"); // R937, R988: one term, on the empty line too
     else {
       this.say(tc("clip.nothing"));
       return false;
@@ -331,12 +377,18 @@ export class ClipActions {
     return true;
   }
   /** R325: a unit row's Copy text (`39.488 ± 1.2 m²`) as R61's result chip, its unit read against the Find index, which
-   *  Paste then waits for (hurried, as Help does); a unit the index does not hold is refused, named. */
+   *  Paste then waits for (hurried, as Help does); a unit the index does not hold is refused, named; in an app (R366) any unit is refused. */
   private async pasteQuantity(clip: string): Promise<boolean> {
     const u = await pasteUnit();
     const q = u.quantityText(clip, this.opts);
     if (!q) {
       this.say(tc("clip.notNumber"));
+      return false;
+    }
+    if (this.shell.app !== null) {
+      // R366: an app's Enter reads the LaTeX alone, so a result chip there is a parse error at Enter; refused now, nothing inserted
+      // (the bare number would be a wrong value in a formula that meant m/s)
+      this.say(tc("clip.unitToHome"));
       return false;
     }
     // (an index that does not load holds no unit: refused as one it lacks)
@@ -453,6 +505,7 @@ export class ClipActions {
     if (lit === "input" && row) return this.storeInput(row);
     const i = this.target(row);
     if (!i || !this.shell.showsEntry) return false;
+    this.ops.acted?.("store"); // R53: a row action while folded (the bar's button counted it, until R940)
     const typed = !this.entry.empty;
     this.ops.insert(i, true, true); // (R740: folded, the keys stay down)
     this.entry.insert("\\blacktriangleright");
@@ -463,6 +516,7 @@ export class ClipActions {
    *  a running row has no input to store yet. */
   private storeInput(row: HistoryItem): boolean {
     if (row.status === "pending" || !this.shell.showsEntry) return false;
+    this.ops.acted?.("store");
     this.ops.putInput?.(row, true); // (folded, the keys stay down, R740)
     this.entry.insert("\\blacktriangleright");
     this.ops.stored?.(); // the line is what is stored
@@ -475,6 +529,8 @@ export class ClipActions {
   insertResult(item: HistoryItem, whole = false): void {
     // R184: linreg and stats1 ask which value (showStats); an answer with no such list goes in whole
     if (!whole && /linreg|stats1/.test(item.latex)) return void this.showStats(item).catch(() => false).then((ok) => void (ok || this.insertResult(item, true)));
+    if (isFormulaRow(item)) return this.putRequest(item); // R347: a formula has no value: its request goes back, never the formula
+    if (item.app) return this.insertApp(item.app);
     // a result with no confirmed digit goes on the line as the bare warning mark, never as its unconfirmed number
     const { session, entry } = this;
     const chip = session.chipFor(item);
@@ -485,6 +541,26 @@ export class ClipActions {
     if (chip) entry.insertResult(shown, chip, !!chip.exact && !chip.unc && !units && (mark ? mark.mark === "=" : item.view === "cas"));
     else if (tooLongToInsert(shown, false)) this.say(tooLongToInsertNote()); // R135f2: too long to draw, so to insert
     else entry.insert(shown, true); // too long for a chip: as drawn (render/insertable.ts), one term
+  }
+  /** R368: an app's row puts its (first) answer on the line as the app's To Home does: its stored chip, drawn as its value
+   *  (`E-7` as ×10⁻⁷, in the decimal mark), or the bare ⚠ when no digit is confirmed (apps/toHome.ts answerShown). Read here,
+   *  not through apps/appRow.ts, so this chunk adds no chunk to the start's preload list. */
+  private insertApp(r: AppRow): void {
+    const a = r.kind === "solve" ? r.answers[0] : r.answer;
+    if (!a) return;
+    const latex = a.value.replace(/E\+?(-?\d+)$/, "\\times10^{$1}");
+    this.entry.insertResult(a.chip.reliableDigits === 0 && !a.chip.warn ? "⚠" : this.session.decimalComma ? commaResult(latex, true) : latex, a.chip);
+  }
+  /** R347: a formula row's way back (docs/04 4.3): its request goes on the line, never the formula alone (its letters are
+   *  the numbers in their slots' units: on Home's line they would be read in SI). An empty line takes the recall with its
+   *  chips, and the row's slots stay with it while it stands (units/kept.ts, as the view leaves a line), so the units key
+   *  shows them, as R63's pick of a unit row does; text on the line takes the request at the caret, as a lit input's Enter. */
+  private putRequest(item: HistoryItem): void {
+    const { session, entry } = this;
+    if (!entry.empty) return entry.insertRecalled(session.input(item), item.chips);
+    entry.set(session.input(item), item.chips, item.readsAngle && item.angle ? item.angle : null);
+    const slots = validSlots(item.units?.slots);
+    if (slots) leaveLine(entry.value, slots);
   }
   /** R832: Enter on a lit input: it goes at the caret (an empty line: the recall, with its chips); the pick is let go. */
   enterInput(row: HistoryItem): void {
@@ -502,7 +578,7 @@ export class ClipActions {
     return this.session.removeItem(i);
   }
 
-  /** A row action: told to the app first, while the keypad is as the user left it (the row buttons share these items). */
+  /** A row action: told to the app first, while the keypad is as the user left it (the keys and ☰ share these items). */
   private act(id: string, run: () => unknown): () => void {
     return () => {
       this.ops.acted?.(id);
@@ -515,11 +591,6 @@ export class ClipActions {
     return this.session.items.length === 0 ? undefined : tc("clip.noResult");
   }
 
-  /** The picked row's Store ▶ button (R276; not in ☰ since R830). */
-  storeItem(row?: HistoryItem, lit: PickPart = "row"): MenuItem {
-    const none = lit === "input" && row ? row.status === "pending" : this.target(row) === undefined; // (the input of a finished row is there even when it has no result)
-    return { id: "store", label: tc("clip.store"), disabled: none || !this.shell.showsEntry, reason: this.why(), run: this.act("store", () => this.storeRow(row, lit)) };
-  }
   /** Copy › Full value: a row action (R53's count), unless the row has no digit to copy (R832f2: not counted). */
   private copyFullRow(row?: HistoryItem): void {
     if (!this.noNumber(this.target(row))) this.ops.acted?.("copy");
@@ -546,11 +617,25 @@ export class ClipActions {
     return { id: "copy", label: tc("clip.copy"), disabled: none, reason: why, submenu: { title: tc("clip.copy"), items: copies } };
   }
 
-  /** The Home/CAS Menu (docs/05 3.3, S2 rule M2; R830, which cut R720's seven): four rows, the same numbers with or without a
-   *  picked row, acting on that row, else on the last result: 1 Delete (what a swipe does, kept for TalkBack), 2 Share session,
-   *  3 Clear history, 4 Export ›, whose submenu R130, R181 and R200 share. Store ▶ and Copy › are the picked row's buttons
-   *  (`rowButtons`), Paste is Shift + Deselect; 5 to 9 and 0 are blank, and a new row takes the next digit (the layout lock). */
-  menu(row?: HistoryItem): MenuItem[] {
+  /** R939: ☰ row 5 "Copy as ›": the five rows of `copyItem` (the bar's Copy ›, one builder) acting on the picked row, else on the
+   *  last result; with the input lit (R832) one row, Input, its plain text as a hold on it copies. */
+  private copyAsItem(row: HistoryItem | undefined, lit: PickPart): MenuItem {
+    const title = tc("clip.copyAs");
+    if (lit === "input" && row) {
+      const off = row.status === "pending";
+      const reason = this.why();
+      const run = (): void => void this.holdCopy(row, "input", this.inputLatex(row));
+      return { id: "copy-as", label: title, disabled: off, reason, submenu: { title, items: [{ id: "input", label: tc("clip.subInput"), disabled: off, reason, run }] } };
+    }
+    const copy = this.copyItem(row);
+    return { ...copy, id: "copy-as", label: title, submenu: copy.submenu && { ...copy.submenu, title } };
+  }
+
+  /** The Home/CAS Menu (docs/05 3.3, S2 rule M2; R830, which cut R720's seven; R939 added row 5): five rows, the same numbers with or without a
+   *  picked row, acting on that row, else on the last result: 1 "Delete the last row", or "Delete the picked row" with a pick (R879; what a swipe does, kept for TalkBack), 2 Share session,
+   *  3 Clear history, 4 Export ›, whose submenu R130, R181 and R200 share, 5 Copy as › (`copyAsItem`). Store ▶ is Shift + ᴇ and Copy Shift + Select (R940: a
+   *  pick draws no buttons), Paste is Shift + Deselect; 6 to 9 and 0 are blank, and a new row takes the next digit (the layout lock). */
+  menu(row?: HistoryItem, lit: PickPart = "row"): MenuItem[] {
     const why = this.why();
     const empty = this.session.items.length === 0;
     const last = row ?? this.session.items.at(-1);
@@ -558,7 +643,7 @@ export class ClipActions {
     return [
       {
         id: "delete",
-        label: tc("clip.delete"),
+        label: tc(row ? "clip.deletePicked" : "clip.deleteLast"),
         disabled: last === undefined || last.status === "pending",
         reason: last === undefined ? undefined : tc("clip.working"),
         run: this.act("delete", () => this.deleteRow(row)),
@@ -580,21 +665,17 @@ export class ClipActions {
           ],
         },
       },
+      this.copyAsItem(row, lit),
     ];
   }
 
-  /** The row buttons above the entry line (R276): Store ▶ and Copy › for the picked row; Copy › opens its five on the
-   *  sheet. The second tap inserts or recalls, a hold copies, a swipe deletes (History.svelte). */
-  rowButtons(row: HistoryItem, lit: PickPart = "row"): MenuItem[] {
-    if (lit === "input") {
-      // R832: the lit input: Store ▶ puts it on the line with ▶; Copy (no ›: it has one form) copies its plain text, as a hold does
-      const run = (): void => void this.holdCopy(row, "input", this.inputLatex(row));
-      return [this.storeItem(row, lit), { id: "copy", label: tc("clip.copy"), disabled: row.status === "pending", reason: this.why(), run }];
-    }
-    const buttons: MenuItem[] = [this.storeItem(row)];
-    const { submenu: sub, ...button } = this.copyItem(row);
-    if (sub) buttons.push({ ...button, label: `${button.label} ›`, run: () => this.shell.showMenu(sub.title, sub.items, { remember: false }) });
-    return buttons;
+  /** R879: the title of Home's and CAS's ☰ (its rows act on the history). */
+  menuTitle(): string {
+    return tc("clip.title");
+  }
+  /** R879: the line under ☰'s rows while the history is empty (they are all dead then), else none. */
+  emptyNote(): string | undefined {
+    return this.session.items.length === 0 ? tc("clip.emptyHistory") : undefined;
   }
 
   /** R36: the picked row's reason for its mark, one line; null when it has no mark. R40f1: a row with a σ (Settings ›
@@ -608,9 +689,9 @@ export class ClipActions {
     return sigma ? `${why} · ${sigma}` : why;
   }
 
-  /** Menu with a picked row (R13): the whole list, acting on that row; ☰ and Menu add the ⚙ for Settings to its title row
+  /** Menu with a picked row (R13): the whole list, acting on that row; ☰ and Menu add the Settings › button to its title row
    *  (R145). */
-  openMenu(item: HistoryItem): void {
-    this.shell.showMenu(tc("clip.title"), this.menu(item), { remember: false, settings: true });
+  openMenu(item: HistoryItem, lit: PickPart = "row"): void {
+    this.shell.showMenu(tc("clip.title"), this.menu(item, lit), { remember: false, settings: true });
   }
 }

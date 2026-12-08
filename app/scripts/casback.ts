@@ -9,8 +9,11 @@
 // where both sides claim their digits (=, ≈, ⚠ n); a bare ⚠ passes.
 // G805: the points are compared in doubles, so a point where the sides differ is not checkable when a periodic function's argument passes
 // 10^8 there (`phase` below reads it) or when they differ only past 10 digits at their size (check.ts's header has the rule).
+// G831: nor when a side leaves the double's range there: an overflow, or a negative base to an integer past 2^53 (`range` below).
 //   node scripts/casback.ts                       # the gate stage: fixed seed, CASBACK_COUNT generated questions (default 120), 6 law matrices, exit 1 on a new failure or past 30 s
-//   node scripts/casback.ts --nightly [--seed N] [--count N] [--laws N]   # rotating seed, default 1200 questions and 60 law matrices, report only (FINDING: not a known row)
+//   node scripts/casback.ts --nightly [--seed N] [--count N] [--laws N] [--seconds S] [--trace]   # rotating seed, default 1200 questions and 60 law matrices, report only (FINDING: not a known row)
+// G820: --seconds S (nightly, default 900): past it no new law or question starts and the last line says `stopped at the time budget after N of M`
+// beside its counts (the step's own limit is 1200 s); a law or question over 20 s prints `  casback SLOW <id> <seconds> s` at once (every mode); `  casback AT <id>` before each one, always in --nightly (the last such line of a killed run names the hang), else with --trace.
 // Known failures: tests/golden/casback-known.yaml (id = the question or the law, check = its kind or `law`, package = the open backlog id). Environment: GIAC_OUT.
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -24,8 +27,9 @@ import { invariantsStage, type InvariantFailure, type KnownFailure } from "./inv
 import { generate } from "../../tools/probes/sweep/gen.ts";
 import { compileDefinition } from "../src/apps/function/compile.ts";
 import { SETS, loadSet, tarballPath } from "../../tools/probes/giaccheck/suite.ts";
-import { checkBack, checkLaw, fromCorpus, generated, integerLawSet, LAW_MATRICES_PINNED, matrixLaws, type At, type Entries, type LawShown, type Phase, type Probe, type Question } from "../../tools/probes/casback/check.ts";
-import { phaseReader, realAt } from "../../tools/probes/casback/engine.ts";
+import { checkBack, checkLaw, fromCorpus, generated, integerLawSet, LAW_MATRICES_PINNED, matrixLaws, type At, type Entries, type LawShown, type Phase, type Probe, type Question, type Range } from "../../tools/probes/casback/check.ts";
+import { casbackClock, tooCostly } from "../../tools/probes/casback/budget.ts";
+import { phaseReader, rangeReader, realAt } from "../../tools/probes/casback/engine.ts";
 import { generateLawMatrices } from "../../tools/probes/sweep/gen.ts";
 import { shownOf } from "../../tools/probes/sweep/shown.ts";
 import { defaultHomeSettings } from "../src/engine/homeEval.ts";
@@ -43,6 +47,8 @@ const seed = flag("--seed") ?? (nightly ? Math.floor(Date.now() / 86_400_000) : 
 const count = flag("--count") ?? (nightly ? 1200 : Number(process.env["CASBACK_COUNT"] ?? 120));
 const lawMatrices = flag("--laws") ?? (nightly ? 60 : 6);
 const BUDGET_S = 30;
+const SLOW_S = 20;
+const clock = casbackClock(flag("--seconds") ?? (nightly ? 900 : Infinity), SLOW_S, (l) => console.log(l), undefined, nightly || args.includes("--trace"));
 const t0 = performance.now();
 setGiacHostGlobals();
 const loaded = await loadNodeGiac();
@@ -59,6 +65,8 @@ const entries: Entries = (text) => {
 // G805: the largest |argument| of a periodic function at x (check.ts's rule; tools/probes/casback/engine.ts), asked only at a point where
 // the sides differ, so it costs nothing on the questions that agree.
 const phase: Phase = phaseReader(loaded.bridge, at);
+// G831: whether a side leaves the double's range there, asked at the same points only
+const range: Range = rangeReader(loaded.bridge);
 
 const probe: Probe = (text) => ({
   kind: loaded.bridge.value(text, []).kind,
@@ -94,17 +102,22 @@ const failures: InvariantFailure[] = [];
 // first, so no CAS question before them changes Giac's state under them (F478: one input leaves epsilon at 1e-180)
 const side = (latex: string, digits: number): LawShown => shownOf(host.home(latexToGiac(latex), { ...defaultHomeSettings, digits, workDigits: Math.max(30, digits + 10) }).result, digits);
 const laws = [...LAW_MATRICES_PINNED, ...generateLawMatrices(seed, lawMatrices)].flatMap((m) => matrixLaws(m.a, m.b, m.col, m.n)).concat(integerLawSet());
+let done = 0; // laws and questions started (G820: the time budget stops the rest)
 for (const l of laws) {
+  if (clock.over()) break;
+  done++;
   let left: LawShown;
   let right: LawShown;
   try {
-    left = side(l.left, l.digits);
-    right = side(l.right, l.digits);
+    clock.timed(l.id, () => {
+      left = side(l.left, l.digits);
+      right = side(l.right, l.digits);
+    });
   } catch {
     skipped++; // a side the keyboard's LaTeX reader refuses
     continue;
   }
-  const v = checkLaw(left, right, l.digits, l.nonneg === true);
+  const v = checkLaw(left!, right!, l.digits, l.nonneg === true);
   if (v.status === "skip") skipped++;
   else {
     checked++;
@@ -112,8 +125,17 @@ for (const l of laws) {
   }
 }
 for (const q of questions) {
-  const answer = cas(q.input);
-  const v = checkBack(q, answer, at, entries, probe, phase);
+  if (clock.over()) break;
+  done++;
+  if (tooCostly(q.subject)) {
+    skipped++;
+    continue;
+  }
+  let answer = "";
+  const v = clock.timed(q.id, () => {
+    answer = cas(q.input);
+    return checkBack(q, answer, at, entries, probe, phase, range);
+  });
   if (v.status === "skip") skipped++;
   else {
     checked++;
@@ -122,7 +144,7 @@ for (const q of questions) {
 }
 const unique = [...new Map(failures.map((f) => [`${f.id} ${f.check}`, f])).values()];
 const secs = (performance.now() - t0) / 1000;
-const stats = `${questions.length} questions and ${laws.length} laws (seed ${seed}): ${checked} checked, ${skipped} skipped as not checkable, ${unique.length} failed, total ${secs.toFixed(1)} s`;
+const stats = `${questions.length} questions and ${laws.length} laws (seed ${seed}): ${checked} checked, ${skipped} skipped as not checkable, ${unique.length} failed, total ${secs.toFixed(1)} s${done < questions.length + laws.length ? `; stopped at the time budget after ${done} of ${questions.length + laws.length}` : ""}`;
 
 const known = parse(readFileSync(resolve(repo, "tests/golden/casback-known.yaml"), "utf8")) as { known?: KnownFailure[] };
 if (nightly) {

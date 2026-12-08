@@ -7,7 +7,7 @@ import type { ChipEntry, ChipFactsTable } from "./chipFacts.ts";
 import type { PrecisionWarn, PrecisionWhy } from "./format.ts";
 import type { Refusal } from "./converge.ts";
 import type { StoreRefusal } from "./stores.ts";
-import type { Quantity, UnitError, UnitJob } from "../units/types.ts";
+import type { FormulaResult, Quantity, UnitError, UnitJob } from "../units/types.ts";
 
 export type { ChipEntry, ChipFactsTable, ConstEntry, ConstTable, HomeResult, HomeSettings };
 
@@ -108,7 +108,8 @@ export interface CasResult {
    *  option 2). Absent when they are the same. */
   full?: string;
   /** Giac `latex()` of the result (raw; the view tidies it up and renders it). Empty when !ok. With `numeric`, the
-   *  LaTeX of its display text. */
+   *  LaTeX of its display text. G624: an exact answer that holds Giac's rootof draws each such element's confirmed decimal after it
+   *  (`… ≈ -1.87938524157`, ⚠ in place of ≈ when the check confirms none or warns); `text`, `full` and Ans stay Giac's exact text. */
   latex: string;
   /** Giac stopped itself at hardTimeoutS. */
   timedOut: boolean;
@@ -121,6 +122,8 @@ export interface CasResult {
   uses?: StoredUse[];
   /** G213f1: as HomeResult's. */
   reads?: StoredRead[];
+  /** R552f1: as HomeResult's. */
+  programs?: string[];
   /** The result as a number, when it is one with a float in it (docs/04 section 2.9): the value the mark, the copy and
    *  the digits setting work on. Exact CAS results (`1/3`, `sqrt(2)`) have none: they get no mark. */
   numeric?: HomeResult;
@@ -232,6 +235,10 @@ export interface TableRequest {
   xs: string[];
   /** Default "x". */
   variable?: string;
+  /** G810: by row (x) and column (fn), the definition's Giac text with the number in place of x (the Function app's
+   *  definitionAt), evaluated as Home evaluates it: `subst` would let Giac simplify with x free first (x/x → 1 at 0). A
+   *  missing or "" text falls back to `subst(fn, x=x0)`. */
+  cells?: readonly (readonly string[])[];
 }
 
 /** G24: the engine ran out of memory (an allocation failed or the worker crashed); it was restarted. The message is
@@ -268,7 +275,7 @@ export interface MathEngine {
    *  input holds by name (`pasc_<id>`), with value and uncertainty; a result from an inexact one carries `uncDigits`.
    *  `chips` (G49): the chips it holds by name (`pasr_<k>`), with value and facts; a result from one that is not exact
    *  inherits its facts (chipFacts.ts). */
-  home(input: string, settings: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable): Promise<HomeResult>;
+  home(input: string, settings: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable, valueOnly?: boolean): Promise<HomeResult>;
   /** Exact CAS evaluation plus `latex()` of the result. */
   cas(input: string, settings: CasSettings): Promise<CasResult>;
   /** Solve app: equations from guesses, or all roots of a polynomial. Residual-checked. */
@@ -280,7 +287,7 @@ export interface MathEngine {
   /** Num table: rows by x, each cell what Home shows for fn at x. One engine call. */
   table(req: TableRequest, settings: HomeSettings): Promise<HomeResult[][]>;
   /** The unit view (G16, docs/04 4.2): a job built by units/build.ts, evaluated in Home's mode. */
-  units(job: UnitJob, settings: HomeSettings): Promise<Quantity | UnitError>;
+  units(job: UnitJob, settings: HomeSettings): Promise<Quantity | FormulaResult | UnitError>;
   /** Raw Giac call in whatever mode the engine is in (tools and benchmarks; not the UI). */
   eval(input: string): Promise<EvalResult>;
   /** The definitions log (docs/04 6.2): what the user defined, the stored log included once it has been read. */

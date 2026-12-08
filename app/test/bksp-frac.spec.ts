@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R26e (bug F18): ⌫ and Del at a fraction or a root. MathLive's own delete removes an emptied index or part (`\sqrt[3]{8}`
+// R26e (bug F18), R944: ⌫ and Del at a fraction or a root. MathLive's own delete removes an emptied index or part (`\sqrt[3]{8}`
 // minus the 3 is `\sqrt8`, and Enter computes √8), joins a fraction's parts at the start of the denominator (`5 ÷ 2 3
 // ◀ ◀ ⌫` gave 523), leaves a root at the start of its index and deletes what stands before it, and deletes ∂ marks
-// alone. The rule (decisions.md "⌫ and Del keep a template whole", points 2-5): an emptied box shows □; ⌫ at the start
-// of a box but the first steps to the end of the box before it; ⌫ at the start of the first box removes the template
-// when every box is empty, keeps the main box's content when only it holds something, and selects the template first
-// otherwise (ⁿ√: first whenever anything is typed, brief R26e); a key's argument (the numerator ÷ took, a mixed
-// number's whole part) with every other box empty goes back alone, as an empty exponent on a typed base (R26d).
-// By keys; expected lines derived from the rule.
+// alone. The rule (decisions.md "⌫ and Del keep a template whole", points 2-4; R944's rule 3): an emptied box shows □; ⌫ at
+// the start of a box (Del: its end) or in an empty one removes the template when no box but its main one (the numerator, the
+// whole part, ⁿ√'s radicand) holds a value, keeping the main box's content, and selects the template first otherwise: the
+// fraction too, nothing is joined. By keys; expected lines, selections and cursors derived from the rule.
 import { expect, test, type Page } from "@playwright/test";
 import { bksp, entryValue, open, tap } from "./helpers.ts";
 
@@ -60,19 +58,20 @@ test("5 ⁿ√ 2 3 ◀ ◀ ⌫ selects the root, the next ⌫ deletes it, and th
   expect(await bksp(page)).toBe("");
 });
 
-test("⌫ at the start of ⁿ√'s radicand steps to the end of the index", async ({ page }) => {
+test("⌫ at the start of ⁿ√'s radicand selects the root (the index holds a value), and a 1 then replaces it", async ({ page }) => {
   await tap(page, ["shift", "pow", "d3", "right", "d8", "left"]);
   expect(await bksp(page)).toBe("\\sqrt[3]{8}");
+  expect(await selected(page)).toBe("\\sqrt[3]{8}");
   await tap(page, ["d1"]);
-  expect(await entryValue(page)).toBe("\\sqrt[31]{8}");
+  expect(await entryValue(page)).toBe("1");
 });
 
-test("⁴√8 ⌫ from the end: into the radicand, □, back to the index, □, then the root goes", async ({ page }) => {
+test("⁴√8 ⌫ from the end: the 8 goes (□ shows, selected), then the root is selected and goes (the 4 is a value)", async ({ page }) => {
   await tap(page, ["shift", "pow", "d4", "right", "d8", "right"]);
-  expect(await bksp(page)).toBe("\\sqrt[4]{8}"); // steps in
-  expect(await bksp(page)).toBe(`\\sqrt[4]{${PH}}`);
-  expect(await bksp(page)).toBe(`\\sqrt[4]{${PH}}`); // steps to the end of the index
-  expect(await bksp(page)).toBe(`\\sqrt[${PH}]{${PH}}`);
+  expect(await bksp(page)).toBe(`\\sqrt[4]{${PH}}`); // R945: the same press deletes the 8
+  expect(await selected(page)).toBe(PH);
+  expect(await bksp(page)).toBe(`\\sqrt[4]{${PH}}`); // rule 3: the index holds a value
+  expect(await selected(page)).toBe(`\\sqrt[4]{${PH}}`);
   expect(await bksp(page)).toBe("");
 });
 
@@ -96,27 +95,30 @@ test("√ 2 then Del at the end of the root keeps the 2", async ({ page }) => {
 });
 
 // ---- fractions ------------------------------------------------------------------------------------------------------
-// G2 item 47 (the owner's G2, 2026-10-15): ⌫ at the start of the denominator dissolves the fraction and joins its
-// parts, the cursor between them (5‸23)
-test("5 ÷ 2 3 ◀ ◀ ⌫ joins the parts as on the G2: 5‸23", async ({ page }) => {
+// G2 item 47 (the owner's G2, 2026-10-15) joined the parts at the start of the denominator (5‸23); the owner, 2026-11-28
+// (answer 3): no press glues two boxes, the fraction is selected first like any node, the G2 differs on purpose
+test("5 ÷ 2 3 ◀ ◀ ⌫ selects the fraction, never the G2's join 5‸23; the next ⌫ deletes it", async ({ page }) => {
   await tap(page, ["d5", "div", "d2", "d3", "left", "left"]);
-  expect(await bksp(page)).toBe("523");
-  expect(await position(page)).toBe(1);
-  await tap(page, ["d7"]);
-  expect(await entryValue(page)).toBe("5723");
+  expect(await bksp(page)).toBe("\\frac{5}{23}");
+  expect(await selected(page)).toBe("\\frac{5}{23}");
+  expect(await position(page)).toBe(6);
+  expect(await bksp(page)).toBe("");
 });
 
-test("÷ ▶ 2 3 ◀ ◀ ⌫ with an empty numerator leaves 23, the cursor before it", async ({ page }) => {
+test("÷ ▶ 2 3 ◀ ◀ ⌫ with an empty numerator: the denominator holds a value, so the fraction is selected", async ({ page }) => {
   await tap(page, ["div", "right", "d2", "d3", "left", "left"]);
   expect(await entryValue(page)).toBe(`\\frac{${PH}}{23}`);
-  expect(await bksp(page)).toBe("23");
-  expect(await position(page)).toBe(0);
+  expect(await bksp(page)).toBe(`\\frac{${PH}}{23}`);
+  expect(await selected(page)).toBe(`\\frac{${PH}}{23}`);
+  expect(await bksp(page)).toBe("");
 });
 
-test("÷ inside a sum: 1 + 5 ÷ 2 3 ◀ ◀ ⌫ joins only the fraction's parts", async ({ page }) => {
+test("÷ inside a sum: 1 + 5 ÷ 2 3 ◀ ◀ ⌫ selects only the fraction, the next ⌫ leaves 1+", async ({ page }) => {
   await tap(page, ["d1", "add", "d5", "div", "d2", "d3", "left", "left"]);
-  expect(await bksp(page)).toBe("1+523");
-  expect(await position(page)).toBe(3);
+  expect(await bksp(page)).toBe("1+\\frac{5}{23}");
+  expect(await selected(page)).toBe("\\frac{5}{23}");
+  expect(await bksp(page)).toBe("1+");
+  expect(await position(page)).toBe(2);
 });
 
 for (const key of ["div", "frac"]) {
@@ -145,28 +147,31 @@ test("2 + ÷ 2 ▶ 3 4 ◀ ◀ ◀ ◀ ⌫ at the start of the numerator selects
   expect(await bksp(page)).toBe("2+");
 });
 
-test("5/23 with the cursor at the end of the numerator, Del joins the parts (the mirror of ⌫): 5‸23", async ({ page }) => {
+test("5/23 with the cursor at the end of the numerator, Del selects the fraction (the mirror of ⌫), the next Del deletes it", async ({ page }) => {
   await tap(page, ["d5", "div", "d2", "d3", "left", "left", "left"]);
   expect(await entryValue(page)).toBe("\\frac{5}{23}");
   expect(await position(page)).toBe(2);
-  expect(await del(page)).toBe("523");
-  expect(await position(page)).toBe(1);
+  expect(await del(page)).toBe("\\frac{5}{23}");
+  expect(await selected(page)).toBe("\\frac{5}{23}");
+  expect(await del(page)).toBe("");
 });
 
-// review: the parts' LaTeX was glued with no separator, so a numerator ending in a control word ran into a letter
-// (\pi + x gave \pix, one unknown command)
-test("π ÷ x ◀ ⌫ joins the parts as π‸x, not one unknown command", async ({ page }) => {
+// review: a join of the parts' LaTeX with no separator ran a numerator ending in a control word into a letter (\pi + x
+// gave \pix, one unknown command); no press joins now, so no line holds it
+test("π ÷ x ◀ ⌫ selects π/x, the next ⌫ deletes it; no line holds the unknown command \\pix", async ({ page }) => {
   await tap(page, ["shift", "d3", "div", "x", "left"]);
   expect(await entryValue(page)).toBe("\\frac{\\pi}{x}");
-  expect(await bksp(page)).toBe("\\pi x");
-  expect(await position(page)).toBe(1);
+  expect(await bksp(page)).toBe("\\frac{\\pi}{x}");
+  expect(await selected(page)).toBe("\\frac{\\pi}{x}");
+  expect(await bksp(page)).toBe("");
 });
 
-test("π ÷ x ◀ ◀ Del at the end of the numerator joins the parts as π‸x (the mirror)", async ({ page }) => {
+test("π ÷ x ◀ ◀ Del at the end of the numerator selects π/x (the mirror), the next Del deletes it", async ({ page }) => {
   await tap(page, ["shift", "d3", "div", "x", "left", "left"]);
   expect(await entryValue(page)).toBe("\\frac{\\pi}{x}");
-  expect(await del(page)).toBe("\\pi x");
-  expect(await position(page)).toBe(1);
+  expect(await del(page)).toBe("\\frac{\\pi}{x}");
+  expect(await selected(page)).toBe("\\frac{\\pi}{x}");
+  expect(await del(page)).toBe("");
 });
 
 // ---- the mixed number -----------------------------------------------------------------------------------------------
@@ -182,17 +187,26 @@ test("5 mixed ⌫ gives 5 back", async ({ page }) => {
   expect(await bksp(page)).toBe("5");
 });
 
-test("5 mixed 2 3 ◀ ◀ ⌫ ⌫ keeps the whole part's box and the fraction", async ({ page }) => {
+test("5 mixed 2 3 ◀ ◀ ⌫ selects the mixed number (the numerator holds a value), the next ⌫ deletes it", async ({ page }) => {
   await tap(page, ["d5"]);
   await insert(page, MIXED);
   await tap(page, ["d2", "d3", "left", "left"]);
   const line = `5\\tfrac{23}{${PH}}`;
   expect(await entryValue(page)).toBe(line);
-  expect(await bksp(page)).toBe(line); // to the end of the whole part
-  expect(await position(page)).toBe(1);
+  expect(await bksp(page)).toBe(line);
+  expect(await selected(page)).toBe(line);
+  expect(await bksp(page)).toBe("");
+});
+
+test("5 mixed 2 3 ◀ ◀ ◀ ◀ ⌫ ⌫: the whole part's digit shows □ (a leaf), then the mixed number is selected and goes", async ({ page }) => {
+  await tap(page, ["d5"]);
+  await insert(page, MIXED);
+  await tap(page, ["d2", "d3", "left", "left", "left"]);
+  expect(await position(page)).toBe(1); // the end of the whole part
   expect(await bksp(page)).toBe(`${PH}\\tfrac{23}{${PH}}`);
   expect(await selected(page)).toBe(PH);
-  expect(await bksp(page)).toBe(`${PH}\\tfrac{23}{${PH}}`); // selects the mixed number
+  expect(await bksp(page)).toBe(`${PH}\\tfrac{23}{${PH}}`);
+  expect(await selected(page)).toBe(`${PH}\\tfrac{23}{${PH}}`);
   expect(await bksp(page)).toBe("");
 });
 
@@ -220,8 +234,8 @@ test("∂ 2 ▶ x, then ⌫ to the empty line: the two ∂ marks go together", a
   for (let i = 0; i < 8 && (await entryValue(page)) !== ""; i++) seen.push(await bksp(page));
   expect(seen.at(-1)).toBe("");
   for (const l of seen) expect((l.match(/\\partial/g) ?? []).length % 2).toBe(0);
-  expect(seen).toContain(`\\frac{\\partial2}{\\partial${PH}}`);
-  expect(seen).toContain(`\\frac{\\partial${PH}}{\\partial${PH}}`);
+  // the x shows □, then ⌫ in the empty variable keeps the 2 (no value but the main box's): both marks go at once
+  expect(seen).toEqual([`\\frac{\\partial2}{\\partial${PH}}`, "2", ""]);
 });
 
 // ---- a template that fills a fraction's part leaves its □ when it goes (point 2) ------------------------------------

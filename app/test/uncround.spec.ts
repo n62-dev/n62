@@ -6,7 +6,7 @@
 // 9.81065219207 with σ ≈ 0.0527 → 9.811 ± 0.053 (R883's probe); G·5.972ᴇ24 = 3.98589196ᴇ14 with σ = 8.958ᴇ9 → σ 9.0ᴇ9,
 // its last digit at 10⁸ → 3.985892ᴇ14; 9.81 ± 0.02 stored in G → σ 0.020, last digit at 10⁻³ → 9.810.
 import { expect, test, type Page } from "@playwright/test";
-import { COPY, flick, lastResult, open, tap } from "./helpers.ts";
+import { COPY, flick, lastResult, open, openCopyAs, tap } from "./helpers.ts";
 import type * as Finder from "../src/find/finder.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
@@ -23,7 +23,7 @@ const up = (page: Page): Promise<unknown> =>
 /** Settings › Numbers › Uncertainty (row 4) stepped twice by its digit: Rounded to σ, σ on tap; the sheet closed. */
 async function setRounded(page: Page): Promise<void> {
   await tap(page, ["help", "d3", "d4", "d4"]);
-  await expect(page.getByTestId("menu").locator('[data-id="uncertainty"]').getByTestId("sheet-value")).toHaveText("Rounded to σ, σ on tap");
+  await expect(page.getByTestId("menu").locator('[data-id="uncertainty"] [data-option="round"]')).toHaveAttribute("aria-pressed", "true"); // Rounded to σ, σ on tap
   await tap(page, ["esc", "esc", "esc"]);
   await expect(page.getByTestId("menu")).toHaveCount(0);
 }
@@ -50,8 +50,7 @@ async function leave(page: Page, rows: number): Promise<void> {
 
 /** The picked row's bar → Copy › As shown (the last row picked first). */
 async function copyShown(page: Page): Promise<void> {
-  if ((await page.getByTestId("row-actions").count()) === 0) await tap(page, ["up"]);
-  await page.getByTestId("row-actions").getByRole("button", { name: /Copy/ }).tap({ timeout: 5000 });
+  await openCopyAs(page);
   await expect(page.getByTestId("menu")).toBeVisible();
   await page.getByRole("menuitem", { name: /^\d As shown$/ }).click();
 }

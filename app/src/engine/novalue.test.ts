@@ -282,6 +282,26 @@ describe.skipIf(!giacAvailable())("G78 on the real engine", () => {
     expect(cas("1/0")).toMatchObject({ ok: true, text: "infinity" });
     expect(cas("1/(1/2)")).toMatchObject({ ok: true, text: "2" });
   });
+  // G815 (F145): lostCas asked evalf of a periodic call of an angle past the cap, MPFR's deaf reduction: 7.9 s
+  it("G815: CAS answers cos(e^(10!)) as Giac's text at once; a lost number still gets its note", () => {
+    const t0 = performance.now();
+    expect(host.cas("cos(exp(factorial(10)))", defaultCasSettings).result).toMatchObject({ ok: true, text: "cos(exp(3628800))" });
+    expect(performance.now() - t0).toBeLessThan(1000);
+    expect(host.cas("binomial_icdf(4,0.5,3)", defaultCasSettings).result).toMatchObject({ ok: false, error: "noValue" });
+    // guard: an angle under the cap still has its evalf asked (a number: it stays)
+    expect(host.cas("cos(exp(60))", defaultCasSettings).result).toMatchObject({ ok: true, text: "cos(exp(60))" });
+  });
+  // G815 fix round 2: Giac's abs decided the sign of cos(e^(10!)), a guess, deaf for 8 s at P and at P + 20 (16 s)
+  it("G815: CAS holds abs over an angle past the cap as Giac's call, at once; under the cap abs is decided", () => {
+    for (const s of [defaultCasSettings, { ...defaultCasSettings, digits: 30 }, { ...defaultCasSettings, angle: "deg" as const }]) {
+      const t0 = performance.now();
+      expect(host.cas(rewriteAngles("abs(cos(exp(factorial(10))))", "typed"), s).result).toMatchObject({ ok: true, text: "abs(cos(exp(3628800)))" });
+      expect(performance.now() - t0).toBeLessThan(1000);
+    }
+    // guards: cos(e^60) = -0.38, so abs is -cos(e^60); a literal past the cap stays G156's refusal
+    expect(host.cas("abs(cos(exp(60)))", defaultCasSettings).result).toMatchObject({ ok: true, text: "-cos(exp(60))" });
+    expect(host.cas("abs(sin(10^2000))", defaultCasSettings).result).toMatchObject({ ok: false, error: "undecided" });
+  });
   it("G168f1: a Num cell keeps Giac's undef (it shows NaN, G2 items 19, 22); Home, without the parameter, refuses it", () => {
     const cell = (f: string, x: string) => host.table({ fns: [f], xs: [x] }, defaultHomeSettings)[0]![0]!;
     expect(cell("sin(x)/x", "0")).toMatchObject({ ok: true, display: "undef", path: "exact" });
@@ -292,8 +312,8 @@ describe.skipIf(!giacAvailable())("G78 on the real engine", () => {
     // a polish that could not replace Giac's undef stays Giac's word with its ⚠
     expect(cell("normald_icdf(inf-inf,1,x)", "0.5")).toMatchObject({ ok: true, display: "undef", facts: { warn: "unaudited" } });
     expect(home("normald_icdf(inf-inf,1,0.5)")).toMatchObject({ ok: false, error: "noValue" });
-    // a whole-answer undef through an infinity is still a division by zero (F51)
-    expect(cell("1/0-1/0", "0")).toMatchObject({ ok: false, display: "Division by zero", error: "engine" });
+    // a whole-answer undef through an infinity is still a division by zero (F51); the cell keeps Home's reason (G603)
+    expect(cell("1/0-1/0", "0")).toMatchObject({ ok: false, display: "Division by zero", error: "divisionByZero" });
   });
   it("never runs a part again that changes state: an assignment, =<, a program, rand (audit, fix round 2)", () => {
     const none = (): boolean => false;

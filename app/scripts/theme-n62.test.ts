@@ -24,9 +24,11 @@ const TABLE = {
   dark: { bg: "#092726", "key-num": "#194241", "key-fn": "#123736", "key-enter": "#529997", text: "#ebf6f6", shift: "#ffa800", alpha: "#6ae5e2" },
   light: { bg: "#cae6e5", "key-num": "#eefaf9", "key-fn": "#d7efee", "key-enter": "#c26a00", text: "#062424", shift: "#a03f00", alpha: "#005b5a" },
 } as const;
-/** The generator's moves of the table's roles above (theme-gen.ts, R140): N62 Light's Shift #a03f00 and Alpha #005b5a are
- *  0.099 apart for protanopia (floor 0.12), so Shift moves darker until they are not. The family data keeps the table's value. */
-const MOVED: Record<"dark" | "light", Record<string, string>> = { dark: {}, light: { shift: "#5b2400" } };
+/** The generator's moves of the table's roles above (theme-gen.ts): R910 holds Alpha 0.12 from the key text (OKLab, the worst of normal vision
+ *  and the three deficiencies; R140 holds Shift and Alpha 0.12 from each other). N62 Dark's Alpha #6ae5e2 stood 0.078 from #ebf6f6 and darkens
+ *  to #26d8d3. N62 Light's Shift #a03f00 and Alpha #005b5a were 0.099 apart (R140 moved Shift to #5b2400, 0.2685 from its orange Enter and
+ *  0.079 from the text #062424: no orange is 0.12 from it and that far from Enter, so R910 leaves it). The family data keeps the table's value. */
+const MOVED: Record<"dark" | "light", Record<string, string>> = { dark: { alpha: "#26d8d3" }, light: { shift: "#5b2400" } };
 
 /** Phase-1's N62 start blocks (style.css before R153): Black & White must draw exactly these, but for Enter (R872: the one white key in Dark, black in Light). */
 const OLD_N62 = {
@@ -36,10 +38,11 @@ const OLD_N62 = {
 
 /** R933 (owner, 2026-11-24): Black & White Light's four non-digit fills darken until they stand --key-num's contrast to the
  *  keypad less 0.05; Alpha #2e706e falls to 4.26:1 on them and darkens to its 4.5 floor, Shift then moves from it as R140 holds
- *  them apart, and the prefix cells follow the new colours (withPfx). Dark is not part of R933. Every other role is phase-1's. */
+ *  them apart, and the prefix cells follow the new colours (withPfx). Dark is not part of R933. R910: --focus and --key-on, the teal Alpha
+ *  wore, take Black & White's Enter colour, the white (Dark) or black (Light) key. Every other role is phase-1's. */
 const R933_MOVED: Record<"dark" | "light", Record<string, string>> = {
-  dark: {},
-  light: { "key-op": "#d9dfdf", "key-fn": "#d9dfdf", "key-ctl": "#d9dfdf", "key-nav": "#d9dfdf", alpha: "#2c6b69", "key-alpha": "#2c6b69", shift: "#9c4400", "key-shift": "#9c4400", "key-pfx": "#cfe2e2" },
+  dark: { focus: "#e6ebeb", "key-on": "#e6ebeb" },
+  light: { focus: "#1b2122", "key-on": "#1b2122", "key-op": "#d9dfdf", "key-fn": "#d9dfdf", "key-ctl": "#d9dfdf", "key-nav": "#d9dfdf", alpha: "#2c6b69", "key-alpha": "#2c6b69", shift: "#9c4400", "key-shift": "#9c4400", "key-pfx": "#cfe2e2" },
 };
 
 describe("R153: N62 in teal", () => {
@@ -78,7 +81,7 @@ describe("R153: N62 in teal", () => {
   for (const b of ["dark", "light"] as const)
     it(`Black & White ${b} is phase-1's N62 ${b}, role for role (but R933's moves, named)`, () => {
       const { t } = theme({ family: "bw", brightness: b, high: false, plain: false });
-      const { ring: _ring, "key-edge": _edge, "key-disc": _pad, "mark-faint": _mark, sel: _sel, "on-sel": _onSel, edge: _accent, "row-alt": _alt, ...old } = t; // R872's --edge (the teal the prefix cells keep beside a white or black Enter), R154's --ring, R156's --key-edge, R873's --key-disc, R157's --mark-faint, R274's --sel and --on-sel and R742's --row-alt are new; every other role is phase-1's
+      const { ring: _ring, "key-edge": _edge, "key-disc": _pad, "mark-faint": _mark, sel: _sel, "on-sel": _onSel, edge: _accent, "row-alt": _alt, "sheet-edge": _sheetEdge, ...old } = t; // R872's --edge (the teal the prefix cells keep beside a white or black Enter), R154's --ring, R156's --key-edge, R873's --key-disc, R157's --mark-faint, R274's --sel and --on-sel and R742's --row-alt and R840's --sheet-edge are new; every other role is phase-1's
       expect(old).toEqual({ ...OLD_N62[b], ...R933_MOVED[b] });
     });
 });

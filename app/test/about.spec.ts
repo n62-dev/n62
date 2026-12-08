@@ -7,8 +7,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { open, sheet, sheetKey, tap } from "./helpers.ts";
 
 const title = (page: Page) => page.getByTestId("sheet-title");
-const row = (page: Page, id: string) => sheet(page).locator(`[role="menuitem"][data-id="${id}"]`);
-const rows = (page: Page) => sheet(page).getByRole("menuitem");
+const row = (page: Page, id: string) => sheet(page).locator(`[role^="menuitem"][data-id="${id}"]`);
+const rows = (page: Page) => sheet(page).locator('[role^="menuitem"]');
 const text = (page: Page) => page.getByTestId("sheet-text");
 const version = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version;
 
@@ -138,7 +138,7 @@ test.describe("by touch", () => {
   test.beforeEach(async ({ page }) => {
     await open(page);
     await page.getByTestId("chip-format").tap(); // Settings › Mode (R927); ‹ up to Settings
-    await sheet(page).getByRole("button", { name: "Back" }).tap();
+    await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
     await row(page, "help").tap();
   });
 
@@ -152,7 +152,7 @@ test.describe("by touch", () => {
     await text(page).hover();
     await page.mouse.wheel(0, 600);
     await expect.poll(() => text(page).evaluate((e) => e.scrollTop)).toBeGreaterThan(100);
-    await sheet(page).getByRole("button", { name: "Back" }).tap();
+    await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
     await expect(title(page)).toHaveText("Settings › Help and about › Parts");
   });
 

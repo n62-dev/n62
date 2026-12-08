@@ -21,27 +21,59 @@ interface KeyCount {
 
 /** Type `ch` into Find and count, once the list is drawn, the row nodes built and the rows patched (a row whose
  *  attributes or text changed; a row moved is neither), beside the hits new to the drawn rows and the drawn hits that
- *  kept their place. */
+ *  kept their place. R951: the observer starts on a settled list (the drawn rows are the first hits of the model, the
+ *  filter text reads its query) and stops once the list shows the new query the same way, polled per frame (bound ~2 s,
+ *  its own message), not after a fixed number of frames. */
 const typeCounted = (page: Page, ch: string): Promise<KeyCount> =>
   page.evaluate(async (ch) => {
-    const list = document.querySelector('[data-testid="find"] .list') as HTMLElement;
+    const root = document.querySelector('[data-testid="find"]') as HTMLElement;
+    const list = root.querySelector(".list") as HTMLElement;
+    const frame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => r()));
+    /** The list drawn is the list of the model: the filter text is its query, the rows are its first hits (all, or a
+     *  window with the rest as a spacer). */
+    const drawn = (): boolean => {
+      const level = window.n62.shell.sheet?.level;
+      if (!level) return false;
+      const text = root.querySelector('[data-testid="sheet-filter"]')?.textContent ?? "";
+      if (text !== level.filter) return false;
+      const els = [...list.querySelectorAll<HTMLElement>(".row")];
+      const hits = level.rows;
+      if (els.length > hits.length || (els.length < hits.length && !root.querySelector('[data-testid="sheet-rest"]'))) return false;
+      return els.every((el, i) => el.dataset["id"] === hits[i]?.item.id);
+    };
+    const settle = async (what: string, until: () => boolean): Promise<void> => {
+      const t0 = performance.now();
+      for (;;) {
+        await frame();
+        if (until()) return;
+        if (performance.now() - t0 > 2000) throw new Error(`Find list not drawn ${what} within 2 s (filter ${JSON.stringify(window.n62.shell.sheet?.level.filter)})`);
+      }
+    };
+    await settle("before the key", drawn);
+    await frame(); // a frame without a patch: the settled list stays settled
+    if (!drawn()) await settle("before the key (again)", drawn);
     const before = [...list.querySelectorAll<HTMLElement>(".row")];
+    const was = window.n62.shell.sheet?.level.filter ?? "";
     const ids = new Map(before.map((el, i) => [el.dataset["id"], i] as const));
     const old = new Set<Node>(before);
     const built = new Set<Node>();
     const patched = new Set<Element>();
-    const mo = new MutationObserver((recs) => {
+    const note = (recs: MutationRecord[]): void => {
       for (const r of recs) {
         // a moved row is removed and added again: only a node the list did not hold before is built
         for (const n of r.addedNodes) if (n instanceof HTMLElement && n.classList.contains("row") && !old.has(n)) built.add(n);
+        // data-gestures: the gestures' chunk (rowGestures.ts, loaded when idle) marks a row it attached to, a listener not a redraw
+        if (r.type === "attributes" && r.attributeName === "data-gestures") continue;
         const el = r.target instanceof Element ? r.target : r.target.parentElement;
         const row = el?.closest(".row");
         if (row && !(r.type === "childList" && r.target === list)) patched.add(row);
       }
-    });
+    };
+    const mo = new MutationObserver(note);
     mo.observe(list, { subtree: true, childList: true, attributes: true, characterData: true });
     window.n62.shell.sheet?.level.type(ch);
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    await settle(`for the key "${ch}"`, () => window.n62.shell.sheet?.level.filter === was + ch && drawn());
+    note(mo.takeRecords());
     mo.disconnect();
     const after = [...list.querySelectorAll<HTMLElement>(".row")];
     const fresh = after.filter((el) => !ids.has(el.dataset["id"])).length;

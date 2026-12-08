@@ -3,7 +3,7 @@
 // trip, by key sequences on the real engine. Expected values are derived: the decimal expansion of 1/3 and 2/3.
 import { expect, test, type Page } from "@playwright/test";
 import { finger } from "./core-lib.ts";
-import { COPY, KEYCOPY, KEYPASTE, PASTE, entryValue, recordVibrations, vibrations, lastResult, open, savePicker, savedText, setClipboard, tap } from "./helpers.ts";
+import { COPY, entryValue, KEYCOPY, KEYPASTE, lastResult, open, openCopyAs, PASTE, recordVibrations, savedText, savePicker, setClipboard, tap, vibrations } from "./helpers.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
@@ -32,12 +32,6 @@ const pickMenu = async (page: Page, label: string): Promise<void> => {
   await page.getByRole("menuitem", { name: new RegExp(`^\\d ${label}$`) }).click();
 };
 
-/** The picked row's bar → Copy › (R830: ☰ has no Copy row; a pick is made first, the last row, when none is) → the item. */
-const openCopyAs = async (page: Page): Promise<void> => {
-  if ((await page.getByTestId("row-actions").count()) === 0) await tap(page, ["up"]);
-  await page.getByTestId("row-actions").getByRole("button", { name: /Copy/ }).tap({ timeout: 5000 });
-  await expect(page.getByTestId("menu")).toBeVisible();
-};
 const pickCopyAs = async (page: Page, label: string): Promise<void> => {
   await openCopyAs(page);
   await page.getByRole("menuitem", { name: new RegExp(`^\\d ${label}$`) }).click();
@@ -121,7 +115,7 @@ test("Shift + Deselect (PASTE) pastes a number as the keyboard's own LaTeX", asy
   await tap(page, ["esc"]);
   await setClipboard(page, "1.5-2*i");
   await tap(page, PASTE);
-  await expect.poll(() => entryValue(page)).toBe("1.5-2\\imaginaryI");
+  await expect.poll(() => entryValue(page)).toBe("\\left(1.5-2\\imaginaryI\\right)"); // R988: one term on the empty line, brackets
 });
 
 test("Paste refuses what is not a number, and says so", async ({ page }) => {
@@ -189,7 +183,7 @@ test("Menu: Copy exact is on for an exact result and off for one that is only di
   await done(page, 1);
   await openCopyAs(page);
   await expect(page.getByRole("menuitem", { name: /Exact$/ })).toBeEnabled(); // 2² = 4
-  await tap(page, ["esc", "esc", "shift", "enter", "d1", "div", "d3", "enter"]); // back out of Copy › and let the pick go; approx(1/3)
+  await tap(page, ["esc", "esc", "d1", "div", "d3", "shift", "enter"]); // back out of Copy › and let the pick go; 1/3, then ≈ (R576) enters approx(1/3)
   await done(page, 2);
   await tap(page, ["esc"]);
   await openCopyAs(page);
@@ -218,6 +212,40 @@ test("Menu: Share session opens the share sheet where the platform has one", asy
   await pickMenu(page, "Share session");
   await expect(page.getByTestId("notice")).toHaveText("Shared");
   expect(await page.evaluate(() => (window as unknown as { __shared: { text: string }[] }).__shared[0]?.text)).toBe("12 = 12");
+});
+
+// R584 (F364): the √ key then 2 is MathLive's `\\sqrt2`, no braces; every text route writes it sqrt(2), none leaves a backslash
+test("R584: √2 by keys: Share session, the work report and the CSV write sqrt(2), no backslash", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as unknown as { __shared: unknown[] }).__shared = [];
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: (d: unknown) => ((window as unknown as { __shared: unknown[] }).__shared.push(d), Promise.resolve()),
+    });
+  });
+  await savePicker(page, "fake");
+  await open(page, "");
+  await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
+  await tap(page, ["shift", "sq", "d2", "enter"]);
+  await done(page, 1);
+  await pickMenu(page, "Share session");
+  await expect(page.getByTestId("notice")).toHaveText("Shared");
+  const shared = await page.evaluate(() => (window as unknown as { __shared: { text: string }[] }).__shared[0]?.text);
+  expect(shared).toMatch(/^sqrt\(2\) ≈ 1\.41421356237309504880/);
+  expect(shared).not.toContain("\\");
+  await tap(page, ["@menu", "d4"]);
+  await expect(page.getByTestId("sheet-title")).toHaveText(/› Export$/);
+  await page.getByTestId("menu").locator('[data-id="csv"]').tap();
+  await expect(page.getByTestId("notice")).toHaveText("CSV saved");
+  const csv = await savedText(page);
+  expect(csv?.text.split("\r\n")[1]).toMatch(/^sqrt\(2\),1\.41421356237309504880/);
+  expect(csv?.text).not.toContain("\\");
+  await tap(page, ["@menu", "d4"]);
+  await page.getByRole("menuitem", { name: /^\d Work report$/ }).click();
+  await expect(page.getByTestId("notice")).toHaveText("Work report saved");
+  const report = await savedText(page);
+  expect(report?.text).toContain("- Input: `sqrt(2)`");
+  expect(report?.text).not.toContain("\\");
 });
 
 test("Menu: Clear history empties the view", async ({ page }) => {
@@ -367,13 +395,13 @@ test("G784f1: a hold on the 2i row's result and Copy as › As shown, Exact are 
   await tap(page, KEYCOPY);
   await expect.poll(() => clipboard(page)).toBe("2*i");
   await tap(page, KEYPASTE);
-  await expect.poll(() => entryValue(page)).toBe("2\\imaginaryI");
+  await expect.poll(() => entryValue(page)).toBe("\\left(2\\imaginaryI\\right)"); // R988: one term on the empty line
 });
 
 test("G784f1 controls: 2*i set from outside pastes the constant i; r*a*i*n*b*o*w and β*2 refused as before; 2+3·i (Shift + 2) copied pastes back", async ({ page }) => {
   await setClipboard(page, "2*i");
   await tap(page, PASTE);
-  await expect.poll(() => entryValue(page)).toBe("2\\imaginaryI");
+  await expect.poll(() => entryValue(page)).toBe("\\left(2\\imaginaryI\\right)"); // R988: one term on the empty line
   await tap(page, ["esc"]);
   for (const s of ["r*a*i*n*b*o*w", "β*2"]) {
     await setClipboard(page, s);
@@ -386,5 +414,5 @@ test("G784f1 controls: 2*i set from outside pastes the constant i; r*a*i*n*b*o*w
   await tap(page, KEYCOPY);
   await expect.poll(() => clipboard(page)).toBe("2+3*i");
   await tap(page, KEYPASTE);
-  await expect.poll(() => entryValue(page)).toBe("2+3\\imaginaryI");
+  await expect.poll(() => entryValue(page)).toBe("\\left(2+3\\imaginaryI\\right)");
 });

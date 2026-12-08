@@ -168,11 +168,10 @@ test.describe("R918: a tap on the history under the unit view", () => {
     expect(await entryValue(page)).toBe("");
   });
 
-  test("one tap on a row: no pick, no row bar, the line unchanged, the keys still the view's", async ({ page }) => {
+  test("one tap on a row: no pick, the line unchanged, the keys still the view's", async ({ page }) => {
     await row(page).tap();
     await page.waitForTimeout(300);
     await expect(picks(page)).toHaveCount(0);
-    await expect(page.getByTestId("row-actions")).toHaveCount(0);
     expect(await entryValue(page)).toBe("72");
     expect(await focusOnView(page)).toBe(true);
     // F367: no pick outlives the view: Esc, then Enter enters the line
@@ -225,6 +224,5 @@ test("R918: a tap on a row while the view's code loads leaves no pick under the 
   await row.tap();
   await up(page);
   await expect(page.locator('[data-selected="true"]')).toHaveCount(0);
-  await expect(page.getByTestId("row-actions")).toHaveCount(0);
   expect(await entryValue(page)).toBe("72");
 });

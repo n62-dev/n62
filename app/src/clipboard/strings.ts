@@ -2,13 +2,16 @@
 // English strings of Copy, Paste and Share. They sit beside the code, which loads on first use (not in the start
 // chunk, docs/04 section 8.3); the keyboard legends (key.select, key.deselect) stay in i18n/en.ts.
 const clip = {
-  "clip.title": "Menu",
+  "clip.title": "History", // R879: ☰ in Home and CAS acts on the history
+  "clip.deleteLast": "Delete the last row",
+  "clip.deletePicked": "Delete the picked row",
+  "clip.emptyHistory": "Nothing in the history yet: these act on it once there is one.",
   "clip.copy": "Copy",
+  "clip.copyAs": "Copy as", // R939: ☰ row 5
+  "clip.subInput": "Input", // R939: the one row of Copy as › with the input lit
   "clip.asShown": "Copy as shown",
   "clip.exact": "Copy exact",
   "clip.latex": "Copy LaTeX",
-  "clip.store": "Store ▶",
-  "clip.delete": "Delete",
   "clip.subFull": "Full value",
   "clip.subShown": "As shown",
   "clip.subExact": "Exact",
@@ -25,10 +28,12 @@ const clip = {
   "clip.copiedTable": "Copied the table as CSV",
   "clip.nothing": "Nothing to copy",
   "clip.noDigit": "No digit confirmed",
+  "unit.pasteRefused": "Paste: leave the unit view to change the number", // R895
   "clip.noExact": "No exact form",
   "clip.noResult": "No result yet",
   "clip.notNumber": "Paste: not a number",
   "clip.copiedName": "Paste: the copy holds a name, not a number",
+  "clip.unitToHome": "Paste: a unit goes to Home's line", // R366
   "clip.unknownUnit": "Paste: unit {unit} not found",
   "clip.unavailable": "The clipboard is not available",
   "clip.shared": "Shared",
@@ -83,7 +88,7 @@ const clip = {
     "Each step is one history row, under a heading `## Step n`, as a list of `Name: text` lines. Input: the entry as typed. " +
     "Angle: the angle mode the step was computed in, when it differs from the mode at export, or `not recorded`; a step without it was computed in the mode at export. " +
     "Mark: `= exact` (the value shown is exact), `≈` (rounded; every digit shown is confirmed) or `⚠` (not every digit shown is confirmed, or not checked), each followed by its reason. " +
-    "Word: the word size and sign a value shown in a base (`0x`, `0b`, `0o`) is drawn in; only when a step is. " +
+    "Word: the word size and sign a value shown in a base (`0x`, `0b`, `0o`) is drawn in, in the list under the title; only when a step is, or a step is a word operation (shl, shr, rotl, rotr, bnot). A step of a word operation run in another word than the one under the title has its own Word line. " +
     "Value: the result as shown, in the decimal mark the header names and without digit groups, with its unit; a result of the unit view holds `± σ` before the unit. " +
     "A negative number in a signed word is shown in two's complement, followed by its decimal: `0xFF` (decimal `-1`). " +
     "Uncertainty: `± σ` of every value that has one (a constant's too), the standard uncertainty (σ, one standard deviation). " +
@@ -108,6 +113,9 @@ const clip = {
   "why.areNotChecked": "are not checked",
   "why.notChecked": "not checked",
   "why.notConfirmed": "fewer digits confirmed than shown",
+  "why.sigmaOf": "σ of",
+  "why.sigma": "σ",
+  "why.sigmaNotCarried": "not carried through this input",
 } as const;
 
 export type ClipKey = keyof typeof clip;

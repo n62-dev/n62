@@ -3,15 +3,14 @@
 // It yields the same MathJSON shapes as Compute Engine's raw parse, so emit.ts serves both parsers.
 // Unknown or ambiguous input throws SerializeError instead of guessing.
 import { parseError, parseText, type ParseKey, type ParseVars } from "../i18n/enParser.ts";
-import { ANS_KEY, constKey, resKey, type ChipTable } from "./chips.ts";
-import { chipName, chipToGiac } from "./chip-giac.ts";
-import { pureChip } from "./ratioChip.ts";
+import { ANS_KEY, constKey, type ChipTable } from "./chips.ts";
 import type { Json } from "./emit.ts";
 import { CAS_ANS, isOurName } from "../engine/ourNames.ts";
 import { bigOp, integral, limit, matrix, tryDerivative, tryPartial, type CalcParser } from "./parseCalculus.ts";
-import { ABS_LIKE, BASE_PREFIX, CONSTS, FACTOR_CMDS, FUNCS, GREEK, INVERSE, LOGIC_FUNCS, NAMED_FUNCS, RELATION, letterName, refuseStore,
+import { ABS_LIKE, CONSTS, FACTOR_CMDS, FUNCS, GREEK, INVERSE, LOGIC_FUNCS, NAMED_FUNCS, RELATION, letterName, refuseConstTarget, refuseStore,
   type ParseInfo, type ParseOptions, type UnitsInfo } from "./parseTables.ts";
-import { negateUncertain, percentSigma } from "./pmPercent.ts";
+import { negateUncertain } from "./pmPercent.ts";
+import { baseLiteral, chip, eNumber, nameChip, resChipKey, resultChip, signedInside, skipGroup, unitsAfter, type ValueParser } from "./parseValues.ts";
 import { APPROX, ARING, CARET, EMARK, LOGIC, MICRO, PERMILLE, promptId, tokenize, type Tok } from "./tokenize.ts";
 import { eLiteral, tenPowerAt } from "./tenPower.ts";
 
@@ -28,13 +27,13 @@ function refuseOurs(text: string): void {
   if (isOurName(text)) throw text === CAS_ANS ? parseError("parse.ourName", { name: text }) : parseError("parse.reservedName", { name: text });
 }
 
-class Parser implements CalcParser {
+class Parser implements CalcParser, ValueParser {
   pos = 0;
   noDiff = 0;
   user: ReadonlySet<string>;
   private readonly values: ReadonlySet<string> | undefined; // R258: the session's stored values (ParseOptions)
   toks: Tok[];
-  private readonly chips: ChipTable;
+  readonly chips: ChipTable;
   /** R28: units mode and what it found (null outside units mode). */
   readonly units: UnitsInfo | null;
   /** Set when a chip with an inexact value is used; unitDropped (R63) when a chip's unit was dropped, not a ratio's (G782). */
@@ -44,9 +43,15 @@ class Parser implements CalcParser {
   readonly named: ChipTable | null;
   /** F25 (R29): the token index right after the last number literal, and right after the last result chip. */
   private numEnd = -1;
-  private resEnd = -1;
-  constructor(toks: Tok[], o: ParseOptions) {
+  resEnd = -1;
+  /** R315: each stored name with a unit read so far, with the slot its first appearance took (parseValues.ts nameChip). */
+  readonly nameSlots = new Map<string, string | null>();
+  /** R365: the tokens' places in the LaTeX (tokenize's spans), and the typed ± entries by their call (parseValues.ts typedAt). */
+  readonly typedBy = new WeakMap<object, NonNullable<UnitsInfo["typed"]>[number]>();
+  readonly spans: readonly (readonly [number, number])[];
+  constructor(toks: Tok[], o: ParseOptions, spans: readonly (readonly [number, number])[] = []) {
     this.toks = toks;
+    this.spans = spans;
     this.user = o.userFunctions ?? new Set(["f", "g", "h"]);
     this.values = o.userValues;
     this.chips = o.chips ?? {};
@@ -116,8 +121,9 @@ class Parser implements CalcParser {
   }
 
   // ---- levels ----
-  /** The lowest level: definitions and stores, then the function arrow, then logic, then one comparison. */
-  relation(): Json {
+  /** The lowest level: definitions and stores, then the function arrow, then logic, then one comparison. `noStore`: an
+   *  arrow's body stops before ▶, which belongs to the whole arrow (R525). */
+  relation(noStore = false): Json {
     const def = this.definitionName();
     if (def) this.user = new Set([...this.user, def]);
     const left = this.logicOr();
@@ -126,20 +132,26 @@ class Parser implements CalcParser {
       this.pos++;
       const vars = Array.isArray(left) && left[0] === "Tuple" ? left.slice(1) : [left];
       if (!vars.every((v) => typeof v === "string")) throw parseError("parse.needsAVariable");
-      return ["Lambda", ["Tuple", ...vars], this.relation()];
+      const body = this.relation(true);
+      // R525: x → body ▶ f defines the function f(x), as f(x):= does (the host logs it as a function)
+      if (noStore || !this.isCmd("blacktriangleright")) return ["Lambda", ["Tuple", ...vars], body];
+      return ["Assign", ["Call", this.storedName(), ...vars], body];
     }
     // P4: store, value ▶ name (shift of the exponent key); the same as name := value.
-    if (this.isCmd("blacktriangleright")) {
-      this.pos++;
-      const name = this.storeName() ?? this.additive();
-      if (typeof name !== "string") this.fail("parse.expectedAName");
-      return ["Assign", name, left];
-    }
+    if (!noStore && this.isCmd("blacktriangleright")) return ["Assign", this.storedName(), left];
     if (this.isCh(":") && this.isCh("=", 1)) {
       this.pos += 2;
-      return ["Assign", left, this.relation()];
+      return ["Assign", refuseConstTarget(left), this.relation()];
     }
     return left;
+  }
+
+  /** The name after ▶ (the ▶ is the current token); R550: π, i, e and ∞ are our atoms, Giac keeps them. */
+  private storedName(): string {
+    this.pos++;
+    const name = refuseConstTarget(this.storeName() ?? this.additive());
+    if (typeof name !== "string") this.fail("parse.expectedAName");
+    return name;
   }
 
   /** R18: a OR b, a XOR b (the Shift + 6 palette), left to right; AND binds tighter, as in Giac. */
@@ -229,7 +241,9 @@ class Parser implements CalcParser {
   /** Unary minus. In units mode a sign before a ± value goes inside its pasupm call (-20±0.5 u is pasupm(-20,0.5)·u,
    *  decisions Opus pass 2), and a double minus cancels; elsewhere it is Negate. */
   private negate(x: Json): Json {
-    return (this.units ? negateUncertain(x) : null) ?? ["Negate", x];
+    const u = this.units ? negateUncertain(x) : null;
+    if (u) signedInside(this, x, u); // R365: the sheet's label of a typed ± takes the sign
+    return u ?? ["Negate", x];
   }
 
   private signedImplicit(): Json {
@@ -482,9 +496,9 @@ class Parser implements CalcParser {
       case "num": {
         // F43 (R51): the line shows two numbers with a gap and no ×; checked here, so a chip's drawn digits are skipped
         if (tok.gap) throw parseError("parse.timesBetweenNumbers");
-        const lit = this.baseLiteral(tok);
+        const from = this.pos, lit = baseLiteral(this, tok);
         if (lit) {
-          const e = this.unitsAfter(lit);
+          const e = unitsAfter(this, lit, from);
           this.numEnd = this.pos;
           return e;
         }
@@ -492,7 +506,7 @@ class Parser implements CalcParser {
         // R925: in the unit view ×10ⁿ after a number is part of it, its slot after the power (unitFormula.ts numberEnd)
         const ten = this.units && /^[\d.]+$/.test(tok.v) ? tenPowerAt(this.toks, this.pos) : null;
         if (this.isCmd(EMARK) || ten) {
-          const e = this.unitsAfter(ten ? ((this.pos += ten.len), eLiteral(tok.v, ten.exp)) : this.eNumber(tok.v));
+          const e = unitsAfter(this, ten ? ((this.pos += ten.len), eLiteral(tok.v, ten.exp)) : eNumber(this, tok.v), from, true);
           this.numEnd = this.pos;
           return e;
         }
@@ -502,9 +516,9 @@ class Parser implements CalcParser {
           this.pos++;
           const a = this.arg();
           const b = this.arg();
-          return this.unitsAfter(["Delimiter", ["Add", num, ["Divide", a, b]]]);
+          return unitsAfter(this, ["Delimiter", ["Add", num, ["Divide", a, b]]], from);
         }
-        const e = this.unitsAfter(num);
+        const e = unitsAfter(this, num, from);
         this.numEnd = this.pos;
         return e;
       }
@@ -548,156 +562,6 @@ class Parser implements CalcParser {
     }
   }
 
-  /**
-   * R14: `1.5ᴇ-3` is one number, 1.5·10⁻³, read exactly as the old `×10^` template was (a literal with an exponent,
-   * which the exact-first evaluation turns into 3/2000). The exponent is a whole number with an optional sign; anything
-   * else is an error that says so, never a guess. The mark has just been seen after the mantissa `mant`.
-   */
-  private eNumber(mant: string): Json {
-    this.pos++; // the mark
-    const sign = this.isCh("-") ? "-" : "";
-    if (sign || this.isCh("+")) this.pos++;
-    const t = this.peek();
-    if (t?.t !== "num") throw parseError("parse.needsAWhole");
-    if (!/^\d+$/.test(t.v)) throw parseError("parse.theExponentAfter", { v: t.v });
-    this.pos++;
-    if (this.isCmd(EMARK)) throw parseError("parse.oneExponent");
-    // x², xʸ after the number put it in brackets; a bare power here would read as 1.5ᴇ3² = 1.5·10⁹ to some, (1.5ᴇ3)² to others
-    if (this.isCh("^") || this.isCmd(CARET)) throw parseError("parse.putTheNumber");
-    return eLiteral(mant, sign + t.v);
-  }
-
-  /**
-   * R28, units mode: after a number, `\pm σ` makes it an uncertain value, `pasupm(value,σ)` (G18; σ a plain number,
-   * the standard uncertainty in the slot's unit; R104: `\pm n\%` is σ = |value|·n/100), and a prompt is its unit slot,
-   * `pasu<i>` multiplying it.
-   */
-  private unitsAfter(n: Json): Json {
-    if (!this.units) return n;
-    let v = n;
-    if (this.isCmd("pm")) {
-      this.pos++;
-      const t = this.peek();
-      if (this.isCmd("res")) return this.sigmaChip(n);
-      if (t?.t !== "num" || t.gap) throw parseError("parse.pmNeedsSigma");
-      this.pos++;
-      const sigma: Json = this.isCmd(EMARK) ? this.eNumber(t.v) : { num: t.v.replace(/^0+(?=\d)/, "") };
-      // R104: `± n %` is σ = |value|·n/100 in the value's unit (G18), so % here is part of the σ
-      const pct = this.isCmd("%");
-      if (pct) this.pos++;
-      else if (this.isCmd(PERMILLE)) throw parseError("parse.pmPermille"); // R725: ± n ‰ is not read
-      if (tenPowerAt(this.toks, this.pos)) throw parseError("parse.pmTenPower"); // R925: σ·10ⁿ, or (value ± σ)·10ⁿ?
-      v = ["Call", "pasupm", n, pct ? percentSigma(n, sigma) : sigma];
-    }
-    const out = this.slotAfter(v);
-    // vfh-1: the formula puts a σ that is no number after the slot (unitFormula.ts afterSigma): ± there is that σ's
-    if (v === n && out !== v && this.isCmd("pm")) throw parseError("parse.pmNeedsSigma");
-    return out;
-  }
-
-  /** R271: a result chip after ± is the σ of the number `n`, its whole value: `pasupm(n,σ,pasws<j>)`, its facts and unit
-   *  by its entry j in UnitsInfo.sigmas (units/build.ts); the slot after it is the value's. A % after it is refused (R104 is for a typed n). */
-  private sigmaChip(n: Json): Json {
-    const key = this.resChipKey();
-    const c = this.chips[key];
-    if (!c) throw parseError("parse.valueMissing", { what: "result chip" });
-    if (this.isCmd("%") || (promptId(this.peek()) !== undefined && this.isCmd("%", 1))) throw parseError("parse.pmChipPercent");
-    if (tenPowerAt(this.toks, this.pos)) throw parseError("parse.pmTenPower"); // R925, as after a typed σ
-    const units = this.units as UnitsInfo;
-    const sigmas = (units.sigmas ??= []);
-    const before = units.slots.length;
-    const v = this.slotAfter(["Call", "pasupm", n, ["Chip", { str: chipToGiac(c.value) }], ["Chip", { str: `pasws${sigmas.length + 1}` }]]);
-    sigmas.push({ key, slot: units.slots.length > before ? before : null });
-    return v;
-  }
-
-  /** `\res{k}{shown}` at the cursor (docs/04 2.8): its table key; the cursor goes past it. */
-  private resChipKey(): string {
-    this.pos++;
-    const k = this.groupText();
-    if (!/^\d+$/.test(k)) throw parseError("parse.unsupportedResultChip", { k });
-    this.skipGroup();
-    this.resEnd = this.pos;
-    return resKey(k);
-  }
-
-  /** Units mode: a prompt right after a number (or a result chip, R63) is its unit slot, `pasu<i>` multiplying it. */
-  private slotAfter(v: Json): Json {
-    const id = promptId(this.peek());
-    if (!this.units || id === undefined) return v;
-    this.pos++;
-    if (this.units.slots.includes(id)) throw parseError("parse.slotTwice", { id });
-    this.units.slots.push(id);
-    return ["Multiply", v, `pasu${this.units.slots.length}`];
-  }
-
-  /** R63, units mode: a result chip is a number. Its σ (R61: in the unit shown) makes it an uncertain value, G18's
-   *  `pasupm(value,σ,key)` with the chip's name as its key (R115: one chip used twice is one input, decisions R61), so
-   *  the unit view keeps it; a prompt after it is its unit slot. Elsewhere the chip as it is. */
-  private resultChip(key: string): Json {
-    const v = this.chip(key, "result chip");
-    if (!this.units) return v;
-    const unc = this.chips[key]?.unc;
-    const name = chipName(key);
-    return this.slotAfter(unc ? ["Call", "pasupm", v, ["Chip", { str: chipToGiac(unc) }], ...(name ? [["Chip", { str: name }] as Json] : [])] : v);
-  }
-
-  /**
-   * docs/04 5.4 (R191; 2.3 #1): a lone 0, x, b or o in either case (R304: Home's Alpha types 0B101), then a digit run (for
-   * hex A-F too) is one whole number, written in decimal (BigInt: 2^64-1 stays exact). A digit outside the base, a point,
-   * an ᴇ after it, or a prefix at the end of the line is refused; `0x+1`, `0xy` stay 0 times x. The cursor goes past it.
-   */
-  private baseLiteral(tok: Tok): Json | undefined {
-    if (tok.v !== "0") return undefined;
-    const p = this.peek(1);
-    const prefix = p?.t === "ch" ? p.v.toLowerCase() : "", base = BASE_PREFIX[prefix];
-    if (!p || !base) return undefined;
-    const hexLetter = (t: Tok | undefined): boolean => base === 16 && t?.t === "ch" && /^[A-Fa-f]$/.test(t.v);
-    let k = this.pos + 2;
-    if (k === this.toks.length) throw parseError("parse.baseNeedsDigits", { v: p.v });
-    if (this.toks[k]?.t !== "num" && !hexLetter(this.toks[k])) return undefined;
-    // R191f1: the line draws spacing between the 0 and the prefix, after the prefix or inside the digits: not one number
-    if (p.t === "ch" && p.sp) throw parseError("parse.baseSpace");
-    let digits = "";
-    for (let t = this.toks[k]; t && (t.t === "num" || hexLetter(t)); t = this.toks[++k]) {
-      if ((t.t === "num" || t.t === "ch") && t.sp) throw parseError("parse.baseSpace");
-      digits += t.v;
-    }
-    if (!/^[0-9A-Za-z]+$/.test(digits)) throw parseError("parse.baseWhole");
-    const bad = [...digits].find((d) => parseInt(d, 16) >= base);
-    if (bad !== undefined) throw parseError("parse.baseDigit", { d: bad, base: String(base) });
-    this.pos = k;
-    if (this.isCmd(EMARK) || this.isCmd("tfrac")) throw parseError("parse.baseWhole");
-    return { num: BigInt(`0${prefix}${digits}`).toString() };
-  }
-
-  /** The value of a chip from the table, as one factor; a missing chip is an error, never a guess. */
-  private chip(key: string, what: string): Json {
-    const c = this.chips[key] && (this.units ? this.chips[key] : pureChip(this.chips[key])); // G782: a ratio's pure number, outside the unit view
-    if (!c) throw key === ANS_KEY ? parseError("parse.ansNone") : parseError("parse.valueMissing", { what });
-    if (!c.exact) this.inexact = true;
-    if (c.unit && !this.units) this.unitDropped = true;
-    // a value with an == or ≠ test in it stays a value (R18f3); R353: an exact chip with a unit goes by name, so a store keeps its unit (G371)
-    const name = (!c.exact || c.unit !== undefined) && this.named && !/==|<>|!=/.test(c.value) ? chipName(key) : undefined;
-    if (name && this.named) {
-      chipToGiac(c.value); // the same refusals as a value put in
-      this.named[name] = c;
-      return ["Chip", { str: name }];
-    }
-    return ["Chip", { str: chipToGiac(c.value) }];
-  }
-
-  /** Skip one {…} group (a chip's display argument), braces balanced. */
-  private skipGroup(): void {
-    this.expectCh("{");
-    for (let depth = 1; depth > 0; this.pos++) {
-      const t = this.peek();
-      if (!t) this.fail("parse.unterminatedGroup");
-      if (t?.t === "ch" && t.v === "{") depth++;
-      else if (t?.t === "ch" && t.v === "}") depth--;
-    }
-  }
-
   symbol(letter: string): Json {
     this.pos++;
     let name = letter;
@@ -711,7 +575,7 @@ class Parser implements CalcParser {
       this.pos++;
       return ["Call", letterName(letter), ...this.list(")")];
     }
-    return name === letter ? letterName(letter) : name;
+    return nameChip(this, name === letter ? letterName(letter) : name);
   }
   private shortText(): string {
     const t = this.peek();
@@ -734,29 +598,29 @@ class Parser implements CalcParser {
     }
     if (name in GREEK) {
       this.pos++;
-      return GREEK[name] as string;
+      return nameChip(this, GREEK[name] as string);
     }
     if (name in FUNCS) return this.func(name);
     switch (name) {
       case "res":
-        return this.resultChip(this.resChipKey());
+        return resultChip(this, resChipKey(this));
       case "ans":
         this.pos++;
         if (this.units && this.chips[ANS_KEY]?.unit) throw parseError("parse.ansHasUnit"); // R259: no slot (unitFormula.ts) to keep its unit
         if (this.units && this.chips[ANS_KEY]?.unc) throw parseError("parse.ansHasSigma"); // nor its σ (a dimensionless unit row: σ, no unit)
-        return this.chip(ANS_KEY, "Ans");
+        return chip(this, ANS_KEY, "Ans");
       case "const": {
         // \const{ID}{symbol}: a constant inserted from Find (docs/04 3.6)
         this.pos++;
         const id = this.groupText();
-        this.skipGroup();
+        skipGroup(this);
         if (this.units) {
           // R28: the unit view takes the constant with its dimension from the Find index (G16), as `pask<j>`
           if (!/^[A-Za-z0-9_]+$/.test(id)) throw parseError("parse.valueMissing", { what: `constant ${id}` });
           if (!this.units.consts.includes(id)) this.units.consts.push(id);
           return `pask${this.units.consts.indexOf(id) + 1}`;
         }
-        return this.chip(constKey(id), `constant ${id}`);
+        return chip(this, constKey(id), `constant ${id}`);
       }
       case "tfrac":
         // the mixed-number template (Tmpl, R10) makes \tfrac only after a whole number (read in atom); anything else
@@ -812,7 +676,7 @@ class Parser implements CalcParser {
         refuseOurs(text); // G341: where a typed name is read
         if (name === "mathrm" && text === "e") return "ExponentialE";
         if (name === "mathrm" && text === "i") return "ImaginaryUnit";
-        if (name === "operatorname" && this.values?.has(text)) return text; // R258: a stored value; a bracket after it multiplies
+        if (name === "operatorname" && this.values?.has(text)) return nameChip(this, text); // R258: a stored value; a bracket after it multiplies
         const logic = LOGIC_FUNCS[text];
         if (logic) {
           // R18: NOT(a) and EQ(a, b) from the Shift + 6 palette
@@ -919,7 +783,8 @@ export function parseLatex(latex: string, o: ParseOptions = {}): Json {
 }
 
 export function parseLatexInfo(latex: string, o: ParseOptions = {}): ParseInfo {
-  const p = new Parser(tokenize(latex), o);
+  const spans: [number, number][] = [];
+  const p = new Parser(tokenize(latex, spans), o, spans);
   const json = p.parseAll();
   return { json, inexact: p.inexact, ...(p.unitDropped ? { unitDropped: true } : {}), ...(p.named && Object.keys(p.named).length ? { named: p.named } : {}), ...(p.units ? { units: p.units } : {}) };
 }

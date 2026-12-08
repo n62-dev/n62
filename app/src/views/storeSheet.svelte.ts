@@ -11,6 +11,8 @@ import type { UserName } from "../engine/defs.ts";
 import { NAME_COLUMNS, NAME_LETTERS, nameItems, nameLatex, nameRow } from "../find/names.svelte.ts";
 import { parseText } from "../i18n/enParser.ts";
 import { storeText as t } from "../i18n/enStore.ts";
+import { STORE_ARROW } from "../keyboard/keyboard.ts";
+import { engineOf } from "../engine/nameRegistry.ts";
 import { storeRefusal } from "../input/parseTables.ts";
 import { typedName } from "../render/home.ts";
 import { markText, noDigit } from "../state/displayMode.ts";
@@ -19,8 +21,6 @@ import { Sheet, type Level } from "./sheet.svelte.ts";
 
 /** The store sheet's id (route.ts reads its keys by it). */
 export const STORE_SHEET = "store";
-
-const STORE_ARROW = "\\blacktriangleright";
 
 /** What the sheet needs from App: the session's names, and the one store path (the name after ▶, then Enter). */
 export interface StoreEnv {
@@ -59,11 +59,13 @@ export function findHeld(typed: string, names: readonly UserName[]): UserName | 
 
 /** The name the store types for `typed` (letters and digits from the filter, or a stored name as drawn): one letter as
  *  its key types it (e and i become e_ and i_ in the parser, as typed), a stored name as Vars inserts it, else one name
- *  (`rate`, `A1`). */
+ *  (`rate`, `A1`). G393: a display the name registry pairs with another engine name (ΔT DeltaT) as that pair draws it. */
 export function typedLatex(typed: string, names: readonly UserName[]): string {
   if (/^\p{L}$/u.test(typed)) return typed;
   const n = findHeld(typed, names);
-  return n ? nameLatex(n.name) : `\\operatorname{${typed}}`;
+  if (n) return nameLatex(n.name);
+  const engine = engineOf(typed);
+  return engine !== undefined && engine !== typed ? nameLatex(engine) : `\\operatorname{${typed}}`;
 }
 
 /** Opens "Store in" for `stored` (storedText; a text still to come is put in the title when it comes). */

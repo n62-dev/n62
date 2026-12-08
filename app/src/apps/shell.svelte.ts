@@ -7,6 +7,7 @@ import type { Chip, ChipTable } from "../input/chips.ts";
 import { t } from "../i18n/index.ts";
 import type { ActionBody } from "../keyboard/keyboard.ts";
 import type { Kv } from "../state/storage.ts";
+import type { Session } from "../state/session.svelte.ts";
 import type { CreditBlock, Picked, Sheet, UncHead } from "../views/sheet.svelte.ts";
 import { loadSheetModel, sheetChunk } from "../views/sheetView.svelte.ts";
 import type * as ShellOpenCode from "./shellOpen.ts";
@@ -65,8 +66,16 @@ export class AppShell {
   }
   set sheet(s: Sheet | null) {
     this.sheetPending = null;
+    const was = this.#sheet;
     this.#sheet = s;
+    if (was) this.onSheet?.(false, !!s || this.#used); // (a sheet put over another is one that was used)
+    if (s) this.onSheet?.(true, false);
+    this.#used = false;
   }
+  /** A241 (the mis-tap counters): told when a sheet opens (`true`) or closes (`false`, and whether something was picked in it, a row or a level).
+   *  Counts only, in App.svelte; it changes nothing the sheet does. */
+  onSheet: ((open: boolean, picked: boolean) => void) | undefined;
+  #used = false;
   #sheet = $state.raw<Sheet | null>(null);
   /** R151: a sheet asked for before its model (sheet.svelte.ts, a lazy chunk) is in: settles when it is open (or
    *  dropped). Keys pressed meanwhile wait for it (route.ts), as for a sheet whose view is not in yet (F42). */
@@ -83,20 +92,22 @@ export class AppShell {
   prompt = $state.raw<EntryPrompt | null>(null);
 
   /** Copy, paste and share (set by App.svelte); apps reach it through AppHost.copy. */
-  clip: { copyRaw(text: string | undefined, notice?: string): Promise<boolean>; say(message: string): void; pasteHeld(): void } | undefined;
+  clip: { copyRaw(text: string | undefined, notice?: string): Promise<boolean>; say(message: string): void; pasteHeld(): void; menuTitle?(): string; emptyNote?(): string | undefined } | undefined;
   /** The Menu of Home and CAS (set by App.svelte); the apps bring their own. */
   homeMenu: (() => MenuItem[]) | undefined;
-  /** Settings as a level of the sheet (set by App.svelte once the Mode code is in; R49): the ⚙ in every Menu's title
-   *  row (R145) opens it as the next level. Undefined until then: the ⚙ then opens the Settings root (openSettings; R927). */
+  /** Settings as a level of the sheet (set by App.svelte once the Mode code is in; R49): the Settings › button in every Menu's title
+   *  row (R145) opens it as the next level. Undefined until then: the button then opens the Settings root (openSettings; R927). */
   settingsMenu: (() => SubMenu | undefined) | undefined;
-  /** Opens the Settings root, Mode its row 1 (set by App.svelte; R927): a user key that holds Settings, or the ⚙ before the Mode code is in. */
+  /** Opens the Settings root, Mode its row 1 (set by App.svelte; R927): a user key that holds Settings, or the Settings › button before the Mode code is in. */
   openSettings: (() => void) | undefined;
   /** R785: an app's ☰ › Mode: the Mode sheet on Format, as the bar's chip opens it in Home and CAS (set by App.svelte). */
   openMode: (() => void) | undefined;
   /** R887: runs `then` once the Mode code (and the sheet's view) is in, loading it first when it is not (set by App.svelte). */
   withModeCode: ((then: () => void) => void) | undefined;
-  /** R361: counts an app's event that is no press (set by main.ts: the press counts' event). */
-  declare onEvent: ((name: string) => void) | undefined;
+  /** The session (set by main.ts), which an app's host reaches through its own methods only (apps/shellOpen.ts host): R361 an
+   *  event that is no press (the press counts' event), R367f1 Home's last result as the Ans chip for an app's Num line, R368 an
+   *  app's row put in Home's history. */
+  declare session: Session | undefined;
   /** Which of Home and CAS is under the keys (set by App.svelte); names the Menu there (R83). */
   homeView: (() => "home" | "cas") | undefined;
 
@@ -209,7 +220,7 @@ export class AppShell {
     const a = this.instance;
     return !this.entryEdited && (a?.undo?.(this.view) ?? false);
   }
-  /** R145: where a ☰ sheet's ⚙ goes (and the ⚙ key over any sheet, R887): Settings as a level of the sheet (R49), else, before the
+  /** R145: where a ☰ sheet's Settings › button goes (and the ⚙ key over any sheet, R887): Settings as a level of the sheet (R49), else, before the
    *  Mode code is in, the Settings root (openSettings, R927). */
   readonly toSettings = (): SubMenu | (() => void) => this.settingsMenu?.() ?? (() => this.openSettings?.());
 
@@ -254,7 +265,7 @@ export class AppShell {
     return true;
   }
   /** Open a list of items over the view (a long press on a history row): same sheet and keys as the Menu key.
-   *  `settings`: the ⚙ in its title row opens Settings (R145). */
+   *  `settings`: the Settings › button in its title row opens Settings (R145). */
   showMenu(title: string, items: readonly MenuItem[], opts?: { remember?: boolean; filterable?: boolean; at?: string; settings?: boolean; credits?: readonly CreditBlock[]; unc?: UncHead; loading?: () => Promise<void> | null; text?: string; helpCloses?: boolean }): void {
     this.openSheet((m) => new m.Sheet(`list:${title}`, title, () => items, { ...opts, settings: opts?.settings ? this.toSettings : undefined }));
   }
@@ -289,6 +300,7 @@ export class AppShell {
   }
   /** Carry out a pick of the open sheet: a chosen item closes the sheet, then runs. */
   picked(p: Picked): void {
+    this.#used = true;
     if (p.kind !== "run") return;
     this.sheet = null;
     p.item.run?.();

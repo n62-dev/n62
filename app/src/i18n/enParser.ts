@@ -92,6 +92,9 @@ export const enParser = {
   "parse.reservedName": "{name} starts with pas, which N62 keeps for its own names",
   "parse.ourName": "{name} is one of N62's own names",
   "parse.builtInName": "{name} is a built-in name: store into another name",
+  "parse.notAName": "{name} is not a name: a letter first, then letters and digits, one subscript at the end",
+  "parse.giacOwnName": "{name} is Giac's own name",
+  "parse.nameCap": "N62 keeps at most 1,000 names spelled differently from their letters",
   "parse.unsupportedNode2": "unsupported node",
   "parse.unsupported": "unsupported {h}",
   "parse.cannotPlot": "cannot plot: {msg}",
@@ -110,6 +113,7 @@ export const enParser = {
   "parse.pmPermille": "± n ‰ is not read: give σ in % or as a number",
   "parse.pmNeedsSigma": "± needs a plain number after it: 12.3 ± 0.1",
   "parse.pmTenPower": "put the value ± σ in brackets before × 10ⁿ, or write σ with ᴇ",
+  "parse.pmPower": "put the value ± σ in brackets before raising it to a power",
   "parse.pmChipPercent": "% after a result chip as σ: give σ in the value's unit, or type the percentage as a number",
   "parse.angleBrackets": "put the angle in brackets",
 } as const satisfies Record<string, string>;

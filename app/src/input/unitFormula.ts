@@ -4,11 +4,15 @@
 // slot "→ should be" at the end. On an empty line: the quantity 1, its slot (and the end slot). The slots' contents never come from here (R24a's model
 // holds them); the parser's units mode (R28) reads the prompts as pasu<n> and the end slot. The entry's LaTeX, so it lives
 // beside the parser (input/), not under units/ (P20: no text reading there). Plain TS, loaded with the unit view.
-import type { ChipTable } from "./chips.ts";
-import { sigmaChipOf, uncChipsIn, unitLatex } from "./chipUnit.ts";
+import type { Chip, ChipTable } from "./chips.ts";
+import { nameKey } from "./chip-giac.ts";
+import { chipUnit, sigmaChipOf, uncChipsIn, unitLatex } from "./chipUnit.ts";
 import { latexToGiacInfo } from "./latex-to-giac.ts";
+import { GREEK, letterName } from "./parseTables.ts";
 import { TEN_POWER } from "./tenPower.ts";
-import type { UnitRequest, UnitSlot } from "../units/types.ts";
+import { isName } from "../engine/giacPrintStart.ts";
+import type { NumberRequest, UnitSlot } from "../units/types.ts";
+import type { UserName } from "../engine/defs.ts";
 
 /** The end slot's prompt id. */
 export const END = "end";
@@ -16,17 +20,64 @@ export const END = "end";
 export interface SlotFormula {
   /** The formula with an empty prompt per slot (the parser's input and the field's first value). */
   latex: string;
-  /** The slots' prompt ids in the order written (the end slot is not among them). */
+  /** The slots' prompt ids in the order written (the end slot is not among them). R315: the numbers' and \res chips' ids
+   *  are u1…uN in written order, each stored name's (with a unit) after them, u(N+1)… in the order the names first appear. */
   slots: string[];
-  /** R63: the slots right after a result chip, by id, with the chip's key (`res:3`): the units key fills such a slot with
-   *  the chip's unit (input/chipUnit.ts). Absent when there is none. */
+  /** R63: the slots right after a result chip, by id, with the chip's key (`res:3`; R315 `name:F`, a stored name with a
+   *  unit): the units key fills such a slot with the chip's unit (input/chipUnit.ts). Absent when there is none. */
   chips?: Record<string, string>;
+  /** R315f1: the stored names with a unit that took a slot (Giac names, in the order they first appear; absent: none). A
+   *  unit row keeps them (UnitRow.slotNames), so a reader of its input (Copy as Python, the pydiff stage) gives them their
+   *  slots again (nameTable). */
+  names?: string[];
 }
 
 /** Macros whose arguments are a chip's, never numbers of the formula: \res{k}{shown}, \const{id}{symbol}, \unit and
  *  \pfx (two groups each); \placeholder[id]{…}; \mathrm, \operatorname, \text (one group: a name). A \res chip is a
  *  number all the same (R63): its slot goes after it. */
-const SKIP_GROUPS: Readonly<Record<string, number>> = { res: 2, const: 2, unit: 2, pfx: 2, placeholder: 1, mathrm: 1, operatorname: 1, text: 1, mathit: 1 };
+const SKIP_GROUPS: Readonly<Record<string, number>> = { res: 2, const: 2, unit: 2, pfx: 2, placeholder: 1, mathrm: 1, operatorname: 1, text: 1, mathit: 1, begin: 1, end: 1 };
+
+/** R315: the stored name with a unit that `src` holds at `i` (`chips`' `name:<n>` keys), as `[its Giac name, the end]`:
+ *  a letter with its subscript (F, F_{1}, e as e_), a Greek letter, a stored name of several letters (`\operatorname{rate}`),
+ *  read as the parser names them. Undefined: none there. */
+function storedName(src: string, i: number, chips: ChipTable): [string, number] | undefined {
+  const m = /^(?:\\([A-Za-z]+)(?:\s*\{([A-Za-z]\w*)\})?|([A-Za-z])(?:_(?:\{([A-Za-z0-9]+)\}|([A-Za-z0-9])))?)/.exec(src.slice(i));
+  if (!m) return undefined;
+  const [all, macro, text, letter, sub] = [m[0], m[1], m[2], m[3], m[4] ?? m[5]];
+  const n = macro !== undefined ? (macro === "operatorname" ? text : text === undefined ? GREEK[macro] : undefined) : sub === undefined ? letterName(letter as string) : `${letter as string}_${sub}`;
+  return n !== undefined && chips[nameKey(n)] ? [n, i + all.length] : undefined;
+}
+
+/** The macro at `i` (a backslash there) and the end of it with its SKIP_GROUPS groups. */
+function macroEnd(s: string, i: number): [string, number] {
+  const m = /^\\([A-Za-z]+|.)/.exec(s.slice(i));
+  const macro = m?.[1] ?? "";
+  let j = i + (m?.[0].length ?? 1);
+  for (let g = SKIP_GROUPS[macro] ?? 0; g > 0; g--) {
+    while (s[j] === " ") j++;
+    if (macro === "placeholder" && s[j] === "[") j = groupEnd(s, j);
+    j = groupEnd(s, j);
+  }
+  return [macro, j];
+}
+
+/** R315f1: the stored names with a unit (storedName) that a group slotFormula copies whole holds (an exponent, a subscript
+ *  that is no name's, a root's index), in written order: the parser reads them there as chips with no slot. A letter of a
+ *  macro's name or of a name group is none. */
+function namesIn(s: string, chips: ChipTable): string[] {
+  const out: string[] = [];
+  let i = 0;
+  while (i < s.length) {
+    const stored = storedName(s, i, chips); // (a backslash or a letter at i, or none)
+    if (stored) {
+      out.push(stored[0]);
+      i = stored[1];
+    } else if (s[i] === "\\") {
+      i = macroEnd(s, i)[1];
+    } else i += /^[A-Za-z]_/.test(s.slice(i)) ? groupEnd(s, i + 2) - i : 1; // (x_{a}: one name, as the parser reads it)
+  }
+  return out;
+}
 
 /** The end of the {…} group that starts at `i` (or of the one character there), as an index after it. */
 function groupEnd(s: string, i: number): number {
@@ -139,13 +190,23 @@ function exponentEnd(s: string, i: number): number {
 }
 
 /** The formula for `latex` (the entry line, or a picked row's input); `end`: with the end slot (R349: the unit view has
- *  it only after → Check; Copy as Python and the stages read a row's request with it). */
-export function slotFormula(latex: string, end = true): SlotFormula {
+ *  it only after → Check; Copy as Python and the stages read a row's request with it); `table`: the view's chips, whose
+ *  stored names with a unit (R315, nameChips below) get a slot after their first appearance. */
+export function slotFormula(latex: string, end = true, table: ChipTable = {}): SlotFormula {
   const to = end ? `\\to\\placeholder[${END}]{}` : "";
   const src = braceArgs(latex.trim());
   if (src === "") return { latex: `1\\placeholder[u1]{}${to}`, slots: ["u1"] };
   const slots: string[] = [];
   const chips: Record<string, string> = {};
+  /** R315: the stored names with a unit met, in the order they first appear; their slots are marked `\u0001<k>` until the
+   *  numbers' count is known. */
+  const names: string[] = [];
+  /** R315f1: the stored names met first in a group copied whole (namesIn): no slot anywhere on the line, as the parser reads
+   *  them (its first appearance took none), and out of `names`, so the host's R121 note names them. */
+  const bare = new Set<string>();
+  const copied = (from: number, to: number): void => {
+    for (const n of namesIn(src.slice(from, to), table)) if (!names.includes(n)) bare.add(n);
+  };
   let out = "";
   let i = 0;
   /** The last thing written was a name's letter (x2 is a name, not a number with a slot). */
@@ -154,39 +215,48 @@ export function slotFormula(latex: string, end = true): SlotFormula {
     const c = src[i] as string;
     const letter: boolean = name;
     name = /[A-Za-z]/.test(c) || (letter && /\d/.test(c)); // (x23: the digits stay the name's)
-    if (c === "\\") {
-      name = false;
-      const m = /^\\([A-Za-z]+|.)/.exec(src.slice(i));
-      const macro = m?.[1] ?? "";
-      let j = i + (m?.[0].length ?? 1);
-      for (let g = SKIP_GROUPS[macro] ?? 0; g > 0; g--) {
-        while (src[j] === " ") j++;
-        if (macro === "placeholder" && src[j] === "[") j = groupEnd(src, j);
-        j = groupEnd(src, j);
+    // R315f1: at every letter, as the parser reads each letter as a factor of its own (ma is m·a, x2F is x·2·F)
+    const stored = c === "\\" || /[A-Za-z]/.test(c) ? storedName(src, i, table) : undefined;
+    if (stored) {
+      // R315: read as a result chip: the slot after its first appearance; a later one reads the same slot (parse.ts nameChip)
+      out += src.slice(i, stored[1]);
+      if (!names.includes(stored[0]) && !bare.has(stored[0])) {
+        names.push(stored[0]);
+        const mark = `\u0001${names.length}`;
+        slots.push(mark);
+        chips[mark] = nameKey(stored[0]);
+        out += `\\placeholder[${mark}]{}`;
       }
-      if (macro === "sqrt" && src[j] === "[") j = groupEnd(src, j); // a root's index is no quantity
+      name = c !== "\\";
+      i = stored[1];
+    } else if (c === "\\") {
+      name = false;
+      const [macro, end] = macroEnd(src, i);
+      let j = end;
+      if (macro === "sqrt" && src[j] === "[") copied(j, (j = groupEnd(src, j))); // a root's index is no quantity
       if (macro === "left" || macro === "right") j = delimiterEnd(src, j); // (`\left.` is no number)
       if (macro === "char") {
         // MathLive's `\char"5E` is the one-line ^ (F26): its exponent, the next signed factor, holds no slot
         const hex = /^"([0-9A-Fa-f]+)\s*/.exec(src.slice(j));
         if (hex) {
           j += hex[0].length;
-          if (hex[1]?.toUpperCase() === "5E") j = exponentEnd(src, j);
+          if (hex[1]?.toUpperCase() === "5E") copied(j, (j = exponentEnd(src, j)));
         }
       }
       out += src.slice(i, j);
       // R63: a result chip is a number with a slot after it, which the units key fills with the chip's unit
       const res = macro === "res" ? /^\\res\s*\{(\d+)\}/.exec(src.slice(i, j)) : null;
       if (res) {
-        const id = `u${slots.length + 1}`;
+        const id = `u${slots.length - names.length + 1}`; // (R315: a name's slot comes after)
         slots.push(id);
         chips[id] = `res:${res[1] as string}`;
         out += `\\placeholder[${id}]{}`;
       }
       i = j;
     } else if (c === "^" || c === "_") {
-      // an exponent or a subscript holds no slot (a unit's power is the slot's own)
+      // an exponent or a subscript holds no slot (a unit's power is the slot's own); a name's subscript (T_{a}) is the name's
       const j = groupEnd(src, i + 1);
+      if (c === "^" || !letter) copied(i + 1, j);
       out += src.slice(i, j);
       i = j;
     } else if (/\d|\./.test(c) && !letter) {
@@ -199,7 +269,7 @@ export function slotFormula(latex: string, end = true): SlotFormula {
       }
       const sigma = afterSigma(src, j);
       j = sigma.end;
-      const id = `u${slots.length + 1}`;
+      const id = `u${slots.length - names.length + 1}`; // (R315: a name's slot comes after)
       slots.push(id);
       if (sigma.chip) chips[id] = sigma.chip;
       out += `${src.slice(i, j)}\\placeholder[${id}]{}`;
@@ -209,8 +279,17 @@ export function slotFormula(latex: string, end = true): SlotFormula {
       i++;
     }
   }
-  return { latex: `${out}${to}`, slots, ...(Object.keys(chips).length ? { chips } : {}) };
+  if (names.length === 0) return { latex: `${out}${to}`, slots, ...(Object.keys(chips).length ? { chips } : {}) };
+  const n = slots.length - names.length;
+  const id = (s: string): string => (s.startsWith("\u0001") ? `u${n + Number(s.slice(1))}` : s);
+  const byId = Object.fromEntries(Object.entries(chips).map(([k, v]) => [id(k), v]));
+  return { latex: out.replace(/\u0001\d+/g, id) + to, slots: slots.map(id), chips: byId, names };
 }
+
+/** R315f1: a table that holds the names `names` (Giac names) as stored with a unit, for slotFormula's slot rule alone: a
+ *  reader of a row's input without the session's names (Copy as Python, the pydiff stage) gives them the slots the view did. */
+export const nameTable = (names: readonly string[], chip: (n: string) => Chip = (n) => ({ value: n, exact: true })): ChipTable =>
+  Object.fromEntries(names.filter((n) => isName(n, true)).map((n) => [nameKey(n), chip(n)]));
 
 /** G216: the formula as the unit view sends it (units/view.ts request), with each empty prompt dropped (an empty slot means
  *  no unit; an empty end slot drops its → too); `filled(id)` holds for a slot or the end slot that has a unit. The one rule
@@ -226,14 +305,14 @@ export function filledLatex(f: SlotFormula, filled: (id: string) => boolean): st
  *  the chips and the stored values; each slot its UnitSlot, the constants, the σ chips (R271) and the facts of the σ
  *  chips that went in as values (R271f1). The view and the pydiff stage (scripts/pydiff.ts) both call it, so the stage
  *  tests the request the app sends. Throws the parser's error. */
-export function unitRequest(f: SlotFormula, slot: (id: string) => UnitSlot | undefined, chips: ChipTable, userValues?: ReadonlySet<string>): UnitRequest {
+export function unitRequest(f: SlotFormula, slot: (id: string) => UnitSlot | undefined, chips: ChipTable, userValues?: ReadonlySet<string>): NumberRequest {
   const latex = filledLatex(f, (id) => slot(id) !== undefined);
   const r = latexToGiacInfo(latex, { units: true, chips, userValues });
   const u = r.units ?? { slots: [], consts: [] };
   const at = (id: string): UnitSlot => slot(id) as UnitSlot;
   const sigmas = u.sigmas?.map((c) => sigmaChipOf(chips[c.key], c.slot));
   const uncChips = uncChipsIn(latex, chips);
-  return { formula: r.giac, slots: u.slots.map(at), ...(u.consts.length ? { consts: u.consts } : {}), ...(u.end ? { end: at(u.end) } : {}), ...(sigmas ? { sigmas } : {}), ...(uncChips.length ? { uncChips } : {}) };
+  return { formula: r.giac, slots: u.slots.map(at), ...(u.consts.length ? { consts: u.consts } : {}), ...(u.end ? { end: at(u.end) } : {}), ...(sigmas ? { sigmas } : {}), ...(uncChips.length ? { uncChips } : {}), ...(f.names ? { names: f.names } : {}) };
 }
 
 /** R929: `latex` (the formula as the field shows it) with each constant chip's own unit after it (after its power, if any), muted and read-only
@@ -252,4 +331,19 @@ export function constLabels(latex: string, unit: (id: string) => string | undefi
     i = re.lastIndex = end;
   }
   return out + latex.slice(i);
+}
+
+/** R315 (r19 "Named values"): the unit view's chips of the stored variables with a unit (G371; checked, chipUnit), keyed
+ *  `name:<name>`, each read as a result chip (R63): its value the name itself, which the engine holds, its σ (only when
+ *  nonzero) one input of key `pasn_<name>` (R115). The view's parse table only (units/open.ts): Home reads the name as ever. */
+export function nameChips(names: readonly UserName[]): ChipTable {
+  const out: ChipTable = {};
+  for (const n of names) {
+    const unit = n.kind === "var" ? chipUnit({ unit: n.unit } as Chip) : undefined; // (chipUnit reads the unit alone)
+    if (!unit || !isName(n.name, true)) continue;
+    const f = n.facts;
+    const sigma = Number(f?.uncSigma) ? f?.uncSigma : undefined; // (none, or 0: no σ input)
+    out[nameKey(n.name)] = { ...f, value: n.name, exact: f === undefined, unit, ...(sigma ? { unc: sigma } : {}) };
+  }
+  return out;
 }

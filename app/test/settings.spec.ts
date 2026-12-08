@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R49 (docs/05 3.4, decisions.md "Settings in the Mode sheet, and presets", "Settings over Mode"): Settings is a pick sheet over the
-// keypad's maths rows, its root opened by the ⚙ key (R927: Mode is its row 1) and a level of the sheet by the ⚙ in every ☰ menu's
+// keypad's maths rows, its root opened by the ⚙ key (R927: Mode is its row 1) and a level of the sheet by the Settings › button in every ☰ menu's
 // title row (R145), with its path in the title.
 // By touch, by keys and by Android back (`history.back()`); the history never grows. The fake engine.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, open, recordVibrations, sheet, sheetKey, tap, vibrations, tapHistory, closeSheet } from "./helpers.ts";
+import { deadTap, entryValue, open, recordVibrations, sheet, sheetKey, tap, vibrations, tapHistory, closeSheet } from "./helpers.ts";
 
 const title = (page: Page) => page.getByTestId("sheet-title");
-const row = (page: Page, id: string) => sheet(page).locator(`[role="menuitem"][data-id="${id}"]`);
+const row = (page: Page, id: string) => sheet(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const active = (page: Page) => sheet(page).locator('[data-active="true"]');
-const rowIds = (page: Page) => sheet(page).getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
+const rowIds = (page: Page) => sheet(page).locator('[role^="menuitem"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
 const historyLength = (page: Page) => page.evaluate(() => history.length);
 const back = (page: Page) => page.evaluate(() => history.back());
 /** Settings' rows: Mode (R927), then the sections in the fixed order (Appearance is R50e, Your keys R4b, Data R38a). */
@@ -71,9 +71,9 @@ test.describe("by keys", () => {
     // the arrows move the highlight (a hardware keyboard's, R144): ▲ to the Decimal mark, a value row (R57); ▶ ◀ step it
     await sheetKey(page, ["up"]);
     await expect(active(page)).toHaveAttribute("data-id", "mark");
-    await expect(row(page, "mark").getByTestId("sheet-value")).toHaveText("Point");
+    await expect(row(page, "mark").locator('[data-option="point"]')).toHaveAttribute("aria-pressed", "true"); // R876: a button per value
     await sheetKey(page, ["right"]);
-    await expect(row(page, "mark").getByTestId("sheet-value")).toHaveText("Comma");
+    await expect(row(page, "mark").locator('[data-option="comma"]')).toHaveAttribute("aria-pressed", "true");
     expect(await page.evaluate(() => window.n62.session.settings.decimalMark)).toBe("comma");
     await sheetKey(page, ["left", "down", "down"]);
     expect(await page.evaluate(() => window.n62.session.settings.decimalMark)).toBe("point");
@@ -82,7 +82,7 @@ test.describe("by keys", () => {
     expect(await page.evaluate(() => window.n62.session.settings.fixDecimals)).toBe(5);
     await expect(row(page, "decimals").getByTestId("sheet-value")).toHaveText("5");
     await sheetKey(page, ["down"]);
-    await expect(row(page, "uncertainty").getByTestId("sheet-value")).toHaveText("Muted digits, σ on tap");
+    await expect(row(page, "uncertainty").locator('[data-option="sigma"]')).toHaveAttribute("aria-pressed", "true"); // Muted digits, σ on tap
     await expect(title(page)).toHaveText("Settings › Numbers");
   });
 
@@ -99,7 +99,7 @@ test.describe("by keys", () => {
     expect(await entryValue(page)).toBe("");
   });
 
-  // R887: the ⚙ key over an open sheet does what the head's ⚙ does: Settings as the next level of that sheet, and Esc goes back to it
+  // R887: the ⚙ key over an open sheet does what the head's Settings › button does: Settings as the next level of that sheet, and Esc goes back to it
   // (Mode is Settings' row 1 since R927, so ⚙ over it adds nothing: modeorder.spec.ts)
   for (const [name, open] of [["Find", ["math"]], ["Vars", ["vars"]], ["☰", ["@menu"]]] as const) {
     test(`the ⚙ key over ${name}: Settings as the sheet's next level, Esc back to the sheet (R887)`, async ({ page }) => {
@@ -110,7 +110,7 @@ test.describe("by keys", () => {
       expect(before).not.toContain("Settings");
       await tap(page, ["help"]);
       await expect(title(page)).toHaveText(`${before} › Settings`);
-      expect(await any.getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getAttribute("data-id")))).toEqual(SECTIONS);
+      expect(await any.locator('[role^="menuitem"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-id")))).toEqual(SECTIONS);
       await tap(page, ["esc"]);
       await expect(title(page)).toHaveText(before);
       await tap(page, ["esc"]);
@@ -120,9 +120,10 @@ test.describe("by keys", () => {
   }
   test("Shift + the ⚙ key (Help, R863) over ☰ stays a dead press: no Settings, the menu stays (R887)", async ({ page }) => {
     await tap(page, ["@menu"]);
-    await expect(title(page)).toHaveText("Home menu");
-    await tap(page, ["shift", "help"]);
-    await expect(title(page)).toHaveText("Home menu");
+    await expect(title(page)).toHaveText("History");
+    await tap(page, ["shift"]);
+    await deadTap(page, "help");
+    await expect(title(page)).toHaveText("History");
     await expect(page.locator('[data-key="help"]')).toHaveAttribute("data-dead", "true"); // drawn dead under Shift (a sheet keeps Shift)
   });
   test("the ⚙ key with Settings open in the sheet adds no second Settings level (R887)", async ({ page }) => {
@@ -142,24 +143,24 @@ test.describe("by touch", () => {
     await expect(row(page, "mode").locator(".more")).toHaveText("›");
     await row(page, "mode").tap();
     await expect(title(page)).toHaveText("Settings › Mode");
-    await sheet(page).getByRole("button", { name: "Back" }).tap();
+    await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
     await expect(title(page)).toHaveText("Settings");
     await row(page, "counters").tap();
     await expect(title(page)).toHaveText("Settings › Counters");
-    await sheet(page).getByRole("button", { name: "Back" }).tap();
+    await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
     await expect(title(page)).toHaveText("Settings");
     await tapHistory(page);
     await expect(sheet(page)).toHaveCount(0);
   });
 
-  test("the ⚙ in every ☰ menu's title row opens the same level, with that menu in the path; ◀ goes back to the menu", async ({ page }) => {
+  test("the Settings › button in every ☰ menu's title row opens the same level, with that menu in the path; ◀ goes back to the menu", async ({ page }) => {
     await tap(page, ["@menu"]);
     expect(await rowIds(page)).not.toContain("settings");
     await page.getByTestId("sheet-gear").tap();
-    await expect(title(page)).toHaveText("Home menu › Settings");
+    await expect(title(page)).toHaveText("History › Settings");
     expect(await rowIds(page)).toEqual(SECTIONS);
     await sheetKey(page, ["left"]);
-    await expect(title(page)).toHaveText("Home menu");
+    await expect(title(page)).toHaveText("History");
     await expect(page.getByTestId("sheet-gear")).toBeVisible();
     await tap(page, ["esc"]);
     await tap(page, ["@plot"]);
@@ -261,11 +262,7 @@ test.describe("Android back (history.back())", () => {
     const closes = [
       () => tap(page, ["esc", "esc"]),
       () => tapHistory(page), // Mode leaves history above it at 412 × 915 (Numbers does not)
-      async () => {
-        await back(page);
-        await expect(title(page)).toHaveText("Settings");
-        await back(page);
-      },
+      () => back(page), // R704: opened at Mode by the chip, Back closes from there (deepback.spec.ts)
       () => sheet(page).getByRole("button", { name: "Close" }).tap(),
       () => page.keyboard.press("Escape").then(() => page.keyboard.press("Escape")),
     ];
@@ -303,8 +300,8 @@ for (const [w, h] of [[360, 740], [372, 767], [412, 915]] as const)
       const m = await sheet(page).locator(".list").evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
       if (m.scroll > m.client) {
         // R770: the sheet is in the viewport (about 250 px), so a level taller than its box scrolls and its last row scrolls into view
-        await sheet(page).getByRole("menuitem").last().scrollIntoViewIfNeeded();
-        const [list, last] = await Promise.all([sheet(page).locator(".list").boundingBox(), sheet(page).getByRole("menuitem").last().boundingBox()]);
+        await sheet(page).locator('[role^="menuitem"]').last().scrollIntoViewIfNeeded();
+        const [list, last] = await Promise.all([sheet(page).locator(".list").boundingBox(), sheet(page).locator('[role^="menuitem"]').last().boundingBox()]);
         expect(last && list && last.y + last.height <= list.y + list.height + 0.5 && last.y >= list.y - 0.5, `${path}: its last row scrolls into view`).toBe(true);
       }
       const hits = await page.evaluate((ids) =>

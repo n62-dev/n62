@@ -9,6 +9,10 @@ export const enUnc = {
   "unc.setting.sigma": "Muted digits, σ on tap",
   "unc.setting.muted": "Muted digits",
   "unc.setting.round": "Rounded to σ, σ on tap",
+  // R876: the buttons' short words (a choice row; the long ones above are what a screen reader says)
+  "unc.setting.sigma.short": "σ on tap",
+  "unc.setting.muted.short": "Muted",
+  "unc.setting.round.short": "Rounded",
   "unc.sigma": "σ = {s} · U = 2σ = {u} (k = 2)",
   // R327: the uncertainty sheet's head (Shift + 1; docs/archive/mockups/uncertainty-sheet.html section 4's words)
   "unc.sheet": "Uncertainty",
@@ -18,6 +22,8 @@ export const enUnc = {
   "unc.sheet.relative": "relative σ",
   "unc.sheet.percent": "{p} %",
   "unc.sheet.zero": "none: the value is 0",
+  // R505: the sheet's last item, a plain-text copy of the sheet
+  "unc.copy": "Copy",
   // R328: the sheet's rows, each input's share of σ² (the mockup's sections 2 to 4, variant A)
   "unc.rows.input": "Input",
   "unc.rows.uy": "uᵢ",
@@ -26,6 +32,7 @@ export const enUnc = {
   "unc.rows.smallNeg": "> {p} %",
   "unc.rows.second": "second order",
   "unc.rows.chip": "result chip",
+  "unc.rows.stored": "stored name",
   "unc.rows.via": "via {names}",
   "unc.rows.typed": "input {n}",
   "unc.rows.independent": "treated as independent; σ and shares may be off if it shares an input with another term.",

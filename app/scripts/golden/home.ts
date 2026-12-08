@@ -4,6 +4,7 @@ import { runHomeCase, typed, seqMark, markText } from "../../src/goldenRun.ts";
 import { type HomeResult } from "../../src/engine/homeEval.ts";
 import { type MarkInfo } from "../../src/engine/format.ts";
 import { dropAngleFactor } from "../../src/engine/angles.ts";
+import { clockBar, clockLimit, ranOutOfTime } from "./clock.ts";
 import { ROUNDS, HOME_LIMIT_MS, only, cases, median, freshHost, report, expectAt, lostAnswer } from "./lib.ts";
 
 export async function stageHome(): Promise<void> {
@@ -17,6 +18,7 @@ export async function stageHome(): Promise<void> {
   }
   let pass = 0;
   let slow = 0;
+  let over = 0;
   let maxMed = 0;
   let assumed = 0;
   let marks = 0;
@@ -46,16 +48,20 @@ export async function stageHome(): Promise<void> {
     if (ok) pass++;
     else console.log(`  home ${c.id}: got ${rs.map((x, k) => `${got[k] ?? "-"} ${x.display}`).join(" / ")}, expect ${c.mark ?? ""} ${c.expect ?? "(mark only)"}${exactOk ? "" : `, copies ${rs[0]!.full}, expect ${c.exact}`}${uncOk && uncDigitsOk ? "" : `, σ ${rs[0]!.facts.uncSigma ?? "none"} uncDigits ${rs[0]!.facts.uncDigits ?? "-"}, expect σ ${c.unc ?? "-"} uncDigits ${c.uncDigits ?? "-"}`}${usesOk ? "" : `, uses [${usesOf(rs[0]!)}], expect [${c.uses!.join(",")}]`}`);
     // G82: a case whose exact pass Home's step budget or its clock stops, not finishing on any device, may name its own.
-    const limit = c.budgetMs ?? HOME_LIMIT_MS;
+    const limit = clockLimit(process.env, c.budgetMs ?? HOME_LIMIT_MS);
     if (!(med <= limit)) {
-      slow++;
+      over++;
       console.log(`  home ${c.id}: median ${med.toFixed(1)} ms > ${limit} ms (${shown})`);
+      // A283: on a GitHub runner the bar only reports (TIMING line); it does not fail
+      if (clockBar(process.env, `home ${c.id} median`, med, limit, "ms")) slow++;
     }
+    // A283: a case that ran out of time is a hang, not a clock bar: named, and it fails as a mismatch above
+    if (!ok && rs.some((x) => ranOutOfTime(x.display))) console.log(`  home ${c.id}: ran out of time (Stopped: it took too long), not a clock bar: it still fails`);
     if (c.source === "assumed") assumed++;
   }
   report(
     "home",
     pass === cs.length && slow === 0,
-    `${pass}/${cs.length} match with their mark (${assumed} assumed, ${marks} marks checked), ${slow} over ${HOME_LIMIT_MS} ms, max median ${maxMed.toFixed(1)} ms, rounds ${ROUNDS}`,
+    `${pass}/${cs.length} match with their mark (${assumed} assumed, ${marks} marks checked), ${over} over ${HOME_LIMIT_MS} ms${over === slow ? "" : " (not gated)"}, max median ${maxMed.toFixed(1)} ms, rounds ${ROUNDS}`,
   );
 }

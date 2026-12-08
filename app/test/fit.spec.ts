@@ -3,7 +3,7 @@
 // viewport scrolls inside its box with its last row reachable. Where each sheet sits is sheetsview.spec.ts. The fake engine,
 // except for the Tmpl flow.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, open, sheetKey, tap, tapHistory } from "./helpers.ts";
+import { deadTap, entryValue, open, setFontScale, sheetKey, tap, tapHistory } from "./helpers.ts";
 
 // Not helpers.sheet: this one is every element with role menu, not the `menu` test id.
 const sheet = (page: Page) => page.locator('[role="menu"]');
@@ -75,7 +75,7 @@ test.beforeEach(async ({ page }) => {
 /** The sheet's last row can be scrolled into the box of its list or grid and lies inside it then. */
 async function lastRowReachable(page: Page): Promise<void> {
   const box = sheet(page).locator(".list, .grid");
-  const last = sheet(page).getByRole("menuitem").last();
+  const last = sheet(page).locator('[role^="menuitem"]').last();
   await last.scrollIntoViewIfNeeded();
   const [list, row] = await Promise.all([box.boundingBox(), last.boundingBox()]);
   expect(row && list && row.y + row.height <= list.y + list.height + 0.5 && row.y >= list.y - 0.5).toBe(true);
@@ -129,28 +129,32 @@ test.describe("at 412 × 915", () => {
     await lastRowReachable(page);
   });
 
-  // R830: four rows, Export › last as 4: key 4 opens Export › at both phone sizes (R770: the rows scroll in the viewport, none below the floor)
+  // R830, R939: five rows, Export › as 4: key 4 opens Export › at both phone sizes (R770: the rows scroll in the viewport, none below the floor)
   for (const [width, height] of [[412, 915], [360, 740]] as const)
-    test(`the Home menu's four rows keep their floor at ${width} × ${height}, key 4 opens Export › (R830)`, async ({ page }) => {
+    test(`the History's five rows keep their floor at ${width} × ${height}, key 4 opens Export › (R830)`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await open(page);
       await tap(page, ["d1", "add", "d2", "enter"]); // a result, so Export › is on
       await expect(page.locator('[data-testid="result"]')).toHaveCount(1);
       await openSheet(page, "home menu");
-      const rows = await sheet(page).getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
-      expect(rows).toHaveLength(4);
+      const rows = await sheet(page).locator('[role^="menuitem"]').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
+      expect(rows).toHaveLength(5);
       for (const r of rows) expect(r.height).toBeGreaterThanOrEqual(36);
       await tap(page, ["d4"]);
       await expect(page.getByTestId("sheet-title")).toHaveText(/› Export$/);
     });
 
-  test("a list row never goes below the floor of 36 px, and a value row's ◀ ▶ buttons are at least 44 × 44 px (R86: only Digits, Preset (R89) and Settings' rows have them)", async ({ page }) => {
+  test("a list row never goes below the floor of 36 px, and a step row's ◀ ▶ buttons are at least 44 × 44 px (R876: Mode has none, Digits and Preset open a list; Key vibration's Strength and Length have them)", async ({ page }) => {
     await openSheet(page, "mode digits");
-    for (const b of await sheet(page).getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height)))
+    for (const b of await sheet(page).locator('[role^="menuitem"]').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height)))
       expect(b).toBeGreaterThanOrEqual(36);
     await tap(page, ["esc"]);
     const buttons = sheet(page).locator('[data-testid="step-down"], [data-testid="step-up"]');
-    await expect(buttons).toHaveCount(4); // Digits and Preset (R89): angle, format and entry have a button per value (R86)
+    await expect(buttons).toHaveCount(0); // Digits and Preset (R89) are go-to rows; angle, format and entry have a button per value (R86)
+    await sheet(page).getByRole("button", { name: "Back", exact: true }).tap(); // R704: Back and Esc close at Mode, ‹ goes up to the root
+    await tap(page, ["d4"]); // Settings › Key vibration: Strength and Length step
+    await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Key vibration");
+    await expect(buttons).toHaveCount(4);
     for (const b of await buttons.evaluateAll((els) => els.map((e) => e.getBoundingClientRect())))
       expect(b.width >= 44 && b.height >= 44).toBe(true);
   });
@@ -179,7 +183,8 @@ test.describe("at 412 × 915", () => {
 
   test("a key the sheet does not use is dead: the Apps sheet stays and nothing types into the line (R770)", async ({ page }) => {
     await openSheet(page, "apps");
-    await tap(page, ["sq", "sin"]); // neither has a job in a short list
+    await deadTap(page, "sq"); // neither has a job in a short list
+    await deadTap(page, "sin");
     await expect(sheet(page)).toBeVisible();
     expect(await entryValue(page)).toBe("");
     await tap(page, ["tmpl"]); // Tmpl keeps its job: it opens its palette in place of Apps
@@ -276,8 +281,9 @@ for (const width of [360, 412])
     const face = await fits('[data-fit="face"]');
     expect(face).toMatchObject({ text: "\u2699\uFE0E", cut: false });
     expect(face.px).toBeGreaterThanOrEqual(Math.round(escPx));
-    await tap(page, ["shift"]);
-    expect(await fits('[data-fit="face"]')).toMatchObject({ text: "Help", cut: false });
+    await tap(page, ["shift"]); // (R729: the face stays ⚙, the lit legend Help, ring and all, is not cut)
+    expect(await fits('[data-fit="face"]')).toMatchObject({ text: "\u2699\uFE0E", cut: false });
+    expect(await fits(".shiftlegend")).toMatchObject({ text: "Help", cut: false });
   });
 
 // R723, R863: the faces ⚙ (with its ▾ mark), Select and Deselect, and Shift's "Help", "Copy" and "Paste", fit their cluster keys at 360 and 412 px
@@ -285,29 +291,52 @@ for (const width of [360, 412])
   test(`R723: the faces of ⚙, Select and Deselect fit their keys at ${width} px, Shift on too`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await open(page);
-    const faces = (): Promise<{ id: string; text: string; cut: boolean }[]> =>
-      page.evaluate(() =>
+    const faces = (sel = '[data-fit="face"]'): Promise<{ id: string; text: string; cut: boolean }[]> =>
+      page.evaluate((sel) =>
         ["help", "select", "deselect"].map((id) => {
           const key = document.querySelector(`[data-key="${id}"]`) as HTMLElement;
-          const el = key.querySelector<HTMLElement>('[data-fit="face"]') as HTMLElement;
+          const el = key.querySelector<HTMLElement>(sel) as HTMLElement;
           const k = key.getBoundingClientRect();
           const r = el.getBoundingClientRect();
           const mark = el.dataset["opens"] ? 0.55 * parseFloat(getComputedStyle(el).fontSize) : 0; // (the ▾ hangs after the text)
           return { id, text: el.textContent?.trim() ?? "", cut: r.right + mark > k.right + 0.5 || r.left < k.left - 0.5 };
-        }),
-      );
+        }), sel);
     expect(await faces()).toEqual([
       { id: "help", text: "\u2699\uFE0E", cut: false },
       { id: "select", text: "Select", cut: false },
       { id: "deselect", text: "Deselect", cut: false },
     ]);
-    await tap(page, ["shift"]);
-    expect(await faces()).toEqual([
+    await tap(page, ["shift"]); // (R729: the Shift legends are lit, the faces stay)
+    expect(await faces(".shiftlegend")).toEqual([
       { id: "help", text: "Help", cut: false },
       { id: "select", text: "Copy", cut: false },
       { id: "deselect", text: "Paste", cut: false },
     ]);
   });
+
+// R729 fix round 2: in Find a letter key's face is its letter at rest (`sin` reads g) and its own label with Shift armed (`sin`); the
+// keypad re-fits when the layer changes while a sheet is open, so under a text zoom of 2 no face is cut (docs/05 3.7: never cut)
+test("R729: Find open, Shift armed, at 360 px and font scale 2: every face lies inside its key", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await open(page);
+  await setFontScale(page, 2);
+  await tap(page, ["math"]);
+  await expect(page.locator('[data-key="sin"] [data-fit="face"]')).toHaveText("g");
+  await tap(page, ["shift"]);
+  await expect(page.locator('[data-key="sin"] [data-fit="face"]')).toHaveText("sin");
+  await page.waitForTimeout(100); // (the re-fit runs after the paint)
+  const cut = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>("[data-key]")].flatMap((key) => {
+      const el = key.querySelector<HTMLElement>('[data-fit="face"]');
+      if (!el || !el.textContent?.trim()) return [];
+      const k = key.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      const mark = el.dataset["opens"] ? 0.55 * parseFloat(getComputedStyle(el).fontSize) : 0; // (the ▾ hangs after the text)
+      // (fitLegends ellipses a text that does not fit at its floor: data-cut)
+      return r.left < k.left - 0.5 || r.right + mark > k.right + 0.5 || el.dataset["cut"] !== undefined ? [`${key.dataset["key"]}: ${el.textContent.trim()}`] : [];
+    }));
+  expect(cut).toEqual([]);
+});
 
 test("flow: a tap on a Tmpl cell closes the sheet, the template goes on the line with the cursor in its first box, and the next digit types into it", async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });
@@ -319,9 +348,9 @@ test("flow: a tap on a Tmpl cell closes the sheet, the template goes on the line
   expect(await entryValue(page)).toMatch(/^\\frac\{5\}\{/);
 });
 
-// R145: Settings is the ⚙ in the title row of every ☰ menu, in sight without a scroll; the list holds no Settings row
+// R145, R880: Settings is the word Settings › in the title row of every ☰ menu, in sight without a scroll; the list holds no Settings row
 for (const [width, height] of [[360, 740], [412, 839]] as const)
-  test(`R145: Home's ☰ at ${width} × ${height} has a 48 px ⚙ in its title row, inside the viewport; a tap opens Settings as the next level`, async ({ page }) => {
+  test(`R145: Home's ☰ at ${width} × ${height} has a 48 px Settings › in its title row, inside the viewport; a tap opens Settings as the next level`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await open(page);
     await tap(page, ["@menu"]);
@@ -334,26 +363,65 @@ for (const [width, height] of [[360, 740], [412, 839]] as const)
     expect(g.y + g.height).toBeLessThanOrEqual(height);
     expect(g.x + g.width).toBeLessThanOrEqual(width);
     expect(Math.abs(g.y + g.height / 2 - (head.y + head.height / 2))).toBeLessThanOrEqual(3);
-    expect(await sheet(page).getByRole("menuitem").count()).toBe(4); // R830: item 4 is Export ›
+    expect(await sheet(page).locator('[role^="menuitem"]').count()).toBe(5); // R830, R939: item 4 is Export ›, item 5 Copy as ›
     await expect(sheet(page).locator('[data-id="settings"]')).toHaveCount(0);
     await gear.tap();
-    await expect(page.getByTestId("sheet-title")).toHaveText("Home menu › Settings");
-    await sheet(page).getByRole("button", { name: "Back" }).tap();
-    await expect(page.getByTestId("sheet-title")).toHaveText("Home menu");
+    await expect(page.getByTestId("sheet-title")).toHaveText("History › Settings");
+    await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
+    await expect(page.getByTestId("sheet-title")).toHaveText("History");
   });
 
-test("R145: CAS's ☰ and the ☰ on a picked row have the ⚙ and no Settings row; a long press has none", async ({ page }) => {
+test("R145: CAS's ☰ and the ☰ on a picked row have Settings › and no Settings row; a long press has none", async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });
   await open(page);
   await tap(page, ["d1", "add", "d2", "enter"]);
   await expect(page.locator('[data-testid="result"]')).toHaveCount(1);
-  await tap(page, ["up", "@menu"]); // a picked row: its menu, with the ⚙
+  await tap(page, ["up", "@menu"]); // a picked row: its menu, with Settings ›
   await expect(page.getByTestId("sheet-gear")).toBeVisible();
   await expect(sheet(page).locator('[data-id="settings"]')).toHaveCount(0);
-  await expect(sheet(page).getByRole("menuitem")).toHaveCount(4); // R830: item 4 is Export ›
+  await expect(sheet(page).locator('[role^="menuitem"]')).toHaveCount(5); // R830, R939: item 4 is Export ›, item 5 Copy as ›
   await page.getByTestId("sheet-gear").tap();
-  await expect(page.getByTestId("sheet-title")).toHaveText("Menu › Settings");
+  await expect(page.getByTestId("sheet-title")).toHaveText("History › Settings");
   await tap(page, ["esc", "esc"]);
   await page.evaluate(() => window.n62.shell.showMenu("Row", [{ id: "a", label: "A" }])); // as a long press does
   await expect(page.getByTestId("sheet-gear")).toHaveCount(0);
+});
+
+// R864: the letter of a template in the variable face (and the Alpha key's corners a and A) moves nothing at 360 px: no face or
+// legend is cut, and each is drawn within 5 % of its fitted size on phase-1 e68856b6, before the change (font size in px, as drawn)
+const R864_PX: Record<string, number> = {
+  "sq/main": 17,
+  "pow/main": 17,
+  "pow/shiftlegend": 11,
+  "neg/shiftlegend": 11,
+  "div/shiftlegend": 11,
+  "ln/shiftlegend": 11,
+  "log/shiftlegend": 11,
+  "frac/main": 17,
+  "alpha/shiftlegend": 11,
+  "alpha/alphalegend": 11,
+  "alpha/main": 16,
+};
+test("R864: the template legends and the Alpha key's corners at 360 px: none cut, within 5 % of their size before", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await open(page);
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(150);
+  const got = await page.evaluate((ids) =>
+    ids.map((id) => {
+      const [key, part] = id.split("/");
+      const k = document.querySelector<HTMLElement>(`.pad [data-key="${key}"]`);
+      const el = k?.querySelector<HTMLElement>(`.${part}`);
+      if (!k || !el) return { id, px: 0, cut: true };
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const r = range.getBoundingClientRect();
+      const b = k.getBoundingClientRect();
+      const cut = r.left < b.left - 0.5 || r.right > b.right + 0.5 || el.dataset["cut"] !== undefined;
+      return { id, px: Math.round(parseFloat(getComputedStyle(el).fontSize) * 10) / 10, cut };
+    }), Object.keys(R864_PX));
+  for (const g of got) {
+    expect(g.cut, `${g.id} cut`).toBe(false);
+    expect(Math.abs(g.px / (R864_PX[g.id] ?? 1) - 1), `${g.id}: ${g.px} px, was ${R864_PX[g.id]} px`).toBeLessThanOrEqual(0.05);
+  }
 });

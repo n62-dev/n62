@@ -33,6 +33,7 @@ import { fakeKv } from "../state/fakeKv.ts";
 import { baseItems } from "../views/baseSheet.ts";
 import { BAR_ITEMS, FOLDED_APP_BAR_ITEMS, FOLDED_BAR_ITEMS } from "../views/barItems.ts";
 import { matrixRows, MATRIX_ROWS } from "../views/matrixSheet.ts";
+import { listRows, LIST_ROWS } from "../views/listSheet.ts";
 import { modeItems, settingsSections } from "../views/modeSheet.ts";
 import { loadKeyboard, keyboard } from "./keyboard.ts";
 import { UserKeys } from "./userKeys.svelte.ts";
@@ -46,13 +47,13 @@ const decisions = decisionsText(root);
 const ids = (rows: readonly { id: string }[]): Record<string, string> => listSlots(rows.map((r) => r.id));
 
 /** The Find items by id as the shipped app has them: the generated index, so a row whose Find item is missing there
- *  renumbers the matrix sheet and fails the lock. Without the index (FIND_INDEX not required) the sheet's own ids stand in. */
+ *  renumbers the matrix or the list sheet and fails the lock. Without the index (FIND_INDEX not required) the sheet's own ids stand in. */
 function findItems(): ReadonlyMap<string, FindItem> {
   const file = join(root, "app/src/find/_gen/find-index.json");
   if (!existsSync(file)) {
     if (process.env["FIND_INDEX"] === "required") throw new Error("layout lock: FIND_INDEX=required but the generated Find index is missing (npm run index)");
-    console.info("layout lock: no generated Find index, the matrix rows are stubs");
-    return new Map(MATRIX_ROWS.map(({ id }) => [id, { id } as unknown as FindItem]));
+    console.info("layout lock: no generated Find index, the matrix and list rows are stubs");
+    return new Map([...MATRIX_ROWS, ...LIST_ROWS].map(({ id }) => [id, { id } as unknown as FindItem]));
   }
   return makeIndex(JSON.parse(readFileSync(file, "utf8")) as IndexItem[]).byId;
 }
@@ -85,7 +86,7 @@ async function built(kb = keyboard, find: ReadonlyMap<string, FindItem> = findIt
   const env = { userKeys: new UserKeys(fakeKv()), data: () => {} };
   const clip = new ClipActions({ items: [] } as unknown as Session, { showsEntry: true } as unknown as AppShell, {} as EntryController, { insert() {} });
   const menu = clip.menu();
-  const copy = clip.copyItem({ status: "done" } as HistoryItem); // R830: Copy › is the picked row's button
+  const copy = clip.copyItem({ status: "done" } as HistoryItem); // R830: Copy › is the picked row's Copy (R940: no button; Copy as › is ☰ 5)
   const shell = new AppShell({} as Calc, fakeKv(), { value: "", set() {}, clear() {} }, () => session.settings);
   shell.toggleApps();
   await shell.sheetPending;
@@ -111,6 +112,7 @@ async function built(kb = keyboard, find: ReadonlyMap<string, FindItem> = findIt
     apps: ids(shell.sheet?.level.items ?? []),
     base: ids(baseItems(session, item)),
     matrix: ids(matrixRows(find, (it): MenuItem => ({ id: it.id, label: it.id }), [], () => ({ title: "", items: [] }))),
+    lists: ids(listRows(find, (it): MenuItem => ({ id: it.id, label: it.id }), [], () => {})),
     "function-symb": ids(fn.menu("symb")),
     "function-plot": ids(fn.menu("plot")),
     "function-num": ids(fn.menu("num")),
@@ -219,6 +221,7 @@ describe("every numbered list is in the lock (R299)", () => {
     expect(Object.values(actual["stat-linreg"] ?? {})).toEqual(["stat.slope", "stat.intercept", "stat.r2"]);
     expect(Object.values(actual["stat-stats1"] ?? {})).toHaveLength(6);
     expect(Object.values(actual["matrix"] ?? {}).at(-1)).toBe("matrix:new");
+    expect(Object.values(actual["lists"] ?? {})).toEqual(["fn:stats1", "fn:linreg", "fn:mean", "fn:median", "fn:stddevp", "fn:stddev", "fn:sem"]); // R330
   });
   it("a matrix row whose Find item is missing from the index renumbers the sheet and fails the lock", async () => {
     const byId = new Map(findItems());
@@ -250,11 +253,11 @@ describe("a pinned key layer cannot change unnoticed (altered copies of the spec
   it("a reserved cell turned live is not in the lock yet", () => {
     const p = problems(
       spec((k) => {
-        key(k, "d7")["shift"] = { special: "memory" };
-        (key(k, "d7")["label"] as Record<string, string>)["shift"] = "$key.memory";
+        key(k, "frac")["shift"] = { special: "memory" };
+        (key(k, "frac")["label"] as Record<string, string>)["shift"] = "$key.memory";
       }),
     );
-    expect(p).toEqual(['layers/d7.shift: reserved in the lock but live ("special memory"): record the fill in the lock']);
+    expect(p).toEqual(['layers/frac.shift: reserved in the lock but live ("special memory"): record the fill in the lock']); // (R330 filled Shift + 7)
   });
   it("a layer that was dead and is live has no line in the lock", () => {
     const p = problems(
@@ -452,7 +455,7 @@ describe("the last release's lock (altered copies of the lock)", () => {
   it("passes when the lock only grew", () => {
     const grown = pinned("base", "5", "bin16");
     expect(compareToRelease("v0.1.0", lock, grown)).toEqual([]);
-    const filled = pinned("layers", "d7.shift", "special memory");
+    const filled = pinned("layers", "frac.shift", "special memory");
     expect(compareToRelease("v0.1.0", lock, filled)).toEqual([]);
   });
   it("fails for a live line edited in place, whatever the layout shows", () => {

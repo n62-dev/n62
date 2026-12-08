@@ -8,7 +8,8 @@
 //   key and layer, and of the status line's controls and results mode; this handler acts on it.
 // - A character a keypad key types runs that key (in that layer) through the shell, as a tap would: digits, `.`, `+`,
 //   `-` (the − key: on an empty line it starts with Ans), `,`, space, and `=` `_` `%` (Shift) and `#` `:` `;` (Alpha).
-// - `*` is ×, `/` is ÷ (a stacked fraction in textbook entry), `^` is xʸ, `(` is the bracket pair ( ), `|` the absolute
+// - `*` is ×, `/` is ÷ (a stacked fraction in textbook entry), `^` is xʸ (R986: in one-line entry the caret as typed, which
+//   never brackets a base that ends in a power, so 2^3^2 stays 2^(3²); counted as the key, `pow:hw`), `(` is the bracket pair ( ), `|` the absolute
 //   value |x|, `{` the list braces { } and `[` the matrix [ ] (R131); `)`, a second `|`, `}` and `]` leave the pair they
 //   close (with no such pair, a dead press).
 // - `e` or `E` right after a number's digits (or its point) is the exponent key ᴇ; R312: at `(`, a ᴇ right after a
@@ -37,6 +38,7 @@
 import type { MathfieldElement } from "mathlive";
 import type { Where } from "./appValue.ts";
 import { numberRunStart } from "./numberRun.ts";
+import { depthAt } from "./boxes.ts";
 import { EMARK } from "./macros.ts";
 import { keyboard, type Key, type Layer, type Special } from "../keyboard/keyboard.ts";
 import { chordOf, desktop, type DeskTarget } from "../keyboard/desktopKeys.ts";
@@ -110,16 +112,6 @@ export function controlKey(ev: Pick<KeyboardEvent, "key" | "shiftKey">): readonl
   return arrow && !ev.shiftKey ? [arrow, "primary"] : undefined;
 }
 
-/** R119: the keypad key that Ctrl+Z (Undo) or Ctrl+Y and Ctrl+Shift+Z (Redo, a key of its own since R146) press, on its
- *  tap layer (Cmd for Ctrl on a Mac); undefined for every other key. From the table (R131). */
-export function undoKey(ev: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey"> & { code?: string }): "undo" | "redo" | undefined {
-  if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return undefined;
-  // field by field: a real KeyboardEvent keeps key, ctrlKey and the rest as getters on its prototype, which a spread skips
-  const name = chordOf({ key: ev.key, code: ev.code ?? "", ctrlKey: ev.ctrlKey, metaKey: ev.metaKey, altKey: ev.altKey, shiftKey: ev.shiftKey });
-  const t = name === undefined ? undefined : desktop.byName.get(name);
-  return t && "key" in t && t.layer === "primary" && (t.key === "undo" || t.key === "redo") ? t.key : undefined;
-}
-
 /** The keypad key (and its layer) that types `ch` (R24c: the unit view's field takes the same path). */
 export function keypadKeyOf(ch: string, decimalComma: boolean): readonly [string, Layer] | undefined {
   return LINE_ONLY.has(ch) ? undefined : KEYS.get(decimalComma && ch === "," ? "." : ch);
@@ -159,20 +151,21 @@ function pressChord(ev: KeyboardEvent, tg: HwTarget, only?: (t: DeskTarget) => b
  *  R303: a chord of the table presses its key as on the line (Alt+F is Math, Find on units; the fold stays dead: the pad
  *  lives on the keys), and with a sheet open over the view (`sheet`: Find) a letter types into its query (`onLetter`,
  *  route.ts typeLetter); with none a letter does nothing here, as does anything else (`dead`): R313, the view's typing
- *  (units/typed.ts) takes letters into the slot as a unit's symbol before this runs.
- *  Copy and select all stay MathLive's; Tab and the bare modifiers the browser's. */
-export function unitViewKey(ev: KeyboardEvent, tg: HwTarget, sheet: boolean, dead: () => void): void {
+ *  (units/typed.ts) takes letters into the slot as a unit's symbol before this runs. R512: a dead press is `tg.onDead`, counted as on the line.
+ *  A paste (Ctrl+V, no sheet) is `paste()`: the view gives it a notice (R895). Copy and select all stay MathLive's; Tab and the bare modifiers the browser's. */
+export function unitViewKey(ev: KeyboardEvent, tg: HwTarget, sheet: boolean, paste: () => void): void {
   if (ev.isComposing) return;
   const mod = isChord(ev);
   if (mod && (ev.key === "c" || ev.key === "a")) return;
   if (["Tab", "Shift", "Control", "Alt", "Meta"].includes(ev.key)) return;
   ev.preventDefault();
   ev.stopPropagation();
-  if (mod) return void (pressChord(ev, tg, (t) => !("action" in t && t.action === "fold")) || dead());
+  if (mod && !sheet && ev.key.toLowerCase() === "v") return paste(); // R895: a paste, refused with its notice (no paste event follows a stopped keydown)
+  if (mod) return void (pressChord(ev, tg, (t) => !("action" in t && t.action === "fold")) || tg.onDead(ev.repeat));
   if (sheet && /^[A-Za-z]$/.test(ev.key)) return tg.onLetter(ev.key, ev.repeat);
   const k = controlKey(ev) ?? (ev.key.length === 1 ? keypadKeyOf(ev.key, tg.decimalComma) : undefined);
   if (k) tg.onKey(k[0], k[1], ev.repeat);
-  else dead();
+  else tg.onDead(ev.repeat);
 }
 
 /** Handle a keydown on the entry line. True: handled, and the caller stops the event. */
@@ -217,6 +210,7 @@ export function hardwareKey(ev: KeyboardEvent, tg: HwTarget): boolean {
   const call = ch === "(" && tg.onDesk && !sheet ? callKey(mf, tg) : undefined;
   if (call) tg.onDesk?.("hw:name", call, "primary", ev.repeat); // R198: counted apart from the ( ) key's `paren:hw`
   else if (k && DESK_CHARS.has(ch)) desk({ key: k[0], layer: k[1] }, ch, ev, tg);
+  else if (k && ch === "^" && tg.onDesk && !sheet) tg.onDesk(`${k[0]}:hw`, typedCaret(k[0]), k[1], ev.repeat);
   else if (k) tg.onKey(k[0], k[1], ev.repeat);
   else if (sym !== undefined) void (sheet ? tg.onDead(ev.repeat) : tg.onSymbol(sym, ev.repeat));
   else if (/^[A-Za-z]$/.test(ch)) {
@@ -224,6 +218,14 @@ export function hardwareKey(ev: KeyboardEvent, tg: HwTarget): boolean {
     tg.onLetter(ch, ev.repeat);
   } else tg.onDead(ev.repeat);
   return true;
+}
+
+/** R986: the key `^` presses, its one-line caret marked `typed` (field.ts brackets no base for it). */
+function typedCaret(id: string): Key | undefined {
+  const key = keyboard.byId.get(id);
+  const p = key?.actions.primary;
+  if (!key || p?.kind !== "insert" || p.line?.kind !== "insert") return key;
+  return { ...key, actions: { ...key.actions, primary: { ...p, line: { ...p.line, typed: true } } } };
 }
 
 /** R922: the dead press for a key the line would take by itself under a sheet; true (handled). */
@@ -357,20 +359,19 @@ function afterNumber(mf: MathfieldElement): boolean {
 /** `)`, `|`, `}` or `]`: put the cursor after the innermost pair around it whose LaTeX `open` matches (CLOSES). False:
  *  none. */
 function leave(mf: MathfieldElement, open: RegExp): boolean {
-  const depthAt = (o: number): number => mf.getElementInfo(o)?.depth ?? 0;
   let pos = mf.position;
-  let d = depthAt(pos);
+  let d = depthAt(mf, pos);
   while (d > 0) {
     // the parent atom is the first one after the cursor that sits higher up (offsets list an atom's parts first)
     let o = pos + 1;
-    while (o <= mf.lastOffset && depthAt(o) >= d) o++;
+    while (o <= mf.lastOffset && depthAt(mf, o) >= d) o++;
     if (o > mf.lastOffset) return false;
     if (open.test(mf.getElementInfo(o)?.latex ?? "")) {
       mf.position = o;
       return true;
     }
     pos = o;
-    d = depthAt(o);
+    d = depthAt(mf, o);
   }
   return false;
 }

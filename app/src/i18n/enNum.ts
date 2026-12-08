@@ -5,6 +5,8 @@
 export const enNum = {
   "num.notNumber": "Not a number",
   "num.zeroStep": "The step cannot be 0",
+  /** R367f2: Function's Start or Step from a value Home marks ⚠: its x cells would carry digits nobody confirmed */
+  "num.warned": "Not every digit of this value is confirmed (⚠): type the number",
   /** R747: said once, when a constant from Find or a free key goes on an app's line */
   "app.constValue": "In an app a constant goes in as its value",
   "solve.empty": "Enter an equation in Symb (e.g. X²+Y²=4) to see its unknowns here.",
@@ -17,6 +19,8 @@ export const enNum = {
   "plot.label": "Graph",
   /** R361: a slot on that reads a stored name, under the board: drawn at the engine's value (σ and unit named), or not */
   "plot.storedNot": "{slot} uses {name}: not drawn, {why}",
+  /** R948: a literal ≥ 2^53 next to x: JS doubles would draw a false curve, so none is drawn (Num and Trace use the engine) */
+  "plot.huge": "⚠ {slot}: x is lost next to a number this large",
   "plot.whyNotReal": "its value is not a real number",
   "plot.whyNoValue": "it holds no value",
   "plot.storedSigma": "{slot} uses {name} = {shown}: drawn at {value}",
@@ -46,7 +50,20 @@ export const enNum = {
   "num.step": "Step:",
   "num.setStart": "Start value",
   "num.setStep": "Step",
-  "plot.defaultWindow": "Default window",
+  "plot.window": "Window",
+  "plot.xRange": "x range",
+  "plot.yRange": "y range",
+  "plot.fitY": "Fit y",
+  "plot.goTo": "Go to x",
+  "plot.defaultWindow": "Default",
+  "plot.xmin": "x min:",
+  "plot.xmax": "x max:",
+  "plot.ymin": "y min:",
+  "plot.ymax": "y max:",
+  "plot.goToLabel": "Go to x:",
+  "plot.notAbove": "The max must be above the min",
+  "plot.tooBig": "That number is too large for the plot",
+  "plot.noValues": "No values to fit y to",
   "fcn.root": "Root",
   "fcn.extremum": "Extremum",
   "fcn.intersection": "Intersection",

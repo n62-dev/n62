@@ -3,7 +3,7 @@
 // (views/aboutItems.ts), so the start chunk does not carry it. English only so far.
 export const enAbout = {
   "help": "Help and about",
-  "tips.row": "Show the first-start tips",
+  "tips.row": "Show tips and hints again",
   "report.row": "Report a problem",
   "report.copied": "Copied. The form opens: paste the report into it",
   "report.openBy": "Copied. Open github.com/n62-dev/n62/issues/new and paste it",
@@ -28,16 +28,10 @@ export const enAbout = {
   "keys.action.plot": "Plot",
   "keys.action.num": "Num",
   "keys.action.fold": "Fold or unfold the keypad (results mode)",
-  /** R174: Why trust it. The numbers and the traps come from virtual:about's `trust`, none is written here. */
+  /** R174: Why trust it. The page's sentences, trap labels and values are in enTrust.ts (R372); the numbers come from virtual:about's `trust`. */
   "trust.row": "Why trust it",
   "trust.title": "Why trust it",
   "trust.hint": "What the answers are checked against",
-  "trust.traps": "Where a plain double goes wrong",
-  "trust.n62": "N62",
-  "trust.refused": "refused",
-  "trust.true": "True value",
-  "trust.double": "A plain double",
-  "trust.note": "The lines headed A plain double are what an ordinary IEEE double returns. For trap 1 its sign depends on the order the expression is evaluated in. Trap 2 is in RAD.",
   "loading": "Loading…",
   "version": "Version",
   "licence": "Licence",

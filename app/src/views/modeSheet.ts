@@ -21,13 +21,12 @@ import { lookText } from "../i18n/enLook.ts";
 import { helpItems } from "./aboutItems.ts";
 import { findText } from "../i18n/enFind.ts";
 import { dataSection } from "./dataSection.svelte.ts";
-import { BRIGHTNESS, validLook, type Look } from "../theme/look.ts";
+import { BRIGHTNESS, validLook, type Hand, type Look } from "../theme/look.ts";
 import { familyOf, FAMILIES, stepped } from "../theme/lookView.ts";
-import { yourKeysItems, yourKeysValue, type SettingsEnv } from "./yourKeys.ts";
+import { yourKeysSection, type SettingsEnv } from "./yourKeys.ts";
+import { mistapsRow } from "./mistapsRow.ts";
 import { presetRow, switchedRow } from "./presetsView.svelte.ts";
-import type { Sheet } from "./sheet.svelte.ts";
 import type { AppShell } from "../apps/shell.svelte.ts";
-import type { Layer } from "../keyboard/keyboard.ts";
 import { wordStore } from "../state/cycleForms.ts";
 import type { WordStore } from "../state/wordStore.svelte.ts";
 import { DEFAULT_WORD, WORD_SIZES, type WordBits, type WordSetting } from "../state/wordSetting.ts";
@@ -124,38 +123,43 @@ function modeValue(session: Session): string {
   return `${s.format.toUpperCase()} ${s.digits} ${s.angle.toUpperCase()}`;
 }
 
-/** R705: Settings open on top (App.svelte openSettings for an empty free key, `layer` the one it was pressed in): on into Your keys,
- *  onto that key's slot row; Alpha is the tap's row (an empty Alpha slot is the tap, docs/04 5.1). R871: a path of row ids, those
- *  levels one in the other. In this chunk, not the start chunk (its size pin). */
-export function toSlot(sheet: Sheet | null, slot: { id: string; layer: Layer } | readonly string[]): void {
-  if (!("id" in slot)) slot.every((id) => sheet?.enterAt(id)); // R871: a path of rows (Shift + Fmt: Numbers, Fmt key cycle)
-  else if (sheet?.enterAt("keys")) sheet.goKey(slot.id, slot.layer === "shift" ? "shift" : "primary");
-}
+/** R848: an empty free key's sheet (App.svelte openKey); in this chunk with the rest of Your keys. */
+export { showKey } from "./yourKeys.ts";
 
 /** R927: the Settings root (App.svelte openSettings, openMode; Sheet.settingsOpen knows it by its title), on its row 1, Mode; with
  *  `modeAt` (the chip, a user key that holds Mode) Mode is pushed on that row, so back walks up the tree. R901: the pick stays (a
  *  look at Settings changes nothing behind it). In this chunk, not the start chunk (its size pin). */
-export function showSettings(shell: AppShell, session: Session, env: SettingsEnv, modeAt?: string): void {
+export function showSettings(shell: AppShell, session: Session, env: SettingsEnv, modeAt?: string, path?: readonly string[]): void {
   shell.showMenu(t("key.settings"), settingsSections(session, env, modeAt), { remember: false, at: "mode" });
   if (modeAt !== undefined) shell.sheet?.enterAt("mode");
+  path?.every((id) => shell.sheet?.enterAt(id)); // R871: down a path of rows, those levels one in the other (Shift + Fmt: Numbers, Fmt key cycle)
+  if (modeAt !== undefined || path !== undefined) shell.sheet?.setFloor(); // R704: opened at that level: Back and Esc close from it (‹ and ◀ go up)
 }
 
-/** Settings (R49, docs/05 3.4): the next level of the open sheet from the ⚙ in every ☰ menu's title row (AppShell.toSettings,
- *  R145) and the ⚙ key over a sheet (R887). Its title joins the path (`Home menu › Settings › Numbers`); each section opens on its
+/** Settings (R49, docs/05 3.4): the next level of the open sheet from the Settings › button in every ☰ menu's title row (AppShell.toSettings,
+ *  R145) and the ⚙ key over a sheet (R887). Its title joins the path (`History › Settings › Numbers`); each section opens on its
  *  first row, Mode on Angle. */
 export function settingsMenu(session: Session, env: SettingsEnv = {}): SubMenu {
   return { title: t("key.settings"), items: settingsSections(session, env), remember: false };
 }
 
 /** A section: a row with › that opens its own level (on row `at` when given). */
-function section(id: string, title: string, items: MenuItem[], value?: () => string, at?: string): MenuItem {
+function section(id: string, title: string, rows: MenuItem[] | (() => MenuItem[]), value?: () => string, at?: string): MenuItem {
   return {
     id,
     label: title,
     get value() {
       return value?.();
     },
-    submenu: { title, items, remember: false, ...(at === undefined ? {} : { at }) },
+    submenu: {
+      title,
+      // a function: rows that change while the sheet is open (Your keys, R821); a getter, which a spread would read once
+      get items() {
+        return typeof rows === "function" ? rows() : rows;
+      },
+      remember: false,
+      ...(at === undefined ? {} : { at }),
+    },
   };
 }
 
@@ -179,6 +183,7 @@ export function settingsSections(session: Session, env: SettingsEnv = {}, modeAt
           id: "haptics",
           label: keyFeelText("settings.haptics"),
           keep: true,
+          kind: "switch",
           get selected() {
             return s.haptics.on;
           },
@@ -231,6 +236,7 @@ export function settingsSections(session: Session, env: SettingsEnv = {}, modeAt
           label: keyFeelText("settings.click"),
           hint: keyFeelText("settings.click.hint"),
           keep: true,
+          kind: "switch",
           get selected() {
             return s.haptics.click;
           },
@@ -243,7 +249,7 @@ export function settingsSections(session: Session, env: SettingsEnv = {}, modeAt
       () => keyFeelText(s.haptics.on ? "settings.on" : "settings.off"),
     ),
     // Your keys (R4b, views/yourKeys.ts): only where the app gives the slots
-    ...(env.userKeys ? [section("keys", findText("keys.title"), yourKeysItems(env, () => session.settings.decimalMark), () => yourKeysValue(env))] : []),
+    ...(env.userKeys ? [yourKeysSection(env, () => session.settings.decimalMark)] : []),
     // Data (R38a, R38b: views/dataSection.svelte.ts; R59 adds the library): only where the app gives the backup
     ...(env.data ? [dataSection(env)] : []),
     section("counters", keyFeelText("settings.counters"), tapsItems(session, env), () => {
@@ -253,8 +259,11 @@ export function settingsSections(session: Session, env: SettingsEnv = {}, modeAt
   ];
 }
 
-/** Appearance (R50e): the theme (◀ ▶ step through the five families; a tap, a digit or Enter lists them, and a pick
- *  keeps the sheet open so the status line and keys above show it), the brightness, and the five switches (Key shadows: R156; Key pop-ups: R163; Find opens full screen: R932, no line under it). */
+/** Hand's two values (R781), in the row's ◀ ▶ order. */
+const HANDS: readonly Hand[] = ["right", "left"];
+
+/** Appearance (R50e): the theme (a go-to row, R876: a tap, a digit or Enter lists the families and a pick keeps the sheet open so the status
+ *  line and keys above show it; the ◀ ▶ keys step it), the brightness (three buttons, R876), and the five switches (Key shadows: R156; Key pop-ups: R163; Find opens full screen: R932, no line under it), then Hand (R781). */
 function appearanceItems(session: Session): MenuItem[] {
   const look = () => session.settings.look;
   const setLook = (patch: Partial<Look>): void => {
@@ -291,11 +300,12 @@ function appearanceItems(session: Session): MenuItem[] {
       },
     },
     {
+      // R876: a choice row, a button per value; a tap sets it and the sheet stays (a look shows on the screen above)
       id: "brightness",
       label: lookText("appearance.brightness"),
       keep: true,
-      get value() {
-        return brightness(look().brightness);
+      get options() {
+        return buttons(BRIGHTNESS, () => look().brightness, (v) => setLook({ brightness: v }), brightness);
       },
       adjust: (by) => setLook({ brightness: stepped(BRIGHTNESS, look().brightness, by) }),
     },
@@ -304,6 +314,7 @@ function appearanceItems(session: Session): MenuItem[] {
       label: lookText("appearance.contrast"),
       hint: lookText("appearance.contrast.hint"),
       keep: true,
+      kind: "switch",
       get selected() {
         return look().contrast;
       },
@@ -314,6 +325,7 @@ function appearanceItems(session: Session): MenuItem[] {
       label: lookText("appearance.plain"),
       hint: lookText("appearance.plain.hint"),
       keep: true,
+      kind: "switch",
       get selected() {
         return look().plain;
       },
@@ -324,6 +336,7 @@ function appearanceItems(session: Session): MenuItem[] {
       label: lookText("appearance.shadow"),
       hint: lookText("appearance.shadow.hint"),
       keep: true,
+      kind: "switch",
       get selected() {
         return look().shadow;
       },
@@ -334,6 +347,7 @@ function appearanceItems(session: Session): MenuItem[] {
       label: lookText("appearance.pops"),
       hint: lookText("appearance.pops.hint"),
       keep: true,
+      kind: "switch",
       get selected() {
         return look().pops;
       },
@@ -343,17 +357,28 @@ function appearanceItems(session: Session): MenuItem[] {
       id: "findFull",
       label: lookText("appearance.findFull"),
       keep: true,
+      kind: "switch",
       get selected() {
         return look().findFull;
       },
       run: () => setLook({ findFull: !look().findFull }),
     },
+    {
+      // R781: Right | Left (R877: two buttons, ◀ ▶ still step it); Left mirrors the keypad's columns and the bar's order (lookApply.ts)
+      id: "hand",
+      label: lookText("appearance.hand"),
+      keep: true,
+      get options() {
+        return buttons(HANDS, () => look().hand, (v) => setLook({ hand: v }), (v) => lookText(`appearance.hand.${v}`)); // R877: a choice row as Brightness
+      },
+      adjust: (by) => setLook({ hand: stepped(HANDS, look().hand, by) }),
+    },
   ];
 }
 
-/** Numbers (docs/05 3.4, at most seven rows): the decimal mark (R57: a value row, Point or Comma), the Fmt key's cycle
+/** Numbers (docs/05 3.4, at most seven rows): the decimal mark (R57: Point | Comma, R876: two buttons), the Fmt key's cycle
  *  (R40: a row that opens its five ticks, its value the cycle), the decimals Fixed shows (S2 I3), how a result shows
- *  the digits a constant's σ leaves uncertain (R40: a value row), how its mark is drawn (R124: three buttons) and the
+ *  the digits a constant's σ leaves uncertain (R40; R876: a button per value), how its mark is drawn (R124: three buttons) and the
  *  separator of its digit groups (R125: three buttons; never the comma while the comma is the decimal mark), and the word (R194: a row that opens its two, the size as four buttons and Signed as a switch). */
 export function numbersItems(session: Session, words: WordStore = wordStore): MenuItem[] {
   const s = session.settings;
@@ -361,8 +386,8 @@ export function numbersItems(session: Session, words: WordStore = wordStore): Me
     id: "mark",
     label: modeText("settings.decimalMark"),
     keep: true,
-    get value() {
-      return modeText(`settings.decimalMark.${s.decimalMark}`);
+    get options() {
+      return buttons(MARKS, () => s.decimalMark, (v) => session.setDecimalMark(v), (v) => modeText(`settings.decimalMark.${v}`)); // R876: Point | Comma
     },
     adjust: (by) => session.setDecimalMark(cycle(MARKS, s.decimalMark, by)),
   };
@@ -387,15 +412,18 @@ export function numbersItems(session: Session, words: WordStore = wordStore): Me
     id: "uncertainty",
     label: uncText("unc.setting"),
     keep: true,
-    get value() {
-      return uncText(`unc.setting.${s.uncertainty}`);
+    denseOptions: true,
+    // R876: a button per value, the short words; a screen reader says the long ones. In the order ◀ ▶ step through
+    get options() {
+      return buttons(UNCERTAINTY_VIEWS, () => s.uncertainty, setUncertainty, (v) => uncText(`unc.setting.${v}.short`), (v) => uncText(`unc.setting.${v}`));
     },
-    // set here, not by a Session setter: the setting's code stays off the start chunk (R40, docs/04 8.3)
-    adjust: (by) => {
-      s.uncertainty = cycle(UNCERTAINTY_VIEWS, s.uncertainty, by);
-      session.save();
-    },
+    adjust: (by) => setUncertainty(cycle(UNCERTAINTY_VIEWS, s.uncertainty, by)),
   };
+  // set here, not by a Session setter: the setting's code stays off the start chunk (R40, docs/04 8.3)
+  function setUncertainty(v: UncertaintyView): void {
+    s.uncertainty = v;
+    session.save();
+  }
   const marks: MenuItem = {
     id: "marks",
     label: uncText("marks.setting"),
@@ -455,6 +483,7 @@ export function numbersItems(session: Session, words: WordStore = wordStore): Me
     label: wordText("word.signed"),
     hint: wordText("word.signed.hint"),
     keep: true,
+    kind: "switch",
     get selected() {
       return word().signed;
     },
@@ -473,13 +502,15 @@ export function numbersItems(session: Session, words: WordStore = wordStore): Me
 
 /** The Fmt key's cycle: a tick per notation, in today's order, the hint a second line under the first; then (R871) the switch
  *  Say the format on each Fmt press (off), its own record (state/fmtSay.svelte.ts). Shift + Fmt opens this level. */
-export function fmtTicks(session: Session, say: FmtSayStore = fmtSay): MenuItem[] {
+function fmtTicks(session: Session, say: FmtSayStore = fmtSay): MenuItem[] {
   const s = session.settings;
   void say.restore(); // the stored switch, before the row shows or sets it
   const sayRow: MenuItem = {
     id: "fmtSay",
     label: fmtSayText("fmtSay.row"),
     keep: true,
+    wrapLabel: true, // R909: a long label beside only its ✓ takes two lines at 360 px, never cut
+    kind: "switch",
     get selected() {
       return say.on;
     },
@@ -490,6 +521,7 @@ export function fmtTicks(session: Session, say: FmtSayStore = fmtSay): MenuItem[
     label: modeText(`settings.fmt.${mode}` as ModeKey),
     ...(i === 0 ? { hint: modeText("settings.fmtCycle.hint") } : {}),
     keep: true,
+    kind: "box", // R877: any number of the five may be on
     get selected() {
       return s.fmtCycle.includes(mode);
     },
@@ -541,7 +573,7 @@ function testsRow(session: Session): MenuItem {
       void session.uses(); // (its chunk, once)
       return keyFeelText("settings.uses.value", { n: folds() });
     },
-    submenu: { title: keyFeelText("settings.tests"), remember: false, items: [usesRow(session), barRow(session)] },
+    submenu: { title: keyFeelText("settings.tests"), remember: false, items: [usesRow(session), barRow(session), mistapsRow(session)] },
   };
 }
 

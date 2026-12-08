@@ -15,7 +15,7 @@ import { functionsIn, namesIn, type Quoting } from "./giacPrint.ts";
  *  that only pass a polynomial argument through (gcd, lcm, diff, factors) are not listed: that argument is a call of
  *  one of these, `poly1[…]`, or a name the input reads (`held` in unaskedPoly), so the check already lets it pass, and
  *  listing them would let `[1,4]+1+diff(x,x)*0` through. */
-export const POLYNOMIAL_FUNCTIONS: readonly string[] = [
+const POLYNOMIAL_FUNCTIONS: readonly string[] = [
   "poly1", "symb2poly", "e2r", "pcoeff", "pcoef", "quo", "rem", "quorem", "egcd", "pcar", "charpoly", "pmin",
 ];
 

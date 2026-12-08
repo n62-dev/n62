@@ -36,7 +36,7 @@ export const enData = {
   "restore.defs": "{n} definitions",
   "restore.keys": "{n} slots: {which}",
   "restore.digits": "{n} digits",
-  "refuse.size": "Not a backup: the file is over 4 MB",
+  "refuse.size": "Not a backup: the file is over {mb} MB",
   "refuse.utf8": "Not a backup: the file is not text",
   "refuse.json": "Not a backup; a library is imported under Settings › Data",
   "refuse.envelope": "Not an N62 backup",
@@ -48,6 +48,7 @@ export const enData = {
   "refuse.stamp": "{part}: a broken version stamp",
   "refuse.newer": "{part}: made by a newer N62 (version {v}; this one reads up to {max})",
   "refuse.invalid": "{part}: holds data this version cannot read",
+  "refuse.nameCap": "{part}: holds more than 1,000 names spelled differently from their letters", // G394
   "part.settings": "Settings",
   "part.view": "Open view",
   "part.place": "Open app",
@@ -55,6 +56,7 @@ export const enData = {
   "part.history": "History",
   "part.defs": "Definitions",
   "part.userKeys": "Your keys",
+  "part.userKeysAlpha": "Your keys' third layer (Alpha)",
   "part.unitPadCells": "Unit pad cells",
   "part.taps": "Counters",
   "part.presets": "Presets",
@@ -65,6 +67,8 @@ export const enData = {
   "part.word": "Word size and sign",
   "part.rpn": "RPN stack", // R252
   "part.fmtSay": "Say the format", // R871
+  "part.names": "Names", // G394: the name registry
+  "names.giacOwn": "⚠ {name} is now Giac's own name", // G394: the start's re-check (state/nameStore.ts), in Vars and on read
   // R128: Settings › Data › Sync folder, its notices and the start's offer (sync/backupSync.ts)
   "sync": "Sync folder",
   "sync.web": "Android only",
@@ -97,9 +101,12 @@ export const enData = {
   "sync.failed": "Could not write to the sync folder",
   "sync.stopped": "Sync stopped; the files stay in the folder",
   "sync.offer": "A newer backup from {device}, made {made}",
+  "sync.differs": "Differs from this device: {parts}", // R964: the offer's line, the parts the user makes it would change
   "sync.restore": "Restore",
   "sync.notNow": "Not now",
   "sync.refused": "The backup from {device} was not restored: {why}",
+  "sync.tooBig": "too big to read (over {mb} MB)", // R364: a file the start's look does not read (sync.refused's {why})
+  "sync.unreadable": "the file could not be read", // R364: a read that failed in the start's look (sync.refused's {why})
   "sync.restored": "Restored the backup from {device}, made {made}, from the sync folder (Settings › Data: Undo the restore)",
   // R59: Settings › Data › Library (decisions.md S4, archive/r10-connector.md)
   "library": "Library",

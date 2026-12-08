@@ -17,6 +17,7 @@
   import * as route from "./keyboard/route.ts";
   import type { RouteCtx } from "./keyboard/route.ts";
   import { eggOf } from "./entry/credits.ts";
+  import { frozenInput } from "./entry/ansForm.ts";
   import { ringState } from "./entry/ringState.ts";
   import type { UserKeys } from "./keyboard/userKeys.svelte.ts";
   import type { HistoryItem, Session, View } from "./state/session.svelte.ts";
@@ -26,6 +27,7 @@
   import { updateOffer } from "./state/updateOffer.svelte.ts";
   import History from "./views/History.svelte";
   import StatusLine from "./views/StatusLine.svelte";
+  import EntryLine from "./views/EntryLine.svelte";
   import { hw, watchHw } from "./input/hwSeen.svelte.ts";
   import { WIDE_QUERY } from "./views/wide.ts";
   /** Set while the first Mode or Settings open waits for that code. */
@@ -38,7 +40,7 @@
 
   // The lazy code (appLoaders.ts, R97): the Mode lists, Find with its index, and copy, paste and share. None is in the start chunk.
   let clip = $state.raw<ClipActions | undefined>();
-  /** The picked row's buttons (views/RowBar.svelte), loaded with the clipboard code (R147: not in the start chunk). */
+  /** The picked row's why line (views/RowBar.svelte), loaded with the clipboard code (R147: not in the start chunk). */
   let rowBar = $state.raw<RowBarView | undefined>();
   // svelte-ignore state_referenced_locally (main.ts mounts App once with these three objects; none is ever replaced)
   const loaders = createLoaders({
@@ -59,9 +61,10 @@
   const { loadModeSheet, loadFind, loadClip } = loaders;
 
   // R15c4: the first-start tips, a lazy chunk (views/tipsHost.ts) shown once on a fresh profile and again from Settings › Help and about.
-  const showTips = (): void => void import("./views/tipsHost.ts").then((m) => m.showTips(), () => {});
-  // R266: the first start's tips wait for no press in this start (R8: a typed key is never taken by the overlay); asked once the counter is in (R320), again once the chunk is
-  const firstTips = (): void => void session.taps.load().then((c) => void (c && !c.pressedThisStart && import("./views/tipsHost.ts").then((m) => session.taps.pressedThisStart || m.showTips(), () => {})), () => {});
+  const tipsHost = (): Promise<typeof import("./views/tipsHost.ts")> => import("./views/tipsHost.ts"); // (one import() site: each carries its own preload list; R882's cut)
+  const showTips = (): void => void tipsHost().then((m) => m.showTips(), () => {});
+  // R266: the first start's tips wait for no press in this start (R8: a typed key is never taken by the overlay); asked once the counter is in (R320) and the tips' chunk too
+  const quiet = (): Promise<boolean> => session.taps.load().then((c) => !!c && !c.pressedThisStart, () => false);
 
   const sheetOpen = $derived(shell.sheet !== null);
   $effect(() => entry.setNames(session.userNames)); // R33: the stored names are drawn in their colour on the line
@@ -86,6 +89,7 @@
     entry.onDesk = counted((...[as]: [string, Key?, Layer?]) => session.taps.press(as), (_: string, key?: Key, layer?: Layer) =>
       key ? press(userKeys.resolve(key), layer) : unfold() || (canFold && !shell.sheet ? fold("fold.hw") : dead()));
     entry.onLetter = counted(hwOther("letter"), typeLetter);
+    shell.onSheet = session.taps.sheet; // A241: the mis-tap counters (state/mistaps.ts) read a sheet's open and close
     shell.goTo = goTo; // the Apps sheet's Home and CAS rows
     shell.barSlot = () => session.settings.barSlot; // R782: slot 2's sheet marks the place it holds
     shell.setBarSlot = (slot) => {
@@ -98,26 +102,29 @@
     shell.settingsMenu = () => (loaders.modeSheet ? (settingsMenu ??= loaders.modeSheet.settingsMenu(session, settingsEnv)) : undefined); // (R49)
     shell.homeView = () => (session.view === "cas" ? "cas" : "home"); // the last row of every Menu
     entry.onSymbol = counted(hwOther("symbol"), (ch) => {
-      edited = true;
+      touch();
       picked = null; // a key that types drops the pick (R147: its buttons may lie over the line)
       entry.run({ kind: "insert", latex: ch });
     });
-    entry.onEdit = () => (edited = true); // R154: MathLive's own typing (é, µ, π), a row menu's recall or insert
+    entry.onEdit = touch; // R154: MathLive's own typing (é, µ, π), a row menu's recall or insert
+    const keeperClear = entry.onClear;
+    entry.onClear = () => (refused = null, keeperClear()); // R899: a cleared line is no refused line
     entry.onDead = counted(hwOther("dead"), dead);
     entry.onPress = counted(hwOther("other"), () => {}); // R107f1: a leaving ) or | is a press that needs nothing more
     entry.onPaste = (text) => {
-      edited = true;
+      touch();
       picked = null; // a paste types too: it drops the pick (R147), so its buttons never cover the pasted text
       route.pasteText(ctx, text); // R114: Ctrl+V and every system paste take Paste's own path
     };
     entry.onHold = (latex) => withClip((c) => void c.lineCopy(latex)); // R903: a hold on the line copies it, as on a row's input
     const loadFold = (): void => {
-      void import("./keyboard/Fold.svelte").then((m) => (Fold = m.default), () => {}), session.taps.load(); // R53, R724; R320: the press counters (presses wait in the session's front)
+      void import("./keyboard/Fold.svelte").then((m) => (Fold = m), () => {}), session.taps.load(); // R53, R724; R320: the press counters (presses wait in the session's front)
       void import("./views/browserNote.ts").then((m) => m.browserNote(), () => {}); // R285: a browser that has not passed says so once (the chunk decides)
     };
     idle(loadFold, 1500, 300);
     // the first start (R15c4): once the keypad is drawn and the browser is idle, so the tips never compete with the start
-    void tipsDue(location.search).then((due) => due && idle(firstTips, 2000, 500));
+    // R706: the tips' chunk decides: the place and ☰ at the first start (if quiet), the other five at their moment
+    void tipsDue(location.search).then((due) => due && idle(() => void tipsHost().then((m) => m.startTips(quiet), () => {}), 2000, 500));
     const stopTaps = session.taps.listen(), stopHw = watchHw(); // R783: a hardware keyboard in use brings the ⇧ α badge back
     return () => (stopTaps(), stopHw());
   });
@@ -155,12 +162,20 @@
     }
     const egg = eggOf(entry.value, session.userNames, entry.chips); // R149, R881: N62 or rainbow then Enter, an easter egg (a lazy chunk reached through the Find chunk), submits nothing
     const typedIn = entry.recalledIn !== null && entry.recalledIn !== session.settings.angle ? entry.recalledIn : undefined; // R265: an unchanged recall of a row typed in the other mode
-    if (egg || session.submit(entry.value, undefined, entry.chips, typedIn)) {
-      entry.clear();
-      edited = false; // the line is empty again: an error outline (ringState) stays until the next key
-      if (egg) onFind(finder().then((f) => f.loadEgg(egg)), (show) => { picked = null; show(shell, withClip); }); // the credits sheet (R149) or the rainbow (R881)
-    }
+    if (refused !== null && entry.value === refused) return void (edited = false); // R899: the refused line again, unchanged: no second error row until it changes
+    const sent = entry.value;
+    refused = null;
+    // R899: a line the parser refuses stays (its error row is made): told during submit when the entry step is in, else later, when the line is put back if still empty
+    const refuse = (): void => void (entry.empty && (entry.set(sent), (edited = false)), (refused = sent));
+    if (!egg && !session.submit(sent, undefined, entry.chips, typedIn, refuse)) return;
+    if (refused === null) entry.clear();
+    edited = false; // an error outline (ringState) stays until the next key
+    if (egg) onFind(finder().then((f) => f.loadEgg(egg)), (show) => { picked = null; show(shell, withClip); }); // the credits sheet (R149) or the rainbow (R881)
   }
+  /** R899: the line the parser refused at the last Enter, while it stays unchanged (a second Enter on it does nothing). */
+  let refused: string | null = null;
+  /** R154: the line was edited or a key pressed; R899: that ends a refused line's hold (Enter itself keeps it). */
+  const touch = (keep = false): void => void ((edited = true), keep || (refused = null));
 
   /** R154: a key was pressed or the line edited since the last Enter (an error outline lasts until then). Enter itself
    *  counts, and enter() above takes it back when the line was submitted. */
@@ -221,17 +236,17 @@
     if (!shell.showsEntry) return dead();
     onFind(findNow().then(async (f) => ((await f.m.showHelpAt(shell, entry, f.index.byId)) ? null : f)), (f) => f && showFind(f)); // (the route dropped a pick)
   }
-  /** Shift + 4 (R187): the matrix sheet; its rows are Find's items, so it waits for the index as Help does. */
-  function openMatrix(): void {
+  /** Shift + 4 (R187): the matrix sheet, or with `lists` Shift + 7's list sheet (R330); their rows are Find's items, so they wait for the index as Help does. */
+  function openMatrix(lists?: boolean): void {
     if (!shell.showsEntry) return dead();
-    onFind(findNow(), (f) => { picked = null; f.m.showMatrix(ctx, f.index); });
+    onFind(findNow(), (f) => { picked = null; (lists ? f.m.showLists : f.m.showMatrix)(ctx, f.index); });
   }
   type FindSlot = { id: string; layer: Layer };
   const showFind = (f: FindCode, slot?: FindSlot): void => { picked = null; f.m.showFind(ctx, f.index, slot && { ...slot, userKeys }); };
   /** Vars and Shift + Math (R4b): Find on the user's variables and functions, or Memory (the code only, not the index). */
   function openNames(memory: boolean): void {
     if (!memory && !shell.showsEntry) return dead();
-    onFind(finder(), (m) => { picked = null; m.showNames(shell, entry, session, memory); });
+    onFind(finder(), (m) => { picked = null; m.showNames(shell, entry, session, memory, withClip); });
   }
   /** Store ▶ in Home or CAS (R281): "Store in" (views/storeSheet.svelte.ts, in Vars' chunk); `row`: the result on the line (none: the line, R301). */
   function openStore(row?: HistoryItem): void {
@@ -249,13 +264,10 @@
     tips: showTips, dead, chooseFor: (id: string, layer: Layer): void => openFind({ id, layer }), data: withClip }; // data: Settings › Data (R38a, R38b; as a hold on a history row: waits for the clipboard and Mode code if the sheet opened before they came; no import of its own in the start chunk)
   /** Settings as the ☰ menus' last row opens it (R49): one per session, its rows read the settings on every draw. */
   let settingsMenu: SubMenu | undefined;
-  /** The ⚙ key, a user key that holds Settings, or a ☰ menu's ⚙ before the Mode code is in: the Settings root, on its row 1, Mode
-   *  (R49, R927, docs/05 3.4). `slot` (R705, an empty free key): Settings › Your keys, on that slot's row; a path of rows (R871). */
-  function openSettings(slot?: FindSlot | readonly string[]): void {
-    onModeSheet((m) => {
-      m.showSettings(shell, session, settingsEnv);
-      if (slot) m.toSlot(shell.sheet, slot); // R705: on into Your keys; R871: down the path
-    });
+  /** The ⚙ key, a user key that holds Settings, or a ☰ menu's Settings › button before the Mode code is in: the Settings root, on its row 1, Mode
+   *  (R49, R927, docs/05 3.4). `path` (R871): down those rows, one level in the other. */
+  function openSettings(path?: readonly string[]): void {
+    onModeSheet((m) => m.showSettings(shell, session, settingsEnv, undefined, path));
   }
   // Android back is Esc for the open sheet (R21b, R49): it goes back one level, and the root closes. Each level it goes
   // back takes a new history entry for the level now on top.
@@ -264,7 +276,7 @@
     void backs;
     if (!sheetOpen) return;
     return openLayer(() => {
-      if (shell.sheet?.back()) backs++;
+      if (shell.sheet?.backOut()) backs++; // R704: a sheet opened at a level closes from it
       else shell.closeSheet();
     });
   });
@@ -295,6 +307,7 @@
 
   /** A key that does nothing here (docs/05 3.7): a short double haptic and no other effect. */
   function dead(): void {
+    session.taps.settle(entry.value, true); // A241: the latest press did nothing (state/mistaps.ts)
     const h = session.settings.haptics;
     if (!h.on) return;
     vibrate(h.strength / 100, h.ms);
@@ -335,7 +348,8 @@
   /** The counter of P16's removal test (state/uses.svelte.ts, its own chunk, fetched on the first fold). */
   const countUse = (name: string): void => void session.uses().then((c) => c.count(name));
   /** Fold the keypad: by the line's swipe, (R131) the desktop key or (R724, R786) ⌄ on the bar, counted apart (`fold.swipe`, `fold.hw`, `fold.tap`).
-   *  Each caller folds only where canFold holds (the swipe's `swipes`, the desktop key's test, ⌄ drawn only then; R928's cut). */
+   *  Each caller folds only where canFold holds (the swipe's `swipes`, the desktop key's test, ⌄ drawn only then; R928's cut). ⌄ asks the Fold chunk
+   *  first (R882, keyboard/foldHint.ts): the fold hint the first time on this device, then this fold. */
   function fold(as: "fold.swipe" | "fold.hw" | "fold.tap" = "fold.swipe"): void {
     if (folded) return;
     folded = true;
@@ -363,7 +377,7 @@
     if (folded) return openLayer(() => (folded = false));
   });
   /** The folded bar and the line's swipe (keyboard/Fold.svelte; ⌄ is the bar's, views/StatusLine.svelte): their own chunk, fetched when idle after the start. */
-  let Fold = $state.raw<typeof import("./keyboard/Fold.svelte").default | undefined>();
+  let Fold = $state.raw<typeof import("./keyboard/Fold.svelte") | undefined>(); // (the module: R882's ⌄ asks its `tap`)
   let entryBox: HTMLDivElement | undefined = $state();
   /** The CAS view is under the keys (no app on top): Alpha types lower case there (R58). */
   const casKeys = $derived(session.view === "cas" && shell.app === null);
@@ -381,8 +395,9 @@
   }
   /** R276: a row swiped out is deleted (R98's path: the Undo note row comes); the pick drops, as for Delete. Counted
    *  as Delete while folded (R53). */
-  function swiped(item: HistoryItem): Promise<boolean> {
+  function swiped(item: HistoryItem, x = false): Promise<boolean> {
     picked = null;
+    if (x) countUse("row.x"); // R834f1: the ✕'s tap, counted on the path that deletes (the gesture chunk may not be in)
     if (folded) countUse("delete");
     return session.removeItem(item);
   }
@@ -404,6 +419,7 @@
     goTo,
     clearKey,
     openSettings,
+    openKey: (slot) => onModeSheet((m) => m.showKey(shell, settingsEnv, slot)), // R848: an empty free key's own sheet, on the slot's row (views/yourKeys.ts)
     openMode,
     openShiftPalette,
     openFind,
@@ -417,24 +433,22 @@
     unfold,
   };
   const press = (key: Key, layer?: Layer): void => {
-    edited = true;
+    touch(key.id === "enter");
     route.press(ctx, key, layer);
+    settled();
   };
+  /** A241: what a press did to the line (a dead press said so already), read once its awaits are done (Esc clears the line after them, route.escape). */
+  const settled = (): void => void setTimeout(() => session.taps.settle(entry.value, false), 0);
   const typeLetter = (ch: string): void => {
-    edited = true;
+    touch();
     route.typeLetter(ctx, ch);
+    settled();
   };
   const cancel = (): Promise<void> => route.escape(ctx);
 
   const busy = $derived(session.busy || shell.busy);
   /** R155: a job runs or the engine starts; the dash round the entry outline shows once that has lasted 150 ms. */
   const working = $derived(busy || session.engineState === "starting");
-  let dash = $state(false);
-  $effect(() => {
-    if (!working) return void (dash = false);
-    const id = setTimeout(() => (dash = true), 150); // as Working… (style.css .late): a job that ends sooner never shows it
-    return () => clearTimeout(id);
-  });
 </script>
 
 <main class="app">
@@ -455,12 +469,14 @@
           engineState={session.engineState}
           historyRead={session.historyRead}
           display={(item) => session.display(item, true)}
-          input={(item) => session.input(item)}
+          input={(item) => frozenInput(session.input(item), item.ans, { decimalComma: session.decimalComma, groupSep: session.settings.groupSep })}
           mark={(item) => session.mark(item)}
           sigma={(item) => session.sigma(item)}
           reason={(item) => session.reason(item)}
           marks={session.settings.marks}
           angle={session.settings.angle}
+          wordTag={(item) => session.wordTag(item)}
+          decimalComma={session.decimalComma}
           onpick={pick}
           onrecall={(item) => tapped(item, true)}
           oninsert={(item) => tapped(item, false)}
@@ -480,20 +496,13 @@
       {#if clip?.notice || shell.prompt?.hint}<div class="notice" class:over={!shell.prompt?.hint} class:one={!!clip?.notice && clip.noticeOne} role="status" data-testid={clip?.notice ? "notice" : "prompt-hint"}>{clip?.notice ?? shell.prompt?.hint}</div>{/if}
     </div>
 
-    <!-- R11, R276: the picked row's actions, Store ▶ and Copy › (docs/05 3.3); shown only while a row is picked (RowBar.svelte, with the clipboard code); folded, its why line alone (R724: the buttons are in the folded bar) -->
+    <!-- R36, R940: the picked row's why line (docs/05 3.3); no buttons (RowBar.svelte, with the clipboard code) -->
     {#if clip && rowBar && shell.app === null && picked !== null && session.items[picked]}
       {@const Bar = rowBar}
-      <Bar {clip} {entry} row={session.items[picked]!} part={pickedPart} height={entryHeight} {folded} onaction={() => (picked = null)} />
+      <Bar {clip} {entry} row={session.items[picked]!} {folded} />
     {/if}
 
-    <div class="entry" class:hidden={!shell.showsEntry} data-testid="entry" data-ring={ring} data-running={dash} aria-label={t("entry.label")} bind:clientHeight={entryHeight} bind:this={entryBox}>
-      {#if shell.entryLabel}<span class="entrylabel" class:asking={!!shell.prompt} data-testid="entry-label">{shell.entryLabel}</span>{/if}
-      <!-- R155: one flat dash on the outline's path while a job runs (aria-hidden: the hidden status line names the job); in the
-           field's box, where the unit view (units/open.ts) hides it with the field -->
-      <div class="field" bind:this={host}>
-        {#if dash}<svg class="rundash" data-testid="entry-dash" aria-hidden="true"><rect pathLength="100" /></svg>{/if}
-      </div>
-    </div>
+    <EntryLine {shell} {ring} {working} bind:host bind:entryBox bind:entryHeight />
 
     <!-- R770: every sheet rises from just above the entry line, over the history or view, and takes the entry line's room only
          when its rows need it; the keys stay live below it (docs/05 3.1). R53: folded, a sheet that takes no letters rises from the
@@ -501,10 +510,10 @@
     {#if shell.sheet}{@render sheetView(shell.sheet, folded && !shell.sheet.letters ? 0 : entryHeight)}{/if}
   </div>
 
-  {#if !folded || !Fold}<StatusLine {session} {shell} {busy} cas={casKeys} hw={hw.keys} onpress={press} onmode={openMode} onfold={Fold && canFold && !shell.sheet ? () => fold("fold.tap") : undefined} />{/if}<!-- R722: on the keys; R724: folded, it is the folded bar; R786: ⌄ is its first control (an empty cell where the keys cannot fold, or a sheet is open) -->
-  <div class="keys" class:folded data-testid="keys" data-folded={folded} data-fold-ready={Fold !== undefined}>
+  {#if !folded || !Fold}<StatusLine {session} {shell} {busy} cas={casKeys} hw={hw.keys} onpress={press} onmode={openMode} onfold={canFold && !shell.sheet ? Fold?.tap : undefined} />{/if}<!-- R722: on the keys; R724: folded, it is the folded bar; R786: ⌄ is its first control (an empty cell where the keys cannot fold, or a sheet is open) -->
+  <div class="keys" class:folded data-testid="keys" data-folded={folded} data-fold-ready={!!Fold}>
     <!-- R53, R724: folded, the 44 px folded bar over the keypad, drawn as it was (no key reflows) and hidden (keyboard/Fold.svelte) -->
-    {#if Fold}<Fold {folded} line={entryBox} {entry} swipes={() => canFold && (folded || !shell.sheet)} onfold={fold} onunfold={unfold}
+    {#if Fold}<Fold.default {folded} line={entryBox} {entry} swipes={() => canFold && (folded || !shell.sheet)} onfold={fold} onunfold={unfold}
       {ctx} {busy} onpress={press} />{/if}
     <div class="pad-wrap" inert={folded} aria-hidden={folded}>
     <Keypad
@@ -655,122 +664,5 @@
     max-width: calc(100% - 2 * var(--sp-3));
     pointer-events: none;
     margin: 0;
-  }
-  .entry {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-2);
-    padding: var(--sp-2) var(--sp-3);
-    /* room for the field before MathLive has loaded, so nothing jumps */
-    min-height: var(--entry-h);
-    /* R53: a vertical swipe on the line folds or unfolds the keypad; the browser pans nothing vertically here */
-    touch-action: pan-x;
-  }
-  /* (R786: ⌄ is on the bar, so the field keeps no room for it; the row stays the containing block of what sits on it) */
-  .entry {
-    position: relative;
-  }
-  .entry.hidden {
-    display: none;
-  }
-  .entrylabel {
-    color: var(--muted);
-    white-space: nowrap;
-  }
-  .entrylabel.asking {
-    color: var(--text); /* R776: a name prompt's label is the question, not a hint */
-  }
-  .field {
-    position: relative;
-    flex: 1;
-    min-width: 0;
-    /* R155f1: the box has the mounted field's height (--field-h) before MathLive has put the field in: an empty box was
-       0 px high, and the dash, which fills it, with it. After the mount the field's own height is within a pixel of it. */
-    min-height: var(--field-h);
-  }
-  /* R155: over the field's outline (R154), which is --ring-on wide while a job runs, with the dash on the same path:
-     a rounded rectangle through the outline's middle, the field's radius less half its width. Flat --text, no gradient. */
-  .rundash {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-    pointer-events: none;
-  }
-  .rundash rect {
-    x: calc(var(--ring-on) / 2);
-    y: calc(var(--ring-on) / 2);
-    width: calc(100% - var(--ring-on));
-    height: calc(100% - var(--ring-on));
-    rx: calc(var(--radius) - var(--ring-on) / 2);
-    ry: calc(var(--radius) - var(--ring-on) / 2);
-    fill: none;
-    stroke: var(--text);
-    stroke-width: var(--ring-on);
-    stroke-dasharray: var(--run-dash) var(--run-gap);
-    stroke-linecap: round;
-    animation: rundash var(--run-lap) linear infinite;
-  }
-  @keyframes rundash {
-    to {
-      stroke-dashoffset: -100;
-    }
-  }
-  .entry[data-running="true"] :global(math-field) {
-    --ring-w: var(--ring-on);
-  }
-
-  .entry :global(math-field) {
-    display: block;
-    width: 100%;
-    font-size: var(--fs-entry);
-    padding: var(--sp-2) var(--sp-25);
-    border-radius: var(--radius);
-    background: var(--panel);
-    color: var(--text);
-    /* R154: the outline says what the keypad will do: --ring at rest, --shift, --alpha or --error otherwise (data-ring,
-       entry/ringState.ts). Flat colour, no transition; drawn inside the box with a negative offset, so neither the box
-       nor its text moves between the states. The border keeps the box's size. */
-    --ring-c: var(--ring);
-    --ring-w: var(--ring-rest);
-    border: var(--stroke-thin) solid transparent;
-    outline: var(--ring-w) solid var(--ring-c);
-    outline-offset: calc(-1 * var(--ring-w));
-    /* R116: MathLive's highlights as theme tokens, so they follow our look and never the system's scheme (the unit
-       view's field is in .entry too): the caret in the Alpha hue; the box of the bracket that holds the cursor on
-       --pick with --text on it, the selection on its own --sel with --on-sel (R274: it must not look like the box) */
-    --caret-color: var(--alpha);
-    --contains-highlight-background-color: var(--pick);
-    --contains-highlight-color: var(--text);
-    --selection-background-color: var(--sel);
-    --selection-color: var(--on-sel);
-  }
-  .entry[data-ring="shift"] :global(math-field),
-  .entry[data-ring="alpha"] :global(math-field),
-  .entry[data-ring="error"] :global(math-field) {
-    --ring-w: var(--ring-on);
-  }
-  .entry[data-ring="shift"] :global(math-field) {
-    --ring-c: var(--shift);
-  }
-  .entry[data-ring="alpha"] :global(math-field) {
-    --ring-c: var(--alpha);
-  }
-  .entry[data-ring="error"] :global(math-field) {
-    --ring-c: var(--error);
-  }
-  /* reduced motion: nothing moves, so no dash; the whole outline stands in --text while the job runs */
-  @media (prefers-reduced-motion: reduce) {
-    .rundash rect {
-      display: none;
-    }
-    .entry[data-running="true"] :global(math-field) {
-      --ring-c: var(--text);
-    }
-  }
-  .entry :global(math-field::part(virtual-keyboard-toggle)),
-  .entry :global(math-field::part(menu-toggle)) {
-    display: none;
   }
 </style>

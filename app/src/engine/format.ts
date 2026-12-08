@@ -319,6 +319,9 @@ export interface PrecisionWhy {
    *  inexact constant or chip) and that are not in `inherited`: why an `≈` result is rounded ("uses B, itself rounded").
    *  A name stored exact (Home's 1/3) lends no facts, so it is never one. */
   rounded?: string[];
+  /** G550: the σ inputs (a stored name, `pasc_<id>`, `pasr_<k>`) whose σ the result does not carry: no derivative at the
+   *  point, not one real number, or a name read only through a call. Never dropped in silence: ⚠ (docs/04 2.4). */
+  sigmaLost?: string[];
 }
 
 /** The engine's facts about one result with its value (ValueFacts, so the formatter does not depend on HomeResult). */
@@ -412,6 +415,12 @@ function weakest(a: MarkInfo, b: MarkInfo): MarkInfo {
  * `warn` for an un-audited or unchecked float; `≈` otherwise. A list or matrix gets its weakest element's mark.
  */
 export function markOf(f: PrecisionFacts, o: FormatOptions): MarkInfo | null {
+  const m = markOfValue(f, o);
+  // G550: a σ input whose σ is not carried (why.sigmaLost) is ⚠ on any row with a mark, never = or a bare ≈
+  return m && m.mark !== "⚠" && f.why?.sigmaLost ? { mark: "⚠" } : m;
+}
+
+function markOfValue(f: PrecisionFacts, o: FormatOptions): MarkInfo | null {
   if (f.items) {
     if (f.items.length === 0) return null;
     let m: MarkInfo | null = null;
@@ -447,8 +456,9 @@ export function formatConfirmed(f: PrecisionFacts & { shape?: [number, number] }
 }
 
 /** A list or matrix as text, each element by `each` (null: an element it cannot write, then the whole is null): `[a,b]`,
- *  `{a,b}` for Giac's list type, `[[a,b],[c,d]]` with `shape`. formatConfirmed's, and Copy's (clipboard/text.ts). */
-export function itemsText<T extends PrecisionFacts>(f: { items?: T[]; shape?: [number, number]; braces?: true }, each: (it: T) => string | null): string | null {
+ *  `{a,b}` for Giac's list type, `[[a,b],[c,d]]` with `shape`. formatConfirmed's, and Copy's (clipboard/text.ts). `grid`
+ *  (R578): a shape's rows as a LaTeX pmatrix, each of `each`'s texts a cell. */
+export function itemsText<T extends PrecisionFacts>(f: { items?: T[]; shape?: [number, number]; braces?: true }, each: (it: T) => string | null, grid?: true): string | null {
   const texts: string[] = [];
   for (const it of f.items ?? []) {
     const t = each(it);
@@ -458,8 +468,8 @@ export function itemsText<T extends PrecisionFacts>(f: { items?: T[]; shape?: [n
   if (f.shape && f.shape[0] * f.shape[1] === texts.length && f.shape[1] > 0) {
     const [rows, cols] = f.shape;
     const rs: string[] = [];
-    for (let r = 0; r < rows; r++) rs.push(`[${texts.slice(r * cols, (r + 1) * cols).join(",")}]`);
-    return `[${rs.join(",")}]`;
+    for (let r = 0; r < rows; r++) rs.push(grid ? texts.slice(r * cols, (r + 1) * cols).join("&") : `[${texts.slice(r * cols, (r + 1) * cols).join(",")}]`);
+    return grid ? `\\begin{pmatrix}${rs.join("\\\\")}\\end{pmatrix}` : `[${rs.join(",")}]`;
   }
   return f.braces ? `{${texts.join(",")}}` : `[${texts.join(",")}]`;
 }

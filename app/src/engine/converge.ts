@@ -13,13 +13,16 @@
 // Only inputs that hold one of these calls pay. An integral with a name besides its variable (a free name, or the
 // variable of an enclosing integral) pays for sampledCheck (G771): a free name at four values, an enclosing variable at
 // two points (two checks each; two for an enclosing variable alone); any other integral pays for the second integral only
-// when f has a real singular point in [a, b]. The checks run next to the engine, synchronously; only erasable TypeScript syntax.
+// when f has a real singular point in [a, b]. The integral check reads its variable free of the user's assumption (G615:
+// f is rewritten to the bound name pask_, so assume(x>0) does not hide a pole). The checks run next to the engine, synchronously; only erasable TypeScript syntax.
 import { hasFloat, valuePrecision, withDigits, type Giac } from "./numeric.ts";
 import { namesOf } from "./lname.ts";
-import { callsOf, functionsIn, isError, isName, isTimeout, splitList, topLevelArgs, wordsOf } from "./giacPrint.ts";
+import { callsOf, functionsIn, isError, isName, isTimeout, mapNames, splitList, topLevelArgs, wordsOf, type Quoting } from "./giacPrint.ts";
+import { OUR_BOUND } from "./ourNames.ts";
 import { statsRefusal, type StatsRefusal } from "./stats.ts";
 import { wordRefusal, type WordRefusal } from "./wordOps.ts";
 import { decisionName } from "./decisionAlias.ts";
+import { namePrint, PERIODIC } from "./names.ts";
 import { sumRefuted } from "./sumcheck.ts";
 
 /** Why a result is refused; the UI shows `error.<code>` from the i18n table (enEngine.ts). */
@@ -30,11 +33,12 @@ import { sumRefuted } from "./sumcheck.ts";
  *  polyvec.ts: Giac's polynomial of a list plus a number. `listAsArguments` (G111) and `listInArgument` (R80f1) come from
  *  listargs.ts: a list read as the argument list, or answered wrongly. `lengthsDiffer` (G225) comes from nonsquare.ts:
  *  dot or cross of two vectors of different lengths. `notHere` (G174) comes from host.ts: a command N62 cannot serve (debug,
- *  stores.ts NOT_HERE_HEADS). The `StatsRefusal` codes (G223) come from stats.ts: linreg and stats1 refusing their data; the `WordRefusal` codes
+ *  stores.ts NOT_HERE_HEADS). `notInvertible` (G809) comes from errorRefusal: Giac's "Not invertible" of a matrix. The `StatsRefusal` codes (G223) come from stats.ts: linreg and stats1 refusing their data; the `WordRefusal` codes
  *  (G229) from wordOps.ts: a word operation refusing its arguments. */
-/** The refusals a check of ours gives (all but the stats and word ones, which only errorRefusal reads; G223, G229). */
+/** The refusals a check of ours gives (all but the stats and word ones and `notInvertible`, which only errorRefusal reads;
+ *  G223, G229, G809; and G555's `matrixOverMatrix`, which only the shape walk gives, nonsquare.ts). */
 export type CheckRefusal = "integralDiverges" | "seriesDiverges" | "sumUnchecked" | "noLimit" | "undecided" | "divisionByZero" | "overflow" | "underflow" | "noValue" | "notSquare" | "listPlusNumber" | "listAsArguments" | "listInArgument" | "lengthsDiffer" | "vectorsOnly" | "unknownFunction" | "notHere";
-export type Refusal = StatsRefusal | WordRefusal | CheckRefusal;
+export type Refusal = StatsRefusal | WordRefusal | CheckRefusal | "notInvertible" | "matrixOverMatrix";
 
 /** A check's answer: the result stands, it is refused, or the check could not finish (an error or Giac's timeout), in
  *  which case the result stands with ⚠ (nothing confirmed that it exists). */
@@ -73,15 +77,63 @@ const LIMITS_DIFFER = /Unidirectional limits are distincts?\b/;
 /** Giac's run of an input that holds a limit ended in that error: the limit does not exist. */
 const limitsDiffer = (calls: Call[], out: string): boolean => isError(out) && LIMITS_DIFFER.test(out) && calls.some((c) => c.kind === "limit");
 
+/** G809 (F498): Giac's error for a matrix with no inverse (inv, ^-1, a division by it), exact or at the run's Digits. Its
+ *  modular inverse (`inv(2%4)`) says the same words, so an input with Giac's `%` or `mod` keeps Giac's text. */
+const NOT_INVERTIBLE = "Not invertible Error:";
+const notInvertible = (input: string, out: string): boolean =>
+  isError(out) && out.includes(NOT_INVERTIBLE) && !input.includes("%") && !wordsOf(input).includes("mod");
+
 /**
  * G305: the refusal for an input whose run ended in Giac's error `output`, read from Giac's words alone (no Giac call):
  * an input that holds a limit whose one-sided limits differ has no value (`noLimit`); G223: linreg or stats1 refused its
  * data (stats.ts statsRefusal; a stored function that calls them too); G229: a word operation refused its arguments
- * (wordOps.ts wordRefusal). null for any other error. Home
+ * (wordOps.ts wordRefusal); G809: a matrix with no inverse (`notInvertible`: the float path's inv gave undef and infinity
+ * rows, which rank counted). null for any other error. Home
  * asks it before its float fallback (whose limit at the float point is one side's value), CAS before its error text.
  */
 export function errorRefusal(input: string, output: string): Refusal | null {
-  return limitsDiffer(callsIn(input), output) ? "noLimit" : (statsRefusal(output) ?? wordRefusal(output));
+  if (limitsDiffer(callsIn(input), output)) return "noLimit";
+  if (notInvertible(input, output)) return "notInvertible";
+  return statsRefusal(output) ?? wordRefusal(output);
+}
+
+/** G809 fix round 2: `t` holds a float literal or an approx or evalf call. */
+const floatIn = (t: string, q: "typed" | "printed"): boolean => hasFloat(t) || callsOf(t, ["approx", "evalf"], q).length > 0;
+
+/** G809 fix round 2: `body` computes exactly: no float in it, nor in the print of a name it reads (a stored float matrix,
+ *  a stored function that calls approx, through the functions it calls in turn); a name Giac cannot list is not exact.
+ *  G809f1: `targets` (InputForm.targets, from the tree) are the names its store sets and does not read: their old values
+ *  are left out at the top (a function it calls that reads one is still followed). */
+function exactRun(giac: Giac, body: string, targets: readonly string[]): boolean {
+  if (floatIn(body, "typed")) return false;
+  const seen = new Set<string>();
+  const exact = (e: string, top = false): boolean => {
+    const names = namesOf(giac, `quote(${e})`);
+    if (names === null) return false;
+    return names.every((n) => {
+      if (top && targets.includes(n)) return true;
+      if (seen.has(n)) return true;
+      seen.add(n);
+      const v = namePrint(giac, n);
+      return v === n || v === `'${n}'` || (!floatIn(v, "printed") && (!v.includes("->") || exact(v)));
+    });
+  };
+  return exact(body, true);
+}
+
+/**
+ * G809: errorRefusal's `notInvertible` for `body`, whose run at P = valuePrecision(`digits`) said "Not invertible". For an
+ * exact matrix (exactRun) it is a proof that no inverse exists: refused, with no second run (fix round 2: an input that
+ * runs once showed "undecided" for it). For a float matrix it is a decision (its pivot test at the run's Digits:
+ * approx([[1,1],[1,1+10^-39]]) has det 10^-39 and is "Not invertible" at 40 digits, not at 60), so it is decided again
+ * at P + 20 (docs/04 2.4 rule 2): still "Not invertible", the refusal stands; anything else is "undecided". A float
+ * input that runs once (`once`: it stores) cannot run again, so it is "undecided" too. `targets`: exactRun's.
+ */
+export function invertRefusal(giac: Giac, body: string, digits: number, once: boolean, targets: readonly string[] = []): "notInvertible" | "undecided" {
+  if (exactRun(giac, body, targets)) return "notInvertible";
+  if (once) return "undecided";
+  const again = withDigits(giac, valuePrecision(digits) + 20, digits, () => giac.eval(`(${body})`));
+  return notInvertible(body, again) ? "notInvertible" : "undecided";
 }
 
 /** Giac's text for "no finite number": undef, or an infinity anywhere in it. */
@@ -143,8 +195,6 @@ function limitNonZero(giac: Giac, l: string): boolean {
   return /^[\d.]+(e[+-]?\d+)?$/.test(v) && Number(v) !== 0;
 }
 
-/** The periodic functions: the trig names, the one list of them (degrees.ts and literalPrec.ts read it too, G307f2). */
-export const PERIODIC: ReadonlySet<string> = new Set(["sin", "cos", "tan", "sec", "csc", "cot"]);
 /** Periods tried for a trig integrand: 2π/n (in radians; a DEG integrand is rewritten first), largest n first, so the
  *  smallest period is found. */
 const PERIOD_DIVISORS = [12, 10, 8, 6, 5, 4, 3, 2, 1];
@@ -183,11 +233,33 @@ function singularAt(giac: Giac, f: string, x: string, q: string): boolean {
   return isError(t) || t === "undef" || /infinity/.test(t);
 }
 
+/** Offsets h from the singular point at which |h·f(q+h)| is read, 10^-8, 10^-12, 10^-16. */
+const OFFSETS = ["1/10^8", "1/10^12", "1/10^16"];
+
+/**
+ * G621 fix round 2: |(x−q)·f| stays at one non-zero value at 10^-8, 10^-12 and 10^-16 from q, on a side inside [a, b] (`dir`:
+ * ",1" the right, ",-1" the left, "" both), each read at 30 digits: |f| is then about c/|x−q| there, which no integral
+ * of |f| across q survives. Used only where Giac's own integral failed (singularCheck) and its limit of (x−q)·f said 0
+ * or failed: for the integrals Giac solves the numeric reading is not made, so x^(-999/1000), whose scaled value drifts
+ * slowly, is never refused by it.
+ */
+function scaledStays(giac: Giac, f: string, x: string, q: string, dir: string): boolean {
+  const signs = dir === ",1" ? ["+"] : dir === ",-1" ? ["-"] : ["+", "-"];
+  return signs.some((sg) => {
+    const g = OFFSETS.map((h) => realOf(giac, `abs((${h})*subst(${f},${x},(${q})${sg}(${h})))`));
+    return g.every((v, i) => v !== null && Number.isFinite(v) && v > 1e-3 && (i === 0 || (v >= 0.9 * g[i - 1]! && v <= 1.1 * g[i - 1]!)));
+  });
+}
+
 /** The integral check: near every real singular point of f in [a, b], ∫|f| is finite. */
-function integralCheck(giac: Giac, c: Call): Verdict {
+function integralCheck(giac: Giac, c: Call, q: Quoting = "typed", numeric = false): Verdict {
   // A DEG integrand holds the degree factor (sin(pasdeg*x), R64), so its period is 2π/n over pasdeg (G46: Giac runs in
   // radians and pasdeg is π/180 in DEG, 1 in RAD).
-  const [f, x, a0, b0] = c.args as [string, string, string, string];
+  const [f0, x0, a0, b0] = c.args as [string, string, string, string];
+  // G615 (F427): the variable is read free of the user's assumption (Giac's `singular` honours assume(x>0) and lists no
+  // pole at 0 for cos(x)/x, so the principal value 0 stood): the check runs on f with x written as the bound name
+  // OUR_BOUND, a text rewrite (a subst would evaluate f under the assumption first). The integral itself stays Giac's.
+  const [f, x] = isName(x0) ? [mapNames(f0, ({ name, at }) => (name === x0 && f0.charAt(at - 1) !== "." ? OUR_BOUND : null), q), OUR_BOUND] : [f0, x0];
   const sing = giac.eval(`singular(${f},${x})`);
   const pts = isError(sing) ? null : splitList(sing);
   if (!pts || pts.length === 0) return "ok";
@@ -256,6 +328,8 @@ function integralCheck(giac: Giac, c: Call): Verdict {
     const dir = qv <= lo ? ",1" : qv >= hi ? ",-1" : "";
     const l = giac.eval(`limit((${x}-(${q}))*(${f}),${x},${q}${dir})`).trim();
     if (!isError(l) && l !== "0" && limitNonZero(giac, l)) return "diverges";
+    // G621 fix round 2: Giac's limit is a wrong 0 at the pole of tan(1/x)/x² (1 there), so its 0 and its error are not a proof
+    if (numeric && (l === "0" || isError(l)) && scaledStays(giac, f, x, q, dir)) return "diverges";
     const w1 = qv - 1 <= lo ? a : `(${q})-1`;
     const w2 = qv + 1 >= hi ? b : `(${q})+1`;
     const r = giac.eval(`int(abs(${f}),${x},${w1},${w2})`).trim();
@@ -367,7 +441,7 @@ function sampledCheck(giac: Giac, c: Call, calls: Call[]): Verdict | null {
         points.push("unchecked");
         continue;
       }
-      const verdict = integralCheck(giac, { kind: "int", text: "", args: [f, v, lo!, hi!], at: 0, end: 0 });
+      const verdict = integralCheck(giac, { kind: "int", text: "", args: [f, v, lo!, hi!], at: 0, end: 0 }, "printed");
       if (verdict === "diverges" && !free.length) return "diverges"; // at one point of the enclosing intervals
       points.push(verdict);
       if (verdict === "diverges") break; // the sample diverges at either point
@@ -385,7 +459,7 @@ function sampledCheck(giac: Giac, c: Call, calls: Call[]): Verdict | null {
  * is refused with that call's message, and so is a `bounded_function(…)` left in the result of a limit, or Giac's error
  * for a limit whose one-sided limits differ (G305, errorRefusal).
  */
-export function refusalOf(engine: Giac, input: string, output: string, digits: number, home = false): CheckRefusal | "unchecked" | null {
+export function refusalOf(engine: Giac, input: string, output: string, digits: number, home = false, numeric = false): CheckRefusal | "unchecked" | null {
   const calls = callsIn(input);
   if (!calls.length) return null;
   // Giac's timeout can stop any step of a check (singular, a limit, the second integral); a step it stopped proves
@@ -400,11 +474,11 @@ export function refusalOf(engine: Giac, input: string, output: string, digits: n
       return o;
     },
   };
-  const verdict = check(giac, calls, input, output, digits, home);
+  const verdict = check(giac, calls, input, output, digits, home, numeric);
   return verdict === null && interrupted ? "unchecked" : verdict;
 }
 
-function check(giac: Giac, calls: Call[], input: string, output: string, digits: number, home: boolean): CheckRefusal | "unchecked" | null {
+function check(giac: Giac, calls: Call[], input: string, output: string, digits: number, home: boolean, numeric: boolean): CheckRefusal | "unchecked" | null {
   const out = output.trim();
   if (limitsDiffer(calls, out)) return "noLimit";
   if (out === "undef") {
@@ -452,7 +526,7 @@ function check(giac: Giac, calls: Call[], input: string, output: string, digits:
     if (v === "unchecked") unchecked = true;
   }
   for (const { call: c, value } of todo) {
-    const v = c.kind === "sum" ? seriesCheck(giac, c) : integralCheck(giac, c);
+    const v = c.kind === "sum" ? seriesCheck(giac, c) : integralCheck(giac, c, "typed", numeric);
     if (v === "diverges") return REFUSAL[c.kind];
     if (v === "unchecked") unchecked = true;
     // G618: a finite closed form the series' own terms contradict (Σ 1/(k(k+4)) = 11/24, right 25/48).
@@ -524,4 +598,33 @@ export function integratedNumerically(giac: Giac, input: string, output: string)
   if (!hasDefiniteIntegral(input)) return false;
   if (!hasFloat(output)) return hasIntegral(output);
   return callsIn(input).some((c) => c.kind === "int" && c.args.length === 4 && hasIntegral(giac.eval(c.text)));
+}
+
+/** G621 (F435): Giac's error for a definite integral whose antiderivative's singular points it cannot place in [a, b]: it
+ *  gives them as a family in an integer parameter (`n_1`) or `undef` and gives up (intg.cc 4634, `_integrate`'s definite
+ *  branch: `Unable to handle singularities of … at […]`). */
+const SINGULARITIES = "Unable to handle singularities of";
+
+/**
+ * G621: `output`, Giac's answer of `input`, is that error for a definite integral in it. The value is then Giac's numeric
+ * integration of the typed integrand (floatBounds; G90's route, ⚠ without a count), after G39's check of the integrand
+ * (`singularCheck`), so a real pole inside [a, b] stays refused. Giac's design limit, kept (P19).
+ */
+export const unplacedSingularities = (input: string, output: string): boolean => isError(output) && output.includes(SINGULARITIES) && hasDefiniteIntegral(input);
+
+/** G621: G39's check of the integrals in `input` whose own value Giac could not give (its answer was the error above).
+ *  An integral that is the whole input gets the placeholder value 0 for it, so the check of ∫|f| near each singular point of
+ *  the integrand runs; one inside another call or an operation (`approx(int(…))`, `2*int(…)`) is evaluated on its own, and
+ *  its check runs when Giac's answer for it is that error (fix round 2: its value was read as no value and skipped). */
+export function singularCheck(giac: Giac, input: string, digits: number): CheckRefusal | "unchecked" | null {
+  let verdict = refusalOf(giac, input, "0", digits, true, true);
+  if (verdict && verdict !== "unchecked") return verdict;
+  for (const c of callsIn(input)) {
+    if (c.kind !== "int" || c.args.length !== 4 || c.text === input.trim()) continue;
+    if (!unplacedSingularities(c.text, withDigits(giac, valuePrecision(digits), digits, () => giac.eval(c.text)))) continue;
+    const v = refusalOf(giac, c.text, "0", digits, true, true);
+    if (v && v !== "unchecked") return v;
+    if (v === "unchecked") verdict = v;
+  }
+  return verdict;
 }

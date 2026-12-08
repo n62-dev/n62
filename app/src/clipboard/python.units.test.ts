@@ -115,6 +115,12 @@ describe("translateRows: a unit row through pint (G216)", () => {
       file("# N62 NOT TRANSLATED (a unit row that does not keep its slots is not translated): 2\\times3", "# N62: = 6 m"),
     );
   });
+  it("R315f1: F÷0.002 with F stored with N (slotNames F): F's slot u2 is read, the name is what is not translated", () => {
+    const row = unitRow("F\\div0.002", { u1: "m^2", u2: "N" }, { mark: "=", exact: "343350", unit: "Pa", dim: "kg1m-1s-2", slotNames: ["F"] });
+    expect(py([row])).toBe(file("# N62 NOT TRANSLATED (a stored name with a unit is not translated): F\\div0.002", "# N62: = 343350 Pa"));
+    // a line without its names (written before R315f1) reads no slot after F: its u2 is not read, and it says so
+    expect(py([{ ...row, slotNames: undefined }])).toBe(file("# N62 NOT TRANSLATED (a unit slot that is not read): F\\div0.002", "# N62: = 343350 Pa"));
+  });
   it("a unit row binds a Quantity: a Home row after it reads Ans as the number it held", () => {
     expect(
       py([

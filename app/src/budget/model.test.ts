@@ -105,6 +105,23 @@ describe("budgetOf (G272)", () => {
     ]);
   });
 
+  it("R551: a stored name's σ key (pasn_) is independent beside another term, never alone", () => {
+    const b = budgetOf({ terms: [{ key: "pasn_W", t: "3", uy: "1.7" }, { key: "pasl_a", t: "1", uy: "1" }] });
+    if (!b || !("rows" in b)) throw new Error("no rows");
+    expect(b.rows.map((r) => [r.key, r.independent])).toEqual([["pasn_W", true], ["pasl_a", undefined]]);
+    const one = budgetOf({ terms: [{ key: "pasn_W", t: "3", uy: "1.7" }] });
+    if (!one || !("rows" in one)) throw new Error("no rows");
+    expect(one.rows.map((r) => r.independent)).toEqual([undefined]);
+  });
+
+  it("R365 (vr-3): one input alone, a result chip or a constant with no basis, is not marked independent: it shares nothing", () => {
+    for (const key of ["pasr_1", "pasc_G"]) {
+      const b = budgetOf({ terms: [{ key, t: "0.04", uy: "0.2" }], noBasis: ["pasc_G"] });
+      if (!b || !("rows" in b)) throw new Error("no rows");
+      expect(b.rows.map((r) => [r.share, r.independent]), key).toEqual([["100.0", undefined]]);
+    }
+  });
+
   it("order: the larger first, ties in input order, the second-order row apart", () => {
     const b = budgetOf({
       terms: [

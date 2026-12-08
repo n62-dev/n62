@@ -9,7 +9,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
-  ANSWER_FILES, MARK_BEGIN, MARK_END, OTHER_FILES, goldenFacts, patchFacts, trapTable, trustFacts, trustSentences,
+  ANSWER_FILES, MARK_BEGIN, MARK_END, OTHER_FILES, casesOf, goldenFacts, patchFacts, trapTable, trustFacts, trustSentences,
 } from "../../tools/trust/facts.mts";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -33,7 +33,7 @@ const FRESH_README = `# N62\n\n## What it does\n\n- x\n\n## Why trust it\n\n${MA
 
 beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), "n62-trust-"));
-  for (const d of ["tests/golden", "engine/giac/patches", "tools", "app"]) mkdirSync(join(tmp, d), { recursive: true });
+  for (const d of ["tests/golden", "engine/giac/patches", "tools", "app/src/i18n"]) mkdirSync(join(tmp, d), { recursive: true });
   for (const f of readdirSync(join(repo, "tests/golden"))) {
     if (/\.(yaml|json)$/.test(f)) copyFileSync(join(repo, "tests/golden", f), join(tmp, "tests/golden", f));
   }
@@ -42,6 +42,7 @@ beforeAll(() => {
   }
   cpSync(join(repo, "tools/trust"), join(tmp, "tools/trust"), { recursive: true });
   copyFileSync(join(repo, "app/package.json"), join(tmp, "app/package.json"));
+  copyFileSync(join(repo, "app/src/i18n/enTrust.ts"), join(tmp, "app/src/i18n/enTrust.ts")); // R372: the words tools/trust reads
   symlinkSync(join(repo, "app/node_modules"), join(tmp, "app/node_modules"));
   writeFileSync(join(tmp, "README.md"), FRESH_README);
   writeFileSync(join(tmp, "tests/golden/README.md"), STALE_GOLDEN_README);
@@ -92,6 +93,29 @@ describe("goldenFacts", () => {
     expect(g.exact).toBe(counts.exact);
     expect(g.mpmath).toBe(counts.mpmath);
     expect(g.mpmath + g.exact).toBe(g.computed);
+  });
+
+  // G834 (its check run): the About plugin reads the facts on every load; the 1.2 MB of golden YAML parsed each time made
+  // about.test.ts time out on a loaded host. A second read of the same text gives the same rows (not parsed again); a
+  // changed text is read again.
+  it("parses a golden file once per text, and again when its text changes", () => {
+    const own = mkdtempSync(join(tmpdir(), "n62-trust-cache-"));
+    try {
+      mkdirSync(join(own, "tests/golden"), { recursive: true });
+      for (const f of [...ANSWER_FILES, ...OTHER_FILES, "oracle-counts.json"]) copyFileSync(join(tmp, "tests/golden", f), join(own, "tests/golden", f));
+      const solve = join(own, "tests/golden/solve.yaml");
+      const first = casesOf(solve);
+      expect(casesOf(solve)).toBe(first);
+      const facts = goldenFacts(own);
+      expect(goldenFacts(own)).toEqual(facts);
+      appendFileSync(solve, `  - { id: "g834-cache-extra", input: "1+1", expect: "2", source: "derived", status: "pending" }\n`);
+      const changed = casesOf(solve);
+      expect(changed).not.toBe(first);
+      expect(changed.length).toBe(first.length + 1);
+      expect(goldenFacts(own).open).toBe(facts.open + 1);
+    } finally {
+      rmSync(own, { recursive: true, force: true });
+    }
   });
 
   it("finds the rows of the trap table", () => {

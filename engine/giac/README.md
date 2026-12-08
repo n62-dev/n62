@@ -10,8 +10,8 @@ git clone https://github.com/emscripten-core/emsdk.git ~/emsdk
 
 engine/giac/build-wasm.sh                              # fetch gmp mpfr gsl giac link → _out/gsl/ (the default build)
 WITH_GSL=0 engine/giac/build-wasm.sh fetch giac link   # without GSL → _out/base/ (comparisons only)
-WITH_MPFI=1 GIAC_BUILD_DIR=<own dir> engine/giac/build-wasm.sh   # with MPFI 1.5.4 (interval arithmetic) → _out/mpfi/; S20's spike, never shipped (docs/research/r22-mpfi.md)
-GIAC_PATCHES=none GIAC_BUILD_DIR=<own dir> engine/giac/build-wasm.sh   # stock giac_2.1.0-1, no patch → _out/stock-<key>/ (`build-wasm.sh stock-key`); the red-first check of a package that says its tests "fail on the stock build" (A71; the pipeline builds it once)
+WITH_MPFI=1 GIAC_BUILD_DIR=<own dir> engine/giac/build-wasm.sh   # with MPFI 1.5.4 (interval arithmetic) → _out/mpfi/; S20's spike, never shipped (docs/archive/r22-mpfi.md)
+GIAC_PATCHES=none GIAC_BUILD_DIR=<own dir> engine/giac/build-wasm.sh   # stock giac_2.1.0-1, no patch → _out/stock-<key>/ (`build-wasm.sh stock-key`; with `WITH_GSL=0` `_out/stock-base-<key>/`, with `WITH_MPFI=1` `_out/stock-mpfi-<key>/`: the key includes the variant, so no two share a directory, A162); the red-first check of a package that says its tests "fail on the stock build" (A71; the pipeline builds it once)
 ```
 
 Stages: `fetch gmp mpfr mpfi gsl giac link` (`mpfi` only with `WITH_MPFI=1`). `JOBS` sets parallelism (default `nproc`). `N62_DL_DIR` points the download cache somewhere else, e.g. at the main checkout's `_downloads` from a git worktree. On a 16-core machine a clean build takes about 5 minutes (GMP + MPFR ≈2 min, GSL ≈1.5 min, Giac ≈1.7 min). Two clean builds on the same machine produced byte-identical `giac.wasm`.
@@ -24,6 +24,7 @@ Output: `_out/<variant>/giac.mjs` (ES module factory `createGiacModule`) + `giac
 - `giac_latex(const char*)` (returns a Giac string, printed with surrounding quotes)
 - `giac_set_setting(name, value)` (runs `name:=value`)
 - `caseval` (raw)
+- bridge-1 to bridge-3 (`giac_ctx_get`, `giac_ctx_set`, `giac_parse`, `giac_value`; JSON, typed in `app/src/engine/bridge.ts`). `giac_value` (bridge-3) reads a value's number parts (`at`) only from `evalf` of each element at the asked precision, then `re` and `im` of that float: an algebraic number (Giac's `_EXT`, printed `%%{…%%}`, kind `other`) gives both parts of its value, never the parts of its exact form (Giac's `re` and `im` of an `_EXT` take its generator as real; patch 0080 keeps the commands symbolic for a complex generator, G560).
 
 The host must define a global `UI = { add_evalf: 0, js_bigint: 0, disable3d: -1, Datestart: Date.now() }` before evaluating. Giac's `EMCC2` code reads it; without it, fractions print as `1/3=0.333…`.
 

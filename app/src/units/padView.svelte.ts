@@ -50,7 +50,7 @@ export function watchSheet(shell: AppShell, read: () => string, closed: () => vo
 }
 
 /** Load the pad and show it on the keys. */
-export async function showUnitPad(): Promise<void> {
+async function showUnitPad(): Promise<void> {
   const m = await import("./pad.ts");
   unitPad.model = new m.UnitPad();
 }

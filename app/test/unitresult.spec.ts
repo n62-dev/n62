@@ -5,7 +5,7 @@
 // picked by touch (a tap on a chip) and by keys (▼ ◀ ▶ Enter, Esc leaves). A pick writes the unit into the end slot and
 // evaluates again.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { flick, open, tap, tapTwice } from "./helpers.ts";
+import { flick, open, openCopyAs, tap, tapTwice } from "./helpers.ts";
 
 const up = (page: Page): Promise<unknown> =>
   page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
@@ -399,7 +399,7 @@ test.describe("t10 with the decimal comma (R120)", () => {
     const row = page.locator("article.item").last().locator(".result");
     await expect(row).toHaveAttribute("data-text", "39,488 ± 1,2 m²");
     await row.tap(); // a first tap picks the row: its bar, Copy › (R830: ☰ has no Copy row)
-    await page.getByTestId("row-actions").getByRole("button", { name: /Copy/ }).tap({ timeout: 5000 });
+    await openCopyAs(page);
     await expect(page.getByTestId("menu")).toBeVisible();
     await page.getByRole("menuitem", { name: /^\d As shown$/ }).click();
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("39,488 ± 1,2 m²");
@@ -467,6 +467,40 @@ test.describe("Ans in the unit view (R259)", () => {
     await ansTimes2InM(page);
     await expect(result(page)).toHaveAttribute("data-text", "10");
     await expect(result(page)).toHaveAttribute("data-unit", "m");
+  });
+
+  // R963 (bu-3): the view's row keeps the Ans it read (the snapshot, as a Home row's, G642): a later result changes Ans, never
+  // the row's drawing. Derived: Ans was 7 (Home) and 5 (CAS).
+  const chipIn = (page: Page, k: number) => page.locator("article.item[data-status]").nth(k).locator('.in [style*="--chip-tint"]');
+  const leaveAndEnter9 = async (page: Page, rows: number): Promise<void> => {
+    await tap(page, ["esc"]);
+    await page.waitForFunction(() => window.n62.unitView === undefined);
+    await tap(page, ["d9", "enter"]);
+    await expect(page.locator('[data-status="done"]')).toHaveCount(rows);
+  };
+  test("R963: Home 7, then Ans × 2 in m (14 m), Esc, 9: the unit row still draws 7, not 9 nor the word Ans", async ({ page }) => {
+    await tap(page, ["d7", "enter"]);
+    await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+    await ansTimes2InM(page);
+    await expect(result(page)).toHaveAttribute("data-text", "14");
+    await leaveAndEnter9(page, 3);
+    const kept = await page.evaluate(() => ({ ans: window.n62.session.home[1]?.ans, src: window.n62.session.home[0]?.uid }));
+    expect(kept.ans).toMatchObject({ value: "7", shown: "7", from: kept.src });
+    await expect(chipIn(page, 1)).toHaveText("7");
+  });
+
+  test("R963: from CAS (Home holds 7): CAS 5, then Ans × 2 in m: the row keeps CAS's Ans (5, from the CAS row)", async ({ page }) => {
+    await tap(page, ["d7", "enter"]);
+    await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+    await page.evaluate(() => window.n62.session.setView("cas"));
+    await tap(page, ["d5", "enter"]);
+    await expect.poll(() => page.evaluate(() => window.n62.session.cas.filter((i) => i.status === "done").length)).toBe(1);
+    await ansTimes2InM(page);
+    await expect(result(page)).toHaveAttribute("data-text", "10");
+    await leaveAndEnter9(page, 3);
+    const kept = await page.evaluate(() => ({ ans: window.n62.session.home[1]?.ans, src: window.n62.session.cas[0]?.uid }));
+    expect(kept.ans).toMatchObject({ value: "5", shown: "5", from: kept.src });
+    await expect(chipIn(page, 1)).toHaveText("5");
   });
 
   test("control: with no result yet, Ans in the view still says there is none", async ({ page }) => {

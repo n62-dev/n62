@@ -83,7 +83,7 @@ test("a second tap on the input recalls it; a hold copies the whole result; a sw
   await setClipboard(page, "before");
   await finger(page, "result:last", { ms: 700 });
   await expect(page.getByTestId("notice")).toHaveText(/^Copied: \S/); // (R832: the notice names the copy, cut to one line)
-  await expect.poll(() => clipboard(page)).toBe("{97/50,3/20,9409/9450}"); // the whole result, exact (Copy, docs/04 2.6)
+  await expect.poll(() => clipboard(page)).toBe("{1.94,0.15,0.9956613756613756613756613756613756613757}"); // the whole result, the elements as 40 digits rounded from the 41st (Copy, docs/04 2.6; R947f1; Python Decimal 9409/9450 = 0.99566137566137566137566137566137566137566…)
   await expect(menu(page)).toHaveCount(0);
   const width = (await rows(page).last().boundingBox())?.width ?? 0;
   await finger(page, "row:last", { dx: -0.6 * width, steps: 12, still: STILL_MS });

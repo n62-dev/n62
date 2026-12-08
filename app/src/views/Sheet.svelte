@@ -13,16 +13,16 @@
   import Credits from "./Credits.svelte";
   import UncHead from "./UncHead.svelte";
   import SheetCells from "./SheetCells.svelte";
+  import SheetChips from "./SheetChips.svelte";
+  import SheetCrumbs from "./SheetCrumbs.svelte";
+  import SheetRowEnd from "./SheetRowEnd.svelte";
   import type { MenuItem } from "../apps/types.ts";
   import { numberFace, type Row, type Sheet } from "./sheet.svelte.ts";
-  import { hasOptions, hasSteps, ROW, rowHeight, showsReason, twoLines } from "./sheetFit.ts";
+  import { dotsUnder, hasOptions, hasSteps, hasWrapEnd, infoKind, ROW, rowHeight, rowRole, showsReason, twoLines } from "./sheetFit.ts";
   import { builtRows, keyedById, plainRow, rowKey, sameRows } from "./sheetWindow.ts";
   import { fitRows } from "./rowFit.ts";
-
-  /** R145: the ⚙ in a ☰ sheet's title row (drawn, not the emoji glyph, which Android paints in colour). Here, not in
-   *  icons.ts: only this lazy chunk draws it, and icons.ts rides with the first app's opening (R145f1, R362). */
-  const GEAR =
-    '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="8" r="2.4"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M12.6 3.4l-1.4 1.4M4.8 11.2l-1.4 1.4"/></svg>';
+  import { rowSwipe } from "./rowGestures.ts";
+  import { sheetHold } from "./sheetHold.ts";
 
   /** R157f1, R856: the home icon, the sheet's title icon and a row's glyph (the other icons are the views', in icons.ts): the
    *  bar's house (views/house.ts, a few bytes in the start chunk with StatusLine), so the Apps sheet's Home row is the bar's. */
@@ -51,7 +51,7 @@
     /** A value button of a row was tapped (R86): the row's index and the option's id. */
     onoption: (index: number, option: string) => void;
     onback: () => void;
-    /** The ⚙ in the root level's title row (R145): Settings as the next level. */
+    /** The Settings › button in the root level's title row (R145): Settings as the next level. */
     ongear: () => void;
     onclose: () => void;
     /** The height of the entry line under the sheet, kept free under a matrix grid level only (R189, R891). */
@@ -66,6 +66,8 @@
   const columns = $derived(level.columns);
   /** The line under the list: an armed item's question (R281), the level's own note, else the highlighted item's details. */
   const note = $derived(items.find((x) => x.id === sheet.armed)?.confirm?.note ?? level.note?.() ?? level.current?.preview);
+  /** R818: the highlighted name's tag, after its details line (not after a question or a note, which are not its details). */
+  const tag = $derived(note === level.current?.preview ? level.current?.tag : undefined);
   /** The palettes' normal cell height: Tmpl's templates need more than the Shift palettes' one symbol or word. */
   const normalCell = $derived(sheet.id === "rel" || sheet.id === "sym" || sheet.id === "chars" ? 46 : 58);
 
@@ -160,6 +162,21 @@
     pressed = false;
   });
   const px = (n: number | undefined): string | undefined => (n === undefined ? undefined : `${n}px`);
+  /** R813: a row whose item has `swipe` (Memory's names) slides out to the left behind the red strip and runs it (rowSwipe.ts,
+   *  as a history row does); a row without one gets nothing attached. */
+  function swipes(node: HTMLElement, run: (() => void) | undefined): { update(r: (() => void) | undefined): void; destroy(): void } {
+    let now = run;
+    const opts = { enabled: true, onswipe: () => void now?.() };
+    let inner = run ? rowSwipe(node, opts) : undefined;
+    return {
+      update(r) {
+        now = r;
+        if (r && !inner) inner = rowSwipe(node, opts);
+        else if (!r && inner) (inner.destroy(), (inner = undefined));
+      },
+      destroy: () => inner?.destroy(),
+    };
+  }
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the keys drive the sheet; a tap on the history beside it closes it) -->
@@ -175,7 +192,7 @@
   onclick={(e) => e.target === e.currentTarget && onclose()}
 >
   <!-- R778, R931: a sheet with no fixed size (sheet.fillable) fills the whole screen, keypad area included, and back; a touch
-       view. The button sits in the title row, left of × (and of ⚙); a full sheet keeps it there. -->
+       view. The button sits in the title row, left of × (and of Settings ›); a full sheet keeps it there. -->
   {#snippet fill()}
     {#if sheet.fillable || sheet.full}<button type="button" class="fill" use:pressFlag data-sheet-full aria-pressed={sheet.full} aria-label={sheetText(sheet.full ? "sheet.unfill" : "sheet.fill")} onclick={() => (sheet.full = !sheet.full)}>{@html sheet.full ? UNFILL : FILL}</button>{/if}
   {/snippet}
@@ -218,13 +235,14 @@
     {:else}
       <div class="head">
         {#if sheet.depth > 1}<button type="button" class="icon" use:pressFlag aria-label={sheetText("sheet.back")} onclick={onback}>‹</button>{/if}
-        {#if sheet.icon}<span class="ticon" aria-hidden="true">{@html icon(sheet.icon)}</span>{/if}<span class="title" data-testid="sheet-title">{sheet.path}</span>
+        {#if sheet.icon}<span class="ticon" aria-hidden="true">{@html icon(sheet.icon)}</span>{/if}<SheetCrumbs {sheet} />
         {#if level.filter !== ""}<span class="filter" data-testid="sheet-filter">{level.filter}</span>{/if}
         {#if (cutTop || cutBottom) && level.text === undefined && !level.grid}<span class="count" data-testid="sheet-count">{sheetText("sheet.count", { n: String(rows.length) })}</span>{/if}
         {@render fill()}
-        {#if sheet.hasSettings}<button type="button" class="icon gear" use:pressFlag data-testid="sheet-gear" aria-label={t("key.settings")} onclick={ongear}>{@html GEAR}</button>{/if}
+        {#if sheet.hasSettings}<button type="button" class="icon gear" use:pressFlag data-testid="sheet-gear" aria-label={t("key.settings")} onclick={ongear}><span class="pill">{t("key.settings")}<span class="more" aria-hidden="true">›</span></span></button>{/if}
         <button type="button" class="icon" use:pressFlag aria-label={sheetText("apps.close")} onclick={onclose}>×</button>
       </div>
+      <SheetChips {level} />
       {#if level.grid}
         <!-- R188: a stored matrix's grid (matrixGrid.svelte.ts), its view a chunk of its own -->
         {@const G = level.grid.C}
@@ -242,31 +260,38 @@
         {#if plain}
         {#each shown as r (rowKey(r, byId))}
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_interactive_supports_focus (the keypad drives the rows; nothing in a sheet takes focus) -->
-          <div role="menuitem" class="row" aria-label={r.item.label} data-active={r.index === level.highlight} data-id={r.item.id} data-count={r.item.count ?? "row"} style:height={px(row)} onclick={() => ontap(r.index)}><span class="n"></span><span class="text"><span class="label">{r.item.label}</span></span>{#if r.item.note}<span class="note" data-testid="row-note">{r.item.note}</span>{/if}{#if r.item.value !== undefined}<span class="value" data-testid="sheet-value">{r.item.value}</span>{/if}</div>
+          <div role="menuitem" class="row" aria-label={r.item.label} data-active={r.index === level.highlight} data-id={r.item.id} data-count={r.item.count ?? "row"} style:height={px(row)} use:sheetHold={r.item.copy} onclick={() => ontap(r.index)}><span class="n"></span><span class="text"><span class="label">{r.item.label}</span></span>{#if r.item.note}<span class="note" data-testid="row-note">{r.item.note}</span>{/if}<SheetRowEnd item={r.item} index={r.index} {sheet} {onoption} /></div>
         {/each}
         {:else}
         {#each shown as r, i (rowKey(r, byId))}
           {@const steps = hasSteps(r.item)}
-          {@const options = r.item.options}
           {@const reason = showsReason(items, i)}
           {@const second = twoLines(items, i)}
           {@const label = (r.item.id === sheet.armed && r.item.confirm?.label) || r.item.label}
           {#if !r.item.cell}
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_interactive_supports_focus (the keypad drives the rows; nothing in a sheet takes focus) -->
           <div
-            role="menuitem"
+            role={rowRole(r.item)}
+            aria-checked={r.item.selected === undefined ? undefined : r.item.selected}
             class="row"
             aria-label={`${r.n === undefined ? "" : r.n === 11 ? sheetText("sheet.row11") : r.n === 12 ? sheetText("sheet.row12") : numberFace(r.n)} ${label}`.trim()}
             aria-disabled={r.item.disabled ? "true" : undefined}
             data-selected={r.item.selected}
             data-armed={r.item.id === sheet.armed ? "true" : undefined}
+            data-info={infoKind(r.item)}
             data-active={r.index === level.highlight}
             data-id={r.item.id}
             data-count={r.item.count ?? "row"}
-            style:height={px(rowHeight(row, { reason: second, steps, options: options !== undefined }))}
+            class:wrap={hasWrapEnd(r.item)}
+            class:wraplabel={r.item.wrapLabel}
+            style:height={hasWrapEnd(r.item) || r.item.wrapLabel ? undefined : px(rowHeight(row, { reason: second, steps, options: r.item.options !== undefined }))}
+            style:min-height={hasWrapEnd(r.item) || r.item.wrapLabel ? px(rowHeight(row, { reason: second, steps, options: r.item.options !== undefined })) : undefined}
+            data-swipe={r.item.swipe ? "" : undefined}
+            use:swipes={r.item.swipe}
+            use:sheetHold={r.item.copy}
             onclick={() => ontap(r.index)}
           >
-            <span class="n">{r.n === undefined ? "" : numberFace(r.n)}</span>{#if r.item.glyph}<span class="tile math" class:small={"text" in r.item.glyph && r.item.glyph.text.length > 1} data-testid="row-glyph" aria-hidden="true">{@html "icon" in r.item.glyph ? HOME : r.item.glyph.text}</span>{/if}<span class="text"><span class="label">{#if r.item.latex}<MathView latex={r.item.latex} label={r.item.label} />{:else}{label}{/if}</span>{#if reason}<span class="reason">{r.item.reason}</span>{:else if r.item.hint}<span class="reason" data-testid="row-hint">{r.item.hint}</span>{:else if r.item.dots && steps}<span class="dots under" data-testid="row-dots" aria-hidden="true">{#each r.item.dots as c}<i style:background={c}></i>{/each}</span>{/if}</span>{#if r.item.dots && !steps}<span class="dots" data-testid="row-dots" aria-hidden="true">{#each r.item.dots as c}<i style:background={c}></i>{/each}</span>{/if}{#if r.item.note}<span class="note" data-testid="row-note">{r.item.note}</span>{/if}{#if options}<span class="seg" data-testid="row-options">{#each options as o (o.id)}<button type="button" class="opt" use:pressFlag data-option={o.id} aria-label={o.spoken} aria-pressed={o.selected} disabled={r.item.disabled || o.disabled} onclick={(e) => { e.stopPropagation(); onoption(r.index, o.id); }}>{o.label}</button>{/each}</span>{/if}{#if steps}<button type="button" class="step" use:pressFlag data-testid="step-down" aria-label={sheetText("sheet.stepDown")} disabled={r.item.disabled} onclick={(e) => { e.stopPropagation(); sheet.adjustAt(r.index, -1); }}>◀</button>{/if}{#if r.item.value !== undefined}<span class="value" data-testid="sheet-value">{r.item.value}</span>{/if}{#if steps}<button type="button" class="step" use:pressFlag data-testid="step-up" aria-label={sheetText("sheet.stepUp")} disabled={r.item.disabled} onclick={(e) => { e.stopPropagation(); sheet.adjustAt(r.index, 1); }}>▶</button>{/if}{#if r.item.selected !== undefined}<span class="tick" aria-hidden="true">{r.item.selected ? "✓" : ""}</span>{/if}{#if r.item.submenu}<span class="more" aria-hidden="true">›</span>{/if}
+            <span class="n">{r.n === undefined ? "" : numberFace(r.n)}</span>{#if r.item.glyph}<span class="tile math" class:small={"text" in r.item.glyph && r.item.glyph.text.length > 1} data-testid="row-glyph" aria-hidden="true">{@html "icon" in r.item.glyph ? HOME : r.item.glyph.text}</span>{/if}<span class="text"><span class="label">{#if r.item.latex}<MathView latex={r.item.latex} label={r.item.label} />{:else}{label}{/if}</span>{#if reason}<span class="reason">{r.item.reason}</span>{:else if r.item.hint}<span class="reason" data-testid="row-hint">{r.item.hint}</span>{:else if r.item.dots && dotsUnder(r.item)}<span class="dots under" data-testid="row-dots" aria-hidden="true">{#each r.item.dots as c}<i style:background={c}></i>{/each}</span>{/if}</span>{#if r.item.dots && !dotsUnder(r.item)}<span class="dots" data-testid="row-dots" aria-hidden="true">{#each r.item.dots as c}<i style:background={c}></i>{/each}</span>{/if}{#if r.item.note}<span class="note" data-testid="row-note">{r.item.note}</span>{/if}<SheetRowEnd item={r.item} index={r.index} {sheet} {onoption} />
           </div>
           {/if}
         {/each}
@@ -276,7 +301,7 @@
       </div>
       {/if}
       <!-- Find (R4a): the highlighted item's details (docs/04 3.6) -->
-      {#if note}<div class="preview" class:long={level.longPreview} data-testid="find-preview">{note}</div>{/if}
+      {#if note}<div class="preview" class:long={level.longPreview} data-testid="find-preview" data-tag={tag}>{note}</div>{/if}
       {#if level.current?.put}<button type="button" class="put" use:pressFlag data-testid="find-put" onclick={() => level.current?.put?.run()}>{level.current.put.label} ▶</button>{/if}
     {/if}
   </div>
@@ -320,7 +345,7 @@
     width: min(calc(100% - var(--sp-4)), var(--sheet-max));
     margin: var(--sp-1) var(--sp-2);
     background: var(--panel);
-    border: var(--stroke-thin) solid var(--line);
+    border: var(--stroke) solid var(--sheet-edge); /* R840: every window's edge, the theme's accent (not Shift's orange); inner lines keep --line */
     border-radius: var(--radius-l);
     padding: var(--sp-1) var(--sp-15) var(--sp-15);
     display: flex;
@@ -391,13 +416,6 @@
     font-size: var(--fs-note);
     min-height: var(--head-h);
     flex: none;
-  }
-  .title {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .ticon {
     display: inline-flex;
@@ -484,21 +502,62 @@
     padding: var(--sp-05) var(--sp-2);
     cursor: pointer;
     color: var(--text);
+    position: relative;
   }
-  /* R145: a 48 × 48 px target, the glyph the size of × (its line box) */
+  /* R708: × and ‹ take touches in a box at least 48 px wide and the head's height, the drawn glyph and padding unchanged: over the
+     head's and the sheet's padding at the edge and the room the title leaves, less where a neighbour button stands (the fill's
+     blank margin, the Settings pill). The glyph is at the head's centre: the box reaches the head's height (--head-h) from it. */
+  .icon:not(.gear)::after {
+    content: "";
+    position: absolute;
+    inset-block: calc(-1 * var(--hv, calc(var(--sp-05) + var(--stroke-thin))));
+    left: calc(-1 * var(--hl, var(--sp-5)));
+    right: calc(-1 * var(--hr, var(--sp-1)));
+  }
+  .icon:last-child {
+    --hl: var(--sp-5);
+    --hr: calc(var(--sp-25));
+  }
+  .fill + .icon:last-child {
+    --hl: var(--sp-35);
+  }
+  /* beside the Settings pill the head is 4 px taller (the pill's 48 px target) */
+  .gear + .icon:last-child {
+    --hl: var(--sp-25);
+    --hv: calc(var(--sp-1) + var(--stroke-thin));
+  }
+  .head > .icon:first-child {
+    --hl: var(--sp-35);
+    --hr: var(--sp-3);
+  }
+  /* R145, R880: the word "Settings ›" as a pill (32 px tall, outlined) in a 48 px tall target; the title gives way to it, never the
+     other way round (flex: none) */
   .gear {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex: none;
     box-sizing: border-box;
-    width: var(--touch-big);
+    min-width: var(--touch);
     height: var(--touch-big);
     margin-block: calc(-1 * var(--sp-2)); /* the head stays --head-h tall: the target reaches past its padding */
-    padding: 0;
+    padding: 0 var(--sp-1);
+    font-size: var(--fs-body);
+    white-space: nowrap;
   }
-  .gear :global(svg) {
-    width: var(--fs-input);
-    height: var(--fs-input);
+  .gear .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-05);
+    box-sizing: border-box;
+    height: var(--head-h);
+    padding: 0 var(--sp-25);
+    border: var(--stroke-thin) solid var(--line);
+    border-radius: var(--radius-pill);
+    color: var(--text);
+  }
+  .gear .more {
+    color: var(--muted);
   }
   .list {
     overflow-y: auto;
@@ -527,6 +586,25 @@
     font-size: calc(var(--row, var(--sheet-row)) * 0.4286);
     cursor: pointer;
     flex-shrink: 0;
+  }
+  /* R909: a row with value buttons or a value (SheetRowEnd's .end): when the label and the end do not both fit one line, the end
+     wraps under the label, right-aligned, and the row grows (its height is a minimum); the label keeps its whole text */
+  .row.wrap {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .row.wrap > .text {
+    flex: 1 0 auto;
+    max-width: 100%;
+  }
+  /* R909: an info row (wrapLabel) shows its whole label on two lines; its height is a minimum */
+  .row.wraplabel .label {
+    white-space: normal;
+  }
+  /* R813: a row that swipes out (rowSwipe.ts): the red strip sits in it past its right edge; a drag down is the list's scroll */
+  .row[data-swipe] {
+    position: relative;
+    touch-action: pan-y;
   }
   .row[aria-disabled="true"] {
     cursor: default;
@@ -572,6 +650,7 @@
     text-overflow: ellipsis;
   }
   .reason {
+    contain: inline-size; /* R909: its length is not the text's width, so it never makes the row's end wrap; it ellipsizes */
     font-size: var(--fs-small);
     line-height: var(--lh-small);
     color: var(--muted);
@@ -597,81 +676,10 @@
     border-radius: 50%;
     box-shadow: inset 0 0 0 var(--stroke-thin) var(--line);
   }
-  .value {
+  .preview[data-tag]::after {
+    content: " · " attr(data-tag);
     color: var(--shift);
-    font-size: var(--fs-value);
-    white-space: nowrap;
-  }
-  .row[aria-disabled="true"] .value {
-    color: var(--text-dead);
-  }
-  /* ◀ ▶ beside a value, for the thumb (R21a): at least 44 × 44 px */
-  .step {
-    all: unset;
-    box-sizing: border-box;
-    flex: none;
-    width: var(--touch);
-    height: var(--touch);
-    margin: 0 calc(-1 * var(--sp-2));
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: var(--fs-ui);
-    color: var(--muted);
-    cursor: pointer;
-  }
-  .step:global([data-down]) {
-    color: var(--shift);
-  }
-  .step:disabled {
-    color: var(--text-dead);
-    cursor: default;
-  }
-  /* a button per value (R86): the current one marked, each at least 44 × 44 px */
-  .seg {
-    display: flex;
-    flex: none;
-    border: var(--stroke-thin) solid var(--line);
-    border-radius: var(--radius);
-    overflow: hidden;
-    margin-right: calc(-1 * var(--sp-1));
-  }
-  .opt {
-    all: unset;
-    box-sizing: border-box;
-    min-width: var(--touch);
-    height: var(--touch);
-    padding: 0 var(--sp-2);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: var(--fs-note);
-    color: var(--muted);
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  .opt + .opt {
-    border-left: var(--stroke-thin) solid var(--line);
-  }
-  .opt[aria-pressed="true"] {
-    background: var(--chip-bg);
-    color: var(--text);
-    font-weight: 700;
-  }
-  .opt:global([data-down]) {
-    color: var(--shift);
-  }
-  .opt:disabled {
-    color: var(--text-dead);
-    cursor: default;
-  }
-  .tick {
-    color: var(--shift);
-    min-width: 1ch;
-  }
-  .more {
-    color: var(--muted);
-    font-size: var(--fs-key);
+    opacity: 0.7;
   }
   .grid {
     display: grid;
@@ -713,15 +721,20 @@
     background: var(--pick);
     box-shadow: inset var(--stroke-thick) 0 0 var(--focus);
   }
-  .row[data-active="true"] :is(.n, .value, .tick),
-  .row[data-active="true"] :is(.step, .opt):global([data-down]) {
+  .row[data-active="true"] :is(.n, :global(.value, .tick)),
+  .row[data-active="true"] :global(:is(.step, .opt)[data-down]) {
     color: var(--text);
   }
-  .row[data-active="true"][aria-disabled="true"] :is(.label, .n, .value, .step) {
+  .row[data-active="true"][aria-disabled="true"] :is(.label, .n, :global(.value, .step)) {
     color: var(--muted);
   }
   /* R857: a reset armed by its first pick (MenuItem.confirm) reads in --error, its label and its number, highlighted or
      not (after the highlighted row's rules, which it overrides) */
+  /* R877: an info row's value is --muted (SheetRowEnd's .value.info), highlighted too; a line with no value reads --muted whole */
+  .row[data-active="true"] :global(.value.info),
+  .row[data-info="line"] .label {
+    color: var(--muted);
+  }
   .row[data-armed="true"] :is(.label, .n) {
     color: var(--error);
   }

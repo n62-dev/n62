@@ -579,8 +579,8 @@ cases:
 
   - id: c64
     area: entry
-    title: "an error, then the line fixed: 2+ Enter is an error row; ▲ Enter brings 2+ back, 3 Enter gives 5"
-    keys: [d2, add, enter, up, enter, d3, enter]
+    title: "an error, then the line fixed: 2+ Enter is an error row and the line stays (R899); a second Enter adds no row; 3 Enter gives 5"
+    keys: [d2, add, enter, enter, d3, enter]
     expect: { rows: [{ status: error }, { result: "5", mark: "=", status: done }] }
     value: "5"
     source: derived
@@ -685,4 +685,36 @@ cases:
     keys: [d2, add, d3, enter, up, {back: true}, d7, enter]
     expect: { result: "7", mark: "=" }
     value: "7"
+    source: derived
+
+  - id: c79
+    area: entry
+    title: "a picked input goes onto a line with text as one term (R937, owner's bug list 5): 6×6 Enter, 5×5, a tap on the row's input, Enter puts (6×6) after it, Enter gives 900, never 5×56×6 = 1680"
+    keys: [d6, mul, d6, enter, d5, mul, d5, {tap: "article.item .in"}, enter, enter]
+    expect: { result: "900", mark: "=" }
+    value: "900"
+    source: derived
+
+  - id: c80
+    area: entry
+    title: "5 ∥ 2 0, ◀◀ ⌫ selects par(5,20) and keeps both values (R942, R944): Enter gives 4, never par(520) = 520"
+    keys: [d5, shift, paren, d2, d0, left, left, bksp, enter]
+    expect: { result: "4", mark: "=" }
+    value: "4"
+    source: derived
+
+  - id: c81
+    area: entry
+    title: "3 ÷ 4 ▶ xʸ ⌫: the empty exponent goes and the bracket with the ¾ stays (R944, rule 3): Enter gives 0.75, never the stuck (3/4)^□"
+    keys: [d3, div, d4, right, pow, bksp, enter]
+    expect: { result: "0.75", mark: "=" }
+    value: "3/4"
+    source: derived
+
+  - id: c82
+    area: entry
+    title: "2 x² ⌫ ⌫ ⌫: into the exponent, its 2, then the emptied power (R957, the G2 way; owner, 2026-12-02): Enter gives 2, never a stuck 2^□"
+    keys: [d2, sq, bksp, bksp, bksp, enter]
+    expect: { result: "2", mark: "=" }
+    value: "2"
     source: derived

@@ -101,7 +101,7 @@ export const STRING_HEADS: ReadonlySet<string> = new Set([
   "expr", "execute", "quest", "entry", "mupad2xcas", "python", "make_symbol", "float", "complex",
 ]);
 
-/** The heads of the tree's store nodes (api.cc STORE_HEADS), written as calls. */
+/** The heads of the tree's store nodes (engine/giac/wasm/walk.cc STORE_HEADS), written as calls. */
 const STORE_CALLS = ["sto", "array_sto", "increment", "decrement", "multcrement", "divcrement"];
 
 /** The tokens of Giac's lexer (input_lexer.ll, giac 2.1.0) that make a store node from text without a word: `:=`, `=>`,
@@ -198,6 +198,9 @@ export interface InputForm {
   assignment: { name: string; rhs: string } | null;
   defined?: { name: string; kind: "var" | "fn" };
   noValue: boolean;
+  /** G809f1: the names the top-level store sets and its value does not read (the tree's top less its reads): their old
+   *  values are not read by the run. Absent: none known. */
+  targets?: readonly string[];
 }
 
 /** Root heads of an input that stores no value: a purge or an assumption. */
@@ -238,15 +241,16 @@ export function formOf(input: string, tree: GiacParse | null, writes: (names: re
     return calls ? { ...PLAIN_FORM, stores: true, once: true } : PLAIN_FORM;
   }
   const assignment = assignmentIn(input, tree);
+  const targets = tree.top.filter((n) => !tree.reads.includes(n));
   if (assignment) {
     // a program's body stores when it runs, not when it is defined
     const rhsStores = !tree.program && (storesIn(tree, tree.value) || writes(wordsOf(assignment.rhs)));
-    return { stores: true, once: rhsStores, assignment, defined: { name: assignment.name, kind: "var" }, noValue: false };
+    return { stores: true, once: rhsStores, assignment, defined: { name: assignment.name, kind: "var" }, noValue: false, targets };
   }
   const stores = treeStores(tree) || writes(wordsOf(input));
   const top = tree.top.length === 1 ? tree.top[0]! : undefined;
   // L[k]:=… changes an element of L: no definition for the Find items (as before G100)
   const defined = top === undefined || tree.form === "indexed" ? undefined : { name: top, kind: tree.program ? ("fn" as const) : ("var" as const) };
   const noValue = defined?.kind === "fn" || NO_VALUE_HEADS.has(tree.heads[0] ?? "");
-  return { stores, once: stores, assignment: null, ...(defined ? { defined } : {}), noValue };
+  return { stores, once: stores, assignment: null, ...(defined ? { defined } : {}), noValue, ...(targets.length ? { targets } : {}) };
 }

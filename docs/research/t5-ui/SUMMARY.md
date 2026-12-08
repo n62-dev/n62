@@ -61,19 +61,19 @@ In the brief's table form. The steps are left for the owner to number. "Fix" row
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | – | [R701](../../shifts/packages/R701.md) the folder plugin is never handed to a Promise: Sync folder works on Android (fix, F380) | annabell, Sonnet | `p1/annabell-folderproxy` | – |
-| – | [R710](../../shifts/packages/R710.md) Plot draws its axes, numbers and trace dot in the theme's colours (fix, F385) | ron, Sonnet | `p1/ron-plotaxes` | – |
+| – | R710 Plot draws its axes, numbers and trace dot in the theme's colours (fix, F385) | ron, Sonnet | `p1/ron-plotaxes` | – |
 | – | R700 Android Back undoes a picked row, the unit view and an armed Shift or Alpha (fix, F381) | ron, Sonnet | `p1/ron-backlayers` | – |
-| – | [R709](../../shifts/packages/R709.md) every control has a spoken name that says what it is (fix, F384) | ron, Sonnet | `p1/ron-spokennames` | – |
+| – | R709 every control has a spoken name that says what it is (fix, F384) | ron, Sonnet | `p1/ron-spokennames` | – |
 | – | R702 Store ▶ with nothing to store is a dead press; a lone ▶ says what it needs (fix, F382) | ron, Sonnet | `p1/ron-storeempty` | – |
 | – | R703 the keypad, the status line and Mode fit at font scale 1.5 and 2.0 on a real WebView (fix, F383) | ron, Opus | `p1/ron-textzoom` | R700 |
-| – | [R708](../../shifts/packages/R708.md) the small controls get 48 dp touch boxes without changing their look | ron, Sonnet | `p1/ron-touchboxes` | – |
+| – | R708 the small controls get 48 dp touch boxes without changing their look | ron, Sonnet | `p1/ron-touchboxes` | – |
 | – | R705 a tap on an empty user key opens Your keys on its row | ron, Sonnet | `p1/ron-emptyuserkey` | – |
-| – | [R707](../../shifts/packages/R707.md) the status line names the unit view while it is open | ron, Sonnet | `p1/ron-unitplace` | R700 |
-| – | [R704](../../shifts/packages/R704.md) a sheet opened at a deep level closes on Back and Esc (the owner's yes) | ron, Sonnet | `p1/ron-deepback` | R700 |
-| – | [R706](../../shifts/packages/R706.md) the first start shows two tips; five come at their moment (the owner's yes; after the tag) | ron, Opus | `p1/ron-tipsinplace` | – |
-| – | [A241](../../shifts/packages/A241.md) count the likely mis-taps for R15b's and R21's "would change if" (after the tag) | ron, Sonnet | `p1/ron-mistaps` | – |
+| – | R707 the status line names the unit view while it is open | ron, Sonnet | `p1/ron-unitplace` | R700 |
+| – | R704 a sheet opened at a deep level closes on Back and Esc (the owner's yes) | ron, Sonnet | `p1/ron-deepback` | R700 |
+| – | R706 the first start shows two tips; five come at their moment (the owner's yes; after the tag) | ron, Opus | `p1/ron-tipsinplace` | – |
+| – | A241 count the likely mis-taps for R15b's and R21's "would change if" (after the tag) | ron, Sonnet | `p1/ron-mistaps` | – |
 | – | [A240](../../shifts/packages/A240.md) the UI walk as a weekly device test (after the tag) | annabell, Sonnet | `p1/annabell-uiwalk` | R700, R701, R709 |
-| – | [R711](../../shifts/packages/R711.md) a setting for where menus sit: over the keys, or above them with the keypad free (the owner's idea; after the tag) | ron, Opus | `p1/ron-menuplace` | R700, R704 |
+| – | R711 a setting for where menus sit: over the keys, or above them with the keypad free (the owner's idea; after the tag) | ron, Opus | `p1/ron-menuplace` | R700, R704 |
 
 ## The owner's answers (2026-11-16)
 1. **The fixes before the tag:** all six (R701, R710, R700, R709, R702, R703) go into the fix lane after T6's (release-0.1.0.md, the freeze row).

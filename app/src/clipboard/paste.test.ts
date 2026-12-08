@@ -9,6 +9,20 @@ import { complexText } from "./text.ts";
 const latex = (s: string, o = {}): string | undefined => parsePastedNumber(s, o)?.latex;
 
 describe("parsePastedNumber", () => {
+  it("R950: a bare integer pastes as long as Copy writes it (2^4500's 1355 digits), up to the exact chip's 2 kB; the rest stays at 400", () => {
+    const big = (2n ** 4500n).toString();
+    expect(big).toHaveLength(1355);
+    expect(latex(big)).toBe(big); // the same digits: the exact chip's text
+    expect(latex(`-${big}`)).toBe(`-${big}`);
+    expect(latex(`  ${big} `)).toBe(big);
+    expect(latex("1".repeat(2048))).toBe("1".repeat(2048));
+    expect(latex("1".repeat(2049))).toBeUndefined(); // past the exact chip's 2 kB: refused as before
+    expect(latex(`${"1".repeat(500)}.5`)).toBeUndefined(); // not a bare integer: 400 characters
+    expect(latex(`${"1".repeat(500)}e5`)).toBeUndefined();
+    expect(latex(`{${"1".repeat(500)}}`)).toBeUndefined();
+    expect(latex(`${"1".repeat(399)}.5`)).toBeUndefined(); // 401 characters
+    expect(latex(`${"1".repeat(398)}.5`)).toBe(`${"1".repeat(398)}.5`);
+  });
   it("reads a real number as the keyboard's own LaTeX (the exponent as the mark ᴇ, R14)", () => {
     expect(latex("-1.5")).toBe("-1.5");
     expect(latex("  42 ")).toBe("42");
@@ -35,6 +49,34 @@ describe("parsePastedNumber", () => {
     expect(latex("{}", c)).toBe("\\left\\{\\right\\}");
     for (const s of ["{1,5}", "{1,5,2}", "{1.5;2}", "{1,5;}", "{1,5;{2}}"]) expect(parsePastedNumber(s, c), s).toBeNull();
     expect(parsePastedNumber("{1;2}"), "point mode: ; is no list separator").toBeNull();
+  });
+  // R581 (F361): a grouped number from outside is read when it can mean nothing else; the digit groups are three each.
+  it("R581: reads 1,234.5 and 12’345.6 and spaced groups (point setting), as N62 draws and as a datasheet writes them", () => {
+    expect(latex("1,234.5")).toBe("1234.5");
+    expect(latex("1,234,567.891")).toBe("1234567.891");
+    expect(latex("-1,234.5")).toBe("-1234.5");
+    expect(latex("1,234.5e3")).toBe("1234.5\\emark3");
+    expect(latex("12'345.6")).toBe("12345.6");
+    expect(latex("12’345.6")).toBe("12345.6");
+    expect(latex("12’345’678")).toBe("12345678"); // an apostrophe is never a decimal mark
+    expect(latex("1 234 567.89")).toBe("1234567.89"); // thin spaces, as N62 draws them
+    expect(latex("1\u2009234\u2009567.89")).toBe("1234567.89");
+    expect(latex("1\u00a0234.5")).toBe("1234.5");
+    expect(latex("1 234.5")).toBe("1234.5");
+  });
+  it("R581: the same with the decimal comma: 1.234,5 and 12’345,6", () => {
+    const c = { decimalComma: true };
+    expect(latex("1.234,5", c)).toBe("1234{,}5");
+    expect(latex("1 234 567,89", c)).toBe("1234567{,}89");
+    expect(latex("12’345,6", c)).toBe("12345{,}6");
+    expect(latex("12’345’678", c)).toBe("12345678");
+    expect(latex("1.234", c)).toBeUndefined(); // could be 1,234 in a point country
+    expect(latex("1,234", c)).toBe("1{,}234"); // unchanged: the decimal comma
+    expect(latex("1,234.5", c)).toBeUndefined();
+  });
+  it("R581: refuses a group mark that could be the other setting's decimal mark, and groups that are not three digits", () => {
+    for (const s of ["1,234", "1,234,567", "1,23.4", "1,2345.6", "12,34.5", "1 234,5", "1,234.5.6", "1,234,5", "0,123.4", "1,234e5", "1 000", "1,234.5,6", "1’234 567.8"]) expect(parsePastedNumber(s), s).toBeNull();
+    expect(parsePastedNumber("1.234", { decimalComma: true })).toBeNull();
   });
   it("reads complex numbers a+b*i", () => {
     expect(latex("1+2*i")).toBe("1+2\\imaginaryI");

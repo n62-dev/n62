@@ -2,7 +2,7 @@
 // R323 (the owner, 2026-11-14), on the real engine: Shift + `( )` types ∥, Find's par() with the cursor in its bracket
 // (task t01: 4.7k ∥ 10k), and a flick up on `( )` does the same; Shift + 0 types % (5 % is 1/20, Home shows 0.05, as the
 // Shift + 9 palette's % cell gives, shiftpal.spec.ts). Controls: the taps of `( )` and 0 are unchanged, Alpha + 0 stays
-// dead, and the other blank Shift cells (a b/c, 7, Fmt) stay reserved: dimmed in the Shift layer, no legend (Shift +
+// dead, and the other blank Shift cell (a b/c; 7 since R330, Fmt since R871) stays reserved: dimmed in the Shift layer, no legend (Shift +
 // Vars is Paste since R329, Shift + 1 the uncertainty sheet since R327: live, their legends shown).
 // Expected values derived: 4700 × 10000 / 14700 = 470000/147 = 3197.278911…; 5/100 = 1/20.
 import { expect, test, type Page } from "@playwright/test";
@@ -41,7 +41,7 @@ test("5, Shift, 0 types 5 %, which is 1/20 (Home shows 0.05, as the palette's % 
   await expect(lastResult(page)).toHaveAttribute("data-text", "0.05");
 });
 
-test("legends ∥ and %; the taps unchanged; Alpha + 0 dead; a b/c and 7 reserved on Shift (1 is σ, R327; Vars is Chars, R725; Fmt its cycle's page, R871)", async ({ page }) => {
+test("legends ∥ and %; the taps unchanged; Alpha + 0 dead; a b/c reserved on Shift (7 is the list sheet, R330; 1 is σ, R327; Vars is Chars, R725; Fmt its cycle's page, R871)", async ({ page }) => {
   expect(await shiftLegend(page, "paren")).toBe("∥");
   expect(await shiftLegend(page, "d0")).toBe("%");
   expect(await shiftLegend(page, "vars")).toBe("Chars"); // R725
@@ -49,12 +49,13 @@ test("legends ∥ and %; the taps unchanged; Alpha + 0 dead; a b/c and 7 reserve
   expect(await entryValue(page)).toBe("\\left(1\\right)0");
   await tap(page, ["shift"]);
   for (const id of ["paren", "d0"]) await expect(key(page, id), id).not.toHaveAttribute("data-dead", "true");
-  for (const id of ["frac", "d7"]) {
+  for (const id of ["frac"]) { // (R330 filled Shift + 7)
     await expect(key(page, id), id).toHaveAttribute("data-dead", "true");
     expect(await shiftLegend(page, id), id).toBe("");
   }
-  await expect(key(page, "vars")).not.toHaveAttribute("data-dead", "true"); // R725: Chars, its face while Shift is on
-  await expect(key(page, "vars").locator(".main")).toHaveText("Chars");
+  await expect(key(page, "vars")).not.toHaveAttribute("data-dead", "true"); // R725: Chars, its lit legend while Shift is on (R729)
+  await expect(key(page, "vars").locator(".shiftlegend")).toHaveText("Chars");
+  await expect(key(page, "vars").locator(".main")).toHaveText("Vars");
   await tap(page, ["shift"]); // Shift off
   await tap(page, ["alpha"]);
   await expect(key(page, "d0")).toHaveAttribute("data-dead", "true");

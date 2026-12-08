@@ -62,6 +62,10 @@ grep -q 'mismatch' "$here/pipeline.sh" || fail "pipeline.sh does not compare the
 grep -qE 'reuseExistingServer: *false' "$here/../app/playwright.config.ts" || fail "playwright.config.ts reuses an existing server"
 # point 3: a stale dist fails with a message
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+# A256f1: no case writes the real .coord/log.md: a call that logs (a usage refusal) lands in this scratch coord dir; a case that sets or
+# unsets N62_COORD does so itself. A sandbox repo under $tmp has its own .coord (its cases read it), so a `cd` into one drops the variable.
+export N62_COORD="$tmp/coord-default"; mkdir -p "$N62_COORD"
+cd() { builtin cd "$@" || return; if [[ "$PWD" == "$tmp"/* ]]; then unset N62_COORD; else export N62_COORD="$tmp/coord-default"; fi; }
 # A259: the stand-ins answer as `claude -p --output-format json` does: the reply in .result, the counts in .usage and .modelUsage.
 # `jout "$*" <text>` (the model is the --model in the arguments; 4500 tokens in with the cache, 1200 out, $0.50 a call);
 # JOUT_TEXT=1 makes it print the plain text (an old CLI)
@@ -114,6 +118,9 @@ grep -q 'from_opus_pass "$run/reply.md" | sed' "$here/pipeline.sh" || fail "pipe
 # A85 (e): a reply with three OPUS PASS blocks (pass 91's reply.md) is printed once, from its last block
 printf 'OPUS PASS 91\nVERDICT: a\n\nOPUS PASS 91\nVERDICT: b\nOPUS PASS 91\nVERDICT: c\nNOTES: n\n' > "$tmp/reply3.md"
 [[ "$(from_opus_pass "$tmp/reply3.md")" == $'OPUS PASS 91\nVERDICT: c\nNOTES: n' ]] || fail "A85 (e): from_opus_pass does not print the last block only: $(from_opus_pass "$tmp/reply3.md")"
+# G820: casback's nightly line with the time budget's words beside its counts still parses (runs, known = failed - new, new, seed)
+printf 'CASBACK NIGHTLY: 1200 questions and 780 laws (seed 20789): 700 checked, 90 skipped as not checkable, 3 failed, total 905.2 s; stopped at the time budget after 811 of 1980; 1 new\n' > "$tmp/cb.out"
+[[ "$(nightly_counts "$tmp/cb.out")" == "700 2 1 20789" ]] || fail "G820: nightly_counts does not parse casback's budget line: $(nightly_counts "$tmp/cb.out")"
 # point 4: no stray waits in the worker prompt
 grep -q 'no_wait="Never start a background loop that waits on a process: pgrep -f' "$here/pipeline.sh" && grep -q '$no_wait Reply in at most five lines: last commit, done' "$here/pipeline.sh" || fail "the worker prompt does not forbid a background wait loop"
 # point 2: night.sh closes with the last pass and the report, at --until (across midnight) and at the cap - 2
@@ -364,8 +371,19 @@ printf '%s\n' app/src/ui/foo.ts app/scripts/gate.ts docs/backlog.md | golden_sel
 grep -q 'golden_selected' "$here/pipeline.sh" || fail "A25: pipeline.sh does not use golden_selected for the golden check"
 # A136: every module the golden gate runs (the value-import closure of app/scripts/golden.ts) is selected; a file outside it is not
 clo="$(node "$here/../tools/golden-closure.mjs")"  # (A277: one walk; golden_selected reads it from GOLDEN_CLOSURE_LIST)
-miss="$(while IFS= read -r f; do printf '%s\n' "$f" | GOLDEN_CLOSURE_LIST="$clo" golden_selected || printf '%s ' "$f"; done <<<"$clo")"
+miss="$(GOLDEN_CLOSURE_LIST="$clo" golden_closure_missing | paste -sd' ' -)"  # A285: the function the golden check runs on a branch
 [[ -z "$miss" ]] || fail "A136: modules the golden gate runs are not in GOLDEN_RE: $miss"
+[[ "$(GOLDEN_CLOSURE_LIST=$'app/src/x/new.ts\napp/scripts/golden.ts' golden_closure_missing)" == app/src/x/new.ts ]] || fail "A285: golden_closure_missing does not print only the closure file GOLDEN_RE misses (app/src/x/new.ts)"
+[[ -z "$(golden_closure_missing)" ]] || fail "A285: golden_closure_missing on the real closure prints: $(golden_closure_missing | paste -sd' ' -)"
+grep -qF 'golden_missing_in' "$here/pipeline.sh" && grep -qF 'A136: modules the golden gate runs are not in GOLDEN_RE: ' "$here/pipeline.sh" || fail "A285: the golden check of pipeline.sh does not run golden_closure_missing and fail with the A136 line"
+# A285: a golden round whose branch has a closure file GOLDEN_RE misses fails with the A136 line (a sandbox whose app/scripts imports app/src/x/new.ts)
+sg="$tmp/sg"; mkdir -p "$sg/bin" "$sg/tools" "$sg/docs/shifts" "$sg/app/node_modules/x" "$sg/app/scripts" "$sg/app/src/x"; git init -q -b main "$sg"
+cp "$sb/tools/devlock.sh" "$sg/tools/"; cp "$sb/bin/claude" "$sb/bin/npm" "$sg/bin/"; : > "$sg/docs/shifts/brief.md"; echo t > "$sg/app/keep"
+for e in golden casback sweep seqsweep viewsweep findcensus unitsweep behaviour-diff; do echo "// $e" > "$sg/app/scripts/$e.ts"; done
+echo 'import "../src/x/new.ts";' > "$sg/app/scripts/golden.ts"; echo 'export const x = 1;' > "$sg/app/src/x/new.ts"
+git -C "$sg" add -A; gc "$sg" init; git -C "$sg" branch phase-1
+out="$(cd "$sg" && PATH="$sg/bin:$PATH" GIAC_OUT="$sg/engine" "$script" ron "sandbox task" --id T4 --branch p1/t4 --checks golden 2>&1)"
+grep -qE 'A136: modules the golden gate runs are not in GOLDEN_RE: app/src/x/new\.ts$' "$sg"/.tasks/*/fail-*.txt 2>/dev/null || fail "A285: a golden round with app/src/x/new.ts in the closure does not fail with the A136 line: $(cat "$sg"/.tasks/*/fail-*.txt 2>/dev/null | head -n 5) $out"
 [[ "$(wc -l <<<"$clo")" -gt 50 ]] || fail "A136: the golden closure walk found fewer than 50 modules"
 printf '%s\n' app/src/keyboard/Keypad.svelte | golden_selected && fail "A136: a file outside the golden closure (Keypad.svelte) plans the golden check"
 # A277: app/src/input/ and app/src/units/ plan golden by the closure, not by folder; data files and the other folders stay selected
@@ -394,6 +412,14 @@ for f in app/scripts/unitsweep.ts app/scripts/unitsweep-checks.ts app/scripts/un
   printf '%s\n' "$f" | golden_selected || fail "G800: a diff touching only $f does not plan the golden check"
 done
 printf '  unitsweep NEW PFX 12 x [form]: y\nUNITSWEEP FAILED: 1\n' > "$tmp/st3.log"; stage_findings "$tmp/st3.log" >/dev/null || fail "G800: a NEW unitsweep line is not a stage finding"
+# R953: entrysweep is a nightly tool, its NEW and NOW PASSING lines are findings, a known one is not
+printf '%s\n' "${NIGHTLY_TOOLS[@]}" | grep -qx 'entrysweep:scripts/entrysweep.ts' || fail "R953: entrysweep is not in NIGHTLY_TOOLS"
+for f in app/scripts/entrysweep.ts app/test/entrysweep.spec.ts app/test/entrysweep/checks.ts app/test/entrysweep/gen.ts app/test/entrysweep/runner.ts tests/golden/entrysweep-known.yaml; do
+  [[ -f "$here/../$f" ]] || fail "R953: $f is missing"
+done
+printf '  entrysweep NEW home line: sq bksp [b6]: y\n' > "$tmp/st4.log"; stage_findings "$tmp/st4.log" >/dev/null || fail "R953: a NEW entrysweep line is not a stage finding"
+printf '  entrysweep NOW PASSING home line: sq bksp [b6]: y\n' > "$tmp/st5.log"; stage_findings "$tmp/st5.log" >/dev/null || fail "R953: a NOW PASSING entrysweep line is not a stage finding"
+printf '  entrysweep known (F500) home line: sq bksp [b6]: y\n' > "$tmp/st6.log"; stage_findings "$tmp/st6.log" >/dev/null && fail "R953: a known entrysweep line is a stage finding"
 printf '%s\n' app/src/units/open.ts app/src/units/build.ts | golden_selected || fail "A277: a diff with one closure file and one outside does not plan the golden check"
 for f in engine/giac/x.patch tests/golden/x.yaml find/x.yaml tools/find-index/x.mjs app/src/units/x.yaml app/src/units/x.json app/src/input/x.yaml app/src/input/x.json; do
   printf '%s\n' "$f" | golden_selected || fail "A277: a diff touching only $f does not plan the golden check"
@@ -491,12 +517,15 @@ printf 'a\tt\na\tt\n' > "$tmp/d1"; : > "$tmp/d2"
 [[ -z "$(flaky_items 2 "$tmp/d1" "$tmp/d1")" ]] || fail "A37: a duplicate line in two runs is not always failing"
 
 # A273: `nightly <n>` runs each family tool (NIGHTLY_TOOLS) once under host-cpu and logs one NIGHTLY line per tool; a failing tool is a
-# FAILED line and the step goes on; a busy host-cpu is SKIPPED. Sandbox with fake sweep.ts, casback.ts, viewsweep.ts (G805) and unitsweep.ts (G800) in the phase-1 tree.
+# FAILED line and the step goes on; a busy host-cpu is SKIPPED. Sandbox with fake sweep.ts, casback.ts, viewsweep.ts (G805) and unitsweep.ts (G800) and entrysweep.ts (R953) in the phase-1 tree.
 out="$("$script" nightly 3 --dry-run 2>&1)"; rc=$?
 [[ $rc -eq 0 ]] || fail "A273: nightly --dry-run: exit $rc: $out"
 for want in 'host-cpu' 'sweep' 'casback' '--nightly' '.tasks/nightly-' '1200 s' 'NIGHTLY 3 <tool>: <runs> runs, <known> known, <new> new (seed <s>)' 'NIGHTLY 3: SKIPPED (host-cpu)'; do
   grep -qF -- "$want" <<<"$out" || fail "A273: nightly --dry-run does not print '$want': $out"
 done
+# A291: the entry sweep is first (a night without it does not count for the beta bar); the other four keep their order after it
+[[ "${NIGHTLY_TOOLS[*]%%:*}" == "entrysweep sweep casback viewsweep unitsweep" ]] || fail "A291: NIGHTLY_TOOLS is not entrysweep, sweep, casback, viewsweep, unitsweep: ${NIGHTLY_TOOLS[*]%%:*}"
+grep -qF 'DRY RUN: nightly step 3: entrysweep sweep casback viewsweep unitsweep (in this order) ' <<<"$out" && [[ "$(grep -m1 '^2\. ' <<<"$out")" == *'node scripts/entrysweep.ts --nightly) = entrysweep'* ]] || fail "A291: nightly --dry-run does not list entrysweep first: $out"
 nt="$tmp/nt"; mkdir -p "$nt/tools" "$nt/docs/shifts" "$nt/app/scripts" "$nt/app/node_modules/x"; git init -q -b main "$nt"
 cp "$sb/tools/devlock.sh" "$nt/tools/"; : > "$nt/docs/shifts/brief.md"; echo t > "$nt/tracked"
 cat > "$nt/app/scripts/sweep.ts" <<'STUB'
@@ -532,6 +561,16 @@ console.log("UNITSWEEP SEED 31 (repeat: node scripts/unitsweep.ts --nightly --se
 console.log("FINDING PFX 12 pasupm(4.7,0.1)*{k:m} [form]: v");
 console.log("UNITSWEEP NIGHTLY: 2 failures (1 not in the known files); 11000 runs of 2000 cases (seed 31), 30.0 s");
 STUB
+# R953: entrysweep's nightly lines as entrysweep.ts prints them
+cat > "$nt/app/scripts/entrysweep.ts" <<'STUB'
+import { appendFileSync } from "node:fs";
+appendFileSync(process.env["NT_CALLS"] ?? "/dev/null", `entrysweep ${process.argv.slice(2).join(" ")} in ${process.cwd()} giac ${process.env["GIAC_OUT"]}\n`);
+if (process.env["NT_ENTRY"] === "crash") { console.log("Error: no dev server"); process.exit(1); }
+console.log("FINDING home textbook: d5 sq bksp [b6]: u");
+console.log("  entrysweep NEW home textbook: d5 sq bksp [b6]: u");
+console.log("entrysweep: 480 runs, 3 known, 1 new (seed 77)");
+console.log("ENTRYSWEEP NIGHTLY: 4 failures (1 not in the known files); 480 runs of 5000 sequences (seed 77), 600.2 s");
+STUB
 # G805: viewsweep runs at the count NIGHTLY_TOOLS gives it (a whole run at its default 600 passes the 1200 s limit), after --nightly
 vs_count="$(printf '%s\n' "${NIGHTLY_TOOLS[@]}" | sed -n 's/^viewsweep:scripts\/viewsweep\.ts --count \([0-9][0-9]*\)$/\1/p')"
 [[ -n "$vs_count" && "$vs_count" -lt 600 ]] || fail "G805: NIGHTLY_TOOLS does not run viewsweep with a --count under 600: ${NIGHTLY_TOOLS[*]}"
@@ -540,11 +579,11 @@ git -C "$nt" add -A; gc "$nt" init; git -C "$nt" branch phase-1
 ntrun() { (cd "$nt" && PATH="$sb/bin:$PATH" GIAC_OUT="$nt/engine" NT_CALLS="$nt/calls" N62_NIGHTLY_WAIT=2 "$@" "$script" nightly 7 2>&1); }
 out="$(ntrun env)"; rc=$?
 [[ $rc -eq 0 ]] || fail "A273: nightly: exit $rc: $out"
-for want in 'NIGHTLY 7 sweep: 25000 runs, 2 known, 1 new (seed 42)' 'NIGHTLY 7 casback: 1100 runs, 2 known, 0 new (seed 9)' 'NIGHTLY 7 viewsweep: 1180 runs, 1 known, 2 new (seed 20417)' 'NIGHTLY 7 unitsweep: 11000 runs, 1 known, 1 new (seed 31)'; do
+for want in 'NIGHTLY 7 sweep: 25000 runs, 2 known, 1 new (seed 42)' 'NIGHTLY 7 casback: 1100 runs, 2 known, 0 new (seed 9)' 'NIGHTLY 7 viewsweep: 1180 runs, 1 known, 2 new (seed 20417)' 'NIGHTLY 7 unitsweep: 11000 runs, 1 known, 1 new (seed 31)' 'NIGHTLY 7 entrysweep: 480 runs, 3 known, 1 new (seed 77)'; do
   grep -qF -- "$want" "$nt/.coord/log.md" || fail "A273: the log lacks '$want': $(cat "$nt/.coord/log.md")"
   grep -qF -- "$want" <<<"$out" || fail "A273: the RESULT line lacks '$want': $out"
 done
-[[ "$(wc -l < "$nt/calls")" -eq 4 && "$(grep -c '^unitsweep --nightly in .*/app giac ' "$nt/calls")" -eq 1 && "$(grep -c '^sweep --nightly in .*/app giac ' "$nt/calls")" -eq 1 && "$(grep -c '^casback --nightly in .*/app giac ' "$nt/calls")" -eq 1 && "$(grep -c "^viewsweep --nightly --count $vs_count in .*/app giac " "$nt/calls")" -eq 1 ]] || fail "A273: each tool is not run once with --nightly in the phase-1 tree's app: $(cat "$nt/calls")"
+[[ "$(wc -l < "$nt/calls")" -eq 5 && "$(grep -c '^entrysweep --nightly in .*/app giac ' "$nt/calls")" -eq 1 && "$(grep -c '^unitsweep --nightly in .*/app giac ' "$nt/calls")" -eq 1 && "$(grep -c '^sweep --nightly in .*/app giac ' "$nt/calls")" -eq 1 && "$(grep -c '^casback --nightly in .*/app giac ' "$nt/calls")" -eq 1 && "$(grep -c "^viewsweep --nightly --count $vs_count in .*/app giac " "$nt/calls")" -eq 1 ]] || fail "A273: each tool is not run once with --nightly in the phase-1 tree's app: $(cat "$nt/calls")"
 grep -q "giac $nt/engine\$" <<<"$(head -n1 "$nt/calls")" || fail "A273: the tools do not get the shared GIAC_OUT: $(cat "$nt/calls")"
 nrep="$(ls "$nt"/.tasks/nightly-*-7.md 2>/dev/null | head -n1)"
 [[ -n "$nrep" ]] && grep -q 'FINDING angle 12' "$nrep" && ! grep -q 'known (G79' "$nrep" || fail "A273: .tasks/nightly-<date>-7.md is missing or does not hold the findings that are not known rows: $(cat "$nrep" 2>/dev/null)"
@@ -556,11 +595,18 @@ rm -f "$nt/.coord/log.md"; out="$(ntrun env NT_SWEEP=silent)"
 grep -qE 'NIGHTLY 7 sweep: FAILED \(' "$nt/.coord/log.md" && grep -q 'NIGHTLY 7 casback: 1100 runs' "$nt/.coord/log.md" || fail "A273: a tool with no summary is not FAILED: $(cat "$nt/.coord/log.md")"
 rm -f "$nt/.coord/log.md"; out="$(ntrun env NT_SWEEP=hang N62_NIGHTLY_TIMEOUT=2)"
 grep -qE 'NIGHTLY 7 sweep: FAILED \(.*timed out' "$nt/.coord/log.md" && grep -q 'NIGHTLY 7 casback: 1100 runs' "$nt/.coord/log.md" || fail "A273: a hanging tool is not FAILED (timed out): $(cat "$nt/.coord/log.md")"
+rm -f "$nt/.coord/log.md"; out="$(ntrun env NT_ENTRY=crash)"
+grep -qF 'NIGHTLY 7 entrysweep: FAILED (Error: no dev server)' "$nt/.coord/log.md" && grep -q 'NIGHTLY 7 sweep: 25000 runs' "$nt/.coord/log.md" && grep -q 'NIGHTLY 7 unitsweep: 11000 runs' "$nt/.coord/log.md" || fail "A291: a FAILED entrysweep does not let the step go on: $(cat "$nt/.coord/log.md")"
+# A291: host-cpu is got once, then busy past the wait: the entry sweep has run and logged before the SKIPPED line
+printf '#!/bin/sh\n[ "$1" = acquire ] || exit 0\n[ ! -e "%s/taken" ] || exit 1\n: > "%s/taken"\n' "$nt" "$nt" > "$nt/tools/devlock.sh"
+rm -f "$nt/.coord/log.md" "$nt/calls"; out="$(ntrun env)"; rc=$?
+got="$(grep -oE 'NIGHTLY 7( [a-z]+)?: (SKIPPED|[0-9]+ runs)' "$nt/.coord/log.md" | paste -sd'|' -)"
+[[ $rc -eq 0 && "$got" == 'NIGHTLY 7 entrysweep: 480 runs|NIGHTLY 7: SKIPPED' ]] || fail "A291: a host-cpu wait that fails before the second tool does not leave entrysweep's line, then SKIPPED (rc $rc): $(cat "$nt/.coord/log.md")"
 printf '#!/bin/sh\nexit 1\n' > "$nt/tools/devlock.sh"   # every acquire fails: host-cpu is busy past the wait
 rm -f "$nt/.coord/log.md" "$nt/calls"; out="$(ntrun env)"; rc=$?
 grep -qF 'NIGHTLY 7: SKIPPED (host-cpu)' "$nt/.coord/log.md" && [[ $rc -eq 0 && ! -e "$nt/calls" ]] || fail "A273: a busy host-cpu is not SKIPPED (rc $rc, calls $(cat "$nt/calls" 2>/dev/null)): $(cat "$nt/.coord/log.md")"
 grep -qF 'N62_NIGHTLY_TIMEOUT:-1200' "$here/pipeline.sh" && grep -qF 'timeout -k 60 "$2" node "$3" --nightly' "$here/pipeline.sh" || fail "A273: the tools have no 20-minute timeout -k 60"
-grep -q '^NIGHTLY_TOOLS=(sweep:scripts/sweep.ts casback:scripts/casback.ts' "$here/pipeline-lib.sh" || fail "A273: pipeline-lib.sh lacks the NIGHTLY_TOOLS list"
+grep -q '^NIGHTLY_TOOLS=(entrysweep:scripts/entrysweep.ts sweep:scripts/sweep.ts casback:scripts/casback.ts' "$here/pipeline-lib.sh" || fail "A273: pipeline-lib.sh lacks the NIGHTLY_TOOLS list"
 # night.sh: the nightly step follows the device step of each pass (the A41 test's sequence holds it too)
 out="$(N62_NIGHT_REPLIES="$tmp/replies" N62_NIGHT_NOW=22:00 "$here/night.sh" --dry-run --max-steps 20 2>&1)"
 seq="$(grep -E '^[0-9:]+ run: ' <<<"$out" | sed -E 's/^[0-9:]+ run: //')"
@@ -933,6 +979,12 @@ cat > "$mq/bin/claude" <<STUB
 . "\$JOUT"
 br=\$(git rev-parse --abbrev-ref HEAD 2>/dev/null | tr / -)
 case "\$*" in
+  *"a merge of phase-1 is in progress"*) echo "\$(git rev-parse --abbrev-ref HEAD)" >> "$mq/pass-resolves"  # A287: a pass's resolve round
+     if [ -n "\$MQ_RESOLVE" ]; then for f in \$(git diff --name-only --diff-filter=U); do git checkout -q --ours "\$f"; git add "\$f"; done; git -c user.name=t -c user.email=t@t commit -q --no-edit; fi
+     jout "\$*" resolved;;
+  *"Room round for pass-"*) echo "\$(git rev-parse --abbrev-ref HEAD)" >> "$mq/pass-rooms"  # A287: a pass's room round
+     if [ -n "\$MQ_ROOM" ]; then echo mended > docs/pass-note.md; git add docs/pass-note.md; git -c user.name=t -c user.email=t@t commit -qm "docs: room"; fi
+     jout "\$*" room;;
   *"Opus pass "*) owner > "$mq/pass-start"; echo "\$(pwd) \$(git rev-parse --abbrev-ref HEAD) \$(git rev-parse --short=9 HEAD)" > "$mq/pass-where"
      { cat "$mq/.coord/locks/pass/owner" 2>/dev/null || echo free; } > "$mq/passlock-start"  # A86: who holds the pass lock while sofia runs
      case "\$MQ_PASS" in  # A85: what sofia commits; edit and conflict also let another lane merge into phase-1 meanwhile
@@ -950,7 +1002,7 @@ case "\$*" in
        limit) echo "Claude usage limit reached" >&2; exit 1;;
      esac
      owner > "$mq/pass-end"; jout "\$*" "\$(printf 'My preface.\nOPUS PASS 1\nVERDICT: old\n\nOPUS PASS 2\nVERDICT: last\nNOTES: n')";;
-  *"Write the shift report"*) owner > "$mq/report-owner"
+  *"Write the shift report"*) owner > "$mq/report-owner"; printf '%s\n' "\$*" > "$mq/report-args"
      case "\$MQ_REPORT" in limit) jout "\$*" "You've hit your 5-hour limit" err; exit 1;; limittext) echo "You've hit your 5-hour limit"; exit 1;; fail) echo "something broke"; exit 1;; esac
      jout "\$*" abc1234;;
   *"--agent sofia"*) echo "\$br \$(owner)" >> "$mq/audits"; sleep 2
@@ -1062,6 +1114,17 @@ r="$(mqpass dirty 10)"; pn="$(pass_at "$r")"
 grep -q "^RESULT pass $pn: done (exit 0; NOT MERGED (uncommitted changes in $mq/.claude/worktrees/pass-$pn: " <<<"$r" && [[ "$(git -C "$mq" rev-parse phase-1)" == "$p1before" ]] || fail "A85f: a pass with uncommitted edits is not NOT MERGED (uncommitted changes ...) or changed phase-1: $(cat "$tmp/pass-dirty.out")"
 grep -q 'uncommitted' "$mq/.claude/worktrees/pass-$pn/tracked" 2>/dev/null && [[ -f "$mq/.claude/worktrees/pass-$pn/docs/untracked-note.md" ]] && git -C "$mq" show-ref --verify --quiet "refs/heads/p1/pass-$pn" || fail "A85f: a pass's uncommitted edits (tracked or untracked) were deleted, or its branch"
 grep -q "Opus pass $pn: NOT MERGED (uncommitted changes in .*untracked-note.md" "$mq/.coord/log.md" || fail "A85f: the untracked doc is not named in the log"
+# A287: a pass's conflict gets one resolve round (the runs' prompt), a failing docs check one room round, before NOT MERGED; above, both
+# rounds ran and mended nothing (6 and 7 stayed NOT MERGED); here they mend it and the pass merges
+grep -qx 'p1/pass-6' "$mq/pass-resolves" 2>/dev/null && grep -qx 'p1/pass-7' "$mq/pass-rooms" 2>/dev/null || fail "A287: the NOT MERGED passes had no resolve or room round: $(cat "$mq/pass-resolves" "$mq/pass-rooms" 2>&1)"
+r="$(MQ_RESOLVE=1 mqpass conflict 11)"; pn="$(pass_at "$r")"
+grep -qE "^RESULT pass $pn: done \(exit 0; MERGED [0-9a-f]+\)" <<<"$r" && [[ "$(git -C "$mq" show phase-1:tracked)" == "mine pass-$pn" ]] || fail "A287: a pass whose resolve round finished the merge did not merge: $(cat "$tmp/pass-conflict.out")"
+grep -q "Opus pass $pn: conflict merging phase-1 into p1/pass-$pn (tracked): one resolve round (sofia)" "$mq/.coord/log.md" && grep -q "Opus pass $pn: conflicts with phase-1 resolved by sofia" "$mq/.coord/log.md" || fail "A287: the pass's resolve round is not logged"
+grep -qF 'tracked' "$mq/.tasks/pass-$pn/resolve.txt" || fail "A287: the pass's resolve round got no conflict list"
+r="$(MQ_ROOM=1 mqpass bad 12)"; pn="$(pass_at "$r")"
+grep -qE "^RESULT pass $pn: done \(exit 0; MERGED [0-9a-f]+\)" <<<"$r" && [[ "$(git -C "$mq" show phase-1:docs/pass-note.md)" == mended ]] || fail "A287: a pass whose room round mended the docs check did not merge: $(cat "$tmp/pass-bad.out")"
+grep -q "Opus pass $pn: the room round mended the docs check" "$mq/.coord/log.md" || fail "A287: the room round is not logged"
+grep -q 'docs: a broken link' "$mq/.tasks/pass-$pn/room.txt" && grep -q 'The docs budgets stay' "$mq/.tasks/pass-$pn/room.txt" && grep -q 'rules.md section 10' "$mq/.tasks/pass-$pn/room.txt" || fail "A287: the room round's input lacks the failing lines, the budget rule or the archive rules: $(cat "$mq/.tasks/pass-$pn/room.txt" 2>&1)"
 # A86: one pass at a time: the pass lock, taken before the pass number and the branch and held to the end; runs and integ go on meanwhile.
 plk="$mq/.coord/locks/pass"
 lock_cycle() {  # <requested n> <what>: the pass held the lock pass-<n> while sofia ran, and released it on its exit
@@ -1122,6 +1185,8 @@ grep -qF "tools/devlock.sh acquire pass pass-9 9000" <<<"$out" || fail "A86 (e):
 [[ ! -e "$plk" && ! -e "$mq/.tasks/pass-9" ]] || fail "A86 (e): the pass dry run took the lock or a pass number"
 out="$(mqrun "$script" report 2>&1)"
 [[ "$(cat "$mq/report-owner" 2>/dev/null)" == report ]] && [[ ! -e "$mq/.coord/locks/integ" ]] || fail "A47b: the report does not hold integ for its run: $(cat "$mq/report-owner" 2>&1): $out"
+# A286: the report writer is told every lane of NIGHT_LANES, [C] too, and to report every lane
+grep -qF 'a line with [A], [B] or [C] after its time belongs to that night lane: report every lane' "$mq/report-args" 2>/dev/null || fail "A286: the report prompt does not name lane C ([C]) or every lane: $(grep -o 'a line with[^)]*' "$mq/report-args" 2>&1)"
 grep -q 'acquire integ' <<<"$(sed -n '/subcommand: report/,/subcommand: selftest/p' "$here/pipeline.sh" | grep 'prompt=')" && fail "A47b: the report prompt still takes integ"
 # A121: a report whose claude exits 1 with the CLI's limit text is a LIMIT (exit 75, integ released); other text keeps today's result
 out="$(MQ_REPORT=limit mqrun "$script" report 2>/dev/null)"; rc=$?
@@ -1483,7 +1548,7 @@ out="$(sb10run annabell "task text" --id probe-h1 --branch p1/annabell-h1 --chec
 unset SB_SLEEP N62_HEARTBEAT_SECONDS
 hb="$(grep -E 'pipeline #[0-9]+ probe-h1: worker alive ' "$sb10/.coord/log.md")"
 [[ "$(wc -l <<<"$hb")" -ge 2 && -n "$hb" ]] || fail "A147: a worker running 6 s with a 2 s heartbeat logs fewer than 2 'worker alive' lines: $hb"
-grep -qvE '^- [0-9:]+ (\[[AB]\] )?pipeline #[0-9]+ probe-h1: worker alive [0-9]+ min; last commit ([0-9a-f]+ [0-9]+ min ago|none); reply [0-9]+ kB$' <<<"$hb" && fail "A147: a 'worker alive' line has the wrong form: $hb"
+grep -qvE '^- [0-9:]+ (\[[ABC]\] )?pipeline #[0-9]+ probe-h1: worker alive [0-9]+ min; last commit ([0-9a-f]+ [0-9]+ min ago|none); reply [0-9]+ kB$' <<<"$hb" && fail "A147: a 'worker alive' line has the wrong form: $hb"
 echo "$hb" | head -n1 | sed 's/^/    heartbeat line from the sandbox: /' >&2
 ha="$(grep -n 'probe-h1: worker alive ' "$sb10/.coord/log.md" | tail -n1 | cut -d: -f1)"; hd="$(grep -n 'probe-h1: worker done' "$sb10/.coord/log.md" | cut -d: -f1)"
 [[ -n "$ha" && -n "$hd" && "$ha" -lt "$hd" ]] || fail "A147: a 'worker alive' line comes after the worker ended ($ha, done $hd)"
@@ -1503,7 +1568,7 @@ task_questioned "$tmp/q-f" || fail "A55: task_questioned misses a bullet under a
 task_questioned "$tmp/q-g" && fail "A55: task_questioned reads past the blank line after the heading, or stops a Needs-the-user bullet"
 task_questioned "$tmp/q-b" && fail "A55: task_questioned stops a Needs-the-user question"
 task_questioned "$tmp/q-c" && fail "A55: task_questioned stops a reply with no question"
-# A64 (vg-5): an ordinary remark never fires; a request, a missing task or a "not done" status does (the probe review-1102/vg-task-questioned.sh)
+# A64 (vg-5): an ordinary remark never fires; a request, a missing task or a "not done" status does (the review's probe at `fb1a252e`)
 a64q() { printf '%s\n' "$@" > "$tmp/q-a64"; task_questioned "$tmp/q-a64"; }
 a64q 'Last commit 1a2b3c4, done.' 'Open questions: the spec block is wrong about the cap (600 s; the code has 1200 s); I followed the code' && fail "A64: 'the spec block is wrong about Y; I followed Z' fires"
 a64q 'Last commit 1a2b3c4, done.' 'Open questions: the package file is missing a test name for c63; I used core-c63' && fail "A64: 'the package file is missing a test name' fires"
@@ -1555,7 +1620,7 @@ grep -q '^checks order (auto): docs, typecheck, size' <<<"$out" && grep -q '^pre
 spec_file="$tmp/spec-plain"
 want_for() { want_file="$1"; changed() { printf '%s\n' "$want_file"; }; want_checks; }  # (want_checks has its own local f)
 for f in tests/core/core.yaml tests/core/MORNING.md tests/core/showcase.yaml tests/tasks/tasks.yaml tests/tasks/benchmark.yaml tests/fixtures/update-from-ef857a6.json \
-         tools/probes/library/beams.txt tools/probes/find-cost.mjs tools/probes/unit-presses.mjs tools/trust/wording.mts; do
+         tools/probes/library/beams.txt tools/probes/find-cost.mjs tools/probes/unit-presses.mjs tools/trust/wording.mts tests/golden/entrysweep-known.yaml tools/probes/sweep/gen.ts; do
   [[ ",$(want_for "$f")," == *,e2e,* ]] || fail "A280: a diff of only $f does not plan e2e: $(want_for "$f")"
 done
 for f in spec/keyboard.yaml spec/unit-pad.yaml spec/units-menu.yaml spec/layout-lock.yaml; do
@@ -1606,11 +1671,21 @@ done
 gen_sources() {
   local tool
   case "$1" in
-    app/src/find/_gen/find-index.json) tool=tools/find-index;;  # app/package.json "index": tools/find-index/generate.mjs
+    app/src/find/_gen/*/*) return 1;;
+    app/src/find/_gen/*) tool=tools/find-index;;  # R506f2: every file the Find index generator writes beside its OUT (find-index.json, leaf-labels.json); app/package.json "index": tools/find-index/generate.mjs
     *) return 1;;
   esac
   echo "$tool/"; grep -rhoE '(loadYaml\(|REPO, )"[^"]+"' "$repo/$tool" | sed -E 's/^[^"]*"//; s/"$//' | grep -vE '_downloads|_out|_gen' | sort -u
 }
+# R506f2: every file generate.mjs writes is app/src/find/_gen/<name> (OUT, or join(dirname(OUT), "<name>")) and has a gen_sources row: a third generated file
+# without one fails here, not in a later branch's build scan. A writeFileSync that is neither is counted and fails the same way.
+gen_js="$repo/tools/find-index/generate.mjs"
+gen_names="$(grep -oE 'join\(dirname\(OUT\), "[^"]+"\)' "$gen_js" | sed -E 's/.*, "//; s/"\)$//'; grep -oE 'join\(REPO, "app/src/find/_gen/[^"]+"\)' "$gen_js" | sed -E 's|.*_gen/||; s/"\)$//')"
+[[ -n "$gen_names" && "$(grep -c 'writeFileSync(' "$gen_js")" -eq $(( $(wc -l <<<"$gen_names") )) ]] || fail "R506f2: generate.mjs has $(grep -c 'writeFileSync(' "$gen_js") writeFileSync calls but $(wc -l <<<"$gen_names") are to a file beside OUT (join(dirname(OUT), \"name\") or the default OUT); map a new write to a name in app/src/find/_gen"
+while IFS= read -r n; do
+  [[ -n "$n" ]] || continue
+  gen_sources "app/src/find/_gen/$n" >/dev/null || fail "R506f2: generate.mjs writes $n beside its OUT file but gen_sources has no row for app/src/find/_gen/$n"
+done <<<"$gen_names"
 gen_misses() {  # <e2e|build>: a line for each source of a generated file the kind's files read that E2E_RE (build: or BUILD_RE) does not select
   local p g s srcs
   while IFS= read -r p; do
@@ -1686,18 +1761,16 @@ out="$(docs_step_lint "$dsd" "$(dspec "$free")")"; rc=$?
 free2='Docs: one clause in docs/05 3.4. The report names docs/04 too.'
 out="$(docs_step_lint "$dsd" "$(dspec "$free2")")"
 grep -q 'docs/04' <<<"$out" && fail "A275: a name after the Docs sentence's end is required: $out"
-# the way out: a report line for that file, for that file only
+# A287: no way out: a report line 'Docs not changed: <path>: at its budget' covers no file, budgeted or not (a run's docs check only warns
+# on a full file, so the run writes its fact in its doc)
 git -C "$dsd" checkout -q -b p1/f phase-1; dwork docs/05-ui-plan.md
 dreport 'Docs not changed: docs/decisions.md: at its budget (brief section 2).'
-out="$(docs_step_lint "$dsd" "$(dspec "$step2")")" || fail "A275: a 'Docs not changed: docs/decisions.md: <reason>' line does not cover decisions.md: $out"
-out="$(docs_step_lint "$dsd" "$(dspec '3. **Docs:** docs/04 2.6; decisions.md: a line.')")"; rc=$?
-[[ $rc -ne 0 && "$out" == 'lint: the Docs step names docs/04-architecture.md and the branch does not change it' ]] || fail "A275: the way out for decisions.md covered docs/04 as well (rc $rc): $out"
-git -C "$dsd" checkout -q -b p1/g phase-1; dwork src.txt; dreport 'Docs not changed: docs/decisions.md'
-docs_step_lint "$dsd" "$(dspec '3. **Docs:** decisions.md: a line.')" >/dev/null && fail "A275: a 'Docs not changed:' line with no reason covers a file"
-# A275f1: the way out only for a file with a docs-check budget (read from tools/docs-check.mjs), its reason starting "at its budget"
+out="$(docs_step_lint "$dsd" "$(dspec "$step2")")"; rc=$?
+[[ $rc -ne 0 && "$out" == 'lint: the Docs step names docs/decisions.md and the branch does not change it' ]] || fail "A287: 'Docs not changed: docs/decisions.md: at its budget' still covers decisions.md (rc $rc): $out"
 git -C "$dsd" checkout -q -b p1/g2 phase-1; dwork docs/05-ui-plan.md
 dreport 'Docs not changed: docs/04-architecture.md: at its budget'
-out="$(docs_step_lint "$dsd" "$(dspec '3. **Docs:** docs/05 3.1; docs/04 2.6.')")" || fail "A275f1: 'Docs not changed: docs/04-architecture.md: at its budget' does not cover docs/04 (a budgeted file): $out"
+out="$(docs_step_lint "$dsd" "$(dspec '3. **Docs:** docs/05 3.1; docs/04 2.6.')")"; rc=$?
+[[ $rc -ne 0 && "$out" == 'lint: the Docs step names docs/04-architecture.md and the branch does not change it' ]] || fail "A287: 'at its budget' still covers docs/04 (rc $rc): $out"
 git -C "$dsd" checkout -q -b p1/g3 phase-1; dwork src.txt
 dreport 'Docs not changed: docs/05-ui-plan.md: at its budget'
 out="$(docs_step_lint "$dsd" "$(dspec '3. **Docs:** docs/05 3.1.')")"; rc=$?
@@ -1713,9 +1786,6 @@ out="$(docs_step_lint "$dsd" "$(dspec '3. **Docs:** decisions.md: a line.')")"; 
 git -C "$dsd" checkout -q -b p1/g6 phase-1; dwork src.txt
 dreport 'Docs not changed: docs/decisions.md: the file is at its budget'
 docs_step_lint "$dsd" "$(dspec '3. **Docs:** decisions.md: a line.')" >/dev/null && fail "A275f1: 'the file is at its budget' (not starting at its budget) covers decisions.md"
-(source "$here/pipeline-lib.sh"; docs_budget_files) > "$tmp/bf" 2>/dev/null
-for f in docs/decisions.md docs/04-architecture.md docs/shifts/brief.md docs/backlog.md; do grep -qxF "$f" "$tmp/bf" || fail "A275f1: docs_budget_files lacks $f: $(cat "$tmp/bf")"; done
-grep -qxF docs/05-ui-plan.md "$tmp/bf" && fail "A275f1: docs_budget_files holds docs/05-ui-plan.md"
 # A275f1 (the prompts hold the backticks escaped, as source): the worker prompt and the fix round's prompt let the worker change the Docs step's files and ask for npm run size
 for pv in worker_prompt fix_prompt; do
   pl="$(grep -m1 "^ *$pv=" "$here/pipeline.sh")"
@@ -1724,7 +1794,8 @@ for pv in worker_prompt fix_prompt; do
 done
 grep -m1 '^worker_prompt=' "$here/pipeline.sh" | grep -qF 'change no other shared file.' && fail "A275f1: the worker prompt still says 'change no other shared file.'"
 out="$("$script" ron "$ron_pkg" --dry-run 2>&1)"
-grep -qF 'at its budget' <<<"$(grep '^pre-flight' <<<"$out")" || fail "A275f1: the dry run's pre-flight line does not say the way out is for a file at its budget"
+grep -qF 'at its budget' <<<"$(grep '^pre-flight' <<<"$out")" && fail "A287: the dry run's pre-flight line still offers the 'at its budget' way out"
+grep -qF 'docs (--budgets warn' <<<"$(grep '^pre-flight' <<<"$out")" && grep -qF 'node tools/docs-check.mjs --budgets warn &&' "$here/pipeline.sh" || fail "A287: the run's docs check (pre-flight and queue) does not pass --budgets warn"
 # backlog.md is never required; a name that is no file is ignored; a file named with a :line or 's
 git -C "$dsd" checkout -q -b p1/h phase-1; dwork src.txt; dreport ""
 out="$(docs_step_lint "$dsd" "$(dspec '3. **Docs:** docs/backlog.md: tick the line; backlog.md again; docs/99 and docs/nothing.md do not exist.')")" || fail "A275: backlog.md or a name that is no file is required: $out"
@@ -2094,6 +2165,7 @@ case "\$*" in
           echo "  1) [chromium-phone] › test/s1.spec.ts:12:1 › case one ────────"; echo "  2) [chromium-phone] › test/s2.spec.ts:12:1 › case two ────────"; printf '\n  2 failed\n  1 skipped\n';;
        many) for i in 1 2 3 4 5 6; do echo "  \$i) [chromium-phone] › test/s\$i.spec.ts:12:1 › case \$i ────────"; done; printf '\n  6 failed\n';;
        mismatch) echo "  1) [chromium-phone] › test/s1.spec.ts:12:1 › case 1 ────────"; printf '\n  3 failed\n';;
+       imp) echo "  1) [chromium-phone] › test/s9.spec.ts:12:1 › case nine ────────"; printf '\n  1 failed\n  300 passed\n';;
        *) echo "  1) [chromium-phone] › test/s1.spec.ts:12:1 › case one ────────"; printf '\n  1 failed\n  300 passed\n';;
      esac; exit 1;;
 esac
@@ -2115,6 +2187,8 @@ case "\$*" in
 Tests: none."; echo done;;
 esac
 STUB
+# A284: s9.spec.ts imports shared.ts and nothing else of app/test/ (a module another run changes is read from the worktree)
+mkdir -p "$fl/app/test"; echo 'import "./shared.ts";' > "$fl/app/test/s9.spec.ts"; echo 'export {};' > "$fl/app/test/shared.ts"
 chmod +x "$fl/bin/"* "$fl/tools/devlock.sh"; git -C "$fl" add -A; gc "$fl" init; git -C "$fl" branch phase-1
 flrun() {  # <id> <FL_FAIL> <FL_RERUN> <FL_WORKER>: the run's output; $fl/npx.log lists the reruns
   rm -f "$fl/npx.log"; local id="$1"
@@ -2130,53 +2204,26 @@ grep -q 're-run (flake) passed' "$fl"/.tasks/*-fl1/run.log || fail "A129: the ru
 out="$(flrun FL2 one fail app/src/x.ts)"
 grep -q '^RESULT #[0-9]* FL2: MERGED' <<<"$out" && flfix FL2 && [[ "$(wc -l < "$fl/npx.log")" -eq 1 ]] || fail "A129: a failure that fails again on the rerun is not one fix round after one rerun: $out"
 grep -q 'FL2: FLAKE' "$fl/.coord/log.md" && fail "A129: a rerun that failed again logged a FLAKE line"
-for c in "FL3|one|app/test/s1.spec.ts|a changed spec" "FL4|many|app/src/x.ts|more than 5 failures" "FL5|none|app/src/x.ts|no parsed test" "FL6|mismatch|app/src/x.ts|a count mismatch" "FL7|one|app/test/helpers.ts|a changed shared test helper"; do
+for c in "FL3|one|app/test/s1.spec.ts|a changed spec" "FL4|many|app/src/x.ts|more than 5 failures" "FL5|none|app/src/x.ts|no parsed test" "FL6|mismatch|app/src/x.ts|a count mismatch" "FL7|imp|app/test/shared.ts|a changed test module the failing spec imports"; do
   IFS='|' read -r fid ffail fwork what <<<"$c"
   out="$(flrun "$fid" "$ffail" pass "$fwork")"
   [[ ! -s "$fl/npx.log" ]] && flfix "$fid" || fail "A129: $what: the e2e failure was rerun or got no fix round: $(cat "$fl/npx.log" 2>/dev/null)"
   grep -q "$fid: FLAKE" "$fl/.coord/log.md" && fail "A129: $what: a FLAKE line was logged"
 done
+# A284: a changed test module that no failing spec imports does not cost the rerun (run 1823: R953f1's entry-sweep modules, flakes in other specs)
+out="$(flrun FL9 imp pass app/test/entrysweep/checks.ts)"
+grep -q '^RESULT #[0-9]* FL9: MERGED' <<<"$out" && ! flfix FL9 && [[ "$(wc -l < "$fl/npx.log" 2>/dev/null)" -eq 1 ]] || fail "A284: a changed test module the failing spec does not import costs a fix round or is not merged: $out"
+grep -qE 'pipeline #[0-9]+ FL9: FLAKE s9.spec.ts › case nine$' "$fl/.coord/log.md" || fail "A284: no FLAKE line for the unrelated test module: $(grep FL9 "$fl/.coord/log.md")"
 ! grep -q 'retries' "$here/../app/playwright.config.ts" || fail "A129: playwright.config.ts sets retries"
 # A130 behaviour: two failing e2e tests next to a skipped line with × (the changed spec s1 gets no rerun): the "checks failed" line names the first
 # real failure, one indented line names both tests, and the fix round's input starts with that list
 out="$(flrun FL8 two pass app/test/s1.spec.ts)"
-grep -qE '^- [0-9:]+ (\[[AB]\] )?pipeline #[0-9]+ FL8: checks failed \(round 0\): ## e2e failed \(full log: [^)]*\): 2 failing: case one$' "$fl/.coord/log.md" || fail "A130: the checks-failed line does not name the first failing test: $(grep 'FL8: checks failed' "$fl/.coord/log.md")"
+grep -qE '^- [0-9:]+ (\[[ABC]\] )?pipeline #[0-9]+ FL8: checks failed \(round 0\): ## e2e failed \(full log: [^)]*\): 2 failing: case one$' "$fl/.coord/log.md" || fail "A130: the checks-failed line does not name the first failing test: $(grep 'FL8: checks failed' "$fl/.coord/log.md")"
 grep -qxF '    s1.spec.ts › case one; s2.spec.ts › case two' "$fl/.coord/log.md" || fail "A130: no continuation line naming both failing tests in the log"
 grep -q 'FL8.*kg × g₀' "$fl/.coord/log.md" && fail "A130: the log names the skipped test"
 [[ "$(sed -n 3p "$fl"/.tasks/*-fl8/fix-1.in 2>/dev/null)" == 'Failing tests (every one, once each): s1.spec.ts › case one; s2.spec.ts › case two' ]] || fail "A130: the fix round's input does not start with the failing tests: $(sed -n 1,4p "$fl"/.tasks/*-fl8/fix-1.in 2>/dev/null)"
 
-# A75: a run of a package deletes its package file on the branch, in a commit of its own before the queue, so the audited tree and
-# the merge have it gone; a FIX id and a task text delete nothing; a run that ends unmerged leaves phase-1's file in place
-pk="$tmp/pk"; mkdir -p "$pk/bin" "$pk/tools" "$pk/docs/shifts/packages" "$pk/app/node_modules/x"; git init -q -b main "$pk"
-cp "$sb/tools/devlock.sh" "$here/../tools/docs-check.mjs" "$here/../tools/docs-check.test.mjs" "$pk/tools/"; cp "$sb/bin/claude" "$sb/bin/npm" "$pk/bin/"; echo t > "$pk/app/keep"
-# fix round 1: the brief links each queued package's file (docs-check fails on a link to a missing file), so the delete unlinks it
-printf '| 1 | [X1](packages/X1.md) one | ron |\n| 2 | [X1f1](packages/X1f1.md) fix |\n| 3 | [X4](packages/X4.md) four |\n' > "$pk/docs/shifts/brief.md"
-printf 'see [the X1 text](shifts/packages/X1.md#why)\n' > "$pk/docs/notes.md"
-for p in X1 X1f1 X3 X4; do printf '### ron, %s: a sandbox package, branch `p1/%s`\nbody\n' "$p" "${p,,}" > "$pk/docs/shifts/packages/$p.md"; done
-git -C "$pk" add -A; gc "$pk" init; git -C "$pk" branch phase-1
-pkrun() { (cd "$pk" && env -u SB_DIRTY PATH="$pk/bin:$PATH" GIAC_OUT="$pk/engine" "$script" "$@" 2>&1); }
-p1has() { [[ "$(git -C "$pk" cat-file -t "phase-1:docs/shifts/packages/$1.md" 2>/dev/null)" == blob ]]; }
-out="$(pkrun ron X1 --checks docs)"
-grep -q '^RESULT #[0-9]* X1: MERGED' <<<"$out" || fail "A75: the package run did not merge: $out"
-p1has X1 && fail "A75: phase-1 still has docs/shifts/packages/X1.md after the run merged"
-dc="$(git -C "$pk" log -1 --format=%H --diff-filter=D phase-1^2 -- docs/shifts/packages/X1.md 2>/dev/null)"
-[[ -n "$dc" && "$(git -C "$pk" show --name-only --format= "$dc" | sort | paste -sd' ' -)" == "docs/notes.md docs/shifts/brief.md docs/shifts/packages/X1.md" ]] || fail "A75: no commit of its own on p1/x1 deletes the package file and its links: $(git -C "$pk" log --stat --format=%s phase-1^2 -3)"
-[[ "$(git -C "$pk" show phase-1:docs/shifts/brief.md)" == $'| 1 | X1 one | ron |\n| 2 | [X1f1](packages/X1f1.md) fix |\n| 3 | [X4](packages/X4.md) four |' ]] || fail "A75: the brief's row of X1 is gone or still links, or another row changed: $(git -C "$pk" show phase-1:docs/shifts/brief.md)"
-[[ "$(git -C "$pk" show phase-1:docs/notes.md)" == "see the X1 text" ]] || fail "A75: a link from another folder (with an anchor) still points to the deleted file: $(git -C "$pk" show phase-1:docs/notes.md)"
-(cd "$pk/.claude/worktrees/phase-1" && node tools/docs-check.mjs >/dev/null 2>&1) || fail "A75: docs-check fails on phase-1 after the X1 merge"
-[[ "$(git -C "$pk" cat-file -t phase-1^2:docs/shifts/packages/X1.md 2>/dev/null)" != blob ]] || fail "A75: the audited commit (the merge's second parent) still has the package file"
-p1has X1f1 && p1has X3 && p1has X4 || fail "A75: the X1 run deleted another package's file"
-git -C "$pk" show phase-1^1:docs/shifts/packages/X1.md >/dev/null 2>&1 || fail "A75: the merge's first parent lacks the package file (night review reads it there)"
-lq="$(grep -n 'X1: in the queue' "$pk/.coord/log.md" | head -n1 | cut -d: -f1)"; ld="$(grep -n 'X1: package file .* deleted' "$pk/.coord/log.md" | head -n1 | cut -d: -f1)"
-[[ -n "$ld" && -n "$lq" && "$ld" -lt "$lq" ]] || fail "A75: the delete is not logged before the queue: $(grep X1 "$pk/.coord/log.md")"
-out="$(pkrun ron X1f1 --checks none)"
-grep -q '^RESULT #[0-9]* X1f1: MERGED' <<<"$out" && p1has X1f1 || fail "A75: a FIX id's run deleted its file or did not merge: $out"
-out="$(pkrun ron "a sandbox task" --id X3 --branch p1/x3 --checks none)"
-grep -q '^RESULT #[0-9]* X3: MERGED' <<<"$out" && p1has X3 || fail "A75: a task text's run deleted the package file of its id or did not merge: $out"
-out="$(pkrun ron X4 --checks none --no-merge)"
-grep -q '^RESULT #[0-9]* X4: APPROVED, not merged' <<<"$out" && p1has X4 || fail "A75: an unmerged run took phase-1's package file away: $out"
-grep -qE 'package file.* deleted on' <<<"$("$script" ron "$ron_pkg" --dry-run 2>&1)" || fail "A75: the dry run does not show the package file's delete"
-
+# A75 gave way to A287 (the books after the merge): scripts/pipeline-books.test.sh.
 # A140: after every merge of phase-1 into a branch, no link to a missing docs/shifts/packages/*.md is left, for any id (R274f1's flow:
 # a kept branch edits its row, phase-1 deleted that row, its neighbours and their files, the merge is resolved with the branch's side,
 # then a FIX run on it); a link to a file that exists stays, and a run with no dead link makes no commit
@@ -2425,6 +2472,82 @@ out="$(lrrun --id L5 --branch p1/lr-l5)"; rc=$?
 [[ $rc -eq 1 ]] && grep -qE '^RESULT #[0-9]+ L5: NOT MERGED \(phase-1 worktree not clean' <<<"$out" || fail "A258 (e): the dirty rerun is not NOT MERGED (rc $rc): $out"
 [[ ! -e "$(lrmark L5 p1/lr-l5)" ]] || fail "A258 (e): a NOT MERGED run left its marker"
 git -C "$lr/.claude/worktrees/phase-1" checkout -q tracked
+
+# A256: --sync: a sync run (a clone's SYNC<k>, the merge-back) is audited by its conflict resolutions and its own commits, not by all of main
+sy="$tmp/sy"; mkdir -p "$sy/bin" "$sy/tools" "$sy/docs/shifts" "$sy/app/node_modules/x"; git init -q -b main "$sy"
+cp "$sb/tools/devlock.sh" "$sy/tools/"; cp "$sb/bin/npm" "$sy/bin/"; : > "$sy/docs/shifts/brief.md"
+cat > "$sy/bin/claude" <<'STUB'
+#!/bin/sh
+case "$*" in
+  *"--agent sofia"*) cat > "$SY_IN"; . "$JOUT"; jout "$*" APPROVED;;
+  *) . "$JOUT"; jout "$*" done;;
+esac
+STUB
+chmod +x "$sy/bin/claude"
+syc() { git -C "$sy" -c user.name=t -c user.email=t@t commit -q "$@"; }
+seq 1 12 > "$sy/f"; echo keep > "$sy/app/keep"; printf '.claude/\n.tasks/\n.coord/\naudit.stdin\nout.txt\n' > "$sy/.gitignore"; git -C "$sy" add -A; syc -m base
+rl() { sed "$2s/.*/$3/" "$1" > "$1.n"; mv "$1.n" "$1"; }  # <file> <line> <text>: replace one line
+# the clone's phase-1 changes line 2; "mainside" (main's phase-1, to be synced in) changes it another way, line 11 apart, and adds a file
+git -C "$sy" checkout -q -b phase-1; rl "$sy/f" 2 CLONESIDE; git -C "$sy" add -A; syc -m "clone: change"
+git -C "$sy" checkout -q -b mainside main; rl "$sy/f" 2 MAINSIDE; rl "$sy/f" 11 MAINLINE11; echo MAINONLYFILE > "$sy/main-only.txt"; git -C "$sy" add -A; syc -m "main: change"
+# the sync branch: phase-1 plus main's merged in (conflict on line 2, resolved by hand), then a fix round's commit
+git -C "$sy" checkout -q -b p1/sy1 phase-1; git -C "$sy" merge -q mainside >/dev/null 2>&1; seq 1 12 | sed '2s/.*/RESOLVED/;11s/.*/MAINLINE11/' > "$sy/f"
+git -C "$sy" add f; syc -q -m "Merge mainside into p1/sy1"
+echo fixround > "$sy/fix.txt"; git -C "$sy" add fix.txt; syc -m "fix: round"
+git -C "$sy" checkout -q main
+syrun() { (cd "$sy" && PATH="$sy/bin:$PATH" GIAC_OUT="$sy/engine" SY_IN="$sy/audit.stdin" "$@"); }
+sy_in() { rm -f "$sy/audit.stdin"; local o; o="$(syrun "$script" ron "sync task" --id "$1" --branch "$2" --no-worker --checks none --no-merge "${@:3}" 2>&1)"; rc=$?; echo "$o" > "$sy/out.txt"; }
+sy_in SY1 p1/sy1 --sync
+[[ $rc -eq 0 && -s "$sy/audit.stdin" ]] || fail "A256: a --sync run did not reach the audit (rc $rc): $(tail -n 3 "$sy/out.txt")"
+syin="$(cat "$sy/audit.stdin" 2>/dev/null)"
+grep -q 'RESOLVED' <<<"$syin" && grep -q 'CLONESIDE' <<<"$syin" && grep -q 'MAINSIDE' <<<"$syin" || fail "A256: the sync input lacks the merge's remerge-diff (the resolution against both sides)"
+grep -q 'MAINLINE11' <<<"$syin" && fail "A256: the sync input holds lines main changed without a conflict (not only the conflicted hunks)"
+grep -q 'fix.txt' <<<"$syin" && grep -q 'fixround' <<<"$syin" || fail "A256: the sync input lacks the run's own non-merge commit in full"
+grep -q 'MAINONLYFILE' <<<"$syin" && fail "A256: the sync input holds main's own change in full, not only in the stat"
+grep -q 'main-only.txt *| *1 +' <<<"$syin" && grep -q 'audited where it was made' <<<"$syin" || fail "A256: the sync input has no stat with the 'audited where it was made' heading"
+grep -q 'judge the resolutions and the run.s own commits; the stat lists what was audited elsewhere' <<<"$syin" || fail "A256: the sync criteria lack the one line"
+a="$(grep -n 'remerge' <<<"$syin" | head -n1 | cut -d: -f1)"; b="$(grep -n 'fixround' <<<"$syin" | head -n1 | cut -d: -f1)"; c="$(grep -n 'audited where it was made' <<<"$syin" | head -n1 | cut -d: -f1)"
+[[ -n "$a" && -n "$b" && -n "$c" && "$a" -lt "$b" && "$b" -lt "$c" ]] || fail "A256: the sync input is not in the order resolutions, own commits, stat ($a $b $c)"
+# the other direction (the merge-back): the branch is main's side, the clone's branch is merged in; the id is not SYNC<k>
+git -C "$sy" checkout -q -b clone main; rl "$sy/f" 2 NEXTSIDE; git -C "$sy" add -A; syc -m "next: change"; echo nextonly > "$sy/next-only.txt"; git -C "$sy" add -A; syc -m "next: file"
+git -C "$sy" checkout -q -b p1/nb1 phase-1; git -C "$sy" merge -q clone >/dev/null 2>&1; seq 1 12 | sed '2s/.*/BACKRESOLVED/' > "$sy/f"; git -C "$sy" add f; syc -q -m "Merge clone"
+echo revert >> "$sy/f"; syc -q -am "revert: next's factory change"; git -C "$sy" checkout -q main
+sy_in NEXT1 p1/nb1 --sync
+syin="$(cat "$sy/audit.stdin" 2>/dev/null)"
+grep -q 'BACKRESOLVED' <<<"$syin" && grep -q 'NEXTSIDE' <<<"$syin" && grep -q "revert: next's factory change\|+revert" <<<"$syin" && grep -q 'next-only.txt *| *1 +' <<<"$syin" && ! grep -q '^+nextonly' <<<"$syin" || fail "A256: the other direction (NEXT1) is not audited by its resolution, its own commits and a stat"
+# a clean merge: the one line
+git -C "$sy" checkout -q -b clean-side main; echo cleanfile > "$sy/clean.txt"; git -C "$sy" add -A; syc -m "clean side"
+git -C "$sy" checkout -q -b p1/sy3 phase-1; git -C "$sy" merge -q --no-ff -m "Merge clean-side" clean-side >/dev/null 2>&1; git -C "$sy" checkout -q main
+sy_in SY3 p1/sy3 --sync
+grep -q 'no conflicts: the merge resolved nothing by hand' "$sy/audit.stdin" || fail "A256: a clean merge does not give 'no conflicts: the merge resolved nothing by hand'"
+# a plain run's input is unchanged: the diff section is `git diff -U5 phase-1...<sha>` and nothing of the sync
+git -C "$sy" checkout -q -b p1/sy4 phase-1; echo plain > "$sy/plain.txt"; git -C "$sy" add -A; syc -m plain; git -C "$sy" checkout -q main
+sy_in SY4 p1/sy4
+psha="$(git -C "$sy" rev-parse p1/sy4)"; want="$(git -C "$sy" diff -U5 "phase-1...$psha")"
+grep -q "^## Diff (git diff -U5 phase-1...$psha, the HEAD of p1/sy4, $(wc -l <<<"$want") lines)" "$sy/audit.stdin" && [[ "$(awk '/^## Diff /{p=1;next} /^## Behaviour changes/{p=0} p' "$sy/audit.stdin" | sed '/./,$!d' | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')" == "$want" ]] || fail "A256: a plain run's diff section changed"
+grep -q 'audited where it was made\|resolutions' "$sy/audit.stdin" && fail "A256: a plain run's input mentions the sync sections"
+# --sync on a branch with no merge commit since phase-1 is refused at the start
+git -C "$sy" checkout -q -b p1/sy5 phase-1; echo p > "$sy/p5.txt"; git -C "$sy" add -A; syc -m p5; git -C "$sy" checkout -q main
+sy_in SY5 p1/sy5 --sync
+[[ $rc -eq 2 ]] && grep -q '^RESULT -: NOT STARTED (--sync: .*no merge commit' "$sy/out.txt" && [[ ! -s "$sy/audit.stdin" ]] || fail "A256: --sync with no merge commit is not refused at the start (rc $rc): $(tail -n 2 "$sy/out.txt")"
+grep -q -- '--sync' <<<"$("$script" 2>&1 | head -n 1; sed -n 1,40p "$script")" || fail "A256: the usage lines do not document --sync"
+# A256f1: that usage refusal logged NOT STARTED into the scratch coord dir (the default one above), never the main checkout's log
+grep -q 'pipeline: NOT STARTED (usage' "$tmp/coord-default/log.md" 2>/dev/null || fail "A256f1: the no-argument usage call did not log into the scratch N62_COORD"
+
+# A162: build-wasm.sh names a stock build by its variant: stock-<key> (gsl, read by pipeline-redfirst.sh), stock-base-<key>, stock-mpfi-<key>;
+# two variants never share a key; the patched variants keep gsl, base, mpfi. Sourced (the script runs only when executed), nothing built.
+bw="${A162_BUILD_WASM:-$here/../engine/giac/build-wasm.sh}"
+bwv() { (set +eu; export WITH_GSL="$1" WITH_MPFI="$2" GIAC_PATCHES="$3"; source "$bw" && variant); }
+bwk() { (set +eu; export WITH_GSL="$1" WITH_MPFI="$2" GIAC_PATCHES=none; source "$bw" && stock_key); }
+kg="$(bwk 1 0)"; kb="$(bwk 0 0)"; km="$(bwk 0 1)"
+[[ "$kg" =~ ^[0-9a-f]{16}$ ]] || fail "A162: stock_key is not 16 hex digits: '$kg'"
+[[ "$kg" != "$kb" && "$kg" != "$km" && "$kb" != "$km" ]] || fail "A162: two variants share a stock key ($kg $kb $km)"
+[[ "$(bwv 1 0 none)" == "stock-$kg" ]] || fail "A162: the default stock build is '$(bwv 1 0 none)', not stock-$kg"
+[[ "$(bwv 0 0 none)" == "stock-base-$kb" ]] || fail "A162: WITH_GSL=0 GIAC_PATCHES=none is '$(bwv 0 0 none)', not stock-base-$kb"
+[[ "$(bwv 0 1 none)" == "stock-mpfi-$km" ]] || fail "A162: WITH_MPFI=1 GIAC_PATCHES=none is '$(bwv 0 1 none)', not stock-mpfi-$km"
+[[ "$(bwv 1 1 none)" == "stock-mpfi-$(bwk 1 1)" ]] || fail "A162: WITH_GSL=1 WITH_MPFI=1 GIAC_PATCHES=none is '$(bwv 1 1 none)'"
+[[ "$(bwv 1 0 all)" == gsl && "$(bwv 0 0 all)" == base && "$(bwv 0 1 all)" == mpfi ]] || fail "A162: the patched variants changed: $(bwv 1 0 all) $(bwv 0 0 all) $(bwv 0 1 all)"
+[[ "$(WITH_GSL=1 WITH_MPFI=0 GIAC_PATCHES=none "$bw" stock-key)" == "$kg" ]] || fail "A162: build-wasm.sh stock-key differs from the key of the stock-<key> directory"
 
 [[ $fails -eq 0 ]] || { echo "pipeline.test.sh: $fails failure(s) in $count packages" >&2; exit 1; }
 echo "pipeline.test.sh: ok ($count packages)"

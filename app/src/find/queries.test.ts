@@ -18,7 +18,7 @@ const indexFile = join(here, "_gen/find-index.json");
 const indexJson = existsSync(indexFile) ? readFileSync(indexFile, "utf8") : "[]";
 const hasIndex = (JSON.parse(indexJson) as IndexItem[]).some((it) => it.kind === "unit"); // functions only = --no-units
 
-interface Query { query: string; expect: string; where?: "slot"; note?: string; status?: "pending" }
+interface Query { query: string; expect: string; where?: "slot"; note?: string; status?: "pending"; needs?: string }
 /** G321: a bare name finds every variant (`items`: id → a word its title holds); `none` is an id no item may have. */
 interface Variant { query: string; items: Record<string, string>; none?: string }
 const doc = parse(readFileSync(join(here, "../../../tests/tasks/find-queries.yaml"), "utf8")) as { schema: number; queries: Query[]; variants: Variant[] };
@@ -31,13 +31,15 @@ const SLOT: FindContext = { filter: ["unit", "pfx"], prefer: ["unit"] };
 const ctxOf = (q: Query): FindContext => (q.where === "slot" ? SLOT : {});
 
 describe("find-queries.yaml", () => {
-  it("has 137 active phrases (3 that find no unit) and 6 pending ones, no duplicates", () => {
+  it("has 198 active phrases (19 that find no unit) and 2 pending ones, each saying what it needs, no duplicates in one place", () => {
     expect(doc.schema).toBe(1);
-    expect(active.length).toBe(137);
-    expect(absent.length).toBe(3);
+    expect(active.length).toBe(198);
+    expect(absent.length).toBe(19);
     for (const q of doc.queries) expect([undefined, "slot"], q.query).toContain(q.where);
-    expect(doc.queries.length - active.length).toBe(6);
-    expect(new Set(doc.queries.map((q) => q.query)).size).toBe(doc.queries.length);
+    expect(doc.queries.length - active.length).toBe(2);
+    for (const q of doc.queries.filter((r) => r.status === "pending")) expect(q.needs, q.query).toBeTruthy(); // G510: a pending row names what it waits for
+    for (const q of active) expect(q.needs, q.query).toBeUndefined();
+    expect(new Set(doc.queries.map((q) => `${q.where ?? ""}|${q.query}`)).size).toBe(doc.queries.length); // (G402: a phrase may be a row in a slot too)
     for (const q of doc.queries) expect(q.query, q.query).toBe(q.query.toLowerCase()); // Find types lower case only
   });
 });
@@ -95,9 +97,16 @@ describe.skipIf(!hasIndex)("Find index and query test", () => {
     expect(first / rows.length).toBeGreaterThanOrEqual(0.9);
   });
 
-  it("finds no unit for a gauge reading (G161: psig is not psi, barg not bar)", () => {
+  it("finds no unit for a gauge reading (G161: psig is not psi, barg not bar) or a compound Find lacks (G402: s/m is not m/s)", () => {
     const wrong = absent.map((q) => ({ q: q.query, units: search(index, q.query, ctxOf(q)).slice(0, 3).filter((h) => h.item.kind === "unit").map((h) => h.item.id) }));
     expect(wrong.filter((w) => w.units.length)).toEqual([]);
+  });
+
+  it("G578: nPr is curated like nCr: its title, its plain names, tier 0", () => {
+    const perm = byId.get("fn:perm");
+    expect(perm?.title).toBe("Permutations (nPr)");
+    expect(perm?.tier).toBe(0);
+    for (const n of ["npr", "permutation", "permutations", "arrangements"]) expect(perm?.names.map((x) => x.toLowerCase()), n).toContain(n);
   });
 
   it("G321: a bare name finds the US and UK variants, each with its country in its title; no item keeps the bare id", () => {

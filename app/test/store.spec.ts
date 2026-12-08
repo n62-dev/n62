@@ -5,7 +5,7 @@
 // second tap stores; any other press disarms. Typed letters (digits after a letter too) and Enter store the typed name;
 // Esc leaves `value ▶` on the line. The real engine.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, lastResult, open, tap } from "./helpers.ts";
+import { entryValue, KEYSTORE, lastResult, open, tap } from "./helpers.ts";
 
 const store = (page: Page) => page.getByTestId("store");
 const cell = (page: Page, letter: string) => store(page).locator(`[data-id="name:${letter}"]`);
@@ -56,11 +56,11 @@ test("a filled letter asks first: the first tap arms it (5 · again?), the secon
   await expect(lastResult(page)).toHaveAttribute("data-text", "9");
 });
 
-test("the row bar's Store ▶ opens it for the picked row; Esc leaves value ▶ on the line", async ({ page }) => {
+test("Shift + ᴇ (Store ▶) opens it for the picked row; Esc leaves value ▶ on the line", async ({ page }) => {
   await tap(page, ["d4", "enter", "d6", "enter"]);
   await expect(done(page)).toHaveCount(2);
   await page.locator('[data-testid="result"] .result').first().tap(); // picks the row of 4
-  await page.getByTestId("row-actions").getByRole("button", { name: "Store ▶" }).tap();
+  await tap(page, KEYSTORE);
   await expect(store(page).getByTestId("sheet-title")).toHaveText("Store = 4 in");
   await tap(page, ["esc"]);
   await expect(store(page)).toBeHidden();
@@ -125,7 +125,7 @@ test("R301: 2+, a picked row of 5, Store ▶: the title names 2+5, A stores 7, a
   await expect(done(page)).toHaveCount(1);
   await tap(page, ["d2", "add"]);
   await page.locator('[data-testid="result"] .result').first().tap(); // picks the row of 5; the line stays (R273)
-  await page.getByTestId("row-actions").getByRole("button", { name: "Store ▶" }).tap();
+  await tap(page, KEYSTORE);
   await expect(store(page).getByTestId("sheet-title")).toHaveText("Store 2+5 in");
   await cell(page, "A").tap();
   await expect(store(page)).toBeHidden();
@@ -135,7 +135,7 @@ test("R301: 2+, a picked row of 5, Store ▶: the title names 2+5, A stores 7, a
   // the picked last row (7) stores the same way (R830: ☰ has no Store row), and the filled A's question repeats the title's text
   await tap(page, ["d2", "add"]);
   await lastResult(page).tap();
-  await page.getByTestId("row-actions").getByRole("button", { name: "Store ▶" }).tap();
+  await tap(page, KEYSTORE);
   await expect(store(page).getByTestId("sheet-title")).toHaveText("Store 2+7 in");
   await cell(page, "A").tap();
   await expect(store(page).getByTestId("find-preview")).toHaveText("A = 7. Tap A again to replace it with 2+7");
@@ -154,7 +154,7 @@ test("R301: Store ▶ on a linreg row opens only Store in, titled with the whole
   const list = (await lastResult(page).getAttribute("data-text")) ?? "";
   expect(list).toMatch(/^\{.*1\.94.*\}$/);
   await page.locator('[data-testid="result"] .result').first().tap();
-  await page.getByTestId("row-actions").getByRole("button", { name: "Store ▶" }).tap();
+  await tap(page, KEYSTORE);
   await expect(store(page).getByTestId("sheet-title")).toContainText("1.94");
   await page.waitForTimeout(500); // (the value sheet opened later and replaced "Store in" before R301)
   await expect(page.getByTestId("menu")).toHaveCount(0);
@@ -220,4 +220,50 @@ test("R804 (c): Vin = 9 stored; 2 ▶ V i n: Enter arms Vin; with only V typed, 
   await tap(page, ["d2", "shift", "emark", "alpha", "d5", "enter"]);
   await expect(done(page)).toHaveCount(3);
   expect(await names(page)).toEqual(["V", "Vin"]);
+});
+
+// R822: in the Store sheet a plain tap types the letter in the case Alpha types in the view: in CAS 7 ▶, a tap on Vars stores `a`, the name
+// Alpha + Vars types on the line; in Home it stays A.
+test("R822 (CAS): 7 ▶ then a tap on Vars stores a; Alpha + Vars, Enter on the line gives 7", async ({ page }) => {
+  await tap(page, ["@cas", "d7", "shift", "emark", "vars", "enter"]);
+  await expect(done(page)).toHaveCount(1);
+  expect(await names(page)).toEqual(["a"]);
+  await tap(page, ["alpha", "vars", "enter"]);
+  await expect(lastResult(page)).toHaveAttribute("data-text", "7");
+});
+
+test("R822 (Home): 7 ▶ then a tap on Vars still stores A", async ({ page }) => {
+  await tap(page, ["d7", "shift", "emark", "vars", "enter"]);
+  await expect(done(page)).toHaveCount(1);
+  expect(await names(page)).toEqual(["A"]);
+  await tap(page, ["alpha", "vars", "enter"]);
+  await expect(lastResult(page)).toHaveAttribute("data-text", "7");
+});
+
+test("R550: Store ▶ then the π key: the row is the refusal, π is still π", async ({ page }) => {
+  await tap(page, ["d3", "shift", "emark", "esc", "shift", "d3", "enter"]);
+  const row = page.locator('[data-status="error"]').last();
+  await expect(row).toContainText("π is a built-in name: store into another name");
+  await expect(row).not.toContainText("GIAC_ERROR");
+  await tap(page, ["esc", "d2", "shift", "d3", "enter"]);
+  await expect(done(page)).toHaveCount(1);
+  await expect(lastResult(page)).toHaveAttribute("data-text", "6.28318530718");
+});
+
+// R525: the natural key order for "define f": x → x² ▶ f is the definition f(x):=x^2, a function in Vars, never the
+// store inside the arrow's body (the engine's "sto (x)->f not allowed").
+test("R525: x, →, x, x², Store ▶ f, Enter defines the function f; f(3) is 9", async ({ page }) => {
+  await tap(page, ["x", "shift", "d9"]);
+  await page.getByTestId("menu").locator('[data-id="arrow"]').tap();
+  await tap(page, ["x", "sq", "shift", "emark"]);
+  await page.evaluate(() => window.n62.entry.focus());
+  await page.keyboard.type("f");
+  await expect(store(page).getByTestId("sheet-filter")).toHaveText("f");
+  await tap(page, ["enter"]);
+  await expect(done(page)).toHaveCount(1);
+  await expect(page.locator('[data-status="error"]')).toHaveCount(0);
+  expect(await page.evaluate(() => window.n62.session.userNames.filter((u) => u.name === "f").map((u) => u.kind))).toEqual(["fn"]);
+  await page.evaluate(() => window.n62.entry.set("f\\left(3\\right)"));
+  await tap(page, ["enter"]);
+  await expect(lastResult(page)).toHaveAttribute("data-text", "9");
 });

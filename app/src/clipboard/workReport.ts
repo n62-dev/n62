@@ -5,18 +5,21 @@
 // standard uncertainty (must-have C decision 8: never `k = 1`). A header with the version (a preview, owner 2026-11-12),
 // the date and the settings that change a value (the angle mode at export; a step computed in another mode, or in one
 // not recorded, says so on its own Angle line, R130f1); one paragraph says the format (also in the format for your AI, R59).
-// A value drawn in a base names the word in the header, and a signed negative one gives its decimal (R305): `0xFF` alone
+// A value drawn in a base, or a step of a word op (R552), names the word in the header, and a signed negative one gives its decimal (R305): `0xFF` alone
 // reads as 255. Saved through the save port (files.ts). Loaded on the press only (ClipActions.exportWork), never at start.
+import { rowParts, rowText } from "../apps/appRow.ts";
 import type { AngleUnit } from "../calc/port.ts";
 import type { MarkInfo } from "../engine/format.ts";
 import { t } from "../i18n/index.ts";
 import { typedName } from "../render/home.ts";
 import { commaResult, modeOf } from "../state/displayMode.ts";
 import type { HistoryItem, Settings } from "../state/session.svelte.ts";
-import { sigmaText } from "../state/sigmaLine.ts";
 import { DEFAULT_WORD, type WordSetting } from "../state/wordSetting.ts";
+import { sameWord } from "../state/wordTag.ts";
 import type { SaveResult } from "./files.ts";
+import { frozenInput } from "../entry/ansForm.ts";
 import { entryText } from "./plaintext.ts";
+import { rowSigma } from "./rowSigma.ts";
 import { tc } from "./strings.ts";
 import { withoutMark } from "./text.ts";
 import { whyLine } from "./whyLine.ts";
@@ -53,30 +56,28 @@ const line = (s: string): string => s.replace(/\s*[\r\n]+\s*/g, " ").trim();
 
 /** A unit row's fields, read back unchecked (state/session.svelte.ts UnitRow): strings only. `input` is the request as
  *  drawn (LaTeX, units/row.ts). */
-function unitOf(item: HistoryItem): { input?: string; unit?: string; sigma?: string } {
-  const u = item.units as { input?: unknown; unit?: unknown; unc?: { text?: unknown } } | undefined;
+function unitOf(item: HistoryItem): { input?: string; unit?: string } {
+  const u = item.units as { input?: unknown; unit?: unknown } | undefined;
   if (!u) return {};
   const str = (x: unknown): string | undefined => (typeof x === "string" && x !== "" ? x : undefined);
   const input = str(u.input);
   const unit = str(u.unit);
-  const sigma = str(u.unc?.text);
-  return { ...(input ? { input } : {}), ...(unit ? { unit } : {}), ...(sigma ? { sigma } : {}) };
+  return { ...(input ? { input } : {}), ...(unit ? { unit } : {}) };
 }
 
 /** A row's input as the history draws it (History.svelte drawnInput: a unit row's request, R100's comma rule), as text. */
 function inputOf(item: HistoryItem, look: ReportLook): string {
+  if (item.app) return rowText(item.app, look.decimalComma, (l) => entryText(l, look.decimalComma ? { decimalComma: true } : {})).input; // R368
   const u = item.status === "done" ? unitOf(item).input : undefined;
-  return entryText(look.input(u ? { ...item, latex: u } : item), look.decimalComma ? { decimalComma: true } : {});
+  return entryText(frozenInput(look.input(u ? { ...item, latex: u } : item), item.ans, { decimalComma: look.decimalComma }), look.decimalComma ? { decimalComma: true } : {});
 }
 
-/** σ of a row as `± σ unit`: a unit row's (the unit view's σ), else the σ a constant's uncertainty leaves (R40). The
- *  exponent as the Value line writes it (`E`, Copy's text), not the σ line's `ᴇ`: one notation in the file. */
+/** σ of a row as `± σ unit`: rowSigma, the reader the CSV and LaTeX exports share (G400): a unit row's, else the σ a
+ *  constant's uncertainty leaves (R40), with `E` as the Value line writes it. */
 function sigmaOf(item: HistoryItem, look: ReportLook): string | null {
   const u = unitOf(item);
-  const comma = look.decimalComma;
-  const unit = u.unit ? ` ${u.unit}` : "";
-  const s = u.sigma ? (comma ? commaResult(u.sigma, false) : u.sigma) : sigmaText(item.facts, modeOf(item, look.settings) ?? look.settings.format, comma);
-  return s === null ? null : `± ${s.replace(/ᴇ/g, "E")}${unit}`;
+  const s = rowSigma(item, modeOf(item, look.settings) ?? look.settings.format, look.decimalComma);
+  return s === null ? null : `± ${s}${u.unit ? ` ${u.unit}` : ""}`;
 }
 
 /** The notes the history draws under a row (History.svelte), as words. */
@@ -100,8 +101,8 @@ export interface ReportHead {
 }
 
 /** The Value line's text: as shown, and a negative drawn in a base (two's complement, only in a signed word) followed by
- *  its decimal (R305). `based` is set when the row is drawn in a base. */
-function valueOf(item: HistoryItem, look: ReportLook, based: { any: boolean }): string {
+ *  its decimal (R305). `based.any` is set when the row is drawn in a base. */
+function valueOf(item: HistoryItem, look: ReportLook, based: { any: boolean; reads: boolean }): string {
   const shown = line(withoutMark(look.display(item).text));
   const mode = modeOf(item, look.settings);
   if ((mode !== "hex" && mode !== "bin" && mode !== "oct") || !/^0[xbo][0-9A-Fa-f]+$/.test(shown)) return code(shown);
@@ -112,13 +113,22 @@ function valueOf(item: HistoryItem, look: ReportLook, based: { any: boolean }): 
 const angleName = (a: AngleUnit): string => tc(a === "deg" ? "report.deg" : "report.rad");
 
 /** The block of one step; null for a row that is no step (running, cancelled, a note). */
-function step(item: HistoryItem, n: number, look: ReportLook, based: { any: boolean }): string[] | null {
+function step(item: HistoryItem, n: number, look: ReportLook, based: { any: boolean; reads: boolean }, word: WordSetting): string[] | null {
   if (item.status !== "done" && item.status !== "error") return null;
   const out = [`## ${tc("report.step")} ${n}`, "", field(tc("report.input"), code(line(inputOf(item, look))))];
   // R130f1: rows are not re-evaluated when the mode changes, so a step computed in another mode says which (principle 3)
   if (item.angle !== look.settings.angle) out.push(field(tc("report.angle"), item.angle ? angleName(item.angle) : tc("report.notRecorded")));
+  // R552: a word op's value rests on the word it ran in; the head names it for such a step (also when no value is drawn in a base),
+  // so a step run in another word says which
+  if (item.readsWord && item.word) based.reads = true;
+  if (item.readsWord && item.word && !sameWord(item.word, word)) out.push(field(tc("report.word"), wordName(item.word)));
   if (item.status === "error") {
     out.push(field(tc("report.error"), line(item.text)));
+    return out;
+  }
+  if (item.app) {
+    // R368: an app's row: its answers, each with the mark the app showed (apps/appRow.ts, as the row draws them)
+    for (const a of rowParts(item.app, look.decimalComma).answers) out.push(field(tc("report.value"), code(`${a.name} ${a.mark} ${a.text}`)));
     return out;
   }
   const why = whyLine(item, look.mark(item), look.settings.digits);
@@ -141,9 +151,10 @@ const wordName = (w: WordSetting): string => tc(w.signed ? "report.wordSigned" :
 /** The report of `items` (the open view's rows, oldest first) as Markdown; "" when no row is a step. */
 export function workReport(items: readonly HistoryItem[], look: ReportLook, head: ReportHead): string {
   const blocks: string[][] = [];
-  const based = { any: false };
+  const based = { any: false, reads: false };
+  const word = head.word ?? DEFAULT_WORD;
   for (const item of items) {
-    const b = step(item, blocks.length + 1, look, based);
+    const b = step(item, blocks.length + 1, look, based, word);
     if (b) blocks.push(b);
   }
   if (blocks.length === 0) return "";
@@ -158,7 +169,7 @@ export function workReport(items: readonly HistoryItem[], look: ReportLook, head
     field(tc("report.exportAngle"), angleName(s.angle)),
     field(tc("report.digits"), String(s.digits)),
     field(tc("report.format"), t(`format.${s.format}`)),
-    ...(based.any ? [field(tc("report.word"), wordName(head.word ?? DEFAULT_WORD))] : []),
+    ...(based.any || based.reads ? [field(tc("report.word"), wordName(word))] : []),
     field(tc("report.decimalMark"), tc(s.decimalMark === "comma" ? "report.comma" : "report.point")),
     "",
     reportAbout(),

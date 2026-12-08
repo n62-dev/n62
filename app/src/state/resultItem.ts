@@ -5,8 +5,9 @@
 import { decimalFromString } from "../engine/format.ts";
 import { decimalFromRational } from "../engine/rational.ts";
 import { PASDEG } from "../engine/pasdeg.ts";
-import { bracesOf } from "../engine/giacPrint.ts";
-import { FULL_LIMIT, ITEMS_LIMIT, rationalOf, rowUid, type CasIn, type FactsSource, type HomeIn, type ItemResult } from "./results.ts";
+import { bracesOf, callsOf, topLevelArgs } from "../engine/giacPrint.ts";
+import { WORD_OP_NAMES, wordOpArgs } from "../engine/wordOps.ts";
+import { FULL_LIMIT, HISTORY_LIMIT, ITEMS_LIMIT, rationalOf, rowUid, type CasIn, type FactsSource, type HomeIn, type ItemResult } from "./results.ts";
 import type { ResultFacts } from "./displayMode.ts";
 import type { CalcSettings } from "../calc/port.ts";
 import type { ChipFactsTable } from "../engine/chipFacts.ts";
@@ -29,13 +30,22 @@ export function chipFactsOf(named: ChipTable): ChipFactsTable {
  *  The one place that decides it, for a line's row (withJob) and a unit view's row (units/row.ts unitRow, R915). */
 export const readsAngleOf = (giac?: string): boolean => giac?.includes(PASDEG) === true;
 
+/** R552: whether a row of the Giac text `giac` calls a word op (shl, shr, rotl, rotr, bnot) by its name, not as part of a longer one,
+ *  and leaves out an argument (the word size or its sign): its value then rests on the word in force, so the row keeps the word it
+ *  ran in (`word`) and is tagged when another is in force. A call that names its word and sign (`shl(1,7,8,0)`) does not. */
+export const readsWordOf = (giac?: string): boolean =>
+  giac !== undefined &&
+  callsOf(giac, WORD_OP_NAMES, "typed").some((c) => topLevelArgs(giac.slice(c.open + 1, c.close < 0 ? undefined : c.close), "typed").length < wordOpArgs(c.name));
+
 /** G211: what a row keeps of its job: the Giac text sent (none over FULL_LIMIT, as `full`), the angle and digits it ran
  *  in (`s`, the settings at job time), and the word the port says the request carried. Absent ones are not set. */
-function withJob(out: ItemResult, r: Pick<ItemResult, "word" | "reads">, giac?: string, s?: Pick<CalcSettings, "angle" | "digits">): ItemResult {
+function withJob(out: ItemResult, r: Pick<ItemResult, "word" | "reads"> & { programs?: string[] }, giac?: string, s?: Pick<CalcSettings, "angle" | "digits">): ItemResult {
   if (giac !== undefined && giac.length <= FULL_LIMIT) out.giac = giac;
   if (s) Object.assign(out, { angle: s.angle, digits: s.digits });
   if (readsAngleOf(giac)) out.readsAngle = true; // R265: not tied to the stored text's length
   if (r.word) out.word = r.word;
+  // R552: the word it ran in is `word`, tagged when another is in force; R552f1: also when a stored function it reaches, or a stored value it read, calls one
+  if (readsWordOf(giac) || r.programs?.some(readsWordOf) || r.reads?.some((d) => readsWordOf(d.value))) out.readsWord = true;
   if (Array.isArray(r.reads)) out.reads = r.reads.filter((d) => d.value.length <= FULL_LIMIT); // G213f1: as `full`, a longer one not kept
   return out;
 }
@@ -136,4 +146,19 @@ export function casItem(r: CasIn, inexactInput: boolean, giac?: string, s?: Pick
 export function placed(s: Session, row: Omit<HistoryItem, "id">, old: HistoryItem | undefined): HistoryItem {
   const id = old ? old.id : s.newId();
   return { ...row, id, uid: old?.uid ?? rowUid(id), at: Date.now(), angle: s.settings.angle, digits: s.settings.digits };
+}
+
+/** Put `row` in Home's history: in place of the row `id` while that is still there, else as a new last row. Saved
+ *  with the history. Returns the row's id. G211: the row it replaces gives its uid (one per visit; placed). The put path of a
+ *  row another view writes: the unit view's (units/row.ts, R63) and an app's (apps/appRowPut.ts, R368); here in the item
+ *  chunk with placed, so neither adds a chunk of its own to the start's preload list. */
+export function putRow(s: Session, row: Omit<HistoryItem, "id">, id?: number): number {
+  const list = s.home;
+  const k = id === undefined ? -1 : list.findIndex((i) => i.id === id);
+  const item = placed(s, row, list[k]);
+  if (k < 0) list.push(item);
+  else list[k] = item;
+  if (list.length > HISTORY_LIMIT) list.splice(0, list.length - HISTORY_LIMIT);
+  s.saveHistory();
+  return item.id;
 }

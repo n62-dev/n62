@@ -197,7 +197,7 @@ test("R931: at 360 × 740, Find shows rows 1 to 5 in the first view; no empty ba
     const list = document.querySelector('[role="menu"] .list')?.getBoundingClientRect();
     if (!list) return -1;
     let n = 0;
-    for (const r of document.querySelectorAll('[role="menu"] .list [role="menuitem"]')) {
+    for (const r of document.querySelectorAll('[role="menu"] .list [role^="menuitem"]')) {
       const c = r.getBoundingClientRect();
       if (c.top >= list.top - 0.5 && c.bottom <= list.bottom + 0.5) n++;
     }
@@ -238,7 +238,7 @@ const under = (page: Page): Promise<string[]> =>
     const s = document.querySelector(sel)?.getBoundingClientRect();
     if (!b || !s) return ["no button or no scroller"];
     const hit: string[] = [];
-    for (const r of document.querySelectorAll('[role="menu"] [role="menuitem"]')) {
+    for (const r of document.querySelectorAll('[role="menu"] [role^="menuitem"]')) {
       const c = r.getBoundingClientRect();
       const w = Math.min(c.right, b.right, s.right) - Math.max(c.left, b.left, s.left);
       const h = Math.min(c.bottom, b.bottom, s.bottom) - Math.max(c.top, b.top, s.top);
@@ -278,7 +278,7 @@ test("R892: at 360 × 740, Chars, a tap at the ‰ cell's centre-bottom types �
 // On, Math opens Find already full (the button pressed, the box the viewport); the button, Esc or Back returns it to the small
 // window, then the sheet's usual step. Vars, Units, Chars and every other sheet open small either way. Expected values come
 // from the rule.
-const findRow = (page: Page) => sheet(page).locator('[role="menuitem"][data-id="findFull"]');
+const findRow = (page: Page) => sheet(page).locator('[role^="menuitem"][data-id="findFull"]');
 /** Settings › Appearance, the switch toggled by its digit (row 7), and the sheet closed again. */
 async function findFullToggle(page: Page): Promise<void> {
   await tap(page, ["help", "d2", "d7"]);
@@ -311,11 +311,11 @@ async function small(page: Page): Promise<void> {
   expect(covers(await boxOf(page, '[role="menu"]'))).toBe(false);
 }
 
-test("R932: Appearance ends with Find opens full screen, off at a first start; a tap toggles it and it survives a reload", async ({ page }) => {
+test("R932: Appearance has Find opens full screen (before Hand), off at a first start; a tap toggles it and it survives a reload", async ({ page }) => {
   expect(await findFull(page)).toBe(false);
   await tap(page, ["help", "d2"]);
-  const ids = await sheet(page).getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
-  expect(ids.at(-1)).toBe("findFull");
+  const ids = await sheet(page).locator('[role^="menuitem"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
+  expect(ids.at(-2)).toBe("findFull"); // (R781: Hand after it)
   await expect(findRow(page).locator(".label")).toHaveText("Find opens full screen");
   await expect(findRow(page)).toHaveAttribute("data-selected", "false");
   await findRow(page).tap();

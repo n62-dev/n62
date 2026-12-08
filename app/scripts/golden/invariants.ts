@@ -9,6 +9,7 @@ import { checkAngle, checkCopy, checkDigits, checkStoreBoth, copySourceOf, invar
 import { copyFull } from "../../src/clipboard/text.ts";
 import { parsePastedNumber } from "../../src/clipboard/paste.ts";
 import { root, only, cases, freshHost, report } from "./lib.ts";
+import { clockBar, clockLimit } from "./clock.ts";
 
 /** G324f1: the stage's limit per input (pass 144): 75 s at 1071 inputs; phase-1 e6d907af took 59.6 s. */
 const INVARIANTS_MS_PER_INPUT = 70;
@@ -96,6 +97,7 @@ export async function stageInvariants(): Promise<void> {
   const r = invariantsStage(failures, known.known ?? []);
   for (const l of r.lines) console.log(`  invariants ${l}`);
   const secs = (performance.now() - t0) / 1000;
-  const limit = (INVARIANTS_MS_PER_INPUT * inputs.length) / 1000;
-  report("invariants", r.ok && secs < limit, invariantsLine({ inputs: inputs.length, ...checked }, r.summary, secs, limit, INVARIANTS_MS_PER_INPUT));
+  const limit = clockLimit(process.env, (INVARIANTS_MS_PER_INPUT * inputs.length) / 1000);
+  const slow = clockBar(process.env, "invariants", secs, limit, "s", "lt"); // A283: only a GitHub runner reports it and passes
+  report("invariants", r.ok && !slow, invariantsLine({ inputs: inputs.length, ...checked }, r.summary, secs, limit, INVARIANTS_MS_PER_INPUT));
 }

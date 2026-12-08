@@ -10,35 +10,56 @@ import { alternatives, withEnd } from "../../src/units/alternatives.ts";
 import { buildJob } from "../../src/units/build.ts";
 import { factorTable } from "../../src/units/factors.ts";
 import { unitErrorMessage, unitNoteText, unitWhyText } from "../../src/units/messages.ts";
+import { formulaNotesText } from "../../src/units/formulaNotes.ts";
 import { padUnitCells, userUnitCells } from "../../src/units/padCells.ts";
 import type { UserCells } from "../../src/units/pad.ts";
-import { isUnitError, type Quantity, type UnitError, type UnitJob } from "../../src/units/types.ts";
+import { isFormula, isUnitError, type FormulaResult, type Quantity, type UnitError, type UnitJob } from "../../src/units/types.ts";
 import type { FactorTable } from "../../src/units/factors.ts";
 import type { IndexItem } from "../../src/find/types.ts";
 import { findNames, mergedTable, validateDef, type FindNames, type UnitDef } from "../../src/units/userUnits.ts";
 import { latexToGiacInfo } from "../../src/input/latex-to-giac.ts";
 import { requestOf, slotOf } from "../unit-case.ts";
-import { root, ROUNDS, want, cases, median, freshHost, report, str, same } from "./lib.ts";
+import { clockBar, clockLimit } from "./clock.ts";
+import { root, ROUNDS, want, cases, median, freshHost, report, str, same, expectAt } from "./lib.ts";
 
 const UNIT_P95_MS = 5;
 
+/** G556: σ²'s terms and second-order part at 2 significant digits (the case's `unc_terms`), "-" where there are none. */
+function termsAt2(r: Quantity): string {
+  const ts = r.unc?.terms;
+  return ts ? [...ts.map((t) => t.t), ...(r.unc?.second !== undefined ? [r.unc.second] : [])].map((t) => expectAt(t, 2) ?? t).join(",") : "-";
+}
+
+/** G387: the dimension, unit and dimension text a case gives, as text (each where the case gives it). */
+function shape(r: { dimension: string | null; unit: string; dimensionText: string | null }, c: Case): string {
+  return `${c.dim !== undefined ? ` dim ${JSON.stringify(r.dimension)}` : ""}${c.unit !== undefined ? ` unit ${JSON.stringify(r.unit)}` : ""}${c.dimtext !== undefined ? ` dimtext ${JSON.stringify(r.dimensionText)}` : ""}`;
+}
+
+/** G387: a formula result as text: its mark, Giac's text, and its notes (the free letters, the constants' σ, the note). */
+function formulaGot(r: FormulaResult, c: Case): string {
+  const notes = [...formulaNotesText(r), ...(r.note ? [unitNoteText(r.note)] : [])];
+  return `${r.exact ? "=" : "≈"} formula ${r.expression}${shape(r, c)}${notes.length ? ` note ${notes.join("; ")}` : ""}`;
+}
+
 /** What a units case got, as text to compare and print. */
-export function unitGot(r: Quantity | UnitError, c: Case): string {
+export function unitGot(r: Quantity | FormulaResult | UnitError, c: Case): string {
   if (isUnitError(r)) return `refused: ${unitErrorMessage(r)}`;
+  if (isFormula(r)) return formulaGot(r, c);
   const m = markText(markOf(precisionFacts(r.value), { format: "STD", digits: 12 }));
-  return `${m ?? "-"} ${r.value.display} exact ${r.value.exact ?? "-"}${c.dim !== undefined ? ` dim ${JSON.stringify(r.dimension)}` : ""}${c.unit !== undefined ? ` unit ${JSON.stringify(r.unit)}` : ""}${c.dimtext !== undefined ? ` dimtext ${JSON.stringify(r.dimensionText)}` : ""}${c.si !== undefined ? ` si ${r.si ?? "-"}` : ""}${c.unc !== undefined ? ` unc ${r.unc?.text ?? "none"}` : ""}${c.shown !== undefined ? ` shown ${r.unc?.shown ?? "-"}` : ""}${r.unc?.why ? ` ⚠ ${unitWhyText(r.unc.why)}` : ""}${r.note ? ` note ${unitNoteText(r.note)}` : ""}`;
+  return `${m ?? "-"} ${r.value.display} exact ${r.value.exact ?? "-"}${c.dim !== undefined ? ` dim ${JSON.stringify(r.dimension)}` : ""}${c.unit !== undefined ? ` unit ${JSON.stringify(r.unit)}` : ""}${c.dimtext !== undefined ? ` dimtext ${JSON.stringify(r.dimensionText)}` : ""}${c.si !== undefined ? ` si ${r.si ?? "-"}` : ""}${c.unc !== undefined ? ` unc ${r.unc?.text ?? "none"}` : ""}${c.shown !== undefined ? ` shown ${r.unc?.shown ?? "-"}` : ""}${c.unc_terms !== undefined ? ` terms ${termsAt2(r)}` : ""}${r.unc?.why ? ` ⚠ ${unitWhyText(r.unc.why)}` : ""}${r.note ? ` note ${unitNoteText(r.note)}` : ""}`;
 }
 
 /** The same text for what the case expects; `dim` and `si` are checked where the case gives them. */
 export function unitWant(c: Case): string {
   if (c.message !== undefined) return `refused: ${c.message}`;
-  return `${c.mark ?? "-"} ${str(c.expect as string)} exact ${c.exact ?? "-"}${c.dim !== undefined ? ` dim ${JSON.stringify(c.dim)}` : ""}${c.unit !== undefined ? ` unit ${JSON.stringify(c.unit)}` : ""}${c.dimtext !== undefined ? ` dimtext ${JSON.stringify(c.dimtext)}` : ""}${c.si !== undefined ? ` si ${c.si}` : ""}${c.unc !== undefined ? ` unc ${c.unc}` : ""}${c.shown !== undefined ? ` shown ${c.shown}` : ""}${c.unc_why !== undefined ? ` ⚠ ${c.unc_why}` : ""}${c.notice !== undefined ? ` note ${c.notice}` : ""}`;
+  if (c.expression !== undefined) return `${c.mark ?? "-"} formula ${c.expression}${shape({ dimension: c.dim ?? null, unit: c.unit ?? "", dimensionText: c.dimtext ?? null }, c)}${c.notice !== undefined ? ` note ${c.notice}` : ""}`;
+  return `${c.mark ?? "-"} ${str(c.expect as string)} exact ${c.exact ?? "-"}${c.dim !== undefined ? ` dim ${JSON.stringify(c.dim)}` : ""}${c.unit !== undefined ? ` unit ${JSON.stringify(c.unit)}` : ""}${c.dimtext !== undefined ? ` dimtext ${JSON.stringify(c.dimtext)}` : ""}${c.si !== undefined ? ` si ${c.si}` : ""}${c.unc !== undefined ? ` unc ${c.unc}` : ""}${c.shown !== undefined ? ` shown ${c.shown}` : ""}${c.unc_terms !== undefined ? ` terms ${c.unc_terms.join(",")}` : ""}${c.unc_why !== undefined ? ` ⚠ ${c.unc_why}` : ""}${c.notice !== undefined ? ` note ${c.notice}` : ""}`;
 }
 
 /** R104: a case with `latex`: why the parser's units mode does not give `input`'s formula, or null when it does. */
 function latexMismatch(c: Case, table: FactorTable): string | null {
   if (c.latex === undefined) return null;
-  const want = requestOf(c.input!, c.to, table).formula;
+  const want = requestOf(c.input!, c.to, table, c).formula;
   try {
     const got = latexToGiacInfo(c.latex, { units: true }).giac;
     return got === want ? null : `formula ${got}, want ${want}`;
@@ -97,7 +118,7 @@ export async function stageUnits(): Promise<void> {
       jobs.push({ error: "engine", detail: table });
       continue;
     }
-    jobs.push(c.tap === undefined ? buildJob(requestOf(c.input!, c.to, table), table) : await tapJob(c, table, settingsOf(c), async () => (tapHost ??= await freshHost())));
+    jobs.push(c.tap === undefined ? buildJob(requestOf(c.input!, c.to, table, c), table) : await tapJob(c, table, settingsOf(c), async () => (tapHost ??= await freshHost())));
   }
   const runs = new Map<string, string[]>(cs.map((c) => [c.id, []]));
   let host: EngineHost | null = null;
@@ -105,7 +126,7 @@ export async function stageUnits(): Promise<void> {
     host = await freshHost();
     cs.forEach((c, k) => {
       const job = jobs[k]!;
-      runs.get(c.id)!.push(refusals.get(c.id) ?? unitGot(isUnitError(job) ? job : host!.units(job, settingsOf(c)), c));
+      runs.get(c.id)!.push(refusals.get(c.id) ?? unitGot(isUnitError(job) ? job : host!.unitsOrFormula(job, settingsOf(c)), c));
     });
   }
   let pass = 0;
@@ -124,7 +145,7 @@ export async function stageUnits(): Promise<void> {
       const job = jobs[k]!;
       if (isUnitError(job)) return;
       const t0 = performance.now();
-      host!.units(job, settingsOf(c));
+      host!.unitsOrFormula(job, settingsOf(c));
       const t = performance.now() - t0;
       if (r > 0) best.set(c.id, Math.min(best.get(c.id) ?? Infinity, t));
     });
@@ -132,9 +153,11 @@ export async function stageUnits(): Promise<void> {
   const times = [...best.values()];
   const sorted = [...times].sort((a, b) => a - b);
   const p95 = sorted[Math.min(sorted.length - 1, Math.ceil(0.95 * sorted.length) - 1)] ?? 0;
+  const limit = clockLimit(process.env, UNIT_P95_MS);
+  const slow = clockBar(process.env, "units p95", p95, limit, "ms"); // A283
   report(
     "units",
-    pass === cs.length && p95 <= UNIT_P95_MS,
-    `${pass}/${cs.length} match (value, mark, exact, dimension, or the refusal), rounds ${ROUNDS}; desktop warm (best of 5) median ${median(times).toFixed(2)} ms, p95 ${p95.toFixed(2)} ms (≤ ${UNIT_P95_MS}), max ${(sorted.at(-1) ?? 0).toFixed(2)} ms`,
+    pass === cs.length && !slow,
+    `${pass}/${cs.length} match (value, mark, exact, dimension, or the refusal), rounds ${ROUNDS}; desktop warm (best of 5) median ${median(times).toFixed(2)} ms, p95 ${p95.toFixed(2)} ms (≤ ${Number(limit.toFixed(2))}), max ${(sorted.at(-1) ?? 0).toFixed(2)} ms`,
   );
 }

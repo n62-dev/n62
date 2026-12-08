@@ -7,7 +7,7 @@ import type { ComplexValue } from "../engine/format.ts";
 import type { StoredRead, StoredUse, UncTerm, ValueFacts } from "../engine/types.ts";
 import { RATIONAL } from "../engine/giacPrintStart.ts";
 import type { Chip, ChipTable } from "../input/chips.ts";
-import type { Rational, ResultFacts } from "./displayMode.ts";
+import type { Rational, ResultFacts } from "./fmtModes.ts";
 import type { AngleUnit } from "../calc/port.ts";
 import type { WordSetting } from "./wordSetting.ts";
 
@@ -50,6 +50,8 @@ export interface HomeIn extends FactsSource {
   reads?: StoredRead[];
   /** G212: the stored variables the input read (HomeOutcome.uses). */
   uses?: StoredUse[];
+  /** R552f1: the definitions of the stored functions the input reaches (HomeOutcome.programs). */
+  programs?: string[];
   /** G274: as HomeResult's. */
   uncTerms?: UncTerm[];
 }
@@ -63,6 +65,7 @@ export interface CasIn {
   numeric?: HomeIn;
   word?: WordSetting;
   reads?: StoredRead[];
+  programs?: string[];
 }
 
 /** What a history item keeps of a result; a field that is absent is not set on the item. */
@@ -81,6 +84,8 @@ export interface ItemResult {
   angle?: AngleUnit;
   /** R265: the Giac text holds the degree factor (HistoryItem.readsAngle). */
   readsAngle?: true;
+  /** R552: the Giac text calls a word op (HistoryItem.readsWord). */
+  readsWord?: true;
   digits?: number;
   word?: WordSetting;
   /** G213f1: the stored names the input read, with their values (HistoryItem). */
@@ -115,7 +120,7 @@ export function chipOf(item: ChipSource): Chip | undefined {
 
 /** R63f1: Home's number of a unit row with its ± σ and unit after it (units/row.ts UnitRow: `latex` drawn, `text` for
  *  Copy as shown and the row's data-text). Both are read back unchecked, so one that is not a string adds nothing.
- *  `comma`: the decimal comma's rewrite (displayMode.ts commaResult), in comma mode. */
+ *  `comma`: the decimal comma's rewrite (fmtModes.ts commaResult), in comma mode. */
 export function withUnit(
   r: { text: string; latex: string },
   u: { text?: unknown; latex?: unknown },

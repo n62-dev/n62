@@ -1,0 +1,15 @@
+# Upstream: giac 2.1.0 intg.cc linear_integrate_nostep's change of variable for an inner function f linear over linear (f=(a*x+b)/(A*x+B): 1/x, 2/(2*x-1), x/(x+1); G613, T6b bug hunt F428): the integrand is rewritten in t=f(x) with its Jacobian and integrated, and what Giac cannot integrate (tmprem, in t) went back as complex_subst(tmprem,gen_x,f) with no factor f'(x), where the f(u)*u' branch below multiplies by df. So int(tan(1/x),x) was integrate(-tan(1/x)/((1/x)^2),x), whose derivative is not tan(1/x), and int(tan(1/x),x,1,2) the unevaluated integral of -x^2*tan(1/x), -1.79893515090 (right 0.862320919638, mpmath quad); also atan(1/x)/x, 1/(1+exp(1/x)), tan(x/(x+1)), 1/asinh(3/x). Now the remainder is multiplied by df, as line 3124 does. Integrals Giac finishes (int(exp(-3/x),x,1,2), int(cos(2/(x+3)),x,0,1)) never reach the remainder and are unchanged.
+# Changed by Pascaline contributors, 2026-12-04
+--- a/src/intg.cc
++++ b/src/intg.cc
+@@ -3111,7 +3111,9 @@
+ 	    // let f=x, gen_x=(B*x-b)/(-A*x+a)
+ 	    e=subst(e,makevecteur(gen_x,f),makevecteur((B*gen_x-b)/(-A*gen_x+a),gen_x),false,contextptr)*(-A*b+B*a)/pow(gen_x*A-a,2);
+ 	    e=linear_integrate_nostep(e,gen_x,tmprem,intmode,contextptr);
+-	    remains_to_integrate=remains_to_integrate+complex_subst(tmprem,gen_x,f,contextptr);
++	    // N62 patch 0081 (G613): tmprem is an integrand in t=f(x); back in x it needs dt=f'(x)*dx, as the
++	    // f(u)*u' branch below has it (int(tan(1/x),x) left integrate(-tan(1/x)/((1/x)^2),x), not tan(1/x))
++	    remains_to_integrate=remains_to_integrate+complex_subst(tmprem,gen_x,f,contextptr)*df;
+ 	    return complex_subst(e,gen_x,f,contextptr);
+ 	    
+ 	  }

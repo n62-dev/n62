@@ -124,7 +124,7 @@ test.describe("R278, R830: Shift + Deselect (Paste) is how a number comes in fro
   });
 });
 
-test("the bar's ☰ opens each view's menu: Home's four rows, CAS, and each view of Function and Solve", async ({ page }) => {
+test("the bar's ☰ opens each view's menu: Home's five rows, CAS, and each view of Function and Solve", async ({ page }) => {
   const title = async (): Promise<string> => {
     await tap(page, ["@menu"]);
     await expect(sheet(page)).toBeVisible();
@@ -134,12 +134,12 @@ test("the bar's ☰ opens each view's menu: Home's four rows, CAS, and each view
     return t;
   };
   await tap(page, ["@menu"]);
-  await expect(page.getByTestId("sheet-title")).toHaveText("Home menu");
-  await expect(sheet(page).getByRole("menuitem")).toHaveCount(4);
+  await expect(page.getByTestId("sheet-title")).toHaveText("History");
+  await expect(sheet(page).locator('[role^="menuitem"]')).toHaveCount(5);
   await tap(page, ["@menu"]); // a second tap closes it
   await expect(sheet(page)).toBeHidden();
   await tap(page, ["@cas"]);
-  expect(await title()).toBe("CAS menu");
+  expect(await title()).toBe("History");
   await tap(page, ["@place", "d4"]); // Solve
   for (const v of ["@symb", "@num"]) {
     await tap(page, [v]);
@@ -154,10 +154,10 @@ test("the bar's ☰ opens each view's menu: Home's four rows, CAS, and each view
 
 test("Home ↔ CAS: the place name and its sheet, by touch and by keys (the sheet's rows 1 and 2)", async ({ page }) => {
   await place(page).tap();
-  await appsSheet(page).getByRole("menuitem").nth(1).tap();
+  await appsSheet(page).locator('[role^="menuitem"]').nth(1).tap();
   expect(await view(page)).toBe("cas");
   await place(page).tap();
-  await appsSheet(page).getByRole("menuitem").first().tap();
+  await appsSheet(page).locator('[role^="menuitem"]').first().tap();
   expect(await view(page)).toBe("home");
   await place(page).tap(); // R15c1: the name opens the sheet, it does not switch
   await expect(appsSheet(page)).toBeVisible();
@@ -165,11 +165,24 @@ test("Home ↔ CAS: the place name and its sheet, by touch and by keys (the shee
   await expect(appsSheet(page)).toHaveCount(0);
   // the Apps sheet lists Home and CAS first (S2 point 4)
   await place(page).tap();
-  await expect(appsSheet(page).getByRole("menuitem")).toHaveText([/^1\s*Home$/, /^2\s*∫\s*CAS$/, /^3\s*ƒ\s*Function$/, /^4\s*x=\?\s*Solve$/]);
+  await expect(appsSheet(page).locator('[role^="menuitem"]')).toHaveText([/^1\s*Home$/, /^2\s*∫\s*CAS$/, /^3\s*ƒ\s*Function$/, /^4\s*x=\?\s*Solve$/]);
   await tap(page, ["d2"]);
   expect(await view(page)).toBe("cas");
   await tap(page, ["@place", "d1"]);
   expect(await view(page)).toBe("home");
+});
+
+test("R877: the Apps sheet's rows are plain menu items; the Slot 2 sheet's are radios, the current place checked", async ({ page }) => {
+  await place(page).tap();
+  await expect(appsSheet(page).getByRole("menuitem")).toHaveCount(4); // (no ✓ in this list: not a radio)
+  await expect(appsSheet(page).getByRole("menuitemradio")).toHaveCount(0);
+  await tap(page, ["esc", "@cas"]);
+  await page.getByTestId("tab-slot").tap(); // a second tap on slot 2 while it is the place
+  await expect(page.getByTestId("sheet-title")).toHaveText("Slot 2");
+  const radios = appsSheet(page).getByRole("menuitemradio");
+  await expect(radios).toHaveCount(4);
+  await expect(radios.nth(1)).toHaveAttribute("aria-checked", "true"); // CAS
+  await expect(radios.nth(2)).toHaveAttribute("aria-checked", "false");
 });
 
 test("from an app: the place name opens Apps, whose rows 1 and 2 go to Home and CAS", async ({ page }) => {
@@ -177,7 +190,7 @@ test("from an app: the place name opens Apps, whose rows 1 and 2 go to Home and 
   await expect(place(page)).toHaveAttribute("data-view", "plot");
   await place(page).tap();
   await expect(appsSheet(page)).toBeVisible();
-  await appsSheet(page).getByRole("menuitem").nth(1).tap();
+  await appsSheet(page).locator('[role^="menuitem"]').nth(1).tap();
   await expect(place(page)).toHaveAccessibleName(/^Place: CAS\./);
   expect(await app(page)).toBeNull();
   await tap(page, ["@place", "d4"]);
@@ -212,7 +225,7 @@ test("Settings: one tap on ⚙ (R863), Mode its row 1; the chip's Mode goes back
   await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Mode");
   await tap(page, ["esc", "esc"]);
   await page.getByTestId("chip-format").tap();
-  await tap(page, ["esc"]);
+  await sheet(page).getByRole("button", { name: "Back", exact: true }).tap(); // ‹ (R704: Esc closes at the level the chip opened)
   await expect(page.getByTestId("sheet-title")).toHaveText("Settings");
 });
 
@@ -253,22 +266,25 @@ test("your own function: one press on a free key, one flick for its Shift slot; 
   await expect(page.locator('[data-key="u1"]')).toHaveAttribute("data-user", "empty");
 });
 
-// R15c3: the third slot. No letter line in the cluster: the face shows the Alpha binding while Alpha is on, the bubble
-// while a flick down is armed; an empty Alpha slot is the tap.
-test("a free key's Alpha slot: a flick down and Alpha + tap fire it, the face and the bubble show it; it survives a reload", async ({ page }) => {
+// R15c3: the third slot, behind R821's switch (set here: userkeyalpha.spec.ts has it off). The letter line shows the Alpha binding
+// bottom left, the bubble names it while a flick down is armed; an empty Alpha slot is the tap.
+test("a free key's Alpha slot: a flick down and Alpha + tap fire it, the bubble shows it; it survives a reload", async ({ page }) => {
   const cosh = { label: "cosh", action: { insert: "\\cosh\\left(#0\\right)" } };
   const wanted = "\\cosh\\left(\\placeholder{}\\right)";
   await page.evaluate(([a, b]) => {
+    window.n62.userKeys.setAlphaLayer(true);
     window.n62.userKeys.set("u1", "primary", a!);
     window.n62.userKeys.set("u1", "alpha", b!);
     window.n62.userKeys.set("u2", "primary", a!); // no Alpha slot: its Alpha is the tap
   }, [sinh, cosh] as const);
   const main = page.locator('[data-key="u1"] .main');
   await expect(main).toHaveText("sinh");
-  await expect(page.locator('[data-key="u1"] .alphalegend')).toHaveCount(0); // the cluster keeps no letter line
-  // Alpha + the key; the face shows the binding while Alpha is on
+  await expect(page.locator('[data-key="u1"] .alphalegend')).toHaveText("cosh"); // the letter line, bottom left (R821)
+  // Alpha + the key. R729: the face stays the tap; Alpha changes u1, so its face dims, not u2's
   await tap(page, ["alpha"]);
-  await expect(main).toHaveText("cosh");
+  await expect(main).toHaveText("sinh");
+  await expect(page.locator('[data-key="u1"]')).not.toHaveAttribute("data-fallback", "true");
+  await expect(page.locator('[data-key="u2"]')).toHaveAttribute("data-fallback", "true");
   await expect(page.locator('[data-key="u2"] .main')).toHaveText("sinh");
   await tap(page, ["u1"]);
   expect(await entryValue(page)).toBe(wanted);
@@ -300,15 +316,15 @@ test("a free key's Alpha slot: a flick down and Alpha + tap fire it, the face an
   expect(await entryValue(page)).toBe(wanted);
 });
 
-test("an empty free key is no dead press (R705): the key-down pulse, Your keys on its row, nothing typed", async ({ page }) => {
+test("an empty free key is no dead press (R705, R848): the key-down pulse, its own sheet on its row, nothing typed", async ({ page }) => {
   await page.evaluate(() => window.n62.session.setHaptics({ on: true, ms: 10 }));
-  const active = sheet(page).locator('[role="menuitem"][data-active="true"]');
+  const active = sheet(page).locator('[role^="menuitem"][data-active="true"]');
   for (const id of ["u1", "u6"]) {
     const before = (await vibrations(page)).length;
     await tap(page, [id]);
     await expect(active).toHaveAttribute("data-id", `${id}:primary`);
     await expect.poll(async () => (await vibrations(page)).length - before, id).toBe(1); // drawn live: one pulse, never the dead double (R777)
-    await tap(page, ["esc", "esc"]); // Your keys, then the Settings root closes (R927)
+    await tap(page, ["esc"]); // the key's sheet is the root: Esc closes it (R848)
     await expect(sheet(page)).toHaveCount(0);
   }
   await flick(page, "u2", "up"); // U2's Shift slot ships empty: its Shift row
@@ -351,7 +367,7 @@ test("a status tap while an app's code loads runs at once (decisions.md R8)", as
   await appsSheet(page).locator('[data-id="function"]').tap();
   expect(await page.evaluate(() => window.n62.shell.loading)).toBe("function");
   await place(page).tap(); // the Apps sheet opens at once, and Home is its first row
-  await appsSheet(page).getByRole("menuitem").first().tap();
+  await appsSheet(page).locator('[role^="menuitem"]').first().tap();
   expect(await app(page)).toBeNull();
   await expect(place(page)).toHaveAccessibleName(/^Place: Home\./);
   await page.getByTestId("chip-format").tap(); // a chip opens Mode at once too

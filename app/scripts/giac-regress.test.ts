@@ -75,7 +75,28 @@ describe("giac-regress exporter", () => {
     // of a nested root, 3 lines), patch 0048 (G308: a power and a product of 1+eps*i, 5 lines), patch 0050 (G359: a cubic with a 10^-30 term, 5 lines; G364: the 10^-80 form at Digits 12 and 30, 2 lines; G405: the minus sign and the quintic, close real roots kept, 5 lines), patch 0054 (G617: normal of an alternating sum from 2 less 1-pi^2/12), patch 0057 (G398: ln(1/y) of an assumed y < 0 at y = -2; G783: unapply of sqrt(1/x) and ln(1/x) at -2, 2 lines), patch 0058 (G786: quartiles, a float matrix's medians and a decimal beside integers at Digits 20, 3 lines; G786f1: a refusal from each caller, list and matrix forms, 14 lines), patch 0060 (G789: undef, a name, a NaN and unsigned infinity refused by each caller, list and matrix forms, 23 lines, the name in a matrix on 0058; 4 infinite answers), patch 0061 (G553: the integers of two floors whole at Digits 40, three at Digits 12, one just past the rounding window, 6 lines), patch 0062 (G551: bitand, bitor and bitxor on all pairs of 24 values against Python's table, 3 lines), patch 0063 (G554: exp of a float matrix, element [0][0] to 38 digits at Digits 40, sin 1 at 40, two larger norms at Digits 12, 4 lines), patch 0064 (G790: a product with a left factor of floats below 1e-12 at Digits 40, 4 lines), patch 0066 (G792: sin, cos, sinh, cosh of a float matrix at Digits 40, 8 lines; entries below the double range, 2 lines), patch 0067 (G803: convert refuses a subtype that is no integer, 4 lines), patch 0068 (G622: rank, rref, ker of a singular float matrix and det, inv, linsolve of one near 1e-13, at Digits 12, 15 and 40, 17 lines; G622f2: det of a diagonal one near 1e-13, F479, at Digits 12 and 40, 2 lines), patch 0069 (G802: a list holding a float and exp(1) divided by a number, plus a float, and the exp, inv and det of a matrix scaled so, at Digits 40, 5 lines); the check file gets G149's written line for the CAS view's exact forms, G553's guard of the rounding window, G793f1's float control (lcm(-6,approx(4)) at Digits 12) and G803's two help examples with an integer last argument
     // G804: patch 0070's three written g804-*-30 lines (the sum, the difference, a scalar times a vector at Digits 30)
     // G806: patch 0071's two written g806-det-expm-*-float-40 lines (det of e^M is a float)
-    expect([r.nCheck, r.nPatched]).toEqual([5, 176]);
+    // G791: patch 0072's six written g791-hamdist-*-refused lines (integers of opposite signs)
+    // G811: patch 0074's eight written g811-*-exact-* lines (exp, sin, cos, sinh, cosh of an exact matrix)
+    // G622f2: patch 0076's two written g622f2-inv-* lines (inv of a matrix singular but for its rounding, at Digits 40 and 12)
+    // G613: patch 0081's three written g613-* lines (two definite integrals after a 1/x substitution, an antiderivative's derivative)
+    // G614: patch 0082's five written g614-assumed-sum-* lines (sums over an index assumed positive)
+    // G619: patch 0083's one written g619-sum-vars-size line (VARS() keeps its size after two sums of a rational function);
+    // G619f1: its two written g619f1-sum-* lines (a sum of terms that fall like -1/k is -infinity, not the unsigned one)
+    // G559: patch 0085's three written g559-eigenvals-evalf-* lines (element 0 of eigenvals of a float matrix at Digits 40)
+    // G603f1: patch 0086's three written g603f1-product-* lines (a float bound, an irrational one, two float bounds)
+    // G830: patch 0087's two written g830-*-undef lines (0 to a root of a negative constant)
+    // G830f1: patch 0088's written g830f1-zero-pow-exp-2sqrt-sin4-undef line (0 to exp of a constant whose real part is negative)
+    expect([r.nCheck, r.nPatched]).toEqual([5, 212]);
+    expect(r.patched.match(/\/\/ patch 0081-int-mobius-substitution-remainder-factor\.patch\n/g)).toHaveLength(3);
+    expect(r.patched.match(/\/\/ patch 0082-sum-residue-assumed-index\.patch\n/g)).toHaveLength(5);
+    expect(r.patched.match(/\/\/ patch 0085-eigenvals-float-matrix-diagonal\.patch\n/g)).toHaveLength(3);
+    expect(r.patched.match(/\/\/ patch 0087-sign-even-root-constant-radicand\.patch\n/g)).toHaveLength(2);
+    expect(r.patched.match(/\/\/ patch 0088-sign-exp-constant-non-real\.patch\n/g)).toHaveLength(1);
+    expect(r.patched.match(/\/\/ patch 0086-product-number-bounds-whole-k\.patch\n/g)).toHaveLength(3);
+    expect(r.patched.match(/\/\/ patch 0072-hamdist-signed-opposite-signs\.patch\n/g)).toHaveLength(6);
+    expect(r.patched.match(/\/\/ patch 0076-float-pivot-lost-not-invertible\.patch\n/g)).toHaveLength(2);
+    expect(r.patched.match(/\/\/ patch 0074-exact-matrix-function-series\.patch\n/g)).toHaveLength(8);
+    expect(r.patched).toContain('Digits:=40:; pasr:=0:; try { hamdist(-1,2); } catch (err) { pasr:=1; }:; pc("g791-hamdist-neg1-2-refused",\'pasr\',1,1/10^30);');
     expect(r.patched.match(/\/\/ patch 0069-vector-mpfr-arith-recursion\.patch\n/g)).toHaveLength(5);
     expect(r.patched.match(/\/\/ patch 0070-vector-entry-mpfr-precision\.patch\n/g)).toHaveLength(3);
     expect(r.check).toContain('pc("g803-keep-convert-129-2-8",\'when((convert(129,2,8))==[1,0,0,0,0,0,0,1],1,0)\',1,1/10^30);');

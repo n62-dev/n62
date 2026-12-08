@@ -4,14 +4,14 @@
 // on an empty line its buttons lie over the entry line's slot (R3, r19 section 3), so no history pixel moves. Expected
 // values are derived: 7 and 8 are exact integers, so their chips are \res{n}{7} and \res{n}{8}.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { entryValue, open, tap } from "./helpers.ts";
+import { entryValue, open, pickedRow, tap } from "./helpers.ts";
 
 test.beforeEach(async ({ page }) => {
   await open(page, "");
   await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
 });
 
-const bar = (page: Page): Locator => page.getByTestId("row-actions");
+const bar = (page: Page): Locator => pickedRow(page); // R940: a pick draws no buttons; the lit row is its sign
 const rows = (page: Page): Locator => page.locator("article.item");
 const results = (page: Page): Locator => page.locator('[data-testid="result"] .result');
 const inputs = (page: Page): Locator => page.locator("article.item .in");
@@ -56,7 +56,7 @@ test("a tap on a result picks its row; a second tap inserts it and ends the pick
   await results(page).last().tap();
   await expect(selected(page)).toHaveCount(1);
   await expect(rows(page).last()).toHaveAttribute("data-selected", "true");
-  await expect(bar(page).getByRole("button")).toHaveText(["Store ▶", "Copy ›"]); // (R276)
+  await expect(page.getByTestId("row-actions")).toHaveCount(0); // (R940: no buttons)
   expect(await entryValue(page)).toBe(""); // the line is as it was
   await results(page).last().tap();
   expect(await entryValue(page)).toMatch(/^\\res\{\d+\}\{8\}$/);
@@ -138,35 +138,32 @@ test("a scroll drag neither picks nor inserts; a hold copies and opens no menu (
   expect(await entryValue(page)).toBe("");
 });
 
-test("on an empty line the picked row's buttons lie over the line: no history pixel and no key moves", async ({ page }) => {
+test("on an empty line a pick draws nothing over the line: no history pixel and no key moves, no toolbar (R940)", async ({ page }) => {
   await two(page);
   const before = await tops(page);
   const keys = await keyTop(page);
   const line = await boxOf(page.locator(".entry"));
   await results(page).last().tap();
   await expect(bar(page)).toBeVisible();
+  await expect(page.getByTestId("row-actions")).toHaveCount(0);
   expect(await tops(page)).toEqual(before);
   expect(await keyTop(page)).toBe(keys);
-  const b = await boxOf(bar(page));
-  expect(Math.abs(b.y + b.height - (line.y + line.height))).toBeLessThan(1); // the same bottom edge as the line's box
-  // the keys pick the same way (▲) and lay the buttons in the same place
+  expect(await boxOf(page.locator(".entry"))).toEqual(line);
+  // the keys pick the same way (▲)
   await tap(page, ["esc", "up"]);
   await expect(bar(page)).toBeVisible();
   expect(await tops(page)).toEqual(before);
-  expect(Math.abs((await boxOf(bar(page))).y - b.y)).toBeLessThan(1);
 });
 
-test("with text on the line a tapped pick shows its buttons above the line, not over it", async ({ page }) => {
+test("with text on the line a tapped pick draws nothing above or over the line (R940)", async ({ page }) => {
   await two(page);
   await tap(page, ["d5"]);
   await results(page).first().tap();
   await expect(bar(page)).toBeVisible();
   expect(await entryValue(page)).toBe("5");
-  const b = await boxOf(bar(page));
-  const line = await boxOf(page.locator(".entry"));
-  expect(b.y + b.height).toBeLessThanOrEqual(line.y + 0.5);
+  await expect(page.getByTestId("row-actions")).toHaveCount(0);
   await results(page).first().tap(); // the second tap inserts at the cursor
-  expect(await entryValue(page)).toMatch(/^5\\res\{\d+\}\{7\}$/);
+  expect(await entryValue(page)).toMatch(/^5\\times\\res\{\d+\}\{7\}$/); // (R937: a × beside the 5)
 });
 
 test("a system paste drops the pick: the line holds the pasted text, uncovered, and Enter evaluates it", async ({ page }) => {

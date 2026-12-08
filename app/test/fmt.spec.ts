@@ -402,7 +402,7 @@ const CYCLE = "Settings › Numbers › Fmt key cycle";
 const SAY = "fmtSay";
 const title = (page: Page) => page.getByTestId("sheet-title");
 const notice = (page: Page) => page.getByTestId("notice");
-const rowIds = (page: Page) => sheet(page).locator('[role="menuitem"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
+const rowIds = (page: Page) => sheet(page).locator('[role^="menuitem"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
 /** Shift + Fmt: the Fmt key cycle's page. */
 async function cyclePage(page: Page): Promise<void> {
   await tap(page, ["shift", "fmt"]);
@@ -410,7 +410,7 @@ async function cyclePage(page: Page): Promise<void> {
 }
 /** From the cycle's page: up to Numbers, Settings, closed. */
 async function closeCycle(page: Page): Promise<void> {
-  await tap(page, ["esc", "esc", "esc"]);
+  await tap(page, ["esc"]); // R704: opened at that level, Esc closes
   await expect(sheet(page)).toBeHidden();
 }
 /** The switch, set from its page (a tap per change). */
@@ -438,9 +438,7 @@ for (const [width, height] of [
     expect(await rowIds(page)).toEqual(["std", "sci", "eng", "pfx", "fix", SAY]); // the five ticks, the switch last
     await expect(row(page, SAY)).toHaveText(/Say the format on each Fmt press/);
     await expect(row(page, SAY)).toHaveAttribute("data-selected", "false"); // off on a fresh profile
-    await tap(page, ["esc"]); // one level up, as from Mode
-    await expect(title(page)).toHaveText("Settings › Numbers");
-    await tap(page, ["esc", "esc"]);
+    await tap(page, ["esc"]); // R704: opened at that level, Esc closes
     await expect(sheet(page)).toBeHidden();
     await tap(page, ["@cas"]);
     await cyclePage(page);

@@ -4,7 +4,7 @@
 #   extremum            : expect [x, y, min|max|flat]
 #   slope               : expect f'(x0)
 #   area                : expect the signed integral of f (minus g) from a to b
-#   table               : expect rows by x, one cell per function, as Home shows them
+#   table               : expect rows by x, one cell per function, as Home shows the definition with x put in first (the app's cells, G603; a row here is Giac text, put in by subst)
 # A case with status "warn" must raise ⚠ (residual or consistency check failed); every other case must not.
 #   oracle  : tests/golden/oracle.py (mpmath, 30 digits, checked at 60)
 #   derived : by hand
@@ -17,14 +17,30 @@ cases:
   - { id: "g524-root-tan-scaled-window", kind: "root", f: "tan(x/1000)", x0: "1400", lo: "1000", hi: "2000", expect: "no root found", source: "derived", note: "G524: the only sign change in the window is the pole of a scaled tan, 1000*pi/2. Before G524: 1570.79632679, y 0" }
   - { id: "g524-deg-root-tan", kind: "root", f: "tan(x)", x0: "80", settings: { angle: "deg" }, oracle: "[F(0), F(0)]", expect: ["0", "0"], source: "derived", note: "G524, T6a F403: tan is 0 at k*180, never at the pole 90. Before G524: x 90, y 0" }
   - { id: "g524-deg-root-sec", kind: "root", f: "1/cos(x)", x0: "80", settings: { angle: "deg" }, expect: "no root found", source: "derived", note: "G524, T6a F403: 1/cos has no root. Before G524: x 90, y 0" }
+  - { id: "g602-exp-1e15", kind: "root", f: "exp(x)-10^15", x0: "30", oracle: "[15*ln(10), F(0)]", expect: ["34.5387763949", "0"], source: "oracle", note: "x's own rounding is noise (G602): a 30-digit x is up to |x|*1e-30 from the root, so |f| = |x*f'|*1e-30 = 1.7E-14 > 1E-15. Before G602: no root found (1 sign change without a root)" }
+  - { id: "g602-exp-1e30", kind: "root", f: "exp(x)-10^30", x0: "60", oracle: "[30*ln(10), F(0)]", expect: ["69.0775527898", "0"], source: "oracle", note: "x's own rounding is noise (G602). Before G602: no root found" }
+  - { id: "g605-near-double", kind: "root", f: "(x-1)^2-10^(-20)", x0: "0.99", expect: ["0.9999999999", "0"], source: "derived", note: "no snap to a nearby fraction (G605): the roots are 1 +- 10^-10. Before G605: x 1, y 0 (bisection's 0.999999999068681 went through exact() to 1, where f' = 0)" }
   - { id: "extremum-min", kind: "extremum", f: "x^3-2*x", x0: "1", oracle: "[sqrt(F(2,3)), sqrt(F(2,3))**3-2*sqrt(F(2,3)), S('min')]", expect: ["0.816496580928", "-1.0886621079", "min"], source: "oracle" }
   - { id: "extremum-max", kind: "extremum", f: "x^3-2*x", x0: "-1", oracle: "[-sqrt(F(2,3)), -sqrt(F(2,3))**3+2*sqrt(F(2,3)), S('max')]", expect: ["-0.816496580928", "1.0886621079", "max"], source: "oracle" }
   - { id: "extremum-sin", kind: "extremum", f: "sin(x)", x0: "1.5", oracle: "[pi/2, F(1), S('max')]", expect: ["1.57079632679", "1", "max"], source: "oracle" }
   - { id: "extremum-flat", kind: "extremum", f: "x^3", x0: "1", oracle: "[F(0), F(0), S('flat')]", expect: ["0", "0", "flat"], source: "virtual-calc", g2: 22, note: "f'=0 at 0 but no extremum; the reference reports (0, 0), a flat point (2.4.2.15751, 2026-10-12)" }
   - { id: "extremum-quartic-min", kind: "extremum", f: "x^4", x0: "1", oracle: "[F(0), F(0), S('min')]", expect: ["0", "0", "min"], source: "derived", note: "f''=0 at the minimum: decided by f on both sides" }
+  - { id: "g601-cubic-third", kind: "extremum", f: "x^3-x^2+x/3", x0: "0.5", expect: ["0.333333333333", "0.037037037037", "flat"], source: "derived", note: "f′ = 3(x−a)²: an inflection, not a minimum (G601); f″ at the double root of f′ is noise of either sign" }
+  - { id: "g601-cubic-tenth", kind: "extremum", f: "x^3-0.3*x^2+0.03*x", x0: "0", expect: ["0.1", "0.001", "flat"], source: "derived", note: "f′ = 3(x−a)²: an inflection, not a minimum (G601)" }
+  - { id: "g601-quartic-third", kind: "extremum", f: "expand((x-1/3)^4)", x0: "0.5", expect: ["0.333333333333", "0", "min"], source: "derived", note: "G601 control: f′ = 4(x−a)³ has a triple root, the kind stays min (side test); y is 0 in truth (G606; before: noise 8E-53 with ⚠ 1)" }
+  - { id: "g601-true-min", kind: "extremum", f: "x^2-2*x/3", x0: "0", expect: ["0.333333333333", "-0.111111111111", "min"], source: "derived", note: "G601 control: a simple root of f′, f″ = 2" }
+  - { id: "g606-third-squared", kind: "extremum", f: "(x-1/3)^2", x0: "0", expect: ["0.333333333333", "0", "min"], source: "derived", note: "a minimum whose value is 0 (G606). Before G606: y 2E-62 ⚠ 0" }
+  - { id: "g606-sin-squared", kind: "extremum", f: "sin(x)^2", x0: "3", expect: ["3.14159265359", "0", "min"], source: "derived", note: "a minimum whose value is 0 (G606). Before G606: y 2E-101 ⚠ 0" }
+  - { id: "g606-tenth-parabola", kind: "extremum", f: "x^2-0.6*x+0.09", x0: "0", expect: ["0.3", "0", "min"], source: "derived", note: "a minimum whose value is 0 (G606): (x-0.3)^2. Before G606: y 1E-51 ⚠ 0" }
+  - { id: "g606-tiny-min", kind: "extremum", f: "(x-1/3)^2+10^(-6)", x0: "0", expect: ["0.333333333333", "1E-6", "min"], source: "derived", note: "G606 control: a small minimum that is not 0 keeps its value" }
   - { id: "intersection-sin-cubic", kind: "intersection", f: "sin(x)", g: "x^3-2*x", x0: "1", oracle: "(lambda r: [r, mp.sin(r)])(findroot(lambda t: mp.sin(t)-t**3+2*t, 1.6))", expect: ["1.61784493243", "0.998893418501"], source: "oracle", note: "milestone 2 bar: an intersection of the two curves" }
   - { id: "intersection-parabola", kind: "intersection", f: "x^2", g: "2", x0: "1", oracle: "[sqrt(2), F(2)]", expect: ["1.41421356237", "2"], source: "oracle" }
   - { id: "intersection-exp-line", kind: "intersection", f: "exp(x)", g: "x+2", x0: "-2", oracle: "(lambda r: [r, mp.exp(r)])(findroot(lambda t: mp.exp(t)-t-2, -1.8))", expect: ["-1.84140566044", "0.158594339563"], source: "oracle" }
+  - { id: "g606-axis-sqrt2", kind: "intersection", f: "x^2-2", g: "2-x^2", x0: "1", expect: ["1.41421356237", "0"], source: "derived", note: "a crossing on the x-axis (G606): both are 0 at sqrt(2). Before G606: y -2E-50 ⚠ 0" }
+  - { id: "g606-axis-tenth", kind: "intersection", f: "x^2-0.09", g: "0.09-x^2", x0: "0.2", expect: ["0.3", "0"], source: "derived", note: "a crossing on the x-axis (G606): both are 0 at 3/10. Before G606: y -3E-32 ⚠ 0" }
+  - { id: "g607-intersection-divergent", kind: "intersection", f: "integrate(1/t^2,t,-1,x)", g: "-2", x0: "0.5", expect: "no root found", source: "derived", note: "the integral diverges at every candidate x >= 0 (G607). Before G607: x 1, y -2" }
+  - { id: "g607-root-divergent", kind: "root", f: "integrate(1/t^2,t,-1,x)+2", x0: "0.5", expect: "no root found", source: "derived", note: "as g607-intersection-divergent, Plot Root of F1 + 2. Before G607: x 1, y 0" }
+  - { id: "g607-root-sum", kind: "root", f: "sum(k,k,1,x)-1", x0: "0.5", oracle: "[F(1), F(0)]", expect: ["1", "0"], source: "derived", note: "G607 control: Home's sum at 1 is 1, the root stands" }
   - { id: "slope-cubic", kind: "slope", f: "x^3-2*x", x0: "2", oracle: "F(10)", expect: "10", source: "derived" }
   - { id: "slope-sin", kind: "slope", f: "sin(x)", x0: "0.5", oracle: "cos(F(1,2))", expect: "0.87758256189", source: "oracle" }
   - { id: "slope-exp", kind: "slope", f: "exp(x)", x0: "1", oracle: "e", expect: "2.71828182846", source: "oracle" }
@@ -38,6 +54,14 @@ cases:
   - { id: "area-gauss", kind: "area", f: "exp(-x^2)", a: "0", b: "3", oracle: "quad(lambda t: mp.exp(-t**2), [0, 3])", expect: "0.88620734826", source: "oracle" }
   - { id: "area-reversed", kind: "area", f: "x", a: "0", b: "-1", oracle: "F(1,2)", expect: "0.5", source: "derived", note: "signed: from 0 down to -1" }
   - { id: "area-kink", kind: "area", f: "abs(x-0.3)", a: "0", b: "1", oracle: "F(29,100)", expect: "0.29", source: "derived", note: "Romberg does not converge at the kink; the exact integral is used" }
+  - { id: "g604-pulse", kind: "area", f: "exp(-10^6*(x-0.3)^2)", a: "-10", b: "10", oracle: "sqrt(pi/10**6)", expect: "0.00177245385091", status: "warn", source: "oracle", note: "a pulse both quadratures miss (G604): the exact integral, not confirmed by a quadrature. Before G604: 3.66692825988E-69, no warning" }
+  - { id: "g604-pulse-unit", kind: "area", f: "exp(-10^8*(x-0.3)^2)", a: "0", b: "1", oracle: "sqrt(pi/10**8)", expect: "0.000177245385091", status: "warn", source: "oracle", note: "a pulse both quadratures miss (G604). Before G604: 1.01409871298E-426, no warning" }
+  - { id: "g604-zero-area", kind: "area", f: "x", a: "-1", b: "1", oracle: "F(0)", expect: "0", source: "derived", note: "G604 control: a true 0 area still matches Gauss quadrature (the scale is the integral of |f|)" }
+  - { id: "g604-small-area", kind: "area", f: "10^-12*x^2", a: "0", b: "3", oracle: "F(9,10**12)", expect: "9E-12", source: "derived", note: "G604 control: a small area that is no missed peak, no warning" }
+  - { id: "g604f1-area-sin-d6", kind: "area", f: "sin(x)", a: "0", b: "1", settings: { digits: 6 }, oracle: "1-cos(1)", expect: "0.459698", source: "oracle", note: "G604f1: gaussquad read back at the user's 6 digits failed the 1E-8 check. Before G604f1: 0.459698 with a warning (exact integral, disagrees with Gauss quadrature)" }
+  - { id: "g604f1-area-gauss-d6", kind: "area", f: "exp(-x^2)", a: "0", b: "3", settings: { digits: 6 }, oracle: "quad(lambda t: mp.exp(-t**2), [0, 3])", expect: "0.886207", source: "oracle", note: "G604f1: as g604f1-area-sin-d6. Before G604f1: 0.886207 with a warning" }
+  - { id: "g604f1-pulse-d6", kind: "area", f: "exp(-10^6*(x-0.3)^2)", a: "-10", b: "10", settings: { digits: 6 }, oracle: "sqrt(pi/10**6)", expect: "0.00177245", status: "warn", source: "oracle", note: "G604f1 control: g604-pulse at 6 digits still warns" }
+  - { id: "g604f1-pulse-unit-d6", kind: "area", f: "exp(-10^8*(x-0.3)^2)", a: "0", b: "1", settings: { digits: 6 }, oracle: "sqrt(pi/10**8)", expect: "0.000177245", status: "warn", source: "oracle", note: "G604f1 control: g604-pulse-unit at 6 digits still warns" }
   - { id: "area-pole", kind: "area", f: "1/x", a: "-1", b: "1", expect: "no area", source: "virtual-calc", g2: 22, note: "diverges at 0 (only the principal value is 0); the reference shows Signed area: NaN (2.4.2.15751, 2026-10-12)" }
   - { id: "table-three", kind: "table", f: ["sin(x)", "x^3-2*x"], xs: ["0", "0.1", "1.5"], oracle: "[[F(0), F(0)], [sin(F(1,10)), F(1,1000)-F(2,10)], [sin(F(3,2)), F(27,8)-3]]", expect: [["0", "0"], ["0.0998334166468", "-0.199"], ["0.997494986604", "0.375"]], source: "oracle", note: "milestone 2: Num table values" }
   - { id: "table-negative-step", kind: "table", f: ["1/x", "exp(x)"], xs: ["-2", "-1.5"], oracle: "[[F(-1,2), exp(-2)], [F(-2,3), exp(F(-3,2))]]", expect: [["-0.5", "0.135335283237"], ["-0.666666666667", "0.223130160148"]], source: "oracle" }

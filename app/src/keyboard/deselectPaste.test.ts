@@ -102,11 +102,11 @@ describe("R723: Shift + Deselect is Paste", () => {
     expect(c.sheetLoad).toBeNull();
   });
 
-  test("controls: Vars' tap opens Find on the user's names; Shift + a b/c and 7 are reserved (Shift + 1 is R327's, Shift + Vars R725's, Shift + Fmt R871's)", () => {
+  test("controls: Vars' tap opens Find on the user's names; Shift + a b/c is reserved (Shift + 7 is R330's, Shift + 1 R327's, Shift + Vars R725's, Shift + Fmt R871's)", () => {
     const { log, press } = ctx();
     press("vars");
     expect(log).toEqual(["names"]);
-    for (const id of ["frac", "d7"]) {
+    for (const id of ["frac"]) { // (R330 filled Shift + 7)
       expect(k(id).actions.shift, id).toBeUndefined();
       expect(k(id).label.shift, id).toBeUndefined();
     }

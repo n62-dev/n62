@@ -9,6 +9,7 @@ import type { AppShell } from "../apps/shell.svelte.ts";
 import { folderList, folderModel, folderName, folderRead, folderWrite, forgetFolder, pickFolder } from "../clipboard/folder.ts";
 import { dataText, shownTime } from "../i18n/enData.ts";
 import type { Session } from "../state/session.svelte.ts";
+import { partName } from "../state/backup.ts";
 import { holdWrites, restoreParts } from "../state/restore.ts";
 import { idbKv } from "../state/storage.ts";
 import { kvGetRaw } from "../state/storageRaw.ts";
@@ -21,7 +22,8 @@ const NOTE = "n62.syncRestored";
 type Shell = Pick<AppShell, "calc" | "showMenu" | "clip">;
 let page: SyncFolder | undefined;
 
-/** The page's one SyncFolder (it remembers what it wrote). */
+/** The page's one SyncFolder for the chosen folder (it remembers what it wrote there; dropped by Choose folder and Stop
+ *  syncing, R364). */
 function folder(session: Session, shell: Shell): SyncFolder {
   page ??= new SyncFolder({
     folder: { name: folderName, list: folderList, read: folderRead, write: folderWrite, model: folderModel },
@@ -67,11 +69,13 @@ export async function onStart(session: Session, shell: Shell, kept: Kept = sessi
 function startUi(session: Session, shell: Shell, kept: Kept): StartUi {
   const say = sayer(session, shell);
   return {
-    offer: (from, checked) =>
+    offer: (from, checked, differs = []) =>
       shell.showMenu(
         dataText("sync"),
         [
           { id: "from", label: dataText("sync.offer", { device: from.device, made: shownTime(from.made) }), keep: true },
+          // R964: the parts the user makes that the file would change here (why "Restore silently" asks)
+          ...(differs.length > 0 ? [{ id: "differs", label: dataText("sync.differs", { parts: differs.map(partName).join(", ") }), keep: true }] : []),
           { id: "restore", label: dataText("sync.restore"), run: () => shell.showMenu(dataText("restore.title"), restoreItems(checked, say), { remember: false }) },
           { id: "later", label: dataText("sync.notNow"), run: () => {} },
         ],
@@ -90,6 +94,7 @@ function startUi(session: Session, shell: Shell, kept: Kept): StartUi {
       location.reload();
     },
     refused: (from, why) => say(dataText("sync.refused", { device: from.device, why })),
+    skipped: (from, why) => say(dataText("sync.refused", { device: from.device, why })), // R364: too big to read, or its read failed
   };
 }
 
@@ -100,12 +105,16 @@ export async function syncJob(job: "pick" | "now" | "stop", session: Session, sh
   const say = sayer(session, shell);
   if (job === "pick") {
     const r = await pickFolder();
+    if (typeof r === "object") page = undefined; // R364: another folder (or the same, looked at afresh): an empty cache
     const notice = r === "cancelled" ? dataText("sync.cancelled") : r === "unavailable" ? dataText("sync.unavailable") : dataText("sync.chosen", { name: r.name });
     say(notice);
     if (typeof r === "object") await folder(session, shell).onStart(startUi(session, shell, kept ?? sessionStorage));
     return notice;
   }
-  if (job === "stop") await forgetFolder();
+  if (job === "stop") {
+    await forgetFolder();
+    page = undefined; // R364: the next folder chosen starts with an empty cache
+  }
   const notice = job === "stop" ? dataText("sync.stopped") : leaveNotice(await leave(session, shell));
   say(notice);
   return notice;

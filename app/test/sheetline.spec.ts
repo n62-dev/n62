@@ -70,7 +70,7 @@ for (const [width, height] of SIZES)
         await open(page);
         await page.emulateMedia({ reducedMotion: "reduce" });
         await tap(page, ["d1", "add", "d1", "enter"]); // a history row to tap
-        await expect(page.locator("[data-status]")).toHaveCount(1);
+        await expect(page.locator('[data-status="done"]')).toHaveCount(1);
         if (folded) {
           const f = await touch(page, '[data-testid="entry"]');
           await f.move(0, 40, 4);
@@ -123,11 +123,11 @@ test("R891: a Your units field closes the form, the line takes its value in sigh
   await open(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await tap(page, ["help", "d5"]);
-  await page.getByTestId("menu").locator('[role="menuitem"][data-id="units"]').tap();
-  await page.getByTestId("menu").locator('[role="menuitem"][data-id="new"]').tap();
+  await page.getByTestId("menu").locator('[role^="menuitem"][data-id="units"]').tap();
+  await page.getByTestId("menu").locator('[role^="menuitem"][data-id="new"]').tap();
   await expect(page.getByTestId("sheet-title")).toHaveText("New unit");
   await onBarOnly(page);
-  await page.getByTestId("menu").locator('[role="menuitem"][data-id="name"]').tap();
+  await page.getByTestId("menu").locator('[role^="menuitem"][data-id="name"]').tap();
   await expect(page.locator('[role="menu"]')).toHaveCount(0);
   await expect(page.getByTestId("entry-label")).toHaveText("Unit name");
   const reach = await page.evaluate(() => {

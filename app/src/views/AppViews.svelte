@@ -48,6 +48,36 @@
     align-items: center;
     justify-content: center;
     min-width: var(--bar-h);
+    --ra: calc(0 * var(--sp-1));
+    --rb: calc(0 * var(--sp-1));
+  }
+  /* R708: the first view takes touches over the gap before it, the last over the free stretch after it (the bar's touch boxes,
+     StatusLine.svelte; the bar is the folded one: none) */
+  :global(.bar:not(.folded)) .tab::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: calc(-1 * var(--ra));
+    right: calc(-1 * var(--rb));
+  }
+  :global(.bar:not(.folded)) .tab:first-child {
+    --ra: var(--sp-1);
+  }
+  :global(.bar:not(.folded)) .tab:last-child {
+    --rb: calc(var(--sp-5) - var(--sp-05));
+  }
+  /* the ⇧ α sign (a hardware keyboard in use) stands after the last view: no box reaches it */
+  :global(.bar:not(.folded):has(.mod)) .tab:last-child {
+    --rb: 0;
+  }
+  :global(:root[data-hand="left"] .bar:not(.folded)) .tab::after {
+    left: calc(-1 * var(--rb));
+    right: calc(-1 * var(--ra));
+  }
+  @media (max-width: 400px) {
+    :global(.bar:not(.folded)) .tab:last-child {
+      --rb: var(--sp-2);
+    }
   }
   /* R856: the views as icons, one track of segments drawn inside the bar's height, as Home and slot 2's (StatusLine.svelte):
      the recessed track, the current view filled in --key-on (3:1 on the bar; the old --chip-bg fill was 1.1:1). Each button is
@@ -73,6 +103,11 @@
   :global(.bar.folded) .seg {
     order: 1;
     margin-left: var(--sp-1);
+  }
+  /* R781: Hand = Left mirrors the folded row, so the room is on the other side */
+  :global(:root[data-hand="left"] .bar.folded) .seg {
+    margin-left: 0;
+    margin-right: var(--sp-1);
   }
   :global(.bar.folded) .seg::before {
     inset: calc((100% - var(--bar-h)) / 2 + var(--sp-05)) 0;

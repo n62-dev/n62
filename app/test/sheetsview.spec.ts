@@ -5,7 +5,7 @@
 // derived from the rule: the sheet's box lies inside the screen area and clear of the keypad; ☰'s rows are numbered
 // 1…9, 0 in order (R830: ☰ has four rows, docs/05 3.3). Run at 360 × 740 and 412 × 915.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, open, recordVibrations, tap, vibrations } from "./helpers.ts";
+import { deadTap, entryValue, open, openCopyAs, recordVibrations, tap, vibrations } from "./helpers.ts";
 
 const LINREG = "\\operatorname{linreg}\\left(\\left\\{1,2,3,4\\right\\},\\left\\{2.1,3.9,6.2,7.8\\right\\}\\right)";
 
@@ -33,7 +33,7 @@ const OPENERS: Record<string, (page: Page) => Promise<void>> = {
   "Shift + 6": (page) => tap(page, ["shift", "d6"]),
   "Copy ›": async (page) => {
     await tap(page, ["up"]); // the picked row's bar (R830: ☰ has no Copy row)
-    await page.getByTestId("row-actions").getByRole("button", { name: /Copy/ }).tap();
+    await openCopyAs(page);
   },
   Base: (page) => tap(page, ["shift", "sub"]),
   "matrix size": (page) => tap(page, ["shift", "d4"]),
@@ -54,7 +54,7 @@ for (const size of SIZES) {
     test.beforeEach(async ({ page }) => {
       await open(page);
       await tap(page, ["d1", "add", "d1", "enter"]); // one result: Base, Copy › and the row menus have something to act on
-      await expect(page.locator("[data-status]")).toHaveCount(1);
+      await expect(page.locator('[data-status="done"]')).toHaveCount(1);
     });
 
     for (const [name, openSheet] of Object.entries(OPENERS)) {
@@ -72,7 +72,9 @@ for (const size of SIZES) {
       await tap(page, ["enter"]);
       await expect(page.locator('[data-status="done"]')).toHaveCount(1, { timeout: 30_000 });
       const result = page.locator('article.item[data-status] .result').last();
+      await expect(result).toHaveAttribute("data-gestures", "", { timeout: 15_000 }); // (a tap before the row's gesture code is attached is not the row's)
       await result.tap();
+      await expect(page.locator("article.item[data-selected]").last()).toHaveAttribute("data-selected", "true"); // the first tap picked the row
       await result.tap();
       await expect(page.getByTestId("menu")).toContainText("Linear regression");
       await insideScreen(page);
@@ -84,7 +86,7 @@ for (const size of SIZES) {
       const rows = menu.getByRole("menuitem");
       await expect(rows.first()).toBeVisible();
       const title = await page.getByTestId("sheet-title").textContent();
-      await page.locator('[data-key="sin"]').tap();
+      await deadTap(page, "sin");
       await expect(panel(page)).toBeVisible(); // a key beside the sheet is dead: the sheet stays, nothing typed
       expect(await entryValue(page)).toBe("");
       await page.locator('[data-key="d4"]').tap(); // 4 picks the fourth row (Export ›, R830)
@@ -93,13 +95,13 @@ for (const size of SIZES) {
       await expect(page.getByTestId("sheet-title")).toHaveText(title ?? "");
       await page.locator('[data-key="esc"]').tap();
       await expect(panel(page)).toHaveCount(0);
-      // criterion 1(b): in a known state (one result on the history) ☰'s rows are Delete, Share, Clear, Export › in that order (R830);
+      // criterion 1(b): in a known state (one result on the history) ☰'s rows are Delete, Share, Clear, Export ›, Copy as › in that order (R830, R939);
       // the digit 1 picks the first by its effect (Delete drops the one history row) and the sheet closes
       const items = (): Promise<number> => page.evaluate(() => window.n62.session.items.length);
       await tap(page, ["@menu"]);
       await expect(rows.first()).toBeVisible();
       const ids = await rows.evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
-      expect(ids).toEqual(["delete", "share", "clear", "export"]);
+      expect(ids).toEqual(["delete", "share", "clear", "export", "copy-as"]);
       await expect(rows.nth(0)).toContainText("Delete");
       expect(await items()).toBe(1);
       const at = async (): Promise<number> => ids.indexOf(await menu.locator('[data-active="true"]').getAttribute("data-id"));
@@ -110,7 +112,7 @@ for (const size of SIZES) {
       expect(await items()).toBe(0); // the first row ran (Delete), not the second (Share) or the fourth (Export ›)
       // ▼ ▼ Enter from the highlighted row (the first) picks the row two below it, the third (Clear history): again a state with one result
       await tap(page, ["d1", "add", "d1", "enter"]);
-      await expect(page.locator("[data-status]")).toHaveCount(1);
+      await expect(page.locator('[data-status="done"]')).toHaveCount(1);
       await tap(page, ["@menu"]);
       await expect(rows.first()).toBeVisible();
       for (let i = await at(); i > 0; i--) await page.locator('[data-key="up"]').tap(); // the sheet opens on the last pick: ▲ to the first row
@@ -175,7 +177,7 @@ test.describe("☰ open: the dead key's pulses", () => {
     await open(page);
     await page.evaluate(() => window.n62.session.setHaptics({ on: true, ms: 10 }));
     await tap(page, ["d1", "add", "d1", "enter", "d7"]);
-    await expect(page.locator("[data-status]")).toHaveCount(1);
+    await expect(page.locator('[data-status="done"]')).toHaveCount(1);
     await tap(page, ["@menu"]);
     await expect(page.getByTestId("menu").getByRole("menuitem").first()).toBeVisible();
   });
@@ -195,11 +197,11 @@ test.describe("☰ open: the dead key's pulses", () => {
     await stays(page);
   });
   test("a tap on sin (drawn dead) gives the dead pulses alone, and nothing else happens", async ({ page }) => {
-    expect(await pulses(page, () => page.locator('[data-key="sin"]').tap())).toBe(2); // R777: no key pulse on a key drawn dead
+    expect(await pulses(page, () => deadTap(page, "sin"))).toBe(2); // R777: no key pulse on a key drawn dead
     await stays(page);
   });
   test("a tap on Undo (drawn dead) gives the dead pulses alone, and nothing else happens", async ({ page }) => {
-    expect(await pulses(page, () => page.locator('[data-key="undo"]').tap())).toBe(2);
+    expect(await pulses(page, () => deadTap(page, "undo"))).toBe(2);
     await stays(page);
   });
   test("⌫ with an empty filter gives the dead pulses alone (R777); the sheet stays and the line is unchanged", async ({ page }) => {

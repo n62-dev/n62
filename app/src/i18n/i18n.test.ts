@@ -36,7 +36,12 @@ const SRC = join(import.meta.dirname, "..");
 const FAMILIES: readonly { prefix: string; suffixes: readonly string[] | "any"; file: string }[] = [
   // R871: the notation word of Fmt's notice (fmtSaid)
   { prefix: "fmtSay.", suffixes: ["std", "sci", "eng", "pfx", "fix", "exact"], file: "state/cycleForms.ts" },
+  { prefix: "settings.mistaps.", suffixes: ["undone", "unused", "next"], file: "views/mistapsRow.ts" }, // A241: a row per kind of likely mis-tap
   { prefix: "view.", suffixes: ["home", "cas", "symb", "plot", "num"], file: "apps/shellSheets.ts" }, // (R930: the Apps and ☰ sheets, out of shell.svelte.ts)
+  { prefix: "trap.", suffixes: "any", file: "../../tools/trust/wording.mts" }, // R372: a trap's label, double and worded true value (trapWord)
+  { prefix: "trust.", suffixes: ["golden", "patches", "gate"], file: "../../tools/trust/wording.mts" }, // R372: the three sentences (sentence)
+  { prefix: "tag.", suffixes: ["list", "matrix", "complex", "function", "unit"], file: "find/names.svelte.ts" }, // R818: what a name holds
+  { prefix: "chip.", suffixes: ["list", "matrix", "complex", "function", "unit"], file: "find/names.svelte.ts" }, // R819: a filter chip of Vars and Memory
   { prefix: "angle.", suffixes: ["rad", "deg"], file: "views/modeSheet.ts" },
   { prefix: "status.angle.", suffixes: ["rad", "deg"], file: "views/StatusLine.svelte" }, // R783
   { prefix: "engine.", suffixes: ["blink", "gecko", "webkit", "other"], file: "views/aboutItems.ts" }, // R285
@@ -45,23 +50,26 @@ const FAMILIES: readonly { prefix: string; suffixes: readonly string[] | "any"; 
   { prefix: "entry.", suffixes: ["textbook", "line"], file: "views/modeSheet.ts" },
   { prefix: "settings.fmt.", suffixes: ["std", "sci", "eng", "pfx", "fix"], file: "views/modeSheet.ts" },
   { prefix: "settings.decimalMark.", suffixes: ["point", "comma"], file: "views/modeSheet.ts" },
-  { prefix: "unc.setting.", suffixes: ["sigma", "muted", "round"], file: "views/modeSheet.ts" },
+  { prefix: "unc.setting.", suffixes: ["sigma", "muted", "round", "sigma.short", "muted.short", "round.short"], file: "views/modeSheet.ts" },
   { prefix: "marks.setting.", suffixes: ["muted", "colour", "reason", "muted.spoken", "colour.spoken", "reason.spoken"], file: "views/modeSheet.ts" },
   { prefix: "groups.setting.", suffixes: ["thin", "apos", "comma", "thin.spoken", "apos.spoken", "comma.spoken"], file: "views/modeSheet.ts" }, // R125
   { prefix: "appearance.brightness.", suffixes: ["system", "light", "dark"], file: "views/modeSheet.ts" },
+  { prefix: "appearance.hand.", suffixes: ["right", "left"], file: "views/modeSheet.ts" }, // R781: Hand's value
   { prefix: "mark.", suffixes: ["exact", "approx", "warn"], file: "views/History.svelte" },
   { prefix: "fcn.", suffixes: ["min", "max", "flat"], file: "apps/function/app.svelte.ts" },
   // every CalcError code (calc/port.ts, engine/converge.ts Refusal), shown by errorText
   {
     prefix: "error.",
-    suffixes: ["syntax", "timeout", "engine", "integralDiverges", "seriesDiverges", "sumUnchecked", "noLimit", "undecided", "divisionByZero", "overflow", "underflow", "noValue", "unknownFunction", "notSquare", "listPlusNumber", "listAsArguments", "listInArgument", "lengthsDiffer", "vectorsOnly", "notHere", "notData", "listsDiffer", "emptyList", "fewValues", "xAllEqual", "yAllEqual", "tableArgs", "tablePoints", "tableOrder", "tableOutside", "wordArgs", "wordSize", "wordValue", "wordCount"],
+    suffixes: ["syntax", "timeout", "engine", "integralDiverges", "seriesDiverges", "sumUnchecked", "noLimit", "undecided", "divisionByZero", "overflow", "underflow", "noValue", "unknownFunction", "notSquare", "notInvertible", "matrixOverMatrix", "listPlusNumber", "listAsArguments", "listInArgument", "lengthsDiffer", "vectorsOnly", "notHere", "notData", "listsDiffer", "emptyList", "fewValues", "xAllEqual", "yAllEqual", "tableArgs", "tablePoints", "tableOrder", "tableOutside", "wordArgs", "wordSize", "wordValue", "wordCount"],
     file: "state/jobRun.ts", // (R930: errorText, out of session.svelte.ts)
   },
   { prefix: "part.", suffixes: "any", file: "state/backup.ts" }, // a backup part's name, from the part's key
   { prefix: "units.cat.", suffixes: "any", file: "units/menu.ts" }, // a category of the unit tables
   { prefix: "units.cell.", suffixes: ["tap", "up", "down"], file: "units/find.ts" },
   { prefix: "units.const.", suffixes: "any", file: "units/menu.ts" }, // R92: a constant list of spec/units-menu.yaml, Math's e, pi, i
-  { prefix: "units.tool.", suffixes: ["end", "si", "alts", "unit", "number", "store"], file: "units/menu.ts" }, // R92: a tool's row (units/tools.ts ToolId)
+  // G385: a unit-view refusal without a value, its key from the error (unitErrorMessage)
+  { prefix: "units.", suffixes: ["power", "temperature", "bracket", "level", "belowzero", "function", "divzero", "uncpower", "sigma", "uncletters", "toolong", "store", "engine"], file: "units/messages.ts" },
+  { prefix: "units.tool.", suffixes: ["end", "si", "alts", "number", "store"], file: "units/menu.ts" }, // R92: a tool's row (units/tools.ts ToolId)
 ];
 
 function sources(dir: string): string[] {

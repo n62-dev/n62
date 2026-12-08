@@ -57,9 +57,9 @@ MARKS = {"=", "≈", "⚠"}
 WARN_COUNT = re.compile(r"⚠\d+")  # "⚠ n": a result shown with n confirmed digits; a mark like "⚠" for this file (written by hand, needs a note)
 NOT_CASES = {"g2.yaml", "corpus.yaml"}  # corpus.yaml (G55) is inputs with no ids and no expected values: nothing to check
 SOURCES = {"oracle", "derived", "device", "virtual-calc", "reference", "assumed"}
-KEYS = ["id", "kind", "input", "define", "to", "tap", "target", "latex", "eq", "var", "guess", "f", "g", "x0", "lo", "hi", "a", "b", "xs", "settings", "budgetMs", "oracle",
-        "options", "formula", "slots", "before", "beforeCas", "beforeHome", "relaunch", "own", "uses", "steps", "rpn", "consts", "code", "file", "home", "expect", "error", "chips",
-        "deg", "mark", "exact", "dim", "unit", "dimtext", "si", "si_oracle", "unc", "unc_oracle", "uncDigits", "shown", "unc_why", "notice", "message", "source", "g2",
+KEYS = ["id", "kind", "input", "define", "to", "tap", "target", "letters", "slotted", "lone", "latex", "eq", "var", "guess", "knowns", "f", "g", "x0", "lo", "hi", "a", "b", "xs", "settings", "budgetMs", "oracle",
+        "options", "formula", "slots", "before", "beforeCas", "beforeHome", "relaunch", "own", "uses", "latexHas", "latexNo", "steps", "rpn", "consts", "code", "file", "home", "expect", "error", "chips",
+        "deg", "mark", "exact", "expression", "expression_oracle", "dim", "unit", "dimtext", "si", "si_oracle", "unc", "unc_oracle", "uncDigits", "shown", "unc_why", "unc_terms", "notice", "message", "source", "g2",
         "status", "group", "cat", "note"]
 CASE_LINE = re.compile(r"^\s*- (\{.*\})\s*$")
 
@@ -96,7 +96,9 @@ def namespace(digits=None):
     ns["diff"] = mpmath.diff
     ns["sortroots"] = sortroots
     ns["D200"] = at200
+    ns["D1000"] = lambda f: at200(f, 1000)  # G556: σ of (1+G^20)^(G^-20) cancels 2·204 digits in its derivative
     ns.update(WORD_OPS)  # G229
+    ns.update(binomial_icdf=binomial_icdf, poisson_icdf=poisson_icdf)  # G834
     ns["S"] = lambda label: Label(label)
     ns["Braces"] = lambda *xs: Label("{" + ",".join(display(x, digits) for x in xs) + "}")  # G169: a `{ }` list as the app shows it (the case's digits, G322)
     ns["Bracket"] = lambda *xs: Label("[" + ",".join(display(x, digits) for x in xs) + "]")  # G172: a `[ ]` list or matrix row as the app shows it
@@ -104,10 +106,10 @@ def namespace(digits=None):
     return ns
 
 
-def at200(f):
+def at200(f, digits=200):
     """f() evaluated at 200 digits (G38: sin(10**50) needs its argument exactly, and a floor of it the value to well
-    past the integer). Constants inside f must be mp.pi, mp.e: the namespace's pi is fixed at the outer precision."""
-    with mp.workdps(200):
+    past the integer), or at `digits`. Constants inside f must be mp.pi, mp.e: the namespace's pi is fixed at the outer precision."""
+    with mp.workdps(digits):
         v = f()
         return v if isinstance(v, (int, Fraction)) else +v
 
@@ -146,6 +148,37 @@ WORD_OPS = {
     "rotr": lambda x, n, w=64, s=0: _word(((_pattern(x, w, s) >> (_count(n) % w)) | (_pattern(x, w, s) << (w - n % w))) & ((1 << w) - 1), w, s),
     "bnot": lambda x, w=64, s=0: _word(~_pattern(x, w, s) & ((1 << w) - 1), w, s),
 }
+
+
+def binomial_icdf(n, p, t):
+    """G834: the least k with P(K <= k) >= t for K ~ B(n, p), by the cumulative sum from k = 0 in integers (n an int, p
+    exact with 0 < p < 1; p = a/b, W_k = C(n,k)*a^k*(b-a)^(n-k), P(K <= k) = (W_0+...+W_k)/b^n). An exact t is compared
+    exactly; an mpmath t (exp(-50)) with the sum at the oracle's precision, and k comes back as an mpf (--counts: mpmath)."""
+    p = Fraction(p)
+    a, b = p.numerator, p.denominator
+    exact = not isinstance(t, mp.mpf)
+    if exact:
+        t = Fraction(t)
+    w, s, bn = (b - a) ** n, 0, b ** n
+    for k in range(n + 1):
+        s += w
+        if (s * t.denominator >= t.numerator * bn) if exact else (mp.mpf(s) / mp.mpf(bn) >= t):
+            return k if exact else mp.mpf(k)
+        w = w * (n - k) * a // ((k + 1) * (b - a))
+    raise ValueError(f"binomial_icdf: t {t} above 1")
+
+
+def poisson_icdf(lam, t):
+    """G834: the least k with P(K <= k) >= t for K ~ Poisson(lam), by the cumulative sum from k = 0 in mpmath at the
+    oracle's precision (e^-lam is no rational; the two precisions of the stability check must agree, and no t in (0, 1)
+    ties with a cdf value, e^lam being irrational). k comes back as an mpf, so --counts counts the row as mpmath, not exact."""
+    lam, t = M(Fraction(lam)), M(Fraction(t))
+    s, pmf, k = mp.mpf(0), mp.exp(-lam), 0
+    while s + pmf < t:
+        s += pmf
+        k += 1
+        pmf = pmf * lam / k
+    return mp.mpf(k)
 
 
 class Label(str):
@@ -336,6 +369,34 @@ def check_exact(case: dict, key: str = "exact", oracle_key: str = "oracle") -> l
     return [] if abs(w - g) <= mp.mpf(10) ** -50 * max(1, abs(w)) else [f"{key} {text!r} is {mp.nstr(g, 20)}, the oracle {mp.nstr(w, 20)}"]
 
 
+# G387: the names a formula's text may call; every other name is a free letter (a sympy Symbol of its own: S, N, E, I too).
+SYMPY_CALLS = ("sin", "cos", "tan", "asin", "acos", "atan", "exp", "ln", "log10", "sqrt")
+
+
+def sympy_of(text: str):
+    """G387: Giac's text of a formula (or an oracle expression in the same syntax, ** allowed) as a sympy expression."""
+    import sympy  # pinned in the venv (README); only the formula rows need it
+    calls = {"sin": sympy.sin, "cos": sympy.cos, "tan": sympy.tan, "asin": sympy.asin, "acos": sympy.acos, "atan": sympy.atan,
+             "exp": sympy.exp, "ln": sympy.log, "log10": lambda x: sympy.log(x, 10), "sqrt": sympy.sqrt}
+    local = {"pi": sympy.pi}
+    for n in set(re.findall(r"[A-Za-z_][A-Za-z_0-9]*", text)):
+        if n not in local:
+            local[n] = calls[n] if n in SYMPY_CALLS else sympy.Symbol(n)
+    return sympy.parse_expr(text.replace("^", "**"), local_dict=local, global_dict={"Integer": sympy.Integer, "Rational": sympy.Rational, "Float": sympy.Float, "Symbol": sympy.Symbol})
+
+
+def check_expression(case: dict) -> list:
+    """units.yaml, G387: a formula result's `expression` (Giac's text) is the oracle's `expression_oracle`, proved by an
+    identity (their difference simplifies to 0 in sympy), never by the text alone."""
+    if "expression" not in case:
+        return []
+    if "expression_oracle" not in case:
+        return ["expression without expression_oracle"]
+    import sympy
+    diff = sympy.simplify(sympy_of(case["expression"]) - sympy_of(case["expression_oracle"]))
+    return [] if diff == 0 else [f"expression {case['expression']!r} differs from the oracle by {diff}"]
+
+
 def two_digits(x, place=None):
     """G18 (docs/04 2.6): x to 2 significant digits as text, a trailing zero kept ("1.2", "0.10"); or x rounded to the
     decimal place `place` (an exponent of ten). Returns (text, place)."""
@@ -447,6 +508,8 @@ def check_mark(case: dict, write: bool) -> list:
         return [] if mark == "≈" else [f"a result with a σ is always ≈, not {mark!r}"]
     if is_warn(mark):
         return [] if case.get("note") else ["mark ⚠ needs a note (why the result cannot be confirmed)"]
+    if "expression" in case:  # G387: a formula has no digits: = when exact, ≈ with a note saying why not
+        return [] if mark == "=" or (mark == "≈" and case.get("note")) else [f"a formula's mark is = or ≈ with a note, not {mark!r}"]
     if "expect" not in case:
         return [] if mark is None or is_warn(mark) else ["mark without expect needs ⚠ (a mark-only case has no value to derive from)"]
     want = derived_mark(case)
@@ -533,7 +596,7 @@ def check_file(path: Path, write: bool, g2_items: set, counts=None):
                         problems.append(f"cross-check ({src}): expect {case.get('expect')!r} but oracle {v30!r}")
             if path.name in MARK_FILES:
                 problems += check_mark(case, write)
-            problems += check_exact(case) + check_exact(case, "si", "si_oracle") + check_unc(case) + check_unc_digits(case)
+            problems += check_exact(case) + check_exact(case, "si", "si_oracle") + check_unc(case) + check_unc_digits(case) + check_expression(case)
         except Exception as e:  # F197: a row whose oracle expression raises is one PROBLEM for it, and the run goes on
             problems.append(f"oracle expression failed: {type(e).__name__}: {' '.join(str(e).split())}")
         for p in problems:

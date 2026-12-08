@@ -11,7 +11,7 @@
 // through clipboard/impl.ts.
 import { parseLatex, parseLatexInfo, type UnitsInfo } from "../input/parse.ts";
 import { validSlots } from "../input/chipUnit.ts";
-import { END, filledLatex, slotFormula } from "../input/unitFormula.ts";
+import { END, filledLatex, nameTable, slotFormula } from "../input/unitFormula.ts";
 import type { UnitSlot } from "../units/types.ts";
 import { KEYWORDS } from "./pyWords.ts";
 import { PY_CONSTS, PyUnitMissing, absTemp, pintAttr, pintDim, pintText } from "./pyUnits.ts";
@@ -19,90 +19,15 @@ import { affinity, floatText, isUncertain, sigmaTail } from "./pySigma.ts";
 import { FN, oddIndex, type Json } from "../input/emit.ts";
 import { ANS_KEY, type ChipTable } from "../input/chips.ts";
 import { angleInSpec, returnsAngle } from "../engine/angles.ts";
-
-/** A chip of a row's table as the session line keeps it. */
-export interface PyChip {
-  value: string;
-  exact: boolean;
-  /** G217: a result chip's σ (R61) or a constant's, when it had one. */
-  unc?: string | null;
-}
-
-/** The fields of one session line (G210) the translator reads; any can be absent or null, as in the format. */
-export interface PyRow {
-  view?: string | null;
-  input: string;
-  chips?: Record<string, PyChip> | null;
-  ok: boolean;
-  error?: string | null;
-  exact?: string | null;
-  value?: string | null;
-  mark?: string | null;
-  unit?: string | null;
-  dim?: string | null;
-  sigma?: string | null;
-  /** G217: why σ has ⚠ (`order2`, `jump`, `singular`). */
-  sigmaWhy?: string | null;
-  /** G216: a unit row's filled slots and end slot by prompt id, as the session line keeps them (checked here). */
-  slots?: Readonly<Record<string, unknown>> | null;
-  /** G219: this many earlier lines were dropped before this one. */
-  gap?: number | null;
-  /** G211: `rad` or `deg`, the angle mode the row was worked out in; null when the row does not keep it. */
-  angle?: string | null;
-  /** The stored values the input read: a name here was a value when the row ran, so `name(…)` multiplied it. */
-  defs?: readonly { name: string }[] | null;
-  /** G213f1: the value Ans held at Enter; absent on a line written before G213f1. */
-  ans?: PyChip | null;
-  /** G213f1: each stored name the input read, with its full value and exactness; absent on a line written before. */
-  reads?: readonly ({ name: string } & PyChip)[] | null;
-}
-
-export interface PyOptions {
-  /** The app's version, for the first line. */
-  app: string;
-}
+import { FUNCTIONS, PY_FUNCTIONS } from "./pyFunctions.ts";
+export { FUNCTIONS, PY_FUNCTIONS };
+import type { PyChip, PyOptions, PyRow } from "./pyRow.ts";
+export type { PyChip, PyOptions, PyRow };
 
 /** The sympy names a template may write; a user name equal to one is not bound either (it would shadow it). */
 const SYMPY = new Set(["E", "I", "Integer", "Rational", "pi", "sqrt", "rad", "deg", "log", "root", "real_root", "cos", "sin"]);
 /** G216: the names a unit row writes besides sympy's (pint's registry, its Quantity, Python's Fraction): never bound either. */
 const PINT = new Set(["Fraction", "ureg", "Q_", "UnitRegistry", "ufloat"]);
-
-/** G214, the function table: a Find tier-0 function (find/functions.yaml, by its Giac name) → its sympy function, which
- *  takes the same arguments in the same order and gives the same value. Closed: a name not here is not translated,
- *  tier 1 by construction. ln, log10 and surd are written by their own rule below (ROOT_LOG). Left out on purpose
- *  (G214 report): N62's own definitions (median, percentile, sem, irem, par, eseries, sigfig, linterp, the word operations),
- *  Giac's own conventions (dot conjugates its first argument, stddevp is the sample deviation, frac is not settled for
- *  a negative number), and what needs a list, a matrix or a free variable (the core translates none). */
-// Which of them takes or gives an angle is never written here: fn() asks angles.ts, the lists emit.ts adds pasdeg by.
-// Exported for G215's stage only (scripts/pydiff.ts --corrupt): its test corrupts one entry and sees the stage go red.
-export const FUNCTIONS: ReadonlyMap<string, { py: string; args: number }> = new Map([
-  ["sqrt", { py: "sqrt", args: 1 }],
-  ["exp", { py: "exp", args: 1 }],
-  ["sin", { py: "sin", args: 1 }],
-  ["cos", { py: "cos", args: 1 }],
-  ["tan", { py: "tan", args: 1 }],
-  ["asin", { py: "asin", args: 1 }],
-  ["acos", { py: "acos", args: 1 }],
-  ["atan", { py: "atan", args: 1 }],
-  ["sinh", { py: "sinh", args: 1 }],
-  ["cosh", { py: "cosh", args: 1 }],
-  ["tanh", { py: "tanh", args: 1 }],
-  ["abs", { py: "Abs", args: 1 }],
-  ["floor", { py: "floor", args: 1 }],
-  ["ceil", { py: "ceiling", args: 1 }],
-  // sympy's gcd(a, b, c) reads c as a generator, so two arguments only
-  ["gcd", { py: "gcd", args: 2 }],
-  ["lcm", { py: "lcm", args: 2 }],
-  ["factorial", { py: "factorial", args: 1 }],
-  ["comb", { py: "binomial", args: 2 }],
-  // Giac's Gamma(a, x) of two arguments is the incomplete one
-  ["Gamma", { py: "gamma", args: 1 }],
-  ["erf", { py: "erf", args: 1 }],
-]);
-/** The tier-0 functions written by their own rule: ln is sympy's log, log10 is log(x, 10), surd the real root. */
-const ROOT_LOG = ["ln", "log10", "surd"];
-/** Every Giac name the translator reads as a function (the test checks each is a tier-0 Find function). */
-export const PY_FUNCTIONS: ReadonlySet<string> = new Set([...FUNCTIONS.keys(), ...ROOT_LOG]);
 for (const f of FUNCTIONS.values()) SYMPY.add(f.py);
 
 /** Python ints stay exact under + - * and ** n; a division or a negative power of two of them would be a float. G216:
@@ -569,11 +494,11 @@ class Row {
         if (n === undefined || !/^\d+$/.test(n)) no("a power that is not a whole number in a unit row is not translated");
         return this.uPow([args[0] as Json], isHead(ex, "Negate") ? -Number(n) : Number(n));
       }
-      case "Call":
+      case "Call": // any other Call: the default's refusal
         if (isUncertain(e)) return this.uncertain(args.slice(1));
-        return no(`${head} in a unit row is not translated`);
-      default:
-        return no(`${head} in a unit row is not translated`);
+      default: // R315f1: a stored name with a unit, a chip with its slot as the view reads it, says so; R963: Ans, a number (sessionLine.ts)
+        if (head !== "Chip") return no(`${head} in a unit row is not translated`);
+        return this.keyOf(args[0] as Json) === ANS_KEY ? this.ans() : no(this.keyOf(args[0] as Json)?.startsWith("name:") ? "a stored name with a unit is not translated" : "Chip in a unit row is not translated");
     }
   }
 
@@ -647,7 +572,7 @@ class Translator {
     const kept = r.slots;
     if (!kept || typeof kept !== "object") return no("a unit row that does not keep its slots is not translated");
     const slots = validSlots(kept) ?? {};
-    const f = slotFormula(r.input);
+    const f = slotFormula(r.input, true, chips); // R315f1: the stored names with a unit take their slots (markers)
     if (Object.keys(slots).length !== Object.keys(kept).length || Object.keys(slots).some((id) => id !== END && !f.slots.includes(id))) no("a unit slot that is not read");
     const p = parseLatexInfo(filledLatex(f, (id) => slots[id] !== undefined), { units: true, chips });
     return { json: p.json, u: { info: p.units ?? { slots: [], consts: [] }, slots } };
@@ -691,11 +616,14 @@ class Translator {
     // N62's answer as the row shows it: the value, ± σ when it has one (never dropped, principle 3), then the unit
     const sigma = typeof r.sigma === "string" && r.sigma !== "" ? ` ± ${r.sigma}` : "";
     const unit = r.ok && typeof r.unit === "string" && r.unit !== "" ? ` ${r.unit}` : "";
-    const answer = oneLine(r.ok ? `${r.mark ? `${r.mark} ` : ""}${(r.mark === "=" ? (r.exact ?? r.value) : (r.value ?? r.exact)) ?? ""}${sigma}${unit}` : (r.error ?? "no result"));
+    // R368: an app's row gives each answer with its own mark (`X ≈ 0.6, Y ⚠ 4E-7`)
+    const answer = oneLine(Array.isArray(r.answers) ? r.answers.map((a) => `${a.name} ${a.mark} ${a.value}`).join(", ") : r.ok ? `${r.mark ? `${r.mark} ` : ""}${(r.mark === "=" ? (r.exact ?? r.value) : (r.value ?? r.exact)) ?? ""}${sigma}${unit}` : (r.error ?? "no result"));
     try {
       if (!r.ok) no("N62 gave no result");
+      if (r.row != null) no("an app's row"); // R368: its input is the request as text (the equations and the knowns), no entry
       // G216: a unit row (any of its fields; the session line writes them only for one) reads its slots back
       const isUnit = r.unit != null || r.dim != null || r.slots != null;
+      if (r.formula === true) no("a formula with letters"); // R347: letters with units and no values bind nothing
       if (r.sigma && !isUnit) no("σ is not translated");
       const { table, keys } = markers(r, isUnit);
       let tree: Json;
@@ -732,7 +660,7 @@ class Translator {
       return `${before}${name} = ${o.s}${t.earlier ? "  # an earlier result" : ""}  # N62: ${answer}${tail}`;
     } catch (err) {
       if (!(err instanceof NotTranslated)) throw err;
-      this.forget(r, line);
+      if (r.row == null) this.forget(r, line); // R368: an app's row stores nothing (its input is text, no entry)
       return `# N62 NOT TRANSLATED (${oneLine(err.reason)}): ${oneLine(r.input)}\n# N62: ${answer}`;
     }
   }
@@ -744,11 +672,12 @@ const ANY: ReadonlySet<string> = { has: () => true } as unknown as ReadonlySet<s
 /** The row's chips as markers `pyc<n>` for the parser, so the tree says which chip stands where; Ans always has one.
  *  G217: in a unit row a chip with σ keeps one (`pycu<n>`), so the parser reads it as an uncertain input (R115). */
 function markers(r: PyRow, unit = false): { table: ChipTable; keys: string[] } {
-  const keys = [...Object.keys(r.chips ?? {}).filter((k) => k !== ANS_KEY), ANS_KEY];
+  // R315f1: a unit row's stored names with a unit are chips, as in the view (a marker each, so the tree names them)
+  const named = unit && Array.isArray(r.slotNames) ? Object.keys(nameTable(r.slotNames.filter((n): n is string => typeof n === "string"))) : [];
+  const keys = [...Object.keys(r.chips ?? {}).filter((k) => k !== ANS_KEY), ...named, ANS_KEY];
   const unc = (k: string, n: number): { unc?: string } => (unit && typeof r.chips?.[k]?.unc === "string" ? { unc: `pycu${n}` } : {});
   return { table: Object.fromEntries(keys.map((k, n) => [k, { value: `pyc${n}`, exact: true, ...unc(k, n) }])), keys };
 }
-
 
 const oneLine = (s: string): string => s.replace(/\s*[\r\n]+\s*/g, " ");
 

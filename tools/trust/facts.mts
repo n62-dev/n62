@@ -7,7 +7,8 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { AUTHOR_SOURCE_DATE, TRAP_CAPTION, group, trapShown, trustSentences } from "./wording.mts";
+import { AUTHOR_SOURCE_DATE, TRAP_CAPTION, group, trapShown, trapWord, trustSentences } from "./wording.mts";
+import { enTrust } from "../../app/src/i18n/enTrust.ts";
 
 // The wording (the sentences, the caption) has no node import, so the in-app page can load it: wording.mts.
 export { AUTHOR_SOURCE_DATE, TRAP_CAPTION, group, trustSentences };
@@ -80,9 +81,20 @@ interface Row {
   note?: unknown;
 }
 
-function casesOf(path: string): Row[] {
-  const doc = parse(readFileSync(path, "utf8")) as { cases?: Row[] } | null;
-  return doc?.cases ?? [];
+/** G834 (its check run): the rows of each golden file by its text: the About plugin reads the facts on every load (its
+ *  test twice, the vite build and every watch rebuild once), and parsing the 1.2 MB of golden YAML each time took ~0.45 s
+ *  alone and past 2.5 s on a loaded host (about.test.ts timed out). A changed text is parsed again; the rows are only read. */
+const parsed = new Map<string, { text: string; rows: readonly Row[] }>();
+
+/** The rows of the golden file at `path`: the same array while its text is the same. */
+export function casesOf(path: string): readonly Row[] {
+  const text = readFileSync(path, "utf8");
+  const hit = parsed.get(path);
+  if (hit?.text === text) return hit.rows;
+  const doc = parse(text) as { cases?: Row[] } | null;
+  const rows = doc?.cases ?? [];
+  parsed.set(path, { text, rows });
+  return rows;
 }
 
 const TRAP_IDS = (id: string): boolean => id.startsWith("trust-") || id === "g39-int-1/x-pv";
@@ -149,11 +161,12 @@ export function trustFacts(root: string = REPO_ROOT): TrustFacts {
 }
 
 /** What the in-app "Why trust it" page reads (virtual:about, A94): the counts, and each trap's golden input, shown value and mark with
- *  its label, true value and double. Keys sorted at every level, so two builds of one commit give the same bytes. */
+ *  its true value (from the golden note; "" for a trap whose true value is a word of enTrust). The label and the double are words of
+ *  the i18n table (R372), found by the trap's id. Keys sorted at every level, so two builds of one commit give the same bytes. */
 export function aboutTrust(f: TrustFacts = trustFacts()): {
   readonly golden: { readonly answers: number; readonly computed: number; readonly crossChecked: number; readonly exact: number; readonly handOrGuard: number; readonly mpmath: number; readonly open: number };
   readonly patches: { readonly applied: number; readonly authorDate: string; readonly notSent: number; readonly reported: number; readonly sent: number; readonly total: number; readonly waiting: number };
-  readonly traps: readonly { readonly double: string; readonly expect: string; readonly id: string; readonly input: string; readonly label: string; readonly mark: string; readonly truth: string }[];
+  readonly traps: readonly { readonly expect: string; readonly id: string; readonly input: string; readonly mark: string; readonly truth: string }[];
 } {
   const g = f.golden, p = f.patches;
   return {
@@ -162,28 +175,27 @@ export function aboutTrust(f: TrustFacts = trustFacts()): {
     traps: TRAPS.map((t) => {
       const row = g.traps[t.id];
       if (!row) throw new Error(`trust: no golden row ${t.id}`);
-      return { double: t.double, expect: row.expect, id: t.id, input: row.input, label: t.label, mark: row.mark, truth: trapTruth(t, row.note) };
+      return { expect: row.expect, id: t.id, input: row.input, mark: row.mark, truth: t.truth instanceof RegExp ? trapTruth(t, row.note) : "" };
     }),
   };
 }
 
-/** What an ordinary IEEE double gives for each trap (not measured by the repo's tests; a literal beside the traps). */
+/** The five traps: their golden row and, for a note that holds the true value, its pattern. Their label, double and a worded true
+ *  value are in enTrust (`trap.<id>.label` …). */
 const TRAPS: readonly {
-  readonly label: string;
   readonly id: string;
-  readonly truth: RegExp | string;
-  readonly double: string;
+  readonly truth: RegExp | null;
 }[] = [
-  { label: "Rump's expression at (77617, 33096)", id: "trust-rump-12", truth: /exactly (-?\d+\/\d+)/, double: "about ±1.18E21; the sign depends on evaluation order" },
-  { label: "`1-cos(10⁻⁸)` (RAD)", id: "trust-cos-12", truth: /trap \d\. ([-\d.E+]+)/, double: "0" },
-  { label: "`(1+10⁻¹⁶)^(10¹⁶)`", id: "trust-limit-12", truth: /trap \d\. ([-\d.E+]+)/, double: "1" },
-  { label: "`e^(π√163)` at 30 digits", id: "trust-ramanujan-30", truth: /trap \d\. ([-\d.E+]+)/, double: "2.6253741264076826E17" },
-  { label: "`∫ 1/x dx` from -1 to 1", id: "g39-int-1/x-pv", truth: "diverges", double: "n/a" },
+  { id: "trust-rump-12", truth: /exactly (-?\d+\/\d+)/ },
+  { id: "trust-cos-12", truth: /trap \d\. ([-\d.E+]+)/ },
+  { id: "trust-limit-12", truth: /trap \d\. ([-\d.E+]+)/ },
+  { id: "trust-ramanujan-30", truth: /trap \d\. ([-\d.E+]+)/ },
+  { id: "g39-int-1/x-pv", truth: null },
 ];
 
 /** The true value of a trap, from its golden row's note. */
 function trapTruth(t: (typeof TRAPS)[number], note: string): string {
-  const truth = typeof t.truth === "string" ? t.truth : (t.truth.exec(note)?.[1] ?? "");
+  const truth = t.truth === null ? trapWord(enTrust, t.id, "truth") : (t.truth.exec(note)?.[1] ?? "");
   if (!truth) throw new Error(`trust: no true value in the note of ${t.id}`);
   return truth;
 }
@@ -196,7 +208,7 @@ export function trapTable(f: TrustFacts): string {
     if (!row) throw new Error(`trust: no golden row ${t.id}`);
     const shown = trapShown(row.mark, row.expect);
     const truth = trapTruth(t, row.note);
-    out.push(`| ${t.label} | ${shown} | ${truth} | ${t.double} |`);
+    out.push(`| ${trapWord(enTrust, t.id, "label")} | ${shown} | ${truth} | ${trapWord(enTrust, t.id, "double")} |`);
   }
   return out.join("\n");
 }

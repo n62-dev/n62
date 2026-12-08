@@ -21,6 +21,9 @@ const isError = (t) => t.startsWith("GIAC_ERROR");
 const ROWS = [
   ["atan-cut", "complex float atan beyond ±i takes the other side of its cut (mpmath atan(2i) = +1.5708+0.5493i; an exact 2*i is right since patch 0019)", 12,
     ["atan(2.0*i)"], ([a]) => /^-1\.5707963267\d*\+0\.5493061443\d*\*i$/.test(a)],
+  ["int-singularities-family", "a definite integral whose antiderivative's singular points are a family in n_1 or undef is an error (right 0.485042229942, mpmath quad; its float bounds give the value)", 12,
+    ["int(tan(1/x)/x^2,x,1,2)", "int(sec(1/x)^2/x^2,x,1,2)", "int(tan(1/x)/x^2,x,evalf(1),evalf(2))"],
+    ([a, b, c]) => isError(a) && a.includes("Unable to handle singularities") && isError(b) && b.includes("Unable to handle singularities") && /^0\.48504222994/.test(c)],
   ["irem-rational", "irem is an error on a rational", 12,
     ["irem(15/2,2)"], ([a]) => isError(a)],
   ["median-lower", "median of an even list is the lower middle, as a float (right 2.5)", 12,
@@ -62,6 +65,9 @@ const ROWS = [
     ["evalf(-0.0)"], ([a]) => a.startsWith("0.-0")],
   ["decimal-is-double", "a typed decimal is a binary double: 1-0.9-0.1 is not 0", 12,
     ["1-0.9-0.1"], ([a]) => a === "1.7763568394e-15"],
+  ["rootof-307", "a rootof is evaluated to at most 307 digits (alg_ext.cc select_root), so R^3-3R+1 for a root R of x^3-3x+1, exactly 0 (normal proves it), is the same 1.0E-303 at 320 and 600 digits, and another value at 306 (the last level computed as asked)", 12,
+    ["evalf((rootof([[3,0,-45,-27,108],[1,0,-18,0,81,0,-81]])/54)^3-3*rootof([[3,0,-45,-27,108],[1,0,-18,0,81,0,-81]])/54+1,320)", "evalf((rootof([[3,0,-45,-27,108],[1,0,-18,0,81,0,-81]])/54)^3-3*rootof([[3,0,-45,-27,108],[1,0,-18,0,81,0,-81]])/54+1,600)", "normal((rootof([[3,0,-45,-27,108],[1,0,-18,0,81,0,-81]])/54)^3-3*rootof([[3,0,-45,-27,108],[1,0,-18,0,81,0,-81]])/54+1)", "evalf((rootof([[3,0,-45,-27,108],[1,0,-18,0,81,0,-81]])/54)^3-3*rootof([[3,0,-45,-27,108],[1,0,-18,0,81,0,-81]])/54+1,306)"],
+    ([a, b, c, d]) => sig(a) > 0 && a.slice(0, 40) === b.slice(0, 40) && c === "0" && d.slice(0, 40) !== a.slice(0, 40)],
 ];
 
 // G322, G325, G340, G353 (P19): answers our patched build must give, on the raw engine. Not workaround rows: each fails on a build without
@@ -75,7 +81,8 @@ const PATCHED = [
   ["0045-algnum-convert-nested-rootof.patch", "normal and simplify of a square root over a field Giac writes as a rootof keep the root's argument (a build without the patch gives the root of the field's generator, 0.00732; mpmath sqrt(1+sqrt(1+2^(1/3))) = 1.58218310546)",
     [[12, "round(evalf(normal(sqrt(1+sqrt(1+2^(1/3)))))*10^6)", "1582183"], [12, "round(evalf(simplify(sqrt(1+sqrt(1+2^(1/3)))))*10^6)", "1582183"]]],
   ["0049-stddev-float-two-pass.patch", "variance, stddev and stddevp of a float list of equal values are exactly 0 (a build without the patch sums x^2 in one pass: variance([1.1,1.1,1.1]) = -7.1054273576e-15 at Digits 12, stddevp([0.7,0.7,0.7]) = 1.03238273118e-07)",
-    [[12, "variance([1.1,1.1,1.1])", "0.0"], [12, "stddevp([0.7,0.7,0.7])", "0.0"]]],
+    [[12, "variance([1.1,1.1,1.1])", "0.0"], [12, "stddevp([0.7,0.7,0.7])", "0.0"]]],  ["0084-lambertw-branch-point.patch", "LambertW near -1/e keeps the digits of W+1 (a build without the patch gives -1 at every Digits: W+1 = 0; mpmath lambertw(-1/e+1e-20)+1 = 2.33164398141591e-10)",
+    [[40, "round((evalf(LambertW(-exp(-1)+10^-20),40)+1)*10^20)", "23316439814"], [40, "round((evalf(LambertW(-exp(-1)+10^-20,-1),40)+1)*10^20)", "-23316439818"]]],
 ];
 
 const { giac } = await loadNodeGiac();
@@ -84,7 +91,7 @@ for (const [id, says, digits, inputs, holds] of ROWS) {
   giac.eval(`Digits:=${digits}`);
   const outs = inputs.map((s) => giac.eval(s).trim());
   // An error (or an interrupt) is no proof that Giac still does it: only irem-rational expects one.
-  const errs = id !== "irem-rational" && outs.some(isError);
+  const errs = id !== "irem-rational" && id !== "int-singularities-family" && outs.some(isError);
   if (errs || !holds(outs)) {
     const probe = `MODE=raw node tools/probes/engine.ts 'Digits:=${digits}' ${inputs.map((s) => `'${s}'`).join(" ")}`;
     flipped.push(`${id}: ${says}\n      now: ${outs.join(" | ")}\n      probe: ${probe}`);

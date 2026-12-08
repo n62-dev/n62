@@ -1,0 +1,29 @@
+# Upstream: giac 2.1.0 gen.cc sign, a power with an even denominator (G830; N62 Opus pass 300, F515): in real mode sign(b^(p/q)) with q even was 1 for any base with no literal i, so sign(sqrt(sin(4))) = 1, sign(sqrt(2-pi)) = 1 (right i: sin 4 < 0, sqrt(sin(4)) = 0.869943961016*i, sign z = z/|z|), sign(sin(4)^(3/2)) = -1 (right -i), and pow's 0^x, which asks sign(x), gave 0^sqrt(sin(4)) = 0 and (0^120)^sqrt(cos(10)) = 0 where 0^i is undef. A radicand with a numeric value now asks its own sign: 1 keeps 1, -1 gives exp(i*pi*p/q), the sign of the principal power, anything else leaves sign unevaluated (so 0^x is undef). A radicand with a free name keeps Giac's real-variable rule (sign(sqrt(x)) = 1).
+# Changed by Pascaline contributors, 2026-12-07
+--- a/src/gen.cc
++++ b/src/gen.cc
+@@ -9005,8 +9005,22 @@ namespace giac {
+ 	return 1;
+       if (a.is_symb_of_sommet(at_pow)){
+ 	gen f=a._SYMBptr->feuille[1];
+-	if (f.type==_FRAC && f._FRACptr->den.type==_INT_ && f._FRACptr->den.val %2==0)
+-	  return 1;
++	if (f.type==_FRAC && f._FRACptr->den.type==_INT_ && f._FRACptr->den.val %2==0){
++	  // N62 patch 0087 (G830): a root with an even denominator was taken as non-negative without its radicand's sign,
++	  // right for a real-assumed name (sign(sqrt(x)) = 1) but not for a constant: sign(sqrt(sin(4))) was 1 (sin 4 < 0, so
++	  // sqrt(sin(4)) = 0.8699...*i and its sign is i), and 0^x, which asks sign(x), gave 0^sqrt(sin(4)) = 0 (no value, as
++	  // 0^i). A radicand b with a numeric value now asks sign(b): 1 keeps 1, -1 gives exp(i*pi*f) (the principal power,
++	  // b^f = |b|^f*exp(i*pi*f)), anything else leaves sign unevaluated
++	  gen b=a._SYMBptr->feuille[0],bf;
++	  if (!has_evalf(b,bf,1,contextptr))
++	    return 1;
++	  gen s=sign(b,contextptr);
++	  if (is_one(s))
++	    return 1;
++	  if (is_minus_one(s))
++	    return exp(cst_i*cst_pi*f,contextptr);
++	  return new_ref_symbolic(symbolic(at_sign,a));
++	}
+       }
+     }
+     if (a.is_symb_of_sommet(at_neg) && !is_inf(a))

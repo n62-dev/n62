@@ -11,8 +11,9 @@ import { Session } from "./session.svelte.ts";
 import type { Kv } from "./storage.ts";
 
 const runs = vi.hoisted(() => ({ n: 0 }));
+// R899: the Session loads the step as the engine is ready (call 1), then the first Enter loads it again (call 2): both fail, the third works.
 vi.mock("../input/entry.ts", async (actual) => {
-  if (runs.n++ === 0) throw new TypeError("Failed to fetch dynamically imported module: https://example/assets/entry-abc.js");
+  if (runs.n++ < 2) throw new TypeError("Failed to fetch dynamically imported module: https://example/assets/entry-abc.js");
   return await actual();
 });
 
@@ -45,5 +46,5 @@ it("Enter with a parser chunk that fails: our own line; the same line again work
   expect(second?.status).toBe("done");
   expect(second?.text).toBe("2");
   expect(calc.sent).toHaveLength(1);
-  expect(runs.n).toBe(2);
+  expect(runs.n).toBe(3);
 });

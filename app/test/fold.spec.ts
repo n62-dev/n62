@@ -3,7 +3,7 @@
 // the handle on the keypad's top edge is gone) folds the keypad into the 44 px folded bar, and the history gets the screen;
 // its ⌃ (the slice), a swipe up, Android back and Esc bring it back. By touch (synthetic touches through CDP, helpers.ts `touch`) and by keys. The fake engine.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, open, sheet, tap, touch } from "./helpers.ts";
+import { entryValue, KEYSTORE, open, sheet, tap, touch } from "./helpers.ts";
 import { finger, STILL_MS } from "./core-lib.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
@@ -14,7 +14,14 @@ const LINE = '[data-testid="entry"]';
 const keys = (p: Page) => p.getByTestId("keys");
 const isFolded = (p: Page, on: boolean) => expect(keys(p)).toHaveAttribute("data-folded", String(on));
 const results = (p: Page) => p.locator('[data-testid="result"] .result');
-const bar = (p: Page) => p.getByTestId("row-actions");
+const bar = (p: Page) => p.getByTestId("row-actions"); // R940: always absent
+/** R940: Store ▶ is Shift + ᴇ; folded, no key is on screen, so the hardware chord presses it. */
+const HWSTORE = "Alt+Shift+E";
+/** R940: the picked row's Copy as ›: ☰ 5 (the folded bar's ☰ stays). */
+const copyAs = async (p: Page): Promise<void> => {
+  await p.getByTestId("menu-button").tap();
+  await sheet(p).locator('[data-id="copy-as"]').tap();
+};
 const picked = (p: Page) => p.locator('[data-selected="true"]');
 const box = async (p: Page, sel: string) => {
   const b = await p.locator(sel).first().boundingBox();
@@ -205,10 +212,8 @@ test("folded: a tap picks, the second inserts and unfolds; a hold copies and a s
   const slice = await box(page, '[data-testid="folded-bar"]');
   await results(page).last().tap();
   await expect(picked(page)).toHaveCount(1);
-  await expect(bar(page).getByRole("button")).toHaveText(["Store ▶", "Copy ›"]);
-  const b = await box(page, '[data-testid="row-actions"]');
-  expect(b.y).toBeGreaterThanOrEqual(slice.y - 1); // R724: in the folded bar, not over the line
-  expect(b.y + b.height).toBeLessThanOrEqual(slice.y + slice.height + 1);
+  await expect(bar(page)).toHaveCount(0); // R940: a pick draws no buttons, in the folded bar either
+  await expect(page.getByTestId("folded-bar").getByRole("button", { name: /Store|Copy/ })).toHaveCount(0);
   await holdLast(page); // on the picked row: it copies, the pick stays
   await expect(page.getByTestId("notice")).toHaveText(/^Copied: \d/);
   await isFolded(page, true);
@@ -230,7 +235,7 @@ test("folded: a tap picks, the second inserts and unfolds; a hold copies and a s
   await clearLine(page);
   await fold(page);
   await results(page).first().tap();
-  await bar(page).getByRole("button", { name: "Store ▶" }).tap();
+  await page.keyboard.press(HWSTORE);
   await isFolded(page, true); // R740: Store ▶ keeps the keys down
   expect(await entryValue(page)).toContain("\\blacktriangleright");
   await expect(page.getByTestId("store")).toBeVisible(); // R281: Store ▶ opens the store sheet; Esc closes it
@@ -258,7 +263,7 @@ async function foldedStore(p: Page): Promise<void> {
   await rows(p, 2);
   await fold(p);
   await results(p).last().tap();
-  await bar(p).getByRole("button", { name: "Store ▶" }).tap();
+  await p.keyboard.press(HWSTORE);
   await expect(p.getByTestId("store")).toBeVisible();
 }
 const storeSheet = (p: Page) => p.getByTestId("store");
@@ -274,11 +279,11 @@ test("R740: folded, Store ▶ keeps the keys down; a tap on a free letter stores
   await expect(page.locator("article.item .in").last()).toContainText("B"); // (the fake engine keeps no names: the row's input is the store)
 });
 
-test("R740: folded, the bar's Store ▶ on a pick keeps the keys down too (R830: ☰ has no Store row)", async ({ page }) => {
+test("R740: folded, Shift + ᴇ (Store ▶) on a pick keeps the keys down too (R830: ☰ has no Store row)", async ({ page }) => {
   await rows(page, 2);
   await fold(page);
   await results(page).last().tap();
-  await bar(page).getByRole("button", { name: "Store ▶" }).tap();
+  await page.keyboard.press(HWSTORE);
   await expect(storeSheet(page)).toBeVisible();
   await isFolded(page, true);
 });
@@ -301,7 +306,7 @@ test("R740: folded, the sheet's last row is New name…: it brings the keys up, 
 test("R740: unfolded, Store ▶ on a pick has no New name… row (the keys are there)", async ({ page }) => {
   await rows(page, 2);
   await results(page).last().tap();
-  await bar(page).getByRole("button", { name: "Store ▶" }).tap();
+  await tap(page, KEYSTORE);
   await expect(storeSheet(page)).toBeVisible();
   await expect(storeSheet(page).locator('[data-id="new"]')).toHaveCount(0);
 });
@@ -317,11 +322,11 @@ test("R740: at 412 × 815 with no stored names, New name… is in view without a
   expect(r.y + r.height).toBeLessThanOrEqual(list.y + list.height + 1);
 });
 
-test("R740: the controls: Copy › leaves the keys down, a recall unfolds", async ({ page }) => {
+test("R740: the controls: Copy as › (☰ 5) leaves the keys down, a recall unfolds", async ({ page }) => {
   await rows(page, 2);
   await fold(page);
   await results(page).last().tap();
-  await bar(page).getByRole("button", { name: "Copy ›" }).tap();
+  await copyAs(page);
   await sheet(page).locator('[data-id="full"]').tap();
   await isFolded(page, true);
   await page.locator("article.item .in").first().tap();
@@ -345,7 +350,7 @@ test("by keys: Enter on a pick inserts, or recalls a row without a result, bring
   await fold(page);
   await results(page).last().tap();
   await expect(picked(page)).toHaveCount(1);
-  await bar(page).getByRole("button", { name: "Copy ›" }).tap();
+  await copyAs(page);
   await sheet(page).locator('[data-id="full"]').tap();
   await expect(picked(page)).toHaveCount(0);
   await expect.poll(async () => (await counts())["copy"]).toBe(1);
@@ -365,7 +370,7 @@ test("by keys: Enter on a pick inserts, or recalls a row without a result, bring
   await expect.poll(async () => (await counts())["recall"]).toBe(1);
 });
 
-test("a layer closed under a sheet leaves no history entry: the slice or its swipe with ☰ open, Android back, the bar's Store ▶", async ({ page }) => {
+test("a layer closed under a sheet leaves no history entry: the slice or its swipe with ☰ open, Android back, Shift + ᴇ's Store ▶", async ({ page }) => {
   const layer = () => page.evaluate(() => (history.state as { n62Layer?: number } | null)?.n62Layer);
   await rows(page);
   // the slice under an open sheet, then Esc
@@ -389,7 +394,7 @@ test("a layer closed under a sheet leaves no history entry: the slice or its swi
   // the bar's Store ▶ over the fold (R830: ☰ has no Store row): the store sheet opens, the keys stay down (R740)
   await fold(page);
   await results(page).last().tap();
-  await bar(page).getByRole("button", { name: "Store ▶" }).tap();
+  await page.keyboard.press(HWSTORE);
   await isFolded(page, true); // R740: the keys stay down
   await expect(page.getByTestId("store")).toBeVisible();
   await page.keyboard.press("Escape"); // (the store sheet is a layer of its own while it is open)
@@ -464,7 +469,7 @@ test("every counter counts (uses: folds by a swipe, picks, each action while fol
   await page.locator(SLICE).tap();
   await fold(page);
   await results(page).first().tap();
-  await bar(page).getByRole("button", { name: "Store ▶" }).tap(); // store
+  await page.keyboard.press(HWSTORE); // store
   await expect(page.getByTestId("store")).toBeVisible(); // R281: the store sheet; R740: the keys stay down
   await isFolded(page, true);
   await storeSheet(page).locator('[data-id="new"]').tap(); // New name…: the keys come up, counted as `store.new`
@@ -503,7 +508,7 @@ test("every counter counts (uses: folds by a swipe, picks, each action while fol
   await expect(sheet(page).locator('[data-id="handle"]')).toHaveCount(0); // R283: no row for the handle
 });
 
-test("a hold, a swipe and the bar's Copy › each count their action once while folded (R276; R830: ☰ has no Copy row)", async ({ page }) => {
+test("a hold, a swipe and Copy as › each count their action once while folded (R276; R830: ☰ has no Copy row)", async ({ page }) => {
   await rows(page, 4);
   await fold(page);
   await holdLast(page);
@@ -511,9 +516,114 @@ test("a hold, a swipe and the bar's Copy › each count their action once while 
   await swipeLast(page);
   await expect(page.locator('[data-status="done"]')).toHaveCount(3);
   await results(page).last().tap(); // a pick: the bar's Copy ›
-  await bar(page).getByRole("button", { name: /Copy/ }).tap();
+  await copyAs(page);
   await sheet(page).locator('[data-id="full"]').tap();
   await expect(sheet(page)).toBeHidden();
   const counts = await page.evaluate(async () => ({ ...(await window.n62.session.uses()).state.counts }));
   expect(counts).toEqual({ "fold.swipe": 1, copy: 2, delete: 1, pick: 1, "swipe.left": 1 });
+});
+
+// R938 (owner, 2026-11-28; F496): a fold or unfold by the swipe or ⌃ brings the newest row back into view; a picked row stays;
+// Esc, Back, typing and Enter are as they were. 412 × 915, 25 rows, the history scrolled to 200.
+const hist = '[aria-label="History"]';
+const scrollTop = (p: Page): Promise<number> => p.evaluate((s) => Math.round(document.querySelector<HTMLElement>(s)!.scrollTop), hist);
+const gapToBottom = (p: Page): Promise<number> =>
+  p.evaluate((s) => {
+    const h = document.querySelector<HTMLElement>(s)!;
+    return Math.round(h.scrollHeight - h.clientHeight - h.scrollTop);
+  }, hist);
+const newestInView = (p: Page): Promise<boolean> =>
+  p.evaluate((s) => {
+    const h = document.querySelector<HTMLElement>(s)!.getBoundingClientRect();
+    const r = [...document.querySelectorAll<HTMLElement>("article.item")].at(-1)!.getBoundingClientRect();
+    return r.bottom <= h.bottom + 1 && r.top >= h.top - 1;
+  }, hist);
+const scrollTo200 = async (p: Page): Promise<void> => {
+  await p.evaluate((s) => (document.querySelector<HTMLElement>(s)!.scrollTop = 200), hist);
+  await expect.poll(() => scrollTop(p)).toBe(200);
+};
+async function longHistory(p: Page): Promise<void> {
+  await p.setViewportSize({ width: 412, height: 915 });
+  await p.evaluate(async () => {
+    for (let i = 1; i <= 25; i++) await window.n62.session.submit(String(i));
+  });
+  await expect.poll(() => p.evaluate(() => window.n62.session.items.filter((x) => x.status === "done").length)).toBe(25); // (the page draws 20)
+}
+/** Fold, scroll to 200, and leave the keypad folded: the state each R938 test starts the unfold from. */
+async function foldedAt200(p: Page): Promise<void> {
+  await longHistory(p);
+  await fold(p);
+  await scrollTo200(p);
+}
+const backAtBottom = async (p: Page): Promise<void> => {
+  await isFolded(p, false);
+  await expect.poll(() => gapToBottom(p)).toBeLessThanOrEqual(1);
+  expect(await newestInView(p)).toBe(true);
+};
+
+test("R938: ⌃ brings the newest row back into view", async ({ page }) => {
+  await foldedAt200(page);
+  await page.locator(SLICE).tap();
+  await backAtBottom(page);
+});
+
+test("R938: a swipe up on the line brings the newest row back into view", async ({ page }) => {
+  await foldedAt200(page);
+  await swipe(page, LINE, -40);
+  await backAtBottom(page);
+});
+
+test("R938: a swipe down on the line (a fold) brings the newest row back into view", async ({ page }) => {
+  await longHistory(page);
+  await scrollTo200(page);
+  await fold(page);
+  await expect.poll(() => gapToBottom(page)).toBeLessThanOrEqual(1);
+  expect(await newestInView(page)).toBe(true);
+});
+
+for (const how of ["⌃", "a swipe up"] as const) {
+  test(`R938: a picked row stays in view after ${how}`, async ({ page }) => {
+    await foldedAt200(page);
+    await page.locator("article.item").nth(3).locator(".in").tap();
+    await expect(picked(page)).toHaveCount(1);
+    if (how === "⌃") await page.locator(SLICE).tap();
+    else await swipe(page, LINE, -40);
+    await isFolded(page, false);
+    await expect(picked(page)).toHaveCount(1);
+    await page.waitForTimeout(300);
+    const [row, h] = await Promise.all([box(page, '[data-selected="true"]'), box(page, hist)]);
+    expect(row.y).toBeGreaterThanOrEqual(h.y - 1);
+    expect(row.y + row.height).toBeLessThanOrEqual(h.y + h.height + 1);
+    expect(await gapToBottom(page)).toBeGreaterThan(100); // the pick, not the newest row
+  });
+}
+
+test("R938 controls: Esc and Android back leave the history where it was; a digit key and a tap on the line too; Enter scrolls", async ({ page }) => {
+  await foldedAt200(page);
+  await page.keyboard.press("Escape");
+  await isFolded(page, false);
+  await page.waitForTimeout(300);
+  expect(await scrollTop(page)).toBe(200);
+
+  await fold(page);
+  await scrollTo200(page);
+  await page.evaluate(() => history.back());
+  await isFolded(page, false);
+  await page.waitForTimeout(300);
+  expect(await scrollTop(page)).toBe(200);
+
+  await tap(page, ["d5"]); // keys up, history at 200: typing scrolls nothing
+  await page.waitForTimeout(300);
+  expect(await scrollTop(page)).toBe(200);
+
+  await fold(page);
+  await scrollTo200(page);
+  await page.locator(LINE).tap(); // R868: a finger's tap on the line unfolds
+  await isFolded(page, false);
+  await page.waitForTimeout(300);
+  expect(await scrollTop(page)).toBe(200);
+
+  await tap(page, ["enter"]);
+  await expect.poll(() => page.evaluate(() => window.n62.session.items.length)).toBe(26);
+  await expect.poll(() => gapToBottom(page)).toBeLessThanOrEqual(1);
 });

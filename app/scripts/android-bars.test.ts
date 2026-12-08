@@ -85,4 +85,14 @@ describe("the bars follow the look from the page on (A266)", () => {
     expect(read(join(repo, "app/src/theme/bars.ts"))).toMatch(/isPluginAvailable\("N62Bars"\)/);
     for (const s of ["setBackgroundDrawable", "setAppearanceLightStatusBars", "setAppearanceLightNavigationBars"]) expect(src).toContain(s);
   });
+  // A266f1: Capacitor's SystemBars resets the decor view's background and the icons at load and on every configuration
+  // change (the phone's scheme, a rotation), so the plugin puts its values back after it: posted, never at once.
+  it("puts the look back after Capacitor's own SystemBars, at load and on a configuration change", () => {
+    const src = java("N62BarsPlugin");
+    const body = (head: string): string => new RegExp(`${head}\\([^)]*\\) \\{([\\s\\S]*?)\\n    \\}`).exec(src)?.[1] ?? "";
+    expect(body("public void load")).toContain("R.color.n62_dark_bg");
+    expect(body("public void load")).toContain("applyAfterCapacitor()");
+    expect(body("protected void handleOnConfigurationChanged")).toContain("applyAfterCapacitor()");
+    expect(body("private void applyAfterCapacitor")).toContain("executeOnMainThread(this::apply)");
+  });
 });

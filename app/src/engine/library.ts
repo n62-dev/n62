@@ -12,7 +12,7 @@ import { CAS_ANS, isOurName, isOwnName, readTests, renameOurCalls, writeTests, w
 import { parseText } from "../i18n/enParser.ts";
 import { dropAngleFactor, PASDEG, rewriteAngles } from "./angles.ts";
 import { isFlagName } from "./flags.ts";
-import { typedName } from "./standIns.ts";
+import { typedName } from "./nameRegistry.ts";
 import { callsOf, isName, mapNames, names, noneOpen, typedFromPrinted, walk, wordsOf } from "./giacPrint.ts";
 
 import { HEADER, LIB_MAX_BYTES } from "./libraryHeader.ts";

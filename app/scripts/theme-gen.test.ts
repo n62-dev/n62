@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FAMILIES } from "./theme-families.ts";
 import { apart, CVD, oklabOf, type Mat } from "./cvd.ts";
-import { LAYER_APART, WARN_APART, ZEBRA, block, checks, combos, cr, dimmedOk, expected, familyPath, lum, outOfDate, selector, styleFile, theme } from "./theme-gen.ts";
+import { KEYS, LAYER_APART, SHIFT_TEXT_APART, WARN_APART, ZEBRA, block, checks, combos, cr, dimmedOk, expected, familyPath, lum, outOfDate, selector, styleFile, theme } from "./theme-gen.ts";
 
 describe("generated theme files", () => {
   it("are up to date (run npm run themes)", () => {
@@ -37,8 +37,12 @@ describe("generated theme files", () => {
   });
 });
 
-const CURVES = readFileSync(new URL("../src/apps/function/app.svelte.ts", import.meta.url), "utf8");
-const curves = (b: "dark" | "light" | "n62_light"): string[] => [...(new RegExp(`CURVE_COLORS_${b.toUpperCase()}\\s*=\\s*\\[([^\\]]*)\\]`).exec(CURVES)?.[1] ?? "").matchAll(/#[0-9a-fA-F]{6}/g)].map((m) => m[0]);
+const CURVES = readFileSync(new URL("../src/apps/function/plotModel.ts", import.meta.url), "utf8");
+const curves = (b: "dark" | "light" | "n62_light"): string[] => {
+  const list = [...(new RegExp(`CURVE_COLORS_${b.toUpperCase()}\\s*=\\s*\\[([^\\]]*)\\]`).exec(CURVES)?.[1] ?? "").matchAll(/#[0-9a-fA-F]{6}/g)].map((m) => m[0]);
+  expect(list.length, b).toBe(10); // an empty read must fail, not leave the loop below with nothing to check
+  return list;
+};
 
 describe("all 24 combinations", () => {
   it("are 24: n62, bw, solarized in this order", () => {
@@ -418,10 +422,108 @@ describe("R742: --row-alt, the zebra rows' ground", () => {
       expect(cr(alt, bg)).toBeGreaterThanOrEqual(ZEBRA);
       expect(lum(alt) > lum(bg), "toward --text").toBe(lum(t["text"] ?? "") > lum(bg));
     });
-  it("N62 Light's --focus moves to stand 3:1 on --row-alt and --pick; both start blocks carry --row-alt", () => {
-    expect(theme({ family: "n62", brightness: "light", high: false, plain: false }).t["focus"]).toBe("#357e7d");
+  it("N62 Light's --focus stands 3:1 on --row-alt and --pick (R910 then moved it off Alpha: #001616); both start blocks carry --row-alt", () => {
+    const { t } = theme({ family: "n62", brightness: "light", high: false, plain: false });
+    expect(t["focus"]).toBe("#001616");
+    for (const b of ["row-alt", "pick"]) expect(cr(t["focus"] as string, t[b] as string), b).toBeGreaterThanOrEqual(3);
     const css = readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
     expect(css).toContain("--row-alt: #112e2d;");
     expect(css).toContain("--row-alt: #c1dddc;");
   });
+});
+
+// R840 (owner, 2026-11-20, P1: "take the theme's colour that stands out"): --sheet-edge, the 2 px edge of every window that pops up.
+// It takes the family's accent (its `edge` where the data names one, else its Enter), its lightness moved (hue and saturation kept) until it
+// stands 3:1 from --bg and --panel (4.5:1 in High contrast), and it is not Shift's orange: LAYER_APART from --key-shift in every vision.
+describe("R840: --sheet-edge, the edge of every window", () => {
+  const hue = (h: string): number => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number];
+    const mx = Math.max(r, g, b);
+    const d = mx - Math.min(r, g, b);
+    return d === 0 ? 0 : 60 * (mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4);
+  };
+  const chroma = (h: string): number => Math.hypot(oklabOf(h)[1] as number, oklabOf(h)[2] as number);
+  const SEEN = [null, ...Object.values(CVD)];
+  for (const c of combos())
+    it(`${selector(c)}: --sheet-edge ${c.high ? "4.5" : "3"}:1 from --bg and --panel, the hue of its source, apart from --key-shift`, () => {
+      const { t } = theme(c);
+      const e = t["sheet-edge"] ?? "";
+      expect(e, "--sheet-edge").toMatch(/^#[0-9a-f]{6}$/);
+      for (const b of ["bg", "panel"]) expect(cr(e, t[b] as string), `on --${b}`).toBeGreaterThanOrEqual(c.high ? 4.5 : 3);
+      const fam = (FAMILIES.find((f) => f.id === c.family) as (typeof FAMILIES)[number])[c.brightness];
+      const src = fam["sheet-accent"] ?? fam["edge"] ?? (fam["key-enter"] as string);
+      expect(chroma(src), "the source has a colour").toBeGreaterThanOrEqual(0.03);
+      const d = Math.abs(hue(e) - hue(src));
+      expect(Math.min(d, 360 - d), `hue ${hue(e).toFixed(0)}° of ${e} against ${hue(src).toFixed(0)}° of ${src}`).toBeLessThanOrEqual(10);
+      const k = c.high ? "high" : "normal";
+      for (const m of SEEN) expect(apart(e, t["key-shift"] as string, m), "from --key-shift").toBeGreaterThanOrEqual(LAYER_APART[k]);
+    });
+  it("the family data: Black & White and Solarized Light name the edge their Enter no longer wears", () => {
+    const of = (id: string, b: "dark" | "light"): Record<string, string> => (FAMILIES.find((f) => f.id === id) as (typeof FAMILIES)[number])[b];
+    expect(of("bw", "dark")["edge"]).toBe("#529997");
+    expect(of("bw", "light")["edge"]).toBe("#529997");
+    expect(of("n62", "light")["edge"]).toBe("#529997");
+    expect(of("solarized", "light")["sheet-accent"]).toBe("#1a6aa6");
+    expect(of("solarized", "light")["edge"]).toBeUndefined(); // `edge` would turn the prefix cells blue (withPfx)
+    expect(of("solarized", "dark")["edge"]).toBeUndefined();
+    expect(of("solarized", "dark")["sheet-accent"]).toBeUndefined();
+    expect(of("solarized", "dark")["key-enter"]).toBe("#4aa3e6");
+  });
+  it("Solarized Light's unit-pad prefix cells keep their orange tint (the window edge does not feed them)", () => {
+    expect(theme({ family: "solarized", brightness: "light", high: false, plain: false }).t["key-pfx"]).toBe("#f3d4bf");
+  });
+  it("N62's two start blocks in style.css carry it", () => {
+    const css = readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
+    for (const b of ["dark", "light"] as const) expect(css).toContain(`--sheet-edge: ${theme({ family: "n62", brightness: b, high: false, plain: false }).t["sheet-edge"]};`);
+  });
+  it("the generator's audit names the edge's floors", () => {
+    const c = { family: "n62", brightness: "dark", high: false, plain: false } as const;
+    const ls = checks(theme(c).t, c).map((x) => x.l);
+    for (const l of ["window edge on the screen (non-text)", "window edge on the keypad (non-text)"]) expect(ls, l).toContain(l);
+  });
+});
+
+// R910 (owner-style hunt 2026-11-23, h1 #9, #12): the picked row's edge (--focus) and the current tab (--key-on) equalled a layer
+// colour in four of six looks (Solarized Dark both #f0c040 = Shift; Solarized Light's focus = Alpha; Black & White's focus and key-on
+// = Alpha), and N62 Light's Shift stood 0.079 from the key text for the worst colour-vision deficiency (N62 Dark's Alpha 0.078),
+// against the 0.12 the layers already keep from each other. Plain keys draws no coloured layers, so it has nothing to tell apart.
+describe("R910: --focus and --key-on stand apart from the layers, the layers from the key text", () => {
+  const SEEN = [null, ...Object.values(CVD)];
+  const worst = (a: string, b: string): number => Math.min(...SEEN.map((m) => apart(a, b, m)));
+  for (const c of combos().filter((x) => !x.plain))
+    it(`${selector(c)}: --focus and --key-on at least 0.12 from Shift, Alpha and the error colour; Shift and Alpha at least 0.12 from the key text`, () => {
+      const { t } = theme(c);
+      for (const r of ["focus", "key-on"])
+        for (const l of ["shift", "alpha", "error"]) expect(worst(t[r] as string, t[l] as string), `--${r} from --${l}`).toBeGreaterThanOrEqual(0.12);
+      // N62 Light's Shift keeps R843's 0.2685 from its orange Enter, and no orange does that and stands 0.12 from #062424: it is held to its measure
+      const own = SHIFT_TEXT_APART[`${c.family} ${c.brightness}`]?.[c.high ? "high" : "normal"];
+      expect(worst(t["key-shift"] as string, t["key-text"] as string), "--key-shift from --key-text").toBeGreaterThanOrEqual(own ?? 0.12);
+      expect(worst(t["key-alpha"] as string, t["key-text"] as string), "--key-alpha from --key-text").toBeGreaterThanOrEqual(0.12);
+      // the switch that is on is drawn in --key-on on the picked row (switchrows.spec.ts): moving --key-on off a layer must not sink it there
+      expect(cr(t["key-on"] as string, t["pick"] as string), "--key-on on --pick").toBeGreaterThanOrEqual(3);
+    });
+  it("the generator's audit names the new floors (npm run themes refuses a family that breaks them)", () => {
+    const c = { family: "solarized", brightness: "dark", high: false, plain: false } as const;
+    const ls = checks(theme(c).t, c).map((x) => x.l);
+    for (const l of ["the picked row's edge apart from Shift", "the current tab apart from Alpha", "Shift apart from the key text"]) expect(ls, l).toContain(l);
+  });
+});
+
+// R911: High contrast never lowers a contrast. R153 moved N62 Light's Shift to #5b2400 in the normal look only; High contrast started again from the family's #a03f00 and stopped at 7:1 (#913900).
+describe("R911: High contrast never lowers a legend's contrast on a key", () => {
+  const KEY_GROUNDS = [...KEYS, "key-pfx"];
+  for (const c of combos().filter((x) => !x.high))
+    it(`${selector(c)}: every legend on every key is at least as strong in High contrast as in the normal look`, () => {
+      const n = theme(c).t;
+      const h = theme({ ...c, high: true }).t;
+      for (const r of ["key-text", "key-muted", "key-shift", "key-alpha", "key-text-dead"])
+        for (const g of KEY_GROUNDS) expect(cr(h[r] as string, h[g] as string), `--${r} on --${g} (${n[r]} → ${h[r]})`).toBeGreaterThanOrEqual(cr(n[r] as string, n[g] as string) - 1e-9);
+    });
+  for (const c of combos().filter((x) => !x.high))
+    it(`${selector(c)}: every role on the screen is at least as strong in High contrast as in the normal look`, () => {
+      const n = theme(c).t;
+      const h = theme({ ...c, high: true }).t;
+      for (const r of ["text", "muted", "shift", "alpha", "approx", "warn", "error"])
+        for (const g of ["bg", "panel", "pick"]) expect(cr(h[r] as string, h[g] as string), `--${r} on --${g} (${n[r]} → ${h[r]})`).toBeGreaterThanOrEqual(cr(n[r] as string, n[g] as string) - 1e-9);
+    });
 });

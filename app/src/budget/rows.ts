@@ -6,14 +6,21 @@
 // them. A unit row reads G273's terms (UnitRow.unc), a Home row G274's uncTerms (first order: no second-order row). Pure:
 // views/uncSheet.ts and UncHead.svelte draw it, in the sheet's chunk with the model.
 import { entryText } from "../clipboard/plaintext.ts";
-import type { Chip } from "../input/chips.ts";
+import { ANS_KEY, type Chip } from "../input/chips.ts";
 import { uncText } from "../i18n/enUnc.ts";
+import { storedNameOf } from "../engine/ourNames.ts";
+import { parseLatexInfo, type UnitsInfo } from "../input/parse.ts";
+import { END, nameTable, slotFormula, type SlotFormula } from "../input/unitFormula.ts";
+import { typedName } from "../engine/nameRegistry.ts";
 import { commaResult, type FmtMode } from "../state/displayMode.ts";
 import type { HistoryItem } from "../state/session.svelte.ts";
 import { sigmaShown } from "../state/sigmaLine.ts";
 import type { UncWhy } from "../units/types.ts";
 import { parseDecimal } from "../units/uncertainty.ts";
 import { budgetOf, type BudgetInput, type BudgetReason, type BudgetRow, type BudgetShare } from "./model.ts";
+
+/** R506: the symbol (LaTeX) and name of each basis leaf, as the Find index generator writes them (find/_gen/leaf-labels.json). */
+export type LeafLabels = Readonly<Record<string, { sym: string; name: string }>>;
 
 /** One row of the table: an input, or the second-order part (`second`). */
 export interface ShareRow {
@@ -55,9 +62,11 @@ const isTerm = (x: unknown): x is { key?: string; t: string; uy: string } => {
 };
 
 /** What the model is made from: a unit row's terms and second-order part (G273), else a Home row's terms (G274). Both
- *  are read back unchecked from the history: a bad shape is no table. */
+ *  are read back unchecked from the history: a bad shape is no table. G556: a unit row with σ 0 has no budget, whatever
+ *  terms it stored (a row from before G556 kept evalf's noise, μ₀·ε₀·c²'s 5E-80, as a term of 100 %). */
 function inputOf(item: HistoryItem): (BudgetInput & { unit: string; home: boolean }) | null {
   const unc = item.units?.unc;
+  if (unc && typeof unc.text === "string" && parseDecimal(unc.text)?.m === 0n) return null;
   const terms: unknown = unc ? unc.terms : (item.uncTerms ?? alone(item));
   if (!Array.isArray(terms) || !terms.length || !terms.every(isTerm)) return null;
   if (unc && unc.second !== undefined && typeof unc.second !== "string") return null;
@@ -97,7 +106,8 @@ function oneLeaf(chips: readonly Chip[]): string | null {
 
 /** A Home row with σ from one input alone: G274 keeps no terms for it (one input says nothing σ does not), so its one
  *  term is σ itself, t = σ² and uy = σ, keyed by the line's one chip with σ, or, where two or more chips with σ rest on
- *  one uncertain leaf alone (√(μ₀/ε₀): α), by that leaf, `pasl_<leaf>`; undefined for anything else. */
+ *  one uncertain leaf alone (√(μ₀/ε₀): α), by that leaf, `pasl_<leaf>`; undefined for anything else (R551: a stored name
+ *  alone is recorded with the run, host.ts, never guessed here from what the names hold now). */
 function alone(item: HistoryItem): { key: string; t: string; uy: string }[] | undefined {
   const sigma = item.facts?.uncSigma;
   const d = typeof sigma === "string" ? parseDecimal(sigma) : null;
@@ -123,62 +133,6 @@ function group(t: readonly Tok[], i: number): number {
   return t.length;
 }
 
-/** The chips' macros, whose groups hold drawn text (a chip's own ±), not typed input. */
-const CHIP_ARGS: Readonly<Record<string, number>> = { "\\res": 2, "\\const": 2 };
-/** Unit commands and how many groups follow each (units/slot.ts SlotModel.latex). */
-const UNIT_ARGS: Readonly<Record<string, number>> = { "\\mathrm": 1, "\\text": 1, "\\sqrt": 1, "\\frac": 2, "\\class": 2, "\\htmlStyle": 2 };
-
-const digit = (x: Tok | undefined): boolean => x !== undefined && /^[0-9.]$/.test(x);
-
-/** The number that ends just before `j` (digits, a point, `{,}`, `ᴇ` with its sign): its first token. */
-function numberBefore(t: readonly Tok[], j: number): number {
-  let k = j;
-  for (;;) {
-    if (digit(t[k - 1])) k--;
-    else if (t[k - 1] === "}" && t[k - 2] === "," && t[k - 3] === "{") k -= 3;
-    else if ((t[k - 1] === "-" || t[k - 1] === "+") && t[k - 2] === "\\emark") k -= 2;
-    else if (t[k - 1] === "\\emark") k--;
-    else return k;
-  }
-}
-
-/** The number that starts at `j`: the token after it. */
-function numberAt(t: readonly Tok[], j: number): number {
-  let k = j;
-  for (;;) {
-    if (digit(t[k])) k++;
-    else if (t[k] === "{" && t[k + 1] === "," && t[k + 2] === "}") k += 3;
-    else if (t[k] === "\\emark") k += t[k + 1] === "-" || t[k + 1] === "+" ? 2 : 1;
-    else return k;
-  }
-}
-
-/** The unit after a typed ± (`\,` then the slot's LaTeX): the token after it. */
-function unitAt(t: readonly Tok[], j: number): number {
-  if (t[j] !== "\\,") return j;
-  let k = j + 1;
-  for (;;) {
-    const n = UNIT_ARGS[t[k] ?? ""];
-    if (n !== undefined) {
-      k++;
-      for (let g = 0; g < n; g++) k = group(t, k);
-    } else if (t[k] === "^" && t[k + 1] === "{") k = group(t, k + 1);
-    else if (t[k] === "\\cdot" && UNIT_ARGS[t[k + 1] ?? ""] !== undefined) k++;
-    else return k > j + 1 ? k : j;
-  }
-}
-
-/** Tokens before which a minus is unary (parse.ts term, signedImplicit, signedFactor): the line's start, an open
- *  bracket or group, an operator. After anything else (a digit, a unit, a closing bracket) it is binary. */
-const UNARY_AFTER: ReadonlySet<string> = new Set(["(", "[", "{", "+", "-", "*", "/", "=", ",", "\\times", "\\cdot", "\\div", "\\to"]);
-
-/** How many unary minuses stand right before `j`. */
-function minuses(t: readonly Tok[], j: number): number {
-  let n = 0;
-  for (let k = j - 1; t[k] === "-" && (k === 0 || UNARY_AFTER.has(t[k - 1]!)); k--) n++;
-  return n;
-}
-
 const SUPER: Readonly<Record<string, string>> = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "-": "⁻" };
 
 /** A piece of the line as plain text, as the head writes numbers: ± spaced, `ᴇ`, a unit's powers raised. */
@@ -189,37 +143,45 @@ function plain(latex: string, comma: boolean): string {
   return s.replace(/\s*±\s*/g, " ± ");
 }
 
-/** Each typed ± of `latex` (a unit row's request as drawn, or the line), in order, outside the chips: the value ± σ with
- *  the unit after it, without the brackets around them ("(2.000 ± 0.005) m" reads "2.000 ± 0.005 m"). */
-export function typedInputs(latex: string, comma: boolean): string[] {
-  const t = tokens(latex);
-  const out: string[] = [];
-  for (let i = 0; i < t.length; i++) {
-    const chip = CHIP_ARGS[t[i] ?? ""];
-    if (chip !== undefined) {
-      let k = i + 1;
-      for (let g = 0; g < chip; g++) k = group(t, k);
-      i = k - 1;
-      continue;
-    }
-    if (t[i] !== "\\pm") continue;
-    const from = numberBefore(t, i);
-    // σ typed, or a result chip as σ (R271); `± n %` is σ = |value|·n/100, its % part of the σ (R104, parse.ts unitsAfter)
-    let to = t[i + 1] === "\\res" ? group(t, group(t, i + 2)) : numberAt(t, i + 1);
-    if (t[i + 1] !== "\\res" && t[to] === "\\%") to++;
-    const piece = t.slice(from, to).join("").replace(/\\%$/, "\\,\\%");
-    // a unary minus right before the value is inside it (parse.ts negate, pmPercent.ts negateUncertain: -20 ± 0.5 is
-    // pasupm(-20,0.5)); a binary one (3 - 4 ± 1) is not, nor one before a bracket (-(20 ± 0.5) is -(pasupm(20,0.5)));
-    // a double minus cancels
-    const n = minuses(t, from);
-    // (a ± b) unit: the unit is after the bracket
-    const open = from - n;
-    if (t[open - 1] === "(" && t[open - 2] === "\\left" && t[to] === "\\right" && t[to + 1] === ")") to += 2;
-    const end = unitAt(t, to);
-    out.push((n % 2 === 1 ? "−" : "") + plain(piece + (end > to ? t.slice(to, end).join("") : ""), comma));
-    i = Math.max(i, end - 1);
+/** R365 (ca-5): the unit LaTeX each slot of `f` drew in `drawn` (units/view.ts drawn: `f` with each prompt replaced by
+ *  `\,` and its unit, the end slot's by `\to` and its unit, an empty one by nothing), by prompt id; {} when `drawn` is not
+ *  that. The rest of the line is the same text in both, so it is matched as it stands. */
+function slotUnits(f: SlotFormula, drawn: string): Record<string, string> {
+  const esc = (x: string): string => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const ids: string[] = [];
+  let pat = "^";
+  let i = 0;
+  for (const m of f.latex.matchAll(/\\to\\placeholder\[end\]\{\}|\\placeholder\[(\w+)\]\{\}/g)) {
+    pat += esc(f.latex.slice(i, m.index)) + (m[1] === undefined ? "(\\\\to[\\s\\S]*|)" : "(\\\\,[\\s\\S]*?|)");
+    ids.push(m[1] ?? END);
+    i = m.index + m[0].length;
   }
-  return out;
+  const m = new RegExp(`${pat}${esc(f.latex.slice(i))}$`).exec(drawn);
+  return m ? Object.fromEntries(ids.map((id, k) => [id, m[k + 1] ?? ""])) : {};
+}
+
+/** Each typed ± of a unit row, in the order the parser reads them, the order of their terms (input/parseTables.ts
+ *  UnitsInfo.typed, R365): the value ± σ as the line holds it (no brackets around them; a chip as σ by its text, R271;
+ *  `± n %` with its %, R104), the sign the parser put inside it (−20 ± 0.5: parse.ts negate), and the unit its slot drew
+ *  in the row's input. The line is parsed with the chips it ran with: Ans from `item.ans` (a unit row stores it there, not in
+ *  `chips`: units/open.ts), and with the session's stored values `values` the view parsed with (units/view.ts request,
+ *  userValuesOf: `\operatorname{rate}` is refused without them). Null when the line does not parse in units mode (a row
+ *  stored before a refusal: 3 ± 0.1², R365). */
+export function typedInputs(item: HistoryItem, comma: boolean, values?: ReadonlySet<string>): string[] | null {
+  const names = (item.units?.slotNames ?? []).filter((n): n is string => typeof n === "string");
+  const f = slotFormula(item.latex, true, nameTable(names));
+  let typed: NonNullable<UnitsInfo["typed"]>;
+  try {
+    const chips = { ...nameTable(names), ...item.chips, ...(item.ans ? { [ANS_KEY]: item.ans } : {}) };
+    typed = parseLatexInfo(f.latex, { units: true, chips, ...(values ? { userValues: values } : {}) }).units?.typed ?? [];
+  } catch {
+    return null;
+  }
+  const units = slotUnits(f, item.units?.input ?? "");
+  return typed.map((t) => {
+    const piece = f.latex.slice(t.from, t.to).replace(/\\%$/, "\\,\\%");
+    return (t.neg ? "−" : "") + plain(piece + (t.slot !== undefined ? (units[t.slot] ?? "") : ""), comma);
+  });
 }
 
 /** The text of the chip `macro{k}{…}` in the line (a result chip `\res`, a constant `\const`), or null. */
@@ -259,10 +221,11 @@ function resultChips(item: HistoryItem, comma: boolean): string[] {
 
 /** The label of each term: a typed ± by its place among the typed ones, a result chip by its place among the line's
  *  chips with σ (a `pasr_` key's number is its run's, never read: decisions.md pass 199), a constant by its text in the
- *  line, a basis leaf by its name with the constants that share it. */
-function labels(item: HistoryItem, terms: readonly { key?: string }[], comma: boolean): { label: string; sub?: string }[] {
+ *  line, a basis leaf by its symbol and name (R506: `leafLabels`, the index generator's table; the spaced id where it has
+ *  none) with the constants that share it. */
+function labels(item: HistoryItem, terms: readonly { key?: string }[], comma: boolean, values?: ReadonlySet<string>, leafLabels?: LeafLabels): { label: string; sub?: string }[] {
   const line = item.latex;
-  const typed = typedInputs(item.units?.input || line, comma);
+  const typed = (item.units ? typedInputs(item, comma, values) : null) ?? [];
   const results = resultChips(item, comma);
   let n = 0;
   let r = 0;
@@ -272,12 +235,17 @@ function labels(item: HistoryItem, terms: readonly { key?: string }[], comma: bo
       return { label: typed[n - 1] ?? uncText("unc.rows.typed", { n: String(n) }) };
     }
     if (key.startsWith("pasr_")) return { label: results[r++] ?? uncText("unc.rows.chip"), sub: uncText("unc.rows.chip") };
+    const stored = storedNameOf(key);
+    if (stored !== undefined) return { label: typedName(stored), sub: uncText("unc.rows.stored") }; // a stored name's σ (G371, R315), as typed (R260: e_ e, beta_ β)
     if (key.startsWith("pasl_")) {
       const leaf = key.slice("pasl_".length);
       const via = Object.entries(item.chips ?? {})
         .filter(([c, x]) => c.startsWith("const:") && x.basisLeaves !== undefined && leaf in x.basisLeaves)
         .map(([c]) => chipText(line, "\\const", c.slice("const:".length), comma) ?? c.slice("const:".length));
-      return { label: leaf.replace(/_/g, " "), ...(via.length ? { sub: uncText("unc.rows.via", { names: via.join(", ") }) } : {}) };
+      const own = leafLabels?.[leaf];
+      const shared = via.length ? uncText("unc.rows.via", { names: via.join(", ") }) : undefined;
+      const sub = own ? [own.name, shared].filter(Boolean).join(" · ") : shared;
+      return { label: own ? plain(own.sym, comma) : leaf.replace(/_/g, " "), ...(sub ? { sub } : {}) };
     }
     return { label: chipText(line, "\\const", key, comma) ?? key };
   });
@@ -301,8 +269,9 @@ function bar(s: BudgetShare): ShareRow["bar"] {
 
 const columns = (): ShareTable["columns"] => [uncText("unc.rows.input"), uncText("unc.rows.uy"), uncText("unc.rows.share")];
 
-/** The rows of `item`'s sheet; null where the model gives no budget (no terms, σ 0, a term that is not a decimal). */
-export function uncRows(item: HistoryItem, comma: boolean, mode: FmtMode = "std"): ShareTable | null {
+/** The rows of `item`'s sheet; null where the model gives no budget (no terms, σ 0, a term that is not a decimal).
+ *  `values`: the session's stored values, as the unit view parsed the line with them (typedInputs). `leafLabels`: R506. */
+export function uncRows(item: HistoryItem, comma: boolean, mode: FmtMode = "std", values?: ReadonlySet<string>, leafLabels?: LeafLabels): ShareTable | null {
   const input = inputOf(item);
   if (!input) return null;
   // the model sorts its rows and keeps each one's key: a typed ± (no key) gets its place as a key of ours, `#<i>`, which
@@ -311,7 +280,7 @@ export function uncRows(item: HistoryItem, comma: boolean, mode: FmtMode = "std"
   const b = budgetOf({ ...input, terms: input.terms.map((x, i) => (x.key === undefined ? { ...x, key: at(i) } : x)) });
   if (b === null) return null;
   if ("reason" in b) return { columns: columns(), rows: [], lines: [uncText(LINE[b.reason])] };
-  const names = labels(item, input.terms, comma);
+  const names = labels(item, input.terms, comma, values, leafLabels);
   const nameOf = (r: BudgetRow): { label: string; sub?: string } => {
     const i = input.terms.findIndex((x, k) => (x.key ?? at(k)) === r.key);
     return names[i] ?? { label: r.key ?? "" };

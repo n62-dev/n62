@@ -34,6 +34,12 @@
   --slot-w: 0.42em;
   --slot-gap: 0.08em;
   --slot-shift: -0.25em;
+  /* the Find key's lens in its top-right corner and the bar along its foot (R865), both in --ring */
+  --find-lens: 12px;
+  --find-bar: 4px;
+  /* a template's raised letter (R864: ʸ ˣ ⁿ, drawn as y x n in the variable face, which has no italic of them): its size and lift */
+  --raise-size: 0.75em;
+  --raise-lift: 0.4em;
   --fs-caption: 12px;
   --fs-small: 13px;
   --fs-note: 14px;
@@ -100,7 +106,7 @@
   --grid-dot: 7px;
   --pad-dot: 40px; /* R774: the pressed arrow's dot */
   --touch: 44px;
-  --touch-big: 48px; /* R145: the ⚙ in a sheet head */
+  --touch-big: 48px; /* R145: the Settings › button in a sheet head */
   --key-h: 48px;
   --key-h-short: 43px;
   --nav-h: 36px;
@@ -130,6 +136,7 @@
   --tab-h: 20px;
   --row-tile-w: 36px;
   --row-tile-h: 28px;
+  --rowx: 28px; /* R834: a history row's ✕, its tap target (docs/05 3.2's floor) */
   --menu-w: 36px;
   --angle-w: 44px; /* R856: the angle word RAD or DEG, the bar's one control for the angle (--angle-w-narrow under 400 px wide) */
   --angle-w-narrow: 33px; /* R856: the angle word in the bar under 400 px wide */
@@ -137,6 +144,11 @@
   --icon-h: 14px;
   --fill-icon: 16px; /* R778: the corner button that fills the screen */
   --dot: 10px;
+  /* R877: a settings row's switch (track and knob) and box */
+  --switch-w: 40px;
+  --switch-h: 24px;
+  --switch-knob: 14px;
+  --box-size: 22px;
   /* R328: the uncertainty sheet's rows: the share column, a row's least height, the bar under a share */
   --share-w: 6.5em;
   --share-row-h: 36px;
@@ -159,23 +171,23 @@
   --text-dead: #749392;
   --muted: #abccca;
   --shift: #ffa800;
-  --alpha: #6ae5e2;
+  --alpha: #26d8d3;
   --error: #ff8e7f;
   --chip-bg: #123736;
   --approx: #6ae5e2;
   --warn: #f3cb53;
-  --pick: #134948;
-  --focus: #529997;
+  --pick: #134947;
+  --focus: #eff5f5;
   --ring: #529997;
-  --key-on: #529997;
+  --key-on: #eff5f5;
   --on-key-on: #000000;
   --key-text: #ebf6f6;
   --key-muted: #abccca;
   --key-text-dead: #749392;
   --key-shift: #ffa800;
-  --key-alpha: #6ae5e2;
+  --key-alpha: #26d8d3;
   --key-pfx: #1e4948;
-  --sel: #299c9a;
+  --sel: #299c98;
   --on-sel: #000000;
   --row-alt: #112e2d;
   --on-error: #092726;
@@ -183,6 +195,7 @@
   --on-alpha: #000000;
   --on-key-shift: #000000;
   --on-key-alpha: #000000;
+  --sheet-edge: #529997;
   --key-edge: #000000;
   --mark-faint: #1a3837;
   --key-disc: #1b403e;
@@ -210,9 +223,9 @@
   --approx: #005b5a;
   --warn: #725400;
   --pick: #a9d9d8;
-  --focus: #357e7d;
+  --focus: #001616;
   --ring: #368281;
-  --key-on: #005b5a;
+  --key-on: #001616;
   --on-key-on: #ffffff;
   --key-text: #062424;
   --key-muted: #314e4d;
@@ -228,6 +241,7 @@
   --on-alpha: #ffffff;
   --on-key-shift: #ffffff;
   --on-key-alpha: #ffffff;
+  --sheet-edge: #4a8a88;
   --key-edge: #8da1a0;
   --mark-faint: #b3cfce;
   --key-disc: #c4dcdb;

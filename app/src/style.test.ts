@@ -164,7 +164,7 @@ describe("no colour is written directly in the sheet", () => {
 
 describe("curve colours", () => {
   it("each curve colour is at least 3:1 on the --bg of its brightness", () => {
-    const src = readFileSync(new URL("./apps/function/app.svelte.ts", import.meta.url), "utf8");
+    const src = readFileSync(new URL("./apps/function/plotModel.ts", import.meta.url), "utf8");
     for (const b of ["dark", "light", "n62_light"] as const) {
       const list = new RegExp(`CURVE_COLORS_${b.toUpperCase()}\\s*=\\s*\\[([^\\]]*)\\]`).exec(src)?.[1] ?? "";
       const colors = [...list.matchAll(/#[0-9a-fA-F]{6}/g)].map((m) => m[0]);
@@ -179,17 +179,17 @@ describe("curve colours", () => {
 describe("no colour is written directly in the three components", () => {
   it("History.svelte and FunctionPlot.svelte have no #fff", () => {
     for (const f of ["./views/History.svelte", "./apps/function/FunctionPlot.svelte"]) expect(readFileSync(new URL(f, import.meta.url), "utf8")).not.toMatch(/#fff\b/i);
-    expect(readFileSync(new URL("./App.svelte", import.meta.url), "utf8")).not.toMatch(/--selection-background-color:\s*#/);
+    expect(readFileSync(new URL("./views/EntryLine.svelte", import.meta.url), "utf8")).not.toMatch(/--selection-background-color:\s*#/);
   });
 });
 
-// R116: the entry line's highlights. App.svelte maps MathLive's variables to theme tokens (one scheme for the caret,
+// R116: the entry line's highlights. views/EntryLine.svelte (App.svelte's until R317) maps MathLive's variables to theme tokens (one scheme for the caret,
 // the box of the bracket that holds the cursor and the selection); every theme block (style.css and the lazy
 // family files: every family, brightness, High contrast and Plain keys) meets the floors with that mapping.
 const MATHLIVE = ["caret-color", "contains-highlight-background-color", "contains-highlight-color", "selection-background-color", "selection-color"] as const;
-/** The `--name: var(--token)` pairs of App.svelte's `.entry :global(math-field)` rule. */
+/** The `--name: var(--token)` pairs of views/EntryLine.svelte's `.entry :global(math-field)` rule. */
 function entryMap(): Record<string, string> {
-  const src = readFileSync(new URL("./App.svelte", import.meta.url), "utf8");
+  const src = readFileSync(new URL("./views/EntryLine.svelte", import.meta.url), "utf8");
   const rule = /\.entry :global\(math-field\)\s*\{([^}]*)\}/.exec(src)?.[1] ?? "";
   return Object.fromEntries([...rule.matchAll(/--([a-z-]+):\s*var\(--([a-z-]+)\)/g)].map((m) => [m[1] as string, m[2] as string]));
 }
@@ -268,5 +268,74 @@ describe("the zebra rows (R742)", () => {
         expect(contrast(t[f] as string, alt as string), `--${f} on --row-alt`).toBeGreaterThanOrEqual(hc ? 7 : 4.5);
       for (const b of ["bg", "row-alt", "pick"])
         expect(contrast(t["focus"] as string, t[b] as string), `--focus on --${b}`).toBeGreaterThanOrEqual(3);
+    });
+});
+
+// R834: a history row's ✕ (History.svelte .rowx) is a non-text control: at rest --text-dead at 60 % (almost not seen, the owner's wish),
+// hovered at full on --bg and --row-alt, and on the picked row --muted on --pick (--text-dead is held 3:1 on the keys and --panel only;
+// on --pick it reaches 2.46:1 in Solarized Plain keys), each at least 3:1 (WCAG 1.4.11).
+describe("the row's ✕ at full opacity (R834)", () => {
+  for (const [sel, t] of allThemeBlocks())
+    it(`${sel}: --text-dead 3:1 on --bg and --row-alt, --muted 3:1 on --pick`, () => {
+      for (const b of ["bg", "row-alt"]) expect(contrast(t["text-dead"] as string, t[b] as string), `--text-dead on --${b}`).toBeGreaterThanOrEqual(3);
+      expect(contrast(t["muted"] as string, t["pick"] as string), "--muted on --pick").toBeGreaterThanOrEqual(3);
+    });
+});
+
+// R729 (docs/05 3.10): the legends' states in every family, brightness, High contrast and Plain keys. Lit text (a ringed legend in
+// its layer's colour) at least 4.5:1 on every key, a filled one on its fill, a dimmed text at least 3:1; Enter's ring and fill are
+// --on-enter and --key-enter swapped, its dim a mix of the two (Keypad.svelte, 75 % --on-enter: the least that holds 3:1 in Solarized).
+/** `color-mix(in srgb, a p, b)`: the channels mixed as written (gamma-encoded). */
+const mix = (a: string, b: string, p: number): string =>
+  `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * p + parseInt(b.slice(i, i + 2), 16) * (1 - p)).toString(16).padStart(2, "0")).join("")}`;
+describe("the key legends' lit, filled and dimmed text (R729)", () => {
+  const all = allThemeBlocks().filter(([, t]) => t["key-shift"] !== undefined);
+  it("reads every theme block", () => expect(all.length).toBeGreaterThanOrEqual(12));
+  for (const [sel, t] of all)
+    it(`${sel}`, () => {
+      for (const bg of KEY_BG) {
+        for (const fg of ["key-text", "key-shift", "key-alpha"]) expect(contrast(t[fg] as string, t[bg] as string), `--${fg} on --${bg}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(t["key-text-dead"] as string, t[bg] as string), `--key-text-dead on --${bg}`).toBeGreaterThanOrEqual(3);
+      }
+      expect(contrast(t["on-key-shift"] as string, t["key-shift"] as string), "--on-key-shift on its fill").toBeGreaterThanOrEqual(4.5);
+      expect(contrast(t["on-key-alpha"] as string, t["key-alpha"] as string), "--on-key-alpha on its fill").toBeGreaterThanOrEqual(4.5);
+      expect(contrast(t["key-num"] as string, t["key-text"] as string), "Plain keys' fill: --key-num on --key-text").toBeGreaterThanOrEqual(4.5);
+      const [oe, ke] = [t["on-enter"] as string, t["key-enter"] as string];
+      expect(contrast(oe, ke), "Enter's ring and fill").toBeGreaterThanOrEqual(4.5);
+      expect(contrast(mix(oe, ke, 0.75), ke), "Enter's dim").toBeGreaterThanOrEqual(3);
+    });
+});
+
+// R865 (docs/05 3.10): the Find key's lens and foot bar are drawn in --ring on its --key-fn ground (Plain keys: --key-text, held above),
+// at least 3:1 (WCAG 1.4.11, a control told apart) in every family, brightness, High contrast and Plain keys; drawn dead, in
+// --key-text-dead, still there (1.5:1)
+describe("the Find key's lens and bar (R865)", () => {
+  // the rules themselves, read from Keypad.svelte (findkey.spec.ts checks them as drawn): one ink, --ring by default, --key-text under
+  // Plain keys, --key-text-dead on a dead Find; a ::before lens and a 4 px inset foot bar above the key shadow; gradients, no mask
+  const src = readFileSync(new URL("./keyboard/Keypad.svelte", import.meta.url), "utf8");
+  const style = src.slice(src.indexOf("<style>"));
+  const rule = (sel: string): string => {
+    const at = style.indexOf(`${sel} {`);
+    return at < 0 ? "" : style.slice(at, style.indexOf("}", at));
+  };
+  it("Keypad.svelte draws the lens and the bar in one ink: --ring, Plain keys --key-text, dead --key-text-dead", () => {
+    expect(style).toMatch(/--find-ink:\s*var\(--ring\)/);
+    expect(rule(':global(:root[data-keys="plain"]) .pad')).toMatch(/--find-ink:\s*var\(--key-text\)/);
+    expect(rule('.key[data-key="math"][data-dead="true"]')).toMatch(/--find-ink:\s*var\(--key-text-dead\)/);
+    const lens = rule('.key[data-key="math"]::before');
+    expect(lens).toMatch(/content:\s*""/);
+    expect(lens).toMatch(/position:\s*absolute/);
+    expect(lens).toMatch(/color:\s*var\(--find-ink\)/);
+    expect(lens).toMatch(/gradient\(/);
+    expect(lens).not.toMatch(/mask/);
+    expect(rule('.key[data-key="math"]')).toMatch(/box-shadow:\s*inset 0 calc\(-1 \* var\(--find-bar\)\) 0 var\(--find-ink\),\s*var\(--key-drop\)/);
+    expect(css).toMatch(/--find-bar:\s*4px;/);
+  });
+  const all = allThemeBlocks();
+  it("reads the 24 theme combinations", () => expect(all).toHaveLength(24));
+  for (const [sel, t] of all)
+    it(`${sel}: --ring on --key-fn at least 3:1, --key-text-dead on it at least 1.5:1`, () => {
+      expect(contrast(t["ring"] as string, t["key-fn"] as string), "--ring on --key-fn").toBeGreaterThanOrEqual(3);
+      expect(contrast(t["key-text-dead"] as string, t["key-fn"] as string), "--key-text-dead on --key-fn").toBeGreaterThanOrEqual(1.5);
     });
 });

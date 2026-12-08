@@ -21,7 +21,7 @@ const value = (page: Page, name: string) => page.locator(`[data-testid="solve-ta
 
 /** Flush the shell, then wait until IndexedDB holds the Solve record that `ok` accepts. `kv.set` is fire-and-forget, so a
  *  reload right after `flush()` can come before the write on a busy host (B13). */
-async function flushStored(page: Page, ok: (rec: { values?: Record<string, string>; warned?: Record<string, boolean> }) => boolean): Promise<void> {
+async function flushStored(page: Page, ok: (rec: { values?: Record<string, string>; warned?: Record<string, boolean>; entered?: Record<string, { text?: string }> }) => boolean): Promise<void> {
   await page.evaluate(() => window.n62.shell.flush());
   await expect
     .poll(
@@ -320,7 +320,7 @@ test("Solve Num: the unknown's button ends before the value cell starts (A144f1)
 });
 
 // R262: Menu › To Home takes the selected answer to Home's line as a chip with its facts (2 presses, not Copy … Paste).
-const menuRow = (page: Page, id: string) => page.getByTestId("menu").locator(`[role="menuitem"][data-id="${id}"]`);
+const menuRow = (page: Page, id: string) => page.getByTestId("menu").locator(`[role^="menuitem"][data-id="${id}"]`);
 const lineChips = (page: Page): Promise<number> => page.evaluate(() => Object.keys(window.n62.entry.chips).length);
 const lastMark = (page: Page) => page.getByTestId("mark").last();
 /** x²=2 solved from x = 1 in Num (the answer's full value kept: the copy code loads on first use). */
@@ -345,7 +345,7 @@ test("Solve: Menu › To Home puts the answer on Home's line as one chip; ×2 gi
   await toHome(page);
   expect(await entryValue(page)).toMatch(/^\\res\{\d+\}\{1\.41421356237\}$/);
   await tap(page, ["mul", "d2", "enter"]);
-  await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+  await expect(page.locator('[data-status="done"]:not([data-count])')).toHaveCount(1);
   // 2·√2 = 2.828427124746190… (oracle, mpmath): the chip carries every confirmed digit, so the 12th rounds up
   await expect(page.locator('[data-status="done"]').last().locator(".result")).toHaveAttribute("data-text", "2.82842712475");
   await expect(lastMark(page)).toHaveAttribute("data-mark", "≈");
@@ -366,7 +366,7 @@ test("Solve: a ⚠ answer goes to Home with its ⚠, and the next line keeps it 
   expect(chip?.warn).toBe("unchecked");
   expect(chip?.reliableDigits).toBe(5);
   await tap(page, ["mul", "d2", "enter"]);
-  await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+  await expect(page.locator('[data-status="done"]:not([data-count])')).toHaveCount(1);
   await expect(lastMark(page)).toHaveAttribute("data-mark", "⚠");
 });
 
@@ -381,4 +381,117 @@ test("Solve: To Home is disabled with its reason while x has no answer; a typed 
   await expect(page.getByTestId("menu")).toBeVisible();
   await expect(page.locator('[data-app="solve"]')).toBeVisible();
   expect(await lineChips(page)).toBe(0);
+});
+
+// R367: a known starts at Home's stored value and takes an expression typed with the keys; the counts export holds both
+// events (the removal test). Expected values derived: V = I·R = (4/2)·4700 = 9400.
+test("Solve: Home's R = 4700 starts R in Num; I typed as 4÷2 solves V = 9400; the counts hold the knowns; Ans is Home's answer (R367)", async ({ page }) => {
+  await page.evaluate(() => window.n62.entry.set("R:=4700"));
+  await tap(page, ["enter"]);
+  await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+  await page.evaluate(() => window.n62.entry.set(""));
+  await openSolve(page);
+  await page.evaluate(() => (window.n62.shell.loaded.solve!.instance as unknown as { define(i: number, l: string): void }).define(0, "V=I\\cdot R"));
+  await tap(page, ["@num"]);
+  await expect(page.locator('[data-testid="solve-table"] tr[data-name]')).toHaveCount(3);
+  await expect(value(page, "R")).toHaveAttribute("data-value", "4700"); // before any edit
+  await setValue(page, "I", ["d4", "div", "d2"]); // a fraction: not a plain number
+  await expect(value(page, "I")).toHaveAttribute("data-value", "2");
+  await page.locator('[data-testid="solve-table"] tr[data-name="V"] th button').tap();
+  await tap(page, ["@menu", "d1"]); // Solve
+  await expect(value(page, "V")).toHaveAttribute("data-value", "9400");
+  const exported = await page.evaluate(async () => {
+    const { countsText } = (await (0, eval)('import("/src/state/countsFile.ts")')) as typeof import("../src/state/countsFile.ts");
+    return JSON.parse(countsText(window.n62.session.taps.counts)) as { keys: Record<string, number> };
+  });
+  expect(exported.keys["event:known-set"]).toBe(2);
+  expect(exported.keys["event:known-expr"]).toBe(2);
+  // the Ans key on the Num line: Home's last answer (R:=4700 gave 4700)
+  await setValue(page, "I", ["shift", "add"]);
+  await expect(value(page, "I")).toHaveAttribute("data-value", "4700");
+  // Home's R stays 4700
+  await tap(page, ["@home"]);
+  await page.evaluate(() => window.n62.entry.set("R"));
+  await tap(page, ["enter"]);
+  await expect(page.locator('[data-status="done"]').last().locator(".result")).toHaveAttribute("data-text", "4700");
+});
+
+// R368: a Solve answer leaves one Home history row (fh-8): the equations, the knowns and the answer with its mark, a muted note
+// row; a tap on it puts the answer's chip on the line as To Home does; the counts export holds event:solve-row (a row written)
+// and screen:solve-row (a tap on it): the removal test. Expected values derived: V = I·R = 2·4700 = 9400. Its mark is the
+// answer's: a Solve root is numeric, confirmed to its digits and never claimed exact (engine/solve.ts), so ≈ (every digit
+// shown confirmed), as To Home's chip carries it; the package's text said "=", which the root does not claim (principle 3).
+test("Solve: V = I·R with I = 2, R = 4700 solved leaves one Home row V ≈ 9400 with its mark; a tap puts the chip on the line (R368)", async ({ page }) => {
+  const counts = (): Promise<Record<string, number>> =>
+    page.evaluate(async () => {
+      const { countsText } = (await (0, eval)('import("/src/state/countsFile.ts")')) as typeof import("../src/state/countsFile.ts");
+      return (JSON.parse(countsText(window.n62.session.taps.counts)) as { keys: Record<string, number> }).keys;
+    });
+  await openSolve(page);
+  await page.evaluate(() => (window.n62.shell.loaded.solve!.instance as unknown as { define(i: number, l: string): void }).define(0, "V=I\\cdot R"));
+  await tap(page, ["@num"]);
+  await expect(page.locator('[data-testid="solve-table"] tr[data-name]')).toHaveCount(3);
+  await setValue(page, "I", ["d2"]);
+  await setValue(page, "R", ["d4", "d7", "d0", "d0"]);
+  await page.locator('[data-testid="solve-table"] tr[data-name="V"] th button').tap();
+  await tap(page, ["@menu", "d1"]); // Solve
+  await expect(value(page, "V")).toHaveAttribute("data-value", "9400");
+  await expect.poll(async () => (await counts())["event:solve-row"]).toBe(1);
+  await tap(page, ["@home"]);
+  const row = page.locator('[data-count="solve-row"]');
+  await expect(row).toHaveCount(1);
+  await expect(row.locator(".in .math")).toHaveAttribute("data-latex", "V=I\\cdot R\\quad\\mid\\quad I=2,\\ R=4700");
+  await expect(row.locator(".result")).toHaveAttribute("data-text", "V ≈ 9400");
+  await expect(row.locator(".result .math")).toHaveAttribute("data-latex", "V\\approx 9400"); // the answer's mark as its relation
+  // muted: the note colour, as History's notes (the theme's --muted)
+  expect(await row.evaluate((el) => getComputedStyle(el).color)).toBe(await page.evaluate(() => { const p = document.createElement("p"); p.style.color = "var(--muted)"; document.querySelector(".history")!.append(p); const c = getComputedStyle(p).color; p.remove(); return c; }));
+  expect((await counts())["screen:solve-row"] ?? 0).toBe(0);
+  await row.locator(".result").tap();
+  await expect.poll(() => lineChips(page)).toBe(1);
+  expect(await entryValue(page)).toMatch(/^\\res\{\d+\}\{9400\}$/);
+  expect((await counts())["screen:solve-row"]).toBe(1);
+  await tap(page, ["enter"]);
+  await expect(page.locator('[data-status="done"]')).toHaveCount(2);
+  await expect(page.locator('[data-status="done"]').last().locator(".result")).toHaveAttribute("data-text", "9400");
+  await expect(lastMark(page)).toHaveAttribute("data-mark", "≈"); // the chip's facts, as To Home's
+  expect((await counts())["event:solve-row"]).toBe(1);
+  // its ✕ deletes it and counts as a button, never as a use of the row (the removal test reads screen:solve-row)
+  const before = (await counts())["screen:button"] ?? 0;
+  const x = await row.locator(".rowx").boundingBox();
+  await page.touchscreen.tap(x!.x + x!.width / 2, x!.y + x!.height / 2);
+  await expect(row).toHaveCount(0);
+  await expect.poll(async () => (await counts())["screen:button"] ?? 0).toBe(before + 1);
+  expect((await counts())["screen:solve-row"]).toBe(1);
+});
+
+// R367f2: an Entered and its facts were stored as Svelte state proxies; IndexedDB's put threw a DataCloneError and the
+// whole app.solve record was not written while the known existed, so a relaunch showed an older state. Expected values
+// derived: 2π·50 = 100π = 314.159265359 (12 digits); V = 2·100π = 628.318530718.
+test("Solve: a known typed as 2π·50 is stored: after a reload the equation, its exact value and no ⚠ come back (R367f2)", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => void (m.type() === "error" && errors.push(m.text())));
+  await openSolve(page);
+  await page.evaluate(() => (window.n62.shell.loaded.solve!.instance as unknown as { define(i: number, l: string): void }).define(0, "V=I\\cdot R"));
+  await tap(page, ["@num"]);
+  await expect(page.locator('[data-testid="solve-table"] tr[data-name]')).toHaveCount(3);
+  await setValue(page, "R", ["d2", "shift", "d3", "mul", "d5", "d0"]); // 2π×50: through Home's path
+  await expect(value(page, "R")).toHaveAttribute("data-value", "314.159265359");
+  await flushStored(page, (r) => r.values?.["R"] === "314.159265359" && /pi/.test(r.entered?.["R"]?.text ?? ""));
+  expect(errors.filter((e) => /DataCloneError|could not be cloned/.test(e))).toEqual([]);
+  await page.reload();
+  await page.waitForFunction(() => window.n62 !== undefined && window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
+  await tap(page, ["@place", "d4", "@symb"]);
+  await expect(page.locator('[data-name="E1"] .math')).toHaveAttribute("data-latex", /V=I.*R/);
+  await tap(page, ["@num"]);
+  await expect(value(page, "R")).toHaveAttribute("data-value", "314.159265359");
+  await expect(page.locator('[data-testid="solve-table"] tr[data-name="R"] [data-testid="mark"]')).toHaveCount(0); // exact: no ⚠
+  const known = await page.evaluate(() => (window.n62.shell.loaded.solve!.instance as unknown as { known(n: string): { value: string; facts?: unknown } }).known("R"));
+  expect(known.value).toMatch(/pi/); // the exact text, never 314.159…
+  expect(known.facts).toBeUndefined();
+  await setValue(page, "I", ["d2"]);
+  await page.locator('[data-testid="solve-table"] tr[data-name="V"] th button').tap();
+  await tap(page, ["@menu", "d1"]); // Solve
+  await expect(value(page, "V")).toHaveAttribute("data-value", "628.318530718");
+  expect(errors.filter((e) => /DataCloneError|could not be cloned/.test(e))).toEqual([]);
 });

@@ -9,9 +9,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { entryValue, open, sheet, sheetKey, tap } from "./helpers.ts";
 
 const title = (page: Page) => page.getByTestId("sheet-title");
-const row = (page: Page, id: string) => sheet(page).locator(`[role="menuitem"][data-id="${id}"]`);
+const row = (page: Page, id: string) => sheet(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const active = (page: Page) => sheet(page).locator('[data-active="true"]');
-const rowIds = (page: Page) => sheet(page).getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
+const rowIds = (page: Page) => sheet(page).locator('[role^="menuitem"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
 const notice = (page: Page) => page.getByTestId("notice");
 const label = (page: Page) => page.getByTestId("entry-label");
 const face = (page: Page, id: string) => page.locator(`[data-key="${id}"] .main`);
@@ -128,7 +128,8 @@ test.describe("by keys", () => {
     await expect(face(page, "u2")).toHaveText("pH");
     await sheetKey(page, ["right"]); // round the end
     await expect(row(page, "preset").getByTestId("sheet-value")).toHaveText("Lab");
-    await tap(page, ["esc", "d7"]); // up to Settings (R927), its Counters
+    await sheet(page).getByRole("button", { name: "Back", exact: true }).tap(); // up to Settings (R927; R704: Esc would close), its Counters
+    await tap(page, ["d7"]);
     await expect(title(page)).toHaveText("Settings › Counters");
     await expect(row(page, "presets").getByTestId("sheet-value")).toHaveText("3");
   });
@@ -185,7 +186,7 @@ test.describe("by keys", () => {
 });
 
 test.describe("by touch", () => {
-  test("a tap on the row lists the presets; a pick applies one and closes the sheet; the row's ▶ applies the next", async ({ page }) => {
+  test("a tap on the row lists the presets; a pick applies one and closes the sheet; the ▶ key applies the next (R876: no ◀ ▶ buttons)", async ({ page }) => {
     await saveAs(page, "Lab");
     await page.getByTestId("chip-angle").tap(); // DEG
     await saveAs(page, "Survey");
@@ -200,7 +201,9 @@ test.describe("by touch", () => {
     await expect(notice(page)).toHaveText("Lab: RAD · STD 12 · point · no keys");
     expect(await angle(page)).toBe("rad");
     await page.getByTestId("chip-format").tap();
-    await row(page, "preset").getByTestId("step-up").tap();
+    await expect(row(page, "preset").getByTestId("step-up")).toHaveCount(0); // R876: a go-to row; the ▶ key steps it
+    const from = { preset: 0, angle: 1, format: 2 }[(await active(page).getAttribute("data-id")) ?? ""] ?? 0; // the chip opens Mode on a row below Preset
+    await sheetKey(page, [...Array<string>(from).fill("up"), "right"]);
     await expect(notice(page)).toHaveText("Survey: DEG · STD 12 · point · no keys");
     await expect(title(page)).toHaveText("Settings › Mode");
     expect(await angle(page)).toBe("deg");
@@ -266,7 +269,7 @@ for (const [w, h] of [[360, 740], [372, 767]] as const)
     await tap(page, ["@mode"]);
     expect(await rowIds(page)).toEqual(["preset", "angle", "format", "digits", "entry"]);
     // R770: the sheet is in the viewport (about 250 px): the five rows scroll inside its box, the last scrolls into view
-    const last = sheet(page).getByRole("menuitem").last();
+    const last = sheet(page).locator('[role^="menuitem"]').last();
     await last.scrollIntoViewIfNeeded();
     const [list, end] = await Promise.all([sheet(page).locator(".list").boundingBox(), last.boundingBox()]);
     expect(end && list && end.y + end.height <= list.y + list.height + 0.5 && end.y >= list.y - 0.5).toBe(true);

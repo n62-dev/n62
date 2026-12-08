@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { buildJob, shownUnits, slotGiac } from "./build.ts";
 import { chipName } from "../input/chip-giac.ts";
 import { ANS_KEY } from "../input/chips.ts";
-import { CHIP_PREFIX, isChipName } from "../engine/ourNames.ts";
+import { CHIP_PREFIX, NAME_PREFIX, isChipName } from "../engine/ourNames.ts";
 import { factorTable } from "./factors.ts";
 import { dimKeyOf, dimensionText, parseDimKey } from "./dims.ts";
 import { unitErrorMessage } from "./messages.ts";
@@ -157,8 +157,8 @@ describe("unit view builder (G16)", () => {
     expect(refuse("oC")).toEqual({ error: "temperature", unit: "°C" });
     expect(refuse("dB")).toEqual({ error: "logarithmic", unit: "dB" });
     expect(refuse("dBm", "2+pasu1")).toEqual({ error: "logarithmic", unit: "dBm" });
-    expect(refuse("oC", "2+3*pasu1")).toEqual({ error: "temperature", unit: "°C" });
-    expect(refuse("oC", "2*pasu1+pasu2")).toEqual({ error: "temperature", unit: "°C" });
+    expect(refuse("oC", "2+3*pasu1")).toEqual({ error: "absoluteInSum", unit: "°C" });
+    expect(refuse("oC", "2*pasu1+pasu2")).toEqual({ error: "absoluteInSum", unit: "°C" });
     expect(buildJob({ formula: "2*pasu1", slots: [{ tokens: [{ prefix: "k", unit: "dB" }] }] }, table)).toEqual({ error: "logarithmic", unit: "dB" });
     expect(refuse("hp", "2*pasu1")).toEqual({ error: "nofactor", unit: "hp" });
     expect(unitErrorMessage({ error: "nofactor", unit: "hp" })).toBe("No exact factor for hp yet");
@@ -173,7 +173,7 @@ describe("unit view builder (G16)", () => {
     expect(one("Np", "3*pasu1")).toEqual({ error: "logarithmic", unit: "Np" });
     expect(one("dBm", "3*pasu1")).toMatchObject({ expr: expect.stringContaining("pasup((3)/10)") });
     expect(one("oC", "1.5e-3*pasu1")).toMatchObject({ expr: expect.stringContaining("(1.5e-3)") });
-    expect(one("oC", "2e3-1*pasu1")).toMatchObject({ error: "temperature" });
+    expect(one("oC", "2e3-1*pasu1")).toMatchObject({ error: "absoluteInSum" });
     expect(one("oC", "pasupm(20,0.5)*pasu1")).toMatchObject({ absTemp: true, inexact: true, unc: { vars: [{ name: "pasv1", value: "20", sigma: "0.5" }] } });
     expect(one("oC", "pasupm(20,0.5)*pasu1")).toMatchObject({ expr: expect.stringContaining("(20)") });
     expect(one("oC", "pasupm(20,0.5)*2*pasu1")).toMatchObject({ error: "temperature" });
@@ -201,10 +201,11 @@ describe("unit view builder (G16)", () => {
     expect(buildJob({ formula: "80*pasu1-20*pasu2", slots: [oC, oC], end: { tokens: [{ unit: "K" }] } }, sc)).toMatchObject({ kelvin: k, end: "(((1)*pasdimK^(1)))" });
     // an absolute end slot would read the difference as a temperature
     expect(job("80*pasu1-20*pasu2", [oC, oC], oC)).toEqual({ error: "temperature", unit: "°C" });
-    for (const f of ["80*pasu1+20*pasu2", "2*(80*pasu1-20*pasu2)", "(80*pasu1-20*pasu2)^2", "(80*pasu1-20*pasu2)/2", "80*pasu1-20*pasu1*pasu2", "80*pasu1*20-pasu2", "x*pasu1-20*pasu2", "80*pasu1-20*pasu2,1", "-(80*pasu1)-20*pasu2"])
-      expect(job(f)).toEqual({ error: "temperature", unit: "°C" });
-    expect(job("(80*pasu1-20*pasu2)+5*pasu3", [oC, oC, oC])).toEqual({ error: "temperature", unit: "°C" });
-    expect(job("80*pasu1-20*pasu2", [oC, { tokens: [{ prefix: "k", unit: "oC" }] }])).toEqual({ error: "temperature", unit: "°C" });
+    for (const f of ["80*pasu1+20*pasu2", "80*pasu1-20*pasu1*pasu2", "80*pasu1*20-pasu2", "x*pasu1-20*pasu2", "80*pasu1-20*pasu2,1", "-(80*pasu1)-20*pasu2", "2*80*pasu1-20*pasu2", "80*pasu1-20/2*pasu2"])
+      expect(job(f)).toEqual({ error: "absoluteInSum", unit: "°C" });
+    // G577: ΔT + T is a temperature
+    expect(job("(80*pasu1-20*pasu2)+5*pasu3", [oC, oC, oC])).toMatchObject({ absTemp: true, kelvin: ["(((1)*(5)+(5463/20)))", ...k] });
+    expect(job("80*pasu1-20*pasu2", [oC, { tokens: [{ prefix: "k", unit: "oC" }] }])).toEqual({ error: "absoluteInSum", unit: "°C" });
     const two = (a: string, b: string) => buildJob({ formula: "300*pasu1-20*pasu2", slots: [{ tokens: [{ unit: a }] }, { tokens: [{ unit: b }] }] }, sc);
     expect(two("K", "oC")).toEqual({ error: "scales", units: ["K", "°C"] });
     expect(two("oC", "oF")).toEqual({ error: "scales", units: ["°C", "°F"] });
@@ -212,6 +213,94 @@ describe("unit view builder (G16)", () => {
     // K − K and K − °R have no offset: differences as before
     expect(two("K", "K")).not.toHaveProperty("kelvin");
     expect(two("K", "oR")).not.toHaveProperty("error");
+  });
+  it("G385: a bracketed T1 − T2 of one scale takes part in arithmetic; an absolute temperature outside it stays refused", () => {
+    const one = (unit: string): UnitSlot => ({ tokens: [{ unit }] });
+    const [oC, oF, K] = [one("oC"), one("oF"), one("K")] as const;
+    const sc = factorTable([unit("oC", "1+5463/20", "K1", "°C"), unit("oF", "5/9+45967/180", "K1", "°F"), unit("K", "1", "K1"), unit("oR", "5/9", "K1", "°R")]);
+    const job = (formula: string, slots: UnitSlot[], end?: UnitSlot) => buildJob({ formula, slots, ...(end ? { end } : {}) }, sc);
+    const iv = "(((1)*pasdimK^(1)))";
+    const k = ["(((1)*(80)+(5463/20)))", "(((1)*(20)+(5463/20)))"];
+    expect(job("(80*pasu1-20*pasu2)+5*pasu3", [oC, oC, K])).toMatchObject({ expr: `(80*${iv}-20*${iv})+5*${iv}`, kelvin: k });
+    expect(job("2*(80*pasu1-20*pasu2)", [oC, oC])).toMatchObject({ expr: `2*(80*${iv}-20*${iv})`, kelvin: k });
+    expect(job("(80*pasu1-20*pasu2)^2", [oC, oC])).toMatchObject({ kelvin: k });
+    expect(job("((80*pasu1-20*pasu2))/2", [oC, oC])).toMatchObject({ kelvin: k });
+    expect(job("abs((80*pasu1-20*pasu2))", [oC, oC])).toMatchObject({ kelvin: k });
+    // two groups, each of one scale: both pairs of temperatures are checked against 0 K
+    expect(job("(80*pasu1-20*pasu2)-(50*pasu3-32*pasu4)", [oC, oC, oF, oF])).toMatchObject({ kelvin: [...k, "(((5/9)*(50)+(45967/180)))", "(((5/9)*(32)+(45967/180)))"] });
+    expect(job("(pasupm(80,0.5)*pasu1-pasupm(20,0.5)*pasu2)*2", [oC, oC])).toMatchObject({ kelvin: ["(((1)*((80))+(5463/20)))", "(((1)*((20))+(5463/20)))"], unc: { vars: [{ value: "80" }, { value: "20" }] } });
+    // a call's bracket is no group: sin(80 °C − 20 °C) is not read as an interval
+    expect(job("abs(80*pasu1-20*pasu2)", [oC, oC])).toEqual({ error: "temperature", unit: "°C" });
+    // refused as before: an absolute temperature outside a group (but G577's T + ΔT), a sum, a product on a side, an absolute end slot
+    expect(job("(80*pasu1-20*pasu2)+5*pasu3+5*pasu4", [oC, oC, oC, oC])).toEqual({ error: "absoluteInSum", unit: "°C" });
+    expect(job("(80*pasu1+20*pasu2)*2", [oC, oC])).toEqual({ error: "absoluteInSum", unit: "°C" });
+    expect(job("(2*80*pasu1-20*pasu2)*2", [oC, oC])).toEqual({ error: "absoluteInSum", unit: "°C" });
+    expect(job("(80*pasu1-20*pasu2)*2", [oC, oC], oC)).toEqual({ error: "temperature", unit: "°C" });
+    // two scales in a group: G370's message
+    expect(job("(300*pasu1-20*pasu2)*2", [K, oC])).toEqual({ error: "scales", units: ["K", "°C"] });
+    expect(job("(80*pasu1-20*pasu2)*(80*pasu3-20*pasu4)", [oC, oC, oC, oF])).toEqual({ error: "scales", units: ["°C", "°F"] });
+    // no brackets in a longer formula: the refusal asks for them
+    expect(job("80*pasu1-20*pasu2+5*pasu3", [oC, oC, K])).toEqual({ error: "bracket" });
+    expect(job("5*pasu3+80*pasu1-20*pasu2", [oC, oC, K])).toEqual({ error: "bracket" });
+    expect(job("(80*pasu1-20*pasu2+5*pasu3)*2", [oC, oC, K])).toEqual({ error: "bracket" });
+    expect(job("80*pasu1-20*pasu2*2", [oC, oC])).toEqual({ error: "absoluteInSum", unit: "°C" });
+    expect(unitErrorMessage({ error: "bracket" })).toBe("Put the temperature difference in brackets: (T1 − T2)");
+  });
+  it("G577: an absolute temperature in a sum is refused with words that say what to do, not \"use K\"", () => {
+    const one = (unit: string): UnitSlot => ({ tokens: [{ unit }] });
+    const sc = factorTable([unit("oC", "1+5463/20", "K1", "°C"), unit("oF", "5/9+45967/180", "K1", "°F"), unit("K", "1", "K1")]);
+    const job = (formula: string, slots: UnitSlot[], end?: UnitSlot) => buildJob({ formula, slots, ...(end ? { end } : {}) }, sc);
+    expect(job("20*pasu1+30*pasu2", [one("oC"), one("oC")])).toEqual({ error: "absoluteInSum", unit: "°C" });
+    // the one that breaks the sum is named: 5 °F meant as a difference
+    expect(job("20*pasu1+5*pasu2", [one("oC"), one("oF")])).toEqual({ error: "absoluteInSum", unit: "°F" });
+    expect(job("(20*pasu1+30*pasu2)*2", [one("oC"), one("oC")])).toEqual({ error: "absoluteInSum", unit: "°C" });
+    const words = unitErrorMessage({ error: "absoluteInSum", unit: "°C" });
+    expect(words).toBe("°C here is a temperature, not a difference: write a difference in K or as (T1 − T2)");
+    expect(words).not.toBe(unitErrorMessage({ error: "temperature", unit: "°C" }));
+    // no sum: the old words (5 °C · 2, °C⁻¹ in J/(kg·°C) is an interval)
+    expect(job("5*pasu1*2", [one("oC")])).toEqual({ error: "temperature", unit: "°C" });
+    expect(job("sin(20*pasu1+1)", [one("oC")])).toEqual({ error: "temperature", unit: "°C" });
+    expect(job("1*pasu1", [{ tokens: [{ unit: "K" }, { unit: "oC" }], per: 1 }])).not.toHaveProperty("error");
+  });
+  it("G577 (owner, 2026-11-16): T + ΔT is a temperature: one absolute term, not subtracted, the rest intervals in K or bracketed differences", () => {
+    const one = (unit: string): UnitSlot => ({ tokens: [{ unit }] });
+    const [oC, oF, K] = [one("oC"), one("oF"), one("K")] as const;
+    const sc = factorTable([unit("oC", "1+5463/20", "K1", "°C"), unit("oF", "5/9+45967/180", "K1", "°F"), unit("K", "1", "K1")]);
+    const job = (formula: string, slots: UnitSlot[], end?: UnitSlot) => buildJob({ formula, slots, ...(end ? { end } : {}) }, sc);
+    const iv = "(((1)*pasdimK^(1)))";
+    const t20 = "(((1)*(20)+(5463/20)))";
+    // the absolute slot as an interval, plus its scale's offset in K; A in K checked against 0 K, the result too (absTemp)
+    expect(job("20*pasu1+5*pasu2", [oC, K])).toMatchObject({ expr: `(20*${iv}+5*${iv})+((5463/20)*pasdimK^(1))`, number: "(20*(((1)))+5*(((1))))+((5463/20))", inexact: false,
+      check: `pasz1*${iv}+pasz2*${iv}`, checkSum: true, kelvin: [t20], absTemp: true, sourceDim: "K1" });
+    // an absolute end slot is allowed: 25 °C
+    expect(job("20*pasu1+5*pasu2", [oC, K], oC)).toMatchObject({ absTemp: true, end: "((1)*pasdimK^(1))", endOffset: "5463/20" });
+    expect(job("5*pasu1+20*pasu2", [K, oC])).toMatchObject({ absTemp: true, kelvin: [t20] });
+    expect(job("20*pasu1+5*pasu2-2*pasu3", [oC, K, K])).toMatchObject({ absTemp: true, kelvin: [t20] });
+    // K22: 80 °C − 5 K (was two scales)
+    expect(job("80*pasu1-5*pasu2", [oC, K], oC)).toMatchObject({ absTemp: true, kelvin: ["(((1)*(80)+(5463/20)))"], endOffset: "5463/20" });
+    expect(job("-20*pasu1+5*pasu2", [oC, K])).toMatchObject({ absTemp: true, kelvin: ["(((1)*(-20)+(5463/20)))"] });
+    expect(job("(20*pasu1+5*pasu2)", [oC, K])).toMatchObject({ absTemp: true });
+    // °F: its factor on the slot, its offset added
+    expect(job("68*pasu1+5*pasu2", [oF, K])).toMatchObject({ expr: "(68*(((5/9)*pasdimK^(1)))+5*(((1)*pasdimK^(1))))+((45967/180)*pasdimK^(1))", absTemp: true });
+    // G385's bracketed difference as the interval: its temperatures checked too
+    expect(job("20*pasu1+(80*pasu2-70*pasu3)", [oC, oC, oC])).toMatchObject({ absTemp: true, kelvin: [t20, "(((1)*(80)+(5463/20)))", "(((1)*(70)+(5463/20)))"] });
+    expect(job("(80*pasu1-70*pasu2)+20*pasu3", [oC, oC, oC])).toMatchObject({ absTemp: true });
+    // ± on the temperature: σ through the interval factor, the offset a constant
+    expect(job("pasupm(20,0.5)*pasu1+5*pasu2", [oC, K])).toMatchObject({ absTemp: true, inexact: true, kelvin: ["(((1)*((20))+(5463/20)))"], unc: { vars: [{ value: "20", sigma: "0.5" }] } });
+    // controls: two absolutes, a temperature subtracted or scaled, two scales, a sum in a product, an end slot of an interval sum
+    expect(job("20*pasu1+30*pasu2", [oC, oC])).toEqual({ error: "absoluteInSum", unit: "°C" });
+    expect(job("20*pasu1+5*pasu2", [oC, oF])).toEqual({ error: "absoluteInSum", unit: "°F" });
+    // a temperature subtracted: K − °C reads as two temperatures, G370's words (td12); among more terms ours
+    expect(job("5*pasu1-20*pasu2", [K, oC])).toEqual({ error: "scales", units: ["K", "°C"] });
+    expect(job("5*pasu1+1*pasu3-20*pasu2", [K, oC, K])).toEqual({ error: "absoluteInSum", unit: "°C" });
+    expect(job("2*20*pasu1+5*pasu2", [oC, K])).toEqual({ error: "absoluteInSum", unit: "°C" });
+    expect(job("(20*pasu1+5*pasu2)*2", [oC, K])).toEqual({ error: "absoluteInSum", unit: "°C" });
+    expect(job("20*pasu1+5*pasu2", [oC, { tokens: [{ unit: "K" }, { unit: "K" }] }])).toEqual({ error: "absoluteInSum", unit: "°C" });
+    // 2·(20 °C) and 20 °C·2 stay refused (2*20*pasu1 is (2·20) °C, the number typed before the slot, as before)
+    expect(job("2*(20*pasu1)", [oC])).toEqual({ error: "temperature", unit: "°C" });
+    expect(job("20*pasu1*2", [oC])).toEqual({ error: "temperature", unit: "°C" });
+    expect(job("20*pasu1+(80*pasu2-70*pasu3)", [oC, oC, oF])).toEqual({ error: "scales", units: ["°C", "°F"] });
+    expect(job("80*pasu1-20*pasu2", [oC, oC], oC)).toEqual({ error: "temperature", unit: "°C" });
   });
   it("refuses a request that does not fit together", () => {
     const one = { tokens: [{ unit: "m" }] };
@@ -317,10 +406,15 @@ describe("uncertain inputs (G18)", () => {
     // a pasr_ name the parser never writes is refused
     expect("error" in buildJob({ formula: "pasupm(1,0.1,pasr_foo)*pasu1", slots: [m] }, table)).toBe(true);
     expect("error" in buildJob({ formula: "pasupm(1,0.1,pasr_)*pasu1", slots: [m] }, table)).toBe(true);
-    // every name chipName writes is a key: a result chip's and Ans's
-    for (const k of ["res:7", ANS_KEY]) {
+    expect("error" in buildJob({ formula: "pasupm(1,0.1,pasn_)*pasu1", slots: [m] }, table)).toBe(true);
+    // R315: a stored name's value is the name, the engine's (no pas in it), its key pasn_<name>
+    const named = buildJob({ formula: "pasupm((F),0.7,pasn_F)*pasu1+pasupm((F),0.7,pasn_F)*pasu1", slots: [m] }, table);
+    if ("error" in named) throw new Error(named.error);
+    expect(named.unc?.vars).toEqual([{ name: "pasv1", value: "(F)", sigma: "0.7", key: "pasn_F" }]);
+    // every name chipName writes is a key: a result chip's and Ans's; R315: a stored name's with a unit (pasn_F)
+    for (const k of ["res:7", ANS_KEY, "name:F"]) {
       const name = chipName(k)!;
-      expect(name.startsWith(CHIP_PREFIX)).toBe(true);
+      expect(name.startsWith(k === "name:F" ? NAME_PREFIX : CHIP_PREFIX)).toBe(true);
       expect(isChipName(name)).toBe(true);
       const job = buildJob({ formula: `pasupm(1,0.1,${name})*pasu1+pasupm(1,0.1,${name})*pasu2`, slots: [m, m] }, table);
       if ("error" in job) throw new Error(job.error);
@@ -387,7 +481,7 @@ describe("the dimension check's text (G35)", () => {
     expect("error" in pm && pm.error).toBe("minus");
     expect("error" in buildJob({ formula: "-5*pasu1", slots: [oC] }, table)).toBe(false);
     const sum = buildJob({ formula: "-(5*pasu1)+2", slots: [oC] }, table);
-    expect("error" in sum && sum.error).toBe("temperature");
+    expect("error" in sum && sum.error).toBe("absoluteInSum");
   });
 });
 
@@ -416,5 +510,71 @@ describe("G369: a ratio unit (%, ‰, ppm, ppb) in the shown unit", () => {
   });
   it("control: rev is a count, not a ratio, and stays in rev/s", () => {
     expect(shown([{ tokens: [{ unit: "rev" }, { unit: "s" }], per: 1 }])[0]).toBe("rev/s s-1 1");
+  });
+});
+
+describe("G389: a typed product of SI base units is shown in its named SI unit, but not J and not Hz", () => {
+  const t = factorTable([
+    unit("kg", "1", "kg1"), unit("g", "1/1000", "kg1"), unit("m", "1", "m1"), unit("m^2", "1", "m2", "m^2"), unit("m^3", "1", "m3", "m^3"), unit("s", "1", "s1"),
+    unit("A", "1", "A1"), unit("h", "3600", "s1"), unit("N", "1", "kg1m1s-2"), unit("W", "1", "kg1m2s-3"), pfx("k", "1000"),
+  ]);
+  const tok = (text: string): UnitSlot["tokens"][number] => {
+    const [u, p] = text.split("^");
+    const [prefix, id] = u!.includes(":") ? u!.split(":") : [undefined, u!];
+    const area = id === "m" && (p === "2" || p === "3") && !prefix;
+    return { ...(prefix !== undefined ? { prefix } : {}), unit: area ? `m^${p}` : id!, ...(p && !area ? { power: p } : {}) };
+  };
+  /** A slot as `kg m / s^2` (unit-case.ts's syntax, a small subset). */
+  const slot = (text: string): UnitSlot => {
+    const parts = text.split(" ");
+    const per = parts.indexOf("/");
+    const tokens = parts.filter((x) => x !== "/").map(tok);
+    return per >= 0 ? { tokens, per } : { tokens };
+  };
+  const first = (...slots: string[]): string => {
+    const u = shownUnits({ formula: "", slots: slots.map(slot) }, t)[0];
+    return u ? `${u.text} ${u.dim} ${u.factor} ${u.slot.tokens.map((x) => x.unit).join(",")}` : "none";
+  };
+  it("kg · m/s² is N, kg · m · m/s³ is W, kg/(m·s²) in one slot is Pa, A · s is C", () => {
+    expect(first("kg", "m / s^2")).toBe("N kg1m1s-2 1 N");
+    expect(first("kg", "m", "m / s^3")).toBe("W kg1m2s-3 1 W");
+    expect(first("kg m^-1 s^-2")).toBe("Pa kg1m-1s-2 1 Pa");
+    expect(first("A", "s")).toBe("C A1s1 1 C");
+  });
+  it("the kilogram as k·g and Find's m² count as base units", () => {
+    expect(first("k:g", "m / s^2")).toBe("N kg1m1s-2 1 N");
+    expect(first("kg", "m^2 / s^3")).toBe("W kg1m2s-3 1 W");
+  });
+  it("the typed product stays among the shown units, next after the named one", () => {
+    expect(shownUnits({ formula: "", slots: [slot("kg"), slot("m / s^2")] }, t).map((u) => u.text)).toEqual(["N", "kg·m/s²", "kg", "m/s²"]);
+  });
+  it("controls: no J, no Hz, one base, no base units, a factor of 1000, a single slot of other units", () => {
+    expect(first("kg", "m^2 / s^2")).toBe("kg·m²/s² kg1m2s-2 1 kg,m,s");
+    expect(first("s^-1")).toBe("1/s s-1 1 s");
+    expect(first("m", "m")).toBe("m² m2 1 m");
+    expect(first("N", "m")).toBe("N·m kg1m2s-2 1 N,m");
+    expect(first("k:W", "h")).toBe("kW·h kg1m2s-2 3600000 W,h");
+    expect(first("k:m", "kg / s^2")).toBe("km·kg/s² kg1m1s-2 1000 m,kg,s");
+    expect(first("k:m / h")).toBe("km/h m1s-1 1000/3600 m,h");
+  });
+  it("G389f1: Find's m² and m³ (symbols m^2, m^3 as the index writes them) merge as m², m³ in a product; a lone one stays", () => {
+    const shown = (...slots: string[]) => shownUnits({ formula: "", slots: slots.map(slot) }, t)[0];
+    expect(first("m", "m^2")).toBe("m³ m3 1 m");
+    expect(shown("m", "m^2")?.slot).toEqual({ tokens: [{ unit: "m", power: "3" }] });
+    expect(first("m^3", "m^-1")).toBe("m² m2 1 m");
+    expect(shown("m^3", "m^-1")?.slot).toEqual({ tokens: [{ unit: "m", power: "2" }] });
+    expect(shown("kg", "m^2 / s^2")?.slot).toEqual({ tokens: [{ unit: "kg" }, { unit: "m", power: "2" }, { unit: "s", power: "2" }], per: 2 });
+    expect(first("m^3 / m^2")).toBe("m m1 1 m");
+    // the slot's tokens are a valid slot (R60): they build the same Giac as the typed ones
+    const ok = shown("m^3", "m^-1")!.slot;
+    expect(slotGiac(ok, t)).toBe("(((1)*pasdimL^(1))^(2))");
+    // controls: a lone m² or m³ slot as before; G389's W from Find's m²
+    expect(first("m^2")).toBe("m^2 m2 1 m^2");
+    expect(shown("m^3")?.slot).toEqual({ tokens: [{ unit: "m^3" }] });
+    expect(first("kg", "m^2 / s^3")).toBe("W kg1m2s-3 1 W");
+  });
+  it("control: an end slot is used as given (no shown units at all)", () => {
+    const job = buildJob({ formula: "5*pasu1*2*pasu2", slots: [slot("kg"), slot("m / s^2")], end: slot("kg m / s^2") }, t);
+    expect("error" in job ? job : job.shows).toBeUndefined();
   });
 });

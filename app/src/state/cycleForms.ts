@@ -24,10 +24,13 @@ import {
 } from "./displayMode.ts";
 import type { HistoryItem, Session } from "./session.svelte.ts";
 import { wordStore } from "./wordStore.svelte.ts";
+import { rowWordTag } from "./wordTag.ts";
+import { DEFAULT_WORD } from "./wordSetting.ts";
 import { fmtSay } from "./fmtSay.svelte.ts";
 import { fmtSayText, type FmtSayKey } from "../i18n/enFmtSay.ts";
 export { wordStore };
 export { passCas, passHome } from "../calc/portKeys.ts"; // R930: the Calc port's pass of a result, loaded with the word store (calc/engine.ts word)
+export { gated, setReadRefusal } from "../calc/readRefusal.ts"; // G394: the port's read refusal, with it
 
 const isBase = (m: FmtMode | undefined): m is Base => m === "hex" || m === "bin" || m === "oct";
 
@@ -47,6 +50,9 @@ export interface Word {
 }
 const WORD: Word = { bits: 64, signed: false };
 void wordStore.restore(); // R194: read when this code loads (main.ts, idle); a base form is drawn in the setting's word once it is in
+
+/** R552: the tag of a row whose word op ran in another word than the one in force (wordTag.ts), here with the store's word (Session.wordTag). */
+export const wordTagOf = (item: HistoryItem): string | null => rowWordTag(item, wordStore.value ?? DEFAULT_WORD);
 
 /** R192: `r` drawn in the base `mode` (formatBase, G228), not padded to the word: `0xFF`. Undefined when `mode` is no
  *  base, the result no exact integer, or the value outside the word (a negative one in an unsigned word too): the

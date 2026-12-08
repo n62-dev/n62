@@ -3,6 +3,7 @@
 // the backup's check (state/backup.ts) runs the same rule as the model (state/presets.svelte.ts) without pulling the
 // start chunk's modules into its own (see the note in backup.ts). Its one import is theme/look.ts, which has none of its own.
 import { RETIRED_FAMILIES } from "../theme/look.ts";
+import { isObject } from "./guards.ts";
 
 /** The stamped key the presets are stored under. */
 export const PRESETS_KEY = "presets";
@@ -15,12 +16,12 @@ export const PRESET_GROUPS: readonly PresetGroup[] = ["mode", "numbers", "look",
 export const GROUP_FIELDS: Readonly<Record<PresetGroup, readonly string[]>> = {
   mode: ["angle", "format", "digits", "entry"],
   numbers: ["decimalMark", "fmtCycle", "fixDecimals", "uncertainty", "marks", "groupSep"],
-  look: ["family", "brightness", "contrast", "plain", "shadow", "pops", "findFull"],
+  look: ["family", "brightness", "contrast", "plain", "shadow", "pops", "findFull", "hand"],
   vibration: ["on", "strength", "ms", "click"],
-  keys: ["userKeys", "unitPadCells"],
+  keys: ["userKeys", "unitPadCells", "alphaLayer"], // (R821: alphaLayer is the free keys' Alpha switch, USER_KEYS_ALPHA; the other two are stored keys' names)
 };
 
-/** A group's values by field, as captured (`keys`: the stored records of USER_KEYS and UNIT_PAD_CELLS). */
+/** A group's values by field, as captured (`keys`: the stored records of USER_KEYS and UNIT_PAD_CELLS, and the Alpha switch). */
 export type GroupValues = Record<string, unknown>;
 
 export interface Preset {
@@ -38,14 +39,13 @@ export interface StoredPresets {
   next: number;
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isId = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 1;
 
 /** The key a name is compared by: two names that differ only in case or outer spaces are the same name. */
 export const nameKey = (name: string): string => name.trim().toLocaleLowerCase();
 
 /** R138, R150: a look (a settings `look`, a preset's look group) whose family is the house look's id before the name N62,
- *  `pascaline`, or one of the families taken out (`graphite`, `gruvbox`, `nord`), with the family `n62` and the other three
+ *  `pascaline`, or one of the families taken out (`graphite`, `gruvbox`, `nord`, `teal`: RETIRED_FAMILIES), with the family `n62` and the other
  *  values as they are; anything else as it is. The store starts empty under N62 and a restore writes
  *  what the backup's check gave, so a look is renamed where one comes from outside: a backup file (state/backup.ts) and
  *  a stored preset (readPresets). index.html's inline script needs no alias: an unknown family shows as `n62`. */

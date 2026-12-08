@@ -83,7 +83,7 @@ export const SPEED_KNOWN: Record<string, string> = {
   // differs on a host only 1.25× slower than quiet, under the load of other runs' checks (runs 1475 and 1490)
   "precision/g331-simplify-f214-12": "HOME_CLOCK_S",
   // Home's whole Enter, not one Giac call, against HOME_DEADLINE_MS (2 s): acos(sqrt(-2)/10^400-2) (G325f1) is 195-206 ms on a
-  // quiet host (3 fresh engines, 2026-11-23), its largest Giac call 75 ms (11,111 checks); sum(1/(k*(4*k+1)),k,1,inf) (G618) is
+  // quiet host (3 fresh engines, 2026-11-23), its largest Giac call 75 ms (11,111 checks); sum(1/(k*(4*k+1)),k,1,inf) (G618, row g619-sum-k(4k+1) since G619) is
   // 162-169 ms, its largest call 82 ms (131,000 checks, the same on phase-1's engine). The golden row keeps its answer up to a
   // clock ×10 (acos) and ×12 (sum) and stops from ×12 and ×14 on, so ×8 differs on a host 1.25-1.5× slower than quiet, under
   // the load of other runs' checks (run 1494, which also stopped G340's and G331's rows)
@@ -98,7 +98,12 @@ export const SPEED_KNOWN: Record<string, string> = {
   "precision/g804-cas-keep-deg-int-int-abs-sin-1e50-12": "HOME_CLOCK_S",
   "precision/g804-cas-keep-deg-int-int-abs-sin-1e50-30": "HOME_CLOCK_S",
   "home/g325f1-acos-sqrt-neg2-1e-400-minus-2": "HOME_DEADLINE_MS",
-  "home/g618-sum-k(4k+1)": "HOME_DEADLINE_MS",
+  "home/g619-sum-k(4k+1)": "HOME_DEADLINE_MS",
+  // G405's row solve(x^3-3*x+2-10^-22=0,x): Giac's solve is one call of 17-50 ms (5 fresh engines, key-7af2dd3422e9df4a,
+  // 2026-11-27), Home's whole Enter about 250 ms (the row on a fresh engine 290-320 ms, its load 23-38 ms, host load 2-3). It keeps
+  // its answer at a clock ×8 (3 of 3), stops at ×9 and ×10 once in 3 and at ×11 3 of 3, so ×8 differs under the load of other
+  // runs' checks (run 1683, G807, a units package)
+  "precision/g405-keep-solve-x3-3x+2-1e-22": "HOME_DEADLINE_MS",
 };
 
 const root = fileURLToPath(new URL("../../", import.meta.url));

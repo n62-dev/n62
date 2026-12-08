@@ -9,17 +9,19 @@ import type { ConstTable } from "../engine/constUnc.ts";
 export type { ChipEntry, ChipFactsTable } from "../engine/chipFacts.ts";
 export type { ConstEntry, ConstTable } from "../engine/constUnc.ts";
 
-export type { AnalysisRequest, AnalysisResult, HomeResult, KnownValue, SolveOutcome, SolveRequest, SolveRoot, TableRequest, ValueFacts } from "../engine/types.ts";
+export type { AnalysisRequest, AnalysisResult, HomeResult, KnownValue, SolveOutcome, SolveRequest, SolveRoot, StoredRead, TableRequest, UncTerm, ValueFacts } from "../engine/types.ts";
 export type { UserName } from "../engine/defs.ts";
 import type { UserName } from "../engine/defs.ts";
 import type { LibraryReply } from "../engine/library.ts";
 import type { MathEngine } from "../engine/types.ts";
+import type { Allocation } from "../engine/nameRegistry.ts";
+export type { Allocation } from "../engine/nameRegistry.ts";
 export type { LibraryReply } from "../engine/library.ts";
 import type { Refusal } from "../engine/converge.ts";
 import type { StoreRefusal } from "../engine/stores.ts";
 import type { WordSetting } from "../state/wordSetting.ts";
-import type { Quantity, UnitError, UnitRequest } from "../units/types.ts";
-export type { Quantity, UnitError, UnitRequest, UnitSlot, UnitToken } from "../units/types.ts";
+import type { FormulaResult, NumberRequest, Quantity, UnitError, UnitRequest } from "../units/types.ts";
+export type { FormulaResult, NumberRequest, Quantity, UnitError, UnitRequest, UnitSlot, UnitToken } from "../units/types.ts";
 export { CAS_SOFT_BUDGET_MS, IDENT } from "../engine/types.ts";
 
 export type AngleUnit = "rad" | "deg";
@@ -78,6 +80,8 @@ export interface HomeOutcome {
   uses?: StoredUse[];
   /** G392: the stored names with a unit the input reached (HomeResult.unitNames): the row says the unit was dropped. */
   unitNames?: string[];
+  /** R552f1: the definitions of the stored functions the input reaches (HomeResult.programs). */
+  programs?: string[];
   /** G274: each uncertain input's share of σ² (HomeResult.uncTerms). */
   uncTerms?: UncTerm[];
   /** G211: the word (R194) the request carried, the engine's own (64 bits, unsigned) while none is set; the port gives it. */
@@ -104,6 +108,8 @@ export interface CasOutcome {
   uses?: StoredUse[];
   /** G213f1: as HomeOutcome's. */
   reads?: StoredRead[];
+  /** R552f1: as HomeOutcome's. */
+  programs?: string[];
   /** G67: the input changed one of the engine's settings, which was put back: the result line says it was not kept. */
   settingReset?: true;
   /** G211: as HomeOutcome's. */
@@ -118,12 +124,25 @@ export class CalcCancelled extends Error {
   }
 }
 
+/** G315: why a call (or the start) failed, in the port's words, so a view reads its kind and never the engine's error
+ *  classes: `memory`, the engine ran out of memory (restarted); `crashed`, it stopped on the input (a wasm trap, a stack
+ *  overflow; restarted, G183); `load`, it could not start (G318); `engine`, any other failure. The message is the kind, the
+ *  engine's error its cause (G183: the row says its own line, never the error's text). */
+export class CalcFailure extends Error {
+  readonly kind: "memory" | "crashed" | "load" | "engine";
+  constructor(kind: CalcFailure["kind"], cause?: unknown) {
+    super(kind, { cause });
+    this.kind = kind;
+  }
+}
+
 export interface Calc {
   /** Resolves when the engine can take calls; `safeStart` when it started without the stored definitions (G19). */
   ready(): Promise<{ safeStart?: { skipped: number } } | void>;
   /** `chips`: the result chips the input holds by name (`pasr_<k>`), with their values and facts (G49, R65). `consts`
-   *  (R40): the constants it holds by name (`pasc_<id>`), with value, σ and basis; a result from them carries `uncDigits`. */
-  home(giac: string, settings: CalcSettings, chips?: ChipFactsTable, consts?: ConstTable): Promise<HomeOutcome>;
+   *  (R40): the constants it holds by name (`pasc_<id>`), with value, σ and basis; a result from them carries `uncDigits`.
+   *  `valueOnly` (R367f1, an app's value line): an input that stores, by the engine's own form, is refused before it runs. */
+  home(giac: string, settings: CalcSettings, chips?: ChipFactsTable, consts?: ConstTable, valueOnly?: boolean): Promise<HomeOutcome>;
   cas(giac: string, settings: CalcSettings): Promise<CasOutcome>;
   /** Solve app: equations from guesses (1-D or a system), or all roots of a polynomial. */
   solve(req: SolveRequest, settings: CalcSettings): Promise<SolveOutcome>;
@@ -135,9 +154,16 @@ export interface Calc {
   table(req: TableRequest, settings: CalcSettings): Promise<HomeResult[][]>;
   /** The user's variables and functions (Vars, Find's live items; docs/04 3.4), stored ones included once read. */
   names(): Promise<UserName[]>;
+  /** G394: the engine name for a new display (G393's allocation): the registry's pairs, the stored names and N62's own are
+   *  taken, and Giac's free test is asked once for every candidate (state/nameStore.ts, a lazy chunk). The store sheet's
+   *  (R356, R357). */
+  allocate(display: string): Promise<Allocation>;
   /** The unit view (G16, docs/04 4.2): the formula with its unit slots, evaluated exactly with the Find index's
-   *  factors (loaded on the first call, never at start) in the Giac worker; Cancel stops it as it stops Home. */
-  units(req: UnitRequest, settings: CalcSettings): Promise<Quantity | UnitError>;
+   *  factors (loaded on the first call, never at start) in the Giac worker; Cancel stops it as it stops Home. G387: a
+   *  request typed without `letters` (NumberRequest, every request until R346) is answered with a Quantity or a
+   *  refusal; one that may carry it may also get a FormulaResult (letters with units and no values). */
+  units(req: NumberRequest, settings: CalcSettings): Promise<Quantity | UnitError>;
+  units(req: UnitRequest, settings: CalcSettings): Promise<Quantity | FormulaResult | UnitError>;
   /** Stop the running job. Variables survive. Resolves when the engine can take calls again. */
   cancel(): Promise<void>;
   /** R59: the engine behind the port, for the library's jobs (calc/library.ts jobs), which load on the first use and

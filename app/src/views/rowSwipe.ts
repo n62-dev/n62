@@ -82,7 +82,8 @@ export interface SwipeOptions {
 
 /** "arm": the drag went past SWIPE_SHARE to the left: one 10 ms key pulse when Key vibration is on. "right": a drag to the
  *  right was lifted with the row given at least DECIDE_PX (it does nothing): counted as `swipe.right` (R70). "left": a swipe
- *  left deleted the row: counted as `swipe.left` (R832; one that springs back counts nothing). Read from the app's session, so
+ *  left deleted the row: counted as `swipe.left` (R832; one that springs back counts nothing). A tap on the row's ✕ (R834) is counted as
+ *  `row.x` by App.svelte's swiped, not here: this chunk may not be in. Read from the app's session, so
  *  the start chunk, which is pinned, carries none of it. */
 function note(what: "arm" | "right" | "left"): void {
   const session = window.n62?.session;

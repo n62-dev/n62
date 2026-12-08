@@ -2,7 +2,7 @@
 // R11: the actions of a history row (Home and CAS), from keys and from touch. One list of four on ☰ (S2 rules M1, M2; R830: Store, Copy and Paste left it), acting on the picked row, else the last result (Delete: the last row); the picked row's
 // buttons are Store ▶ and Copy › (R276: a hold copies, a swipe deletes, rowgestures.spec.ts); ◀ on a pick recalls it. Expected values are derived: 1/3 and 2/3 as 12 shown digits.
 import { expect, test, type Page } from "@playwright/test";
-import { COPY, entryValue, open, tap } from "./helpers.ts";
+import { COPY, entryValue, KEYSTORE, open, openCopyAs, pickedRow, tap } from "./helpers.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 test.describe.configure({ mode: "serial" });
@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
 
 const clipboard = (page: Page): Promise<string> => page.evaluate(() => navigator.clipboard.readText());
 const done = (page: Page, n: number) => expect(page.locator('[data-status="done"]')).toHaveCount(n);
-const bar = (page: Page) => page.getByTestId("row-actions");
+const bar = pickedRow; // R940: a pick draws no buttons; the lit row is its sign
 const item = (page: Page, name: RegExp) => page.getByTestId("menu").getByRole("menuitem", { name });
 
 /** 1÷3, 2÷3 and 1÷4, each finished. */
@@ -25,20 +25,21 @@ async function three(page: Page): Promise<void> {
   await done(page, 3);
 }
 
-test("Up on an empty line shows the row buttons; typing hides them", async ({ page }) => {
+test("Up on an empty line lights the row and draws no buttons; typing drops the pick", async ({ page }) => {
   await three(page);
   await expect(bar(page)).toHaveCount(0);
   await tap(page, ["up"]);
-  await expect(bar(page).getByRole("button")).toHaveText(["Store ▶", "Copy ›"]);
+  await expect(bar(page)).toHaveCount(1);
+  await expect(page.getByTestId("row-actions")).toHaveCount(0);
   await tap(page, ["d5"]);
   await expect(bar(page)).toHaveCount(0);
   expect(await entryValue(page)).toBe("5");
 });
 
-test("the row buttons and ☰ act on the picked row (touch)", async ({ page }) => {
+test("Copy as › (☰ 5) and the keys act on the picked row (touch)", async ({ page }) => {
   await three(page);
   await tap(page, ["up", "up"]); // 2/3
-  await bar(page).getByRole("button", { name: "Copy ›" }).tap();
+  await openCopyAs(page);
   await item(page, /Exact/).tap();
   await expect.poll(() => clipboard(page)).toBe("2/3");
   await expect(bar(page)).toHaveCount(0); // an action ends the pick
@@ -106,7 +107,7 @@ test("controls: Shift + ᴇ on a pick opens Store in; Shift + Esc clears the his
 test("Store ▶ puts the result and the store arrow on the line, ready for the name", async ({ page }) => {
   await three(page);
   await tap(page, ["up"]);
-  await bar(page).getByRole("button", { name: "Store ▶" }).tap();
+  await tap(page, KEYSTORE);
   const v = await entryValue(page);
   expect(v).toContain("\\res");
   expect(v.endsWith("\\blacktriangleright")).toBe(true);
@@ -116,17 +117,17 @@ test("Store ▶ puts the result and the store arrow on the line, ready for the n
   await expect(page.locator('[data-testid="result"] .result').last()).toHaveAttribute("data-text", "0.25");
 });
 
-test("Menu is one list of four, Export › the fourth (R145: Settings is the ⚙, not a row; R830), the same with or without a picked row", async ({ page }) => {
+test("Menu is one list of five, Export › the fourth, Copy as › the fifth (R145: Settings is the Settings › button, not a row; R830, R939), the same with or without a picked row", async ({ page }) => {
   await three(page);
-  const names = ["Delete", "Share session", "Clear history", "Export›"];
+  const names = (first: string) => [first, "Share session", "Clear history", "Export›", "Copy as›"].map((n, i) => `${i + 1}${n}`);
   await tap(page, ["@menu"]);
-  await expect(page.getByTestId("menu").getByRole("menuitem")).toHaveText(names.map((n, i) => `${i + 1}${n}`));
+  await expect(page.getByTestId("menu").getByRole("menuitem")).toHaveText(names("Delete the last row")); // R879
   await tap(page, ["esc", "up", "@menu"]);
-  await expect(page.getByTestId("menu").getByRole("menuitem")).toHaveText(names.map((n, i) => `${i + 1}${n}`));
-  // 5 to 9 and 0 are blank: the sheet stays open and nothing runs
-  await tap(page, ["d5", "d8", "d9", "d0"]);
+  await expect(page.getByTestId("menu").getByRole("menuitem")).toHaveText(names("Delete the picked row"));
+  // 6 to 9 and 0 are blank: the sheet stays open and nothing runs
+  await tap(page, ["d8", "d9", "d0"]);
   await expect(page.getByTestId("menu")).toBeVisible();
-  await expect(page.getByTestId("menu").getByRole("menuitem")).toHaveCount(4);
+  await expect(page.getByTestId("menu").getByRole("menuitem")).toHaveCount(5);
   expect(await entryValue(page)).toBe("");
   await done(page, 3);
 });
@@ -146,17 +147,17 @@ test("Menu 1 on a picked row deletes that row, not the last", async ({ page }) =
   expect(texts).toEqual(["0.333333333333", "0.25"]);
 });
 
-test("The picked row's Copy › opens full value, as shown, exact, LaTeX, Python; its first writes what a hold does (R830: not on ☰)", async ({ page }) => {
+test("The picked row's Copy as › (☰ 5) opens full value, as shown, exact, LaTeX, Python; its first writes what a hold does", async ({ page }) => {
   await tap(page, ["d1", "div", "d3", "enter"]);
   await done(page, 1);
   await tap(page, ["up"]);
-  await bar(page).getByRole("button", { name: /Copy/ }).tap({ timeout: 5000 });
-  await expect(page.getByTestId("sheet-title")).toHaveText(/Copy$/);
+  await openCopyAs(page);
+  await expect(page.getByTestId("sheet-title")).toHaveText(/Copy as$/);
   await expect(page.getByTestId("menu").getByRole("menuitem")).toHaveText(["1Full value", "2As shown", "3Exact", "4LaTeX", "5Python"]);
   await tap(page, ["d3"]);
   await expect.poll(() => clipboard(page)).toBe("1/3");
-  await tap(page, ["up"]); // the pick ended with the button: pick the row again
-  await bar(page).getByRole("button", { name: /Copy/ }).tap({ timeout: 5000 });
+  await tap(page, ["up"]); // the pick ended with the act: pick the row again
+  await openCopyAs(page);
   await tap(page, ["d1"]);
   await expect.poll(() => clipboard(page)).toBe("0." + "3".repeat(40));
   const held = page.locator('[data-testid="result"] .result').first();
@@ -188,19 +189,22 @@ test("a long press (a mouse held) copies that row's result and opens no menu (R2
 
 test("with an empty history the actions are disabled; with only an error row they say why", async ({ page }) => {
   await tap(page, ["@menu"]);
-  await expect(item(page, /^1 ?Delete/)).toBeDisabled();
+  await expect(item(page, /^1 ?Delete the last row/)).toBeDisabled();
   await expect(item(page, /^3 ?Clear history/)).toBeDisabled();
   await tap(page, ["esc", "d1", "emark", "d2", "dot", "d5", "enter"]); // 1ᴇ2.5: an error row: there are rows, but no result
   await expect(page.locator('[data-status="error"]')).toHaveCount(1);
-  await tap(page, ["up"]); // the error row is picked: the bar's Store ▶ and Copy › have no result to act on
-  await expect(bar(page).getByRole("button")).toHaveText(["Store ▶", "Copy ›"]);
-  for (const b of await bar(page).getByRole("button").all()) await expect(b).toBeDisabled();
+  await tap(page, ["esc"]); // R899: the refused line stays: Esc clears it, so ▲ picks the row
+  await tap(page, ["up"]); // the error row is picked: Shift + ᴇ has no result to store (a dead press)
+  await expect(bar(page)).toHaveCount(1);
+  await tap(page, KEYSTORE);
+  await expect(page.getByTestId("store")).toHaveCount(0);
+  await tap(page, ["up"]); // (the dead press let the pick go: pick the error row again)
   await tap(page, ["@menu"]); // R830: the finished rows include the error row, so Share and Export › are on
-  await expect(item(page, /^1 ?Delete/)).toBeEnabled();
+  await expect(item(page, /^1 ?Delete the picked row/)).toBeEnabled();
   await expect(item(page, /^2 ?Share session/)).toBeEnabled();
 });
 
-test("the row buttons cost no viewport: on an empty line no history pixel and no key moves (R3, R147)", async ({ page }) => {
+test("a pick costs no viewport: no history pixel and no key moves (R3, R147, R940)", async ({ page }) => {
   await three(page);
   const top = () => page.locator('[data-key="d5"]').evaluate((e) => e.getBoundingClientRect().top);
   const rows = () => page.locator("article.item").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
@@ -215,19 +219,19 @@ test("the row buttons cost no viewport: on an empty line no history pixel and no
   expect(await rows()).toEqual(rowsBefore);
 });
 
-test("CAS has the same buttons and its own rows", async ({ page }) => {
+test("CAS has the same picks and its own rows", async ({ page }) => {
   await tap(page, ["d1", "d2", "enter"]);
   await done(page, 1);
   await tap(page, ["@cas", "d3", "d4", "enter"]);
   await done(page, 1); // the CAS history is separate
   await tap(page, ["up"]);
-  await expect(bar(page).getByRole("button")).toHaveText(["Store ▶", "Copy ›"]);
+  await expect(bar(page)).toHaveCount(1);
   await tap(page, ["@menu", "d1"]); // ☰ 1 Delete on the pick
   await expect(page.locator('[data-status="done"]')).toHaveCount(0);
   await tap(page, ["@home"]);
   await done(page, 1); // Home still has its row
   await tap(page, ["@menu"]);
-  await expect(page.getByTestId("menu").getByRole("menuitem")).toHaveCount(4); // the four (R830)
+  await expect(page.getByTestId("menu").getByRole("menuitem")).toHaveCount(5); // the five (R830, R939)
 });
 
 // R742: zebra rows. Every second row counted from the oldest is --row-alt; the rows run to the history's edges; the picked row is

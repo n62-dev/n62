@@ -5,6 +5,7 @@
 import type { Component } from "svelte";
 import type { Calc, CalcSettings, UserName } from "../calc/port.ts";
 import type { Chip } from "../input/chips.ts";
+import type { AppRow } from "./appRow.ts";
 import type { Kv } from "../state/storage.ts";
 import type { GroupSep } from "../render/home.ts";
 import type { MatrixGrid } from "../views/matrixGrid.svelte.ts";
@@ -37,6 +38,11 @@ export interface AppHost {
   mode(): void;
   /** R361: counts an event that is no press (`event:<name>` in the press counts' keys, state/taps.svelte.ts event). */
   count?(event: string): void;
+  /** R367: Home's last result as the Ans chip, for an app's Num line (undefined: no result yet). */
+  ans?(): Chip | undefined;
+  /** R368: the app's row in Home's history (apps/appRow.ts), one per visit: a second one in the same visit takes the first's
+   *  place. Counted as `event:<kind>-row`. */
+  appRow?(row: AppRow): void;
 }
 
 /** A place's glyph on the status line's tile (R82f2) and in the apps list (R84): maths-font text, or a drawn icon (Home's house). */
@@ -70,8 +76,15 @@ export interface MenuItem {
   readonly reason?: string;
   /** A setting's current value, drawn at the right of the row (already translated). Read on every draw. */
   readonly value?: string;
+  /** R818: a short muted word for what a stored name holds (list, matrix, complex, function, unit; already translated): beside the
+   *  value of a list row, after the details line under a grid cell. Never drawn where it only repeats the value. */
+  readonly tag?: string;
   /** In a list of values: this one is the current one (a mark, and the highlight starts on it). Read on every draw. */
   readonly selected?: boolean;
+  /** R877: what `selected` means in the row. Without it: this is the current one of a list (a ✓, role menuitemradio). "switch": the row is an
+   *  on/off setting, drawn as a switch in both states; "box": one of several that may be on (the Fmt cycle's notations), an empty or ticked
+   *  box. Both are role menuitemcheckbox with aria-checked. */
+  readonly kind?: "switch" | "box";
   /** A setting changed in place: ◀ ▶ step it (-1, +1), and a digit key or a tap steps it forward (docs/05 3.4). Enter
    *  does not step it: it picks the item, which closes the sheet (or opens its submenu). */
   adjust?(by: 1 | -1): void;
@@ -79,14 +92,35 @@ export interface MenuItem {
    *  draw. A tap on a button sets that value and closes the sheet; the row keeps `adjust` for ◀ ▶ (the mark moves, the
    *  sheet stays) and for its digit and a tap on its name. It has no `value`: the buttons show it. */
   readonly options?: readonly ValueOption[];
+  /** R876: the buttons are drawn tighter (Uncertainty's three words beside its label at 360 px); every other row keeps the normal ones. */
+  readonly denseOptions?: boolean;
+  /** R813: a swipe left on the row (past 40 % of its width, views/rowSwipe.ts) runs this; the row then slides out behind the
+   *  red strip. Memory's name rows delete the name (with R314's Undo row). A right swipe and a short one do nothing. */
+  swipe?(): void;
+  /** R815: a hold on the row and the Copy key (Shift + Select) on the highlighted row run this: what they copy is the row's value (a
+   *  stored name's full value, a constant's value); the sheet stays open and nothing goes on the line. A row without one: a hold does
+   *  nothing and the Copy key is a dead press. */
+  copy?(): void;
+  /** R816 (Memory): the Paste key on the highlighted row replaces its value. `again`: the row was armed by the press before (it asks
+   *  once, then stores); `read` gives the clipboard as one number (a refusal said, null). False: nothing was done and nothing said (a job
+   *  runs), the dead press. A row without one: Paste is a dead press. */
+  paste?(again: boolean, read: () => Promise<{ latex: string; text: string } | null>): Promise<boolean | void> | boolean | void;
   /** Picking the item runs it and the sheet stays open (a switch in a list of switches). */
   readonly keep?: boolean;
+  /** R909: a row with no value or buttons whose label may take two lines (an info line, Data's store state) instead of being cut. */
+  readonly wrapLabel?: boolean;
+  /** R877: a line of text to read, no value, drawn whole in `--muted` (Data's store state); an info row (sheetFit.ts isInfo) that has a
+   *  value keeps its label in `--text` and only the value muted. Other kept text rows (help lines, hints) are not this. */
+  readonly line?: true;
   /** A row that acts on the selected slot or the entry line alone (R261: Symb's Clear; R278f1: Paste): a view whose rows are all such rows still gets the
    *  row pointing to the view with the analysis rows (R83, shell.svelte.ts). */
   readonly slotRow?: boolean;
   /** Picking the item runs it, or opens this follow-up list in place of the menu (e.g. Intersection: with which?). */
   run?(): void;
   readonly submenu?: SubMenu;
+  /** R878: picking the item opens another page or sheet by `run` (Mode, Find, a view's Menu): it draws › as a `submenu` does, and its label has no "…".
+   *  A row that acts at once has neither. */
+  readonly opens?: true;
   /** In the apps list: the place's glyph tile, drawn between the row's number and its name (R84). */
   readonly glyph?: Glyph;
   /** In a grid sheet (the Tmpl palette): the cell drawn as math; `label` is then its spoken name. In a list (R197, the
@@ -111,6 +145,12 @@ export interface MenuItem {
   /** A letter cell drawn in the grid above the level's list (the store sheet, R281; SheetOptions.cells): `label` is its
    *  letter, `value` the line under it. */
   readonly cell?: true;
+  /** R849 (Settings › Your keys' window, views/yourKeys.ts): the cell is a free key drawn as on the keypad: its face is `label` ("+" while
+   *  empty), `shift` and `alpha` its legends, `set` the set edge, `picked` the ring (the key whose slots show below); `spoken` is its screen-reader
+   *  name ("U3, nCr, Shift nPr"). Read on every draw. */
+  readonly keyCell?: { readonly set: boolean; readonly picked: boolean; readonly shift: string; readonly alpha?: string; readonly spoken: string };
+  /** R849: a cell that takes the grid's whole width (the bar's slot 2, over U1–U6). */
+  readonly wide?: true;
   /** R281: picking the item arms it first and a second pick runs it; any other press disarms (Sheet.armed). `cell`
    *  stands in the cell's value line while armed (`5 · again?`), `note` under the list, `label` (R857) for a row's label
    *  while armed (already translated). */
@@ -138,6 +178,12 @@ export interface SubMenu {
   /** R188: the level is a stored matrix's grid (views/matrixGrid.svelte.ts) instead of rows: it reads the matrix when it
    *  opens, ▲ ▼ ◀ ▶ move its highlight, and keys wait while it reads. `items` is empty. */
   readonly grid?: MatrixGrid;
+  /** R849: the level is a window (Settings › Your keys): its `cell` items are keys drawn in a grid of this many columns, a digit picks the
+   *  n-th key (the cells carrying `keyCell`), a pick keeps the sheet and refills the rows under the grid, ▲ ▼ walk the rows (not the cells)
+   *  and ◀ goes back. The letters do not filter it. */
+  readonly window?: { readonly cells: number };
+  /** R849: run each time the level opens (Your keys: the first key is picked again). */
+  readonly onOpen?: () => void;
 }
 
 export interface AppInstance {

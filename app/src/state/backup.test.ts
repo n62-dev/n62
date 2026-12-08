@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dataText } from "../i18n/enData.ts";
-import { backupName, BACKUP_KEYS, checkBackup, LEFT_OUT, makeBackup, partName, saveBackup, SETTING_RULES, VALIDATORS } from "./backup.ts";
+import { backupName, BACKUP_KEYS, checkBackup, LEFT_OUT, makeBackup, MAX_BACKUP_BYTES, partName, saveBackup, SETTING_RULES, VALIDATORS } from "./backup.ts";
+import { FULL_LIMIT, HISTORY_LIMIT } from "./results.ts";
 import { fakeIndexedDb, type FakeIdb } from "./fakeIdb.ts";
 import { DATA_VERSION, stamp } from "./storage.ts";
 import { kvGetRaw, type RawRecord } from "./storageRaw.ts";
@@ -277,5 +278,51 @@ describe("the Entry setting's third value (R253)", () => {
       new TextEncoder().encode(JSON.stringify({ "n62-backup": 1, parts: { settings: { "@n62": DATA_VERSION, value: { entry } } } }));
     expect(checkBackup(file("rpn")).ok).toBe(true);
     expect(checkBackup(file("nope")).ok).toBe(false);
+  });
+});
+
+describe("the userKeysAlpha part (R821)", () => {
+  it("every backup part has a name of its own, never the raw key (R821 fix)", () => {
+    for (const k of BACKUP_KEYS) expect(partName(k), k).not.toBe(k);
+    expect(partName("userKeysAlpha")).toBe("Your keys' third layer (Alpha)");
+  });
+  const file = (v: unknown): Uint8Array =>
+    new TextEncoder().encode(JSON.stringify({ "n62-backup": 1, parts: { userKeysAlpha: { "@n62": DATA_VERSION, value: v } } }));
+  it("is a backup key, left out of nothing", () => {
+    expect(BACKUP_KEYS).toContain("userKeysAlpha");
+    expect(LEFT_OUT).not.toContain("userKeysAlpha");
+  });
+  it("a boolean passes the check; anything else is refused, naming the part", () => {
+    expect(checkBackup(file(true)).ok).toBe(true);
+    expect(checkBackup(file(false)).ok).toBe(true);
+    for (const v of ["true", 1, 0, null, {}, []]) {
+      const r = checkBackup(file(v));
+      expect(r.ok, JSON.stringify(v)).toBe(false);
+      if (!r.ok) expect(r.part).toBe("userKeysAlpha");
+    }
+  });
+});
+
+describe("the size cap against today's rows (R364)", () => {
+  /** tools/probes/backup-file.mjs's worst row: every text at its cap, with `giac`, `ans` and one `reads` at FULL_LIMIT. */
+  const pad = (s: string, n: number): string => (s.length >= n ? s.slice(0, n) : s + "x".repeat(n - s.length));
+  const row = (i: number, view: "home" | "cas") => ({
+    id: i, uid: `r${i}`, view, latex: pad("\\frac{\\sin\\left(x\\right)}{x}+", 400), status: "done",
+    resultLatex: pad("1.41421356237", 600), text: pad("1.41421356237", 600), approximate: true,
+    facts: { exact: false, reliableDigits: 12 }, full: pad("5.0926390649634", FULL_LIMIT), fullExact: false,
+    chips: { a: { value: pad("3", 200), exact: true } }, uses: [{ name: "a", preview: pad("3", 200), view }],
+    giac: pad("evalf(", FULL_LIMIT), ans: { value: pad("7", FULL_LIMIT), exact: false }, reads: [{ name: "M", value: pad("[[1,2]", FULL_LIMIT), exact: true }],
+  });
+  it("a backup of 200 + 200 such rows, over 4 MiB, passes checkBackup", async () => {
+    const history = { home: Array.from({ length: HISTORY_LIMIT }, (_, i) => row(i, "home")), cas: Array.from({ length: HISTORY_LIMIT }, (_, i) => row(i, "cas")) };
+    const b = await makeBackup(async (k) => (k === "history" ? { "@n62": DATA_VERSION, value: history } : undefined), new Date("2026-11-16T09:00:00Z"));
+    const bytes = new TextEncoder().encode(JSON.stringify(b));
+    expect(bytes.length).toBeGreaterThan(4 * 2 ** 20); // the cap before R364
+    expect(checkBackup(bytes).ok).toBe(true);
+  });
+  it("the refusal names the cap in MB", () => {
+    const r = checkBackup(new Uint8Array(MAX_BACKUP_BYTES + 1));
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.message).toBe(`Not a backup: the file is over ${MAX_BACKUP_BYTES / 2 ** 20} MB`);
   });
 });

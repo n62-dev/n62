@@ -12,7 +12,7 @@ import { ANS_CHIP, constChip, resChip } from "./macros.ts";
 import { dropLeft } from "../units/kept.ts"; // R902: an edit or clear drops the unit view's left line
 
 /** How an insert goes on the field (R746): as given (false), a result as drawn (true), or an exact result's chip (entry/oneTerm.ts resultOnLine). */
-type Term = boolean | Chip;
+type Term = boolean | Chip | "pick" | "paste";
 
 export class EntryController {
   /** The field once it is up (set by field.ts fieldFor; `field` reads it). */
@@ -41,10 +41,10 @@ export class EntryController {
   stored: string[] = [];
   /** The line set() put before the field was up (a recall, the kept line); what is typed or inserted meanwhile waits in `queue`. */
   pendingValue: string | undefined;
-  /** R34: the line was set or cleared before the field was up, so a line kept from before a kill no longer applies. */
-  private keptStale = false;
+  /** R34: the line was set or cleared before the field was up, so a line kept from before a kill no longer applies. Read only outside. */
+  keptStale = false;
   /**
-   * R34: the line on the field is the user's to store: the kept-line read answered within the 1 s cap (the kept line,
+   * R34: the line on the field is the user's to store: the kept-line read answered within its cap (load; the kept line,
    * if any, went on the field), or the line was typed or set since start.
    */
   touched = false;
@@ -83,10 +83,13 @@ export class EntryController {
   /** R265: the line is an unchanged recall of a row that reads the angle: the mode that row ran in. Dropped by anything that
    *  edits or clears the line, so the same text typed again by hand is a new entry (not a recall). Read only outside. */
   recalledIn: AngleUnit | null = null;
-  /** R255: 1 while the kept line (R34) is being read, 2 once it was read with text. */
+  /** R255: 1 while the kept line (R34) is being read and may still go on the field, 2 once it was read with text. */
   private kept = 0;
   /** R255: true until the field is up with the queued keys on it, or will never come (MathLive did not load). Read only. */
   fieldPending = true;
+  /** R339: a key waits for the field in route.ts (Enter, the units key and those after them; route.ts wait): it goes on
+   *  after the kept line too, as the queued ones do (fieldUp.ts keptLate). (declared: no byte in the start chunk) */
+  declare keyWaits?: boolean;
   private up = (): void => {};
   /** R255: resolves when `fieldPending` turns false (route.ts holds Enter and the keys after it for this). */
   readonly fieldUp = new Promise<void>((r) => (this.up = r));
@@ -99,23 +102,22 @@ export class EntryController {
   /**
    * Start loading MathLive; safe to call once. `kept` is the line kept from before a kill (R34): it goes on the line
    * before the queued keys are replayed, unless the line was set or cleared meanwhile. A store that never answers
-   * delays the field by at most a second; its line then stays stored for the next start (`settled`).
+   * delays the field by at most a second, or (R339: a key never runs before the kept line) by KEPT_WAIT_MS when a key
+   * waits for the field (fieldUp.ts keptLate); its line then stays stored for the next start (`settled`).
    */
-  load(kept?: Promise<{ latex: string; chips: ChipTable } | undefined>): Promise<void> {
+  load(kept: Promise<{ latex: string; chips: ChipTable } | undefined>): Promise<void> {
     if (this.started) return this.ready;
     this.started = true;
-    const line = Promise.race([kept, new Promise<null>((resolve) => setTimeout(resolve, 1000, null))]).catch(() => null);
     this.kept = 1;
-    void line.then((l) => (this.kept = l?.latex ? 2 : 0));
-    this.ready = Promise.all([mathlive.load(), import("./fieldUp.ts"), import("./hwkeys.ts"), line]).then(([m, f, h, l]) => {
+    // the read's answer (null: it failed); the field waits for it 1 s, longer while a key waits (R339, fieldUp.ts keptLate)
+    const answer = kept.catch(() => null).then((l) => ((this.kept = l?.latex ? 2 : 0), l));
+    this.ready = Promise.all([mathlive.load(), import("./fieldUp.ts"), import("./hwkeys.ts"), Promise.race([answer, new Promise<null>((r) => setTimeout(r, 1000, null))])]).then(([m, f, h, l]) => {
       this.onField = f.runOnField;
       this.chain = new f.SelectChain();
       this.grown = new f.Grown();
       this.onLine = f.putText;
       this.hwKey = h.hardwareKey;
-      if (l !== null) this.touched = true;
-      if (l && !this.keptStale) this.pendingValue = this.adopt(l.latex, l.chips); // (only set() writes pendingValue, and it marks the kept line stale)
-      return f.fieldFor(this, m.MathfieldElement, this.host); // (R930: the field's set-up and the replay of the queue are fieldUp.ts's)
+      return f.fieldFor(this, m.MathfieldElement, this.host, answer, l); // (R930: the kept line's wait and adoption, the field's set-up and the replay of the queue are fieldUp.ts's)
     });
     void this.ready.catch(() => {}).then(() => {
       this.fieldPending = false;
@@ -185,8 +187,8 @@ export class EntryController {
     this.mf.focus();
     this.mf.executeCommand("moveToMathfieldEnd");
   }
-  /** Take a line's chips into the table; returns the line with any renumbered result chips. */
-  private adopt(latex: string, chips: ChipTable): string {
+  /** Take a line's chips into the table; returns the line with any renumbered result chips. Called only from entry/. */
+  adopt(latex: string, chips: ChipTable): string {
     // R16: a result key that already holds another value (an entry an undo can still bring back) is never
     // overwritten: the recalled chip gets a fresh number, in the LaTeX and in the table.
     const top = Math.max(0, ...Object.keys(chips).map((k) => (k.startsWith("res:") ? Number(k.slice(4)) : 0)));
@@ -215,7 +217,7 @@ export class EntryController {
   /** A previous entry at the caret, with the values of its chips (R832: a lit input put on a line that has text): the chips are taken
    *  into the table first and renumbered as `set` does, so a `\res{k}` in it never reads another value. */
   insertRecalled(latex: string, chips: ChipTable = {}): void {
-    this.insert(this.adopt(latex, chips));
+    this.insert(this.adopt(latex, chips), "pick"); // R937: one term on a line that has text
   }
   private put(latex: string, term: Term = false, consts?: ChipTable): void {
     this.onLine?.(this, latex, term, consts);
@@ -224,7 +226,7 @@ export class EntryController {
    *  its drawing is its exact value, so a fraction, root, power or matrix in it goes on the line as that maths (put). */
   insertResult(shown: string, chip: Chip, maths = false): void {
     if (maths) return this.insert(shown, chip);
-    this.insert(this.chip(shown, chip));
+    this.insert(this.chip(shown, chip), "pick"); // R937
   }
   chip(shown: string, chip: Chip): string {
     const k = this.nextRes++;

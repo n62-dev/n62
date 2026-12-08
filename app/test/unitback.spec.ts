@@ -7,7 +7,7 @@
 // chip's unit. Expected values: oracle (mpmath, tasks.yaml t04: 2π·0.025 = 0.1570796326794896619…, so 4π·0.025 =
 // 0.3141592653589793238…) and derived (t10: 12.34·3.2 = 39.488, σ² = 1.548381 by G41, decisions.md R61).
 import { expect, test, type Page } from "@playwright/test";
-import { COPY, entryValue, flick, open, PASTE, savePicker, savedText, tap } from "./helpers.ts";
+import { COPY, entryValue, flick, open, openCopyAs, PASTE, savedText, savePicker, tap } from "./helpers.ts";
 import { DATA_VERSION } from "../src/state/storage.ts";
 
 const up = (page: Page): Promise<unknown> =>
@@ -74,6 +74,55 @@ async function pickLast(page: Page): Promise<void> {
   await expect.poll(() => entryValue(page)).toMatch(/^\\res\{\d+\}/);
 }
 
+// R512: a dead hardware key in the unit view is a press (docs/04 5.2), as on the entry line (tasks.spec.ts, R107f1); a held key counts once
+test.describe("a dead hardware key in the unit view counts (R512)", () => {
+  test.beforeEach(async ({ page }) => {
+    await open(page, "");
+    await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
+  });
+  const pressed = (page: Page): Promise<number> => page.evaluate(() => window.n62.session.taps.counts.presses);
+  /** A hardware key on the open view; `repeat`: a second keydown before the keyup, an auto-repeat. */
+  const press = async (page: Page, key: string, repeat = false): Promise<void> => {
+    await page.keyboard.down(key);
+    if (repeat) await page.keyboard.down(key);
+    await page.keyboard.up(key);
+  };
+
+  /** The unit view open on a 5, and the counter's value then. */
+  const inView = async (page: Page): Promise<number> => {
+    await tap(page, ["d5"]);
+    await unitsKey(page);
+    return pressed(page);
+  };
+
+  test("$ (no keypad key) counts 1 and its repeat 0", async ({ page }) => {
+    const base = await inView(page);
+    await press(page, "$");
+    expect(await pressed(page), "$ in the unit view").toBe(base + 1);
+    await press(page, "$", true);
+    expect(await pressed(page), "$ held: the first down counts 1, the repeat 0").toBe(base + 2);
+  });
+
+  test("Ctrl+Q (a chord the table does not hold) counts 1", async ({ page }) => {
+    const base = await inView(page);
+    await page.keyboard.down("Control");
+    await press(page, "q");
+    await page.keyboard.up("Control");
+    expect(await pressed(page), "Ctrl+Q in the unit view").toBe(base + 1);
+  });
+
+  test("controls: a digit counts 1 in the unit view, and $ on Home's line counts 1", async ({ page }) => {
+    await page.locator("math-field").focus();
+    const home = await pressed(page);
+    await press(page, "$");
+    expect(await pressed(page), "$ on Home's line").toBe(home + 1);
+    await page.evaluate(() => window.n62.entry.clear());
+    const base = await inView(page);
+    await press(page, "4");
+    expect(await pressed(page), "a digit in the unit view").toBe(base + 1);
+  });
+});
+
 test.describe("the way back from the unit view (R63)", () => {
   test.beforeEach(async ({ page }) => {
     await open(page, "");
@@ -135,8 +184,8 @@ test.describe("the way back from the unit view (R63)", () => {
     await expect.poll(() => page.evaluate(() => window.n62.unitView?.view.checking)).toBe(true);
     await tap(page, ["math"]); // Find on units
     await expect(find).toBeVisible();
-    await find.locator('[role="menuitem"][data-id="ucat:Ratio"]').tap();
-    await find.locator('[role="menuitem"][data-id="unit:percent"]').tap();
+    await find.locator('[role^="menuitem"][data-id="ucat:Ratio"]').tap();
+    await find.locator('[role^="menuitem"][data-id="unit:percent"]').tap();
     await expect(find).toBeHidden();
     await flick(page, "enter", "up");
     await expect(result(page)).toHaveAttribute("data-text", "0.42");
@@ -170,8 +219,8 @@ test.describe("the way back from the unit view (R63)", () => {
     await expect.poll(() => checking(page)).toBe(true);
     await tap(page, ["math"]);
     await expect(find).toBeVisible();
-    await find.locator('[role="menuitem"][data-id="ucat:Ratio"]').tap();
-    await find.locator('[role="menuitem"][data-id="unit:percent"]').tap();
+    await find.locator('[role^="menuitem"][data-id="ucat:Ratio"]').tap();
+    await find.locator('[role^="menuitem"][data-id="unit:percent"]').tap();
     await expect(find).toBeHidden();
     await flick(page, "enter", "up");
     await expect(result(page)).toHaveAttribute("data-unit", "%");
@@ -536,7 +585,7 @@ test.describe("Copy as shown on a unit row (R63f1)", () => {
     await leaveView(page);
     await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "39.488 ± 1.2 m²");
     await lastRow(page).locator(".result").tap(); // a first tap picks the row: its bar, Copy › (R830: ☰ has no Copy row)
-    await page.getByTestId("row-actions").getByRole("button", { name: /Copy/ }).tap({ timeout: 5000 });
+    await openCopyAs(page);
     await expect(page.getByTestId("menu")).toBeVisible();
     await page.getByRole("menuitem", { name: /^\d As shown$/ }).click();
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("39.488 ± 1.2 m²");

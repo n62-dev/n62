@@ -7,6 +7,7 @@ import about from "virtual:about";
 import { aboutPlugin } from "../../vite-plugin-about.ts";
 import { AUTHOR_SOURCE_DATE, aboutTrust, goldenFacts, patchFacts, trapTable, trustFacts, type TrustFacts } from "../../../tools/trust/facts.mts";
 import { trustText } from "../views/trustText.ts";
+import { enTrust } from "../i18n/enTrust.ts";
 import { en } from "../i18n/en.ts";
 import { enAbout } from "../i18n/enAbout.ts";
 import { enEngine } from "../i18n/enEngine.ts";
@@ -93,10 +94,10 @@ describe("About trust facts (A94)", () => {
     expect(about.trust.patches.total).toBeGreaterThan(5);
   });
 
-  it("counts the patches as Parisse's 22 Nov tarball has them (G787): 49 integrated, 0043 and 0045 applied, 0052–0071 not sent", () => {
-    expect(about.trust.patches).toEqual({ total: 71, sent: 51, reported: 49, applied: 2, waiting: 0, notSent: 20, authorDate: "22 Nov" });
+  it("counts the patches as Parisse's 22 Nov tarball has them (G787): 49 integrated, 0043 and 0045 applied, 0052–0089 not sent", () => {
+    expect(about.trust.patches).toEqual({ total: 89, sent: 51, reported: 49, applied: 2, waiting: 0, notSent: 38, authorDate: "22 Nov" });
     expect(p.rows.filter((r) => r.status === "applied, with differences").map((r) => r.patch.slice(0, 4))).toEqual(["0043", "0045"]);
-    expect(p.rows.filter((r) => r.status === "not sent").map((r) => r.patch.slice(0, 4))).toEqual(["0052", "0053", "0054", "0055", "0056", "0057", "0058", "0059", "0060", "0061", "0062", "0063", "0064", "0065", "0066", "0067", "0068", "0069", "0070", "0071"]);
+    expect(p.rows.filter((r) => r.status === "not sent").map((r) => r.patch.slice(0, 4))).toEqual(["0052", "0053", "0054", "0055", "0056", "0057", "0058", "0059", "0060", "0061", "0062", "0063", "0064", "0065", "0066", "0067", "0068", "0069", "0070", "0071", "0072", "0073", "0074", "0075", "0076", "0077", "0078", "0079", "0080", "0081", "0082", "0083", "0084", "0085", "0086", "0087", "0088", "0089"]);
   });
 
   it("carries the five traps with the input, expect and mark of their golden rows", () => {
@@ -108,8 +109,9 @@ describe("About trust facts (A94)", () => {
       expect(t.mark, t.id).toBe(row?.mark);
       expect(t.input, t.id).toBe(row?.input);
       expect(t.input.length, t.id).toBeGreaterThan(0);
-      expect(t.truth.length, t.id).toBeGreaterThan(0);
-      expect(t.double.length, t.id).toBeGreaterThan(0);
+      expect(t.truth.length > 0 || enTrust[`trap.${t.id}.truth` as keyof typeof enTrust] !== undefined, t.id).toBe(true);
+      expect(enTrust[`trap.${t.id}.label` as keyof typeof enTrust].length, t.id).toBeGreaterThan(0);
+      expect(enTrust[`trap.${t.id}.double` as keyof typeof enTrust].length, t.id).toBeGreaterThan(0);
     }
     expect(about.trust.traps[0]?.truth).toBe("-54767/66192");
   });
@@ -167,6 +169,26 @@ describe("About trust page and README (R174f1): one rule for what N62 shows", ()
     const { table } = n62Cells(withMarks((id) => (id === "g39-int-1/x-pv" ? "≈" : "")));
     expect(table[4]).toMatch(/^≈ /);
     expect(table[0]).toMatch(/^refused: /);
+  });
+});
+
+describe("About trust page in a second language (R372)", () => {
+  // a stub language: every enTrust value prefixed; the page must show no word of its own
+  const stub = Object.fromEntries(Object.entries(enTrust).map(([k, v]) => [k, `§${v}`]));
+  const page = trustText(aboutTrust(trustFacts()), stub);
+  const lines = page.split("\n").filter((l) => l !== "").map((l) => l.replace(/^\d+\. /, ""));
+
+  it("prefixes every sentence, heading, label and value line", () => {
+    expect(lines.length).toBeGreaterThan(15);
+    expect(lines.filter((l) => !l.startsWith("§"))).toEqual([]);
+  });
+
+  it("shows none of the English words: no 'n/a', no 'refused', no trap label", () => {
+    for (const w of ["n/a", "refused", "Rump", "diverges", "True value"]) expect(page, w).not.toMatch(new RegExp(`(?<!§)${w.replace("/", "\\/")}`));
+    expect(page).toContain("§True value: -54767/66192");
+    expect(page).toContain("§refused: “");
+    expect(page).toContain("§True value: §diverges");
+    expect(page).toContain("§A plain double: §n/a");
   });
 });
 

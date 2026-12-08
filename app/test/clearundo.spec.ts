@@ -3,7 +3,7 @@
 // can be undone. Undo on an empty line takes the Clear (or Delete) copy first, then the line's own undo (P13); on a
 // line with text Undo is always the line's own. The fake engine echoes its input, so each row's result is its input.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, flick, open, tap } from "./helpers.ts";
+import { entryValue, flick, open, pickedRow, tap } from "./helpers.ts";
 
 const texts = (page: Page): Promise<(string | null)[]> =>
   page.locator('[data-testid="result"] .result').evaluateAll((els) => els.map((e) => e.getAttribute("data-text")));
@@ -36,7 +36,7 @@ const paths: { name: string; act: (page: Page) => Promise<void>; left: string[];
     act: async (page) => {
       await tap(page, ["up", "up"]); // the middle row
       await tap(page, ["@menu"]);
-      await menuItem(page, /^1 ?Delete$/).click();
+      await menuItem(page, /^1 ?Delete the picked row$/).click();
     },
     left: ["1", "3"],
     text: "Row deleted · Undo",
@@ -162,7 +162,7 @@ test("Clear while a job runs: its row stays, Esc stops it, and the rows come bac
 // Ctrl+Shift+Z the Redo key (keyboard/route.ts), so Ctrl+Z on an empty line brings the cleared rows back too. Before,
 // MathLive took every Ctrl combination for its own undo of the line.
 const focusLine = (page: Page): Promise<void> => page.evaluate(() => window.n62.entry.focus());
-const rowBar = (page: Page) => page.getByTestId("row-actions");
+const rowBar = pickedRow; // R940: the lit row is the pick's sign
 
 test("Ctrl+Z on an empty Home line after a Clear brings the rows back, as the Undo key does", async ({ page }) => {
   await open(page);

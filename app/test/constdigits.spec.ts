@@ -118,7 +118,7 @@ test("a tap on the row shows its σ line, a second hides it; with Muted digits a
   await expect(sigma).toHaveCount(0);
   // Settings › Numbers › Uncertainty (row 4): a digit steps the value row to Muted digits
   await tap(page, ["help", "d3", "d4"]);
-  await expect(page.getByTestId("menu").locator('[data-id="uncertainty"]').getByTestId("sheet-value")).toHaveText("Muted digits");
+  await expect(page.getByTestId("menu").locator('[data-id="uncertainty"] [data-option="muted"]')).toHaveAttribute("aria-pressed", "true"); // Muted digits
   await tap(page, ["esc", "esc", "esc"]);
   await expect(page.getByTestId("menu")).toHaveCount(0);
   await lastMark(page).tap();
@@ -126,13 +126,13 @@ test("a tap on the row shows its σ line, a second hides it; with Muted digits a
   await expect(sigma).toHaveCount(0);
   // a preset holds it (Numbers): saved with Muted digits, applied after a change back
   await tap(page, ["@mode", "d1"]);
-  await page.getByTestId("menu").locator('[role="menuitem"][data-id="save"]').tap();
+  await page.getByTestId("menu").locator('[role^="menuitem"][data-id="save"]').tap();
   await expect(page.getByTestId("entry-label")).toHaveText("Preset name");
   await tap(page, ["emark", "enter"]); // the name "p" (the ᴇ key's Alpha letter, locked in lower case, R776)
   await expect(page.getByTestId("notice")).toHaveText("Saved p");
   await page.evaluate(() => (window.n62.session.settings.uncertainty = "sigma"));
   await tap(page, ["@mode", "d1"]);
-  await page.getByTestId("menu").locator('[role="menuitem"][data-id="p1"]').tap();
+  await page.getByTestId("menu").locator('[role^="menuitem"][data-id="p1"]').tap();
   await expect.poll(() => page.evaluate(() => window.n62.session.settings.uncertainty)).toBe("muted");
   await page.waitForTimeout(800); // the store write is debounced
   await page.reload();
@@ -170,7 +170,8 @@ test("R40f1: at phone width (400 px) the why-line wraps, so the σ part is not c
   const fit = await why.evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth }));
   expect(fit.sw).toBeLessThanOrEqual(fit.cw);
   expect(await keysTop()).toBe(before); // the keys do not move
-  const bar = await page.getByTestId("row-actions").boundingBox();
+  await expect(page.getByTestId("row-actions")).toHaveCount(0); // R940: no buttons; the why line alone
+  const line = await page.locator(".entry").boundingBox();
   const wb = await why.boundingBox();
-  expect(wb!.y + wb!.height).toBeLessThanOrEqual(bar!.y + 1); // the why-line sits above the bar, no overlap
+  expect(wb!.y + wb!.height).toBeLessThanOrEqual(line!.y + line!.height + 1); // the why-line ends at the entry line's bottom edge
 });

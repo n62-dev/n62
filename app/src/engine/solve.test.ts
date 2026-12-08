@@ -5,7 +5,11 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { EngineHost } from "./host.ts";
 import { defaultHomeSettings, precisionFacts } from "./homeEval.ts";
 import { giacAvailable, nodeHost } from "./nodeGiac.ts";
-import { markOf } from "./format.ts";
+import { isZero, markOf } from "./format.ts";
+import type { Giac } from "./numeric.ts";
+import { solveRequest } from "./solve.ts";
+import { asExact } from "./solve1.ts";
+import { analyze } from "./analysis.ts";
 import { mathJsonToGiac } from "../input/emit.ts";
 import { parseLatex } from "../input/parse.ts";
 import { DEFAULT_USER_FUNCTIONS } from "../input/latex-to-giac.ts";
@@ -101,6 +105,65 @@ describe.skipIf(!giacAvailable())("Solve and analysis plumbing (real Giac)", () 
     expect(r.method).toBe("proot");
   });
 
+  it("G600 (F400): a double root is found on the square-free factor: two real roots, confirmed, no ⚠", () => {
+    // derived: X^2-2.4X+1.44 = (X-1.2)^2 (solve.yaml g600-double-1.2). Before G600: 1+3E-17*i, 1-3E-17*i, ⚠ 0
+    const r = host.solve({ kind: "poly", equation: "X^2-2.4*X+1.44=0", unknown: "X" }, s);
+    expect(r.error).toBeUndefined();
+    expect(r.warn).toBe(false);
+    expect(r.roots.map((x) => x.result.display)).toEqual(["1.2", "1.2"]);
+    for (const { result } of r.roots) {
+      expect(result.value && isZero(result.value.im)).toBe(true);
+      expect(result.facts.reliableDigits).toBeGreaterThanOrEqual(12);
+      expect(markOf(precisionFacts(result), { format: "STD", digits: 12 })?.mark).not.toBe("⚠");
+    }
+  });
+
+  it("G608 (F412): a constant in a coefficient: proot and horner see floats at W, the roots are right to W", () => {
+    // Giac without patch 0070 (G804) computed horner with a symbolic coefficient in double precision: X^2-pi had
+    // ±1.7724538509055 at 20 digits, 29 digits confirmed. The engine now hides it, so the lists are checked directly.
+    const symbolic: string[] = [];
+    const g = host.giac;
+    const spy: Giac = Object.assign(Object.create(g) as Giac, {
+      eval: (x: string): string => {
+        for (const [, name] of x.matchAll(/\b(?:proot|horner)\((pas\w+)[,)]/g)) {
+          // real (a float), integer, rational, complex: a number horner computes at W; expression, identifier: symbolic
+          const types = g.eval(`map(${name},type)`).slice(1, -1).split(",");
+          if (types.some((t) => !["real", "integer", "rational", "complex"].includes(t))) symbolic.push(`${name}: ${g.eval(name!)}`);
+        }
+        return g.eval(x);
+      },
+    });
+    const r = solveRequest(spy, { kind: "poly", equation: "X^2-pi=0", unknown: "X" }, s);
+    expect(symbolic).toEqual([]);
+    expect(r.error).toBeUndefined();
+    expect(r.roots.map((x) => x.result.display)).toEqual(["-1.77245385091", "1.77245385091"]); // oracle ±sqrt(pi): solve.yaml g608-sqrt-pi-20
+    const sqrtPi = "1.772453850905516027298167483"; // oracle mp.sqrt(mp.pi) = 1.7724538509055160272981674833, 28 digits
+    for (const { result } of r.roots) expect(result.full.replace("-", "").startsWith(sqrtPi.slice(0, 26))).toBe(true); // 25 digits
+  });
+
+  it("G605 (F408): a computed point enters Giac by its digits, never snapped to a nearby fraction", () => {
+    // derived: (x-1)^2-10^-20 has the roots 1 ± 10^-10, exactly (function.yaml g605-near-double). From 0.99 Brent finds
+    // nothing in [0.99, 1] and bisection runs. Before G605 exact() snapped every point within ~1E-10 of 1 to 1: the sign
+    // tests saw f(1) < 0 there, bisection ended at 0.999999999068681, setX made that 1 too, where f' = 0, so the
+    // polish stayed at 1: x 1, y 0, 28 confirmed digits.
+    const sent: string[] = [];
+    const g = host.giac;
+    const spy: Giac = Object.assign(Object.create(g) as Giac, { eval: (x: string): string => (sent.push(x), g.eval(x)) });
+    const r = analyze(spy, { kind: "root", f: "(x-1)^2-10^(-20)", x0: "0.99" }, s);
+    expect(r.ok).toBe(true);
+    expect(r.x!.display).toBe("0.9999999999");
+    expect(r.x!.full.startsWith("0.9999999999")).toBe(true); // derived: 1 - 10^-10
+    expect(r.x!.facts.reliableDigits).toBeGreaterThanOrEqual(12);
+    expect(sent.filter((x) => x.includes("exact("))).toEqual([]); // no Giac exact() of a computed number
+    // The point phase-1's bisection ended at keeps its digits at W (Giac's exact() gave 1 here).
+    expect(asExact("0.999999999068681")).toBe("(999999999068681/10^15)");
+    g.eval("Digits:=30");
+    expect(g.eval(`evalf(${asExact("0.999999999068681")},30)`).startsWith("0.999999999068681000000000")).toBe(true);
+    expect(asExact("-0.7271360844912-0.43001428832972*i")).toBe("-(7271360844912/10^13)-(43001428832972/10^14)*i"); // proot's text
+    expect(asExact("0.333333333333333333333333333333e-25")).toBe("(333333333333333333333333333333/10^55)");
+    g.eval(`Digits:=${s.digits}`);
+  });
+
   it("G341 (F210): an equation with a free pasx never reaches solve1, whose root is pasx", async () => {
     // phase-1: the parse passed (`pasx(1)+x=3`) and Solve read its own pasx: no root on a fresh engine, 2 after an
     // earlier Solve left pasx at 1 (probe 2026-11-13)
@@ -140,6 +203,32 @@ describe.skipIf(!giacAvailable())("Solve and analysis plumbing (real Giac)", () 
     const r = host.solve({ kind: "equations", equations: ["1/cos(X/1000)=0"], unknowns: ["X"], guesses: ["1400"] }, s);
     expect(r).toMatchObject({ ok: false, error: "no-root" });
     expect(r.info).toMatch(/sign change\(s\) without a root \(pole, jump or underflow\)/);
+  });
+
+  // G823: sin(x)/x-1 is exactly 0 at 30 digits for |x| < 1e-15 and looked like a double root there (Newton: -8E-34, ok);
+  // (e^x-1)/x-1 changes sign only through its hole at 0. derived: both sides agree only in the limit x -> 0.
+  it.each([
+    ["sin(X)/X=1", "0.1"], // Newton path; before G823 ok, root -8E-34
+    ["(exp(X)-1)/X=1", "0.1"], // bracket path; before G823 "1 sign change(s) without a root (pole, …)"
+  ])("G823: a removable singularity is no root, and the info says so: %s from %s", (eq, guess) => {
+    const r = host.solve({ kind: "equations", equations: [eq], unknowns: ["X"], guesses: [guess] }, s);
+    expect(r).toMatchObject({ ok: false, error: "no-root" });
+    expect(r.info).toMatch(/^no root \(removable singularity at 0\)/);
+  });
+
+  it("G823: Plot's Root reads the hole of sin(x)/x-1 as no root", () => {
+    const r = analyze(host.giac, { kind: "root", f: "sin(x)/x-1", x0: "0.1" }, s);
+    expect(r.ok).toBe(false);
+  });
+
+  it("G823: a tiny root under cancellation noise is found, with only the digits W confirms", () => {
+    // oracle log1p(1e-20) = 1E-20 (solve.yaml g823-expm1-20); at W = 30 the noise of e^x-1 is 1e-30, so ~10 digits
+    const r = host.solve({ kind: "equations", equations: ["exp(X)-1=10^-20"], unknowns: ["X"], guesses: ["0.1"] }, s);
+    expect(r.error).toBeUndefined();
+    const root = r.roots[0]!.result;
+    expect(root.display).toBe("1E-20");
+    expect(root.facts.reliableDigits).toBeGreaterThanOrEqual(8);
+    expect(markOf(precisionFacts(root), { format: "STD", digits: 12 })?.mark).toBe("⚠");
   });
 
   it("G524 control: a real root of the same scaled tan is still found", () => {

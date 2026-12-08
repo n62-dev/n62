@@ -7,12 +7,15 @@
 import { ENGINE_DEFINITIONS, FULL_EXACT_MAX, HOME_DEADLINE_MS, resultFromFacts, toExactLiterals, WORKER_DEFINITION_NAMES, type HomeResult, type HomeSettings } from "../engine/homeEval.ts";
 import { callsIn, refusalOf } from "../engine/converge.ts";
 import { lostNumber, throughInfinity } from "../engine/novalue.ts";
-import { exactFacts, floatFacts, hasFloat, notBuiltin, rationalValue, valuePrecision, type ElementFacts, type Giac } from "../engine/numeric.ts";
+import { exactFacts, floatFacts, hasFloat, rationalValue, valuePrecision, type ElementFacts, type Giac } from "../engine/numeric.ts";
+import { notBuiltin } from "../engine/names.ts";
+import { isChipName } from "../engine/ourNames.ts";
 import { callsOf, isError, isNameChar, mapNames, names, splitList, topLevelArgs } from "../engine/giacPrint.ts";
 import { PASDEG } from "../engine/angles.ts";
 import { decimalToString, roundSignificant } from "../engine/format.ts";
 import { BASES, dimKeyOf, dimensionText, isExponent, parseDimKey, siSlot, siUnit } from "./dims.ts";
-import { isUnitError, type Quantity, type Uncertainty, type UncVar, type UnitError, type UnitJob, type UnitNote, type UnitSlot } from "./types.ts";
+import { isUnitError, type FormulaResult, type Quantity, type Uncertainty, type UncVar, type UnitError, type UnitJob, type UnitNote, type UnitSlot } from "./types.ts";
+import { FULL_LIMIT } from "../state/results.ts";
 import { limitDigits, worseFacts } from "./sigmaFacts.ts";
 import { expandedText, parseDecimal, relativeSigma, shortForm, shownWithUncertainty, uncertaintyText } from "./uncertainty.ts";
 
@@ -59,7 +62,9 @@ const BOOL = "['<','<=','>','>=','==','=','!=','and','or','not','xor','piecewise
  * - pasun(f,g): the number of f in the unit g (the agreement check runs it again at higher precision);
  * - pasuo(a,b) (G41): σ from its first-order part a and second-order part b (both in the result's dimension squared):
  *   [pasuq's answer for σ, the share |b|/(a+b)]; σ² = a + b when that is above 0, else a with the share 2 (first order
- *   fails). pasuq reads σ² and σ is its square root (pasuq on a square root of sums of sin and cos costs 10 ms);
+ *   fails). pasuq reads σ² and σ is its square root (pasuq on a square root of sums of sin and cos costs 10 ms). G807: a,
+ *   b and the share are 30-digit floats, whose exponent has no double's range: a σ under 1E-154 (σ² under 1E-308) gets
+ *   the share of the same formula at size 1 (a double made σ² 0, so ⚠ and the first order alone);
  * - pasusg(e,t,a,s) (G41): 1 when a real point where e (f's derivative in t) is not defined lies within a ± 2s, else 0;
  * - pasujl(e,q) (G143): the step functions in e, as a flat list [kind, argument, …]: kind 0 jumps where the argument is an
  *   integer (floor, ceil, trunc, iPart, frac, fPart; Giac writes ceil, trunc, round and frac with floor and sign), 2 at
@@ -96,7 +101,8 @@ const BOOL = "['<','<=','>','>=','==','=','!=','and','or','not','xor','piecewise
  *   equations v=x; Q is g as typed, unevaluated, G159): pasuo's
  *   [σ, share] and 2 when an input's x ± 2u reaches a jump of a step function in g (G143), else 1 when it reaches a
  *   singular point of ∂g/∂v (the other inputs at their values, the dimension symbols 1), else 0; G271: then each input's
- *   term [(∂g/∂v·u)², |∂g/∂v·u|] and the second-order part, the dimension symbols 1, as 30-digit decimals. Each
+ *   term [(∂g/∂v·u)², |∂g/∂v·u|] and the second-order part, the dimension symbols 1, as 30-digit decimals, each after
+ *   normal (G556: subst leaves terms that cancel exactly, μ₀·ε₀·c² has σ 0, which evalf made 5E-80). Each
  *   derivative is taken once.
  */
 export const UNIT_DEFINITIONS: readonly string[] = [
@@ -121,8 +127,8 @@ export const UNIT_DEFINITIONS: readonly string[] = [
   `pasup(pasm_):={if (denom(normal(pasm_))==1) return 10^pasm_; return exp(pasm_*ln(10)); }`,
   `pasul(pase_):={local pasr_,pass_; pasr_:=normal(pase_); pass_:=simplify(pasr_); if (length(string(pass_))<length(string(pasr_))) return pass_; return pasr_; }`,
   `pasun(pasf_,pasg_):={local pasa_,pasb_; pasa_:=pasuq(normal(pasf_)); pasb_:=pasuq(normal(pasg_)); return normal(pasa_[2]/pasb_[2]); }`,
-  `pasuo(pasa_,pasb_):={local pasx_,pasy_,past_,pasr_,pasq_; if (pasa_==0 and pasb_==0) return [[4],0]; pasx_:=evalf(subst(pasa_,${S},${ONES})); pasy_:=evalf(subst(pasb_,${S},${ONES})); ` +
-    `if (pasx_+pasy_>0) { past_:=pasa_+pasb_; pasr_:=abs(pasy_)/(pasx_+pasy_); } else { past_:=pasa_; pasr_:=2; } pasq_:=pasuq(normal(past_)); ` +
+  `pasuo(pasa_,pasb_):={local pasx_,pasy_,past_,pasr_,pasq_; if (pasa_==0 and pasb_==0) return [[4],0]; pasx_:=evalf(subst(pasa_,${S},${ONES}),30); pasy_:=evalf(subst(pasb_,${S},${ONES}),30); ` +
+    `if (pasx_+pasy_>0) { past_:=pasa_+pasb_; pasr_:=evalf(abs(pasy_)/(pasx_+pasy_),30); } else { past_:=pasa_; pasr_:=2; } pasq_:=pasuq(normal(past_)); ` +
     `if (pasq_[0]==0) return [[0,pasq_[1]/2,sqrt(pasq_[2])],pasr_]; return [pasq_,pasr_]; }`,
   `pasusg(pase_,past_,pasa_,pass_):={local pasL_,pasj_,pasp_; pasL_:=singular(pase_,past_); if (type(pasL_)!=DOM_LIST) return 0; ` +
     `for (pasj_:=0;pasj_<size(pasL_);pasj_++) { pasp_:=evalf(pasL_[pasj_]); if (im(pasp_)==0 and abs(pasp_-pasa_)<=2*pass_) return 1; } return 0; }`,
@@ -163,14 +169,14 @@ export const UNIT_DEFINITIONS: readonly string[] = [
     `for (pasj_:=0;pasj_<size(pasR_);pasj_++) { if (!has(pasR_[pasj_],past_)) { pasp_:=evalf(pasR_[pasj_]); if (im(pasp_)==0 and abs(pasp_-pasa_)<=2*pass_) { pasP_:=append(pasP_,pasR_[pasj_]); } } } } ` +
     `pasV_:=map(pasP_,pasp_->normal(subst(pasq_,past_,pasp_))); for (pasj_:=0;pasj_<size(pasV_);pasj_++) { if (has(pasV_[pasj_],undef) or has(pasV_[pasj_],infinity) or im(evalf(pasV_[pasj_]))!=0) { return 1; } } ` +
     `paslo_:=min(pasV_); pashi_:=max(pasV_); if (pasc_==1) { return paslo_<=0 and pashi_>=0; } if (pasc_==2) { paslo_:=paslo_-1/2; pashi_:=pashi_-1/2; } return ceil(paslo_)<=pashi_; }`,
-  `pasuu(pasg_,pasv_,pasx_,pasu_,pasw_,pasQ_):={local pasn_,pask_,pasm_,pash_,pasf_,pasd_,pass1_,pass2_,pasz_,pasL_,pasi_,pasT_; pasn_:=size(pasv_); pass1_:=0; pass2_:=0; pasz_:=0; pasT_:=[]; ` +
+  `pasuu(pasg_,pasv_,pasx_,pasu_,pasw_,pasQ_):={local pasn_,pask_,pasm_,pash_,pasf_,pasd_,pase_,pass1_,pass2_,pasz_,pasL_,pasi_,pasT_; pasn_:=size(pasv_); pass1_:=0; pass2_:=0; pasz_:=0; pasT_:=[]; ` +
     `pasL_:=concat(pasujl(subst(pasg_,${S},${ONES}),0),subst(pasujl(pasQ_,1),${S},${ONES})); ` +
     `for (pask_:=0;pask_<pasn_;pask_++) { pash_:=diff(pasg_,pasv_[pask_]); pasd_:=subst(pash_,pasw_); pass1_:=pass1_+pasd_^2*pasu_[pask_]^2; ` +
-    `pasT_:=append(pasT_,[evalf(subst(pasd_^2*pasu_[pask_]^2,${S},${ONES}),30),evalf(abs(subst(pasd_*pasu_[pask_],${S},${ONES})),30)]); ` +
+    `pase_:=normal(subst(pasd_*pasu_[pask_],${S},${ONES})); pasT_:=append(pasT_,[evalf(pase_^2,30),evalf(abs(pase_),30)]); ` +
     `for (pasm_:=0;pasm_<pasn_;pasm_++) { pasf_:=diff(pash_,pasv_[pasm_]); pass2_:=pass2_+(1/2*subst(pasf_,pasw_)^2+pasd_*subst(diff(pasf_,pasv_[pasm_]),pasw_))*pasu_[pask_]^2*pasu_[pasm_]^2; } ` +
     `for (pasi_:=0;pasi_<size(pasL_) and pasz_==0;pasi_:=pasi_+2) { if (pasujr(pasL_[pasi_],subst(pasL_[pasi_+1],suppress(pasw_,pask_)),pasv_[pask_],pasx_[pask_],pasu_[pask_])) { pasz_:=2; } } ` +
     `if (pasz_==0 and has(pash_,pasv_[pask_]) and pasusg(subst(subst(pash_,suppress(pasw_,pask_)),${S},${ONES}),pasv_[pask_],pasx_[pask_],pasu_[pask_])==1) pasz_:=1; } ` +
-    `return [op(pasuo(normal(pass1_),normal(pass2_))),pasz_,pasT_,evalf(subst(pass2_,${S},${ONES}),30)]; }`,
+    `return [op(pasuo(normal(pass1_),normal(pass2_))),pasz_,pasT_,evalf(normal(subst(pass2_,${S},${ONES})),30)]; }`,
 ];
 
 /** G319: our unit functions (UNIT_DEFINITIONS, pasup of a level too) start with it: they change nothing the user stored,
@@ -394,6 +400,15 @@ function numberOf(giac: Giac, name: string, rerun: string, s: HomeSettings, inex
   return facts && result(facts, float ? undefined : text, s, inexact, float);
 }
 
+/** G558: the value's decimal at the digits its facts confirm (all it holds when it is exact or nothing is confirmed), as
+ *  text Giac reads; null when the result has no number. */
+function confirmedText(r: HomeResult): string | null {
+  const re = r.value?.re;
+  if (!re) return null;
+  const n = r.facts.reliableDigits;
+  return decimalToString(n === null || n < 1 || re.digits.length <= n ? re : { ...roundSignificant(re, n), sticky: false });
+}
+
 /**
  * G18, G41: the uncertainty of the stored result, over the uncertain inputs (taken as independent), exactly with Giac's
  * diff at the inputs' values (GUM 5.1.2 with its note): σ² = Σᵢ (∂f/∂xᵢ)² uᵢ² + Σᵢ Σⱼ [½ (∂²f/∂xᵢ∂xⱼ)² +
@@ -402,10 +417,11 @@ function numberOf(giac: Giac, name: string, rerun: string, s: HomeSettings, inex
  * x ± 2uᵢ reaches a jump of a step function in f (G143: floor, round, sign, …, whose derivative is 0 off the jumps; G159:
  * a condition of piecewise or when), else
  * a real point where ∂f/∂xᵢ is not defined (Giac's singular(), the other inputs at their values), else when the
- * second-order part is more than 10 % of σ². `valueExpr` is Giac text of the value as shown, `shownValue` its
- * display (kept for a σ of 0). Never "=": the facts of σ carry the approximation.
+ * second-order part is more than 10 % of σ². `shown0` is the value as shown: its confirmed digits (G558:
+ * `confirmedText`, never a second evalf of the formula, which cancels to 0 where exp(x) − 1 loses every digit) are the
+ * number of "value ± σ", its display is kept for a σ of 0. Never "=": the facts of σ carry the approximation.
  */
-function uncertainty(giac: Giac, job: UnitJob, src: Checked, dst: { num: string }, valueExpr: string, shownValue: string, dimension: string | null, s: HomeSettings): Uncertainty | UnitError {
+function uncertainty(giac: Giac, job: UnitJob, src: Checked, dst: { num: string }, shown0: HomeResult, dimension: string | null, s: HomeSettings): Uncertainty | UnitError {
   const u = job.unc!;
   const lit = toExactLiterals;
   const F = withAngles(lit(u.expr));
@@ -429,11 +445,11 @@ function uncertainty(giac: Giac, job: UnitJob, src: Checked, dst: { num: string 
   const set = giac.eval(`pasus:=normal(${q.kind === "term" ? q.num : "0"})`);
   if (isError(set)) return { error: "engine", detail: set };
   const value = numberOf(giac, "pasus", "pasus", s, true);
-  const plain = giac.eval(`evalf(${valueExpr},30)`);
+  const plain = confirmedText(shown0);
   const sig = giac.eval("evalf(pasus,30)");
   const text = isError(sig) ? null : uncertaintyText(sig);
-  const shown = isError(plain) || isError(sig) ? null : shownWithUncertainty(plain, sig, shownValue);
-  if (!value || text === null || shown === null) return { error: "engine", detail: `uncertainty not a number: ${sig}` };
+  const shown = plain === null || isError(sig) ? null : shownWithUncertainty(plain, sig, shown0.display);
+  if (!value || plain === null || text === null || shown === null) return { error: "engine", detail: `uncertainty not a number: ${sig}` };
   const share = Number(parts?.[1]);
   const big = (Number.isFinite(share) ? share : Number(giac.eval("evalf(pasuW[1])"))) > ORDER2_SHARE;
   const flag = parts?.[2]?.trim();
@@ -515,15 +531,83 @@ function chosenUnit(job: UnitJob, dimension: string, si: { text: string; factor:
 /** R121: `q` with the user's stored names its formula read (`read`: the host's, from Giac's tree, in the order they
  *  appear; asked only for a value). Each is a pure number here: Home keeps a value without its unit. A free name was
  *  refused before (symbolic). */
-export function withNames(q: Quantity | UnitError, read: () => readonly string[]): Quantity | UnitError {
+export function withNames<Q extends Quantity | FormulaResult>(q: Q | UnitError, read: () => readonly string[]): Q | UnitError {
   if (isUnitError(q)) return q;
   const names = read();
   return names.length ? { ...q, names: [...names] } : q;
 }
 
+/** G387 (P20): what the host reads of the engine's state and of a printed value through its bridge (bridge.ts), never
+ *  from Giac's text: whether a stored name the formula read has inexact facts (the host's log), and of `text` (the
+ *  print of `pasuv`) whether a float literal occurs and its free user names (`isOurs` and stored names left out). */
+export interface FormulaReader {
+  inexactNames(): boolean;
+  tree(text: string): FormulaTree;
+}
+
+/** G387: what the bridge's tree of a formula's print says: a float leaf, the free user names; R347: its heads (sin, cos, tan). */
+export interface FormulaTree {
+  float: boolean;
+  free: readonly string[];
+  heads: readonly string[];
+}
+
+/** R347: the heads that make a formula's key say "angles in rad" in RAD. */
+const TRIG_HEADS: ReadonlySet<string> = new Set(["sin", "cos", "tan"]);
+
+/** G387: `free` in the order `job.expr` names them, the rest after. */
+function inOrder(job: UnitJob, free: readonly string[]): string[] {
+  const set = new Set(free);
+  return [...new Set([...[...names(job.expr, "typed")].map((w) => w.name).filter((n) => set.has(n)), ...free])];
+}
+
+/** G387: what a formula result needs besides `pasuv`: its unit and dimension as the number's would be, the job's note. */
+interface FormulaParts {
+  dimension: string;
+  unit: string;
+  shownSlot: UnitSlot | undefined;
+  note: UnitNote | undefined;
+  /** A convergence check that could not finish (G319). */
+  unverified: boolean;
+  t0: number;
+}
+
+/** G387 (docs/04 4.2): the formula result of `pasuv`, which holds the free names `held`: refused with a ± that is not a
+ *  constant's (σ needs every value) or a text past FULL_LIMIT; else Giac's text as it stands (radians: DEG's angles were
+ *  written out by pasua, never by withAngles' pasusin), exact without a constant's σ, a float or an inexact stored name. */
+function formulaOf(job: UnitJob, text: string, tree: FormulaTree, p: FormulaParts, reader: FormulaReader): FormulaResult | UnitError {
+  // an uncertain input that is no constant's (a typed ±, a chip's or a stored name's σ, a σ chip: no key, or a chip's)
+  if (job.unc?.vars.some((v) => v.chip || v.key === undefined || isChipName(v.key))) return { error: "uncletters" };
+  if (text.length > FULL_LIMIT) return { error: "toolong" };
+  const slotted = new Set(job.slotted ?? []);
+  const held = inOrder(job, tree.free);
+  const exact = !job.inexact && !p.unverified && !tree.float && !reader.inexactNames();
+  const sc = [...new Set(job.sigmaConsts)];
+  return {
+    expression: text,
+    dimension: p.dimension,
+    dimensionText: dimensionText(p.dimension),
+    unit: p.unit,
+    ...(p.shownSlot ? { shownSlot: p.shownSlot } : {}),
+    exact,
+    free: held.filter((n) => !slotted.has(n)),
+    ...(tree.heads.some((h) => TRIG_HEADS.has(h)) ? { trig: true as const } : {}),
+    ...(sc.length ? { sigmaConsts: sc } : {}),
+    ...(p.note ? { note: p.note } : {}),
+    ms: performance.now() - p.t0,
+  };
+}
+
+/** G387: an answer that cannot be a formula result (its job had no `letters`) as Quantity's type: one would be the
+ *  engine's error. */
+export function withoutFormula(r: Quantity | FormulaResult | UnitError): Quantity | UnitError {
+  return isUnitError(r) || !("expression" in r) ? r : { error: "engine", detail: "a formula result" };
+}
+
 /** Evaluates a job in the engine's current (Home) mode. One Giac call when the value is rational; the agreement
- *  check's calls otherwise. */
-export function unitEval(giac: Giac, job: UnitJob, s: HomeSettings): Quantity | UnitError {
+ *  check's calls otherwise. G387: a job with `letters` whose value holds free names only is a FormulaResult;
+ *  `reader` (the host's bridge) reads its free names and floats and the facts of the stored names it read. */
+export function unitEval(giac: Giac, job: UnitJob, s: HomeSettings, reader: FormulaReader): Quantity | FormulaResult | UnitError {
   const t0 = performance.now();
   const power = powerRefusal(job);
   if (power) return power;
@@ -615,8 +699,8 @@ export function unitEval(giac: Giac, job: UnitJob, s: HomeSettings): Quantity | 
   }
   // The end slot as shown: the one given, or the unit chosen for the result (σ is scaled by this one, like the value).
   const shownDst = dst;
-  const done = (value: HomeResult, valueExpr: string): Quantity | UnitError => {
-    let unc = job.unc ? uncertainty(giac, job, src, shownDst, valueExpr, value.display, dimension, s) : null;
+  const done = (value: HomeResult): Quantity | UnitError => {
+    let unc = job.unc ? uncertainty(giac, job, src, shownDst, value, dimension, s) : null;
     if (unc && isUnitError(unc)) return unc;
     // R271f1: σ's mark decided once: a σ from a result chip limits the value's facts (its confirmed digits, its ⚠), so
     // the view, the Home row, Copy and the chip read one fact (units/sigmaFacts.ts); R286: at σ's last confirmed decade
@@ -641,7 +725,7 @@ export function unitEval(giac: Giac, job: UnitJob, s: HomeSettings): Quantity | 
   if (exact !== null) {
     const r = rationalValue(exact, valuePrecision(Math.trunc(s.digits)))!;
     const big = [r.p, r.q].some((x) => (x < 0n ? -x : x).toString().length > s.maxExactDigits);
-    return done(result([{ value: { re: r.v, im: rationalValue("0")!.v }, exact: true, reliableDigits: null, big }], exact, s, job.inexact, false), exact);
+    return done(result([{ value: { re: r.v, im: rationalValue("0")!.v }, exact: true, reliableDigits: null, big }], exact, s, job.inexact, false));
   }
   if (job.endLog !== undefined) {
     // The level of a ratio at or below 0 is not a real number: refuse it before taking the log.
@@ -653,10 +737,16 @@ export function unitEval(giac: Giac, job: UnitJob, s: HomeSettings): Quantity | 
   const level = (r: string): string => job.endLog!.replace(/pasux/g, `(${r})`);
   giac.eval(job.endLog !== undefined ? `pasuv:=pasul(${level(ratio)})` : `pasuv:=normal(${ratio})`);
   const value = numberOf(giac, "pasuv", job.endLog !== undefined ? `pasul(${level(rerun)})` : rerun, s, job.inexact);
-  if (value) return done(value, "pasuv");
+  if (value) return done(value);
   // G319: Giac's text with no free name where a number was asked for (Home's lostNumber): Home's reason.
   const lost = lostNumber(giac, "pasuv", n, giac.eval("pasuv"), late, exactMs, userFn);
   if (lost) return { error: "refused", code: lost };
+  // G387: a formula result asked for, of free names only (the dimension is known: a free name is a pure number there)
+  if (job.letters && dimension !== null) {
+    const text = giac.eval("pasuv");
+    const tree = isError(text) ? null : reader.tree(text);
+    if (tree?.free.length) return formulaOf(job, text, tree, { dimension, unit, shownSlot, note, unverified, t0 }, reader);
+  }
   // Not a number: a free name in it is the user's to fix; anything else (a timeout in the check) is the engine's.
   const names = giac.eval("lname(pasuv)");
   return /^\[\s*\]$/.test(names) || isError(names) ? { error: "engine", detail: `no number: ${num}` } : { error: "symbolic", detail: num };

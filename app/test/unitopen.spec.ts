@@ -105,10 +105,10 @@ test.describe("R917: the unit view opens in one step and gives the line back", (
     await tap(page, ["math"]);
     const find = page.getByTestId("find");
     await expect(find).toBeVisible();
-    for (const id of ["ucat:const", "uconst:Math"]) await find.locator(`[role="menuitem"][data-id="${id}"]`).tap();
+    for (const id of ["ucat:const", "uconst:Math"]) await find.locator(`[role^="menuitem"][data-id="${id}"]`).tap();
     // the pick and the key in one task: the reopen has not reached its first wait yet
     await page.evaluate(() => {
-      const pi = document.querySelector<HTMLElement>('[data-testid="find"] [role="menuitem"][data-id="math:pi"]');
+      const pi = document.querySelector<HTMLElement>('[data-testid="find"] [role^="menuitem"][data-id="math:pi"]');
       if (!pi) throw new Error("no π row");
       pi.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
       pi.click();

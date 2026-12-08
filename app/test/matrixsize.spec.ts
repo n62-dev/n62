@@ -5,7 +5,7 @@
 // history row, the line `M:=\begin{pmatrix}…\end{pmatrix}`). The sheet's order holds with New live: the functions at
 // rows 1 to 8, New at 9, the stored matrices from row 10. The real engine; expected values by hand.
 import { expect, test, type Page } from "@playwright/test";
-import { open, sheet, sheetKey, tap } from "./helpers.ts";
+import { matrixKey, open, sheet, sheetKey, tap } from "./helpers.ts";
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });
@@ -35,8 +35,7 @@ const rowCount = (page: Page): Promise<number> => page.evaluate(() => window.n62
 /** M:=[[1,2],[3,4]] stored and its grid open with the highlight on (1,1). */
 async function openM(page: Page): Promise<void> {
   await store(page, "M:=[[1,2],[3,4]]", "M");
-  await tap(page, ["shift", "d4"]);
-  await sheetKey(page, ["d0"]);
+  await matrixKey(page, "matrix:M", "d0");
   await expect(grid(page).locator("td[data-cell]")).toHaveCount(4);
 }
 
@@ -65,7 +64,7 @@ test("Shift + 4 › New (key 9): a 2 × 2 of zeros named A, its grid open; the n
   await expect.poll(() => texts(page)).toEqual(["0", "0", "0", "0"]);
   await expect(grid(page).locator("tbody tr")).toHaveCount(2);
   expect(await rowCount(page)).toBe(before + 1); // one history row, through the normal path
-  expect(await lastLatex(page)).toBe("A:=\\begin{pmatrix}0&0\\\\0&0\\end{pmatrix}");
+  await expect.poll(() => lastLatex(page)).toBe("A:=\\begin{pmatrix}0&0\\\\0&0\\end{pmatrix}");
   await tap(page, ["esc"]); // back to the list: A is the first stored matrix
   await expect(sheet(page).getByRole("menuitem").nth(9)).toHaveAttribute("aria-label", /^0 A/);
   await sheetKey(page, ["d9"]);
@@ -76,8 +75,7 @@ test("Shift + 4 › New (key 9): a 2 × 2 of zeros named A, its grid open; the n
 test("New takes the first letter free among the user's names, whatever they hold", async ({ page }) => {
   await store(page, "A:=5", "A");
   await store(page, "C:=[[1]]", "C");
-  await tap(page, ["shift", "d4"]);
-  await sheetKey(page, ["d9"]);
+  await matrixKey(page, "matrix:new", "d9");
   await expect(grid(page)).toHaveAttribute("aria-label", "B");
   await expect.poll(() => texts(page)).toEqual(["0", "0", "0", "0"]);
 });
@@ -115,31 +113,33 @@ test("1 adds a row of zeros at the end and writes the matrix back (one history r
   await expect(grid(page).locator("tbody tr")).toHaveCount(3);
   await expect(menu(page)).toBeHidden();
   expect(await rowCount(page)).toBe(before + 1);
-  expect(await lastLatex(page)).toBe("M:=\\begin{pmatrix}1&2\\\\3&4\\\\0&0\\end{pmatrix}");
+  await expect.poll(() => lastLatex(page)).toBe("M:=\\begin{pmatrix}1&2\\\\3&4\\\\0&0\\end{pmatrix}");
   await tap(page, ["esc"]);
   expect(await run(page, "M")).toBe("[[1,2],[3,4],[0,0]]");
 });
 
 test("2 adds a column of zeros at the end (Enter on the highlighted menu row)", async ({ page }) => {
   await openM(page);
-  await tap(page, ["@menu", "down", "enter"]);
+  await tap(page, ["@menu"]);
+  await expect(menu(page)).toBeVisible(); // (R511: the menu is drawn on the next flush; its keys go by the key path, as test 1's pick)
+  await sheetKey(page, ["down", "enter"]);
   await expect.poll(() => texts(page)).toEqual(["1", "2", "0", "3", "4", "0"]);
-  expect(await lastLatex(page)).toBe("M:=\\begin{pmatrix}1&2&0\\\\3&4&0\\end{pmatrix}");
+  await expect.poll(() => lastLatex(page)).toBe("M:=\\begin{pmatrix}1&2&0\\\\3&4&0\\end{pmatrix}");
   await tap(page, ["esc"]);
   expect(await run(page, "M")).toBe("[[1,2,0],[3,4,0]]");
 });
 
 test("3 and 4 delete the row and the column under the highlight (a tap on the menu row picks it)", async ({ page }) => {
   await store(page, "M:=[[1,2,3],[4,5,6],[7,8,9]]", "M");
-  await tap(page, ["shift", "d4"]);
-  await sheetKey(page, ["d0"]);
+  await matrixKey(page, "matrix:M", "d0");
   await expect(grid(page).locator("td[data-cell]")).toHaveCount(9);
   await tap(page, ["down", "right", "@menu"]); // the highlight on (2,2)
   await expect(menu(page).getByRole("menuitem").nth(2)).toHaveAttribute("aria-label", /^3 Delete row 2/);
   await menu(page).locator('[data-id="delRow"]').tap();
   await expect.poll(() => texts(page)).toEqual(["1", "2", "3", "7", "8", "9"]);
-  expect(await lastLatex(page)).toBe("M:=\\begin{pmatrix}1&2&3\\\\7&8&9\\end{pmatrix}");
+  await expect.poll(() => lastLatex(page)).toBe("M:=\\begin{pmatrix}1&2&3\\\\7&8&9\\end{pmatrix}");
   await tap(page, ["right", "@menu"]); // (2,3)... the highlight stays in the matrix: column 3, row 2
+  await expect(menu(page)).toBeVisible();
   await sheetKey(page, ["d4"]);
   await expect.poll(() => texts(page)).toEqual(["1", "2", "7", "8"]);
   await expect(grid(page).locator('td[data-active="true"]')).toHaveAttribute("data-cell", "2,2"); // (a deleted last column: the highlight steps back)
@@ -149,8 +149,7 @@ test("3 and 4 delete the row and the column under the highlight (a tap on the me
 
 test("a 1 × 1 matrix keeps its cell: Delete row and Delete column say so and change nothing", async ({ page }) => {
   await store(page, "O:=[[5]]", "O");
-  await tap(page, ["shift", "d4"]);
-  await sheetKey(page, ["d0"]);
+  await matrixKey(page, "matrix:O", "d0");
   await expect.poll(() => texts(page)).toEqual(["5"]);
   const before = await rowCount(page);
   await tap(page, ["@menu"]);
@@ -159,13 +158,16 @@ test("a 1 × 1 matrix keeps its cell: Delete row and Delete column say so and ch
   await sheetKey(page, ["d3"]);
   await expect(page.getByTestId("matrix-refusal")).toHaveText("A matrix keeps at least one cell");
   await tap(page, ["@menu"]);
+  await expect(menu(page)).toBeVisible();
   await sheetKey(page, ["d4"]);
   await expect(page.getByTestId("matrix-refusal")).toBeVisible();
   expect(await texts(page)).toEqual(["5"]);
   expect(await rowCount(page)).toBe(before); // nothing was written
-  await tap(page, ["@menu", "d1"]); // it can still grow
+  await tap(page, ["@menu"]); // it can still grow
+  await expect(menu(page)).toBeVisible();
+  await sheetKey(page, ["d1"]);
   await expect.poll(() => texts(page)).toEqual(["5", "0"]);
-  expect(await lastLatex(page)).toBe("O:=\\begin{pmatrix}5\\\\0\\end{pmatrix}");
+  await expect.poll(() => lastLatex(page)).toBe("O:=\\begin{pmatrix}5\\\\0\\end{pmatrix}");
 });
 
 // R307 (night review 2026-11-14, bu-6): the list row's size follows a write of the grid: after Add a row and Esc it reads 3×2

@@ -4,7 +4,7 @@
 // line under it gives the view's reason (G41's words), and Copy as shown writes the ⚠. The real engine. Expected
 // values: the view's own (its headline and why line), read on the same run.
 import { expect, test, type Page } from "@playwright/test";
-import { flick, lastResult, open, PASTE, tap } from "./helpers.ts";
+import { flick, lastResult, open, openCopyAs, PASTE, tap } from "./helpers.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
@@ -33,8 +33,7 @@ async function leave(page: Page, rows: number): Promise<void> {
 
 /** The last row picked, its bar → Copy › As shown. */
 async function copyShown(page: Page): Promise<void> {
-  if ((await page.getByTestId("row-actions").count()) === 0) await tap(page, ["up"]);
-  await page.getByTestId("row-actions").getByRole("button", { name: /Copy/ }).tap({ timeout: 5000 });
+  await openCopyAs(page);
   await expect(page.getByTestId("menu")).toBeVisible();
   await page.getByRole("menuitem", { name: /^\d As shown$/ }).click();
 }

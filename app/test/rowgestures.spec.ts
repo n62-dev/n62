@@ -6,7 +6,7 @@
 // row's bar keeps Store ▶ and Copy ›. Values are derived (2+3 = 5).
 import { expect, test, type Page } from "@playwright/test";
 import { finger, STILL_MS } from "./core-lib.ts";
-import { entryValue, flick, open, setClipboard, tap, touch } from "./helpers.ts";
+import { entryValue, flick, open, openCopyAs, pickedRow, setClipboard, tap, touch } from "./helpers.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 test.describe.configure({ mode: "serial" });
@@ -15,7 +15,7 @@ const clipboard = (page: Page): Promise<string> => page.evaluate(() => navigator
 const rows = (page: Page) => page.locator("article.item[data-status]");
 const results = (page: Page) => rows(page).locator(".result");
 const menu = (page: Page) => page.getByTestId("menu");
-const bar = (page: Page) => page.getByTestId("row-actions");
+const bar = pickedRow; // R940: a pick draws no buttons
 
 async function ready(page: Page, query = ""): Promise<void> {
   await open(page, query);
@@ -295,19 +295,19 @@ test("a running row does not slide", async ({ page }) => {
   await expect(page.getByTestId("undo-note")).toHaveCount(0);
 });
 
-test("the picked row's bar holds Store ▶ and Copy ›; Copy › opens its five for that row", async ({ page }) => {
+test("the picked row's Copy as › (☰ 5) opens its five for that row", async ({ page }) => {
   await ready(page);
   await enter(page, ["d1", "div", "d3"], ["d2", "add", "d3"]);
   await setClipboard(page, "before");
   await results(page).first().tap();
-  await expect(bar(page).getByRole("button")).toHaveText(["Store ▶", "Copy ›"]);
-  await bar(page).getByRole("button", { name: "Copy ›" }).tap();
+  await expect(bar(page)).toHaveCount(1);
+  await openCopyAs(page);
   await expect(menu(page).getByRole("menuitem")).toHaveText([/Full value/, /As shown/, /Exact/, /LaTeX/, /Python/]);
   await menu(page).locator('[data-id="exact"]').tap();
   await expect.poll(() => clipboard(page)).toBe("1/3"); // the picked row's, not the last one's
-  await expect(bar(page)).toHaveCount(0); // the pick ended with the button
-  // ☰ keeps its four (Delete for TalkBack, which cannot swipe; R830)
+  await expect(bar(page)).toHaveCount(0); // the pick ended with the act
+  // ☰ keeps its five (Delete for TalkBack, which cannot swipe; R830, R939)
   await page.getByTestId("menu-button").tap();
-  await expect(menu(page).locator(".row[data-id]")).toHaveCount(4);
+  await expect(menu(page).locator(".row[data-id]")).toHaveCount(5);
   await expect(menu(page).locator('.row[data-id="delete"]')).toBeVisible();
 });

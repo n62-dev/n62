@@ -17,8 +17,8 @@ describe("constUnc (G26)", () => {
     expect(inexactConstsIn("pasc_m_e+pasc_G*pasc_c*pasc_m_e", { G, c: { value: "1" }, m_e: { value: "9.1093837139E-31", unc: "0.0000000028E-31" }, z: { value: "2", unc: "0E5" } })).toEqual(["m_e", "G"]);
     expect(inexactConstsIn("pasc_z", { z: { value: "2", unc: "0.000" } })).toEqual([]);
   });
-  it("builds σ from exact derivatives at the values", () => {
-    expect(sigmaExpr("pasc_G*2", { G }, ["G"])).toBe("sqrt((subst(diff(pasc_G*2,pasc_G),[pasc_G=((667430/10^16))])*((15/10^16)))^2)");
+  it("builds σ from exact derivatives at the values, each through normal before it is evaluated (G556)", () => {
+    expect(sigmaExpr("pasc_G*2", { G }, ["G"])).toBe("sqrt((normal(subst(diff(pasc_G*2,pasc_G),[pasc_G=((667430/10^16))]))*((15/10^16)))^2)");
   });
   it("counts the digits before σ's first digit, on the value as shown (derived)", () => {
     expect(uncDigitsOf(d("3.98589196e14"), d("8.958e9"), 12)).toBe(5);
@@ -89,13 +89,13 @@ describe("a constant enters through its basis (G81)", () => {
     expect(withConstValues("pasc_mu*pasc_eps", { mu: muK, eps: eps2 })).toBe("((2)*(7.3E-3))*(5/(7.3E-3)^2)");
     expect(withConstValues("pasc_mu*pasc_eps", { mu: muK, eps: eps2 }, undefined, "names")).toBe("((2)*pasl_fine_structure)*(5/pasl_fine_structure^2)");
     expect(sigmaExpr("pasc_mu*pasc_eps", { mu: muK, eps: eps2 }, ["mu", "eps"])).toBe(
-      "sqrt((subst(diff(((2)*pasl_fine_structure)*(5/pasl_fine_structure^2),pasl_fine_structure),[pasl_fine_structure=((73/10^4))])*((1/10^12)))^2)",
+      "sqrt((normal(subst(diff(((2)*pasl_fine_structure)*(5/pasl_fine_structure^2),pasl_fine_structure),[pasl_fine_structure=((73/10^4))]))*((1/10^12)))^2)",
     );
   });
   it("σ is taken over the shared leaf once, and over a constant without a basis as before", () => {
     expect(sigmaExpr("pasc_mu*pasc_eps*pasc_G", { mu, eps, G }, ["mu", "eps", "G"])).toBe(
-      "sqrt((subst(diff((2*pasl_fine_structure/3)*(5/pasl_fine_structure)*pasc_G,pasl_fine_structure),[pasl_fine_structure=((73/10^4)),pasc_G=((667430/10^16))])*((1/10^12)))^2" +
-        "+(subst(diff((2*pasl_fine_structure/3)*(5/pasl_fine_structure)*pasc_G,pasc_G),[pasl_fine_structure=((73/10^4)),pasc_G=((667430/10^16))])*((15/10^16)))^2)",
+      "sqrt((normal(subst(diff((2*pasl_fine_structure/3)*(5/pasl_fine_structure)*pasc_G,pasl_fine_structure),[pasl_fine_structure=((73/10^4)),pasc_G=((667430/10^16))]))*((1/10^12)))^2" +
+        "+(normal(subst(diff((2*pasl_fine_structure/3)*(5/pasl_fine_structure)*pasc_G,pasc_G),[pasl_fine_structure=((73/10^4)),pasc_G=((667430/10^16))]))*((15/10^16)))^2)",
     );
   });
 });

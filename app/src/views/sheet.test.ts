@@ -360,15 +360,27 @@ describe("Sheet: grid", () => {
     s.level.move(-1);
     expect(s.level.highlight).toBe(7);
   });
-  it("digits do nothing, letters do not filter, Enter picks and the pick is remembered", () => {
-    const s = new Sheet("tmpl", "Templates", cells, { columns: 6 });
+  it("a grid with no digits (Shift + 6): digits do nothing, letters do not filter, Enter picks and the pick is remembered", () => {
+    const s = new Sheet("rel", "Relations", cells, { columns: 6 });
     expect(s.level.filterable).toBe(false);
+    expect(s.level.digits).toBe(false);
     expect(s.pickNumber(1)).toEqual({ kind: "stay" });
     expect(sheetKey(key("sin"), s.level.filterable)).toEqual({ kind: "none" });
     expect(sheetKey(key("tmpl"), false)).toEqual({ kind: "pass" }); // Tmpl toggles the palette
     s.level.move(1);
     expect(s.enter()).toMatchObject({ kind: "run", item: { id: "c6" } });
-    expect(new Sheet("tmpl", "Templates", cells, { columns: 6 }).level.highlight).toBe(6);
+    expect(new Sheet("rel", "Relations", cells, { columns: 6 }).level.highlight).toBe(6);
+  });
+  it("R972: Tmpl and Shift + 9 take digits, one per column of the focused row, as Chars does; a digit past the row stays", () => {
+    for (const [id, columns] of [["tmpl", 6], ["sym", 8]] as const) {
+      const s = new Sheet(id, "Palette", cells, { columns });
+      expect(s.level.digits).toBe(true);
+      expect(s.pickNumber(2)).toMatchObject({ kind: "run", item: { id: "c1" } });
+      s.level.move(1);
+      expect(s.pickNumber(1)).toMatchObject({ kind: "run", item: { id: `c${columns}` } });
+      expect(s.pickNumber(10)).toEqual({ kind: "stay" });
+      expect(s.pickKey("d1")).toBeUndefined();
+    }
   });
 });
 
@@ -386,5 +398,94 @@ describe("Sheet: fillable (R778, R931)", () => {
     const chars = new Sheet("chars", "Chars", () => many(40), { columns: 8 });
     expect(chars.letters).toBe(true); // control: the sheet R725 made, a grid over the view
     expect(chars.fillable).toBe(false);
+  });
+});
+
+describe("Sheet: crumbs and backTo (R875)", () => {
+  const deep = (): Sheet => {
+    const leaf = [item("leaf")];
+    const l3 = [item("c", { submenu: { title: "D", items: leaf } }), item("c2")];
+    const l2 = [item("b", { submenu: { title: "C", items: l3 } })];
+    const l1 = [item("x"), item("a", { submenu: { title: "B", items: l2 } })];
+    return new Sheet("t", "A", () => l1);
+  };
+  const open = (s: Sheet, ...ids: string[]): void => {
+    for (const id of ids) s.activate(s.level.items.findIndex((i) => i.id === id));
+  };
+
+  it("the crumbs are the last three levels with their depths; path joins their titles", () => {
+    const s = deep();
+    open(s, "a", "b", "c");
+    expect(s.depth).toBe(4);
+    expect(s.crumbs).toEqual([{ title: "B", depth: 2 }, { title: "C", depth: 3 }, { title: "D", depth: 4 }]);
+    expect(s.path).toBe("B › C › D");
+  });
+
+  it("backOut (R704): at the floor Back and Esc are false (the caller closes) while back() still goes up; below the root nothing changes", () => {
+    const s = deep();
+    open(s, "a", "b");
+    expect(s.backOut()).toBe(true); // no floor set: as back()
+    open(s, "b");
+    s.setFloor(); // opened at depth 3
+    open(s, "c");
+    expect(s.backOut()).toBe(true); // 4 → 3
+    expect(s.depth).toBe(3);
+    expect(s.backOut()).toBe(false); // at the floor: close
+    expect(s.depth).toBe(3);
+    expect(s.back()).toBe(true); // ‹ and ◀ go below it
+    expect(s.depth).toBe(2);
+    expect(s.backOut()).toBe(false); // (a level below the floor too: the sheet closes)
+    s.back();
+    expect(s.backOut()).toBe(false); // the root
+  });
+
+  it("backOut (R704): the floor is the lowest depth reached: ‹ below it, then down again, and Back returns to the level the user opened", () => {
+    const s = deep();
+    open(s, "a", "b");
+    s.setFloor(); // opened at depth 3 (the chip's Settings › Mode)
+    expect(s.backOut()).toBe(false);
+    expect(s.back()).toBe(true); // ‹ to depth 2
+    expect(s.back()).toBe(true); // ‹ to the root: the floor is 1
+    open(s, "a", "b");
+    expect(s.depth).toBe(3);
+    expect(s.backOut()).toBe(true); // 3 → 2: a level the user opened
+    expect(s.depth).toBe(2);
+    expect(s.backOut()).toBe(true);
+    expect(s.depth).toBe(1);
+    expect(s.backOut()).toBe(false);
+  });
+
+  it("backOut (R704): backTo lowers the floor too", () => {
+    const s = deep();
+    open(s, "a", "b");
+    s.setFloor();
+    expect(s.backTo(1)).toBe(true);
+    open(s, "a");
+    expect(s.backOut()).toBe(true);
+    expect(s.depth).toBe(1);
+  });
+
+  it("backTo(depth) goes back to that level, each level on the row it was opened from, and is false for the open level", () => {
+    const s = deep();
+    open(s, "a", "b", "c");
+    expect(s.backTo(4)).toBe(false);
+    expect(s.backTo(0)).toBe(false);
+    expect(s.backTo(2)).toBe(true);
+    expect(s.depth).toBe(2);
+    expect(s.path).toBe("A › B");
+    expect(s.level.current?.id).toBe("b");
+    expect(s.backTo(1)).toBe(true);
+    expect(s.path).toBe("A");
+    expect(s.level.current?.id).toBe("a");
+  });
+
+  it("backTo ends a full sheet and disarms, as back() does", () => {
+    const s = deep();
+    open(s, "a");
+    s.full = true;
+    s.armed = "x";
+    expect(s.backTo(1)).toBe(true);
+    expect(s.full).toBe(false);
+    expect(s.armed).toBeNull();
   });
 });

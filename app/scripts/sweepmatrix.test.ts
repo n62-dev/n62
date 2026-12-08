@@ -259,6 +259,47 @@ describe("the oracle's matrices (G797; mpmath matrix, inverse, det, lu_solve, ex
     expect(cells(o[11]!, 50)).toEqual([re(o[12]).slice(0, 50), "0.0", "0.0", re(o[13]).slice(0, 50)]);
     expect(cells(o[14]!, 100).map(Number)).toEqual([1, 0, 0, 1]);
   }, 120_000);
+
+  it("sin M and cos M take rank, det, inv and linsolve from M's eigenvalues (G813; source: derived, det f(A) = ∏ f(λᵢ))", () => {
+    // nightly 259: rank(sin(10^15·B)) is 3 (B's eigenvalues 4.7E18 and −2.4E18 ± 2.4E18·i, none of whose sines is 0); the SVD's cut read
+    // sin's round-off in the third singular value (1E…198 at 60 digits, 1E…157 at 100) as an exact 0 and gave 2
+    const B = "SMUL(POW(mpf('10'),mpf('15')),MAT([[mpf('12'),mpf('2'),FACT(10)],[mpf('1.5e3'),mpf('7'),mpf('10')],[mpf('3'),mpf('10'),mpf('9.81')]]))";
+    const D = "MAT([[mpf('1'),mpf('0')],[mpf('0'),mpf('2')]])";
+    const o = oracle([
+      `RANK(SINM(${B}))`,
+      `RANK(COSM(${B}))`,
+      `RANK(APPROX(${S}))`, // G622: still 2, no sin or cos in it
+      `RANK(SINM(${S}))`, // S's eigenvalues are 0 and (15 ± √297)/2, distinct: sin S has rank 2, det 0, no inverse
+      `DET(SINM(${S}))`,
+      `INV(SINM(${S}))`,
+      `RANK(COSM(${S}))`, // cos 0 = 1: rank 3
+      `DET(SINM(${D}))`, // sin 1 · sin 2
+      "(SIN(mpf('1')))*(SIN(mpf('2')))",
+      `INV(SINM(${B}))`,
+      `LINSOLVE(SINM(${B}),MAT([[mpf('1')],[mpf('2')],[mpf('3')]]))`,
+      `MMUL(INV(SINM(${D})),SINM(${D}))`, // the identity
+    ]);
+    const re = (x: Oracle | undefined): string => (x?.kind === "value" ? x.re : `(${x?.kind})`);
+    expect([0, 1, 2, 3, 6].map((i) => re(o[i]))).toEqual(["3.0", "3.0", "2.0", "2.0", "3.0"]);
+    expect(o[4]).toEqual({ kind: "value", re: "0.0", im: "0.0" });
+    expect(o[5]).toEqual({ kind: "novalue" });
+    expect(re(o[7]).slice(0, 50)).toBe(re(o[8]).slice(0, 50));
+    // sin(10^15·B) is invertible, but its singular values run from 10^(1E18) down to 3E-3 (= |det|/(σ₁σ₂)): no rung holds its
+    // inverse, so these are skips, never a novalue (there is one)
+    for (const x of [o[9], o[10]]) expect(x).toEqual({ kind: "skip", reason: "invertible (no f(λ) is 0), but singular to the rungs' digits" });
+    expect(cells(o[11]!, 100).map(Number)).toEqual([1, 0, 0, 1]);
+  }, 120_000);
+
+  it("the f(λ) cut scales with the largest eigenvalue, not each λ's own size (G813 fix round 1; source: derived, sin 0 = 0)", () => {
+    // eig's error on every eigenvalue is about ‖a‖·10^-dps; a cut of max(1, |λ|)·10^(15-dps) took that error on an exact 0 for a value.
+    // G622's S (10^15·S: 8.7E-46 at 60 digits, just under 1E-45) and gen.ts's singular 3×3 (row 3 = row 1 + row 2) scaled by 10^15, whose
+    // 0 eig put at 1E-41 at 60 digits: sin of it read as no 0, rank 3 at every rung and a tiny det. Both have rank 2 and det 0
+    const S15 = `SMUL(POW(mpf('10'),mpf('15')),${S})`;
+    const G = "SMUL(POW(mpf('10'),mpf('15')),MAT([[mpf('12'),mpf('2'),FACT(10)],[mpf('1.5e3'),mpf('7'),mpf('10')],[(mpf('12'))+(mpf('1.5e3')),(mpf('2'))+(mpf('7')),(FACT(10))+(mpf('10'))]]))";
+    const o = oracle([`RANK(SINM(${S15}))`, `DET(SINM(${S15}))`, `RANK(SINM(${G}))`, `DET(SINM(${G}))`]);
+    for (const r of [o[0]!, o[2]!]) expect(r.kind === "skip" || (r.kind === "value" && r.re === "2.0"), JSON.stringify(r)).toBe(true);
+    for (const d of [o[1]!, o[3]!]) expect(d.kind === "skip" || (d.kind === "value" && d.re === "0.0" && d.im === "0.0"), JSON.stringify(d)).toBe(true);
+  }, 60_000);
 });
 
 const num = (re: string, im?: string): ComplexValue => ({ re: decimalFromString(re) ?? ZERO_VALUE, im: im === undefined ? ZERO_VALUE : (decimalFromString(im) ?? ZERO_VALUE) });

@@ -9,6 +9,8 @@
 //   node tools/probes/unit-result.ts                     the cases below
 //   node tools/probes/unit-result.ts '72*{k:m / h}' 'm/s'  one input, optionally with an end slot
 //   ALTS=12 node tools/probes/unit-result.ts             more alternatives per dimension (default 8)
+//   LETTERS=1 SLOTTED=m,v node tools/probes/unit-result.ts 'm*{g}*(v*{k:m / h})^2/2' J   G387's formula result (LONE=k:
+//                                                        the whole formula one name times slots[k]; ANGLE=deg)
 //
 // Engine: $GIAC_MJS, else $GIAC_OUT/giac.mjs, else engine/giac/_out/gsl. Index: $FIND_INDEX_JSON, else
 // app/src/find/_gen/find-index.json (npm run index). Only erasable TypeScript syntax.
@@ -24,7 +26,8 @@ import { buildJob } from "../../app/src/units/build.ts";
 import { factorTable } from "../../app/src/units/factors.ts";
 import { dimensionText } from "../../app/src/units/dims.ts";
 import { unitErrorMessage, unitNoteText, unitWhyText } from "../../app/src/units/messages.ts";
-import { isUnitError } from "../../app/src/units/types.ts";
+import { formulaNotesText } from "../../app/src/units/formulaNotes.ts";
+import { isFormula, isUnitError } from "../../app/src/units/types.ts";
 import { requestOf } from "../../app/scripts/unit-case.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -67,15 +70,21 @@ const nAlts = Number(process.env.ALTS ?? 8);
 
 const { giac, bridge } = await loadNodeGiac();
 const host = new EngineHost(giac, bridge);
-const s = { ...defaultHomeSettings };
+const s = { ...defaultHomeSettings, ...(process.env.ANGLE === "deg" ? { angle: "deg" as const } : {}) };
+const keys = { ...(process.env.LETTERS ? { letters: true } : {}), ...(process.env.SLOTTED ? { slotted: process.env.SLOTTED.split(",") } : {}), ...(process.env.LONE ? { lone: Number(process.env.LONE) } : {}) };
 const dims = new Map<string, string>(); // dimension → SI text of the last value met
 
 for (const [input, to, why] of cases) {
-  const job = buildJob(requestOf(input, to, table), table);
-  const q = isUnitError(job) ? job : host.units(job, s);
+  const job = buildJob(requestOf(input, to, table, keys), table);
+  const q = isUnitError(job) ? job : host.unitsOrFormula(job, s);
   const head = `${input}${to ? ` → ${to}` : ""}  (${why})`;
   if (isUnitError(q)) {
     console.log(`${head}\n  refused: ${unitErrorMessage(q)}  [${q.error}]`);
+    continue;
+  }
+  if (isFormula(q)) {
+    const notes = [...formulaNotesText(q), ...(q.note ? [unitNoteText(q.note)] : [])];
+    console.log(`${head}\n  ${q.exact ? "=" : "≈"} formula ${q.expression} ${q.unit}   dim ${q.dimensionText} (${q.dimension})   ${q.ms.toFixed(1)} ms${notes.length ? `  note: ${notes.join("; ")}` : ""}`);
     continue;
   }
   const mark = markOf(precisionFacts(q.value), { format: "STD", digits: 12 })?.mark ?? "?";

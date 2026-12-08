@@ -3,7 +3,7 @@
 // Reduced row echelon, Eigenvalues, Determinant, Inverse). A pick goes in by Find's route: the function with the cursor
 // inside. The fake engine; the full generated index (`npm run index`).
 import { expect, test } from "@playwright/test";
-import { entryValue, open, sheet, sheetKey, tap } from "./helpers.ts";
+import { entryValue, matrixKey, open, sheet, tap } from "./helpers.ts";
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });
@@ -30,8 +30,7 @@ test("picking Transpose inserts tran( with the cursor inside", async ({ page }) 
 });
 
 test("the digit 8 picks Inverse", async ({ page }) => {
-  await tap(page, ["shift", "d4"]);
-  await sheetKey(page, ["d8"]);
+  await matrixKey(page, "fn:inv", "d8");
   await expect(sheet(page)).toBeHidden();
   expect(await entryValue(page)).toMatch(/^\\operatorname\{(\\mathrm\{)?inv\}?\}/);
 });

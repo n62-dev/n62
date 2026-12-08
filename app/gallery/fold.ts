@@ -49,7 +49,7 @@ export const foldShots = (history: (p: Page) => Promise<void>, functions: (p: Pa
         await f.end();
         await p.locator('[data-testid="keys"][data-folded="true"]').waitFor();
         await p.locator('[data-testid="result"] .result').nth(1).tap();
-        await p.getByTestId("row-actions").waitFor();
+        await p.locator('article.item[data-selected="true"]').waitFor(); // R940: a pick draws no buttons
         await p.waitForTimeout(250);
       },
     },
@@ -65,7 +65,7 @@ export const foldShots = (history: (p: Page) => Promise<void>, functions: (p: Pa
         await f.end();
         await p.locator('[data-testid="keys"][data-folded="true"]').waitFor();
         await p.locator('[data-testid="result"] .result').nth(1).tap();
-        await p.getByTestId("row-actions").getByRole("button", { name: "Store ▶" }).tap();
+        await p.keyboard.press("Alt+Shift+E"); // Shift + ᴇ: Store ▶ (R940: no bar)
         await p.getByTestId("store").waitFor();
         await p.waitForTimeout(250);
       },

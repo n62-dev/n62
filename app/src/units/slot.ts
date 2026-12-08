@@ -7,6 +7,7 @@
 import type { IndexItem } from "../find/types.ts";
 import { unitText, type UnitMessageKey } from "../i18n/enUnits.ts";
 import { isOwnId, OWN_PREFIX } from "./factors.ts";
+import { keepSymbols, unitSymbolLatex } from "./symbol.ts";
 import type { UnitSlot, UnitToken } from "./types.ts";
 
 /** A press on the unit pad, as R24b hands it on. `power` -1 is ⁻¹; `delete` is ⌫. × has no action: units in a row
@@ -23,6 +24,10 @@ export type PadAction =
 /** `back`: ⌫ on an empty slot changed nothing; the view steps to the slot before (R118, as ⌫ at the start of a box on
  *  the entry line), or the key is dead on the first slot. */
 export type SlotResult = { ok: true; back?: true } | { ok: false; key: UnitMessageKey; message: string };
+
+/** R808: a caret move: `moved` false is an edge of the slot (the view crosses to the slot before or after, or has the
+ *  key's other job), a refusal is the armed one (as leaving the slot) or letters that are no unit. */
+export type SlotWalk = { ok: true; moved: boolean } | { ok: false; key: UnitMessageKey; message: string };
 
 /** What the model needs of one Find unit or prefix: its symbol as LaTeX, its name in words, and from the Find index
  *  its exact factor to SI base units (`si`, "1/1000", "16129*pi/10^14") and a unit's dimension key (`dim`). */
@@ -57,12 +62,13 @@ export interface Reading {
   marked: boolean;
 }
 
-/** The symbol of a chip (`\unit{oC}{\mathrm{°C}}` → `°C`) as LaTeX inside \mathrm: `_` escaped, and the degree
- *  without the 1 its chip carries (`1°`, so that ° does not stand alone in Home). */
+/** The symbol of a chip (`\unit{oC}{\mathrm{°C}}` → `°C`) as LaTeX inside \mathrm: a variant suffix a subscript, ton
+ *  and l ton by name (symbol.ts, R583), and the degree without the 1 its chip carries (`1°`, so that ° does not stand alone in Home). */
 function symbolLatex(it: IndexItem): string {
   const m = /\{\\mathrm\{(.+)\}\}$/.exec(it.insert ?? "");
-  const s = m?.[1] ?? it.names[0] ?? it.id.slice(it.id.indexOf(":") + 1);
-  return s.replace(/^1(?=\D)/, "").replace(/(?<!\\)_/g, "\\_");
+  const id = it.id.slice(it.id.indexOf(":") + 1);
+  const s = m?.[1] ?? it.names[0] ?? id;
+  return isOwnId(id) ? s.replaceAll("_", "\\_") : unitSymbolLatex(s.replace(/^1(?=\D)/, "")); // (your own unit: its name as typed, `_` and all)
 }
 
 /** Words of a unit's name that keep their capital: names of people and calendars. */
@@ -147,10 +153,12 @@ export function slotCatalogue(items: readonly IndexItem[]): SlotCatalogue {
   const units = new Map<string, SlotName>();
   const prefixes = new Map<string, SlotName>();
   const symbols = { units: new Map<string, string>(), prefixes: new Map<string, string>() };
+  const own: string[] = [];
   const ranked = [...items].sort((a, b) => (a.tier ?? 0) - (b.tier ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   for (const it of ranked) {
     if (it.kind !== "unit" && it.kind !== "pfx") continue;
     const id = it.id.slice(it.id.indexOf(":") + 1);
+    if (it.kind === "unit" && isOwnId(id)) own.push(bareName(id));
     (it.kind === "unit" ? units : prefixes).set(id, {
       latex: symbolLatex(it), words: titleWords(it.title),
       ...(it.si !== undefined ? { si: it.si } : {}), ...(it.dim !== undefined ? { dim: it.dim } : {}),
@@ -158,6 +166,7 @@ export function slotCatalogue(items: readonly IndexItem[]): SlotCatalogue {
     const to = it.kind === "unit" ? symbols.units : symbols.prefixes;
     for (const n of it.names) if (isLetters(n) && !to.has(n)) to.set(n, id);
   }
+  keepSymbols(own);
   return { units, prefixes, symbols };
 }
 
@@ -174,17 +183,50 @@ export function isLetters(s: string): boolean {
  *  run as a unit's name (`km`, `kWh`, `psi`; a unit that is a prefix and a unit of Find's list as both, as a pick from
  *  Find gives it: km is k and m), else the longest prefix name and a unit's name for the rest (`mN`, as the pad's prefix
  *  and unit cells give it). Exact, as cased (`Ms` is no ms); undefined: no unit. */
-export function readSymbol(cat: SlotCatalogue, text: string): { prefix?: string; unit: string } | undefined {
+export function readSymbol(cat: SlotCatalogue, text: string, split = true): { prefix?: string; unit: string } | undefined {
   const sym = cat.symbols;
   if (!sym) return undefined;
   const whole = sym.units.get(text);
   if (whole !== undefined) return splitPair(cat, whole) ?? { unit: whole };
-  for (let i = text.length - 1; i >= 1; i--) {
+  for (let i = split ? text.length - 1 : 0; i >= 1; i--) {
     const prefix = sym.prefixes.get(text.slice(0, i));
     const unit = sym.units.get(text.slice(i));
     if (prefix !== undefined && unit !== undefined && !splitPair(cat, unit)) return { prefix, unit };
   }
   return undefined;
+}
+
+/** G402: a symbol of Find's query in a unit slot. A symbol with a capital letter is read as typed only (readSymbol: `Ms`
+ *  is M and s, never ms; `Mm` is M and m, never mm). One in lower case: a whole unit's name as cased, then case-folded,
+ *  and only then a prefix and a unit, as cased, then case-folded (readSymbol's `split` false: the whole name only).
+ *  `kj` is kJ, `btu` Btu, `kn` kN, `h` stays the hour; `pa` is Pa, never pico and are. */
+export function readSymbolFolded(cat: SlotCatalogue, text: string): { prefix?: string; unit: string } | undefined {
+  const lower = text.toLowerCase();
+  if (lower !== text) return readSymbol(cat, text);
+  const folded = foldedCatalogue(cat);
+  return readSymbol(cat, text, false) ?? readSymbol(folded, lower, false) ?? readSymbol(cat, text) ?? readSymbol(folded, lower);
+}
+
+const foldedCats = new WeakMap<SlotCatalogue, SlotCatalogue>();
+/** G402: the catalogue with its keyboard names in lower case, for readSymbolFolded. A lower-case name two ids share
+ *  (`h`: h, H; `mw`: mW, MW; the prefixes `m`, `M`) is left out, so it reads as no unit rather than a guessed one. */
+function foldedCatalogue(cat: SlotCatalogue): SlotCatalogue {
+  const had = foldedCats.get(cat);
+  if (had || !cat.symbols) return had ?? cat;
+  const fold = (m: ReadonlyMap<string, string>): Map<string, string> => {
+    const out = new Map<string, string>();
+    const two = new Set<string>();
+    for (const [name, id] of m) {
+      const k = name.toLowerCase();
+      if (out.has(k) && out.get(k) !== id) two.add(k);
+      else out.set(k, id);
+    }
+    for (const k of two) out.delete(k);
+    return out;
+  };
+  const made = { ...cat, symbols: { units: fold(cat.symbols.units), prefixes: fold(cat.symbols.prefixes) } };
+  foldedCats.set(cat, made);
+  return made;
 }
 
 /** A unit the catalogue lacks, as the user sees it: an own unit whose definition is gone (G234) by its name, never with
@@ -199,12 +241,10 @@ interface Factor {
   /** The integer power the keys gave (², ³, ⁴, ⁻¹); with `root` the power is exp/2. */
   exp: number;
   root: boolean;
-  /** The armed presses this unit took, in their order: ⌫ on the unit arms them again. */
-  took: Pending[];
 }
 
 /** R313: the letters typed into the slot since the last other key (`text`), with the slot's armed presses when it began
- *  (`took`) and the factor it reads as, the slot's last (none: the run is no unit, and stays as typed, marked). */
+ *  (`took`; ⌫ in the run gives them back) and the factor it reads as, the slot's last (none: the run is no unit, and stays as typed, marked). */
 interface Run { text: string; took: Pending[]; factor?: Factor }
 
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : Math.abs(a));
@@ -222,11 +262,19 @@ const refuse = (key: UnitMessageKey, vars?: Readonly<Record<string, string>>): S
 const OK: SlotResult = { ok: true };
 const BACK: SlotResult = { ok: true, back: true };
 
+/** R806: where a slot's caret is: in the numerator or the denominator, `i` factors from its start (0 … its length). */
+export interface SlotCaret { readonly side: "num" | "den"; readonly i: number }
+
+/** The slot is two lists and a caret (R806; docs/04 4.3): the numerator, the denominator once a ÷ is pressed (absent:
+ *  no ÷; empty: a ÷ with nothing after it yet), and the caret between two factors of one of them. A unit, a prefix and
+ *  unit pair, a prefix, √, a power and ⌫ act at the caret; the ÷ opens the denominator and the caret goes into it.
+ *  R808: ◀ ▶ ▲ ▼ move the caret (`move`, `vertical`, `caretTo`); a slot the view enters has it at its end. */
 export class SlotModel {
   readonly #cat: SlotCatalogue;
-  #factors: Factor[] = [];
-  /** Index of the first factor below the ÷; absent: no ÷. Equal to the length: a ÷ with nothing after it yet. */
-  #per: number | undefined;
+  #num: Factor[] = [];
+  #den: Factor[] | undefined;
+  #side: "num" | "den" = "num";
+  #at = 0;
   #pending: Pending[] = [];
   #run: Run | undefined;
 
@@ -236,15 +284,50 @@ export class SlotModel {
     this.#cat = catalogue;
     if (!from) return;
     if (from.per !== undefined && (from.per < 0 || from.per > from.tokens.length || !Number.isInteger(from.per))) throw new Error(`bad ÷ place ${from.per}`);
-    this.#per = from.per;
+    const factors: Factor[] = [];
     for (const t of from.tokens) {
       const m = /^(-?\d+)(?:\/(\d+))?$/.exec(t.power ?? "1");
       const num = Number(m?.[1]), den = Number(m?.[2] ?? "1");
       if (!m || (den !== 1 && den !== 2) || num === 0) throw new Error(`a power the pad cannot make: ${t.power ?? ""}`);
       const root = den === 2;
-      const took: Pending[] = [...(root ? [{ kind: "sqrt" } as const] : []), ...(t.prefix !== undefined ? [{ kind: "prefix", id: t.prefix } as const] : [])];
-      this.#factors.push({ ...(t.prefix !== undefined ? { prefix: t.prefix } : {}), unit: t.unit, exp: num, root, took });
+      factors.push({ ...(t.prefix !== undefined ? { prefix: t.prefix } : {}), unit: t.unit, exp: num, root });
     }
+    if (from.per === undefined) this.#num = factors;
+    else {
+      this.#num = factors.slice(0, from.per);
+      this.#den = factors.slice(from.per);
+      this.#side = "den";
+    }
+    this.#at = this.#list().length;
+  }
+
+  /** R806: the caret (read-only; R807 draws it). */
+  get caret(): SlotCaret {
+    return { side: this.#side, i: this.#at };
+  }
+
+  /** R806, for tests (a key moves it since R808, `move`): put the caret at `i` of the numerator or denominator. Throws on
+   *  a place the slot does not have, and while a letter run is open. */
+  caretAtForTest(side: "num" | "den", i: number): void {
+    const list = side === "num" ? this.#num : this.#den;
+    if (this.#run || !list || !Number.isInteger(i) || i < 0 || i > list.length) throw new Error(`no caret place ${side} ${i}`);
+    this.#side = side;
+    this.#at = i;
+  }
+
+  /** R896: the slot as it stands (both lists, the caret, what is armed, an open letter run), plain data for `restore` (Undo, Redo). */
+  snapshot(): unknown[] {
+    return [this.#num, this.#den, this.#side, this.#at, this.#pending, this.#run];
+  }
+
+  /** R896: the slot as `snapshot` (or its JSON) gave it. */
+  restore(state: unknown[]): void {
+    const [num, den, side, at, pending, run] = JSON.parse(JSON.stringify(state)) as [Factor[], Factor[] | null, "num" | "den", number, Pending[], Run | null];
+    [this.#num, this.#den, this.#side, this.#at, this.#pending, this.#run] = [num, den ?? undefined, side, at, pending, run ?? undefined];
+  }
+
+  #list(): Factor[] {
+    return this.#side === "num" ? this.#num : (this.#den as Factor[]);
   }
 
   /** One pad press. A refused press leaves the slot as it was; its message is from the i18n table. R313: a press ends a
@@ -277,7 +360,7 @@ export class SlotModel {
       case "unit": {
         if (!this.#cat.units.has(a.id)) return refuse("units.slot.unknown", { unit: a.id });
         const prefix = this.#armedPrefix();
-        this.#factors.push({ ...(prefix !== undefined ? { prefix } : {}), unit: a.id, exp: 1, root: this.#pending.some((p) => p.kind === "sqrt"), took: this.#pending });
+        this.#list().splice(this.#at++, 0, { ...(prefix !== undefined ? { prefix } : {}), unit: a.id, exp: 1, root: this.#pending.some((p) => p.kind === "sqrt") });
         this.#pending = [];
         return OK;
       }
@@ -291,33 +374,79 @@ export class SlotModel {
       case "per": {
         const pending = this.#pendingRefusal();
         if (pending) return pending;
-        if (this.#per !== undefined) return refuse("units.slot.secondPer");
-        this.#per = this.#factors.length;
+        if (this.#den) return refuse("units.slot.secondPer");
+        this.#den = []; // (the numerator keeps every factor, the ones after the caret too)
+        this.#side = "den";
+        this.#at = 0;
         return OK;
       }
       case "power": {
         const pending = this.#pendingRefusal();
         if (pending) return pending;
-        const last = this.#factors[this.#factors.length - 1];
-        if (!last || this.#per === this.#factors.length) return refuse("units.slot.powerAlone");
-        last.exp = a.n === -1 ? -last.exp : Math.sign(last.exp) * a.n;
+        const last = this.#list()[this.#at - 1];
+        if (!last) return refuse("units.slot.powerAlone");
+        // (R808: the same power again takes it off: m², ² gives m)
+        last.exp = a.n === -1 ? -last.exp : Math.sign(last.exp) * (Math.abs(last.exp) === a.n ? 1 : a.n);
         return OK;
       }
       case "delete": {
         if (this.empty) return BACK;
         if (this.#pending.length) this.#pending.pop();
-        else if (this.#per !== undefined && this.#per === this.#factors.length) this.#per = undefined;
-        else {
-          const last = this.#factors[this.#factors.length - 1];
-          if (last && last.exp !== 1) last.exp = 1;
-          else if (last) {
-            this.#factors.pop();
-            this.#pending = [...last.took];
-          }
-        }
+        else if (this.#at > 0) this.#list().splice(--this.#at, 1); // (R808: the whole factor, its prefix and power with it; nothing is armed again)
+        else if (this.#side === "den") {
+          if (this.#den?.length) return refuse("units.slot.denHasUnits"); // (J/(kg·K) never becomes J·kg·K)
+          this.#den = undefined; // (the caret in an empty denominator: the ÷ goes)
+          this.#side = "num";
+          this.#at = this.#num.length;
+        } else if (this.#num.length || this.#den?.length) return refuse("units.slot.nothingBefore");
+        else this.#den = undefined; // (a bare ÷ with the caret before it)
         return OK;
       }
     }
+  }
+
+  /** R808: ◀ (-1) and ▶ (+1) move the caret one factor. At the numerator's end ▶ goes to the denominator's start and ◀
+   *  comes back; at the slot's start or end nothing moves (`moved` false: the view crosses to the slot before or after).
+   *  Refused while a prefix or √ is armed or letters are no unit, as leaving the slot is; a letter run that reads as a unit ends. */
+  move(by: -1 | 1): SlotWalk {
+    const r = this.#moveRefusal();
+    if (r) return r;
+    if (by > 0) {
+      if (this.#at < this.#list().length) this.#at++;
+      else if (this.#side === "num" && this.#den) {
+        this.#side = "den";
+        this.#at = 0;
+      } else return { ok: true, moved: false };
+    } else if (this.#at > 0) this.#at--;
+    else if (this.#side === "den") {
+      this.#side = "num";
+      this.#at = this.#num.length;
+    } else return { ok: true, moved: false };
+    return { ok: true, moved: true };
+  }
+
+  /** R808: ▲ in the denominator goes to the numerator's end, ▼ in the numerator to the denominator's end; anywhere else
+   *  nothing moves (the view gives the key its other job). */
+  vertical(to: "up" | "down"): SlotWalk {
+    if (to === "up" ? this.#side !== "den" : this.#side !== "num" || !this.#den) return { ok: true, moved: false };
+    const r = this.#moveRefusal();
+    if (r) return r;
+    this.#side = to === "up" ? "num" : "den";
+    this.#at = this.#list().length;
+    return { ok: true, moved: true };
+  }
+
+  /** R808: the caret at the slot's start (a ▶ that crossed in) or end (a ◀ that crossed in, a tap, Enter). */
+  caretTo(place: "start" | "end"): void {
+    this.#side = place === "start" || !this.#den ? "num" : "den";
+    this.#at = place === "start" ? 0 : this.#list().length;
+  }
+
+  #moveRefusal(): Extract<SlotResult, { ok: false }> | undefined {
+    const ended = this.endRun();
+    if (!ended.ok) return ended;
+    const pending = this.#pendingRefusal();
+    return pending?.ok === false ? pending : undefined;
   }
 
   /** R313: a letter typed on a hardware keyboard: it starts or extends the slot's letter run, read again as a unit at
@@ -365,7 +494,7 @@ export class SlotModel {
 
   #unread(run: Run): void {
     if (!run.factor) return;
-    this.#factors.pop();
+    this.#list().splice(--this.#at, 1);
     this.#pending = run.took;
     delete run.factor;
   }
@@ -374,8 +503,8 @@ export class SlotModel {
     const s = readSymbol(this.#cat, run.text);
     if (!s) return;
     const prefix = s.prefix ?? this.#armedPrefix();
-    run.factor = { ...(prefix !== undefined ? { prefix } : {}), unit: s.unit, exp: 1, root: run.took.some((p) => p.kind === "sqrt"), took: run.took };
-    this.#factors.push(run.factor);
+    run.factor = { ...(prefix !== undefined ? { prefix } : {}), unit: s.unit, exp: 1, root: run.took.some((p) => p.kind === "sqrt") };
+    this.#list().splice(this.#at++, 0, run.factor);
     this.#pending = [];
   }
 
@@ -383,18 +512,19 @@ export class SlotModel {
    *  nor with letters that are no unit (R313). */
   check(): SlotResult {
     if (this.#run && !this.#run.factor) return refuse("units.slot.notUnit", { letters: this.#run.text });
-    return this.#pendingRefusal() ?? (this.#per !== undefined && this.#per === this.#factors.length ? refuse("units.slot.perEmpty") : OK);
+    return this.#pendingRefusal() ?? (this.#den && !this.#den.length ? refuse("units.slot.perEmpty") : OK);
   }
 
   /** The slot for the evaluator (G16's UnitSlot). A ÷ with nothing after it is left out; a ÷ on an empty slot (1/s)
    *  becomes the powers negated with no ÷, since the evaluator wants a numerator. */
   get slot(): UnitSlot {
-    const per = this.#per === this.#factors.length ? undefined : this.#per;
-    const tokens = this.#factors.map((f): UnitToken => {
-      const power = powerText(f, per === 0);
+    const den = this.#den?.length ? this.#den : undefined;
+    const flip = den !== undefined && !this.#num.length;
+    const tokens = [...this.#num, ...(den ?? [])].map((f): UnitToken => {
+      const power = powerText(f, flip);
       return { ...(f.prefix !== undefined ? { prefix: f.prefix } : {}), unit: f.unit, ...(power !== "1" ? { power } : {}) };
     });
-    return per === undefined || per === 0 ? { tokens } : { tokens, per };
+    return den === undefined || flip ? { tokens } : { tokens, per: this.#num.length };
   }
 
   /** The armed prefix (highlighted on the pad) and whether √ is armed. */
@@ -404,36 +534,51 @@ export class SlotModel {
   }
 
   get empty(): boolean {
-    return !this.#factors.length && this.#per === undefined && !this.#pending.length && !this.#run;
+    return !this.#num.length && this.#den === undefined && !this.#pending.length && !this.#run;
   }
 
   /** The slot as LaTeX (output only): factors joined by ·, the ÷ as a stacked fraction, the armed prefix or √ in
    *  `pas-armed`, a pair outside Find's list in `pas-rare`, an empty denominator as `pas-empty` □. */
   get latex(): string {
-    const parts = this.#factors.map((f) => this.#factorLatex(f));
+    return this.latexWith();
+  }
+
+  /** R807: the slot's LaTeX with `caret` (a drawn mark, never part of `latex`: the history row and Copy read that) at the
+   *  caret, after the armed presses and the run's letters that stand there. An empty denominator keeps its □. */
+  latexWith(caret = ""): string {
     const armed = this.#pending.map((p) =>
       p.kind === "prefix" ? `\\class{pas-armed}{\\mathrm{${this.#cat.prefixes.get(p.id)?.latex ?? p.id}}}` : "\\class{pas-armed}{\\sqrt{\\square}}");
     // R313: letters that are no unit, as typed and marked (a run that reads as a unit is its factor)
     if (this.#run && !this.#run.factor) armed.push(`\\class{pas-rare}{\\mathrm{${this.#run.text}}}`);
-    if (this.#per === undefined) return [...parts, ...armed].join("\\cdot");
-    const num = parts.slice(0, this.#per).join("\\cdot") || "1";
-    const den = [...parts.slice(this.#per), ...armed].join("\\cdot") || "\\class{pas-empty}{\\square}";
-    return `\\frac{${num}}{${den}}`;
+    // a side's factors joined by ·; the armed presses and the run's letters stand at the caret, in the list it is in, and the
+    // caret joins the part after it (else before it) with no · between; a side with no part is `empty` (a 1 above, a □ below; an empty slot drawn with its caret keeps its □)
+    const side = (list: readonly Factor[], on: "num" | "den", empty: string): string => {
+      const parts = list.map((f) => this.#factorLatex(f));
+      if (this.#side !== on) return parts.join("\\cdot") || empty;
+      parts.splice(this.#at, 0, ...armed);
+      const i = this.#at + armed.length;
+      if (i < parts.length) parts[i] = caret + parts[i];
+      else if (i) parts[i - 1] += caret;
+      else return caret + empty;
+      return parts.join("\\cdot");
+    };
+    const num = side(this.#num, "num", this.#den ? "1" : caret && "\\square");
+    return this.#den ? `\\frac{${num}}{${side(this.#den, "den", "\\class{pas-empty}{\\square}")}}` : num;
   }
 
   /** The reading in words from Find's titles ("kilonewton meter", "joule per kilogram kelvin"): the factors with a
    *  positive power, then "per" and the rest, whichever side of the ÷ they were typed on. */
   get reading(): Reading {
-    const per = this.#per ?? this.#factors.length;
+    const all = [...this.#num.map((f) => ({ f, down: false })), ...(this.#den ?? []).map((f) => ({ f, down: true }))];
     const above: ReadingPart[] = [];
     const below: ReadingPart[] = [];
-    this.#factors.forEach((f, i) => {
-      const exp = i >= per ? -f.exp : f.exp;
+    for (const { f, down } of all) {
+      const exp = down ? -f.exp : f.exp;
       const names = this.#names(f);
       const { marked } = names;
       // G37: °C, °F (an offset in its factor) with another unit or a power is an interval, as the evaluator reads it.
       const affine = this.#cat.units.get(f.unit)?.si?.includes("+") === true;
-      const words = affine && (this.#factors.length > 1 || exp !== 1 || f.root) ? unitText("units.read.interval", { u: names.words }) : names.words;
+      const words = affine && (all.length > 1 || exp !== 1 || f.root) ? unitText("units.read.interval", { u: names.words }) : names.words;
       let text = Math.abs(exp) === 1 ? words
         : Math.abs(exp) === 2 ? unitText("units.read.square", { u: words })
         : Math.abs(exp) === 3 ? unitText("units.read.cube", { u: words })
@@ -441,8 +586,8 @@ export class SlotModel {
         : unitText("units.read.power", { u: words, p: String(Math.abs(exp)) });
       if (f.root) text = unitText("units.read.root", { u: text });
       (exp > 0 ? above : below).push({ text, marked });
-    });
-    if (this.#run && !this.#run.factor) (this.#per === undefined ? above : below).push({ text: this.#run.text, marked: true }); // R313
+    }
+    if (this.#run && !this.#run.factor) (this.#side === "num" ? above : below).push({ text: this.#run.text, marked: true }); // R313
     const parts = below.length ? [...above, { text: unitText("units.read.per"), marked: false }, ...below] : above;
     return { text: parts.map((p) => p.text).join(" "), parts, marked: parts.some((p) => p.marked) };
   }

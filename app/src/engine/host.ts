@@ -6,67 +6,58 @@ import type { GiacBridge, GiacParse, GiacValue } from "./bridge.ts";
 import type { Request, Response } from "./protocol.ts";
 import type { AnalysisRequest, AnalysisResult, CasResult, CasSettings, HomeResult, HomeSettings, SolveOutcome, SolveRequest, StoredRead, TableRequest } from "./types.ts";
 import {
-  definitionsUsedBy,
   ENGINE_DEFINITIONS,
   WORKER_DEFINITION_NAMES,
-  decideFloatTest,
-  floatsAsEvalf,
   homeEval,
   homeSetupCommands,
   angleCommand,
   pasdegCommand,
-  latexShown,
-  onceUndecided,
-  resultFromFacts,
   safePrecision,
-  symbolicWhy,
-  testSides,
   toExactLiterals,
-  unquote,
 } from "./homeEval.ts";
-import { eseriesDefinition } from "./eseries.ts";
 import { askedLiterals } from "./asked.ts";
-import { floatsAtView, shownOf } from "./shownText.ts";
-import { resolveAngle } from "./angleMigration.ts";
-import { isDimensionError, mayCombineLists, mayPowerMatrix, nonSquarePower, shapeRefusal, type Bodies, type KnownBody } from "./nonsquare.ts";
-import { unaskedPoly } from "./polyvec.ts";
-import { approxClimbed } from "./approxClimb.ts";
-import { approxRange, lostCas, mayApproxRange, mayBeNumbers, throughInfinity } from "./novalue.ts";
-import { listAsArguments, mayListAsArguments } from "./listargs.ts";
-import { callsIn, errorRefusal, floatBounds, giacPair, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, refusalOf } from "./converge.ts";
+import { mayCombineLists, mayPowerMatrix, nonSquarePower, type Bodies, type KnownBody } from "./nonsquare.ts";
+import { mayApproxRange } from "./novalue.ts";
+import { mayListAsArguments } from "./listargs.ts";
+import { callsIn } from "./converge.ts";
 import { enEngine } from "../i18n/enEngine.ts";
 import { parseText } from "../i18n/enParser.ts";
-import { WORD_DEFINITIONS } from "./wordOps.ts";
 import { wordDefinitions, wordOfSettings } from "./wordSettings.ts";
 import { dropAngleFactor, PASDEG } from "./angles.ts";
-import { askedDigits, DOUBLE_DIGITS, doubleFormsIn, notBuiltin, unauditedIn, floatFacts, hasFloat, integratedFacts, numberLatex, shapeOfValue, valuePrecision, whyOf, withDigits } from "./numeric.ts";
-import { balanced, callsOf, holdsList, isError, isName, isTimeout, leadingName, namesIn, parsePrinted, typedFromPrinted, wholeCall, wordsOf } from "./giacPrint.ts";
-import { contradictedCall, contradictedFloats, decidedAtDouble, decideTwice, nonRealArg, restsOnDecision } from "./decisions.ts";
+import { valuePrecision, withDigits } from "./numeric.ts";
+import { notBuiltin } from "./names.ts";
+import { holdsList, isError, leadingName, namesIn, parsePrinted, wholeCall, wordsOf } from "./giacPrint.ts";
+import { restsOnDecision } from "./decisions.ts";
 import { assignmentIn, clearingCall, formIn, formOf, functionTarget, mayStore, NOT_HERE_HEADS, programStores, scratchBack, STATE_HEADS, STRING_HEADS, writesScratch, writesThrough, type InputForm, type ProgramStores } from "./stores.ts";
-import { fnFacts, inherited, nameFacts, readFacts, readsFacts, storedFacts, storeFacts, type FactsHost } from "./facts.ts";
-import { changedPart, changesOf, isOurs, namesOf, namesPart, readsFrom, statePart, tableOf, type InputReads, type StoredName } from "./stateRead.ts";
-import { applyDefChanges, keyOf, PREVIEW_MAX, replayOrder, type DefChange, type DefEntry, type NameFacts, type StoredMark } from "./defs.ts";
-import { aloneFacts, resultFacts, sideShown, storedMark } from "./storedMark.ts";
+import { fnFacts, inherited, nameFacts, readsFacts, storeFacts, type FactsHost } from "./facts.ts";
+import { changedPart, changesOf, isOurs, namesOf, readsFrom, statePart, tableOf, type InputReads, type StoredName } from "./stateRead.ts";
+import { holdHugeDecisions } from "./hugeAngle.ts";
+import { PREVIEW_MAX, type DefChange, type DefEntry, type NameFacts, type StoredMark } from "./defs.ts";
+import { resultFacts, sideShown, storedMark } from "./storedMark.ts";
 import { SOLVE_HARD_TIMEOUT_S, solveRequest, unknownsOf } from "./solve.ts";
 import { analyze, table } from "./analysis.ts";
-import { UNIT_DEFINITIONS, unitEval, withNames } from "../units/evaluate.ts";
+import { UNIT_DEFINITIONS, unitEval, withNames, withoutFormula, type FormulaReader } from "../units/evaluate.ts";
 import { constUncDigits, inexactConstsIn, withConstValues, type ConstTable } from "./constUnc.ts";
-import { CHIP_PREFIX, EQ_DIFF, EQ_INEXACT_FLAG, EQ_VERDICT } from "./ourNames.ts";
+import { CHIP_PREFIX, CONST_PREFIX, EQ_DIFF, EQ_INEXACT_FLAG } from "./ourNames.ts";
 import { chipCommand, chipNameFacts, chipSigma, chipsIn, literalChip, withChipValues, type ChipFactsTable } from "./chipFacts.ts";
-import { nameSigma, nameSigmaInputs, namesChanged, unitNamesOf, unitOfStore, withNameFacts } from "./nameSigma.ts";
-import type { Quantity, UnitError, UnitJob } from "../units/types.ts";
-import { contextDiff, hostContext, isFlagName, namesFlag, namesUnreadFlag } from "./flags.ts";
+import { nameSigma, nameSigmaInputs, namesChanged, sigmaStart, programsOf, sigmaThrough, unitNamesOf, unitOfStore, withSigmaLost } from "./nameSigma.ts";
+import type { FormulaResult, Quantity, UnitError, UnitJob } from "../units/types.ts";
+import { contextDiff, hostContext, namesFlag, namesUnreadFlag } from "./flags.ts";
 import { contextOf, gated, type GatedGiac } from "./ctxGate.ts";
 import { aboutsOf, leakPart, namesAssuming, putBack, selfHolding, setsAssumption } from "./assumed.ts";
-import { plainRowsText, soleMatrixLatexOfText } from "./matrixType.ts";
 import { readMatrices, type MatrixRead } from "./matrixRead.ts";
 import { readPlotValues, type PlotValue } from "./plotValues.ts";
-import { casSequence, nameBack } from "./sequences.ts";
 import { exportText, importText } from "./library.ts";
+import { DefsReplay } from "./defsReplay.ts";
+import { CONSTANT_NAMES, DefsLog } from "./defsLog.ts";
+import { casAnswer, casDecide, casErrorAnswer, casRefusals, type CasError, type CasRun } from "./casSteps.ts";
 import { deadEngine, startDead } from "./dead.ts";
+import { giacFree } from "./giacFree.ts";
+
+export { REPLAY_BATCH } from "./defsReplay.ts";
 
 /** G65: what the call after an input found: the names it read and stored (stateRead.ts), and Giac's settings. */
-interface AfterInput {
+export interface AfterInput {
   reads: InputReads;
   /** The table after the input (when the state was read) and the names that changed or went. */
   table: Map<string, StoredName> | null;
@@ -157,12 +148,6 @@ class GiacSyntaxError extends Error {
   }
 }
 
-type CasError = NonNullable<CasResult["error"]>;
-
-/** Names in a printed value that are not user names (a value with only these in it does not depend on the order of the
- *  replay). */
-const CONSTANT_NAMES: ReadonlySet<string> = new Set(["i", "pi", "e", "infinity", "inf", "undef", "euler_gamma", "true", "false"]);
-
 
 /** Engine state and the synchronous operations on it. One per Giac instance. */
 export class EngineHost implements FactsHost {
@@ -191,10 +176,15 @@ export class EngineHost implements FactsHost {
   /** UNIT_DEFINITIONS are loaded (the first units request). */
   private unitsLoaded = false;
 
-  /** This engine's copy of the definitions log (defs.ts): what the user's names hold, and the mark facts of the
-   *  variables that hold floats (decisions M4-7). */
-  private log: DefEntry[] = [];
-  byName = new Map<string, DefEntry>();
+  /** G827: this engine's copy of the definitions log (defsLog.ts); byName is its entries by name. */
+  private readonly defsLog: DefsLog;
+  get byName(): Map<string, DefEntry> {
+    return this.defsLog.byName;
+  }
+  /** G46: the flagged values whose preview matched neither reading; kept as they were (R14 section 7). */
+  get unmatched(): string[] {
+    return this.defsLog.unmatched;
+  }
   /** G49: the chips the current Home input holds by name (`pasr_<k>`), with the facts they lend (as a stored float's). */
   readonly chipFacts = new Map<string, NameFacts>();
   /** G225f2: the chips of the current Home input whose value is a list (isList). */
@@ -212,75 +202,13 @@ export class EngineHost implements FactsHost {
 
   /** G83: the user's functions restore() has not given to Giac yet, by name; loaded on first use (need). */
   private pending = new Map<string, DefEntry>();
+  /** G314: the definitions replay (defsReplay.ts) over this host's state. */
+  private readonly defs: DefsReplay;
 
   /** Loads the definitions `text` mentions that are not loaded yet: the user's pending functions (G83) and ours.
    *  Called before every input reaches Giac. */
   need(text: string): void {
-    if (this.pending.size) this.loadPending(text);
-    this.needOurs(text);
-  }
-
-  /** Our definitions (ENGINE_DEFINITIONS, eseries) that `text` mentions and that are not loaded yet. */
-  private needOurs(text: string): void {
-    for (const name of definitionsUsedBy(text)) {
-      if (this.loaded.has(name)) continue;
-      this.giac.eval(name in WORD_DEFINITIONS ? wordDefinitions(this.word.bits, this.word.signed)[name]! : (ENGINE_DEFINITIONS[name] ?? eseriesDefinition()));
-      for (const n of name in ENGINE_DEFINITIONS ? [name] : WORKER_DEFINITION_NAMES) this.loaded.add(n); // eseries + helper
-    }
-  }
-
-  /**
-   * G83 (docs/04 6.2): every pending function whose name is a word in `text`, and, transitively, every pending function
-   * named in such a body or in the stored value of a name the text reads (`S:=(g(x))` reads g), goes to Giac in one
-   * batch. A text that lists or clears the names (VARS, expr, rm_all_vars, restart, restart_vars, rm_a_z) loads them all.
-   */
-  private loadPending(text: string): void {
-    const queue = wordsOf(text).some((w) => LOAD_ALL.has(w)) ? [...this.pending.keys()] : wordsOf(text);
-    const seen = new Set<string>();
-    const todo: DefEntry[] = [];
-    while (queue.length) {
-      const n = queue.pop()!;
-      if (seen.has(n)) continue;
-      seen.add(n);
-      const e = this.pending.get(n) ?? this.byName.get(n);
-      if (!e || e.kind === "assume") continue;
-      if (this.pending.has(n)) todo.push(e);
-      for (const c of e.cmds) for (const w of wordsOf(c)) if (!seen.has(w)) queue.push(w);
-    }
-    if (!todo.length) return;
-    for (const e of todo) {
-      this.pending.delete(e.name);
-      this.needOurs(e.cmds[0]!);
-    }
-    for (let k = 0; k < todo.length; k += REPLAY_BATCH) {
-      const part = todo.slice(k, k + REPLAY_BATCH);
-      this.runBatch(part.map((e) => e.cmds[0]!), part.map((e) => e.name));
-    }
-    // The stored table learns the loaded names as Giac prints them, so the input's state part does not count them as
-    // its stores (G65's changesOf would log them as vars with the input's facts).
-    // G104: their entries only
-    const node = parsePrinted(this.giac.eval(namesPart(this.modeDigits, todo.map((e) => e.name))));
-    const table = node ? tableOf(node) : null;
-    if (table) for (const e of todo) { const t = table.get(e.name); if (t) this.stored.set(e.name, t); }
-    // the `// Success` notes and any error of the load are not the input's
-    this.giac.clearMessages();
-  }
-
-  /**
-   * G29: plain commands (`a:=1;b:=2;`) in one Giac call. One that printed an error or returned one is run again one
-   * command at a time (values and functions can be set twice), so one bad entry never takes the others down (G19).
-   */
-  private runBatch(batch: readonly string[], names: readonly string[]): void {
-    if (!batch.length) return;
-    this.giac.clearMessages();
-    const out = this.giac.eval(batch.join(";") + ";");
-    // Any message or error result: a syntax error, or a reserved name that aborts the rest of the batch (`pi:=3`).
-    if (batch.length > 1 && (/error|reserved word|not allowed/i.test(this.giac.messages()) || /^GIAC_ERROR/.test(out))) {
-      // Errors only: a warning (`declared as global`) is no reason to run twice. The names are purged first, so a
-      // rerun sees them as free again, as in the first run (G3: S:=(K*x+1) must not meet a K set by the aborted run).
-      for (const n of names) this.giac.eval(`purge(${n})`);
-      for (const c of batch) this.giac.eval(c);
-    }
+    this.defs.need(text);
   }
 
   constructor(raw: GiacApi, rawBridge: GiacBridge) {
@@ -294,6 +222,8 @@ export class EngineHost implements FactsHost {
     });
     this.giac = giac;
     this.bridge = bridge;
+    this.defsLog = new DefsLog({ giac, host: this, pending: this.pending, treeOf: (input) => this.treeOf(input), formFor: (input) => this.formFor(input), side: (name, view, home, digits, angle) => this.side(name, view, home, digits, angle) });
+    this.defs = new DefsReplay({ giac, loaded: this.loaded, pending: this.pending, byName: () => this.byName, stored: () => this.stored, word: () => this.word, modeDigits: () => this.modeDigits });
     // R64, G46: Giac in radians, and pasdeg (our parser's degree factor) set before any input: the units, raw eval and
     // replay paths have no mode setup of their own
     giac.eval(angleCommand("rad"));
@@ -331,61 +261,26 @@ export class EngineHost implements FactsHost {
     this.watched = { eval: read, value, ambiguousPower: () => ambiguous, roundedPivot: () => rounded, digits: giac.digits };
   }
 
-  /** Replays definitions (a fresh engine: at init, or the stored log on first launch) and adds them to the log.
-   *  Symbolic values first, while every name in them is still free (defs.ts). Returns the time it took. */
+  /** Replays definitions (a fresh engine: at init, or the stored log on first launch; defsReplay.ts) and adds them to
+   *  the log. Returns the time it took. */
   restore(stored: readonly DefEntry[]): number {
     const t0 = performance.now();
-    const entries = this.withoutFlags(this.migrated(stored));
-    // G83: a function (one balanced command) waits in `pending` until an input names it (need). One whose name Giac
-    // already holds is replayed now: a loaded body that calls it would otherwise meet the old definition.
-    const plain = (e: DefEntry): boolean => (e.kind === "var" || e.kind === "fn") && e.cmds.length === 1 && balanced(e.cmds[0]!, "typed");
-    for (const e of entries) {
-      if (e.kind !== "other") this.pending.delete(e.name);
-      if (e.kind === "fn" && plain(e) && !this.byName.has(e.name)) this.pending.set(e.name, e);
-    }
-    // G29: values go to Giac REPLAY_BATCH at a time (`a:=1;b:=2;`), which halves the per-call cost. Assumptions and
-    // inputs kept as typed go alone.
-    let batch: string[] = [];
-    let names: string[] = [];
-    const flush = (): void => {
-      this.runBatch(batch, names);
-      batch = [];
-      names = [];
-    };
-    for (const e of replayOrder(entries)) {
-      if (this.pending.get(e.name) === e) continue;
-      // A replayed command may use one of ours, or a pending function (G83). A symbolic value is set while every
-      // name in it is still free (G3), so it loads only ours.
-      for (const c of e.cmds) {
-        if (e.early) this.needOurs(c);
-        else this.need(c);
-      }
-      if (plain(e)) {
-        batch.push(e.cmds[0]!);
-        names.push(e.name);
-        if (batch.length >= REPLAY_BATCH) flush();
-      } else {
-        flush();
-        for (const c of e.cmds) this.giac.eval(c);
-      }
-    }
-    flush();
-    this.record(entries.map((e) => ({ set: e })));
+    const entries = this.defsLog.withoutFlags(this.defsLog.migrated(stored));
+    this.defs.replay(entries);
+    this.defsLog.record(entries.map((e) => ({ set: e })));
     // G67: a replayed body or command may have changed a Giac setting; G65: the table of stored names, in the same call
     const post = this.after("", false, "full");
     this.commit(post);
-    this.otherToNames(entries, post);
+    this.defsLog.otherToNames(entries, post);
     return performance.now() - t0;
   }
 
-  /** G67: the entries without a Giac setting (a log stored before G67 holds `approx_mode:=(1)`, `Digits:=(14)`): a named
-   *  one goes from the client's log too (a purge in takeMigrated), one kept as typed is only not replayed. */
-  private withoutFlags(entries: readonly DefEntry[]): readonly DefEntry[] {
-    const flagged = entries.filter((e) => (e.kind === "other" ? e.cmds.some((c) => namesFlag(c, "typed")) : isFlagName(e.name)));
-    if (!flagged.length) return entries;
-    const names = flagged.filter((e) => e.kind !== "other").map((e) => e.name);
-    if (names.length) this.migratedChanges.push({ purge: names });
-    return entries.filter((e) => !flagged.includes(e));
+  /** G394: each name free in Giac, or the user's own (stored, and its value reads back as stored; giacFree.ts). */
+  isGiacFree = (names: readonly string[]): boolean[] => giacFree(this.giac, names, { text: (n) => this.stored.get(n)?.text, digits: this.modeDigits });
+  /** G46: what the last restore() changed in the entries it was given (flagged values resolved), for the client to
+   *  keep and store; taken once (defsLog.ts). */
+  takeMigrated(): DefChange[] {
+    return this.defsLog.takeMigrated();
   }
 
   /**
@@ -425,15 +320,16 @@ export class EngineHost implements FactsHost {
     if (state === true && writesScratch(input, (n) => this.keptOf(n))) this.giac.eval(scratchBack(typed, (n) => this.byName.get(n)));
     let stateNode = state ? parsePrinted(this.giac.eval(cands ? changedPart(this.modeDigits, known, assumed) : statePart(this.modeDigits, assumed))) : null;
     const leakNode = stateNode ?? (risky ? parsePrinted(this.giac.eval(leakPart([...this.stored.keys(), ...this.skipped], assumed))) : null);
-    const purged = leakNode ? this.assumptionsBack(input, leakNode, assumed, typed, keep) : [];
+    const { purged, restored } = leakNode ? this.assumptionsBack(input, leakNode, assumed, typed, keep) : { purged: [], restored: [] };
     this.assumeRisk = false;
     // G93: VARS() (either read) lacks pasdeg: a command cleared every name, ours too; lacks a logged name: the state is
-    // read in full in this Enter (G92's read alone has no table), and the log follows Giac
+    // read in full in this Enter (G92's read alone has no table), and the log follows Giac (G614: not for a logged
+    // assumption G92 just put back, as sum's index)
     let lost: string[] = [];
     if (leakNode && input !== "") {
       const held = new Set(namesOf(leakNode));
       if (!held.has(PASDEG)) this.oursGone();
-      lost = [...this.byName.keys()].filter((n) => !held.has(n) && !this.pending.has(n));
+      lost = [...this.byName.keys()].filter((n) => !held.has(n) && !this.pending.has(n) && !restored.includes(n));
       if (!held.has(PASDEG)) lost.push(...this.pending.keys());
       if (lost.length && !stateNode) stateNode = parsePrinted(this.giac.eval(statePart(this.modeDigits)));
     }
@@ -469,9 +365,9 @@ export class EngineHost implements FactsHost {
    * assumption whose about() changed is purged and set again from its entry, unless the input's own targets name it
    * (`purge(x)`, `x:=3`; all of them when they are unknown, `restart`). An input that sets an assumption (its text names
    * assume or additionally, or calls a stored function whose definition does) keeps what it did: its about()s become
-   * the ones expected, as does restore()'s replay. Returns the names purged.
+   * the ones expected, as does restore()'s replay. Returns the names purged and the logged ones set again.
    */
-  private assumptionsBack(input: string, node: NonNullable<ReturnType<typeof parsePrinted>>, assumed: readonly string[], typed: ReadonlySet<string>, sets: boolean): string[] {
+  private assumptionsBack(input: string, node: NonNullable<ReturnType<typeof parsePrinted>>, assumed: readonly string[], typed: ReadonlySet<string>, sets: boolean): { purged: string[]; restored: string[] } {
     const abouts = assumed.length ? aboutsOf(node, assumed.length) : [];
     for (const n of this.abouts.keys()) if (!assumed.includes(n)) this.abouts.delete(n);
     // restore() reads with no input: what the log's replay set is the log's
@@ -488,11 +384,11 @@ export class EngineHost implements FactsHost {
     const mine = moved.length ? this.candidatesOf(input) : null;
     const back = mine ? moved.filter((n) => !mine.has(n)) : [];
     for (const n of moved) if (!back.includes(n)) this.abouts.delete(n);
-    if (!fresh.length && !back.length) return [];
+    if (!fresh.length && !back.length) return { purged: [], restored: [] };
     const entries = back.map((n) => this.byName.get(n)!);
     this.giac.eval(putBack(fresh, entries));
     if (entries.some((e) => e.cmds.some((c) => namesFlag(c, "typed")))) this.modeKey = "";
-    return fresh;
+    return { purged: fresh, restored: back };
   }
 
   /**
@@ -661,83 +557,11 @@ export class EngineHost implements FactsHost {
     this.giac.eval(pasdegCommand(this.modeAngle));
   }
 
-  /** G93: the log purges the names the call after the input found gone (post.lost) that it still holds, assume entries
-   *  too: the command did what it says, and a relaunch does not bring them back. Added to the input's changes. */
-  private followLost(post: AfterInput, defs: DefChange[]): DefChange[] {
-    const gone = post.lost.filter((n) => this.byName.has(n) || this.pending.has(n));
-    if (!gone.length) return defs;
-    for (const n of gone) this.pending.delete(n);
-    const change: DefChange = { purge: gone };
-    this.record([change]);
-    return [...defs, change];
-  }
-
   /** The table the last call read becomes the host's (after the input's facts were taken from the one before). */
   private commit(post: AfterInput): void {
     if (post.table) this.stored = post.table;
     if (post.skipped) this.skipped = post.skipped;
     this.post = null;
-  }
-
-  /** F58, for a log stored before G65: an "other" entry (`x:=y:=3`) outlives purge(x), purge(y). After the replay it
-   *  becomes var entries for the names the replay set that no entry holds (their names come from the table), and goes
-   *  from the log (a purge of `#<cmds>`, defs.ts); passed on through migratedChanges. One that set no new name stays. */
-  private otherToNames(entries: readonly DefEntry[], post: AfterInput): void {
-    const others = entries.filter((e) => e.kind === "other" && e.cmds.some((c) => this.formFor(c).stores));
-    if (!others.length || !post.table) return;
-    const base = { preview: "", view: "cas" as const, time: Date.now() };
-    const sets: DefChange[] = [];
-    for (const name of post.changes?.changed ?? []) {
-      if (this.byName.has(name) || isFlagName(name)) continue;
-      const snap = this.snapshot(name, 12);
-      if (snap) sets.push({ set: { name, kind: "var", cmds: [snap.cmd], ...base, ...(snap.early ? { early: true } : {}) } });
-    }
-    if (!sets.length) return;
-    const changes: DefChange[] = [{ purge: others.map((e) => keyOf(e)) }, ...sets];
-    this.record(changes);
-    this.migratedChanges.push(...changes);
-  }
-
-  /** G46: what the last restore() changed in the entries it was given (flagged values resolved), for the client to
-   *  keep and store; taken once. */
-  private migratedChanges: DefChange[] = [];
-  /** G46: the flagged values whose preview matched neither reading; kept as they were (R14 section 7). */
-  unmatched: string[] = [];
-
-  takeMigrated(): DefChange[] {
-    const out = this.migratedChanges;
-    this.migratedChanges = [];
-    return out;
-  }
-
-  /** The entries with every flagged value (`migrate: "angle"`, angleMigration.ts) read both ways against its preview. */
-  private migrated(entries: readonly DefEntry[]): readonly DefEntry[] {
-    if (!entries.some((e) => e.migrate)) return entries;
-    const changes: DefChange[] = [];
-    const out = entries.map((e) => {
-      if (!e.migrate) return e;
-      const { migrate: _, ...rest } = e;
-      const r = e.cmds.length === 1 ? resolveAngle(this.giac, e.cmds[0]!, e.preview) : null;
-      if (!r) this.unmatched.push(e.name);
-      const next: DefEntry = r ? { ...rest, cmds: [r.cmd], ...(r.angle ? { angle: r.angle } : {}) } : rest;
-      changes.push({ set: next });
-      return next;
-    });
-    this.migratedChanges.push(...changes);
-    return out;
-  }
-
-  /** G371 (nameSigma.ts withNameFacts): the store's entry with its σ and unit, in this host's log too. */
-  private nameFacts(defs: DefChange[], name: string | undefined, unc: Parameters<typeof withNameFacts>[2], unit: Parameters<typeof withNameFacts>[3]): DefChange[] {
-    const out = withNameFacts(defs, name, unc, unit);
-    if (out !== defs) this.record(out.filter((c) => "set" in c && c.set.name === name));
-    return out;
-  }
-
-  private record(changes: readonly DefChange[]): void {
-    if (!changes.length) return;
-    this.log = applyDefChanges(this.log, changes);
-    this.byName = new Map(this.log.filter((e) => e.kind !== "other").map((e) => [e.name, e]));
   }
 
   eval(input: string): { output: string; ok: boolean; engineMs: number; defs: DefChange[] } {
@@ -750,74 +574,14 @@ export class EngineHost implements FactsHost {
     let defs: DefChange[] = [];
     if (ok && this.formFor(input).stores) {
       const post = this.after(input, true, true);
-      defs = this.followLost(post, this.defsAfter(input, [input], output, null, null, "home", 12, undefined, post));
+      defs = this.defsLog.followLost(post, this.defsLog.defsAfter(input, [input], output, null, null, "home", 12, undefined, post));
       this.commit(post);
     } else if (this.assumeRisk || this.callsDefining(input, namesAssuming, true)) {
       const post = this.after(input, false, false);
-      defs = this.followLost(post, defs);
+      defs = this.defsLog.followLost(post, defs);
       this.commit(post);
     }
     return { output, ok, engineMs: performance.now() - t0, defs };
-  }
-
-  /**
-   * What an input that may store changed, as entries for the definitions log (defs.ts), recorded in this engine's copy
-   * too. G65: the names come from Giac's state (`post`, the call after the input): every name whose stored text changed
-   * or appeared, and every name a top-level store sets (its value may print as before: sto(F,pB) over pB:=899450126402),
-   * is a variable set again from its value (`snapshot`), or the function `f(x):=…` defines (replayed as `ran`); a name
-   * that went, or that `purge(…)` names, is purged. `facts`: what a variable takes (storedFacts' rule), `fn`: what the
-   * function takes; `angle`: the mode a variable was stored in (G34), recorded with it when known.
-   */
-  private defsAfter(input: string, ran: string[], preview: string, facts: NameFacts | null, fn: NameFacts | null, view: "home" | "cas", digits: number, angle: "rad" | "deg" | undefined, post: AfterInput, home?: { r: HomeResult; s: HomeSettings; lent: readonly NameFacts[] }): DefChange[] {
-    const base = { preview: dropAngleFactor(preview.trim(), "printed").slice(0, PREVIEW_MAX), view, time: Date.now() };
-    const purged = (wholeCall(input, "purge", "typed") ?? []).filter((n) => isName(n, true));
-    const gone = [...new Set([...purged, ...(post.changes?.removed ?? [])])];
-    const head = callsOf(input.trimStart(), ["assume", "additionally"], "typed")[0];
-    const subject = head?.at === 0 ? leadingName(input.trimStart().slice(head.open + 1)) : null;
-    // G100: the input's tree (parsed for the state read): the function `f(x):=…` defines, and the stores a program keeps
-    const tree = this.treeOf(input);
-    const def = formOf(input, tree, () => false).defined;
-    const kept = tree.program && tree.top.length === 1 ? programStores(tree) : undefined;
-    // G317: the target of a plain store of the whole result (`X ▶ A`, `A:=X`) holds the result; any other name its own value
-    const target = tree.top.length === 1 && tree.form === "name" ? tree.top[0] : null;
-    // A state that could not be read: the names the parse says it sets.
-    const changed = post.table
-      ? [...new Set([...(post.changes?.changed ?? []), ...post.reads.targets.filter((n) => post.table!.has(n))])]
-      : [...new Set([...post.reads.targets, ...(def ? [def.name] : [])])];
-    let changes: DefChange[] = gone.length ? [{ purge: gone }] : [];
-    if (head && subject) {
-      const name = subject;
-      const prev = this.byName.get(name);
-      const cmds = head.name === "additionally" && prev?.kind === "assume" ? [...prev.cmds, ...ran] : ran;
-      changes.push({ set: { name, kind: "assume", cmds, ...base } });
-    }
-    for (const name of changed) {
-      if (def?.kind === "fn" && def.name === name) {
-        changes.push({ set: { name, kind: "fn", cmds: ran, ...(fn ? { facts: fn } : {}), ...(kept ? { stores: kept } : {}), ...base } });
-        continue;
-      }
-      const snap = this.snapshot(name, digits);
-      // G328: a name beside the result stores its own facts (Home), the target the result's
-      const side = snap && name !== target ? this.side(name, view, home && { s: home.s, float: snap.float, alone: aloneFacts(this, tree, name, home.r, home.lent) }, digits, angle) : null;
-      changes.push(
-        snap
-          ? { set: { name, kind: "var", cmds: [snap.cmd], ...storedFacts(side && side.facts !== undefined ? side.facts : facts, snap.float), ...(kept && def?.name === name ? { stores: kept } : {}), ...base, ...(side ? side.shown : home ? storedMark(home.r, digits) : {}), ...(snap.early ? { early: true } : {}), ...(angle ? { angle } : {}) } }
-          : { purge: [name] },
-      );
-    }
-    // G67: a Giac setting is never a user's name, in any form (`approx_mode:=(1)`, `Digits:=(14)`, `purge(epsilon)`), and
-    // an input kept as typed that sets one is not kept (the check after the call has put the setting back)
-    changes = changes.flatMap((c): DefChange[] => {
-      if ("purge" in c) {
-        const kept = c.purge.filter((n) => !isFlagName(n));
-        return kept.length ? [{ purge: kept }] : [];
-      }
-      return isFlagName(c.set.name) || (c.set.kind === "other" && namesFlag(input, "typed")) ? [] : [c];
-    });
-    // G83: a new definition or a purge of a pending name: the old definition never comes back
-    for (const c of changes) for (const n of "purge" in c ? c.purge : [c.set.name]) this.pending.delete(n);
-    this.record(changes);
-    return changes;
   }
 
   /** G317, G328 (storedMark.ts sideShown): the preview, mark and Home facts of a name set beside the result. The input's tree is kept. */
@@ -829,19 +593,6 @@ export class EngineHost implements FactsHost {
   }
 
   /**
-   * A variable's value as a command that sets it again: `B:=(<value>)`, floats as `evalf(<exact>,k)` with the digits
-   * they print with (doubles: 14). `early`: the value has names in it, so it must be set before any of them is.
-   * Null when the name holds nothing. The command is typed, as every log command is (G105f2: giacPrint.ts typedFromPrinted).
-   */
-  private snapshot(name: string, digits: number): { cmd: string; float: boolean; early: boolean } | null {
-    const t = withDigits(this.giac, DOUBLE_DIGITS, digits, () => this.giac.eval(name)).trim();
-    if (t === "" || t === name || isError(t)) return null;
-    const float = hasFloat(t);
-    const early = namesIn(t, "printed").some((n) => !CONSTANT_NAMES.has(n));
-    return { cmd: `${name}:=(${typedFromPrinted(float ? floatsAsEvalf(t) : t)})`, float, early };
-  }
-
-  /**
    * `consts` (G26): the constants the input holds by name (`pasc_<id>`) with their values and uncertainties. The
    * values are put in and the input evaluates as without the table; a numeric result from an inexact constant then
    * carries `uncDigits` (constUnc.ts). `chips` (G49): the chips it holds by name (`pasr_<k>`, chipFacts.ts). An exact
@@ -850,30 +601,36 @@ export class EngineHost implements FactsHost {
    * would outlive the run. A value stored from an input with an inexact constant or chip keeps `inexact` facts.
    * Without the tables, nothing changes.
    */
-  home(typed: string, s: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable): { result: HomeResult; defs: DefChange[] } {
+  home(typed: string, s: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable, valueOnly?: boolean): { result: HomeResult; defs: DefChange[] } {
     this.post = null;
     this.parsed = null;
     this.assumeRisk = false;
     // G91: a precision with no name in it (`approx(e,2*10)`) is read as the literal it gives
     const input = askedLiterals(this.giac, typed, () => this.useHomeMode(s));
+    // R367f1: an app's value line (`valueOnly`) never stores: an input whose form stores (G100, a call into a program too) is refused unrun
+    const no = valueOnly && this.formFor(input).stores ? enEngine["error.notHere"] : null;
+    if (no) return { result: { ok: false, display: no, path: "float-error", approximate: false, exactMs: 0, totalMs: 0, error: "notHere", ...safePrecision(no) }, defs: [] };
     const used = this.usesOf(input); // G212: before the input runs (it may store to them), as cas()
     const reads = this.valuesOf(used); // G213f1
     const unitNames = this.unitNamesOf(input); // G392: before the run too (it may store to them)
+    const through = this.unitNamesOf(input, true); // G550: the σ names it reaches only through a body
+    const programs = this.programsOf(input); // R552f1
     const cleared = this.clearing(input, () => this.useHomeMode(s));
-    const out = cleared ? this.homeRun(cleared.answer, s, false) : this.homeTabled(input, s, consts, chips, reads);
+    const out = cleared ? this.homeRun(cleared.answer, s, false) : this.homeTabled(input, s, consts, chips, reads, through);
     if (out.result.ok) out.result.reads = reads;
     if (used.length && out.result.ok) out.result.uses = used;
     if (unitNames.length && out.result.ok) out.result.unitNames = unitNames;
+    if (programs && out.result.ok) out.result.programs = programs;
     // G67, G65: the call after the input, if the run did not make it (an error: a syntax error ran nothing)
     const post = cleared?.post ?? this.post ?? this.after(input, false, out.result.error !== "syntax" && this.formFor(input).stores);
-    out.defs = this.followLost(post, out.defs);
+    out.defs = this.defsLog.followLost(post, out.defs);
     this.commit(post);
     return post.reset ? { ...out, result: { ...out.result, settingReset: true } } : out;
   }
 
-  private homeTabled(input: string, s: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable, reads: readonly StoredRead[] = []): { result: HomeResult; defs: DefChange[] } {
+  private homeTabled(input: string, s: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable, reads: readonly StoredRead[] = [], through: readonly string[] = []): { result: HomeResult; defs: DefChange[] } {
     const sigNamed = nameSigmaInputs(reads, this.byName); // G371: the stored names with σ the input reads, σ and value before the run
-    if (!consts && !chips && !sigNamed.length) return this.homeRun(input, s, false);
+    if (!consts && !chips && !sigNamed.length && !through.length) return this.homeRun(input, s, false);
     const form = this.formFor(input);
     const asg = form.assignment;
     const stateful = form.stores;
@@ -894,19 +651,25 @@ export class EngineHost implements FactsHost {
     try {
       const ran = consts ? withConstValues(named, consts) : named;
       const out = this.homeRun(ran, s, inexactIn, lent, formIn(form, ran));
-      out.defs = this.nameFacts(out.defs, asg?.name, undefined, asg ? unitOfStore(asg.rhs, chips ?? {}, this.byName) : undefined); // G371: a unit chip's unit
+      out.defs = this.defsLog.nameFacts(out.defs, asg?.name, undefined, asg ? unitOfStore(asg.rhs, chips ?? {}, this.byName) : undefined); // G371: a unit chip's unit
       const chipSig = chipSigma(asg ? (formIn(form, named).assignment?.rhs ?? named) : named, chips ?? {}); // R61: σ chips (G26's body without)
       // G371: a name the run set again is left out (its σ and value were read before it, but a call may have set it
       // first); the store's own target is read before it is set, unless its right side stores (a program call)
       const changed = namesChanged(out.defs);
       const ownTarget = asg && !this.storesIn(asg.rhs) ? asg.name : undefined;
-      const sig = nameSigma(chipSig.body, sigNamed.filter((v) => !changed.has(v.stored) || v.stored === ownTarget)), inputs = [...chipSig.inputs, ...sig.inputs];
+      const sig = nameSigma(chipSig.body, sigNamed.filter((v) => !changed.has(v.stored) || v.stored === ownTarget), through.filter((n) => !changed.has(n))), inputs = [...chipSig.inputs, ...sig.inputs];
       // A setting the input changed was put back after its run: it is not run again (G67).
-      if ((!consts && !inputs.length) || (stateful && !asg) || this.post?.flagsChanged) return out;
-      const n = constUncDigits(this.giac, sig.body, consts ?? {}, out.result, Math.trunc(out.result.digits ?? s.digits), inputs, (m) => this.stored.has(m) || this.skipped.has(m) || this.byName.has(m) || this.pending.has(m) || m === asg?.name || m === form.defined?.name);
-      if (n === undefined) return out;
+      if ((!consts && !inputs.length && !sig.through.length) || (stateful && !asg) || this.post?.flagsChanged) return out;
+      const n = constUncDigits(this.giac, sig.body, consts ?? {}, out.result, Math.trunc(out.result.digits ?? s.digits), inputs, (m) => this.stored.has(m) || this.skipped.has(m) || this.byName.has(m) || this.pending.has(m) || m === asg?.name || m === form.defined?.name, sigmaStart);
+      // G550: σ inputs whose σ is not carried make the row ⚠ (nameSigma.ts withSigmaLost), never a bare value
+      const lost = n && "lost" in n ? [...inexactConstsIn(sig.body, consts ?? {}).map((id) => CONST_PREFIX + id), ...chipSig.inputs.map((v) => v.key ?? v.name), ...sigNamed.filter((v) => sig.inputs.includes(v.input)).map((v) => v.stored)] : out.result.ok ? sig.through : [];
+      if (lost.length || !n || "lost" in n) {
+        const o = withSigmaLost(out, lost, asg?.name); // a name it stores is ⚠ when read, in this host's log too
+        this.defsLog.record(o.defs.filter((c) => lost.length > 0 && "set" in c && c.set.name === asg?.name));
+        return o;
+      }
       const { uncTerms, ...unc } = n; // G274: the terms ride on the result, never in its facts
-      return { result: { ...out.result, facts: { ...out.result.facts, ...unc }, ...(uncTerms ? { uncTerms } : {}) }, defs: this.nameFacts(out.defs, asg?.name, unc, undefined) }; // G371: the store keeps σ
+      return { result: { ...out.result, facts: { ...out.result.facts, ...unc }, ...(uncTerms ? { uncTerms } : {}) }, defs: this.defsLog.nameFacts(out.defs, asg?.name, unc, undefined) }; // G371: the store keeps σ
     } finally {
       if (keep.size) this.giac.eval(`purge(${[...keep].map((k) => CHIP_PREFIX + k).join(",")})`);
       this.chipFacts.clear();
@@ -969,7 +732,7 @@ export class EngineHost implements FactsHost {
       const inexact = !fn && facts !== null && (inexactIn || result.facts.warn !== undefined);
       // G48: a symbolic value's facts count only when they say it is not exact (a float in it, a ⚠).
       const own = inexact ? { ...facts, inexact: true as const } : result.value || result.items ? facts : null;
-      defs = this.defsAfter(input, ran, result.display, storeFacts(own, lent, read), fn ? facts : null, "home", digits, s.angle, post, { r: result, s, lent }); // S53f1, G317, G328
+      defs = this.defsLog.defsAfter(input, ran, result.display, storeFacts(own, lent, read), fn ? facts : null, "home", digits, s.angle, post, { r: result, s, lent }); // S53f1, G317, G328
     }
     return { result, defs };
   }
@@ -993,18 +756,35 @@ export class EngineHost implements FactsHost {
 
   /** G392: the stored variables with a unit `input` reaches (nameSigma.ts unitNamesOf): from the names its tree reads
    *  (a store's: its stored side; as usesOf), through the names each stored value or body holds (Giac's table, G65), or
-   *  for a function restore() has not given to Giac yet (G83) the names its definition's tree reads. Before the run. */
-  private unitNamesOf(input: string): string[] {
-    if (![...this.byName.values()].some((e) => e.unit) || !wordsOf(input).some((w) => this.byName.has(w))) return [];
+   *  for a function restore() has not given to Giac yet (G83) the names its definition's tree reads. Before the run.
+   *  G550, `sigma`: the variables with σ it reaches through a body instead (nameSigma.ts sigmaThrough). */
+  private unitNamesOf(input: string, sigma = false): string[] {
+    if (![...this.byName.values()].some((e) => (sigma ? e.kind === "var" && e.facts?.uncSigma : e.unit)) || !wordsOf(input).some((w) => this.byName.has(w))) return [];
+    return (sigma ? sigmaThrough : unitNamesOf)(this.readOf(input), this.byName, this.heldBy);
+  }
+
+  /** The names `input`'s tree reads, a store's stored side only (as usesOf). */
+  private readOf(input: string): string[] {
     const tree = this.treeOf(input);
     const set = assignmentIn(input, tree) ? [] : tree.top;
-    const namesOf = (n: string): readonly string[] => {
-      const held = this.stored.get(n)?.names;
-      if (held) return held;
-      const p = this.pending.get(n);
-      return p ? this.bridge.parse(p.cmds[0]!).reads : [];
-    };
-    return unitNamesOf(tree.reads.filter((n) => !set.includes(n)), this.byName, namesOf);
+    return tree.reads.filter((n) => !set.includes(n));
+  }
+
+  /** The names a stored value or function body holds: Giac's table, or for a function restore() has not given to Giac yet (G83) its definition's tree. */
+  private readonly heldBy = (n: string): readonly string[] => {
+    const held = this.stored.get(n)?.names;
+    if (held) return held;
+    const p = this.pending.get(n);
+    return p ? this.bridge.parse(p.cmds[0]!).reads : [];
+  };
+
+  /** R552f1: the definitions of the stored functions `input` reaches, through each other too (a call of f, which calls shl): the row
+   *  asks readsWordOf of each. None for a function's own definition (it runs no body). Before the run, as usesOf. */
+  private programsOf(input: string): string[] | undefined {
+    if (![...this.byName.values()].some((e) => e.kind === "fn") || !wordsOf(input).some((w) => this.byName.get(w)?.kind === "fn" || this.heldBy(w).length)) return undefined;
+    if (this.treeOf(input).program) return undefined;
+    const out = programsOf(this.readOf(input), this.byName, this.heldBy);
+    return out.length ? out : undefined;
   }
 
   /** G213f1: usesOf's names with Giac's stored text of each and whether it is exact (no facts kept: DefEntry.facts). */
@@ -1023,14 +803,16 @@ export class EngineHost implements FactsHost {
     const input = askedLiterals(this.giac, typed, () => this.useCasMode(s));
     const used = this.usesOf(input);
     const reads = this.valuesOf(used); // G213f1
+    const programs = this.programsOf(input); // R552f1
     this.post = null;
     const cleared = this.clearing(input, () => this.useCasMode(s));
     const out = this.casRun(cleared?.answer ?? input, s);
     if (used.length && out.result.ok) out.result.uses = used;
     if (out.result.ok) out.result.reads = reads;
+    if (programs && out.result.ok) out.result.programs = programs;
     // G67, G65: the call after the input, if the run did not make it (an error or a refusal)
     const post = cleared?.post ?? this.post ?? this.after(input, false, out.result.error !== "syntax" && this.formFor(input).stores);
-    out.defs = this.followLost(post, out.defs);
+    out.defs = this.defsLog.followLost(post, out.defs);
     this.commit(post);
     if (post.reset) out.result.settingReset = true;
     return out;
@@ -1065,7 +847,10 @@ export class EngineHost implements FactsHost {
     // G38 (docs/04 2.4 rule 2): Giac decides signs, comparisons and floor at Digits, so the evaluation runs at P; the
     // mode's Digits stays the setting, which prints the floats of a non-number.
     const digitsSet = Math.trunc(s.digits);
-    const body = guarded ? guarded.rhs : exactInput;
+    const builtin = notBuiltin(this.giac);
+    const userFn = (name: string): boolean => builtin(name) && !(name in ENGINE_DEFINITIONS) && !WORKER_DEFINITION_NAMES.includes(name);
+    const held = guarded || form.stores ? null : holdHugeDecisions(this.giac, exactInput, valuePrecision(digitsSet), (e) => withDigits(this.giac, valuePrecision(digitsSet), digitsSet, () => this.giac.eval(`(${e})`)), userFn); // G815 fix round 2: an abs over an angle past the cap, held (not in a store, which runs once)
+    const body = held?.held ?? (guarded ? guarded.rhs : exactInput);
     const run = (e = body): string => withDigits(this.giac, valuePrecision(digitsSet), digitsSet, () => this.strict.eval(`pcasans:=(${e})`));
     let text: string;
     let ambiguous: boolean;
@@ -1078,203 +863,29 @@ export class EngineHost implements FactsHost {
     }
     // A call to a stored function that stores (inc(x):={c:=c+1;c}) must not run again either, assigned or not (form.once).
     const single = form.stores;
-    const builtin = notBuiltin(this.giac);
-    const userFn = (name: string): boolean => builtin(name) && !(name in ENGINE_DEFINITIONS) && !WORKER_DEFINITION_NAMES.includes(name);
     // G171: an input that ran once too (not a definition); its refused store is purged, so no name keeps Giac's answer
     const onceRun = single && !guarded;
-    const shapes = (): ReturnType<typeof nonSquarePower> => onceRun && form.noValue ? false : nonSquarePower(this.giac, onceRun && asg0 ? asg0.rhs : body, text, ambiguous, () => false, performance.now() - t0, userFn, this.bodiesFor(input), onceRun, "pcasans");
-    if (isError(text)) {
-      // G225f2: Giac's error for operands of its matrix type of different shape is the refusal their plain rows get, as in Home
-      const sizes = isDimensionError(text) ? shapeRefusal(shapes()) : null;
-      if (sizes) return fail(enEngine[`error.${sizes}`], sizes);
-      const noLimit = errorRefusal(body, text); // G305 (F182): one-sided limits that differ: no limit, as in Home, nothing stored
-      if (noLimit) return fail(enEngine[`error.${noLimit}`], noLimit);
-      // G71 (F59): no MPFR value at P (a decision over BesselJ): an expression that stores nothing is decided at the double,
-      // with ⚠, as in Home. An assignment keeps the error (its definitions-log entry would hold a double).
-      const dbl = isTimeout(text) || asg0 || form.stores ? null : decidedAtDouble(this.giac, "pcasans", body, digitsSet);
-      if (dbl === null) return fail(text, isTimeout(text) ? "timeout" : "engine");
-      const why = { unaudited: unauditedIn(body, "typed") };
-      const engineMs = performance.now() - t0;
-      if ("text" in dbl) return { result: { ok: true, text: dbl.text, latex: dbl.text, timedOut: false, engineMs, approximate: true, facts: { exact: false, reliableDigits: null, warn: "unaudited", why } }, defs: [] };
-      const r = resultFromFacts(dbl.facts, dbl.shape, digitsSet, "numeric", true, engineMs);
-      const numeric = { ...r, facts: { ...r.facts, why } };
-      return { result: { ok: true, text: numeric.display, latex: numberLatex(numeric.display), timedOut: false, engineMs, numeric, facts: numeric.facts }, defs: [] };
-    }
+    // G314: the steps are casSteps.ts's; r carries the run and its current answer
+    const r: CasRun<AfterInput> = {
+      giac: this.giac, watched: this.watched, host: this, byName: () => this.byName, input, s, t0, exactInput, test, form, asg0, guarded, digitsSet, body, bare: held?.bare ?? null, run,
+      ambiguousPower: this.strict.ambiguousPower, single, onceRun, userFn, text, ambiguous, fail,
+      shapes: () => onceRun && form.noValue ? false : nonSquarePower(this.giac, onceRun && asg0 ? asg0.rhs : body, r.text, r.ambiguous, () => false, performance.now() - t0, userFn, this.bodiesFor(input), onceRun, "pcasans"),
+      // G65: the call after the input (its checks ran it again; nothing after this does but print the result).
+      after: () => this.after(input, true, single, r.text),
+      // G49f3: a function defined here keeps the facts of the names its body holds, as in Home (fnFacts).
+      defsOf: (post, preview, facts) => {
+        if (!single) return [];
+        const read = readsFacts(this, post.reads).facts;
+        const fn = post.reads.fn ? fnFacts(facts ? [facts] : [], read) : null;
+        return this.defsLog.defsAfter(input, [exactInput], preview, storeFacts(facts, [], read), fn, "cas", Math.trunc(s.digits), s.angle, post);
+      },
+    };
+    if (isError(text)) return casErrorAnswer(r);
     const unstored = this.unstored(input);
     if (unstored) return fail(unstored, "builtInName");
-    // An == or ≠ test on a float side: decided by its own digits, as in Home (R18f2).
-    const inexactTest = test && this.giac.eval(EQ_INEXACT_FLAG) === "1";
-    const decided = inexactTest && !single ? decideFloatTest(this.giac, exactInput, digitsSet) : null;
-    if (decided) {
-      text = run();
-      ambiguous = this.strict.ambiguousPower();
-      this.giac.eval(`purge(${EQ_VERDICT})`);
-    }
-    // G325f2: Giac's evalf of its exact text of asin, acos or acosh of a non-real argument cancels: run from the argument's float, as Home
-    const [complexArg, contradicted] = [nonRealArg(this.giac, valuePrecision(digitsSet)), contradictedCall(this.giac, valuePrecision(digitsSet), digitsSet)]; // per call (fix round 2)
-    const floatsOf = (e: string): string | null => contradictedFloats(this.giac, e, text, valuePrecision(digitsSet), digitsSet, complexArg, contradicted);
-    const floatInput = (single && !guarded) || isError(text) ? null : floatsOf(exactInput);
-    const bodyFloats = floatInput !== null && guarded ? (floatsOf(guarded.rhs) ?? body) : floatInput;
-    if (floatInput !== null) text = run(bodyFloats!);
-    // G38: a result that rests on a numeric decision is decided again at P + 20 (and P + 40), as in Home; an exact
-    // == or ≠ test too, only one with a float side is decideFloatTest's.
-    // A plain name:=value decides its value (the right-hand side) and stores the agreed one, as Home does; other
-    // stateful inputs (f(x):=…, purge, assume, =>) must not run twice.
-    const asg = form.assignment;
-    const once = asg ? form.once : form.stores;
-    // G48: an input that runs once and rests on a decision is ⚠, as in Home (it cannot be decided again).
-    let undecided = once && !inexactTest && onceUndecided(this.giac, form, exactInput, text);
-    const decisionExpr = asg ? toExactLiterals(asg.rhs) : exactInput;
-    // G57: a decision the precisions do not agree on, or a tie Giac cannot prove, is refused as in Home (nothing is stored).
-    let refusedCut = false;
-    if (!once && !inexactTest && !hasFloat(text) && restsOnDecision(decisionExpr, "typed", text, notBuiltin(this.giac), complexArg)) {
-      const d = decideTwice(this.watched, decisionExpr, text, digitsSet, digitsSet, mayBeNumbers(text)); // G806: Giac's messages (roundedPivot); G404: it climbs as Home's
-      if ("undecided" in d) undecided = true;
-      if ("undecided" in d && d.refused) refusedCut = true;
-      if (!("undecided" in d) && d.from !== undefined) {
-        if (this.giac.eval(`pcasans:=${d.from};purge(${d.from})`).startsWith("GIAC_ERROR")) this.giac.eval(`purge(${d.from})`);
-        if (asg && !guarded) this.giac.eval(`${asg.name}:=pcasans`);
-        text = d.text;
-      }
-    }
-    // G119, G173 (owner, 2026-11-05): Giac's sequence answer as in Home (sequences.ts); none is refused, and a name it was
-    // stored under goes back (a guarded assignment has stored nothing yet)
-    const seq = casSequence(this.giac, "pcasans", text, (f) => withDigits(this.giac, valuePrecision(digitsSet), digitsSet, f), form, this.byName);
-    if (seq?.empty && asg0 && !guarded) this.giac.eval(nameBack(asg0.name, this.byName));
-    if (seq?.empty) return fail(enEngine["error.noValue"], "noValue");
-    if (seq) {
-      text = seq.text;
-      if (asg && !guarded) this.giac.eval(`${asg.name}:=pcasans`);
-    }
-    // G39: a divergent integral or series, or no limit, is refused as in Home; Giac's [exact, numeric] pair of a
-    // definite integral is shown as Giac's text (both answers) with ⚠, never as a numeric list.
-    const refused = guarded ? refusalOf(this.giac, guarded.rhs, text, digitsSet) : single ? null : refusalOf(this.giac, exactInput, text, digitsSet);
-    if (refused && refused !== "unchecked") return fail(enEngine[`error.${refused}`], refused);
-    if (refusedCut) return fail(enEngine["error.undecided"], "undecided");
-    // G97 (F69): a power, inverse or division of a non-square matrix is Giac's elementwise answer, refused as in Home.
-    const square = shapes();
-    // a refused once store keeps the name's earlier value, as Home (which stores only on success): its logged entry back
-    const logged = asg0 ? this.byName.get(asg0.name) : undefined;
-    const badShape = shapeRefusal(square); // G225: or dot, cross of vectors of different lengths
-    if (badShape && onceRun && asg0) this.giac.eval(logged ? putBack([], [logged]) : `purge(${asg0.name})`);
-    if (badShape) return fail(enEngine[`error.${badShape}`], badShape);
-    // G111 (F98), R80f1: one list argument of LambertW, a distribution and others read as their argument list, refused as in Home.
-    const listRefused = listAsArguments(this.giac, asg0 ? asg0.rhs : exactInput, userFn);
-    if (listRefused) return fail(enEngine[`error.${listRefused}`], listRefused);
-    // G106 (F78): Giac's polynomial of a list plus a number (`[1,4]+1` = poly1[1,5]), which the input did not ask for.
-    if (unaskedPoly(this.giac, "pcasans", asg0 ? asg0.rhs : exactInput, text, userFn)) return fail(enEngine["error.listPlusNumber"], "listPlusNumber");
-    // G148: approx or evalf of a finite value past MPFR's range (±infinity, or a float 0) is refused as in Home.
-    const range0 = guarded || !single ? approxRange(this.giac, asg0 ? asg0.rhs : exactInput, text, valuePrecision(digitsSet), () => false, userFn) : null;
-    // G404: one finite higher up the climb is that number, climbed as in Home (approxClimb.ts); past its reach Giac's text, ⚠
-    const climbed = range0 !== null && typeof range0 === "object" ? approxClimbed(this.giac, "pcasans", range0.bare, askedDigits(input) ?? digitsSet, digitsSet, performance.now() - t0) : null;
-    const pastCap = climbed !== null && typeof climbed === "object" && "pastReach" in climbed;
-    if (pastCap) text = climbed.pastReach;
-    const range = range0 !== null && typeof range0 === "object" ? (climbed === "undecided" ? climbed : climbed ? null : "noValue") : range0;
-    if (range) return fail(enEngine[`error.${range}`], range);
-    // G168 (F93): Giac's undef, or the call back with no free name (no number comes of it), is refused as in Home; an
-    // assignment that ran once puts its name back, as a non-square power's (G171), so no name keeps Giac's word.
-    const lostAsked = !pastCap && (!!guarded || !single || (onceRun && !!asg0 && !form.noValue));
-    const lost = lostAsked ? lostCas(this.giac, "pcasans", asg0 ? asg0.rhs : exactInput, text, () => false, userFn, digitsSet, !!guarded || !single) : null;
-    if (lost && onceRun && asg0) this.giac.eval(logged ? putBack([], [logged]) : `purge(${asg0.name})`);
-    if (lost) return fail(enEngine[`error.${lost}`], lost);
-    // G320 (arch review N5; owner 2026-11-10, answer 7): an answer with no free name that rests on an infinity inside
-    // (1/(1/0), exp(ln(0)): Giac's extended reals) is refused as in Home, after the lost number (lostCas, as Home's
-    // lostNumber) and with the same inputs; with a free name in the answer Giac's algebra stays.
-    const viaInf = lostAsked && mayBeNumbers(text) && throughInfinity(this.giac, asg0 ? asg0.rhs : exactInput, text, () => false, performance.now() - t0, userFn);
-    if (viaInf && onceRun && asg0) this.giac.eval(logged ? putBack([], [logged]) : `purge(${asg0.name})`);
-    if (viaInf) return fail(enEngine["error.divisionByZero"], "divisionByZero");
-    if (guarded) {
-      const stored = this.giac.eval(`${guarded.name}:=pcasans`);
-      if (isError(stored)) return fail(stored, isTimeout(stored) ? "timeout" : "engine");
-    }
-    text = plainRowsText(this.giac, "pcasans", text); // G130 (F125): Giac's matrix type as plain rows, as in Home
-    // A check that could not finish: the result stands with ⚠ (its numeric facts, or the text's mark).
-    const unverified = refused === "unchecked" || square === "unchecked";
-    const pair = !single && hasDefiniteIntegral(exactInput) && giacPair(text, hasNestedIntegral(exactInput)) !== null;
-    // G65: the call after the input (its checks above ran it again; nothing after this does but print the result).
-    const after = (): AfterInput => this.after(input, true, single, text);
-    // G49f3: a function defined here keeps the facts of the names its body holds, as in Home (fnFacts).
-    const defsOf = (post: AfterInput, preview: string, facts: NameFacts | null): DefChange[] => {
-      if (!single) return [];
-      const read = readsFacts(this, post.reads).facts;
-      const fn = post.reads.fn ? fnFacts(facts ? [facts] : [], read) : null;
-      return this.defsAfter(input, [exactInput], preview, storeFacts(facts, [], read), fn, "cas", Math.trunc(s.digits), s.angle, post);
-    };
-    if (climbed && typeof climbed === "object" && "ok" in climbed) {
-      const post = after(); // the moved run of `inherited` would meet the input's infinity again: none
-      const numeric = inherited(this, climbed, post.reads, null, climbed.digits ?? digitsSet, digitsSet);
-      return { result: { ok: true, text: numeric.display, latex: numberLatex(numeric.display), timedOut: false, engineMs: performance.now() - t0, numeric, facts: numeric.facts }, defs: defsOf(post, numeric.display, resultFacts(numeric)) };
-    }
-    // A number with a float in it: checked like Home (the value as `numeric`, its text and LaTeX from our formatter).
-    // `evalf(e,n)` alone is shown with the n digits it asks for, checked at that precision (decisions M4-6).
-    // G103: its shape from bridge-3's kind and elements (one call, only for a text with a float)
-    const shape = hasFloat(text) && !pair ? shapeOfValue(this.giac.value("pcasans", [])) : null;
-    if (shape) {
-      const asked = askedDigits(input);
-      const digits = asked ?? Math.trunc(s.digits);
-      // G90: evalf of an integral whose exact answer keeps Giac's integrate(…) is its numeric integration of the typed
-      // integrand (float bounds), ⚠ without a count, as in Home.
-      const integrated = !single && integratedNumerically(this.giac, exactInput, text);
-      const read = floatFacts(this.giac, "pcasans", single ? null : integrated ? floatBounds(exactInput) : (floatInput ?? exactInput), shape, digits, Math.trunc(s.digits), exactInput);
-      const facts = read && integrated ? integratedFacts(read) : read;
-      if (facts) {
-        let numeric = resultFromFacts(facts, shape, digits, "numeric", true, performance.now() - t0);
-        if (unverified) numeric.facts = { ...numeric.facts, warn: numeric.facts.warn ?? "unchecked" };
-        if (asked !== null) numeric.digits = asked;
-        const body = asg ? asg.rhs : input;
-        const why0 = whyOf(facts, single ? null : exactInput);
-        const why = refused === "unchecked" || square === "unchecked" ? { ...(why0 ?? {}), ...(refused === "unchecked" ? { existsUnchecked: true } : {}), ...(square === "unchecked" ? { squareUnchecked: true } : {}) } : why0;
-        if (why) numeric.facts = { ...numeric.facts, why };
-        const post = after();
-        numeric = inherited(this, numeric, post.reads, single || post.flagsChanged ? null : exactInput, digits, Math.trunc(s.digits));
-        return {
-          result: { ok: true, text: numeric.display, latex: numberLatex(numeric.display), timedOut: false, engineMs: performance.now() - t0, numeric, facts: numeric.facts },
-          defs: defsOf(post, numeric.display, resultFacts(numeric)),
-        };
-      }
-    }
-    // G38: a float in a non-number prints with the precision it was computed at (P). pcasans keeps the P result; the
-    // text prints its floats at the setting (floatsShown), never by running the input again (that redid decisions).
-    // G317: shownText.ts, the one path a side name's CAS preview takes too
-    const { text: atView, slot, atN } = floatsAtView(this.giac, text, "pcasans", digitsSet);
-    text = atView;
-    // An == or ≠ test on a side with a float in it (input/emit.ts equalityTest): its true or false is approximate.
-    // A float in a non-number (x-0.54764225985): nobody checked its digits, so ⚠ without a count (G27, docs/04 2.4),
-    // as the definitions log records it.
-    const unchecked = hasFloat(text) || undecided || unverified || pastCap;
-    // G51: a result without a float that read a stored name, or called a function, with facts takes their warn, why.inherited
-    // and (R36f1) why.rounded, as `inherited` does for a number; one built from exact names stays unmarked.
-    const post = after();
-    const read = readFacts(this, input, post.reads);
-    // G71 (N7): Giac's two-argument round and trunc work in a double; the integer trunc(x,0) prints is not exact.
-    const doubled = doubleFormsIn(exactInput, "typed").length > 0;
-    const approximate = (test && this.giac.eval(EQ_INEXACT_FLAG) === "1") || unchecked || doubled || read !== null;
-    const own = decided?.warn ?? (doubled ? "unaudited" : unchecked ? "unchecked" : undefined);
-    const warn = own === "unaudited" || read?.facts.warn === "unaudited" ? "unaudited" : (own ?? read?.facts.warn);
-    const symWhy = symbolicWhy(own, testSides(exactInput));
-    // G38: "decided at limited precision"; the value was computed, not compared, so `once` is not said.
-    const why0 = pastCap ? { pastCap: true as const } : pair ? { differ: true } : undecided ? { ...(symWhy && !symWhy.once ? symWhy : {}), decided: true } : symWhy;
-    const why1 = refused === "unchecked" || square === "unchecked" ? { ...(why0 ?? {}), ...(refused === "unchecked" ? { existsUnchecked: true } : {}), ...(square === "unchecked" ? { squareUnchecked: true } : {}) } : why0;
-    const why = read && (read.causes.length || read.rounded.length) ? { ...(why1 ?? {}), ...(read.causes.length ? { inherited: read.causes } : {}), ...(read.rounded.length ? { rounded: read.rounded } : {}) } : why1;
-    // G46, G109, G173 (shownText.ts shownOf): Ans, chips (`full`) and pcasans keep the radian text, which means the same
-    // in every mode, and Giac's `list[…]`; MathPrint draws Giac's latex() (`\{…\}`)
-    const { deg, shown } = shownOf(this.giac, text, s.angle);
-    const tex = deg !== null ? (soleMatrixLatexOfText(this.giac, deg) ?? this.giac.eval(`latex(quote(${deg}))`)) : latexShown(this.giac, slot, text);
-    if (atN) this.giac.eval("purge(pasfl)");
-    if (isError(tex)) return fail(tex, isTimeout(tex) ? "timeout" : "engine");
-    return {
-      result: {
-        ok: true,
-        text: shown,
-        ...(shown !== text ? { full: text } : {}),
-        latex: unquote(tex),
-        timedOut: false,
-        engineMs: performance.now() - t0,
-        ...(approximate ? { approximate } : {}),
-        facts: { exact: false, reliableDigits: null, ...(warn ? { warn } : {}), ...(why ? { why } : {}) },
-      },
-      defs: defsOf(post, shown, unchecked ? { exact: false, reliableDigits: null, warn: "unchecked", inexact: true } : null),
-    };
+    const decided = casDecide(r);
+    const checked = casRefusals(r, decided);
+    return "result" in checked ? checked : casAnswer(r, decided, checked);
   }
 
   solve(req: SolveRequest, s: HomeSettings): SolveOutcome {
@@ -1299,8 +910,14 @@ export class EngineHost implements FactsHost {
   }
 
   /** The unit view (G16, docs/04 4.2): in Home's mode, with our unit definitions loaded on the first request; R121: its
-   *  tree's stored user names (facts.ts usedBy; no chip) are named. G390: a store is refused first. A syntax error or a timeout is an engine error. */
+   *  tree's stored user names (facts.ts usedBy; no chip, none the view read as a chip with its unit: R315, job.names) are named. G390: a store is refused first. A syntax error or a timeout is an engine error. */
   units(job: UnitJob, s: HomeSettings): Quantity | UnitError {
+    const { letters: _l, ...plain } = job; // G387: a formula result is unitsOrFormula's, so no job here asks for one
+    return withoutFormula(this.unitsOrFormula(plain, s));
+  }
+
+  /** G387: units(), and with the job's `letters` a FormulaResult (docs/04 4.2): the worker's answer to a unit job. */
+  unitsOrFormula(job: UnitJob, s: HomeSettings): Quantity | FormulaResult | UnitError {
     // G390: a store of any depth (sto, =>, purge too) would leave a name holding our dimension symbols: refused before any eval
     if (this.bridge.parse(job.expr).targets.length) return { error: "store" };
     this.need(expressionsOf([job.expr, job.check, job.end]));
@@ -1310,7 +927,13 @@ export class EngineHost implements FactsHost {
     }
     this.useHomeMode(s);
     try {
-      return withNames(unitEval(this.strict, job, s), () => readsFrom(this.bridge.parse(job.expr)).names.filter((n) => this.stored.has(n) && !this.chipFacts.has(n) && !isOurs(n)));
+      // the stored names read (not a chip, not ours): G387's mark reads their facts; R121: a name read as a chip with its
+      // unit (R315f2) or one that took a slot (G387) is no pure number
+      const stored = (): string[] => readsFrom(this.bridge.parse(job.expr)).names.filter((n) => this.stored.has(n) && !this.chipFacts.has(n) && !isOurs(n));
+      // G387 (P20): the formula result's float leaf and free names (not ours, not stored) from the tree of pasuv's print; R347: its heads
+      const tree = (p: GiacParse): ReturnType<FormulaReader["tree"]> => ({ float: p.float, free: p.reads.filter((n) => !isOurs(n) && !this.stored.has(n)), heads: p.heads });
+      const reader: FormulaReader = { inexactNames: () => stored().some((n) => this.byName.get(n)?.facts !== undefined), tree: (text) => tree(this.bridge.parse(text)) };
+      return withNames(unitEval(this.strict, job, s, reader), () => stored().filter((n) => !job.names?.includes(n) && !job.slotted?.includes(n)));
     } catch (e) {
       if (e instanceof GiacSyntaxError) return { error: "engine", detail: e.message };
       throw e;
@@ -1388,12 +1011,6 @@ export class EngineHost implements FactsHost {
   }
 }
 
-/** Commands per Giac call in a replay (G29; tools/probes/replay-cost.mjs: 10–50 are as fast, 200 in one call is not). */
-export const REPLAY_BATCH = 25;
-
-/** G83: inputs that list or clear the user's names: every pending function is loaded first. */
-const LOAD_ALL: ReadonlySet<string> = new Set(["VARS", "expr", "rm_all_vars", "restart", "restart_vars", "rm_a_z"]);
-
 /** G83f1: the expression strings of a request, for need(): one per line, the absent ones left out. */
 function expressionsOf(...lists: (readonly (string | undefined)[] | undefined)[]): string {
   return lists.flatMap((l) => l ?? []).filter((t): t is string => t !== undefined).join("\n");
@@ -1430,7 +1047,7 @@ export function createRequestHandler(load: GiacLoader, post: (r: Response) => vo
           post({ id: req.id, type: "result", ...host.eval(req.input) });
           break;
         case "home":
-          post({ id: req.id, type: "home", ...host.home(req.input, req.settings, req.consts, req.chips) });
+          post({ id: req.id, type: "home", ...host.home(req.input, req.settings, req.consts, req.chips, req.valueOnly) });
           break;
         case "cas":
           post({ id: req.id, type: "cas", ...host.cas(req.input, req.settings) });
@@ -1451,7 +1068,7 @@ export function createRequestHandler(load: GiacLoader, post: (r: Response) => vo
           post({ id: req.id, type: "matrices", result: host.matrices(req.names, req.settings, req.cells, req.check) });
           break;
         case "units":
-          post({ id: req.id, type: "units", result: host.units(req.job, req.settings) });
+          post({ id: req.id, type: "units", result: host.unitsOrFormula(req.job, req.settings) });
           break;
         case "plotValues":
           post({ id: req.id, type: "plotValues", result: host.plotValues(req.texts, req.settings) });
@@ -1461,6 +1078,9 @@ export function createRequestHandler(load: GiacLoader, post: (r: Response) => vo
           break;
         case "libraryExport":
           post({ id: req.id, type: "libraryExport", ...exportText(req.log, req) });
+          break;
+        case "giacFree":
+          post({ id: req.id, type: "giacFree", result: host.isGiacFree(req.names) });
           break;
       }
     } catch (e) {

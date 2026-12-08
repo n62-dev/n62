@@ -10,7 +10,7 @@
 // a line comes out with the package that removes it (red first: the case must then pass); a case that leaks and is not listed
 // fails, and so does a listed case that no longer leaks. Real engine (Enter must file a unit row), 412 × 915.
 import { expect, test, type Page } from "@playwright/test";
-import { historyPoint, open, tap } from "./helpers.ts";
+import { anyTap, historyPoint, open, tap } from "./helpers.ts";
 
 /** Today's failures: the case, its finding and the package that removes it. F368 (the angle word, R915) has no line: R915
  *  closed it, and the picked test checks it. F370 F371 (R917): a tap waits for the units load, Esc gives the lent line back
@@ -183,11 +183,11 @@ async function sweep(s: Sweep, page: Page, taken: string, reopen: Reopen): Promi
   await reopen();
   await s.leave("back", taken, () => page.goBack());
 
-  // last: a history row (R918: a dead press, no pick and no row bar under the view), then the keys a pick would take, each
+  // last: a history row (R918: a dead press, no pick under the view), then the keys a pick would take, each
   // after a tap on the row
   await reopen();
   await s.fire("tap:row", () => row(page, 0).tap());
-  await expect(page.getByTestId("row-actions")).toHaveCount(0);
+  await expect(page.locator('[data-selected="true"]')).toHaveCount(0);
   for (const id of PICK_KEYS) {
     if (!(await snap(page)).pick) await row(page, 0).tap();
     await s.fire(`pick:${id}`, () => tap(page, [id]));
@@ -525,7 +525,7 @@ test.describe("R921: every input channel against the sheets and the name prompt"
       // keys: every key of the keypad, one press each (Esc last, as a leave)
       const ids = await page.locator("[data-key]").evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute("data-key") ?? ""))]);
       expect(ids.length).toBeGreaterThan(40);
-      for (const id of ids.filter((k) => k !== "esc")) await s.fire(`key:${id}`, () => tap(page, [id]), def.acts(id) ? "list" : "stay");
+      for (const id of ids.filter((k) => k !== "esc")) await s.fire(`key:${id}`, () => anyTap(page, id), def.acts(id) ? "list" : "stay");
 
       // taps: the line under the layer, the bar's controls, the history row (outside the layer: it closes, nothing else)
       // (the line where the layer leaves it uncovered: under a sheet a tap there is the sheet's)
@@ -533,13 +533,13 @@ test.describe("R921: every input channel against the sheets and the name prompt"
       for (const [id, sel] of BAR) if (await page.getByTestId(sel).isVisible()) await s.fire(`tap:${id}`, () => page.getByTestId(sel).tap(), "leave");
       if (def.prompt) {
         // R921f1: under the name prompt a tap on a row, or twice on it, or on the history's empty space is the dead press, as
-        // under the unit view (R918): the prompt stays, no pick, no row bar, nothing on the line
+        // under the unit view (R918): the prompt stays, no pick, nothing on the line
         // (the name line is checked here: `fire` lets a prompt's line change)
         const still = (id: string, act: () => Promise<unknown>) => async (): Promise<void> => {
           await act();
           const l = (await lsettle(page)).line;
           if (l !== s.root.line) s.bad.set(`${def.name} ${id}`, `the name line ${s.root.line} → ${l}`);
-          if ((await page.getByTestId("row-actions").count()) > 0) s.bad.set(`${def.name} ${id}`, "the row bar shows");
+          if ((await page.locator('article.item[data-selected="true"]').count()) > 0) s.bad.set(`${def.name} ${id}`, "a row is picked");
         };
         await s.fire("tap:row", still("tap:row", () => row(page, 0).tap()));
         await s.fire("tap:row2", still("tap:row2", async () => {

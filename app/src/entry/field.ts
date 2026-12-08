@@ -4,19 +4,24 @@
 // it is there are queued by the controller and replayed through runOnField.
 import type { MathfieldElement } from "mathlive";
 import type { ActionBody, TypedCall } from "../keyboard/keyboard.ts";
+import { APPROX_TEMPLATE } from "./approx.ts";
 import { appAction, appText, lineKind, type Where } from "./appValue.ts";
 import type { Chip, ChipTable } from "../input/chips.ts";
 import type { EntryController } from "./controller.ts";
-import { deleteAtTemplate } from "./delete.ts";
-import { asOneTerm, resultOnLine } from "./oneTerm.ts";
+import { emptyBase, keyDone, press, signBeforeBase, wholeOp } from "./delete.ts";
+import { ownBox } from "./keyCaret.ts";
+import { asOneTerm, asPick, beforeFraction, fracTimes, isPlainTerm, resultOnLine } from "./oneTerm.ts";
 import { withEntryMacros } from "../render/macros.ts";
 import { EMARK, isChipLatex } from "./macros.ts";
 import { lineTouch } from "./lineTouch.ts";
 import { eNumberStart, isNumberLatex, numberRunStart } from "./numberRun.ts";
 import { crossRun, nextBox, settle } from "./stops.ts";
 import { GROW_MATRIX, type Grown } from "./matgrow.ts";
-import { atomStart, latexAt } from "./boxes.ts";
+import { PLACEHOLDER, atomStart, depthAt, isOperator, isPair, latexAt } from "./boxes.ts";
 import { termRange } from "./term.ts";
+import { undoStep } from "./undoStep.ts";
+import { linePowerStart } from "./linePower.ts";
+import { baseForm, CARET, infixForm, isDmsInsert, isPowerInsert, TEN_POW, tenPowAfterDigit, wrapForm, wrapRest } from "./runtimeForms.ts";
 
 export { isInfixWord } from "./boxes.ts"; // R197: for the Help key's chunk (cursorFn.ts FnWords), from the chunk that holds boxes.ts
 
@@ -27,19 +32,34 @@ export { Grown } from "./matgrow.ts"; // R185: the matrices Shift + 5 made, load
 /** `latex` at the cursor (EntryController.put): R747, on an app's line a constant as its value (one term: a × beside a number,
  *  as for a result) and any chip refused; R746, a history result (`term`) as it goes on the line, maths or chip, one term
  *  (oneTerm.ts). `consts`: chips the text brings (insertConst), in the line's table once the line takes them. Nothing before the field is up. */
-export function putText(c: EntryController, latex: string, term: boolean | Chip, consts?: ChipTable): void {
+export function putText(c: EntryController, latex: string, term: boolean | Chip | "pick" | "paste", consts?: ChipTable): void {
   const mf = c.field;
   const kind = lineKind(c.shell);
   let l = mf && appText(latex, c.shell, consts ? { ...c.table, ...consts } : c.table);
   if (!mf || l === undefined) return;
-  if (kind === "expr" && l !== latex) l = asOneTerm(mf, l);
+  if (kind === "expr" && l !== latex && term !== "pick" && term !== "paste") l = asOneTerm(mf, l); // (a pick: asPick adds its own ×)
   else if (!kind) Object.assign(c.table, consts);
-  mf.insert(term ? resultOnLine(mf, l, term === true ? undefined : (s) => c.chip(s, term)) : l, { format: "latex", selectionMode: "after" });
+  // R937: a pick (a recalled input, a result's chip, a pasted number) is one term; undefined: refused (after ᴇ); R988: a Paste on the empty line too
+  const at = term === "pick" || term === "paste" ? asPick(mf, l, term === "paste") : term ? resultOnLine(mf, l, term === true ? undefined : (s) => c.chip(s, term)) : l;
+  if (at === undefined) return void c.onDead(false);
+  mf.insert(at, { format: "latex", selectionMode: "after" });
   mf.focus();
 }
 
-/** The literal caret of the one-line mode, as MathLive serialises it (the parser reads it as a power). */
-export const CARET = '\\char"5E ';
+/** Shift + Enter, ≈ (R576, F353): Home or CAS with no sheet open, and nothing selected, a line with text is wrapped whole in approx(…), and an
+ *  empty line in a view with a result (`result`) is approx(Ans); true then: Enter goes on it. A selection, an empty line with no result and
+ *  an app's or a sheet's line (a matrix cell's) get the template at the cursor (approx(selection), approx(□)), as the key did before. */
+export function approxLine(c: EntryController, result: boolean): boolean {
+  const mf = c.field;
+  const plain = !!(c.shell?.app || c.shell?.sheet);
+  if (!mf) return false;
+  const wrap: ActionBody = { kind: "insert", latex: APPROX_TEMPLATE };
+  if (plain || !mf.selectionIsCollapsed || (!mf.value && !result)) return c.run(wrap), false;
+  if (!mf.value) c.insertAns(); // docs/04 2.8: Ans is the line
+  mf.executeCommand("selectAll");
+  c.run(wrap); // #0 takes the whole line
+  return true;
+}
 
 const FRAC = "\\frac{#@}{#?}";
 /** An atom a bare ^ would not read as raising whole (L8): a fraction or a root. */
@@ -72,21 +92,12 @@ function hasOuterSup(latex: string): boolean {
 
 /** A power key's template (R17): x², xʸ and x⁻¹ (`#@^…`), or the bare caret of the one-line mode. */
 function isPower(a: ActionBody): boolean {
-  return a.kind === "insert" && (a.latex.startsWith("#@^") || a.latex.startsWith(CARET));
+  return a.kind === "insert" && isPowerInsert(a.latex);
 }
 
 /** DMS (Tmpl palette, R27a): its degrees are the key's argument (`#@`), as a power's base is. */
 function isDms(a: ActionBody): boolean {
-  return a.kind === "insert" && a.latex.startsWith("#@\\degree");
-}
-
-/** The 10ˣ key (Shift + LOG). */
-const TEN_POW = "10^{#0}";
-
-/** One plain term: a number, one letter or a chip. A power key raises it without brackets; anything else gets them. */
-function isPlainTerm(latex: string): boolean {
-  const l = latex.trim();
-  return /^[\d.]+$/.test(l) || /^\p{L}$/u.test(l) || isChipLatex(l);
+  return a.kind === "insert" && isDmsInsert(a.latex);
 }
 
 /**
@@ -100,6 +111,11 @@ const OPENS_TERM = /^(?:|[-+=<>,;([]|\\(?:times|div|cdot|lt|gt|le|leq|ge|geq|ne|
 const NO_OPERAND = /^\\(?:mathbin|blacktriangleright|degree|prime|doubleprime|emark)(?![A-Za-z])/;
 /** R585: a mark after its term, one operand with it: 5 % and 5!. */
 const POSTFIX = /^(?:!|\\%)$/;
+
+/** R985f1: the + − × keys, the infix operators that take the place of the × a digit gained before a stacked fraction. */
+function isInfixKey(a: ActionBody): boolean {
+  return (a.kind === "type" && (a.text === "+" || a.text === "-")) || (a.kind === "insert" && a.latex === "\\times");
+}
 
 /** The exponent key (R14): the mark ᴇ, one token. */
 function isEMark(a: ActionBody): boolean {
@@ -269,6 +285,29 @@ export function scrollLine(mf: Pick<MathfieldElement, "shadowRoot">, dx: number)
   return true;
 }
 
+/**
+ * R577 (F355): the unit view's line follows its active slot. The active slot draws a caret (`.pas-caret`, units/view.ts); the prompt box
+ * that holds it (found by geometry: the bar is drawn beside the box in the DOM) is scrolled into the content by the least amount, with one
+ * prompt width of margin on the side it came in from. A prompt already inside stays where it is (a tap on a visible slot never jumps the
+ * line); one wider than the content shows its left edge. The view's field is locked, so MathLive's follow-the-caret scroll never runs for
+ * its slots. Writes through `scrollLine`, the one place that touches MathLive's shadow DOM.
+ */
+export function followCaret(mf: Pick<MathfieldElement, "shadowRoot">): void {
+  requestAnimationFrame(() => followNow(mf)); // (once the field has drawn what the view wrote)
+}
+
+function followNow(mf: Pick<MathfieldElement, "shadowRoot">): boolean {
+  const root = mf.shadowRoot;
+  const at = root?.querySelector(".pas-caret")?.getBoundingClientRect();
+  const part = root?.querySelector<HTMLElement>("[part=content]")?.getBoundingClientRect();
+  if (!at || !part) return false;
+  const [x, y] = [(at.left + at.right) / 2, (at.top + at.bottom) / 2];
+  const p = [...(root?.querySelectorAll(".ML__prompt") ?? [])].map((b) => b.getBoundingClientRect()).find((r) => x >= r.left - 1 && x <= r.right + 1 && y >= r.top && y <= r.bottom);
+  if (!p) return false;
+  if (p.left >= part.left && p.right <= part.right) return true;
+  return scrollLine(mf, p.left < part.left ? p.left - p.width - part.left : Math.min(p.right + p.width - part.right, p.left - part.left));
+}
+
 /** The field's hidden textarea must never summon the system keyboard (inputmode=none, again after upgrade). */
 function forceNoSystemKeyboard(mf: MathfieldElement): void {
   for (const el of mf.shadowRoot?.querySelectorAll("[inputmode], textarea") ?? []) {
@@ -292,6 +331,7 @@ export function runOnField(mf: MathfieldElement, a: ActionBody, grown?: Grown, d
 }
 
 function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, decimalComma: boolean): void {
+  if (a.kind !== "cmd" || a.name !== "deleteBackward") keyDone(mf); // R973f1, R989: only the ⌫ right after the key takes it back
   // R185: a tapped ▶ or ▼ (or a hardware arrow) at the edge of Shift + 5's matrix adds a column or row, or takes back an
   // empty one; a drag step on the pad (its action marked `drag` by the Keypad) only moves
   if (a.kind === "cmd" && !("drag" in a) && grown?.key(mf, a.name)) {
@@ -302,20 +342,26 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
     mf.focus();
     return;
   }
-  if (a.kind === "cmd" && a.name === "deleteBackward" && grown?.back(mf)) {
-    // R186: ⌫ in an empty last row or column of Shift + 5's matrix takes it back
+  if (a.kind === "cmd" && (a.name === "deleteBackward" || a.name === "deleteForward")) {
+    const dir = a.name === "deleteBackward" ? -1 : 1;
+    // R186: ⌫ in an empty last row or column of Shift + 5's matrix takes it back; R945: every other ⌫ and Del press on the line
+    // is ours (entry/delete.ts, rules 1-4), MathLive's own delete is not reached. R987: each press is its own Undo step
+    undoStep(mf, () => void ((dir < 0 && grown?.back(mf)) || press(mf, dir)));
     mf.focus();
     return;
   }
-  if (a.kind === "cmd" && (a.name === "deleteBackward" || a.name === "deleteForward")) {
-    // R23 (F10): ⌫ and Del at a bracket keep the template whole (entry/delete.ts); else MathLive's own delete
-    if (deleteAtTemplate(mf, a.name === "deleteBackward" ? -1 : 1)) {
+  // R27b (F23): right after piecewise's `if ` MathLive would type text; our keys only ever type maths
+  if (a.kind !== "cmd" && mf.mode === "text") mf.mode = "math";
+  if (a.kind === "type" && isOperator(a.text) && a.text !== "") {
+    // R989: a sign typed on a power's selected □ base goes before it, the □ selected; ⌫ right after takes it back
+    const sign = signBeforeBase(mf, a.text);
+    if (sign !== undefined) {
+      keyDone(mf, { sign });
       mf.focus();
       return;
     }
   }
-  // R27b (F23): right after piecewise's `if ` MathLive would type text; our keys only ever type maths
-  if (a.kind !== "cmd" && mf.mode === "text") mf.mode = "math";
+  if (a.kind === "insert" || a.kind === "type") wholeOp(mf);
   if (a.kind === "insert" && a.call) {
     typedCall(mf, a.latex, a.call);
     mf.focus();
@@ -324,7 +370,9 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   if (a.kind === "insert" && a.infix && selectOperand(mf)) {
     // R585 (F365): ∥ right after a value takes it in, par(value, □), the cursor in the second box: 5 ∥ 20 is par(5, 20),
     // not the product 5·par(20). The separator is the `,` key's own (`;` with the decimal comma, R57)
-    apply(mf, { kind: "insert", latex: a.latex.replace("#0", `#0${decimalComma ? ";" : ","}#?`) });
+    const from = Math.min(...(mf.selection.ranges[0] ?? [mf.position]));
+    apply(mf, { kind: "insert", latex: infixForm(a.latex, decimalComma) });
+    secondBox(mf, from);
     mf.focus();
     return;
   }
@@ -337,23 +385,43 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   }
   if (a.kind === "insert" && a.latex === TEN_POW && afterDigit(mf)) {
     // R27a (F22): after a digit its 10 would join the number (5 10ˣ 2 was 510²); the line says 5×10² instead
-    apply(mf, { ...a, latex: `\\times${TEN_POW}` });
+    apply(mf, { ...a, latex: tenPowAfterDigit(TEN_POW) });
+    mf.focus();
+    return;
+  }
+  if (a.kind === "type" && /^\d$/.test(a.text) && beforeFraction(mf)) {
+    // R985: a digit typed straight before a stacked fraction is a factor, and the line says so: 3×½, never "3 ½", which looks
+    // like the mixed-number template's 3½ (asOneTerm's rule for a typed key); the caret before the ×, so a next digit joins
+    mf.insert(`${a.text}\\times`, { format: "latex", selectionMode: "after" });
+    mf.position -= 1;
+    mf.focus();
+    return;
+  }
+  if (isInfixKey(a) && mf.selectionIsCollapsed && /^\d$/.test(latexAt(mf, mf.position)) && fracTimes(mf, mf.position) !== undefined) {
+    // R985f1 (pass 308): that × goes with its digit, so + − × typed between them takes its place: 3+½, never 3+×½. The × goes by
+    // MathLive's own delete, then the key as typed: one Undo takes the key back to 3×½ (a replaced selection merged with the digit's
+    // insert in MathLive's undo, which went back to ½)
+    mf.executeCommand("deleteForward");
+    apply(mf, a);
     mf.focus();
     return;
   }
   // R14: a number with an exponent mark is one term, so x², xʸ, x⁻¹, ÷ and a/b take all of it (1.5ᴇ-3 ÷ 2 is not 1.5ᴇ-3/2
   // with the 3 alone as the numerator); a power puts it in brackets below, since it is not a plain term
+  // R973: a key that takes what stands before the caret: where it inserts, and the line's length then (keyCaret.ts ownBox)
+  const from = a.kind === "insert" && a.latex.startsWith("#@") && mf.selectionIsCollapsed ? mf.position : undefined;
+  const last = mf.lastOffset;
+  const base = a.kind === "insert" ? emptyBase(mf) : undefined; // R989: a key into a power's empty base, which ⌫ takes back
   if (a.kind === "insert" && a.latex.includes("#@")) selectENumber(mf);
   if (a.kind === "insert" && (isPower(a) || isDms(a)) && !mf.selectionIsCollapsed) {
     // R17: a selection is the base of a power key, in brackets unless it is one plain term (#@^{2} alone would raise
     // only its last character: 1+2 selected, x² gave 1+2² = 5); the same for DMS's degrees (1+2° is 1 + 2°)
-    const rest = a.latex.startsWith("#@") ? a.latex.slice(2) : a.latex;
+    const rest = wrapRest(a.latex);
     const sel = mf.getValue(mf.selection, "latex");
     // R43b: DMS on one lone □ takes it bare (sin(□°□′□″)), so ▶ out of the degrees goes to the minutes; the power keys bracket it
     // (not on the degrees □ of another DMS: there the bare form reads as a different number, so it keeps the bracket)
     const bare = isPlainTerm(sel) || (isDms(a) && sel.trim() === "\\placeholder{}" && !beforeDegree(mf));
-    const base = bare ? "#@" : "\\left(#@\\right)";
-    apply(mf, { ...a, latex: base + rest });
+    apply(mf, { ...a, latex: sel.trim() === PLACEHOLDER && beforeScript(mf) ? baseForm(rest) : wrapForm(rest, bare) });
   } else if (a.kind === "insert" && a.latex.includes("#@") && selectChip(mf)) {
     // a chip is one term: ÷, a/b, x², xʸ, x⁻¹ take all of it, and it draws as one box, so no brackets
     apply(mf, a);
@@ -362,11 +430,17 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
     // R334 (F184): so are i and e, as a letter is (iⁱ, 2i³ raises the i alone)
     apply(mf, a);
   } else if (a.kind === "insert" && a.latex.startsWith("#@^") && selectCompound(mf)) {
-    apply(mf, { ...a, latex: `\\left(#@\\right)${a.latex.slice(2)}` });
+    apply(mf, { ...a, latex: wrapForm(wrapRest(a.latex), false) });
   } else if (isDivide(a) && selectCompound(mf)) {
     // L9: with the term selected, #@ takes all of it as the numerator: \frac{\frac12}{□}
     apply(mf, a);
+  } else if (a.kind === "insert" && a.latex.startsWith(CARET) && a.typed !== true && selectLinePower(mf)) {
+    // R986: one-line x² and xʸ after a base that ends in a power bracket it, as x⁻¹ does ((2²)² = 16, not 2^2^2); a typed ^ does not
+    apply(mf, { ...a, latex: wrapForm(a.latex, false) });
   } else apply(mf, a);
+  if (from !== undefined) ownBox(mf, from, mf.lastOffset - last);
+  if (isDms(a)) keyDone(mf, { dms: true });
+  else if (base !== undefined) keyDone(mf, { base });
   if (a.kind === "insert" && a.latex === GROW_MATRIX) grown?.add(mf); // R185: this matrix grows
   if (a.kind === "cmd") settle(mf, a.name); // R27b (F23): ◀ ▶ ▲ ▼ and the trackpad stop only at a box
   if (a.kind === "cmd" && "drag" in a) crossRun(mf, a.name); // R867: a drag step goes over a whole number or name
@@ -397,6 +471,14 @@ function typedStart(mf: MathfieldElement, typed: readonly string[]): number {
   return k;
 }
 
+/** R986: with nothing selected, select the power chain that ends at the cursor (linePower.ts); false where none does. */
+function selectLinePower(mf: MathfieldElement): boolean {
+  const start = mf.selectionIsCollapsed ? linePowerStart(mf, mf.position) : undefined;
+  if (start === undefined) return false;
+  mf.selection = { ranges: [[start, mf.position]] };
+  return true;
+}
+
 /**
  * R585: with nothing selected, if a term ends right before the cursor (term.ts: a number with its ᴇ part, a name, a chip,
  * a bracket group with its function's name, a fraction, a root, a matrix, each with its power; a % or ! after it goes
@@ -412,6 +494,28 @@ function selectOperand(mf: MathfieldElement): boolean {
   if (!r || r[1] !== o) return false;
   mf.selection = { ranges: [[r[0], end]] };
   return true;
+}
+
+/**
+ * R958 (F507): after ∥ took the value from position `from`, its second box's □ selected. MathLive selects the first □ it inserted,
+ * which is the value's own when it holds one (`(□) ∥` selected the bracket's □, and ⌫ there emptied the value).
+ */
+function secondBox(mf: MathfieldElement, from: number): void {
+  const d = depthAt(mf, from);
+  let q = from + 1;
+  while (q <= mf.lastOffset && !(depthAt(mf, q) === d && isPair(mf, q))) q++;
+  const sep = q - 2;
+  if (q > mf.lastOffset || sep < 1 || depthAt(mf, sep) !== d + 1 || !/^[,;]$/.test(latexAt(mf, sep)) || latexAt(mf, q - 1) !== PLACEHOLDER) return;
+  mf.selection = { ranges: [[sep, q - 1]] };
+}
+
+/** R958 (F508): true if the selection is a power's base (an exponent's atom right after it, on its level). */
+function beforeScript(mf: MathfieldElement): boolean {
+  const [a, b] = mf.selection.ranges[0] ?? [mf.position, mf.position];
+  const e = Math.max(a, b);
+  let q = e + 1;
+  while (q <= mf.lastOffset && depthAt(mf, q) > depthAt(mf, e)) q++;
+  return q <= mf.lastOffset && depthAt(mf, q) === depthAt(mf, e) && latexAt(mf, q).startsWith("^");
 }
 
 /** True if the selection is followed by a ° (it is the degrees box of a DMS). */
@@ -490,21 +594,20 @@ function selectAtom(mf: MathfieldElement): boolean {
 export function selectCompound(mf: MathfieldElement): boolean {
   if (!mf.selectionIsCollapsed) return false;
   const latexAt = (o: number): string => mf.getElementInfo(o)?.latex ?? "";
-  const depthAt = (o: number): number => mf.getElementInfo(o)?.depth ?? 0;
   let end = mf.position;
-  const d = depthAt(end);
+  const d = depthAt(mf, end);
   if (d > 0) {
     // the parent atom is the first one after the cursor that sits higher up
     let o = end + 1;
-    while (o <= mf.lastOffset && depthAt(o) >= d) o++;
+    while (o <= mf.lastOffset && depthAt(mf, o) >= d) o++;
     if (o <= mf.lastOffset && MIXED_FRAC.test(latexAt(o))) end = o;
   }
   const latex = latexAt(end);
-  const de = depthAt(end);
+  const de = depthAt(mf, end);
   /** The offset before the atom at `o`, skipping its parts. */
   const before = (o: number): number => {
     let s = o - 1;
-    while (s > 0 && depthAt(s) > de) s--;
+    while (s > 0 && depthAt(mf, s) > de) s--;
     return s;
   };
   let start = before(end);

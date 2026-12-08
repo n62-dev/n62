@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R902 (owner-style hunt 2026-11-23, h2 #4): a line left with Esc keeps its slots (docs/04 4.3 "The way back"); entered in
 // Home, which has no units, its row says the unit was dropped with G392's note (docs/archive/r7-unit-slots.md:217). Esc
-// stays silent and the line plain (owner, 2026-11-23); the units key on the same text still brings the slots back.
+// stays silent and the line plain (owner, 2026-11-23). R760: the slots go with the entered (or cleared, or edited) line, so the
+// units key on the same text typed again opens an empty slot (unitkeptslots.spec.ts has the Esc and Clear cases).
 // Expected values: derived (72 entered in Home is 72).
 import { expect, test, type Page } from "@playwright/test";
 import { open, tap } from "./helpers.ts";
@@ -29,7 +30,7 @@ test.describe("R902: a line whose units were dropped says so when entered in Hom
     await ready(page);
   });
 
-  test("7 2, Shift+Tmpl, k m ÷ s, Esc, Enter: 72 = 72 with the note; the units key on 72 brings km/s back", async ({ page }) => {
+  test("7 2, Shift+Tmpl, k m ÷ s, Esc, Enter: 72 = 72 with the note; the units key on 72 typed again has an empty slot (R760)", async ({ page }) => {
     await tap(page, ["d7", "d2", "shift", "tmpl"]);
     await up(page);
     await tap(page, ["d4", "d9", "div", "d3"]);
@@ -41,14 +42,14 @@ test.describe("R902: a line whose units were dropped says so when entered in Hom
     await expect(lastRow(page)).toHaveAttribute("data-status", "done");
     await expect(lastRow(page).locator(".result")).toContainText("72");
     await expect(lastRow(page).getByTestId("unit-dropped")).toHaveText("unit dropped: Home has no units");
-    // the slots stay kept by the text: 7 2 and the units key again
+    // the slots went with the entered line: 7 2 and the units key again
     await tap(page, ["d7", "d2", "shift", "tmpl"]);
     await up(page);
-    expect(await slotText(page, "u1")).toBe("k:m / s");
+    expect(await slotText(page, "u1")).toBe("");
     await leave(page);
   });
 
-  test("control: the noted line entered, 7 2 Enter again has no note (the slots stay kept, the note was for the left line)", async ({ page }) => {
+  test("control: the noted line entered, 7 2 Enter again has no note (the note was for the left line)", async ({ page }) => {
     await tap(page, ["d7", "d2", "shift", "tmpl"]);
     await up(page);
     await tap(page, ["d4", "d9", "div", "d3"]);
@@ -62,7 +63,7 @@ test.describe("R902: a line whose units were dropped says so when entered in Hom
     await expect(page.getByTestId("unit-dropped")).toHaveCount(1); // the first row's only
   });
 
-  test("control: k m ÷ s, Eval, Store ▶ in X, then 7 2 Enter in Home has no note; the units key on 72 still brings km/s back", async ({ page }) => {
+  test("control: k m ÷ s, Eval, Store ▶ in X, then 7 2 Enter in Home has no note; the units key on 72 has an empty slot (the result's chip on the line was an edit, R760)", async ({ page }) => {
     await tap(page, ["d7", "d2", "shift", "tmpl"]);
     await up(page);
     await tap(page, ["d4", "d9", "div", "d3", "enter"]); // Eval: 72 km/s
@@ -79,7 +80,7 @@ test.describe("R902: a line whose units were dropped says so when entered in Hom
     await expect(lastRow(page).getByTestId("unit-dropped")).toHaveCount(0); // (the store row's note is R63's, its chip's unit)
     await tap(page, ["d7", "d2", "shift", "tmpl"]);
     await up(page);
-    expect(await slotText(page, "u1")).toBe("k:m / s");
+    expect(await slotText(page, "u1")).toBe("");
     await leave(page);
   });
 

@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // G63: the engine half of the view sweep: expressions in x (G61's generator) are asked the same value from Home (x stored), CAS evalf,
-// Num, the plot evaluator (against Giac's evalf(…, 20)), Solve (the residual at a root), Slope (against Home's diff) and Area
-// (against Home's int); views.ts compares them. G188: the engine runs in a worker thread (viewhost.ts, viewworker.ts) with a deadline
+// Num, the plot evaluator (against Home's value at that x), Solve (the residual at a root, by the engine), Slope (against Home's diff) and
+// Area (against Home's int); views.ts compares them. G812: Home is the plot's reference (Giac's evalf(subst(f,x=x0),20) kept typed decimals
+// as doubles and simplified with x free: 1 for x/x at 0, -3.55e-15 for x^5+(10×0.1) at -1, and Giac's double cos past about 1e22: raw
+// cos(1e22) gives 0.8367, the right value 0.5232; Giac's cos of a double is std::cos, usual.cc, so the build's libm: a backlog line); no comparison where Home refuses, is complex or claims no
+// digit, nor at an isolated real point (Home not real at x·(1 ± 10⁻⁶) on both sides: no curve shows it; `skipped`, with the reason). The
+// root's residual is Home's f and f' at the root as shown (12 digits), not the plot evaluator's (doubles: cos(x+2ᴇ22) is flat there). G188: the engine runs in a worker thread (viewhost.ts, viewworker.ts) with a deadline
 // per call; a call that traps the engine is a `crash` finding, one past its deadline a `hang` finding, and the sweep goes on with a fresh
 // engine (the stored x set again). Each engine's Giac calls go to a call log (calllog.ts); a crashed one's is kept for replay.ts.
 // G799: the rows Home and CAS keep of the same input carry the same kind of mark, and Copy of each keeps its word (agree.ts): at each
@@ -42,6 +46,8 @@ export interface ViewFailure {
 }
 export interface ViewSweepResult {
   failures: ViewFailure[];
+  /** G812: the points not compared, each with its reason (an isolated real point of the plot). */
+  skipped: ViewFailure[];
   compared: number;
   cases: number;
   /** Engines ended by a crash or a hang (each is a finding), the largest heap an engine reported (bytes), the Giac calls of all engines. */
@@ -104,11 +110,19 @@ export interface ViewSweepOptions {
   part?: { i: number; n: number };
   /** Called at once with each crash or hang finding (a long run says so before its end). */
   onFailed?: (f: ViewFailure) => void;
+  /** These expressions instead of the seed's (tests). */
+  cases?: Case[];
 }
 
 /** A call's deadline: Home and a raw call a few of Home's 2 s deadlines, the CAS view more, a table one Home call per x, Solve and the analyses
  *  past Solve's 30 s clock. Past it the engine is ended and the call is a `hang` finding. */
 export const deadlineOf = (m: ViewMethod): number => ({ eval: 10_000, home: 10_000, cas: 20_000, table: 10_000 * XS.length, analyze: 45_000, solve: 45_000 })[m];
+
+/** A double at 12 significant digits as a plain decimal (definitionAt reads no exponent). */
+export const plainDecimal = (v: number): string => {
+  const t = Number(v.toPrecision(DIGITS));
+  return t === 0 || Math.abs(t) >= 1e-6 ? String(t) : t.toFixed(Math.min(100, DIGITS - 1 - Math.floor(Math.log10(Math.abs(t)))));
+};
 
 const mb = (bytes: number): string => `${(bytes / 2 ** 20).toFixed(0)} MB`;
 
@@ -120,7 +134,7 @@ export async function viewSweep(seed: number, count: number, lim: Limits, opts: 
   try {
     const p = opts.part;
     const slice = <T>(all: T[]): T[] => (p ? all.slice(Math.floor(((p.i - 1) * all.length) / p.n), Math.floor((p.i * all.length) / p.n)) : all);
-    return await sweepWith(engine, slice(viewCases(seed, count)), slice(agreeCases(seed, lim.matrices ?? 0)), lim, opts.onFailed ?? (() => {}));
+    return await sweepWith(engine, slice(opts.cases ?? viewCases(seed, count)), slice(agreeCases(seed, lim.matrices ?? 0)), lim, opts.onFailed ?? (() => {}));
   } finally {
     await engine.close();
   }
@@ -128,6 +142,7 @@ export async function viewSweep(seed: number, count: number, lim: Limits, opts: 
 
 async function sweepWith(engine: ViewEngine, cases: Case[], fixed: { at: string; c: Case }[], lim: Limits, onFailed: (f: ViewFailure) => void): Promise<ViewSweepResult> {
   const failures: ViewFailure[] = [];
+  const skipped: ViewFailure[] = [];
   let compared = 0;
   /** One host call for `latex` at `where`; null when the engine crashed or hung, which is a finding of that kind. */
   const ask = async <M extends ViewMethod>(angle: string, where: string, latex: string, method: M, ...args: Parameters<ViewHost[M]>): Promise<ReturnType<ViewHost[M]> | null> => {
@@ -179,9 +194,12 @@ async function sweepWith(engine: ViewEngine, cases: Case[], fixed: { at: string;
       .filter((c) => angle === "rad" || c.angle)
       .map((c) => ({ c, k: compileDefinition(c.latex, angle) }))
       .filter((e) => e.k.giac !== "" && e.k.error === "");
-    // Num: one table call per expression (a crash names its expression)
+    // Num: one table call per expression (a crash names its expression), each cell with the number in place of x as the app asks it (G810)
     const table: (HomeResult[] | null)[] = [];
-    for (const e of cs) table.push((await ask(angle, "num", e.c.latex, "table", { fns: [e.k.giac], xs: XS }, s))?.map((row) => row[0]!) ?? null);
+    for (const e of cs) {
+      const req = { fns: [e.k.giac], xs: XS, cells: XS.map((x) => [definitionAt(e.c.latex, x)]) };
+      table.push((await ask(angle, "num", e.c.latex, "table", req, s))?.map((row) => row[0]!) ?? null);
+    }
     await leak(angle, "(Num table)", "num");
     // Home with x stored: a fresh engine after a crash stores x again
     const home: View[][] = [];
@@ -239,18 +257,31 @@ async function sweepWith(engine: ViewEngine, cases: Case[], fixed: { at: string;
       await leak(angle, i.latex, `cas ${i.at}`);
       agree(angle, ctx, i.at, i.latex, rows);
     }
-    // The plot evaluator against Giac's evalf(…, 20), in the mode Home just left (a fresh engine sets it again)
-    engine.context = [{ method: "home", args: ["0", s] }];
-    await ask(angle, "plot", "(mode)", "home", "0", s);
-    for (const e of cs) {
+    /** Home's view of f with the number `x` in place of x (as a Num cell asks it; subst where the definition binds x). */
+    const homeAt = async (where: string, e: (typeof cs)[number], x: string, giac = e.k.giac): Promise<View> => {
+      const typed = (giac === e.k.giac ? definitionAt(e.c.latex, x) : "") || `subst(${giac},x=(${x}))`;
+      const r = (await ask(angle, where, e.c.latex, "home", typed, s))?.result;
+      return r ? viewOfResult(r) : other;
+    };
+    // G812: the plot evaluator against Home's value at that x (Home with x stored, above); a NaN where Home is real is skipped when Home is
+    // not real on both sides either (an isolated real point: a curve cannot show it)
+    for (const [fi, e] of cs.entries()) {
       if (!e.k.fn) continue;
-      for (const x of XS) {
-        const out = (await ask(angle, `plot ${x}`, e.c.latex, "eval", `evalf(subst(${e.k.giac},x=(${x})),20)`))?.output.trim() ?? "";
-        if (!/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(out)) continue; // not a real number: not compared
-        diff(angle, "plot", x, e.c.latex, comparePlot(e.k.fn(Number(x)), Number(out)));
+      for (const [xi, x] of XS.entries()) {
+        const h = home[xi]![fi]!;
+        const y = e.k.fn(Number(x));
+        const d = comparePlot(y, h);
+        if (d !== null && !Number.isFinite(y) && h.kind === "num" && Number(x) !== 0) {
+          const sides = [1 - 1e-6, 1 + 1e-6].map((k) => String(Number((Number(x) * k).toPrecision(12))));
+          const views = [await homeAt(`plot ${sides[0]}`, e, sides[0]!), await homeAt(`plot ${sides[1]}`, e, sides[1]!)];
+          if (views.every((v) => v.kind !== "num")) {
+            skipped.push({ id: `${angle} ${x} ${e.c.latex}`, check: "plot", detail: `an isolated real point (${h.v}): Home is not real at ${sides.join(" and ")}, so no curve shows it` });
+            continue;
+          }
+        }
+        diff(angle, "plot", x, e.c.latex, d);
       }
     }
-    engine.context = [];
     for (const e of cs.slice(0, lim.slopes)) {
       for (const x of SLOPE_XS) {
         const a = await ask(angle, `slope ${x}`, e.c.latex, "analyze", { kind: "slope", f: e.k.giac, x0: x }, s);
@@ -271,23 +302,29 @@ async function sweepWith(engine: ViewEngine, cases: Case[], fixed: { at: string;
       if (!e.k.fn) continue;
       const r = await ask(angle, "root", e.c.latex, "analyze", { kind: "root", f: e.k.giac, x0: "1", lo: "-10", hi: "10" }, s);
       await leak(angle, e.c.latex, "root");
-      // The residual of the root each app shows: the Function app's Root and the Solve app's answer for f(x)=0 (same settings, same guess).
-      const residual = (check: string, ok: boolean, warn: boolean, xv: ComplexValue | undefined, display: string): void => {
+      // The residual of the root each app shows: the Function app's Root and the Solve app's answer for f(x)=0 (same settings, same guess),
+      // by the engine (G812): Home's f and f' at the root as shown, 12 digits. A refusal there is a finding; a timeout or a complex f' is not
+      // compared (f' then counts as 1).
+      const residual = async (check: string, ok: boolean, warn: boolean, xv: ComplexValue | undefined, display: string): Promise<void> => {
         if (!ok || warn || !xv || xv.im.digits !== "") return;
         const xr = numView(xv, DIGITS);
         if (xr.kind !== "num") return;
+        const at = plainDecimal(xr.v);
+        const f = await homeAt(`${check} f`, e, at);
+        if (f.kind === "other") return;
+        const df = await homeAt(`${check} f'`, e, at, `diff(${e.k.giac},x)`);
+        await leak(angle, e.c.latex, check);
         // the root is shown to 12 digits: f there is as small as f' times that rounding
-        const h = 1e-6 * Math.max(1, Math.abs(xr.v));
-        const slope = (e.k.fn!(xr.v + h) - e.k.fn!(xr.v - h)) / (2 * h);
-        const res = Math.abs(e.k.fn!(xr.v));
-        const tol = 1e-9 * Math.max(1, Math.abs(xr.v) * Math.abs(Number.isFinite(slope) ? slope : 1));
+        const slope = df.kind === "num" ? df.v : 1;
+        const tol = 1e-9 * Math.max(1, Math.abs(xr.v) * Math.abs(slope));
         compared++;
-        if (!(res <= tol)) failures.push({ id: `${angle} ${check} ${e.c.latex}`, check, detail: `f(${display}) = ${res.toExponential(2)}, tolerance ${tol.toExponential(2)}` });
+        if (f.kind === "refused") failures.push({ id: `${angle} ${check} ${e.c.latex}`, check, detail: `Home refuses f(${display})` });
+        else if (!(Math.abs(f.v) <= tol)) failures.push({ id: `${angle} ${check} ${e.c.latex}`, check, detail: `f(${display}) = ${Math.abs(f.v).toExponential(2)}, tolerance ${tol.toExponential(2)}` });
       };
-      if (r) residual("root", r.ok, r.warn, r.x?.value, r.x?.display ?? "");
+      if (r) await residual("root", r.ok, r.warn, r.x?.value, r.x?.display ?? "");
       const so = await ask(angle, "solve", e.c.latex, "solve", { kind: "equations", equations: [`(${e.k.giac})=0`], unknowns: ["x"], guesses: ["1"] }, s);
-      if (so) residual("solve", so.ok, so.warn, so.roots[0]?.result.value, so.roots[0]?.result.display ?? "");
+      if (so) await residual("solve", so.ok, so.warn, so.roots[0]?.result.value, so.roots[0]?.result.display ?? "");
     }
   }
-  return { failures, compared, cases: cases.length, restarts: engine.restarts, maxHeap: engine.maxHeap, calls: engine.calls };
+  return { failures, skipped, compared, cases: cases.length, restarts: engine.restarts, maxHeap: engine.maxHeap, calls: engine.calls };
 }

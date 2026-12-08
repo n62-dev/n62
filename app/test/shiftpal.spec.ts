@@ -116,13 +116,13 @@ test("Shift + 6 by tap: every cell, between 2 and 3", async ({ page }) => {
   }
 });
 
-test("Shift + 9: the 8 × 3 grid (and the % of R110) has no key labels; digits do nothing; arrows, Enter; the last pick; Esc closes", async ({ page }) => {
+test("Shift + 9: the 8 × 3 grid (and the % of R110) has no key labels (digits in the corners, R972); a digit past 8 and letters do nothing; arrows, Enter; the last pick; Esc closes", async ({ page }) => {
   await tap(page, ["shift", "d9"]);
   await expect(sheet(page).locator('[role="menuitem"]')).toHaveCount(25);
   await expect(page.getByTestId("sheet-title")).toHaveText("Symbols and Greek");
   await expect(sheet(page).getByTestId("cell-key")).toHaveCount(0);
   await expect(active(page)).toHaveAttribute("data-id", "fact");
-  await sheetKey(page, ["d1", "d9", "sin"]); // nothing goes through, nothing is picked
+  await sheetKey(page, ["d9", "d0", "sin"]); // past the row's 8 cells and a letter: nothing goes through, nothing is picked
   await expect(active(page)).toHaveAttribute("data-id", "fact");
   expect(await entryValue(page)).toBe("");
   await sheetKey(page, ["down", "right"]);
@@ -276,7 +276,7 @@ test("& and Å are refused with a message, never read as something else", async 
   await tapCell(page, "d9", "amp");
   await tap(page, ["d2", "enter"]);
   await expect(lastRow(page).getByRole("alert")).toContainText("& has no meaning here yet");
-  await tap(page, ["d5"]);
+  await tap(page, ["esc", "d5"]); // (R899: the refused line stays; Esc clears it)
   await tapCell(page, "d9", "aring");
   // R791: the line draws Å, never the raw \AA in MathLive's red error style; its value stays \AA for the parser
   await expect(page.locator("math-field").first().locator(".ML__error")).toHaveCount(0);

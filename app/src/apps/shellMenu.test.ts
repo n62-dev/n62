@@ -21,6 +21,7 @@ function shell(): AppShell {
   const s = new AppShell({} as Calc, kv, line, () => settings);
   s.homeMenu = () => [{ id: "copy", label: "Copy" }];
   s.homeView = () => "home";
+  s.clip = { copyRaw: async () => true, say() {}, pasteHeld() {}, menuTitle: () => "History" };
   return s;
 }
 const ids = (s: AppShell): string[] => (s.sheet?.level.items ?? []).map((i) => i.id);
@@ -34,12 +35,12 @@ describe("R83 the Menu says whose it is", () => {
   it("names Home and CAS", () => {
     const s = shell();
     s.toggleMenu();
-    expect(s.sheet?.path).toBe("Home menu");
+    expect(s.sheet?.path).toBe("History");
     expect(s.sheet?.icon).toBe("home");
     s.closeSheet();
     s.homeView = () => "cas";
     s.toggleMenu();
-    expect(s.sheet?.path).toBe("CAS menu");
+    expect(s.sheet?.path).toBe("History");
   });
 
   it("names every view of Function and Solve", async () => {
@@ -61,7 +62,8 @@ describe("R83 the Menu says whose it is", () => {
       (s.instance as FunctionApp).define(0, "x^2");
       s.toggleMenu();
       expect(ids(s)).toEqual(["clear", "paste", "mode", "in-plot"]); // R261: Clear is a slot row, so the pointer stays (R278f1: Paste too; R785: Mode too, a slot row)
-      expect(s.sheet?.level.items[3]?.label).toBe("Root, extremum … in Plot");
+      expect(s.sheet?.level.items[3]?.label).toBe("Root, extremum in Plot");
+      expect(s.sheet?.level.items.map((x) => x.opens === true)).toEqual([false, false, true, true]); // R878: Mode and the pointer open a sheet by run: › (Clear, Paste act at once)
       if (pick === "digit") expect(s.pick(4)).toBe(true);
       else {
         for (let i = 0; i < 3; i++) s.sheet!.level.move(1);
@@ -82,7 +84,7 @@ describe("R83 the Menu says whose it is", () => {
     s.toggleMenu();
     expect(ids(s)).toEqual(["clear", "paste", "mode", "in-num"]);
     expect(s.sheet?.level.items[0]?.disabled).toBe(true); // R261: E1 is empty, nothing to clear
-    expect(s.sheet?.level.items[3]?.label).toBe("Solve, polynomial roots … in Num");
+    expect(s.sheet?.level.items[3]?.label).toBe("Solve, polynomial roots in Num");
     s.pick(4);
     await Promise.resolve();
     await Promise.resolve();
@@ -104,21 +106,21 @@ describe("R83 the Menu says whose it is", () => {
     expect(ids(s)).toEqual(["copy"]);
   });
 
-  it("R145: Settings is the ⚙ of the root level, not a row; it opens as the next level, and ‹ goes back", () => {
+  it("R145: Settings is the Settings › button of the root level, not a row; it opens as the next level, and ‹ goes back", () => {
     const s = shell();
     s.settingsMenu = () => ({ title: "Settings", items: [{ id: "numbers", label: "Numbers" }], remember: false });
     s.toggleMenu();
     expect(s.sheet?.hasSettings).toBe(true);
     expect(ids(s)).toEqual(["copy"]);
     s.picked(s.sheet!.openSettings());
-    expect(s.sheet?.path).toBe("Home menu › Settings");
+    expect(s.sheet?.path).toBe("History › Settings");
     expect(ids(s)).toEqual(["numbers"]);
     expect(s.sheet?.hasSettings).toBe(false);
     expect(s.sheet?.back()).toBe(true);
-    expect(s.sheet?.path).toBe("Home menu");
+    expect(s.sheet?.path).toBe("History");
   });
 
-  it("R145, R927: before the Mode code is in the ⚙ opens the Settings root; a long-press list has no ⚙", () => {
+  it("R145, R927: before the Mode code is in the Settings › button opens the Settings root; a long-press list has no Settings › button", () => {
     const s = shell();
     let opened = 0;
     s.openSettings = () => void opened++;
@@ -136,7 +138,7 @@ describe("R83 the Menu says whose it is", () => {
     s.homeMenu = () => [];
     s.settingsMenu = () => ({ title: "Settings", items: [{ id: "numbers", label: "Numbers" }] });
     expect(s.toggleMenu()).toBe(true);
-    expect(s.sheet?.path).toBe("Home menu › Settings");
+    expect(s.sheet?.path).toBe("History › Settings");
     expect(s.sheet?.depth).toBe(2);
   });
 });

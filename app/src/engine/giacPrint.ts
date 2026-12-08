@@ -274,6 +274,34 @@ export function parsePrinted(text: string): PrintedNode | null {
   return out && text.slice(i).trim() === "" ? out : null;
 }
 
+/** R947f2: the elements of Giac's printed list or matrix (`list[a,b]`, `[[a,b],[c,d]]`, `matrix[list[a,b],list[c,d]]`), flat
+ *  and in order, each as its raw text (a string with its quotes); the type prefixes are read off at any depth outside strings.
+ *  Null when the text does not parse or its count is not `n`. */
+export function leafTexts(text: string | undefined, n: number): string[] | null {
+  if (text === undefined) return null;
+  const cuts = new Map<number, [number, string]>();
+  walk(text, 0, (k, _d, ch) => {
+    if (ch !== "l" && ch !== "m") return;
+    const len = text.startsWith(LIST_TYPE, k) ? LIST_TYPE.length - 1 : text.startsWith(MATRIX_TYPE, k) ? MATRIX_TYPE.length - 1 : 0;
+    const before = text.charAt(k - 1);
+    if (len > 0 && !isNameChar(before) && before !== ".") cuts.set(k, [len, ""]);
+  }, "printed");
+  const tree = parsePrinted(withCuts(text, cuts));
+  if (!tree?.items) return null;
+  const out: string[] = [];
+  const collect = (node: PrintedNode): void => (node.items ? node.items.forEach(collect) : void out.push(node.raw));
+  tree.items.forEach(collect);
+  return out.length === n ? out : null;
+}
+
+/** R947f2: an element's text as an exact number: an integer or a fraction `n/d` (d not 0), else null. */
+export function exactRational(text: string): { n: bigint; d: bigint } | null {
+  const m = /^(-?\d+)(?:\/(\d+))?$/.exec(text.trim());
+  if (!m) return null;
+  const d = m[2] === undefined ? 1n : BigInt(m[2]);
+  return d === 0n ? null : { n: BigInt(m[1]!), d };
+}
+
 // --- names ----------------------------------------------------------------------------------------------------------
 
 /** G53: Giac's language keywords that functionsIn finds in a printed program (`if (`, `while (`): like a built-in, none
@@ -587,6 +615,11 @@ export function programParams(text: string, bare = false): string[] | null {
 /** The text is Giac's error output (the worker's `GIAC_ERROR` prefix). */
 export function isError(out: string): boolean {
   return out.startsWith("GIAC_ERROR");
+}
+
+/** Giac prints a string result in double quotes; latex() returns one. */
+export function unquote(s: string): string {
+  return s.length >= 2 && s.startsWith('"') && s.endsWith('"') ? s.slice(1, -1) : s;
 }
 
 /** The error is an interrupt: the time or step budget ran out. */

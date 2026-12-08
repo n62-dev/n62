@@ -10,105 +10,19 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { apart, CVD, oklabOf } from "./cvd.ts";
+import { cr, desat, ensure, get, getAll, isSplit, keyOf, KEYS, legend, lightInk, lightKeyInk, lum, mix, moveUntil, SCREEN, TWINS, type Brightness, type Combo } from "./theme-colour.ts";
 import { FAMILIES, type Family, type Palette } from "./theme-families.ts";
+import {
+  FOCUS_APART, KEY_DISC_APART, KEY_EDGE_APART, KEY_FILL_LOOKS, LAYER_TEXT_APART, PAD_ARROWS, PICK_APART, SEL_APART, SHIFT_TEXT_APART, ZEBRA, enterFloors, padArrowsFloor, withEnter, withFocusOn, withKeyDisc, withKeyEdge, withKeyFills, withLayersApart, withMarkFaint, withPick, withRing, withRowAlt, withSel, withSheetEdge, worstApart,
+} from "./theme-steps.ts";
 
-export const KEYS = ["key-num", "key-op", "key-fn", "key-ctl", "key-nav"] as const;
-export type Brightness = "dark" | "light";
-
-// --- colour maths (sRGB, WCAG 2 contrast) -------------------------------------------------------
-const hex2rgb = (h: string): number[] => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-const rgb2hex = (c: number[]): string => "#" + c.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, "0")).join("");
-export function lum(h: string): number {
-  const c = hex2rgb(h).map((v) => {
-    const s = v / 255;
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * (c[0] as number) + 0.7152 * (c[1] as number) + 0.0722 * (c[2] as number);
-}
-export function cr(a: string, b: string): number {
-  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
-  return ((x as number) + 0.05) / ((y as number) + 0.05);
-}
-function mix(a: string, b: string, t: number): string {
-  const p = hex2rgb(a);
-  const q = hex2rgb(b);
-  return rgb2hex(p.map((v, i) => v + ((q[i] as number) - v) * t));
-}
-function rgb2hsl(h: string): [number, number, number] {
-  const [r, g, b] = hex2rgb(h).map((v) => v / 255) as [number, number, number];
-  const mx = Math.max(r, g, b);
-  const mn = Math.min(r, g, b);
-  let hh = 0;
-  let s = 0;
-  const l = (mx + mn) / 2;
-  if (mx !== mn) {
-    const d = mx - mn;
-    s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
-    hh = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
-    hh /= 6;
-  }
-  return [hh, s, l];
-}
-function hsl2hex([h, s, l]: [number, number, number]): string {
-  const f = (p: number, q: number, t0: number): number => {
-    let t = t0;
-    if (t < 0) t += 1;
-    if (t > 1) t -= 1;
-    return t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p;
-  };
-  if (s === 0) return rgb2hex([l, l, l].map((v) => v * 255));
-  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
-  const p = 2 * l - q;
-  return rgb2hex([f(p, q, h + 1 / 3), f(p, q, h), f(p, q, h - 1 / 3)].map((v) => v * 255));
-}
-function desat(h: string, k: number): string {
-  const [hh, s, l] = rgb2hsl(h);
-  return hsl2hex([hh, s * k, l]);
-}
-/** Move fg's lightness away from the backgrounds (hue and saturation kept) until it reaches min on all of them. */
-function ensure(fg: string, bgs: string[], min: number, dark: boolean): string {
-  if (bgs.every((b) => cr(fg, b) >= min)) return fg;
-  const [h, s, l0] = rgb2hsl(fg);
-  for (let i = 1; i <= 200; i++) {
-    const l = dark ? Math.min(1, l0 + i * 0.005) : Math.max(0, l0 - i * 0.005);
-    const c = hsl2hex([h, s, l]);
-    if (bgs.every((b) => cr(c, b) >= min)) return c;
-  }
-  return dark ? "#ffffff" : "#000000";
-}
-/** A role's value; a missing one is a bug in the family data. */
-const get = (t: Palette, role: string): string => {
-  const v = t[role];
-  if (v === undefined) throw new Error(`theme-gen: no --${role}`);
-  return v;
-};
-const getAll = (t: Palette, roles: readonly string[]): string[] => roles.map((r) => get(t, r));
-
-// --- the roles with a key twin (R150) ----------------------------------------------------------
-/**
- * Legends on the keys and legends on the screen can need different colours (R150's Teal, taken out in R153: near-black on the teal screen, light on
- * its near-black keys). These five roles may have a twin `key-<role>` for the keys; a family that gives none has the twin
- * equal to the role, and then the role is checked against the keys and the screen together, as before R150.
- */
-export const TWINS = ["text", "muted", "text-dead", "shift", "alpha"] as const;
-const keyOf = (r: string): string => `key-${r}`;
-/** Does role `r` have its own colour on the keys? */
-const isSplit = (t: Palette, r: string): boolean => t[keyOf(r)] !== undefined && t[keyOf(r)] !== t[r];
-/** Is the text on the screen lighter than the screen (a dark theme)? Decides which way the screen's colours move. */
-const lightInk = (t: Palette): boolean => lum(get(t, "text")) > lum(get(t, "bg"));
-/** The same for the legends on the keys. */
-const lightKeyInk = (t: Palette): boolean => lum(get(t, "key-text")) > lum(get(t, "key-num"));
-/**
- * Sets role `r` and its key twin in `o` from `from`: the role against the screen's grounds `scr` (and the keys' `keys` too
- * when it has no twin of its own), the twin against `keys`; `sd` and `kd` say which way each moves (true: lighter).
- */
-function legend(o: Palette, from: Palette, r: string, scr: readonly string[], keys: readonly string[], min: number, sd: boolean, kd: boolean): void {
-  const split = isSplit(from, r);
-  o[r] = ensure(get(from, r), getAll(o, split ? scr : [...scr, ...keys]), min, sd);
-  o[keyOf(r)] = split ? ensure(get(from, keyOf(r)), getAll(o, keys), min, kd) : get(o, r);
-}
-const SCREEN = ["bg", "panel", "pick", "chip-bg"];
+// The module's public surface is unchanged (R961): the colour toolbox is in theme-colour.ts, the later steps in theme-steps.ts.
+export { cr, lum, KEYS, TWINS, type Brightness, type Combo } from "./theme-colour.ts";
+export {
+  ENTER_PANEL, ENTER_PANEL_HIGH, ENTER_SHIFT_APART, FOCUS_APART, HUE_NEAR, HUE_SAT, KEY_DISC_APART, KEY_EDGE_APART, KEY_EDGE_LIGHT, KEY_FILL_LOOKS, KEY_FILL_SLACK,
+  LAYER_APART, LAYER_TEXT_APART, MARK_MAX, MARK_SEEN, PAD_ARROWS, PAD_ARROWS_HELD, PICK_APART, RING_APART, SEL_APART, SHIFT_TEXT_APART, WARN_APART, ZEBRA,
+  enterFloors, padArrowsFloor,
+} from "./theme-steps.ts";
 
 // --- the base palette after the contrast floor ------------------------------------------------
 /** A family's own value is kept when it passes; otherwise only its lightness moves until it does. `fixes` lists what moved. */
@@ -191,6 +105,38 @@ export function highContrast(t: Palette): Palette {
   return o;
 }
 
+/**
+ * R911: High contrast never lowers a contrast. The normal look can move a legend further from its grounds than High contrast's
+ * 7:1 start from the family's own colour (N62 Light's Shift: R140's #5b2400, 11.6:1 on the digit keys; High contrast's #913900, 7.3:1).
+ * Shift and Alpha (the legends whose normal value moves after the floor: R140, R910) and their key twins take the darker (Light)
+ * or lighter (Dark) of the two values; the grounds of the keys and the keypad only move away from the ink in High contrast, so the
+ * contrast on them can only rise. Text, muted and the dead face have the same floor-driven value in both looks, High contrast's
+ * the stronger one, and are left to their own floors (muted on a picked or zebra row needs High contrast's own 7:1 move). Set before the layers' own moves.
+ */
+function noWeaker(hc: Palette, normal: Palette): Palette {
+  const o: Palette = { ...hc };
+  for (const r of ["shift", "alpha"])
+    for (const [role, up] of [[r, lightInk(hc)], [keyOf(r), lightKeyInk(hc)]] as const) {
+      const [a, b] = [get(hc, role), get(normal, role)];
+      if (a !== b && (up ? lum(b) > lum(a) : lum(b) < lum(a))) o[role] = b;
+    }
+  return o;
+}
+
+/**
+ * R911, the rest: --pick (and with it --muted's contrast on the picked row) is only settled by withPick, after noWeaker. In High contrast
+ * the screen's roles are held, last, at least as far from --bg, --panel and --pick as in the normal look (lightness only moves, away from the grounds).
+ */
+function screenNoWeaker(hc: Palette, normal: Palette): Palette {
+  const o: Palette = { ...hc };
+  const sd = lightInk(hc);
+  for (const r of ["text", "muted", "shift", "alpha", "approx", "warn", "error"]) {
+    for (const g of ["bg", "panel", "pick"]) o[r] = ensure(get(o, r), [get(o, g)], cr(get(normal, r), get(normal, g)) - 1e-6, sd);
+    if (TWINS.includes(r as (typeof TWINS)[number]) && !isSplit(hc, r)) o[keyOf(r)] = get(o, r);
+  }
+  return o;
+}
+
 // --- Plain keys: no colour coding of the legends. Every key keeps its family's fill (R795, owner 2026-11-20: the keys
 // are not greyed), legends in the text colour (Shift bold, Alpha italic), Enter inverted. ⚠ and errors keep their colour.
 // The key legends use `key-text`, the screen's marks `text`.
@@ -253,95 +199,6 @@ function withPfx(t: Palette, hc: boolean, plainKeys: boolean): Palette {
   return { ...t, "key-pfx": get(t, "key-num") };
 }
 
-/** How far the box of the bracket that holds the cursor (--pick, R116) stands from the entry line's --panel: 1.13 on
- *  N62 Dark was "not seen well" on the Tab One (night review 2026-11-02). src/style.test.ts uses the same floor. */
-export const PICK_APART = 1.3;
-/** Below this HSL saturation a colour reads as grey and its hue as none (the caret's hue is then not given to the box). */
-export const HUE_SAT = 0.15;
-/** The caret and the box are one hue family: at most this far apart in hue (degrees) when both have a hue (R116). */
-export const HUE_NEAR = 40;
-/**
- * R116: --pick is also the box MathLive draws round the bracket that holds the cursor, on the entry line's --panel.
- * It takes --alpha's hue (the caret's), then its lightness moves away from --panel (hue and saturation kept) until the box stands PICK_APART from it; the roles
- * drawn on a picked row then move as their own floors need (text, muted, the marks: R50b's pairs, unchanged).
- */
-function withPick(t: Palette, hc: boolean): Palette {
-  const o: Palette = { ...t };
-  const sd = lightInk(t);
-  const kd = lightKeyInk(t);
-  const T = hc ? 7 : 4.5;
-  // the box takes the caret's (--alpha's) hue, saturation and lightness kept: caret, box and selection one hue family
-  // (Gruvbox Light drew a teal caret in a yellow box, the "blue and yellow" moved to another family; audit of run 519)
-  const [ah, as] = rgb2hsl(get(o, "alpha"));
-  if (as >= HUE_SAT) {
-    const [, ps, pl] = rgb2hsl(get(o, "pick"));
-    o["pick"] = hsl2hex([ah, ps, pl]);
-  }
-  if (cr(get(o, "pick"), get(o, "panel")) < PICK_APART) {
-    const [h, s, l0] = rgb2hsl(get(o, "pick"));
-    for (let i = 1; i <= 200; i++) {
-      const c = hsl2hex([h, s, sd ? Math.min(1, l0 + i * 0.005) : Math.max(0, l0 - i * 0.005)]);
-      o["pick"] = c;
-      if (cr(c, get(o, "panel")) >= PICK_APART) break;
-    }
-  }
-  legend(o, o, "text", SCREEN, KEYS, T, sd, kd);
-  legend(o, o, "muted", ["bg", "panel", "pick"], ["key-num"], T, sd, kd);
-  for (const r of ["approx", "warn", "error"]) o[r] = ensure(get(o, r), getAll(o, ["bg", "pick"]), T, sd);
-  // R150: a picked row's ground moves away from the text when the text cannot (black on R150's Teal)
-  o["pick"] = ensure(get(o, "pick"), [get(o, "text")], T, lum(get(o, "text")) < 0.5);
-  return o;
-}
-
-/** R274: the selection on the entry line stands this far (non-text, WCAG 1.4.11) from the entry line's --panel and from --pick. */
-export const SEL_APART = 3;
-/**
- * R274: --sel, the entry line's selection (MathLive's selection ground), and --on-sel, the text on it. It keeps the box's hue and
- * saturation (--pick's, which took the caret's hue); only its lightness moves, from --pick away from the ground, to the nearest
- * value that stands SEL_APART from --panel and --pick and carries black or white at the text floor (7:1 in High contrast).
- */
-function withSel(t: Palette, hc: boolean): Palette {
-  const T = hc ? 7 : 4.5;
-  const sd = lightInk(t);
-  const [h, s, l0] = rgb2hsl(get(t, "pick"));
-  for (let i = 0; i <= 200; i++) {
-    const c = hsl2hex([h, s, sd ? Math.min(1, l0 + i * 0.005) : Math.max(0, l0 - i * 0.005)]);
-    const on = cr("#000000", c) >= cr("#ffffff", c) ? "#000000" : "#ffffff";
-    if (cr(c, get(t, "panel")) >= SEL_APART && cr(c, get(t, "pick")) >= SEL_APART && cr(on, c) >= T) return { ...t, sel: c, "on-sel": on };
-  }
-  throw new Error(`theme-gen: no --sel for pick ${get(t, "pick")} on panel ${get(t, "panel")}`);
-}
-
-/** R742: the zebra history rows. --row-alt stands at least this far from --bg (the first step that does). */
-export const ZEBRA = 1.08;
-const ROW_ALT_STEP = 0.005;
-/**
- * R742: --row-alt, the ground of every second history row (History.svelte data-alt): the first ROW_ALT_STEP share from --bg
- * toward --text at which it stands ZEBRA from --bg. Then text, muted and the marks are held at their floor (7:1 in High
- * contrast) on it as on --bg and --pick, and --focus (the picked row's edge and start bar) at 3:1 on --bg, --panel, --row-alt
- * and --pick; each moves its lightness only, as base() does.
- */
-function withRowAlt(t: Palette, hc: boolean): Palette {
-  const o: Palette = { ...t };
-  const T = hc ? 7 : 4.5;
-  const sd = lightInk(t);
-  const kd = lightKeyInk(t);
-  const bg = get(o, "bg");
-  for (let i = 1; i * ROW_ALT_STEP <= 0.5; i++) {
-    const c = mix(bg, get(o, "text"), i * ROW_ALT_STEP);
-    if (cr(c, bg) >= ZEBRA) {
-      o["row-alt"] = c;
-      break;
-    }
-  }
-  if (o["row-alt"] === undefined) throw new Error(`theme-gen: no --row-alt for ${bg}`);
-  legend(o, o, "text", [...SCREEN, "row-alt"], KEYS, T, sd, kd);
-  legend(o, o, "muted", ["bg", "panel", "pick", "row-alt"], ["key-num"], T, sd, kd);
-  for (const r of ["approx", "warn", "error"]) o[r] = ensure(get(o, r), getAll(o, ["bg", "pick", "row-alt"]), T, sd);
-  o["focus"] = ensure(get(o, "focus"), getAll(o, ["bg", "panel", "row-alt", "pick"]), 3, sd);
-  return o;
-}
-
 /** The label on an --error ground (Cancel and the like): the family's --bg in dark, white in light. Set last, from the final --bg. */
 function withOnError(t: Palette, dark: boolean): Palette {
   return { ...t, "on-error": dark ? get(t, "bg") : "#ffffff" };
@@ -353,238 +210,6 @@ function withOnLayer(t: Palette): Palette {
   return { ...t, "on-shift": on(get(t, "shift")), "on-alpha": on(get(t, "alpha")), "on-key-shift": on(get(t, "key-shift")), "on-key-alpha": on(get(t, "key-alpha")) };
 }
 
-/**
- * R140: Shift and Alpha stay this far apart (OKLab, scripts/cvd.ts) for protanopia, deuteranopia and tritanopia, and ⚠
- * this far from Shift for normal vision. High contrast puts all four at 7:1 on the same keys, which squeezes them into
- * a narrow band: N62 Light's Shift and Alpha reach 0.105 there at best (a darker Shift needs #5c2800, which then
- * crowds ⚠), so its floors are lower.
- */
-export const LAYER_APART = { normal: 0.12, high: 0.1 } as const;
-export const WARN_APART = { normal: 0.08, high: 0.06 } as const;
-/** `fg`'s lightness moved away from the backgrounds (hue and saturation kept, so every floor it meets only improves) until `ok` holds; fg itself when it already does or never does. */
-function moveUntil(fg: string, dark: boolean, ok: (c: string) => boolean): string {
-  if (ok(fg)) return fg;
-  const [h, s, l0] = rgb2hsl(fg);
-  for (let i = 1; i <= 200; i++) {
-    const c = hsl2hex([h, s, dark ? Math.min(1, l0 + i * 0.005) : Math.max(0, l0 - i * 0.005)]);
-    if (ok(c)) return c;
-  }
-  return fg;
-}
-/**
- * R140: if Shift and Alpha come closer than LAYER_APART for any of the three colour-vision deficiencies, Shift moves away
- * from the keys until they do not; the same for ⚠ against Shift. Plain keys draws Shift and Alpha in the text colour on
- * purpose and is left alone.
- */
-function withLayersApart(t: Palette, high: boolean): Palette {
-  const k = high ? "high" : "normal";
-  const sd = lightInk(t);
-  const kd = lightKeyInk(t);
-  const o: Palette = { ...t };
-  const away = (alpha: string, up: boolean, from: string): string =>
-    moveUntil(from, up, (c) => Math.min(...Object.values(CVD).map((m) => apart(c, alpha, m))) >= LAYER_APART[k]);
-  o["shift"] = away(get(t, "alpha"), sd, get(t, "shift"));
-  // R150: the keys' own Shift and Alpha (R150's Teal; no family since R153) are held apart the same way; without a twin they follow the screen's
-  o["key-shift"] = isSplit(t, "shift") || isSplit(t, "alpha") ? away(get(t, "key-alpha"), kd, get(t, "key-shift")) : get(o, "shift");
-  o["warn"] = moveUntil(get(t, "warn"), sd, (c) => apart(c, get(o, "shift")) >= WARN_APART[k]);
-  return o;
-}
-
-/** R154: --ring (the entry field's outline at rest) stands this far (OKLab, cvd.ts) from --shift, --alpha and --error. */
-export const RING_APART = 0.12;
-const SEEN = [null, ...Object.values(CVD)];
-/** Does `c` serve as --ring on `o`? 3:1 on the screen and the entry line (4.5:1 in High contrast); from Shift and Alpha for normal vision and the three deficiencies (R140's rule), from the error colour for normal vision. */
-function ringOk(o: Palette, c: string, hc: boolean): boolean {
-  if (!["bg", "panel"].every((b) => cr(c, get(o, b)) >= (hc ? 4.5 : 3))) return false;
-  if (["shift", "alpha"].some((r) => Math.min(...SEEN.map((m) => apart(c, get(o, r), m))) < RING_APART)) return false;
-  return apart(c, get(o, "error")) >= RING_APART;
-}
-/**
- * R154: the outline of the entry field at rest. The family's own --ring when it has one, else the first of its accents
- * that can serve; its lightness moves away from the screen (hue and saturation kept) until it meets ringOk. Set last,
- * from the final colours. A family whose accents none can serve is a bug in the family data.
- */
-function withRing(t: Palette, hc: boolean): Palette {
-  const sd = lightInk(t);
-  for (const from of [t["ring"], t["approx"], t["focus"], t["key-enter"], t["muted"]]) {
-    if (from === undefined) continue;
-    for (const up of [sd, !sd]) {
-      const c = moveUntil(from, up, (x) => ringOk(t, x, hc));
-      if (ringOk(t, c, hc)) return { ...t, ring: c };
-    }
-  }
-  throw new Error("theme-gen: no --ring for " + get(t, "bg"));
-}
-
-/** R872: Enter's fill stands at least this far (WCAG non-text) from the keypad's --panel, in every combination. */
-export const ENTER_PANEL = 3;
-/**
- * R872: the owner's two orange Enters sit nearer their Shift than LAYER_APART; each is held to its measured value, the worst of
- * normal vision and the three deficiencies rounded down: N62 Light's R842 values (R843), Solarized Light's #cb4b16 beside #765800
- * (owner, 2026-11-22). Every other Enter keeps LAYER_APART from Shift, and every Enter from Alpha.
- */
-export const ENTER_SHIFT_APART: Readonly<Record<string, { normal: number; high: number }>> = {
-  "n62 light": { normal: 0.2685, high: 0.2245 },
-  "solarized light": { normal: 0.0385, high: 0.026 },
-};
-/**
- * R872: N62 Light in High contrast cannot meet ENTER_PANEL with a 7:1 black label: its --panel #f0f9f9 needs a fill of luminance
- * 0.277 at most, the label one of 0.30 at least. Held to its measured 2.789 until the owner decides (decisions.md, "Needs the user").
- */
-export const ENTER_PANEL_HIGH: Readonly<Record<string, number>> = { "n62 light": 2.785 };
-/** The floors Enter meets in combination `c` (R872): from --panel, and (not Plain keys) apart from --key-shift and --key-alpha. */
-export function enterFloors(c: Combo): { panel: number; shift: number; alpha: number } {
-  const id = `${c.family} ${c.brightness}`;
-  const k = c.high ? "high" : "normal";
-  return { panel: (c.high ? ENTER_PANEL_HIGH[id] : undefined) ?? ENTER_PANEL, shift: ENTER_SHIFT_APART[id]?.[k] ?? LAYER_APART[k], alpha: LAYER_APART[k] };
-}
-/** The worst OKLab distance of two colours for normal vision and the three deficiencies (cvd.ts). */
-const worstApart = (a: string, b: string): number => Math.min(...SEEN.map((m) => apart(a, b, m)));
-/**
- * R872: Enter stands out. When its fill or label misses a floor of enterFloors (or the label its 4.5:1, 7:1 in High contrast),
- * the fill's lightness moves (hue and saturation kept, as withRing moves --ring), the nearest step first; at each step the family's
- * label is tried before that label at black or white. The first pair that meets every floor wins. None: the colours stay, and
- * checks() names the miss, so npm run themes refuses to write (Solarized Dark in High contrast moves: the blue High contrast
- * lightens for its label comes within 0.062 of Alpha, so it steps back toward the family's blue under a black label).
- */
-function withEnter(t: Palette, c: Combo): Palette {
-  const f = enterFloors(c);
-  const ok = (fill: string, label: string): boolean =>
-    cr(label, fill) >= (c.high ? 7 : 4.5) &&
-    cr(fill, get(t, "panel")) >= f.panel &&
-    (c.plain || (worstApart(fill, get(t, "key-shift")) >= f.shift && worstApart(fill, get(t, "key-alpha")) >= f.alpha));
-  const label = get(t, "on-enter");
-  if (ok(get(t, "key-enter"), label)) return t;
-  const [h, s, l0] = rgb2hsl(get(t, "key-enter"));
-  for (let i = 0; i <= 200; i++)
-    for (const lab of [label, lum(label) < 0.5 ? "#000000" : "#ffffff"])
-      for (const d of [-1, 1]) {
-        const fill = hsl2hex([h, s, Math.min(1, Math.max(0, l0 + d * i * 0.005))]);
-        if (ok(fill, lab)) return { ...t, "key-enter": fill, "on-enter": lab };
-      }
-  return t;
-}
-
-/** An OKLab triple as #rrggbb (Ottosson's inverse; a value outside sRGB is clamped per channel). */
-function oklabHex([L, a, b]: number[]): string {
-  const [l, m, s] = [
-    (L as number) + 0.3963377774 * (a as number) + 0.2158037573 * (b as number),
-    (L as number) - 0.1055613458 * (a as number) - 0.0638541728 * (b as number),
-    (L as number) - 0.0894841775 * (a as number) - 1.291485548 * (b as number),
-  ].map((v) => v ** 3) as [number, number, number];
-  const lin = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
-  return rgb2hex(lin.map((v) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.max(0, v) ** (1 / 2.4) - 0.055)));
-}
-
-/** R873: the round pad (Keypad.svelte .trackpad) stands this far from the keypad's --panel; --key-ctl, which it wore, sat 1.00 to 1.11 from it. */
-export const KEY_DISC_APART = 1.25;
-/** R873: the arrows on the round pad are --key-text at this opacity (Keypad.svelte .arrows); they keep 4.5:1 on --key-disc. */
-export const PAD_ARROWS = 0.7;
-/**
- * R873: Solarized's normal looks cannot keep the arrows at 4.5:1 on a pad 1.25:1 from their --panel (Dark: its light --key-text
- * at 70 % reaches 4.04 at the first step that stands 1.25 on #354a61; Light: 4.29 on #f4f0c2; on --key-ctl they stood 4.90 and
- * 4.79). They are held to their measured values, rounded down, until the owner decides (decisions.md, "Needs the user"); still
- * past the 3:1 of a graphic (WCAG 1.4.11). Their High contrast looks keep 4.5.
- */
-export const PAD_ARROWS_HELD: Readonly<Record<string, number>> = { "solarized dark": 4.03, "solarized light": 4.28 };
-/** The floor of the arrows on the round pad in combination `c` (R873). */
-export const padArrowsFloor = (c: Combo): number => (c.high ? undefined : PAD_ARROWS_HELD[`${c.family} ${c.brightness}`]) ?? 4.5;
-/**
- * R873 (owner, 2026-11-22, point 4): --key-disc, the round pad's fill: --key-ctl with its OKLCH lightness moved (hue and chroma
- * kept: OKLab a and b) away from the keypad's --panel, lighter in a dark combination and darker in a light one, until it stands
- * KEY_DISC_APART from it with the arrows still at 4.5:1 on it. Set last, from the final colours.
- */
-function withKeyDisc(t: Palette, c: Combo, ctl = get(t, "key-ctl")): Palette {
-  const panel = get(t, "panel");
-  const dark = c.brightness === "dark";
-  const ok = (x: string): boolean => cr(x, panel) >= KEY_DISC_APART && lum(x) > lum(panel) === dark && cr(mix(x, get(t, "key-text"), PAD_ARROWS), x) >= padArrowsFloor(c);
-  const [L, a, b] = oklabOf(ctl) as [number, number, number];
-  for (let i = 0; i <= 400; i++) {
-    const x = oklabHex([L + (dark ? i : -i) * 0.0025, a, b]);
-    if (ok(x)) return { ...t, "key-disc": x };
-  }
-  throw new Error(`theme-gen: no --key-disc for key-ctl ${get(t, "key-ctl")} on panel ${panel}`);
-}
-
-/** R156: the line under each key (Key shadows): black in a dark combination; in a light one black at 30 % over the final
- *  --bg, written as the opaque mix (N62 Light #8da1a0). R873 (owner, 2026-11-22, point 8): it stands KEY_EDGE_APART from the
- *  keypad's --panel; a dark --panel too near black for that (Black & White Dark, the dark High contrast ones) takes --panel
- *  mixed toward --text instead, the first share that reaches it (B&W Dark #2e3233). Set last, from the final colours. */
-export const KEY_EDGE_LIGHT = 0.3;
-export const KEY_EDGE_APART = 1.45;
-function withKeyEdge(t: Palette, dark: boolean): Palette {
-  const panel = get(t, "panel");
-  if (!dark) return { ...t, "key-edge": mix(get(t, "bg"), "#000000", KEY_EDGE_LIGHT) };
-  if (cr("#000000", panel) >= KEY_EDGE_APART) return { ...t, "key-edge": "#000000" };
-  for (let k = 0.01; k <= 1; k += 0.01) {
-    const c = mix(panel, get(t, "text"), k);
-    if (cr(c, panel) >= KEY_EDGE_APART) return { ...t, "key-edge": c };
-  }
-  throw new Error(`theme-gen: no --key-edge on panel ${panel}`);
-}
-
-/** R157, R874: the faint N62 mark on an empty history (--mark-faint, drawn by History.svelte as a mask) is the hint's colour (--muted)
- *  mixed into the final --bg (sRGB, as mix()), at the smallest share, in steps of MARK_STEP, where it stands MARK_SEEN from --bg: lighter
- *  on a dark screen and darker on a light one, as the hint (owner, 2026-11-22, point 8). N62 Dark #1a3837, N62 Light #b3cfce. Never above
- *  MARK_MAX (R157). Set last, from the final colours. */
-export const MARK_SEEN = 1.25;
-export const MARK_MAX = 1.3;
-const MARK_STEP = 0.005;
-function withMarkFaint(t: Palette): Palette {
-  const bg = get(t, "bg");
-  const muted = get(t, "muted");
-  for (let i = 1; i * MARK_STEP <= 1; i++) {
-    const c = mix(bg, muted, i * MARK_STEP);
-    if (cr(c, bg) >= MARK_SEEN) {
-      if (cr(c, bg) > MARK_MAX) break;
-      return { ...t, "mark-faint": c };
-    }
-  }
-  throw new Error(`theme-gen: no --mark-faint between ${bg} and ${muted}`);
-}
-
-/**
- * R933 (owner, 2026-11-24, on the Fairphone): in these looks the keys that are not number keys sat almost on the keypad's
- * --panel (Keypad.svelte .pad; --key-op 1.02:1 from it, the digits 1.15 to 1.18). Each of the four other fills that stands
- * nearer --panel than --key-num's contrast to it less KEY_FILL_SLACK darkens ("a touch darker"; its OKLCH lightness, hue and
- * chroma kept, as withKeyDisc), the nearest step first, until it stands that far below --panel (Solarized Light's --key-nav, a
- * hair above --panel, crosses it; Black & White Light's Plain keys already stand so above it and stay). A key legend that falls below
- * its floor on the new fills moves as base() moves it (Black & White Light's teal Alpha); High contrast is not moved.
- */
-export const KEY_FILL_LOOKS: readonly string[] = ["solarized dark", "solarized light", "bw light"];
-export const KEY_FILL_SLACK = 0.05;
-function withKeyFills(t: Palette): Palette {
-  const panel = get(t, "panel");
-  const min = cr(get(t, "key-num"), panel) - KEY_FILL_SLACK;
-  const o: Palette = { ...t };
-  const rest = KEYS.slice(1);
-  for (const k of rest) {
-    if (cr(get(t, k), panel) >= min) continue;
-    const [L, a, b] = oklabOf(get(t, k)) as [number, number, number];
-    for (let i = 1; i <= 400; i++) {
-      const c = oklabHex([L - i * 0.0025, a, b]);
-      if (lum(c) < lum(panel) && cr(c, panel) >= min) {
-        o[k] = c;
-        break;
-      }
-    }
-  }
-  const fills = getAll(o, rest);
-  for (const [r, floor] of [["text", 4.5], ["shift", 4.5], ["alpha", 4.5], ["text-dead", 3]] as const) {
-    const split = isSplit(t, r);
-    const v = ensure(get(t, keyOf(r)), fills, floor, split ? lightKeyInk(t) : lightInk(t));
-    o[keyOf(r)] = v;
-    if (!split) o[r] = v;
-  }
-  return o;
-}
-
-export interface Combo {
-  family: string;
-  brightness: Brightness;
-  high: boolean;
-  plain: boolean;
-}
 export function selector(c: Combo): string {
   return `:root[data-family="${c.family}"][data-brightness="${c.brightness}"]${c.high ? '[data-contrast="high"]' : ""}${c.plain ? '[data-keys="plain"]' : ""}`;
 }
@@ -599,13 +224,16 @@ export function theme(c: Combo): { t: Palette; fixes: [string, string, string][]
   const { t, fixes } = base(fam, c.brightness);
   let o = t;
   if (c.plain) o = plain(o, PLAIN_TWO_TONE.includes(c.family));
-  if (c.high) o = highContrast(o);
+  if (c.high) o = noWeaker(highContrast(o), theme({ ...c, high: false }).t);
   // R933: the round pad keeps the fill R873 gave it, from --key-ctl before the move
   const ctl = get(o, "key-ctl");
   if (!c.high && KEY_FILL_LOOKS.includes(`${c.family} ${c.brightness}`)) o = withKeyFills(o);
-  if (!c.plain) o = withLayersApart(o, c.high);
+  if (!c.plain) o = withLayersApart(o, c.high, `${c.family} ${c.brightness}`);
   o = withEnter(o, c);
-  return { t: withKeyDisc(withMarkFaint(withKeyEdge(withRing(withOnLayer(withOnError(withRowAlt(withSel(withPfx(withPick(o, c.high), c.high, c.plain), c.high), c.high), dark)), c.high), dark)), c, ctl), fixes };
+  const pickedAll = withPick(o, c.high);
+  const picked = c.high ? screenNoWeaker(pickedAll, theme({ ...c, high: false }).t) : pickedAll;
+  const accent = fam[c.brightness]["sheet-accent"] ?? fam[c.brightness]["edge"] ?? get(fam[c.brightness], "key-enter");
+  return { t: withKeyDisc(withMarkFaint(withKeyEdge(withSheetEdge(withRing(withOnLayer(withOnError(c.plain ? withRowAlt(withSel(withPfx(picked, c.high, c.plain), c.high), c.high) : withFocusOn(withRowAlt(withSel(withPfx(picked, c.high, c.plain), c.high), c.high), c.high), dark)), c.high), c.high, accent), dark)), c, ctl), fixes };
 }
 
 // --- the audit: every pair the app draws (docs/archive/shifts/2026-10-18-themes-report.md section 2) ---
@@ -650,6 +278,8 @@ export function checks(t: Palette, c: Combo): Check[] {
   add("Entry", "selected text", "on-sel", "sel", T);
   add("Entry", "outline at rest on screen (non-text)", "ring", "bg", D);
   add("Entry", "outline at rest on the entry line (non-text)", "ring", "panel", D);
+  add("Sheet", "window edge on the screen (non-text)", "sheet-edge", "bg", D);
+  add("Sheet", "window edge on the keypad (non-text)", "sheet-edge", "panel", D);
   for (const k of [...KEYS, "key-pfx"]) {
     for (const f of ["text", "shift", "alpha"]) add("Keys", `${f} on ${k}`, keyOf(f), k, T);
     add("Keys", `dead face on ${k}`, "key-text-dead", k, D);
@@ -666,6 +296,15 @@ export function checks(t: Palette, c: Combo): Check[] {
   add("Keys", "key line on the keypad (non-text)", "key-edge", "panel", KEY_EDGE_APART);
   out.push({ g: "Keys", l: "arrows on the round pad", f: "key-text", b: "key-disc", min: padArrowsFloor(c), v: cr(mix(get(t, "key-disc"), get(t, "key-text"), PAD_ARROWS), get(t, "key-disc")) });
   add("Keys", "label of a key that is on", "on-key-on", "key-on", T);
+  if (!c.plain) add("Keys", "a switch that is on, on the picked row (non-text)", "key-on", "pick", 3); // R910: the Mode sheet's switches draw --key-on on --pick
+  // R910: the picked row's edge and the current tab stand out from the layers and the error colour, the layers from the key text (not Plain keys: it draws no coloured layers)
+  if (!c.plain) {
+    for (const [r, l] of [["focus", "the picked row's edge"], ["key-on", "the current tab"]] as const)
+      for (const [o, n] of [["key-shift", "Shift"], ["key-alpha", "Alpha"], ["error", "the error colour"]] as const)
+        out.push({ g: "Keys", l: `${l} apart from ${n}`, f: r, b: o, min: FOCUS_APART, v: worstApart(get(t, r), get(t, o)) });
+    for (const [r, n] of [["key-shift", "Shift"], ["key-alpha", "Alpha"]] as const)
+      out.push({ g: "Keys", l: `${n} apart from the key text`, f: r, b: "key-text", min: (r === "key-shift" ? SHIFT_TEXT_APART[`${c.family} ${c.brightness}`]?.[c.high ? "high" : "normal"] : undefined) ?? LAYER_TEXT_APART, v: worstApart(get(t, r), get(t, "key-text")) });
+  }
   add("Screen", "label on an error ground (Cancel)", "on-error", "error", 4.5);
   add("Keys", "label of the armed Shift key", "on-shift", "shift", 4.5);
   add("Keys", "label of the armed Alpha key", "on-alpha", "alpha", 4.5);

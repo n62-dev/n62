@@ -2,13 +2,12 @@
 <script lang="ts">
   import { legend } from "../i18n/index.ts";
   import { t } from "../i18n/index.ts";
-  import { FlickTracker, PAD_KEYS, REPEAT_KEYS, Repeat, Stepper, type Flick, type PadDir } from "./gestures.ts";
   import { fitLegends } from "./fit.ts";
   import { keyNames, loadKeyNames } from "./keyNamesLoader.svelte.ts";
-  import { actionFor, gridPlace, keyboard, labelFor, type Key, type Layer } from "./keyboard.ts";
+  import { actionFor, alphaLower, gridPlace, keyboard, labelFor, type Key, type Layer } from "./keyboard.ts";
+  import { createKeypadPointer, fallsBack, isMod, isPadKey, padArea } from "./keypadPointer.svelte.ts";
   import { opensSheet } from "./opens.ts";
-  import { typesVariable, varLayers } from "./variable.ts";
-  import { createPressFlag } from "../input/pressFlag.ts";
+  import { parts, varLayers } from "./variable.ts";
   import type { FinishedTouch } from "../state/pressCount.ts";
   import { sheetChunk } from "../views/sheetView.svelte.ts";
   import type { SheetCtx } from "../views/sheetKeys.ts";
@@ -58,14 +57,14 @@
     oncount: (touch: FinishedTouch, layer: { shift: boolean; alpha: boolean }) => void;
     /** A finger went down on the pad: the key vibration, one pulse per touch (R112). A drag step or an armed flick makes none. */
     ontouch: () => void;
-    /** A tap on this key would be a dead press where it lands (route.ts deadPress, R777): it gets no look, pop or click, as a key drawn
-     *  dead. `drawnDead` keys the sheet takes for a job of its own answer false. */
+    /** A tap on this key would be a dead press where it lands (route.ts deadPress, R777): no look, pop or click, as a key drawn dead; keys the sheet
+     *  takes for a job of its own answer false for `drawnDead`. R340: aria-disabled only where this says so (and not on a unit pad's user cell: Find, R24d). */
     quiet: (key: Key, drawnDead: boolean) => boolean;
   } = $props();
 
-  // The face shows what a tap gives (the active layer). The legends show what the flicks give (P7 point 2): the shift
-  // function at the top left (flick up), the letter at the bottom left (flick down). A legend the face already shows
-  // is left out; the Shift layer's legend stays under the alpha lock, where a flick up still gives it (`=` in a name).
+  // R729 (docs/05 3.7): nothing on a key moves. The face is always the tap, the top left always the Shift layer (and the flick up),
+  // the bottom left the letter (and the flick down), in the case Alpha types in this view and state. The state lights what the next
+  // press does (CSS: a ring when armed, a fill when locked) and dims the rest; an empty corner is an empty layer.
   /** The keys as drawn and fired: the free keys with the user's slots. */
   /** The unit pad is up (R24b): a key that is one of its cells is the cell, in the same face and legends. */
   const keys = $derived(keyboard.keys.map((k) => sheetChunk.pad?.key(k, sheet) ?? userKeys.resolve(k)));
@@ -78,15 +77,19 @@
     const t = sheetOf(k)?.text;
     return t === " " ? "␣" : t;
   };
-  const face = (k: Key): string =>
-    typed(k) ?? legend(labelFor(k, shift, alpha, cas) || k.label.primary || "");
-  const hint = (k: Key): string => (shift && !alpha) || !k.label.shift ? "" : legend(k.label.shift);
+  /** R864: a face or legend drawn as its runs (variable.ts parts): a template's letter an <i>, in the variable face (raised: class
+   *  r); a user's own legend (a free key, a user cell) as typed; R583: a unit cell's variant (gal_US) lowered (units/pad.ts legend). An attachment: it redraws when the text changes. */
+  const runs = (s: string, k: Key) => (el: HTMLElement): void =>
+    el.replaceChildren(...(sheetChunk.pad?.legend(s, k) ?? parts(s, !k.user && k.pad !== "user").map((p) => (p.v ? Object.assign(document.createElement("i"), { textContent: p.t, className: p.r ? "r" : "" }) : p.t))));
+  const face = (k: Key): string => typed(k) ?? legend(k.label.primary || "");
+  /** K4 (owner, 2026-11-20): Shift's flick up is its lock (⇧), Alpha's up and down the two letter locks in the case each types here. */
+  const lockSign = (k: Key, up: boolean): string =>
+    k.id === "shift" ? (up ? t("flick.shiftLock") : "") : alphaLower(up, true, cas) ? t("flick.lowerLock") : t("flick.capsLock");
+  const hint = (k: Key): string => (isMod(k) ? lockSign(k, true) : k.label.shift ? legend(k.label.shift) : "");
   // (R820: while the face shows the key's letter, its letter line is empty: the letter is not drawn twice)
-  // (R728: the letter in the case Alpha and a flick down type in the view: lower case in CAS, R58)
-  const alphaHint = (k: Key): string => (alpha || !k.label.alpha || typed(k)?.toLowerCase() === k.label.alpha.toLowerCase() ? "" : labelFor(k, false, true, cas));
-  /** R728: no Alpha action (Esc, ⌫, `.` …; not Shift or Alpha): Alpha and a flick down are its tap, drawn in the tap's colour.
-   *  Not the round pad's zones: their arrows keep Alpha's colour (R794f1). */
-  const fallsBack = (k: Key): boolean => !k.actions.alpha && k.id !== "shift" && k.id !== "alpha" && !isPadKey(k);
+  // (R728, R729: the letter in the case Alpha types in the view and state: lower case in CAS, R58, and under Shift + Alpha in Home)
+  const alphaHint = (k: Key): string =>
+    k.id === "alpha" ? lockSign(k, false) : !k.label.alpha || typed(k)?.toLowerCase() === k.label.alpha.toLowerCase() ? "" : labelFor(k, shift && alpha, true, cas);
   // R820: a letter typed into a query is upright (R142 is for a variable on the line): the data-v layers it would italicise are left out
   const varsOf = (k: Key): string | undefined => {
     const v = varLayers(k);
@@ -98,7 +101,10 @@
   /** Rows with a letter on some key reserve the letter line on every key, so the faces of a row stay level. The upper
    *  cluster has no letters, and no line for them (vertical space, docs/03 rule 9). */
   const letterRows = new Set(keyboard.keys.filter((k) => k.label.alpha).map((k) => k.row));
-  const locked = (k: Key): boolean => (k.id === "alpha" && alphaLock) || (k.id === "shift" && shiftLock);
+  // (a lower-case lock holds Shift on with it: the Shift key is filled too)
+  const locked = (k: Key): boolean => (k.id === "alpha" && alphaLock) || (k.id === "shift" && (shiftLock || (alphaLock && capsLock)));
+  /** The active layer is locked: its lit legends are filled, not ringed. */
+  const layerLocked = $derived(alpha ? alphaLock : shift && shiftLock);
 
   /** What a tap on the key does in the current layer. */
   const act = (k: Key) => actionFor(k, shift, alpha, false, cas);
@@ -123,10 +129,10 @@
 
   // Every face and legend is shrunk until it fits its key: never cut, never overlapping (U0, docs/05 3.7).
   $effect(() => {
-    // re-fit when the layer changes (the faces change with it) and when the pad's width does
-    void [shift, alpha, cas];
-    // R820: and when a sheet opens or closes, its code comes in or its query empties or fills (the faces change with them)
-    void [sheet?.kind, sheet?.empty, sheet?.filter, sheetChunk.keys];
+    // R729: the texts no longer change with Shift or Alpha: re-fit per view (the letters' case) and when the pad's width changes
+    void cas;
+    // R820: and when a sheet opens or closes, its code comes in, its query empties or fills, or (a sheet open) the layer changes (Find's `sin`: g, Shift sin); R821: when a free key's slot is set or the Alpha switch turns (its letter line comes or goes)
+    void [sheet?.kind, sheet?.empty, sheet?.filter, sheetChunk.keys, sheet && shift, sheet && alpha, keys];
     if (!padEl) return;
     const pad = padEl;
     fitLegends(pad);
@@ -145,260 +151,23 @@
   // ---- gestures (docs/decisions.md P7). One pointer handler on the whole pad, one gesture per finger.
   // The trackpad (K1): the four arrow keys are its tap zones; a drag steps in 2D (gestures.ts), a tap is one step. The
   // hub at its centre (R15c) is the surface too: a drag from it steps, a tap on it is no zone and does nothing.
-  const isPadKey = (k: Key): boolean => (PAD_KEYS as readonly string[]).includes(k.id);
-  /** The round pad's cells; `span` is its width in columns, for the circle's diameter (R141). */
-  const padArea = ((): { rows: string; cols: string; span: number } | undefined => {
-    const keys = keyboard.keys.filter(isPadKey);
-    if (keys.length === 0) return undefined;
-    const rows = keys.map((k) => k.row);
-    const places = keys.map((k) => gridPlace(keyboard, k));
-    const starts = places.map((p) => p.start);
-    const ends = places.map((p) => p.start + p.span);
-    const [from, to] = [Math.min(...starts), Math.max(...ends)];
-    return { rows: `${Math.min(...rows) + 1} / ${Math.max(...rows) + 2}`, cols: `${from} / ${to}`, span: to - from };
-  })();
-
-  // Any other key fires when the finger lifts: a tap is the key in the current layer, a flick up or down its shift or
-  // letter layer (FlickTracker: distance only, no hold time), a flick slid back to the middle nothing. A sideways slip
-  // or a long hold is still a tap. ⌫ fires on touch and repeats while held instead; the trackpad has no flicks.
-  type Gesture =
-    | { kind: "pad"; key: Key | undefined; el: HTMLElement | undefined; x0: number; y0: number; steps: Stepper; open: unknown }
-    | { kind: "key"; key: Key | undefined; el: HTMLElement | undefined; x0: number; y0: number; flick: FlickTracker }
-    | { kind: "repeat"; el: HTMLElement | undefined; repeat: Repeat };
-
-  // The press look (R161, F191): the app's own flag `data-down` on the touched key, never CSS :active (input/pressFlag.ts: set
-  // at finger-down, out at the later of the lift and 80 ms after the down; a cancel or the app going away clears every flag
-  // at once). A key's pop goes with its flag.
-  const flag = createPressFlag((el) => {
-    if (popEl === el) hidePop(); // (only its own key's: a newer key's pop stays)
-  });
-  function unlightAll(): void {
-    flag.clearAll();
-    hidePop();
-  }
-
-  /** The key pop (R162): the pressed key's face above the finger, in the flick bubble's box and offset. One at a time, set in
-   *  down(), gone with the key's press look (the later of the lift and 80 ms) or at once for a flick bubble or a cancel. */
-  let pop = $state<{ x: number; y: number; text: string; variable: boolean } | null>(null);
-  let popEl: HTMLElement | undefined;
-  let popNode: HTMLDivElement | undefined = $state();
-  function hidePop(): void {
-    pop = null;
-    popEl = undefined;
-  }
-  function showPop(target: Key | "pad" | undefined, el: HTMLElement | undefined): void {
-    // (a key that does nothing is never shown a pop: down() skips it, R777)
-    const text = pops && typeof target === "object" && el && !isPadKey(target) ? face(target) : "";
-    if (!el || text === "") return hidePop();
-    popEl = el;
-    pop = { x: el.offsetLeft + el.offsetWidth / 2, y: el.offsetTop, text, variable: typed(target as Key) === undefined && typesVariable(act(target as Key)) };
-  }
-  // the pop and the flick bubble stay inside the pad's width (a key at the edge; R905: one clamp), measured once drawn, before it is painted (+1: offsetWidth is rounded)
-  const clampLeft = (node: HTMLElement | undefined, x = 0): void => {
-    const half = ((node?.offsetWidth ?? 0) + 1) / 2;
-    if (node && padEl) node.style.left = `${Math.min(Math.max(x, half), padEl.clientWidth - half)}px`;
-  };
-  $effect(() => clampLeft(popNode, pop?.x));
-  $effect(() => clampLeft(bubbleNode, bubble?.x));
-
-  /** The bubble above a key while a flick is armed (P7 point 2): what the lift will fire, or ✕ for nothing. None while
-   *  Key pop-ups is off (R163): the flick still fires. */
-  let bubble = $state<{ x: number; y: number; dir: Flick; text: string; none: boolean; variable: boolean; tap: boolean } | null>(null);
-  let bubbleOwner: number | undefined;
-  let bubbleNode: HTMLDivElement | undefined = $state();
-
-  /** What a flick on this key fires, as the bubble shows it (empty text: nothing). Mirrors App.svelte's press(). */
-  function flickText(k: Key, dir: Flick): string {
-    const p = k.actions.primary;
-    if (p?.kind === "special" && p.name === "shift") {
-      if (dir === "down") return "";
-      return shiftLock ? t("flick.unlock") : t("flick.shiftLock");
-    }
-    if (p?.kind === "special" && p.name === "alpha") {
-      const lower = dir === "up";
-      // the lock state is the same in both views (down: no shift); the CAS view types lower case there (R58)
-      const named = lower !== cas;
-      return alphaLock && capsLock === lower ? t("flick.unlock") : t(named ? "flick.lowerLock" : "flick.capsLock");
-    }
-    if (sheet) {
-      // R820: what the flick types in the sheet (Find: a, the store sheet in Home: A), the key's own character up in Find
-      const t = sheetOf(k, dir === "down" ? "alpha" : "shift")?.text;
-      return t === " " ? "␣" : (t ?? "");
-    }
-    const [sh, al] = dir === "up" ? [true, false] : [false, true];
-    const a = actionFor(k, sh, al, false, cas);
-    if (!a || (a.kind === "special" && a.name === "none")) return "";
-    return legend(labelFor(k, sh, al, cas));
-  }
-
-  function showBubble(id: number, g: Extract<Gesture, { kind: "key" }>): void {
-    const st = g.flick.state;
-    if (!pops || !g.key || !g.el || (st !== "up" && st !== "down")) {
-      if (bubbleOwner === id) bubble = null;
-      return;
-    }
-    const text = flickText(g.key, st);
-    bubbleOwner = id;
-    hidePop(); // (the flick bubble shows alone)
-    // (the bubble's letter follows the same flag as the legend it shows; ✕ is none)
-    const variable = !sheet && text !== "" && typesVariable(actionFor(g.key, st === "up", st === "down", false, cas));
-    bubble = { x: g.el.offsetLeft + g.el.offsetWidth / 2, y: g.el.offsetTop, dir: st, text: text || "✕", none: text === "", variable, tap: st === "down" && fallsBack(g.key) };
-  }
-  const gestures = new Map<number, Gesture>();
-  /** The app goes away (home, app switcher, a lost pointerup): every gesture ends and nothing fires. */
-  function cancelAll(): void {
-    for (const g of gestures.values()) cancel(g);
-    gestures.clear();
-    hideBubble();
-    unlightAll();
-  }
-  $effect(() => {
-    const onHide = (): void => {
-      if (document.hidden) cancelAll();
-    };
-    const onBlur = (): void => {
-      if (matchMedia("(pointer: coarse)").matches) cancelAll();
-    };
-    document.addEventListener("visibilitychange", onHide);
-    addEventListener("pagehide", cancelAll);
-    addEventListener("blur", onBlur);
-    return () => {
-      document.removeEventListener("visibilitychange", onHide);
-      removeEventListener("pagehide", cancelAll);
-      removeEventListener("blur", onBlur);
-      cancelAll();
-    };
-  });
-
-  /** The touched key and its element (no element for the trackpad's surface or hub: they show no press). */
-  function targetOf(ev: PointerEvent): { target: Key | "pad" | undefined; el: HTMLElement | undefined } {
-    const el = ev.target instanceof Element ? ev.target.closest<HTMLElement>("[data-key],[data-trackpad]") : null;
-    if (!el) return { target: undefined, el: undefined };
-    if (el.dataset["trackpad"] !== undefined) return { target: "pad", el: undefined };
-    const target = keys.find((k) => k.id === el.dataset["key"]);
-    return { target, el: target ? el : undefined };
-  }
-
-  function down(ev: PointerEvent): void {
-    // the keys never take focus, so the caret stays in the entry line
-    ev.preventDefault();
-    if (ev.pointerType === "mouse" && ev.button !== 0) return;
-    // a second finger finishes the first one's gesture, so fast two-thumb typing keeps its order
-    for (const g of gestures.values()) finish(g);
-    gestures.clear();
-    const { target, el } = targetOf(ev);
-    // R777 (docs/05 3.7): a key drawn dead, or one the route will turn into nothing (quiet), has no press look, no pop and no click
-    // at finger-down; its tap gives the dead key's double pulse (route.ts c.dead()). A flick that arms on it and types something
-    // is felt then (move()).
-    const inert = typeof target === "object" && quiet(target, dead(target));
-    if (inert) hidePop(); // (the next key's down still replaces the last key's pop at once)
-    else {
-      flag.light(el);
-      if (typeof target === "object" && isPadKey(target)) keyNames()?.placeDot(padEl, el); // R774 (the code comes with the key names: after the first paint)
-      showPop(target, el);
-      if (target) ontouch();
-    }
-    // a mouse has no implicit capture (a touch has): without it the release outside the pad is never seen
-    try {
-      padEl?.setPointerCapture(ev.pointerId);
-    } catch {
-      // a synthetic event without an active pointer: the gesture still works while the finger stays on the pad
-    }
-
-    if (target && target !== "pad" && REPEAT_KEYS.includes(target.id)) {
-      // the repeats keep the layer of the first press (Shift ⌫ = Del), which used up a one-shot Shift
-      oncount({ kind: "key", key: target, flick: { state: "tap" } }, { shift, alpha });
-      const open = sheet;
-      onpress(target);
-      if (open && !sheet) return flag.unlight(el); // (R144: the tap closed a sheet; nothing repeats)
-      const layer: Layer = alpha ? "alpha" : shift ? "shift" : "primary";
-      gestures.set(ev.pointerId, { kind: "repeat", el, repeat: new Repeat(() => onpress(target, layer)) });
-      return;
-    }
-    const [x0, y0] = [ev.clientX, ev.clientY];
-    if (target === "pad" || (target && isPadKey(target)))
-      gestures.set(ev.pointerId, { kind: "pad", key: target === "pad" ? undefined : target, el, x0, y0, steps: new Stepper(), open: sheet });
-    else gestures.set(ev.pointerId, { kind: "key", key: target, el, x0, y0, flick: new FlickTracker() });
-  }
-
-  function move(ev: PointerEvent): void {
-    const g = gestures.get(ev.pointerId);
-    if (!g) return;
-    if (g.kind === "pad") {
-      // (R144: a drag that began over a sheet steps nothing more once a step has closed it)
-      for (const dir of g.steps.move(ev.clientX - g.x0, ev.clientY - g.y0)) if (!g.open || sheet) step(dir);
-    } else if (g.kind === "key" && g.key) {
-      const before = g.flick.state;
-      g.flick.move(ev.clientX - g.x0, ev.clientY - g.y0);
-      const st = g.flick.state;
-      if (st !== before) {
-        showBubble(ev.pointerId, g);
-        // a drawn-dead key that was given no feedback at finger-down: a flick that arms with a function is felt as a key press
-        if (g.el && !g.el.hasAttribute("data-down") && st !== "tap" && st !== "cancelled" && flickText(g.key, st)) {
-          flag.light(g.el);
-          ontouch();
-        }
-      }
-    }
-  }
-
-  /** A drag step presses its arrow with a copy of the action marked `drag`, so the line tells it from a tap: a drag never
-   *  grows Shift + 5's matrix (R185, entry/matgrow.ts). */
-  function step(dir: PadDir): void {
-    const key = keyboard.byId.get(dir);
-    if (key) onpress({ ...key, actions: { primary: Object.assign({ drag: true }, key.actions.primary) } }, "primary");
-  }
-
-  function up(ev: PointerEvent): void {
-    const g = gestures.get(ev.pointerId);
-    if (!g) return;
-    move(ev);
-    gestures.delete(ev.pointerId);
-    finish(g);
-  }
-
-  function hideBubble(): void {
-    bubble = null;
-    bubbleOwner = undefined;
-  }
-
-  /**
-   * The finger lifts (or another one comes down): a trackpad touch without a step was a tap on its zone, a key
-   * touch is the key, ⌫ stops repeating.
-   */
-  function finish(g: Gesture): void {
-    flag.unlight(g.el);
-    oncount(g, { shift, alpha });
-    if (g.kind === "pad") {
-      if (g.steps.count === 0 && g.key) onpress(g.key);
-    } else if (g.kind === "key") {
-      hideBubble();
-      const st = g.flick.state;
-      if (!g.key || st === "cancelled") return;
-      if (st === "tap") onpress(g.key);
-      else onpress(g.key, st === "up" ? "shift" : "alpha");
-    } else g.repeat.stop();
-  }
-
-  /** The browser took the touch (a scroll, a system gesture): nothing fires. */
-  function cancel(g: Gesture): void {
-    if (g.kind === "repeat") g.repeat.stop();
-    if (g.kind === "key") hideBubble();
-  }
-
-  function cancelled(ev: PointerEvent): void {
-    const g = gestures.get(ev.pointerId);
-    if (!g) return;
-    gestures.delete(ev.pointerId);
-    cancel(g);
-    unlightAll();
-  }
+  const [ui, down, move, up, cancelled] = createKeypadPointer(
+    () => [shift, alpha, sheet, pops, cas, shiftLock, alphaLock, capsLock],
+    () => keys,
+    () => padEl,
+    typed, hint, alphaHint, sheetOf, dead,
+    (key, drawnDead) => quiet(key, drawnDead),
+    (key, layer) => onpress(key, layer),
+    (touch, layer) => oncount(touch, layer),
+    () => ontouch(),
+  );
 </script>
 
 <div
   class="pad"
   class:shifted={shift}
   class:alphaed={alpha}
+  class:locked={layerLocked}
   style:grid-template-columns={`repeat(${keyboard.units}, 1fr)`}
   style:--pad-units={keyboard.units}
   style:--pad-span={padArea?.span ?? 0}
@@ -417,7 +186,7 @@
     </div>{/if}
   {#each keys as key (key.id)}
     <!-- the letter line: the row's, or a pad cell's own flick down (the cluster has none otherwise) -->
-    {@const lettered = letterRows.has(key.row) || (key.pad && key.label.alpha)}
+    {@const lettered = letterRows.has(key.row) || (key.pad && key.label.alpha) || (key.user && userKeys.alphaLayer)}
     {@const place = gridPlace(keyboard, key)}
     <button
       type="button"
@@ -428,37 +197,40 @@
       data-locked={locked(key) ? "true" : undefined}
       style:grid-row={key.row + 1}
       style:grid-column={`${place.start} / span ${place.span}`}
-      data-dead={dead(key) ? "true" : undefined}
+      data-dead={dead(key) ? "true" : undefined} aria-disabled={dead(key) && quiet(key, true) && key.pad !== "user" && key.pad !== "empty" ? "true" : undefined}
       data-fallback={fallsBack(key) ? "true" : undefined}
       data-zone={isPadKey(key) ? "true" : undefined}
+      data-mod={isMod(key) || undefined}
       data-letters={lettered ? "true" : undefined}
       data-user={key.user ? (userKeys.isEmpty(key) ? "empty" : "set") : undefined}
       data-lift={(key.user && userKeys.isEmpty(key) && hint(key) === "") || undefined}
       data-pad={key.pad}
       data-v={varsOf(key)}
     >
-      <span class="shiftlegend" data-fit="legend" data-opens={opensSheet(key.actions.shift) || undefined}>{hint(key)}</span>
-      <span class="main" data-fit="face" data-opens={(typed(key) === undefined && opensSheet(act(key))) || undefined}>{face(key)}</span>
-      {#if lettered}<span class="alphalegend" data-fit="legend">{alphaHint(key)}</span>{/if}
+      <span class="shiftlegend" data-fit="legend" data-opens={opensSheet(key.actions.shift) || undefined} {@attach runs(hint(key), key)}></span>
+      <span class="main" data-fit="face" data-opens={(typed(key) === undefined && opensSheet(actionFor(key, false, false, false, cas))) || undefined} {@attach runs(face(key), key)}></span>
+      {#if lettered}<span class="alphalegend" data-fit="legend" {@attach runs(alphaHint(key), key)}></span>{/if}
     </button>
   {/each}
   {#if padArea}<div class="hub" data-trackpad data-testid="pad-hub" style:grid-row={padArea.rows} style:grid-column={padArea.cols}></div>{/if}
-  {#if pop}
-    <div class="bubble pop" data-testid="key-pop" data-var={pop.variable} style:left={`${pop.x}px`} style:top={`${pop.y}px`} bind:this={popNode} aria-hidden="true">{pop.text}</div>
+  {#if ui.pop}
+    <div class="bubble pop" data-testid="key-pop" data-var={ui.pop.variable} data-layer={ui.pop.layer} style:left={`${ui.pop.x}px`} style:top={`${ui.pop.y}px`} bind:this={ui.popNode} aria-hidden="true" {@attach runs(ui.pop.text, ui.pop.key)}></div>
   {/if}
-  {#if bubble}
+  {#if ui.bubble}
     <div
       class="bubble"
       data-testid="flick-bubble"
-      data-dir={bubble.dir}
-      data-none={bubble.none ? "true" : undefined}
-      data-tap={bubble.tap ? "true" : undefined}
-      data-var={bubble.variable}
-      style:left={`${bubble.x}px`}
-      style:top={`${bubble.y}px`}
-      bind:this={bubbleNode}
+      data-dir={ui.bubble.dir}
+      data-none={ui.bubble.none ? "true" : undefined}
+      data-tap={ui.bubble.tap ? "true" : undefined}
+      data-var={ui.bubble.variable}
+      data-sign={ui.bubble.lock?.sign}
+      data-fill={ui.bubble.lock?.fill}
+      style:left={`${ui.bubble.x}px`}
+      style:top={`${ui.bubble.y}px`}
+      bind:this={ui.bubbleNode}
       aria-hidden="true"
-    >{bubble.text}</div>
+      {@attach runs(ui.bubble.text, ui.bubble.key)}></div>
   {/if}
 </div>
 
@@ -476,12 +248,25 @@
     -webkit-touch-callout: none;
     /* Key shadows off (R156): an empty shadow, so a rule that adds it to an inset edge stays valid */
     --key-drop: 0 0 transparent;
+    /* R729: the layer colours, set once for Enter and Plain keys; --dim is a text the next press does not type, a dead key's too */
+    --c-shift: var(--key-shift);
+    --c-alpha: var(--key-alpha);
+    --on-c-shift: var(--on-key-shift);
+    --on-c-alpha: var(--on-key-alpha);
+    --dim: var(--key-text-dead);
+    --find-ink: var(--ring); /* R865: the Find key's lens and bar */
   }
   /* Key shadows (R156, Appearance): a solid line under each key and the round pad, in the row gap, drawn as a shadow so
      no key's box or touch area moves; an empty slot (outlined) and the pad's arrow zones have none */
   :global(:root[data-shadow="on"]) .pad {
     --key-drop: 0 var(--key-shadow) 0 var(--key-edge);
   }
+  /* R781: Hand = Left (data-hand on the root, theme/lookApply.ts) runs the grid right to left, the text in each item left to right;
+     ◀ and ▶ trade columns (the centred pad's frozen cells; handZones.test.ts holds them to the spec), so ◀ stays left of ▶ */
+  :global(:root[data-hand="left"]) .pad { direction: rtl; }
+  :global(:root[data-hand="left"]) .pad > * { direction: ltr; }
+  :global(:root[data-hand="left"]) .key[data-key="left"] { grid-column: 16 / span 5 !important; }
+  :global(:root[data-hand="left"]) .key[data-key="right"] { grid-column: 11 / span 5 !important; }
   /* Each key has a legend line above the face (the shift function, top left) and one below it (the letter, bottom
      left), never overlapping it (P7 point 2); fit.ts shrinks what is too wide. */
   .key {
@@ -504,9 +289,14 @@
   .key[data-letters="true"] {
     grid-template-rows: var(--legend-h) 1fr var(--legend-h);
   }
+  /* R729: a legend and the Shift and Alpha keys' faces keep one padding in every state, so a ring or a fill moves nothing; a legend
+     hangs it into the key's side padding, so its text stays where it was */
   .shiftlegend,
   .alphalegend {
     justify-self: start;
+    padding: 0 var(--sp-05);
+    margin-left: calc(-1 * var(--sp-05));
+    border-radius: var(--stroke-thick);
     height: var(--legend-h);
     line-height: var(--legend-h);
     font-size: var(--fs-legend);
@@ -521,16 +311,21 @@
   /* R142: a legend that types a variable is italic in every mode (ISO 80000-2; the Alpha letters, x, y, Greek letters a layer
      types), in the face the entry line draws a typed letter in (MathLive's math italic, from mathlive/static.css, loaded
      for the entry line) and a real italic serif behind it, never a synthesised slant. Functions, units, numbers and
-     constants stay upright. No bold anywhere: the meaning is the position and the colour. */
+     constants stay upright. No bold anywhere: the meaning is the position and the colour. R864: and a template's letter (an <i>
+     run, variable.ts parts), the rest of its legend upright; a raised one (ʸ ˣ ⁿ, which the face lacks) is its letter raised. */
+  .pad :global(i),
   .bubble[data-var="true"],
   .key[data-v*="s"] .shiftlegend,
   .key[data-v*="a"] .alphalegend,
-  .pad:not(.shifted, .alphaed) .key[data-v*="p"] .main,
-  .shifted:not(.alphaed) .key[data-v*="s"] .main,
-  .alphaed .key[data-v*="a"] .main {
+  .key[data-v*="p"] .main {
     font-style: italic;
     font-family: KaTeX_Math, "STIX Two Text", "Times New Roman", "Times", serif;
     font-weight: 400;
+  }
+  .pad :global(.r) {
+    position: relative;
+    bottom: var(--raise-lift);
+    font-size: var(--raise-size);
   }
   /* R143 (owner, 2026-11-06): a legend whose layer opens a menu or grid instead of typing ends in ▾, the sign the status
      line's place name uses for "opens a list". In the legend's own colour (so Plain keys and every family keep it), the
@@ -592,6 +387,32 @@
   .key[data-user="set"] {
     box-shadow: inset 0 0 0 var(--stroke-thin) var(--key-muted), var(--key-drop);
   }
+  /* R865 (owner, 2026-11-22, way A): Find (the Math place's tap, the same key in the unit view) stands out without a fill (Enter's)
+     or a ring (armed, R729): a lens in its free top-right corner and a bar along its foot, in --ring, 3:1 on --key-fn in every
+     look; Plain keys --key-text, drawn dead --key-text-dead. Gradients, no mask (Chromium reads it bare only from 120, floor 111);
+     out of the flow, so the face and the legends keep their places */
+  :global(:root[data-keys="plain"]) .pad {
+    --find-ink: var(--key-text);
+  }
+  .key[data-key="math"][data-dead="true"] {
+    --find-ink: var(--key-text-dead);
+  }
+  .key[data-key="math"] {
+    box-shadow: inset 0 calc(-1 * var(--find-bar)) 0 var(--find-ink), var(--key-drop);
+  }
+  .key[data-key="math"]::before {
+    content: "";
+    position: absolute;
+    top: var(--sp-05);
+    right: var(--key-pad);
+    width: var(--find-lens);
+    height: var(--find-lens);
+    color: var(--find-ink);
+    background:
+      radial-gradient(circle at 41% 41%, transparent calc(var(--find-lens) * 0.22), currentColor calc(var(--find-lens) * 0.235) calc(var(--find-lens) * 0.335), transparent calc(var(--find-lens) * 0.35)) no-repeat,
+      linear-gradient(45deg, transparent calc(50% - var(--find-lens) * 0.06), currentColor calc(50% - var(--find-lens) * 0.05) calc(50% + var(--find-lens) * 0.05), transparent calc(50% + var(--find-lens) * 0.06)) right bottom / 36% 36% no-repeat;
+    pointer-events: none;
+  }
   /* the unit pad's prefix cells (R24b): their own colour and a slot line after the letter (R866): the colour alone differed by 1.1:1 */
   .key[data-pad="prefix"] {
     background: var(--key-pfx);
@@ -635,9 +456,9 @@
   .key:is([data-user], [data-pad="user"]) .shiftlegend {
     translate: 0 var(--legend-drop);
   }
-  /* a user cell with a flick down has the letter line in the cluster too: the face's track may shrink to what is left of
+  /* a user cell with a flick down has the letter line in the cluster too, and a free key while the Alpha switch is on (R821): the face's track may shrink to what is left of
      the key's 36 px less its 2 px padding (a fixed track, the face overflows it evenly), so the keys below do not move (docs/03 rule 8) */
-  .key[data-pad="user"][data-letters="true"] {
+  .key:is([data-pad="user"], [data-user])[data-letters="true"] {
     grid-template-rows: var(--legend-h) calc(var(--nav-h) - var(--sp-05) - 2 * var(--legend-h)) var(--legend-h);
   }
   .key[data-pad="empty"] {
@@ -666,7 +487,7 @@
       min-height: var(--nav-h-short);
     }
     /* the user cell's letter line at the short height: the same track, from the short nav height */
-    .key[data-pad="user"][data-letters="true"] {
+    .key:is([data-pad="user"], [data-user])[data-letters="true"] {
       grid-template-rows: var(--legend-h) calc(var(--nav-h-short) - var(--sp-05) - 2 * var(--legend-h)) var(--legend-h);
     }
   }
@@ -744,77 +565,66 @@
     border-radius: 50%;
     background: color-mix(in srgb, var(--key-text) 32%, transparent);
   }
-  /* a key that does nothing in this layer (and only in this layer) is dimmed, still readable; so is a dead zone's arrow */
-  .key[data-dead="true"] .main,
-  .pad:has(.key[data-key="up"][data-dead="true"]) .arrows [data-arrow="up"],
-  .pad:has(.key[data-key="down"][data-dead="true"]) .arrows [data-arrow="down"],
-  .pad:has(.key[data-key="left"][data-dead="true"]) .arrows [data-arrow="left"],
-  .pad:has(.key[data-key="right"][data-dead="true"]) .arrows [data-arrow="right"] {
-    color: var(--key-text-dead);
-  }
+  /* R729 (docs/05 3.10): Enter sets the layer colours of .pad to --on-enter for both (Plain keys: theme/modes.css) */
   .key.enter {
+    --c-shift: var(--on-enter);
+    --c-alpha: var(--on-enter);
+    --on-c-shift: var(--key-enter);
+    --on-c-alpha: var(--key-enter);
+    --dim: color-mix(in srgb, var(--on-enter) 75%, var(--key-enter));
     background: var(--key-enter);
     color: var(--on-enter);
     font-size: var(--fs-body);
   }
-  .shiftlegend {
-    color: var(--key-shift);
+  .shiftlegend,
+  .key[data-key="shift"] .main {
+    color: var(--c-shift);
   }
-  .alphalegend {
-    color: var(--key-alpha);
+  .alphalegend,
+  .key[data-key="alpha"] .main {
+    color: var(--c-alpha);
   }
-  .shifted .main,
+  .key[data-mod] .main {
+    padding: var(--stroke) var(--sp-15);
+    border-radius: var(--radius-s);
+  }
   .shifted .arrows {
     color: var(--key-shift);
   }
-  .alphaed .main,
   .alphaed .arrows {
     color: var(--key-alpha);
   }
-  /* R728: a key with no letter does its tap under Alpha: the tap's colour; :where leaves Enter's and the dim to win (the round
-     pad's arrows keep Alpha's, R794f1) */
-  .alphaed :where(.key[data-fallback="true"]) .main {
-    color: var(--key-text);
+  /* the next press is lit, the rest dims: Shift lights the Shift legends, Alpha the letters (a key with no letter keeps its face:
+     Alpha there is its tap, R728); a key that does nothing in this layer is dimmed, still readable, and so is a dead zone's arrow */
+  .shifted:not(.alphaed) .key:not([data-mod]) .alphalegend,
+  .shifted:not(.alphaed) .key:not([data-mod], [data-zone]) .main,
+  .alphaed .key:not([data-mod]) .shiftlegend,
+  .alphaed .key:not([data-mod], [data-zone], [data-fallback="true"]) .main,
+  .key[data-dead="true"] :is(.main, .shiftlegend, .alphalegend),
+  .pad:has(.key[data-key="up"][data-dead="true"]) .arrows [data-arrow="up"],
+  .pad:has(.key[data-key="down"][data-dead="true"]) .arrows [data-arrow="down"],
+  .pad:has(.key[data-key="left"][data-dead="true"]) .arrows [data-arrow="left"],
+  .pad:has(.key[data-key="right"][data-dead="true"]) .arrows [data-arrow="right"] {
+    color: var(--dim);
   }
-  /* Enter keeps one colour in every layer: the coloured text would not read on its green */
-  .key.enter .main,
-  .key.enter .shiftlegend,
-  .key.enter .alphalegend {
-    color: var(--on-enter);
-  }
-  .shifted .key[data-dead="true"] .main,
-  .alphaed .key[data-dead="true"] .main {
-    color: var(--key-text-dead);
-  }
-  /* Shift and Alpha wear the other keys' colour (R140); only the label carries the layer colour. Armed, the key fills
-     with it (--on-shift / --on-alpha are black or white at 4.5:1); locked adds the 3 px outline round the fill. */
-  .key[data-key="shift"] .main {
-    color: var(--key-shift);
-  }
-  .key[data-key="alpha"] .main {
-    color: var(--key-alpha);
-  }
-  .key[data-key="shift"][aria-pressed="true"] {
-    background: var(--key-shift);
-    outline: none;
-  }
-  .key[data-key="alpha"][aria-pressed="true"] {
-    background: var(--key-alpha);
-    outline: none;
-  }
-  .key[data-key="shift"][aria-pressed="true"] .main {
-    color: var(--on-key-shift);
-  }
+  /* armed is a ring (inset, in the text's colour), locked a fill: on the lit legends and on the Shift and Alpha keys' faces */
+  .shifted:not(.alphaed) .key:not([data-mod], [data-dead="true"]) .shiftlegend:not(:empty),
+  .alphaed .key:not([data-mod], [data-dead="true"]) .alphalegend:not(:empty),
+  .key[data-key="shift"][aria-pressed="true"] .main,
   .key[data-key="alpha"][aria-pressed="true"] .main {
-    color: var(--on-key-alpha);
+    box-shadow: inset 0 0 0 var(--stroke-mid) currentColor;
   }
-  .key[data-key="shift"][data-locked="true"],
-  .key[data-key="alpha"][data-locked="true"] {
-    outline: var(--stroke-thick) solid var(--alpha);
-    outline-offset: calc(-1 * var(--stroke-thick)); /* R774: inside the key (it crossed the 4 px gap and left the screen); R729 replaces it with a fill */
+  .shifted.locked:not(.alphaed) .key:not([data-mod], [data-dead="true"]) .shiftlegend:not(:empty),
+  .key[data-key="shift"][data-locked="true"] .main {
+    box-shadow: none;
+    background: var(--c-shift);
+    color: var(--on-c-shift);
   }
-  .key[data-key="shift"][data-locked="true"] {
-    outline-color: var(--shift);
+  .alphaed.locked .key:not([data-mod], [data-dead="true"]) .alphalegend:not(:empty),
+  .key[data-key="alpha"][data-locked="true"] .main {
+    box-shadow: none;
+    background: var(--c-alpha);
+    color: var(--on-c-alpha);
   }
   /* the flick bubble (P7 point 2): above the key, in the colour of the layer it fires; ✕ dimmed when nothing fires */
   .bubble {
@@ -846,5 +656,24 @@
   .bubble[data-none="true"] {
     border-color: var(--text-dead);
     color: var(--text-dead);
+  }
+  /* R729: the pop in the colour of the layer it types; a lock flick's sign in its modifier's, filled when the lift locks, plain when it ends the lock */
+  .bubble.pop[data-layer="shift"],
+  .bubble[data-sign="shift"] {
+    border-color: var(--shift);
+    color: var(--shift);
+  }
+  .bubble.pop[data-layer="alpha"],
+  .bubble[data-sign="alpha"] {
+    border-color: var(--alpha);
+    color: var(--alpha);
+  }
+  .bubble[data-fill="true"] {
+    background: var(--shift);
+    color: var(--on-shift);
+  }
+  .bubble[data-sign="alpha"][data-fill="true"] {
+    background: var(--alpha);
+    color: var(--on-alpha);
   }
 </style>

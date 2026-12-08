@@ -25,9 +25,9 @@ import { t } from "../i18n/index.ts";
 import { findText } from "../i18n/enFind.ts";
 import type { ChipTable } from "../input/chips.ts";
 import { parseFailText } from "../input/errors.ts";
-import type { ActionBody, Key, Layer, Special } from "../keyboard/keyboard.ts";
+import { STORE_ARROW, type ActionBody, type Key, type Layer, type Special } from "../keyboard/keyboard.ts";
 import type { Session } from "../state/session.svelte.ts";
-import { confirmedOptions, formatComplex, markOf, type ComplexValue, type FormatOptions } from "../engine/format.ts";
+import { formatConfirmed, markOf, type ComplexValue, type FormatOptions } from "../engine/format.ts";
 import type { ValueFacts } from "../engine/types.ts";
 import type { HomeResult } from "../engine/homeEval.ts";
 import type { ElementTex, MatrixCell, MatrixRead } from "../calc/matrices.ts";
@@ -73,9 +73,7 @@ export interface GridMenuRow {
 const GRID_CMDS: readonly string[] = ["moveUp", "moveDown", "moveToPreviousChar", "moveToNextChar", "deleteBackward", "deleteForward"];
 /** While a cell is edited, the specials that act on the line (Clear is the grid's own: the cell's line only); any other
  *  (a sheet, a place, Format, units) does nothing, so the edit is not lost under it. */
-const ON_LINE: readonly Special[] = ["selectGrow", "selectShrink"];
-/** Store ▶'s LaTeX (Shift + ᴇ, spec/keyboard.yaml): an insert that types no cell (it would store, R281). */
-const STORE_ARROW = "\\blacktriangleright";
+const ON_LINE: readonly Special[] = ["selectGrow", "selectShrink", "approxLine"]; // (≈ goes in as approx( ), R576: route.ts approxLine enters nothing under a sheet)
 
 export class MatrixGrid {
   readonly name: string;
@@ -341,7 +339,7 @@ export class MatrixGrid {
   text(c: GridCell): string {
     const s = this.settings();
     const n = numberOf(c);
-    const plain = n ? formatComplex(n.value, confirmedOptions(n.value, n.facts.reliableDigits, this.options())).text : "text" in c ? c.text : "result" in c ? c.result.display : "";
+    const plain = n ? formatConfirmed({ ...n.facts, value: n.value }, this.options())! : "text" in c ? c.text : "result" in c ? c.result.display : "";
     return s.decimalMark === "comma" ? commaResult(plain, false) : plain;
   }
 

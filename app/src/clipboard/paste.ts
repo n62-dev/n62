@@ -11,6 +11,9 @@ export interface PastedNumber {
 }
 
 const MAX_LENGTH = 400;
+/** R950: a bare integer is read as long as Copy writes it, up to the exact chip's 2 kB (homeEval.ts FULL_EXACT_MAX), so a copied
+ *  2^4500 pastes back (P5). */
+const MAX_INTEGER = 2048;
 
 export interface Real {
   neg: boolean;
@@ -39,10 +42,28 @@ export function parseReal(s: string, re: RegExp): Real | null {
   };
 }
 
-/** The clipboard text with its minus signs and spaces made plain, trimmed; null when empty, too long or on several lines. */
+/** The clipboard text with its minus signs and spaces made plain, trimmed; null when empty, on several lines, over 400 characters, or over 2 kB for a bare integer (R950). */
 export function pasteText(clip: string): string | null {
   const s = clip.replace(/[−‒–]/g, "-").replace(/[   ]/g, " ").trim();
-  return s === "" || s.length > MAX_LENGTH || /[\r\n]/.test(s) ? null : s;
+  if (s === "" || /[\r\n]/.test(s)) return null;
+  return s.length <= MAX_LENGTH || (s.length <= MAX_INTEGER && /^-?\d+$/.test(s)) ? s : null;
+}
+
+/**
+ * R581 (F361): a number from a spreadsheet or a datasheet with its digit groups (`1,234.5`, `12’345.6`, `1 234 567.89`) as the plain
+ * number, when it can mean nothing else: a first group of one to three digits (no leading 0), every later group exactly three, one
+ * group mark all through, the decimal mark of the setting after them. A group mark that is the other setting's decimal mark
+ * (`1,234` with the point, `1.234` with the comma) needs that decimal mark to be read, an apostrophe never does, and a plain
+ * space grouping an integer (`1 000`) is left to the reader's refusal as before. Anything else comes back unchanged.
+ */
+function degroup(s: string, comma: boolean): string {
+  const other = comma ? "." : ",";
+  const marks = String.raw`[${comma ? String.raw`\.` : ","}'’ ]`;
+  const m = new RegExp(String.raw`^([+-]?\s*)([1-9]\d{0,2})((${marks})\d{3}(?:\4\d{3})*)(${comma ? "," : String.raw`\.`}\d*)?(\s*[eEᴇ×x*·].*)?$`).exec(s);
+  if (!m) return s;
+  const [, sign = "", head = "", groups = "", mark = "", frac, exp = ""] = m;
+  if (frac === undefined && (mark === other || mark === " ")) return s;
+  return `${sign}${head}${groups.replaceAll(mark, "")}${frac ?? ""}${exp}`;
 }
 
 const isZeroReal = (r: Real): boolean => !/[1-9]/.test(r.int + r.frac);
@@ -95,7 +116,7 @@ export function parsePastedNumber(clip: string, o: TextOptions = {}): PastedNumb
   const re = realPattern(comma ? "," : String.raw`\.`);
   if (s.startsWith("{")) return pastedList(s, o);
 
-  const real = parseReal(s, re);
+  const real = parseReal(s, re) ?? parseReal(degroup(s, comma), re);
   if (real) return { latex: latexOf(real, comma) };
 
   if (!/i$/.test(s)) return null;

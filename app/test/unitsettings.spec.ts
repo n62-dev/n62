@@ -46,7 +46,9 @@ async function sameView(page: Page): Promise<void> {
   expect(await slotText(page, "u1")).toBe("k:m");
   expect(await slotText(page, "u2")).toBe("h");
   expect(await active(page)).toBe(1);
-  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft"); // R808: h is one factor: the first ← moves the caret before it,
+  expect(await active(page)).toBe(1);
+  await page.keyboard.press("ArrowLeft"); // the second crosses to u1
   await expect.poll(() => active(page)).toBe(0);
 }
 
@@ -70,13 +72,14 @@ for (const width of [412, 360]) {
       await page.keyboard.press("Alt+Shift+O");
       await expect(page.getByTestId("menu")).toBeVisible();
       expect(await viewOpen(page)).toBe(true);
-      await tap(page, ["esc", "esc"]);
+      await tap(page, ["esc"]);
       await sameView(page);
-      await page.keyboard.press("ArrowRight"); // u2 active again
+      await page.keyboard.press("ArrowRight"); // u2 active again, its caret at the start (R808)
       await expect.poll(() => active(page)).toBe(1);
+      await page.keyboard.press("ArrowRight"); // past h: the caret at the end, as kmPerH left it
       await tap(page, ["@mode"]);
       await expect(page.getByTestId("menu")).toBeVisible();
-      await tap(page, ["esc", "esc"]);
+      await tap(page, ["esc"]);
       await sameView(page);
     });
 
@@ -232,10 +235,10 @@ test.describe("a setting changed over the unit view redraws its result (R838)", 
       const units = calc.units.bind(calc);
       const w = window as unknown as { unitCalls: number };
       w.unitCalls = 0;
-      calc.units = (...a) => {
+      calc.units = ((...a: Parameters<typeof units>) => {
         w.unitCalls++;
         return units(...a);
-      };
+      }) as typeof calc.units; // (G387: Calc.units is overloaded)
     });
     return plain;
   }
@@ -261,7 +264,7 @@ test.describe("a setting changed over the unit view redraws its result (R838)", 
     await page.keyboard.press("Alt+Shift+O"); // Mode
     await expect(page.getByTestId("menu")).toBeVisible();
     await page.evaluate(() => window.n62.session.setDecimalMark("comma")); // (Settings › Numbers › Decimal mark, while the sheet is open)
-    await tap(page, ["esc", "esc"]); // (Settings › Mode, R927)
+    await tap(page, ["esc"]); // (Settings › Mode, R927; R704: Esc closes it)
     await backOnView(page);
     await expect.poll(plain).toBe("157,079632679");
     await expect.poll(() => dataText(page)).toBe("157,079632679");

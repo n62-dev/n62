@@ -4,9 +4,12 @@
 import { readValueFacts } from "../engine/readFacts.ts";
 import type { ComplexValue, PrecisionFacts } from "../engine/format.ts";
 import { validChips } from "../input/chips.ts";
-import { isFormStep, type ResultFacts } from "./displayMode.ts";
+import { stampedAns } from "../entry/ansLegacy.ts";
+import { isFormStep, type ResultFacts } from "./fmtModes.ts";
 import { FULL_LIMIT, HISTORY_LIMIT, ITEMS_LIMIT, rowUid } from "./results.ts";
-import { MAX_DIGITS, type HistoryItem, type UsedValue } from "./session.svelte.ts";
+import { validAppRow } from "./appRowCheck.ts";
+export { validAppRow }; // R368: the backup check and the apps' put path ask the reader's rule (state/appRowCheck.ts)
+import { MAX_DIGITS, type AnsSnapshot, type HistoryItem, type UsedValue } from "./session.svelte.ts";
 
 /** A stored `word` (G211) when whole: the rule of wordSetting.ts validWord, repeated so this chunk does not import that
  *  module (the shared import hoisted it into the start chunk, +40 B gzip); word.test.ts runs both on one table. */
@@ -31,6 +34,20 @@ const keptValue = (x: unknown): x is { value: string; exact: boolean } =>
 function validReads(x: unknown): HistoryItem["reads"] {
   const ok = Array.isArray(x) && x.every((d) => keptValue(d) && typeof (d as { name?: unknown }).name === "string" && d.value.length <= FULL_LIMIT);
   return ok ? (x as NonNullable<HistoryItem["reads"]>).map(({ name, value, exact }) => ({ name, value, exact })) : undefined;
+}
+
+/** G642: a stored Ans snapshot. Its value within FULL_LIMIT, else none (as before G642); the chip's fields by the chip's
+ *  own check (chips.ts validChips; one it refuses whole, as an exact value with σ, leaves `value` and `exact`, as before);
+ *  `shown` a string within FULL_LIMIT (R963: in the fixed form with its stamp; one stored before is given both, ansLegacy.ts) and `from` a uid, each dropped alone when it fails. A row stored before G642 has
+ *  only `value` and `exact` and keeps them. */
+function validAns(x: unknown): AnsSnapshot | undefined {
+  if (!keptValue(x) || x.value.length > FULL_LIMIT) return undefined;
+  const { shown, from, fixed } = x as { shown?: unknown; from?: unknown; fixed?: unknown };
+  return {
+    ...(validChips({ "res:0": x })?.["res:0"] ?? { value: x.value, exact: x.exact }),
+    ...(typeof shown === "string" && shown.length <= FULL_LIMIT ? stampedAns(shown, fixed, x.value) : {}),
+    ...(typeof from === "string" && /^[^\s{}\\]{1,64}$/.test(from) ? { from } : {}),
+  };
 }
 
 /** Stored facts read back from IndexedDB, through the one mapping for stored facts (readValueFacts: an item stored
@@ -64,12 +81,13 @@ function validFacts(x: unknown): ResultFacts | undefined {
  *  (`giac` as `full`, `angle`, `digits` as the setting allows, `word` as R194's record, `at`); the uid is kept, and a row
  *  stored without one (before G211) is given one here (the session writes it back). */
 export function restoredItem(i: HistoryItem, id: number): HistoryItem {
-  const { chips, full, fullExact, drawn, facts, uses, defsUsed, settingReset, uid, giac, angle, typedIn, readsAngle, digits, word, at, ans, reads, ...rest } = i as HistoryItem & { form?: unknown };
+  const { chips, full, fullExact, drawn, facts, uses, defsUsed, settingReset, uid, giac, angle, typedIn, readsAngle, readsWord, digits, word, at, ans, reads, app, ...rest } = i as HistoryItem & { form?: unknown };
   const { form, ...base } = rest;
   const out: HistoryItem = { ...base, id, uid: typeof uid === "string" && uid !== "" ? uid : rowUid(id) };
   if (typeof giac === "string" && giac.length <= FULL_LIMIT) out.giac = giac;
   if (angle === "rad" || angle === "deg") out.angle = angle;
   if (readsAngle === true) out.readsAngle = true; // R265
+  if (readsWord === true) out.readsWord = true; // R552
   if ((typedIn === "rad" || typedIn === "deg") && typedIn !== out.angle) out.typedIn = typedIn; // R265
   if (typeof digits === "number" && Number.isInteger(digits) && digits >= 1 && digits <= MAX_DIGITS) out.digits = digits;
   const w = storedWord(word);
@@ -85,7 +103,8 @@ export function restoredItem(i: HistoryItem, id: number): HistoryItem {
   const du = validUses(defsUsed); // G212
   if (du) out.defsUsed = du;
   if (settingReset === true) out.settingReset = true;
-  if (keptValue(ans) && ans.value.length <= FULL_LIMIT) out.ans = { value: ans.value, exact: ans.exact };
+  const a = validAns(ans);
+  if (a) out.ans = a;
   const rd = validReads(reads);
   if (rd) out.reads = rd;
   if (typeof full === "string" && full.length <= FULL_LIMIT) {
@@ -93,17 +112,20 @@ export function restoredItem(i: HistoryItem, id: number): HistoryItem {
     out.fullExact = fullExact === true;
   }
   if (typeof drawn === "string" && drawn.length <= FULL_LIMIT) out.drawn = drawn;
+  const r = validAppRow(app); // R368 (restoredLists drops a row whose `app` fails)
+  if (r) out.app = r;
   return out;
 }
 
-/** The stored history's rows read back (Session.restoreHistory): per view the finished ones with their entry, the last
+/** The stored history's rows read back (Session.restoreHistory): per view the finished ones with their entry (R368: and an
+ *  app's row only when whole, apps/appRow.ts validAppRow), the last
  *  HISTORY_LIMIT, each by restoredItem with the next id (`id`; Home's first). `gained`: a row had no uid and got one
  *  here (G211), so the session writes the history back and the row keeps it. Here, not in the session: the start chunk. */
 export function restoredLists(hist: { home?: HistoryItem[]; cas?: HistoryItem[] }, id: () => number): { home: HistoryItem[]; cas: HistoryItem[]; gained: boolean } {
   let gained = false;
   const keep = (xs: HistoryItem[] | undefined): HistoryItem[] =>
     (xs ?? [])
-      .filter((i) => (i.status === "done" || i.status === "error") && typeof i.latex === "string")
+      .filter((i) => (i.status === "done" || i.status === "error") && typeof i.latex === "string" && (i.app === undefined || validAppRow(i.app) !== undefined))
       .slice(-HISTORY_LIMIT)
       .map((i) => {
         const out = restoredItem(i, id());

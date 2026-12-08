@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# R953: the failures the entry sweep (app/test/entrysweep.spec.ts, seed 20261130, 150 sequences, the fake engine) finds today.
+# id = "<view> <entry>[, clip <the clipboard it started with, when it pastes>]: <the shrunk presses>" (a Tmpl palette cell is
+# tmpl:<cell id>), check = s1 s2 s3 b1..b5 b6g (R957: the G2 walk; it replaced b6, "one ⌫ per key press") b7 (R958), b6u (R959, the unit line's walk), R954's v1 v2 p1 or R955's c1..c4 t1 (app/test/entrysweep/README.md), package = the open backlog id whose fix removes the row;
+# gate = the gate's sequence index that meets it (the spec's chunk that runs it asks for it; for v1 v2 p1 the value sequence's of VALUE_SEED). A row the gate no longer meets fails
+# the spec ("NOW PASSING"); the nightly run (app/scripts/entrysweep.ts --nightly) reads it too. A row
+# without `gate` is a nightly finding the gate does not meet: it only keeps the night's FINDING lines to the new ones.
+# R955: `caret` = the index on its line of the caret chunk's sequence (seed 20261203; the line is the id's first word, `comma` after
+# the entry mode when the decimal comma was on); its line's chunk asks for it.
+known: []

@@ -42,6 +42,7 @@ export const en = {
   "key.units": "Units",
   "key.base": "Base",
   "key.matrix": "Mat",
+  "key.list": "List",
   "key.enter": "Enter",
   "entry.label": "Entry line",
   "app.function": "Function",
@@ -75,10 +76,13 @@ export const en = {
   "history.unitDropped": "unit dropped: Home has no units",
   /** R265: a recall of a row typed in the other angle mode ran in this one. */
   "history.angleNote": "Ran in {now}; typed in {was}",
+  /** R836: a history row's input read aloud where it used Ans: the name and the value Ans had. */
+  "history.ansValue": "Ans, {value}",
   "history.insert": "Put this result on the entry line",
   "error.syntax": "Syntax error",
   "error.engine": "The calculation failed",
   "error.ansTooLong": "Ans: the last result is too long to reuse (over 2 kB)",
+  "error.ansFormula": "The last result is a formula: no value", // R347: a unit view's formula row has no value for Ans
   "engine.starting": "Starting the engine…",
   "engine.error": "The engine failed to start.",
   /** R284: the failure note's button (in the start chunk: it must show when the note's own chunk did not load). */
@@ -90,10 +94,9 @@ export const en = {
   "format.sci": "Scientific",
   "format.eng": "Engineering",
   "format.pfx": "Prefixes (k, M, µ …)",
-  "flick.shiftLock": "⇧🔒",
-  "flick.capsLock": "A🔒",
-  "flick.lowerLock": "a🔒",
-  "flick.unlock": "🔓",
+  "flick.shiftLock": "⇧",
+  "flick.capsLock": "A",
+  "flick.lowerLock": "a",
   "status.place": "Place: {place}. Tap to open the apps list.",
   "status.places": "Home and slot 2",
   "status.slot": "{place}, slot 2",
@@ -102,7 +105,8 @@ export const en = {
   "status.fold": "Fold the keys",
   "status.angle.rad": "Angle: radians",
   "status.angle.deg": "Angle: degrees",
-  "status.format": "Number format and digits: {format}, {digits} digits. Tap to open Mode.",
+  /** R709: the `STD 12 ▾` chip, read in words (the walk heard "STD" and "12"); a tap opens Mode on Format. */
+  "status.format": "Number format: {format}. Significant digits: {digits}. Tap to choose.",
   "status.modOff": "{mod} on. Double-tap to turn it off",
   "status.busy": "Working",
 } as const;

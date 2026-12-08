@@ -7,12 +7,12 @@
 // `si`): 381/1250 m is 0.3048 m. N62_SHOTS=<dir>: the three cards at 360 × 740 are saved there for the report.
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, tap } from "./helpers.ts";
+import { deadTap, flick, open, tap } from "./helpers.ts";
 
 const find = (page: Page) => page.getByTestId("find");
 const title = (page: Page) => find(page).getByTestId("sheet-title");
-const row = (page: Page, id: string) => find(page).locator(`[role="menuitem"][data-id="${id}"]`);
-const active = (page: Page) => find(page).locator('[role="menuitem"][data-active="true"]');
+const row = (page: Page, id: string) => find(page).locator(`[role^="menuitem"][data-id="${id}"]`);
+const active = (page: Page) => find(page).locator('[role^="menuitem"][data-active="true"]');
 const keys = (page: Page): Promise<Record<string, number>> => page.evaluate(() => ({ ...window.n62.session.taps.counts.keys }));
 const HELP = ["shift", "help"];
 
@@ -35,7 +35,7 @@ async function downTo(page: Page, id: string): Promise<void> {
 async function deadHelp(page: Page): Promise<void> {
   await tap(page, ["shift"]);
   await expect(page.locator('[data-key="help"]')).toHaveAttribute("data-dead", "true");
-  await tap(page, ["help"]);
+  await deadTap(page, "help");
 }
 async function shot(page: Page, name: string): Promise<void> {
   const dir = process.env["N62_SHOTS"];

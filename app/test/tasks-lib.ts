@@ -18,18 +18,33 @@ export interface Baseline {
   names?: string[];
 }
 
+/** R509: what a `kind: ui` task reads after its keys (docs/05 section 2 rule 5): the app's state, not a Home result. */
+export interface UiState {
+  angle?: "rad" | "deg";
+  digits?: number;
+  clipboard?: string;
+  /** The entry line, every `\\res{n}{v}` chip read as `v`. */
+  line?: string;
+  /** Plot's readout x (`readout-x`). */
+  readout?: string;
+}
+
 export interface Task {
   id: string;
   title: string;
+  /** `ui`: a state task (docs/05 rule 5): id `u\d\d`, `expect.state`, no `expect.value` or `expect.text`, budget at most 2. */
+  kind?: "ui";
+  /** `ui` only: steps played first and not counted (the press counter is read after them). */
+  setup?: Step[];
   milestone: number;
   status: "active" | "pending";
   needs?: string;
   budget: number | null;
   keys: Step[] | null;
-  expect: { value: string | string[]; text?: string; [other: string]: unknown };
+  expect: { value?: string | string[]; text?: string; state?: UiState; [other: string]: unknown };
   source: string;
   baseline: Baseline | null;
-  compare: { g2_virtual_calc: number | null; phone_calculator: number | null };
+  compare: { g2_virtual_calc: number | null; phone_calculator: number | null } | null;
 }
 
 const file = (rel: string): string => readFileSync(new URL(rel, import.meta.url), "utf8");
@@ -53,6 +68,9 @@ export const countPresses = (steps: readonly Step[]): number => steps.length;
 
 export const withinBudget = (steps: readonly Step[], budget: number): boolean => countPresses(steps) <= budget;
 
+/** The most presses a `kind: ui` task may take (docs/05 section 2 rule 5: 2 key presses or 1 tap). */
+export const UI_BUDGET = 2;
+
 /** The status line's controls a step may name (helpers.ts `tap`); each is one tap on the screen. */
 const CONTROLS = ["@place", "@symb", "@plot", "@num", "@menu", "@home", "@cas"];
 
@@ -67,19 +85,31 @@ export function validate(tasks: readonly Task[], keys: ReadonlySet<string>): str
   const sources = ["oracle", "derived", "device", "virtual-calc", "assumed"];
   for (const t of tasks) {
     const at = (m: string): number => bad.push(`${t.id}: ${m}`);
-    if (!/^t\d\d$/.test(t.id) || seen.has(t.id)) at("id missing, malformed or repeated");
+    const ui = t.kind === "ui";
+    if (t.kind !== undefined && !ui) at(`kind is ${String(t.kind)}`);
+    if (!(ui ? /^u\d\d$/ : /^t\d\d$/).test(t.id) || seen.has(t.id)) at("id missing, malformed or repeated");
     seen.add(t.id);
     if (t.status !== "active" && t.status !== "pending") at(`status is ${String(t.status)}`);
     if (!sources.includes(t.source)) at(`source is ${String(t.source)}`);
-    if (t.expect?.value === undefined) at("no expect.value");
-    if (t.compare === undefined) at("no compare column");
+    if (ui) {
+      const st = t.expect?.state;
+      if (st === undefined || Object.keys(st).length === 0) at("a ui task needs expect.state");
+      if (t.expect?.value !== undefined || t.expect?.text !== undefined) at("a ui task reads a state: no expect.value or expect.text");
+      if (t.compare !== null) at("a ui task has `compare: null`");
+      if (t.budget === null || t.budget > UI_BUDGET) at(`budget ${String(t.budget)} is over ${UI_BUDGET} (docs/05 rule 5)`);
+    } else {
+      if (t.setup !== undefined) at("setup is for ui tasks");
+      if (t.expect?.value === undefined) at("no expect.value");
+      if (t.compare === undefined) at("no compare column");
+    }
     if (t.status === "pending" && !t.needs) at("pending without `needs`");
     if (t.status === "active" && (t.budget === null || t.keys === null)) at("active needs a budget and keys");
-    if (t.status === "active" && t.expect?.text === undefined) at("active needs expect.text");
+    if (t.status === "active" && !ui && t.expect?.text === undefined) at("active needs expect.text");
     if (t.keys !== null && t.budget === null) at("keys without a budget");
-    if (t.keys !== null && t.budget !== null && countPresses(t.keys) > t.budget)
+    // (a pending ui task keeps today's longer sequence)
+    if (t.keys !== null && t.budget !== null && countPresses(t.keys) > t.budget && !(ui && t.status === "pending"))
       at(`${countPresses(t.keys)} presses in keys, budget ${t.budget}`);
-    for (const [what, steps] of [["keys", t.keys], ["baseline", t.baseline?.keys ?? null]] as const) {
+    for (const [what, steps] of [["keys", t.keys], ["setup", t.setup ?? null], ["baseline", t.baseline?.keys ?? null]] as const) {
       for (const s of steps ?? []) {
         if (typeof s === "string" && s.startsWith("@") && !CONTROLS.includes(s)) at(`${what}: no status-line control "${s}"`);
         const id = keyOf(s);
@@ -88,7 +118,8 @@ export function validate(tasks: readonly Task[], keys: ReadonlySet<string>): str
       }
     }
     const b = t.baseline;
-    if (b) {
+    if (b && ui) at("a ui task has no baseline");
+    else if (b) {
       const want = t.expect.value;
       const near = (got: string, exp: string): boolean => Math.abs((Number(got) - Number(exp)) / Number(exp)) < 1e-11;
       if (Array.isArray(b.text) !== Array.isArray(want)) at(`baseline text is ${Array.isArray(b.text) ? "a list" : "not a list"}, expect.value is ${Array.isArray(want) ? "a list" : "not a list"}`);

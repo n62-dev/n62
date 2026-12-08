@@ -4,7 +4,7 @@
 // prefixed value, a row that dropped σ's ⚠: R885, R886).
 //   drawingCheck: Home's unit row, the unit view's headline and Copy as shown draw value and σ by the one rule (docs/04 2.6, R885):
 //     the row never cut above σ's last digit (unless the value is not confirmed that far), σ at 2 significant digits in the
-//     value's form (its prefix or exponent; an exponent 0 may be left off σ), the digits read back are the value's and σ's
+//     value's form (its prefix or exponent; an exponent 0 may be left off σ; a σ that would pass 12 digits plain in its own E form, R976, R976f1), the digits read back are the value's and σ's
 //     own, the headline is the row cut at σ with the same σ, Copy as shown is the row, and a σ ⚠ in the view is in the row; a σ is
 //     never drawn plain with more than 12 digits (no digits setting draws a number so).
 //   tripCheck: a value converted to another unit and back reads the same at the digits shown; σ is scaled like the value.
@@ -142,7 +142,10 @@ export function drawingCheck(d: DrawingIn): Failure[] {
     // (sigmaAlone writes 9.0E9, not 9000000000; R885's rule draws a σ in a plain value's form, 3 ± 120, so a σ up to 12 digits passes)
     const width = sigmaPlace(d.sigma) + 2;
     if (sf === "" && width > LONG) out.push({ check: "long", detail: `the ${name} ${JSON.stringify(text)} draws σ plain with ${width} digits (digits setting ${d.digits})` });
-    if (!limited && !zero && vf !== sf && !(vf === "E0" && sf === "")) out.push({ check: "form", detail: `the ${name} ${JSON.stringify(text)} draws σ in another form than the value (${vf || "plain"} against ${sf || "plain"})` });
+    // R976: a value drawn plain or with exponent 0 beside a σ in its own E form is the rule for a σ that would pass 12 digits plain
+    // (24237932984 ± 1.1E12, 3.7E0 ± 1.2E13)
+    const own = (vf === "" || vf === "E0") && /^E/.test(sf) && width > LONG;
+    if (!limited && !zero && vf !== sf && !own && !(vf === "E0" && sf === "")) out.push({ check: "form", detail: `the ${name} ${JSON.stringify(text)} draws σ in another form than the value (${vf || "plain"} against ${sf || "plain"})` });
   };
   if (row) one("row", row, d.row);
   if (head) one("headline", head, d.head);

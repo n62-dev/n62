@@ -32,8 +32,9 @@ export function readSig(): Sig {
     const title = m.querySelector("[data-testid=sheet-title]")?.textContent?.trim() ?? m.getAttribute("aria-label") ?? "";
     return `${tid}:${title}`;
   });
-  const OV = ["tips", "credits", "fold-slice", "row-actions", "matrix-grid", "matrix-menu", "unc-head", "engine-note", "update-note", "writer-note", "browser-note", "find-preview"];
+  const OV = ["tips", "credits", "fold-slice", "matrix-grid", "matrix-menu", "unc-head", "engine-note", "update-note", "writer-note", "browser-note", "find-preview"];
   const ov = OV.filter((id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].some(vis));
+  if (document.querySelector('article.item[data-selected="true"]')) ov.push("row-actions"); // a picked row (R940: no buttons, so the pick's own mark)
   for (const d of document.querySelectorAll("[role=dialog],[role=alertdialog]")) if (vis(d)) ov.push(`dialog:${d.getAttribute("aria-label") ?? d.getAttribute("data-testid") ?? "?"}`);
   const sh = document.querySelector('[data-key="shift"]');
   const al = document.querySelector('[data-key="alpha"]');
@@ -51,7 +52,7 @@ export function readSig(): Sig {
     folded: ov.includes("fold-slice"),
     unit: n62.unitView !== undefined,
     set: (h >>> 0).toString(36),
-    echo: `${n62.entry.value}|${document.querySelector("[data-testid=notice]")?.textContent ?? ""}|${[...document.querySelectorAll("[data-testid=sheet-filter],[data-testid=sheet-hint],[role=menuitem][data-active=true],[data-testid=sheet-value]")].map((e) => e.textContent ?? e.getAttribute("data-id")).join("/")}`,
+    echo: `${n62.entry.value}|${document.querySelector("[data-testid=notice]")?.textContent ?? ""}|${[...document.querySelectorAll("[data-testid=sheet-filter],[data-testid=sheet-hint],[role^=menuitem][data-active=true],[data-testid=sheet-value]")].map((e) => e.textContent ?? e.getAttribute("data-id")).join("/")}`,
   };
 }
 
@@ -74,7 +75,7 @@ export function inventory(): Target[] {
     const cs = getComputedStyle(el);
     return cs.visibility !== "hidden" && cs.display !== "none" && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth;
   };
-  const SEL = "button,[role=button],[role=menuitem],[role=tab],[role=switch],[role=checkbox],[role=radio],[role=option],a[href],input,select,textarea,[data-testid=result]";
+  const SEL = "button,[role=button],[role^=menuitem],[role=tab],[role=switch],[role=checkbox],[role=radio],[role=option],a[href],input,select,textarea,[data-testid=result]";
   const menus = [...document.querySelectorAll("[role=menu]")].filter(vis);
   const top = menus[menus.length - 1];
   const out: Target[] = [];
@@ -82,7 +83,7 @@ export function inventory(): Target[] {
   for (const el of document.querySelectorAll(SEL)) {
     const inMenu = top?.contains(el) ?? false;
     // a row of a long sheet may sit below the fold: it counts (the walk scrolls it in), other things must show
-    if (!vis(el) && !(inMenu && (el.getAttribute("role") === "menuitem"))) continue;
+    if (!vis(el) && !(inMenu && ((el.getAttribute("role") ?? "").startsWith("menuitem")))) continue;
     if (el.closest("[aria-hidden=true]")) continue;
     const key = el.getAttribute("data-key") ?? undefined;
     const scope = key ? "keys" : inMenu ? "sheet" : el.closest("[data-testid=status]") ? "status" : el.closest("[role=menu]") ? "sheet-under" : el.closest("article") ? "history" : "screen";
@@ -93,7 +94,7 @@ export function inventory(): Target[] {
     const tid = el.getAttribute("data-testid") ?? "";
     const aria = el.getAttribute("aria-label") ?? "";
     const text = (el.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 24);
-    const rowId = el.getAttribute("role") === "menuitem" ? (el.getAttribute("data-id") ?? undefined) : undefined;
+    const rowId = (el.getAttribute("role") ?? "").startsWith("menuitem") ? (el.getAttribute("data-id") ?? undefined) : undefined;
     const desc = key ? `key:${key}` : rowId !== undefined ? `row:${rowId}` : `${scope}|${tid}|${aria}|${tid || aria ? "" : text}`;
     const nth = seen.get(desc) ?? 0;
     seen.set(desc, nth + 1);
@@ -113,7 +114,7 @@ export function locate(t: { desc: string; nth: number }): { x: number; y: number
     const cs = getComputedStyle(el);
     return cs.visibility !== "hidden" && cs.display !== "none";
   };
-  const SEL = "button,[role=button],[role=menuitem],[role=tab],[role=switch],[role=checkbox],[role=radio],[role=option],a[href],input,select,textarea,[data-testid=result]";
+  const SEL = "button,[role=button],[role^=menuitem],[role=tab],[role=switch],[role=checkbox],[role=radio],[role=option],a[href],input,select,textarea,[data-testid=result]";
   const menus = [...document.querySelectorAll("[role=menu]")].filter(vis);
   const top = menus[menus.length - 1];
   let n = 0;
@@ -129,7 +130,7 @@ export function locate(t: { desc: string; nth: number }): { x: number; y: number
     const tid = el.getAttribute("data-testid") ?? "";
     const aria = el.getAttribute("aria-label") ?? "";
     const text = (el.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 24);
-    const rowId = el.getAttribute("role") === "menuitem" ? el.getAttribute("data-id") : null;
+    const rowId = (el.getAttribute("role") ?? "").startsWith("menuitem") ? el.getAttribute("data-id") : null;
     const desc = key ? `key:${key}` : rowId !== null ? `row:${rowId}` : `${scope}|${tid}|${aria}|${tid || aria ? "" : text}`;
     if (desc !== t.desc) continue;
     if (n++ !== t.nth) continue;
@@ -199,11 +200,24 @@ export function audit(): Audit {
     if (cs.textOverflow === "ellipsis" && overW) ellipsed.push(name(el));
     else if (!scroller(el)) clipped.push(`${name(el)} ${overW ? `w ${el.scrollWidth}>${el.clientWidth}` : ""}${overH ? ` h ${el.scrollHeight}>${el.clientHeight}` : ""}`.trim());
   }
-  const SEL = "button,[role=button],[role=menuitem],[role=tab],[role=switch],[role=checkbox],[role=radio],a[href],input,[data-testid=result]";
+  const SEL = "button,[role=button],[role^=menuitem],[role=tab],[role=switch],[role=checkbox],[role=radio],a[href],input,[data-testid=result]";
   const small: Audit["small"] = [];
   const all = [...document.querySelectorAll(SEL)].filter((e) => vis(e) && !e.closest("[aria-hidden=true]"));
   for (const el of all) {
-    const r = el.getBoundingClientRect();
+    const r0 = el.getBoundingClientRect();
+    // R708: the box that takes a touch is read as a finger finds it (a control may take touches past its drawn box, in a ::after):
+    // the points around its centre that land on it, at most 48 px each way
+    const own = (x: number, y: number): boolean => {
+      const at = document.elementFromPoint(x, y);
+      return at !== null && (at === el || el.contains(at));
+    };
+    const cx = r0.x + r0.width / 2, cy = r0.y + r0.height / 2;
+    let hl = 0, hr = 0, hu = 0, hd = 0;
+    while (hl < 48 && own(cx - hl - 0.5, cy)) hl++;
+    while (hr < 48 && own(cx + hr + 0.5, cy)) hr++;
+    while (hu < 48 && own(cx, cy - hu - 0.5)) hu++;
+    while (hd < 48 && own(cx, cy + hd + 0.5)) hd++;
+    const r = { width: Math.max(r0.width, hl + hr), height: Math.max(r0.height, hu + hd), left: r0.left, right: r0.right, top: r0.top, bottom: r0.bottom };
     if (r.width >= 48 && r.height >= 48) continue;
     // the pitch: the box grown to the nearest neighbour's edge on each side (a gap counts, as Material's target area does)
     let left = 0, right = W, up = 0, down = H;

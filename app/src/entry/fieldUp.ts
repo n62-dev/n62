@@ -4,14 +4,33 @@
 // the grown matrices, the insert), as field.ts's own import did.
 import type { MathfieldElement } from "mathlive";
 import type { EntryController } from "./controller.ts";
+import type { ChipTable } from "../input/chips.ts";
 import { makeField, putText } from "./field.ts";
 import { dropLeft } from "../units/kept.ts";
 export { Grown, putText, runOnField, SelectChain } from "./field.ts";
 
+type Kept = { latex: string; chips: ChipTable } | undefined;
+/** R339: how long the field waits for the kept line's read (R34) in all while a key waits for it (with none, 1 s): the worst
+ *  read of R339's measurement at 16 workers (2.8 s) with room. */
+export const KEPT_WAIT_MS = 5000;
+/** R339: the kept line's read answered nothing within the field's 1 s cap (`l` null): while a key waits for the field (in its
+ *  queue, or in route.ts's: Enter, the units key and the keys after them, `keyWaits`) it goes on after the kept line, so the
+ *  field waits for the read up to KEPT_WAIT_MS in all (from the 1 s cap on: longer if MathLive was slower); past it, or with
+ *  no key waiting, or the line set or cleared meanwhile, it comes without (the line stays stored: `touched` stays as it is). */
+async function keptLate(c: EntryController, answer: Promise<Kept | null>, l: Kept | null): Promise<Kept | null> {
+  if (l === null && (c.queue.length > 0 || c.keyWaits) && !c.keptStale) l = await Promise.race([answer, new Promise<null>((r) => setTimeout(r, KEPT_WAIT_MS - 1000, null))]);
+  if (l !== null) c.touched = true; // R34: the read answered in time, so the line on the field is the user's to store
+  return l;
+}
+
 /** R930 (a start-chunk cut, out of EntryController): the entry line's field, made once MathLive and this chunk are in
- *  (EntryController.load): the line set or kept meanwhile goes on it, then the keys and inserts that waited, in their order
+ *  (EntryController.load) and the kept line's read answered or was given up (`l`: its answer within 1 s, else null; keptLate;
+ *  a field without the kept line leaves the controller's `kept` at 1, as `empty` reads the field then): the line set or kept
+ *  meanwhile goes on it, then the keys and inserts that waited, in their order
  *  (decisions.md R8). */
-export async function fieldFor(c: EntryController, Field: typeof MathfieldElement, host: HTMLElement | undefined): Promise<void> {
+export async function fieldFor(c: EntryController, Field: typeof MathfieldElement, host: HTMLElement | undefined, answer: Promise<Kept | null>, l: Kept | null): Promise<void> {
+  l = await keptLate(c, answer, l);
+  if (l && !c.keptStale) c.pendingValue = c.adopt(l.latex, l.chips); // (only set() writes pendingValue, and it marks the kept line stale)
   const mf = await makeField(Field, host, {
     key: (ev) => c.hwKey?.(ev, c) ?? false,
     enter: (repeat) => c.onKey("enter", "primary", repeat),
@@ -23,6 +42,7 @@ export async function fieldFor(c: EntryController, Field: typeof MathfieldElemen
   });
   c.mf = mf;
   void import("./namemarks.ts").then((n) => (c.marks = new n.NameMarks(mf)).setNames(c.stored));
+  void import("./productmarks.ts").then((p) => new p.ProductMarks(mf)); // R355: a product of names drawn with its dot
   if (c.pendingValue !== undefined) mf.value = c.pendingValue;
   c.pendingValue = undefined;
   mf.focus();

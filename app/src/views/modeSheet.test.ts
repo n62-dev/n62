@@ -13,6 +13,7 @@ import { modeItems, numbersItems, settingsSections } from "./modeSheet.ts";
 import { lastPicks } from "./picks.ts";
 import { Sheet } from "./sheet.svelte.ts";
 import type { MenuItem } from "../apps/types.ts";
+import { enTrust } from "../i18n/enTrust.ts";
 
 let session: Session;
 /** Mode as the app opens it (App.svelte openMode: on Angle without `at`), alone. */
@@ -122,8 +123,8 @@ describe("Settings › Appearance (R50e)", () => {
   it("is the first section: Theme with its dots, Brightness, and the four switches with one line each (Key shadows: R156, Key pop-ups: R163)", () => {
     const s = settings(2);
     expect(s.path).toBe("Settings › Appearance");
-    expect(s.level.items.map((x) => x.id)).toEqual(["theme", "brightness", "contrast", "plain", "shadow", "pops", "findFull"]);
-    expect(s.level.items.length).toBeLessThanOrEqual(7); // a level of settings holds at most seven rows
+    expect(s.level.items.map((x) => x.id)).toEqual(["theme", "brightness", "contrast", "plain", "shadow", "pops", "findFull", "hand"]);
+    expect(s.level.items.length).toBeLessThanOrEqual(8); // seven rows a level, but Appearance's eighth, Hand (R781), which scrolls as Numbers does
     expect(byId(s, "theme")?.dots).toHaveLength(5);
     expect(byId(s, "theme")?.value).toBe("N62");
     expect(s.level.items.filter((x) => x.hint).map((x) => x.id)).toEqual(["contrast", "plain", "shadow", "pops"]);
@@ -164,11 +165,14 @@ describe("Settings › Appearance (R50e)", () => {
   it("Brightness steps System, Light, Dark; the switches toggle and stay", () => {
     const s = settings(2);
     s.level.highlight = at(s, "brightness");
-    expect(byId(s, "brightness")?.value).toBe("System");
+    expect(byId(s, "brightness")?.options?.map((o) => o.label)).toEqual(["System", "Light", "Dark"]); // R876: a choice row, no value text
+    expect(marked(s)).toBe("system");
     s.right();
     expect(session.settings.look.brightness).toBe("light");
     s.right();
-    expect(byId(s, "brightness")?.value).toBe("Dark");
+    expect(marked(s)).toBe("dark");
+    expect(s.pickOption(at(s, "brightness"), "light")).toEqual({ kind: "stay" }); // a button sets it and the sheet stays
+    s.right();
     expect(s.enter()).toEqual({ kind: "stay" });
     expect(s.pickNumber(3)).toEqual({ kind: "stay" });
     expect(session.settings.look.contrast).toBe(true);
@@ -190,9 +194,21 @@ describe("Settings › Appearance (R50e)", () => {
     expect(session.settings.look.pops).toBe(true);
     expect(pops).toEqual([false, true]);
   });
-  it("R932: Find opens full screen is the last row, a switch off by default; a digit, Enter or a tap toggles it and stays", () => {
+  it("R781, R877: Hand is the last row, a choice row Right | Left; ▶ makes it Left, ◀ Right again, round the ends; a tap on a button sets it", () => {
     const s = settings(2);
-    expect(s.level.items.map((x) => x.id).at(-1)).toBe("findFull");
+    const seen: string[] = [];
+    session.onLook = (l) => void seen.push(l.hand);
+    const marked = () => byId(s, "hand")?.options?.find((o) => o.selected)?.label;
+    expect(s.level.items.map((x) => x.id).at(-1)).toBe("hand");
+    expect(byId(s, "hand")?.options?.map((o) => o.label)).toEqual(["Right", "Left"]);
+    expect([byId(s, "hand")?.value, byId(s, "hand")?.selected, marked()]).toEqual([undefined, undefined, "Right"]);
+    for (const [by, want] of [[1, "Left"], [1, "Right"], [-1, "Left"]] as const) (byId(s, "hand")?.adjust?.(by), expect(marked()).toBe(want));
+    expect(s.pickOption(s.level.items.findIndex((x) => x.id === "hand"), "right")).toEqual({ kind: "stay" });
+    expect([marked(), seen, s.path]).toEqual(["Right", ["left", "right", "left", "right"], "Settings › Appearance"]);
+  });
+  it("R932: Find opens full screen is the seventh row, a switch off by default; a digit, Enter or a tap toggles it and stays", () => {
+    const s = settings(2);
+    expect(s.level.items.map((x) => x.id).at(-2)).toBe("findFull"); // (R781: Hand after it)
     expect(byId(s, "findFull")).toMatchObject({ label: "Find opens full screen", selected: false });
     expect(byId(s, "findFull")?.hint).toBeUndefined(); // one string, the label
     expect(s.pickNumber(7)).toEqual({ kind: "stay" }); // a digit
@@ -246,11 +262,12 @@ describe("Settings, a level of the sheet (R49)", () => {
     const s = settings(3);
     expect(s.level.items[0]?.id).toBe("mark"); // the level's first row (the sheet opens on the first ticked row)
     s.level.highlight = at(s, "mark");
-    expect(byId(s, "mark")?.value).toBe("Point");
+    expect(byId(s, "mark")?.options?.map((o) => o.label)).toEqual(["Point", "Comma"]); // R876: a choice row
+    expect(marked(s)).toBe("point");
     expect(session.settings.decimalMark).toBe("point");
     s.right();
     expect(session.settings.decimalMark).toBe("comma");
-    expect(byId(s, "mark")?.value).toBe("Comma");
+    expect(marked(s)).toBe("comma");
     expect(s.left()).toBe(true);
     expect(session.settings.decimalMark).toBe("point");
     expect(s.enter()).toEqual({ kind: "stay" }); // Enter stays in Settings and changes nothing
@@ -277,13 +294,15 @@ describe("Settings, a level of the sheet (R49)", () => {
   it("Uncertainty (R40, R884): Muted digits, σ on tap by default; ◀ ▶ or a tap step it to Muted digits, Rounded to σ and back, and the sheet stays", () => {
     const s = settings(3);
     s.level.highlight = at(s, "uncertainty");
-    expect(byId(s, "uncertainty")?.value).toBe("Muted digits, σ on tap");
+    expect(byId(s, "uncertainty")?.options?.map((o) => o.label)).toEqual(["σ on tap", "Muted", "Rounded"]); // R876: the short words, in ◀ ▶ order
+    expect(byId(s, "uncertainty")?.options?.map((o) => o.spoken)).toEqual(["Muted digits, σ on tap", "Muted digits", "Rounded to σ, σ on tap"]);
+    expect(marked(s)).toBe("sigma");
     s.right();
     expect(session.settings.uncertainty).toBe("muted");
-    expect(byId(s, "uncertainty")?.value).toBe("Muted digits");
+    expect(marked(s)).toBe("muted");
     expect(s.activate(at(s, "uncertainty"))).toEqual({ kind: "stay" });
     expect(session.settings.uncertainty).toBe("round");
-    expect(byId(s, "uncertainty")?.value).toBe("Rounded to σ, σ on tap");
+    expect(marked(s)).toBe("round");
     s.right();
     expect(session.settings.uncertainty).toBe("sigma");
     s.left();
@@ -302,9 +321,7 @@ describe("Settings, a level of the sheet (R49)", () => {
     expect(marked(s)).toBe("muted");
     expect(s.activate(at(s, "marks"))).toEqual({ kind: "stay" });
     expect(session.settings.marks).toBe("colour");
-    const pick = s.pickOption(at(s, "marks"), "reason");
-    expect(pick.kind).toBe("run");
-    if (pick.kind === "run") pick.item.run?.();
+    expect(s.pickOption(at(s, "marks"), "reason")).toEqual({ kind: "stay" }); // R876: a button in Settings sets it and the sheet stays
     expect(session.settings.marks).toBe("reason");
   });
   it("Word (R194): the row says the word and opens its level: the size as four buttons and Signed as a switch, both kept in wordStore.value", () => {
@@ -322,9 +339,7 @@ describe("Settings, a level of the sheet (R49)", () => {
     s.activate(at(s, "signed"));
     expect(wordStore.value).toEqual({ bits: 8, signed: true });
     expect(byId(s, "signed")?.selected).toBe(true);
-    const pick = s.pickOption(at(s, "bits"), "32");
-    expect(pick.kind).toBe("run");
-    if (pick.kind === "run") pick.item.run?.();
+    expect(s.pickOption(at(s, "bits"), "32")).toEqual({ kind: "stay" });
     expect(wordStore.value).toEqual({ bits: 32, signed: true });
   });
   it("Word (R194f1): a stored { 8, signed } shows in the row at once after a relaunch, and a tap on 16 keeps the stored sign", async () => {
@@ -351,9 +366,7 @@ describe("Settings, a level of the sheet (R49)", () => {
     expect(session.settings.groupSep).toBe("comma");
     s.left();
     expect(session.settings.groupSep).toBe("apos");
-    const pick = s.pickOption(at(s, "groups"), "thin");
-    expect(pick.kind).toBe("run");
-    if (pick.kind === "run") pick.item.run?.();
+    expect(s.pickOption(at(s, "groups"), "thin")).toEqual({ kind: "stay" });
     expect(session.settings.groupSep).toBe("thin");
     expect(byId(s, "groups")?.hint).toBeUndefined();
   });
@@ -387,7 +400,8 @@ describe("Settings, a level of the sheet (R49)", () => {
     const s = new Sheet("settings", "Settings", () => settingsSections(session, { userKeys, data: (run) => void run(clip) }), { remember: false });
     const over: string[] = [];
     const walk = (title: string, items: readonly MenuItem[], depth: number): void => {
-      if (items.length > 7) over.push(`${title}: ${items.length}`);
+      // (R781: Appearance's eighth row, Hand; the level scrolls at 372 × 767, as Numbers does; decisions.md "Needs the user")
+      if (items.length > (title === "Settings › Appearance" ? 8 : 7)) over.push(`${title}: ${items.length}`);
       if (depth < 2) for (const i of items) if (i.submenu && !i.submenu.text && i.id !== "keys") walk(`${title} › ${i.submenu.title}`, i.submenu.items, depth + 1);
     };
     expect(s.level.items.map((x) => x.id)).toEqual(["mode", "appearance", "numbers", "vibration", "keys", "data", "counters", "help"]); // R927: Mode and the seven sections
@@ -487,9 +501,10 @@ describe("Help and about (R87)", () => {
     expect(s.level.items).toEqual([]);
     expect(text).toContain(trustSentences(f)); // the same words and numbers, word for word, as README.md's section
     for (const t of (await import("virtual:about")).default.trust.traps) {
-      expect(t.label.replace(/`/g, "").length).toBeGreaterThan(0);
-      expect(text, t.id).toContain(t.label.replace(/`/g, ""));
-      expect(text, t.id).toContain(t.truth);
+      const label = enTrust[`trap.${t.id}.label` as keyof typeof enTrust].replace(/`/g, "");
+      expect(label.length).toBeGreaterThan(0);
+      expect(text, t.id).toContain(label);
+      expect(text, t.id).toContain(t.truth || enTrust[`trap.${t.id}.truth` as keyof typeof enTrust]);
     }
     expect(text).not.toContain("`");
     expect(text.match(/^True value: /gm)).toHaveLength(5);
@@ -512,12 +527,12 @@ describe("Help and about (R87)", () => {
     expect(reported).toHaveBeenCalledTimes(1);
   });
 
-  it("with the app's tips (R15c4) the first row shows the first-start tips again (the other test: without them there is no such row)", () => {
+  it("with the app's tips (R15c4) the first row shows the first-start tips again, and the hints (R882; the other test: without them there is no such row)", () => {
     const shown = vi.fn();
     const s = new Sheet("settings", "Settings", () => settingsSections(session, { tips: shown }), { remember: false });
     s.pickNumber(6); // (no Your keys or Data here: Help and about is the fifth section, row 6)
     expect(s.level.items.map((x) => x.id)).toEqual(["tips", "report", "about", "trust", "parts", "keys"]);
-    expect(s.level.items[0]?.label).toBe("Show the first-start tips");
+    expect(s.level.items[0]?.label).toBe("Show tips and hints again");
     const p = s.activate(0);
     expect(p.kind).toBe("run"); // the shell closes the sheet, then runs it
     if (p.kind === "run") p.item.run?.();
@@ -585,35 +600,36 @@ describe("Settings › Your keys (R4b)", () => {
     expect(settings().level.items.map((x) => x.id)).not.toContain("keys");
   });
 
-  it("lists U1–U6 in three layers and Reset all; a place sets a slot, Empty this slot gives it back", () => {
-    const { s, userKeys } = withKeys();
+  it("is one window (R849): six key cells in two columns, U1's slots under them, then Unit pad cells, Your units, the Alpha switch and Reset all; a slot row opens Find (R847), a set slot has an Empty button", () => {
+    const { s, userKeys, chosen } = withKeys();
     expect(byId(s, "keys")?.value).toBe("None set");
     s.pickNumber(5);
+    expect(s.level.window).toBe(true);
+    expect(s.level.cells).toBe(2);
     const ids = s.level.items.map((x) => x.id);
-    expect(ids).toHaveLength(21); // 18 slots, Unit pad cells (R24d), Your units (R201), Reset all
-    expect(ids.slice(-3)).toEqual(["unitcells", "units", "reset"]);
-    expect(ids.slice(0, 4)).toEqual(["u1:primary", "u1:shift", "u1:alpha", "u2:primary"]);
-    expect(byId(s, "u2:shift")?.label).toBe("U2 ⇧");
-    expect(byId(s, "u1:alpha")?.label).toBe("U1 α");
+    expect(ids).toEqual(["key:u1", "key:u2", "key:u3", "key:u4", "key:u5", "key:u6", "u1:primary", "u1:shift", "unitcells", "units", "alphalayer", "reset"]); // R821: two layers while the switch is off; no Clear on an empty key
+    expect(s.level.current?.id).toBe("u1:primary"); // opens on U1's first row
+    expect(byId(s, "u1:shift")?.label).toBe("Shift ⇧");
     expect(byId(s, "u1:primary")?.value).toBe("Empty");
-    s.pickNumber(1); // U1's level: Find…, the six places, Empty this slot
-    expect(s.level.items.map((x) => x.id)).toEqual(["find", "home", "cas", "apps", "menu", "mode", "settings", "empty"]);
-    expect(s.pickNumber(3)).toEqual({ kind: "stay" }); // CAS: set, the sheet stays
-    expect(userKeys.placeOf("u1", "primary")).toBe("cas");
-    expect(byId(s, "cas")?.selected).toBe(true);
-    s.pickNumber(4);
-    expect(byId(s, "cas")?.selected).toBe(false);
-    s.pickNumber(8);
+    expect(byId(s, "u1:primary")?.opens).toBe(true); // R878: › and no level of its own (R847)
+    expect(byId(s, "u1:primary")?.submenu).toBeUndefined();
+    expect(byId(s, "u1:primary")?.options).toBeUndefined();
+    expect(s.activate(s.level.items.findIndex((x) => x.id === "u1:primary"))).toEqual({ kind: "stay" }); // Find opens over the sheet, which stays under it as its parent
+    expect(chosen).toEqual(["u1:primary"]);
+    expect(s.path).toBe("Settings › Your keys");
+    userKeys.set("u1", "primary", { label: "Home", action: { special: "home" } });
+    expect(byId(s, "u1:primary")?.options?.map((o) => o.id)).toEqual(["empty"]);
+    expect(s.pickOption(s.level.items.findIndex((x) => x.id === "u1:primary"), "empty")).toEqual({ kind: "stay" });
     expect(userKeys.labelOf("u1", "primary")).toBeUndefined();
   });
 
-  it("Find… hands the slot to the app", () => {
+  it("a slot row hands the slot to the app, on the picked key", () => {
     const { s, chosen } = withKeys();
     s.pickNumber(5);
-    s.pickNumber(5); // U2 ⇧
-    const p = s.pickNumber(1);
-    if (p.kind === "run") p.item.run?.();
-    expect(chosen).toEqual(["u2:shift"]);
+    expect(s.pickNumber(4)).toEqual({ kind: "stay" }); // the digit 4 picks U4 (the window stays)
+    expect(s.level.current?.id).toBe("u4:primary");
+    s.activate(s.level.items.findIndex((x) => x.id === "u4:shift")); // R821: two layers while the Alpha switch is off
+    expect(chosen).toEqual(["u4:shift"]);
   });
 
   it("Unit pad cells (R24d): U1–U6 in three layers and a reset; a leg shows its unit, Find… hands it to the app as a cell, Empty and Back to the default set it", async () => {
@@ -661,7 +677,8 @@ describe("Settings › Your keys (R4b)", () => {
   });
 
   it("a free key pressed while the slots are listed goes to its row in its layer; elsewhere it does nothing", () => {
-    const { s } = withKeys();
+    const { s, userKeys } = withKeys();
+    userKeys.setAlphaLayer(true); // R821: the Alpha rows are there only while the switch is on (yourKeysAlpha.test.ts has it off)
     expect(s.goKey("u3", "primary")).toBe(false); // the Settings level lists no slots
     s.pickNumber(5);
     expect(s.goKey("u3", "shift")).toBe(true);
@@ -687,98 +704,5 @@ describe("Settings › Data (R38a)", () => {
     if (picked.kind === "run") picked.item.run?.();
     expect(saved).toEqual(["save"]);
     expect(settings().level.items.map((x) => x.id)).not.toContain("data");
-  });
-});
-
-describe("Settings › Counters › Export the counts (R127)", () => {
-  it("is a row before Reset only where the app gives the file port; it saves the counts as they stand", async () => {
-    await session.taps.load(); // (R320: the counter is a lazy chunk)
-    expect(settings(5).level.items.map((x) => x.id)).toEqual(["presses", "taps", "presets", "uses", "since", "reset"]);
-    const saved: string[] = [];
-    const userKeys = new UserKeys(fakeKv());
-    const clip = { saveCounts: async (counts: unknown) => void saved.push(JSON.stringify(counts)) } as unknown as ClipActions;
-    const s = new Sheet("settings", "Settings", () => settingsSections(session, { userKeys, data: (run) => void run(clip) }), { remember: false });
-    s.pickNumber(7); // Counters (Your keys and Data come first)
-    expect(s.level.items.map((x) => x.id)).toEqual(["presses", "taps", "presets", "uses", "since", "export", "reset"]);
-    session.taps.press("d7:primary");
-    const picked = s.activate(at(s, "export"));
-    if (picked.kind === "run") picked.item.run?.();
-    expect(saved).toHaveLength(1);
-    expect(JSON.parse(saved[0] ?? "")).toMatchObject({ presses: 1, keys: { "d7:primary": 1 } });
-  });
-});
-
-describe("Settings › Counters › Results mode (R53, R283: the handle is gone)", () => {
-  it("has no row for the handle, and a handle count stored earlier stays in the folds total", async () => {
-    session = new Session(new FakeCalc(), fakeKv([["uses", { counts: { "fold.handle": 5, "fold.swipe": 2 }, since: "2026-11-01" }]]));
-    const c = await session.uses();
-    await c.ready;
-    const s = settings(5);
-    expect(byId(s, "uses")?.value).toBe("7 folds");
-    s.level.highlight = at(s, "uses");
-    expect(s.enter()).toEqual({ kind: "stay" }); // R722: Removal tests › Results mode
-    expect(s.level.items.map((x) => x.id)).toEqual(["results", "bar"]);
-    s.level.highlight = at(s, "results");
-    expect(s.enter()).toEqual({ kind: "stay" });
-    expect(s.level.items.map((x) => x.id)).toEqual(["swipe", "tap", "pick", "actions", "since", "reset"]); // R724: ⌄'s folds
-    expect(byId(s, "swipe")?.value).toBe("2");
-    c.count("fold.swipe");
-    c.count("fold.tap");
-    expect(byId(s, "tap")?.value).toBe("1");
-    expect(c.folds).toBe(9);
-  });
-});
-
-describe("Settings › Counters › Removal tests › Angle chip (R722)", () => {
-  it("shows the angle chip's taps and undos under their own key; they leave the results mode's counts and since alone", async () => {
-    const kv = fakeKv();
-    session = new Session(new FakeCalc(), kv);
-    const bar = await session.uses("bar-uses");
-    bar.countTap("bar.angle", 1_000);
-    bar.countTap("bar.angle", 2_500);
-    const results = await session.uses();
-    await results.ready;
-    expect(results.state).toEqual({ counts: {}, since: "" }); // P16's 14 days do not start on an angle tap
-    const s = settings(5);
-    s.level.highlight = at(s, "uses");
-    s.enter();
-    expect(byId(s, "bar")?.value).toBe("1 of 2 undone");
-    s.level.highlight = at(s, "bar");
-    expect(s.enter()).toEqual({ kind: "stay" });
-    expect(s.level.items.map((x) => x.id)).toEqual(["angle", "undo", "since", "reset"]);
-    expect([byId(s, "angle")?.value, byId(s, "undo")?.value]).toEqual(["2", "1"]);
-    expect(byId(s, "since")?.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    s.activate(at(s, "reset")); // R857: the first pick arms
-    await session.uses("bar-uses");
-    expect(byId(s, "angle")?.value).toBe("2");
-    const reset = s.activate(at(s, "reset"));
-    if (reset.kind === "run") reset.item.run?.();
-    await session.uses("bar-uses");
-    expect(byId(s, "angle")?.value).toBe("0");
-    expect(results.state.since).toBe(""); // the angle chip's Reset is its own
-  });
-});
-
-describe("Settings › Counters: the three resets ask once (R857)", () => {
-  it("Counters, Results mode and Angle chip carry confirm, its note the counts' since; the label turns to its armed text", async () => {
-    session = new Session(new FakeCalc(), fakeKv([["uses", { counts: { "fold.swipe": 2 }, since: "2026-11-01" }]]));
-    await session.taps.load();
-    await (await session.uses()).ready;
-    await (await session.uses("bar-uses")).ready;
-    session.taps.press(); // (a count starts the since)
-    const s = settings(5);
-    const counters = byId(s, "reset");
-    expect(counters?.confirm?.label).toBe("Reset the counter?");
-    expect(counters?.confirm?.note).toMatch(/^Clears the counts since \d{4}-\d\d-\d\d\. Tap again\.$/);
-    s.activate(at(s, "uses"));
-    s.activate(at(s, "results"));
-    expect(byId(s, "reset")?.confirm?.note).toBe("Clears the counts since 2026-11-01. Tap again.");
-    s.activate(at(s, "reset"));
-    expect(s.armed).toBe("reset");
-    expect(byId(s, "swipe")?.value).toBe("2");
-    s.back(); // a level change disarms: the Angle chip's reset (the same id) is not armed
-    expect(s.armed).toBe(null);
-    s.activate(at(s, "bar"));
-    expect(byId(s, "reset")?.confirm?.note).toBe("Clears the counts. Tap again."); // nothing counted yet: no since
   });
 });

@@ -6,5 +6,5 @@ import { t } from "../i18n/index.ts";
 import type { AppHost, MenuItem } from "./types.ts";
 
 export function modeRow(host: AppHost): MenuItem {
-  return { id: "mode", label: t("mode.title"), slotRow: true, run: () => host.mode() };
+  return { id: "mode", label: t("mode.title"), slotRow: true, opens: true, run: () => host.mode() };
 }

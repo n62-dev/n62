@@ -194,9 +194,11 @@ const OBJECT_HEADS: ReadonlySet<string> = new Set([" .. ", "pnt"]);
  * fails only past the numeric range (acos(9007199254740993^9007199254740993)*asin(2), whose top is a product); a name, a list, a string, a test, an
  * interval (`1 .. 3`), a geometry object and an answer of any other type are no lost number. An undef inside a larger
  * answer is not looked for here. `evalf` is read through type(), never printed: a geometry object as the value of a call
- * makes Giac draw it ("window is not defined" in the engine).
+ * makes Giac draw it ("window is not defined" in the engine). G815: an answer that holds a periodic call of an angle past
+ * the cap (`hugeAngle`, the caller's hugeAngle.ts angleTooBig on the printed text: cos(exp(3628800))) is no lost number
+ * either, and its evalf is never asked; passed in, as hugeAngle.ts imports this module (G315: no import cycle).
  */
-export function lostCas(giac: Giac, slot: string, input: string, output: string, late: () => boolean, userFn: (name: string) => boolean, digits: number, rerun: boolean): NoValue | null {
+export function lostCas(giac: Giac, slot: string, input: string, output: string, late: () => boolean, userFn: (name: string) => boolean, digits: number, rerun: boolean, hugeAngle: (printed: string) => boolean): NoValue | null {
   const out = output.trim();
   if (out === "undef") return undefReason(giac, input, late, 0, userFn);
   // No call in the text (and no `$`, Giac's seq operator): no engine call at all (an exact rational, a name), so most
@@ -207,6 +209,9 @@ export function lostCas(giac: Giac, slot: string, input: string, output: string,
   if (info?.length !== 3 || info[0] !== '"expression"' || info[1] !== "0") return null;
   const head = info[2]!.slice(2, -2);
   if (OBJECT_HEADS.has(head) || (head !== "$" && !functionsIn(input, "typed").includes(head))) return null;
+  // G815 (F145): an answer that holds a periodic call of an angle past the cap has a value no precision we run reaches,
+  // so it is no lost number, and its evalf is MPFR's deaf reduction (cos(exp(3628800)): 7.9 s); sized without it.
+  if (hugeAngle(out)) return null;
   const noNumber = (e: string): boolean => NO_NUMBER.has(withDigits(giac, DOUBLE_DIGITS, digits, () => giac.eval(`type(evalf(${e}))`)).trim());
   return noNumber(slot) && (!rerun || noNumber(input)) ? "noValue" : null;
 }
@@ -267,7 +272,7 @@ export function climbLevels(P: number): number[] {
  * asked of normal(hyp2exp(v)) in one more call, for a text up to REGROUP_MAX: 1/(1-tanh(5000)) becomes (exp(10000)+1)/2,
  * whose size is 4342.6. Null when neither states it (sinh(218167208000): ln(exp(2*218167208000)-1) is infinite at P).
  */
-export function rangeBySize(giac: Giac, slot: string, output: string, P: number): NoValue | "within" | null {
+function rangeBySize(giac: Giac, slot: string, output: string, P: number): NoValue | "within" | null {
   const size = (e: string): string => `[evalf(re(lnexpand(ln(${e})))/ln(10),${P}),evalf(re(lnexpand(ln(${e})))/ln(10),${P + 20})]`;
   const forms = output.length > REGROUP_MAX ? [slot] : [slot, `normal(hyp2exp(${slot}))`];
   for (const e of forms) {
@@ -295,7 +300,7 @@ function sizesPast(out: string): NoValue | null {
 
 /** G187: log10 of the largest number MPFR holds here, (2^30-1)*log10(2) = 323228496.32 rounded up (its smallest is
  *  the inverse): evalf(exp(-744261000),40) is 4.0E-323228445, evalf(exp(-744261200),40) MPFR's 0. */
-export const MPFR_LOG10_RANGE = 323228497;
+const MPFR_LOG10_RANGE = 323228497;
 
 /** G187: the value whose tree (bridge-3, `giac.value(…, true).tree`) is `tree` is a power a^b at its top: head ^ with
  *  two children (`-a^b`, `2*a^b`, `[a^b]` are not). */

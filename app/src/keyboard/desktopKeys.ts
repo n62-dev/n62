@@ -6,6 +6,7 @@
 // MathLive: nothing here is in the start chunk.
 import raw from "../../../spec/keyboard.yaml?desktop";
 import type { Layer } from "./keyboard.ts";
+import { isObject } from "../state/guards.ts";
 
 export const LAYERS = ["primary", "shift", "alpha"] as const satisfies readonly Layer[];
 /** What a desktop key presses: a keypad key in a layer, or an action no key holds. */
@@ -22,22 +23,21 @@ export interface DesktopMap {
   readonly byName: ReadonlyMap<string, DeskTarget>;
 }
 
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const where = (t: DeskTarget): string => ("action" in t ? `actions.${t.action}` : `keys.${t.key}.${t.layer}`);
 
 function names(v: unknown, at: string): { names: string[]; why?: string } {
   if (typeof v === "string" && v !== "") return { names: [v] };
   if (Array.isArray(v) && v.length > 0 && v.every((n) => typeof n === "string" && n !== "")) return { names: v as string[] };
-  if (isObj(v) && typeof v["why"] === "string" && v["why"] !== "") return { names: [], why: v["why"] };
+  if (isObject(v) && typeof v["why"] === "string" && v["why"] !== "") return { names: [], why: v["why"] };
   throw new Error(`keyboard.yaml desktop.${at}: a key name, a list of them, or { why: … }`);
 }
 
 /** Read the `desktop:` section; throws on a malformed entry or on two that share a desktop key. */
 export function readDesktop(doc: unknown): DesktopMap {
-  if (!isObj(doc) || !isObj(doc["keys"]) || !isObj(doc["actions"])) throw new Error("keyboard.yaml desktop: needs 'keys' and 'actions'");
+  if (!isObject(doc) || !isObject(doc["keys"]) || !isObject(doc["actions"])) throw new Error("keyboard.yaml desktop: needs 'keys' and 'actions'");
   const entries: DeskEntry[] = [];
   for (const [key, layers] of Object.entries(doc["keys"])) {
-    if (!isObj(layers)) throw new Error(`keyboard.yaml desktop.keys.${key}: a mapping of layers`);
+    if (!isObject(layers)) throw new Error(`keyboard.yaml desktop.keys.${key}: a mapping of layers`);
     for (const [layer, v] of Object.entries(layers)) {
       if (!(LAYERS as readonly string[]).includes(layer)) throw new Error(`keyboard.yaml desktop.keys.${key}: no layer '${layer}'`);
       entries.push({ target: { key, layer: layer as Layer }, ...names(v, `keys.${key}.${layer}`) });

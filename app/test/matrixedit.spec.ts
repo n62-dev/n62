@@ -6,7 +6,7 @@
 // Fix round 2: the row is LaTeX the line reads back (a recall gives the same matrix), and a cell that would make the
 // store something other than this matrix (M itself, a list, a store into another name) is refused, nothing sent.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, open, sheetKey, tap, tapTwice } from "./helpers.ts";
+import { entryValue, matrixKey, open, tap, tapTwice } from "./helpers.ts";
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });
@@ -44,8 +44,7 @@ const lineInSight = (page: Page): Promise<boolean> =>
 async function openAt21(page: Page): Promise<void> {
   await store(page, "M:=[[1,2],[3,4]]", "M");
   await tap(page, ["d7"]);
-  await tap(page, ["shift", "d4"]);
-  await sheetKey(page, ["d0"]);
+  await matrixKey(page, "matrix:M", "d0");
   await expect(grid(page).locator("td[data-cell]")).toHaveCount(4);
   await tap(page, ["down"]);
   await expect(cell(page, "2,1")).toHaveAttribute("data-active", "true");
@@ -124,8 +123,7 @@ test("Esc in a cell leaves the old value and the line as it was; a second Esc cl
 test("a tall matrix keeps the line in sight: its grid scrolls, and the edited cell in row 10 is written", async ({ page }) => {
   const rows10 = Array.from({ length: 10 }, (_, r) => `[${2 * r + 1},${2 * r + 2}]`).join(",");
   await store(page, `T:=[${rows10}]`, "T");
-  await tap(page, ["shift", "d4"]);
-  await sheetKey(page, ["d0"]);
+  await matrixKey(page, "matrix:T", "d0");
   await expect(grid(page).locator("td[data-cell]")).toHaveCount(20);
   for (let i = 0; i < 9; i++) await tap(page, ["down"]);
   await expect(cell(page, "10,1")).toHaveAttribute("data-active", "true");
@@ -144,8 +142,7 @@ test("a CAS-stored float survives the write: the Home row is LaTeX with no evalf
   const was = await run(page, "T");
   expect(was).toBe("[[x,0.841470984808],[3,4]]"); // a float element, drawn at 12 digits
   await page.evaluate(() => window.n62.session.setView("home"));
-  await tap(page, ["shift", "d4"]);
-  await sheetKey(page, ["d0"]);
+  await matrixKey(page, "matrix:T", "d0");
   await expect(grid(page).locator("td[data-cell]")).toHaveCount(4);
   await tap(page, ["down", "d9", "enter"]);
   await expect(cell(page, "2,1")).toHaveAttribute("data-text", "9");
@@ -173,8 +170,7 @@ test("a CAS-stored float survives the write: the Home row is LaTeX with no evalf
   expect(await run(page, "T")).toBe(after);
   expect(await run(page, "T[0][1]-sin(1)")).toBe(exact);
   await page.evaluate(() => window.n62.session.setView("home"));
-  await tap(page, ["shift", "d4"]);
-  await sheetKey(page, ["d0"]);
+  await matrixKey(page, "matrix:T", "d0");
   await expect(grid(page).locator("td[data-cell]")).toHaveCount(4);
   expect(await texts(page)).toEqual(grid1);
 });
@@ -192,8 +188,7 @@ test("a complex element with an exponent survives the write: CAS T:=[[approx(1.5
   const near = "abs(T[0][0]-approx(1.5e-20+2.0*i))<10^-55";
   const was = await run(page, near);
   await page.evaluate(() => window.n62.session.setView("home"));
-  await tap(page, ["shift", "d4"]);
-  await sheetKey(page, ["d0"]);
+  await matrixKey(page, "matrix:T", "d0");
   await expect(grid(page).locator("td[data-cell]")).toHaveCount(2);
   await tap(page, ["right", "d2", "enter"]);
   await expect(cell(page, "1,2")).toHaveAttribute("data-text", "2");
