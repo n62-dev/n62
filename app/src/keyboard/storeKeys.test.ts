@@ -103,7 +103,7 @@ describe("the store sheet's keys (R281)", () => {
   test("a key that types no name closes the sheet and does its job on the line: +; R357: Shift + 9 is the sheet's (its Greek palette over the name)", () => {
     const { c, key, session, shell } = ctx();
     session.shift = true;
-    expect(route.sheetPress(c as never, key("d9"), undefined)).toBe(true); // the palette opens over the sheet (namePalette.ts), not on the line
+    expect(route.sheetPress(c as never, key("d9"), undefined)).toBe(true); // the palette opens over the sheet (views/tmplSheet.ts openNamePalette; the rule: views/nameField.ts), not on the line
     expect(shell.sheet).not.toBeNull();
     expect(session.shift).toBe(false); // a one-shot Shift is used up by the key the sheet takes, as on the line
     const plus = ctx();

@@ -613,7 +613,7 @@ relations:
 # (`\%`, a percent of a number, and R104's relative σ after ±); the rest of the row stays empty, and a cell with its own
 # `source` is not the palette's `source: device`. R357: in a name field (the store sheet, Vars) Shift + 9 opens this palette as a
 # level over the sheet: a Greek letter's cell types the letter into the name, any other cell types nothing and the palette's line
-# names the grammar (app/src/views/namePalette.ts).
+# names the grammar (the palette: app/src/views/tmplSheet.ts openNamePalette; the rule: app/src/views/nameField.ts).
 symbols:
   columns: 8
   items:
