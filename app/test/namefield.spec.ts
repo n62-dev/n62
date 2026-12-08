@@ -211,8 +211,19 @@ test("(g) controls: the Latin path stores A; Shift + 9 on the line opens the pal
   expect(await entryValue(page)).toBe("\\Delta");
   await page.evaluate(() => window.n62.entry.clear());
   await tap(page, ["d5", ...KEYSTORE]);
-  await tap(page, ["shift", "d9"]);
-  await tap(page, ["esc", "esc"]); // the palette, then the store sheet
+  await expect(store(page)).toBeVisible();
+  await tap(page, ["esc"]);
+  await expect(store(page)).toBeHidden();
+  expect(await entryValue(page)).toBe("5\\blacktriangleright");
+});
+
+test("Shift + 9's palette in the store sheet: Esc goes back to the name, a second Esc leaves 5▶ on the line", async ({ page }) => {
+  await tap(page, ["d5", ...KEYSTORE, "div", "shift", "d9"]);
+  await expect(palette(store(page)).first()).toBeVisible();
+  await tap(page, ["esc"]);
+  await expect(store(page).locator('[data-grid="store"]')).toBeHidden();
+  await expect(store(page).getByTestId("sheet-filter")).toHaveText("T");
+  await tap(page, ["bksp", "esc"]);
   await expect(store(page)).toBeHidden();
   expect(await entryValue(page)).toBe("5\\blacktriangleright");
 });
