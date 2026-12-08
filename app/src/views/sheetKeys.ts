@@ -296,6 +296,10 @@ export function sheetLetter(c: RouteCtx, ch: string): boolean {
   const sheet = c.shell.sheet;
   if (!sheet) return false;
   sheet.disarm(); // R281
+  if (!/^[A-Za-z]$/u.test(ch) && !sheet.level.nameField) {
+    c.dead(); // R357: a letter outside ASCII (α, é) is a name field's only; under any other sheet a dead press, as before
+    return true;
+  }
   const grid = sheet.level.grid;
   // (the grid's menu took it, or its read is still to come; R300: a letter as a key whose one action types it)
   if (grid) return grid.key(c, { id: "letter", row: 0, col: 0, span: 1, cls: "fn", label: { primary: ch }, actions: { primary: { kind: "type", text: ch } } }, "primary") !== false;
