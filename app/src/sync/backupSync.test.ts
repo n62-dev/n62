@@ -4,7 +4,9 @@
 import { describe, expect, it } from "vitest";
 import { validName, type FolderFile, type ReadResult, type WriteResult } from "../clipboard/folder.ts";
 import { readFileSync } from "node:fs";
-import { BACKUP_KEYS, LEFT_OUT, makeBackup, MAX_BACKUP_BYTES } from "../state/backup.ts";
+import { BACKUP_KEYS, checkBackup, LEFT_OUT, MADE_PARTS, makeBackup, MAX_BACKUP_BYTES, partName, SILENT_PARTS } from "../state/backup.ts";
+import { keyboard } from "../keyboard/keyboard.ts";
+import { CELL_KEYS } from "../units/userCells.svelte.ts";
 import { countsText } from "../state/countsFile.ts";
 import { HISTORY_LIMIT } from "../state/results.ts";
 import { DATA_VERSION } from "../state/storage.ts";
@@ -379,6 +381,112 @@ describe("Restore silently only over rows the file has seen (R363)", () => {
     const { dir: d2, a: a2 } = await deviceA([{ ...row(T0, 9), uid: "old" }, ...rows(2, T0 + 3_600_000)]);
     await new SyncFolder(deviceB(d2, store([...rows(2, T0 + 3_600_000), row(Date.UTC(2026, 10, 9, 12, 30), 1)], 10))).leave();
     expect(await new SyncFolder(a2).onStart(shown(a2).u)).toBe("applied");
+  });
+});
+
+describe("Restore silently only while the parts the user makes agree (R964)", () => {
+  const T0 = Date.UTC(2026, 10, 1, 8);
+  const row = (ms: number, id: number) => ({ id, uid: `${ms.toString(36)}-${id}`, view: "home", latex: `${id}+1`, status: "done", text: `${id + 1}`, approximate: false });
+  const rows = [row(T0, 1), row(T0 + 60_000, 2)];
+  const bRow = row(Date.UTC(2026, 10, 9, 12, 30), 1); // B's own row, after A's leave
+  const userKey = keyboard.keys.find((k) => k.user)?.id ?? "";
+  const def = (name: string) => ({ name, kind: "var", cmds: [`${name}:=1`] });
+  const unit = (name: string) => ({ name, factor: "1.5e-3", of: { tokens: [{ prefix: "k", unit: "m", power: "2" }, { unit: "h" }], per: 1 } });
+  /** Per part the user makes: its value on A (after A's edit) and in B's file (A's old one, B restored it). */
+  const MADE: readonly [string, unknown, unknown][] = [
+    ["app.function", { F1: "x^2+1", F2: "x" }, { F1: "x^2", F2: "x" }],
+    ["app.solve", { E1: "x=2" }, { E1: "x=1" }],
+    ["units.own", { units: [unit("areaflow")] }, { units: [unit("areaflow"), unit("pipeflow")] }],
+    ["unitPadCells", { [CELL_KEYS[0] ?? ""]: { tap: null } }, { [CELL_KEYS[0] ?? ""]: { tap: { unit: "m" } } }],
+    ["userKeys", { [userKey]: { primary: null } }, { [userKey]: { primary: { label: "Settings", action: { special: "settings" } } } }],
+    ["userKeysAlpha", true, false],
+    ["presets", { presets: [{ id: 1, name: "Lab", groups: { angle: {} } }], active: 1, next: 2 }, { presets: [{ id: 1, name: "Lab", groups: { angle: {} } }], active: null, next: 2 }],
+    ["defs", [def("a")], [def("a"), def("b")]], // a Memory delete on A
+    ["rpn", { levels: [] }, { levels: [{ uid: "u1", shown: "2", chip: {}, inputs: ["2"] }] }],
+  ];
+  /** A's store with every part the user makes at B's value (`at`: A's own where it edited). */
+  const base = (home: unknown[], at: Record<string, unknown> = {}) =>
+    new Map<string, RawRecord>([
+      ["settings", rec({ digits: 12 })],
+      ["view", rec("home")],
+      ["history", rec({ home, cas: [] })],
+      ...MADE.map(([k, , file]): [string, RawRecord] => [k, rec(k in at ? at[k] : file)]),
+    ]);
+  async function run(aStore: Map<string, RawRecord>, bStore: Map<string, RawRecord>, mode: "silent" | "offer" = "silent") {
+    const dir = folder();
+    const a = host(dir, aStore);
+    await a.kv.set(SYNC_KEY, { mode });
+    await new SyncFolder(a).leave(); // A left at 12:00 after its edit
+    await new SyncFolder(host({ ...dir, model: async () => "Tab S9" }, bStore, { now: () => new Date("2026-11-09T13:00:00Z") })).leave();
+    const said: string[] = [];
+    const u: StartUi = {
+      offer: (f, _c, differs = []) => void said.push(`offer ${f.device}: ${differs.map(partName).join(", ")}`),
+      apply: async (f, checked) => {
+        said.push(`apply ${f.device}`);
+        for (const [k, v] of Object.entries(checked.parts)) aStore.set(k, rec(v));
+      },
+      refused: (f, why) => void said.push(`refused ${f.device}: ${why}`),
+      skipped: (f, why) => void said.push(`skipped ${f.device}: ${why}`),
+    };
+    return { result: await new SyncFolder(a).onStart(u), said };
+  }
+
+  for (const [key, mine, theirs] of MADE) {
+    it(`A's own ${key} after B restored A's backup: offered, the offer naming it; A's value stays`, async () => {
+      expect(checkBackup(new TextEncoder().encode(JSON.stringify({ "n62-backup": 1, dataVersion: DATA_VERSION, made: "2026-11-09T12:00:00Z", parts: { [key]: rec(mine) } }))).ok, key).toBe(true);
+      const aStore = base(rows, { [key]: mine });
+      const { result, said } = await run(aStore, base([...rows, bRow]));
+      expect(result).toBe("offered");
+      expect(said).toEqual([`offer Tab-S9-0ae1: ${partName(key)}`]);
+      expect(aStore.get(key)?.value).toEqual(mine);
+      expect(theirs).not.toEqual(mine);
+    });
+  }
+  it("A cleared its history after B restored A's backup: offered, the offer naming History", async () => {
+    const aStore = base([]);
+    const { result, said } = await run(aStore, base([...rows, bRow]));
+    expect(result).toBe("offered");
+    expect(said).toEqual([`offer Tab-S9-0ae1: ${partName("history")}`]);
+    expect(aStore.get("history")?.value).toEqual({ home: [], cas: [] });
+  });
+  it("control: only B's new row, every part the user makes the same (key order not counted): applied", async () => {
+    const b = base([...rows, bRow]);
+    b.set("app.function", rec({ F2: "x", F1: "x^2" })); // the same object, its keys in another order
+    const aStore = base(rows);
+    expect((await run(aStore, b)).result).toBe("applied");
+    expect((aStore.get("history")?.value as { home: unknown[] }).home).toHaveLength(3);
+  });
+  it("control: a file that differs only in the open view, the open app and the entry line: applied", async () => {
+    const b = base([...rows, bRow]);
+    b.set("view", rec("cas"));
+    b.set("place", rec({ app: "function" }));
+    b.set("entry", rec({ view: "cas", latex: "x+1" }));
+    expect((await run(base(rows), b)).result).toBe("applied");
+  });
+  it("control: a settings-only or a counts-only difference: applied", async () => {
+    const s = base([...rows, bRow]);
+    s.set("settings", rec({ digits: 10 }));
+    expect((await run(base(rows), s)).result).toBe("applied");
+    const t = base([...rows, bRow]);
+    t.set("taps", rec({ shift: 4, alpha: 1, since: "2026-11-01" }));
+    expect((await run(base(rows), t)).result).toBe("applied");
+  });
+  it("control: a part A never made, held in B's file, replaces nothing of A's: applied", async () => {
+    const aStore = base(rows);
+    aStore.delete("app.solve");
+    expect((await run(aStore, base([...rows, bRow]))).result).toBe("applied");
+    expect(aStore.get("app.solve")?.value).toEqual({ E1: "x=1" });
+  });
+  it("control: Offer mode is unchanged, the offer naming the parts that differ", async () => {
+    const same = await run(base(rows), base([...rows, bRow]), "offer");
+    expect(same).toEqual({ result: "offered", said: ["offer Tab-S9-0ae1: "] });
+    const fn = await run(base(rows, { "app.function": { F1: "x^3" } }), base([...rows, bRow]), "offer");
+    expect(fn).toEqual({ result: "offered", said: [`offer Tab-S9-0ae1: ${partName("app.function")}`] });
+  });
+  it("every backup key is in MADE_PARTS, in SILENT_PARTS or is the history; the table holds MADE_PARTS", () => {
+    for (const k of BACKUP_KEYS) expect([...MADE_PARTS, ...SILENT_PARTS, "history"].filter((x) => x === k), k).toHaveLength(1);
+    expect([...MADE_PARTS, ...SILENT_PARTS, "history"].sort()).toEqual([...BACKUP_KEYS].sort());
+    expect(MADE.map(([k]) => k).sort()).toEqual([...MADE_PARTS].sort());
   });
 });
 
