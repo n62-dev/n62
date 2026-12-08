@@ -392,17 +392,22 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   if (a.kind === "type" && /^\d$/.test(a.text) && beforeFraction(mf)) {
     // R985: a digit typed straight before a stacked fraction is a factor, and the line says so: 3×½, never "3 ½", which looks
     // like the mixed-number template's 3½ (asOneTerm's rule for a typed key); the caret before the ×, so a next digit joins
-    mf.insert(`${a.text}\\times`, { format: "latex", selectionMode: "after" });
-    mf.position -= 1;
+    // R985f2: its Undo step is taken after the caret is back, so an Undo to this line leaves a next + or digit where the key did
+    undoStep(mf, () => {
+      mf.insert(`${a.text}\\times`, { format: "latex", selectionMode: "after" });
+      mf.position -= 1;
+    });
     mf.focus();
     return;
   }
   if (isInfixKey(a) && mf.selectionIsCollapsed && /^\d$/.test(latexAt(mf, mf.position)) && fracTimes(mf, mf.position) !== undefined) {
     // R985f1 (pass 308): that × goes with its digit, so + − × typed between them takes its place: 3+½, never 3+×½. The × goes by
-    // MathLive's own delete, then the key as typed: one Undo takes the key back to 3×½ (a replaced selection merged with the digit's
-    // insert in MathLive's undo, which went back to ½)
-    mf.executeCommand("deleteForward");
-    apply(mf, a);
+    // MathLive's own delete, then the key as typed. R985f2: both are one Undo step (the delete's own snapshot held 3×½ twice, so one
+    // Undo press did nothing); × leaves the line as it was, so it is no step
+    undoStep(mf, () => {
+      mf.executeCommand("deleteForward");
+      apply(mf, a);
+    });
     mf.focus();
     return;
   }
