@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R973: the lines the entry sweep left wrong on nights 296 and 298 (an orphan after ⌫ or a key on a selection, ⌫ taking or
+// R973 (R989: night 303): the lines the entry sweep left wrong on nights 296 and 298 (an orphan after ⌫ or a key on a selection, ⌫ taking or
 // gluing what stood before the key). Each case presses its shrunk key sequence through the sweep's runner (entrysweep/runner.ts:
 // every check after every press, the G2 walk b6g, then ⇥ and ⌫ to the empty line, b4) and asks for no failure; then the same
 // presses by hand, with the line the last press must leave (bksp-struct.spec.ts's way).
@@ -47,6 +47,15 @@ const ROWS: [string, string][] = [
   ["b6g, DMS on a pair", "home textbook: paren right tmpl:dms bksp"],
   ["b6g, DMS on a pair", "home line: paren right tmpl:dms bksp"],
   ["b6g, ( ) on DMS's degrees", "home textbook: tmpl:dms paren bksp"],
+  // R989: night 303's
+  ["b7, ∂ keeps its box", "home line: tmpl:deriv shift+d3 bksp select shift+ln"],
+  ["b3, an emptied vector between digits", "home line comma: tmpl:cases bksp bksp d5 bksp d3 d6 bksp left d3 tmpl:colvec bksp"],
+  ["b3, an emptied matrix between digits", "cas textbook: d4 touch:49l d6 tmpl:matrix22 bksp"],
+  ["b3, a comma", "solve line, clip {1,16}: shift+deselect touch:35r bksp"],
+  ["b6g, x² then the matrix key", "cas textbook comma: sq shift+d5 bksp"],
+  ["c1, a matrix's last cell", "function line comma: shift+d5 shift+tan d6 walk"],
+  ["b6g, a sign on x⁻¹'s □ base (the gate's seed, met through the matrix key's take-back)", "home textbook: shift+div neg d5 bksp"],
+  ["c1, a matrix's cell with a power", "function textbook: d1 shift+pow bksp shift+d5 d2 d9 sq bksp touch:97l sin alpha+vars right d6 bksp shift+paren tmpl:mixed bksp tmpl:integral touch:18l walk"],
 ];
 
 let r: Runner;
@@ -90,6 +99,13 @@ const LINES: [string, string, string, string][] = [
   // (the line as it stood before the key: the checks learnt them, scripts/entrysweep-checks.test.ts)
   ["⌫ on an empty ∫ typed between 0 and 4 leaves the 04 the user typed", "cas line: d4 left d0 tmpl:integral bksp", "04", ""],
   ["⌫ in a vector typed after Solve's = leaves the typed =", "solve textbook comma: shift+d2 d5 tmpl:mixed d1 bksp d0 shift+dot shift+d5 bksp", `\\imaginaryI5\\tfrac{0=}{${PH}}`, ""],
+  // R989 (night 303): a selection that holds ∂'s mark takes all of ∂; ⌫ right after a template key on a power's □ base takes the key back
+  ["a key on ∂'s numerator selected with its mark takes all of ∂", "home line: tmpl:deriv shift+d3 bksp select shift+ln", `\\exponentialE^{\\frac{\\partial${PH}}{\\partial${PH}}}`, PH],
+  ["x² then the matrix key: ⌫ takes back the matrix, the base's □ selected", "cas textbook comma: sq shift+d5 bksp", `${PH}^2`, PH],
+  ["(a palette template the same way)", "home textbook: sq tmpl:deriv bksp", `${PH}^2`, PH],
+  ["a sign typed on x⁻¹'s □ base goes before it, the □ still selected", "home textbook: shift+div neg", `-${PH}^{-1}`, PH],
+  ["⌫ right after takes the sign back", "home textbook: shift+div neg bksp", `${PH}^{-1}`, PH],
+  ["(a digit typed in the matrix first: the second ⌫ selects the whole power, rule 3)", "cas textbook: sq shift+d5 d3 bksp bksp", `\\begin{pmatrix}${PH}\\end{pmatrix}^2`, `\\begin{pmatrix}${PH}\\end{pmatrix}^2`],
 ];
 for (const [rule, id, line, sel] of LINES) {
   test(`R973 ${rule}: ${id} leaves ${line || "(empty)"}`, async ({ page }) => {

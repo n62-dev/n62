@@ -151,6 +151,9 @@ export function walkProblem(walkRight: readonly Step[], walkLeft: readonly Step[
     // next ▶ takes it back on the way out (R185), and both may read the same offset)
     for (let i = 1; i < w.length; i++) if ((w[i] as Step).pos === (w[i - 1] as Step).pos && (w[i] as Step).last === (w[i - 1] as Step).last) return `${key} stayed at ${(w[i] as Step).pos}, not at the line's ${key === "▶" ? "end" : "start"}`;
     if ((w.at(-1) as Step).pos !== end) return `${key} stopped at ${(w.at(-1) as Step).pos}, not at the line's ${key === "▶" ? "end" : "start"} ${end}`;
+    // (R989: a ▶ that grew a matrix can stand at the walk's line's last offset, in the column it added: that is no end)
+    const tail = (w.at(-1) as Step).last;
+    if (tail !== undefined && tail !== last) return `${key} stopped at ${end} in a column ▶ added (the line's last offset ${tail}, not ${last})`;
   }
   // (the boxes are those of the walk's line: a step on a grown matrix's line is left out, R974)
   const own = (w: readonly Step[]): Step[] => w.filter((s) => s.last === undefined || s.last === last);

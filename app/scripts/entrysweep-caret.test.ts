@@ -71,6 +71,16 @@ describe("c1 on a Shift + 5 matrix (R185: ▶ at its last column's end adds a co
     expect(walkProblem(grown, LEFT, 5, 11)).toBeUndefined());
   it("fails two ▶ at one offset on the same line", () =>
     expect(walkProblem(grown.map((s) => ({ ...s, last: 11, box: s.box === 9 ? 4 : s.box })), LEFT, 5, 11)).toMatch(/▶ stayed at 8/));
+  // R989 (night 303): [atan(6)] (last 6) as the dev server walks it: ▶ from 5 grows the matrix (last 7) with the caret at 6 in the
+  // added column, the line's own last offset; the next ▶ takes the column back, at 6 again. The runner's walk stopped at the first 6,
+  // so ◀ walked the grown line (every step left out) and its boxes were the grown line's
+  const R6: Step[] = [[0, 0, 6], [1, 1, 6], [3, 2, 6], [4, 2, 6], [5, 1, 6], [6, 3, 7], [6, 0, 6]].map(([pos, box, last]) => ({ pos, box, last }) as Step);
+  const L6: Step[] = [[6, 0], [5, 1], [4, 2], [3, 2], [1, 1], [0, 0]].map(([pos, box]) => ({ pos, box, last: 6 }) as Step);
+  it("passes the walk that goes on to take the column back; fails one that ends in the added column (R989)", () => {
+    expect(walkProblem(R6, L6, 3, 6)).toBeUndefined();
+    const short = R6.slice(0, -1);
+    expect(walkProblem(short, [{ pos: 6, box: 3, last: 7 }, ...L6.slice(1).map((s) => ({ ...s, last: 7 }))], 3, 6)).toMatch(/▶ stopped at 6 in a column ▶ added/);
+  });
 });
 
 describe("c1 with an empty box ahead (R10: ▶ goes on to it)", () => {
