@@ -81,9 +81,20 @@ interface Row {
   note?: unknown;
 }
 
-function casesOf(path: string): Row[] {
-  const doc = parse(readFileSync(path, "utf8")) as { cases?: Row[] } | null;
-  return doc?.cases ?? [];
+/** G834 (its check run): the rows of each golden file by its text: the About plugin reads the facts on every load (its
+ *  test twice, the vite build and every watch rebuild once), and parsing the 1.2 MB of golden YAML each time took ~0.45 s
+ *  alone and past 2.5 s on a loaded host (about.test.ts timed out). A changed text is parsed again; the rows are only read. */
+const parsed = new Map<string, { text: string; rows: readonly Row[] }>();
+
+/** The rows of the golden file at `path`: the same array while its text is the same. */
+export function casesOf(path: string): readonly Row[] {
+  const text = readFileSync(path, "utf8");
+  const hit = parsed.get(path);
+  if (hit?.text === text) return hit.rows;
+  const doc = parse(text) as { cases?: Row[] } | null;
+  const rows = doc?.cases ?? [];
+  parsed.set(path, { text, rows });
+  return rows;
 }
 
 const TRAP_IDS = (id: string): boolean => id.startsWith("trust-") || id === "g39-int-1/x-pv";

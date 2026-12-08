@@ -81,7 +81,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 |---|---|---|---|---|
 | B70c | [G832](packages/G832.md) Home's float path after an exact timeout confirms 38 digits of inv(sin(M)) at 30 where 13 are right … | gorge, Opus | `p1/gorge-floatmatsin` | – |
 | B70c1 | [G833](packages/G833.md) Home's float path after an exact timeout confirms rank 3 of sin(10⁵·M) where it is 2 … | gorge, Opus | `p1/gorge-floatrank` | G832 |
-| B70f | [G834](packages/G834.md) the discrete icdfs are exact in their ta … | gorge, Opus | `p1/gorge-discreteicdf` | – |
 | B70f1 | [G845](packages/G845.md) rank of an approx() matrix whose rows depend is = 3 where 2 … | gorge, Opus | `p1/gorge-approxrank` | – |
 | B70g | [G835](packages/G835.md) `gammad_icdf` and `betad_icdf` join G44' … | gorge, Sonnet | `p1/gorge-icdfpolish2` | – |
 | B70h | [G836](packages/G836.md) the Function app's Area shows only the d … | gorge, Opus | `p1/gorge-areadigits` | – |
@@ -121,7 +120,6 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| D1 | [A266f1](packages/A266f1.md) WebView and bars, the five looks | annabell, Sonnet | `p1/annabell-barsdevice` | – |
 | D2 | [A73f2](packages/A73f2.md) CAS-last cold start time | annabell, Sonnet | `p1/annabell-casstart2` | – |
 | D3 | [R701](packages/R701.md) Sync folder on Android | annabell, Sonnet | `p1/annabell-folderproxy` | – |
 | D4 | [A204](packages/A204.md) a Content-Security-Policy | annabell, Sonnet | `p1/annabell-csp` | – |
