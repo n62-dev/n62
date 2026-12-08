@@ -31,6 +31,8 @@ export function unitErrorMessage(e: UnitError): string {
       // Home's words (en.ts holds enEngine): the start chunk's table, so enEngine is no chunk of its own (G319 fix 1);
       // G618's words are in no app table (the start chunk's pin), so they come from their own module
       return e.code === "sumUnchecked" ? SUM_UNCHECKED : t(`error.${e.code}`);
+    case "owned":
+      return e.note; // G394: the re-check's own words (state/nameStore.ts)
     case "own":
       return unitText("units.own.gone", { name: e.name });
     // the refusals without a value (power, temperature, …, G387's uncletters and toolong): their key is the error's
