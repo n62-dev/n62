@@ -103,3 +103,32 @@ describe("the store sheet's name field (R357)", () => {
     expect(stored).toEqual(["\\operatorname{\\Delta T}"]);
   });
 });
+
+describe("Shift + 9 queued while Vars' code loads (R357, R8): the key replays with the Shift it was pressed with", () => {
+  const kv = (): Kv => ({ get: () => Promise.resolve(undefined), set: () => Promise.resolve() });
+  /** Vars open over a line that records what reaches it; the session's one-shot Shift was used up when the key was queued (route.ts press). */
+  async function queued() {
+    const { sheetChunk } = await import("./sheetView.svelte.ts");
+    sheetChunk.keys = await import("./sheetKeys.ts");
+    sheetChunk.palette = (await import("./tmplSheet.ts")) as never;
+    sheetChunk.C = {} as never; // drawn (route.ts sheetUndrawn)
+    const { showNames } = await import("../find/names.svelte.ts");
+    const route = await import("../keyboard/route.ts");
+    const session = new Session(new FakeCalc(), kv());
+    const line: string[] = [];
+    const entry = { empty: true, endSelect() {}, run: (a: { kind: string; latex?: string; text?: string }) => void line.push(a.latex ?? a.text ?? a.kind) };
+    const shell = { app: null, sheet: null as Sheet | null, sheetPending: null, loading: null, prompt: null, opening: Promise.resolve(), showsEntry: true, closeSheet: () => void (shell.sheet = null), picked: (p: { kind: string; item?: { run?: () => void } }) => void (p.kind === "run" && ((shell.sheet = null), p.item?.run?.())) };
+    showNames(shell, entry as never, session, false);
+    const c = { session, shell, entry, picked: null, sheetLoad: null as Promise<void> | null, waiting: [], casKeys: false, dead() {} };
+    expect(session.shift).toBe(false);
+    expect(route.sheetPress(c as never, key("d9"), undefined, SHIFT)).toBe(true); // replay(): the queued key with its press-time modifiers
+    await c.sheetLoad; // the palettes' chunk (holdKeys)
+    return { shell, line };
+  }
+  it("Vars opens the Greek palette over its name field; row 9 is not picked, nothing reaches the line", async () => {
+    const { shell, line } = await queued();
+    expect(line).toEqual([]);
+    expect(shell.sheet?.levels.length).toBe(2);
+    expect(shell.sheet?.level.columns).toBeDefined();
+  });
+});
