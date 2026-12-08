@@ -12,11 +12,12 @@ import { NAME_COLUMNS, NAME_LETTERS, nameItems, nameLatex, nameRow } from "../fi
 import { parseText } from "../i18n/enParser.ts";
 import { storeText as t } from "../i18n/enStore.ts";
 import { STORE_ARROW } from "../keyboard/keyboard.ts";
-import { engineOf } from "../engine/nameRegistry.ts";
+import { engineOf, latexOf } from "../engine/nameRegistry.ts";
 import { storeRefusal } from "../input/parseTables.ts";
 import { typedName } from "../render/home.ts";
 import { markText, noDigit } from "../state/displayMode.ts";
 import type { HistoryItem, Session } from "../state/session.svelte.ts";
+import { NAME_FIELD } from "./nameField.ts";
 import { Sheet, type Level } from "./sheet.svelte.ts";
 
 /** The store sheet's id (route.ts reads its keys by it). */
@@ -51,21 +52,23 @@ export function storedText(session: Session, row: HistoryItem | undefined, line:
   return import("../clipboard/plaintext.ts").then((m) => m.entryText(before, session.decimalComma ? { decimalComma: true } : {}).trim(), () => "");
 }
 
-/** R804: the stored name that `typed` equals, as written or as the keys type it (`e_`), else undefined. The one rule for the line
- *  the store types (typedLatex) and for the question Enter asks (the sheet's `typed`). */
+/** R804: the stored name that `typed` equals as it is drawn (`e` for `e_`, R357: `ΔT` for `DeltaT`), else undefined. An engine name
+ *  typed in ASCII is no stored name's (`DeltaT` beside ΔT is its own name, G393). The one rule for the line the store types
+ *  (typedLatex) and for the question Enter asks (the sheet's `typed`). */
 export function findHeld(typed: string, names: readonly UserName[]): UserName | undefined {
-  return names.find((u) => u.name === typed || typedName(u.name) === typed);
+  return names.find((u) => typedName(u.name) === typed);
 }
 
-/** The name the store types for `typed` (letters and digits from the filter, or a stored name as drawn): one letter as
- *  its key types it (e and i become e_ and i_ in the parser, as typed), a stored name as Vars inserts it, else one name
- *  (`rate`, `A1`). G393: a display the name registry pairs with another engine name (ΔT DeltaT) as that pair draws it. */
+/** The name the store types for `typed` (letters, Greek letters and digits from the filter, or a stored name as drawn): one Latin
+ *  letter as its key types it (e and i become e_ and i_ in the parser, as typed), a stored name as Vars inserts it, a display the
+ *  registry pairs with another engine name (ΔT DeltaT, G393) as that pair draws it, else the display as the registry draws one
+ *  (R357, latexOf: `rate`, `A1`, `ΔT` \operatorname{\Delta T}, `ΔT_1` \operatorname{\Delta T}_{1}, `α` \alpha). */
 export function typedLatex(typed: string, names: readonly UserName[]): string {
-  if (/^\p{L}$/u.test(typed)) return typed;
+  if (/^[A-Za-z]$/u.test(typed)) return typed;
   const n = findHeld(typed, names);
   if (n) return nameLatex(n.name);
   const engine = engineOf(typed);
-  return engine !== undefined && engine !== typed ? nameLatex(engine) : `\\operatorname{${typed}}`;
+  return engine !== undefined && engine !== typed ? nameLatex(engine) : latexOf(typed);
 }
 
 /** Opens "Store in" for `stored` (storedText; a text still to come is put in the title when it comes). */
@@ -99,6 +102,7 @@ export function showStore(env: StoreEnv, stored: string | Promise<string>): void
   const sheet = new Sheet(STORE_SHEET, shown.value ? t("store.title", { value: shown.value }) : t("store.titleBare"), items, {
     cells: NAME_COLUMNS,
     filterable: true,
+    nameField: NAME_FIELD, // R357
     remember: false,
     at: `name:${firstFree ?? "A"}`,
     // R804: a typed name that is stored is that name's own item, so Enter asks as a tap does (Sheet.enter); a free one stores at once

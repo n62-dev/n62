@@ -11,6 +11,7 @@ import { keyboard, type ActionBody, type PaletteItem } from "../keyboard/keyboar
 import type * as Palettes from "../keyboard/shiftPalettes.ts";
 export { showBase } from "./baseSheet.ts"; // R193: the Base menu comes with the sheet's code
 import { lazy, type RouteCtx } from "../keyboard/route.ts";
+import type { Level, Sheet } from "./sheet.svelte.ts";
 
 /** R327: Shift + 1's uncertainty sheet (uncSheet.ts, a chunk of its own) of `row`, else Home's or CAS's last row (as Fmt;
  *  an app has none). Imported from the sheet's code, which the press waited for ("uncertainty" opens a sheet), so the start
@@ -74,4 +75,27 @@ export function openPalette(h: PaletteHost, id: PaletteId, m: typeof Palettes): 
     else h.say(why);
   };
   shell.togglePalette(id, m.paletteText(`${id}.title`), () => paletteItems(p.items, insert, (cell) => m.paletteText(`${id}.${cell}`)), p.columns);
+}
+
+/** R357: Shift + 9 in a name field (the store sheet, Vars): the symbols palette as a level over the sheet (sheetKeys.ts, once the palettes
+ *  are in). A Greek letter's pick types the letter into the name, in any place the grammar allows, and the sheet goes back to the name;
+ *  any other pick types nothing and the palette's line names the grammar (the field's own `pick`, views/nameField.ts). A sheet that moved
+ *  on meanwhile is a dead press. The palettes' chunk loads first (the keys pressed meanwhile wait for it, holdKeys). */
+export const openNamePalette = (c: RouteCtx, sheet: Sheet, field: Level): Promise<void> =>
+  import("../keyboard/shiftPalettes.ts").then((m) => namePalette(c, sheet, field, m), () => c.dead());
+
+function namePalette(c: RouteCtx, sheet: Sheet, field: Level, m: typeof Palettes): void {
+  const rule = field.nameField;
+  if (c.shell.sheet !== sheet || sheet.level !== field || !rule) return c.dead();
+  const pick = (cell: PaletteItem): void => {
+    const r = rule.pick(field.filter, cell);
+    if ("why" in r) {
+      sheet.level.said = r.why;
+      return c.dead();
+    }
+    sheet.back();
+    field.type(r.ch);
+  };
+  const p = m.symbols;
+  sheet.openGrid("sym", m.paletteText("sym.title"), () => paletteItems(p.items, pick, (id) => m.paletteText(`sym.${id}`)).map((it) => ({ ...it, keep: true as const })), p.columns);
 }

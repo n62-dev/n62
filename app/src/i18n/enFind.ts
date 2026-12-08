@@ -45,6 +45,8 @@ export const enFind = {
   "list.sem": "Standard error of the mean",
   "vars.title": "Vars",
   "vars.free": "{name} is free; a tap puts it on the line",
+  "vars.insert": "Insert {name}",
+  "vars.insertNote": "{name} is not stored; Enter puts it on the line",
   "memory.title": "Memory",
   "memory.clear": "Clear all",
   "memory.sure": "Enter again clears {n}",

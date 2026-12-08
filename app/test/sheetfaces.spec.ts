@@ -43,15 +43,15 @@ for (const width of [412, 360]) {
       await open(page);
     });
 
-    test("Vars: the faces are the letters typed (lower case, the one sheet of Vars, Find and Memory), d7 Enter and ▲ keep theirs; Esc brings them back", async ({ page }) => {
+    test("Vars: the faces are the letters typed (R357: a name field, in the case the line types them, capitals in Home), d7 Enter and ▲ keep theirs; Esc brings them back", async ({ page }) => {
       const before = { vars: await main(page, "vars").textContent(), sin: await main(page, "sin").textContent() };
       await tap(page, ["vars"]);
-      await expect(main(page, "vars")).toHaveText("a");
-      await expect(main(page, "sin")).toHaveText("g");
+      await expect(main(page, "vars")).toHaveText("A");
+      await expect(main(page, "sin")).toHaveText("G");
       await expect(main(page, "x")).toHaveText("x"); // R889: the x key types x in a search
       await tap(page, ["alpha"]);
-      await expect(main(page, "d7")).toHaveText("q"); // R889: Alpha armed, the digit shows the letter it types
-      await expect(main(page, "x")).toHaveText("d");
+      await expect(main(page, "d7")).toHaveText("Q"); // R889: Alpha armed, the digit shows the letter it types
+      await expect(main(page, "x")).toHaveText("D");
       await tap(page, ["alpha", "alpha"]); // locked, then off
       await expect(main(page, "d7")).toHaveText("7");
       await expect(main(page, "d7")).toHaveText("7");
@@ -61,7 +61,7 @@ for (const width of [412, 360]) {
       await expect(main(page, "up")).toHaveCSS("opacity", "0");
       await expect(page.locator(".pad .trackpad svg.arrows path")).toHaveCount(4);
       await expect(letterLine(page, "vars")).toHaveText("");
-      expect(await popOf(page, "sin")).toBe("g");
+      expect(await popOf(page, "sin")).toBe("G");
       expect(await overflows(page)).toEqual([]);
       await tap(page, ["esc"]);
       await expect(main(page, "vars")).toHaveText(before.vars ?? "");
