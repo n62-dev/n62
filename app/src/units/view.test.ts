@@ -9,7 +9,6 @@ import type { Quantity, UnitError, UnitRequest } from "./types.ts";
 import { UnitView, type ViewHost } from "./view.ts";
 import { filledLatex } from "../input/unitFormula.ts";
 import { unitLatex } from "../input/chipUnit.ts";
-import { allocate, NameTable } from "../engine/nameRegistry.ts";
 
 const unit = (id: string, title: string, si: string, dim: string): IndexItem =>
   ({ id: `unit:${id}`, kind: "unit", names: [id], title, tier: 0, insert: `\\unit{${id}}{\\mathrm{${id}}}`, si, dim });
@@ -221,37 +220,13 @@ describe("UnitView: More… keeps the result until a unit is picked (R118, vr-8)
   });
 });
 
-describe("R258, R356: a name of more than one letter in the unit view", () => {
-  /** Giac's free test as the probe found it: PI and mean are Giac's. */
-  const allocator = (d: string) => Promise.resolve(allocate(d, { table: new NameTable(), stored: [], ours: () => false }, (n) => n !== "PI" && n !== "mean"));
-
-  it("is read as the name when the session holds it, and as a free name through the registry when it does not (R356, was refused)", () => {
-    const h = host();
-    const view = new UnitView(CAT, "2\\operatorname{rate}", {}, { ...h.host, values: () => new Set(["rate"]), allocate: allocator });
-    expect(view.request().formula).toBe("2*rate");
-    const free = new UnitView(CAT, "2\\operatorname{rate}", {}, { ...h.host, values: () => new Set(), allocate: allocator });
-    expect(free.request().formula).toBe("2*rate");
-    // no registry (a host without one): refused as not stored, as before
-    const bare = new UnitView(CAT, "2\\operatorname{rate}", {}, { ...h.host, values: () => new Set() });
-    expect(() => bare.request()).toThrow("rate is not a stored name");
-  });
-
-  it("a new display is allocated before the request goes: ΔT is DeltaT", async () => {
-    const h = host();
-    const view = new UnitView(CAT, "2\\operatorname{\\Delta T}", {}, { ...h.host, allocate: allocator });
-    void view.evaluate();
-    await expect.poll(() => h.requests.length).toBe(1);
-    expect(h.requests[0]?.formula).toBe("2*DeltaT");
-  });
-
-  it("T1: Giac's own name is refused with its words, never sent (PI would read as π)", async () => {
-    for (const n of ["PI", "mean"]) {
-      const h = host();
-      const view = new UnitView(CAT, `2\\operatorname{${n}}`, {}, { ...h.host, allocate: allocator });
-      await view.evaluate();
-      expect(h.requests).toHaveLength(0);
-      expect(view.shown).toEqual({ kind: "message", text: `${n} is Giac's own name` });
-    }
+describe("R258, R356: a name of more than one letter in the unit view (the allocation: viewNames.test.ts)", () => {
+  it("is read as the name when the session holds it, and as a free name through the registry when not (R356; was refused)", () => {
+    const h = { ...host().host, allocate: () => Promise.reject(new Error("no allocation in a sync request")) };
+    expect(new UnitView(CAT, "2\\operatorname{rate}", {}, { ...h, values: () => new Set(["rate"]) }).request().formula).toBe("2*rate");
+    expect(new UnitView(CAT, "2\\operatorname{rate}", {}, { ...h, values: () => new Set() }).request().formula).toBe("2*rate");
+    // no allocation (a host without the registry): refused as not stored, as before
+    expect(() => new UnitView(CAT, "2\\operatorname{rate}", {}, { ...host().host, values: () => new Set() }).request()).toThrow("rate is not a stored name");
   });
 });
 
