@@ -163,6 +163,40 @@ describe.skipIf(!giacAvailable())("gamma and beta inverses (G835)", () => {
     expect(home("g835g(x):=betad_icdf(2,3,x)").facts.warn).toBeUndefined();
   });
 
+  // The audit's input: betad_icdf and gammad_icdf below 1E-13 are not 0 (mpmath 1.49071220722E-7), so a 0 shown beside a
+  // call Giac keeps carries ⚠.
+  it("a call Giac keeps does not carry the cut 0 beside it: Giac's text with ⚠, in Home and CAS", () => {
+    const cases = [
+      ["[quote(gammad_icdf(2,3,1/2)),gammad_icdf(2,3,10^-13)]", "[gammad_icdf(2,3,1/2),0]"],
+      ["[[quote(gammad_icdf(2,3,1/2)),gammad_icdf(2,3,10^-13)],[1,2]]", "[[gammad_icdf(2,3,1/2),0],[1,2]]"],
+      // Giac adds its cut 0 away: only the call is left, and the value is not that call's
+      ["quote(gammad_icdf(2,3,1/2))+gammad_icdf(2,3,10^-13)", "gammad_icdf(2,3,1/2)"],
+      // a kept call beside gamma's upper end, +infinity, which Giac gives as 1
+      ["[quote(gammad_icdf(2,3,1/2)),gammad_icdf(2,3,1)]", "[gammad_icdf(2,3,1/2),1]"],
+    ] as const;
+    for (const [input, giac] of cases) {
+      const c = cas(input);
+      expect([c.text, c.approximate, c.facts.warn], input).toEqual([giac, true, "unaudited"]);
+      const h = home(input);
+      expect([h.display, h.approximate, h.facts.warn], input).toEqual([giac, true, "unaudited"]);
+    }
+  });
+
+  it("a call Giac keeps beside parts the polish agrees with stays as it is", () => {
+    for (const [input, want] of [["[quote(gammad_icdf(2,3,1/2)),1]", "[gammad_icdf(2,3,1/2),1]"], ["[quote(betad_icdf(2,3,1/2)),betad_icdf(2,3,0)]", "[betad_icdf(2,3,1/2),0]"]] as const) {
+      const r = cas(input);
+      expect([r.text, r.facts.warn], input).toEqual([want, undefined]);
+    }
+  });
+
+  // Giac's call has two parts, its head and arguments, and three operands (size 3); our renamed call has two (size 2).
+  it("what Giac reads off a quoted call is never replaced by what ours gives", () => {
+    for (const input of ["size(quote(gammad_icdf(2,3,1/2)))", "size('betad_icdf(2,3,1/2)')"]) {
+      const [c, h] = [cas(input), home(input)];
+      expect([c.text, c.facts.warn, h.display, h.facts.warn], input).toEqual(["3", "unaudited", "3", "unaudited"]);
+    }
+  });
+
   it("a decision on a cut value is taken on the polished one (x > 0, and 10^8·x = 14.9…)", () => {
     expect(both("when(gammad_icdf(2,3,10^-13)>0,1,2)")).toEqual(["1", "1"]);
     expect(both("floor(10^8*gammad_icdf(2,3,10^-13))")).toEqual(["14", "14"]);

@@ -611,7 +611,7 @@ export function homeEval(
   // G44f1, G44f2, G828, G835: an inverse distribution function Giac gives as ±infinity, undef or a cut-off 0 or 1, by
   // icdf.ts icdfAnswer (as CAS): the polished value, an infinity exact at the end of the support, else ⚠ (an undef the
   // polish could not replace is lost).
-  const icdf = icdfAnswer(giac, exactBody, () => value, test ? null : exactOut, s.digits, once, (stored) => {
+  const icdf = icdfAnswer(giac, exactBody, () => giac.value(ans, [], true), test ? null : exactOut, s.digits, once, (stored) => {
     if (stored !== undefined) giac.eval(`${ans}:=${stored}`);
     return polishedFacts(shape ?? undefined);
   });

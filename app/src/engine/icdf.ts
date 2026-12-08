@@ -10,7 +10,7 @@
 // |F(x) − p|/min(p, 1 − p) is above 10^−digits, the definition returns Giac's value and sets the flag ICDF_FAILED:
 // the caller keeps today's ⚠ (the unaudited check). G835: gammad_icdf and betad_icdf are the same polish of χ² and Fisher
 // (2βX is χ²(2α); bX/(a(1−X)) is F(2a, 2b)). Synchronous, UI-free; only erasable TypeScript syntax.
-import { noValueOf, type GiacKind, type GiacValue } from "./bridge.ts";
+import { noValueOf, type GiacKind, type GiacValue, type ParseNode } from "./bridge.ts";
 import type { ElementFacts, Giac } from "./numeric.ts";
 import { callsOf, closing, functionsIn, isError, renameCalls, withoutStrings, type Quoting } from "./giacPrint.ts";
 import { hasFloat, shapeOfValue, valuePrecision } from "./numericRead.ts";
@@ -310,7 +310,32 @@ const floating = (l: Leaf): boolean => l.kind === "float" || hasFloat(l.text);
 /** The kinds a polished answer is exact in (a boolean is Giac's integer of that subtype). */
 const EXACT_KINDS: readonly GiacKind[] = ["integer", "rational", "infinity", "boolean"];
 
-type Polished = { print: string; leaves: Leaf[]; failed: boolean };
+/** G835 (P20): the tree of each part leavesOf gives, in its order; none past the bridge's limit. */
+const partsOf = (v: GiacValue): ParseNode[] => {
+  const split = (t: ParseNode): ParseNode[] => (t[0] === 2 ? t[1].flatMap(split) : [t]);
+  return !v.tree ? [] : v.shape && v.elements && v.kinds ? split(v.tree) : [v.tree];
+};
+/** Whether a call or operator of `t` passes `is`. */
+const someNode = (t: ParseNode, is: (head: string, node: ParseNode) => boolean): boolean =>
+  t[0] === 1 ? is(t[1], t) || t[3].some((c) => someNode(c, is)) : t[0] === 2 && t[1].some((c) => someNode(c, is));
+const polishedName = (head: string): boolean => Object.hasOwn(ICDF_REPLACED, head);
+/** A call of ours that did not run is `of` in the tree, its name a leaf. */
+const unrun = (head: string): boolean => head === "of";
+/** `giac`, a part of Giac's answer, is the call it kept or a definition, and `ours` is the same with our name. */
+const sameKept = (giac: ParseNode, ours: ParseNode): boolean =>
+  giac[0] === 1 && ours[0] === 1 && (giac[1] === "program" ? ours[1] === "program" : polishedName(giac[1]) && unrun(ours[1]));
+
+/** Whether `expr` quotes a call of a polished name, where ours has another tree: size(quote(…)) is 3 for Giac's, 2 for ours. */
+function quotesCall(giac: Giac, expr: string): boolean {
+  try {
+    const tree = giac.value(`pasq:=quote(${expr})`, [], true).tree;
+    return !tree || someNode(tree, (head, node) => head === "quote" && someNode(node, polishedName));
+  } finally {
+    giac.eval("purge(pasq)");
+  }
+}
+
+type Polished = { print: string; leaves: Leaf[]; trees: ParseNode[]; failed: boolean };
 
 /** The polish of `text` at P digits, our gamma and beta values nudged by `nudge`·10^(10−P): its value as Giac prints it,
  *  its parts, and whether a call fell back. */
@@ -323,7 +348,8 @@ function polishedAt(giac: Giac, text: string, digits: number, P = valuePrecision
   try {
     const print = giac.eval(`pasicdfr:=(${polished})`).trim();
     const failed = giac.eval(ICDF_FAILED).trim() !== "0";
-    return { print, failed, leaves: isError(print) ? [] : leavesOf(giac.value("pasicdfr", [])) };
+    const v = isError(print) ? null : giac.value("pasicdfr", [], true);
+    return { print, failed, leaves: v ? leavesOf(v) : [], trees: v ? partsOf(v) : [] };
   } finally {
     giac.eval(`Digits:=${digits}`);
     giac.eval(`purge(pasicdfr,${ICDF_FAILED},${ICDF_DIGITS},${ICDF_NUDGE})`);
@@ -370,7 +396,10 @@ export type IcdfAnswer = { facts: ElementFacts[] } | { exact: string } | "end" |
  * G835: an answer (`out`, Giac's print) of an input that calls one of EXACT_CUT, with no float or in a list (a cut 0 beside
  * floats would be kept as exact), stands only when the polish prints the same (p = 0, betad_icdf at p = 1). The polish's
  * own answer replaces it as exact only when it is made of EXACT_KINDS (gammad_icdf at p = 1); floats take the facts; any
- * other kind is Giac's text with ⚠. Whatever the polish decided must hold (decisionHolds), else ⚠.
+ * other kind is Giac's text with ⚠. Whatever the polish decided must hold (decisionHolds), else ⚠. A part where Giac kept
+ * a call (quote, a definition; its head in the bridge's tree) shows nothing of the polish, whose call has our name: Giac's
+ * answer stands when the polish differs in that name only, else it is Giac's text with ⚠, as is an exact part the polish
+ * reads otherwise from a quoted call (quotesCall).
  * `out` is null for an equality test, which its sides decide. Null when Giac's answer stands: no such call, a test, a
  * string (its digits are Giac's text, not a value to polish) or a float scalar, which the float path polishes.
  */
@@ -380,16 +409,26 @@ export function icdfAnswer(giac: Giac, expr: string, answer: () => GiacValue, ou
   const v = answer();
   let stored: string | undefined;
   if (noValueOf(v).kind === undefined) {
-    // an answer that keeps a call (a definition, quote) has no value
-    if (out === null || !calls.some((f) => EXACT_CUT.includes(f)) || icdfCalls(out).length) return null;
+    if (out === null || !calls.some((f) => EXACT_CUT.includes(f))) return null;
     if (v.kind === "string" || (shapeOfValue(v)?.kind === "scalar" && hasFloat(out))) return null;
-    if (once) return "unaudited";
+    const trees = partsOf(v);
+    if (!trees.length) return "unaudited";
+    // a definition has no value
+    if (once) return trees.every((t) => t[0] === 1 && t[1] === "program") ? null : "unaudited";
     const a = polishedAt(giac, expr, digits);
-    if (!a.failed && !isError(a.print)) {
-      // our names never show (a quoted call inside a list prints the call it was given)
-      if (Object.values(ICDF_REPLACED).some((n) => a.print.includes(n))) return null;
+    const read = !a.failed && !isError(a.print);
+    if (read) {
       if (!a.leaves.every(floating) && !decisionHolds(giac, expr, digits, a)) return "unaudited";
       if (a.print === out.trim()) return null;
+    }
+    const was = leavesOf(v);
+    const kept = trees.map((t, k) => someNode(t, polishedName) && (!read || !a.trees[k] || someNode(a.trees[k], unrun)));
+    if (kept.some(Boolean)) {
+      const stands = read && a.leaves.length === was.length && was.every((l, k) => (kept[k] ? sameKept(trees[k]!, a.trees[k]!) : l.text === a.leaves[k]!.text));
+      return stands ? null : "unaudited";
+    }
+    if (read) {
+      if (a.leaves.some((l, k) => !floating(l) && l.text !== was[k]?.text) && quotesCall(giac, expr)) return "unaudited";
       if (!a.leaves.some(floating)) return a.leaves.every((l) => EXACT_KINDS.includes(l.kind)) ? { exact: a.print } : "unaudited";
       // the facts keep an exact element of the stored answer as it is: the polished one, not Giac's cut 0
       stored = a.print;
