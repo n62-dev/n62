@@ -9,6 +9,8 @@
 // A101: appendChecked is the app's append: it confirms each append by the sizes, else by re-reading the file's tail, and
 // a folder whose append it cannot confirm answers "cantAppend" (the caller keeps the line queued); no rewrite mode.
 // G219f1: folderTail reads a file's last bytes, for the sync queue's check before it sends lines again.
+// R701: the plugin Capacitor's registerPlugin returns is a thenable Proxy; it is registered once, kept in a module
+// variable and handed round wrapped ({ plugin }), never as a Promise's value (the Promise would call its `then` and hang).
 
 export type Unavailable = "unavailable";
 export interface FolderFile {
@@ -50,11 +52,19 @@ function failure(e: unknown): "failed" | Unavailable {
   return (e as { code?: unknown } | null)?.code === "UNIMPLEMENTED" ? "unavailable" : "failed";
 }
 
-async function plugin(): Promise<N62FolderPlugin | undefined> {
+/** The registered plugin, wrapped. A Capacitor proxy is thenable (every property, `then` too, is a native call): never
+ *  return it from an async function, resolve a Promise with it or `await` it, or the Promise calls `then` and never
+ *  settles (R701, F380). It is registered once and kept here; callers read `.plugin` off the wrapper. */
+interface Held {
+  readonly plugin: N62FolderPlugin;
+}
+let held: Held | undefined;
+
+async function plugin(): Promise<Held | undefined> {
   try {
     const { Capacitor, registerPlugin } = await import("@capacitor/core");
     if (!Capacitor.isNativePlatform() || !Capacitor.isPluginAvailable("N62Files")) return undefined;
-    return registerPlugin<N62FolderPlugin>("N62Files");
+    return (held ??= { plugin: registerPlugin<N62FolderPlugin>("N62Files") });
   } catch {
     return undefined;
   }
@@ -62,8 +72,9 @@ async function plugin(): Promise<N62FolderPlugin | undefined> {
 
 /** Opens the system folder picker; on a pick the folder is kept (replacing an earlier one) and its name returned. */
 export async function pickFolder(): Promise<PickResult> {
-  const p = await plugin();
-  if (!p) return "unavailable";
+  const h = await plugin();
+  if (!h) return "unavailable";
+  const p = h.plugin;
   try {
     const r = await p.pickFolder();
     if (r.result === "picked") return { name: typeof r.name === "string" ? r.name : "" };
@@ -75,8 +86,9 @@ export async function pickFolder(): Promise<PickResult> {
 
 /** The kept folder's name for Settings, or "unavailable" (none picked, the grant revoked, the folder gone). */
 export async function folderName(): Promise<{ name: string } | Unavailable> {
-  const p = await plugin();
-  if (!p) return "unavailable";
+  const h = await plugin();
+  if (!h) return "unavailable";
+  const p = h.plugin;
   try {
     const r = await p.folder();
     return r.result === "ok" && typeof r.name === "string" ? { name: r.name } : "unavailable";
@@ -88,7 +100,7 @@ export async function folderName(): Promise<{ name: string } | Unavailable> {
 /** Drops the kept folder and gives its grant back. */
 export async function forgetFolder(): Promise<void> {
   try {
-    await (await plugin())?.forget();
+    await (await plugin())?.plugin.forget();
   } catch {
     // nothing kept
   }
@@ -97,8 +109,9 @@ export async function forgetFolder(): Promise<void> {
 /** Creates `name` in the folder or replaces it whole with `text` (UTF-8); "failed" leaves the old file as it was. A name
  *  over 246 bytes fails (its staged name would pass 255). */
 export async function folderWrite(name: string, text: string): Promise<WriteResult> {
-  const p = await plugin();
-  if (!p) return "unavailable";
+  const h = await plugin();
+  if (!h) return "unavailable";
+  const p = h.plugin;
   if (!validName(name)) return "failed";
   try {
     const r = await p.write({ name, text });
@@ -114,7 +127,7 @@ export type AppendPort = Pick<N62FolderPlugin, "append" | "tail">;
 /** Appends `text` (UTF-8) to the end of `name`, creating the file when absent; the earlier content is never rewritten.
  *  The app calls appendChecked, never this (its test checks that). */
 export async function folderAppend(name: string, text: string, port?: AppendPort): Promise<AppendResult> {
-  const p = port ?? (await plugin());
+  const p = port ?? (await plugin())?.plugin;
   if (!p) return "unavailable";
   if (!validName(name)) return "failed";
   const size = (n: unknown): number => (typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : -1);
@@ -129,7 +142,7 @@ export async function folderAppend(name: string, text: string, port?: AppendPort
 /** The last `n` bytes of `name` as UTF-8 (a cut character at the start reads as U+FFFD); the whole file when it is
  *  shorter. G219f1: the sync queue reads it before it sends lines again (appendChecked reads back the same way). */
 export async function folderTail(name: string, n: number, port?: AppendPort): Promise<ReadResult> {
-  const p = port ?? (await plugin());
+  const p = port ?? (await plugin())?.plugin;
   if (!p) return "unavailable";
   if (!validName(name)) return "failed";
   return tailOf(p, name, n);
@@ -152,7 +165,7 @@ async function tailOf(p: AppendPort, name: string, n: number): Promise<ReadResul
  * not "\n" (a line torn by a crash) gets "\n" first, so the torn line stays on a line of its own for the reader to skip.
  */
 export async function appendChecked(name: string, text: string, port?: AppendPort): Promise<CheckedAppend> {
-  const p = port ?? (await plugin());
+  const p = port ?? (await plugin())?.plugin;
   if (!p) return "unavailable";
   if (!validName(name)) return "cantAppend";
   const last = await tailOf(p, name, 1);
@@ -171,8 +184,9 @@ export async function appendChecked(name: string, text: string, port?: AppendPor
 
 /** The device's model name (Android's Build.MODEL), or "unavailable" on the web or with an older APK. */
 export async function folderModel(): Promise<string | Unavailable> {
-  const p = await plugin();
-  if (!p) return "unavailable";
+  const h = await plugin();
+  if (!h) return "unavailable";
+  const p = h.plugin;
   try {
     const r = await p.deviceModel();
     return r.result === "ok" && typeof r.model === "string" ? r.model : "unavailable";
@@ -183,8 +197,9 @@ export async function folderModel(): Promise<string | Unavailable> {
 
 /** The text of `name` in the folder; "missing" when the folder has no such file. */
 export async function folderRead(name: string): Promise<ReadResult> {
-  const p = await plugin();
-  if (!p) return "unavailable";
+  const h = await plugin();
+  if (!h) return "unavailable";
+  const p = h.plugin;
   if (!validName(name)) return "failed";
   try {
     const r = await p.read({ name });
@@ -197,8 +212,9 @@ export async function folderRead(name: string): Promise<ReadResult> {
 
 /** The files directly in the folder (sub-folders left out). */
 export async function folderList(): Promise<FolderFile[] | Unavailable> {
-  const p = await plugin();
-  if (!p) return "unavailable";
+  const h = await plugin();
+  if (!h) return "unavailable";
+  const p = h.plugin;
   try {
     const r = await p.list();
     if (r.result !== "ok" || !Array.isArray(r.files)) return "unavailable";
