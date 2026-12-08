@@ -8,6 +8,7 @@ import { ANGLE_IN, ANGLE_OUT } from "../engine/angles.ts";
 import { parseError, parseText, type ParseKey, type ParseVars } from "../i18n/enParser.ts";
 import { FN, oddIndex, oddRootExponent, type Json } from "./emit.ts";
 import type { NameValues } from "./emit-js.ts";
+import { closureOf } from "./jsClosure.ts";
 
 export interface Cx { re: number; im: number }
 /** The largest imaginary part (or product feeding one) met in the running evaluation: what `keep` measures rounding against. */
@@ -98,7 +99,7 @@ const keep = (z: Cx): number => {
 /** Starts an evaluation: clears the imaginary-size record. */
 const begin = (): void => { maxIm = 0; };
 
-/** What the generated source calls; one object, passed to the compiled function. */
+/** What the generated source calls, as `C`. */
 export const CX = { keep, begin, cx, add, sub, mul, div, abs, exp, ln, sqrt, sin, cos, sinh, cosh, asin, acos, atan, asinh, acosh, atanh, pow, oddroot, log10, real, tan: (z: Cx): Cx => div(sin(z), cos(z)), tanh: (z: Cx): Cx => div(sinh(z), cosh(z)) };
 export type CxRuntime = typeof CX;
 
@@ -155,7 +156,7 @@ function cj(e: Json, vars: ReadonlySet<string>, deg: boolean, values: NameValues
     case "Log": return a.length === 1 ? `C.log10(${r(0)})` : `C.div(C.ln(${r(0)}),C.ln(${r(1)}))`;
     case "Abs": return `C.cx(C.abs(${r(0)}))`;
     case "Max": case "Min": // real arguments only: an argument with an imaginary part is NaN
-      return `C.cx(Math.${h === "Max" ? "max" : "min"}(${all.map((x) => `C.real(${x},(v)=>v).re`).join(",")}))`;
+      return `C.cx(Math.${h === "Max" ? "max" : "min"}(${all.map((x) => `C.real(${x},Number).re`).join(",")}))`;
     case "Cot": case "Sec": case "Csc": {
       const f = h === "Cot" ? "C.tan" : h === "Sec" ? "C.cos" : "C.sin";
       return `C.div(C.cx(1),${f}(${deg ? `C.mul(${r(0)},${RAD_PER_DEG})` : r(0)}))`;
@@ -174,9 +175,20 @@ export function jsonToJsComplex(e: Json, vars: readonly string[] = ["x"], deg = 
   return cj(e, new Set(vars), deg, values);
 }
 
+/** The names the two sources read, beside x. */
+const SCOPE: Readonly<Record<string, unknown>> = { Math, Number, Infinity, C: CX };
+
 /** The plot function of x: `real` source first, and on a NaN sample the complex source once (R949); the function is one
  *  closure, so a sample with a real value costs one comparison more. `cxSrc` undefined: the real function alone. */
 export function withComplexRetry(realSrc: string, cxSrc: string | undefined): (x: number) => number {
-  if (cxSrc === undefined) return new Function("x", `return ${realSrc};`) as (x: number) => number;
-  return new Function("C", `return function(x){const y=${realSrc};if(y===y)return y;C.begin();return C.keep(${cxSrc});};`)(CX) as (x: number) => number;
+  // closureOf, not `new Function`: the page's Content-Security-Policy refuses code made from text (A204)
+  const real = closureOf(realSrc, "x", SCOPE) as (x: number) => number;
+  if (cxSrc === undefined) return real;
+  const retry = closureOf(cxSrc, "x", SCOPE) as (x: number) => Cx;
+  return (x) => {
+    const y = real(x);
+    if (y === y) return y;
+    begin();
+    return keep(retry(x));
+  };
 }
