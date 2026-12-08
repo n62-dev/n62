@@ -215,6 +215,8 @@ Digits:=40:; pc("g830-keep-zero-pow-sqrt2",'(0^(sqrt(2)))',0,1/10^30);
 Digits:=40:; pc("g830-keep-abs-sqrt-sin4",'(abs(sqrt(sin(4))))',(869943961016/10^12),5/10^13);
 // g830-keep-sqrt-sin4-squared (home.yaml, oracle)
 Digits:=40:; pc("g830-keep-sqrt-sin4-squared",'(sqrt(sin(4))^2)',-(756802495308/10^12),5/10^13);
+// g830f1-keep-zero-pow-exp-sqrt-sin4 (home.yaml, derived)
+Digits:=40:; pc("g830f1-keep-zero-pow-exp-sqrt-sin4",'(0^(exp(sqrt(sin(4)))))',0,1/10^30);
 // g830f1-keep-sign-exp-x (home.yaml, derived)
 Digits:=40:; pc("g830f1-keep-sign-exp-x",'(sign(exp(x)))',1,5/10^12);
 // g830f1-keep-sign-exp-1 (home.yaml, derived)

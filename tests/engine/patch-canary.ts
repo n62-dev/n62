@@ -343,6 +343,9 @@ const CANARIES: [string, string, RegExp, string][] = [
   // G830f1 (F532), patch 0088: sign takes exp(z) as 1 for any z with no literal i (sign(exp(sqrt(sin(4)))) = 1, so
   // 0^exp(2*sqrt(sin(4))) = 0); the canary is that return, just above 0087's
   ["0088-sign-exp-constant-non-real.patch", "giac-2.1.0/src/gen.cc", /\n {6}if \(a\.is_symb_of_sommet\(at_exp\)\)\n\treturn 1;\n {6}if \(a\.is_symb_of_sommet\(at_pow\)\)\{\n\tgen f=a\._SYMBptr->feuille\[1\];\n/, "gen sign(const gen & a,GIAC_CONTEXT){"],
+  // G830f1 fix round, patch 0088's pow hunk: 0^x is undef for any x whose sign is neither 1 nor -1 (0^(1+i) undef, where
+  // re(x) > 0 gives 0); the canary is the -1 case and the #else that follows it
+  ["0088-sign-exp-constant-non-real.patch", "giac-2.1.0/src/gen.cc", /d=sign\(exponent,contextptr\);\n\tif \(is_one\(d\)\)\n\t  return base;\n\tif \(is_minus_one\(d\)\)\n\t  return unsigned_inf;\n#else\n/, "// 0^k should return 0 if k is assumed to be positive"],
 ];
 
 const tar = tarball(SOURCES.giac);

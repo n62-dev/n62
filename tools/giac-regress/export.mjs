@@ -691,11 +691,11 @@ export function build(cases) {
     patched.push("// patch 0087-sign-even-root-constant-radicand.patch", `// ${id} (derived: an exponent of real part 0)`, `Digits:=40:; pc("${id}",'when(string(${input})=="undef",1,0)',1,1/10^30);`);
     nPatched++;
   }
-  // Patch 0088 (G830f1, F532), written lines: 0^x asks sign(x), and exp of a constant with a non-real value is not real, so
-  // 0 to it is undef (the golden rows are refusals, which the export leaves out). Derived: sin 4 < 0.
+  // Patch 0088 (G830f1, F532), written line: 0^x asks sign(x), and exp of a constant with a non-real value is not real;
+  // 0^x then has a value only when re(x) > 0, and exp(2*sqrt(sin(4))) has real part cos(1.7399) < 0, so 0 to it is undef
+  // (the golden rows are refusals, which the export leaves out; 0^(exp(sqrt(sin(4)))) = 0 is a check line). Derived: sin 4 < 0.
   for (const [id, input] of [
     ["g830f1-zero-pow-exp-2sqrt-sin4-undef", "0^(exp(2*sqrt(sin(4))))"],
-    ["g830f1-zero-pow-exp-sqrt-sin4-undef", "0^(exp(sqrt(sin(4))))"],
   ]) {
     patched.push("// patch 0088-sign-exp-constant-non-real.patch", `// ${id} (derived: a non-real exponent)`, `Digits:=40:; pc("${id}",'when(string(${input})=="undef",1,0)',1,1/10^30);`);
     nPatched++;
