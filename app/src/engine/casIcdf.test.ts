@@ -167,6 +167,11 @@ describe.skipIf(!giacAvailable())("gamma and beta inverses (G835)", () => {
     }
   });
 
+  it("Home: where Giac's own run does not return, the polish answers (oracle: mpmath at 60 digits)", () => {
+    const r = host.home("betad_icdf(1/2,100,1-10^-13)", defaultHomeSettings).result;
+    expect([r.display, r.facts.warn]).toEqual(["0.24233352904", undefined]);
+  }, 60_000);
+
   it("parameters far from 2 and 3 (oracle: mpmath at 60 digits)", () => {
     const cases = [
       ["gammad_icdf(1/100,3,1/2)", "1.48851167297E-31"],

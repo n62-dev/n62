@@ -294,6 +294,11 @@ export function erfValueText(giac: Giac, text: string, q: Quoting): string {
  *  1E-13 and 1 − 1E-13, and give p itself at p = 1, where the gamma's value is +infinity. */
 const EXACT_CUT: readonly string[] = ["gammad_icdf", "betad_icdf"];
 
+/** G835: `text` calls one of them: Giac's own run of it may not return (its Newton restarts at random). */
+export function giacCutsOurs(text: string): boolean {
+  return icdfCalls(text).some((f) => EXACT_CUT.includes(f));
+}
+
 /** The polish of `text` at P = max(40, digits + 10): its value as Giac prints it, and whether a call fell back. */
 function polishedAt(giac: Giac, text: string, digits: number): { value: string; failed: boolean } {
   const polished = icdfPolished(giac, text);

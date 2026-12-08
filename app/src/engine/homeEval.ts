@@ -18,7 +18,7 @@ import { errorRefusal, floatBounds, invertRefusal, refusalOf, giacPair, hasDefin
 import { enEngine } from "../i18n/enEngine.ts";
 import { approxRange, elementAt, lostFloat, lostNumber, mayBeNumbers, powerPastRange, throughInfinity, underflow, zeroElements } from "./novalue.ts";
 import { climbedFacts, doubleElements } from "./doubleElements.ts";
-import { giacRefusesOurs, icdfAnswer, icdfCalls } from "./icdf.ts";
+import { giacCutsOurs, giacRefusesOurs, icdfAnswer, icdfCalls } from "./icdf.ts";
 import { NO_BODIES, nonSquarePower, shapeRefusal, type Bodies } from "./nonsquare.ts";
 import { POLY_AT, POLY_AT_ANY_DEPTH, unaskedPoly } from "./polyvec.ts";
 import { listAsArguments } from "./listargs.ts";
@@ -549,7 +549,8 @@ export function homeEval(
   const badShape = shapeRefusal(square); // G225: or dot, cross of vectors of different lengths
   if (badShape) return refuse(badShape, "exact");
   if (square === "unchecked") unsquared = { ...(once ? { once: true } : {}), squareUnchecked: true };
-  if (isTimeout(exactOut)) return viaFloat("float-timeout");
+  // G835: Giac's own gamma or beta inverse that did not return: the polish never calls it.
+  if (isTimeout(exactOut)) return (giacCutsOurs(exactBody) ? polishedResult() : null) ?? viaFloat("float-timeout");
   const noLimit = errorRefusal(exactBody, exactOut); // G305 (F182): one-sided limits that differ: no limit, never the float's one side
   if (noLimit) return refuse(noLimit === "notInvertible" ? invertRefusal(giac, exactBody, Math.trunc(s.digits), once, form.targets) : noLimit, "exact"); // G809 (F498): no inverse, never the double's
   // G221 (F195): Giac refuses a ν that is no integer (student_cdf(2.5,1)): the polish computes it, or the float path answers as before.
