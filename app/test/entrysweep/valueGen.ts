@@ -31,7 +31,8 @@ export const ROWS: readonly string[][] = [
   ["shift+sq", "d2"], ["d2", "pow", "d3"],
 ];
 /** Where the caret stands when the pick comes (textbook entry): the presses, and the line with `#` there. `then`: keys pressed after the
- *  pick (R988: on the empty line a Paste of −4 then x² must be (−4)², never −4²); `recall`: an input pick there is a recall and stays as
+ *  pick (R988: on the empty line a Paste of −4 then x² must be (−4)², never −4²; R988f1: alone in a box below the line too, and a
+ *  picked input there); `recall`: an input pick there is a recall and stays as
  *  typed (owner, 2026-12-07), so the context takes a Paste in its place. */
 export const CONTEXTS: readonly { name: string; presses: string[]; frame: string; then?: string[]; recall?: true }[] = [
   { name: "empty line", presses: [], frame: "#" },
@@ -45,6 +46,10 @@ export const CONTEXTS: readonly { name: string; presses: string[]; frame: string
   { name: "denominator", presses: ["d1", "frac"], frame: "1/#" },
   { name: "empty line, then x²", presses: [], frame: "(#)^2", then: ["sq"], recall: true },
   { name: "empty line, then ÷ 2", presses: [], frame: "(#)/2", then: ["div", "d2"], recall: true },
+  { name: "exponent, then x²", presses: ["d2", "pow"], frame: "2^((#)^2)", then: ["sq"] },
+  { name: "denominator, then x²", presses: ["d1", "frac"], frame: "1/((#)^2)", then: ["sq"] },
+  { name: "argument, then x²", presses: ["sin"], frame: "sin((#)^2*pasdeg)", then: ["sq"] },
+  { name: "numerator, then x² and ÷ 3", presses: ["d2", "add", "frac"], frame: "2+(#)^2/3", then: ["sq", "down", "d3"] },
 ];
 
 /** `count` value sequences from `seed`, v and p1 in turn (even indices v): the same seed gives the same sequences. The p1 ones take
@@ -60,7 +65,7 @@ export function generateValues(seed: number, count: number, keys: KeyOf[] = keys
       out.push({ ...(vs[i / 2] as Sequence), id, kind: "v" });
       continue;
     }
-    // (every context with every pick in turn: the gate's 33 p1 sequences meet all 31 pairs; the row is drawn)
+    // (every context with every pick in turn: the gate's 45 p1 sequences meet all 43 pairs; the row is drawn)
     const k = (i - 1) / 2;
     const row = pick(ROWS);
     const ctx = CONTEXTS[k % CONTEXTS.length] as (typeof CONTEXTS)[number];

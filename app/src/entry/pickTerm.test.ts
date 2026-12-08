@@ -70,12 +70,24 @@ describe("asPick: a pick on a line with text is one term (R937)", () => {
     expect(asPick(field([["", 0], ["5", 0], ["\\%", 0]], 2), "2")).toBe("\\times2");
     expect(asPick(field([["", 0], ["5", 0], ["!", 0]], 2), "2")).toBe("\\times2");
   });
-  test("alone in its box (an empty line, denominator, argument, exponent) it goes in as it is", () => {
+  test("alone on the empty line a pick goes in as it is (the recall)", () => {
     expect(asPick(field([["", 0]], 0), "3+4")).toBe("3+4");
-    expect(asPick(field([["", 0], ["", 1], ["2", 1], ["", 1], ["\\frac{2}{}", 0]], 3), "3+4")).toBe("3+4"); // 2÷□
-    expect(asPick(field([["", 0], ["\\sin", 0], ["", 1], ["\\left(\\right)", 0]], 2), "3+4")).toBe("3+4"); // sin(□)
-    expect(asPick(field([["", 0], ["5", 0], ["", 1], ["^{}", 0]], 2), "2+1")).toBe("2+1"); // 5^□
-    expect(asPick(field([["", 0], ["", 1], ["", 1], ["\\sqrt[]{}", 0]], 2), "-3")).toBe("-3"); // ⁿ√ index
+  });
+  test("R988f1: alone in a box below the line (denominator, argument, exponent, index) a pick or Paste is one term, as on the empty line", () => {
+    const over = field([["", 0], ["", 1], ["2", 1], ["", 1], ["\\frac{2}{}", 0]], 3); // 2÷□
+    const sin = field([["", 0], ["\\sin", 0], ["", 1], ["\\left(\\right)", 0]], 2); // sin(□)
+    const pow = field([["", 0], ["5", 0], ["", 1], ["^{}", 0]], 2); // 5^□
+    const index = field([["", 0], ["", 1], ["", 1], ["\\sqrt[]{}", 0]], 2); // ⁿ√ index
+    expect(asPick(over, "3+4")).toBe(L("3+4"));
+    expect(asPick(sin, "3+4")).toBe(L("3+4"));
+    expect(asPick(pow, "2+1")).toBe(L("2+1"));
+    expect(asPick(pow, "2-5")).toBe(L("2-5")); // a picked input
+    expect(asPick(index, "-3")).toBe(L("-3"));
+    for (const v of ["-3", "-1.5", "1+2\\imaginaryI", "\\frac{1}{3}", "\\ans+1"]) expect(asPick(pow, v, true), v).toBe(L(v));
+    for (const v of ["36", "2.5", "1{,}5", "2.5\\emark-3", "x", "\\res{1}{-3}", "\\imaginaryI", "\\left\\{1{,}5;2{,}25\\right\\}"])
+      for (const f of [over, sin, pow, index]) expect(asPick(f, v, true), v).toBe(v);
+    expect(asPick(pow, "2+3\\blacktriangleright A")).toBe(L("2+3")); // a store: its value part, then the rule
+    expect(asPick(pow, "5\\blacktriangleright A")).toBe("5");
   });
   test("R988: a Paste on an empty line is one term: a sign, a sum or a complex in brackets, a number bare; a recall as it is", () => {
     const empty = field([["", 0]], 0);
@@ -84,7 +96,6 @@ describe("asPick: a pick on a line with text is one term (R937)", () => {
     expect(asPick(field(FIVE_FIVE, [0, 3]), "-3", true)).toBe(L("-3")); // a whole-line selection leaves an empty line
     expect(asPick(empty, "-\\imaginaryI", true)).toBe(L("-\\imaginaryI"));
     expect(asPick(empty, "-3")).toBe("-3"); // a recalled input: as typed
-    expect(asPick(field([["", 0], ["5", 0], ["", 1], ["^{}", 0]], 2), "-3", true)).toBe("-3"); // alone in a box below the line: as it is
     expect(asPick(field([["", 0], ["5", 0]], 1), "-3", true)).toBe(`\\times${L("-3")}`); // a line with text: as before
   });
   test("a whole-line selection leaves nothing: 6×6 goes in as it is", () => {
