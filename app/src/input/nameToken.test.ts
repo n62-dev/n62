@@ -42,6 +42,9 @@ describe("R356: a name token through the registry", () => {
     expect((await named("\\operatorname{\\Delta T}_{1}")).r.giac).toBe("DeltaT_1");
     expect((await named("\\omega_{n}")).r.giac).toBe("omega_n");
     expect((await named("\\beta_{2}+1")).r.giac).toBe("beta_2+1");
+    // ΔT stored: its subscripted ΔT_1 is another name, never ΔT's value then a stray subscript
+    const stored = (latex: string) => latexToGiacInfo(latex, { registry: table(["ΔT", "DeltaT"]), userValues: new Set(["DeltaT"]) });
+    expect(stored("\\operatorname{\\Delta T}_{1}+\\operatorname{\\Delta T}")).toMatchObject({ giac: "DeltaT_1+DeltaT", names: { ΔT_1: "DeltaT_1" } });
     expect((await named("\\operatorname{rate}+1")).r.giac).toBe("rate+1");
     expect((await named("\\operatorname{rate}\\left(2\\right)")).r.giac).toBe("rate(2)");
     expect((await named("\\operatorname{\\mathrm{rate}}\\cdot3")).r.giac).toBe("rate*3");

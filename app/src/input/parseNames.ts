@@ -64,21 +64,25 @@ export function storedValue(pr: NameParser, text: string, display: string | unde
   return e !== undefined && pr.values?.has(e) ? e : undefined;
 }
 
-/** A name token: `display` (the group just read) with a subscript after it (`\operatorname{\Delta T}_{1}` ΔT_1), as its
- *  engine name; a new display is listed in `fresh` under its proposed one. Undefined, nothing more read: no registry, or
- *  a group that is no name without a subscript (the caller's own message). */
+/** `display` (the group just read) with the subscript after it, if any (`\operatorname{\Delta T}_{1}` ΔT_1; the `_` and its
+ *  group are read); a subscripted one that is no name is refused. Unchanged, nothing read, without a registry. */
+export function withSubscript(pr: NameParser, display: string | undefined): string | undefined {
+  if (!pr.registry || display === undefined || !pr.isCh("_")) return display;
+  pr.pos++;
+  const from = pr.pos;
+  if (pr.isCh("{")) pr.groupText();
+  else pr.pos++;
+  const d = `${display}_${groupDisplay(pr.toks.slice(from, pr.pos)) ?? "?"}`;
+  if (!isName(d)) throw parseError("parse.notAName", { name: d });
+  return d;
+}
+
+/** A name token: `display` (the group just read, withSubscript) as its engine name; a new display is listed in `fresh` under
+ *  its proposed one. Undefined: no registry, or a group that is no name (the caller's own message). */
 export function nameToken(pr: NameParser, display: string | undefined): string | undefined {
   const reg = pr.registry;
-  if (!reg || display === undefined) return undefined;
-  let d = display;
-  if (pr.isCh("_")) {
-    pr.pos++;
-    const from = pr.pos;
-    if (pr.isCh("{")) pr.groupText();
-    else pr.pos++;
-    d = `${display}_${groupDisplay(pr.toks.slice(from, pr.pos)) ?? "?"}`;
-    if (!isName(d)) throw parseError("parse.notAName", { name: d });
-  } else if (!isName(d)) return undefined;
+  const d = withSubscript(pr, display);
+  if (!reg || d === undefined || !isName(d)) return undefined;
   const known = knownEngine(d, reg, pr.values);
   if (known !== undefined) return known;
   return (pr.fresh[d] ??= proposed(d, reg, pr.values));
@@ -127,7 +131,10 @@ export async function withNames<R extends { names?: Readonly<Record<string, stri
   const got: { pair: NamePair; fresh: boolean }[] = [];
   for (const display of Object.keys(first.names)) {
     const a = await allocate(display);
-    if ("refused" in a) throw parseError(a.refused.key, { name: a.refused.name });
+    if ("refused" in a) {
+      const { key, name } = a.refused;
+      throw parseError(key, { name });
+    }
     got.push(a);
   }
   const r = parse(withPairs(reg, got.map((a) => a.pair)));

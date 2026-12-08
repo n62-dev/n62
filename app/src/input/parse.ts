@@ -12,7 +12,7 @@ import { negateUncertain } from "./pmPercent.ts";
 import { baseLiteral, chip, eNumber, nameChip, resChipKey, resultChip, signedInside, skipGroup, unitsAfter, type ValueParser } from "./parseValues.ts";
 import { APPROX, ARING, CARET, EMARK, LOGIC, MICRO, PERMILLE, promptId, tokenize, type Tok } from "./tokenize.ts";
 import { eLiteral, tenPowerAt } from "./tenPower.ts";
-import { groupDisplay, nameToken, refuseOurs, storedValue, storeName, type NameParser } from "./parseNames.ts";
+import { groupDisplay, nameToken, refuseOurs, storedValue, storeName, withSubscript, type NameParser } from "./parseNames.ts";
 import type { Names } from "../engine/nameRegistry.ts";
 
 export { FUNCS, GREEK, INVERSE, LETTER_NAMES, type ParseInfo, type ParseOptions, type UnitsInfo } from "./parseTables.ts";
@@ -665,7 +665,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
           this.expectCh("}");
         } else text = this.groupText();
         refuseOurs(text); // G341: where a typed name is read
-        const display = name === "operatorname" && this.registry ? groupDisplay(this.toks.slice(from, this.pos)) : undefined; // R356
+        const display = name === "operatorname" ? withSubscript(this, groupDisplay(this.toks.slice(from, this.pos))) : undefined; // R356
         if (name === "mathrm" && text === "e") return "ExponentialE";
         if (name === "mathrm" && text === "i") return "ImaginaryUnit";
         const stored = name === "operatorname" ? storedValue(this, text, display) : undefined;
