@@ -24,7 +24,7 @@ function field(line = "") {
       range = [o, o];
     },
     get selection() {
-      return { ranges: [range] as [number, number][], direction: "none" as const };
+      return { ranges: [range] as [number, number][] };
     },
     set selection(s: { ranges: [number, number][] }) {
       range = s.ranges[0] as [number, number];

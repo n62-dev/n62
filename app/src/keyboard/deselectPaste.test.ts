@@ -32,6 +32,7 @@ function ctx(app: string | null = null, entryShown = true) {
   const entry = new EntryController();
   const session = {
     shift: false, alpha: false, shiftLock: false, settings: { entry: "textbook" }, items: [], taps: { tap() {} },
+    endWord() {},
     clearModifiers() {}, hasResult: () => false,
   };
   const shell = { app, sheet: null, sheetPending: null, loading: null, prompt: null, opening: Promise.resolve(), showsEntry: entryShown, nav: () => false };

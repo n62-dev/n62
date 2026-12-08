@@ -33,6 +33,7 @@ function ctx(opts: { statuses?: string[]; app?: boolean; view?: string; showsEnt
     settings: { entry: "textbook" },
     items,
     taps: { tap() {} },
+    endWord() {},
     clearModifiers() {},
     hasResult: () => items.some((i) => i.status === "done"),
     formKey: (k: string) => (log.push(`formKey ${k}`), Promise.resolve(true)),

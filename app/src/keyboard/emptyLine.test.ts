@@ -30,6 +30,7 @@ function ctx(stored = true) {
     settings: { entry: "textbook" },
     items: stored ? [{ id: 1, status: "done", latex: "7" }] : [],
     taps: { tap() {} },
+    endWord() {},
     clearModifiers() {},
     hasResult: () => stored,
     undoRemoved: () => (log.push("undoRemoved"), false),

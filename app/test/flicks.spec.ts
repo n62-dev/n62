@@ -228,11 +228,11 @@ test("lock flicks: down on Alpha locks capitals, and a flick up types `=` withou
   await tap(page, ["vars", "math"]);
   await flick(page, "dot", "up");
   await tap(page, ["d5"]);
-  expect(await entryValue(page)).toBe("AB=V");
+  expect(await entryValue(page)).toBe("\\operatorname{AB}=V"); // R358: A B under the lock is one name; = ends it
   expect((await mods(page)).alphaLock).toBe(true);
   await tap(page, ["alpha"]); // a tap unlocks, as before
   await tap(page, ["d5"]);
-  expect(await entryValue(page)).toBe("AB=V5");
+  expect(await entryValue(page)).toBe("\\operatorname{AB}=V5");
 });
 
 test("lock flicks: up on Alpha locks lower case; a flick down there gives the capital; the same flick unlocks", async ({ page }) => {
@@ -241,18 +241,18 @@ test("lock flicks: up on Alpha locks lower case; a flick down there gives the ca
   await tap(page, ["vars"]);
   await flick(page, "math", "down");
   await tap(page, ["tmpl"]);
-  expect(await entryValue(page)).toBe("aBc");
+  expect(await entryValue(page)).toBe("\\operatorname{aBc}"); // R358: the flick's letter joins the lock's word
   await flick(page, "alpha", "up");
   expect(await mods(page)).toEqual({ shift: false, alpha: false, shiftLock: false, alphaLock: false, capsLock: false });
   await tap(page, ["d1"]);
-  expect(await entryValue(page)).toBe("aBc1");
+  expect(await entryValue(page)).toBe("\\operatorname{aBc}1");
 });
 
 test("Shift and Alpha taps stay as on the G2 (one-shot, Alpha twice locks) and are counted; flicks are not", async ({ page }) => {
   await tap(page, ["shift", "dot", "alpha", "vars", "shift", "alpha", "math"]);
   expect(await entryValue(page)).toBe("=Ab");
   await tap(page, ["alpha", "alpha", "d5", "d5", "alpha"]);
-  expect(await entryValue(page)).toBe("=AbVV");
+  expect(await entryValue(page)).toBe("=Ab\\operatorname{VV}"); // R358: V V under the lock is one name
   await flick(page, "shift", "up");
   await flick(page, "shift", "up");
   await flick(page, "alpha", "down");
