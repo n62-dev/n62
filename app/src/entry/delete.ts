@@ -49,7 +49,8 @@ import {
   isScript,
   isOperator,
 } from "./boxes.ts";
-import { numberRunStart } from "./numberRun.ts";
+import { eNumberStart, numberRunStart } from "./numberRun.ts";
+import { fracTimes } from "./oneTerm.ts";
 
 type Field = Pick<
   MathfieldElement,
@@ -66,6 +67,7 @@ interface Where {
 /** ⌫ (dir −1) or Del (dir +1) on the line; every press is handled here. */
 export function press(mf: Field, dir: -1 | 1): true {
   if (dir < 0 && keyBack(mf)) return true;
+  if (digitTimes(mf, dir)) return true;
   // (F510: a Select that stopped on a big operator's atom grows to its whole template, shown: the next press deletes it)
   if (wholeOp(mf)) return true;
   if (keepSelectedBox(mf)) return true;
@@ -80,6 +82,21 @@ export function press(mf: Field, dir: -1 | 1): true {
 }
 
 const remove = (mf: Field, dir: -1 | 1): void => void mf.executeCommand(dir < 0 ? "deleteBackward" : "deleteForward");
+
+/**
+ * R985f1 (pass 308): ⌫ right after (Del right before) a digit that is the whole number before the × it gained before a stacked fraction
+ * (field.ts, oneTerm.ts fracTimes) takes that × too: 1 ÷ 2 ▶ ⇤ 3 ⌫ is ½ again, never ×½. A longer number keeps it (34×½ ⌫ is 3×½). True: handled.
+ */
+function digitTimes(mf: Field, dir: -1 | 1): boolean {
+  if (!mf.selectionIsCollapsed) return false;
+  const at = dir < 0 ? mf.position : mf.position + 1; // the digit
+  const d = depthAt(mf, at);
+  if (at < 1 || at > mf.lastOffset || !/^\d$/.test(latexAt(mf, at)) || depthAt(mf, at - 1) !== d) return false;
+  if (numberRunStart(mf, at, d) !== at - 1 || eNumberStart(mf, at, d) !== undefined || fracTimes(mf, at) === undefined) return false;
+  mf.selection = { ranges: [[at - 1, at + 1]] };
+  remove(mf, -1);
+  return true;
+}
 
 /**
  * R47 (F39): `c` is the gap between a function's name and its pair (`log‸(`), where ◀ ▶ never stop (stops.ts) but a set position or
