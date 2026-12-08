@@ -126,8 +126,11 @@ export const nDigits = (line: string): number => count(digitsOf(line), /\d/g);
  *  whole node (`\left(\right)`, `\sin\left(\right)`) is the line's own: the digits around it are not boxes of one node. */
 export function partialGap(raw: string): boolean {
   // (R973: ∫'s `\,d` splits its integrand from its variable, as a separator; ∫ itself opens a node that never closes on the line,
-  // its variable box ending with it; a thin or thick space alone is no separator: `0∫□d□4` holds a whole ∫ between 0 and 4)
+  // its variable box ending with it; a thin or thick space alone is no separator: `0∫□d□4` holds a whole ∫ between 0 and 4.
+  // R989: a table opens at its `\begin` and closes at its `\end`, so its `&` and `\\` are its own: `3(□;□)3` holds a whole vector)
   const gap = raw
+    .replace(/\\begin\{[a-z*]*\}/g, "\\left")
+    .replace(/\\end\{[a-z*]*\}/g, "\\right")
     .replace(/\\(left|right)(?:\\[{}]|[()[\]|.])/g, "\\$1")
     .replace(/\\,\s*\\mathrm\{d\}/g, "&")
     .replace(/(?<!\\)\\[,;:!]/g, " ")
@@ -143,6 +146,19 @@ export function partialGap(raw: string): boolean {
   return low < 0 && depth - low > 0;
 }
 
+/** R989: `gap` is a lone `,` or `;` in a list's braces (Shift + 8, R54: one box; the user typed the separator, and ⌫ right after it
+ *  deletes it as any leaf, rule 1: `{1,16}` ⌫ after the comma is `{116}`). `at`: where the gap's first digit run starts in `line`. */
+function listComma(line: string, at: number, gap: string): boolean {
+  if (!/^\s*[,;]\s*$/.test(gap)) return false;
+  const open: string[] = [];
+  for (const m of line.slice(0, at).matchAll(/\\left(?:\\[{}]|[()[\]|.])|\\right(?:\\[{}]|[()[\]|.])|\\begin\{[a-z*]*\}|\\end\{[a-z*]*\}|\\[{}]|[{}]/g)) {
+    const t = m[0];
+    if (t.startsWith("\\left") || t.startsWith("\\begin") || t === "{") open.push(t);
+    else if (t.startsWith("\\right") || t.startsWith("\\end") || t === "}") open.pop();
+  }
+  return open.at(-1) === "\\left\\{";
+}
+
 /** b3, the grid's (c): the digits of two boxes of one node put side by side by a press. */
 export function gluedDigits(before: string, after: string): string | undefined {
   const b = digitsOf(before);
@@ -152,7 +168,7 @@ export function gluedDigits(before: string, after: string): string | undefined {
     const [x, y] = [runs[i] as RegExpMatchArray, runs[i + 1] as RegExpMatchArray];
     const joined = x[0] + y[0];
     const gap = b.slice((x.index as number) + x[0].length, y.index as number);
-    if (partialGap(gap) && a.includes(joined) && !b.includes(joined)) return `the digits ${x[0]} and ${y[0]} of two boxes side by side (${joined})`;
+    if (partialGap(gap) && !listComma(b, x.index as number, gap) && a.includes(joined) && !b.includes(joined)) return `the digits ${x[0]} and ${y[0]} of two boxes side by side (${joined})`;
   }
   return undefined;
 }
