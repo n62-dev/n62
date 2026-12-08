@@ -190,8 +190,8 @@ export function hardwareKey(ev: KeyboardEvent, tg: HwTarget): boolean {
     return true;
   }
   // a character outside ASCII (é, µ, π from a keyboard layout) is left to MathLive, as before; under a sheet a dead press, but a
-  // letter (α, π) goes to the sheet (R357: a name field takes a Greek letter, or refuses it with its line; any other sheet: dead)
-  if (ch < " " || ch > "~") return sheet && (/^\p{L}$/u.test(ch) ? (tg.onLetter(ch, ev.repeat), true) : dead(ev, tg));
+  // Greek letter (α, π) goes to the sheet (R357: a name field takes it, or refuses it with its line; any other sheet: dead)
+  if (ch < " " || ch > "~") return sheet && (/^\p{Script=Greek}$/u.test(ch) ? (tg.onLetter(ch, ev.repeat), true) : dead(ev, tg));
   if ((ch === "e" || ch === "E") && afterNumber(mf)) {
     tg.onKey("emark", "primary", ev.repeat);
     return true;
