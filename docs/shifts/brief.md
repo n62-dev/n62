@@ -121,7 +121,6 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| D1 | [A266f1](packages/A266f1.md) WebView and bars, the five looks | annabell, Sonnet | `p1/annabell-barsdevice` | – |
 | D2 | [A73f2](packages/A73f2.md) CAS-last cold start time | annabell, Sonnet | `p1/annabell-casstart2` | – |
 | D3 | [R701](packages/R701.md) Sync folder on Android | annabell, Sonnet | `p1/annabell-folderproxy` | – |
 | D4 | [A204](packages/A204.md) a Content-Security-Policy | annabell, Sonnet | `p1/annabell-csp` | – |
