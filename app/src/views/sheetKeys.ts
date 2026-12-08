@@ -4,6 +4,7 @@
 import { actionFor, type Key, type Layer } from "../keyboard/keyboard.ts";
 import { deadPress, holdKeys, isSelect, layerOf, modsFor, special, type Mods, type RouteCtx } from "../keyboard/route.ts";
 import type { MenuItem } from "../apps/types.ts";
+import { sheetChunk } from "./sheetView.svelte.ts";
 import type { Level, Sheet } from "./sheet.svelte.ts";
 
 export type SheetKey =
@@ -361,7 +362,7 @@ export function sheetAct(c: RouteCtx, key: Key, layer: Layer | undefined, mods?:
     }
     case "palette":
       // R357: Shift + 9's palette over the name field (its code and the palettes load first; the keys pressed meanwhile wait for them)
-      void holdKeys(c, import("./namePalette.ts").then((m) => m.openNamePalette(c, sheet, level)));
+      void holdKeys(c, sheetChunk.palette ? sheetChunk.palette.openNamePalette(c, sheet, level) : Promise.resolve(c.dead()));
       return true;
     case "backspace":
       // in Find ⌫ on an empty query goes back from a category to the list of categories; elsewhere nothing to delete is a dead

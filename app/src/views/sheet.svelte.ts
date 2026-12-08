@@ -9,7 +9,7 @@ import { lastPicks } from "./picks.ts";
 import { t } from "../i18n/index.ts";
 import { sheetKey } from "./sheetKeys.ts";
 export { appsSheet, menuItems, menuSheet } from "../apps/shellSheets.ts"; // R930: the shell's Apps and ☰ sheets, built once this model is in
-import type { Key } from "../keyboard/keyboard.ts";
+import type { Key, PaletteItem } from "../keyboard/keyboard.ts";
 
 /** Lists with more items than this get the letter filter (docs/05 3.1: "for lists longer than 10 items"). */
 export const FILTER_ABOVE = 10;
@@ -319,6 +319,8 @@ export interface NameField {
   refuse(filter: string, ch: string): string | undefined;
   /** The name as one token on the line (the registry's latexOf: `\operatorname{\Delta T}`). */
   latex(name: string): string;
+  /** Shift + 9's pick (its palette over the field): the letter it types after `filter`, or the grammar's line. */
+  pick(filter: string, cell: PaletteItem): { ch: string } | { why: string };
 }
 
 export interface SheetOptions {

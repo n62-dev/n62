@@ -10,8 +10,7 @@ import { keyboard, type Key } from "../keyboard/keyboard.ts";
 import { symbols } from "../keyboard/shiftPalettes.ts";
 import { Session } from "../state/session.svelte.ts";
 import type { Kv } from "../state/storage.ts";
-import { cellLetter } from "./namePalette.ts";
-import { nameRefusal } from "./nameField.ts";
+import { cellLetter, cellPick, nameRefusal } from "./nameField.ts";
 import type { Sheet } from "./sheet.svelte.ts";
 import { sheetJob, storeKey, type SheetCtx } from "./sheetKeys.ts";
 import { findHeld, showStore, typedLatex } from "./storeSheet.svelte.ts";
@@ -65,6 +64,9 @@ describe("the name field's grammar (R357, name-rules.md section 1)", () => {
     expect(cellLetter(by("epsilon"))).toBe("ε");
     expect(cellLetter(by("phi"))).toBe("φ");
     for (const id of ["fact", "deg", "inf", "aring", "percent", "arrow"]) expect(cellLetter(by(id))).toBeUndefined();
+    expect(cellPick("ΔT", by("alpha"))).toEqual({ ch: "α" });
+    expect(cellPick("", by("fact"))).toEqual({ why: "! is not a name: a letter first, then letters and digits, one subscript at the end" });
+    expect(cellPick("ΔT", by("deg"))).toEqual({ why: "ΔT° is not a name: a letter first, then letters and digits, one subscript at the end" });
   });
 });
 
