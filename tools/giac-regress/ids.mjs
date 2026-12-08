@@ -580,12 +580,15 @@ export const PATCHED_IDS = new Map([
   // G830f1 (F532): gen.cc sign took exp(z) as 1 for any z with no literal i (sign(exp(sqrt(sin(4)))) = 1); the g830f1-keep-*
   // rows pass on stock and stay in the check file; 0^ of such an exp with a negative real part is a written line (undef);
   // 0^x of a non-real x with a positive real part was undef and is 0 (0^(1+i))
-  ...["sign-exp-sqrt-sin4", "sign-exp-sqrt-2-minus-pi", "zero-pow-exp-i-sqrt-neg-sin4", "zero-pow-1-plus-i"].map((k) => [`g830f1-${k}`, "0088-sign-exp-constant-non-real.patch"]),  // G834 (hunt 2026-12-07): moyal.cc binomial_icdf and poisson_icdf compared a double t with a long double sum (the tails wrong:
+  ...["sign-exp-sqrt-sin4", "sign-exp-sqrt-2-minus-pi", "zero-pow-exp-i-sqrt-neg-sin4", "zero-pow-1-plus-i"].map((k) => [`g830f1-${k}`, "0088-sign-exp-constant-non-real.patch"]),
+  // G834 (hunt 2026-12-07): moyal.cc binomial_icdf and poisson_icdf compared a double t with a long double sum (the tails wrong:
   // binomial_icdf(1000,1/2,10^-30) = 365, right 321); the g834-keep-* rows pass on stock and stay in the check file, but for the
   // negbinomial control, which needs patch 0010 (stock reads the double field of the exact 1-10^-20 as 0, and 0009's double is 1.0)
   ["g834-keep-negbinomial-3-0.5-1-1e-20", "0010-negbinomial-icdf-exact.patch"],
   ...["binomial-1000-0.5-1e-30", "binomial-1000-0.5-1e-20", "binomial-1000-0.5-1e-14", "binomial-1000-0.5-1-1e-17", "binomial-1000-0.5-1-1e-20", "poisson-1000-1-1e-15", "poisson-1000-1-1e-20", "poisson-10-1-1e-20"].flatMap((k) => [`g834-${k}-12`, `g834-${k}-30`]).map((id) => [id, "0089-discrete-icdf-exact.patch"]),
   ["g834-binomial-1000-0.5-1e-30-1-1e-20", "0089-discrete-icdf-exact.patch"],
+  // G834 fix round 3: an irrational t (stock: 365, right 348) and a t equal to a cdf value (501, right 500)
+  ...["g834-binomial-1000-0.5-exp-50-12", "g834-binomial-1000-0.5-exp-50-30", "g834-binomial-1001-0.5-0.5-tie"].map((id) => [id, "0089-discrete-icdf-exact.patch"]),
 ]);
 // G122: Giac's exact answer is right (patch 0014), but pc()'s evalf of it at Digits 40 cancels the digits of a large k*pi
 // (asin(cos(30!)) = -pi/2+30!-k*pi with k of 32 digits keeps about 7, -pi/2+10^50-k*pi none); Home raises the precision

@@ -151,15 +151,20 @@ WORD_OPS = {
 
 
 def binomial_icdf(n, p, t):
-    """G834: the least k with P(K <= k) >= t for K ~ B(n, p), by the cumulative sum from k = 0 in exact Fractions
-    (n an int, p and t exact, 0 < p < 1)."""
-    p, t = Fraction(p), Fraction(t)
-    s, pmf = Fraction(0), (1 - p) ** n
+    """G834: the least k with P(K <= k) >= t for K ~ B(n, p), by the cumulative sum from k = 0 in integers (n an int, p
+    exact with 0 < p < 1; p = a/b, W_k = C(n,k)*a^k*(b-a)^(n-k), P(K <= k) = (W_0+...+W_k)/b^n). An exact t is compared
+    exactly; an mpmath t (exp(-50)) with the sum at the oracle's precision, and k comes back as an mpf (--counts: mpmath)."""
+    p = Fraction(p)
+    a, b = p.numerator, p.denominator
+    exact = not isinstance(t, mp.mpf)
+    if exact:
+        t = Fraction(t)
+    w, s, bn = (b - a) ** n, 0, b ** n
     for k in range(n + 1):
-        s += pmf
-        if s >= t:
-            return k
-        pmf = pmf * (n - k) * p / ((k + 1) * (1 - p))
+        s += w
+        if (s * t.denominator >= t.numerator * bn) if exact else (mp.mpf(s) / mp.mpf(bn) >= t):
+            return k if exact else mp.mpf(k)
+        w = w * (n - k) * a // ((k + 1) * (b - a))
     raise ValueError(f"binomial_icdf: t {t} above 1")
 
 
