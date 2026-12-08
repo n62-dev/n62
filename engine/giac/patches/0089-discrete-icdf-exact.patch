@@ -1,0 +1,277 @@
+# Upstream: giac 2.1.0 moyal.cc (after patch 0084). binomial_icdf and poisson_icdf compared a double t with a long double cdf sum started from a normal approximation (binomial for n*p >= 30 and n*(1-p) >= 30, poisson always), so the tails were wrong: binomial_icdf(1000,1/2,10^-30) = 365 (right 321), (…,10^-20) = 364 (355), (…,10^-14) = 379 (380), (…,1-10^-17) = 1000 (633, 1-10^-17 is 1.0 as a double); poisson_icdf(1000,1-10^-15) = 1257 (1261), poisson_icdf(1000,1-10^-20) and poisson_icdf(10,1-10^-20) = +infinity (1307, 51); binomial_icdf(1000,1/2,10^-15) looped 22 s with no control_c. Now, when the arguments are rationals (a float as the binary fraction it holds) in range, the least k with P(K <= k) >= t is found by an exact integer walk: binomial from the end the mass is near (W_k = C(n,k)*a^k*(b-a)^(n-k), p = a/b), poisson against rational bounds of e^l scaled by b^M*M!, M doubled until they decide; control_c on every step and a cap of 100000 steps that refuses. poisson_icdf of l < 0 is refused (it was 0). Only the user-facing binomial_icdf and poisson_icdf take it (randbinomial and randpoisson keep the double path); other arguments keep Giac's path.
+# Changed by Pascaline contributors, 2026-12-08
+--- a/src/moyal.cc
++++ b/src/moyal.cc
+@@ -1123,6 +1123,146 @@
+ #endif
+     return n;
+   }
++  // Pascaline patch 0089 (G834): x as an exact rational in r: an integer or a fraction as it is, a double or an MPFR float as
++  // the binary fraction it holds (exactly, so 0.5 is 1/2 and a float t keeps its own digits); false for anything else (a
++  // name, a complex, an irrational exact value, nan, an infinity), which keeps Giac's own path.
++  static bool pas_rational_of(const gen & x,gen & r){
++    if (pas_exact_rational(x)){
++      r=x;
++      return true;
++    }
++    if (x.type==_DOUBLE_){
++      double d=x._DOUBLE_val;
++      if (!(d==d) || !(d-d==0))
++	return false;
++      if (d==0){
++	r=0;
++	return true;
++      }
++      int e;
++      double m=std::frexp(d,&e); // d = m*2^e, 1/2 <= |m| < 1, so m*2^53 is an integer
++      gen M=gen(longlong(std::ldexp(m,53)));
++      e-=53;
++      r=e>=0?M*pow(gen(2),e):M/pow(gen(2),-e);
++      return true;
++    }
++#ifdef HAVE_LIBMPFR
++    if (x.type==_REAL){
++      if (!mpfr_number_p(x._REALptr->inf))
++	return false;
++      if (mpfr_zero_p(x._REALptr->inf)){
++	r=0;
++	return true;
++      }
++      mpz_t z;
++      mpz_init(z);
++      long e=long(mpfr_get_z_2exp(z,x._REALptr->inf)); // x = z*2^e exactly
++      gen Z(z);
++      mpz_clear(z);
++      if (e>1000000 || e<-1000000)
++	return false;
++      r=e>=0?Z*pow(gen(2),int(e)):Z/pow(gen(2),int(-e));
++      return true;
++    }
++#endif
++    return false;
++  }
++  static const int PAS_DISCRETE_ICDF_STEPS=100000;
++  // The numerator and denominator of a rational from pas_rational_of.
++  static void pas_num_den(const gen & q,gen & a,gen & b){
++    if (q.type==_FRAC){
++      a=q._FRACptr->num;
++      b=q._FRACptr->den;
++    }
++    else {
++      a=q;
++      b=1;
++    }
++  }
++
++  // Pascaline patch 0089 (G834): binomial_icdf(n,p,t) by an exact search when n, p and t are rationals (a float as the binary
++  // fraction it holds), 0 <= p <= 1 and 0 <= t <= 1: the least k with P(K <= k) >= t. Giac's path compared a double t
++  // with a long double sum started from a normal approximation, so the tails were wrong (binomial_icdf(1000,1/2,10^-30)
++  // was 365, right 321; t = 1-10^-17 is 1.0 as a double and gave 1000, right 633) and a t near 10^-15 looped with no
++  // control_c for 22 s. With p = a/b and t = c/d, W_k = C(n,k)*a^k*(b-a)^(n-k) are integers and P(K <= k) = S_k/b^n,
++  // S_k = W_0+...+W_k: P(K <= k) >= t is d*S_k >= c*b^n, integers only. W_{k+1} = W_k*(n-k)*a/((k+1)*(b-a)) is exact (both
++  // are integers). For p <= 1/2 the walk goes up from k = 0; else down from k = n on the upper tail U_k = W_{k+1}+...+W_n
++  // (P(K <= k) >= t is d*U_k <= (d-c)*b^n), so the walk starts at the end the mass is near. Every step checks control_c
++  // (Home's step budget and clock stop it), and a walk past PAS_DISCRETE_ICDF_STEPS steps is refused, never guessed.
++  // Returns false (Giac's own path) when an argument is no such rational, or out of range.
++  static bool pas_binomial_icdf(const gen & n0,const gen & p0,const gen & t0,gen & res,GIAC_CONTEXT){
++    gen N,P,T;
++    if (!pas_rational_of(n0,N) || !pas_rational_of(p0,P) || !pas_rational_of(t0,T))
++      return false;
++    if (N.type!=_INT_ || N.val<0 || is_strictly_greater(0,P,contextptr) || is_strictly_greater(P,1,contextptr) || is_strictly_greater(0,T,contextptr) || is_strictly_greater(T,1,contextptr))
++      return false;
++    int n=N.val;
++    if (is_zero(T)){
++      res=0;
++      return true;
++    }
++    gen a,b,c,d;
++    pas_num_den(P,a,b);
++    pas_num_den(T,c,d);
++    if (is_one(T)){ // P(K <= k) = 1 first at k = n when p > 0, at k = 0 when p = 0
++      res=is_zero(a)?0:n;
++      return true;
++    }
++    gen ba=b-a,bn=pow(b,n);
++    bool up=!is_strictly_greater(2*a,b,contextptr);
++    if (up){
++      gen W=pow(ba,n),S=W,B=c*bn;
++      for (int k=0;k<=n;++k){
++	if (k>=PAS_DISCRETE_ICDF_STEPS){
++	  res=gensizeerr(gettext("binomial_icdf: more than 100000 steps"));
++	  return true;
++	}
++	control_c();
++	if (interrupted){
++	  res=gensizeerr(gettext("Stopped by user interruption."));
++	  return true;
++	}
++	if (!is_strictly_greater(B,d*S,contextptr)){
++	  res=k;
++	  return true;
++	}
++	W=iquo(W*gen(n-k)*a,gen(k+1)*ba);
++	S=S+W;
++      }
++      res=n; // not reached: S_n = b^n and c <= d
++      return true;
++    }
++    gen W=pow(a,n),U=0,B=(d-c)*bn;
++    for (int k=n;k>=1;--k){
++      if (n-k>=PAS_DISCRETE_ICDF_STEPS){
++	res=gensizeerr(gettext("binomial_icdf: more than 100000 steps"));
++	return true;
++      }
++      control_c();
++      if (interrupted){
++	res=gensizeerr(gettext("Stopped by user interruption."));
++	return true;
++      }
++      U=U+W; // U_{k-1}
++      if (is_strictly_greater(d*U,B,contextptr)){ // P(K <= k-1) < t <= P(K <= k)
++	res=k;
++	return true;
++      }
++      W=iquo(W*gen(k)*ba,gen(n-k+1)*a);
++    }
++    res=0; // P(K <= 0) >= t
++    return true;
++  }
++  // Pascaline patch 0089 (G834): the exact search when it applies, else Giac's path; an error of one bound is the answer
++  static gen pas_binomial_icdf_or(const gen & n,const gen & p,const gen & t,GIAC_CONTEXT){
++    gen r;
++    if (pas_binomial_icdf(n,p,t,r,contextptr))
++      return r;
++    return binomial_icdf(n,p,t,contextptr);
++  }
++  static bool pas_is_error(const gen & g){
++    return g.type==_STRNG && g.subtype==-1;
++  }
+   gen _binomial_icdf(const gen & g,GIAC_CONTEXT){
+     if (pas_list_x(g)) return pas_map_x(g,_binomial_icdf,contextptr);
+     if ( g.type==_STRNG && g.subtype==-1) return  g;
+@@ -1131,9 +1271,16 @@
+     vecteur & v=*g._VECTptr;
+     int s=int(v.size());
+     if (s==3)
+-      return binomial_icdf(v[0],v[1],v[2],contextptr);
+-    if (s==4)
+-      return binomial_icdf(v[0],v[1],v[3],contextptr)-binomial_icdf(v[0],v[1],v[2],contextptr);
++      return pas_binomial_icdf_or(v[0],v[1],v[2],contextptr);
++    if (s==4){
++      gen hi=pas_binomial_icdf_or(v[0],v[1],v[3],contextptr);
++      if (pas_is_error(hi))
++	return hi;
++      gen lo=pas_binomial_icdf_or(v[0],v[1],v[2],contextptr);
++      if (pas_is_error(lo))
++	return lo;
++      return hi-lo;
++    }
+     return gensizeerr(contextptr);
+   }
+   static const char _binomial_icdf_s []="binomial_icdf";
+@@ -1396,6 +1543,85 @@
+     return poisson_icdf(m._DOUBLE_val,t._DOUBLE_val,contextptr);
+   }
+ 
++  // Pascaline patch 0089 (G834): poisson_icdf(l,t) by an exact search when l and t are rationals (a float as the binary
++  // fraction it holds), l >= 0 and 0 <= t <= 1 (l < 0 refused): the least k with P(K <= k) >= t. Giac's path compared a double t with a
++  // long double sum (poisson_icdf(1000,1-10^-15) was 1257, right 1261; 1-10^-20 is 1.0 as a double and gave +infinity,
++  // right 1307). With S_k = sum_{j<=k} l^j/j! and E = e^l, P(K <= k) >= t is d*S_k >= c*E (t = c/d). E is bounded by
++  // rationals: E_lo = S_M and E_hi = S_M plus the tail's geometric bound l^(M+1)/(M+1)!/(1-l/(M+2)) (M+2 > l). Everything is
++  // scaled by L = b^M*M! (l = a/b), so the terms v_j = L*l^j/j! are integers, v_{j+1} = v_j*a/(b*(j+1)) exactly. The walk
++  // decides d*S_k >= c*E_hi (true) or d*S_k < c*E_lo (false); between the two (E not known closely enough), or at k = M,
++  // M doubles and the walk starts again. E is irrational for l > 0, so no t ties with a cdf value and a large enough M
++  // decides. M starts at 2*ceil(l)+64; an M past PAS_DISCRETE_ICDF_STEPS is refused, never guessed; control_c on every term.
++  static bool pas_poisson_icdf(const gen & l0,const gen & t0,gen & res,GIAC_CONTEXT){
++    gen L,T;
++    if (!pas_rational_of(l0,L) || !pas_rational_of(t0,T))
++      return false;
++    if (is_strictly_greater(0,T,contextptr) || is_strictly_greater(T,1,contextptr))
++      return false;
++    if (is_strictly_greater(0,L,contextptr)){ // no Poisson law has l < 0 (Giac's path answered poisson_icdf(-1,1/2) with 0)
++      res=gensizeerr(contextptr);
++      return true;
++    }
++    if (is_zero(T) || is_zero(L)){ // l = 0: all the mass at 0
++      res=0;
++      return true;
++    }
++    if (is_one(T)){ // P(K <= k) < 1 for every k
++      res=plus_inf;
++      return true;
++    }
++    gen a,b,c,d;
++    pas_num_den(L,a,b);
++    pas_num_den(T,c,d);
++    gen M0=2*_ceil(L,contextptr)+64;
++    if (M0.type!=_INT_ || M0.val>PAS_DISCRETE_ICDF_STEPS){
++      res=gensizeerr(gettext("poisson_icdf: more than 100000 steps"));
++      return true;
++    }
++    for (int M=M0.val;M<=PAS_DISCRETE_ICDF_STEPS;M*=2){
++      gen v0=pow(b,M)*factorial(M),v=v0,E=0;
++      for (int j=0;j<=M;++j){
++	control_c();
++	if (interrupted){
++	  res=gensizeerr(gettext("Stopped by user interruption."));
++	  return true;
++	}
++	E=E+v;
++	if (j<M)
++	  v=iquo(v*a,b*gen(j+1));
++      }
++      // v = v_M; the tail past M is at most v_M*(l/(M+1))/(1-l/(M+2)) = v_M*a*(M+2)/((M+1)*(b*(M+2)-a)), rounded up
++      gen den=gen(M+1)*(b*gen(M+2)-a),num=v*a*gen(M+2);
++      gen Elo=E,Ehi=E+iquo(num+den-1,den);
++      gen cEhi=c*Ehi,cElo=c*Elo,S=0;
++      v=v0;
++      for (int k=0;k<M;++k){
++	control_c();
++	if (interrupted){
++	  res=gensizeerr(gettext("Stopped by user interruption."));
++	  return true;
++	}
++	S=S+v;
++	gen dS=d*S;
++	if (!is_strictly_greater(cEhi,dS,contextptr)){
++	  res=k;
++	  return true;
++	}
++	if (!is_strictly_greater(cElo,dS,contextptr))
++	  break; // c*E_lo <= d*S_k < c*E_hi: undecided, a larger M
++	v=iquo(v*a,b*gen(k+1));
++      }
++    }
++    res=gensizeerr(gettext("poisson_icdf: more than 100000 steps"));
++    return true;
++  }
++  // Pascaline patch 0089 (G834): the exact search when it applies, else Giac's path
++  static gen pas_poisson_icdf_or(const gen & l,const gen & t,GIAC_CONTEXT){
++    gen r;
++    if (pas_poisson_icdf(l,t,r,contextptr))
++      return r;
++    return poisson_icdf(l,t,contextptr);
++  }
+   gen _poisson_icdf(const gen & g,GIAC_CONTEXT){
+     if (pas_list_x(g)) return pas_map_x(g,_poisson_icdf,contextptr);
+     if ( g.type==_STRNG && g.subtype==-1) return  g;
+@@ -1404,9 +1630,16 @@
+     vecteur & v=*g._VECTptr;
+     int s=int(v.size());
+     if (s==2)
+-      return poisson_icdf(v[0],v[1],contextptr);
+-    if (s==3)
+-      return poisson_icdf(v[0],v[2],contextptr)-poisson_icdf(v[0],v[1],contextptr);
++      return pas_poisson_icdf_or(v[0],v[1],contextptr);
++    if (s==3){
++      gen hi=pas_poisson_icdf_or(v[0],v[2],contextptr);
++      if (pas_is_error(hi))
++	return hi;
++      gen lo=pas_poisson_icdf_or(v[0],v[1],contextptr);
++      if (pas_is_error(lo))
++	return lo;
++      return hi-lo;
++    }
+     return gensizeerr(contextptr);
+   }
+   static const char _poisson_icdf_s []="poisson_icdf";
