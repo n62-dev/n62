@@ -18,6 +18,11 @@ describe("G832: floatBesideVector", () => {
     expect(floatBesideVector("exp(10^-14*[[pi,2E3],[1,7]])")).toBe(true);
     expect(floatBesideVector("[[1,2],[3,4]]^-1*0.5")).toBe(true);
   });
+  it("G832f1: reads a typed list (the parser writes braces as list[…]) as a literal", () => {
+    expect(floatBesideVector("list[0.1,1]/3")).toBe(true);
+    expect(floatBesideVector("mylist[0]*0.5")).toBe(false); // a name that ends in list indexes
+    expect(floatBesideVector("l[0]*0.5")).toBe(false);
+  });
   it("reads no vector in an index, and no float in a string or a name", () => {
     expect(floatBesideVector("l[0]*0.5")).toBe(false);
     expect(floatBesideVector("f(x)[1]+2.5")).toBe(false);
@@ -48,6 +53,12 @@ describe.skipIf(!giacAvailable())("G832: the float path's shared doubles", () =>
 
   it("confirms no digit of one entry either (a number whose input holds the matrix)", () => {
     const r = home(`inv(sin(${M}))[0][1]`, 12);
+    expect(r).toMatchObject({ ok: true, path: "float-timeout", approximate: true });
+    expect(r.facts).toMatchObject({ reliableDigits: null, warn: "unchecked" });
+  });
+
+  it("G832f1: confirms no digit when the matrix is typed as a list of lists (braces, list[…])", () => {
+    const r = home(`inv(sin(${M.replace(/\[/g, "list[")}))`, 12);
     expect(r).toMatchObject({ ok: true, path: "float-timeout", approximate: true });
     expect(r.facts).toMatchObject({ reliableDigits: null, warn: "unchecked" });
   });

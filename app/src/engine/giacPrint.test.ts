@@ -74,6 +74,8 @@ describe("brackets", () => {
     expect(vectorLiterals("[1,2][0]", "typed")).toEqual([{ open: 0, close: 4 }]);
     for (const index of ["l[0]", "l [0]", "f(x)[1]", "m[0][1]", '"a]"[0]', "x1[2]", '"[1,2]"']) expect(vectorLiterals(index, "typed")).toEqual([]);
     expect(vectorLiterals("[1,2", "typed")).toEqual([]);
+    expect(vectorLiterals("list[1,2]", "typed")).toEqual([{ open: 4, close: 8 }]); // G832f1: the parser's braces
+    for (const index of ["mylist[0]", "a.list[0]"]) expect(vectorLiterals(index, "typed")).toEqual([]);
   });
   it("G377: outerGroups gives the outer brackets with the name that calls each, skips strings, stops at an unclosed one", () => {
     expect(outerGroups('piecewise(x==1,2,3)+[a,(b)]-"(" + {c}', "typed")).toEqual([

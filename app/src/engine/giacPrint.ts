@@ -669,7 +669,8 @@ export function outerGroups(s: string, q: Quoting): { open: number; close: numbe
 
 /** G832: every `[` of `s` (at any depth, outside strings) that indexes nothing, so it opens a vector or matrix literal
  *  (`[1,2]`, `inv([[…]])`, both of `[[1,2]][0]`'s inner brackets), with where it closes. A `[` right after a name or
- *  number, `]`, `)` or a string's end (spaces between allowed) indexes: `a[1]`, `a [1]`, `f(x)[0]`, `"a]"[0]`.
+ *  number, `]`, `)` or a string's end (spaces between allowed) indexes: `a[1]`, `a [1]`, `f(x)[0]`, `"a]"[0]`; but
+ *  the one of the whole name `list[` opens a list literal (G832f1: the parser writes typed braces so), not `mylist[0]`.
  *  Stops at one that does not close. */
 export function vectorLiterals(s: string, q: Quoting): { open: number; close: number }[] {
   const out: { open: number; close: number }[] = [];
@@ -678,7 +679,9 @@ export function vectorLiterals(s: string, q: Quoting): { open: number; close: nu
     const close = closing(s, k, q);
     if (close < 0) return true;
     const last = s.slice(0, k).trimEnd().slice(-1);
-    if (!(isNameChar(last) || last === "]" || last === ")" || last === '"')) out.push({ open: k, close });
+    const at = k + 1 - LIST_TYPE.length;
+    const list = at >= 0 && s.startsWith(LIST_TYPE, at) && !isNameChar(s.charAt(at - 1)) && s.charAt(at - 1) !== ".";
+    if (list || !(isNameChar(last) || last === "]" || last === ")" || last === '"')) out.push({ open: k, close });
     return false;
   }, q);
   return out;

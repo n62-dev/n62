@@ -44,7 +44,7 @@ export function hasFloat(text: string): boolean {
   return FLOAT_LITERAL.test(text.includes('"') ? withoutStrings(text, '""', "printed") : text); // G172: `"1.5"` is text
 }
 
-/** G832 (F521): typed `text` holds a vector or matrix literal (a `[` that indexes nothing) and a typed decimal (`0.1`,
+/** G832 (F521): typed `text` holds a vector, matrix or list literal (a `[` that indexes nothing, or `list[`) and a typed decimal (`0.1`,
  *  `2E3`). Giac's arithmetic on a vector that mixes floats and exact entries runs in doubles at every Digits
  *  (`[0.1,1]/3` holds 0.33333333333333, `[[0.1,1],[2,3]]^-1` is all doubles), so a read at W and one at W + 20 share
  *  those doubles and agree on their noise: inv(sin(M)) confirmed 38 digits where 13 are right. */
