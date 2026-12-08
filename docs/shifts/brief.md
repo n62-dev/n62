@@ -81,7 +81,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 |---|---|---|---|---|
 | B70c | [G832](packages/G832.md) Home's float path after an exact timeout confirms 38 digits of inv(sin(M)) at 30 where 13 are right … | gorge, Opus | `p1/gorge-floatmatsin` | – |
 | B70c1 | [G833](packages/G833.md) Home's float path after an exact timeout confirms rank 3 of sin(10⁵·M) where it is 2 … | gorge, Opus | `p1/gorge-floatrank` | G832 |
-| B70f | [G834](packages/G834.md) the discrete icdfs are exact in their ta … | gorge, Opus | `p1/gorge-discreteicdf` | – |
 | B70f1 | [G845](packages/G845.md) rank of an approx() matrix whose rows depend is = 3 where 2 … | gorge, Opus | `p1/gorge-approxrank` | – |
 | B70g | [G835](packages/G835.md) `gammad_icdf` and `betad_icdf` join G44' … | gorge, Sonnet | `p1/gorge-icdfpolish2` | – |
 | B70h | [G836](packages/G836.md) the Function app's Area shows only the d … | gorge, Opus | `p1/gorge-areadigits` | – |
