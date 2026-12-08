@@ -11,7 +11,7 @@
 import type { MathfieldElement } from "mathlive";
 import { exactMaths } from "../render/exactMaths.ts";
 import { resultToEntry } from "../render/insertable.ts";
-import { DIFF, LETTERS, isInfixWord, isName } from "./boxes.ts";
+import { DIFF, LETTERS, atomAfter, isInfixWord, isName, latexAt } from "./boxes.ts";
 import { EMARK } from "./macros.ts";
 import { groupEnd } from "../input/tokenize.ts";
 
@@ -76,6 +76,22 @@ export function asOneTerm(mf: Field, latex: string): string {
   const before = prev !== undefined && endsTerm(prev) ? TIMES : "";
   const after = next !== undefined && startsTerm(next) ? TIMES : "";
   return `${before}${latex}${after}`;
+}
+
+/** R985: a stacked fraction (not the mixed-number template's `\tfrac`, nor the ∂ key's derivative, which looks like no mixed
+ *  number) stands right after the caret, or after the selection a key replaces: a digit typed there gets a × after it
+ *  (field.ts), so `3` before ½ is 3×½, never drawn "3 ½" like the mixed number 3½ and computed as the product. */
+const STACKED = /^\\d?frac(?![A-Za-z])(?!\{\\partial(?![A-Za-z]))/;
+export const beforeFraction = (mf: Field): boolean => STACKED.test(around(mf).next ?? "");
+
+/** R985f1: the offset of the × right after position `c` when a stacked fraction (beforeFraction's) stands right after it, the × a
+ *  digit typed there gains; else undefined. Pass 308: that × goes with its digit (field.ts: an infix key takes its place; delete.ts:
+ *  ⌫ or Del on a digit that is the whole number before it takes it too). */
+export function fracTimes(mf: Pick<Field, "getElementInfo" | "lastOffset">, c: number): number | undefined {
+  const t = atomAfter(mf, c);
+  if (t === 0 || latexAt(mf, t) !== TIMES) return undefined;
+  const f = atomAfter(mf, t);
+  return f !== 0 && STACKED.test(latexAt(mf, f)) ? t : undefined;
 }
 
 /** The constant i, as Paste writes it. */

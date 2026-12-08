@@ -17,14 +17,23 @@ describe("the reader (ascii-math → Giac text)", () => {
     expect(giacOfAscii("log _2(8)")).toEqual({ giac: "ln(8)/ln(2)" });
     expect(giacOfAscii("6 -: 3")).toEqual({ giac: "(6)/(3)" });
     expect(giacOfAscii("|-3|")).toEqual({ giac: "abs(-(3))" });
+    // R985: a whole number beside a fraction is the mixed number it looks like, one atom (a sign and a power take all of it);
+    // with × between them, the product
+    expect(readLatex("2\\tfrac{5}{6}")).toEqual({ giac: "(2+(5)/(6))" });
+    expect(readLatex("2\\frac{5}{6}")).toEqual({ giac: "(2+(5)/(6))" });
+    expect(readLatex("-2\\tfrac{5}{6}^{2}")).toEqual({ giac: "-(((2+(5)/(6)))^(2))" });
+    expect(readLatex("2\\times\\frac{5}{6}")).toEqual({ giac: "(2)*((5)/(6))" });
+    expect(readLatex("\\pi\\frac{5}{6}")).toEqual({ giac: "(pi)*((5)/(6))" });
+    // a bare exponent ends at its number: 3² then ½ beside the power, never 3^(2½) (R985 audit)
+    expect(readLatex("3^{2}\\frac{1}{2}")).toEqual({ giac: "((3)^(2))*((1)/(2))" });
+    expect(readLatex("10^{3}\\frac{1}{2}")).toEqual({ giac: "((10)^(3))*((1)/(2))" });
   });
   it("does not read what ascii-math writes without its structure, nor names", () => {
     const why = (latex: string): string => {
       const r = readLatex(latex);
       return "skip" in r ? r.skip : `read as ${r.giac}`;
     };
-    expect(why("2\\tfrac{5}{6}")).toMatch(/beside a fraction/); // the mixed number and 2×5/6 read alike
-    expect(why("2\\frac{5}{6}")).toMatch(/beside a fraction/);
+    expect(why("2.5\\frac{5}{6}")).toMatch(/decimal beside a fraction/);
     expect(why("\\sin\\left(30\\right)^{2}")).toMatch(/power on a function/);
     expect(why("x+1")).toMatch(/name x/);
     expect(why("5\\degree")).toMatch(/sign °/);
