@@ -4,7 +4,8 @@
 //   c1  ▶ from the line's start visits every box, in reading order, never stays put, and ends at the line's end; ◀ walks the same
 //       boxes back (walkProblem);
 //   c2  ▶ then ◀ (and ◀ then ▶) leaves the caret where it was, except at an edge (turnProblem);
-//   c3  a digit typed at the caret lands in the caret's box: that box gains exactly the digit, no other box changes (landProblem);
+//   c3  a digit typed at the caret lands in the caret's box: that box gains exactly the digit (and a × before a stacked fraction,
+//       R985), no other box changes (landProblem);
 //   c4  Select takes a whole term, Select again grows it, Deselect shrinks back, a digit on a selection replaces exactly it
 //       (growProblem, shrinkProblem, replaceProblem);
 //   t1  a tap on a glyph's left half puts the caret before it, on its right half after it (tapProblem).
@@ -117,7 +118,10 @@ export function landProblem(before: Tree, after: Tree, digit: string): string | 
   const [b, a] = [before.boxes[c], after.boxes[c]];
   if (!b || !a) return `the caret is in no box`;
   const at = a.toks.map((t, k) => (t.startsWith(digit) ? k : -1)).filter((k) => k >= 0);
-  const gains = at.some((k) => own({ path: "", toks: a.toks.map((t, j) => (j === k ? t.slice(digit.length) : t)).filter((t, j) => j !== k || t !== "") }) === own(b));
+  // R985: a digit typed straight before a stacked fraction (not the mixed number's \tfrac, nor ∂'s derivative) gains a × after it, 3×½
+  const frac = /^\\d?frac(?![A-Za-z])(?!\{\\partial(?![A-Za-z]))/.test(b.toks[before.caret.at] ?? "");
+  const keep = (k: number) => (t: string, j: number): boolean => (j !== k || t !== "") && !(frac && j === k + 1 && t === "\\times");
+  const gains = at.some((k) => own({ path: "", toks: a.toks.map((t, j) => (j === k ? t.slice(digit.length) : t)).filter(keep(k)) }) === own(b));
   return gains ? undefined : `the caret's box ${show(b)} became ${show(a)}, not the box with ${digit} added`;
 }
 
