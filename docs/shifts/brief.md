@@ -123,6 +123,8 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 | D6 | [A203](packages/A203.md) IndexedDB open cost | annabell, Sonnet | `p1/annabell-kvopen` | – |
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
 | D8 | [A240](packages/A240.md) the UI walk, weekly | annabell, Sonnet | `p1/annabell-uiwalk` | R701 |
+| C56 | [R990](packages/R990.md) the start-time background loads wait for the engine | ron, Opus | `p1/ron-loadsafterready` | – |
+| D9 | [A294](packages/A294.md) why giac.mjs arrives late on a cold start; R990 on the Tab One | annabell, Sonnet | `p1/annabell-giacmjswait` | R990 |
 | C26e | [R981](packages/R981.md) the unit view draws a power on a number's slot in brackets, (2 m)³ | ron, Opus | `p1/ron-unitpowbracket` | – |
 | C26f | [R982](packages/R982.md) a comma in a matrix cell goes to the next cell | ron, Opus | `p1/ron-matrixcomma` | – |
 | C26g | [R983](packages/R983.md) Paste reads a matrix as Copy writes it | ron, Opus | `p1/ron-pastematrix` | R982 |
@@ -140,8 +142,6 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 | C49 | [R579](packages/R579.md) Solve and Plot read out their numbers and me … | ron, Opus | `p1/ron-solvewords` | G505 |
 | C50 | [A207](packages/A207.md) a layer order for `app/src`, held by a ratch … | annabell, Opus | `p1/annabell-layers` | G407 |
 | C55 | [R781f1](packages/R781f1.md) Hand = Left keeps the reading order inside a run … | ron, Opus | `p1/ron-leftorder` | – |
-| C56 | [R990](packages/R990.md) the start-time background loads wait for the engine | ron, Opus | `p1/ron-loadsafterready` | – |
-| D9 | [A294](packages/A294.md) why giac.mjs arrives late on a cold start; R990 on the Tab One | annabell, Sonnet | `p1/annabell-giacmjswait` | R990 |
 
 **Not queue rows** (henri never starts them; a session moves a row in when its condition is met). [R519](packages/R519.md) (pass 298; branch `p1/ron-worstrow` kept at 5fa775fff, the sheet's row done): after G518 merges (G518 waits for G508 and G520, none queued); its rerun: R519.md's last line. Night review 2026-12-04: [A288](packages/A288.md) then [A290](packages/A290.md) with no lane running; [A293](packages/A293.md) (pass 305) by day the same way (they change the scripts the lanes run); [G825](packages/G825.md) on the weekly extreme night after the tag. `../n62-next` is dropped (owner, 2026-12-02: 44 conflicting files; its packages rebuild on phase-1). [A271](packages/A271.md) (pass 240; branch `p1/annabell-backtwice` kept, code done): its device check on the night's device or by day, the Tab One or the Fairphone, whichever is plugged in first; the rerun drops its "Needs the user" line and its report gives the docs/05 text. Waiting for the owner: R225 (the iPhone check), R223 (the measurements), A61 (the Fairphone), A82 (the release candidate on the Fairphone); after the tag S90 and S95 (after A230), then A231, then A240 (after R700, R709). By day A91, then G406 (no lane running); R292 on the release candidate. With no lane running (a stop the owner calls): S33. When Parisse publishes a numbered giac_2.1.0-<n> (a session checks his Debian folder): G788, the re-pin. After the tag: R254 then R343 (RPN's keys and stack view; owner, 2026-11-16), A76, A133 to A135, A141 to A143, A154 to A156.
 

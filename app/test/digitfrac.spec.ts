@@ -98,6 +98,44 @@ test("control: one Undo takes the + back, × and all: 3×½", async ({ page }) =
   expect(await entryValue(page)).toBe("3\\times\\frac12");
 });
 
+// R985f2: the × the key takes and the key are one Undo step, so no Undo press shows the same line again (decisions.md "Undo undoes
+// a whole key"). Expected lines derived: one key that changes the line, one step.
+for (const [key, line] of [["add", "3+\\frac12"], ["sub", "3-\\frac12"]] as const) {
+  test(`${key} in the ×'s place is one Undo step: Undo is 3×½, then ½`, async ({ page }) => {
+    await ready(page);
+    await tap(page, ["d1", "div", "d2", "right", ...HOME, "d3", key]);
+    expect(await entryValue(page)).toBe(line);
+    await tap(page, ["undo"]);
+    expect(await entryValue(page)).toBe("3\\times\\frac12");
+    await tap(page, ["undo"]);
+    expect(await entryValue(page)).toBe("\\frac12");
+  });
+}
+
+test("× on its own × changes nothing, so it is no Undo step: one Undo is ½, Redo 3×½", async ({ page }) => {
+  await ready(page);
+  await tap(page, ["d1", "div", "d2", "right", ...HOME, "d3", "mul", "undo"]);
+  expect(await entryValue(page)).toBe("\\frac12");
+  await tap(page, ["redo"]);
+  expect(await entryValue(page)).toBe("3\\times\\frac12");
+});
+
+test("control: Redo twice after the two Undos is 3×½, then 3+½", async ({ page }) => {
+  await ready(page);
+  await tap(page, ["d1", "div", "d2", "right", ...HOME, "d3", "add", "undo", "undo", "redo"]);
+  expect(await entryValue(page)).toBe("3\\times\\frac12");
+  await tap(page, ["redo"]);
+  expect(await entryValue(page)).toBe("3+\\frac12");
+});
+
+test("control: after that Undo the caret is before the × again: + is 3+½, a digit joins the 3", async ({ page }) => {
+  await ready(page);
+  await tap(page, ["d1", "div", "d2", "right", ...HOME, "d3", "add", "undo", "add"]);
+  expect(await entryValue(page)).toBe("3+\\frac12");
+  await tap(page, ["undo", "d4"]);
+  expect(await entryValue(page)).toBe("34\\times\\frac12");
+});
+
 test("a caret put before the fraction (a tap's place) then 3: 3×½", async ({ page }) => {
   await ready(page);
   await tap(page, ["d1", "div", "d2", "right"]);
