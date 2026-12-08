@@ -7,12 +7,11 @@
 import type { ChipTable } from "../input/chips.ts";
 import { unitLatex, validSlots } from "../input/chipUnit.ts";
 import { homeResultToLatex } from "../render/home.ts";
-import { HISTORY_LIMIT } from "../state/results.ts";
-import { homeItem, placed, readsAngleOf } from "../state/resultItem.ts";
+import { homeItem, readsAngleOf } from "../state/resultItem.ts";
 import { uncDigitsOf } from "../engine/constUnc.ts";
 import { decimalToString } from "../engine/format.ts";
 import type { AngleUnit } from "../calc/port.ts";
-import type { AnsSnapshot, HistoryItem, Session } from "../state/session.svelte.ts";
+import type { AnsSnapshot, HistoryItem } from "../state/session.svelte.ts";
 import { quantityChip } from "./chip.ts";
 import { unitNamesText, unitWhyText } from "./messages.ts";
 import type { FormulaResult, Quantity, UnitRow, UnitSlot } from "./types.ts";
@@ -89,18 +88,7 @@ export function unitRow({ line, chips, q, slots, input, digits, job, ans }: RowI
   };
 }
 
-/** Put `row` in Home's history: in place of the row `id` while that is still there, else as a new last row. Saved
- *  with the history. Returns the row's id. G211: the row it replaces gives its uid (one per visit; resultItem.ts placed). */
-export function putRow(s: Session, row: Omit<HistoryItem, "id">, id?: number): number {
-  const list = s.home;
-  const k = id === undefined ? -1 : list.findIndex((i) => i.id === id);
-  const item = placed(s, row, list[k]);
-  if (k < 0) list.push(item);
-  else list[k] = item;
-  if (list.length > HISTORY_LIMIT) list.splice(0, list.length - HISTORY_LIMIT);
-  s.saveHistory();
-  return item.id;
-}
+export { putRow } from "../state/resultItem.ts"; // (R368: the one put path, shared with the apps)
 
 /** A unit row's slots, read back checked (a stored row is kept as read): the well-formed ones by prompt id; undefined
  *  for a row that is no unit row or holds none. */
