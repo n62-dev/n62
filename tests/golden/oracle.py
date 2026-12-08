@@ -166,14 +166,14 @@ def binomial_icdf(n, p, t):
 def poisson_icdf(lam, t):
     """G834: the least k with P(K <= k) >= t for K ~ Poisson(lam), by the cumulative sum from k = 0 in mpmath at the
     oracle's precision (e^-lam is no rational; the two precisions of the stability check must agree, and no t in (0, 1)
-    ties with a cdf value, e^lam being irrational)."""
+    ties with a cdf value, e^lam being irrational). k comes back as an mpf, so --counts counts the row as mpmath, not exact."""
     lam, t = M(Fraction(lam)), M(Fraction(t))
     s, pmf, k = mp.mpf(0), mp.exp(-lam), 0
     while s + pmf < t:
         s += pmf
         k += 1
         pmf = pmf * lam / k
-    return k
+    return mp.mpf(k)
 
 
 class Label(str):
