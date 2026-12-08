@@ -98,6 +98,11 @@ const LINES: [string, string, string, string][] = [
   // (the line as it stood before the key: the checks learnt them, scripts/entrysweep-checks.test.ts)
   ["⌫ on an empty ∫ typed between 0 and 4 leaves the 04 the user typed", "cas line: d4 left d0 tmpl:integral bksp", "04", ""],
   ["⌫ in a vector typed after Solve's = leaves the typed =", "solve textbook comma: shift+d2 d5 tmpl:mixed d1 bksp d0 shift+dot shift+d5 bksp", `\\imaginaryI5\\tfrac{0=}{${PH}}`, ""],
+  // R989 (night 303): a selection that holds ∂'s mark takes all of ∂; ⌫ right after a template key on a power's □ base takes the key back
+  ["a key on ∂'s numerator selected with its mark takes all of ∂", "home line: tmpl:deriv shift+d3 bksp select shift+ln", `\\exponentialE^{\\frac{\\partial${PH}}{\\partial${PH}}}`, PH],
+  ["x² then the matrix key: ⌫ takes back the matrix, the base's □ selected", "cas textbook comma: sq shift+d5 bksp", `${PH}^2`, PH],
+  ["(a palette template the same way)", "home textbook: sq tmpl:deriv bksp", `${PH}^2`, PH],
+  ["(a digit typed in the matrix first: the second ⌫ selects the whole power, rule 3)", "cas textbook: sq shift+d5 d3 bksp bksp", `\\begin{pmatrix}${PH}\\end{pmatrix}^2`, `\\begin{pmatrix}${PH}\\end{pmatrix}^2`],
 ];
 for (const [rule, id, line, sel] of LINES) {
   test(`R973 ${rule}: ${id} leaves ${line || "(empty)"}`, async ({ page }) => {
