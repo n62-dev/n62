@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // stage parser
 import { existsSync, readFileSync } from "node:fs";
-import { type GiacApi } from "../../src/engine/host.ts";
+import { type EngineHost, type GiacApi } from "../../src/engine/host.ts";
 import { type Case } from "../../src/goldenRun.ts";
 import { ENGINE_DEFINITIONS } from "../../src/engine/homeEval.ts";
 import { DEFAULT_USER_FUNCTIONS, latexToGiac, latexToGiacInfo, type UnitsInfo } from "../../src/input/latex-to-giac.ts";
@@ -12,7 +12,10 @@ import { factorTable, type FactorTable } from "../../src/units/factors.ts";
 import { isUnitError } from "../../src/units/types.ts";
 import type { IndexItem } from "../../src/find/types.ts";
 import { slotOf } from "../unit-case.ts";
-import { root, only, want, cases, freshEngine, report, same } from "./lib.ts";
+import { allocate, NameTable } from "../../src/engine/nameRegistry.ts";
+import { isOurName, OUR_OTHER_NAMES } from "../../src/engine/ourNames.ts";
+import { withNames } from "../../src/input/parseNames.ts";
+import { root, only, want, cases, freshEngine, freshHost, report, same } from "./lib.ts";
 
 function equalByGiac(g: GiacApi, a: string, b: string): { ok: boolean; how: string } {
   if (a === b) return { ok: true, how: "identical" };
@@ -39,6 +42,8 @@ function equalByGiac(g: GiacApi, a: string, b: string): { ok: boolean; how: stri
 }
 
 let unitTable: FactorTable | null | undefined;
+/** R356: the engine host whose free test allocates a case's new names (made at the first such case). */
+let freeHost: EngineHost | undefined;
 
 /** R28: a units-mode case: the formula as written, the slots and the end slot it names, and the Giac text G16's builder
  *  makes from it with the Find index's factors, compared by Giac. */
@@ -83,7 +88,7 @@ export async function stageParser(): Promise<void> {
       // A function a `before` entry defines is a call in what follows, as the session counts it (R56)
       const userFunctions = new Set(DEFAULT_USER_FUNCTIONS);
       // R258: the stored values of more than one letter the session would list (a set, as userValuesOf gives it)
-      const { userValues, ...opts } = c.options ?? {};
+      const { userValues, names, ...opts } = c.options ?? {};
       const o = { ...opts, ...(userValues ? { userValues: new Set(userValues) } : {}), ...(c.chips ? { chips: c.chips } : {}), userFunctions };
       for (const b of c.before ?? []) {
         const d = latexToGiacInfo(b, o).defines;
@@ -93,6 +98,14 @@ export async function stageParser(): Promise<void> {
         const u = latexToGiacInfo(c.latex!, o);
         produced = u.giac;
         r = unitsCase(g, c, u.giac, u.units);
+      } else if (names) {
+        // R356: the registry of the case; a display it lacks is allocated with Giac's free test, as the session's Enter does
+        const registry = new NameTable(names.map(([display, engine]) => ({ display, engine })));
+        const taken = { table: registry, stored: userValues ?? [], ours: (e: string) => isOurName(e) || OUR_OTHER_NAMES.includes(e) };
+        const host = (freeHost ??= await freshHost()); // (an engine host of its own: the free test reads its stored names)
+        const free = (n: string): boolean => host.isGiacFree([n])[0] === true;
+        produced = (await withNames((reg) => latexToGiacInfo(c.latex!, { ...o, registry: reg }), registry, (d) => allocate(d, taken, free))).r.giac;
+        r = c.error ? { ok: false, how: "accepted, but must be an error" } : equalByGiac(g, produced, c.expect as string);
       } else {
         produced = latexToGiac(c.latex!, o);
         r = c.error ? { ok: false, how: "accepted, but must be an error" } : equalByGiac(g, produced, c.expect as string);
@@ -100,7 +113,9 @@ export async function stageParser(): Promise<void> {
     } catch (e) {
       produced = "";
       const msg = e instanceof Error ? e.message : String(e);
-      r = c.error && e instanceof SerializeError ? { ok: true, how: `error: ${msg}` } : { ok: false, how: `parser threw: ${msg}` };
+      // R356: a case with a `message` passes on that refusal only
+      const said = c.message === undefined || msg === c.message;
+      r = c.error && e instanceof SerializeError && said ? { ok: true, how: `error: ${msg}` } : { ok: false, how: `parser threw: ${msg}${said ? "" : `, want ${c.message}`}` };
     }
     if (c.status === "gap") {
       gaps++;

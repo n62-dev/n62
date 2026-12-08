@@ -8,7 +8,9 @@
 import type { ChipTable } from "../input/chips.ts";
 import { chipSlot } from "../input/chipUnit.ts";
 import { unitText } from "../i18n/enUnits.ts";
-import { END, constLabels, slotFormula, unitRequest, type SlotFormula } from "../input/unitFormula.ts";
+import { END, constLabels, slotFormula, unitRequest, type NamesFound, type SlotFormula } from "../input/unitFormula.ts";
+import { withNames } from "../input/parseNames.ts";
+import type { Allocation, Names } from "../engine/nameRegistry.ts";
 import type { Alternative } from "./alternatives.ts";
 import type { PadEmit } from "./pad.ts";
 import { shownOf, type Shown, type UnitFormat } from "./result.ts";
@@ -45,6 +47,10 @@ export interface ViewHost {
   reset?(latex: string, ids: readonly string[]): void;
   /** R258: the session's stored values (latex-to-giac.ts userValuesOf), read at each request. */
   values?(): ReadonlySet<string>;
+  /** R356: the name registry a name token is read through (without it one not stored is refused), and the engine's allocation
+   *  of a display it lacks (Calc.allocate: Giac's free test; `\operatorname{PI}` is refused as Giac's own name). */
+  names?(): Names;
+  allocate?(display: string): Promise<Allocation>;
   /** R929: a constant's own unit as the result shows it (J·s for `planck`), drawn muted after its chip; none for a pure number. */
   constUnit?(id: string): string | undefined;
   /** R63: a result is in (as shown: the unit a tapped chip names): it becomes Home's history row of this visit. R347: a
@@ -577,11 +583,26 @@ export class UnitView {
 
   /** The request for Calc.units(): the formula with the filled slots only (an empty slot means no unit), parsed in
    *  units mode. Throws the parser's error. */
-  request(): UnitRequest {
+  request(found?: NamesFound): UnitRequest {
+    const reg = this.#host.names?.();
     return unitRequest(this.formula, (id) => {
       const m = this.#models.get(id) as SlotModel;
       return m.empty ? undefined : m.slot;
-    }, this.#chips, this.#host.values?.());
+    }, this.#chips, this.#host.values?.(), found ?? (reg ? { registry: reg } : undefined));
+  }
+
+  /** R356: the request with each new display of its name tokens allocated (refused: the parser's error with its words). */
+  async #named(): Promise<UnitRequest> {
+    const reg = this.#host.names?.();
+    const allocate = this.#host.allocate?.bind(this.#host);
+    if (!reg || !allocate) return this.request();
+    let req: UnitRequest | undefined;
+    await withNames((registry) => {
+      const found: NamesFound = { registry };
+      req = this.request(found);
+      return { names: found.fresh };
+    }, reg, allocate);
+    return req as UnitRequest;
   }
 
   /** Evaluate from any slot: every slot must be complete. */
@@ -595,12 +616,15 @@ export class UnitView {
       }
     }
     let req: UnitRequest;
+    const asked = this.#run;
     try {
       req = this.request();
+      if (this.#host.allocate && this.#host.names) req = await this.#named(); // (R356: the sync parse first, so a refusal shows at once)
     } catch (e) {
-      this.shown = { kind: "message", text: e instanceof Error ? e.message : String(e) };
+      if (asked === this.#run) this.shown = { kind: "message", text: e instanceof Error ? e.message : String(e) };
       return;
     }
+    if (asked !== this.#run) return; // (a slot changed while its names were allocated)
     const run = ++this.#run;
     this.shown = { kind: "working" };
     try {

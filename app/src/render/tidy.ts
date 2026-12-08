@@ -11,6 +11,8 @@ export { sigmaRow, withSigma } from "./sigmaForm.ts";
 // R124: a ⚠ row's reason line (R36's words; R886: and a unit row σ's ⚠ reason) rides here too: the chunk is in before the first result, so the line is
 // drawn with its row; until then its place is kept (Session.reason)
 export { reasonLine as reason } from "../clipboard/whyLine.ts";
+import { names } from "../engine/giacPrintStart.ts";
+import { pairLatex } from "../engine/nameRegistryStart.ts";
 
 /** Index of the delimiter closing the group opened at `open` (a "{" or "\left(" or "("), or -1. */
 function matchBrace(s: string, open: number): number {
@@ -253,9 +255,25 @@ function orderTerms(s: string, d: OrderDialect): string {
 /** R580: Giac's text with each series remainder as O(xⁿ) (Copy as shown); Ans and a tapped result keep Giac's text, which Giac reads back. */
 export const orderText = (s: string): string => orderTerms(s, ORDER_TEXT);
 
-export function tidyGiacLatex(raw: string): string {
+/**
+ * R356 (G393's drawer outside the registry): a registry pair spelled differently (σmax `sigmamax`, ΔT `DeltaT`) as its
+ * display's LaTeX. The names are the printed text's (its name walk, giacPrint.ts names: strings skipped, P20), never read
+ * off the LaTeX; Giac's latex() draws each one whole as `\mathrm{…}` with `\_` for `_`, which is replaced. The built-in
+ * letters stay as greekNames and constantsAndLetters draw them.
+ */
+function pairNames(s: string, printed: string): string {
+  for (const name of new Set(Array.from(names(printed, "printed"), (n) => n.name))) {
+    const pair = pairLatex(name);
+    if (pair !== null) s = s.split(`\\mathrm{${name.replace(/_/g, "\\_")}}`).join(pair);
+  }
+  return s;
+}
+
+/** Giac's latex() as drawn; `printed` (R356): the result's printed text, whose registry pairs are drawn as their displays. */
+export function tidyGiacLatex(raw: string, printed?: string): string {
   let s = raw.trim();
   s = constantsAndLetters(s);
+  if (printed !== undefined) s = pairNames(s, printed);
   s = notEqualCalls(s);
   s = greekNames(s);
   s = subscriptNames(s);

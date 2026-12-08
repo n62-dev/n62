@@ -12,6 +12,7 @@ import { GREEK, letterName } from "./parseTables.ts";
 import { TEN_POWER } from "./tenPower.ts";
 import { isName } from "../engine/giacPrintStart.ts";
 import type { NumberRequest, UnitSlot } from "../units/types.ts";
+import type { Names } from "../engine/nameRegistry.ts";
 import type { UserName } from "../engine/defs.ts";
 
 /** The end slot's prompt id. */
@@ -300,14 +301,21 @@ export function filledLatex(f: SlotFormula, filled: (id: string) => boolean): st
   return latex;
 }
 
+/** R356: the registry a request's name tokens are read through, and the displays it lacks (ParseInfo.names), set by unitRequest. */
+export interface NamesFound {
+  registry: Names;
+  fresh?: Record<string, string>;
+}
+
 /** G216f1: the request for Calc.units() from a formula and its slots, the pure part of units/view.ts request: the
  *  filled slots only (`slot(id)` is a slot's or the end slot's unit, undefined when empty), parsed in units mode with
  *  the chips and the stored values; each slot its UnitSlot, the constants, the σ chips (R271) and the facts of the σ
  *  chips that went in as values (R271f1). The view and the pydiff stage (scripts/pydiff.ts) both call it, so the stage
  *  tests the request the app sends. Throws the parser's error. */
-export function unitRequest(f: SlotFormula, slot: (id: string) => UnitSlot | undefined, chips: ChipTable, userValues?: ReadonlySet<string>): NumberRequest {
+export function unitRequest(f: SlotFormula, slot: (id: string) => UnitSlot | undefined, chips: ChipTable, userValues?: ReadonlySet<string>, names?: NamesFound): NumberRequest {
   const latex = filledLatex(f, (id) => slot(id) !== undefined);
-  const r = latexToGiacInfo(latex, { units: true, chips, userValues });
+  const r = latexToGiacInfo(latex, { units: true, chips, userValues, registry: names?.registry });
+  if (names && r.names) names.fresh = r.names;
   const u = r.units ?? { slots: [], consts: [] };
   const at = (id: string): UnitSlot => slot(id) as UnitSlot;
   const sigmas = u.sigmas?.map((c) => sigmaChipOf(chips[c.key], c.slot));
