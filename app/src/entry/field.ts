@@ -8,7 +8,7 @@ import { APPROX_TEMPLATE } from "./approx.ts";
 import { appAction, appText, lineKind, type Where } from "./appValue.ts";
 import type { Chip, ChipTable } from "../input/chips.ts";
 import type { EntryController } from "./controller.ts";
-import { emptyBase, keyDone, press, wholeOp } from "./delete.ts";
+import { emptyBase, keyDone, press, signBeforeBase, wholeOp } from "./delete.ts";
 import { ownBox } from "./keyCaret.ts";
 import { asOneTerm, asPick, isPlainTerm, resultOnLine } from "./oneTerm.ts";
 import { withEntryMacros } from "../render/macros.ts";
@@ -17,7 +17,7 @@ import { lineTouch } from "./lineTouch.ts";
 import { eNumberStart, isNumberLatex, numberRunStart } from "./numberRun.ts";
 import { crossRun, nextBox, settle } from "./stops.ts";
 import { GROW_MATRIX, type Grown } from "./matgrow.ts";
-import { PLACEHOLDER, atomStart, depthAt, isPair, latexAt } from "./boxes.ts";
+import { PLACEHOLDER, atomStart, depthAt, isOperator, isPair, latexAt } from "./boxes.ts";
 import { termRange } from "./term.ts";
 import { baseForm, infixForm, isDmsInsert, isPowerInsert, TEN_POW, tenPowAfterDigit, wrapForm, wrapRest } from "./runtimeForms.ts";
 
@@ -324,7 +324,7 @@ export function runOnField(mf: MathfieldElement, a: ActionBody, grown?: Grown, d
 }
 
 function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, decimalComma: boolean): void {
-  if (a.kind !== "cmd" || a.name !== "deleteBackward") keyDone(mf, false); // R973f1, R989: only the ⌫ right after the key takes it back
+  if (a.kind !== "cmd" || a.name !== "deleteBackward") keyDone(mf); // R973f1, R989: only the ⌫ right after the key takes it back
   // R185: a tapped ▶ or ▼ (or a hardware arrow) at the edge of Shift + 5's matrix adds a column or row, or takes back an
   // empty one; a drag step on the pad (its action marked `drag` by the Keypad) only moves
   if (a.kind === "cmd" && !("drag" in a) && grown?.key(mf, a.name)) {
@@ -348,6 +348,15 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   }
   // R27b (F23): right after piecewise's `if ` MathLive would type text; our keys only ever type maths
   if (a.kind !== "cmd" && mf.mode === "text") mf.mode = "math";
+  if (a.kind === "type" && isOperator(a.text) && a.text !== "") {
+    // R989: a sign typed on a power's selected □ base goes before it, the □ selected; ⌫ right after takes it back
+    const sign = signBeforeBase(mf, a.text);
+    if (sign !== undefined) {
+      keyDone(mf, { sign });
+      mf.focus();
+      return;
+    }
+  }
   if (a.kind === "insert" || a.kind === "type") wholeOp(mf);
   if (a.kind === "insert" && a.call) {
     typedCall(mf, a.latex, a.call);
@@ -406,7 +415,8 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
     apply(mf, a);
   } else apply(mf, a);
   if (from !== undefined) ownBox(mf, from, mf.lastOffset - last);
-  if (isDms(a) || base !== undefined) keyDone(mf, isDms(a), base);
+  if (isDms(a)) keyDone(mf, { dms: true });
+  else if (base !== undefined) keyDone(mf, { base });
   if (a.kind === "insert" && a.latex === GROW_MATRIX) grown?.add(mf); // R185: this matrix grows
   if (a.kind === "cmd") settle(mf, a.name); // R27b (F23): ◀ ▶ ▲ ▼ and the trackpad stop only at a box
   if (a.kind === "cmd" && "drag" in a) crossRun(mf, a.name); // R867: a drag step goes over a whole number or name

@@ -358,21 +358,40 @@ function baselessScript(mf: Field, c: number): boolean {
 
 // ---- R973f1, R989: ⌫ right after a key that went into a box of another node takes the key back ---------------------------
 
-/** The line and its selection right after a key ⌫ can take back (keyDone), with what ⌫ then does, by field; any other key forgets it. */
-const afterKey = new WeakMap<object, { state: string; back: "dms" | number }>();
+/** What ⌫ takes back right after a key (keyDone): DMS on a pair, a template in a power's □ base from `base`, a sign typed before it at `sign`. */
+export type KeyBack = { dms: true } | { base: number } | { sign: number };
+/** The line and its selection right after a key ⌫ can take back, with what ⌫ then does, by field; any other key forgets it. */
+const afterKey = new WeakMap<object, { state: string; back: KeyBack }>();
 const stateOf = (mf: Field): string => `${mf.getValue()}\n${JSON.stringify(mf.selection.ranges)}`;
 
 /**
  * After a key on the line (field.ts), the next ⌫ takes it back (keyBack) when the key left: R973f1, DMS that took an empty pair as
- * its degrees, its caret in the pair's □ (`dms`); R989, a template that went into a power's empty base (`base`: the base's offset,
- * emptyBase before the key; `□²` then Shift + 5 is `[□]²`, and ⌫ there selected the whole power, the ² typed before the key). Every
- * other key forgets the mark. Tied to the key: `tmpl:dms paren` makes the same line as `paren right tmpl:dms`, and there ⌫ takes
- * back the ( ), the key typed last (b6g).
+ * its degrees, its caret in the pair's □; R989, a template that went into a power's empty base (`□²` then Shift + 5 is `[□]²`, and ⌫
+ * there selected the whole power, the ² typed before the key), or a sign typed before that base (signBeforeBase). Every other key
+ * forgets the mark. Tied to the key: `tmpl:dms paren` makes the same line as `paren right tmpl:dms`, and there ⌫ takes back the
+ * ( ), the key typed last (b6g).
  */
-export function keyDone(mf: Field, dms: boolean, base?: number): void {
-  if (dms && dmsPair(mf) !== undefined) afterKey.set(mf, { state: stateOf(mf), back: "dms" });
-  else if (base !== undefined && baseTemplate(mf, base) !== undefined) afterKey.set(mf, { state: stateOf(mf), back: base });
+export function keyDone(mf: Field, key?: KeyBack): void {
+  const ok = key !== undefined && ("dms" in key ? dmsPair(mf) !== undefined : "base" in key ? baseTemplate(mf, key.base) !== undefined : signAt(mf, key.sign));
+  if (ok) afterKey.set(mf, { state: stateOf(mf), back: key });
   else afterKey.delete(mf);
+}
+
+/**
+ * R989: a sign or an operator (`text`) typed on a selected □ that is a power's empty base goes before the base, the □ staying selected
+ * (MathLive's typing put it in the □'s place, `-^{-1}`: a sign as the base). Returns the sign's offset (keyDone's `sign`), or
+ * undefined when the selection is no such □ (the caller types as usual).
+ */
+export function signBeforeBase(mf: Field, text: string): number | undefined {
+  const s = emptyBase(mf);
+  if (s === undefined) return undefined;
+  mf.insert(`${text}${PLACEHOLDER}`, { format: "latex", selectionMode: "placeholder" });
+  return s;
+}
+
+/** R989: the atom at `s` + 1 is an operator typed right before a power's empty base, selected. */
+function signAt(mf: Field, s: number): boolean {
+  return isOperator(latexAt(mf, s + 1)) && latexAt(mf, s + 1) !== "" && emptyBase(mf) === s + 1;
 }
 
 /** R989: the offset of the selected □ that is a power's empty base (a key typed now goes into it), or undefined. */
@@ -399,9 +418,17 @@ function keyBack(mf: Field): boolean {
   const k = afterKey.get(mf);
   afterKey.delete(mf);
   if (!k || k.state !== stateOf(mf)) return false;
-  if (k.back === "dms") return dmsBack(mf);
+  if ("dms" in k.back) return dmsBack(mf);
+  if ("sign" in k.back) {
+    // (R989: the sign goes, the base's □ stays selected)
+    const o = k.back.sign;
+    mf.selection = { ranges: [[o, o + 1]] };
+    mf.executeCommand("deleteBackward");
+    mf.selection = { ranges: [[o, o + 1]] };
+    return true;
+  }
   // (R989: the template goes, the base shows □ again, selected, as before the key)
-  const p = baseTemplate(mf, k.back);
+  const p = baseTemplate(mf, k.back.base);
   if (!p) return false;
   mf.selection = { ranges: [[p.start, p.base]] };
   mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
