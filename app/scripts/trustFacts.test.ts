@@ -95,6 +95,29 @@ describe("goldenFacts", () => {
     expect(g.mpmath + g.exact).toBe(g.computed);
   });
 
+  // G834f1: the About plugin reads the facts on every load; the 1.2 MB of golden YAML parsed each time made about.test.ts
+  // time out on a loaded host. A second read of the same texts reuses the rows; a changed text is read again.
+  it("parses a golden file once per text, and again when its text changes", () => {
+    const own = mkdtempSync(join(tmpdir(), "n62-trust-cache-"));
+    try {
+      mkdirSync(join(own, "tests/golden"), { recursive: true });
+      for (const f of [...ANSWER_FILES, ...OTHER_FILES, "oracle-counts.json"]) copyFileSync(join(tmp, "tests/golden", f), join(own, "tests/golden", f));
+      const t0 = performance.now();
+      const first = goldenFacts(own);
+      const t1 = performance.now();
+      const again = goldenFacts(own);
+      const t2 = performance.now();
+      expect(again).toEqual(first);
+      expect(t2 - t1, `first ${Math.round(t1 - t0)} ms, again ${Math.round(t2 - t1)} ms`).toBeLessThan((t1 - t0) / 4);
+      appendFileSync(join(own, "tests/golden/solve.yaml"), `  - { id: "g834f1-extra", input: "1+1", expect: "2", source: "derived", status: "pending" }\n`);
+      const changed = goldenFacts(own);
+      expect(changed.files["solve.yaml"]?.rows).toBe((first.files["solve.yaml"]?.rows ?? 0) + 1);
+      expect(changed.open).toBe(first.open + 1);
+    } finally {
+      rmSync(own, { recursive: true, force: true });
+    }
+  });
+
   it("finds the rows of the trap table", () => {
     const ids = Object.keys(goldenFacts(tmp).traps).sort();
     expect(ids).toEqual(["g39-int-1/x-pv", "trust-cos-12", "trust-limit-12", "trust-ramanujan-30", "trust-rump-12"]);
