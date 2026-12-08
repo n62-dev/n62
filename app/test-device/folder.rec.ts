@@ -18,8 +18,10 @@
 // A101: tail() gives a file's last n bytes (by a seek; the noSeek seam reads the stream path), and appendChecked (the
 // app's own code, run here on the device's append and tail) puts a torn last line (no final \n) alone on its line,
 // with both new lines whole after it.
-// R701: step 0 goes through the app's own path (Settings › Data › Sync folder › Choose folder, by touch): the system picker is
-// in front and Back closes it with no pageerror (the plugin proxy was once handed to a Promise and nothing ever settled).
+// R701: the steps above call the plugin directly, so two go through the app's own code (clipboard/folder.ts), which once
+// handed the plugin proxy to a Promise and never settled: first, Settings › Data › Sync folder › Choose folder by touch
+// opens the system picker, Back says "No folder chosen", no pageerror; later, with the folder kept, the level names it
+// and Write now writes this device's files.
 import { createHash } from "node:crypto";
 import { _android as android, expect, test, type AndroidDevice, type Page } from "@playwright/test";
 import { appendChecked, type AppendPort } from "../src/clipboard/folder.ts";
