@@ -10,7 +10,7 @@ import type { Chip, ChipTable } from "../input/chips.ts";
 import type { EntryController } from "./controller.ts";
 import { emptyBase, keyDone, press, signBeforeBase, wholeOp } from "./delete.ts";
 import { ownBox } from "./keyCaret.ts";
-import { asOneTerm, asPick, beforeFraction, isPlainTerm, resultOnLine } from "./oneTerm.ts";
+import { asOneTerm, asPick, beforeFraction, fracTimes, isPlainTerm, resultOnLine } from "./oneTerm.ts";
 import { withEntryMacros } from "../render/macros.ts";
 import { EMARK, isChipLatex } from "./macros.ts";
 import { lineTouch } from "./lineTouch.ts";
@@ -110,6 +110,11 @@ const OPENS_TERM = /^(?:|[-+=<>,;([]|\\(?:times|div|cdot|lt|gt|le|leq|ge|geq|ne|
 const NO_OPERAND = /^\\(?:mathbin|blacktriangleright|degree|prime|doubleprime|emark)(?![A-Za-z])/;
 /** R585: a mark after its term, one operand with it: 5 % and 5!. */
 const POSTFIX = /^(?:!|\\%)$/;
+
+/** R985f1: the + − × keys, the infix operators that take the place of the × a digit gained before a stacked fraction. */
+function isInfixKey(a: ActionBody): boolean {
+  return (a.kind === "type" && (a.text === "+" || a.text === "-")) || (a.kind === "insert" && a.latex === "\\times");
+}
 
 /** The exponent key (R14): the mark ᴇ, one token. */
 function isEMark(a: ActionBody): boolean {
@@ -391,6 +396,15 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
     // like the mixed-number template's 3½ (asOneTerm's rule for a typed key); the caret before the ×, so a next digit joins
     mf.insert(`${a.text}\\times`, { format: "latex", selectionMode: "after" });
     mf.position -= 1;
+    mf.focus();
+    return;
+  }
+  if (isInfixKey(a) && mf.selectionIsCollapsed && /^\d$/.test(latexAt(mf, mf.position)) && fracTimes(mf, mf.position) !== undefined) {
+    // R985f1 (pass 308): that × goes with its digit, so + − × typed between them takes its place: 3+½, never 3+×½. The × goes by
+    // MathLive's own delete, then the key as typed: one Undo takes the key back to 3×½ (a replaced selection merged with the digit's
+    // insert in MathLive's undo, which went back to ½)
+    mf.executeCommand("deleteForward");
+    apply(mf, a);
     mf.focus();
     return;
   }
