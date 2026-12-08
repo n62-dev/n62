@@ -111,7 +111,8 @@ const PRECISION_LOAD_ITEMS = /^g58-factorial-\S+: took \d+ ms > budgetMs \d+(?:;
  *  Solve's persistence, copy.spec's clipboard poll and Working…'s 150 ms (A25); and what #1645 lost to load once the
  *  clipboard lock was gone (A281): the kept line of R34's kills (the 1 s cap on its read, entry/controller.ts; backlog "Flaky (R255f2)"),
  *  MathLive's late focus of a unit slot, a 30 ms job against the dash's 150 ms, the engine running a library's tests within
- *  an expect's 5 s, the first sheet's lazy chunk, the Menu's rows' code held back. */
+ *  an expect's 5 s, the first sheet's lazy chunk, the Menu's rows' code held back. And the fold hint's ⌄-to-fold bound of 2.5 s
+ *  (R989f1: #2076 took 2690 ms; the 1.7 s hint, its lazy chunk and the test's round trips). */
 export const E2E_TIMING: readonly { file: string; title: RegExp }[] = [
   { file: "working.spec.ts", title: /Esc stops a job before Working… shows|a job shows Working… and Cancel only after 150 ms/ },
   { file: "solve.spec.ts", title: /equations and values are stored|kept across a reload/ },
@@ -125,6 +126,7 @@ export const E2E_TIMING: readonly { file: string; title: RegExp }[] = [
   { file: "library.spec.ts", title: /from the clipboard: beams\.txt imports/ },
   { file: "sheetsview.spec.ts", title: /\(a\) Base: the sheet lies in the history area/ },
   { file: "startcut.spec.ts", title: /Menu, then 3, typed before the Menu's rows' code is in/ },
+  { file: "hints.spec.ts", title: /\(a\) the first ⌄ tap shows the hint with its card/ },
 ];
 
 /** E2E_TIMING as Playwright `grep` patterns: its grep title is the file path under testDir, the describes and the title,
