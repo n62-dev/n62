@@ -121,7 +121,6 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C26d | [R987](packages/R987.md) each ⌫ and Del press is its own undo ste … | ron, Opus | `p1/ron-undoperpress` | – |
 | C26e | [R981](packages/R981.md) the unit view draws a power on a number's slot in brackets, (2 m)³ | ron, Opus | `p1/ron-unitpowbracket` | – |
 | C26f | [R982](packages/R982.md) a comma in a matrix cell goes to the next cell | ron, Opus | `p1/ron-matrixcomma` | – |
 | C26g | [R983](packages/R983.md) Paste reads a matrix as Copy writes it | ron, Opus | `p1/ron-pastematrix` | R982 |
