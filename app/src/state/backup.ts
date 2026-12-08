@@ -47,8 +47,8 @@ export const BACKUP_KEYS: readonly string[] = [
 /** R964: the parts the user makes. "Restore silently" (sync/backupSync.ts) applies another device's file unasked only
  *  while it holds each of them as the store does (or the store has none); else it offers the file and names them. A new
  *  BACKUP_KEYS key joins this list or SILENT_PARTS (backupSync.test.ts fails until it does); `history` is in neither:
- *  its own rule (sawRows, cleared). */
-export const MADE_PARTS: readonly string[] = ["app.function", "app.solve", UNITS_OWN, "unitPadCells", "userKeys", "userKeysAlpha", "presets", "defs", "rpn"];
+ *  its own rule (sawRows, cleared). `names` (G394): the registry holds how the user spelled the names they stored. */
+export const MADE_PARTS: readonly string[] = ["app.function", "app.solve", UNITS_OWN, "unitPadCells", "userKeys", "userKeysAlpha", "presets", "defs", "rpn", NAMES_KEY];
 /** R964: the parts "Restore silently" applies whatever this device holds: two devices' open view, kept line, settings and
  *  counts differ on nearly every start. */
 export const SILENT_PARTS: readonly string[] = ["settings", "taps", "view", "place", "entry", "word", "fmtSay", "units.targets"];
