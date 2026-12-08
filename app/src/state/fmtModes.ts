@@ -7,6 +7,7 @@ import type { ValueFacts } from "../engine/types.ts";
 import type { ComplexValue, DecimalValue, FormattedComplex, FormatOptions, MarkInfo, PrecisionFacts } from "../engine/format.ts";
 import type { NumberFormat } from "../calc/port.ts";
 import type { GroupSep, Mute } from "../render/home.ts";
+import type { AppRow } from "../apps/appRow.ts";
 
 export type FmtMode = "std" | "sci" | "eng" | "pfx" | "fix" | "frac" | "mixed" | "polar" | "hex" | "bin" | "oct";
 
@@ -66,6 +67,8 @@ export interface ResultFacts extends ValueFacts {
 /** What a history item knows about its number. */
 export interface NumericResult {
   value?: ComplexValue;
+  /** R368: an app's row (apps/appRow.ts): drawn from its own parts (renderNumeric). */
+  app?: AppRow;
   /** The facts behind the mark; absent for an item stored before marks existed (it then shows none). */
   facts?: ResultFacts;
   /** An inexact chip went into the input: the result is never marked "=" (decisions M4-4). */

@@ -36,6 +36,7 @@ import { storedReader } from "./storedLoad.ts";
 export { loadTidy } from "./tidyLoad.ts";
 import type { Copies, RemovedKind, RemovedRows } from "./removedRows.ts";
 import type { UnitRow } from "../units/types.ts";
+import type { AppRow } from "../apps/appRow.ts";
 import { takeLeft } from "../units/kept.ts";
 import { isFormulaRow } from "../units/formulaRow.ts";
 import type { WordSetting } from "./wordSetting.ts";
@@ -106,6 +107,9 @@ export interface HistoryItem {
   settingReset?: true;
   /** R63: a unit-view result (units/row.ts): its request, Quantity summary and chip. Read back unchecked (see UnitRow). */
   units?: UnitRow;
+  /** R368: an app's row (apps/appRow.ts: a Solve answer, a Function readout): a muted note, never picked, never Ans; checked
+   *  when read back (a row whose `app` fails the check is dropped). */
+  app?: AppRow;
   /** R63: a unit result's chip (Ans too) went into the input, or R902 the line kept unit slots (left with Esc); Home has no units: a line under the result says so (G782: not for a ratio unit's, entered as its pure number). */
   unitDropped?: true;
   /** G211: the row's identity across runs (never `id`, results.ts rowUid); its job's Giac text, angle, digits, word (R194); `at`: finished. */
@@ -339,6 +343,7 @@ export class Session {
   }
   /** A row's input as recalled (and, with freezeAns, drawn): `;` for its argument commas in comma mode (R100, display only); Ans always live `\ans` (R836). */
   input(item: HistoryItem): string {
+    if (item.app && drawCode?.rowRequest) return drawCode.rowRequest(item.app, this.decimalComma); // R368f1: an app's row, from its parts
     const latex = thawAns(item.latex); // R836: never an `\ansv` on the line (a recall resolves Ans again)
     return this.decimalComma ? commaInput(latex) : latex;
   }

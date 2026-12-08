@@ -5,6 +5,7 @@
 // It imports the shell as a type only: a value import of a start module's class would make Rolldown cut shared modules
 // out of the entry (R294).
 import type { Chip } from "../input/chips.ts";
+import type { AppRow } from "./appRow.ts";
 import { openLayer } from "../input/backLayerFront.ts";
 import { t } from "../i18n/index.ts";
 import { shellText } from "../i18n/enShell.ts";
@@ -17,6 +18,7 @@ export { default as AppViews } from "../views/AppViews.svelte"; // R782: the bay
 
 /** What an app reaches of the shell (exported for its test). */
 export function host(s: AppShell): AppHost {
+  let mine: Promise<{ visit: number; id: number } | undefined> = Promise.resolve(undefined); // R368: the row this app wrote, and in which visit
   return {
     calc: s.calc,
     kv: s.kv,
@@ -35,10 +37,29 @@ export function host(s: AppShell): AppHost {
     toHome: (shown: string, chip: Chip) => toHome(s, shown, chip),
     paste: () => s.clip?.pasteHeld(),
     mode: () => s.openMode?.(),
-    count: (e: string) => s.onEvent?.(e),
-    ans: () => s.onAns?.(),
+    count: (e: string) => countEvent(s, e),
+    ans: () => s.session?.lastChip("home"),
+    appRow: (r: AppRow) => {
+      // R368: one row per visit, as the unit view's: a later answer of the visit takes the row's place (while it is there);
+      // in order, through the put chunk (apps/appRowPut.ts)
+      const home = s.session;
+      const visit = visits;
+      if (!home) return;
+      mine = Promise.all([mine, import("./appRowPut.ts")]).then(
+        ([was, m]) => {
+          const put = m.putAppRow(home, r, was?.visit === visit ? was.id : undefined);
+          countEvent(s, put.count); // `event:solve-row`, R368's removal test; `event:solve-row-refused` a row its check refused
+          return put.id === undefined ? was : { visit, id: put.id };
+        },
+        () => undefined, // the chunk did not load (offline after an update): no row, the next answer tries again
+      );
+    },
   };
 }
+/** R361: an app's event that is no press, `event:<name>` in the press counts (in the counter's chunk, state/taps.svelte.ts). */
+const countEvent = (s: AppShell, name: string): void => void s.session?.taps.load().then((c) => c?.event(name));
+/** R368: the visits of the apps, a new one each time an app view is shown from Home (showView, its line set aside). */
+let visits = 0;
 
 /** Load (once) and restore an app. */
 export function load(s: AppShell, id: AppId): Promise<LoadedApp> {
@@ -77,7 +98,7 @@ export async function open(s: AppShell, id: AppId, view?: ViewId): Promise<void>
 }
 
 export function showView(s: AppShell, a: AppInstance, v: ViewId): void {
-  if (s.homeLine) setAside(s);
+  if (s.homeLine) (setAside(s), visits++);
   if (s.view !== v || s.entryBase !== "" || s.entry.value !== "") {
     s.entryBase = "";
     s.entry.clear();

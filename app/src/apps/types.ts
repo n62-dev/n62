@@ -5,6 +5,7 @@
 import type { Component } from "svelte";
 import type { Calc, CalcSettings, UserName } from "../calc/port.ts";
 import type { Chip } from "../input/chips.ts";
+import type { AppRow } from "./appRow.ts";
 import type { Kv } from "../state/storage.ts";
 import type { GroupSep } from "../render/home.ts";
 import type { MatrixGrid } from "../views/matrixGrid.svelte.ts";
@@ -39,6 +40,9 @@ export interface AppHost {
   count?(event: string): void;
   /** R367: Home's last result as the Ans chip, for an app's Num line (undefined: no result yet). */
   ans?(): Chip | undefined;
+  /** R368: the app's row in Home's history (apps/appRow.ts), one per visit: a second one in the same visit takes the first's
+   *  place. Counted as `event:<kind>-row`. */
+  appRow?(row: AppRow): void;
 }
 
 /** A place's glyph on the status line's tile (R82f2) and in the apps list (R84): maths-font text, or a drawn icon (Home's house). */

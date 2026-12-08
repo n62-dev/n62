@@ -7,6 +7,8 @@ import { validChips } from "../input/chips.ts";
 import { stampedAns } from "../entry/ansLegacy.ts";
 import { isFormStep, type ResultFacts } from "./fmtModes.ts";
 import { FULL_LIMIT, HISTORY_LIMIT, ITEMS_LIMIT, rowUid } from "./results.ts";
+import { validAppRow } from "./appRowCheck.ts";
+export { validAppRow }; // R368: the backup check and the apps' put path ask the reader's rule (state/appRowCheck.ts)
 import { MAX_DIGITS, type AnsSnapshot, type HistoryItem, type UsedValue } from "./session.svelte.ts";
 
 /** A stored `word` (G211) when whole: the rule of wordSetting.ts validWord, repeated so this chunk does not import that
@@ -79,7 +81,7 @@ function validFacts(x: unknown): ResultFacts | undefined {
  *  (`giac` as `full`, `angle`, `digits` as the setting allows, `word` as R194's record, `at`); the uid is kept, and a row
  *  stored without one (before G211) is given one here (the session writes it back). */
 export function restoredItem(i: HistoryItem, id: number): HistoryItem {
-  const { chips, full, fullExact, drawn, facts, uses, defsUsed, settingReset, uid, giac, angle, typedIn, readsAngle, readsWord, digits, word, at, ans, reads, ...rest } = i as HistoryItem & { form?: unknown };
+  const { chips, full, fullExact, drawn, facts, uses, defsUsed, settingReset, uid, giac, angle, typedIn, readsAngle, readsWord, digits, word, at, ans, reads, app, ...rest } = i as HistoryItem & { form?: unknown };
   const { form, ...base } = rest;
   const out: HistoryItem = { ...base, id, uid: typeof uid === "string" && uid !== "" ? uid : rowUid(id) };
   if (typeof giac === "string" && giac.length <= FULL_LIMIT) out.giac = giac;
@@ -110,17 +112,20 @@ export function restoredItem(i: HistoryItem, id: number): HistoryItem {
     out.fullExact = fullExact === true;
   }
   if (typeof drawn === "string" && drawn.length <= FULL_LIMIT) out.drawn = drawn;
+  const r = validAppRow(app); // R368 (restoredLists drops a row whose `app` fails)
+  if (r) out.app = r;
   return out;
 }
 
-/** The stored history's rows read back (Session.restoreHistory): per view the finished ones with their entry, the last
+/** The stored history's rows read back (Session.restoreHistory): per view the finished ones with their entry (R368: and an
+ *  app's row only when whole, apps/appRow.ts validAppRow), the last
  *  HISTORY_LIMIT, each by restoredItem with the next id (`id`; Home's first). `gained`: a row had no uid and got one
  *  here (G211), so the session writes the history back and the row keeps it. Here, not in the session: the start chunk. */
 export function restoredLists(hist: { home?: HistoryItem[]; cas?: HistoryItem[] }, id: () => number): { home: HistoryItem[]; cas: HistoryItem[]; gained: boolean } {
   let gained = false;
   const keep = (xs: HistoryItem[] | undefined): HistoryItem[] =>
     (xs ?? [])
-      .filter((i) => (i.status === "done" || i.status === "error") && typeof i.latex === "string")
+      .filter((i) => (i.status === "done" || i.status === "error") && typeof i.latex === "string" && (i.app === undefined || validAppRow(i.app) !== undefined))
       .slice(-HISTORY_LIMIT)
       .map((i) => {
         const out = restoredItem(i, id());

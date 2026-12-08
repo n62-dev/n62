@@ -104,6 +104,7 @@
       return;
     }
     if (target.closest("button.cancel")) return; // Cancel keeps its own tap (D3)
+    if (item.app) return oninsert(item); // R368: an app's row is never picked: a tap puts its answer on the line, as To Home does
     // R859: the parts are the row's lines, full width: the input's line (its box's height) is the input, the result's line or lines
     // (the mark included) the result; the padding between and around the lines, the extra lines and an error's message are the row
     // (a keyboard click on a button, with no point, is that button's part)
@@ -240,7 +241,7 @@
     {@const r = reason(item)}
     {@const at = k + items.length - shown.length}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (R40: the σ line is a touch extra; a picked row's why-line, R36, serves the keys) -->
-    <article class="item" data-status={item.status}
+    <article class="item" data-status={item.status} data-count={item.app && `${item.app.kind}-row`}
       use:rowSwipe={{ enabled: onswipe !== undefined && item.status !== "pending", onswipe: () => onswipe?.(item) ?? false }}
       onclick={(e) => tapRowBody(e, item, at)}
       oncontextmenu={(e) => e.preventDefault()}
@@ -248,8 +249,8 @@
       data-selected={at === selected ? "true" : undefined}
       data-part={at === selected ? part : undefined}>
       {#if onswipe && item.status !== "pending"}
-        <!-- R834: the visible delete (the blind use ☰ Delete, R830: aria-hidden, out of the focus order); a swipe or hold that starts here is the row's -->
-        <button type="button" class="rowx" aria-hidden="true" tabindex="-1" onpointerdown={noFocus} onclick={(e) => removeRow(e, item)}>✕</button>
+        <!-- R834: the visible delete (the blind use ☰ Delete, R830: aria-hidden, out of the focus order); a swipe or hold that starts here is the row's; R368: its tap counts as a button, never as the app row's (screen:solve-row) -->
+        <button type="button" class="rowx" data-count="button" aria-hidden="true" tabindex="-1" onpointerdown={noFocus} onclick={(e) => removeRow(e, item)}>✕</button>
       {/if}
       <button type="button" class="in" title={t("history.recall")} use:edgeFade use:rowHold={hold(item, "input", drawn(item))} onpointerdown={noFocus}>
         <Math latex={drawn(item)} label={spokenIn(item)} products />
@@ -512,6 +513,11 @@
     white-space: normal;
   }
   .history[data-marks="muted"] .mark {
+    color: var(--muted);
+  }
+  /* R368: an app's row (a Solve answer) is a muted note: smaller, muted, its marks inside its answers */
+  .item[data-count] {
+    font-size: var(--fs-note);
     color: var(--muted);
   }
   .note,
