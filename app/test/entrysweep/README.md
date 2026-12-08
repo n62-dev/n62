@@ -49,7 +49,8 @@ engine; no line check runs between their presses):
 - **p1** sequences (textbook entry): a row made by Enter (`ROWS`: 36, 1/3, 2+3, 2−7, 1.5, 2², −4, √2, 2³), a line with the caret in one
   place (`CONTEXTS`: an empty line; the end, start and middle of a line with text; after +; an empty box; an exponent, empty and after
   text; a denominator; R988: the empty line, then x² or ÷ 2 after the pick, where an input pick is a recall that stays as typed, so a Paste
-  takes its turn), then a pick (each context with each pick in turn, so 33 p1 sequences meet every pair; the row is drawn) (`pick:input`: the input lit and Enter, R832; `pick:result`: the result tapped twice; `pick:copy`:
+  takes its turn; R988f1: an exponent, a denominator, an argument and a numerator, then x² after the pick), then a pick (each
+  context with each pick in turn, so 45 p1 sequences meet every pair; the row is drawn) (`pick:input`: the input lit and Enter, R832; `pick:result`: the result tapped twice; `pick:copy`:
   the result lit, Copy, Paste).
 
 The second reading is MathLive's own serializer, the field's `getValue("ascii-math")` (`plain-text` gives the very same text, so it
@@ -127,7 +128,7 @@ and a fresh open from an empty line has one slot.
 ## The gate and the night
 - `../entrysweep.spec.ts`: seed `GATE_SEED`, `GATE_COUNT` (150) sequences, the fake engine, Pixel 7 (412 × 915), in `CHUNKS` (6)
   tests side by side (`gate.ts`), each about 30 s. It is an e2e file, so every merge that touches the app runs it. R954 adds
-  `VALUE_COUNT` (66) value sequences of `VALUE_SEED`, half v and half p1, with the real engine, in `VALUE_CHUNKS` (3) tests, each about
+  `VALUE_COUNT` (90) value sequences of `VALUE_SEED`, half v and half p1, with the real engine, in `VALUE_CHUNKS` (3) tests, each about
   30 s; their known rows have check v1, v2 or p1 and the value sequence's index as `gate`. R955 adds `CARET_PER_LINE` (20) caret
   sequences of `CARET_SEED` on each of `GATE_LINES` (Home, CAS, Function, Solve; the fake engine), one test a line, about 40 s each;
   their known rows carry `caret`, the sequence's index on its line (the id's first word), and print `entry caret <line>: N runs; c1 …`.
