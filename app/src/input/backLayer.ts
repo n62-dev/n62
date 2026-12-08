@@ -7,7 +7,7 @@
 // the layer above it. The layers (R700 lists them; each is taken back when its state ends some other way): an open app
 // (apps/shellOpen.ts, one per app session, released by AppShell.close: back closes it to Home or CAS; R926), a pick sheet
 // and Settings (App.svelte), the fold, a picked history row and an armed or locked Shift or Alpha (App.svelte), the
-// unit view (units/open.ts: its alternatives row first), the first-start tips (views/tipsHost.ts), a name prompt (askName in
+// unit view (units/open.ts: its alternatives row first), the first-start tips (views/tipsHost.ts), a one-time hint (views/hintHost.ts, R882), a name prompt (askName in
 // views/presetsView.svelte.ts, over the Alpha lock it starts, so one back ends both; R919). The last opened closes first.
 // No dependency.
 

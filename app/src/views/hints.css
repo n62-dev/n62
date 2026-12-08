@@ -1,0 +1,219 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* R882: the one-time hints (hintHost.ts, docs/mockups/fold-hint.html). Loaded with its chunk. One keyframe set per gesture
+   (hintRegistry.ts GESTURES), each over the entry's --ms; under reduced motion nothing moves: the hand stands on the target
+   with the arrows beside it, and the host ends the hint after 2.5 s. */
+.hint {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+/* the dim is the hole's shadow; the ring is #ffa800, the Shift of High contrast, with a dark edge each side (as the tips' rings) */
+.hint .hole {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid #ffa800;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(0, 0, 0, 0.85), 0 0 0 200vmax rgba(0, 0, 0, 0.66);
+  pointer-events: none;
+}
+.hint .card {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  max-width: 420px;
+  margin-inline: auto;
+  box-sizing: border-box;
+  overflow-y: auto; /* a safety net: nothing is lost where the screen is still too short */
+  padding: 10px 14px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: min(var(--fs-body), 17px); /* the font scale reaches it, up to 17 px (as the tips' cards) */
+  line-height: 1.35;
+}
+.hint .card b {
+  display: block;
+  font-weight: 600;
+}
+.hint .card small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+/* the gesture's box is the target's centre: the hand's fingertip (22, 4 of 60 × 80) sits on it */
+.hint .gesture {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.hint .hand {
+  position: absolute;
+  left: -26px;
+  top: -5px;
+  width: 70px;
+  height: 93px;
+  opacity: 0;
+  transform-origin: 26px 5px;
+  animation: var(--ms) ease-in-out forwards;
+}
+.hint .hand path:first-child {
+  fill: #ebf6f6;
+  stroke: #051615;
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+}
+.hint .hand path + path {
+  fill: none;
+  stroke: #051615;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.hint .arrows {
+  position: absolute;
+  left: calc(var(--aside) - 20px);
+  top: calc(var(--below) + 8px);
+  width: 40px;
+  height: 50px;
+  opacity: 0;
+  animation: hint-arrows var(--ms) ease-in-out forwards;
+}
+.hint .arrows path {
+  fill: none;
+  stroke: #ffa800;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hint .ripple {
+  position: absolute;
+  left: -24px;
+  top: -24px;
+  width: 48px;
+  height: 48px;
+  box-sizing: border-box;
+  border: 2px solid #ebf6f6;
+  border-radius: 50%;
+  opacity: 0;
+  animation: hint-ripple var(--ms) ease-out forwards;
+}
+.hint .trail {
+  position: absolute;
+  left: -5px;
+  top: 0;
+  width: 10px;
+  height: 0;
+  border-radius: 5px;
+  background: linear-gradient(rgba(235, 246, 246, 0), rgba(235, 246, 246, 0.55));
+  opacity: 0;
+}
+/* where the arrows point and the trail runs, per gesture */
+.hint[data-gesture="swipe-up"] .arrows,
+.hint[data-gesture="flick-up"] .arrows {
+  top: auto;
+  bottom: calc(var(--below) + 8px);
+  rotate: 180deg;
+}
+.hint[data-gesture="swipe-left"] .arrows,
+.hint[data-gesture="drag-x"] .arrows {
+  rotate: 90deg;
+}
+.hint[data-gesture="hold"] .arrows,
+.hint[data-gesture="none"] .arrows,
+.hint[data-gesture="none"] .hand,
+.hint[data-gesture="none"] .ripple {
+  display: none;
+}
+.hint[data-gesture="swipe-down"] .hand {
+  animation-name: hint-swipe-down;
+}
+.hint[data-gesture="swipe-down"] .trail {
+  animation: hint-trail-down var(--ms) ease-in-out forwards;
+}
+.hint[data-gesture="swipe-up"] .hand {
+  animation-name: hint-swipe-up;
+}
+.hint[data-gesture="swipe-left"] .hand {
+  animation-name: hint-swipe-left;
+}
+.hint[data-gesture="drag-x"] .hand {
+  animation-name: hint-drag-x;
+}
+.hint[data-gesture="hold"] .hand {
+  animation-name: hint-hold;
+}
+.hint[data-gesture="flick-up"] .hand {
+  animation-name: hint-flick-up;
+}
+/* the mock-up's run: the hand comes down on the target (15–25 %), presses (35 %), moves (to 85 %) and lifts away */
+@keyframes hint-swipe-down {
+  0%, 15% { opacity: 0; transform: translateY(0) scale(1.08); }
+  25% { opacity: 1; transform: translateY(0) scale(1); }
+  35% { opacity: 1; transform: translateY(0) scale(0.94); }
+  85% { opacity: 1; transform: translateY(110px) scale(0.94); }
+  100% { opacity: 0; transform: translateY(118px) scale(1); }
+}
+@keyframes hint-trail-down {
+  0%, 35% { opacity: 0; height: 0; }
+  85% { opacity: 1; height: 110px; }
+  100% { opacity: 0; height: 110px; }
+}
+@keyframes hint-swipe-up {
+  0%, 15% { opacity: 0; transform: translateY(0) scale(1.08); }
+  25% { opacity: 1; transform: translateY(0) scale(1); }
+  35% { opacity: 1; transform: translateY(0) scale(0.94); }
+  85% { opacity: 1; transform: translateY(-110px) scale(0.94); }
+  100% { opacity: 0; transform: translateY(-118px) scale(1); }
+}
+@keyframes hint-swipe-left {
+  0%, 15% { opacity: 0; transform: translateX(0) scale(1.08); }
+  25% { opacity: 1; transform: translateX(0) scale(1); }
+  35% { opacity: 1; transform: translateX(0) scale(0.94); }
+  85% { opacity: 1; transform: translateX(-110px) scale(0.94); }
+  100% { opacity: 0; transform: translateX(-118px) scale(1); }
+}
+@keyframes hint-drag-x {
+  0%, 15% { opacity: 0; transform: translateX(0) scale(1.08); }
+  25% { opacity: 1; transform: translateX(0) scale(1); }
+  35% { opacity: 1; transform: translateX(0) scale(0.94); }
+  55% { opacity: 1; transform: translateX(-60px) scale(0.94); }
+  80% { opacity: 1; transform: translateX(60px) scale(0.94); }
+  100% { opacity: 0; transform: translateX(0) scale(1); }
+}
+@keyframes hint-hold {
+  0%, 15% { opacity: 0; transform: scale(1.08); }
+  25% { opacity: 1; transform: scale(1); }
+  35%, 85% { opacity: 1; transform: scale(0.94); }
+  100% { opacity: 0; transform: scale(1); }
+}
+@keyframes hint-flick-up {
+  0%, 20% { opacity: 0; transform: translateY(0) scale(1.08); }
+  35% { opacity: 1; transform: translateY(0) scale(0.94); }
+  50% { opacity: 1; transform: translateY(-40px) scale(0.94); }
+  70%, 100% { opacity: 0; transform: translateY(-44px) scale(1); }
+}
+@keyframes hint-ripple {
+  0%, 30% { opacity: 0; transform: scale(0.4); }
+  36% { opacity: 0.9; }
+  60% { opacity: 0; transform: scale(1.6); }
+  100% { opacity: 0; }
+}
+@keyframes hint-arrows {
+  0%, 25% { opacity: 0; transform: translateY(-8px); }
+  40%, 85% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(20px); }
+}
+/* reduced motion: the still pose, nothing animated (the host ends it after 2.5 s or at a touch) */
+@media (prefers-reduced-motion: reduce) {
+  .hint * {
+    animation: none !important;
+  }
+  .hint .hand,
+  .hint .arrows {
+    opacity: 1;
+  }
+}

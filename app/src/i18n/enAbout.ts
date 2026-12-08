@@ -3,7 +3,7 @@
 // (views/aboutItems.ts), so the start chunk does not carry it. English only so far.
 export const enAbout = {
   "help": "Help and about",
-  "tips.row": "Show the first-start tips",
+  "tips.row": "Show tips and hints again",
   "report.row": "Report a problem",
   "report.copied": "Copied. The form opens: paste the report into it",
   "report.openBy": "Copied. Open github.com/n62-dev/n62/issues/new and paste it",
