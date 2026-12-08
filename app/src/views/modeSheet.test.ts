@@ -527,12 +527,12 @@ describe("Help and about (R87)", () => {
     expect(reported).toHaveBeenCalledTimes(1);
   });
 
-  it("with the app's tips (R15c4) the first row shows the first-start tips again (the other test: without them there is no such row)", () => {
+  it("with the app's tips (R15c4) the first row shows the first-start tips again, and the hints (R882; the other test: without them there is no such row)", () => {
     const shown = vi.fn();
     const s = new Sheet("settings", "Settings", () => settingsSections(session, { tips: shown }), { remember: false });
     s.pickNumber(6); // (no Your keys or Data here: Help and about is the fifth section, row 6)
     expect(s.level.items.map((x) => x.id)).toEqual(["tips", "report", "about", "trust", "parts", "keys"]);
-    expect(s.level.items[0]?.label).toBe("Show the first-start tips");
+    expect(s.level.items[0]?.label).toBe("Show tips and hints again");
     const p = s.activate(0);
     expect(p.kind).toBe("run"); // the shell closes the sheet, then runs it
     if (p.kind === "run") p.item.run?.();

@@ -314,7 +314,10 @@ const walkIn = (page: Page): Promise<{ right: Step[]; left: Step[]; boxes: numbe
     };
     const last = mf.lastOffset;
     const right = [await key("undo", "shift")];
-    while (right.length < last + 4 && (right.at(-1) as Step).pos !== last) right.push(await key("right", "primary"));
+    // (R989: the end is the step's own line's: a ▶ that grew a matrix (R185) can stand at the walk's line's last offset, in the
+    // column it added; the next ▶ takes the column back)
+    const done = (s: Step): boolean => s.pos === (s.last ?? last);
+    while (right.length < last + 4 && !done(right.at(-1) as Step)) right.push(await key("right", "primary"));
     const left = [right.at(-1) as Step];
     while (left.length < last + 4 && (left.at(-1) as Step).pos !== 0) left.push(await key("left", "primary"));
     return { right, left, boxes: tree(mf).boxes.length, last };
