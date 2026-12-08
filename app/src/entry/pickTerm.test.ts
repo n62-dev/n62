@@ -77,6 +77,16 @@ describe("asPick: a pick on a line with text is one term (R937)", () => {
     expect(asPick(field([["", 0], ["5", 0], ["", 1], ["^{}", 0]], 2), "2+1")).toBe("2+1"); // 5^□
     expect(asPick(field([["", 0], ["", 1], ["", 1], ["\\sqrt[]{}", 0]], 2), "-3")).toBe("-3"); // ⁿ√ index
   });
+  test("R988: a Paste on an empty line is one term: a sign, a sum or a complex in brackets, a number bare; a recall as it is", () => {
+    const empty = field([["", 0]], 0);
+    for (const v of ["-3", "-1.5", "1+2\\imaginaryI", "\\frac{1}{3}"]) expect(asPick(empty, v, true), v).toBe(L(v));
+    for (const v of ["36", "2.5", "1{,}5", "2.5\\emark-3", "\\res{1}{36}", "\\imaginaryI", "\\left\\{1{,}5;2{,}25\\right\\}", "\\left\\{\\right\\}"]) expect(asPick(empty, v, true), v).toBe(v);
+    expect(asPick(field(FIVE_FIVE, [0, 3]), "-3", true)).toBe(L("-3")); // a whole-line selection leaves an empty line
+    expect(asPick(empty, "-\\imaginaryI", true)).toBe(L("-\\imaginaryI"));
+    expect(asPick(empty, "-3")).toBe("-3"); // a recalled input: as typed
+    expect(asPick(field([["", 0], ["5", 0], ["", 1], ["^{}", 0]], 2), "-3", true)).toBe("-3"); // alone in a box below the line: as it is
+    expect(asPick(field([["", 0], ["5", 0]], 1), "-3", true)).toBe(`\\times${L("-3")}`); // a line with text: as before
+  });
   test("a whole-line selection leaves nothing: 6×6 goes in as it is", () => {
     expect(asPick(field(FIVE_FIVE, [0, 3]), "6\\times6")).toBe("6\\times6");
   });

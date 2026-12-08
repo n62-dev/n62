@@ -78,6 +78,10 @@ export function asOneTerm(mf: Field, latex: string): string {
   return `${before}${latex}${after}`;
 }
 
+/** The constant i, as Paste writes it. */
+const I = "\\imaginaryI";
+/** R988: a pasted list, one bracket group already (clipboard/paste.ts refuses a nested one, so its first closing brace is its own). */
+const isList = (l: string): boolean => l.startsWith("\\left\\{") && l.indexOf("\\right\\}") === l.length - "\\right\\}".length;
 /** A number as typed: digits, a point or decimal comma, and an ᴇ part. */
 const NUMBER = /^[\d.]+(?:\{,\}[\d.]+)?(?:\\emark-?\d+)?$/;
 
@@ -86,13 +90,15 @@ const NUMBER = /^[\d.]+(?:\{,\}[\d.]+)?(?:\\emark-?\d+)?$/;
  * is returned as it stands where it is alone in its box (an empty line, argument, exponent, denominator or index), else
  * in brackets unless it is one plain term or a number (no second LaTeX reader: P20), with a × beside a neighbour that ends or starts a term; after ᴇ it
  * goes in bare (an integer only: undefined is the refusal, as typing a point there is). A store (`5▶A`) puts its value
- * only, unless the whole line is empty (the recall).
+ * only, unless the whole line is empty (the recall). R988 (owner, 2026-12-07): a `paste` on the empty line is bracketed
+ * too unless it is one plain term, a number, the constant i or a list, so the key after it takes the whole value (Paste −3, x² is (−3)²); a recalled input stays as typed.
  */
-export function asPick(mf: Field, latex: string): string | undefined {
+export function asPick(mf: Field, latex: string, paste = false): string | undefined {
   const { prev, next, depth, root } = around(mf);
   const alone = (prev === undefined || prev === "") && next === undefined;
   let l = latex.trim();
-  if (alone && depth === root) return l; // an empty line: as it is, a store's ▶ name too (the recall)
+  const body = (): string => (isPlainTerm(l) || NUMBER.test(l) ? l : `\\left(${l}\\right)`);
+  if (alone && depth === root) return paste && !isList(l) && l !== I ? body() : l; // an empty line: a recall as it is, a store's ▶ name too
   const at = l.indexOf(STORE);
   if (at > 0) l = l.slice(0, at).trim();
   if (alone) return l;
@@ -100,8 +106,7 @@ export function asPick(mf: Field, latex: string): string | undefined {
     const whole = /^\\res\{\d+\}\{(-?\d+)\}$/.exec(l)?.[1] ?? l; // (a result chip of an integer: its digits)
     return /^-?\d+$/.test(whole) ? whole : undefined;
   }
-  const body = isPlainTerm(l) || NUMBER.test(l) ? l : `\\left(${l}\\right)`;
-  return `${prev !== undefined && endsTerm(prev) ? TIMES : ""}${body}${next !== undefined && startsTerm(next) ? TIMES : ""}`;
+  return `${prev !== undefined && endsTerm(prev) ? TIMES : ""}${body()}${next !== undefined && startsTerm(next) ? TIMES : ""}`;
 }
 
 /** A history result's drawn LaTeX as it goes on the line at the cursor, one term: with `toChip` (an exact result's chip),
