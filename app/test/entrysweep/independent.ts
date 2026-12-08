@@ -6,9 +6,10 @@
 //   a term beside a term is a product (`2pi`, `(1)(2)`, `2sqrt(2)`), but a whole number beside a fraction is the mixed number it
 //   looks like (R985: `2(5)/(6)` is 2⅚, so a line drawn 2 ⅚ that computes 2×5/6 is kind d); `-2^2` is −(2²); a power is right-associative;
 //   sin cos tan, arcsin arccos arctan, ln, log (base 10), log _b (base b), sqrt, root(n)(x) (the real n-th root, surd),
-//   |x|, x!, pi, e, i; `-:` (÷ of the one-line mode) divides as × multiplies.
+//   |x|, x!, pi, e, i; `-:` (÷ of the one-line mode) divides as × multiplies; R986: the one-line caret, which ascii-math writes
+//   `\char` (its code dropped), is ^, read when the line's LaTeX holds no other `\char`.
 // What ascii-math writes without its structure, or what this reader does not take, is not read (a `skip` with the reason):
-// a chip, Ans, a unit or a constant (`\htmlStyle`), ᴇ (`undefined`), the one-line caret (`\char`), a decimal beside a fraction
+// a chip, Ans, a unit or a constant (`\htmlStyle`), ᴇ (`undefined`), a `\char` that is no one-line caret, a decimal beside a fraction
 // (`2.5(1)/(2)`), a power or ! on a function's bracket (`sin (30)^2`), a
 // letter or name, a list, a matrix, `%`, `°′″`, `±`, `≈`, `=`, `,`, an empty box.
 import { convertLatexToAsciiMath } from "mathlive/ssr";
@@ -32,7 +33,7 @@ const skip = (why: string): never => {
 const DROPPED: [RegExp, string][] = [
   [/\\htmlStyle/, "a chip (a result, Ans, a constant or a unit)"],
   [/undefined/, "ᴇ (ascii-math writes `undefined`)"],
-  [/\\char/, "the one-line caret ^ (ascii-math drops it)"],
+  [/\\char/, "a \\char that is no one-line caret (ascii-math drops its code)"],
 ];
 
 function tokens(s: string): Tok[] {
@@ -231,13 +232,18 @@ class Reader {
  *  letter i as `\imaginaryI` (a CAS line's typed e is the name e_, nightly 2026-12-02). */
 const LETTER_EI = (latex: string): boolean => /[ei]/.test(latex.replace(/\\[A-Za-z]+/g, ""));
 
+/** R986: every `\char` of the LaTeX is the one-line caret `\char"5E`, so ascii-math's `\char` is ^ (none: nothing to read). */
+const onlyCarets = (latex: string): boolean => /\\char"5E/.test(latex) && !/\\char(?!"5E)/.test(latex);
+
 /** ascii-math (the field's getValue("ascii-math")) as Giac text, or why it is not read. `latex`: the line's own LaTeX, read only to
- *  say a letter e or i is no constant (no value is read from it). `comma` (R955): the decimal comma is on, so a `,` is the decimal
- *  mark (MathLive's `3{,}5` is ascii-math's `3,5`; the `,` key types `;` then, the argument separator, runtimeForms.ts infixForm). */
+ *  say a letter e or i is no constant and a `\char` is the one-line caret (no value is read from it). `comma` (R955): the decimal
+ *  comma is on, so a `,` is the decimal mark (MathLive's `3{,}5` is ascii-math's `3,5`; the `,` key types `;` then, the argument
+ *  separator, runtimeForms.ts infixForm). */
 export function giacOfAscii(ascii: string, latex = "", comma = false): Reading {
   try {
     if (LETTER_EI(latex)) skip("the letter e or i (ascii-math writes it as ℯ or i)");
-    return { giac: new Reader(tokens(comma ? ascii.replace(/,/g, ".") : ascii)).read() };
+    const read = comma ? ascii.replace(/,/g, ".") : ascii;
+    return { giac: new Reader(tokens(onlyCarets(latex) ? read.replace(/\\char/g, "^") : read)).read() };
   } catch (e) {
     if (e instanceof Skip) return { skip: e.message };
     throw e;

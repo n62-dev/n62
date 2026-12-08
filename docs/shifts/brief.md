@@ -70,8 +70,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 | N39 | [R348](packages/R348.md) the unit view on an equation: no → Check, … | ron, Sonnet | `p1/ron-unitequation` | G388, R346 |
 | N40 | [R521](packages/R521.md) Solve solves with the rows' units: the answe … | ron, Opus | `p1/ron-solvewithunits` | R502, G522 |
 | N41 | [R503](packages/R503.md) unit slots in Solve's equations: `d = v·t + … | ron, Opus | `p1/ron-solveeqslots` | R521, R348 |
-| N43 | [R706](packages/R706.md) the first start shows two tips; the other five … | ron, Opus | `p1/ron-tipsinplace` | R882 |
-| N44 | [R964](packages/R964.md) "Restore silently" offers when a part the user made differs … | ron, Opus | `p1/ron-silentparts` | – |
 
 ### Lane B queue (owner, 2026-11-22: gorge's maths fixes, wrong answers first; then G797–G800, the tag's bar)
 
@@ -119,8 +117,6 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | C26a | [R985](packages/R985.md) a digit typed straight before a fraction … | ron, Opus | `p1/ron-digitfrac` | – |
-| C26b | [R986](packages/R986.md) line entry's x² and xʸ put a base that e … | ron, Opus | `p1/ron-linepower` | – |
-| C26c | [R988](packages/R988.md) a pasted value that is not one plain ter … | ron, Opus | `p1/ron-pasteempty` | – |
 | C26d | [R987](packages/R987.md) each ⌫ and Del press is its own undo ste … | ron, Opus | `p1/ron-undoperpress` | – |
 | C26e | [R981](packages/R981.md) the unit view draws a power on a number's slot in brackets, (2 m)³ | ron, Opus | `p1/ron-unitpowbracket` | – |
 | C26f | [R982](packages/R982.md) a comma in a matrix cell goes to the next cell | ron, Opus | `p1/ron-matrixcomma` | – |

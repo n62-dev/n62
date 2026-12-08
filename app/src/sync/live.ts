@@ -9,6 +9,7 @@ import type { AppShell } from "../apps/shell.svelte.ts";
 import { folderList, folderModel, folderName, folderRead, folderWrite, forgetFolder, pickFolder } from "../clipboard/folder.ts";
 import { dataText, shownTime } from "../i18n/enData.ts";
 import type { Session } from "../state/session.svelte.ts";
+import { partName } from "../state/backup.ts";
 import { holdWrites, restoreParts } from "../state/restore.ts";
 import { idbKv } from "../state/storage.ts";
 import { kvGetRaw } from "../state/storageRaw.ts";
@@ -68,11 +69,13 @@ export async function onStart(session: Session, shell: Shell, kept: Kept = sessi
 function startUi(session: Session, shell: Shell, kept: Kept): StartUi {
   const say = sayer(session, shell);
   return {
-    offer: (from, checked) =>
+    offer: (from, checked, differs = []) =>
       shell.showMenu(
         dataText("sync"),
         [
           { id: "from", label: dataText("sync.offer", { device: from.device, made: shownTime(from.made) }), keep: true },
+          // R964: the parts the user makes that the file would change here (why "Restore silently" asks)
+          ...(differs.length > 0 ? [{ id: "differs", label: dataText("sync.differs", { parts: differs.map(partName).join(", ") }), keep: true }] : []),
           { id: "restore", label: dataText("sync.restore"), run: () => shell.showMenu(dataText("restore.title"), restoreItems(checked, say), { remember: false }) },
           { id: "later", label: dataText("sync.notNow"), run: () => {} },
         ],

@@ -48,16 +48,17 @@ engine; no line check runs between their presses):
 - **v** sequences: R953's presses with more digits and fewer templates and letters (`VALUE_WEIGHTS`); each box left empty gets a digit.
 - **p1** sequences (textbook entry): a row made by Enter (`ROWS`: 36, 1/3, 2+3, 2−7, 1.5, 2², −4, √2, 2³), a line with the caret in one
   place (`CONTEXTS`: an empty line; the end, start and middle of a line with text; after +; an empty box; an exponent, empty and after
-  text; a denominator), then a pick (each context with each pick in turn, so 27 p1 sequences meet every pair; the row is drawn) (`pick:input`: the input lit and Enter, R832; `pick:result`: the result tapped twice; `pick:copy`:
+  text; a denominator; R988: the empty line, then x² or ÷ 2 after the pick, where an input pick is a recall that stays as typed, so a Paste
+  takes its turn), then a pick (each context with each pick in turn, so 33 p1 sequences meet every pair; the row is drawn) (`pick:input`: the input lit and Enter, R832; `pick:result`: the result tapped twice; `pick:copy`:
   the result lit, Copy, Paste).
 
 The second reading is MathLive's own serializer, the field's `getValue("ascii-math")` (`plain-text` gives the very same text, so it
 adds nothing), turned into Giac text by `independent.ts`, which imports nothing from `app/src/input/` and reads textbook maths: a
 fraction `(a)/(b)` is one atom, a term beside a term is a product but a whole number beside a fraction is the mixed number it looks like
 (`2(5)/(6)` is 2⅚, R985: a line drawn 2 ⅚ that computes 2×5/6 fails v1 as kind d), `-2^2` is −4, a power is right-associative, `log` is base 10, `log _b`
-base b, `root(n)(x)` the real root. What ascii-math writes without its structure, or what the reader does not take, is not read and is
-counted with its reason: a chip, Ans, a unit or constant (`\htmlStyle`), ᴇ (`undefined`), the one-line caret (`\char`, so most of line
-entry), a decimal beside a fraction (`2.5(1)/(2)`), a power on a function's bracket
+base b, `root(n)(x)` the real root, the one-line caret is `^` (ascii-math writes `\char`; the line's LaTeX tells, R986). What ascii-math
+writes without its structure, or what the reader does not take, is not read and is counted with its reason: a chip, Ans, a unit or
+constant (`\htmlStyle`), ᴇ (`undefined`), a `\char` that is no one-line caret, a decimal beside a fraction (`2.5(1)/(2)`), a power on a function's bracket
 (`sin (30)^2`), a name, a letter e or i (ascii-math writes them as ℯ and i; the line's LaTeX tells), a list, `%`, `°′″`, `±`, `=`. Values come from a Giac of the test's own in Node (`GIAC_OUT`), at 30 digits, in
 RAD and in DEG: the reading in Giac's own angle mode; the app's text in radians with `pasdeg` as the engine host sets it (R64), the
 engine's definitions loaded and the line's chips by name given their values.
@@ -126,7 +127,7 @@ and a fresh open from an empty line has one slot.
 ## The gate and the night
 - `../entrysweep.spec.ts`: seed `GATE_SEED`, `GATE_COUNT` (150) sequences, the fake engine, Pixel 7 (412 × 915), in `CHUNKS` (6)
   tests side by side (`gate.ts`), each about 30 s. It is an e2e file, so every merge that touches the app runs it. R954 adds
-  `VALUE_COUNT` (60) value sequences of `VALUE_SEED`, half v and half p1, with the real engine, in `VALUE_CHUNKS` (3) tests, each about
+  `VALUE_COUNT` (66) value sequences of `VALUE_SEED`, half v and half p1, with the real engine, in `VALUE_CHUNKS` (3) tests, each about
   30 s; their known rows have check v1, v2 or p1 and the value sequence's index as `gate`. R955 adds `CARET_PER_LINE` (20) caret
   sequences of `CARET_SEED` on each of `GATE_LINES` (Home, CAS, Function, Solve; the fake engine), one test a line, about 40 s each;
   their known rows carry `caret`, the sequence's index on its line (the id's first word), and print `entry caret <line>: N runs; c1 …`.

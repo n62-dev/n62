@@ -20,6 +20,7 @@ const fake = vi.hoisted(() => ({
   chosen: false,
   pick: "cancelled" as unknown,
   kv: undefined as unknown,
+  raw: new Map<string, unknown>(), // the store's records live.ts reads for the backup (R964)
 }));
 vi.mock("../clipboard/folder.ts", async (orig) => ({
   ...(await orig<typeof import("../clipboard/folder.ts")>()),
@@ -45,13 +46,14 @@ vi.mock("../state/storage.ts", async (orig) => {
   const kv: import("../state/storage.ts").Kv = { get: (k) => (fake.kv as typeof kv).get(k), set: (k, v) => (fake.kv as typeof kv).set(k, v) };
   return { ...m, idbKv: kv };
 });
-vi.mock("../state/storageRaw.ts", async (orig) => ({ ...(await orig<typeof import("../state/storageRaw.ts")>()), kvGetRaw: async () => undefined }));
+vi.mock("../state/storageRaw.ts", async (orig) => ({ ...(await orig<typeof import("../state/storageRaw.ts")>()), kvGetRaw: async (k: string) => fake.raw.get(k) as never }));
 
 beforeEach(() => {
   fake.files.clear();
   fake.chosen = false;
   fake.pick = "cancelled";
   fake.kv = memKv();
+  fake.raw.clear();
 });
 
 function kept(): Pick<Storage, "getItem" | "setItem" | "removeItem"> & { map: Map<string, string> } {
@@ -100,7 +102,7 @@ function shown(): { shell: Parameters<typeof syncJob>[2]; log: string[] } {
   const log: string[] = [];
   const shell = {
     calc: new FakeCalc(),
-    showMenu: (title: string, items: { label: string }[]) => void log.push(`sheet ${title}: ${items[0]?.label ?? ""}`),
+    showMenu: (title: string, items: { label: string }[]) => void log.push(`sheet ${title}: ${items.map((i) => i.label).join(" | ")}`),
     clip: { say: (m: string) => void log.push(`say ${m}`) },
   } as unknown as Parameters<typeof syncJob>[2];
   return { shell, log };
@@ -122,6 +124,15 @@ describe("Choose folder looks at the other devices' backups at once (R855)", () 
     expect(k.getItem("n62.syncRestored")).toBe("Restored the backup from Tab-1234"); // kept for the next start
     await syncJob("pick", session, shell, k); // the same folder again: the same one offer, not a second
     expect(log).toEqual([log[0], log[1], log[0]]);
+  });
+  it("R964: the offer names the parts the user makes that the file would change here", async () => {
+    const fn = (F1: string) => ({ "@n62": DATA_VERSION, value: { F1 } });
+    fake.raw.set("app.function", fn("x^3"));
+    fake.files.set(OTHER, JSON.stringify(await makeBackup(async (k) => (k === "app.function" ? fn("x^2") : undefined), new Date("2026-11-20T08:00:00Z"))));
+    fake.pick = { name: "Sync" };
+    const { shell, log } = shown();
+    await syncJob("pick", new Session(new FakeCalc(), fakeKv()), shell, kept());
+    expect(log[1]).toContain(` | ${dataText("sync.differs", { parts: dataText("part.app.function") })} | ${dataText("sync.restore")}`);
   });
   it("a cancelled pick looks at nothing", async () => {
     fake.chosen = true; // a folder kept from before

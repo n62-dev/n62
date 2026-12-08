@@ -19,7 +19,8 @@ import { crossRun, nextBox, settle } from "./stops.ts";
 import { GROW_MATRIX, type Grown } from "./matgrow.ts";
 import { PLACEHOLDER, atomStart, depthAt, isOperator, isPair, latexAt } from "./boxes.ts";
 import { termRange } from "./term.ts";
-import { baseForm, infixForm, isDmsInsert, isPowerInsert, TEN_POW, tenPowAfterDigit, wrapForm, wrapRest } from "./runtimeForms.ts";
+import { linePowerStart } from "./linePower.ts";
+import { baseForm, CARET, infixForm, isDmsInsert, isPowerInsert, TEN_POW, tenPowAfterDigit, wrapForm, wrapRest } from "./runtimeForms.ts";
 
 export { isInfixWord } from "./boxes.ts"; // R197: for the Help key's chunk (cursorFn.ts FnWords), from the chunk that holds boxes.ts
 
@@ -30,15 +31,15 @@ export { Grown } from "./matgrow.ts"; // R185: the matrices Shift + 5 made, load
 /** `latex` at the cursor (EntryController.put): R747, on an app's line a constant as its value (one term: a × beside a number,
  *  as for a result) and any chip refused; R746, a history result (`term`) as it goes on the line, maths or chip, one term
  *  (oneTerm.ts). `consts`: chips the text brings (insertConst), in the line's table once the line takes them. Nothing before the field is up. */
-export function putText(c: EntryController, latex: string, term: boolean | Chip | "pick", consts?: ChipTable): void {
+export function putText(c: EntryController, latex: string, term: boolean | Chip | "pick" | "paste", consts?: ChipTable): void {
   const mf = c.field;
   const kind = lineKind(c.shell);
   let l = mf && appText(latex, c.shell, consts ? { ...c.table, ...consts } : c.table);
   if (!mf || l === undefined) return;
-  if (kind === "expr" && l !== latex && term !== "pick") l = asOneTerm(mf, l); // (a pick: asPick adds its own ×)
+  if (kind === "expr" && l !== latex && term !== "pick" && term !== "paste") l = asOneTerm(mf, l); // (a pick: asPick adds its own ×)
   else if (!kind) Object.assign(c.table, consts);
-  // R937: a pick (a recalled input, a result's chip, a pasted number) is one term; undefined: refused (after ᴇ)
-  const at = term === "pick" ? asPick(mf, l) : term ? resultOnLine(mf, l, term === true ? undefined : (s) => c.chip(s, term)) : l;
+  // R937: a pick (a recalled input, a result's chip, a pasted number) is one term; undefined: refused (after ᴇ); R988: a Paste on the empty line too
+  const at = term === "pick" || term === "paste" ? asPick(mf, l, term === "paste") : term ? resultOnLine(mf, l, term === true ? undefined : (s) => c.chip(s, term)) : l;
   if (at === undefined) return void c.onDead(false);
   mf.insert(at, { format: "latex", selectionMode: "after" });
   mf.focus();
@@ -421,6 +422,9 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   } else if (isDivide(a) && selectCompound(mf)) {
     // L9: with the term selected, #@ takes all of it as the numerator: \frac{\frac12}{□}
     apply(mf, a);
+  } else if (a.kind === "insert" && a.latex.startsWith(CARET) && a.typed !== true && selectLinePower(mf)) {
+    // R986: one-line x² and xʸ after a base that ends in a power bracket it, as x⁻¹ does ((2²)² = 16, not 2^2^2); a typed ^ does not
+    apply(mf, { ...a, latex: wrapForm(a.latex, false) });
   } else apply(mf, a);
   if (from !== undefined) ownBox(mf, from, mf.lastOffset - last);
   if (isDms(a)) keyDone(mf, { dms: true });
@@ -453,6 +457,14 @@ function typedStart(mf: MathfieldElement, typed: readonly string[]): number {
     for (k--; k > 0 && depth(k) > d; k--);
   }
   return k;
+}
+
+/** R986: with nothing selected, select the power chain that ends at the cursor (linePower.ts); false where none does. */
+function selectLinePower(mf: MathfieldElement): boolean {
+  const start = mf.selectionIsCollapsed ? linePowerStart(mf, mf.position) : undefined;
+  if (start === undefined) return false;
+  mf.selection = { ranges: [[start, mf.position]] };
+  return true;
 }
 
 /**

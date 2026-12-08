@@ -17,6 +17,7 @@ import { open, tap } from "./helpers.ts";
 import { CARET_PER_LINE, CARET_SEED, CHUNKS, GATE_COUNT, GATE_SEED, VALUE_CHUNKS, VALUE_COUNT, VALUE_SEED } from "./entrysweep/gate.ts";
 import { GATE_LINES, generate, generateLines, pressOf } from "./entrysweep/gen.ts";
 import { askedLines, compare, idOf, loadKnown, pressOn, reset, runnerOf, runSequence, sweep, type Failure } from "./entrysweep/runner.ts";
+import { giacOfAscii } from "./entrysweep/independent.ts";
 import { Values } from "./entrysweep/value.ts";
 import { generateValues } from "./entrysweep/valueGen.ts";
 import { sweepValues, tallyLines, VALUE_CHECKS } from "./entrysweep/valueRun.ts";
@@ -63,6 +64,20 @@ test("the sweep's Paste puts the sequence's clipboard on the line, and a Copy th
   expect((await lines(page, "", ["d5", "tmpl:dms"])).at(-1)).toMatch(/^5\\degree/);
   // and the runner meets s3 on a glued Paste: none here
   expect(await runSequence(runnerOf(page), { id: "hand:0", view: "home", entry: "textbook", clip: "36", presses: ["d5", "mul", "d5", "shift+deselect"].map(pressOf) })).toBeNull();
+});
+
+test("R986: v1 reads the one-line caret \\char\"5E (ascii-math writes \\char) as ^, as the app reads it", async ({ page }) => {
+  await open(page);
+  const read = async (presses: string[]): Promise<unknown> => {
+    await reset(page, { view: "home", entry: "line", clip: "" });
+    for (const n of presses) await pressOn(page, pressOf(n));
+    const { latex, ascii } = await page.evaluate(() => ({ latex: window.n62.entry.value, ascii: window.n62.entry.field?.getValue("ascii-math") ?? "" }));
+    return giacOfAscii(ascii, latex);
+  };
+  expect(await read(["d2", "pow", "d3", "pow", "d2"])).toEqual({ giac: "((2)^(3))^(2)" }); // R986: xʸ brackets a power base
+  expect(await read(["d2", "pow", "neg", "d3"])).toEqual({ giac: "(2)^(-(3))" });
+  expect(giacOfAscii("2\\char3\\char2", '2\\char"5E 3\\char"5E 2')).toEqual({ giac: "(2)^((3)^(2))" }); // a typed ^: right-associative
+  expect(giacOfAscii("2\\char3", "2\\char65 3")).toHaveProperty("skip"); // a \char that is no caret is not read
 });
 
 test("R959: the unit line's hook reads the view's caret: the units key on an empty Home line, a unit then ◀, the caret before it", async ({ page }) => {
