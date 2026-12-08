@@ -70,7 +70,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 | N39 | [R348](packages/R348.md) the unit view on an equation: no → Check, … | ron, Sonnet | `p1/ron-unitequation` | G388, R346 |
 | N40 | [R521](packages/R521.md) Solve solves with the rows' units: the answe … | ron, Opus | `p1/ron-solvewithunits` | R502, G522 |
 | N41 | [R503](packages/R503.md) unit slots in Solve's equations: `d = v·t + … | ron, Opus | `p1/ron-solveeqslots` | R521, R348 |
-| N42 | [R882](packages/R882.md) one-time hints: the registry, and the fold hint … | ron, Opus | `p1/ron-hints` | – |
 | N43 | [R706](packages/R706.md) the first start shows two tips; the other five … | ron, Opus | `p1/ron-tipsinplace` | R882 |
 | N44 | [R964](packages/R964.md) "Restore silently" offers when a part the user made differs … | ron, Opus | `p1/ron-silentparts` | – |
 
