@@ -10,6 +10,7 @@ import type { SettingsEnv } from "./yourKeys.ts";
 import { trustText } from "./trustText.ts";
 import { desktopHelpText } from "../keyboard/desktopHelp.ts";
 import type { DesktopMap } from "../keyboard/desktopKeys.ts";
+import { clearHints } from "../state/hints.ts";
 
 /** R131: the desktop key map, from hwkeys.ts's chunk (loaded with MathLive at start, so in by the time Settings opens). */
 let desktopMap: DesktopMap | undefined;
@@ -78,13 +79,13 @@ function aboutRows(d: AboutData): MenuItem[] {
   ];
 }
 
-/** The rows of the Help and about section: "Show the first-start tips" (R15c4; only where the app gives it) above About and
+/** The rows of the Help and about section: "Show tips and hints again" (R15c4: the cards; R882: every one-time hint once more; only where the app gives it) above About and
  *  Parts; Why trust it (R174) after About; then the desktop keys (R131), a text built from the spec. */
 export function helpItems(env: SettingsEnv = {}): MenuItem[] {
   const tips = env.tips;
   if (!desktopMap) void desktopLoad();
   return [
-    ...(tips ? [{ id: "tips", label: t("tips.row"), run: () => tips() }] : []),
+    ...(tips ? [{ id: "tips", label: t("tips.row"), run: () => (clearHints(), tips()) }] : []),
     { id: "report", label: t("report.row"), run: () => env.data?.((c) => c.reportProblem()) },
     { id: "about", label: t("title"), hint: t("hint"), submenu: lazy(t("aboutTitle"), aboutRows) },
     {

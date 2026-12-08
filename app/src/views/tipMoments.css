@@ -1,0 +1,15 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* R706: a tip at its moment (tipMoments.ts), the history's note row (R98's Undo note, History.svelte .undone): centred,
+   muted, the note size; the last row of the history. Loaded with its chunk. It takes no press and does not move. */
+.tipnote {
+  flex: none;
+  align-self: center;
+  margin: 0;
+  padding: var(--sp-15) var(--sp-3);
+  color: var(--muted);
+  font-size: min(var(--fs-note), 17px); /* the font scale reaches it up to 17 px, as the tips' cards (tips.css): scale 2.0 at 360 px stays a few lines */
+  line-height: 1.3;
+  text-align: center;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}

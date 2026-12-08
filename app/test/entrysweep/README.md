@@ -2,7 +2,7 @@
 # The entry sweep (R953, R954, R955, R959)
 
 Every other nightly tool (sweep, casback, viewsweep, unitsweep, seqsweep) types text into the engine; this one presses keys. It
-presses random key sequences through the real keypad (`helpers.ts` `tap`, Shift or Alpha first) and the real entry line, reads
+presses random key sequences through the real keypad (`helpers.ts` `anyTap`, Shift or Alpha first; a key drawn dead is pressed too) and the real entry line, reads
 `window.n62.entry` after every press, and checks the line against the entry rules. The ⌫ grid (`../bksp-grid.spec.ts`) runs the
 same rules on every template through ten fixed scenarios; the sweep runs them on what a user might press.
 
@@ -30,7 +30,7 @@ same rules on every template through ten fixed scenarios; the sweep runs them on
 | s3 | a Paste never makes a number that was neither on the line nor on the clipboard (`5×5`, Paste 36 gave `5×536`); a number the Paste split passes | docs/04 2.6 and R937: what goes on the line is one term; bug list 5 |
 | b1 | no ⌫ or Del that leaves the line unchanged and selects no new node, except at the line's edge and A1's press (⌫ right after a power goes into its exponent's end, R957) | the grid's (a); decisions.md "⌫ and Del follow one model": no press that only moves |
 | b2 | a ⌫ or Del removes at most one typed digit, except right after a press that selected a node (a 10ˣ's own 10 is no typed digit) | the grid's (b); rule 1 |
-| b3 | no press that adds no digit puts the digits of two boxes of one node side by side (`par(520)`); ∫'s `\,d` splits two of its boxes, a ∫ the gap holds whole is the line's own (`0∫□d□4` ⌫ is the typed 04, R973) | the grid's (c) |
+| b3 | no press that adds no digit puts the digits of two boxes of one node side by side (`par(520)`); ∫'s `\,d` splits two of its boxes, a ∫ the gap holds whole is the line's own (`0∫□d□4` ⌫ is the typed 04, R973), and so is a whole table (`3(□;□)3` ⌫ is the typed 33, R989); a list's typed comma is no box mark (`{1,16}` ⌫ after the comma is `{116}`, rule 1, R989) | the grid's (c) |
 | b4 | after the sequence, ⇥ then ⌫ reach the empty line in at most the line's last offset + 1 presses | the grid's (d), with the caret places as its count |
 | b5 | a ⌫ or Del never leaves a separator (`,` `;`) outside its node: the separators outside `par( )` never grow | the grid's (e); rule 4 |
 | b6g | after a key that inserts, repeated ⌫ brings the line back to before the key (the bracket a power key put round its base may stay, A4) within the key's atoms (its last offset's growth) + 2 presses, never through an orphan the key's line did not have (lineProblems, a one-line caret ^ with no base, an exponent on an emptied base) and never deleting what stood before the key (its digits, letters, operators, scripts); not when the key took a selection. A walk the sequence leaves open goes on with ⌫ to its end before b4 | the owner, 2026-12-02, the G2 way (R957; it replaced b6, "one ⌫ per key press"); decisions.md "⌫ and Del follow one model", A1 to A5 |
@@ -48,15 +48,18 @@ engine; no line check runs between their presses):
 - **v** sequences: R953's presses with more digits and fewer templates and letters (`VALUE_WEIGHTS`); each box left empty gets a digit.
 - **p1** sequences (textbook entry): a row made by Enter (`ROWS`: 36, 1/3, 2+3, 2−7, 1.5, 2², −4, √2, 2³), a line with the caret in one
   place (`CONTEXTS`: an empty line; the end, start and middle of a line with text; after +; an empty box; an exponent, empty and after
-  text; a denominator), then a pick (each context with each pick in turn, so 27 p1 sequences meet every pair; the row is drawn) (`pick:input`: the input lit and Enter, R832; `pick:result`: the result tapped twice; `pick:copy`:
+  text; a denominator; R988: the empty line, then x² or ÷ 2 after the pick, where an input pick is a recall that stays as typed, so a Paste
+  takes its turn; R988f1: an exponent, a denominator, an argument and a numerator, then x² after the pick), then a pick (each
+  context with each pick in turn, so 45 p1 sequences meet every pair; the row is drawn) (`pick:input`: the input lit and Enter, R832; `pick:result`: the result tapped twice; `pick:copy`:
   the result lit, Copy, Paste).
 
 The second reading is MathLive's own serializer, the field's `getValue("ascii-math")` (`plain-text` gives the very same text, so it
 adds nothing), turned into Giac text by `independent.ts`, which imports nothing from `app/src/input/` and reads textbook maths: a
-fraction `(a)/(b)` is one atom, a term beside a term is a product, `-2^2` is −4, a power is right-associative, `log` is base 10, `log _b`
-base b, `root(n)(x)` the real root. What ascii-math writes without its structure, or what the reader does not take, is not read and is
-counted with its reason: a chip, Ans, a unit or constant (`\htmlStyle`), ᴇ (`undefined`), the one-line caret (`\char`, so most of line
-entry), a term beside a fraction (`2(5)/(6)`: the mixed number and the product read alike), a power on a function's bracket
+fraction `(a)/(b)` is one atom, a term beside a term is a product but a whole number beside a fraction is the mixed number it looks like
+(`2(5)/(6)` is 2⅚, R985: a line drawn 2 ⅚ that computes 2×5/6 fails v1 as kind d), `-2^2` is −4, a power is right-associative, `log` is base 10, `log _b`
+base b, `root(n)(x)` the real root, the one-line caret is `^` (ascii-math writes `\char`; the line's LaTeX tells, R986). What ascii-math
+writes without its structure, or what the reader does not take, is not read and is counted with its reason: a chip, Ans, a unit or
+constant (`\htmlStyle`), ᴇ (`undefined`), a `\char` that is no one-line caret, a decimal beside a fraction (`2.5(1)/(2)`), a power on a function's bracket
 (`sin (30)^2`), a name, a letter e or i (ascii-math writes them as ℯ and i; the line's LaTeX tells), a list, `%`, `°′″`, `±`, `=`. Values come from a Giac of the test's own in Node (`GIAC_OUT`), at 30 digits, in
 RAD and in DEG: the reading in Giac's own angle mode; the app's text in radians with `pasdeg` as the engine host sets it (R64), the
 engine's definitions loaded and the line's chips by name given their values.
@@ -82,9 +85,9 @@ bounds). No Enter outside Home and CAS (it ends the line under test), so s2 runs
 
 | Check | What | Rule |
 |---|---|---|
-| c1 | `walk`: no press stays put before the end (a ▶ that changed the line moved: at a Shift + 5 matrix's last cell it adds a column, the next ▶ takes it back at the same offset, R185; the grown line's boxes are left out), ▶ ends at the line's end, ◀ at its start; on a line without □ ▶ enters every box in reading order and ◀ goes through the same boxes back; with a □ on the line ▶ reaches every box with a □ and ◀ every box | docs/05 3.x; R27b (the caret stops only at a box); R10 (▶ goes on to the next □: entry/stops.ts) |
+| c1 | `walk`: no press stays put before the end (a ▶ that changed the line moved: at a Shift + 5 matrix's last cell it adds a column, the next ▶ takes it back at the same offset, R185; the grown line's boxes are left out), ▶ ends at the line's end, ◀ at its start (the end of the press's own line: a ▶ that grew a matrix can stand at the walk's line's last offset in the added column, and the walk goes on, R989); on a line without □ ▶ enters every box in reading order and ◀ goes through the same boxes back; with a □ on the line ▶ reaches every box with a □ and ◀ every box | docs/05 3.x; R27b (the caret stops only at a box); R10 (▶ goes on to the next □: entry/stops.ts) |
 | c2 | `turn`: ▶ then ◀, ◀ then ▶ come back, except at an edge; not asked while a □ is on the line (R10's jump comes back one step short by design) | owner, 2026-12-02 |
-| c3 | a digit typed at the caret: the caret's box gains exactly that digit (a □ takes it), no other box changes | bug list 5: `3÷4 ▶ xʸ 2 3 ◀◀ ⌫ 7` |
+| c3 | a digit typed at the caret: the caret's box gains exactly that digit (a □ takes it; straight before a stacked fraction, the digit and a ×: R985), no other box changes | bug list 5: `3÷4 ▶ xʸ 2 3 ◀◀ ⌫ 7` |
 | c4 | Select from a caret takes a whole term (one box, no number cut, not an operator alone); Select again holds it; Deselect goes back (to a caret in an empty box: its □ selected, as before Select); a digit on a selection replaces exactly it | R279, R17, R26e's select step |
 | t1 | `touch`: the left half of a glyph puts the caret before it, the right half after it; an empty box's □ beside it on that side, selected, is that caret (R47: a tap selects the □ at or right after the point) (not a glyph of a name, a chip, piecewise's `if ` or ∫'s d: no caret place beside them) | R277, R42; MathLive #3123 |
 
@@ -125,7 +128,7 @@ and a fresh open from an empty line has one slot.
 ## The gate and the night
 - `../entrysweep.spec.ts`: seed `GATE_SEED`, `GATE_COUNT` (150) sequences, the fake engine, Pixel 7 (412 × 915), in `CHUNKS` (6)
   tests side by side (`gate.ts`), each about 30 s. It is an e2e file, so every merge that touches the app runs it. R954 adds
-  `VALUE_COUNT` (60) value sequences of `VALUE_SEED`, half v and half p1, with the real engine, in `VALUE_CHUNKS` (3) tests, each about
+  `VALUE_COUNT` (90) value sequences of `VALUE_SEED`, half v and half p1, with the real engine, in `VALUE_CHUNKS` (3) tests, each about
   30 s; their known rows have check v1, v2 or p1 and the value sequence's index as `gate`. R955 adds `CARET_PER_LINE` (20) caret
   sequences of `CARET_SEED` on each of `GATE_LINES` (Home, CAS, Function, Solve; the fake engine), one test a line, about 40 s each;
   their known rows carry `caret`, the sequence's index on its line (the id's first word), and print `entry caret <line>: N runs; c1 …`.

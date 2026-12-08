@@ -141,10 +141,13 @@ export async function runValue(page: Page, v: Values, seq: ValueSeq, t: ValueTal
     return "ok" in o;
   };
   let copied: string | undefined;
-  let beforePick = ""; // (p1: the line before its pick, the last press)
-  for (const [i, p] of seq.presses.entries()) {
-    if (i === seq.presses.length - 1) beforePick = await page.evaluate(() => window.n62.entry.value);
+  let beforePick = ""; // (p1: the line before its pick and right after it; R988: keys can follow the pick)
+  let afterPick = "";
+  for (const p of seq.presses) {
+    const picks = p.key.startsWith(PICK);
+    if (picks) beforePick = await page.evaluate(() => window.n62.entry.value);
     copied = (await press(page, p)) ?? copied;
+    if (picks) afterPick = await page.evaluate(() => window.n62.entry.value);
   }
   if (seq.kind === "p1") {
     const items = await page.evaluate(() => window.n62.session.items.map((i) => ({ status: i.status, giac: i.giac ?? null })));
@@ -153,9 +156,9 @@ export async function runValue(page: Page, v: Values, seq: ValueSeq, t: ValueTal
     const now = await lineNow(page);
     // (Paste takes one number, docs/04 2.6: a CAS row's exact copy, `sqrt(2)`, is refused by design, the line as it was; a copy of the
     // box is F512's)
-    if (now.latex === beforePick && copied !== undefined && !/placeholder/.test(copied) && !/^-?[\d.]+(?:E-?\d+)?$/.test(copied.trim()))
+    if (afterPick === beforePick && copied !== undefined && !/placeholder/.test(copied) && !/^-?[\d.]+(?:E-?\d+)?$/.test(copied.trim()))
       return void note("p1", { skip: `Paste takes one number, not the copy: ${copied}` }, now.latex, "");
-    if (now.latex === beforePick && now.app) return void note("p1", { problem: "the pick left the line as it was" }, now.latex, "");
+    if (afterPick === beforePick && now.app) return void note("p1", { problem: "the pick left the line as it was" }, now.latex, "");
     if (now.refused !== undefined || !now.app) {
       const said = await page.evaluate(() => document.querySelector('[data-testid="notice"]')?.textContent ?? null);
       return void note("p1", { problem: `the line after the pick is refused (${now.refused})${said ? `; the notice said "${said}"` : ""}` }, now.latex, "");

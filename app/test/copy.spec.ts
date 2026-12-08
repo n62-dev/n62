@@ -115,7 +115,7 @@ test("Shift + Deselect (PASTE) pastes a number as the keyboard's own LaTeX", asy
   await tap(page, ["esc"]);
   await setClipboard(page, "1.5-2*i");
   await tap(page, PASTE);
-  await expect.poll(() => entryValue(page)).toBe("1.5-2\\imaginaryI");
+  await expect.poll(() => entryValue(page)).toBe("\\left(1.5-2\\imaginaryI\\right)"); // R988: one term on the empty line, brackets
 });
 
 test("Paste refuses what is not a number, and says so", async ({ page }) => {
@@ -395,13 +395,13 @@ test("G784f1: a hold on the 2i row's result and Copy as › As shown, Exact are 
   await tap(page, KEYCOPY);
   await expect.poll(() => clipboard(page)).toBe("2*i");
   await tap(page, KEYPASTE);
-  await expect.poll(() => entryValue(page)).toBe("2\\imaginaryI");
+  await expect.poll(() => entryValue(page)).toBe("\\left(2\\imaginaryI\\right)"); // R988: one term on the empty line
 });
 
 test("G784f1 controls: 2*i set from outside pastes the constant i; r*a*i*n*b*o*w and β*2 refused as before; 2+3·i (Shift + 2) copied pastes back", async ({ page }) => {
   await setClipboard(page, "2*i");
   await tap(page, PASTE);
-  await expect.poll(() => entryValue(page)).toBe("2\\imaginaryI");
+  await expect.poll(() => entryValue(page)).toBe("\\left(2\\imaginaryI\\right)"); // R988: one term on the empty line
   await tap(page, ["esc"]);
   for (const s of ["r*a*i*n*b*o*w", "β*2"]) {
     await setClipboard(page, s);
@@ -414,5 +414,5 @@ test("G784f1 controls: 2*i set from outside pastes the constant i; r*a*i*n*b*o*w
   await tap(page, KEYCOPY);
   await expect.poll(() => clipboard(page)).toBe("2+3*i");
   await tap(page, KEYPASTE);
-  await expect.poll(() => entryValue(page)).toBe("2+3\\imaginaryI");
+  await expect.poll(() => entryValue(page)).toBe("\\left(2+3\\imaginaryI\\right)");
 });

@@ -18,6 +18,7 @@ import {
   type Box,
   type BoxTemplate,
   type BoxNode,
+  type PowerNode,
   PLACEHOLDER,
   isName,
   isNumberPart,
@@ -48,7 +49,8 @@ import {
   isScript,
   isOperator,
 } from "./boxes.ts";
-import { numberRunStart } from "./numberRun.ts";
+import { eNumberStart, numberRunStart } from "./numberRun.ts";
+import { fracTimes } from "./oneTerm.ts";
 
 type Field = Pick<
   MathfieldElement,
@@ -64,7 +66,8 @@ interface Where {
 
 /** ⌫ (dir −1) or Del (dir +1) on the line; every press is handled here. */
 export function press(mf: Field, dir: -1 | 1): true {
-  if (dir < 0 && dmsBack(mf)) return true;
+  if (dir < 0 && keyBack(mf)) return true;
+  if (digitTimes(mf, dir)) return true;
   // (F510: a Select that stopped on a big operator's atom grows to its whole template, shown: the next press deletes it)
   if (wholeOp(mf)) return true;
   if (keepSelectedBox(mf)) return true;
@@ -79,6 +82,21 @@ export function press(mf: Field, dir: -1 | 1): true {
 }
 
 const remove = (mf: Field, dir: -1 | 1): void => void mf.executeCommand(dir < 0 ? "deleteBackward" : "deleteForward");
+
+/**
+ * R985f1 (pass 308): ⌫ right after (Del right before) a digit that is the whole number before the × it gained before a stacked fraction
+ * (field.ts, oneTerm.ts fracTimes) takes that × too: 1 ÷ 2 ▶ ⇤ 3 ⌫ is ½ again, never ×½. A longer number keeps it (34×½ ⌫ is 3×½). True: handled.
+ */
+function digitTimes(mf: Field, dir: -1 | 1): boolean {
+  if (!mf.selectionIsCollapsed) return false;
+  const at = dir < 0 ? mf.position : mf.position + 1; // the digit
+  const d = depthAt(mf, at);
+  if (at < 1 || at > mf.lastOffset || !/^\d$/.test(latexAt(mf, at)) || depthAt(mf, at - 1) !== d) return false;
+  if (numberRunStart(mf, at, d) !== at - 1 || eNumberStart(mf, at, d) !== undefined || fracTimes(mf, at) === undefined) return false;
+  mf.selection = { ranges: [[at - 1, at + 1]] };
+  remove(mf, -1);
+  return true;
+}
 
 /**
  * R47 (F39): `c` is the gap between a function's name and its pair (`log‸(`), where ◀ ▶ never stop (stops.ts) but a set position or
@@ -260,14 +278,19 @@ export function wholeOp(mf: Pick<Field, "selection" | "position" | "getElementIn
   return true;
 }
 
-/** R973: the template one of whose marks between boxes (boxMark) lies in the selection `lo`‥`hi`, on the selection's own level. */
+/**
+ * R973: the template one of whose marks between boxes (boxMark) lies in the selection `lo`‥`hi`, on the selection's own level.
+ * R989: or a mark that opens a box of it (∂'s, before the box's start: Select in ∂'s □ grows to the whole numerator, `∂□`, and eˣ
+ * on it took the ∂ out of its template).
+ */
 function cutTemplate(mf: Pick<Field, "getElementInfo" | "lastOffset">, lo: number, hi: number): BoxTemplate | undefined {
   const d = depthAt(mf, lo + 1);
   for (let o = lo + 1; o <= hi; o++) {
-    if (depthAt(mf, o) !== d || !boxMark(mf, o)) continue;
+    if (depthAt(mf, o) !== d || latexAt(mf, o) === "") continue;
     let q = o + 1;
     while (q <= mf.lastOffset && depthAt(mf, q) >= d) q++;
-    return boxTemplate(mf, q);
+    const t = q <= mf.lastOffset ? boxTemplate(mf, q) : undefined;
+    if (boxMark(mf, o) || t?.boxes.some((b) => o > b.from && o <= b.s)) return t;
   }
   return undefined;
 }
@@ -350,27 +373,88 @@ function baselessScript(mf: Field, c: number): boolean {
   return true;
 }
 
-// ---- R973f1: ⌫ right after DMS on a pair takes the key back ---------------------------------------------------------
+// ---- R973f1, R989: ⌫ right after a key that went into a box of another node takes the key back ---------------------------
 
-/** The line and its selection right after DMS took an empty pair as its degrees (`(□)‸°□′□″`), by field; any other key forgets it. */
-const afterDms = new WeakMap<object, string>();
+/** What ⌫ takes back right after a key (keyDone): DMS on a pair, a template in a power's □ base from `base`, a sign typed before it at `sign`. */
+export type KeyBack = { dms: true } | { base: number } | { sign: number };
+/** The line and its selection right after a key ⌫ can take back, with what ⌫ then does, by field; any other key forgets it. */
+const afterKey = new WeakMap<object, { state: string; back: KeyBack }>();
 const stateOf = (mf: Field): string => `${mf.getValue()}\n${JSON.stringify(mf.selection.ranges)}`;
 
 /**
- * R973f1: after a key on the line (field.ts): DMS that took an empty pair as its degrees, its caret in the pair's □, is marked, and
- * the next ⌫ takes the key back (dmsBack); every other key forgets the mark. Tied to the key: `tmpl:dms paren` makes the same line,
- * and there ⌫ takes back the ( ), the key typed last (b6g).
+ * After a key on the line (field.ts), the next ⌫ takes it back (keyBack) when the key left: R973f1, DMS that took an empty pair as
+ * its degrees, its caret in the pair's □; R989, a template that went into a power's empty base (`□²` then Shift + 5 is `[□]²`, and ⌫
+ * there selected the whole power, the ² typed before the key), or a sign typed before that base (signBeforeBase). Every other key
+ * forgets the mark. Tied to the key: `tmpl:dms paren` makes the same line as `paren right tmpl:dms`, and there ⌫ takes back the
+ * ( ), the key typed last (b6g).
  */
-export function keyDone(mf: Field, dms: boolean): void {
-  if (dms && dmsPair(mf) !== undefined) afterDms.set(mf, stateOf(mf));
-  else afterDms.delete(mf);
+export function keyDone(mf: Field, key?: KeyBack): void {
+  const ok = key !== undefined && ("dms" in key ? dmsPair(mf) !== undefined : "base" in key ? baseTemplate(mf, key.base) !== undefined : signAt(mf, key.sign));
+  if (ok) afterKey.set(mf, { state: stateOf(mf), back: key });
+  else afterKey.delete(mf);
+}
+
+/**
+ * R989: a sign or an operator (`text`) typed on a selected □ that is a power's empty base goes before the base, the □ staying selected
+ * (MathLive's typing put it in the □'s place, `-^{-1}`: a sign as the base). Returns the sign's offset (keyDone's `sign`), or
+ * undefined when the selection is no such □ (the caller types as usual).
+ */
+export function signBeforeBase(mf: Field, text: string): number | undefined {
+  const s = emptyBase(mf);
+  if (s === undefined) return undefined;
+  mf.insert(`${text}${PLACEHOLDER}`, { format: "latex", selectionMode: "placeholder" });
+  return s;
+}
+
+/** R989: the atom at `s` + 1 is an operator typed right before a power's empty base, selected. */
+function signAt(mf: Field, s: number): boolean {
+  return isOperator(latexAt(mf, s + 1)) && latexAt(mf, s + 1) !== "" && emptyBase(mf) === s + 1;
+}
+
+/** R989: the offset of the selected □ that is a power's empty base (a key typed now goes into it), or undefined. */
+export function emptyBase(mf: Field): number | undefined {
+  const r = mf.selection.ranges;
+  if (mf.selectionIsCollapsed || r.length !== 1 || !r[0]) return undefined;
+  const [a, b] = [Math.min(...r[0]), Math.max(...r[0])];
+  return b === a + 1 && latexAt(mf, b) === PLACEHOLDER && powerAfter(mf, b)?.baseKind === "empty" ? a : undefined;
+}
+
+/** R989: the power whose base, from `s`, is a template with no value in any box (a key's own, as it left it), or undefined. */
+function baseTemplate(mf: Field, s: number): PowerNode | undefined {
+  const d = depthAt(mf, s);
+  let q = s + 1;
+  while (q <= mf.lastOffset && (depthAt(mf, q) > d || (depthAt(mf, q) === d && !isScript(mf, q)))) q++;
+  const p = q <= mf.lastOffset && depthAt(mf, q) === d ? nodeAt(mf, q) : undefined;
+  if (!isPowerNode(p) || p.start !== s || p.baseKind === "empty" || p.baseKind === "mark") return undefined;
+  const n = nodeAt(mf, p.base);
+  return n && n.start === s && n.boxes.every((b) => !holdsValue(mf, b)) ? p : undefined;
+}
+
+/** ⌫ right after a key keyDone marked, the line as the key left it: the key goes. True: handled. */
+function keyBack(mf: Field): boolean {
+  const k = afterKey.get(mf);
+  afterKey.delete(mf);
+  if (!k || k.state !== stateOf(mf)) return false;
+  if ("dms" in k.back) return dmsBack(mf);
+  if ("sign" in k.back) {
+    // (R989: the sign goes, the base's □ stays selected)
+    const o = k.back.sign;
+    mf.selection = { ranges: [[o, o + 1]] };
+    mf.executeCommand("deleteBackward");
+    mf.selection = { ranges: [[o, o + 1]] };
+    return true;
+  }
+  // (R989: the template goes, the base shows □ again, selected, as before the key)
+  const p = baseTemplate(mf, k.back.base);
+  if (!p) return false;
+  mf.selection = { ranges: [[p.start, p.base]] };
+  mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
+  return true;
 }
 
 /** R973f1: ⌫ right after DMS on a pair, the line as the key left it: the DMS goes, the pair stays, its □ selected. True: handled. */
 function dmsBack(mf: Field): boolean {
-  const marked = afterDms.get(mf) === stateOf(mf);
-  afterDms.delete(mf);
-  const p = marked ? dmsPair(mf) : undefined;
+  const p = dmsPair(mf);
   if (!p) return false;
   mf.selection = { ranges: [[p.pair.end, p.dms.reach]] };
   mf.executeCommand("deleteBackward");

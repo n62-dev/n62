@@ -30,8 +30,11 @@ export const ROWS: readonly string[][] = [
   ["d3", "d6"], ["d1", "frac", "d3"], ["d2", "add", "d3"], ["d2", "sub", "d7"], ["d1", "dot", "d5"], ["d2", "sq"], ["neg", "d4"],
   ["shift+sq", "d2"], ["d2", "pow", "d3"],
 ];
-/** Where the caret stands when the pick comes (textbook entry): the presses, and the line with `#` there. */
-export const CONTEXTS: readonly { name: string; presses: string[]; frame: string }[] = [
+/** Where the caret stands when the pick comes (textbook entry): the presses, and the line with `#` there. `then`: keys pressed after the
+ *  pick (R988: on the empty line a Paste of −4 then x² must be (−4)², never −4²; R988f1: alone in a box below the line too, and a
+ *  picked input there); `recall`: an input pick there is a recall and stays as
+ *  typed (owner, 2026-12-07), so the context takes a Paste in its place. */
+export const CONTEXTS: readonly { name: string; presses: string[]; frame: string; then?: string[]; recall?: true }[] = [
   { name: "empty line", presses: [], frame: "#" },
   { name: "end", presses: ["d5", "mul", "d5"], frame: "5*5*#" },
   { name: "start", presses: ["d5", "mul", "d5", "left", "left", "left"], frame: "#*5*5" },
@@ -41,6 +44,12 @@ export const CONTEXTS: readonly { name: string; presses: string[]; frame: string
   { name: "exponent", presses: ["d2", "pow"], frame: "2^#" },
   { name: "exponent with text", presses: ["d2", "pow", "d3"], frame: "2^(3*#)" },
   { name: "denominator", presses: ["d1", "frac"], frame: "1/#" },
+  { name: "empty line, then x²", presses: [], frame: "(#)^2", then: ["sq"], recall: true },
+  { name: "empty line, then ÷ 2", presses: [], frame: "(#)/2", then: ["div", "d2"], recall: true },
+  { name: "exponent, then x²", presses: ["d2", "pow"], frame: "2^((#)^2)", then: ["sq"] },
+  { name: "denominator, then x²", presses: ["d1", "frac"], frame: "1/((#)^2)", then: ["sq"] },
+  { name: "argument, then x²", presses: ["sin"], frame: "sin((#)^2*pasdeg)", then: ["sq"] },
+  { name: "numerator, then x² and ÷ 3", presses: ["d2", "add", "frac"], frame: "2+(#)^2/3", then: ["sq", "down", "d3"] },
 ];
 
 /** `count` value sequences from `seed`, v and p1 in turn (even indices v): the same seed gives the same sequences. The p1 ones take
@@ -56,13 +65,14 @@ export function generateValues(seed: number, count: number, keys: KeyOf[] = keys
       out.push({ ...(vs[i / 2] as Sequence), id, kind: "v" });
       continue;
     }
-    // (every context with every pick in turn: the gate's 30 p1 sequences meet all 27 pairs; the row is drawn)
+    // (every context with every pick in turn: the gate's 45 p1 sequences meet all 43 pairs; the row is drawn)
     const k = (i - 1) / 2;
     const row = pick(ROWS);
     const ctx = CONTEXTS[k % CONTEXTS.length] as (typeof CONTEXTS)[number];
-    const action = PICKS[Math.floor(k / CONTEXTS.length) % PICKS.length] as Pick;
+    const turn = PICKS[Math.floor(k / CONTEXTS.length) % PICKS.length] as Pick;
+    const action: Pick = turn === "input" && ctx.recall ? "copy" : turn;
     const view = r() < 0.5 ? "home" : "cas";
-    const presses = [...row, "enter", ...ctx.presses, `${PICK}${action}`].map(pressOf);
+    const presses = [...row, "enter", ...ctx.presses, `${PICK}${action}`, ...(ctx.then ?? [])].map(pressOf);
     out.push({ id, view, entry: "textbook", presses, clip: pick(CLIPS), kind: "p1", frame: ctx.frame });
   }
   return out;

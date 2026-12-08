@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R15c4: the first-start tips are shown once. The flag is in the kv store; the overlay itself (views/tipsHost.ts) is a
-// lazy chunk that only this decision loads. A store that cannot be read shows nothing (it may hold the flag).
-import { kvGet, kvSet, type KvRead } from "./storage.ts";
+// R15c4, R706: the tips are shown once each. The record is the kv key `tipsSeen`: `true` once all seven were shown (the record
+// before R706, Settings › Help and about's seven), else the list of the cards seen (state/tipsSeen.ts, in the tips' lazy
+// chunks). This decides, in the start chunk, whether the tips' chunk is loaded at all; which cards are due is decided there
+// (views/tipMoments.ts). A store that cannot be read shows nothing (it may hold the record).
+import { kvGet, type KvRead } from "./storage.ts";
 
 export const TIPS_SEEN = "tipsSeen";
 
-/** True on a profile that has never shown the tips and was not asked to hide them (`?tips=off`: the e2e tests, a deep link). */
+/** True while a card is still to come on this profile (`tips=off` hides them all: the e2e tests, a deep link). */
 export async function tipsDue(search: string, read: (key: string) => Promise<KvRead<unknown>> = kvGet): Promise<boolean> {
-  return !/[?&]tips=off(&|$)/.test(search) && (await read(TIPS_SEEN)).kind === "none";
-}
-
-/** Remember that the tips were shown. */
-export function markTipsSeen(): void {
-  void kvSet(TIPS_SEEN, true);
+  if (/[?&]tips=off(&|$)/.test(search)) return false;
+  const r = await read(TIPS_SEEN);
+  return r.kind === "none" || (r.kind === "value" && r.value !== true);
 }

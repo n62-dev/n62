@@ -44,19 +44,28 @@ export const BACKUP_KEYS: readonly string[] = [
   NAMES_KEY, // G394: the name registry (state/names.ts); a file without it is seeded at the next start
 ];
 
+/** R964: the parts the user makes. "Restore silently" (sync/backupSync.ts) applies another device's file unasked only
+ *  while it holds each of them as the store does (or the store has none); else it offers the file and names them. A new
+ *  BACKUP_KEYS key joins this list or SILENT_PARTS (backupSync.test.ts fails until it does); `history` is in neither:
+ *  its own rule (sawRows, cleared). */
+export const MADE_PARTS: readonly string[] = ["app.function", "app.solve", UNITS_OWN, "unitPadCells", "userKeys", "userKeysAlpha", "presets", "defs", "rpn"];
+/** R964: the parts "Restore silently" applies whatever this device holds: two devices' open view, kept line, settings and
+ *  counts differ on nearly every start. */
+export const SILENT_PARTS: readonly string[] = ["settings", "taps", "view", "place", "entry", "word", "fmtSay", "units.targets"];
+
 /** Parts an older app wrote that this one no longer keeps: an old file's part is skipped, never refused (R122;
  *  `units.history`: unit results are Home rows since R63). */
 export const DROPPED: readonly string[] = ["units.history"];
 
 /** Keys of docs/04 6.2 that stay out: `defsStarts` is per install (restored, it could make the engine skip the replay,
- *  G19); `backup.undo` (R38b) is the restore's own safety copy; `tipsSeen` (R15c4) belongs to this install: a restore
- *  on a new one shows the first-start tips once; `backup.last` (R96) is when this install last saved one, and
+ *  G19); `backup.undo` (R38b) is the restore's own safety copy; `tipsSeen` (R15c4) and `hintsSeen` (R882) belong to this install: a restore
+ *  on a new one shows the first-start tips and the one-time hints once; `backup.last` (R96) is when this install last saved one, and
  *  `backup.offered` (R122) when it last offered one as a web download; `uses` (R53) is the results mode's removal-test
  *  count, which judges this install's use (decisions.md P16); `historyDropNoted` (R272) is the note that history drops
  *  rows past 200, said once per install; `sync.queue` (G219) holds the lines this install has not yet written to its
  *  sync folder: restored on another device they would be written there, under that device's name; `sync` (R128) holds this install's sync folder page: "On start", the last other device's
  *  backup read, and the device name its files carry (sync/record.ts). */
-export const LEFT_OUT: readonly string[] = ["defsStarts", "backup.undo", "tipsSeen", "backup.last", "backup.offered", "uses", "bar-uses", "historyDropNoted", "sync.queue", "sync"];
+export const LEFT_OUT: readonly string[] = ["defsStarts", "backup.undo", "tipsSeen", "hintsSeen", "backup.last", "backup.offered", "uses", "bar-uses", "historyDropNoted", "sync.queue", "sync"];
 
 export interface Backup {
   "n62-backup": 1;

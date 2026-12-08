@@ -362,7 +362,7 @@ One IndexedDB database `n62`, store `kv` (`state/storage.ts`). Keys:
 | `history` | ≤ 200 items per view, with `full` (≤ 2 kB) and the mark facts |
 | `defs` | the definitions log (`engine/defs.ts`; `:=`, ▶, `purge`): per name its kind, commands, mark facts, σ, unit, preview, view, time; ≤ 500 lines. **Variables are kept as their value** (`B:=romberg(…)` is stored as `B:=(evalf(<exact>,k))`); functions and `assume` keep their command. `restore()` replays them (`engine/host.ts`, `stores.ts`; the order: [archive](archive/04-built-2026-11.md) section 55) |
 | `defsStarts` | starts that ran the replay and never got ready (a load failure is not counted, G327); at 2 the engine starts without the log |
-| `tipsSeen` | tips shown |
+| `tipsSeen`, `hintsSeen` | tips shown; the one-time hints seen, a list of ids (R882; per install, not backed up) |
 | `historyDropNoted` | the note "older rows are dropped after 200" was said (per install, not backed up) |
 | `userKeys`, `userKeysAlpha`, `unitPadCells`, `taps`, `app.function`, `app.solve` | the user keys and their Alpha switch, the unit pad cells; the counters (Shift/Alpha, presses, preset applies); per app (`uses` counters) |
 | `presets` | `state/presetRecord.ts`: `{ presets: [{ id, name, groups }], active, next }`; groups `mode`, `numbers`, `look`, `vibration`, `keys` (both key records, migrated too); AI format: `views/aiFormat.md` part 2 |

@@ -11,10 +11,10 @@ test("⇤ and ⇥ (Shift + Undo, Shift + Redo) go to the line's ends", async ({ 
   expect(await entryValue(page)).toBe("9123");
   await tap(page, ["left", "shift", "redo", "d5"]);
   expect(await entryValue(page)).toBe("91235");
-  // from inside a fraction too: ⇤ leaves the box for the start of the line
+  // from inside a fraction too: ⇤ leaves the box for the start of the line (a digit there gains a ×, R985)
   await tap(page, ["bksp", "bksp", "bksp", "bksp", "bksp"]);
   await tap(page, ["d1", "d2", "div", "d3", "d4", "shift", "undo", "d7"]);
-  expect(await entryValue(page)).toBe("7\\frac{12}{34}");
+  expect(await entryValue(page)).toBe("7\\times\\frac{12}{34}");
 });
 
 test("Undo, then Redo: one press each (R146)", async ({ page }) => {

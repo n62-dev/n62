@@ -17,14 +17,23 @@ describe("the reader (ascii-math → Giac text)", () => {
     expect(giacOfAscii("log _2(8)")).toEqual({ giac: "ln(8)/ln(2)" });
     expect(giacOfAscii("6 -: 3")).toEqual({ giac: "(6)/(3)" });
     expect(giacOfAscii("|-3|")).toEqual({ giac: "abs(-(3))" });
+    // R985: a whole number beside a fraction is the mixed number it looks like, one atom (a sign and a power take all of it);
+    // with × between them, the product
+    expect(readLatex("2\\tfrac{5}{6}")).toEqual({ giac: "(2+(5)/(6))" });
+    expect(readLatex("2\\frac{5}{6}")).toEqual({ giac: "(2+(5)/(6))" });
+    expect(readLatex("-2\\tfrac{5}{6}^{2}")).toEqual({ giac: "-(((2+(5)/(6)))^(2))" });
+    expect(readLatex("2\\times\\frac{5}{6}")).toEqual({ giac: "(2)*((5)/(6))" });
+    expect(readLatex("\\pi\\frac{5}{6}")).toEqual({ giac: "(pi)*((5)/(6))" });
+    // a bare exponent ends at its number: 3² then ½ beside the power, never 3^(2½) (R985 audit)
+    expect(readLatex("3^{2}\\frac{1}{2}")).toEqual({ giac: "((3)^(2))*((1)/(2))" });
+    expect(readLatex("10^{3}\\frac{1}{2}")).toEqual({ giac: "((10)^(3))*((1)/(2))" });
   });
   it("does not read what ascii-math writes without its structure, nor names", () => {
     const why = (latex: string): string => {
       const r = readLatex(latex);
       return "skip" in r ? r.skip : `read as ${r.giac}`;
     };
-    expect(why("2\\tfrac{5}{6}")).toMatch(/beside a fraction/); // the mixed number and 2×5/6 read alike
-    expect(why("2\\frac{5}{6}")).toMatch(/beside a fraction/);
+    expect(why("2.5\\frac{5}{6}")).toMatch(/decimal beside a fraction/);
     expect(why("\\sin\\left(30\\right)^{2}")).toMatch(/power on a function/);
     expect(why("x+1")).toMatch(/name x/);
     expect(why("5\\degree")).toMatch(/sign °/);
@@ -33,13 +42,20 @@ describe("the reader (ascii-math → Giac text)", () => {
     expect(why("2\\times\\placeholder{}")).toMatch(/empty box/);
     expect(giacOfAscii("2.5undefined-3")).toEqual({ skip: "ᴇ (ascii-math writes `undefined`)" }); // the field's ascii-math of 2.5\emark-3
     expect(giacOfAscii("\\htmlStyle")).toEqual({ skip: "a chip (a result, Ans, a constant or a unit)" }); // the field's of \res{1}{36}
-    expect(giacOfAscii("2\\char3+1")).toEqual({ skip: "the one-line caret ^ (ascii-math drops it)" });
+    expect(giacOfAscii("2\\char3+1")).toEqual({ skip: "a \\char that is no one-line caret (ascii-math drops its code)" }); // no LaTeX to tell
     expect(asciiOf("5\\times536")).toBe("5 * 536");
     // nightly 2026-12-02: a CAS line's letter e (the name e_) and ℯ both write `e`; the letter is not read (it was, as ℯ: a false kind d)
     expect(asciiOf("5e")).toBe(asciiOf("5\\exponentialE"));
     expect(why("5e")).toMatch(/letter e or i/);
     expect(why("5\\exponentialE")).toBe("read as (5)*(exp(1))");
     expect(why("2\\imaginaryI")).toBe("read as (2)*(i)");
+  });
+  it("R986: reads line entry's caret \\char\"5E (ascii-math's \\char) as ^, right-associative as typed; another \\char not", () => {
+    expect(readLatex('2\\char"5E 3\\char"5E 2')).toEqual({ giac: "(2)^((3)^(2))" });
+    expect(readLatex('\\left(2\\char"5E 3\\right)\\char"5E 2')).toEqual({ giac: "((2)^(3))^(2)" }); // 2 xʸ 3 x² (R986)
+    expect(readLatex('2\\char"5E -3+1')).toEqual({ giac: "((2)^(-(3)))+(1)" });
+    expect(readLatex('\\frac{1}{2}\\char"5E 2')).toEqual({ giac: "((1)/(2))^(2)" });
+    expect(readLatex('2\\char"5E 3\\char65 ')).toHaveProperty("skip");
   });
   it("R955: reads the decimal comma when it is on (3{,}5 is 3.5, {,}5 is .5), and not when it is off", () => {
     expect(readLatex("3{,}5\\times2", true)).toEqual({ giac: "(3.5)*(2)" });

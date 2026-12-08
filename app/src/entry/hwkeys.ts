@@ -8,7 +8,8 @@
 //   key and layer, and of the status line's controls and results mode; this handler acts on it.
 // - A character a keypad key types runs that key (in that layer) through the shell, as a tap would: digits, `.`, `+`,
 //   `-` (the − key: on an empty line it starts with Ans), `,`, space, and `=` `_` `%` (Shift) and `#` `:` `;` (Alpha).
-// - `*` is ×, `/` is ÷ (a stacked fraction in textbook entry), `^` is xʸ, `(` is the bracket pair ( ), `|` the absolute
+// - `*` is ×, `/` is ÷ (a stacked fraction in textbook entry), `^` is xʸ (R986: in one-line entry the caret as typed, which
+//   never brackets a base that ends in a power, so 2^3^2 stays 2^(3²); counted as the key, `pow:hw`), `(` is the bracket pair ( ), `|` the absolute
 //   value |x|, `{` the list braces { } and `[` the matrix [ ] (R131); `)`, a second `|`, `}` and `]` leave the pair they
 //   close (with no such pair, a dead press).
 // - `e` or `E` right after a number's digits (or its point) is the exponent key ᴇ; R312: at `(`, a ᴇ right after a
@@ -209,6 +210,7 @@ export function hardwareKey(ev: KeyboardEvent, tg: HwTarget): boolean {
   const call = ch === "(" && tg.onDesk && !sheet ? callKey(mf, tg) : undefined;
   if (call) tg.onDesk?.("hw:name", call, "primary", ev.repeat); // R198: counted apart from the ( ) key's `paren:hw`
   else if (k && DESK_CHARS.has(ch)) desk({ key: k[0], layer: k[1] }, ch, ev, tg);
+  else if (k && ch === "^" && tg.onDesk && !sheet) tg.onDesk(`${k[0]}:hw`, typedCaret(k[0]), k[1], ev.repeat);
   else if (k) tg.onKey(k[0], k[1], ev.repeat);
   else if (sym !== undefined) void (sheet ? tg.onDead(ev.repeat) : tg.onSymbol(sym, ev.repeat));
   else if (/^[A-Za-z]$/.test(ch)) {
@@ -216,6 +218,14 @@ export function hardwareKey(ev: KeyboardEvent, tg: HwTarget): boolean {
     tg.onLetter(ch, ev.repeat);
   } else tg.onDead(ev.repeat);
   return true;
+}
+
+/** R986: the key `^` presses, its one-line caret marked `typed` (field.ts brackets no base for it). */
+function typedCaret(id: string): Key | undefined {
+  const key = keyboard.byId.get(id);
+  const p = key?.actions.primary;
+  if (!key || p?.kind !== "insert" || p.line?.kind !== "insert") return key;
+  return { ...key, actions: { ...key.actions, primary: { ...p, line: { ...p.line, typed: true } } } };
 }
 
 /** R922: the dead press for a key the line would take by itself under a sheet; true (handled). */

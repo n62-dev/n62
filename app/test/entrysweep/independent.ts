@@ -3,12 +3,14 @@
 // serializer (the field's getValue("ascii-math"); "plain-text" gives the very same text, so ascii-math it is) turned into Giac
 // text by the small reader below, which follows textbook maths, not the app's parser:
 //   a fraction `(a)/(b)` (MathLive writes every fraction so) is one atom, so a power after it raises the whole fraction;
-//   a term beside a term is a product (`2pi`, `(1)(2)`, `2sqrt(2)`); `-2^2` is −(2²); a power is right-associative;
+//   a term beside a term is a product (`2pi`, `(1)(2)`, `2sqrt(2)`), but a whole number beside a fraction is the mixed number it
+//   looks like (R985: `2(5)/(6)` is 2⅚, so a line drawn 2 ⅚ that computes 2×5/6 is kind d); `-2^2` is −(2²); a power is right-associative;
 //   sin cos tan, arcsin arccos arctan, ln, log (base 10), log _b (base b), sqrt, root(n)(x) (the real n-th root, surd),
-//   |x|, x!, pi, e, i; `-:` (÷ of the one-line mode) divides as × multiplies.
+//   |x|, x!, pi, e, i; `-:` (÷ of the one-line mode) divides as × multiplies; R986: the one-line caret, which ascii-math writes
+//   `\char` (its code dropped), is ^, read when the line's LaTeX holds no other `\char`.
 // What ascii-math writes without its structure, or what this reader does not take, is not read (a `skip` with the reason):
-// a chip, Ans, a unit or a constant (`\htmlStyle`), ᴇ (`undefined`), the one-line caret (`\char`), a number beside a fraction
-// (`2(5)/(6)`: the mixed number 2⅚ and the product 2×5/6 read alike; so any term written beside a fraction), a power or ! on a function's bracket (`sin (30)^2`), a
+// a chip, Ans, a unit or a constant (`\htmlStyle`), ᴇ (`undefined`), a `\char` that is no one-line caret, a decimal beside a fraction
+// (`2.5(1)/(2)`), a power or ! on a function's bracket (`sin (30)^2`), a
 // letter or name, a list, a matrix, `%`, `°′″`, `±`, `≈`, `=`, `,`, an empty box.
 import { convertLatexToAsciiMath } from "mathlive/ssr";
 
@@ -31,7 +33,7 @@ const skip = (why: string): never => {
 const DROPPED: [RegExp, string][] = [
   [/\\htmlStyle/, "a chip (a result, Ans, a constant or a unit)"],
   [/undefined/, "ᴇ (ascii-math writes `undefined`)"],
-  [/\\char/, "the one-line caret ^ (ascii-math drops it)"],
+  [/\\char/, "a \\char that is no one-line caret (ascii-math drops its code)"],
 ];
 
 function tokens(s: string): Tok[] {
@@ -131,29 +133,30 @@ class Reader {
         a = { g: `(${a.g})${op}(${this.unary().g})`, k: "other" };
       } else if (this.startsFactor()) {
         const b = this.power();
-        if (b.k === "frac") skip("a term beside a fraction (2(5)/(6): the mixed number 2⅚ and the product 2×5/6 read alike)");
+        if (b.k === "frac" && a.k === "num") skip("a decimal beside a fraction (2.5(1)/(2))");
         a = { g: `(${a.g})*(${b.g})`, k: "other" };
       } else return a;
     }
   }
-  private unary(): Node {
+  /** `bare`: a bare exponent or log base, where no factor starts (see primary). */
+  private unary(bare = false): Node {
     if (this.isOp("-") || this.isOp("+")) {
       const op = (this.ts[this.i++] as Tok).v;
-      const b = this.unary();
+      const b = this.unary(bare);
       return { g: op === "-" ? `-(${b.g})` : b.g, k: "other" };
     }
-    return this.power();
+    return this.power(bare);
   }
-  private power(): Node {
-    const base = this.postfix();
+  private power(bare = false): Node {
+    const base = this.postfix(bare);
     if (!this.isOp("^")) return base;
     if (base.k === "call") skip("a power on a function's bracket (sin (30)^2: of the bracket or of the function?)");
     this.i++;
-    const exp = this.unary(); // right-associative: 2^3^2 is 2^(3^2); 2^-1 is 2^(-1)
+    const exp = this.unary(true); // right-associative: 2^3^2 is 2^(3^2); 2^-1 is 2^(-1)
     return { g: `(${base.g})^(${exp.g})`, k: "other" };
   }
-  private postfix(): Node {
-    let a = this.primary();
+  private postfix(bare = false): Node {
+    let a = this.primary(bare);
     while (this.isOp("!")) {
       if (a.k === "call") skip("a ! on a function's bracket");
       this.i++;
@@ -168,12 +171,24 @@ class Reader {
     this.take(")");
     return e.g;
   }
-  private primary(): Node {
+  private primary(bare = false): Node {
     const t = this.peek();
     if (!t) return skip("an operator with nothing after it");
     if (t.t === "num") {
       this.i++;
       const v = t.v.startsWith(".") ? `0${t.v}` : t.v.endsWith(".") ? t.v.slice(0, -1) : t.v;
+      // R985: a whole number written beside a fraction is the mixed number it looks like (2(5)/(6) is 2⅚), one atom as the
+      // template's is: a sign before it and a power after it take all of it. Only where a factor starts: a bare exponent or log
+      // base ends at its number (`3^2(1)/(2)` is 3²×½, the exponent box's 2 then the fraction beside the power)
+      if (!bare && /^\d+$/.test(t.v) && this.isOp("(")) {
+        const back = this.i;
+        const a = this.group();
+        if (this.isOp("/") && this.ts[this.i + 1]?.v === "(") {
+          this.i++;
+          return { g: `(${v}+(${a})/(${this.group()}))`, k: "other" };
+        }
+        this.i = back;
+      }
       return { g: v, k: "num" };
     }
     if (t.t === "word") {
@@ -186,7 +201,7 @@ class Reader {
       }
       if (t.v === "log" && this.isOp("_")) {
         this.i++;
-        const b = this.isOp("(") ? this.group() : this.primary().g;
+        const b = this.isOp("(") ? this.group() : this.primary(true).g;
         return { g: `ln(${this.group()})/ln(${b})`, k: "call" };
       }
       if (!this.isOp("(")) skip(`${t.v} without its bracket`);
@@ -217,13 +232,18 @@ class Reader {
  *  letter i as `\imaginaryI` (a CAS line's typed e is the name e_, nightly 2026-12-02). */
 const LETTER_EI = (latex: string): boolean => /[ei]/.test(latex.replace(/\\[A-Za-z]+/g, ""));
 
+/** R986: every `\char` of the LaTeX is the one-line caret `\char"5E`, so ascii-math's `\char` is ^ (none: nothing to read). */
+const onlyCarets = (latex: string): boolean => /\\char"5E/.test(latex) && !/\\char(?!"5E)/.test(latex);
+
 /** ascii-math (the field's getValue("ascii-math")) as Giac text, or why it is not read. `latex`: the line's own LaTeX, read only to
- *  say a letter e or i is no constant (no value is read from it). `comma` (R955): the decimal comma is on, so a `,` is the decimal
- *  mark (MathLive's `3{,}5` is ascii-math's `3,5`; the `,` key types `;` then, the argument separator, runtimeForms.ts infixForm). */
+ *  say a letter e or i is no constant and a `\char` is the one-line caret (no value is read from it). `comma` (R955): the decimal
+ *  comma is on, so a `,` is the decimal mark (MathLive's `3{,}5` is ascii-math's `3,5`; the `,` key types `;` then, the argument
+ *  separator, runtimeForms.ts infixForm). */
 export function giacOfAscii(ascii: string, latex = "", comma = false): Reading {
   try {
     if (LETTER_EI(latex)) skip("the letter e or i (ascii-math writes it as ℯ or i)");
-    return { giac: new Reader(tokens(comma ? ascii.replace(/,/g, ".") : ascii)).read() };
+    const read = comma ? ascii.replace(/,/g, ".") : ascii;
+    return { giac: new Reader(tokens(onlyCarets(latex) ? read.replace(/\\char/g, "^") : read)).read() };
   } catch (e) {
     if (e instanceof Skip) return { skip: e.message };
     throw e;

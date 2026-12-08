@@ -65,7 +65,7 @@ export type ActionBody =
   /** Type characters as a physical keyboard would (smart fences, auto-subscript rules apply). */
   | { kind: "type"; text: string }
   /** Insert a LaTeX template; #? marks a placeholder, #@ the selection or what is before the cursor. */
-  | { kind: "insert"; latex: string; sample?: readonly [string, string]; chip?: ConstChip; units?: true; call?: TypedCall; infix?: true; opens?: true }
+  | { kind: "insert"; latex: string; sample?: readonly [string, string]; chip?: ConstChip; units?: true; call?: TypedCall; infix?: true; opens?: true; typed?: true }
   /** A MathLive editing command. */
   | { kind: "cmd"; name: string }
   /** Handled by the app (shift, alpha, enter, clear, esc, Home/CAS, settings, mode, apps and their views, menu). */

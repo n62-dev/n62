@@ -83,6 +83,21 @@ describe("b3: no digits of two boxes side by side", () => {
     expect(gluedDigits(`0${INT(PH, PH)}4`, "04")).toBeUndefined();
     expect(gluedDigits(`0${INT("5", PH)}4`, "04")).toBeUndefined();
   });
+  // R989 (night 303): a table's `\\` and `&` read as par's comma made `3(□;□)3` ⌫ → 33 a glue, though 33 is the line before the key;
+  // and a list's typed comma, which ⌫ right after it deletes as any leaf (rule 1), as a box mark
+  it("fails two cells glued (5;3 to 53), passes a whole table taken back from between two digits of the line (R989)", () => {
+    const VEC = (a: string, b: string): string => `\\begin{pmatrix}${a}\\\\ ${b}\\end{pmatrix}`;
+    const M22 = `\\begin{pmatrix}${PH} & ${PH}\\\\ ${PH} & ${PH}\\end{pmatrix}`;
+    expect(gluedDigits(VEC("5", "3"), VEC("53", PH))).toMatch(/5 and 3/);
+    expect(gluedDigits(`\\begin{pmatrix}5 & 3\\end{pmatrix}`, `\\begin{pmatrix}53\\end{pmatrix}`)).toMatch(/5 and 3/);
+    expect(gluedDigits(`3${VEC(PH, PH)}3`, "33")).toBeUndefined();
+    expect(gluedDigits(`6${M22}4`, "64")).toBeUndefined();
+  });
+  it("fails par's comma deleted (par(1,16) to par(116)), passes a list's comma deleted ({1,16} to {116}) (R989)", () => {
+    expect(gluedDigits(PAR("1,16"), PAR("116"))).toMatch(/1 and 16/);
+    expect(gluedDigits("\\left\\{1,16\\right\\}", "\\left\\{116\\right\\}")).toBeUndefined();
+    expect(gluedDigits("\\left\\{\\operatorname{par}\\left(1,16\\right)\\right\\}", "\\left\\{\\operatorname{par}\\left(116\\right)\\right\\}")).toMatch(/1 and 16/);
+  });
 });
 
 describe("b4: the presses to the empty line", () => {

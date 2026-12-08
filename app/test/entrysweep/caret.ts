@@ -4,7 +4,8 @@
 //   c1  ▶ from the line's start visits every box, in reading order, never stays put, and ends at the line's end; ◀ walks the same
 //       boxes back (walkProblem);
 //   c2  ▶ then ◀ (and ◀ then ▶) leaves the caret where it was, except at an edge (turnProblem);
-//   c3  a digit typed at the caret lands in the caret's box: that box gains exactly the digit, no other box changes (landProblem);
+//   c3  a digit typed at the caret lands in the caret's box: that box gains exactly the digit (and a × before a stacked fraction,
+//       R985), no other box changes (landProblem);
 //   c4  Select takes a whole term, Select again grows it, Deselect shrinks back, a digit on a selection replaces exactly it
 //       (growProblem, shrinkProblem, replaceProblem);
 //   t1  a tap on a glyph's left half puts the caret before it, on its right half after it (tapProblem).
@@ -117,7 +118,10 @@ export function landProblem(before: Tree, after: Tree, digit: string): string | 
   const [b, a] = [before.boxes[c], after.boxes[c]];
   if (!b || !a) return `the caret is in no box`;
   const at = a.toks.map((t, k) => (t.startsWith(digit) ? k : -1)).filter((k) => k >= 0);
-  const gains = at.some((k) => own({ path: "", toks: a.toks.map((t, j) => (j === k ? t.slice(digit.length) : t)).filter((t, j) => j !== k || t !== "") }) === own(b));
+  // R985: a digit typed straight before a stacked fraction (not the mixed number's \tfrac, nor ∂'s derivative) gains a × after it, 3×½
+  const frac = /^\\d?frac(?![A-Za-z])(?!\{\\partial(?![A-Za-z]))/.test(b.toks[before.caret.at] ?? "");
+  const keep = (k: number) => (t: string, j: number): boolean => (j !== k || t !== "") && !(frac && j === k + 1 && t === "\\times");
+  const gains = at.some((k) => own({ path: "", toks: a.toks.map((t, j) => (j === k ? t.slice(digit.length) : t)).filter(keep(k)) }) === own(b));
   return gains ? undefined : `the caret's box ${show(b)} became ${show(a)}, not the box with ${digit} added`;
 }
 
@@ -147,6 +151,9 @@ export function walkProblem(walkRight: readonly Step[], walkLeft: readonly Step[
     // next ▶ takes it back on the way out (R185), and both may read the same offset)
     for (let i = 1; i < w.length; i++) if ((w[i] as Step).pos === (w[i - 1] as Step).pos && (w[i] as Step).last === (w[i - 1] as Step).last) return `${key} stayed at ${(w[i] as Step).pos}, not at the line's ${key === "▶" ? "end" : "start"}`;
     if ((w.at(-1) as Step).pos !== end) return `${key} stopped at ${(w.at(-1) as Step).pos}, not at the line's ${key === "▶" ? "end" : "start"} ${end}`;
+    // (R989: a ▶ that grew a matrix can stand at the walk's line's last offset, in the column it added: that is no end)
+    const tail = (w.at(-1) as Step).last;
+    if (tail !== undefined && tail !== last) return `${key} stopped at ${end} in a column ▶ added (the line's last offset ${tail}, not ${last})`;
   }
   // (the boxes are those of the walk's line: a step on a grown matrix's line is left out, R974)
   const own = (w: readonly Step[]): Step[] => w.filter((s) => s.last === undefined || s.last === last);
