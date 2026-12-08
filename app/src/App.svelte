@@ -63,10 +63,8 @@
   // R15c4: the first-start tips, a lazy chunk (views/tipsHost.ts) shown once on a fresh profile and again from Settings › Help and about.
   const tipsHost = (): Promise<typeof import("./views/tipsHost.ts")> => import("./views/tipsHost.ts"); // (one import() site: each carries its own preload list; R882's cut)
   const showTips = (): void => void tipsHost().then((m) => m.showTips(), () => {});
-  // R266: the first start's tips wait for no press in this start (R8: a typed key is never taken by the overlay); asked once the counter is in (R320), again once the chunk is
-  const firstTips = (): void => void session.taps.load().then((c) => void (c && !c.pressedThisStart && tipsHost().then((m) => session.taps.pressedThisStart || m.showTips(true), () => {})), () => {});
-  // R706: the first start shows the place and ☰; the other five come at their moment (views/tipMoments.ts, a lazy chunk)
-  const moments = (): void => void import("./views/tipMoments.ts").then((m) => m.startMoments(), () => {});
+  // R266: the first start's tips wait for no press in this start (R8: a typed key is never taken by the overlay); asked once the counter is in (R320) and the tips' chunk too
+  const quiet = (): Promise<boolean> => session.taps.load().then((c) => !!c && !c.pressedThisStart, () => false);
 
   const sheetOpen = $derived(shell.sheet !== null);
   $effect(() => entry.setNames(session.userNames)); // R33: the stored names are drawn in their colour on the line
@@ -125,7 +123,8 @@
     };
     idle(loadFold, 1500, 300);
     // the first start (R15c4): once the keypad is drawn and the browser is idle, so the tips never compete with the start
-    void tipsDue(location.search).then((due) => due && (due === "first" && idle(firstTips, 2000, 500), idle(moments, 2000, 500)));
+    // R706: the tips' chunk decides: the place and ☰ at the first start (if quiet), the other five at their moment
+    void tipsDue(location.search).then((due) => due && idle(() => void tipsHost().then((m) => m.startTips(quiet), () => {}), 2000, 500));
     const stopTaps = session.taps.listen(), stopHw = watchHw(); // R783: a hardware keyboard in use brings the ⇧ α badge back
     return () => (stopTaps(), stopHw());
   });

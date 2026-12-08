@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R15c4: the first-start tips. This module and tips.css are one lazy chunk, loaded only when the tips are due
-// (state/tips.ts, decided in the start chunk) or when Settings › Help and about asks for them again. Plain DOM, not a
+// R15c4: the first-start tips. This module and tips.css are one lazy chunk (R706: with tipMoments.ts), loaded only when a tip
+// is due (state/tips.ts, decided in the start chunk) or when Settings › Help and about asks for them again. Plain DOM, not a
 // Svelte component: a component would pull Svelte's runtime functions it alone uses into the start chunk.
 //
 // It dims the screen, rings the place name and ☰ from their boxes, and says what each opens. Any tap or key closes it
@@ -9,7 +9,9 @@
 import "./tips.css";
 import { tipsText as tr } from "../i18n/enTips.ts";
 import { openLayer } from "../input/backLayer.ts";
-import { FIRST, markTipsSeen } from "../state/tips.ts";
+import { FIRST, MOMENTS, loadTipsSeen, markTipsSeen, tipDue } from "../state/tipsSeen.ts";
+import { startMoments } from "./tipMoments.ts";
+
 
 /** R870: the tips' words for the unit view's Help on an empty slot (units/slotHelp.ts), from this chunk: the table stays in one chunk. */
 export { tipsText } from "../i18n/enTips.ts";
@@ -31,6 +33,14 @@ function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string,
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
   parent.appendChild(e);
   return e;
+}
+
+/** R706: the tips' start, at idle while a card is due (App.svelte; one import site in the start chunk): the record read, the first
+ *  start's two when they are due and `quiet` says no key was pressed in this start (R266), and the other five's moments watched. */
+export async function startTips(quiet: () => Promise<boolean>): Promise<void> {
+  await loadTipsSeen();
+  if (FIRST.some(tipDue) && (await quiet())) showTips(true);
+  if (MOMENTS.some(tipDue)) startMoments();
 }
 
 /** Put the tips on the page (once at a time): the first start's two (`first`), or all seven. */

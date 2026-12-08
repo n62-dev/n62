@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R706: the five tips that come at their moment (docs/05 3.4 "Help and about"). A lazy chunk, loaded at idle while one of them
-// is still to come (App.svelte, state/tips.ts). Plain DOM, as views/tipsHost.ts. It watches the screen, not the app's state,
-// so no code of it is in the start chunk:
+// R706: the five tips that come at their moment (docs/05 3.4 "Help and about"), in the tips' chunk (views/tipsHost.ts startTips
+// starts it once the record says one is due, state/tipsSeen.ts). Plain DOM, as views/tipsHost.ts. It watches the screen, not
+// the app's state, so no code of it is in the start chunk:
 //   rows   the first finished row (a row that came after an Enter): its card under it;
 //   marks  the first finished ≈ or ⚠ row;
 //   fold   a finished row when the history holds three or more (the third Enter of a fresh profile);
@@ -14,7 +14,7 @@
 // a hint (views/hintHost.ts) or a sheet: it waits for its next moment.
 import "./tipMoments.css";
 import { tipsText } from "../i18n/enTips.ts";
-import { MOMENTS, markTipsSeen, tipDue, type TipId } from "../state/tips.ts";
+import { MOMENTS, markTipsSeen, tipDue, type TipId } from "../state/tipsSeen.ts";
 
 /** A key sooner than this after a note came leaves it up (it is read); test/tipsinplace.spec.ts reads the same number. */
 export const READ_MS = 3000;
@@ -97,7 +97,7 @@ function look(): void {
   if (tipDue("units") && document.querySelector('[data-testid="unit-field"]')) show("units");
 }
 
-/** Start watching for the moments (once). */
+/** Start watching for the moments (once; tipsHost.ts startTips, once the record is read). */
 export function startMoments(): void {
   const screen = document.querySelector(".screen");
   if (started || !screen) return;
