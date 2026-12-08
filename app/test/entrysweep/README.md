@@ -2,7 +2,7 @@
 # The entry sweep (R953, R954, R955, R959)
 
 Every other nightly tool (sweep, casback, viewsweep, unitsweep, seqsweep) types text into the engine; this one presses keys. It
-presses random key sequences through the real keypad (`helpers.ts` `tap`, Shift or Alpha first) and the real entry line, reads
+presses random key sequences through the real keypad (`helpers.ts` `anyTap`, Shift or Alpha first; a key drawn dead is pressed too) and the real entry line, reads
 `window.n62.entry` after every press, and checks the line against the entry rules. The ⌫ grid (`../bksp-grid.spec.ts`) runs the
 same rules on every template through ten fixed scenarios; the sweep runs them on what a user might press.
 
