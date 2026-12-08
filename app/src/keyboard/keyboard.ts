@@ -62,8 +62,8 @@ export type Action = ActionBody & {
 };
 
 export type ActionBody =
-  /** Type characters as a physical keyboard would (smart fences, auto-subscript rules apply). `word` (R358, also on ⌫'s
-   *  cmd): the Alpha lock's run it was pressed in (Session.wordRun): its letters make one name (entry/alphaWord.ts). */
+  /** Type characters as a physical keyboard would (smart fences, auto-subscript rules apply). `word` (R358, also on a cmd):
+   *  the Alpha lock's run it was pressed in (Session.wordRun): its letters make one name, ⌫ takes the last (entry/alphaWord.ts). */
   | { kind: "type"; text: string; word?: number }
   /** Insert a LaTeX template; #? marks a placeholder, #@ the selection or what is before the cursor. */
   | { kind: "insert"; latex: string; sample?: readonly [string, string]; chip?: ConstChip; units?: true; call?: TypedCall; infix?: true; opens?: true; typed?: true }

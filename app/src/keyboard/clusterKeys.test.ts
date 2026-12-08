@@ -31,7 +31,6 @@ function ctx(items: Row[] = [], app: string | null = null) {
     settings: { entry: "textbook" },
     items,
     taps: { tap() {} },
-    endWord() {},
     clearModifiers() {},
     hasResult: () => false,
     formKey: async (k: string) => void log.push(k),

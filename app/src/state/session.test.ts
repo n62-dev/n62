@@ -180,7 +180,6 @@ describe("the Alpha lock's word run (R358)", () => {
     expect(moved(() => s.flickAlphaLock(false))).toBe(true);
     expect(moved(() => s.flickAlphaLock(true))).toBe(true); // capitals to lower case: a new word
     expect(moved(() => s.releaseModifiers())).toBe(true);
-    expect(moved(() => s.endWord())).toBe(true); // route.ts: a key that is no letter
   });
 });
 

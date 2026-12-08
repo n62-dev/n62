@@ -61,7 +61,6 @@ function ctx() {
     toggleShift() {
       this.shift = !this.shift;
     },
-    endWord() {},
     clearModifiers() {
       this.shift = false;
     },

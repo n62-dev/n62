@@ -450,7 +450,7 @@ export function press(c: RouteCtx, key: Key, layer?: Layer): void {
   // (F42: a tap on a sheet that is open but not drawn yet keeps its flag and closes it once drawn; a key pressed before a
   // sheet opens waits as typed, R8)
   if (sheetUndrawn(c) || rowsLoading(c, key)) return wait(c, { key, mods: modsFor(c, layer), layer });
-  if (c.shell.sheet && sheetPress(c, key, layer)) return void c.session.endWord(); // (R358: a key the sheet took ends the Alpha-lock word)
+  if (c.shell.sheet && sheetPress(c, key, layer)) return;
   const mods = modsFor(c, layer);
   if (sheetChunk.pad?.route(c, key, mods)) return; // the unit pad's cell (R24b)
   c.session.clearModifiers(); // a one-shot Shift or Alpha is used up by this key, a tap or a flick
@@ -476,7 +476,6 @@ export function typeLetter(c: RouteCtx, ch: string): void {
   if (c.shell.loading !== null || c.sheetLoad !== null) return wait(c, { letter: ch });
   c.picked = null;
   c.session.clearModifiers();
-  c.session.endWord(); // R358: a hardware letter is no letter of the Alpha-lock word
   if (c.shell.app !== null && !c.shell.showsEntry) return c.dead();
   c.entry.run({ kind: "type", text: ch });
 }
@@ -493,16 +492,16 @@ function modifier(c: RouteCtx, name: "shift" | "alpha", layer: Layer | undefined
   else if (layer === "shift") s.flickShiftLock();
 }
 
-/** R358: under Alpha lock a letter and ⌫ carry the lock's word run, so the run's letters make one name (entry/alphaWord.ts);
- *  any other key ends the word. */
-const wordKey = (s: Session, a: ActionBody): ActionBody =>
-  s.alphaLock && (a.kind === "type" ? /^[A-Za-z]$/.test(a.text) : a.kind === "cmd" && a.name === "deleteBackward") ? ({ ...a, word: s.wordRun } as ActionBody) : (s.endWord(), a);
+/** R358: under Alpha lock a key that reaches the line carries the lock's word run: the field makes the run's letters one name and
+ *  lets ⌫ take its last one (entry/alphaWord.ts), any other key there ends it; so does every other key here (a hardware letter, a
+ *  key a sheet takes: the field ends it, as they carry no run). */
+const wordKey = (s: Session, a: ActionBody): ActionBody => (s.alphaLock && a.kind != "special" ? ({ ...a, word: s.wordRun } as ActionBody) : (s.wordRun++, a));
 
 /** The key's action in the layer it was pressed in. */
 export function run(c: RouteCtx, key: Key, mods: Mods): void {
   const { session, shell, entry } = c;
-  const action = actionFor(key, mods.shift, mods.alpha, session.settings.entry === "line", c.casKeys);
-  if (!action || action.kind === "special") session.endWord(); // R358: a sheet, a view, Enter end the Alpha-lock word
+  const a = actionFor(key, mods.shift, mods.alpha, session.settings.entry === "line", c.casKeys);
+  const action = a && wordKey(session, a); // R358: a letter or ⌫ under the lock goes on with its word, any other key ends it
   // R300: a matrix grid's cell is edited on this line (matrixGrid.svelte.ts): the line's own jobs on an empty line (Ans
   // first, a b/c's form cycle, Undo of what Clear took, ▲'s pick of a history row) do not reach behind the grid
   const cell = shell.sheet?.level.grid?.editing != null;
@@ -543,7 +542,7 @@ export function run(c: RouteCtx, key: Key, mods: Mods): void {
   const store = isStore(action) && shell.app === null;
   const ans = shell.app === null && !cell && entry.empty && startsWithAns(key.id, layerOf(mods)) && session.hasResult();
   if (ans) entry.insertAns(); // docs/04 2.8: an operator (or Store ▶) on an empty line starts with Ans
-  entry.run(wordKey(session, action));
+  entry.run(action);
   // R281: Store ▶ in Home or CAS opens "Store in" (the value on the line, Ans's row when it put Ans there)
   if (store) c.openStore(ans ? targetRow(session.items) : undefined);
 }

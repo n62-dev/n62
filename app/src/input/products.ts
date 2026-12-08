@@ -21,8 +21,9 @@ const SKIP: Readonly<Record<string, number>> = {
   res: 2, const: 2, unit: 2, pfx: 2,
 };
 
-/** R358: the group of a free word, `{RATE}` (MathLive may write `{\mathrm{RATE}}`): Latin letters and digits, a letter first. */
-const WORD = /^\{(?:\\mathrm\{[A-Za-z][A-Za-z0-9]*\}|[A-Za-z][A-Za-z0-9]*)\}$/;
+/** R358: a free word's letters (`\operatorname{RATE}`, MathLive may write `\operatorname{\mathrm{RATE}}`): Latin letters and
+ *  digits, a letter first; undefined for any other LaTeX. One reader: the rows' and the line's dots. */
+export const wordOf = (s: string): string | undefined => /^\\operatorname\{(?:\\mathrm\{([a-z]\w*)\}|([a-z]\w*))\}$/i.exec(s)?.slice(1).join("");
 
 const isLetter = (t: Tok | undefined): boolean => t?.t === "ch" && /^[A-Za-z]$/.test(t.v);
 const isCh = (t: Tok | undefined, v: string): boolean => t?.t === "ch" && t.v === v;
@@ -72,12 +73,12 @@ export function productGaps(latex: string): ProductGap[] {
     const t = toks[k] as Tok;
     const [start, end] = spans[k] ?? [0, 0];
     if (t.t === "cmd" && Object.hasOwn(SKIP, t.v)) {
-      const g = k + 1;
       k++;
       for (let n = 0; n < (SKIP[t.v] as number); n++) k = skipGroup(toks, k);
       // R358: a free word (`\operatorname{RATE}`, the Alpha lock's, Vars') is a name before what follows it (RATE·x); the
       // logic words never come here (tokenize.ts reads them as operators)
-      left = t.v === "operatorname" && WORD.test(latex.slice(spans[g]?.[0] ?? 0, spans[k - 1]?.[1] ?? 0)) ? { from: start, at: spans[k - 1]?.[1] ?? end } : null;
+      const at = spans[k - 1]?.[1] ?? end;
+      left = wordOf(latex.slice(start, at)) ? { from: start, at } : null;
       continue;
     }
     if (t.t === "cmd" && t.v === "int") integral = true;

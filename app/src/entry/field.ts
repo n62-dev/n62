@@ -9,7 +9,7 @@ import { appAction, appText, lineKind, type Where } from "./appValue.ts";
 import type { Chip, ChipTable } from "../input/chips.ts";
 import type { EntryController } from "./controller.ts";
 import { emptyBase, keyDone, press, signBeforeBase, wholeOp } from "./delete.ts";
-import { endWord, joinWord, started, wordBack } from "./alphaWord.ts";
+import { endWord, isWordLetter, joinWord, started, wordBack } from "./alphaWord.ts";
 import { ownBox } from "./keyCaret.ts";
 import { asOneTerm, asPick, beforeFraction, fracTimes, isPlainTerm, resultOnLine } from "./oneTerm.ts";
 import { withEntryMacros } from "../render/macros.ts";
@@ -333,8 +333,9 @@ export function runOnField(mf: MathfieldElement, a: ActionBody, grown?: Grown, d
 
 function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, decimalComma: boolean): void {
   if (a.kind !== "cmd" || a.name !== "deleteBackward") keyDone(mf); // R973f1, R989: only the ⌫ right after the key takes it back
-  const word = a.kind === "type" || a.kind === "cmd" ? a.word : undefined; // R358: a letter or ⌫ under Alpha lock, its lock run
-  if (word === undefined || (a.kind === "cmd" && a.name !== "deleteBackward")) endWord(mf); // (any other key closes the word)
+  // R358: a letter or ⌫ under Alpha lock, its lock run (route.ts wordKey); any other key closes the word
+  const word = (a.kind === "type" && isWordLetter(a.text)) || (a.kind === "cmd" && a.name === "deleteBackward") ? a.word : undefined;
+  if (word === undefined) endWord(mf);
   // R185: a tapped ▶ or ▼ (or a hardware arrow) at the edge of Shift + 5's matrix adds a column or row, or takes back an
   // empty one; a drag step on the pad (its action marked `drag` by the Keypad) only moves
   if (a.kind === "cmd" && !("drag" in a) && grown?.key(mf, a.name)) {

@@ -32,7 +32,6 @@ function ctx(statuses: string[] = ["done", "done", "done"]) {
     settings: { entry: "textbook" },
     items,
     taps: { tap() {} },
-    endWord() {},
     clearModifiers() {
       session.shift = false;
     },
