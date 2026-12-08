@@ -40,6 +40,64 @@ test("a second digit joins the number: 1 ÷ 2 ▶ ⇤ 3 4 is 34×½ = 17", async
   await enter(page, "17");
 });
 
+// R985f1 (pass 308's entry default): the × goes with its digit. An infix key typed between the digit and that × takes its place,
+// and ⌫ (Del) on a digit that is the whole number before it takes the × too. Expected values by hand: 3 + 4 × 1/2 = 5,
+// 3 − 1/2 = 2.5, 3 × 1/2 = 1.5, 3² × 1/2 = 4.5.
+test("an infix key takes the ×'s place: 1 ÷ 2 ▶ ⇤ 3 + 4 is 3+4×½ = 5", async ({ page }) => {
+  await ready(page);
+  await tap(page, ["d1", "div", "d2", "right", ...HOME, "d3", "add"]);
+  expect(await entryValue(page)).toBe("3+\\frac12");
+  await tap(page, ["d4"]);
+  expect(await entryValue(page)).toBe("3+4\\times\\frac12");
+  await enter(page, "5");
+});
+
+test("1 ÷ 2 ▶ ⇤ 3 − is 3−½ = 2.5", async ({ page }) => {
+  await ready(page);
+  await tap(page, ["d1", "div", "d2", "right", ...HOME, "d3", "sub"]);
+  expect(await entryValue(page)).toBe("3-\\frac12");
+  await enter(page, "2.5");
+});
+
+test("1 ÷ 2 ▶ ⇤ 3 × keeps one ×: 3×½ = 1.5", async ({ page }) => {
+  await ready(page);
+  await tap(page, ["d1", "div", "d2", "right", ...HOME, "d3", "mul"]);
+  expect(await entryValue(page)).toBe("3\\times\\frac12");
+  await enter(page, "1.5");
+});
+
+test("⌫ on the one digit takes its × too: 1 ÷ 2 ▶ ⇤ 3 ⌫ is ½ again", async ({ page }) => {
+  await ready(page);
+  await tap(page, ["d1", "div", "d2", "right", ...HOME, "d3", "bksp"]);
+  expect(await entryValue(page)).toBe("\\frac12");
+  await enter(page, "0.5");
+});
+
+test("⌫ on the second digit leaves the ×: 1 ÷ 2 ▶ ⇤ 3 4 ⌫ is 3×½", async ({ page }) => {
+  await ready(page);
+  await tap(page, ["d1", "div", "d2", "right", ...HOME, "d3", "d4", "bksp"]);
+  expect(await entryValue(page)).toBe("3\\times\\frac12");
+  await enter(page, "1.5");
+});
+
+test("Del before the one digit takes its × too: 1 ÷ 2 ▶ ⇤ 3 ◀ Del is ½", async ({ page }) => {
+  await ready(page);
+  await tap(page, ["d1", "div", "d2", "right", ...HOME, "d3", "left", "shift", "bksp"]);
+  expect(await entryValue(page)).toBe("\\frac12");
+});
+
+test("control: x² right after the digit raises it: 1 ÷ 2 ▶ ⇤ 3 x² is 3²×½ = 4.5", async ({ page }) => {
+  await ready(page);
+  await tap(page, ["d1", "div", "d2", "right", ...HOME, "d3", "sq"]);
+  await enter(page, "4.5");
+});
+
+test("control: one Undo takes the + back, × and all: 3×½", async ({ page }) => {
+  await ready(page);
+  await tap(page, ["d1", "div", "d2", "right", ...HOME, "d3", "add", "undo"]);
+  expect(await entryValue(page)).toBe("3\\times\\frac12");
+});
+
 test("a caret put before the fraction (a tap's place) then 3: 3×½", async ({ page }) => {
   await ready(page);
   await tap(page, ["d1", "div", "d2", "right"]);
