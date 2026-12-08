@@ -5,7 +5,7 @@
 // line's LaTeX after the pick and the value after Enter, on the real engine. Expected values are derived (the sum, the product).
 // The helper's own table is src/entry/pickTerm.test.ts. Phone-sized, as the probe tools/probes/pick-insert.spec.ts.
 import { expect, test, type Page } from "@playwright/test";
-import { COPY, PASTE, entryValue, flick, open, tap } from "./helpers.ts";
+import { COPY, PASTE, entryValue, flick, open, setClipboard, tap } from "./helpers.ts";
 
 test.use({ viewport: { width: 412, height: 915 }, permissions: ["clipboard-read", "clipboard-write"] });
 
@@ -188,4 +188,55 @@ test("select Ans+1, then x²: (Ans+1)², never Ans+1²", async ({ page }) => {
   await tap(page, ["enter"]);
   await expect.poll(() => finished(page), { timeout: 20_000 }).toBe(2);
   await expect(rows(page).last().locator(".result")).toHaveAttribute("data-text", "49");
+});
+
+// R988 (hunt 2026-12-07, F1; owner, 2026-12-07): a Paste on the empty line that is not one plain term (a sign, a sum, a complex)
+// goes in brackets too, so the key after it takes the whole value: Paste −3 then x² is (−3)² = 9, never −3² = −9 (the pick
+// of the same result gives its chip and 9). A plain number stays bare; a recalled input stays as typed. Values derived.
+interface EmptyCase {
+  name: string;
+  /** A clipboard text, or `copy`: the result of 2−5 lit and copied with the Copy key (the hunt's route). */
+  clip: string | "copy";
+  line: string;
+  keys: string[];
+  value: string;
+}
+const emptyCases: EmptyCase[] = [
+  { name: "Copy the result of 2−5, Paste, x²: (−3)² = 9", clip: "copy", line: "\\left(-3\\right)", keys: ["sq"], value: "9" },
+  { name: "Paste −1.5, x²: (−1.5)² = 2.25", clip: "-1.5", line: "\\left(-1.5\\right)", keys: ["sq"], value: "2.25" },
+  { name: "Paste 1+2*i, ÷ 2: (1+2i)/2 = 0.5+i", clip: "1+2*i", line: "\\left(1+2\\imaginaryI\\right)", keys: ["div", "d2"], value: "0.5+i" },
+  { name: "control: Paste 36 stays bare, x²: 1296", clip: "36", line: "36", keys: ["sq"], value: "1296" },
+];
+for (const c of emptyCases)
+  test(`R988 empty line: ${c.name}`, async ({ page }) => {
+    await open(page, "");
+    await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
+    if (c.clip === "copy") {
+      await tap(page, ["d2", "sub", "d5", "enter"]);
+      await expect.poll(() => finished(page), { timeout: 20_000 }).toBe(1);
+      await rows(page).first().locator(".result").tap();
+      await tap(page, COPY);
+      await expect(page.getByTestId("notice")).toBeVisible();
+      await tap(page, ["esc"]); // the pick lets go; the line stays empty
+    } else await setClipboard(page, c.clip);
+    await expect.poll(() => entryValue(page)).toBe("");
+    const n = await finished(page);
+    await tap(page, PASTE);
+    await expect.poll(() => entryValue(page)).toBe(c.line);
+    await tap(page, [...c.keys, "enter"]);
+    await expect.poll(() => finished(page), { timeout: 20_000 }).toBe(n + 1);
+    await expect(rows(page).last().locator(".result")).toHaveAttribute("data-text", c.value);
+  });
+
+test("R988 control: a recalled input (−)3 on the empty line stays as typed, x² gives −9", async ({ page }) => {
+  await open(page, "");
+  await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
+  await tap(page, ["neg", "d3", "enter"]);
+  await expect.poll(() => finished(page), { timeout: 20_000 }).toBe(1);
+  await rows(page).first().locator(".in").tap();
+  await tap(page, ["enter"]);
+  await expect.poll(() => entryValue(page)).toBe("-3");
+  await tap(page, ["sq", "enter"]);
+  await expect.poll(() => finished(page), { timeout: 20_000 }).toBe(2);
+  await expect(rows(page).last().locator(".result")).toHaveAttribute("data-text", "-9");
 });
