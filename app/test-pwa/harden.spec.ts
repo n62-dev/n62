@@ -252,11 +252,11 @@ declare global {
   }
 }
 /** Every violation the page reports from its first byte on (an init script is not under the page's policy). */
-const listen = (page: Page): Promise<unknown> =>
+const listen = (page: Page): Promise<unknown> => (page.on("console", (m) => m.text().startsWith("CSPDBG") && process.stdout.write(m.text() + "\n")),
   page.addInitScript(() => {
     window.__violations = [];
-    document.addEventListener("securitypolicyviolation", (e) => window.__violations.push({ directive: e.effectiveDirective, blocked: e.blockedURI }));
-  });
+    document.addEventListener("securitypolicyviolation", (e) => (console.log(`CSPDBG ${e.effectiveDirective} ${e.blockedURI.slice(0, 20)} ${e.sourceFile}:${e.lineNumber}:${e.columnNumber}`), window.__violations.push({ directive: e.effectiveDirective, blocked: e.blockedURI })));
+  }));
 const violations = (page: Page): Promise<Violation[]> => page.evaluate(() => window.__violations);
 
 test.describe("Content-Security-Policy", () => {
@@ -321,9 +321,25 @@ test.describe("Content-Security-Policy", () => {
       await engineReady(page);
       await replay(page, c.keys);
       await check(page, c.expect, c.id);
-      // the curve itself, not only the engine's readout: the drawing function is built on the page (x² − 2 at 1.5)
-      if (id === "c46")
-        expect(await page.evaluate(() => (window.n62.plot.board as unknown as { objectsList: { elType: string; Y(t: number): number }[] }).objectsList.filter((o) => o.elType === "curve" || o.elType === "functiongraph").map((o) => o.Y(1.5)).filter(Number.isFinite))).toContain(0.25);
+      if (id === "c46") {
+        // the curve itself, not only the engine's readout: both of its functions are made on the page, and it has points
+        // (x² − 2 at 1.5); then a pan, which draws it again
+        const curve = (): Promise<{ x: number | undefined; y: number | undefined; drawn: number }> =>
+          page.evaluate(() => {
+            type Curve = { elType: string; X(t: number): number; Y(t: number): number; points: { usrCoords: number[] }[] };
+            const c = (window.n62.plot.board as unknown as { objectsList: Curve[] }).objectsList.find((o) => o.elType === "curve");
+            return { x: c?.X(1.5), y: c?.Y(1.5), drawn: c?.points.filter((p) => p.usrCoords.every(Number.isFinite)).length ?? 0 };
+          });
+        await expect.poll(async () => (await curve()).drawn).toBeGreaterThan(50);
+        expect(await curve()).toMatchObject({ x: 1.5, y: 0.25 });
+        const box = await page.locator(".board").boundingBox();
+        if (!box) throw new Error("no board");
+        await page.mouse.move(box.x + box.width / 3, box.y + box.height / 3);
+        await page.mouse.down();
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 5 });
+        await page.mouse.up();
+        await page.mouse.wheel(0, -200);
+      }
       await clean(page);
     });
 

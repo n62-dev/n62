@@ -421,7 +421,7 @@ The gates per milestone are the backlog's milestone lines.
 ### 8.1 Component diagram
 The parts and their ports are 8.2's map; the diagram of milestone 5 as it stood: [archive/architecture-2026-11-17.md](archive/architecture-2026-11-17.md) section 1.
 
-Web build: the service worker precaches the whole build; the engine files carry their content hash and the install checks it; a new version waits for the update line's Restart (the only reload); more: [archive](archive/04-built-2026-11.md) section 16.
+Web build: a Content-Security-Policy: same origin only; the service worker precaches the whole build; the engine files carry their content hash and the install checks it; a new version waits for the update line's Restart (the only reload); more: [archive](archive/04-built-2026-11.md) section 16.
 
 ### 8.2 Interfaces (every async interface)
 The types live in the code; this is the map. Views see `Calc` (`app/src/calc/port.ts`), which wraps `MathEngine` (`app/src/engine/types.ts`), which talks to worker 1.
