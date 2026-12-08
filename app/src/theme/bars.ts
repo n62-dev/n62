@@ -32,7 +32,7 @@ const contrast = (a: string, b: string): number => {
 /** Dark icons belong on this colour: black has more contrast to it than white. */
 export const isLightBg = (bg: string): boolean => contrast(bg, "#000000") > contrast(bg, "#ffffff");
 
-// The plugin object goes in a box: it answers `then` too, so a promise resolving to it would never settle (A266f1).
+// The plugin object goes in a box: it answers `then` too, so a promise resolving to it would never settle (A266f1; R701, F380).
 const plugin = lazyOnce(() =>
   import("@capacitor/core").then(({ Capacitor, registerPlugin }) =>
     Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("N62Bars") ? { bars: registerPlugin<N62BarsPlugin>("N62Bars") } : null,

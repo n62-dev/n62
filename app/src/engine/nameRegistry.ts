@@ -97,6 +97,10 @@ export class NameTable implements Names {
   get spelled(): number {
     return this.pairs.filter((p) => p.display !== p.engine).length;
   }
+  /** R356: the table with `earlier`, the fresh pairs one line's displays were given before the next (none: this table). */
+  with(earlier: readonly NamePair[]): NameTable {
+    return earlier.length ? new NameTable([...this.pairs, ...earlier]) : this;
+  }
 }
 
 /** An ASCII Giac identifier: a Latin letter, then Latin letters, digits and `_`. */

@@ -4,8 +4,8 @@
 // or seeded from old data when there is none (the DATA_VERSION 8 step, or a restored backup made before it); then every
 // pair is checked again with Giac's free test, and one Giac now reads as its own (an unstored name that is not free, a
 // stored one whose value is no longer the user's) is drawn "⚠ X is now Giac's own name" in Vars and refused on read
-// (setOwned). After a row, the names it reads join the registry by the seed's rule (until the parser reads names through
-// the registry, R356). A lazy chunk: the session loads it once the engine is ready.
+// (setOwned). R356: a line's new name tokens are allocated at Enter and committed before its job (state/jobRun.ts); after a
+// row, the stored names it left join by the seed's rule. A lazy chunk: the session loads it once the engine is ready.
 import type { Calc, UserName } from "../calc/port.ts";
 import type { MathEngine } from "../engine/types.ts";
 import type { WorkerEngine } from "../engine/workerEngine.ts";
@@ -128,14 +128,15 @@ class NameStore {
     await this.commit(await seeded({ ...fresh, stored: [...fresh.stored, ...plainOf] }, this.free));
   }
 
-  /** The engine name of a new display (G393's allocate), with Giac's free test asked once for every candidate. */
-  async allocate(display: string, stored: Iterable<string>, ours: (engine: string) => boolean): Promise<Allocation> {
+  /** The engine name of a new display (G393's allocate), with Giac's free test asked once for every candidate; `earlier`:
+   *  the fresh pairs the same line's displays were given (R356), taken as the table's are. */
+  async allocate(display: string, stored: Iterable<string>, ours: (engine: string) => boolean, earlier: readonly NamePair[] = []): Promise<Allocation> {
     const base = spell(display);
     // the names allocate tries, in its order: the spelling, then with `_`, `__`, … (MAX_TRIES in all)
     const candidates = Array.from({ length: MAX_TRIES }, (_, k) => base + "_".repeat(k));
     const answers = await this.free(candidates);
     const free = new Map(candidates.map((c, k) => [c, answers[k] === true]));
-    return allocatePure(display, { table: this.table, stored, ours }, (c) => free.get(c) === true);
+    return allocatePure(display, { table: this.table.with(earlier), stored, ours }, (c) => free.get(c) === true);
   }
 }
 
@@ -162,7 +163,7 @@ export function startNames(kv: Kv, calc: Calc, refuse: (r: typeof refusal) => vo
 
 /** The Calc port's allocate (calc/engine.ts, through state/jobRun.ts allocateName): the engine name for a new display, the
  *  stored names taken (the store sheet, R356, R357); `ours`: N62's own tables (engine/ourNames.ts), which the caller holds. */
-export async function allocate(calc: Calc, display: string, ours: (engine: string) => boolean): Promise<Allocation> {
+export async function allocate(calc: Calc, display: string, ours: (engine: string) => boolean, earlier: readonly NamePair[] = []): Promise<Allocation> {
   await names.started;
-  return names.allocate(display, (await calc.names()).map((n) => n.name), ours);
+  return names.allocate(display, (await calc.names()).map((n) => n.name), ours, earlier);
 }

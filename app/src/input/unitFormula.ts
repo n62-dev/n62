@@ -12,6 +12,8 @@ import { GREEK, letterName } from "./parseTables.ts";
 import { TEN_POWER } from "./tenPower.ts";
 import { isName } from "../engine/giacPrintStart.ts";
 import type { NumberRequest, UnitSlot } from "../units/types.ts";
+import { currentNames, type Allocation, type NamePair, type Names } from "../engine/nameRegistry.ts";
+import { withNames } from "./parseNames.ts";
 import type { UserName } from "../engine/defs.ts";
 
 /** The end slot's prompt id. */
@@ -300,14 +302,37 @@ export function filledLatex(f: SlotFormula, filled: (id: string) => boolean): st
   return latex;
 }
 
+/** R356: the registry a request's name tokens are read through, and the displays it lacks (ParseInfo.names), set by unitRequest. */
+export interface NamesFound {
+  registry: Names;
+  fresh?: Record<string, string>;
+}
+
+/** R356: the engine's allocation of a new display (the Calc port's, Giac's free test), the line's earlier fresh pairs taken. */
+export interface Namer {
+  allocate(display: string, earlier: readonly NamePair[]): Promise<Allocation>;
+}
+
+/** R356 (the unit view's Eval): `request` through the session's registry, its new displays allocated by `namer` (the
+ *  engine's, with Giac's free test) or one refused with its words, then asked again. Here, in the parser's chunk, not the view's. */
+export async function namedRequest<R>(request: (found: NamesFound) => R, namer: Namer): Promise<R> {
+  const { r } = await withNames((registry) => {
+    const found: NamesFound = { registry };
+    return { req: request(found), names: found.fresh };
+  }, currentNames(), (d, earlier) => namer.allocate(d, earlier));
+  return r.req;
+}
+
 /** G216f1: the request for Calc.units() from a formula and its slots, the pure part of units/view.ts request: the
  *  filled slots only (`slot(id)` is a slot's or the end slot's unit, undefined when empty), parsed in units mode with
  *  the chips and the stored values; each slot its UnitSlot, the constants, the σ chips (R271) and the facts of the σ
  *  chips that went in as values (R271f1). The view and the pydiff stage (scripts/pydiff.ts) both call it, so the stage
  *  tests the request the app sends. Throws the parser's error. */
-export function unitRequest(f: SlotFormula, slot: (id: string) => UnitSlot | undefined, chips: ChipTable, userValues?: ReadonlySet<string>): NumberRequest {
+export function unitRequest(f: SlotFormula, slot: (id: string) => UnitSlot | undefined, chips: ChipTable, userValues?: ReadonlySet<string>, found?: NamesFound | boolean): NumberRequest {
   const latex = filledLatex(f, (id) => slot(id) !== undefined);
-  const r = latexToGiacInfo(latex, { units: true, chips, userValues });
+  const names = found === true ? { registry: currentNames() } : found || undefined; // (R356: true, the session's registry)
+  const r = latexToGiacInfo(latex, { units: true, chips, userValues, registry: names?.registry });
+  if (names && r.names) names.fresh = r.names;
   const u = r.units ?? { slots: [], consts: [] };
   const at = (id: string): UnitSlot => slot(id) as UnitSlot;
   const sigmas = u.sigmas?.map((c) => sigmaChipOf(chips[c.key], c.slot));

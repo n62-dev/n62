@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The calculator session: current view, modifier keys, settings and the history of both views.
 // Plain logic on Svelte 5 runes; the engine comes in through the Calc port.
-import { CalcFailure, type AngleUnit, type Calc, type ConstTable, type NumberFormat, type StoredRead, type UncTerm, type UserName } from "../calc/port.ts";
+import { CalcFailure, type AngleUnit, type Calc, type ConstTable, type NamePair, type NumberFormat, type StoredRead, type UncTerm, type UserName } from "../calc/port.ts";
 import { ANS_KEY, pruneChips, validChips, type Chip, type ChipTable } from "../input/chips.ts";
 import { parseFailText } from "../input/errors.ts";
 import { loadEntry } from "../input/parser.ts";
@@ -441,6 +441,7 @@ export class Session {
     let defines: string | undefined;
     let named: ChipTable | undefined;
     let consts: ConstTable | undefined;
+    let pairs: NamePair[] | undefined;
     const items = prefetchItems(); // R155f2: loaded beside the parser, and awaited before the engine is sent anything
     const draw = loadDraw(); // R965: the row's drawing, beside it
     try {
@@ -453,7 +454,9 @@ export class Session {
         if (!entry) return void ((live.status = "error"), (live.text = t("error.engine"))); // R263, G183: our own line, as for the item chunk
         // R56, R258: the user's names (Home and CAS share them) make their functions calls and spell out their values.
         // R65: Home sends a chip that is not exact by name. A power keeps Giac's principal root here, as in CAS (R66)
-        const p = entry.giacOfEntry(latex, view, { chips, names: this.userNames });
+        const p = await entry.namedEntry(latex, view, { chips, names: this.userNames }, this.calc); // R356: new name tokens allocated first (a refusal still throws at once)
+        if (live.status !== "pending") return;
+        pairs = p.pairs;
         giac = p.giac;
         defines = p.defines;
         if (p.inexact) live.inexactInput = true;
@@ -480,7 +483,7 @@ export class Session {
       return;
     }
     if (live.status !== "pending") return;
-    await m.runJob(this, live, view, giac, defines, named, consts); // R930: the engine call and the result, in the item chunk (state/jobRun.ts)
+    await m.runJob(this, live, view, giac, defines, named, consts, pairs); // R930: the engine call and the result, in the item chunk (state/jobRun.ts)
   }
 
   /** Stop the running job. History and variables survive; the engine restarts underneath. */

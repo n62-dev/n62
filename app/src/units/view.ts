@@ -8,7 +8,7 @@
 import type { ChipTable } from "../input/chips.ts";
 import { chipSlot } from "../input/chipUnit.ts";
 import { unitText } from "../i18n/enUnits.ts";
-import { END, constLabels, slotFormula, unitRequest, type SlotFormula } from "../input/unitFormula.ts";
+import { END, constLabels, namedRequest, slotFormula, unitRequest, type Namer, type NamesFound, type SlotFormula } from "../input/unitFormula.ts";
 import type { Alternative } from "./alternatives.ts";
 import type { PadEmit } from "./pad.ts";
 import { shownOf, type Shown, type UnitFormat } from "./result.ts";
@@ -45,6 +45,10 @@ export interface ViewHost {
   reset?(latex: string, ids: readonly string[]): void;
   /** R258: the session's stored values (latex-to-giac.ts userValuesOf), read at each request. */
   values?(): ReadonlySet<string>;
+  /** R356: the engine's allocation of a display the session's name registry lacks (the Calc port: Giac's free test;
+   *  `\operatorname{PI}` is refused as Giac's own name); with it a name token is read through the registry (without it one
+   *  not stored is refused). */
+  namer?: Namer;
   /** R929: a constant's own unit as the result shows it (J·s for `planck`), drawn muted after its chip; none for a pure number. */
   constUnit?(id: string): string | undefined;
   /** R63: a result is in (as shown: the unit a tapped chip names): it becomes Home's history row of this visit. R347: a
@@ -577,11 +581,11 @@ export class UnitView {
 
   /** The request for Calc.units(): the formula with the filled slots only (an empty slot means no unit), parsed in
    *  units mode. Throws the parser's error. */
-  request(): UnitRequest {
+  request(found?: NamesFound): UnitRequest {
     return unitRequest(this.formula, (id) => {
       const m = this.#models.get(id) as SlotModel;
       return m.empty ? undefined : m.slot;
-    }, this.#chips, this.#host.values?.());
+    }, this.#chips, this.#host.values?.(), found ?? !!this.#host.namer);
   }
 
   /** Evaluate from any slot: every slot must be complete. */
@@ -595,12 +599,15 @@ export class UnitView {
       }
     }
     let req: UnitRequest;
+    const asked = this.#run;
     try {
-      req = this.request();
+      // R356: with the engine's allocation, the line's new name tokens get engine names (or one is refused) before it goes
+      req = this.#host.namer ? await namedRequest((f) => this.request(f), this.#host.namer) : this.request();
     } catch (e) {
-      this.shown = { kind: "message", text: e instanceof Error ? e.message : String(e) };
+      if (asked === this.#run) this.shown = { kind: "message", text: e instanceof Error ? e.message : String(e) };
       return;
     }
+    if (asked !== this.#run) return; // (a slot changed while its names were allocated)
     const run = ++this.#run;
     this.shown = { kind: "working" };
     try {
