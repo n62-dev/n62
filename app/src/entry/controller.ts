@@ -12,7 +12,7 @@ import { ANS_CHIP, constChip, resChip } from "./macros.ts";
 import { dropLeft } from "../units/kept.ts"; // R902: an edit or clear drops the unit view's left line
 
 /** How an insert goes on the field (R746): as given (false), a result as drawn (true), or an exact result's chip (entry/oneTerm.ts resultOnLine). */
-type Term = boolean | Chip | "pick";
+type Term = boolean | Chip | "pick" | "paste";
 
 export class EntryController {
   /** The field once it is up (set by field.ts fieldFor; `field` reads it). */
