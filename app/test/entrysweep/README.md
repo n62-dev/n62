@@ -54,9 +54,9 @@ engine; no line check runs between their presses):
 The second reading is MathLive's own serializer, the field's `getValue("ascii-math")` (`plain-text` gives the very same text, so it
 adds nothing), turned into Giac text by `independent.ts`, which imports nothing from `app/src/input/` and reads textbook maths: a
 fraction `(a)/(b)` is one atom, a term beside a term is a product, `-2^2` is −4, a power is right-associative, `log` is base 10, `log _b`
-base b, `root(n)(x)` the real root. What ascii-math writes without its structure, or what the reader does not take, is not read and is
-counted with its reason: a chip, Ans, a unit or constant (`\htmlStyle`), ᴇ (`undefined`), the one-line caret (`\char`, so most of line
-entry), a term beside a fraction (`2(5)/(6)`: the mixed number and the product read alike), a power on a function's bracket
+base b, `root(n)(x)` the real root, the one-line caret is `^` (ascii-math writes `\char`; the line's LaTeX tells, R986). What ascii-math
+writes without its structure, or what the reader does not take, is not read and is counted with its reason: a chip, Ans, a unit or
+constant (`\htmlStyle`), ᴇ (`undefined`), a `\char` that is no one-line caret, a term beside a fraction (`2(5)/(6)`: the mixed number and the product read alike), a power on a function's bracket
 (`sin (30)^2`), a name, a letter e or i (ascii-math writes them as ℯ and i; the line's LaTeX tells), a list, `%`, `°′″`, `±`, `=`. Values come from a Giac of the test's own in Node (`GIAC_OUT`), at 30 digits, in
 RAD and in DEG: the reading in Giac's own angle mode; the app's text in radians with `pasdeg` as the engine host sets it (R64), the
 engine's definitions loaded and the line's chips by name given their values.
