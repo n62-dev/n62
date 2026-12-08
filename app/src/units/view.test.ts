@@ -220,13 +220,13 @@ describe("UnitView: More… keeps the result until a unit is picked (R118, vr-8)
   });
 });
 
-describe("R258: a stored value of more than one letter in the unit view", () => {
-  it("is read as the name when the session holds it, and refused as not stored when it does not", () => {
-    const h = host();
-    const view = new UnitView(CAT, "2\\operatorname{rate}", {}, { ...h.host, values: () => new Set(["rate"]) });
-    expect(view.request().formula).toBe("2*rate");
-    const gone = new UnitView(CAT, "2\\operatorname{rate}", {}, { ...h.host, values: () => new Set() });
-    expect(() => gone.request()).toThrow("rate is not a stored name");
+describe("R258, R356: a name of more than one letter in the unit view (the allocation: viewNames.test.ts)", () => {
+  it("is read as the name when the session holds it, and as a free name through the registry when not (R356; was refused)", () => {
+    const h = { ...host().host, namer: { allocate: () => Promise.reject(new Error("no allocation in a sync request")) } };
+    expect(new UnitView(CAT, "2\\operatorname{rate}", {}, { ...h, values: () => new Set(["rate"]) }).request().formula).toBe("2*rate");
+    expect(new UnitView(CAT, "2\\operatorname{rate}", {}, { ...h, values: () => new Set() }).request().formula).toBe("2*rate");
+    // no allocation (a host without the registry): refused as not stored, as before
+    expect(() => new UnitView(CAT, "2\\operatorname{rate}", {}, { ...host().host, values: () => new Set() }).request()).toThrow("rate is not a stored name");
   });
 });
 

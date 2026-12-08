@@ -5,6 +5,7 @@ import {
   CalcCancelled,
   type AnalysisResult,
   type Allocation,
+  type NamePair,
   type Calc,
   type CasOutcome,
   type HomeOutcome,
@@ -79,8 +80,8 @@ export class FakeCalc implements Calc {
     return Promise.resolve([]);
   }
   /** G394: as the engine's (state/nameStore.ts); with no Giac every name is free. */
-  allocate(display: string): Promise<Allocation> {
-    return itemsOr(prefetchItems()).then((m) => m.allocateName(this, display));
+  allocate(display: string, earlier?: readonly NamePair[]): Promise<Allocation> {
+    return itemsOr(prefetchItems()).then((m) => m.allocateName(this, display, earlier));
   }
   cancel(): Promise<void> {
     this.reject?.(new CalcCancelled());
