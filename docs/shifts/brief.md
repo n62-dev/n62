@@ -120,7 +120,6 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| D2 | [A73f2](packages/A73f2.md) CAS-last cold start time | annabell, Sonnet | `p1/annabell-casstart2` | – |
 | D3 | [R701](packages/R701.md) Sync folder on Android | annabell, Sonnet | `p1/annabell-folderproxy` | – |
 | D4 | [A204](packages/A204.md) a Content-Security-Policy | annabell, Sonnet | `p1/annabell-csp` | – |
 | D5 | [A202](packages/A202.md) key click, run dash | annabell, Sonnet | `p1/annabell-clickdash` | – |
@@ -131,7 +130,6 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 | C26f | [R982](packages/R982.md) a comma in a matrix cell goes to the next cell | ron, Opus | `p1/ron-matrixcomma` | – |
 | C26g | [R983](packages/R983.md) Paste reads a matrix as Copy writes it | ron, Opus | `p1/ron-pastematrix` | R982 |
 | C26h | [R984](packages/R984.md) a sign at a box's end says "the line ends after +" | ron, Opus | `p1/ron-boxendsafter` | – |
-| C37 | [G394](packages/G394.md) the registry is stored: the `names` key, the … | gorge, Opus | `p1/gorge-namestore` | G393 |
 | C39 | [G391](packages/G391.md) a mismatch names the units as well as the di … | gorge, Opus | `p1/gorge-mismatchunits` | – |
 | C40 | [G388](packages/G388.md) an equation in the unit view checks its unit … | gorge, Opus | `p1/gorge-unitequation` | – |
 | C41 | [G527](packages/G527.md) rule C: a polynomial equation shows as many … | gorge, Opus | `p1/gorge-rootcount` | – |

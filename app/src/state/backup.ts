@@ -18,6 +18,7 @@ import { MIGRATIONS } from "./migrations.ts";
 import { HISTORY_LIMIT } from "./results.ts";
 import { HAPTIC_MS_RANGE, MAX_DIGITS } from "./session.svelte.ts";
 import { kvGetRaw, type RawRecord } from "./storageRaw.ts";
+import { NAMES_KEY, NAMES_SINCE, namesOk, namesRefusal } from "./namesRecord.ts";
 
 /** The keys a backup holds (docs/04 6.2). A new key joins by being added here; the unit test fails until it is here or
  *  in LEFT_OUT. */
@@ -40,13 +41,14 @@ export const BACKUP_KEYS: readonly string[] = [
   "word",
   "rpn", // R252: the RPN stack (entry/rpnStore.ts)
   "fmtSay", // R871: Say the format on each Fmt press (state/fmtSay.svelte.ts)
+  NAMES_KEY, // G394: the name registry (state/names.ts); a file without it is seeded at the next start
 ];
 
 /** R964: the parts the user makes. "Restore silently" (sync/backupSync.ts) applies another device's file unasked only
  *  while it holds each of them as the store does (or the store has none); else it offers the file and names them. A new
  *  BACKUP_KEYS key joins this list or SILENT_PARTS (backupSync.test.ts fails until it does); `history` is in neither:
- *  its own rule (sawRows, cleared). */
-export const MADE_PARTS: readonly string[] = ["app.function", "app.solve", UNITS_OWN, "unitPadCells", "userKeys", "userKeysAlpha", "presets", "defs", "rpn"];
+ *  its own rule (sawRows, cleared). `names` (G394): the registry holds how the user spelled the names they stored. */
+export const MADE_PARTS: readonly string[] = ["app.function", "app.solve", UNITS_OWN, "unitPadCells", "userKeys", "userKeysAlpha", "presets", "defs", "rpn", NAMES_KEY];
 /** R964: the parts "Restore silently" applies whatever this device holds: two devices' open view, kept line, settings and
  *  counts differ on nearly every start. */
 export const SILENT_PARTS: readonly string[] = ["settings", "taps", "view", "place", "entry", "word", "fmtSay", "units.targets"];
@@ -263,6 +265,7 @@ export const VALIDATORS: Validators = {
   [UNITS_OWN]: recordOk, // G234: `{ units: [{ name, factor, of }] }` as strict as the start's read (units/ownRecord.ts)
   rpn: (v) => isObject(v) && Array.isArray(v["levels"]) && v["levels"].every(levelOk), // R252
   fmtSay: bool, // R871: the switch (fmtSay.svelte.ts reads anything else as off)
+  [NAMES_KEY]: namesOk, // G394: the registry's own check (engine/nameRegistry.ts validate), or null: seed at the next start
   word: (v) => isObject(v) && Object.keys(v).length === 2 && fields(v, { bits: (n) => n === 8 || n === 16 || n === 32 || n === 64, signed: bool }), // R194: both fields, a size of 8, 16, 32 or 64, a boolean sign (the same rule as wordSetting.ts validWord, the start's check; word.test.ts runs both on one table; this file stays off its chunk)
 };
 
@@ -325,6 +328,9 @@ export function checkBackup(bytes: Uint8Array, validators: Validators = VALIDATO
   }
   const up = (k: string, stored: unknown): unknown => unstamp(k, stored, steps).value;
   const values: Record<string, unknown> = {};
+  // G394: the envelope says whether the file was made before the name registry (a part's own stamp does not: a record
+  // read lazily, Solve's or the unit view's, keeps the stamp it was stored with until it is read again)
+  const dataVersion = typeof f["dataVersion"] === "number" ? f["dataVersion"] : 0;
   for (const [key, rec] of Object.entries(parts)) {
     let value: unknown;
     try {
@@ -335,8 +341,11 @@ export function checkBackup(bytes: Uint8Array, validators: Validators = VALIDATO
     } catch {
       return no("refuse.invalid", key); // a migration step that cannot read the value
     }
-    if (!validators[key]?.(value)) return no("refuse.invalid", key);
+    if (!validators[key]?.(value)) return no(key === NAMES_KEY && namesRefusal(value) === "cap" ? "refuse.nameCap" : "refuse.invalid", key);
     values[key] = value;
   }
-  return { ok: true, made: typeof f["made"] === "string" ? f["made"] : "", dataVersion: typeof f["dataVersion"] === "number" ? f["dataVersion"] : 0, parts: values };
+  // G394: a file made before the registry (its envelope's dataVersion) restores its names through the seed: null, seeded
+  // at the next start; a newer file without the part (unticked, or the AI format's keys alone) leaves the registry as it is
+  if (dataVersion < NAMES_SINCE && !(NAMES_KEY in values)) values[NAMES_KEY] = null;
+  return { ok: true, made: typeof f["made"] === "string" ? f["made"] : "", dataVersion, parts: values };
 }

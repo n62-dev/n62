@@ -370,6 +370,7 @@ One IndexedDB database `n62`, store `kv` (`state/storage.ts`). Keys:
 | `word` | `{ bits, signed }` (R194) |
 | `fmtSay` | `true` or `false`: Say the format on each Fmt press (R871, `state/fmtSay.svelte.ts`) |
 | `rpn` | `{ levels: [{ uid, chip, shown, inputs }] }`, level 1 first (R252, `entry/rpnStore.ts`) |
+| `names` | the name registry (G394, `state/names.ts`): `[{ display, engine }]`, an alias `alias: true`; ≤ 1,000 spelled differently; null or absent: seeded at the next start from the old records (no rewrite), then each pair checked with Giac's free test |
 | `uses`, `bar-uses` | the results mode's counts (R53, `state/uses.svelte.ts`) and the bar's angle-chip taps (R722), each with its own since, for decisions.md's removal tests; not backed up |
 | `backup.last`, `backup.offered`, `backup.undo`, `sync.queue`, `sync` | not backed up |
 
