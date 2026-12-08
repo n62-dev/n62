@@ -444,7 +444,7 @@ The types live in the code; this is the map. Views see `Calc` (`app/src/calc/por
 | Find index asset | ≤ 400 kB raw, ≤ 100 kB gzip | 325.7 / 67.1 kB | size test |
 | Unit view chunks | a raw cap on the entries and a pin with shared (`UNIT_VIEW_PIN_RAW`) | size-check.ts | size test |
 | Precache total | ≤ 18 MB | 12.4 MB | size test |
-| Keyboard usable / engine ready (Tab One) | < 1 s / < 1.5 s, with the `defs` replay | Home 790 / 1330 ms, CAS last 795 / 1507 ms (A73f2); with 200 definitions 1489 ms | device runs |
+| Keyboard usable / engine ready (Tab One) | < 1 s / < 1.5 s, with the `defs` replay | Home 811 / 1722 ms, CAS last 808 / 1745 ms (A73f2, 2026-12-08, 50ef0467d: over the engine bar); with 200 definitions 1489 ms (an older build) | device runs |
 | Enter → result p95 (Tab One) | < 150 ms at 12 digits; at 30 digits ≤ 1.3 × the 12-digit p95 | RAD 147.9 ms at 12, 152.6 at 30 | device runs |
 | Find key → list (Tab One) | p95 ≤ 16 ms | 14.1 ms | `?bench=find` (A4b) |
 | Find open | ≤ 100 ms warm, ≤ 300 ms cold | max of 50: 244 ms | device runs |
