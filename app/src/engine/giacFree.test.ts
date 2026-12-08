@@ -8,6 +8,8 @@ import { createRequestHandler } from "./host.ts";
 import { defaultHomeSettings } from "./homeEval.ts";
 import { giacAvailable, loadNodeGiac, nodeHost } from "./nodeGiac.ts";
 import type { Response } from "./protocol.ts";
+import { giacFree } from "./giacFree.ts";
+import type { Giac } from "./numeric.ts";
 
 // `pi` and `betad` too: state/names.test.ts injects them as Giac's (its free test's source is this list)
 const GIACS = ["PI", "Pi", "DIGITS", "Digits", "epsilon", "inf", "MAX", "SIN", "ABS", "SIZE", "mean", "euler_gamma", "pi", "betad"];
@@ -45,5 +47,23 @@ describe.skipIf(!giacAvailable())("isGiacFree on the engine host (G394)", () => 
     await handle({ id: 1, type: "init", baseUrl: "", replay: [] });
     await handle({ id: 2, type: "giacFree", names: ["PI", "rate"] });
     expect(got.at(-1)).toEqual({ id: 2, type: "giacFree", result: [false, true] });
+  });
+});
+
+describe("giacFree reads Giac's printed list with giacPrint.ts (G394f1)", () => {
+  /** A Giac that answers every list question with `answer` and counts the calls. */
+  const fake = (answer: (input: string) => string): Giac & { calls: string[] } => {
+    const calls: string[] = [];
+    return { calls, eval: (input) => (calls.push(input), answer(input)), value: () => { throw new Error("not asked"); } };
+  };
+  it("reads a print with a space after the comma as one answer for all names, in one call", () => {
+    const giac = fake(() => "[true, false]");
+    expect(giacFree(giac, ["rate", "PI"])).toEqual([true, false]);
+    expect(giac.calls).toHaveLength(1);
+  });
+  it("asks each name alone when the list does not read as one boolean per name", () => {
+    const giac = fake((input) => (input.split("==").length > 2 ? "[[true],false]" : input.includes("rate") ? "[true]" : "[false]"));
+    expect(giacFree(giac, ["rate", "PI"])).toEqual([true, false]);
+    expect(giac.calls).toHaveLength(3);
   });
 });

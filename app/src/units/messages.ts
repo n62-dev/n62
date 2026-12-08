@@ -16,9 +16,11 @@ export function unitErrorMessage(e: UnitError): string {
     case "scales":
       return unitText("units.scales", { a: e.units[0], b: e.units[1] });
     case "logarithmic":
+      return unitText("units.logarithmic", { unit: e.unit });
     case "absoluteInSum":
+      return unitText("units.absoluteInSum", { unit: e.unit });
     case "nofactor":
-      return unitText(`units.${e.error}`, { unit: e.unit });
+      return unitText("units.nofactor", { unit: e.unit });
     case "sigmadim":
       return unitText("units.sigmadim", { dims: e.dims.map(dimensionText).join(unitText("units.mismatchSep")) });
     case "minus":

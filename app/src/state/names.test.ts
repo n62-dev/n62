@@ -21,6 +21,7 @@ import { EngineCalc } from "../calc/engine.ts";
 import { setReadRefusal } from "../calc/readRefusal.ts";
 import { refusal } from "./nameStore.ts";
 import type { MathEngine } from "../engine/types.ts";
+import { parseLatex } from "../input/parse.ts";
 
 type File = { dataVersion: number; parts: Record<string, { "@pascaline"?: number; "@n62"?: number; value: unknown }> };
 const fixture = (): File => JSON.parse(readFileSync(new URL("./fixtures/backup-2026-11.json", import.meta.url), "utf8")) as File;
@@ -111,6 +112,35 @@ describe("the seed (the step, G394)", () => {
 
   it("reads no letters inside a chip's key, a unit or a text", () => {
     expect(seedSources({ history: { home: [{ latex: "\\res{a_1}+\\unit{m_e}+\\text{q_r}" }] } }).plain).toEqual([]);
+  });
+});
+
+/** R258's stored values as a parser option that holds every name: the parser reads each `\operatorname{…}` as a stored
+ *  value, so its engine name comes back as the parse (the other names of a source are read as they are). */
+class EveryName extends Set<string> {
+  override has(): boolean {
+    return true;
+  }
+}
+/** The engine names the real parser reads in `latex`: the strings of its parse that are no head of a call. */
+function parserNames(latex: string): string[] {
+  const out: string[] = [];
+  const walk = (j: unknown): void => {
+    if (typeof j === "string") out.push(j);
+    else if (Array.isArray(j)) j.slice(1).forEach(walk);
+  };
+  walk(parseLatex(latex, { userValues: new EveryName() }));
+  return out.sort();
+}
+const seedEngines = (latex: string): string[] => {
+  const s = seedSources({ entry: { view: "home", latex } });
+  return [...s.plain, ...s.greek.map((p) => p.engine)].sort();
+};
+
+describe("the seed reads each name as the parser does (G394f1)", () => {
+  // the seed fixture's LaTeX sources, one by one, and a Greek group with a subscript
+  it.each(["\\operatorname{\\Delta T}", "\\operatorname{\\sigma max}", "\\operatorname{\\mathrm{gain}}", "T_{1}", "x_2", "\\operatorname{\\Delta_T}", "T_{1}+x_2"])("%s", (latex) => {
+    expect(seedEngines(latex)).toEqual(parserNames(latex));
   });
 });
 

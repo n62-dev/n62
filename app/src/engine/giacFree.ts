@@ -42,9 +42,11 @@ export function giacFree(giac: Giac, names: readonly string[], stored?: StoredTe
   }
   const asked = names.filter((n) => !want.has(n) && !askedBare(n));
   const answers = new Map<string, boolean>();
+  /** Giac's printed list of booleans as read by G105's reader (giacPrint.ts parsePrinted; `[true, false]` reads too), or
+   *  null when it is not a list of `count` of them. */
   const read = (out: string, count: number): boolean[] | null => {
-    const parts = out === "[]" ? [] : out.slice(1, -1).split(",");
-    return out.startsWith("[") && parts.length === count && parts.every((p) => p === "true" || p === "false") ? parts.map((p) => p === "true") : null;
+    const items = parsePrinted(out)?.items;
+    return items && items.length === count && items.every((x) => x.raw === "true" || x.raw === "false") ? items.map((x) => x.raw === "true") : null;
   };
   if (asked.length) {
     const all = read(giac.eval(`[${asked.map(test).join(",")}]`).trim(), asked.length);
