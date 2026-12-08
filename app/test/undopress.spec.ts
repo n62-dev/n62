@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// R987 (F4 of the hunts of 2026-12-07): each ⌫ and Del press is its own Undo step (decisions.md "⌫ and Del follow one model":
+// "Undo undoes a whole key"). MathLive's undo merged a run of deletes into one step, so `1 + 2 × 3 ⌫ ⌫ ⌫` and one Undo gave the
+// whole line back. Controls: typed keys, a template key and Redo, one step each. Expected values are derived (one key, one step).
+import { expect, test, type Page } from "@playwright/test";
+import { entryValue, open, tap, tapTwice } from "./helpers.ts";
+
+const DEL = ["shift", "bksp"];
+const HOME = ["shift", "undo"]; // ⇤
+
+/** Presses `key` (ids) once per expected line, checking the line after each press. */
+async function walk(page: Page, key: string[], lines: string[]): Promise<void> {
+  for (const line of lines) {
+    await tap(page, key);
+    expect(await entryValue(page)).toBe(line);
+  }
+}
+
+test("three ⌫ then three Undo walk back one press each; Redo walks forward again", async ({ page }) => {
+  await open(page);
+  await tap(page, ["d1", "add", "d2", "mul", "d3"]);
+  await walk(page, ["bksp"], ["1+2\\times", "1+2", "1+"]);
+  await walk(page, ["undo"], ["1+2", "1+2\\times", "1+2\\times3"]);
+  await walk(page, ["redo"], ["1+2\\times", "1+2", "1+"]);
+});
+
+test("three Del from the line's start, then three Undo, one press each", async ({ page }) => {
+  await open(page);
+  await tap(page, ["d1", "add", "d2", "mul", "d3", ...HOME]);
+  await walk(page, DEL, ["+2\\times3", "2\\times3", "\\times3"]);
+  await walk(page, ["undo"], ["2\\times3", "+2\\times3", "1+2\\times3"]);
+});
+
+test("a result chip: ⌫ takes the 3, the ×, then the chip; each Undo brings back one", async ({ page }) => {
+  await open(page, "");
+  await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
+  await tap(page, ["d1", "div", "d3", "enter"]);
+  const result = page.locator('[data-testid="result"] .result').last();
+  await expect(result).toHaveAttribute("data-text", "0.333333333333");
+  await tapTwice(result);
+  await tap(page, ["mul", "d3"]);
+  const chip = "\\res{1}{0.333333333333}";
+  expect(await entryValue(page)).toBe(`${chip}\\times3`);
+  await walk(page, ["bksp"], [`${chip}\\times`, chip, ""]);
+  await walk(page, ["undo"], [chip, `${chip}\\times`, `${chip}\\times3`]);
+});
+
+test("control: typed keys and a template key are one Undo step each", async ({ page }) => {
+  await open(page);
+  await tap(page, ["d4", "add", "shift", "sq", "d9"]);
+  expect(await entryValue(page)).toBe("4+\\sqrt9");
+  await walk(page, ["undo"], ["4+\\sqrt{\\placeholder{}}", "4+", "4", ""]);
+  await walk(page, ["redo"], ["4", "4+", "4+\\sqrt{\\placeholder{}}", "4+\\sqrt9"]);
+});
+
+test("control: typing after ⌫ starts a new step, and Undo of a key then of a ⌫ goes back in order", async ({ page }) => {
+  await open(page);
+  await tap(page, ["d1", "add", "d2", "bksp", "bksp", "d5"]);
+  expect(await entryValue(page)).toBe("15");
+  await walk(page, ["undo"], ["1", "1+", "1+2"]);
+});
