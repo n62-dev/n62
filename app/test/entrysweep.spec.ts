@@ -66,6 +66,26 @@ test("the sweep's Paste puts the sequence's clipboard on the line, and a Copy th
   expect(await runSequence(runnerOf(page), { id: "hand:0", view: "home", entry: "textbook", clip: "36", presses: ["d5", "mul", "d5", "shift+deselect"].map(pressOf) })).toBeNull();
 });
 
+test("R989f1: a key drawn dead (± under an app, R71) is a press the line ignores, and the sequence runs to its end", async ({ page }) => {
+  await open(page);
+  const seq = { id: "hand:4", view: "function", entry: "textbook", clip: "36", presses: ["d2", "shift+comma", "d3"].map(pressOf) } as const;
+  const q = { ...seq, presses: [...seq.presses] };
+  await reset(page, q);
+  await tap(page, ["shift"]);
+  await expect(page.locator('[data-key="comma"]')).toHaveAttribute("aria-disabled", "true"); // (dead at the moment it is pressed)
+  const r = runnerOf(page);
+  expect(await runSequence(r, q)).toBeNull();
+  expect(askedLines(r).join("\n")).toMatch(/^function: 1 runs;/);
+  // the same presses by hand: nothing goes on the line, and the Shift is spent (the 3 is a 3)
+  await reset(page, q);
+  const got: string[] = [];
+  for (const p of q.presses) {
+    await pressOn(page, p);
+    got.push(await page.evaluate(() => window.n62.entry.value));
+  }
+  expect(got).toEqual(["2", "2", "23"]);
+});
+
 test("R986: v1 reads the one-line caret \\char\"5E (ascii-math writes \\char) as ^, as the app reads it", async ({ page }) => {
   await open(page);
   const read = async (presses: string[]): Promise<unknown> => {
