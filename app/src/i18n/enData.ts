@@ -98,6 +98,7 @@ export const enData = {
   "sync.failed": "Could not write to the sync folder",
   "sync.stopped": "Sync stopped; the files stay in the folder",
   "sync.offer": "A newer backup from {device}, made {made}",
+  "sync.differs": "Differs from this device: {parts}", // R964: the offer's line, the parts the user makes it would change
   "sync.restore": "Restore",
   "sync.notNow": "Not now",
   "sync.refused": "The backup from {device} was not restored: {why}",
