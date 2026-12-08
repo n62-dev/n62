@@ -2,7 +2,7 @@
 // The builder of the unit view (P15, docs/04 4.2): a UnitRequest (the formula with a placeholder per slot and per
 // constant, the slots as tokens) becomes a UnitJob, Giac text in which every unit is its exact SI factor from the
 // Find index times the dimension symbols of dims.ts. Main thread, plain TS, no engine.
-import { BASES, dimKeyOf, dimSymbols, isExponent, parseDimKey, siSlot, unitProduct } from "./dims.ts";
+import { BASES, dimKeyOf, dimSymbols, isExponent, namedOfBases, parseDimKey, siSlot, unitProduct } from "./dims.ts";
 import { isOwnId, OWN_PREFIX, type FactorTable, type UnitFactor } from "./factors.ts";
 import { balanced, callsOf, closing, isName, mapNames, names, outerGroups, topLevelArgs, unbracket, walk } from "../engine/giacPrint.ts";
 import { basisGiac, basisOf, correlated, LEAF_PREFIX } from "../engine/constBasis.ts";
@@ -474,18 +474,25 @@ interface Factor {
 
 const RATIONAL = /^(\d+)(?:\/(\d+))?$/;
 
+/** G389f1: Find's m² and m³ ids, m to the power 2 and 3. */
+const FIND_M_POWERS: ReadonlyMap<string, bigint> = new Map([["m^2", 2n], ["m^3", 3n]]);
+
 /** The units of some slots as one ShownUnit, or null: a fractional power, a unit with no exact factor or dimension, or
  *  nothing left. `accept` decides from the merged factors and whether the factor to SI is exactly 1. */
 function shownOf(slots: readonly UnitSlot[], table: FactorTable, accept: (n: number, one: boolean, prefixed: number) => boolean): ShownUnit | null {
   const merged = new Map<string, Factor>();
+  // G389f1: Find's m² and m³ ids (the index's symbols m^2, m^3) among other tokens are m to the power 2 or 3, so a product
+  // merges them with m and draws m with its superscript (m·m² is m³; kg·m²/s², not kg·m^2/s²); a lone one as before
   for (const slot of slots) {
     const per = slot.per ?? slot.tokens.length;
     for (const [i, t] of slot.tokens.entries()) {
       const p = signed(t.power ?? "1", i >= per);
       if (!/^-?\d+$/.test(p)) return null;
-      const key = `${t.prefix ?? ""}:${t.unit}`;
-      const f = merged.get(key) ?? { token: { ...(t.prefix !== undefined ? { prefix: t.prefix } : {}), unit: t.unit }, power: 0n };
-      f.power += BigInt(p);
+      const area = t.prefix === undefined && (slots[1] ?? slot.tokens[1]) !== undefined ? FIND_M_POWERS.get(t.unit) : undefined;
+      const unit = area === undefined ? t.unit : "m";
+      const key = `${t.prefix ?? ""}:${unit}`;
+      const f = merged.get(key) ?? { token: { ...(t.prefix !== undefined ? { prefix: t.prefix } : {}), unit }, power: 0n };
+      f.power += BigInt(p) * (area ?? 1n);
       merged.set(key, f);
     }
   }
@@ -531,11 +538,13 @@ function shownOf(slots: readonly UnitSlot[], table: FactorTable, accept: (n: num
 }
 
 /** The typed units a result without an end slot may be shown in, best first (G25): all slots together when they come
- *  to one unit, to a product with factor 1 (N·m), to a product with at most one prefixed token (kN·m, kW·h, lbf·ft; not kΩ·nF) or are the only slot; then each slot alone (a sum of km and km). */
+ *  to one unit, to a product with factor 1 (N·m), to a product with at most one prefixed token (kN·m, kW·h, lbf·ft; not kΩ·nF) or are the only slot, a product of SI
+ *  base units as its named unit first (G389, namedOfBases: N, not kg·m/s²); then each slot alone (a sum of km and km). */
 export function shownUnits(req: UnitRequest, table: FactorTable): ShownUnit[] {
   const out: ShownUnit[] = [];
   const all = shownOf(req.slots, table, (n, one, prefixed) => n === 1 || one || prefixed <= 1 || req.slots.length === 1);
-  if (all) out.push(all);
+  // G389: a product of SI base units is its named unit (kg·m/s² is N), the product itself next, among the alternatives
+  if (all) out.push(...namedOfBases(all), all);
   if (req.slots.length > 1) for (const s of req.slots) {
     const one = shownOf([s], table, () => true);
     if (one && !out.some((o) => o.text === one.text)) out.push(one);

@@ -1,0 +1,44 @@
+{
+  "solve": {
+    "id": 1,
+    "uid": "r-solve-1",
+    "view": "home",
+    "latex": "V=I\\cdot R\\quad\\mid\\quad I=2,\\ R=4700",
+    "status": "done",
+    "resultLatex": "V=9400",
+    "text": "V = 9400",
+    "approximate": false,
+    "app": {
+      "kind": "solve",
+      "equations": ["V=I\\cdot R"],
+      "knowns": [{ "name": "I", "value": "2", "mark": "=" }, { "name": "R", "value": "4700", "mark": "=" }],
+      "answers": [{ "name": "V", "value": "9400", "mark": "=", "chip": { "value": "9400", "exact": true } }]
+    },
+    "angle": "rad",
+    "digits": 12,
+    "at": 1796600000000,
+    "startedAt": 0
+  },
+  "readout": {
+    "id": 2,
+    "uid": "r-readout-1",
+    "view": "home",
+    "latex": "F1(x)=\\sin(x)\\quad\\text{Extremum}",
+    "status": "done",
+    "resultLatex": "F1(1.5707963268)\\approx 1",
+    "text": "F1(1.5707963268) ≈ 1",
+    "approximate": true,
+    "app": {
+      "kind": "readout",
+      "fn": "\\sin(x)",
+      "slot": "F1",
+      "name": "Extremum",
+      "x": "1.5707963268",
+      "answer": { "value": "1", "mark": "≈", "chip": { "value": "1", "exact": false, "reliableDigits": 12 } }
+    },
+    "angle": "rad",
+    "digits": 12,
+    "at": 1796600000000,
+    "startedAt": 0
+  }
+}

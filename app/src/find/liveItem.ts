@@ -2,14 +2,18 @@
 // A user's name as a Find live item (types.ts: kind `var` or `userfn`) and the LaTeX a pick puts on the line. No runes,
 // so finder.ts (the Math key's Find, R508) uses it without Vars' sheet code (names.svelte.ts, which re-exports these).
 import type { UserName } from "../engine/defs.ts";
+import { pairLatex } from "../engine/nameRegistry.ts";
 import { LETTER_NAMES } from "../engine/standIns.ts";
 import { homeResultToLatex, typedName } from "../render/home.ts";
 import { functionInsert } from "./rank.ts";
 import type { FindItem } from "./types.ts";
 
 /** A variable's name as the line takes it (R258; the store sheet types it after ▶, R281). R337: a stand-in e_ or i_ (R67)
- *  as the letter the keys type, which the parser reads back as the stand-in (`e_` itself would be e with an empty subscript). */
+ *  as the letter the keys type, which the parser reads back as the stand-in (`e_` itself would be e with an empty subscript).
+ *  G393: a registry pair spelled differently (DeltaT ΔT) as its display's LaTeX (`\operatorname{\Delta T}`). */
 export function nameLatex(name: string): string {
+  const pair = pairLatex(name);
+  if (pair !== null) return pair;
   if (Object.values(LETTER_NAMES).includes(name)) return typedName(name);
   const drawn = homeResultToLatex(name);
   return /^[A-Za-z](_[A-Za-z0-9]*)?$/.test(name) || drawn.startsWith("\\") ? drawn : `\\operatorname{${name.replace(/_/g, "\\_")}}`;

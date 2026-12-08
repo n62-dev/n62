@@ -27,6 +27,8 @@ import { decimalFromString, ZERO_VALUE } from "../../engine/format.ts";
 import type { TextOptions } from "../../clipboard/text.ts";
 import { slotNames, SlotsState, type SlotsJson } from "../slots.svelte.ts";
 import { answerChip, answerShown } from "../toHome.ts";
+import type { RowMark, SolveRow } from "../appRow.ts";
+import { validChips } from "../../input/chips.ts";
 import type { AppHost, AppInstance, MenuItem, NavDir, ViewId } from "../types.ts";
 
 export interface SolveReport {
@@ -77,6 +79,14 @@ function enteredFacts(x: unknown): ValueFacts | undefined {
   return { exact: f.exact, reliableDigits: d as number | null, ...(warn ? { warn } : {}) };
 }
 
+/** R367f2: a stored value as plain data, all the way down (objects and arrays copied, through a state proxy too): an
+ *  Entered and its facts, passed on whole (ValueFacts is never copied field by field), so the record clones. */
+function plainCopy<T>(x: T): T {
+  if (Array.isArray(x)) return x.map(plainCopy) as T;
+  if (x === null || typeof x !== "object") return x;
+  return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, plainCopy(v)])) as T;
+}
+
 /** Confirmed digits of a copy, or "exact" (an exact rational root: an exact known, never moved). */
 type Confirmed = number | "exact";
 
@@ -85,6 +95,16 @@ type Confirmed = number | "exact";
 function enteredKnown(name: string, e: Entered): KnownValue {
   const f = parseDec(e.text) ? e.facts : { exact: true, reliableDigits: null, ...(e.facts.warn ? { warn: e.facts.warn } : {}) };
   return f.exact && !f.warn ? { name, value: e.text } : { name, value: e.text, facts: f };
+}
+
+/** R368: a stored value as an app's row keeps it: a plain decimal with `E` (the app's store writes `e`). */
+const rowDecimal = (v: string): string => v.toUpperCase(); // digits, a point, a sign and the exponent's e
+
+/** R368f1: two texts are the same plain decimal (parseDec; `2.50` is `2.5`); an expression (`2*pi*50`) is none. */
+function sameDecimal(a: string, b: string): boolean {
+  const x = parseDec(a);
+  const y = parseDec(b);
+  return !!x && !!y && x.m * 10n ** BigInt(y.scale) === y.m * 10n ** BigInt(x.scale);
 }
 
 /** Significant digits a plain decimal shows (trailing zeros dropped, so never more than are confirmed). */
@@ -472,6 +492,7 @@ export class SolveApp implements AppInstance {
     const knowns: KnownValue[] = this.unknowns.filter((u) => !names.includes(u)).map((u) => this.known(u));
     this.countKnowns(knowns);
     this.report = { names, info: t("history.working"), warn: false, ok: true };
+    const asked = this.asked(knowns);
     const r = await this.job(() =>
       this.calc.solve({ kind: "equations", equations, unknowns: names, guesses: names.map((u) => this.value(u)), knowns }, this.host.settings),
     );
@@ -480,6 +501,37 @@ export class SolveApp implements AppInstance {
       return;
     }
     this.apply(names, r);
+    if (r.ok) void this.writeRow(asked, names);
+  }
+  /** R368: what a solve asked, for its row: the equations it took (their LaTeX; `first`: Polynomial roots, the first on
+   *  only, R368f1) and the knowns as shown, each with its mark (knownMark). */
+  private asked(knowns: readonly KnownValue[], first = false): Pick<SolveRow, "equations" | "knowns"> {
+    const on = this.slots.active.filter((i) => (this.giac[i] ?? "") !== "");
+    return {
+      equations: (first ? on.slice(0, 1) : on).map((i) => this.slots.latex[i] ?? ""),
+      knowns: knowns.map((k) => ({ name: k.name, value: rowDecimal(this.value(k.name)), mark: this.knownMark(k) })),
+    };
+  }
+  /** R368f1: a known's mark: `⚠` when warned; `=` only when it is exact (no facts, or exact) and the decimal the row
+   *  writes is its value itself; else `≈` (R = 2π·50 or an exact 1/3 reads R ≈ 314.159265359, never a rounded `=`). An
+   *  entered known's value is its text (`4/2`): its kept decimal is compared (4÷2 is `=`). */
+  private knownMark(k: KnownValue): RowMark {
+    if (this.warned[k.name] === true || k.facts?.warn) return "⚠";
+    const e = k.name in this.copies ? undefined : this.entered[k.name];
+    return (!k.facts || k.facts.exact) && sameDecimal(e ? (e.decimal ?? k.value) : k.value, this.value(k.name)) ? "=" : "≈";
+  }
+  /** R368: a solve that ends with an answer leaves one Home history row (apps/appRow.ts; one per visit, the host's put): the
+   *  answers with their marks and chips, once their full values are kept (the chip To Home would insert). */
+  private async writeRow(asked: Pick<SolveRow, "equations" | "knowns">, names: readonly string[]): Promise<void> {
+    await this.settled();
+    const answers = names.filter((n) => n in this.copies).map((name) => {
+      const k = this.known(name);
+      const chip = validChips({ "res:0": answerChip(k.value, k.facts) })?.["res:0"];
+      const mark: RowMark = this.warned[name] === true || chip?.warn ? "⚠" : chip?.exact && sameDecimal(k.value, this.value(name)) ? "=" : "≈";
+      return chip && { name, value: rowDecimal(this.value(name)), mark, chip };
+    });
+    const ok = answers.filter((a) => a !== undefined);
+    if (ok.length && asked.equations.length) this.host.appRow?.({ kind: "solve", ...asked, answers: ok });
   }
 
   async polyRoots(): Promise<void> {
@@ -491,6 +543,7 @@ export class SolveApp implements AppInstance {
     const knowns: KnownValue[] = this.unknowns.filter((u) => u !== name).map((u) => this.known(u));
     this.countKnowns(knowns);
     this.report = { names: [name], info: t("history.working"), warn: false, ok: true };
+    const asked = this.asked(knowns, true);
     const r = await this.job(() => this.calc.solve({ kind: "poly", equation, unknown: name, knowns }, this.host.settings));
     if (!r) {
       this.report = undefined;
@@ -510,6 +563,7 @@ export class SolveApp implements AppInstance {
     if (r.ok && real.length === 1) {
       this.setFromResult(name, real[0]!.result.display, isWarned(real[0]!.result, s));
       this.settling = this.keepFull(name, real[0]!.result.display, real[0]!.result);
+      void this.writeRow(asked, [name]); // R368: the one real root is the answer, as a solve's
     }
   }
 
@@ -583,7 +637,9 @@ export class SolveApp implements AppInstance {
   flush(): void {
     if (this.saveTimer !== undefined) clearTimeout(this.saveTimer);
     this.saveTimer = undefined;
-    const s: Stored = { slots: this.slots.toJSON(), values: { ...this.values }, selected: this.selected, warned: { ...this.warned }, copies: { ...this.copies }, confirmed: { ...this.confirmed }, entered: { ...this.entered } };
+    // R367f2: each Entered and its facts copied (plainCopy): in the app they are state proxies, which IndexedDB's put cannot clone
+    // (DataCloneError), and then the whole record was not written
+    const s: Stored = { slots: this.slots.toJSON(), values: { ...this.values }, selected: this.selected, warned: { ...this.warned }, copies: { ...this.copies }, confirmed: { ...this.confirmed }, entered: plainCopy(this.entered) };
     void this.host.kv.set("app.solve", s);
   }
 }

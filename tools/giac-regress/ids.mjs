@@ -577,6 +577,10 @@ export const PATCHED_IDS = new Map([
   ...["product-k-1-2.5", "product-k-1.5-3", "product-k-1-1/2", "product-k-1-5/2", "product-k-3/2-3"].map((k) => [`g603f1-${k}`, "0086-product-number-bounds-whole-k.patch"]),  // G830 (F515): gen.cc sign took b^(p/q), q even, as 1 without the radicand's sign (sign(sqrt(sin(4))) = 1); the g830-keep-* rows
   // pass on stock and stay in the check file; 0^ of such a root is a written line (undef)
   ...["sign-sqrt-sin4", "sign-sqrt-2-minus-pi", "sign-sin4-pow-3-2"].map((k) => [`g830-${k}`, "0087-sign-even-root-constant-radicand.patch"]),
+  // G830f1 (F532): gen.cc sign took exp(z) as 1 for any z with no literal i (sign(exp(sqrt(sin(4)))) = 1); the g830f1-keep-*
+  // rows pass on stock and stay in the check file; 0^ of such an exp with a negative real part is a written line (undef);
+  // 0^x of a non-real x with a positive real part was undef and is 0 (0^(1+i))
+  ...["sign-exp-sqrt-sin4", "sign-exp-sqrt-2-minus-pi", "zero-pow-exp-i-sqrt-neg-sin4", "zero-pow-1-plus-i"].map((k) => [`g830f1-${k}`, "0088-sign-exp-constant-non-real.patch"]),
 ]);
 // G122: Giac's exact answer is right (patch 0014), but pc()'s evalf of it at Digits 40 cancels the digits of a large k*pi
 // (asin(cos(30!)) = -pi/2+30!-k*pi with k of 32 digits keeps about 7, -pi/2+10^50-k*pi none); Home raises the precision
@@ -604,5 +608,6 @@ export const CANCELS_IDS = new Set([
   ...["acos-sqrt-neg2-1e-330-minus-2", "acos-sqrt-neg2-1e-400-minus-2", "asin-sqrt-neg2-1e-330-minus-2", "asin-minus-sqrt-neg2-1e-330-minus-2", "asin-sqrt-neg2-1e-330-plus-2"].map((k) => `g325f1-${k}`), ...["evalf-asin", "evalf-acos", "evalf-acosh", "approx-acos"].map((k) => `g325f2-${k}-sqrt-neg2-1e-${k === "approx-acos" ? "400" : "330"}-minus-2`), // G325f1, G325f2 (evalf of the call): nested roots past MAX_EVAL_DIGITS (Home: from the argument's float)
   ...["ASIN-sqrt-neg2-1e-330-minus-2", "ACOS-sqrt-neg2-1e-330-minus-2", "evalf-ACOSH-sqrt-neg2-1e-330-minus-2", "evalf-arccosh-sqrt-neg2-1e-330-minus-2"].map((k) => `g360-${k}`), // G360: as G325f1's, spelt ASIN, ACOS, ACOSH, arccosh
   "g821-w0-1e-40-30", "g821-wm1-1e-40-30", // G821: the 10^-40 beside -1/e is rounded away at Digits 40 (pc() gives -0.99999999999999999997971, Home climbs to 60)
+  ...["4.8-a", "4.8-b", "4.8-c", "4.3-c", "4.4-c", "4.9-c"].map((k) => `hunt-${k}`), // G509: sqrt(10^30+1)-10^15, 1-cos(10^-8), (1+10^-16)^(10^16), tan(pi/2-10^-10) lose digits at Digits 40; each is within half a unit at 80 (Home climbs)
 ]);
 export const knownReason = (id) => (KNOWN_IDS.has(id) ? KNOWN_RULES.find(([re]) => re.test(id))?.[1] : undefined);

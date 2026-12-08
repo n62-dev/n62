@@ -7,7 +7,7 @@ import { decimalFromRational } from "../engine/rational.ts";
 import { PASDEG } from "../engine/pasdeg.ts";
 import { bracesOf, callsOf, topLevelArgs } from "../engine/giacPrint.ts";
 import { WORD_OP_NAMES, wordOpArgs } from "../engine/wordOps.ts";
-import { FULL_LIMIT, ITEMS_LIMIT, rationalOf, rowUid, type CasIn, type FactsSource, type HomeIn, type ItemResult } from "./results.ts";
+import { FULL_LIMIT, HISTORY_LIMIT, ITEMS_LIMIT, rationalOf, rowUid, type CasIn, type FactsSource, type HomeIn, type ItemResult } from "./results.ts";
 import type { ResultFacts } from "./displayMode.ts";
 import type { CalcSettings } from "../calc/port.ts";
 import type { ChipFactsTable } from "../engine/chipFacts.ts";
@@ -146,4 +146,19 @@ export function casItem(r: CasIn, inexactInput: boolean, giac?: string, s?: Pick
 export function placed(s: Session, row: Omit<HistoryItem, "id">, old: HistoryItem | undefined): HistoryItem {
   const id = old ? old.id : s.newId();
   return { ...row, id, uid: old?.uid ?? rowUid(id), at: Date.now(), angle: s.settings.angle, digits: s.settings.digits };
+}
+
+/** Put `row` in Home's history: in place of the row `id` while that is still there, else as a new last row. Saved
+ *  with the history. Returns the row's id. G211: the row it replaces gives its uid (one per visit; placed). The put path of a
+ *  row another view writes: the unit view's (units/row.ts, R63) and an app's (apps/appRowPut.ts, R368); here in the item
+ *  chunk with placed, so neither adds a chunk of its own to the start's preload list. */
+export function putRow(s: Session, row: Omit<HistoryItem, "id">, id?: number): number {
+  const list = s.home;
+  const k = id === undefined ? -1 : list.findIndex((i) => i.id === id);
+  const item = placed(s, row, list[k]);
+  if (k < 0) list.push(item);
+  else list[k] = item;
+  if (list.length > HISTORY_LIMIT) list.splice(0, list.length - HISTORY_LIMIT);
+  s.saveHistory();
+  return item.id;
 }

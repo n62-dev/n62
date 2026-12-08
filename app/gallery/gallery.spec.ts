@@ -7,7 +7,7 @@ import { test } from "@playwright/test";
 import { entryValue, open } from "../test/helpers.ts";
 import { appShots, appTailShots } from "./apps.ts";
 import { homeLayerShots, homePaletteShots, homeStateShots, homeTailShots } from "./home.ts";
-import { ansShots, eiShots, entryShots, groupShots, ringShots, runShots, lookShots, markShots, menuMarkShots, legendShots, wrapShots, creditsShots, logoShots, zebraShots } from "./looks.ts";
+import { ansShots, eiShots, entryShots, productShots, groupShots, ringShots, runShots, lookShots, markShots, menuMarkShots, legendShots, wrapShots, creditsShots, logoShots, zebraShots } from "./looks.ts";
 import { presetShots, settingsShots, tipsShots } from "./sheets.ts";
 import { ready, settle, someHistory, type Shot } from "./shot.ts";
 import { padShots, unitFindShots, unitResultShots, userKeyShots } from "./units.ts";
@@ -30,7 +30,7 @@ const shots: Shot[] = [
   ...userKeyShots(),
   ...unitResultShots(),
   ...lookShots(someHistory), ...zebraShots(someHistory), ...menuMarkShots(), ...legendShots(), ...wrapShots(), ...creditsShots(someHistory), // R158, R149
-  ...entryShots(), ...ringShots(), ...runShots(), ...logoShots(), // R157
+  ...entryShots(), ...productShots(), ...ringShots(), ...runShots(), ...logoShots(), // R157, R355 (productShots)
   ...homePaletteShots(),
   ...appShots(),
   ...appTailShots(),

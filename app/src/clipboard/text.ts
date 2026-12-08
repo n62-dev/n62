@@ -2,6 +2,7 @@
 // What Copy puts on the clipboard (docs/04 section 2.6): the full value of a result, the shown text, the exact text,
 // the LaTeX, a whole session and a Num table. Plain functions, no Svelte and no clipboard: the actions
 // (actions.svelte.ts) pick the text and the port (port.ts) delivers it.
+import { rowParts, rowText, type AppRow } from "../apps/appRow.ts";
 import {
   confirmedOptions,
   DECIMAL_KEEP,
@@ -22,7 +23,7 @@ import { decimalFromRational } from "../engine/rational.ts";
 import { defaultHomeSettings } from "../engine/homeDefaults.ts";
 import { exactRational, leafTexts } from "../engine/giacPrint.ts";
 import { mapNames } from "../engine/giacPrintStart.ts";
-import { isStandIn, typedName } from "../engine/standIns.ts";
+import { typedName, writtenAsDisplay } from "../engine/nameRegistry.ts";
 import type { ChipTable } from "../input/chips.ts";
 import { withUnit } from "../state/results.ts";
 import { commaResult, drawnFormat, markFor, modeOf, renderNumeric, type DisplayContext, type DrawnSettings, type FmtMode, type FormStep, type Rational, type ResultFacts } from "../state/displayMode.ts";
@@ -58,6 +59,8 @@ export interface CopySource {
   /** R63f2: a unit-view row (units/row.ts UnitRow, read back unchecked): `input` the request as drawn (unit after each
    *  number, → the end unit), `text` the ` ± σ unit` after the value. Both strings, else the row is exported as Home's. */
   units?: { input?: unknown; text?: unknown; unit?: unknown; unc?: { text?: unknown }; latex?: unknown; why?: unknown };
+  /** R368: an app's row (apps/appRow.ts): written from its own parts, the request and each answer with its mark. */
+  app?: AppRow;
 }
 
 /** Text options: `decimalComma` writes `,` for the decimal point (the Settings option, docs/04 section 6.2); `display` the
@@ -167,16 +170,17 @@ export function copyFull(i: CopySource, o: TextOptions = {}, seen?: NameSeen): s
   return v === undefined || !i.units ? v : withUnit({ text: v, latex: "" }, i.units, o.decimalComma ? commaResult : undefined).text;
 }
 
-/** G784f1: set by the copy writers when they turned a stand-in into its letter, so the text holds a name (Paste refuses it). */
+/** G784f1: set by the copy writers when they turned a name into its display, so the text holds a name (Paste refuses it). */
 export interface NameSeen {
   name: boolean;
 }
 
 /** G784: Giac's print with the parser's stand-ins (`i_`, `beta_`, `Pi_`, …; engine/standIns.ts) as the letters the screen
- *  draws (`i`, `β`, `Π`; typedName); any other name, and every string, as it is. `named` (G784f1): a stand-in was turned. */
+ *  draws (`i`, `β`, `Π`; typedName), and a registry pair as its display (G393: ΔT); any other name, and every string, as
+ *  it is. `named` (G784f1): a name was turned. */
 export function copyNames(text: string): { text: string; named: boolean } {
   let named = false;
-  const out = mapNames(text, (n) => (isStandIn(n.name) ? ((named = true), typedName(n.name)) : null), "printed");
+  const out = mapNames(text, (n) => (writtenAsDisplay(n.name) ? ((named = true), typedName(n.name)) : null), "printed");
   return { text: out, named };
 }
 
@@ -290,7 +294,10 @@ const homeSigma = (i: CopySource, ctx: DisplayContext, comma: boolean): string |
 export function sessionText(items: readonly CopySource[], o: TextOptions, ctx: DisplayContext): string {
   const lines: string[] = [];
   for (const i of items) {
-    if (i.status === "done") {
+    if (i.status === "done" && i.app) {
+      const r = rowText(i.app, !!o.decimalComma, (l) => entryText(l, o)); // R368: `request ⇒ V = 9400`
+      lines.push(`${r.input} ⇒ ${r.result}`);
+    } else if (i.status === "done") {
       const { input, unitRow } = rowInput(i, !!o.decimalComma);
       const sigma = unitRow ? null : rowSigma({ facts: i.facts }, "sci", !!o.decimalComma); // the value's notation (E), not the row's
       const result = ((unitRow ? copyFull(i, o) : undefined) ?? valueFull(i, o) ?? i.text) + (sigma === null ? "" : ` ± ${sigma}`);
@@ -322,11 +329,16 @@ const str = (x: unknown): string => (typeof x === "string" ? x : "");
  * "" when there is no row to write. Quoting, separator (`;` with the decimal comma) and CRLF are tableCsv's.
  */
 export function sessionCsv(items: readonly CopySource[], o: TextOptions, ctx: DisplayContext): string {
-  const rows = exported(items).map((i): string[] => {
-    if (i.status === "error") return [entryText(frozenInput(i.latex, i.ans, { decimalComma: !!o.decimalComma }), o), i.text, "", "", ""];
+  const rows = exported(items).flatMap((i): string[][] => {
+    if (i.status === "error") return [[entryText(frozenInput(i.latex, i.ans, { decimalComma: !!o.decimalComma }), o), i.text, "", "", ""]];
+    if (i.app) {
+      // R368: one line per answer: the request and the answer's name as the input, its value as shown (the decimal mark's), its mark
+      const r = rowText(i.app, !!o.decimalComma, (l) => entryText(l, o));
+      return r.answers.map((a) => [`${r.input} ⇒ ${a.name}`, a.text, a.mark, "", ""]);
+    }
     const { input } = rowInput(i, !!o.decimalComma);
     const sigma = rowSigma(i, "sci", !!o.decimalComma) ?? ""; // as the value column: E, never a PFX prefix (a number cell)
-    return [entryText(input, o), valueFull({ ...i, units: undefined }, o) ?? i.text, rowMark(i, ctx).mark, str(i.units?.unit), sigma];
+    return [[entryText(input, o), valueFull({ ...i, units: undefined }, o) ?? i.text, rowMark(i, ctx).mark, str(i.units?.unit), sigma]];
   });
   return rows.length ? tableCsv(["input", "value", "mark", "unit", "sigma"], rows, o) : "";
 }
@@ -360,6 +372,12 @@ export function sessionLatex(items: readonly CopySource[], o: TextOptions, ctx: 
   const comma = !!(o.decimalComma || ctx.decimalComma);
   const lines = exported(items).map((i) => {
     if (i.status === "error") return `\\begin{align*}${exportLatex(frozenInput(i.latex, i.ans, { decimalComma: comma }))} &\\rightarrow \\text{${latexText(i.text)}}\\end{align*}`;
+    if (i.app) {
+      // R368: the request, then each answer with its mark as the relation (as a Home row's)
+      const r = rowParts(i.app, comma);
+      const answers = r.answers.map((a) => `${a.nameLatex}${a.mark === "=" ? "=" : a.mark === "≈" ? "\\approx" : "\\mathrel{\\triangle}"}${a.latex}`).join(comma ? ";\\ " : ",\\ ");
+      return `\\begin{align*}${exportLatex(`${r.request} &\\Rightarrow ${answers}`)}\\end{align*}`;
+    }
     const { input, unitRow } = rowInput(i, comma);
     const { mark, info } = rowMark(i, ctx, drawnShown(i));
     const rel = mark === "=" ? "=" : mark === "≈" ? "\\approx" : "\\mathrel{\\triangle}";

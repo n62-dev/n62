@@ -2,6 +2,7 @@
 // Copy, paste and share as the menus and gestures use them (docs/04 section 2.6): the Home/CAS ☰ menu (five rows, R830, R939; Copy and Paste
 // have Shift + Select and Shift + Deselect since R723), the picked row's why line, a hold on a history row's input or result (R276), and the Num table. The texts come from text.ts and paste.ts; the delivery is the
 // ClipboardPort. Every action ends in a short notice, so a refusal is never silent.
+import type { AppRow } from "../apps/appRow.ts";
 import type { EntryController } from "../entry/controller.ts";
 import { tc } from "./strings.ts";
 import type { AppShell } from "../apps/shell.svelte.ts";
@@ -529,6 +530,7 @@ export class ClipActions {
     // R184: linreg and stats1 ask which value (showStats); an answer with no such list goes in whole
     if (!whole && /linreg|stats1/.test(item.latex)) return void this.showStats(item).catch(() => false).then((ok) => void (ok || this.insertResult(item, true)));
     if (isFormulaRow(item)) return this.putRequest(item); // R347: a formula has no value: its request goes back, never the formula
+    if (item.app) return this.insertApp(item.app);
     // a result with no confirmed digit goes on the line as the bare warning mark, never as its unconfirmed number
     const { session, entry } = this;
     const chip = session.chipFor(item);
@@ -539,6 +541,15 @@ export class ClipActions {
     if (chip) entry.insertResult(shown, chip, !!chip.exact && !chip.unc && !units && (mark ? mark.mark === "=" : item.view === "cas"));
     else if (tooLongToInsert(shown, false)) this.say(tooLongToInsertNote()); // R135f2: too long to draw, so to insert
     else entry.insert(shown, true); // too long for a chip: as drawn (render/insertable.ts), one term
+  }
+  /** R368: an app's row puts its (first) answer on the line as the app's To Home does: its stored chip, drawn as its value
+   *  (`E-7` as ×10⁻⁷, in the decimal mark), or the bare ⚠ when no digit is confirmed (apps/toHome.ts answerShown). Read here,
+   *  not through apps/appRow.ts, so this chunk adds no chunk to the start's preload list. */
+  private insertApp(r: AppRow): void {
+    const a = r.kind === "solve" ? r.answers[0] : r.answer;
+    if (!a) return;
+    const latex = a.value.replace(/E\+?(-?\d+)$/, "\\times10^{$1}");
+    this.entry.insertResult(a.chip.reliableDigits === 0 && !a.chip.warn ? "⚠" : this.session.decimalComma ? commaResult(latex, true) : latex, a.chip);
   }
   /** R347: a formula row's way back (docs/04 4.3): its request goes on the line, never the formula alone (its letters are
    *  the numbers in their slots' units: on Home's line they would be read in SI). An empty line takes the recall with its

@@ -18,6 +18,8 @@ interface Rig {
   counts: string[];
   copied: string[];
   kv: Map<string, unknown>;
+  /** R367f2: what IndexedDB's put would refuse (structuredClone's DataCloneError, a Svelte state proxy in the record). */
+  cloneErrors: string[];
 }
 
 describe.skipIf(!giacAvailable())("R367: Solve's knowns through Home's path", () => {
@@ -32,6 +34,15 @@ describe.skipIf(!giacAvailable())("R367: Solve's knowns through Home's path", ()
     const counts: string[] = [];
     const copied: string[] = [];
     const kv = o.kv ?? new Map<string, unknown>();
+    const cloneErrors: string[] = [];
+    // as IndexedDB's put: the record is cloned, and a value that does not clone is not written (kvPut aborts)
+    const set = async (k: string, v: unknown): Promise<void> => {
+      try {
+        kv.set(k, structuredClone(v));
+      } catch (e) {
+        cloneErrors.push(`${k}: ${String(e)}`);
+      }
+    };
     const calc = {
       ready: async () => undefined,
       home: async (g: string, _s: unknown, chips?: Parameters<EngineHost["home"]>[3], _c?: unknown, valueOnly?: boolean) => host.home(g, settings, undefined, chips, valueOnly).result,
@@ -41,7 +52,7 @@ describe.skipIf(!giacAvailable())("R367: Solve's knowns through Home's path", ()
     const h = {
       calc,
       settings: appSettings,
-      kv: { get: async (k: string) => kv.get(k), set: async (k: string, v: unknown) => void kv.set(k, v) },
+      kv: { get: async (k: string) => kv.get(k), set },
       userNames: [...(o.stored ?? []).map((name) => ({ name, kind: "var" })), ...(o.fns ?? []).map((name) => ({ name, kind: "fn" }))].map((u) => ({ ...u, preview: "", view: "home", time: 0 })),
       setEntry: () => undefined,
       copy: (text: string) => void copied.push(text),
@@ -49,7 +60,7 @@ describe.skipIf(!giacAvailable())("R367: Solve's knowns through Home's path", ()
       count: (e: string) => void counts.push(e),
       ans: () => o.ans,
     } as unknown as AppHost;
-    return { app: new SolveApp(h), notices, counts, copied, kv };
+    return { app: new SolveApp(h), notices, counts, copied, kv, cloneErrors };
   };
   /** E1 `V=I·R` on, in Num, V selected (to solve for). */
   const ohm = async (r: Rig): Promise<void> => {
@@ -285,5 +296,56 @@ describe.skipIf(!giacAvailable())("R367: Solve's knowns through Home's path", ()
     r.app.selectUnknown("V");
     await r.app.solve();
     expect(r.app.value("V")).toBe("1.89511781636");
+  });
+  /** Vitest compiles runes for the server, where `$state` is a plain value; the browser's `$state` holds every nested
+   *  object as a proxy, which structuredClone (IndexedDB's put) refuses. The entered knowns, held as the browser holds them. */
+  const asBrowserState = (app: SolveApp): void => {
+    const deep = <T extends object>(o: T): T =>
+      new Proxy(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v && typeof v === "object" ? deep(v as object) : v])) as T, {});
+    app.entered = deep(app.entered);
+  };
+  it("a record with entered knowns clones as IndexedDB's put does, and a relaunch reads them back (R367f2)", async () => {
+    // before R367f2: flush stored each Entered as a Svelte state proxy; structuredClone (IndexedDB's put) threw a
+    // DataCloneError, and the whole app.solve record (equation, values, copies) was not written while the known existed
+    const r = make({ ans: { value: "1.414213562373095048801688724209698078570", exact: false, reliableDigits: 8 } });
+    await ohm(r);
+    await type(r, "R", "2\\pi\\cdot50");
+    await type(r, "I", "\\ans"); // an inexact Ans: ⚠, its facts in the record
+    r.app.selectUnknown("V");
+    asBrowserState(r.app);
+    r.app.flush();
+    await Promise.resolve();
+    expect(r.cloneErrors).toEqual([]);
+    const rec = r.kv.get("app.solve") as { slots?: { latex: string[] }; entered?: Record<string, unknown> } | undefined;
+    expect(rec?.slots?.latex[0]).toBe("V=I\\cdot R");
+    expect(Object.keys(rec?.entered ?? {}).sort()).toEqual(["I", "R"]);
+    const back = make({ kv: r.kv });
+    await back.app.restore();
+    await back.app.refreshUnknowns();
+    expect(back.app.unknowns).toEqual(["V", "I", "R"]);
+    expect(back.app.value("R")).toBe("314.159265359");
+    expect(back.app.known("R").value).toMatch(/pi/); // exact, never 314.159…
+    expect(back.app.known("R").facts).toBeUndefined();
+    expect(back.app.warned).toEqual({ I: true });
+    expect(back.app.known("I").facts).toMatchObject({ exact: false, reliableDigits: 8 });
+    // a record saved again after the relaunch clones too
+    back.app.flush();
+    await Promise.resolve();
+    expect(back.cloneErrors).toEqual([]);
+  });
+  it("controls: a typed decimal stores and clones as today; a record without entered still reads (R367f2)", async () => {
+    const r = make();
+    await ohm(r);
+    await type(r, "R", "4.7");
+    r.app.flush();
+    await Promise.resolve();
+    expect(r.cloneErrors).toEqual([]);
+    const rec = r.kv.get("app.solve") as { values: Record<string, string>; entered?: Record<string, unknown> };
+    expect(rec.values["R"]).toBe("4.7");
+    expect(rec.entered).toEqual({});
+    const { entered: _e, ...old } = rec;
+    const before = make({ kv: new Map<string, unknown>([["app.solve", old]]) });
+    await before.app.restore();
+    expect(before.app.known("R")).toEqual({ name: "R", value: "4.7" });
   });
 });

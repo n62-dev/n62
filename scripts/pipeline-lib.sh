@@ -435,7 +435,9 @@ _lib_log() { if declare -F log >/dev/null; then log "$*"; fi; }
 # 2026-11-25, seed 20782; its default 600 ran past 600 s with 30 engine hangs and crashes, near the 1200 s limit); G800: unitsweep (round trips,
 # σ against the GUM, one drawing; its runs are its checks) at its default 2000 cases (about 30 s on 2026-11-27); R953: entrysweep (random key
 # sequences through the real keypad and line; its runs are its sequences) as many as fit in its own 600 s (app/test/entrysweep/README.md).
-NIGHTLY_TOOLS=(sweep:scripts/sweep.ts casback:scripts/casback.ts "viewsweep:scripts/viewsweep.ts --count 300" unitsweep:scripts/unitsweep.ts entrysweep:scripts/entrysweep.ts)
+# The list is the order they run in. A291: entrysweep first (a night without it does not count for the beta bar, docs/entry-sweep.md), so a
+# host-cpu wait that ends the step at a later tool does not cost the night.
+NIGHTLY_TOOLS=(entrysweep:scripts/entrysweep.ts sweep:scripts/sweep.ts casback:scripts/casback.ts "viewsweep:scripts/viewsweep.ts --count 300" unitsweep:scripts/unitsweep.ts)
 # nightly_counts <output file>: "<runs> <known> <new> <seed>" from the tool's last NIGHTLY line (known = failures - new), else fails.
 nightly_counts() {
   local l runs failed new seed
@@ -632,7 +634,7 @@ head_is() {  # <dir> <sha>
 # runs the tool once per plan) or is a data file (.yaml, .json: GOLDEN_DATA_RE); a tool that fails plans golden for both folders.
 # A277f1: what the gate starts as a child process or reads by a path (tools/giac-regress/, run by engine.ts; spec/keyboard.yaml and
 # spec/unit-pad.yaml, read by the rpn and units stages; behaviour-diff's Worker) is listed too: golden-closure.mjs --children finds them.
-GOLDEN_RE='^(engine/|app/src/engine/|app/src/(apps/(decimal|function/compile)|clipboard/(exact|paste|plaintext|rowSigma|strings|text|whyLine)|entry/(ansForm|approx|macros|rpn|rpnCompose)|goldenRun|lazyOnce|i18n/(en|enEngine|enParser|enUnc|enUnits|formulaWords|index|sumWords)|render/(home|groupText|sigmaForm|tidy|uncMute)|state/(displayMode|drawFront|fmtModes|guards|resultItem|results|sigmaDigits|sigmaLine))\.ts|tests/golden/|find/|tools/find-index/|tools/giac-regress/|spec/(keyboard|unit-pad)\.yaml|tools/probes/(giac-check\.mjs|giaccheck/|sweep/|casback/|findcensus/)|tests/engine/|app/scripts/(unit-case\.ts|pipeline-logs\.ts|golden\.ts|golden/.*\.ts|golden-[a-z-]+\.ts|invariants\.ts|calls-budget\.ts|behaviour-diff(-worker)?\.ts|sweep(-[a-z]+)?\.ts|seqsweep\.ts|casback\.ts|viewsweep(-[a-z]+)?\.ts|findcensus\.ts|unitsweep(-[a-z]+)?\.ts))'
+GOLDEN_RE='^(engine/|app/src/engine/|app/src/(apps/(appRow|decimal|function/compile)|clipboard/(exact|paste|plaintext|rowSigma|strings|text|whyLine)|entry/(ansForm|approx|macros|rpn|rpnCompose)|goldenRun|lazyOnce|i18n/(en|enEngine|enParser|enUnc|enUnits|formulaWords|index|sumWords)|render/(home|groupText|sigmaForm|tidy|uncMute)|state/(displayMode|drawFront|fmtModes|guards|resultItem|results|sigmaDigits|sigmaLine))\.ts|tests/golden/|find/|tools/find-index/|tools/giac-regress/|spec/(keyboard|unit-pad)\.yaml|tools/probes/(giac-check\.mjs|giaccheck/|sweep/|casback/|findcensus/)|tests/engine/|app/scripts/(unit-case\.ts|pipeline-logs\.ts|golden\.ts|golden/.*\.ts|golden-[a-z-]+\.ts|invariants\.ts|calls-budget\.ts|behaviour-diff(-worker)?\.ts|sweep(-[a-z]+)?\.ts|seqsweep\.ts|casback\.ts|viewsweep(-[a-z]+)?\.ts|findcensus\.ts|unitsweep(-[a-z]+)?\.ts))'
 GOLDEN_DIRS_RE='^app/src/(input|units)/'
 GOLDEN_DATA_RE='\.(yaml|json)$'
 golden_lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

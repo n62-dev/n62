@@ -2261,3 +2261,43 @@ cases:
   - { id: "g832-inv-sin-float-matrix-12", input: "inv(sin([[0.1,12,12],[factorial(7),factorial(10),12],[3,1,3]]/10^3))", settings: { digits: 12 }, mark: "⚠", source: "derived", note: "F521's 12-digit twin: phase-1 showed ≈ with [1,2] 0.000172246591592, right 0.000172246591593 (mpmath as in g832-inv-sin-float-matrix-30); [1,1] -83.9553963893 is right at 12" }
   - { id: "g832-inv-sin-float-matrix-12-01", input: "inv(sin([[0.1,12,12],[factorial(7),factorial(10),12],[3,1,3]]/10^3))[0][1]", settings: { digits: 12 }, mark: "⚠", source: "derived", note: "F521: one entry, a number whose input holds the matrix: phase-1 showed ≈ 0.000172246591592, right 0.000172246591593 (mpmath as in g832-inv-sin-float-matrix-30)" }
   - { id: "g832-keep-sin-float-matrix-12", input: "sin([[0.1,12,12],[factorial(7),factorial(10),12],[3,1,3]]/10^3)[1][1]", oracle: "D200(lambda: mp.sinm(mp.matrix([[mpf(1)/10,12,12],[factorial(7),factorial(10),12],[3,1,3]])/1000)[1,1])", expect: "-0.25756542746", mark: "⚠", source: "oracle", note: "G832 control: sin(M) stays on the exact path (P9's exact decimals, no float in the matrix) with ⚠ (pastCap), unchanged" }
+  - { id: "g830f1-cas-sign-exp-sqrt-sin4", kind: "cas", input: "sign(exp(sqrt(sin(4))))", expect: "exp(i*sqrt(-sin(4)))", source: "derived", note: "G830f1 (F532): sqrt(sin(4)) = i*sqrt(-sin(4)) (sin 4 < 0), so sign(exp(z)) = exp(i*im(z)) = exp(i*sqrt(-sin(4))); CAS showed 1 (Giac's sign took exp(z) as positive for any z with no literal i, patch 0088)" }
+  - { id: "g830f1-cas-sign-exp-sqrt-sin4-30", kind: "cas", input: "sign(exp(sqrt(sin(4))))", settings: { digits: 30 }, expect: "exp(i*sqrt(-sin(4)))", source: "derived", note: "G830f1 at 30 digits; CAS showed 1" }
+  - { id: "g830f1-cas-sign-exp-sqrt-2-minus-pi", kind: "cas", input: "sign(exp(sqrt(2-pi)))", expect: "exp(i*sqrt(-2+pi))", source: "derived", note: "G830f1: 2-pi < 0, so im(sqrt(2-pi)) = sqrt(pi-2), Giac's sqrt(-2+pi); CAS showed 1" }
+  - { id: "g830f1-cas-zero-pow-exp-2sqrt-sin4", kind: "cas", input: "0^(exp(2*sqrt(sin(4))))", expect: "error: noValue", source: "derived", note: "G830f1: the exponent -0.168286969489+0.985738046288*i has a negative real part, so 0 to it has no value; CAS showed 0" }
+  - { id: "g830f1-cas-zero-pow-exp-2sqrt-sin4-30", kind: "cas", input: "0^(exp(2*sqrt(sin(4))))", settings: { digits: 30 }, expect: "error: noValue", source: "derived", note: "G830f1 at 30 digits; CAS showed 0" }
+  - { id: "g830f1-cas-keep-zero-pow-exp-sqrt-sin4", kind: "cas", input: "0^(exp(sqrt(sin(4))))", expect: "0", source: "derived", note: "G830f1 control: the exponent's real part cos(sqrt(-sin(4))) = cos(0.8699) > 0, so 0 to it is 0 (patch 0088: Giac's exact re decides when sign is neither 1 nor -1)" }
+  - { id: "g830f1-cas-zero-pow-exp-i-sqrt-neg-sin4", kind: "cas", input: "0^(exp(i*sqrt(-sin(4))))", expect: "0", source: "derived", note: "G830f1: the same exponent written with i, real part cos(0.8699) > 0; CAS showed error: noValue" }
+  - { id: "g830f1-cas-zero-pow-1-plus-i", kind: "cas", input: "0^(1+i)", expect: "0", source: "derived", note: "G830f1: real part 1 > 0; CAS showed error: noValue" }
+  - { id: "g830f1-cas-keep-zero-pow-i", kind: "cas", input: "0^i", expect: "error: noValue", source: "derived", note: "G830f1 control: real part 0 (unchanged)" }
+  - { id: "g830f1-cas-keep-sign-exp-x", kind: "cas", input: "sign(exp(x))", expect: "1", source: "derived", note: "G830f1 control: a free name keeps Giac's real-variable rule" }
+  - { id: "g830f1-cas-keep-zero-pow-exp-x", kind: "cas", input: "0^(exp(x))", expect: "0", source: "derived", note: "G830f1 control: a free name keeps Giac's real-variable rule" }
+  - { id: "g830f1-cas-keep-sign-exp-1", kind: "cas", input: "sign(exp(1))", expect: "1", source: "derived", note: "G830f1 control: a real exponent" }
+  - { id: "g830f1-cas-keep-sign-exp-sqrt2", kind: "cas", input: "sign(exp(sqrt(2)))", expect: "1", source: "derived", note: "G830f1 control: a real exponent" }
+  - { id: "g830f1-cas-keep-zero-pow-exp-sqrt2", kind: "cas", input: "0^(exp(sqrt(2)))", expect: "0", source: "derived", note: "G830f1 control: a positive real exponent" }
+  # --- hunt of the arch review 2026-11-10 (G509) ---
+  - { id: "hunt-4.1-b", input: "1/3+sqrt(2)", settings: { digits: 20 }, oracle: "mpf(1)/3+sqrt(2)", expect: "1.7475468957064283821", mark: "≈", source: "oracle" }
+  - { id: "hunt-4.2-b", input: "exp(pi*sqrt(163))", settings: { digits: 20 }, oracle: "exp(pi*sqrt(163))", expect: "262537412640768744", mark: "≈", source: "oracle" }
+  - { id: "hunt-4.3-b", input: "1-cos((10^(-8)))", settings: { digits: 20 }, oracle: "1-cos(mpf(10)**-8)", expect: "4.9999999999999999583E-17", mark: "≈", source: "oracle" }
+  - { id: "hunt-4.4-b", input: "(1+10^(-16))^(10^16)", settings: { digits: 20 }, oracle: "(1+mpf(10)**-16)**(mpf(10)**16)", expect: "2.7182818284590450994", mark: "≈", source: "oracle" }
+  - { id: "hunt-4.5-b", input: "ln(1.0000001)", settings: { digits: 20 }, oracle: "ln(mpf('1.0000001'))", expect: "9.9999995000000333333E-8", mark: "≈", source: "oracle" }
+  - { id: "hunt-4.6-b", input: "sin((10^22))", settings: { digits: 20 }, oracle: "sin(mpf(10)**22)", expect: "-0.85220084976718880177", mark: "≈", source: "oracle" }
+  - { id: "hunt-4.7-b", input: "0.1+0.2-0.3", settings: { digits: 20 }, oracle: "F(0)", expect: "0", mark: "=", source: "derived" }
+  - { id: "hunt-4.8-b", input: "sqrt(10^30+1)-10^15", settings: { digits: 20 }, oracle: "D200(lambda: mp.sqrt(10**30+1)-10**15)", expect: "5E-16", mark: "≈", source: "oracle" }
+  - { id: "hunt-4.9-b", input: "tan((pi/2-10^(-10)))", settings: { digits: 20 }, oracle: "tan(pi/2-mpf(10)**-10)", expect: "10000000000", mark: "≈", source: "oracle" }
+  - { id: "hunt-4.10-b", input: "factorial(100)/factorial(98)", settings: { digits: 20 }, oracle: "F(9900)", expect: "9900", mark: "=", source: "derived" }
+  - { id: "hunt-4.1-c", input: "1/3+sqrt(2)", settings: { digits: 30 }, oracle: "mpf(1)/3+sqrt(2)", expect: "1.74754689570642838213502205754", mark: "≈", source: "oracle" }
+  - { id: "hunt-4.3-c", input: "1-cos((10^(-8)))", settings: { digits: 30 }, oracle: "1-cos(mpf(10)**-8)", expect: "4.99999999999999995833333333333E-17", mark: "≈", source: "oracle" }
+  - { id: "hunt-4.4-c", input: "(1+10^(-16))^(10^16)", settings: { digits: 30 }, oracle: "(1+mpf(10)**-16)**(mpf(10)**16)", expect: "2.7182818284590450994461960484", mark: "≈", source: "oracle" }
+  - { id: "hunt-4.5-c", input: "ln(1.0000001)", settings: { digits: 30 }, oracle: "ln(mpf('1.0000001'))", expect: "9.99999950000003333333083333353E-8", mark: "≈", source: "oracle" }
+  - { id: "hunt-4.6-c", input: "sin((10^22))", settings: { digits: 30 }, oracle: "sin(mpf(10)**22)", expect: "-0.852200849767188801772705893753", mark: "≈", source: "oracle" }
+  - { id: "hunt-4.7-c", input: "0.1+0.2-0.3", settings: { digits: 30 }, oracle: "F(0)", expect: "0", mark: "=", source: "derived" }
+  - { id: "hunt-4.8-c", input: "sqrt(10^30+1)-10^15", settings: { digits: 30 }, oracle: "D200(lambda: mp.sqrt(10**30+1)-10**15)", expect: "5E-16", mark: "≈", source: "oracle" }
+  - { id: "hunt-4.9-c", input: "tan((pi/2-10^(-10)))", settings: { digits: 30 }, oracle: "tan(pi/2-mpf(10)**-10)", expect: "9999999999.99999999996666666667", mark: "≈", source: "oracle" }
+  - { id: "hunt-4.10-c", input: "factorial(100)/factorial(98)", settings: { digits: 30 }, oracle: "F(9900)", expect: "9900", mark: "=", source: "derived" }
+  - { id: "hunt-4.14", input: "C", settings: { digits: 30 }, oracle: "sqrt(2)", before: ["C:=sqrt(2)", "D:=1/3", "E:=ln(2)+0.5"], own: true, expect: "1.41421356237309504880168872421", mark: "≈", source: "oracle" }
+  - { id: "hunt-4.15", input: "C^2", settings: { digits: 30 }, oracle: "F(2)", before: ["C:=sqrt(2)", "D:=1/3", "E:=ln(2)+0.5"], own: true, expect: "2", mark: "=", source: "derived" }
+  - { id: "hunt-4.16", input: "D", settings: { digits: 30 }, oracle: "F(1,3)", before: ["C:=sqrt(2)", "D:=1/3", "E:=ln(2)+0.5"], own: true, expect: "0.333333333333333333333333333333", mark: "≈", source: "derived" }
+  - { id: "hunt-4.17", input: "3*D", settings: { digits: 30 }, oracle: "F(1)", before: ["C:=sqrt(2)", "D:=1/3", "E:=ln(2)+0.5"], own: true, expect: "1", mark: "=", source: "derived" }
+  - { id: "hunt-4.18", input: "E", settings: { digits: 30 }, oracle: "ln(2)+mpf('0.5')", before: ["C:=sqrt(2)", "D:=1/3", "E:=ln(2)+0.5"], own: true, expect: "1.19314718055994530941723212146", mark: "≈", source: "oracle" }
+  - { id: "hunt-4.19", input: "exp(E-0.5)", settings: { digits: 30 }, oracle: "F(2)", before: ["C:=sqrt(2)", "D:=1/3", "E:=ln(2)+0.5"], own: true, expect: "2", mark: "=", source: "derived" }

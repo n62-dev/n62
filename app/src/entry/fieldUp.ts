@@ -42,6 +42,7 @@ export async function fieldFor(c: EntryController, Field: typeof MathfieldElemen
   });
   c.mf = mf;
   void import("./namemarks.ts").then((n) => (c.marks = new n.NameMarks(mf)).setNames(c.stored));
+  void import("./productmarks.ts").then((p) => new p.ProductMarks(mf)); // R355: a product of names drawn with its dot
   if (c.pendingValue !== undefined) mf.value = c.pendingValue;
   c.pendingValue = undefined;
   mf.focus();
