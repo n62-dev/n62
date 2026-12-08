@@ -348,11 +348,12 @@ export function icdfAnswer(giac: Giac, expr: string, kind: () => NoValueKind | u
   if (!calls.length) return null;
   let stored: string | undefined;
   if (kind() === undefined) {
-    // a float answer takes the float path's polish
-    if (out === null || !calls.some((f) => EXACT_CUT.includes(f)) || (hasFloat(out) && !out.includes("["))) return null;
+    // a float answer takes the float path's polish; an answer that keeps a call (a definition, quote) has no value
+    if (out === null || !calls.some((f) => EXACT_CUT.includes(f)) || (hasFloat(out) && !out.includes("[")) || icdfCalls(out).length) return null;
     if (once) return "unaudited";
     const { value, failed } = polishedAt(giac, expr, digits);
-    if (!failed && value === out.trim()) return null;
+    // our names never show (string(quote(…)) prints the call it was given)
+    if (!failed && (value === out.trim() || Object.values(ICDF_REPLACED).some((n) => value.includes(n)))) return null;
     if (!failed && !isError(value) && !hasFloat(value) && value !== "undef") return { exact: value };
     // the facts keep an exact element of the stored answer as it is: the polished one, not Giac's cut 0
     if (!failed && !isError(value)) stored = value;

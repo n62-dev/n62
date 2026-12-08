@@ -152,6 +152,20 @@ describe.skipIf(!giacAvailable())("gamma and beta inverses (G835)", () => {
     }
   });
 
+  it("a call Giac keeps (a definition, quote) is left as it is: no mark, and none of our names", () => {
+    const quoted = cas("quote(gammad_icdf(2,3,1/2))");
+    expect([quoted.text, quoted.facts.warn]).toEqual(["gammad_icdf(2,3,1/2)", undefined]);
+    expect(cas("string(quote(betad_icdf(2,3,1/2)))").text).not.toContain("pas");
+    const defined = cas("g835f(x):=gammad_icdf(2,3,x)");
+    expect([defined.ok, defined.facts.warn]).toEqual([true, undefined]);
+    expect(home("g835g(x):=betad_icdf(2,3,x)").facts.warn).toBeUndefined();
+  });
+
+  it("a decision on a cut value is taken on the polished one (x > 0, and 10^8·x = 14.9…)", () => {
+    expect(both("when(gammad_icdf(2,3,10^-13)>0,1,2)")).toEqual(["1", "1"]);
+    expect(both("floor(10^8*gammad_icdf(2,3,10^-13))")).toEqual(["14", "14"]);
+  });
+
   it("an assignment stores the polished value, and p = 1 stores the infinity", () => {
     expect(cas("g835a:=betad_icdf(2,3,1-10^-15)").text).toBe("0.999993700385");
     expect(cas("g835a").text).toBe("0.999993700385");
