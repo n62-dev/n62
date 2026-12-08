@@ -70,6 +70,10 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 | N39 | [R348](packages/R348.md) the unit view on an equation: no → Check, … | ron, Sonnet | `p1/ron-unitequation` | G388, R346 |
 | N40 | [R521](packages/R521.md) Solve solves with the rows' units: the answe … | ron, Opus | `p1/ron-solvewithunits` | R502, G522 |
 | N41 | [R503](packages/R503.md) unit slots in Solve's equations: `d = v·t + … | ron, Opus | `p1/ron-solveeqslots` | R521, R348 |
+| N42 | [R980](packages/R980.md) UI task t09 goes active at 64 presses … | ron, Opus | `p1/ron-t09active` | – |
+| N43 | [R977](packages/R977.md) the format chip's number opens the digits list … | ron, Opus | `p1/ron-chipsplit` | – |
+| N44 | [R978](packages/R978.md) Save backup and the leave say when over the cap … | ron, Opus | `p1/ron-capsay` | – |
+| N45 | [R979](packages/R979.md) the last import cycle goes … | ron, Opus | `p1/ron-sheetcycle` | – |
 
 ### Lane B queue (owner, 2026-11-22: gorge's maths fixes, wrong answers first; then G797–G800, the tag's bar)
 
@@ -109,14 +113,22 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 | B88 | [G536](packages/G536.md) Giac's interval of an integer or a float holds the number … | gorge, Sonnet | `p1/gorge-intervalpoint` | G519 |
 | B89 | [G520](packages/G520.md) an MPFI interval confirms Home's digits for the allowlisted class … | gorge, Opus | `p1/gorge-intervalcheck` | G536 |
 | B90 | [G537](packages/G537.md) floor, ceil, sign and comparisons of the allowlisted class by an interval … | gorge, Opus | `p1/gorge-intervaldecide` | G520 |
+| B91 | [G515](packages/G515.md) what is drawn for a result reads back as what the engine answered … | gorge, Sonnet | `p1/gorge-drawback` | – |
 
 ### Lane C queue (owner, 2026-12-02: a third lane from A286; ron's rows beside lane A's entry rows)
 
-To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner, 2026-12-07: spare usage); coord sets them back then. Wave 1 (owner, 2026-12-02); wave 2 (owner, 2026-12-06) adds G393 and G394 here, so lane A's name rows start early, and gorge's Sonnet rows.
+To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner, 2026-12-07: spare usage); coord sets them back then. Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL=HA24BZ2Y`. Wave 1 (owner, 2026-12-02); wave 2 (owner, 2026-12-06) adds G393 and G394 here, so lane A's name rows start early, and gorge's Sonnet rows.
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C26d | [R987](packages/R987.md) each ⌫ and Del press is its own undo ste … | ron, Opus | `p1/ron-undoperpress` | – |
+| D1 | [A266f1](packages/A266f1.md) WebView and bars, the five looks | annabell, Sonnet | `p1/annabell-barsdevice` | – |
+| D2 | [A73f2](packages/A73f2.md) CAS-last cold start time | annabell, Sonnet | `p1/annabell-casstart2` | – |
+| D3 | [R701](packages/R701.md) Sync folder on Android | annabell, Sonnet | `p1/annabell-folderproxy` | – |
+| D4 | [A204](packages/A204.md) a Content-Security-Policy | annabell, Sonnet | `p1/annabell-csp` | – |
+| D5 | [A202](packages/A202.md) key click, run dash | annabell, Sonnet | `p1/annabell-clickdash` | – |
+| D6 | [A203](packages/A203.md) IndexedDB open cost | annabell, Sonnet | `p1/annabell-kvopen` | – |
+| D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
+| D8 | [A240](packages/A240.md) the UI walk, weekly | annabell, Sonnet | `p1/annabell-uiwalk` | R701 |
 | C26e | [R981](packages/R981.md) the unit view draws a power on a number's slot in brackets, (2 m)³ | ron, Opus | `p1/ron-unitpowbracket` | – |
 | C26f | [R982](packages/R982.md) a comma in a matrix cell goes to the next cell | ron, Opus | `p1/ron-matrixcomma` | – |
 | C26g | [R983](packages/R983.md) Paste reads a matrix as Copy writes it | ron, Opus | `p1/ron-pastematrix` | R982 |
@@ -134,10 +146,6 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 | C48 | [R504](packages/R504.md) the Plot draws a slot that calls a user func … | ron, Opus | `p1/ron-plotuserfn` | G507, R370 |
 | C49 | [R579](packages/R579.md) Solve and Plot read out their numbers and me … | ron, Opus | `p1/ron-solvewords` | G505 |
 | C50 | [A207](packages/A207.md) a layer order for `app/src`, held by a ratch … | annabell, Opus | `p1/annabell-layers` | G407 |
-| C51 | [R980](packages/R980.md) UI task t09 goes active at 64 presses … | ron, Opus | `p1/ron-t09active` | – |
-| C52 | [R977](packages/R977.md) the format chip's number opens the digits list … | ron, Opus | `p1/ron-chipsplit` | – |
-| C53 | [R978](packages/R978.md) Save backup and the leave say when over the cap … | ron, Opus | `p1/ron-capsay` | – |
-| C54 | [R979](packages/R979.md) the last import cycle goes … | ron, Opus | `p1/ron-sheetcycle` | – |
 | C55 | [R781f1](packages/R781f1.md) Hand = Left keeps the reading order inside a run … | ron, Opus | `p1/ron-leftorder` | – |
 
 **Not queue rows** (henri never starts them; a session moves a row in when its condition is met). [R519](packages/R519.md) (pass 298; branch `p1/ron-worstrow` kept at 5fa775fff, the sheet's row done): after G518 merges (G518 waits for G508 and G520, none queued); its rerun: R519.md's last line. Night review 2026-12-04: [A288](packages/A288.md) then [A290](packages/A290.md) with no lane running; [A293](packages/A293.md) (pass 305) by day the same way (they change the scripts the lanes run); [G825](packages/G825.md) on the weekly extreme night after the tag. `../n62-next` is dropped (owner, 2026-12-02: 44 conflicting files; its packages rebuild on phase-1). [A271](packages/A271.md) (pass 240; branch `p1/annabell-backtwice` kept, code done): its device check on the night's device or by day, the Tab One or the Fairphone, whichever is plugged in first; the rerun drops its "Needs the user" line and its report gives the docs/05 text. [R701](packages/R701.md) (pass 252; branch `p1/annabell-folderproxy` kept at 16131af0, code and vitest done): its `folder.rec.ts` device step the same way, by day with A266f1 (backlog "Needs the user" 10). Waiting for the owner: A266f1 (a device; backlog "Needs the user" 10), R225 (the iPhone check), R223 (the measurements), A61 (the Fairphone), A82 (the release candidate on the Fairphone); after the tag S90 and S95 (after A230), then A231, then A240 (after R700, R701, R709). By day A91, then G406 (no lane running); R292 on the release candidate. With no lane running (a stop the owner calls): S33. When Parisse publishes a numbered giac_2.1.0-<n> (a session checks his Debian folder): G788, the re-pin. After the tag: R254 then R343 (RPN's keys and stack view; owner, 2026-11-16), A76, A133 to A135, A141 to A143, A154 to A156.

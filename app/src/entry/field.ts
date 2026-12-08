@@ -19,6 +19,7 @@ import { crossRun, nextBox, settle } from "./stops.ts";
 import { GROW_MATRIX, type Grown } from "./matgrow.ts";
 import { PLACEHOLDER, atomStart, depthAt, isOperator, isPair, latexAt } from "./boxes.ts";
 import { termRange } from "./term.ts";
+import { undoStep } from "./undoStep.ts";
 import { linePowerStart } from "./linePower.ts";
 import { baseForm, CARET, infixForm, isDmsInsert, isPowerInsert, TEN_POW, tenPowAfterDigit, wrapForm, wrapRest } from "./runtimeForms.ts";
 
@@ -341,14 +342,11 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
     mf.focus();
     return;
   }
-  if (a.kind === "cmd" && a.name === "deleteBackward" && grown?.back(mf)) {
-    // R186: ⌫ in an empty last row or column of Shift + 5's matrix takes it back
-    mf.focus();
-    return;
-  }
   if (a.kind === "cmd" && (a.name === "deleteBackward" || a.name === "deleteForward")) {
-    // R945: every ⌫ and Del press on the line is ours (entry/delete.ts, rules 1-4); MathLive's own delete is not reached
-    press(mf, a.name === "deleteBackward" ? -1 : 1);
+    const dir = a.name === "deleteBackward" ? -1 : 1;
+    // R186: ⌫ in an empty last row or column of Shift + 5's matrix takes it back; R945: every other ⌫ and Del press on the line
+    // is ours (entry/delete.ts, rules 1-4), MathLive's own delete is not reached. R987: each press is its own Undo step
+    undoStep(mf, () => void ((dir < 0 && grown?.back(mf)) || press(mf, dir)));
     mf.focus();
     return;
   }
