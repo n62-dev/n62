@@ -346,6 +346,10 @@ const CANARIES: [string, string, RegExp, string][] = [
   // G830f1 fix round, patch 0088's pow hunk: 0^x is undef for any x whose sign is neither 1 nor -1 (0^(1+i) undef, where
   // re(x) > 0 gives 0); the canary is the -1 case and the #else that follows it
   ["0088-sign-exp-constant-non-real.patch", "giac-2.1.0/src/gen.cc", /d=sign\(exponent,contextptr\);\n\tif \(is_one\(d\)\)\n\t  return base;\n\tif \(is_minus_one\(d\)\)\n\t  return unsigned_inf;\n#else\n/, "// 0^k should return 0 if k is assumed to be positive"],
+  // G834, patch 0089: binomial_icdf compares a double t with a long double sum from a normal approximation (n*p >= 30 and
+  // n*(1-p) >= 30), so the tails are wrong and a t near 10^-15 loops with no control_c; poisson_icdf the same against t*e^m
+  ["0089-discrete-icdf-exact.patch", "giac-2.1.0/src/moyal.cc", /if \(N\*P>=30 && N\*\(1-P\)>=30\)\{\s*\/\/ use approximation by normal law as a starting point/, "gen binomial_icdf(const gen & n0,const gen &p0,const gen & x_orig,GIAC_CONTEXT){"],
+  ["0089-discrete-icdf-exact.patch", "giac-2.1.0/src/moyal.cc", /long_double T=t\*std::exp\(M\),B=0,prod=1;/, "gen poisson_icdf(double m,double t,GIAC_CONTEXT){"],
 ];
 
 const tar = tarball(SOURCES.giac);

@@ -98,6 +98,7 @@ def namespace(digits=None):
     ns["D200"] = at200
     ns["D1000"] = lambda f: at200(f, 1000)  # G556: σ of (1+G^20)^(G^-20) cancels 2·204 digits in its derivative
     ns.update(WORD_OPS)  # G229
+    ns.update(binomial_icdf=binomial_icdf, poisson_icdf=poisson_icdf)  # G834
     ns["S"] = lambda label: Label(label)
     ns["Braces"] = lambda *xs: Label("{" + ",".join(display(x, digits) for x in xs) + "}")  # G169: a `{ }` list as the app shows it (the case's digits, G322)
     ns["Bracket"] = lambda *xs: Label("[" + ",".join(display(x, digits) for x in xs) + "]")  # G172: a `[ ]` list or matrix row as the app shows it
@@ -147,6 +148,37 @@ WORD_OPS = {
     "rotr": lambda x, n, w=64, s=0: _word(((_pattern(x, w, s) >> (_count(n) % w)) | (_pattern(x, w, s) << (w - n % w))) & ((1 << w) - 1), w, s),
     "bnot": lambda x, w=64, s=0: _word(~_pattern(x, w, s) & ((1 << w) - 1), w, s),
 }
+
+
+def binomial_icdf(n, p, t):
+    """G834: the least k with P(K <= k) >= t for K ~ B(n, p), by the cumulative sum from k = 0 in integers (n an int, p
+    exact with 0 < p < 1; p = a/b, W_k = C(n,k)*a^k*(b-a)^(n-k), P(K <= k) = (W_0+...+W_k)/b^n). An exact t is compared
+    exactly; an mpmath t (exp(-50)) with the sum at the oracle's precision, and k comes back as an mpf (--counts: mpmath)."""
+    p = Fraction(p)
+    a, b = p.numerator, p.denominator
+    exact = not isinstance(t, mp.mpf)
+    if exact:
+        t = Fraction(t)
+    w, s, bn = (b - a) ** n, 0, b ** n
+    for k in range(n + 1):
+        s += w
+        if (s * t.denominator >= t.numerator * bn) if exact else (mp.mpf(s) / mp.mpf(bn) >= t):
+            return k if exact else mp.mpf(k)
+        w = w * (n - k) * a // ((k + 1) * (b - a))
+    raise ValueError(f"binomial_icdf: t {t} above 1")
+
+
+def poisson_icdf(lam, t):
+    """G834: the least k with P(K <= k) >= t for K ~ Poisson(lam), by the cumulative sum from k = 0 in mpmath at the
+    oracle's precision (e^-lam is no rational; the two precisions of the stability check must agree, and no t in (0, 1)
+    ties with a cdf value, e^lam being irrational). k comes back as an mpf, so --counts counts the row as mpmath, not exact."""
+    lam, t = M(Fraction(lam)), M(Fraction(t))
+    s, pmf, k = mp.mpf(0), mp.exp(-lam), 0
+    while s + pmf < t:
+        s += pmf
+        k += 1
+        pmf = pmf * lam / k
+    return mp.mpf(k)
 
 
 class Label(str):
