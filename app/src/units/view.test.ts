@@ -227,9 +227,9 @@ describe("R258, R356: a name of more than one letter in the unit view", () => {
 
   it("is read as the name when the session holds it, and as a free name through the registry when it does not (R356, was refused)", () => {
     const h = host();
-    const view = new UnitView(CAT, "2\\operatorname{rate}", {}, { ...h.host, values: () => new Set(["rate"]), names: () => new NameTable() });
+    const view = new UnitView(CAT, "2\\operatorname{rate}", {}, { ...h.host, values: () => new Set(["rate"]), allocate: allocator });
     expect(view.request().formula).toBe("2*rate");
-    const free = new UnitView(CAT, "2\\operatorname{rate}", {}, { ...h.host, values: () => new Set(), names: () => new NameTable() });
+    const free = new UnitView(CAT, "2\\operatorname{rate}", {}, { ...h.host, values: () => new Set(), allocate: allocator });
     expect(free.request().formula).toBe("2*rate");
     // no registry (a host without one): refused as not stored, as before
     const bare = new UnitView(CAT, "2\\operatorname{rate}", {}, { ...h.host, values: () => new Set() });
@@ -238,7 +238,7 @@ describe("R258, R356: a name of more than one letter in the unit view", () => {
 
   it("a new display is allocated before the request goes: ΔT is DeltaT", async () => {
     const h = host();
-    const view = new UnitView(CAT, "2\\operatorname{\\Delta T}", {}, { ...h.host, names: () => new NameTable(), allocate: allocator });
+    const view = new UnitView(CAT, "2\\operatorname{\\Delta T}", {}, { ...h.host, allocate: allocator });
     void view.evaluate();
     await expect.poll(() => h.requests.length).toBe(1);
     expect(h.requests[0]?.formula).toBe("2*DeltaT");
@@ -247,7 +247,7 @@ describe("R258, R356: a name of more than one letter in the unit view", () => {
   it("T1: Giac's own name is refused with its words, never sent (PI would read as π)", async () => {
     for (const n of ["PI", "mean"]) {
       const h = host();
-      const view = new UnitView(CAT, `2\\operatorname{${n}}`, {}, { ...h.host, names: () => new NameTable(), allocate: allocator });
+      const view = new UnitView(CAT, `2\\operatorname{${n}}`, {}, { ...h.host, allocate: allocator });
       await view.evaluate();
       expect(h.requests).toHaveLength(0);
       expect(view.shown).toEqual({ kind: "message", text: `${n} is Giac's own name` });

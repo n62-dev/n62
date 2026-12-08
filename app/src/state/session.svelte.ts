@@ -441,7 +441,7 @@ export class Session {
     let defines: string | undefined;
     let named: ChipTable | undefined;
     let consts: ConstTable | undefined;
-    let pairs: NamePair[] = [];
+    let pairs: NamePair[] | undefined;
     const items = prefetchItems(); // R155f2: loaded beside the parser, and awaited before the engine is sent anything
     const draw = loadDraw(); // R965: the row's drawing, beside it
     try {
@@ -454,11 +454,9 @@ export class Session {
         if (!entry) return void ((live.status = "error"), (live.text = t("error.engine"))); // R263, G183: our own line, as for the item chunk
         // R56, R258: the user's names (Home and CAS share them) make their functions calls and spell out their values.
         // R65: Home sends a chip that is not exact by name. A power keeps Giac's principal root here, as in CAS (R66)
-        const o = { chips, names: this.userNames };
-        let p = entry.giacOfEntry(latex, view, { ...o, registry: entry.currentNames() });
-        // R356: a name token the registry lacks gets its engine name (Giac's free test) or refuses the line, before the text is final
-        if (p.names) ({ r: p, pairs } = await entry.withNames((registry) => entry.giacOfEntry(latex, view, { ...o, registry }), entry.currentNames(), (d) => this.calc.allocate(d)));
-        if (live.status !== "pending") return; // (a Cancel while it allocated)
+        const p = await entry.namedEntry(latex, view, { chips, names: this.userNames }, this.calc); // R356: new name tokens allocated first (a refusal still throws at once)
+        if (live.status !== "pending") return;
+        pairs = p.pairs;
         giac = p.giac;
         defines = p.defines;
         if (p.inexact) live.inexactInput = true;

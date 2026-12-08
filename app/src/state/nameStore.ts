@@ -4,8 +4,8 @@
 // or seeded from old data when there is none (the DATA_VERSION 8 step, or a restored backup made before it); then every
 // pair is checked again with Giac's free test, and one Giac now reads as its own (an unstored name that is not free, a
 // stored one whose value is no longer the user's) is drawn "⚠ X is now Giac's own name" in Vars and refused on read
-// (setOwned). After a row, the names it reads join the registry by the seed's rule (until the parser reads names through
-// the registry, R356). A lazy chunk: the session loads it once the engine is ready.
+// (setOwned). R356: a line's new name tokens are allocated at Enter and committed before its job (state/jobRun.ts); after a
+// row, the stored names it left join by the seed's rule. A lazy chunk: the session loads it once the engine is ready.
 import type { Calc, UserName } from "../calc/port.ts";
 import type { MathEngine } from "../engine/types.ts";
 import type { WorkerEngine } from "../engine/workerEngine.ts";

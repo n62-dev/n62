@@ -5,10 +5,8 @@ import { latexToGiacInfo, userFunctionsOf, userValuesOf, type LatexToGiacOptions
 import type { ChipTable } from "./chips.ts";
 import type { ConstEntry, ConstTable } from "../engine/constUnc.ts";
 import type { UserName } from "../engine/defs.ts";
-import type { Names } from "../engine/nameRegistry.ts";
-// R356: the session's registry and the allocation step, for the Enter that loaded this chunk (state/session.svelte.ts finish)
-export { currentNames } from "../engine/nameRegistry.ts";
-export { withNames } from "./parseNames.ts";
+import { currentNames, type Allocation, type NamePair, type Names } from "../engine/nameRegistry.ts";
+import { withNames } from "./parseNames.ts";
 
 export type EntryView = "home" | "cas";
 
@@ -25,6 +23,16 @@ export function giacOfEntry(latex: string, view: EntryView, o: { chips?: ChipTab
   const user = names ? { userFunctions: userFunctionsOf(names), userValues: userValuesOf(names) } : {};
   const r = latexToGiacInfo(latex, { ...rest, ...user, ...(view === "home" ? { chipNames: true } : {}) });
   return r.consts ? { ...r, consts: constTableOf(r.consts) } : (r as EntryResult);
+}
+
+type EntryOptions = { chips?: ChipTable; names?: readonly Pick<UserName, "name" | "kind">[] };
+/** R356 (the session's Enter, Home and CAS): giacOfEntry through the session's registry. A line with no new name token is
+ *  done at once (a refusal is thrown before this returns, R899); one with new ones is parsed again once `allocate` (the
+ *  engine's `calc.allocate`, with Giac's free test) gave them engine names, or refused one with its words. `pairs`: the fresh ones. */
+export function namedEntry(latex: string, view: EntryView, o: EntryOptions, calc: { allocate(display: string): Promise<Allocation> }): (EntryResult & { pairs?: NamePair[] }) | Promise<EntryResult & { pairs?: NamePair[] }> {
+  const parse = (registry: Names): EntryResult => giacOfEntry(latex, view, { ...o, registry });
+  const p = parse(currentNames());
+  return p.names ? withNames(parse, currentNames(), (d) => calc.allocate(d)).then(({ r, pairs }) => ({ ...r, pairs })) : p;
 }
 
 /** R40: the constants an input holds by name (`pasc_<id>`), as the engine takes them (G26): the value and σ, and G81's

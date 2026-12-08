@@ -26,7 +26,6 @@ import { ANS_KEY, chipKeysIn, type ChipTable } from "../input/chips.ts";
 import { END, nameChips } from "../input/unitFormula.ts";
 import { openLayer } from "../input/backLayer.ts";
 import { userValuesOf } from "../input/latex-to-giac.ts";
-import { currentNames } from "../engine/nameRegistry.ts";
 import { unitText } from "../i18n/enUnits.ts";
 import { idbKv } from "../state/storage.ts";
 import { loadSheetView, sheetChunk } from "../views/sheetView.svelte.ts";
@@ -209,8 +208,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
       remember: (dim, slot) => writeTarget(idbKv, dim, slot).then(() => undefined),
       dead: () => c.dead(),
       values: () => userValuesOf(session.userNames),
-      names: () => currentNames(), // R356: name tokens through the registry, a new display allocated by the engine
-      allocate: (display) => session.calc.allocate(display),
+      allocate: (display) => session.calc.allocate(display), // R356: name tokens through the registry, a new display allocated
       changed: () => (panel.draw(), followCaret(mf)), // R577: the line follows the active slot
       reset: (latex, ids) => lockedValue(mf, latex, ids),
       constUnit: (id) => constUnits({ formula: "", slots: [], consts: [id] }, table)[0]?.text, // R929

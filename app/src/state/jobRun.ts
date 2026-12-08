@@ -23,12 +23,12 @@ export const allocateName = (calc: Calc, display: string): Promise<Allocation> =
 /** The parsed line `giac` to the engine, its answer on the pending row `live`; a Cancel meanwhile stands (the row is no longer
  *  pending). `defines`: the function the line defines, noted for the next parse at once (R56; refreshNames then reads the log's).
  *  `pairs` (R356): the line's new name pairs, committed to the registry before it runs (a CAS row draws σmax from it). */
-export async function runJob(session: Session, live: HistoryItem, view: View, giac: string, defines?: string, named?: ChipTable, consts?: ConstTable, pairs: readonly NamePair[] = []): Promise<void> {
+export async function runJob(session: Session, live: HistoryItem, view: View, giac: string, defines?: string, named?: ChipTable, consts?: ConstTable, pairs?: readonly NamePair[]): Promise<void> {
   const st = session.settings;
   const s: CalcSettings = { digits: st.digits, angle: st.angle, format: st.format };
   // G394: a name the start's re-check found Giac's own now is refused on read, never read as Giac's value
   await startNames(session);
-  if (pairs.length) await import("./nameStore.ts").then((m) => m.names.commit(pairs)).catch(() => undefined);
+  if (pairs?.length) await import("./nameStore.ts").then((m) => m.names.commit(pairs)).catch(() => undefined);
   if (live.status !== "pending") return; // (a Cancel meanwhile stands)
   const own = readRefusal(giac);
   if (own !== undefined) return void Object.assign(live, { status: "error", text: own });
