@@ -24,6 +24,9 @@ describe("the reader (ascii-math → Giac text)", () => {
     expect(readLatex("-2\\tfrac{5}{6}^{2}")).toEqual({ giac: "-(((2+(5)/(6)))^(2))" });
     expect(readLatex("2\\times\\frac{5}{6}")).toEqual({ giac: "(2)*((5)/(6))" });
     expect(readLatex("\\pi\\frac{5}{6}")).toEqual({ giac: "(pi)*((5)/(6))" });
+    // a bare exponent ends at its number: 3² then ½ beside the power, never 3^(2½) (R985 audit)
+    expect(readLatex("3^{2}\\frac{1}{2}")).toEqual({ giac: "((3)^(2))*((1)/(2))" });
+    expect(readLatex("10^{3}\\frac{1}{2}")).toEqual({ giac: "((10)^(3))*((1)/(2))" });
   });
   it("does not read what ascii-math writes without its structure, nor names", () => {
     const why = (latex: string): string => {

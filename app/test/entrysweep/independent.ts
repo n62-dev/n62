@@ -137,24 +137,25 @@ class Reader {
       } else return a;
     }
   }
-  private unary(): Node {
+  /** `bare`: a bare exponent or log base, where no factor starts (see primary). */
+  private unary(bare = false): Node {
     if (this.isOp("-") || this.isOp("+")) {
       const op = (this.ts[this.i++] as Tok).v;
-      const b = this.unary();
+      const b = this.unary(bare);
       return { g: op === "-" ? `-(${b.g})` : b.g, k: "other" };
     }
-    return this.power();
+    return this.power(bare);
   }
-  private power(): Node {
-    const base = this.postfix();
+  private power(bare = false): Node {
+    const base = this.postfix(bare);
     if (!this.isOp("^")) return base;
     if (base.k === "call") skip("a power on a function's bracket (sin (30)^2: of the bracket or of the function?)");
     this.i++;
-    const exp = this.unary(); // right-associative: 2^3^2 is 2^(3^2); 2^-1 is 2^(-1)
+    const exp = this.unary(true); // right-associative: 2^3^2 is 2^(3^2); 2^-1 is 2^(-1)
     return { g: `(${base.g})^(${exp.g})`, k: "other" };
   }
-  private postfix(): Node {
-    let a = this.primary();
+  private postfix(bare = false): Node {
+    let a = this.primary(bare);
     while (this.isOp("!")) {
       if (a.k === "call") skip("a ! on a function's bracket");
       this.i++;
@@ -169,15 +170,16 @@ class Reader {
     this.take(")");
     return e.g;
   }
-  private primary(): Node {
+  private primary(bare = false): Node {
     const t = this.peek();
     if (!t) return skip("an operator with nothing after it");
     if (t.t === "num") {
       this.i++;
       const v = t.v.startsWith(".") ? `0${t.v}` : t.v.endsWith(".") ? t.v.slice(0, -1) : t.v;
       // R985: a whole number written beside a fraction is the mixed number it looks like (2(5)/(6) is 2⅚), one atom as the
-      // template's is: a sign before it and a power after it take all of it
-      if (/^\d+$/.test(t.v) && this.isOp("(")) {
+      // template's is: a sign before it and a power after it take all of it. Only where a factor starts: a bare exponent or log
+      // base ends at its number (`3^2(1)/(2)` is 3²×½, the exponent box's 2 then the fraction beside the power)
+      if (!bare && /^\d+$/.test(t.v) && this.isOp("(")) {
         const back = this.i;
         const a = this.group();
         if (this.isOp("/") && this.ts[this.i + 1]?.v === "(") {
@@ -198,7 +200,7 @@ class Reader {
       }
       if (t.v === "log" && this.isOp("_")) {
         this.i++;
-        const b = this.isOp("(") ? this.group() : this.primary().g;
+        const b = this.isOp("(") ? this.group() : this.primary(true).g;
         return { g: `ln(${this.group()})/ln(${b})`, k: "call" };
       }
       if (!this.isOp("(")) skip(`${t.v} without its bracket`);
