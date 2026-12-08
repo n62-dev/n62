@@ -17,7 +17,7 @@ const pivotProduct = (m: string): string => `product(apply(r->when(size(select(t
  * Whether every rank call of `expr` (typed Giac text) keeps pivots that hold at both precisions `lo` and `hi`: the
  * product of its argument's kept pivots at `lo` lies within half its size of the product at `hi`. A pivot the rounding
  * made changes by about 10^(lo-hi) between them, a pivot of the matrix by its rounding (approx(hilbert(10))'s product,
- * 2.2E-53, by 10^-36 of itself). An exact matrix gives the same product at both; an argument with
+ * 2.2E-53, by 10^-27 of itself). An exact matrix gives the same product at both; an argument with
  * no lu (an error, a vector) or with no truth value (a free name) decides nothing here, as before G845. One Giac call
  * per rank call; `restore` is the Digits to leave.
  */
