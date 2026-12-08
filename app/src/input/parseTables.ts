@@ -6,6 +6,7 @@ import type { Json } from "./emit.ts";
 import { GREEK_NAMES, LETTER_NAMES } from "../engine/standIns.ts";
 import { CALL_NAME, isOwnName } from "../engine/ourNames.ts";
 import { parseError } from "../i18n/enParser.ts";
+import type { Names } from "../engine/nameRegistry.ts";
 // G311: the letter tables live in engine/ (the library reader takes their stand-ins as the user's names)
 export { LETTER_NAMES } from "../engine/standIns.ts";
 /**
@@ -87,6 +88,9 @@ export interface ParseOptions {
   /** R258: the stored values `\operatorname{name}` names (latex-to-giac.ts userValuesOf); absent where stored names are
    *  not read (Function, Solve). */
   userValues?: ReadonlySet<string>;
+  /** R356: the name registry (engine/nameRegistry.ts), through which a name token (`\operatorname{…}`, its subscript) is read;
+   *  without it a name token not stored is refused, as in Function and Solve (input/parseNames.ts). */
+  registry?: Names;
   /** Not read (R57f1: parsing never depends on the decimal mark); kept for the golden rows' options. */
   decimalComma?: boolean;
   /** The entry's chip table: the values of its \res, \ans and \const chips (input/chips.ts). */
@@ -128,4 +132,7 @@ export interface ParseInfo {
   named?: ChipTable;
   /** Units mode only. */
   units?: UnitsInfo;
+  /** R356: the displays read as name tokens that the registry does not hold yet, under their proposed engine names; the
+   *  caller allocates them (input/parseNames.ts withNames) before the Giac text is final. */
+  names?: Record<string, string>;
 }

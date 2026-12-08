@@ -84,6 +84,6 @@ It registers each with the engine name v0.1.0 gave it. So an old row keeps its m
 | R357 | ron | the name field takes any composite | 1 d | R356 |
 | R358 | ron | an Alpha-lock word is one name (CAS too) | 1 d | R356 |
 
-**R346 (T7):** its Starts when gains R355, R356 and R357, and its slot rule becomes one slot per name token, read through the registry. The exact replacement lines are at the end of [R356](../shifts/packages/R356.md).
+**R346 (T7):** its Starts when gains R355, R356 and R357, and its slot rule becomes one slot per name token, read through the registry. The exact replacement lines are at the end of R356.
 
 **Owner questions:** none change a package. Alpha-lock words in CAS: yes, answered.

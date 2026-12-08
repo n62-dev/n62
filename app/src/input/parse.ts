@@ -5,14 +5,15 @@
 import { parseError, parseText, type ParseKey, type ParseVars } from "../i18n/enParser.ts";
 import { ANS_KEY, constKey, type ChipTable } from "./chips.ts";
 import type { Json } from "./emit.ts";
-import { CAS_ANS, isOurName } from "../engine/ourNames.ts";
 import { bigOp, integral, limit, matrix, tryDerivative, tryPartial, type CalcParser } from "./parseCalculus.ts";
-import { ABS_LIKE, CONSTS, FACTOR_CMDS, FUNCS, GREEK, INVERSE, LOGIC_FUNCS, NAMED_FUNCS, RELATION, letterName, refuseConstTarget, refuseStore,
+import { ABS_LIKE, CONSTS, FACTOR_CMDS, FUNCS, GREEK, INVERSE, LOGIC_FUNCS, NAMED_FUNCS, RELATION, letterName, refuseConstTarget,
   type ParseInfo, type ParseOptions, type UnitsInfo } from "./parseTables.ts";
 import { negateUncertain } from "./pmPercent.ts";
 import { baseLiteral, chip, eNumber, nameChip, resChipKey, resultChip, signedInside, skipGroup, unitsAfter, type ValueParser } from "./parseValues.ts";
 import { APPROX, ARING, CARET, EMARK, LOGIC, MICRO, PERMILLE, promptId, tokenize, type Tok } from "./tokenize.ts";
 import { eLiteral, tenPowerAt } from "./tenPower.ts";
+import { groupDisplay, nameToken, refuseOurs, storedValue, storeName, withSubscript, type NameParser } from "./parseNames.ts";
+import type { Names } from "../engine/nameRegistry.ts";
 
 export { FUNCS, GREEK, INVERSE, LETTER_NAMES, type ParseInfo, type ParseOptions, type UnitsInfo } from "./parseTables.ts";
 
@@ -22,16 +23,13 @@ const SIGN: Readonly<Record<string, string>> = { "+": "+", "-": "−", "*": "×"
 const NEEDS_LEFT: Readonly<Record<string, string>> = { [`${LOGIC}and`]: "AND", [`${LOGIC}or`]: "OR", [`${LOGIC}xor`]: "XOR", measuredangle: "∡", bmod: "mod", degree: "°", circ: "°", "%": "%", [PERMILLE]: "‰" };
 const signOf = (t: Tok | undefined): string | undefined => (t && (t.t === "ch" || t.t === "cmd") && Object.hasOwn(SIGN, t.v) ? SIGN[t.v] : undefined);
 
-/** G341: a typed name that is N62's own (`pas…`, CAS's answer slot) is refused with the reason. */
-function refuseOurs(text: string): void {
-  if (isOurName(text)) throw text === CAS_ANS ? parseError("parse.ourName", { name: text }) : parseError("parse.reservedName", { name: text });
-}
-
-class Parser implements CalcParser, ValueParser {
+class Parser implements CalcParser, ValueParser, NameParser {
   pos = 0;
   noDiff = 0;
   user: ReadonlySet<string>;
-  private readonly values: ReadonlySet<string> | undefined; // R258: the session's stored values (ParseOptions)
+  readonly values: ReadonlySet<string> | undefined; // R258: the session's stored values (ParseOptions)
+  readonly registry: Names | undefined; // R356: the name registry (ParseOptions), and the displays it lacks (ParseInfo.names)
+  readonly fresh: Record<string, string> = {};
   toks: Tok[];
   readonly chips: ChipTable;
   /** R28: units mode and what it found (null outside units mode). */
@@ -54,13 +52,17 @@ class Parser implements CalcParser, ValueParser {
     this.spans = spans;
     this.user = o.userFunctions ?? new Set(["f", "g", "h"]);
     this.values = o.userValues;
+    this.registry = o.registry;
     this.chips = o.chips ?? {};
     this.named = o.chipNames ? {} : null;
     this.units = o.units ? { slots: [], consts: [] } : null;
   }
 
   subParse(toks: Tok[]): Json {
-    return new Parser(toks, { userFunctions: this.user, ...(this.values ? { userValues: this.values } : {}) }).parseAll();
+    const p = new Parser(toks, { userFunctions: this.user, ...(this.values ? { userValues: this.values } : {}), ...(this.registry ? { registry: this.registry } : {}) });
+    const e = p.parseAll();
+    Object.assign(this.fresh, p.fresh);
+    return e;
   }
   peek(k = 0): Tok | undefined {
     return this.toks[this.pos + k];
@@ -149,7 +151,7 @@ class Parser implements CalcParser, ValueParser {
   /** The name after ▶ (the ▶ is the current token); R550: π, i, e and ∞ are our atoms, Giac keeps them. */
   private storedName(): string {
     this.pos++;
-    const name = refuseConstTarget(this.storeName() ?? this.additive());
+    const name = refuseConstTarget(storeName(this) ?? this.additive());
     if (typeof name !== "string") this.fail("parse.expectedAName");
     return name;
   }
@@ -446,20 +448,6 @@ class Parser implements CalcParser, ValueParser {
     return this.arg();
   }
 
-  /** R281: after ▶, the store sheet types a name of more than one letter as `\operatorname{rate}` (MathLive writes it back
-   *  as `\operatorname{\mathrm{rate}}`): that name, a new one too (`A1`); undefined, nothing read, for anything else. */
-  private storeName(): string | undefined {
-    const at = this.pos;
-    if (!this.isCmd("operatorname")) return undefined;
-    this.pos++;
-    const wrapped = this.isCh("{") && this.isCmd("mathrm", 1) && this.isCh("{", 2);
-    if (wrapped) this.pos += 2;
-    const text = this.isCh("{") ? this.groupText() : "";
-    refuseOurs(text); // G341: a name the sheet or Vars put after ▶ is read here, not in atom()
-    if (/^[A-Za-z][A-Za-z0-9_]*$/.test(text) && (!wrapped || this.isCh("}"))) return refuseStore(text), (this.pos += wrapped ? 1 : 0), text;
-    this.pos = at;
-    return undefined;
-  }
   groupText(): string {
     this.expectCh("{");
     let s = "";
@@ -564,18 +552,19 @@ class Parser implements CalcParser, ValueParser {
 
   symbol(letter: string): Json {
     this.pos++;
-    let name = letter;
-    if (this.isCh("_")) {
-      this.pos++;
-      const sub = this.isCh("{") ? this.groupText() : this.shortText();
-      if (!/^[A-Za-z0-9]+$/.test(sub)) throw parseError("parse.unsupportedSubscript", { sub });
-      name = `${letter}_${sub}`;
-    }
+    const name = this.isCh("_") ? this.subscripted(letter) : letter;
     if (this.peek()?.t === "open" && (this.peek() as Tok).v === "(" && this.user.has(letterName(letter)) && name === letter) {
       this.pos++;
       return ["Call", letterName(letter), ...this.list(")")];
     }
     return nameChip(this, name === letter ? letterName(letter) : name);
+  }
+  /** `base` with the subscript after it (the `_` is the current token): `T_{1}`, and R356 a Greek letter's, `\omega_{n}`. */
+  private subscripted(base: string): string {
+    this.pos++;
+    const sub = this.isCh("{") ? this.groupText() : this.shortText();
+    if (!/^[A-Za-z0-9]+$/.test(sub)) throw parseError("parse.unsupportedSubscript", { sub });
+    return `${base}_${sub}`;
   }
   private shortText(): string {
     const t = this.peek();
@@ -598,7 +587,8 @@ class Parser implements CalcParser, ValueParser {
     }
     if (name in GREEK) {
       this.pos++;
-      return nameChip(this, GREEK[name] as string);
+      const g = GREEK[name] as string;
+      return nameChip(this, this.isCh("_") ? this.subscripted(g.replace(/_$/, "")) : g); // R356: ω_n is omega_n, as T_1 is T_1
     }
     if (name in FUNCS) return this.func(name);
     switch (name) {
@@ -667,6 +657,7 @@ class Parser implements CalcParser, ValueParser {
       case "mathit": {
         this.pos++;
         let text: string;
+        const from = this.pos;
         if (name === "operatorname" && this.isCh("{") && this.isCmd("mathrm", 1) && this.isCh("{", 2)) {
           // MathLive writes an inserted \operatorname{approx} as \operatorname{\mathrm{approx}}
           this.pos += 2;
@@ -674,10 +665,14 @@ class Parser implements CalcParser, ValueParser {
           this.expectCh("}");
         } else text = this.groupText();
         refuseOurs(text); // G341: where a typed name is read
+        const group = name === "operatorname" ? groupDisplay(this.toks.slice(from, this.pos)) : undefined;
+        const display = withSubscript(this, group); // R356: a subscript read here is the name's, never a call's (rate_1(2) multiplies)
+        const subscripted = display !== group;
         if (name === "mathrm" && text === "e") return "ExponentialE";
         if (name === "mathrm" && text === "i") return "ImaginaryUnit";
-        if (name === "operatorname" && this.values?.has(text)) return nameChip(this, text); // R258: a stored value; a bracket after it multiplies
-        const logic = LOGIC_FUNCS[text];
+        const stored = name === "operatorname" ? storedValue(this, text, display) : undefined;
+        if (stored !== undefined) return nameChip(this, stored); // R258: a stored value; a bracket after it multiplies
+        const logic = subscripted ? undefined : LOGIC_FUNCS[text];
         if (logic) {
           // R18: NOT(a) and EQ(a, b) from the Shift + 6 palette
           if (!(this.peek()?.t === "open" && (this.peek() as Tok).v === "(")) throw parseError("parse.needsBrackets", { text });
@@ -688,7 +683,7 @@ class Parser implements CalcParser, ValueParser {
         }
         // a name of one letter too: Vars inserts a user function as `\operatorname{p}\left(…\right)`, the call form
         // whatever its length (R117); R260f1: a stored function e_ goes in as `\operatorname{e}`, read back as e_'s call
-        if (text in ABS_LIKE || NAMED_FUNCS.has(text) || text.length > 0) {
+        if (!subscripted && (text in ABS_LIKE || NAMED_FUNCS.has(text) || text.length > 0)) {
           if (this.peek()?.t === "open" && (this.peek() as Tok).v === "(") {
             this.pos++;
             const args = this.list(")");
@@ -696,6 +691,8 @@ class Parser implements CalcParser, ValueParser {
             return head ? [head, ...args] : ["Call", this.user.has(letterName(text)) ? letterName(text) : text, ...args];
           }
         }
+        const token = nameToken(this, display); // R356: a free name, through the registry (Home, CAS and the unit view)
+        if (token !== undefined) return nameChip(this, token);
         if (name === "operatorname" && /^[A-Za-z]\w*$/.test(text)) throw this.values ? parseError("parse.notStored", { text }) : parseError("parse.storedHomeOnly", { text });
         throw parseError("parse.unsupportedNameUnits", { name, text });
       }
@@ -786,5 +783,5 @@ export function parseLatexInfo(latex: string, o: ParseOptions = {}): ParseInfo {
   const spans: [number, number][] = [];
   const p = new Parser(tokenize(latex, spans), o, spans);
   const json = p.parseAll();
-  return { json, inexact: p.inexact, ...(p.unitDropped ? { unitDropped: true } : {}), ...(p.named && Object.keys(p.named).length ? { named: p.named } : {}), ...(p.units ? { units: p.units } : {}) };
+  return { json, inexact: p.inexact, ...(p.unitDropped ? { unitDropped: true } : {}), ...(p.named && Object.keys(p.named).length ? { named: p.named } : {}), ...(p.units ? { units: p.units } : {}), ...(Object.keys(p.fresh).length ? { names: p.fresh } : {}) };
 }

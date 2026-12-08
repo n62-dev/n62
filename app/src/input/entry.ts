@@ -5,6 +5,8 @@ import { latexToGiacInfo, userFunctionsOf, userValuesOf, type LatexToGiacOptions
 import type { ChipTable } from "./chips.ts";
 import type { ConstEntry, ConstTable } from "../engine/constUnc.ts";
 import type { UserName } from "../engine/defs.ts";
+import { currentNames, type Allocation, type NamePair, type Names } from "../engine/nameRegistry.ts";
+import { withNames } from "./parseNames.ts";
 
 export type EntryView = "home" | "cas";
 
@@ -14,12 +16,23 @@ type EntryResult = Omit<ReturnType<typeof latexToGiacInfo>, "consts"> & { consts
 /** The Giac text of an entry in `view`. Home sends a chip that is not exact by name (`pasr_<k>`, R65/G49), and an
  *  inexact constant (`pasc_<id>`, R40); a power keeps Giac's principal root in both views (R66). `o` carries what is not
  *  per view: the entry's chips and the user's names, as the session holds them: its functions are calls (R56), its
- *  values of more than one letter are read as `\operatorname{name}` (R258). */
-export function giacOfEntry(latex: string, view: EntryView, o: { chips?: ChipTable; names?: readonly Pick<UserName, "name" | "kind">[] } = {}): EntryResult {
+ *  values of more than one letter are read as `\operatorname{name}` (R258); with `registry` (Home and CAS, R356) every name
+ *  token is read through it, a new display listed in `names`. */
+export function giacOfEntry(latex: string, view: EntryView, o: { chips?: ChipTable; names?: readonly Pick<UserName, "name" | "kind">[]; registry?: Names } = {}): EntryResult {
   const { names, ...rest } = o;
   const user = names ? { userFunctions: userFunctionsOf(names), userValues: userValuesOf(names) } : {};
   const r = latexToGiacInfo(latex, { ...rest, ...user, ...(view === "home" ? { chipNames: true } : {}) });
   return r.consts ? { ...r, consts: constTableOf(r.consts) } : (r as EntryResult);
+}
+
+type EntryOptions = { chips?: ChipTable; names?: readonly Pick<UserName, "name" | "kind">[] };
+/** R356 (the session's Enter, Home and CAS): giacOfEntry through the session's registry. A line with no new name token is
+ *  done at once (a refusal is thrown before this returns, R899); one with new ones is parsed again once `allocate` (the
+ *  engine's `calc.allocate`, with Giac's free test) gave them engine names, or refused one with its words. `pairs`: the fresh ones. */
+export function namedEntry(latex: string, view: EntryView, o: EntryOptions, calc: { allocate(display: string, earlier: readonly NamePair[]): Promise<Allocation> }): (EntryResult & { pairs?: NamePair[] }) | Promise<EntryResult & { pairs?: NamePair[] }> {
+  const parse = (registry: Names): EntryResult => giacOfEntry(latex, view, { ...o, registry });
+  const p = parse(currentNames());
+  return p.names ? withNames(parse, currentNames(), (d, earlier) => calc.allocate(d, earlier)).then(({ r, pairs }) => ({ ...r, pairs })) : p;
 }
 
 /** R40: the constants an input holds by name (`pasc_<id>`), as the engine takes them (G26): the value and σ, and G81's

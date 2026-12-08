@@ -18,7 +18,7 @@ import { WorkerEngine } from "../engine/workerEngine.ts";
 import { itemsOr, prefetchItems } from "../state/itemLoad.ts";
 import { userNamesOf } from "../engine/defs.ts";
 import { mark } from "../marks.ts";
-import { CalcCancelled, CalcFailure, type Calc, type CalcSettings, type ChipFactsTable, type ConstTable, type CasOutcome, type HomeOutcome, type FormulaResult, type NumberRequest, type Quantity, type UnitError, type UnitRequest, type UserName, type Allocation } from "./port.ts";
+import { CalcCancelled, CalcFailure, type Calc, type CalcSettings, type ChipFactsTable, type ConstTable, type CasOutcome, type HomeOutcome, type FormulaResult, type NumberRequest, type Quantity, type UnitError, type UnitRequest, type UserName, type Allocation, type NamePair } from "./port.ts";
 import type { IndexItem } from "../find/types.ts";
 import type { WordStore } from "../state/wordStore.svelte.ts";
 
@@ -94,8 +94,8 @@ export class EngineCalc implements Calc {
 
   /** G394: the registry's chunk allocates (state/nameStore.ts, through the item chunk's state/jobRun.ts: the start chunk lists
    *  no chunk of its own for it), with this engine's free test and stored names. */
-  allocate(display: string): Promise<Allocation> {
-    return itemsOr(prefetchItems()).then((m) => m.allocateName(this, display));
+  allocate(display: string, earlier?: readonly NamePair[]): Promise<Allocation> {
+    return itemsOr(prefetchItems()).then((m) => m.allocateName(this, display, earlier));
   }
 
   async cancel(): Promise<void> {
