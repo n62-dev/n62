@@ -78,10 +78,10 @@ export function asOneTerm(mf: Field, latex: string): string {
   return `${before}${latex}${after}`;
 }
 
-/** R985: a stacked fraction (not the mixed-number template's `\tfrac`) stands right after the caret, or after the selection a
- *  key replaces: a digit typed there gets a × after it (field.ts), so `3` before ½ is 3×½, never drawn "3 ½" like the mixed
- *  number 3½ and computed as the product. */
-export const beforeFraction = (mf: Field): boolean => /^\\d?frac(?![A-Za-z])/.test(around(mf).next ?? "");
+/** R985: a stacked fraction (not the mixed-number template's `\tfrac`, nor the ∂ key's derivative, which looks like no mixed
+ *  number) stands right after the caret, or after the selection a key replaces: a digit typed there gets a × after it
+ *  (field.ts), so `3` before ½ is 3×½, never drawn "3 ½" like the mixed number 3½ and computed as the product. */
+export const beforeFraction = (mf: Field): boolean => /^\\d?frac(?![A-Za-z])(?!\{\\partial(?![A-Za-z]))/.test(around(mf).next ?? "");
 
 /** A number as typed: digits, a point or decimal comma, and an ᴇ part. */
 const NUMBER = /^[\d.]+(?:\{,\}[\d.]+)?(?:\\emark-?\d+)?$/;

@@ -118,8 +118,8 @@ export function landProblem(before: Tree, after: Tree, digit: string): string | 
   const [b, a] = [before.boxes[c], after.boxes[c]];
   if (!b || !a) return `the caret is in no box`;
   const at = a.toks.map((t, k) => (t.startsWith(digit) ? k : -1)).filter((k) => k >= 0);
-  // R985: a digit typed straight before a stacked fraction (not the mixed number's \tfrac) gains a × after it, 3×½
-  const frac = /^\\d?frac(?![A-Za-z])/.test(b.toks[before.caret.at] ?? "");
+  // R985: a digit typed straight before a stacked fraction (not the mixed number's \tfrac, nor ∂'s derivative) gains a × after it, 3×½
+  const frac = /^\\d?frac(?![A-Za-z])(?!\{\\partial(?![A-Za-z]))/.test(b.toks[before.caret.at] ?? "");
   const keep = (k: number) => (t: string, j: number): boolean => (j !== k || t !== "") && !(frac && j === k + 1 && t === "\\times");
   const gains = at.some((k) => own({ path: "", toks: a.toks.map((t, j) => (j === k ? t.slice(digit.length) : t)).filter(keep(k)) }) === own(b));
   return gains ? undefined : `the caret's box ${show(b)} became ${show(a)}, not the box with ${digit} added`;
