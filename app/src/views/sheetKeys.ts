@@ -37,8 +37,10 @@ export type SheetKey =
   | { kind: "help" }
   /** Does nothing in a sheet. */
   | { kind: "none" }
-  /** R281, the store sheet: the key types no name; the sheet closes and the key does its job on the line (Shift + 9's
-   *  Greek palette, an operator, ⌫ with nothing typed), as it did after ▶ before the sheet. */
+  /** R357, Shift + 9 in a name field (the store sheet, Vars): the symbols palette as a level over it; a Greek pick types its letter. */
+  | { kind: "palette" }
+  /** R281, the store sheet: the key types no name; the sheet closes and the key does its job on the line (an operator, Shift + ␣'s
+   *  subscript, ⌫ with nothing typed), as it did after ▶ before the sheet. */
   | { kind: "line" };
 
 const DIGIT = /^d([0-9])$/;
@@ -149,6 +151,7 @@ export function findKey(key: Key, layer: Layer | undefined, shift: boolean, empt
 export function storeKey(key: Key, shift: boolean, alpha: boolean, cas: boolean, empty: boolean): SheetKey {
   const a = actionFor(key, shift, alpha, false, cas);
   if (a?.kind === "type" && /^\p{L}$/u.test(a.text)) return { kind: "letter", ch: a.text };
+  if (!key.user && a?.kind === "special" && a.name === "symbols") return { kind: "palette" }; // R357: Shift + 9's Greek letters go into the name
   const layered = shift || alpha;
   const fixed = BY_ID[key.id];
   if (fixed) return fixed.kind === "backspace" && empty ? { kind: "line" } : fixed; // ⌫ with nothing typed: the ▶ goes
@@ -165,7 +168,21 @@ export function storeKey(key: Key, shift: boolean, alpha: boolean, cas: boolean,
  *  takes letters (`filter`), how many rows it numbers, whether its query is empty, whether the CAS view is under the keys (the
  *  store sheet's letter case, R58), and whether the Paste key types a pasted name into its filter (`paste`, R900; the keypad gives the
  *  sheet itself, `of`, and pastes reads it here, so the start chunk carries no rule of its own). */
-export type SheetCtx = { kind: "find" | "store" | "other"; filter: boolean; numbered: number; empty: boolean; cas: boolean; paste?: boolean; of?: Sheet };
+export type SheetCtx = { kind: "find" | "store" | "other"; filter: boolean; numbered: number; empty: boolean; cas: boolean; paste?: boolean; of?: Sheet; name?: boolean };
+
+/** R357: the Shift + 9 action (the symbols palette), by a tap with its modifiers or a flick's layer; a free key holding it does nothing in a sheet. */
+const isSymbols = (key: Key, mods: Mods, layer: Layer | undefined): boolean => {
+  const a = key.user ? undefined : layer === undefined ? actionFor(key, mods.shift, mods.alpha) : key.actions[layer];
+  return a?.kind === "special" && a.name === "symbols";
+};
+
+/** R357: a letter Vars' name field types from a key's letter (Find types it lower case) in the case Alpha types it on the line: the capital
+ *  in Home, lower case in CAS, the other one with Shift (R58, R822), so the name typed is the name the line holds. Any other text stays. */
+function nameCase(job: SheetKey, key: Key, cas: boolean, shift: boolean): SheetKey {
+  const letter = letterOf(key);
+  if (job.kind !== "letter" || letter === undefined || job.ch !== letter.toLowerCase()) return job;
+  return { kind: "letter", ch: cas !== shift ? job.ch : letter.toUpperCase() };
+}
 
 /** R816: Memory's level (a list of names whose digit keys only highlight, R800): its Paste replaces the highlighted name. */
 const isMemory = (l: Level): boolean => l.digitPick === "highlight";
@@ -215,7 +232,8 @@ export function pastedName(text: string): string | undefined {
 /** What a tap (`layer` undefined, with the modifiers `mods` it is pressed in) or a flick (`layer`) on a key does in the open sheet: the one
  *  choice among Find, Store and the other lists, which sheetAct acts on and the keypad draws (sheetFace). Shift and Alpha keep their job
  *  in every sheet (route.ts takes them before the sheet does). */
-export function sheetJob(key: Key, s: SheetCtx, mods: Mods, layer: Layer | undefined): SheetKey {
+export function sheetJob(key: Key, ctx: SheetCtx, mods: Mods, layer: Layer | undefined): SheetKey {
+  const s: SheetCtx = ctx.of?.level.columns !== undefined ? { ...ctx, kind: "other" } : ctx; // R357: Shift + 9's palette over a name field is a grid sheet's level
   const p = key.actions.primary;
   if (p?.kind === "special" && (p.name === "shift" || p.name === "alpha")) return { kind: "pass" };
   if (s.paste && isPaste(key, mods, layer)) return { kind: "paste" };
@@ -225,6 +243,11 @@ export function sheetJob(key: Key, s: SheetCtx, mods: Mods, layer: Layer | undef
   if (s.of?.helpCloses && isHelp(key, mods, layer)) return { kind: "back" }; // R870: a second Help closes the unit view's Help sheet
   // R887: the ⚙ key's tap opens Settings on the sheet; Shift + it is Help, which stays dead in any other sheet (R863)
   if (p?.kind === "special" && p.name === "settings" && !key.user && (mods.shift || layer === "shift")) return { kind: "none" };
+  if (s.kind === "find" && (s.name ?? s.of?.level.nameField !== undefined)) {
+    // R357: Vars' name field: Shift + 9 is the Greek palette over it, and a key's letter keeps the case the line types
+    if (isSymbols(key, mods, layer)) return { kind: "palette" };
+    return nameCase(findKey(key, layer, mods.shift, s.empty, s.numbered, mods.alpha), key, s.cas, mods.shift || layer === "shift");
+  }
   if (s.kind === "find") return findKey(key, layer, mods.shift, s.empty, s.numbered, mods.alpha, s.of?.level.digitPick === "highlight");
   return layer === "alpha" || layer === "shift" ? sheetFlick(key, layer === "alpha", s.filter) : sheetKey(key, s.filter, s.numbered);
 }
@@ -276,7 +299,12 @@ export function sheetLetter(c: RouteCtx, ch: string): boolean {
   const grid = sheet.level.grid;
   // (the grid's menu took it, or its read is still to come; R300: a letter as a key whose one action types it)
   if (grid) return grid.key(c, { id: "letter", row: 0, col: 0, span: 1, cls: "fn", label: { primary: ch }, actions: { primary: { kind: "type", text: ch } } }, "primary") !== false;
-  if (sheet.level.filterable) sheet.level.type(sheet.id === "find" ? ch.toLowerCase() : ch);
+  const level = sheet.level;
+  const why = level.nameField?.refuse(level.filter, ch); // R357: a letter no name takes (π, ο) types nothing; the line says why
+  if (why !== undefined) {
+    level.said = why;
+    c.dead();
+  } else if (level.filterable) level.type(sheet.id === "find" && !level.nameField ? ch.toLowerCase() : ch); // (a name field keeps its case, R357)
   return true;
 }
 
@@ -287,8 +315,9 @@ export function sheetAct(c: RouteCtx, key: Key, layer: Layer | undefined, mods?:
   const shell = c.shell;
   const sheet = shell.sheet!;
   const level = sheet.level;
-  const find = sheet.id === "find";
-  const store = sheet.id === "store";
+  const grid = level.columns !== undefined; // R357: Shift + 9's palette over a name field reads its keys as a grid sheet does
+  const find = sheet.id === "find" && !grid;
+  const store = sheet.id === "store" && !grid;
   // Find reads the session's Shift; R281: a key that types a letter on the line types the same letter into the store sheet's name (x alone,
   // Alpha + Vars A, lower case in CAS, R58; a flick as its layer), so the typed path stores as before; a key that types no name goes on to
   // the line (`line`) with its Shift or Alpha, and one the sheet takes uses a one-shot Shift or Alpha up, as on the line
@@ -317,8 +346,18 @@ export function sheetAct(c: RouteCtx, key: Key, layer: Layer | undefined, mods?:
     case "back":
       if (!sheet.backOut()) shell.closeSheet(); // R704: Esc closes at the level the sheet was opened at
       return true;
-    case "letter":
-      level.type(k.ch);
+    case "letter": {
+      const why = level.nameField?.refuse(level.filter, k.ch); // R357: a letter or digit no name takes there types nothing; the line says why
+      if (why === undefined) level.type(k.ch);
+      else {
+        level.said = why;
+        c.dead();
+      }
+      return true;
+    }
+    case "palette":
+      // R357: Shift + 9's palette over the name field (its code and the palettes load first; the keys pressed meanwhile wait for them)
+      void holdKeys(c, import("./namePalette.ts").then((m) => m.openNamePalette(c, sheet, level)));
       return true;
     case "backspace":
       // in Find ⌫ on an empty query goes back from a category to the list of categories; elsewhere nothing to delete is a dead
@@ -341,7 +380,9 @@ export function sheetAct(c: RouteCtx, key: Key, layer: Layer | undefined, mods?:
       // R281: a key that types no name after ▶ (⌫ with nothing typed too, sheetKeys.ts storeKey): its job on the line.
       // R281f1: what was typed into the filter goes on the line first, one character at a time as typeLetter types it
       // (digits too), so the key meets the line it met before the sheet (x, Shift + space is x_)
-      for (const ch of level.filter) c.entry.run({ kind: "type", text: ch });
+      // R357: a name with a Greek letter goes on as one token (the registry's latexOf), as Vars inserts it, so Shift + ␣ subscripts it
+      if (level.nameField && /[^\x00-\x7f]/u.test(level.filter)) c.entry.run({ kind: "insert", latex: level.nameField.latex(level.filter) });
+      else for (const ch of level.filter) c.entry.run({ kind: "type", text: ch });
       shell.closeSheet();
       return false;
     case "paste": {
@@ -390,6 +431,8 @@ export function sheetAct(c: RouteCtx, key: Key, layer: Layer | undefined, mods?:
       return true;
     }
     case "none":
+      // R357: a digit first in the store sheet's name types nothing, and the line names the rule
+      if (store && level.filter === "" && DIGIT.test(key.id)) level.said = level.nameField?.refuse("", key.id.slice(1));
       c.dead(); // R770: a key the sheet does not use is dead (docs/05 3.7); the sheet stays
       return true;
     case "pass": {

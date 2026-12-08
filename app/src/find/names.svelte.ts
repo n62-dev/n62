@@ -17,7 +17,9 @@ import type { Session } from "../state/session.svelte.ts";
 import { symbol } from "../units/padCells.ts";
 import { OWN_PREFIX } from "../units/factors.ts";
 import type { UnitDef } from "../units/ownRecord.ts";
+import { NAME_FIELD } from "../views/nameField.ts";
 import { Sheet, type Chip, type Level } from "../views/sheet.svelte.ts";
+import { isName, latexOf } from "../engine/nameRegistry.ts";
 import type { FindIndex } from "./finder.ts";
 import { entriesOf, restoreDefs, type LoggedDef } from "./undoDefs.ts";
 import { insertOf, liveItem, nameLatex } from "./liveItem.ts";
@@ -330,12 +332,17 @@ export function showNames(shell: { sheet: Sheet | null }, entry: EntryController
   };
   /** Newest definition first (the empty query shows what was just stored). */
   const all = (): MenuItem[] => [...names()].sort((a, b) => b.time - a.time).map((n) => row(n));
+  /** R357: Vars' typed row, after the hits: a typed name that no stored name is (as drawn: ΔT, not its engine name DeltaT) goes on the
+   *  line as the registry draws it (latexOf), as the store sheet's Enter stores it. None while a chip filters (R819: its kind's names). */
+  const typed = (q: string): MenuItem[] =>
+    memory || (me?.chosen ?? "") !== "" || !isName(q) || stored().some((n) => typedName(n.name) === q) ? [] : [{ id: "typed", label: t("vars.insert", { name: q }), preview: t("vars.insertNote", { name: q }), run: () => entry.run({ kind: "insert", latex: latexOf(q) }) }];
   const found = (q: string): MenuItem[] => {
     const by = new Map(names().map((n) => [n.name, n]));
-    return search(NO_INDEX, q, { live: names().map(liveItem) }).flatMap((h) => {
+    const hits = search(NO_INDEX, q, { live: names().map(liveItem) }).flatMap((h) => {
       const n = by.get(h.item.names[0] ?? "");
       return n ? [row(n)] : [];
     });
+    return [...hits, ...typed(q)];
   };
   // Vars opens on the newest name, as before; its filter is Find's search over the names (the hits are rows, the grid is for the empty query)
   shell.sheet = new Sheet("find", t(memory ? "memory.title" : "vars.title"), listed, {
@@ -343,7 +350,7 @@ export function showNames(shell: { sheet: Sheet | null }, entry: EntryController
     chips: () => chipsOf(stored()),
     remember: false,
     // R800: a digit key only highlights a Memory row (Enter copies it); it never copies a name or arms Clear all
-    ...(memory ? { digitPick: "highlight" as const, note: () => (asked && asks(asked.id) ? memoryText("memory.replaceNote", { name: asked.name }) : undefined) } : { cells: NAME_COLUMNS, ...(newest() ? { at: newest() as string } : {}) }),
+    ...(memory ? { digitPick: "highlight" as const, note: () => (asked && asks(asked.id) ? memoryText("memory.replaceNote", { name: asked.name }) : undefined) } : { cells: NAME_COLUMNS, nameField: NAME_FIELD, ...(newest() ? { at: newest() as string } : {}) }),
   });
   me = shell.sheet.level;
 }

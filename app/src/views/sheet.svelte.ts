@@ -122,6 +122,11 @@ export class Level {
   readonly chips: (() => readonly Chip[]) | undefined;
   /** R819: the id of the chip tapped (the source reads `chosen`); "" is All. */
   chip = $state("");
+  /** R357: the level is a name field (the store sheet, Vars): its filter takes a defined name, and Shift + 9's Greek letters (sheetKeys.ts). */
+  readonly nameField: NameField | undefined;
+  /** R357: why the last press typed nothing (a name field's refusal, or a pick refused on the palette over it), drawn as the sheet's
+   *  line before anything else; the next letter typed or deleted clears it. */
+  said = $state<string | undefined>(undefined);
 
   constructor(title: string, source: () => readonly MenuItem[], memo: string, opts?: SheetOptions) {
     this.title = title;
@@ -129,7 +134,7 @@ export class Level {
     this.memo = memo;
     this.remember = opts?.remember ?? true;
     this.columns = opts?.columns;
-    this.digits = DIGIT_GRIDS.includes(memo) && opts?.columns !== undefined;
+    this.digits = (DIGIT_GRIDS.includes(memo) || opts?.digits === true) && opts?.columns !== undefined;
     this.digitPick = opts?.digitPick;
     this.cells = opts?.cells;
     this.window = opts?.window === true;
@@ -137,6 +142,7 @@ export class Level {
     this.note = opts?.note;
     this.grid = opts?.grid;
     this.chips = opts?.chips;
+    this.nameField = opts?.nameField;
     this.search = opts?.search;
     this.textSource = opts?.text;
     this.credits = opts?.credits;
@@ -291,6 +297,7 @@ export class Level {
   /** A letter typed into the filter (false: this level has no filter). */
   type(ch: string): boolean {
     if (!this.filterable) return false;
+    this.said = undefined;
     this.filter += ch;
     this.highlight = this.firstRow();
     return true;
@@ -299,10 +306,19 @@ export class Level {
   /** ⌫: the last filter letter goes (false: nothing to delete). */
   backspace(): boolean {
     if (this.filter === "") return false;
+    this.said = undefined;
     this.filter = this.filter.slice(0, -1);
     if (this.search || !this.rows.some((r) => r.index === this.highlight)) this.highlight = this.firstRow();
     return true;
   }
+}
+
+/** R357: what a name field (Level.nameField) needs of the names' code (views/nameField.ts; not this chunk's). */
+export interface NameField {
+  /** Why `ch` typed after `filter` makes no name (a digit first, π, ο, a letter that is no name: the grammar's line), else undefined. */
+  refuse(filter: string, ch: string): string | undefined;
+  /** The name as one token on the line (the registry's latexOf: `\operatorname{\Delta T}`). */
+  latex(name: string): string;
 }
 
 export interface SheetOptions {
@@ -311,6 +327,10 @@ export interface SheetOptions {
   at?: string;
   /** A grid of this many columns (see Level.columns). */
   columns?: number;
+  /** R357: the grid's digits pick a cell of the focused row, as Shift + 9's do (see Level.digits). */
+  digits?: true;
+  /** R357: the level is a name field (see Level.nameField). */
+  nameField?: NameField;
   /** R849: the level is a window (see Level.window; with `cells`). */
   window?: true;
   /** The icon drawn before the title (views/icons.ts; R83: the Menu's view). */
@@ -679,6 +699,13 @@ export class Sheet {
    *  open level as it was, its query and highlight kept. */
   openLevel(id: string, sub: SubMenu): void {
     this.push(this.level, id, sub);
+  }
+
+  /** R357: a grid of `items` over the open level (Shift + 9's palette over a name field): its digits pick a cell of the focused row, a
+   *  pick that keeps the sheet (MenuItem.keep) runs and stays; ‹, ◀ and Esc go back to the level under it as it was. */
+  openGrid(id: string, title: string, items: () => readonly MenuItem[], columns: number): void {
+    this.disarm();
+    this.levels = [...this.levels, new Level(title, items, `${this.level.memo}/${id}`, { columns, digits: true, remember: false })];
   }
 
   /** A submenu on top of `level`, from the item `id`. */
