@@ -10,7 +10,7 @@ import type { Chip, ChipTable } from "../input/chips.ts";
 import type { EntryController } from "./controller.ts";
 import { keyDone, press, wholeOp } from "./delete.ts";
 import { ownBox } from "./keyCaret.ts";
-import { asOneTerm, asPick, isPlainTerm, resultOnLine } from "./oneTerm.ts";
+import { asOneTerm, asPick, beforeFraction, isPlainTerm, resultOnLine } from "./oneTerm.ts";
 import { withEntryMacros } from "../render/macros.ts";
 import { EMARK, isChipLatex } from "./macros.ts";
 import { lineTouch } from "./lineTouch.ts";
@@ -373,6 +373,14 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   if (a.kind === "insert" && a.latex === TEN_POW && afterDigit(mf)) {
     // R27a (F22): after a digit its 10 would join the number (5 10ˣ 2 was 510²); the line says 5×10² instead
     apply(mf, { ...a, latex: tenPowAfterDigit(TEN_POW) });
+    mf.focus();
+    return;
+  }
+  if (a.kind === "type" && /^\d$/.test(a.text) && beforeFraction(mf)) {
+    // R985: a digit typed straight before a stacked fraction is a factor, and the line says so: 3×½, never "3 ½", which looks
+    // like the mixed-number template's 3½ (asOneTerm's rule for a typed key); the caret before the ×, so a next digit joins
+    mf.insert(`${a.text}\\times`, { format: "latex", selectionMode: "after" });
+    mf.position -= 1;
     mf.focus();
     return;
   }

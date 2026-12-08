@@ -3,12 +3,13 @@
 // serializer (the field's getValue("ascii-math"); "plain-text" gives the very same text, so ascii-math it is) turned into Giac
 // text by the small reader below, which follows textbook maths, not the app's parser:
 //   a fraction `(a)/(b)` (MathLive writes every fraction so) is one atom, so a power after it raises the whole fraction;
-//   a term beside a term is a product (`2pi`, `(1)(2)`, `2sqrt(2)`); `-2^2` is −(2²); a power is right-associative;
+//   a term beside a term is a product (`2pi`, `(1)(2)`, `2sqrt(2)`), but a whole number beside a fraction is the mixed number it
+//   looks like (R985: `2(5)/(6)` is 2⅚, so a line drawn 2 ⅚ that computes 2×5/6 is kind d); `-2^2` is −(2²); a power is right-associative;
 //   sin cos tan, arcsin arccos arctan, ln, log (base 10), log _b (base b), sqrt, root(n)(x) (the real n-th root, surd),
 //   |x|, x!, pi, e, i; `-:` (÷ of the one-line mode) divides as × multiplies.
 // What ascii-math writes without its structure, or what this reader does not take, is not read (a `skip` with the reason):
-// a chip, Ans, a unit or a constant (`\htmlStyle`), ᴇ (`undefined`), the one-line caret (`\char`), a number beside a fraction
-// (`2(5)/(6)`: the mixed number 2⅚ and the product 2×5/6 read alike; so any term written beside a fraction), a power or ! on a function's bracket (`sin (30)^2`), a
+// a chip, Ans, a unit or a constant (`\htmlStyle`), ᴇ (`undefined`), the one-line caret (`\char`), a decimal beside a fraction
+// (`2.5(1)/(2)`), a power or ! on a function's bracket (`sin (30)^2`), a
 // letter or name, a list, a matrix, `%`, `°′″`, `±`, `≈`, `=`, `,`, an empty box.
 import { convertLatexToAsciiMath } from "mathlive/ssr";
 
@@ -131,7 +132,7 @@ class Reader {
         a = { g: `(${a.g})${op}(${this.unary().g})`, k: "other" };
       } else if (this.startsFactor()) {
         const b = this.power();
-        if (b.k === "frac") skip("a term beside a fraction (2(5)/(6): the mixed number 2⅚ and the product 2×5/6 read alike)");
+        if (b.k === "frac" && a.k === "num") skip("a decimal beside a fraction (2.5(1)/(2))");
         a = { g: `(${a.g})*(${b.g})`, k: "other" };
       } else return a;
     }
@@ -174,6 +175,17 @@ class Reader {
     if (t.t === "num") {
       this.i++;
       const v = t.v.startsWith(".") ? `0${t.v}` : t.v.endsWith(".") ? t.v.slice(0, -1) : t.v;
+      // R985: a whole number written beside a fraction is the mixed number it looks like (2(5)/(6) is 2⅚), one atom as the
+      // template's is: a sign before it and a power after it take all of it
+      if (/^\d+$/.test(t.v) && this.isOp("(")) {
+        const back = this.i;
+        const a = this.group();
+        if (this.isOp("/") && this.ts[this.i + 1]?.v === "(") {
+          this.i++;
+          return { g: `(${v}+(${a})/(${this.group()}))`, k: "other" };
+        }
+        this.i = back;
+      }
       return { g: v, k: "num" };
     }
     if (t.t === "word") {
