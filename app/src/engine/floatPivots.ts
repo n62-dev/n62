@@ -6,7 +6,7 @@
 // the precision (7.6E-16 at 40 digits, 2E-35 at 60); a pivot of the matrix stays. One rule, for every path that decides
 // a decision-list function over a float matrix at two precisions (the exact path's decideTwice; G833's float path).
 // Synchronous, UI-free; only erasable TypeScript syntax.
-import { withDigits, type Giac } from "./numeric.ts";
+import { hasFloat, withDigits, type Giac } from "./numeric.ts";
 import { callsOf, isError, topLevelArgs } from "./giacPrint.ts";
 import { decisionName } from "./decisionAlias.ts";
 
@@ -17,9 +17,11 @@ const pivotProduct = (m: string): string => `product(apply(r->when(size(select(t
  * Whether every rank call of `expr` (typed Giac text) keeps pivots that hold at both precisions `lo` and `hi`: the
  * product of its argument's kept pivots at `lo` lies within half its size of the product at `hi`. A pivot the rounding
  * made changes by about 10^(lo-hi) between them, a pivot of the matrix by its rounding (approx(hilbert(10))'s product,
- * 2.2E-53, by 10^-27 of itself). An exact matrix gives the same product at both; an argument with
- * no lu (an error, a vector) or with no truth value (a free name) decides nothing here, as before G845. One Giac call
- * per rank call; `restore` is the Digits to leave.
+ * 2.2E-53, by 10^-27 of itself). An exact matrix gives the same product at both. Giac's lu takes a non-square matrix
+ * too (row reduction with row swaps: lu of a 3×4 matrix gives a 3×4 U), so a rank of any shape is checked. G845 fix
+ * round 1: where the check has no answer (lu fails: a vector; or no truth value: a free name), an argument that holds
+ * a float at `lo` does not hold (⚠, the safe side); one without a float (rank([[x,1],[1,x]])) decides nothing here.
+ * One Giac call per rank call, and one more where the check has no answer; `restore` is the Digits to leave.
  */
 export function floatPivotsHold(giac: Giac, expr: string, lo: number, hi: number, restore: number): boolean {
   for (const c of callsOf(expr, undefined, "typed")) {
@@ -30,7 +32,14 @@ export function floatPivotsHold(giac: Giac, expr: string, lo: number, hi: number
     const run = `Digits:=${lo}:;pasrka:=${w}:;Digits:=${hi}:;pasrkb:=${w}:;[abs(pasrka-pasrkb)<=abs(pasrkb)/2,purge(pasrka,pasrkb)][0]`;
     const out = withDigits(giac, hi, restore, () => giac.eval(run)).trim();
     if (!out.endsWith("true") && !out.endsWith("false")) giac.eval("purge(pasrka,pasrkb)");
-    if (!isError(out) && out.endsWith("false")) return false;
+    const answered = !isError(out) && (out.endsWith("true") || out.endsWith("false"));
+    if (answered ? out.endsWith("false") : floatArgument(giac, args[0]!, lo, restore)) return false;
   }
   return true;
+}
+
+/** The value of `arg` (typed Giac text) at Digits `lo` holds a float; an error holds none. */
+function floatArgument(giac: Giac, arg: string, lo: number, restore: number): boolean {
+  const v = withDigits(giac, lo, restore, () => giac.eval(arg));
+  return !isError(v) && hasFloat(v);
 }

@@ -16,6 +16,11 @@ describe.skipIf(!giacAvailable())("floatPivotsHold (G845; real Giac)", () => {
   it("a last pivot the rounding made after a cancellation does not hold (g845-rank-*, rank 2 derived; = 3 shown before)", () => {
     expect(holds("rank(approx([[0.001,0,6],[6.02E22,6,1.05],[0.001+6.02E22,0+6,6+1.05]]/10))")).toBe(false);
     expect(holds("rank(approx([[3628800,1,2E22],[1,10,3.7],[3628800+1,1+10,2E22+3.7]])*approx(10^(-5)*[[10,e,0.3],[0.2,0.3,6.02E8],[5040,3,3]]))")).toBe(false);
+    // G845 fix round 1: a non-square neighbour (3×4, row 3 = row 1 + row 2, rank 2 derived; g845-rank-sum-rows-3x4):
+    // Giac's lu takes it, and its last pivot is the rounding's as in the square one
+    expect(holds("rank(approx([[0.001,0,6,1],[6.02E22,6,1.05,1],[0.001+6.02E22,0+6,6+1.05,2]]/10))")).toBe(false);
+    // where the check has no answer (no lu: a vector), an argument holding a float does not hold
+    expect(holds("rank(approx([1,2]))")).toBe(false);
     // inside a sum too: every rank call is read
     expect(holds("1+rank(approx([[0.001,0,6],[6.02E22,6,1.05],[0.001+6.02E22,0+6,6+1.05]]/10))")).toBe(false);
   });
@@ -26,9 +31,11 @@ describe.skipIf(!giacAvailable())("floatPivotsHold (G845; real Giac)", () => {
       "rank(approx([[1,1],[1,1]]))", // g806-keep-rank-approx-1111
       "rank(approx([[1,2,3],[4,5,6],[7,8,9]]))", // g622-rank-approx-123
       "rank(approx(hilbert(10)))", // g845-keep-rank-approx-hilbert10
+      "rank(approx([[1,2],[2,4],[3,7]]))", // non-square, rank 2: its pivots hold
+      "rank(approx([[1,2,3],[2,4,7]]))", // wide, rank 2
       "rank([[1,2],[2,4]])", // exact: the same product at both precisions
-      "rank([[x,1],[1,x]])", // a free name: no truth value, decides nothing here
-      "rank([1,2])", // no lu: decides nothing here
+      "rank([[x,1],[1,x]])", // a free name and no float: no truth value, decides nothing here
+      "rank([1,2])", // no lu and no float: decides nothing here
       "floor(sin(10^20))", // no rank call
     ]) expect(holds(input), input).toBe(true);
     // g622-rank-approx-near-singular-1e-39: rank is 1 at 40 digits (patch 0068's window) and 2 at 60 and 80, so Home's

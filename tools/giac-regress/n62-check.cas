@@ -417,6 +417,8 @@ Digits:=40:; pc("g622-keep-rank-approx-123-246-111",'(rank(approx([[1,2,3],[2,4,
 Digits:=40:; pc("g622-keep-rank-exact-123",'(rank([[1,2,3],[4,5,6],[7,8,9]]))',2,5/10^12);
 // g622-keep-det-approx-123 (home.yaml, derived)
 Digits:=40:; pc("g622-keep-det-approx-123",'(det(approx([[1,2,3],[4,5,6],[7,8,9]])))',0,1/10^30);
+// g845-keep-rank-exact-1224 (home.yaml, derived)
+Digits:=40:; pc("g845-keep-rank-exact-1224",'(rank([[1,2],[2,4]]))',1,5/10^12);
 // g845-keep-rank-exact-sum-rows (home.yaml, derived)
 Digits:=40:; pc("g845-keep-rank-exact-sum-rows",'(rank([[1/1000,0,6],[602*10^20,6,105/100],[1/1000+602*10^20,0+6,6+105/100]]/10))',2,5/10^12);
 // g845-keep-rank-approx-hilbert10 (home.yaml, derived)
