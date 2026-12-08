@@ -2256,6 +2256,20 @@ cases:
   - { id: "g830-cas-keep-zero-pow-cos10", kind: "cas", input: "0^(cos(10))", expect: "infinity", source: "derived", note: "G830 control: Giac's unsigned infinity for a negative real exponent (F198), unchanged" }
   - { id: "g830-cas-keep-abs-sqrt-sin4", kind: "cas", input: "abs(sqrt(sin(4)))", expect: "sqrt(-sin(4))", source: "derived", note: "G830 control: abs was right" }
   - { id: "g830-cas-keep-sqrt-sin4-squared", kind: "cas", input: "sqrt(sin(4))^2", expect: "sin(4)", source: "derived", note: "G830 control: the square of the root is the radicand" }
+  - { id: "g830f1-cas-sign-exp-sqrt-sin4", kind: "cas", input: "sign(exp(sqrt(sin(4))))", expect: "exp(i*sqrt(-sin(4)))", source: "derived", note: "G830f1 (F532): sqrt(sin(4)) = i*sqrt(-sin(4)) (sin 4 < 0), so sign(exp(z)) = exp(i*im(z)) = exp(i*sqrt(-sin(4))); CAS showed 1 (Giac's sign took exp(z) as positive for any z with no literal i, patch 0088)" }
+  - { id: "g830f1-cas-sign-exp-sqrt-sin4-30", kind: "cas", input: "sign(exp(sqrt(sin(4))))", settings: { digits: 30 }, expect: "exp(i*sqrt(-sin(4)))", source: "derived", note: "G830f1 at 30 digits; CAS showed 1" }
+  - { id: "g830f1-cas-sign-exp-sqrt-2-minus-pi", kind: "cas", input: "sign(exp(sqrt(2-pi)))", expect: "exp(i*sqrt(-2+pi))", source: "derived", note: "G830f1: 2-pi < 0, so im(sqrt(2-pi)) = sqrt(pi-2), Giac's sqrt(-2+pi); CAS showed 1" }
+  - { id: "g830f1-cas-zero-pow-exp-2sqrt-sin4", kind: "cas", input: "0^(exp(2*sqrt(sin(4))))", expect: "error: noValue", source: "derived", note: "G830f1: the exponent -0.168286969489+0.985738046288*i has a negative real part, so 0 to it has no value; CAS showed 0" }
+  - { id: "g830f1-cas-zero-pow-exp-2sqrt-sin4-30", kind: "cas", input: "0^(exp(2*sqrt(sin(4))))", settings: { digits: 30 }, expect: "error: noValue", source: "derived", note: "G830f1 at 30 digits; CAS showed 0" }
+  - { id: "g830f1-cas-keep-zero-pow-exp-sqrt-sin4", kind: "cas", input: "0^(exp(sqrt(sin(4))))", expect: "0", source: "derived", note: "G830f1 control: the exponent's real part cos(sqrt(-sin(4))) = cos(0.8699) > 0, so 0 to it is 0 (patch 0088: Giac's exact re decides when sign is neither 1 nor -1)" }
+  - { id: "g830f1-cas-zero-pow-exp-i-sqrt-neg-sin4", kind: "cas", input: "0^(exp(i*sqrt(-sin(4))))", expect: "0", source: "derived", note: "G830f1: the same exponent written with i, real part cos(0.8699) > 0; CAS showed error: noValue" }
+  - { id: "g830f1-cas-zero-pow-1-plus-i", kind: "cas", input: "0^(1+i)", expect: "0", source: "derived", note: "G830f1: real part 1 > 0; CAS showed error: noValue" }
+  - { id: "g830f1-cas-keep-zero-pow-i", kind: "cas", input: "0^i", expect: "error: noValue", source: "derived", note: "G830f1 control: real part 0 (unchanged)" }
+  - { id: "g830f1-cas-keep-sign-exp-x", kind: "cas", input: "sign(exp(x))", expect: "1", source: "derived", note: "G830f1 control: a free name keeps Giac's real-variable rule" }
+  - { id: "g830f1-cas-keep-zero-pow-exp-x", kind: "cas", input: "0^(exp(x))", expect: "0", source: "derived", note: "G830f1 control: a free name keeps Giac's real-variable rule" }
+  - { id: "g830f1-cas-keep-sign-exp-1", kind: "cas", input: "sign(exp(1))", expect: "1", source: "derived", note: "G830f1 control: a real exponent" }
+  - { id: "g830f1-cas-keep-sign-exp-sqrt2", kind: "cas", input: "sign(exp(sqrt(2)))", expect: "1", source: "derived", note: "G830f1 control: a real exponent" }
+  - { id: "g830f1-cas-keep-zero-pow-exp-sqrt2", kind: "cas", input: "0^(exp(sqrt(2)))", expect: "0", source: "derived", note: "G830f1 control: a positive real exponent" }
   # --- hunt of the arch review 2026-11-10 (G509) ---
   - { id: "hunt-4.1-b", input: "1/3+sqrt(2)", settings: { digits: 20 }, oracle: "mpf(1)/3+sqrt(2)", expect: "1.7475468957064283821", mark: "≈", source: "oracle" }
   - { id: "hunt-4.2-b", input: "exp(pi*sqrt(163))", settings: { digits: 20 }, oracle: "exp(pi*sqrt(163))", expect: "262537412640768744", mark: "≈", source: "oracle" }
