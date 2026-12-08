@@ -673,7 +673,26 @@ export function outerGroups(s: string, q: Quoting): { open: number; close: numbe
  *  the one of the whole name `list[` opens a list literal (G832f1: the parser writes typed braces so), not `mylist[0]`.
  *  Stops at one that does not close. */
 export function vectorLiterals(s: string, q: Quoting): { open: number; close: number }[] {
-  const out: { open: number; close: number }[] = [];
+  return squareBrackets(s, q).flatMap(({ open, close, literal }) => (literal ? [{ open, close }] : []));
+}
+
+/** G832f1: the vector, matrix and list literals of `s` (vectorLiterals) that stand inside no other literal and no index
+ *  (`a[[0,1]]`'s `[0,1]` indexes), each with where it starts (`list[`'s `l`, else its `[`) and where it closes. */
+export function outerLiterals(s: string, q: Quoting): { start: number; close: number }[] {
+  const out: { start: number; close: number }[] = [];
+  let end = -1; // where the last bracket kept or passed over closes
+  for (const { open, close, literal } of squareBrackets(s, q)) {
+    if (open < end) continue;
+    end = close;
+    if (literal) out.push({ start: isNameChar(s.charAt(open - 1)) ? open + 1 - LIST_TYPE.length : open, close });
+  }
+  return out;
+}
+
+/** Every `[` of `s` (outside strings, at any depth) with where it closes and whether it opens a literal (vectorLiterals);
+ *  stops at one that does not close. */
+function squareBrackets(s: string, q: Quoting): { open: number; close: number; literal: boolean }[] {
+  const out: { open: number; close: number; literal: boolean }[] = [];
   walk(s, 0, (k, _d, ch) => {
     if (ch !== "[") return false;
     const close = closing(s, k, q);
@@ -681,7 +700,7 @@ export function vectorLiterals(s: string, q: Quoting): { open: number; close: nu
     const last = s.slice(0, k).trimEnd().slice(-1);
     const at = k + 1 - LIST_TYPE.length;
     const list = at >= 0 && s.startsWith(LIST_TYPE, at) && !isNameChar(s.charAt(at - 1)) && s.charAt(at - 1) !== ".";
-    if (list || !(isNameChar(last) || last === "]" || last === ")" || last === '"')) out.push({ open: k, close });
+    out.push({ open: k, close, literal: list || !(isNameChar(last) || last === "]" || last === ")" || last === '"') });
     return false;
   }, q);
   return out;

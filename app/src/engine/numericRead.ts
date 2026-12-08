@@ -7,9 +7,10 @@
 import type { ValueFacts } from "./types.ts";
 import { confirmedDigits, decimalFromString, isZero, type ComplexValue, type DecimalValue, type PrecisionWhy } from "./format.ts";
 import { decimalFromRational } from "./rational.ts";
+import { toExactLiterals } from "./exactLiterals.ts";
 import { binary64Of } from "./binary64.ts";
 import type { GiacValue } from "./bridge.ts";
-import { callsOf, functionsIn, isError, LIST_TYPE, mapNumbers, matrixTyped, numbers, type Quoting, RATIONAL, topLevelArgs, vectorLiterals, wholeCall, withoutStrings } from "./giacPrint.ts";
+import { callsOf, functionsIn, isError, LIST_TYPE, mapNumbers, matrixTyped, numbers, outerLiterals, type Quoting, RATIONAL, topLevelArgs, vectorLiterals, wholeCall, withoutStrings } from "./giacPrint.ts";
 import { complexReplacedIn, partsOf } from "./complex.ts";
 import { AUDITED_FUNCTIONS } from "./names.ts";
 import { noisePart, ZERO } from "./rootofNoise.ts";
@@ -50,6 +51,21 @@ export function hasFloat(text: string): boolean {
  *  those doubles and agree on their noise: inv(sin(M)) confirmed 38 digits where 13 are right. */
 export function floatBesideVector(text: string): boolean {
   return vectorLiterals(text, "typed").length > 0 && [...numbers(text, "typed")].some((n) => n.mant.includes(".") || n.exp !== undefined);
+}
+
+/** G832f1: typed `text` with each outermost vector, matrix or list literal (vectorLiterals) outside an index written as
+ *  `evalf(…)` of itself with its decimals exact, so the whole vector is Giac's floats at Digits before any arithmetic
+ *  meets it: an all-float vector stays at Digits (`evalf([1/10,1])/3` at 40 digits, inv(sin(M)) right to 38 digits at 40
+ *  where the typed one is right to 13), and a step Giac takes in doubles prints a double, which the reads see (G140). A
+ *  literal inside an index stays exact (`m[[0,1]]` fails, `m[evalf([0,1])]` reads an element). */
+export function literalsAtDigits(text: string): string {
+  let out = "";
+  let i = 0;
+  for (const { start, close } of outerLiterals(text, "typed")) {
+    out += `${text.slice(i, start)}evalf(${toExactLiterals(text.slice(start, close + 1))})`;
+    i = close + 1;
+  }
+  return out + text.slice(i);
 }
 
 /**
@@ -142,7 +158,7 @@ export function unreadPrecision(input: string): boolean {
 }
 
 /** G91: the facts of a value whose input holds an unread precision (unreadPrecision), or, on the float path, a float
- *  beside a vector (floatBesideVector, G832): ⚠ without a count, why "unchecked" (a warning it already has is kept). */
+ *  beside a vector whose literal read failed (floatBesideVector, G832f1): ⚠ without a count, why "unchecked" (a warning it already has is kept). */
 export function unreadFacts(facts: readonly ElementFacts[]): ElementFacts[] {
   return facts.map((f) => (f.exact ? f : { ...f, reliableDigits: null, warn: f.warn ?? ("unchecked" as const) }));
 }

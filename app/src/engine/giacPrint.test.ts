@@ -20,6 +20,7 @@ import {
   noneOpen,
   opening,
   outerGroups,
+  outerLiterals,
   vectorLiterals,
   powersIn,
   programParams,
@@ -76,6 +77,12 @@ describe("brackets", () => {
     expect(vectorLiterals("[1,2", "typed")).toEqual([]);
     expect(vectorLiterals("list[1,2]", "typed")).toEqual([{ open: 4, close: 8 }]); // G832f1: the parser's braces
     for (const index of ["mylist[0]", "a.list[0]"]) expect(vectorLiterals(index, "typed")).toEqual([]);
+  });
+  it("G832f1: outerLiterals gives the literals inside no other literal and no index, a list from its name", () => {
+    expect(outerLiterals("inv([[1,2],[3,4]])+list[1,2]", "typed")).toEqual([{ start: 4, close: 16 }, { start: 19, close: 27 }]);
+    expect(outerLiterals("a[[0,1]]+[0.5,1][1]", "typed")).toEqual([{ start: 9, close: 15 }]);
+    expect(outerLiterals("[a[0],1]", "typed")).toEqual([{ start: 0, close: 7 }]);
+    expect(outerLiterals("mylist[0]+f(x)[1]", "typed")).toEqual([]);
   });
   it("G377: outerGroups gives the outer brackets with the name that calls each, skips strings, stops at an unclosed one", () => {
     expect(outerGroups('piecewise(x==1,2,3)+[a,(b)]-"(" + {c}', "typed")).toEqual([
