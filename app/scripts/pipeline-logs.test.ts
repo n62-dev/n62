@@ -167,6 +167,15 @@ describe("golden and e2e logs", () => {
     expect(onlyTiming("e2e", l("sheetsview.spec.ts", "412 × 915 › (a) Copy ›: the sheet lies in the history area and clear of the keypad"))).toBe(false);
     expect(onlyTiming("e2e", l("rows.spec.ts", "a job under 50 ms never shows the dash"))).toBe(false);
   });
+  it("e2e (R989f1): the fold hint's ⌄-to-fold time bound is timing (#2076: 2690 ms against 2500 under load), and runs quiet", () => {
+    const title = "(a) the first ⌄ tap shows the hint with its card; the keys stay up during it and fold when it ends, within 2 s";
+    for (const w of [412, 360]) {
+      expect(onlyTiming("e2e", `  1) [chromium-phone] › test/hints.spec.ts:43:5 › at ${w} px › ${title} ────────────\n`)).toBe(true);
+      expect(E2E_TIMING_GREP.some((r) => r.test(`chromium-phone hints.spec.ts at ${w} px ${title}`))).toBe(true);
+    }
+    // the hint's other tests have no time bound of their own
+    expect(E2E_TIMING_GREP.some((r) => r.test("chromium-phone hints.spec.ts at 412 px (b) a tap anywhere during the hint folds at once and does nothing else"))).toBe(false);
+  });
   it("e2e (A281f1): the quiet project's grep takes a list entry only in its own file (Playwright's grep title: file, describes, title)", () => {
     const grep = (title: string): boolean => E2E_TIMING_GREP.some((r) => r.test(title));
     expect(grep("chromium-phone-quiet unittap.spec.ts R801: a tap on a unit slot, 360 × 740 a tap on the reading, then the hardware key m, still types into the slot")).toBe(true);
