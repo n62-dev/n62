@@ -6,6 +6,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { check, engineReady, loadCore, replay, type CoreCase } from "../test/core-lib.ts";
 import { open, tap } from "../test/helpers.ts";
 import { writeServiceWorker } from "../vite-plugin-pwa-lite.ts";
 import { serve, type Site } from "./site.ts";
@@ -235,4 +236,125 @@ test("navigator.storage.persist() is asked once, after the first stored value", 
   await tap(page, ["d2", "add", "d2", "enter"]);
   await page.waitForTimeout(1500);
   expect(await asked()).toBe(1);
+});
+
+// A204: the Content-Security-Policy of the built page (same origin only). Expected values: derived (the package's list of
+// what the policy blocks and what must go on working). The engine worker takes its policy from its own response headers,
+// which a static host does not set: only the page is checked.
+interface Violation {
+  directive: string;
+  blocked: string;
+}
+declare global {
+  interface Window {
+    __violations: Violation[];
+    __ran?: string[];
+  }
+}
+/** Every violation the page reports from its first byte on (an init script is not under the page's policy). */
+const listen = (page: Page): Promise<unknown> =>
+  page.addInitScript(() => {
+    window.__violations = [];
+    document.addEventListener("securitypolicyviolation", (e) => window.__violations.push({ directive: e.effectiveDirective, blocked: e.blockedURI }));
+  });
+const violations = (page: Page): Promise<Violation[]> => page.evaluate(() => window.__violations);
+
+test.describe("Content-Security-Policy", () => {
+  test.use({ serviceWorkers: "block" });
+
+  test("the built page carries a policy, right after the charset", async ({ page }) => {
+    await open(page, "");
+    const head = await page.evaluate(() => Array.from(document.head.children).slice(0, 2).map((e) => [e.getAttribute("http-equiv") ?? (e.hasAttribute("charset") ? "charset" : e.tagName), e.getAttribute("content") ?? ""]));
+    expect(head.map((h) => h[0])).toEqual(["charset", "Content-Security-Policy"]);
+    const rules: Record<string, string[]> = {};
+    for (const rule of (head[1]?.[1] ?? "").split(";")) {
+      const [name = "", ...from] = rule.trim().split(" ");
+      rules[name] = from;
+    }
+    expect(rules["default-src"]).toEqual(["'self'"]);
+    expect(rules["connect-src"]).toEqual(["'self'"]);
+    expect(rules["object-src"]).toEqual(["'none'"]);
+    expect(rules["base-uri"]).toEqual(["'self'"]);
+    const scripts = rules["script-src"] ?? [];
+    expect(scripts.filter((s) => !s.startsWith("'sha256-"))).toEqual(["'self'", "'wasm-unsafe-eval'"]);
+    expect(scripts.filter((s) => s.startsWith("'sha256-"))).toHaveLength(2); // the stored look and the browser check
+  });
+
+  test("a script or a handler added at run time does not run", async ({ page }) => {
+    await listen(page);
+    await open(page, "");
+    await page.evaluate(() => {
+      window.__ran = [];
+      const s = document.createElement("script");
+      s.textContent = "window.__ran.push('script')";
+      document.head.append(s);
+      const d = document.createElement("div");
+      d.innerHTML = '<img src="data:," onerror="window.__ran.push(\'handler\')">'; // markup as {@html} puts it in
+      document.body.append(d);
+    });
+    await expect.poll(async () => (await violations(page)).map((v) => v.directive).sort()).toEqual(["script-src-attr", "script-src-elem"]);
+    expect(await page.evaluate(() => window.__ran)).toEqual([]);
+  });
+
+  test("a request to another origin is blocked", async ({ page }) => {
+    let reached = 0; // answered here: no test goes to the network
+    await page.route("https://example.org/**", (route) => (reached++, route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" }, body: "x" })));
+    await listen(page);
+    await open(page, "");
+    expect(await page.evaluate(() => fetch("https://example.org/").then(() => "sent", () => "blocked"))).toBe("blocked");
+    await expect.poll(() => violations(page)).toEqual([{ directive: "connect-src", blocked: "https://example.org/" }]);
+    expect(reached).toBe(0);
+  });
+
+  // Controls: they pass without the policy too, and must go on passing with it, with no violation at all.
+  const clean = async (page: Page): Promise<void> => {
+    // every font of the page, used or not: a font Vite inlined as data: would be refused only when first drawn
+    await page.evaluate(() => Promise.all(Array.from(document.fonts, (f) => f.load().catch(() => undefined))));
+    expect(await violations(page)).toEqual([]);
+  };
+
+  for (const id of ["c13", "c46", "c67"])
+    test(`control ${id}: ${id === "c13" ? "a Home result" : id === "c46" ? "a plot" : "a unit result"}`, async ({ page }) => {
+      const c = loadCore().find((x) => x.id === id) as CoreCase;
+      await listen(page);
+      await open(page, "");
+      await engineReady(page);
+      await replay(page, c.keys);
+      await check(page, c.expect, c.id);
+      // the curve itself, not only the engine's readout: the drawing function is built on the page (x² − 2 at 1.5)
+      if (id === "c46")
+        expect(await page.evaluate(() => (window.n62.plot.board as unknown as { objectsList: { elType: string; Y(t: number): number }[] }).objectsList.filter((o) => o.elType === "curve" || o.elType === "functiongraph").map((o) => o.Y(1.5)).filter(Number.isFinite))).toContain(0.25);
+      await clean(page);
+    });
+
+  test("control: Find opens and finds", async ({ page }) => {
+    await listen(page);
+    await open(page, "");
+    await tap(page, ["math", "tmpl"]);
+    await expect(page.getByTestId("find").locator('[data-id="const:c"]')).toBeVisible(); // the fetched index
+    await clean(page);
+  });
+
+  test("control: a stored theme's stylesheet is linked and loaded by the inline script alone", async ({ page }) => {
+    await listen(page);
+    await page.addInitScript(() => localStorage.setItem("n62.look", JSON.stringify({ family: "solarized", brightness: "dark" })));
+    await page.route("**/assets/*.js", (route) => route.abort()); // no bundle: what is linked, the inline script linked
+    await page.goto("/");
+    await expect.poll(() => page.evaluate(() => Array.from(document.styleSheets).some((s) => /\/solarized-[\w-]+\.css$/.test(s.href ?? "") && s.cssRules.length > 0))).toBe(true);
+    await expect(page.locator("html")).toHaveAttribute("data-family", "solarized");
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("control: Report a problem opens its link", async ({ page, context }) => {
+    await context.route("https://github.com/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<title>form</title>" }));
+    await listen(page);
+    await open(page, "");
+    await tap(page, ["help"]);
+    const menu = page.getByTestId("menu");
+    await menu.locator('[data-id="help"]').tap();
+    const popup = page.waitForEvent("popup");
+    await menu.locator('[data-id="report"]').tap();
+    expect((await popup).url()).toMatch(/^https:\/\/github\.com\/n62-dev\/n62\/issues\/new\?template=bug\.yml&/);
+    await clean(page);
+  });
 });

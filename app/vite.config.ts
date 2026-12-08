@@ -3,6 +3,7 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig } from "vitest/config";
 import { aboutPlugin } from "./vite-plugin-about.ts";
 import { chunkModulesPlugin } from "./vite-plugin-chunk-modules.ts";
+import { cspPlugin } from "./vite-plugin-csp.ts";
 import { engineFiles, pwaLite } from "./vite-plugin-pwa-lite.ts";
 import { themeCssPlugin } from "./vite-plugin-theme-css.ts";
 import { yamlPlugin } from "./vite-plugin-yaml.ts";
@@ -15,7 +16,7 @@ const unitInput = { name: "chipUnit", test: /[\\/]src[\\/]input[\\/](?:chipUnit|
 export default defineConfig(({ command }) => ({
   define: { __GIAC_MJS__: JSON.stringify((command === "build" && engineFiles("public/engine")?.mjs) || "giac.mjs") },
   base: "./",
-  plugins: [yamlPlugin(), aboutPlugin(), svelte(), themeCssPlugin(), chunkModulesPlugin(), pwaLite()],
+  plugins: [yamlPlugin(), aboutPlugin(), svelte(), themeCssPlugin(), cspPlugin(), chunkModulesPlugin(), pwaLite()],
   // R294 (archive/r21-chunks.md): every module an entry imports statically stays in the one start chunk, so a lazy chunk that imports a start value no longer makes Rolldown cut it out into shared files.
   build: { target: "es2022", manifest: true, rolldownOptions: { output: { codeSplitting: { groups: [{ name: "start", tags: ["$initial"], priority: 100 }, unitInput] } } } },
   worker: { plugins: () => [yamlPlugin()] }, // golden.worker.ts reads the golden YAML files (A20)
