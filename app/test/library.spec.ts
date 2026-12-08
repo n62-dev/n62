@@ -57,7 +57,7 @@ test("beams.txt through the picker: beam_M is in Find with its description, and 
   // Vars (Find on the user's names, R4b), b e a m: the library's function, its description in the preview
   await tap(page, ["vars", "math", "frac", "vars", "neg"]);
   const find = page.getByTestId("find");
-  await expect(find.getByTestId("sheet-filter")).toHaveText("beam");
+  await expect(find.getByTestId("sheet-filter")).toHaveText("BEAM"); // R357: Vars types the line's case (Home: capitals); the search ignores case
   await expect(find.locator('[role="menuitem"]').first()).toHaveAttribute("data-id", "userfn:beam_M");
   await expect(find.locator('[role^="menuitem"][data-id="userfn:beam_w"]')).toBeVisible();
   await expect(find.getByTestId("find-preview")).toHaveText("beam_M(…) · Maximum bending moment of a simply supported beam under a uniform load q over span L: q·L²/8");

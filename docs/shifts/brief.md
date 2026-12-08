@@ -60,7 +60,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N33 | [R357](packages/R357.md) the name field takes any defined name (Store … | ron, Opus | `p1/ron-namefield` | R356 |
 | N34 | [R358](packages/R358.md) letters typed under Alpha lock are one name … | ron, Opus | `p1/ron-alphaword` | R356 |
 | N35 | [R630](packages/R630.md) a list or matrix (stored, Ans or a result ch … | ron, Opus | `p1/ron-listindex` | R356 |
 | N36 | [R370](packages/R370.md) the Function app's F1…F0 are registered fu … | ron, Opus | `p1/ron-slotcalls` | G394, R356, R355 |
@@ -80,37 +79,37 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 |---|---|---|---|---|
 | B70c | [G832](packages/G832.md) Home's float path after an exact timeout confirms 38 digits of inv(sin(M)) at 30 where 13 are right … | gorge, Opus | `p1/gorge-floatmatsin` | – |
 | B70c1 | [G833](packages/G833.md) Home's float path after an exact timeout confirms rank 3 of sin(10⁵·M) where it is 2 … | gorge, Opus | `p1/gorge-floatrank` | G832 |
-| B70g | [G835](packages/G835.md) `gammad_icdf` and `betad_icdf` join G44' … | gorge, Sonnet | `p1/gorge-icdfpolish2` | – |
+| B70g | [G835](packages/G835.md) `gammad_icdf` and `betad_icdf` join G44' … | gorge, Opus | `p1/gorge-icdfpolish2` | – |
 | B70h | [G836](packages/G836.md) the Function app's Area shows only the d … | gorge, Opus | `p1/gorge-areadigits` | – |
 | B70i | [G837](packages/G837.md) `(x^n)^(p/n)` with odd n is not folded t … | gorge, Opus | `p1/gorge-oddrootfold` | – |
 | B70j | [G838](packages/G838.md) Solve accepts a bracketed root whose f′ … | gorge, Opus | `p1/gorge-rootnoderiv` | – |
-| B70k | [G840](packages/G840.md) a huge exact fraction goes to the float … | gorge, Sonnet | `p1/gorge-hugerational` | – |
-| B70l | [G841](packages/G841.md) an integral of an identically zero integ … | gorge, Sonnet | `p1/gorge-zerointegral` | – |
-| B70m | [G839](packages/G839.md) the Area never claims divergence it did … | gorge, Sonnet | `p1/gorge-areafallback` | G836 |
-| B70n | [G842](packages/G842.md) Solve finds a root near a domain edge, a … | gorge, Sonnet | `p1/gorge-edgeroots` | G838 |
-| B70o | [G843](packages/G843.md) Solve answers the root nearest the guess … | gorge, Sonnet | `p1/gorge-nearestroot` | G842 |
-| B70p | [G844](packages/G844.md) Solve's and the Plot's info lines say wh … | gorge, Sonnet | `p1/gorge-solvecorners` | G505, G838 |
-| B72 | [G533](packages/G533.md) the hunt's golden rows, part 2: HUNT-2's rows with an oracle, in Home and CAS at 12 and 30 … | gorge, Sonnet | `p1/gorge-huntdecisions` | G509 |
-| B73 | [G534](packages/G534.md) the hunt's golden rows, part 3: CAS, units, Solve and the Function views … | gorge, Sonnet | `p1/gorge-huntviews` | G509 |
-| B74 | [A161](packages/A161.md) `size-check.ts` keeps the rule and the newest raise; the raise history stays in git … | annabell, Sonnet | `p1/annabell-pinlog` | – |
-| B75 | [G407](packages/G407.md) the gate's text and import rules cover every folder of `app/src`, not a named list … | gorge, Sonnet | `p1/gorge-gatefolders` | – |
-| B76 | [G502](packages/G502.md) trust facts are built in one module … | gorge, Sonnet | `p1/gorge-trustmodule` | G407 |
+| B70k | [G840](packages/G840.md) a huge exact fraction goes to the float … | gorge, Opus | `p1/gorge-hugerational` | – |
+| B70l | [G841](packages/G841.md) an integral of an identically zero integ … | gorge, Opus | `p1/gorge-zerointegral` | – |
+| B70m | [G839](packages/G839.md) the Area never claims divergence it did … | gorge, Opus | `p1/gorge-areafallback` | G836 |
+| B70n | [G842](packages/G842.md) Solve finds a root near a domain edge, a … | gorge, Opus | `p1/gorge-edgeroots` | G838 |
+| B70o | [G843](packages/G843.md) Solve answers the root nearest the guess … | gorge, Opus | `p1/gorge-nearestroot` | G842 |
+| B70p | [G844](packages/G844.md) Solve's and the Plot's info lines say wh … | gorge, Opus | `p1/gorge-solvecorners` | G505, G838 |
+| B72 | [G533](packages/G533.md) the hunt's golden rows, part 2: HUNT-2's rows with an oracle, in Home and CAS at 12 and 30 … | gorge, Opus | `p1/gorge-huntdecisions` | G509 |
+| B73 | [G534](packages/G534.md) the hunt's golden rows, part 3: CAS, units, Solve and the Function views … | gorge, Opus | `p1/gorge-huntviews` | G509 |
+| B74 | [A161](packages/A161.md) `size-check.ts` keeps the rule and the newest raise; the raise history stays in git … | annabell, Opus | `p1/annabell-pinlog` | – |
+| B75 | [G407](packages/G407.md) the gate's text and import rules cover every folder of `app/src`, not a named list … | gorge, Opus | `p1/gorge-gatefolders` | – |
+| B76 | [G502](packages/G502.md) trust facts are built in one module … | gorge, Opus | `p1/gorge-trustmodule` | G407 |
 | B76a | [G829](packages/G829.md) split `app/src/engine/host.ts` under 800 lines, part 2 … | gorge, Opus | `p1/gorge-splithost2` | – |
 | B77 | [G500](packages/G500.md) Solve's unit job builder: equations with uni … | gorge, Opus | `p1/gorge-solvejob` | – |
-| B78 | [G522](packages/G522.md) the golden gate solves with units: a `solveu … | gorge, Sonnet | `p1/gorge-solveunitsgate` | G500 |
+| B78 | [G522](packages/G522.md) the golden gate solves with units: a `solveu … | gorge, Opus | `p1/gorge-solveunitsgate` | G500 |
 | B79 | [G508](packages/G508.md) `max`, `min` and `mod` in a unit formula, wi … | gorge, Opus | `p1/gorge-unitmaxmod` | – |
 | B80 | [G528](packages/G528.md) a stored expression read in Home gives its v … | gorge, Opus | `p1/gorge-storedexpr` | – |
 | B81 | [G516](packages/G516.md) a backup's definitions and chips pass the li … | gorge, Opus | `p1/gorge-backupcheck` | G394 |
-| B82 | [G507](packages/G507.md) a user function keeps the line that defined … | gorge, Sonnet | `p1/gorge-fnsource` | G394 |
-| B83 | [G395](packages/G395.md) the library keeps the registry's names, and … | gorge, Sonnet | `p1/gorge-namefiles` | G394 |
-| B84 | [G505](packages/G505.md) Solve's and Function's info lines come from … | gorge, Sonnet | `p1/gorge-infocodes` | R367 |
+| B82 | [G507](packages/G507.md) a user function keeps the line that defined … | gorge, Opus | `p1/gorge-fnsource` | G394 |
+| B83 | [G395](packages/G395.md) the library keeps the registry's names, and … | gorge, Opus | `p1/gorge-namefiles` | G394 |
+| B84 | [G505](packages/G505.md) Solve's and Function's info lines come from … | gorge, Opus | `p1/gorge-infocodes` | R367 |
 | B85 | [G630](packages/G630.md) an oracle for HUNT-2's 251 decision rows jud … | gorge, Opus | `p1/gorge-hunt2oracle` | G533 |
-| B86 | [G631](packages/G631.md) an oracle for the hunt's 59 CAS rows and HUN … | gorge, Sonnet | `p1/gorge-huntcasoracle` | G534, G630 |
-| B87 | [G519](packages/G519.md) MPFI is part of the engine every channel ships … | gorge, Sonnet | `p1/gorge-mpfibuild` | A200 |
-| B88 | [G536](packages/G536.md) Giac's interval of an integer or a float holds the number … | gorge, Sonnet | `p1/gorge-intervalpoint` | G519 |
+| B86 | [G631](packages/G631.md) an oracle for the hunt's 59 CAS rows and HUN … | gorge, Opus | `p1/gorge-huntcasoracle` | G534, G630 |
+| B87 | [G519](packages/G519.md) MPFI is part of the engine every channel ships … | gorge, Opus | `p1/gorge-mpfibuild` | A200 |
+| B88 | [G536](packages/G536.md) Giac's interval of an integer or a float holds the number … | gorge, Opus | `p1/gorge-intervalpoint` | G519 |
 | B89 | [G520](packages/G520.md) an MPFI interval confirms Home's digits for the allowlisted class … | gorge, Opus | `p1/gorge-intervalcheck` | G536 |
 | B90 | [G537](packages/G537.md) floor, ceil, sign and comparisons of the allowlisted class by an interval … | gorge, Opus | `p1/gorge-intervaldecide` | G520 |
-| B91 | [G515](packages/G515.md) what is drawn for a result reads back as what the engine answered … | gorge, Sonnet | `p1/gorge-drawback` | – |
+| B91 | [G515](packages/G515.md) what is drawn for a result reads back as what the engine answered … | gorge, Opus | `p1/gorge-drawback` | – |
 
 ### Lane C queue (owner, 2026-12-02: a third lane from A286; ron's rows beside lane A's entry rows)
 
@@ -123,6 +122,8 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 | D6 | [A203](packages/A203.md) IndexedDB open cost | annabell, Sonnet | `p1/annabell-kvopen` | – |
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
 | D8 | [A240](packages/A240.md) the UI walk, weekly | annabell, Sonnet | `p1/annabell-uiwalk` | R701 |
+| C56 | [R990](packages/R990.md) the start-time background loads wait for the engine | ron, Opus | `p1/ron-loadsafterready` | – |
+| D9 | [A294](packages/A294.md) why giac.mjs arrives late on a cold start; R990 on the Tab One | annabell, Sonnet | `p1/annabell-giacmjswait` | R990 |
 | C26e | [R981](packages/R981.md) the unit view draws a power on a number's slot in brackets, (2 m)³ | ron, Opus | `p1/ron-unitpowbracket` | – |
 | C26f | [R982](packages/R982.md) a comma in a matrix cell goes to the next cell | ron, Opus | `p1/ron-matrixcomma` | – |
 | C26g | [R983](packages/R983.md) Paste reads a matrix as Copy writes it | ron, Opus | `p1/ron-pastematrix` | R982 |
@@ -140,8 +141,6 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 | C49 | [R579](packages/R579.md) Solve and Plot read out their numbers and me … | ron, Opus | `p1/ron-solvewords` | G505 |
 | C50 | [A207](packages/A207.md) a layer order for `app/src`, held by a ratch … | annabell, Opus | `p1/annabell-layers` | G407 |
 | C55 | [R781f1](packages/R781f1.md) Hand = Left keeps the reading order inside a run … | ron, Opus | `p1/ron-leftorder` | – |
-| C56 | [R990](packages/R990.md) the start-time background loads wait for the engine | ron, Opus | `p1/ron-loadsafterready` | – |
-| D9 | [A294](packages/A294.md) why giac.mjs arrives late on a cold start; R990 on the Tab One | annabell, Sonnet | `p1/annabell-giacmjswait` | R990 |
 
 **Not queue rows** (henri never starts them; a session moves a row in when its condition is met). [R519](packages/R519.md) (pass 298; branch `p1/ron-worstrow` kept at 5fa775fff, the sheet's row done): after G518 merges (G518 waits for G508 and G520, none queued); its rerun: R519.md's last line. Night review 2026-12-04: [A288](packages/A288.md) then [A290](packages/A290.md) with no lane running; [A293](packages/A293.md) (pass 305) by day the same way (they change the scripts the lanes run); [G825](packages/G825.md) on the weekly extreme night after the tag. `../n62-next` is dropped (owner, 2026-12-02: 44 conflicting files; its packages rebuild on phase-1). [A271](packages/A271.md) (pass 240; branch `p1/annabell-backtwice` kept, code done): its device check on the night's device or by day, the Tab One or the Fairphone, whichever is plugged in first; the rerun drops its "Needs the user" line and its report gives the docs/05 text. Waiting for the owner: R225 (the iPhone check), R223 (the measurements), A61 (the Fairphone), A82 (the release candidate on the Fairphone); after the tag S90 and S95 (after A230), then A231, then A240 (after R700, R709). By day A91, then G406 (no lane running); R292 on the release candidate. With no lane running (a stop the owner calls): S33. When Parisse publishes a numbered giac_2.1.0-<n> (a session checks his Debian folder): G788, the re-pin. After the tag: R254 then R343 (RPN's keys and stack view; owner, 2026-11-16), A76, A133 to A135, A141 to A143, A154 to A156.
 

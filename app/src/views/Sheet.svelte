@@ -65,7 +65,7 @@
   const items = $derived(rows.map((r) => r.item));
   const columns = $derived(level.columns);
   /** The line under the list: an armed item's question (R281), the level's own note, else the highlighted item's details. */
-  const note = $derived(items.find((x) => x.id === sheet.armed)?.confirm?.note ?? level.note?.() ?? level.current?.preview);
+  const note = $derived(level.said ?? items.find((x) => x.id === sheet.armed)?.confirm?.note ?? level.note?.() ?? level.current?.preview); // (R357: a refusal first)
   /** R818: the highlighted name's tag, after its details line (not after a question or a note, which are not its details). */
   const tag = $derived(note === level.current?.preview ? level.current?.tag : undefined);
   /** The palettes' normal cell height: Tmpl's templates need more than the Shift palettes' one symbol or word. */
@@ -204,7 +204,7 @@
            corner. -->
       <div class="head">
         <span class="gtitle" data-testid="sheet-title">{sheet.path}</span>
-        <span class="hint" data-testid="sheet-hint">{level.current?.label ?? ""}</span>
+        <span class="hint" data-testid="sheet-hint">{level.said ?? level.current?.label ?? ""}</span>
         {#if cutTop || cutBottom}<span class="count" data-testid="sheet-count">{sheetText("sheet.count", { n: String(rows.length) })}</span>{/if}
         {@render fill()}
         <button type="button" class="icon" use:pressFlag aria-label={sheetText("apps.close")} onclick={onclose}>×</button>
