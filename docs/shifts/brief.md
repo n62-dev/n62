@@ -117,7 +117,6 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | C26a | [R985](packages/R985.md) a digit typed straight before a fraction … | ron, Opus | `p1/ron-digitfrac` | – |
-| C26b | [R986](packages/R986.md) line entry's x² and xʸ put a base that e … | ron, Opus | `p1/ron-linepower` | – |
 | C26c | [R988](packages/R988.md) a pasted value that is not one plain ter … | ron, Opus | `p1/ron-pasteempty` | – |
 | C26d | [R987](packages/R987.md) each ⌫ and Del press is its own undo ste … | ron, Opus | `p1/ron-undoperpress` | – |
 | C26e | [R981](packages/R981.md) the unit view draws a power on a number's slot in brackets, (2 m)³ | ron, Opus | `p1/ron-unitpowbracket` | – |
