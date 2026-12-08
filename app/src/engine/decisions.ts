@@ -14,6 +14,7 @@ import { ESERIES_CUT } from "./eseries.ts";
 import { nonReal } from "./complex.ts";
 import { finiteLevel } from "./novalue.ts";
 import { decisionName } from "./decisionAlias.ts";
+import { floatPivotsHold } from "./floatPivots.ts";
 
 const INTEGER = /^\s*\d+\s*$/;
 
@@ -618,6 +619,9 @@ export function decideTwice(giac: Giac, expr: string, text: string, digits: numb
     const t3 = t2 === null ? null : kept(expr);
     out = t3 !== null && t3 === t2 ? (rounded ? { undecided: true } : { text: t3, from: "pasdec2", value: keptValue! }) : t3 !== null ? { undecided: true, refused: true } : failed;
   }
+  // G845 (F530): a rank the agreed precisions both count from a pivot the rounding made (one far above patch 0071's
+  // window, after a cancellation) is ⚠ without a count, as G806's: its pivots must hold between those precisions
+  if (!("undecided" in out) && !floatPivotsHold(giac, expr, t2 === text ? P : P + 20, t2 === text ? P + 20 : P + 40, restore)) out = { undecided: true };
   if ("undecided" in out) return decided(out);
   const cut = onCut(giac, expr, digits, restore, P);
   if (!cut) return decided(out);
