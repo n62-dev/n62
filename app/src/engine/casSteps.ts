@@ -17,7 +17,7 @@ import { approxRange, lostCas, mayBeNumbers, throughInfinity } from "./novalue.t
 import { listAsArguments } from "./listargs.ts";
 import { errorRefusal, floatBounds, giacPair, invertRefusal, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, refusalOf, singularCheck, unplacedSingularities } from "./converge.ts";
 import { enEngine } from "../i18n/enEngine.ts";
-import { askedDigits, DOUBLE_DIGITS, doubleFormsIn, unauditedIn, floatFacts, hasFloat, integratedFacts, numberLatex, shapeOfValue, valuePrecision, whyOf, withDigits, type Giac } from "./numeric.ts";
+import { askedDigits, DOUBLE_DIGITS, doubleFormsIn, unauditedIn, floatFacts, hasFloat, integratedFacts, numberLatex, shapeOfValue, valuePrecision, whyOf, withDigits, type Giac, type Shape } from "./numeric.ts";
 import { notBuiltin } from "./names.ts";
 import { angleTooBig } from "./hugeAngle.ts";
 import { isError, isTimeout, unquote } from "./giacPrint.ts";
@@ -92,6 +92,8 @@ export interface CasChecked {
   pastCap: boolean;
   /** G828: an inverse distribution function's ±infinity or undef, by Home's rule (icdf.ts icdfAnswer); null otherwise. */
   icdf: IcdfAnswer | null;
+  /** The shape of a polished `icdf` value. */
+  icdfShape: Shape | null;
 }
 
 /** Giac answered the run with an error. */
@@ -215,9 +217,15 @@ export function casRefusals<P extends CasPost>(r: CasRun<P>, d: CasDecided): Cas
   // G828 (G44f1, G44f2): an inverse distribution function Giac gives as ±infinity or undef, by Home's rule before Home's
   // next steps: the polished value (pcasans holds it, a guarded name stores it below), Giac's infinity exact at the end of
   // the support, else Giac's text with ⚠ (an undef the polish could not replace is lost, below).
-  const icdf = icdfAnswer(giac, r.body, () => noValueOf(giac.value("pcasans", [])).kind, digitsSet, onceRun, () =>
-    floatFacts(giac, "pcasans", r.body, { kind: "scalar" }, askedDigits(input) ?? digitsSet, digitsSet, r.body));
-  if (icdf !== null && typeof icdf !== "object") giac.eval(`pcasans:=${r.text}`);
+  // G835: or a cut-off 0 or 1 (gammad_icdf, betad_icdf), and the polish's own infinity in its place.
+  let icdfShape: Shape | null = null;
+  const icdf = icdfAnswer(giac, r.body, () => noValueOf(giac.value("pcasans", [])).kind, r.text, digitsSet, onceRun, (stored) => {
+    if (stored !== undefined) giac.eval(`pcasans:=${stored}`);
+    icdfShape = shapeOfValue(giac.value("pcasans", [])) ?? { kind: "scalar" };
+    return floatFacts(giac, "pcasans", r.body, icdfShape, askedDigits(input) ?? digitsSet, digitsSet, r.body);
+  });
+  if (icdf !== null && typeof icdf === "object" && "exact" in icdf) r.text = icdf.exact;
+  if (icdf !== null && (typeof icdf !== "object" || "exact" in icdf)) giac.eval(`pcasans:=${r.text}`);
   const polished = icdf !== null && typeof icdf === "object";
   // G148: approx or evalf of a finite value past MPFR's range (±infinity, or a float 0) is refused as in Home.
   const range0 = icdf === null && (guarded || !single) ? approxRange(giac, asg0 ? asg0.rhs : exactInput, r.text, valuePrecision(digitsSet), () => false, userFn) : null;
@@ -243,7 +251,7 @@ export function casRefusals<P extends CasPost>(r: CasRun<P>, d: CasDecided): Cas
     const stored = giac.eval(`${guarded.name}:=pcasans`);
     if (isError(stored)) return fail(stored, isTimeout(stored) ? "timeout" : "engine");
   }
-  return { refused, square, climbed, pastCap, icdf };
+  return { refused, square, climbed, pastCap, icdf, icdfShape };
 }
 
 /** The answer that passed every check: a climbed number, a checked number, or Giac's text with its mark. */
@@ -269,8 +277,8 @@ export function casAnswer<P extends CasPost>(r: CasRun<P>, d: CasDecided, c: Cas
   // `evalf(e,n)` alone is shown with the n digits it asks for, checked at that precision (decisions M4-6).
   // G103: its shape from bridge-3's kind and elements (one call, only for a text with a float)
   // G828: or the polished value of an inverse distribution function Giac gave as ±infinity or undef (casRefusals)
-  const polished = c.icdf !== null && typeof c.icdf === "object" ? c.icdf.facts : null;
-  const shape = polished ? ({ kind: "scalar" } as const) : hasFloat(r.text) && !pair ? shapeOfValue(giac.value("pcasans", [])) : null;
+  const polished = c.icdf !== null && typeof c.icdf === "object" && "facts" in c.icdf ? c.icdf.facts : null;
+  const shape = polished ? c.icdfShape : hasFloat(r.text) && !pair ? shapeOfValue(giac.value("pcasans", [])) : null;
   if (shape) {
     const asked = askedDigits(input);
     const digits = asked ?? Math.trunc(s.digits);

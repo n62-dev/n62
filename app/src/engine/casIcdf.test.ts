@@ -98,14 +98,91 @@ describe.skipIf(!giacAvailable())("CAS: an inverse distribution function Giac gi
     const kind = (k: "undef" | "infinity" | undefined) => () => (asked++, k);
     const facts: ElementFacts[] = [{ value: { re: decimalFromString("1", 40)!, im: decimalFromString("0", 40)! }, exact: false, reliableDigits: 40, big: false }];
     // no inverse function called: the kind is not even asked
-    expect(icdfAnswer(g, "1/0", kind("infinity"), 12, false, () => null)).toBeNull();
+    expect(icdfAnswer(g, "1/0", kind("infinity"), "+infinity", 12, false, () => null)).toBeNull();
     expect(asked).toBe(0);
-    expect(icdfAnswer(g, "normald_icdf(10^-30)", kind(undefined), 12, false, () => null)).toBeNull();
-    expect(icdfAnswer(g, "normald_icdf(10^-30)", kind("undef"), 12, false, () => facts)).toEqual({ facts });
+    expect(icdfAnswer(g, "normald_icdf(10^-30)", kind(undefined), "-11.46", 12, false, () => null)).toBeNull();
+    expect(icdfAnswer(g, "normald_icdf(10^-30)", kind("undef"), "undef", 12, false, () => facts)).toEqual({ facts });
     // the polish refused and p is inside (0, 1): Giac's word with ⚠
-    expect(icdfAnswer(g, "normald_icdf(10^-30)", kind("undef"), 12, false, () => null)).toBe("unaudited");
-    expect(icdfAnswer(g, "normald_icdf(1)", kind("infinity"), 12, false, () => null)).toBe("end");
+    expect(icdfAnswer(g, "normald_icdf(10^-30)", kind("undef"), "undef", 12, false, () => null)).toBe("unaudited");
+    expect(icdfAnswer(g, "normald_icdf(1)", kind("infinity"), "+infinity", 12, false, () => null)).toBe("end");
     // an input that runs once is not polished, nor called exact
-    expect(icdfAnswer(g, "normald_icdf(1)", kind("infinity"), 12, true, () => { throw new Error("polished once"); })).toBe("unaudited");
+    expect(icdfAnswer(g, "normald_icdf(1)", kind("infinity"), "+infinity", 12, true, () => { throw new Error("polished once"); })).toBe("unaudited");
+  });
+});
+
+// G835: gammad_icdf and betad_icdf. Giac answers an exact 0, 1 or +infinity below 1E-13 and above 1 − 1E-13, so icdfAnswer
+// takes those too. Values: the oracles of the g835 cases in tests/golden/precision.yaml (mpmath).
+describe.skipIf(!giacAvailable())("gamma and beta inverses (G835)", () => {
+  let host: EngineHost;
+  beforeAll(async () => {
+    const L = await loadNodeGiac();
+    host = new EngineHost(engineGiac(L), L.bridge);
+  });
+  const cas = (i: string, digits = 12) => host.cas(i, { ...defaultCasSettings, digits }).result;
+  const home = (i: string, digits = 12) => host.home(i, { ...defaultHomeSettings, digits, budgetSteps: 20 * defaultHomeSettings.budgetSteps }).result;
+  const both = (i: string) => [home(i).display, cas(i).text];
+
+  it("a list of p is polished element by element, a cut element beside floats too", () => {
+    const cases = [
+      ["gammad_icdf(2,3,[10^-13,1/2,1-10^-14])", "[1.49071220722E-7,0.559448996672,11.9476176507]"],
+      ["gammad_icdf(2,3,[10^-13,10^-20])", "[1.49071220722E-7,4.71404520813E-11]"],
+      ["betad_icdf(2,3,[1/2,1-10^-15])", "[0.385727568132,0.999993700385]"],
+      ["[gammad_icdf(2,3,10^-13),1]", "[1.49071220722E-7,1]"],
+      // the ends of the support stay exact, gamma's upper one is +infinity
+      ["gammad_icdf(2,3,[0,1])", "[0,+infinity]"],
+      ["betad_icdf(2,3,[0,1])", "[0,1]"],
+    ] as const;
+    for (const [input, want] of cases) expect(both(input), input).toEqual([want, want]);
+  });
+
+  it("an exact answer built on a cut value is the polished one's (mathematics: x > 0 and 1/∞ = 0)", () => {
+    expect(both("sign(gammad_icdf(2,3,10^-13))")).toEqual(["1", "1"]);
+    expect(both("1/gammad_icdf(2,3,1)")).toEqual(["0", "0"]);
+  });
+
+  it("the two-p form is icdf(q) − icdf(p): both cut ends polished", () => {
+    // 11.9476176506663595… − 1.4907122072221275…E-7 (the oracle rows' values)
+    expect(both("gammad_icdf(2,3,10^-13,1-10^-14)")).toEqual(["11.9476175016", "11.9476175016"]);
+  });
+
+  it("an exact answer that is right stays Giac's: an end of the support inside an expression", () => {
+    for (const input of ["sqrt(2)+gammad_icdf(2,3,0)", "sqrt(2)+betad_icdf(2,3,0)"]) {
+      const r = cas(input);
+      expect([r.text, r.approximate, r.facts.warn]).toEqual(["sqrt(2)", undefined, undefined]);
+    }
+  });
+
+  it("an assignment stores the polished value, and p = 1 stores the infinity", () => {
+    expect(cas("g835a:=betad_icdf(2,3,1-10^-15)").text).toBe("0.999993700385");
+    expect(cas("g835a").text).toBe("0.999993700385");
+    expect(cas("g835b:=gammad_icdf(2,3,1)").text).toBe("+infinity");
+    expect(cas("g835b").text).toBe("+infinity");
+    host.home("g835c:=gammad_icdf(2,3,1)", defaultHomeSettings);
+    expect(cas("g835c").text).toBe("+infinity");
+  });
+
+  it("an invalid parameter or p outside [0, 1] is refused as before, in Home and CAS", () => {
+    for (const input of ["gammad_icdf(-2,3,0.5)", "gammad_icdf(2,-3,0.5)", "betad_icdf(2,-3,0.5)", "gammad_icdf(2,3,2)", "betad_icdf(2,3,-1)", "gammad_icdf(a,3,0.5)"]) {
+      expect([home(input).ok, cas(input).ok]).toEqual([false, false]);
+    }
+  });
+
+  it("parameters far from 2 and 3 (oracle: mpmath at 60 digits)", () => {
+    const cases = [
+      ["gammad_icdf(1/100,3,1/2)", "1.48851167297E-31"],
+      ["gammad_icdf(1000,7,10^-300)", "33.4183377558"],
+      ["gammad_icdf(50,3,1-10^-13)", "40.2620750047"],
+      // a value above 1/2 is solved mirrored (next to 1, the Fisher variable is past the bracket)
+      ["betad_icdf(1/2,1/2,1-10^-13)", "1"],
+      ["betad_icdf(100,1/2,1-10^-13)", "1"],
+      ["betad_icdf(1/100,1/100,9/10)", "1"],
+      ["betad_icdf(1/2,100,10^-300)", "7.8736410702E-603"],
+      ["betad_icdf(1/2,100,9/10)", "0.0134699969233"],
+      ["betad_icdf(50,70,9/10)", "0.474557987678"],
+    ] as const;
+    for (const [input, want] of cases) {
+      const [h, c] = [home(input), cas(input)];
+      expect([h.display, c.text, h.facts.warn, c.facts.warn], input).toEqual([want, want, undefined, undefined]);
+    }
   });
 });

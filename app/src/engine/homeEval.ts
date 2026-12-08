@@ -26,7 +26,7 @@ import { backInDegrees, needsDegrees } from "./degrees.ts";
 import { floatBasePowers, principalPowers } from "./powers.ts";
 import { dropAngleFactor, hasAngleFactor } from "./angles.ts";
 import { decimalFromString, formatConfirmed, isZero, type PrecisionFacts, type PrecisionWarn, type PrecisionWhy } from "./format.ts";
-import { askedDigits, DOUBLE_DIGITS, exactFacts, floatFacts, floatPathFacts, integratedFacts, hasFloat, isAudited, doubleFormsIn, unauditedIn, numericDisagrees, floatsShown, heavySplit, REGROUP_MAX, shapeOfValue, valuePrecision, whyOf, withDigits, type ElementFacts, type Giac } from "./numeric.ts";
+import { askedDigits, DOUBLE_DIGITS, exactFacts, floatFacts, floatPathFacts, integratedFacts, hasFloat, isAudited, doubleFormsIn, unauditedIn, numericDisagrees, floatsShown, heavySplit, REGROUP_MAX, shapeOfValue, valuePrecision, whyOf, withDigits, type ElementFacts, type Giac, type Shape } from "./numeric.ts";
 import { notBuiltin } from "./names.ts";
 import { bracesOf, functionsIn, holdsMatrixType, isError, isTimeout, LIST_TYPE, replaceLiteral, unquote, whenCalls, wordsOf } from "./giacPrint.ts";
 import { exactRational, rewriteDecimals, toExactLiterals } from "./exactLiterals.ts";
@@ -476,12 +476,12 @@ export function homeEval(
     return fromBuilt(b, path, true, exact, b.decimal, why);
   };
 
-  // The input as one number through the polish (icdf.ts); null when it runs once or cannot be polished.
-  const polishedFacts = (): ElementFacts[] | null => (once ? null : floatFacts(giac, ans, exactBody, { kind: "scalar" }, s.digits, s.digits, exactBody));
-  const polishedResult = (facts = polishedFacts()): HomeResult | null => {
+  // The input through the polish (icdf.ts), as one number unless `shape` says more; null when it runs once or cannot be polished.
+  const polishedFacts = (shape: Shape = { kind: "scalar" }): ElementFacts[] | null => (once ? null : floatFacts(giac, ans, exactBody, shape, s.digits, s.digits, exactBody));
+  const polishedResult = (facts = polishedFacts(), shape: Shape = { kind: "scalar" }): HomeResult | null => {
     if (!facts) return null;
     store();
-    const b = build(facts, { kind: "scalar" }, s.digits, "exact", true);
+    const b = build(facts, shape, s.digits, "exact", true);
     return fromBuilt(b, "exact", true, undefined, b.decimal, whyOf(facts, exactBody));
   };
 
@@ -607,10 +607,19 @@ export function homeEval(
   }
 
   const shape = shapeOfValue(value);
-  // G44f1, G44f2, G828: an inverse distribution function Giac gives as ±infinity or undef, by icdf.ts icdfAnswer (as CAS):
-  // the polished value, Giac's infinity exact at the end of the support, else ⚠ (an undef the polish could not replace is lost).
-  const icdf = icdfAnswer(giac, exactBody, () => noValueOf(value).kind, s.digits, once, polishedFacts);
-  if (icdf !== null && typeof icdf === "object") return polishedResult(icdf.facts)!;
+  // G44f1, G44f2, G828, G835: an inverse distribution function Giac gives as ±infinity, undef or a cut-off 0 or 1, by
+  // icdf.ts icdfAnswer (as CAS): the polished value, an infinity exact at the end of the support, else ⚠ (an undef the
+  // polish could not replace is lost).
+  const icdf = icdfAnswer(giac, exactBody, () => noValueOf(value).kind, exactOut, s.digits, once, (stored) => {
+    if (stored !== undefined) giac.eval(`${ans}:=${stored}`);
+    return polishedFacts(shape ?? undefined);
+  });
+  if (icdf !== null && typeof icdf === "object" && "facts" in icdf) return polishedResult(icdf.facts, shape ?? undefined)!;
+  if (icdf !== null && typeof icdf === "object") {
+    value = giac.value(`${ans}:=${icdf.exact}`, []);
+    exactOut = value.text;
+    return symbolic(undefined, false);
+  }
   if (icdf !== null) {
     giac.eval(`${ans}:=${exactOut}`);
     return icdf === "end" ? symbolic() : symbolic("unaudited");
