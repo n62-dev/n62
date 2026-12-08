@@ -665,12 +665,14 @@ class Parser implements CalcParser, ValueParser, NameParser {
           this.expectCh("}");
         } else text = this.groupText();
         refuseOurs(text); // G341: where a typed name is read
-        const display = name === "operatorname" ? withSubscript(this, groupDisplay(this.toks.slice(from, this.pos))) : undefined; // R356
+        const group = name === "operatorname" ? groupDisplay(this.toks.slice(from, this.pos)) : undefined;
+        const display = withSubscript(this, group); // R356: a subscript read here is the name's, never a call's (rate_1(2) multiplies)
+        const subscripted = display !== group;
         if (name === "mathrm" && text === "e") return "ExponentialE";
         if (name === "mathrm" && text === "i") return "ImaginaryUnit";
         const stored = name === "operatorname" ? storedValue(this, text, display) : undefined;
         if (stored !== undefined) return nameChip(this, stored); // R258: a stored value; a bracket after it multiplies
-        const logic = LOGIC_FUNCS[text];
+        const logic = subscripted ? undefined : LOGIC_FUNCS[text];
         if (logic) {
           // R18: NOT(a) and EQ(a, b) from the Shift + 6 palette
           if (!(this.peek()?.t === "open" && (this.peek() as Tok).v === "(")) throw parseError("parse.needsBrackets", { text });
@@ -681,7 +683,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
         }
         // a name of one letter too: Vars inserts a user function as `\operatorname{p}\left(…\right)`, the call form
         // whatever its length (R117); R260f1: a stored function e_ goes in as `\operatorname{e}`, read back as e_'s call
-        if (text in ABS_LIKE || NAMED_FUNCS.has(text) || text.length > 0) {
+        if (!subscripted && (text in ABS_LIKE || NAMED_FUNCS.has(text) || text.length > 0)) {
           if (this.peek()?.t === "open" && (this.peek() as Tok).v === "(") {
             this.pos++;
             const args = this.list(")");

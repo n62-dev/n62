@@ -12,7 +12,7 @@ import { GREEK, letterName } from "./parseTables.ts";
 import { TEN_POWER } from "./tenPower.ts";
 import { isName } from "../engine/giacPrintStart.ts";
 import type { NumberRequest, UnitSlot } from "../units/types.ts";
-import { currentNames, type Allocation, type Names } from "../engine/nameRegistry.ts";
+import { currentNames, type Allocation, type NamePair, type Names } from "../engine/nameRegistry.ts";
 import { withNames } from "./parseNames.ts";
 import type { UserName } from "../engine/defs.ts";
 
@@ -308,13 +308,18 @@ export interface NamesFound {
   fresh?: Record<string, string>;
 }
 
-/** R356 (the unit view's Eval): `request` through the session's registry, its new displays allocated by `allocate` (the
+/** R356: the engine's allocation of a new display (the Calc port's, Giac's free test), the line's earlier fresh pairs taken. */
+export interface Namer {
+  allocate(display: string, earlier: readonly NamePair[]): Promise<Allocation>;
+}
+
+/** R356 (the unit view's Eval): `request` through the session's registry, its new displays allocated by `namer` (the
  *  engine's, with Giac's free test) or one refused with its words, then asked again. Here, in the parser's chunk, not the view's. */
-export async function namedRequest<R>(request: (found: NamesFound) => R, allocate: (display: string) => Promise<Allocation>): Promise<R> {
+export async function namedRequest<R>(request: (found: NamesFound) => R, namer: Namer): Promise<R> {
   const { r } = await withNames((registry) => {
     const found: NamesFound = { registry };
     return { req: request(found), names: found.fresh };
-  }, currentNames(), allocate);
+  }, currentNames(), (d, earlier) => namer.allocate(d, earlier));
   return r.req;
 }
 

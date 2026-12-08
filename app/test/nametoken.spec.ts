@@ -70,9 +70,9 @@ for (const view of ["home", "cas"] as const)
     }
   });
 
-test("T1 in the unit view: PI, DIGITS and mean are refused with the reason, no result", async ({ page }) => {
-  test.setTimeout(90_000);
-  for (const n of ["PI", "DIGITS", "mean"]) {
+test("T1 in the unit view: each of Giac's own names is refused with the reason, no result", async ({ page }) => {
+  test.setTimeout(180_000);
+  for (const n of T1) {
     await page.evaluate((l) => window.n62.entry.set(l), `\\operatorname{${n}}\\cdot`);
     await tap(page, ["d3"]);
     await flick(page, "tmpl", "up");

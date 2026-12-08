@@ -4,7 +4,7 @@
 // the line stays. CAS draws a pair from the registry (σmax, never sigmamax). The fake engine echoes the text it is sent.
 import { afterEach, describe, expect, it } from "vitest";
 import { FakeCalc } from "../calc/fake.ts";
-import { allocate, currentNames, NameTable, setNames, type Allocation } from "../engine/nameRegistry.ts";
+import { allocate, currentNames, NameTable, setNames, type Allocation, type NamePair } from "../engine/nameRegistry.ts";
 import { tidyGiacLatex } from "../render/tidy.ts";
 import { fakeKv } from "./fakeKv.ts";
 import { Session } from "./session.svelte.ts";
@@ -12,9 +12,9 @@ import { Session } from "./session.svelte.ts";
 /** The fake engine with Giac's free test as the probe found it: PI and mean are Giac's. */
 class FreeTestCalc extends FakeCalc {
   allocated: string[] = [];
-  override allocate(display: string): Promise<Allocation> {
+  override allocate(display: string, earlier: readonly NamePair[] = []): Promise<Allocation> {
     this.allocated.push(display);
-    return Promise.resolve(allocate(display, { table: currentNames() as NameTable, stored: [], ours: () => false }, (n) => n !== "PI" && n !== "mean"));
+    return Promise.resolve(allocate(display, { table: (currentNames() as NameTable).with(earlier), stored: [], ours: () => false }, (n) => n !== "PI" && n !== "mean"));
   }
 }
 
@@ -37,6 +37,14 @@ describe("R356: Enter reads name tokens through the registry", () => {
     expect(row.status).toBe("done");
     expect(row.text).toBe("DeltaT*2");
     await expect.poll(() => currentNames().byDisplay.get("ΔT")).toBe("DeltaT");
+  });
+
+  it("two new displays of one line that spell alike: ΔT − DeltaT is sent as DeltaT-DeltaT_, both pairs committed (fix round 1)", async () => {
+    const { row, calc } = await enter("\\operatorname{\\Delta T}-\\operatorname{DeltaT}");
+    expect(calc.allocated).toEqual(["ΔT", "DeltaT"]);
+    expect(row.text).toBe("DeltaT-DeltaT_");
+    await expect.poll(() => currentNames().byDisplay.get("DeltaT")).toBe("DeltaT_");
+    expect(currentNames().byDisplay.get("ΔT")).toBe("DeltaT");
   });
 
   it("a known pair needs no allocation", async () => {

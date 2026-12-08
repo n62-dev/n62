@@ -17,8 +17,8 @@ const errorText = (code: CalcError | undefined, fallback: string): string => // 
   code && hasMessage(`error.${code}`) ? t(`error.${code}` as MessageKey) : fallback;
 
 /** G394: the Calc port's allocate (calc/engine.ts), in the registry's chunk; N62's own names (`pas…`, our definitions') taken. */
-export const allocateName = (calc: Calc, display: string): Promise<Allocation> =>
-  import("./nameStore.ts").then((m) => m.allocate(calc, display, (e) => isOurName(e) || OUR_OTHER_NAMES.includes(e)));
+export const allocateName = (calc: Calc, display: string, earlier: readonly NamePair[] = []): Promise<Allocation> =>
+  import("./nameStore.ts").then((m) => m.allocate(calc, display, (e) => isOurName(e) || OUR_OTHER_NAMES.includes(e), earlier));
 
 /** The parsed line `giac` to the engine, its answer on the pending row `live`; a Cancel meanwhile stands (the row is no longer
  *  pending). `defines`: the function the line defines, noted for the next parse at once (R56; refreshNames then reads the log's).

@@ -47,12 +47,14 @@ export function knownEngine(display: string, reg: Names, values: ReadonlySet<str
 }
 
 /** The engine name a new display is read under until it is allocated: the first of its spelling, then with `_`, `__`, …,
- *  that is no pair's, no stored name's and no built-in letter's (nameRegistry.ts allocate, without Giac's free test). */
-function proposed(display: string, reg: Names, values: ReadonlySet<string> | undefined): string {
+ *  that is no pair's, no stored name's, no built-in letter's and no other new display's of the line (`fresh`; nameRegistry.ts
+ *  allocate, without Giac's free test). */
+function proposed(display: string, reg: Names, values: ReadonlySet<string> | undefined, fresh: Readonly<Record<string, string>>): string {
   const base = spell(display);
+  const line = new Set(Object.values(fresh));
   for (let k = 0; ; k++) {
     const c = base + "_".repeat(k);
-    if (!reg.byEngine.has(c) && !values?.has(c) && displayOf(c, NONE) === c) return c;
+    if (!reg.byEngine.has(c) && !values?.has(c) && !line.has(c) && displayOf(c, NONE) === c) return c;
   }
 }
 
@@ -85,7 +87,7 @@ export function nameToken(pr: NameParser, display: string | undefined): string |
   if (!reg || d === undefined || !isName(d)) return undefined;
   const known = knownEngine(d, reg, pr.values);
   if (known !== undefined) return known;
-  return (pr.fresh[d] ??= proposed(d, reg, pr.values));
+  return (pr.fresh[d] ??= proposed(d, reg, pr.values, pr.fresh));
 }
 
 /** R281: after ▶, the store sheet types a name of more than one letter as `\operatorname{rate}` (MathLive writes it back
@@ -118,19 +120,23 @@ function withPairs(reg: Names, pairs: readonly NamePair[]): Names {
   return add.length ? new NameTable([...reg.pairs, ...add]) : reg;
 }
 
+/** The engine's allocation of a new display (nameRegistry.ts allocate, Giac's free test), against the registry and `earlier`:
+ *  the fresh pairs already given to the same line's displays (one line's ΔT and DeltaT are two names, never one). */
+export type Allocate = (display: string, earlier: readonly NamePair[]) => Allocation | Promise<Allocation>;
+
 /** R356: a parse whose new displays are allocated first: `parse` with `reg`; each display it lists in `names` gets its engine
- *  name from `allocate` (the engine's, with Giac's free test) or is refused with its words (a SerializeError); then `parse`
- *  again with those pairs. `pairs`: the fresh ones, for the caller to commit. */
+ *  name from `allocate` (the engine's, with Giac's free test; the line's earlier fresh pairs taken) or is refused with its
+ *  words (a SerializeError); then `parse` again with those pairs. `pairs`: the fresh ones, for the caller to commit. */
 export async function withNames<R extends { names?: Readonly<Record<string, string>> }>(
   parse: (reg: Names) => R,
   reg: Names,
-  allocate: (display: string) => Allocation | Promise<Allocation>,
+  allocate: Allocate,
 ): Promise<{ r: R; pairs: NamePair[] }> {
   const first = parse(reg);
   if (!first.names) return { r: first, pairs: [] };
   const got: { pair: NamePair; fresh: boolean }[] = [];
   for (const display of Object.keys(first.names)) {
-    const a = await allocate(display);
+    const a = await allocate(display, got.filter((g) => g.fresh).map((g) => g.pair));
     if ("refused" in a) {
       const { key, name } = a.refused;
       throw parseError(key, { name });

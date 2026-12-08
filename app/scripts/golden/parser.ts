@@ -104,7 +104,7 @@ export async function stageParser(): Promise<void> {
         const taken = { table: registry, stored: userValues ?? [], ours: (e: string) => isOurName(e) || OUR_OTHER_NAMES.includes(e) };
         const host = (freeHost ??= await freshHost()); // (an engine host of its own: the free test reads its stored names)
         const free = (n: string): boolean => host.isGiacFree([n])[0] === true;
-        produced = (await withNames((reg) => latexToGiacInfo(c.latex!, { ...o, registry: reg }), registry, (d) => allocate(d, taken, free))).r.giac;
+        produced = (await withNames((reg) => latexToGiacInfo(c.latex!, { ...o, registry: reg }), registry, (d, earlier) => allocate(d, { ...taken, table: registry.with(earlier) }, free))).r.giac;
         r = c.error ? { ok: false, how: "accepted, but must be an error" } : equalByGiac(g, produced, c.expect as string);
       } else {
         produced = latexToGiac(c.latex!, o);

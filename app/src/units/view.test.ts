@@ -222,7 +222,7 @@ describe("UnitView: More… keeps the result until a unit is picked (R118, vr-8)
 
 describe("R258, R356: a name of more than one letter in the unit view (the allocation: viewNames.test.ts)", () => {
   it("is read as the name when the session holds it, and as a free name through the registry when not (R356; was refused)", () => {
-    const h = { ...host().host, allocate: () => Promise.reject(new Error("no allocation in a sync request")) };
+    const h = { ...host().host, namer: { allocate: () => Promise.reject(new Error("no allocation in a sync request")) } };
     expect(new UnitView(CAT, "2\\operatorname{rate}", {}, { ...h, values: () => new Set(["rate"]) }).request().formula).toBe("2*rate");
     expect(new UnitView(CAT, "2\\operatorname{rate}", {}, { ...h, values: () => new Set() }).request().formula).toBe("2*rate");
     // no allocation (a host without the registry): refused as not stored, as before

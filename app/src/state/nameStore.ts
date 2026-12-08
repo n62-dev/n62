@@ -128,14 +128,15 @@ class NameStore {
     await this.commit(await seeded({ ...fresh, stored: [...fresh.stored, ...plainOf] }, this.free));
   }
 
-  /** The engine name of a new display (G393's allocate), with Giac's free test asked once for every candidate. */
-  async allocate(display: string, stored: Iterable<string>, ours: (engine: string) => boolean): Promise<Allocation> {
+  /** The engine name of a new display (G393's allocate), with Giac's free test asked once for every candidate; `earlier`:
+   *  the fresh pairs the same line's displays were given (R356), taken as the table's are. */
+  async allocate(display: string, stored: Iterable<string>, ours: (engine: string) => boolean, earlier: readonly NamePair[] = []): Promise<Allocation> {
     const base = spell(display);
     // the names allocate tries, in its order: the spelling, then with `_`, `__`, … (MAX_TRIES in all)
     const candidates = Array.from({ length: MAX_TRIES }, (_, k) => base + "_".repeat(k));
     const answers = await this.free(candidates);
     const free = new Map(candidates.map((c, k) => [c, answers[k] === true]));
-    return allocatePure(display, { table: this.table, stored, ours }, (c) => free.get(c) === true);
+    return allocatePure(display, { table: this.table.with(earlier), stored, ours }, (c) => free.get(c) === true);
   }
 }
 
@@ -162,7 +163,7 @@ export function startNames(kv: Kv, calc: Calc, refuse: (r: typeof refusal) => vo
 
 /** The Calc port's allocate (calc/engine.ts, through state/jobRun.ts allocateName): the engine name for a new display, the
  *  stored names taken (the store sheet, R356, R357); `ours`: N62's own tables (engine/ourNames.ts), which the caller holds. */
-export async function allocate(calc: Calc, display: string, ours: (engine: string) => boolean): Promise<Allocation> {
+export async function allocate(calc: Calc, display: string, ours: (engine: string) => boolean, earlier: readonly NamePair[] = []): Promise<Allocation> {
   await names.started;
-  return names.allocate(display, (await calc.names()).map((n) => n.name), ours);
+  return names.allocate(display, (await calc.names()).map((n) => n.name), ours, earlier);
 }

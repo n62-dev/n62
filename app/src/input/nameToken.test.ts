@@ -16,7 +16,7 @@ const free = (n: string): boolean => !GIACS.has(n);
 const taken = (reg: NameTable) => ({ table: reg, stored: [] as string[], ours: () => false });
 /** The Giac text of `latex` with its new displays allocated, and the fresh pairs. */
 const named = (latex: string, reg = table(), o: { units?: boolean } = {}) =>
-  withNames((r) => latexToGiacInfo(latex, { registry: r, ...o }), reg, (d) => allocate(d, taken(reg), free));
+  withNames((r) => latexToGiacInfo(latex, { registry: r, ...o }), reg, (d, earlier) => allocate(d, taken(reg.with(earlier)), free));
 
 describe("R356: a name token through the registry", () => {
   it("a new display is listed in ParseInfo.names under its proposed engine name; a known one is not", () => {
@@ -36,6 +36,27 @@ describe("R356: a name token through the registry", () => {
     expect((await named("\\operatorname{sigmamax}", table(["σmax", "sigmamax"]))).r.giac).toBe("sigmamax_");
     // stored as σmax's engine name: the typed letters still are not it
     expect(latexToGiacInfo("\\operatorname{sigmamax}", { registry: table(["σmax", "sigmamax"]), userValues: new Set(["sigmamax"]) }).names).toEqual({ sigmamax: "sigmamax_" });
+  });
+
+  it("two new displays of one line that spell alike are two names, never one (σmax − sigmamax, ΔT − DeltaT)", async () => {
+    for (const [latex, giac, display] of [
+      ["\\operatorname{\\sigma max}-\\operatorname{sigmamax}", "sigmamax-sigmamax_", "σmax"],
+      ["\\operatorname{sigmamax}-\\operatorname{\\sigma max}", "sigmamax-sigmamax_", "sigmamax"],
+      ["\\operatorname{\\Delta T}-\\operatorname{DeltaT}", "DeltaT-DeltaT_", "ΔT"],
+    ] as const) {
+      const { r, pairs } = await named(latex);
+      expect(r.giac).toBe(giac);
+      expect(pairs).toHaveLength(2);
+      expect(pairs[0]?.display).toBe(display);
+    }
+    // the proposals already differ in the first parse, before any allocation
+    expect(parseLatexInfo("\\operatorname{\\sigma max}-\\operatorname{sigmamax}", { registry: table() }).names).toEqual({ σmax: "sigmamax", sigmamax: "sigmamax_" });
+  });
+
+  it("a subscript after the group is the name's: a bracket after it multiplies, never a call of the bare group", async () => {
+    expect((await named("\\operatorname{rate}_{1}\\left(2\\right)")).r.giac).toBe("rate_1*(2)");
+    expect((await named("\\operatorname{\\Delta T}_{1}\\left(2\\right)")).r.giac).toBe("DeltaT_1*(2)");
+    expect((await named("\\operatorname{rate}\\left(2\\right)")).r.giac).toBe("rate(2)"); // (control: no subscript, a call)
   });
 
   it("a subscript after the group, a Greek letter with a subscript, a free name, and a call", async () => {

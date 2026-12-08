@@ -5,11 +5,13 @@ import { describe, expect, it } from "vitest";
 import { slotCatalogue } from "./slot.ts";
 import type { UnitRequest } from "./types.ts";
 import { UnitView, type ViewHost } from "./view.ts";
-import { allocate, NameTable } from "../engine/nameRegistry.ts";
+import { allocate, NameTable, type NamePair } from "../engine/nameRegistry.ts";
 
 const CAT = slotCatalogue([]);
-/** Giac's free test as the probe found it: PI and mean are Giac's. */
-const allocator = (d: string) => Promise.resolve(allocate(d, { table: new NameTable(), stored: [], ours: () => false }, (n) => n !== "PI" && n !== "mean"));
+/** The T1 names (sofia, re-check 3): Giac's free test as the probe found it takes them all. */
+const T1 = ["PI", "Pi", "DIGITS", "Digits", "epsilon", "inf", "MAX", "mean"];
+const allocator = (d: string, earlier: readonly NamePair[]) =>
+  Promise.resolve(allocate(d, { table: new NameTable().with(earlier), stored: [], ours: () => false }, (n) => !T1.includes(n)));
 /** A host that records the requests and never answers them. */
 function host(): { host: ViewHost; requests: UnitRequest[] } {
   const requests: UnitRequest[] = [];
@@ -24,7 +26,7 @@ function host(): { host: ViewHost; requests: UnitRequest[] } {
       remember: () => Promise.resolve(),
       dead: () => {},
       changed: () => {},
-      allocate: allocator,
+      namer: { allocate: allocator },
     },
   };
 }
@@ -37,8 +39,15 @@ describe("R356: Eval allocates the unit view's name tokens", () => {
     expect(h.requests[0]?.formula).toBe("2*DeltaT");
   });
 
+  it("two new displays that spell alike are two names: ΔT − DeltaT is DeltaT-DeltaT_ (fix round 1)", async () => {
+    const h = host();
+    void new UnitView(CAT, "\\operatorname{\\Delta T}-\\operatorname{DeltaT}", {}, h.host).evaluate();
+    await expect.poll(() => h.requests.length).toBe(1);
+    expect(h.requests[0]?.formula).toBe("DeltaT-DeltaT_");
+  });
+
   it("T1: Giac's own name is refused with its words, never sent", async () => {
-    for (const n of ["PI", "mean"]) {
+    for (const n of T1) {
       const h = host();
       const view = new UnitView(CAT, `2\\operatorname{${n}}`, {}, h.host);
       await view.evaluate();
