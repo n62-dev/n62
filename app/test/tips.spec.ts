@@ -150,7 +150,7 @@ test("Settings › Help and about: its first row shows the tips again, after the
   await tap(page, ["help", "d8"]);
   const rows = page.getByTestId("menu").getByRole("menuitem");
   await expect(rows.first()).toHaveAttribute("data-id", "tips");
-  await expect(rows.first()).toContainText("Show the first-start tips");
+  await expect(rows.first()).toContainText("Show tips and hints again"); // (R882: the hints too, hints.spec.ts)
   await rows.first().tap();
   await expect(page.getByTestId("menu")).toHaveCount(0);
   await expect(tips(page)).toBeVisible();
