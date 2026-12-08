@@ -53,7 +53,7 @@ test("control: typed keys and a template key are one Undo step each", async ({ p
   await walk(page, ["redo"], ["4", "4+", "4+\\sqrt{\\placeholder{}}", "4+\\sqrt9"]);
 });
 
-test("control: typing after ⌫ starts a new step, and Undo of a key then of a ⌫ goes back in order", async ({ page }) => {
+test("⌫ ⌫ then a typed key: Undo takes back the key, then each ⌫ on its own", async ({ page }) => {
   await open(page);
   await tap(page, ["d1", "add", "d2", "bksp", "bksp", "d5"]);
   expect(await entryValue(page)).toBe("15");
