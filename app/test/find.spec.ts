@@ -76,10 +76,10 @@ test.describe("by keys", () => {
   });
 
   test("R889: Alpha armed types the key's letter (Vars, Alpha, 7 is q), once; the x key types x", async ({ page }) => {
-    await tap(page, ["vars", "alpha", "d7"]);
-    await expect(find(page).getByTestId("sheet-filter")).toHaveText("q");
+    await tap(page, ["vars", "alpha", "d7"]); // (R357: Vars is a name field, so the letter is in the case Alpha types it on the line: Q in Home)
+    await expect(find(page).getByTestId("sheet-filter")).toHaveText("Q");
     await tap(page, ["d7"]); // Alpha is used up: the digit after a letter types itself
-    await expect(find(page).getByTestId("sheet-filter")).toHaveText("q7");
+    await expect(find(page).getByTestId("sheet-filter")).toHaveText("Q7");
     await closeSheet(page);
     await tap(page, ["math", "x"]);
     await expect(find(page).getByTestId("sheet-filter")).toHaveText("x");

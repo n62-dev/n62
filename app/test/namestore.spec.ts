@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// G394 (docs/archive/name-rules.md section 4): the name registry is stored. ΔT defined by key text (the line's LaTeX
-// `5▶\operatorname{\Delta T}`, until R357's name field types it), then Vars shows ΔT = 5, after a relaunch too; a backup
-// restored on the same page after Memory's Clear all (G394f1), and into an empty store (a new context: nothing stored, the
-// registry with it), shows ΔT = 5 again. R356 and R357 extend it. The real engine (the definitions replay).
+// G394 (docs/archive/name-rules.md section 4): the name registry is stored. ΔT defined by keys (R357: 5, Store ▶, Shift + 9's Δ,
+// T, Enter), then Vars shows ΔT = 5, after a relaunch too; a backup restored on the same page after Memory's Clear all (G394f1),
+// and into an empty store (a new context: nothing stored, the registry with it), shows ΔT = 5 again. R356 and R357 extend it
+// (namefield.spec.ts: Vars' insert and its copy); Copy as Python and the library's export and import wait for G395. The real
+// engine (the definitions replay).
 import { devices, expect, test, type Page } from "@playwright/test";
 import { open, savePicker, tap } from "./helpers.ts";
 
@@ -32,14 +33,13 @@ const storedNames = (page: Page): Promise<unknown> =>
       }),
   );
 
-/** A fresh page with ΔT = 5 defined by key text, its pair stored and Vars showing it. */
+/** A fresh page with ΔT = 5 defined by keys (R357: ▼ 4 is Δ, the fourth cell of the palette's Greek row), its pair stored and Vars showing it. */
 async function defineDeltaT(page: Page): Promise<void> {
   await page.setViewportSize({ width: 412, height: 915 });
   await savePicker(page, "none"); // the file comes back as a download
   await open(page, "");
   await ready(page);
-  await page.evaluate(() => window.n62.entry.insert("5\\blacktriangleright\\operatorname{\\Delta T}"));
-  await tap(page, ["enter"]);
+  await tap(page, ["d5", "shift", "emark", "shift", "d9", "down", "d4", "div", "enter"]);
   await expect(page.locator('[data-status="done"]')).toHaveCount(1);
   await expect.poll(() => storedNames(page)).toEqual([{ display: "ΔT", engine: "DeltaT" }]);
   await varsShowsDeltaT(page);
@@ -112,4 +112,10 @@ test("ΔT stored by key text: Vars shows ΔT = 5, after a relaunch, and after a 
   await expect.poll(() => storedNames(other)).toEqual([{ display: "ΔT", engine: "DeltaT" }]);
   await varsShowsDeltaT(other);
   await ctx.close();
+});
+
+// G395 (not merged when R357 was built): Copy as Python names ΔT (`DeltaT = 5  # ΔT`), and the library's export, Memory's Clear all
+// and its import bring ΔT = 5 back. R357's round trip ends here once G395 is in.
+test.fixme("G395: ΔT by keys, Copy as Python gives DeltaT = 5  # ΔT; the library export, Clear all and import: Vars shows ΔT = 5", async ({ page }) => {
+  await defineDeltaT(page);
 });

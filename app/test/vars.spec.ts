@@ -86,8 +86,8 @@ test.describe("Vars", () => {
     await expect(vrows(page)).toHaveCount(3);
     await expect(vrows(page).nth(2)).toHaveAttribute("data-id", "userfn:p"); // after the cells A and B: the rest, newest first (here the one name)
     await expect(active(page)).toHaveAttribute("data-id", "userfn:p"); // it opens on the newest
-    await tap(page, ["vars"]); // inside Find the key types its letter: a
-    await expect(find(page).getByTestId("sheet-filter")).toHaveText("a");
+    await tap(page, ["vars"]); // inside Vars the key types its letter in the case the line types it (R357: a name field): A in Home
+    await expect(find(page).getByTestId("sheet-filter")).toHaveText("A");
     await expect(rows(page)).toHaveCount(1);
     await expect(rows(page).first()).toHaveAttribute("data-id", "var:A");
     await tap(page, ["bksp", "d1"]); // empty again: the grid has no numbers, 1 does nothing

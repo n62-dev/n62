@@ -21,6 +21,12 @@ async function tapCell(page: Page, opener: "d6" | "d9", id: string): Promise<voi
   await sheet(page).locator(`[data-id="${id}"]`).tap();
   await expect(sheet(page)).toBeHidden();
 }
+/** R357: after Store ▶, Shift + 9 opens the palette over the store sheet; a Greek cell types its letter into the name (Enter stores it). */
+async function storeCell(page: Page, id: string): Promise<void> {
+  await tap(page, ["shift", "d9"]);
+  await page.getByTestId("store").locator(`[data-grid] [data-id="${id}"]`).tap();
+  await expect(page.getByTestId("store").locator("[data-grid]")).toHaveCount(0); // back on the name, the letter typed
+}
 
 test("Shift + 6: the 4 × 3 grid shows 7 8 9 ÷ / 4 5 6 × / 1 2 3; that key picks its cell; Esc closes; 6 picks AND", async ({ page }) => {
   await tap(page, ["shift", "d6"]);
@@ -242,18 +248,18 @@ test("Shift + 9 values: 5! = 120; ∞; 30° is 30 in DEG; sin(30°) = 0.5 in RAD
 
 test("Greek letters are variables, β too (Giac's Beta name is kept free): 3 ▶ β, β × 2 = 6; μ and Ω are names, not units", async ({ page }) => {
   await tap(page, ["d3", "shift", "emark"]);
-  await tapCell(page, "d9", "beta");
+  await storeCell(page, "beta");
   await tap(page, ["enter"]);
   await expect(lastResult(page)).toHaveAttribute("data-text", "3");
   await tapCell(page, "d9", "beta");
   await tap(page, ["mul", "d2", "enter"]);
   await expect(lastResult(page)).toHaveAttribute("data-text", "6");
   await tap(page, ["d4", "shift", "emark"]);
-  await tapCell(page, "d9", "mu");
+  await storeCell(page, "mu");
   await tap(page, ["enter"]);
   await expect(page.locator('[data-status="done"]')).toHaveCount(3); // Enter is ignored while a row runs
   await tap(page, ["d5", "shift", "emark"]);
-  await tapCell(page, "d9", "Omega");
+  await storeCell(page, "Omega");
   await tap(page, ["enter"]);
   await expect(page.locator('[data-status="done"]')).toHaveCount(4);
   await tapCell(page, "d9", "mu");

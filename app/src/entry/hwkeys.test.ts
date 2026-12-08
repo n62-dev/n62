@@ -258,6 +258,9 @@ describe("R131: % and the desktop keys", () => {
       const r = under({}, ev("a", "KeyA", { ctrl: true }), ev("x", "KeyX", { meta: true }), ev("Backspace", "Backspace", { ctrl: true }), ev("c", "KeyC", { ctrl: true }), ev("v", "KeyV", { ctrl: true }), ev("r", "KeyR", { ctrl: true }), ev("F5", "F5"));
       expect(r).toEqual({ handled: [true, true, true, false, false, false, false], got: ["dead", "dead", "dead"] });
     });
+    it("R357: a Greek letter (α, π) goes to the sheet as a letter (a name field takes or refuses it; any other sheet: dead), µ does not", () => {
+      expect(under({}, ev("α"), ev("π"), ev("µ"))).toEqual({ handled: [true, true, true], got: ["letter α", "letter π", "dead"] });
+    });
     it("the keys still go to the shell, whose sheet takes them: a digit, a letter, |, (, Ctrl+Z, Alt+F", () => {
       expect(under({}, ev("7"), ev("k"), ev("|"), ev("("), ev("z", "KeyZ", { ctrl: true }), ev("f", "KeyF", { alt: true })).got).toEqual([
         "d7:primary",
