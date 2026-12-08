@@ -403,6 +403,7 @@ describe("Restore silently only while the parts the user makes agree (R964)", ()
     ["presets", { presets: [{ id: 1, name: "Lab", groups: { angle: {} } }], active: 1, next: 2 }, { presets: [{ id: 1, name: "Lab", groups: { angle: {} } }], active: null, next: 2 }],
     ["defs", [def("a")], [def("a"), def("b")]], // a Memory delete on A
     ["rpn", { levels: [] }, { levels: [{ uid: "u1", shown: "2", chip: {}, inputs: ["2"] }] }],
+    ["names", [{ display: "ΔT", engine: "DeltaT" }], [{ display: "ΔT", engine: "DeltaT" }, { display: "ΔP", engine: "DeltaP" }]], // G394: B spelled ΔP
   ];
   /** A's store with every part the user makes at B's value (`at`: A's own where it edited). */
   const base = (home: unknown[], at: Record<string, unknown> = {}) =>

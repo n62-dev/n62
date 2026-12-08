@@ -23,7 +23,8 @@ describe("Settings.barSlot (R782)", () => {
   it("came with schema 5 (data version 6; R966's schema 6 has the next), and a record without it is migrated (written back)", () => {
     expect(SETTINGS_SCHEMA).toBe(6);
     expect(SETTINGS_SINCE[5]).toBe(6);
-    expect(SETTINGS_SINCE[6]).toBe(DATA_VERSION);
+    expect(SETTINGS_SINCE[6]).toBe(7); // (R966's step; G394's 8 holds no settings schema)
+    expect(DATA_VERSION).toBeGreaterThanOrEqual(7);
     expect(migrateSettings({ schema: 4, barSlot: "solve" })).toMatchObject({ migrated: true, newer: false });
   });
   it("a backup's settings part checks it: CAS or a known app", () => {

@@ -50,7 +50,9 @@ const STAMP = '@n62';
 const FORMAT = 'n62-backup';
 const FORMAT_VERSION = 1;
 /** The keys a backup holds (app/src/state/backup.ts BACKUP_KEYS, docs/04 6.2); the per-install keys stay out. */
-const KEYS = ['settings', 'view', 'place', 'entry', 'history', 'defs', 'userKeys', 'unitPadCells', 'taps', 'presets', 'app.function', 'app.solve', 'units.targets'];
+const KEYS = ['settings', 'view', 'place', 'entry', 'history', 'defs', 'userKeys', 'unitPadCells', 'taps', 'presets', 'app.function', 'app.solve', 'units.targets', 'names'];
+/** G394: the names part's own check, the app's (a .ts module Node runs directly: erasable syntax only). */
+const { namesRefusal } = await import('../../app/src/state/names.ts');
 
 const stamp = (value) => ({ [STAMP]: DATA_VERSION, value });
 const pad = (s, n) => (s.length >= n ? s.slice(0, n) : s + 'x'.repeat(n - s.length));
@@ -135,6 +137,9 @@ function check(bytes) {
     if (!Number.isInteger(v) || v < 0) return `${k}: broken stamp`;
     if (v > DATA_VERSION) return `${k}: made by a newer Pascaline (version ${v}; this one reads up to ${DATA_VERSION})`;
   }
+  const names = f.parts.names?.value;
+  const why = names === undefined ? undefined : namesRefusal(names);
+  if (why) return `the backup's names part: ${why === 'cap' ? 'more than 1,000 names spelled differently' : why}`;
   return null; // then: unstamp() each part, the key's own validator, show the summary, write in one transaction
 }
 
@@ -158,6 +163,14 @@ function sizes() {
     ['unknown part', { ...good, parts: { ...good.parts, defsStarts: stamp(0) } }],
     ['a library file', '// pascaline library 3\nf(x):=x^2'],
     ['not UTF-8', Buffer.from([0x7b, 0xff, 0x7d])],
+    // G394: the names part, one row per reason (app/src/state/names.ts namesRefusal)
+    ['names: good', { ...good, parts: { ...good.parts, names: stamp([{ display: 'rate', engine: 'rate' }, { display: 'ΔT', engine: 'DeltaT' }]) } }],
+    ['names: twice a display', { ...good, parts: { ...good.parts, names: stamp([{ display: 'ΔT', engine: 'DeltaT' }, { display: 'ΔT', engine: 'DeltaT_' }]) } }],
+    ['names: twice an engine', { ...good, parts: { ...good.parts, names: stamp([{ display: 'ΔT', engine: 'DeltaT' }, { display: 'δT', engine: 'DeltaT' }]) } }],
+    ['names: non-ASCII engine', { ...good, parts: { ...good.parts, names: stamp([{ display: 'ΔT', engine: 'ΔT' }]) } }],
+    ['names: engine pas…', { ...good, parts: { ...good.parts, names: stamp([{ display: 'ΔT', engine: 'pasT' }]) } }],
+    ['names: not a name', { ...good, parts: { ...good.parts, names: stamp([{ display: '2x', engine: 'x2' }]) } }],
+    ['names: over the cap', { ...good, parts: { ...good.parts, names: stamp(Array.from({ length: 1001 }, (_, k) => ({ display: `Δ${k + 1}`, engine: `Delta${k + 1}` }))) } }],
   ];
   for (const [name, f] of cases) {
     const bytes = Buffer.isBuffer(f) ? f : Buffer.from(typeof f === 'string' ? f : JSON.stringify(f));
