@@ -60,7 +60,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N33 | [R357](packages/R357.md) the name field takes any defined name (Store … | ron, Opus | `p1/ron-namefield` | R356 |
 | N34 | [R358](packages/R358.md) letters typed under Alpha lock are one name … | ron, Opus | `p1/ron-alphaword` | R356 |
 | N35 | [R630](packages/R630.md) a list or matrix (stored, Ans or a result ch … | ron, Opus | `p1/ron-listindex` | R356 |
 | N36 | [R370](packages/R370.md) the Function app's F1…F0 are registered fu … | ron, Opus | `p1/ron-slotcalls` | G394, R356, R355 |
