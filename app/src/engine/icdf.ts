@@ -335,15 +335,16 @@ export type IcdfAnswer = { facts: ElementFacts[] } | { exact: string } | "end" |
  * G835: an answer (`out`, Giac's print) of an input that calls one of EXACT_CUT, with no float or in a list (a cut 0 beside
  * floats would be kept as exact), stands only when the polish prints the same (p = 0, betad_icdf at p = 1); the polish's
  * own exact answer replaces it (gammad_icdf at p = 1), else the facts decide.
- * Null when Giac's answer stands: no such call, or a float scalar, which the float path polishes.
+ * `out` is null for an equality test, which its sides decide. Null when Giac's answer stands: no such call, a test, or a
+ * float scalar, which the float path polishes.
  */
-export function icdfAnswer(giac: Giac, expr: string, kind: () => NoValueKind | undefined, out: string, digits: number, once: boolean, polish: (stored?: string) => ElementFacts[] | null): IcdfAnswer | null {
+export function icdfAnswer(giac: Giac, expr: string, kind: () => NoValueKind | undefined, out: string | null, digits: number, once: boolean, polish: (stored?: string) => ElementFacts[] | null): IcdfAnswer | null {
   const calls = icdfEndCalls(expr);
   if (!calls.length) return null;
   let stored: string | undefined;
   if (kind() === undefined) {
-    // a test (== or ≠) is decided by its sides, not here; a float answer takes the float path's polish
-    if (!calls.some((f) => EXACT_CUT.includes(f)) || (hasFloat(out) && !out.includes("[")) || /==|<>/.test(expr)) return null;
+    // a float answer takes the float path's polish
+    if (out === null || !calls.some((f) => EXACT_CUT.includes(f)) || (hasFloat(out) && !out.includes("["))) return null;
     if (once) return "unaudited";
     const { value, failed } = polishedAt(giac, expr, digits);
     if (!failed && value === out.trim()) return null;
