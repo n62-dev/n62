@@ -6,9 +6,13 @@
 // looked at, the newest by the envelope's `made`; one newer than the last one read, newer than this device's own file
 // there and not holding this device's own parts (R128f1: else it is marked read and nothing shows), is offered (the
 // default), or with "Restore silently" applied whole, but only while this device's own backup in the folder holds its
-// state as it is (the last leave wrote it) and the file has seen this device's rows (R363, `sawRows`: it holds the newest
-// and lacks none but those older than its own oldest, the cap's trim); else it is offered, so a fresh device's empty
-// history or rows made apart never replace this device's rows unasked. What a silent restore replaces is kept in `backup.undo` until the
+// state as it is (the last leave wrote it), the file has seen this device's rows (R363, `sawRows`: it holds the newest
+// and lacks none but those older than its own oldest, the cap's trim) and brings back no rows of a view cleared here
+// (R964, `cleared`), and it holds each part the user makes (MADE_PARTS: the apps' entries, own units, unit pad cells,
+// your keys, presets, Memory's definitions, the RPN stack) as the store does or the store has none (R964); else it is
+// offered, the offer naming those parts, so a fresh device's empty history, rows made apart or a part edited here never
+// replace this device's own unasked. The other parts (SILENT_PARTS: settings, counts, open view and app, entry line,
+// word, Say the format, unit targets) apply whatever they hold here. What a silent restore replaces is kept in `backup.undo` until the
 // next restore; this device's next leave rewrites its own file with the restored state. A file the check refuses
 // is never applied and the notice says why; a file too big to read is named, never read (R364). Nothing writes while
 // no folder is chosen; there is no reminder.
@@ -18,7 +22,7 @@
 // Pure but for its port (live.ts gives the real one). Lazy: never in the start chunk.
 import type { FolderFile, ReadResult, Unavailable, WriteResult } from "../clipboard/folder.ts";
 import { dataText } from "../i18n/enData.ts";
-import { checkBackup, makeBackup, MAX_BACKUP_BYTES, type CheckedBackup, type RawReader } from "../state/backup.ts";
+import { checkBackup, MADE_PARTS, makeBackup, MAX_BACKUP_BYTES, type Backup, type CheckedBackup, type RawReader } from "../state/backup.ts";
 import { countsText } from "../state/countsFile.ts";
 import type { Kv } from "../state/storage.ts";
 import type { TapCounts } from "../state/taps.svelte.ts";
@@ -180,8 +184,8 @@ export class SyncFolder {
     const mine = await this.ownBackup(own, list);
     // R128f1: made no later than this device's own file: older than the work it left there; never over it
     if (mine?.made !== undefined && Date.parse(newest.made) <= Date.parse(mine.made)) return "none";
-    const ours = (await makeBackup(this.host.raw, this.host.now())).parts;
-    const now = JSON.stringify(ours);
+    const ourBackup = await makeBackup(this.host.raw, this.host.now());
+    const now = JSON.stringify(ourBackup.parts);
     if (partsKey(newest.text) === now) return "none"; // R128f1: this device's own parts (another device restored them)
     const checked = checkBackup(new TextEncoder().encode(newest.text));
     const from: OtherBackup = { name: newest.name, device: newest.device, made: newest.made };
@@ -189,11 +193,15 @@ export class SyncFolder {
       ui.refused(from, checked.message);
       return "refused";
     }
-    if ((await readMode(kv)) === "silent" && mine?.key === now && sawRows(ours["history"]?.value, checked.parts["history"])) {
+    // R964: the parts the user makes that the file would change here, history among them when its rows would change
+    const here = values(ourBackup);
+    const rowsKept = sawRows(here["history"], checked.parts["history"]) && !cleared(here["history"], checked.parts["history"], mine?.made);
+    const differs = [...MADE_PARTS.filter((k) => k in here && k in checked.parts && stable(here[k]) !== stable(checked.parts[k])), ...(rowsKept ? [] : ["history"])];
+    if ((await readMode(kv)) === "silent" && mine?.key === now && differs.length === 0) {
       await ui.apply(from, checked);
       return "applied";
     }
-    ui.offer(from, checked);
+    ui.offer(from, checked, differs);
     return "offered";
   }
 
@@ -242,6 +250,34 @@ export function sawRows(store: unknown, file: unknown): boolean {
   });
 }
 
+/** R964: Clear history here since the file's rows were made: a view this store holds no row in, where the file holds
+ *  one made no later than this device's own file in the folder (`before`, its `made`; none: a fresh look, never cleared).
+ *  A row made after it is the other device's own and replaces nothing. */
+export function cleared(store: unknown, file: unknown, before: string | undefined): boolean {
+  if (before === undefined) return false;
+  const t = Date.parse(before);
+  const rows = (h: unknown, view: string): readonly unknown[] => {
+    const xs = typeof h === "object" && h !== null ? (h as Record<string, unknown>)[view] : undefined;
+    return Array.isArray(xs) ? xs : [];
+  };
+  return ["home", "cas"].some((view) => rows(store, view).length === 0 && rows(file, view).some((r) => uidTime((r as { uid?: unknown } | null)?.uid) <= t));
+}
+
+/** R964: the store's parts brought up as the check brings a file's, so the two compare value for value; a store the
+ *  check refuses compares as stored. */
+function values(b: Backup): Readonly<Record<string, unknown>> {
+  const c = checkBackup(new TextEncoder().encode(JSON.stringify(b)));
+  return c.ok ? c.parts : Object.fromEntries(Object.entries(b.parts).map(([k, r]) => [k, r.value]));
+}
+
+/** A value as one text with each object's keys in order: two stores of the same value compare equal whatever order
+ *  their keys were written in. */
+export function stable(v: unknown): string {
+  return JSON.stringify(v, (_k, x: unknown) =>
+    typeof x === "object" && x !== null && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x,
+  );
+}
+
 /** Another device's backup file not read (too big, or its read failed): its name and the device part of it. */
 export interface SkippedBackup {
   readonly name: string;
@@ -255,7 +291,8 @@ export type StartResult = "none" | "offered" | "applied" | "refused";
 /** How the start's outcome shows: the notice with Restore and Not now, the silent restore, a refusal's notice, and
  *  the notice of a file too big to read or whose read failed (R364; `why` holds the words). */
 export interface StartUi {
-  offer(from: OtherBackup, checked: CheckedBackup): void;
+  /** `differs` (R964): the parts the user makes, and `history`, that the file would change here (MADE_PARTS order). */
+  offer(from: OtherBackup, checked: CheckedBackup, differs?: readonly string[]): void;
   apply(from: OtherBackup, checked: CheckedBackup): Promise<void>;
   refused(from: OtherBackup, message: string): void;
   skipped(from: SkippedBackup, why: string): void;

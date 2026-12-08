@@ -42,6 +42,15 @@ export const BACKUP_KEYS: readonly string[] = [
   "fmtSay", // R871: Say the format on each Fmt press (state/fmtSay.svelte.ts)
 ];
 
+/** R964: the parts the user makes. "Restore silently" (sync/backupSync.ts) applies another device's file unasked only
+ *  while it holds each of them as the store does (or the store has none); else it offers the file and names them. A new
+ *  BACKUP_KEYS key joins this list or SILENT_PARTS (backupSync.test.ts fails until it does); `history` is in neither:
+ *  its own rule (sawRows, cleared). */
+export const MADE_PARTS: readonly string[] = ["app.function", "app.solve", UNITS_OWN, "unitPadCells", "userKeys", "userKeysAlpha", "presets", "defs", "rpn"];
+/** R964: the parts "Restore silently" applies whatever this device holds: two devices' open view, kept line, settings and
+ *  counts differ on nearly every start. */
+export const SILENT_PARTS: readonly string[] = ["settings", "taps", "view", "place", "entry", "word", "fmtSay", "units.targets"];
+
 /** Parts an older app wrote that this one no longer keeps: an old file's part is skipped, never refused (R122;
  *  `units.history`: unit results are Home rows since R63). */
 export const DROPPED: readonly string[] = ["units.history"];
