@@ -23,7 +23,7 @@ const tips = (p: Page) => p.getByTestId("tips");
 const note = (p: Page) => p.getByTestId("tip-note");
 const rows = (p: Page) => p.locator("article.item[data-status]");
 
-/** The stored record, read from IndexedDB as the app wrote it. */
+/** The stored record, read from IndexedDB as the app wrote it (the value inside the store's version wrapper). */
 const stored = (page: Page) =>
   page.evaluate(
     () =>
@@ -34,7 +34,7 @@ const stored = (page: Page) =>
           const db = req.result;
           if (!db.objectStoreNames.contains("kv")) return resolve(null);
           const g = db.transaction("kv", "readonly").objectStore("kv").get("tipsSeen");
-          g.onsuccess = () => resolve(g.result ?? null);
+          g.onsuccess = () => resolve((g.result as { value?: unknown } | undefined)?.value ?? null);
           g.onerror = () => resolve(null);
         };
       }),
@@ -162,8 +162,9 @@ test("(g) each shows once: a relaunch shows none of them again; Settings › Hel
   await page.waitForTimeout(1500); // the first start showed its tips by now
   await expect(tips(page)).toHaveCount(0);
   await expect(note(page)).toHaveCount(0);
+  const before = await rows(page).count(); // (the first row, once the history has been read back)
   await tap(page, ["d2", "enter"]);
-  await expect(rows(page)).toHaveCount(2);
+  await expect(rows(page)).toHaveCount(before + 1);
   await page.waitForTimeout(600);
   await expect(note(page)).toHaveCount(0); // the rows card was seen
   await tap(page, ["help", "d8"]);
@@ -174,7 +175,7 @@ test("(g) each shows once: a relaunch shows none of them again; Settings › Hel
   await page.getByTestId("tips-got-it").tap();
   await expect.poll(() => stored(page)).toBe(true); // all seven read: none comes at its moment any more
   await tap(page, ["d3", "enter"]);
-  await expect(rows(page)).toHaveCount(3);
+  await expect(rows(page)).toHaveCount(before + 2);
   await page.waitForTimeout(600);
   await expect(note(page)).toHaveCount(0); // (the third row: the fold card was among the seven)
 });
@@ -197,7 +198,7 @@ test("(h) no key is lost: a key pressed while a note shows does its job, and a t
   expect(await entryValue(page)).toBe("234");
 });
 
-test("(i) reduced motion and font scale 2.0 at 360 px: every note lies inside the screen, uncut, between the rows and the line", async ({ page }) => {
+test("(i) reduced motion and font scale 2.0 at 360 px: every note lies inside the screen's width, above the line, scrolled into view, still", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await start(page);
   await setFontScale(page, 2);
@@ -207,15 +208,23 @@ test("(i) reduced motion and font scale 2.0 at 360 px: every note lies inside th
     expect(r.x, `${id}: left`).toBeGreaterThanOrEqual(0);
     expect(r.x + r.width, `${id}: right`).toBeLessThanOrEqual(360);
     expect(r.y + r.height, `${id}: above the line`).toBeLessThanOrEqual((await page.getByTestId("entry").boundingBox())!.y + 1);
-    const box = await note(page).evaluate((e) => ({ cut: e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1, motion: getComputedStyle(e).animationName, lines: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)) }));
+    const box = await note(page).evaluate((e) => ({ cut: e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1, motion: getComputedStyle(e).animationName, lines: Math.round((e.clientHeight - parseFloat(getComputedStyle(e).paddingTop) - parseFloat(getComputedStyle(e).paddingBottom)) / parseFloat(getComputedStyle(e).lineHeight)) }));
     expect(box.cut, `${id}: cut`).toBe(false);
     expect(box.motion, `${id}: motion`).toBe("none");
-    console.log(`R706 note ${id}: ${box.lines} line(s) at 360 px, font scale 2.0`);
+    const h = (await page.locator("section.history").boundingBox())!;
+    const shown = Math.min(r.y + r.height, h.y + h.height) - Math.max(r.y, h.y);
+    console.log(`R706 note ${id}: ${box.lines} line(s) at 360 px, font scale 2.0; ${Math.round(shown)} of its ${Math.round(r.height)} px in the history's room of ${Math.round(h.height)} px`);
+    expect(shown, `${id}: in view`).toBeGreaterThanOrEqual(Math.min(r.height, h.height) - 6); // (the history scrolled to it; its foot's padding below)
   };
   await tap(page, ["d1", "enter"]);
   await fits("rows");
   await tap(page, ["d2", "enter", "d3", "enter"]);
   await fits("fold");
+  await page.waitForTimeout(READ_MS + 200); // (read: the next key takes it away, and the line's card can come)
   await tap(page, Array.from({ length: 40 }, (_, i) => `d${(i % 9) + 1}`));
   await fits("line");
+  await page.waitForTimeout(READ_MS + 200);
+  await tap(page, ["shift", "tmpl"]); // (the key takes the line's card away; the unit view brings the longest card)
+  await page.getByTestId("unit-field").waitFor();
+  await fits("units");
 });

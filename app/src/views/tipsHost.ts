@@ -4,11 +4,12 @@
 // Svelte component: a component would pull Svelte's runtime functions it alone uses into the start chunk.
 //
 // It dims the screen, rings the place name and ☰ from their boxes, and says what each opens. Any tap or key closes it
-// and does nothing else; Android back closes it (openLayer).
+// and does nothing else; Android back closes it (openLayer). R706: the first start shows those two cards only; the other
+// five come at their moment (views/tipMoments.ts), and Settings shows all seven.
 import "./tips.css";
 import { tipsText as tr } from "../i18n/enTips.ts";
 import { openLayer } from "../input/backLayer.ts";
-import { markTipsSeen } from "../state/tips.ts";
+import { FIRST, markTipsSeen } from "../state/tips.ts";
 
 /** R870: the tips' words for the unit view's Help on an empty slot (units/slotHelp.ts), from this chunk: the table stays in one chunk. */
 export { tipsText } from "../i18n/enTips.ts";
@@ -32,10 +33,10 @@ function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string,
   return e;
 }
 
-/** Put the tips on the page (once at a time). */
-export function showTips(): void {
+/** Put the tips on the page (once at a time): the first start's two (`first`), or all seven. */
+export function showTips(first = false): void {
   if (release) return;
-  markTipsSeen();
+  markTipsSeen(first ? FIRST : undefined);
   const root = el("div", "tips", undefined, document.body);
   root.dataset["testid"] = "tips";
   root.setAttribute("role", "dialog");
@@ -56,7 +57,7 @@ export function showTips(): void {
   // R171, R290: the handling no control shows (rows, the fold, the line), the marks and the units key (R352); no ring, no number
   // R722: the rest, a second column: below the rings when they sit low (on the bar, on the keys), inside the first when high
   const rest = el("div", "cards", undefined, root);
-  for (const key of ["tips.rows", "tips.fold", "tips.line", "tips.marks", "tips.units"] as const) el("p", "tip", tr(key), rest);
+  if (!first) for (const key of ["tips.rows", "tips.fold", "tips.line", "tips.marks", "tips.units"] as const) el("p", "tip", tr(key), rest);
   const gotIt = el("button", "gotit", tr("tips.gotIt"), rest);
   const flow = [...rest.children];
   gotIt.type = "button";
