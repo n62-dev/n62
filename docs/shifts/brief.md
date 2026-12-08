@@ -117,10 +117,18 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 ### Lane C queue (owner, 2026-12-02: a third lane from A286; ron's rows beside lane A's entry rows)
 
-To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner, 2026-12-07: spare usage); coord sets them back then. Wave 1 (owner, 2026-12-02); wave 2 (owner, 2026-12-06) adds G393 and G394 here, so lane A's name rows start early, and gorge's Sonnet rows.
+To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner, 2026-12-07: spare usage); coord sets them back then. Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL=HA24BZ2Y`. Wave 1 (owner, 2026-12-02); wave 2 (owner, 2026-12-06) adds G393 and G394 here, so lane A's name rows start early, and gorge's Sonnet rows.
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
+| D1 | [A266f1](packages/A266f1.md) WebView and bars, the five looks | annabell, Sonnet | `p1/annabell-barsdevice` | – |
+| D2 | [A73f2](packages/A73f2.md) CAS-last cold start time | annabell, Sonnet | `p1/annabell-casstart2` | – |
+| D3 | [R701](packages/R701.md) Sync folder on Android | annabell, Sonnet | `p1/annabell-folderproxy` | – |
+| D4 | [A204](packages/A204.md) a Content-Security-Policy | annabell, Sonnet | `p1/annabell-csp` | – |
+| D5 | [A202](packages/A202.md) key click, run dash | annabell, Sonnet | `p1/annabell-clickdash` | – |
+| D6 | [A203](packages/A203.md) IndexedDB open cost | annabell, Sonnet | `p1/annabell-kvopen` | – |
+| D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
+| D8 | [A240](packages/A240.md) the UI walk, weekly | annabell, Sonnet | `p1/annabell-uiwalk` | R701 |
 | C26e | [R981](packages/R981.md) the unit view draws a power on a number's slot in brackets, (2 m)³ | ron, Opus | `p1/ron-unitpowbracket` | – |
 | C26f | [R982](packages/R982.md) a comma in a matrix cell goes to the next cell | ron, Opus | `p1/ron-matrixcomma` | – |
 | C26g | [R983](packages/R983.md) Paste reads a matrix as Copy writes it | ron, Opus | `p1/ron-pastematrix` | R982 |
