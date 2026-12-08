@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R937 (owner, 2026-11-28, bug list 5 point 3: "you wanted (5x5)6x6, how can we make this robust?"): a picked row (a lit input
-// or result, by Enter or a second tap) or a Paste on a line with text goes in as ONE term: brackets unless it is a plain term, a number or
-// alone in its box, a × beside a neighbour that ends or starts a term, bare after ᴇ, a store's value only. Each case checks the
+// or result, by Enter or a second tap) or a Paste on a line with text goes in as ONE term: brackets unless it is a plain term or a number
+// (alone in a box below the line too, R988f1), a × beside a neighbour that ends or starts a term, bare after ᴇ, a store's value only. Each case checks the
 // line's LaTeX after the pick and the value after Enter, on the real engine. Expected values are derived (the sum, the product).
 // The helper's own table is src/entry/pickTerm.test.ts. Phone-sized, as the probe tools/probes/pick-insert.spec.ts.
 import { expect, test, type Page } from "@playwright/test";
@@ -48,9 +48,9 @@ const cases: Case[] = [
   { name: "caret between 1|2 + input 5", rows: [["d5"]], line: ["d1", "d2"], caret: 1, part: "input", entry: "1\\times5\\times2", value: "10" },
   { name: "2+ + input 3×4", rows: [["d3", "mul", "d4"]], line: ["d2", "add"], part: "input", entry: "2+\\left(3\\times4\\right)", value: "14" },
   { name: "2× + input 3+4", rows: [["d3", "add", "d4"]], line: ["d2", "mul"], part: "input", how: ["enter", "tap2"], entry: "2\\times\\left(3+4\\right)", value: "14" },
-  { name: "2÷□ + input 3+4: the denominator", rows: [["d3", "add", "d4"]], line: ["d2", "div"], part: "input", entry: "\\frac{2}{3+4}", value: "0.285714285714" },
-  { name: "sin(□) + input 3+4", rows: [["d3", "add", "d4"]], line: ["sin"], part: "input", entry: "\\sin\\left(3+4\\right)", value: "0.656986598719" },
-  { name: "5^□ + input 2+1: the exponent", rows: [["d2", "add", "d1"]], line: ["d5", "pow"], part: "input", entry: "5^{2+1}", value: "125" },
+  { name: "2÷□ + input 3+4: the denominator, bracketed (R988f1)", rows: [["d3", "add", "d4"]], line: ["d2", "div"], part: "input", entry: "\\frac{2}{\\left(3+4\\right)}", value: "0.285714285714" },
+  { name: "sin(□) + input 3+4: the argument, bracketed (R988f1)", rows: [["d3", "add", "d4"]], line: ["sin"], part: "input", entry: "\\sin\\left(\\left(3+4\\right)\\right)", value: "0.656986598719" },
+  { name: "5^□ + input 2+1: the exponent, bracketed (R988f1)", rows: [["d2", "add", "d1"]], line: ["d5", "pow"], part: "input", entry: "5^{\\left(2+1\\right)}", value: "125" },
   { name: "5 + result −3 (of 2−5)", rows: [["d2", "sub", "d5"]], line: ["d5"], part: "result", how: ["enter", "paste"], entry: "5\\times\\res{N}{-3}", paste: "5\\times\\left(-3\\right)", value: "-15" },
   { name: "5 + input 2−5", rows: [["d2", "sub", "d5"]], line: ["d5"], part: "input", entry: "5\\times\\left(2-5\\right)", value: "-15" },
   { name: "5 + input (−)3", rows: [["neg", "d3"]], line: ["d5"], part: "input", entry: "5\\times\\left(-3\\right)", value: "-15" },
@@ -240,3 +240,53 @@ test("R988 control: a recalled input (−)3 on the empty line stays as typed, x�
   await expect.poll(() => finished(page), { timeout: 20_000 }).toBe(2);
   await expect(rows(page).last().locator(".result")).toHaveAttribute("data-text", "-9");
 });
+
+// R988f1 (pass 308's entry default 1): a Paste or a picked input alone in a box below the line (an exponent, a numerator, an
+// argument) is on a line with text, so R937's rule holds there too: brackets unless one plain term, a number, i or a list. 5^□,
+// Paste −3, x² is 5^((−3)²) = 5⁹, never 5^(−3²) = 5^(−9). Textbook entry; values derived. (A numerator was bracketed already:
+// the denominator's box after it counts as a neighbour; its case guards that.)
+interface BoxCase {
+  name: string;
+  /** The line before the pick. */
+  line: string[];
+  /** A clipboard text, `copy` (the result of 2−5 lit and copied), or `input` (the input 2−5 picked with Enter). */
+  clip: string | "copy" | "input";
+  /** The line right after the pick, and the keys after it. */
+  entry: string;
+  keys: string[];
+  value: string;
+}
+const boxCases: BoxCase[] = [
+  { name: "5^□, Paste a copied −3 (of 2−5), x²: 5^((−3)²) = 1953125", line: ["d5", "pow"], clip: "copy", entry: "5^{\\left(-3\\right)}", keys: ["sq"], value: "1953125" },
+  { name: "2+ a numerator takes a Paste of −3 (Paste reads numbers, not 1+2; a b/c on the empty line cycles a result), x², over 3: 2+(−3)²/3 = 5", line: ["d2", "add", "frac"], clip: "-3", entry: "2+\\frac{\\left(-3\\right)}{\\placeholder{}}", keys: ["sq", "down", "d3"], value: "5" },
+  { name: "1÷□ (a denominator), Paste −3, x²: 1/(−3)² = 1/9", line: ["d1", "frac"], clip: "-3", entry: "\\frac{1}{\\left(-3\\right)}", keys: ["sq"], value: "0.111111111111" },
+  { name: "5^□, pick the input 2−5, x²: 5^((2−5)²) = 1953125", line: ["d5", "pow"], clip: "input", entry: "5^{\\left(2-5\\right)}", keys: ["sq"], value: "1953125" },
+  { name: "control: 2^□, Paste 36 stays bare: 2³⁶", line: ["d2", "pow"], clip: "36", entry: "2^{36}", keys: [], value: "68719476736" },
+  { name: "control: 2^(1+□), Paste −3 beside text as before: 2^(1+(−3)) = 0.25", line: ["d2", "pow", "d1", "add"], clip: "-3", entry: "2^{1+\\left(-3\\right)}", keys: [], value: "0.25" },
+];
+for (const c of boxCases)
+  test(`R988f1 box below the line: ${c.name}`, async ({ page }) => {
+    await open(page, "");
+    await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
+    if (c.clip === "copy" || c.clip === "input") {
+      await tap(page, ["d2", "sub", "d5", "enter"]);
+      await expect.poll(() => finished(page), { timeout: 20_000 }).toBe(1);
+    }
+    if (c.clip === "copy") {
+      await rows(page).first().locator(".result").tap();
+      await tap(page, COPY);
+      await expect(page.getByTestId("notice")).toBeVisible();
+      await tap(page, ["esc"]); // the pick lets go; the line stays empty
+    } else if (c.clip !== "input") await setClipboard(page, c.clip);
+    await expect.poll(() => entryValue(page)).toBe("");
+    await tap(page, c.line);
+    const n = await finished(page);
+    if (c.clip === "input") {
+      await rows(page).first().locator(".in").tap();
+      await tap(page, ["enter"]);
+    } else await tap(page, PASTE);
+    await expect.poll(() => entryValue(page)).toBe(c.entry);
+    await tap(page, [...c.keys, "enter"]);
+    await expect.poll(() => finished(page), { timeout: 20_000 }).toBe(n + 1);
+    await expect(rows(page).last().locator(".result")).toHaveAttribute("data-text", c.value);
+  });
