@@ -16,7 +16,7 @@ function field(line = "") {
   let range: [number, number] = [slots.length, slots.length];
   const mf = {
     inserts: 0,
-    getValue: () => slots.filter((s) => s.top).map((s) => s.latex).join(""),
+    getValue: (from = 0, to = slots.length) => slots.slice(from, to).filter((s) => s.top).map((s) => s.latex).join(""),
     get position() {
       return range[1];
     },
@@ -89,6 +89,17 @@ describe("the Alpha lock's word (R358)", () => {
     endWord(other.mf as never); // a key that is no letter (field.ts)
     other.letter("B", 1);
     expect(other.mf.getValue()).toBe("AB");
+  });
+  it("A–F after 0x are a hex literal's digits (R191), never a word; other letters, or A–F elsewhere, are", () => {
+    const hex = field("0x");
+    for (const c of "FF") hex.letter(c, 1);
+    expect(hex.mf.getValue()).toBe("0xFF");
+    const after = field("0xF+");
+    for (const c of "AB") after.letter(c, 1);
+    expect(after.mf.getValue()).toBe("0xF+\\operatorname{AB}");
+    const ten = field("10x");
+    for (const c of "AB") ten.letter(c, 1);
+    expect(ten.mf.getValue()).toBe("10x\\operatorname{AB}");
   });
   it("⌫ inside the run takes its last letter back, down to nothing; then it is no longer the run's", () => {
     const { mf, letter } = field("5");

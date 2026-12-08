@@ -136,3 +136,11 @@ test("(h) the lower-case lock (Shift + Alpha twice) makes the word in lower case
   await tap(page, ["shift", ...LOCK, ...RATE, "alpha"]);
   expect(await entryValue(page)).toBe("\\operatorname{rate}");
 });
+
+test("(i) hex digits under the lock stay a number (R191): 0x, Alpha lock F F is 0xFF, 255 (a control)", async ({ page }) => {
+  await ready(page);
+  await tap(page, ["d0", "x", ...LOCK, "pow", "pow", "alpha"]);
+  expect(await entryValue(page)).toBe("0xFF");
+  await tap(page, ["enter"]);
+  await expect.poll(() => lastRow(page)).toMatchObject({ status: "done", text: "255" });
+});

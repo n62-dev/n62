@@ -6,7 +6,7 @@
 // ⌫ inside the run takes its last letter back. The open run is kept per field: its start (the offset before its atom), its
 // letters, the lock run it belongs to (Session.wordRun, which a lock's end and every key that is no letter move on) and the
 // line as the run left it, so a tap, a cursor move or anything else that changed the line or the caret closes it. Each
-// letter is one MathLive insert, so one Undo step. Loaded with MathLive (field.ts), outside the start chunk. Plain TS.
+// letter is one MathLive insert, so one Undo step. A–F right after `0x` are a hex literal's digits (R191), no word. Loaded with MathLive (field.ts), outside the start chunk. Plain TS.
 import type { MathfieldElement } from "mathlive";
 
 type Field = Pick<MathfieldElement, "getValue" | "position" | "selection" | "selectionIsCollapsed" | "insert" | "executeCommand">;
@@ -24,6 +24,9 @@ const stateOf = (mf: Field): string => `${mf.getValue()}\n${JSON.stringify(mf.se
 export const wordLatex = (letters: string): string => (letters.length === 1 ? letters : `\\operatorname{${letters}}`);
 /** True if `text` is a letter the lock's run takes (the alpha layer's Latin letters). */
 export const isWordLetter = (text: string): boolean => /^[A-Za-z]$/.test(text);
+
+/** R191: a hex literal's start (`0x`, its digits so far): A–F typed there are its digits, never a word (`0xFF` is 255). */
+const HEX = /(?:^|[^0-9.A-Za-z])0[xX][0-9A-Fa-f]*$/;
 
 /** The field's open run of lock run `run`, the line as it left it; undefined when there is none, or it was closed. */
 function current(mf: Field, run: number): Run | undefined {
@@ -51,8 +54,9 @@ export function joinWord(mf: Field, text: string, run: number): boolean {
 
 /** After the caller typed `text` as the first letter of lock run `run`: the run opens on it (one atom right before the caret). */
 export function started(mf: Field, text: string, run: number): void {
-  if (!mf.selectionIsCollapsed || mf.position < 1) return void open.delete(mf);
-  open.set(mf, { start: mf.position - 1, letters: text, run, state: stateOf(mf) });
+  const start = mf.position - 1;
+  if (!mf.selectionIsCollapsed || start < 0 || (/^[A-Fa-f]$/.test(text) && HEX.test(mf.getValue(0, start, "latex")))) return void open.delete(mf);
+  open.set(mf, { start, letters: text, run, state: stateOf(mf) });
 }
 
 /** ⌫ inside lock run `run`'s open run: its last letter goes (true); false where there is none (⌫ does its own job). */
