@@ -215,6 +215,18 @@ Digits:=40:; pc("g830-keep-zero-pow-sqrt2",'(0^(sqrt(2)))',0,1/10^30);
 Digits:=40:; pc("g830-keep-abs-sqrt-sin4",'(abs(sqrt(sin(4))))',(869943961016/10^12),5/10^13);
 // g830-keep-sqrt-sin4-squared (home.yaml, oracle)
 Digits:=40:; pc("g830-keep-sqrt-sin4-squared",'(sqrt(sin(4))^2)',-(756802495308/10^12),5/10^13);
+// g830f1-keep-zero-pow-exp-sqrt-sin4 (home.yaml, derived)
+Digits:=40:; pc("g830f1-keep-zero-pow-exp-sqrt-sin4",'(0^(exp(sqrt(sin(4)))))',0,1/10^30);
+// g830f1-keep-sign-exp-x (home.yaml, derived)
+Digits:=40:; pc("g830f1-keep-sign-exp-x",'(sign(exp(x)))',1,5/10^12);
+// g830f1-keep-sign-exp-1 (home.yaml, derived)
+Digits:=40:; pc("g830f1-keep-sign-exp-1",'(sign(exp(1)))',1,5/10^12);
+// g830f1-keep-sign-exp-sqrt2 (home.yaml, derived)
+Digits:=40:; pc("g830f1-keep-sign-exp-sqrt2",'(sign(exp(sqrt(2))))',1,5/10^12);
+// g830f1-keep-abs-exp-sqrt-sin4 (home.yaml, derived)
+Digits:=40:; pc("g830f1-keep-abs-exp-sqrt-sin4",'(abs(exp(sqrt(sin(4)))))',1,5/10^12);
+// g830f1-keep-sign-exp-i-sqrt-neg-sin4 (home.yaml, oracle)
+Digits:=40:; pc("g830f1-keep-sign-exp-i-sqrt-neg-sin4",'(sign(exp(i*sqrt(-sin(4)))))',(644869378445/10^12)+(764292800401/10^12)*i,5/10^13+5/10^13);
 // g817-keep-pow-sqrt2-asin-pi-11.4 (home.yaml, oracle)
 Digits:=40:; pc("g817-keep-pow-sqrt2-asin-pi-11.4",'((sqrt(2)^asin(pi))^((114/10^1)))',(318153134734/10^9)-(380224315691/10^9)*i,5/10^10+5/10^10);
 // g817-keep-pow-1904-asin-pi-half (home.yaml, oracle)

@@ -577,6 +577,10 @@ export const PATCHED_IDS = new Map([
   ...["product-k-1-2.5", "product-k-1.5-3", "product-k-1-1/2", "product-k-1-5/2", "product-k-3/2-3"].map((k) => [`g603f1-${k}`, "0086-product-number-bounds-whole-k.patch"]),  // G830 (F515): gen.cc sign took b^(p/q), q even, as 1 without the radicand's sign (sign(sqrt(sin(4))) = 1); the g830-keep-* rows
   // pass on stock and stay in the check file; 0^ of such a root is a written line (undef)
   ...["sign-sqrt-sin4", "sign-sqrt-2-minus-pi", "sign-sin4-pow-3-2"].map((k) => [`g830-${k}`, "0087-sign-even-root-constant-radicand.patch"]),
+  // G830f1 (F532): gen.cc sign took exp(z) as 1 for any z with no literal i (sign(exp(sqrt(sin(4)))) = 1); the g830f1-keep-*
+  // rows pass on stock and stay in the check file; 0^ of such an exp with a negative real part is a written line (undef);
+  // 0^x of a non-real x with a positive real part was undef and is 0 (0^(1+i))
+  ...["sign-exp-sqrt-sin4", "sign-exp-sqrt-2-minus-pi", "zero-pow-exp-i-sqrt-neg-sin4", "zero-pow-1-plus-i"].map((k) => [`g830f1-${k}`, "0088-sign-exp-constant-non-real.patch"]),
 ]);
 // G122: Giac's exact answer is right (patch 0014), but pc()'s evalf of it at Digits 40 cancels the digits of a large k*pi
 // (asin(cos(30!)) = -pi/2+30!-k*pi with k of 32 digits keeps about 7, -pi/2+10^50-k*pi none); Home raises the precision
