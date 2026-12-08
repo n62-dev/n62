@@ -11,33 +11,10 @@ import { homeResultToLatex } from "../render/home.ts";
 import { casItem, chipFactsOf, homeItem } from "./resultItem.ts";
 import type { HistoryItem, Session, View } from "./session.svelte.ts";
 import { prefetchTidy, tidyOr } from "./tidyLoad.ts";
-
+import { readRefusal, startNames } from "./namesStart.ts"; // G394
 
 const errorText = (code: CalcError | undefined, fallback: string): string => // G223: words only the worker has (enEngine.ts): its text
   code && hasMessage(`error.${code}`) ? t(`error.${code}` as MessageKey) : fallback;
-
-/** G394: the note of the first of a Giac text's names that the name registry's start re-check found Giac's own now
- *  (state/nameStore.ts refusal), set by that start; none until it ran. */
-let refusal = (_giac: string): string | undefined => undefined;
-let namesStart: Promise<void> | undefined;
-/** G394: the name registry's start (state/nameStore.ts), once the engine is ready, once per page: the session asks it then, and
- *  the first job waits for it, so the seed never reads a row or a store of this session as old data. Through this chunk: the
- *  start chunk holds no import of its own, and this chunk none of the registry (its preload list is the start chunk's). */
-export const startNames = (session: Session): Promise<void> => {
-  if (namesStart) return namesStart;
-  namesStart = Promise.resolve()
-    .then(() => session.calc.ready())
-    .then(() => import("./nameStore.ts"))
-    .then((m) => m.startNames(session.kv, session.calc, (r) => (refusal = r)))
-    // Vars and Find draw the names again, now as the registry shows them (a sheet opened before the start ended)
-    .then(() => void (session.userNames = [...(session.userNames ?? [])]))
-    .catch(() => undefined);
-  // the Calc port refuses every view's job with it too (Solve, Function, the unit view; calc/readRefusal.ts, in the word
-  // store's chunk, which each port call loads before it sends anything), once it ran
-  const check = namesStart.then(() => refusal);
-  void import("./cycleForms.ts").then((m) => m.setReadRefusal(check), () => undefined);
-  return namesStart;
-};
 
 /** G394: the Calc port's allocate (calc/engine.ts), in the registry's chunk; N62's own names (`pas…`, our definitions') taken. */
 export const allocateName = (calc: Calc, display: string): Promise<Allocation> =>
@@ -51,7 +28,7 @@ export async function runJob(session: Session, live: HistoryItem, view: View, gi
   // G394: a name the start's re-check found Giac's own now is refused on read, never read as Giac's value
   await startNames(session);
   if (live.status !== "pending") return; // (a Cancel meanwhile stands)
-  const own = refusal(giac);
+  const own = readRefusal(giac);
   if (own !== undefined) return void Object.assign(live, { status: "error", text: own });
   try {
     const tidy = prefetchTidy();

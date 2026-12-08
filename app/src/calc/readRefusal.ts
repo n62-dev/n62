@@ -2,7 +2,7 @@
 // G394: the name registry's read refusal at the Calc port (calc/engine.ts), so that every view's job is checked, not Home's
 // and CAS's rows alone: a Giac text that reads a name the start's re-check found Giac's own now ("⚠ X is now Giac's own
 // name", state/nameStore.ts refusal) never reaches the engine. The port sends every call through `gated(engine)`; the check
-// is set by the registry's start (state/jobRun.ts startNames) and waited for, so no job runs before the re-check (none set:
+// is set by the registry's start (state/namesStart.ts startNames) and waited for, so no job runs before the re-check (none set:
 // nothing is refused). In the word store's chunk (state/cycleForms.ts re-exports it), which each port call waits for before
 // the engine is sent anything, so the start chunk holds none of it.
 import type { AnalysisRequest, AnalysisResult, CasResult, HomeResult, MathEngine, SolveOutcome, SolveRequest, TableRequest } from "../engine/types.ts";

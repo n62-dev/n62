@@ -154,7 +154,7 @@ export const refusal = (giac: string): string | undefined => {
 const PURGES: ReadonlySet<string> = new Set(["purge", "DelVar", "del", "unassign"]);
 
 /** The session's start: the registry read or seeded, then checked (Session, once the engine is ready, through
- *  state/jobRun.ts, which `refuse` hands the read refusal for the rows). */
+ *  state/namesStart.ts, which `refuse` hands the read refusal for the rows). */
 export function startNames(kv: Kv, calc: Calc, refuse: (r: typeof refusal) => void): Promise<void> {
   refuse(refusal);
   return names.start(kv, freeTestOf(calc.engine));

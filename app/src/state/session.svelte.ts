@@ -185,7 +185,7 @@ export class Session {
   private entryMod: Awaited<ReturnType<typeof loadEntry>> | null = null;
   private namesDone = false;
 
-  /** The store (G394: the name registry's start, state/jobRun.ts startNames, reads and writes `names` through it). */
+  /** The store (G394: the name registry's start, state/namesStart.ts, reads and writes `names` through it). */
   readonly kv: Kv;
   /** Put a look on the page (main.ts: theme/lookApply.ts); called when it changes and once the settings are read. */
   onLook: ((look: Look) => void) | undefined;
@@ -217,7 +217,7 @@ export class Session {
         if (info?.safeStart) this.note(t("engine.safeStart"));
         this.engineState = "ready";
         loadEntry().then((m) => (this.entryMod = m), () => {}); // R899: loaded ahead, so an Enter parses at once (a refused line stays without a flash)
-        prefetchItems().then((m) => m.startNames(this), () => {}); // G394: the name registry, read or seeded, then checked
+        import("./namesStart.ts").then((m) => m.startNames(this), () => {}); // G394: the name registry, read or seeded, then checked (not the job chunk: R930)
         return this.refreshNames().then(() => void (this.namesDone = true));
       },
       (e: unknown) => {
