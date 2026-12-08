@@ -60,7 +60,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N30b | [R989](packages/R989.md) the entry sweep's lines left wrong from night 303 … | ron, Opus | `p1/ron-sweeplines303` | – |
 | N32 | [R356](packages/R356.md) the parser reads every name token through th … | ron, Opus | `p1/ron-nametoken` | G394 |
 | N33 | [R357](packages/R357.md) the name field takes any defined name (Store … | ron, Opus | `p1/ron-namefield` | R356 |
 | N34 | [R358](packages/R358.md) letters typed under Alpha lock are one name … | ron, Opus | `p1/ron-alphaword` | R356 |
