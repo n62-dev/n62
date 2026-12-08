@@ -157,7 +157,7 @@ export function showUncertainty(c: RouteCtx, item: HistoryItem | undefined): voi
     label: uncText("unc.copy"),
     keep: true,
     run: () => {
-      c.shell.onEvent?.("unc-copy");
+      void s.taps.load().then((t) => t?.event("unc-copy")); // R505 (R361's event, as an app's)
       void c.shell.clip?.copyRaw(text);
     },
   });
