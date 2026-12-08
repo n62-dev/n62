@@ -74,6 +74,38 @@ function log(s: string): void {
   console.log(`A65 ${s}`);
 }
 
+/** The page's errors, and the console lines of a plugin proxy called as a Promise (F380). */
+function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && /not implemented on android/.test(m.text()) && errors.push(m.text()));
+  return errors;
+}
+
+/** Settings › Data › Sync folder by touch; returns the sheet. */
+async function openSync(page: Page) {
+  installTouchTap(page); // once per process: a page's locator.tap is a real touch from here on
+  const menu = page.getByTestId("menu");
+  await page.locator('[data-key="help"]').tap();
+  await menu.locator('[data-id="data"]').tap();
+  await menu.locator('[data-id="sync"]').tap();
+  return menu;
+}
+
+/** R701: with a folder kept, the app's own code (clipboard/folder.ts: name, list, model, write) names it and writes. */
+async function appPath(page: Page): Promise<void> {
+  const errors = watchErrors(page);
+  const before = await strays([]);
+  const menu = await openSync(page);
+  await expect(menu.locator('[data-id="choose"]')).toContainText(DIR);
+  await menu.locator('[data-id="now"]').tap();
+  await expect(page.getByTestId("notice")).toContainText("Written to the sync folder", { timeout: 15_000 });
+  const written = (await strays([])).filter((n) => !before.includes(n));
+  console.log(`R701 Write now: ${JSON.stringify(await page.getByTestId("notice").textContent())}; new files ${JSON.stringify(written)}`);
+  expect(written.length).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+}
+
 test.beforeAll(async () => {
   const devices = await android.devices();
   const serial = process.env.ANDROID_SERIAL;
@@ -94,24 +126,28 @@ test("A65 sync folder on the device", async () => {
   await device.shell(`rm -rf ${PATH}; mkdir -p ${PATH}`);
   await device.shell(`pm clear ${PKG}`);
   let page = await launch();
-  // R701 (F380): the app's own path, by touch: Settings (help) › Data (6) › Sync folder › Choose folder
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => m.type() === "error" && /not implemented on android/.test(m.text()) && errors.push(m.text()));
+  // R701 (F380): the app's own path, by touch: Settings › Data › Sync folder › Choose folder
+  const errors = watchErrors(page);
   installTouchTap(page);
-  await page.locator('[data-key="help"]').tap();
-  await page.locator('[data-key="d6"]').tap();
-  await page.locator('[role="menuitem"][data-id="sync"]').tap();
-  await page.locator('[role="menuitem"][data-id="choose"]').tap();
+  // a fresh profile shows the first-start tips (R15c4), which take the first tap
+  await page.getByTestId("tips-got-it").tap({ timeout: 15_000 });
+  await page.getByTestId("tips").waitFor({ state: "detached" });
+  await (await openSync(page)).locator('[data-id="choose"]').tap();
   await new Promise((r) => setTimeout(r, 2500));
   const top = (await device.shell("dumpsys activity activities | grep -m1 topResumedActivity")).toString();
   log(`R701 Choose folder by touch: ${top.trim()}`);
   expect(top).toMatch(/documentsui/i);
-  await device.shell("input keyevent KEYCODE_BACK");
-  await new Promise((r) => setTimeout(r, 1500));
-  expect((await device.shell("dumpsys activity activities | grep -m1 topResumedActivity")).toString()).toContain(PKG);
+  // Back: the picker may reopen inside its last folder, where each Back goes up one level before the last one leaves it
+  let front = top;
+  for (let backs = 0; backs < 6 && !front.includes(PKG); backs++) {
+    await device.shell("input keyevent KEYCODE_BACK");
+    await new Promise((r) => setTimeout(r, 1500));
+    front = (await device.shell("dumpsys activity activities | grep -m1 topResumedActivity")).toString();
+  }
+  expect(front).toContain(PKG);
+  await expect(page.getByTestId("notice")).toHaveText("No folder chosen"); // the app's call settled (F380: it stayed pending)
   expect(errors).toEqual([]);
-  await device.shell("input keyevent KEYCODE_BACK"); // closes the sheet
+  await device.shell(`am force-stop ${PKG}`); // the steps below start from a new process (one WebView), as before
   page = await launch();
   expect(await call(page, "folder")).toEqual({ result: "unavailable" });
   expect(await call(page, "write", { name: "n62-test.txt", text: "x" })).toEqual({ result: "unavailable" });
@@ -213,6 +249,7 @@ test("A65 sync folder on the device", async () => {
 
   await a137(page);
   page = await launch();
+  await appPath(page);
 
   // the folder removed: unavailable, never a throw
   await device.shell(`rm -rf ${PATH}`);
