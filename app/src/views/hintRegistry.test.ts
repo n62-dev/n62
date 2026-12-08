@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// R882: the one-time hints' registry. Every entry has its words in enHints.ts, a gesture the host draws, at most 2 s
+// (docs/05 rule 6's exception) and an id of its own.
+import { describe, expect, it } from "vitest";
+import { GESTURES, HINTS } from "./hintRegistry.ts";
+import { enHints } from "../i18n/enHints.ts";
+
+describe("the hint registry (R882)", () => {
+  it("holds the fold hint: the line, a swipe down, 1.7 s, the fold after it", () => {
+    expect(HINTS.find((h) => h.id === "fold.swipe")).toMatchObject({ target: "line", gesture: "swipe-down", ms: 1700, then: "after" });
+  });
+  it("every entry has its text in enHints.ts, a known gesture and ms ≤ 2000; the ids are unique", () => {
+    expect(HINTS.length).toBeGreaterThan(0);
+    for (const h of HINTS) {
+      expect(Object.keys(enHints), h.id).toContain(h.text);
+      if (h.sub !== undefined) expect(Object.keys(enHints), h.id).toContain(h.sub);
+      expect(GESTURES, h.id).toContain(h.gesture);
+      expect(h.ms, h.id).toBeGreaterThan(0);
+      expect(h.ms, h.id).toBeLessThanOrEqual(2000);
+      expect(["after", "beside"], h.id).toContain(h.then);
+      expect(h.target, h.id).toMatch(/^[a-z][\w.-]*$/);
+    }
+    expect(new Set(HINTS.map((h) => h.id)).size).toBe(HINTS.length);
+  });
+  it("names exactly the seven gestures the host has a keyframe set for", () => {
+    expect([...GESTURES].sort()).toEqual(["drag-x", "flick-up", "hold", "none", "swipe-down", "swipe-left", "swipe-up"]);
+  });
+});

@@ -61,9 +61,10 @@
   const { loadModeSheet, loadFind, loadClip } = loaders;
 
   // R15c4: the first-start tips, a lazy chunk (views/tipsHost.ts) shown once on a fresh profile and again from Settings › Help and about.
-  const showTips = (): void => void import("./views/tipsHost.ts").then((m) => m.showTips(), () => {});
+  const tipsHost = (): Promise<typeof import("./views/tipsHost.ts")> => import("./views/tipsHost.ts"); // (one import() site: each carries its own preload list; R882's cut)
+  const showTips = (): void => void tipsHost().then((m) => m.showTips(), () => {});
   // R266: the first start's tips wait for no press in this start (R8: a typed key is never taken by the overlay); asked once the counter is in (R320), again once the chunk is
-  const firstTips = (): void => void session.taps.load().then((c) => void (c && !c.pressedThisStart && import("./views/tipsHost.ts").then((m) => session.taps.pressedThisStart || m.showTips(), () => {})), () => {});
+  const firstTips = (): void => void session.taps.load().then((c) => void (c && !c.pressedThisStart && tipsHost().then((m) => session.taps.pressedThisStart || m.showTips(), () => {})), () => {});
 
   const sheetOpen = $derived(shell.sheet !== null);
   $effect(() => entry.setNames(session.userNames)); // R33: the stored names are drawn in their colour on the line
@@ -117,7 +118,7 @@
     };
     entry.onHold = (latex) => withClip((c) => void c.lineCopy(latex)); // R903: a hold on the line copies it, as on a row's input
     const loadFold = (): void => {
-      void import("./keyboard/Fold.svelte").then((m) => (Fold = m.default), () => {}), session.taps.load(); // R53, R724; R320: the press counters (presses wait in the session's front)
+      void import("./keyboard/Fold.svelte").then((m) => (Fold = m), () => {}), session.taps.load(); // R53, R724; R320: the press counters (presses wait in the session's front)
       void import("./views/browserNote.ts").then((m) => m.browserNote(), () => {}); // R285: a browser that has not passed says so once (the chunk decides)
     };
     idle(loadFold, 1500, 300);
@@ -346,7 +347,8 @@
   /** The counter of P16's removal test (state/uses.svelte.ts, its own chunk, fetched on the first fold). */
   const countUse = (name: string): void => void session.uses().then((c) => c.count(name));
   /** Fold the keypad: by the line's swipe, (R131) the desktop key or (R724, R786) ⌄ on the bar, counted apart (`fold.swipe`, `fold.hw`, `fold.tap`).
-   *  Each caller folds only where canFold holds (the swipe's `swipes`, the desktop key's test, ⌄ drawn only then; R928's cut). */
+   *  Each caller folds only where canFold holds (the swipe's `swipes`, the desktop key's test, ⌄ drawn only then; R928's cut). ⌄ asks the Fold chunk
+   *  first (R882, keyboard/foldHint.ts): the fold hint the first time on this device, then this fold. */
   function fold(as: "fold.swipe" | "fold.hw" | "fold.tap" = "fold.swipe"): void {
     if (folded) return;
     folded = true;
@@ -374,7 +376,7 @@
     if (folded) return openLayer(() => (folded = false));
   });
   /** The folded bar and the line's swipe (keyboard/Fold.svelte; ⌄ is the bar's, views/StatusLine.svelte): their own chunk, fetched when idle after the start. */
-  let Fold = $state.raw<typeof import("./keyboard/Fold.svelte").default | undefined>();
+  let Fold = $state.raw<typeof import("./keyboard/Fold.svelte") | undefined>(); // (the module: R882's ⌄ asks its `tap`)
   let entryBox: HTMLDivElement | undefined = $state();
   /** The CAS view is under the keys (no app on top): Alpha types lower case there (R58). */
   const casKeys = $derived(session.view === "cas" && shell.app === null);
@@ -507,10 +509,10 @@
     {#if shell.sheet}{@render sheetView(shell.sheet, folded && !shell.sheet.letters ? 0 : entryHeight)}{/if}
   </div>
 
-  {#if !folded || !Fold}<StatusLine {session} {shell} {busy} cas={casKeys} hw={hw.keys} onpress={press} onmode={openMode} onfold={Fold && canFold && !shell.sheet ? () => fold("fold.tap") : undefined} />{/if}<!-- R722: on the keys; R724: folded, it is the folded bar; R786: ⌄ is its first control (an empty cell where the keys cannot fold, or a sheet is open) -->
-  <div class="keys" class:folded data-testid="keys" data-folded={folded} data-fold-ready={Fold !== undefined}>
+  {#if !folded || !Fold}<StatusLine {session} {shell} {busy} cas={casKeys} hw={hw.keys} onpress={press} onmode={openMode} onfold={canFold && !shell.sheet ? Fold?.tap : undefined} />{/if}<!-- R722: on the keys; R724: folded, it is the folded bar; R786: ⌄ is its first control (an empty cell where the keys cannot fold, or a sheet is open) -->
+  <div class="keys" class:folded data-testid="keys" data-folded={folded} data-fold-ready={!!Fold}>
     <!-- R53, R724: folded, the 44 px folded bar over the keypad, drawn as it was (no key reflows) and hidden (keyboard/Fold.svelte) -->
-    {#if Fold}<Fold {folded} line={entryBox} {entry} swipes={() => canFold && (folded || !shell.sheet)} onfold={fold} onunfold={unfold}
+    {#if Fold}<Fold.default {folded} line={entryBox} {entry} swipes={() => canFold && (folded || !shell.sheet)} onfold={fold} onunfold={unfold}
       {ctx} {busy} onpress={press} />{/if}
     <div class="pad-wrap" inert={folded} aria-hidden={folded}>
     <Keypad

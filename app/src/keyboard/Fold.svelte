@@ -5,8 +5,17 @@
      (a tap on it does nothing, R773), the bar's ⇧ α slot and modes group (R856: `STD 12 ▾ │ RAD`, the word where it stands open;
      a picked row changes none of it, R940), the bar's ☰. ⌃ unfolds, and so does a drag up of FOLD_PX begun anywhere on the row, on its lift (it drops the click
      of the button it began on). Its own chunk, loaded when the browser is idle after the start, so the start chunk carries only the fold's state. -->
+<script module lang="ts">
+  import { foldTap } from "./foldHint.ts";
+  /** The mounted component's `onfold` (App.svelte's fold; mounted as soon as this chunk is in, so before ⌄ is drawn). */
+  let foldBy: ((as: "fold.tap") => void) | undefined;
+  /** R882: ⌄'s tap (App.svelte hands it to the bar): the fold hint the first time on this device, the fold at once after that (foldHint.ts). */
+  export const tap = (): void => void (foldBy && foldTap(foldBy));
+</script>
+
 <script lang="ts">
   import { tick } from "svelte";
+  import { swipedFold } from "./foldHint.ts";
   import type { Key, Layer } from "./keyboard.ts";
   import type { EntryController } from "../entry/controller.ts";
   import type { RouteCtx } from "./route.ts";
@@ -40,6 +49,7 @@
     });
   const swipeFold = (): void => {
     if (!folded) bring();
+    swipedFold(); // R882: the fold hint shows the swipe, which is known now
     onfold();
   };
   const swipeUnfold = (tap?: boolean): void => {
@@ -93,6 +103,8 @@
     if (was) void tick().then(() => entry.focus());
   };
 
+  $effect(() => void (foldBy = onfold));
+
   // a new fold starts clean
   $effect(() => {
     if (folded) dragged = false;
@@ -101,6 +113,7 @@
   // The swipe on the entry line: down folds, up unfolds, both on the lift; folded, a finger's tap unfolds (R868); any other pointer is the line's
   $effect(() => {
     if (!line) return;
+    line.dataset["hint"] = "line"; // R882: the fold hint's target (views/hintRegistry.ts), marked from this chunk, not the start chunk
     return foldSwipe(line, {
       on: swipes,
       snapshot: () => entry.field?.selection,
