@@ -23,6 +23,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 19. **R834's ✕** (decisions.md): on your phone tap it (deletes, Undo note), tap just left of it (pick or delete?) and swipe from it; keep its ~38 px reach?
 22. **R910** (decisions.md): N62 Light's Shift 0.079 from its key text, or Enter nearer Shift?
 23. **R706** (decisions.md): the first start's two cards and the five notes on the phone; shorter note words, one line each?
+24. **R990** (decisions.md): hold the sheet's view to the engine's ready too, after a package queues a bar tap and its keys until the view is in (R8)? Decides whether that package is minted before A294 measures.
 
 ### Upstream reports (owner; drafts in `../outreach/upstream-reports.md`)
 - **MathLive**, filed 2026-10-19: [#3122](https://github.com/arnog/mathlive/issues/3122) (⌫ at `\left…\right`), [#3123](https://github.com/arnog/mathlive/issues/3123) (touch caret), [#3124](https://github.com/arnog/mathlive/issues/3124) (focus restore); [#3125](https://github.com/arnog/mathlive/issues/3125) (Redo after ⌫, 2026-10-20); M5, M7 (`isImplicitArg` takes no matrix, F68, nor i or e, F184) drafted by R75, R334; M6 (no public sideways scroll) drafted by R277.
@@ -50,7 +51,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F73 (lists, strings: G172).** A list or matrix element only a double values shows its number with ⚠ (longer than 32 elements: Giac's text). Left: `hasFloat` reads `1..3` as a float. Families 5, 6.
 - **F221 (G322; pass 141).** An inequality's bound shows as Giac's rootof: `solve(x^3-x-1<0,x)` is `{x<(-rootof(…)/54)}`, not x<1.32471795724. After the tag.
 - **F256 (night review K7; R354 built, R355 built in run 2054: the entry line draws the dot):** R354, R355 and R370 hold the evidence (pass 302 folded it). R354 draws `F·1(2.5)` and Copy writes "Δ·T" for the product, "ΔT" for the name; the unmarked `= 25` is R355's; R370 built (run 2114): F1 picked in Vars, `\operatorname{F1}\left(2.5\right)`, calls the set slot (7.25 for x²+1). The line moves to built after R355.
-- **F172:** A73f2 measured (12-08, Tab One): engine ready 1722 ms Home, 1745 CAS, over the 1.5 s bar; 11-08's build the same day 1288 / 1455: the app slowed (run 2084's report). [R990](shifts/packages/R990.md), then [A294](shifts/packages/A294.md) (pass 309).
+- **F172:** A73f2 measured (12-08, Tab One): engine ready 1722 ms Home, 1745 CAS, over the 1.5 s bar; 11-08's build the same day 1288 / 1455: the app slowed (run 2084's report). R990 done (the start's preloads wait for the engine's ready, the sheet's view not: decisions.md), then [A294](shifts/packages/A294.md) (pass 309).
 - **F196, G301 built.** CAS DEG reduces a constant's `pi/180` quotient; a free name or Home keeps it, 5+ `sqrt` are slow (open).
 - **F252:** [G537](shifts/packages/G537.md) holds the evidence (S20; pass 302 folded it).
 - **nr1116-vg.** Left: a tiny value in a name, or one the double cannot size (S20).

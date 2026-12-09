@@ -106,7 +106,8 @@ async function replayUi(page: Page, t: Task): Promise<number> {
 }
 
 /** The counter of every press (R70): what the app counted since the page opened. */
-const pressed = (page: Page): Promise<number> => page.evaluate(() => window.n62.session.taps.counts.presses);
+// (R990: the counter's chunk comes after the engine's ready; until it is in the counts read zero, the presses wait in its front)
+const pressed = (page: Page): Promise<number> => page.evaluate(async () => (await window.n62.session.taps.load(), window.n62.session.taps.counts.presses));
 
 async function start(page: Page): Promise<void> {
   await open(page, "");
