@@ -124,7 +124,6 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 | D8 | [A240](packages/A240.md) the UI walk, weekly: review-only (`--no-worker`), its branch passed run 2110's checks; once merged, the next pass adds its `uiwalk-device.test.sh` to rules section 4's shell-test list | annabell, Sonnet | `p1/annabell-uiwalk` | A295 |
 | D8b | [R991](packages/R991.md) a bar tap and the keys after it wait for the sheet's view | ron, Opus | `p1/ron-bartapqueue` | – |
 | D9 | [A294](packages/A294.md) why giac.mjs arrives late on a cold start; R990 and R991 on the Tab One | annabell, Sonnet | `p1/annabell-giacmjswait` | R991 |
-| D10 | [A253](packages/A253.md) F-Droid's update check reads only release tags (before the tag) | annabell, Sonnet | `p1/annabell-tagpattern` | – |
 | C26e | [R981](packages/R981.md) the unit view draws a power on a number's slot in brackets, (2 m)³ | ron, Opus | `p1/ron-unitpowbracket` | – |
 | C26f | [R982](packages/R982.md) a comma in a matrix cell goes to the next cell | ron, Opus | `p1/ron-matrixcomma` | – |
 | C26g | [R983](packages/R983.md) Paste reads a matrix as Copy writes it | ron, Opus | `p1/ron-pastematrix` | R982 |
