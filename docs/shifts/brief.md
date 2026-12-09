@@ -60,7 +60,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N36 | [R370](packages/R370.md) the Function app's F1…F0 are registered fu … | ron, Opus | `p1/ron-slotcalls` | G394, R356, R355 |
 | N37 | [R346](packages/R346.md) a unit slot after each letter, placed by the … | ron, Opus | `p1/ron-nameslots` | R347, R355, R356, R357 |
 | N38 | [R351](packages/R351.md) a letter remembers its unit across formulas … | ron, Opus | `p1/ron-letterunits` | R346 |
 | N39 | [R348](packages/R348.md) the unit view on an equation: no → Check, … | ron, Sonnet | `p1/ron-unitequation` | G388, R346 |
