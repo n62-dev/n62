@@ -8,7 +8,7 @@ import { EngineHost } from "./host.ts";
 import { defaultHomeSettings } from "./homeEval.ts";
 import { defaultCasSettings } from "./types.ts";
 import { giacAvailable, loadNodeGiac } from "./nodeGiac.ts";
-import { mayIndexList } from "./listIndex.ts";
+import { mayIndexList, shownName } from "./listIndex.ts";
 
 describe("mayIndexList", () => {
   const isList = (n: string): boolean => n === "L" || n === "pasr_ans";
@@ -19,6 +19,19 @@ describe("mayIndexList", () => {
     expect(mayIndexList("f(2)", isList)).toBe(false);
     expect(mayIndexList("L*(2)", isList)).toBe(false);
     expect(mayIndexList("sin(2)+3", isList)).toBe(false);
+  });
+});
+
+describe("shownName (fix round 1: the refusal names the list as typed, never our spelling)", () => {
+  it("a built-in letter as its letter, a plain name as it is; a name that may be a pair's, or ours, not at all", () => {
+    expect(shownName("omega")).toBe("ω");
+    expect(shownName("theta")).toBe("θ");
+    expect(shownName("beta_")).toBe("β");
+    expect(shownName("L")).toBe("L");
+    expect(shownName("data")).toBe("data");
+    expect(shownName("DeltaT")).toBeUndefined(); // ΔT's engine name: the worker holds no pairs
+    expect(shownName("sigmamax_")).toBeUndefined(); // a second σmax
+    expect(shownName("pasr_ans")).toBeUndefined();
   });
 });
 
@@ -56,6 +69,19 @@ describe.skipIf(!giacAvailable())("R630 an index of a list or matrix, real engin
     expect(home("L(2.5)")).toMatchObject(notWhole);
     expect(home("M(1,1/2)")).toMatchObject(notWhole);
     expect(home("1+L(4)")).toMatchObject(outside("L has 3 elements"));
+  });
+
+  it("Home: a Greek list says its letter, a pair's engine name is not said; one row or column is singular", () => {
+    home("omega:=[1,2,3]");
+    expect(home("omega(4)")).toMatchObject(outside("ω has 3 elements"));
+    home("DeltaT:=[1,2,3]");
+    expect(home("DeltaT(4)")).toMatchObject(outside("The list has 3 elements"));
+    home("N:=[[1,2,3]]");
+    expect(home("N(2)")).toMatchObject(outside("N has 1 row and 3 columns"));
+    home("K:=[[1],[2]]");
+    expect(home("K(1,2)")).toMatchObject(outside("K has 2 rows and 1 column"));
+    home("U:=[7]");
+    expect(home("U(2)")).toMatchObject(outside("U has 1 element"));
   });
 
   it("Home: a refused index stores nothing", () => {

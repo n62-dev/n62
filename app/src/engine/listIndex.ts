@@ -9,6 +9,8 @@ import { enEngine } from "../i18n/enEngine.ts";
 import { changesState } from "./novalue.ts";
 import { isName, names, withoutStrings } from "./giacPrint.ts";
 import { isOurName } from "./ourNames.ts";
+import { typedName } from "./nameRegistryStart.ts";
+import { GREEK_NAMES } from "./standIns.ts";
 import type { Giac } from "./numericRead.ts";
 import { treeOf, type TreeNode } from "./tree.ts";
 
@@ -20,6 +22,23 @@ export function mayIndexList(input: string, isList: (name: string) => boolean): 
   const t = withoutStrings(input, "", "typed");
   return t.includes(")(") || t.includes("](") || [...names(t, "typed")].some((n) => n.call && isList(n.name));
 }
+
+/** The Greek letters' spellings an engine name of a pair is written with (`DeltaT` for ΔT; nameRegistry.ts spell). */
+const SPELLINGS = GREEK_NAMES.filter((g) => g !== "-").map((g) => (g.endsWith("_") ? g.slice(0, -1) : g));
+
+/** The name a refusal says for target `leaf` (Giac's print, the engine name), as the user typed it, or undefined: our own
+ *  names (a chip's), and a name whose display may differ from it. typedName gives a built-in letter's (`omega` ω, `theta`
+ *  θ) and, where the session's pairs are set, a pair's (`DeltaT` ΔT); the worker holds no pairs, so there a name that may
+ *  be one (a Greek spelling in it, or `_` at its end: `sigmamax_`) is not said rather than said in our spelling. */
+export function shownName(leaf: string): string | undefined {
+  if (!isName(leaf) || isOurName(leaf)) return undefined;
+  const typed = typedName(leaf);
+  if (typed !== leaf) return typed;
+  return leaf.endsWith("_") || SPELLINGS.some((g) => leaf.includes(g)) ? undefined : leaf;
+}
+
+/** "1 row", "3 rows" (and columns, elements): the count with its word, singular for 1. */
+const count = (n: number, one: string, many: string): string => (n === 1 ? one : many.replace("{n}", String(n)));
 
 /** Whole: an integer, or a float with no fractional part; a number that is not: 1; anything else (a name): 0. */
 const whole = (x: string): string => `when(type(${x})==DOM_INT,2,when(type(${x})==DOM_FLOAT or type(${x})==DOM_RAT,when(${x}==floor(${x}),2,1),0))`;
@@ -63,8 +82,11 @@ export function indexRefusal(giac: Giac, input: string, isList: (name: string) =
       if (code !== 2) continue;
       // the stored name the refusal says, from the target's print (a list literal's print is the list: none)
       const leaf = parts[j]!.children[0]!.kind === 0 ? giac.value(`[op(${parts[j]!.path})][0]`, []).text.trim() : "";
-      const name = isName(leaf) && !isOurName(leaf) ? leaf : flat === 1 ? enEngine["index.theList"] : enEngine["index.theMatrix"];
-      const size = flat === 1 ? (rows === 1 ? enEngine["index.element"] : enEngine["index.elements"].replace("{n}", String(rows))) : enEngine["index.matrix"].replace("{r}", String(rows)).replace("{c}", String(cols));
+      const name = shownName(leaf) ?? (flat === 1 ? enEngine["index.theList"] : enEngine["index.theMatrix"]);
+      const size =
+        flat === 1
+          ? count(rows, enEngine["index.element"], enEngine["index.elements"])
+          : enEngine["index.matrix"].replace("{r}", count(rows, enEngine["index.row"], enEngine["index.rows"])).replace("{c}", count(cols, enEngine["index.column"], enEngine["index.columns"]));
       return { code: "indexOutside", text: enEngine["error.indexOutside"].replace("{name}", name).replace("{size}", size) };
     }
     return null;

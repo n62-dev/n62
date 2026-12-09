@@ -591,7 +591,8 @@ class Parser implements CalcParser, ValueParser, NameParser {
     if (name in GREEK) {
       this.pos++;
       const g = GREEK[name] as string;
-      return nameChip(this, this.isCh("_") ? this.subscripted(g.replace(/_$/, "")) : g); // R356: ω_n is omega_n, as T_1 is T_1
+      const own = this.isCh("_") ? this.subscripted(g.replace(/_$/, "")) : g; // R356: ω_n is omega_n, as T_1 is T_1
+      return indexAfter(this, nameChip(this, own), this.arrays?.has(own) === true); // R630: a list in ω indexes, as in L
     }
     if (name in FUNCS) return this.func(name);
     switch (name) {
