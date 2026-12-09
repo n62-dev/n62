@@ -41,7 +41,7 @@ export interface Task {
   needs?: string;
   budget: number | null;
   keys: Step[] | null;
-  expect: { value?: string | string[]; text?: string; state?: UiState; [other: string]: unknown };
+  expect: { value?: string | string[]; text?: string | string[]; state?: UiState; [other: string]: unknown };
   source: string;
   baseline: Baseline | null;
   compare: { g2_virtual_calc: number | null; phone_calculator: number | null } | null;
@@ -117,16 +117,22 @@ export function validate(tasks: readonly Task[], keys: ReadonlySet<string>): str
         if (typeof s === "object" && ("tap" in s ? s.tap : "drag" in s ? s.drag : "x") === "") at(`${what}: empty target`);
       }
     }
+    const want = t.expect?.value;
+    const near = (got: string, exp: string): boolean => Math.abs((Number(got) - Number(exp)) / Number(exp)) < 1e-11;
+    /** A text read (a string, or a list element for element) agrees with expect.value to 12 digits. */
+    const agrees = (what: string, text: string | string[]): void => {
+      if (Array.isArray(text) !== Array.isArray(want)) at(`${what} is ${Array.isArray(text) ? "a list" : "not a list"}, expect.value is ${Array.isArray(want) ? "a list" : "not a list"}`);
+      else if (Array.isArray(text) && Array.isArray(want)) {
+        if (text.length !== want.length) at(`${what} has ${text.length} elements, expect.value ${want.length}`);
+        else text.forEach((x, i) => near(x, want[i] as string) || at(`${what}[${i}] ${x} is not expect.value[${i}] ${want[i]} to 12 digits`));
+      } else if (!near(text as string, want as string)) at(`${what} ${String(text)} is not expect.value ${String(want)} to 12 digits`);
+    };
+    // R980: an active task's list text (Home's last rows) agrees with its list value like a baseline's
+    if (!ui && Array.isArray(t.expect?.text)) agrees("expect.text", t.expect.text);
     const b = t.baseline;
     if (b && ui) at("a ui task has no baseline");
     else if (b) {
-      const want = t.expect.value;
-      const near = (got: string, exp: string): boolean => Math.abs((Number(got) - Number(exp)) / Number(exp)) < 1e-11;
-      if (Array.isArray(b.text) !== Array.isArray(want)) at(`baseline text is ${Array.isArray(b.text) ? "a list" : "not a list"}, expect.value is ${Array.isArray(want) ? "a list" : "not a list"}`);
-      else if (Array.isArray(b.text) && Array.isArray(want)) {
-        if (b.text.length !== want.length) at(`baseline text has ${b.text.length} elements, expect.value ${want.length}`);
-        else b.text.forEach((x, i) => near(x, want[i] as string) || at(`baseline text[${i}] ${x} is not expect.value[${i}] ${want[i]} to 12 digits`));
-      } else if (!near(b.text as string, want as string)) at(`baseline text ${String(b.text)} is not expect.value ${String(want)} to 12 digits`);
+      agrees("baseline text", b.text);
       if (b.read === "solve" && b.names?.length !== (Array.isArray(b.text) ? b.text.length : 1)) at("baseline read: solve needs one name per element of text");
     }
   }
