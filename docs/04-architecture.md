@@ -209,7 +209,7 @@ Its sources and steps (Giac's English help and libqalculate's XML, `find/factors
 **Licences:** 7.2 (Giac's English lines under P10); the About screen credits Giac and libqalculate.
 
 ### 3.4 Live entries
-The engine host reports the name each stateful input defines (`defined: {name, kind}`, from `:=` and ▶). The session keeps `userNames` (name, kind, shape, value preview, view, time), read through `Calc.names()` from the persisted defs log (6.2), so Vars works after a relaunch. Find merges them at query time; a library function brings its one-line `desc` (G33) and is in the Math key's Find too (R508).
+The engine host reports the name each stateful input defines (`defined: {name, kind}`, from `:=` and ▶). The session keeps `userNames` (name, kind, shape, value preview, view, time), read through `Calc.names()` from the persisted defs log (6.2), so Vars works after a relaunch. **The Function app's slots are functions too (R370, `apps/slotDefs.ts`):** each slot that compiles is defined as `F1(x):=…` through the log and registered `F1`↔`F1`, again on an edit, purged and dropped on Clear or a text that does not compile; Vars lists the set ones with the user functions and inserts the call form, so Home and CAS call `\operatorname{F1}\left(2.5\right)` (letters typed apart stay a product, R355). Find merges them at query time; a library function brings its one-line `desc` (G33) and is in the Math key's Find too (R508).
 
 ### 3.5 Ranking
 No usage boost (P11), so the same query always gives the same order (docs/03 rule 8); with an empty query Find shows the G2-style Math menu (fixed categories, fixed order). Our own code (`app/src/find/rank.ts`, built in G4). The order, ties and matching: the header of `rank.ts` ([archive](archive/04-built-2026-11.md) section 9). Nothing is stored.
@@ -363,7 +363,7 @@ One IndexedDB database `n62`, store `kv` (`state/storage.ts`): one connection pe
 | `settings` | `schema: 6`: digits ≤ 30, format (`std`, `sci`, `eng`, `pfx`), fixDecimals, fmtCycle (with Fixed), entry, decimalMark (missing or invalid: the point), haptics, look (with findFull, hand), angle, uncertainty (with `round`), marks, groupSep, barSlot (`cas` or an app id of the registry; an unknown id: CAS; R782); each field checked (`migrateSettings`, `state/session.svelte.ts`). A newer schema is read, never written back; each schema bump raises `DATA_VERSION` (`SETTINGS_SINCE`, `state/storage.ts`). An added field or accepted value (an app id too) bumps the schema; `state/settingsShape.test.ts` pins each shape (R966) |
 | `view`, `place`, `entry` | the open view and app; the half-typed line |
 | `history` | ≤ 200 items per view, with `full` (≤ 2 kB) and the mark facts |
-| `defs` | the definitions log (`engine/defs.ts`; `:=`, ▶, `purge`): per name its kind, commands, mark facts, σ, unit, preview, view, time; ≤ 500 lines. **Variables are kept as their value** (`B:=romberg(…)` is stored as `B:=(evalf(<exact>,k))`); functions and `assume` keep their command. `restore()` replays them (`engine/host.ts`, `stores.ts`; the order: [archive](archive/04-built-2026-11.md) section 55) |
+| `defs` | the definitions log (`engine/defs.ts`; `:=`, ▶, `purge`): per name its kind, commands, mark facts, σ, unit, preview, view, time; ≤ 500 lines. **Variables are kept as their value** (`B:=romberg(…)` is stored as `B:=(evalf(<exact>,k))`); functions and `assume` keep their command (a Function slot too, R370: `F1` kind `fn`, `F1(x):=x^2+1`, view `home`; a log without one reads as before). `restore()` replays them (`engine/host.ts`, `stores.ts`; the order: [archive](archive/04-built-2026-11.md) section 55) |
 | `defsStarts` | starts that ran the replay and never got ready (a load failure is not counted, G327); at 2 the engine starts without the log |
 | `tipsSeen`, `hintsSeen` | tips shown; the one-time hints seen, a list of ids (R882; per install, not backed up) |
 | `historyDropNoted` | the note "older rows are dropped after 200" was said (per install, not backed up) |
@@ -373,7 +373,7 @@ One IndexedDB database `n62`, store `kv` (`state/storage.ts`): one connection pe
 | `word` | `{ bits, signed }` (R194) |
 | `fmtSay` | `true` or `false`: Say the format on each Fmt press (R871, `state/fmtSay.svelte.ts`) |
 | `rpn` | `{ levels: [{ uid, chip, shown, inputs }] }`, level 1 first (R252, `entry/rpnStore.ts`) |
-| `names` | the name registry (G394, `state/names.ts`): `[{ display, engine }]`, an alias `alias: true`; ≤ 1,000 spelled differently; null or absent: seeded at the next start from the old records (no rewrite), then each pair checked with Giac's free test |
+| `names` | the name registry (G394, `state/names.ts`): `[{ display, engine }]`, an alias `alias: true`; a set Function slot `{ display: "F1", engine: "F1" }` (R370; dropped on Clear); ≤ 1,000 spelled differently; null or absent: seeded at the next start from the old records (no rewrite), then each pair checked with Giac's free test |
 | `uses`, `bar-uses` | the results mode's counts (R53, `state/uses.svelte.ts`) and the bar's angle-chip taps (R722), each with its own since, for decisions.md's removal tests; not backed up |
 | `backup.last`, `backup.offered`, `backup.undo`, `sync.queue`, `sync` | not backed up |
 
