@@ -30,6 +30,7 @@ import { fmtSay } from "./fmtSay.svelte.ts";
 import { fmtSayText, type FmtSayKey } from "../i18n/enFmtSay.ts";
 export { wordStore };
 export { passCas, passHome } from "../calc/portKeys.ts"; // R930: the Calc port's pass of a result, loaded with the word store (calc/engine.ts word)
+export { gated, setReadRefusal } from "../calc/readRefusal.ts"; // G394: the port's read refusal, with it
 
 const isBase = (m: FmtMode | undefined): m is Base => m === "hex" || m === "bin" || m === "oct";
 

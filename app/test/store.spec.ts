@@ -99,7 +99,7 @@ test("G354: one of Giac's own names typed in the sheet is refused: 5 ▶ mean is
   await tap(page, ["enter"]);
   const refused = page.locator('[data-status="error"]');
   await expect(refused).toHaveCount(1);
-  await expect(refused.last()).toContainText("mean is a built-in name");
+  await expect(refused.last()).toContainText("mean is Giac's own name"); // R356: the parser's allocation refuses it first (T1), before G354's engine check
   await expect(refused.last()).not.toContainText("reserved word");
   expect(await names(page)).toEqual([]);
 });

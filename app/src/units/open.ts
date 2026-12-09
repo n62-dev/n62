@@ -208,6 +208,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
       remember: (dim, slot) => writeTarget(idbKv, dim, slot).then(() => undefined),
       dead: () => c.dead(),
       values: () => userValuesOf(session.userNames),
+      namer: session.calc, // R356: name tokens through the registry, a new display allocated
       changed: () => (panel.draw(), followCaret(mf)), // R577: the line follows the active slot
       reset: (latex, ids) => lockedValue(mf, latex, ids),
       constUnit: (id) => constUnits({ formula: "", slots: [], consts: [id] }, table)[0]?.text, // R929

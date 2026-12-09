@@ -178,13 +178,13 @@ test("a hardware Enter picks in Tmpl, a hardware digit picks in a menu", async (
   await expect(page.getByTestId("chip-angle")).toHaveAttribute("data-angle", "deg");
 });
 
-test("Find and Vars keep typing letters from the keypad (Tmpl is c, Vars is a)", async ({ page }) => {
+test("Find and Vars keep typing letters from the keypad (Tmpl is c; Vars is A, R357: Vars types the line's case)", async ({ page }) => {
   await tap(page, ["math", "tmpl"]);
   await expect(page.getByTestId("sheet-filter")).toHaveText("c");
   await tap(page, ["esc", "esc"]);
   await expect(sheet(page)).toHaveCount(0);
   await tap(page, ["vars", "vars"]);
-  await expect(page.getByTestId("sheet-filter")).toHaveText("a");
+  await expect(page.getByTestId("sheet-filter")).toHaveText("A");
 });
 
 test("Settings › Your keys: an on-screen U1 goes to its row, the sheet stays", async ({ page }) => {

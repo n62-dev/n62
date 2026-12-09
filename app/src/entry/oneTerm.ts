@@ -11,7 +11,7 @@
 import type { MathfieldElement } from "mathlive";
 import { exactMaths } from "../render/exactMaths.ts";
 import { resultToEntry } from "../render/insertable.ts";
-import { DIFF, LETTERS, isInfixWord, isName } from "./boxes.ts";
+import { DIFF, LETTERS, atomAfter, isInfixWord, isName, latexAt } from "./boxes.ts";
 import { EMARK } from "./macros.ts";
 import { groupEnd } from "../input/tokenize.ts";
 
@@ -78,6 +78,22 @@ export function asOneTerm(mf: Field, latex: string): string {
   return `${before}${latex}${after}`;
 }
 
+/** R985: a stacked fraction (not the mixed-number template's `\tfrac`, nor the ∂ key's derivative, which looks like no mixed
+ *  number) stands right after the caret, or after the selection a key replaces: a digit typed there gets a × after it
+ *  (field.ts), so `3` before ½ is 3×½, never drawn "3 ½" like the mixed number 3½ and computed as the product. */
+const STACKED = /^\\d?frac(?![A-Za-z])(?!\{\\partial(?![A-Za-z]))/;
+export const beforeFraction = (mf: Field): boolean => STACKED.test(around(mf).next ?? "");
+
+/** R985f1: the offset of the × right after position `c` when a stacked fraction (beforeFraction's) stands right after it, the × a
+ *  digit typed there gains; else undefined. Pass 308: that × goes with its digit (field.ts: an infix key takes its place; delete.ts:
+ *  ⌫ or Del on a digit that is the whole number before it takes it too). */
+export function fracTimes(mf: Pick<Field, "getElementInfo" | "lastOffset">, c: number): number | undefined {
+  const t = atomAfter(mf, c);
+  if (t === 0 || latexAt(mf, t) !== TIMES) return undefined;
+  const f = atomAfter(mf, t);
+  return f !== 0 && STACKED.test(latexAt(mf, f)) ? t : undefined;
+}
+
 /** The constant i, as Paste writes it. */
 const I = "\\imaginaryI";
 /** R988: a pasted list, one bracket group already (clipboard/paste.ts refuses a nested one, so its first closing brace is its own). */
@@ -87,21 +103,24 @@ const NUMBER = /^[\d.]+(?:\{,\}[\d.]+)?(?:\\emark-?\d+)?$/;
 
 /**
  * R937: a picked history input, a result's chip or a pasted number as it goes on the line at the caret, one term. `latex`
- * is returned as it stands where it is alone in its box (an empty line, argument, exponent, denominator or index), else
+ * is returned as it stands where it is alone on an empty line, else
  * in brackets unless it is one plain term or a number (no second LaTeX reader: P20), with a × beside a neighbour that ends or starts a term; after ᴇ it
  * goes in bare (an integer only: undefined is the refusal, as typing a point there is). A store (`5▶A`) puts its value
  * only, unless the whole line is empty (the recall). R988 (owner, 2026-12-07): a `paste` on the empty line is bracketed
  * too unless it is one plain term, a number, the constant i or a list, so the key after it takes the whole value (Paste −3, x² is (−3)²); a recalled input stays as typed.
+ * R988f1 (pass 308): alone in a box below the line (an exponent, a denominator, an argument, an index) a pick or a Paste takes the
+ * same test, after a store's ▶ part is cut off: 5^□, Paste −3, x² is 5^((−3)²).
  */
 export function asPick(mf: Field, latex: string, paste = false): string | undefined {
   const { prev, next, depth, root } = around(mf);
   const alone = (prev === undefined || prev === "") && next === undefined;
   let l = latex.trim();
   const body = (): string => (isPlainTerm(l) || NUMBER.test(l) ? l : `\\left(${l}\\right)`);
-  if (alone && depth === root) return paste && !isList(l) && l !== I ? body() : l; // an empty line: a recall as it is, a store's ▶ name too
+  const term = (): string => (isList(l) || l === I ? l : body()); // alone in its box: i and a list bare too
+  if (alone && depth === root) return paste ? term() : l; // an empty line: a recall as it is, a store's ▶ name too
   const at = l.indexOf(STORE);
   if (at > 0) l = l.slice(0, at).trim();
-  if (alone) return l;
+  if (alone) return term(); // R988f1: a box below the line is on a line with text
   if (prev === EMARK) {
     const whole = /^\\res\{\d+\}\{(-?\d+)\}$/.exec(l)?.[1] ?? l; // (a result chip of an integer: its digits)
     return /^-?\d+$/.test(whole) ? whole : undefined;

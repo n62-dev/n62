@@ -109,7 +109,8 @@ describe("Vars", () => {
   it("a typed letter searches the names as before: the hits are rows, without the grid or numbers", () => {
     const { sheet, inserted } = setup(false);
     sheet.level.type("a");
-    expect(sheet.level.items.map((r) => r.id)).toEqual(["var:A", "userfn:area"]);
+    expect(sheet.level.items.map((r) => r.id)).toEqual(["var:A", "userfn:area", "typed"]); // R357: a, not stored (A is), is the typed row after the hits
+    expect(sheet.level.items[2]?.label).toBe("Insert a");
     expect(sheet.level.items.some((r) => r.cell)).toBe(false);
     expect(sheet.level.items[0]?.preview).toBe("A = 5");
     const p = sheet.activate(0);
@@ -193,7 +194,7 @@ describe("Memory", () => {
     const { sheet, session } = setup(true);
     expect(sheet.level.items.at(-1)?.id).toBe("clearall");
     sheet.level.type("a");
-    expect(sheet.level.items.map((r) => r.id)).toEqual(["var:A", "userfn:area"]);
+    expect(sheet.level.items.map((r) => r.id)).toEqual(["var:A", "userfn:area"]); // (Memory has no typed row, R357)
     sheet.level.items[0]?.swipe?.();
     expect(session.userNames.map((u) => u.name)).toEqual(["b_1", "p", "area"]);
     expect(sheet.level.items.map((r) => r.id)).toEqual(["userfn:area"]);

@@ -19,6 +19,7 @@ const DRAWN: Record<string, Leaf[][]> = {
   "x\\left(2\\right)": [[L("other", ""), L("name", "x"), L("other", ""), L("other", "(2)"), L("other", "")], [L("other", "("), L("other", ""), L("digit", "2"), L("other", ")")]],
   "\\operatorname{\\Delta T}": [[L("other", ""), L("name", "Δ"), L("other", "T")]],
   "\\operatorname{rate}": [[L("other", ""), L("other", "r"), L("other", "a"), L("other", "t"), L("other", "e")]],
+  "\\operatorname{rate}x": [[L("glue", ""), L("word", "rate"), L("glue", ""), L("name", "x"), L("other", "")], [L("glue", ""), L("other", "r"), L("other", "a"), L("other", "t"), L("other", "e")]], // R358 (the alphaword.spec.ts probe)
   "\\sin x": [[L("other", "sin")], [L("other", ""), L("other", "sin"), L("other", ""), L("name", "x"), L("other", "")]],
   "x\\cdot y": [[L("other", ""), L("name", "x"), L("other", ""), L("other", "⋅"), L("other", ""), L("name", "y"), L("other", "")]],
   "T_{1}": [[L("other", ""), L("name", "T"), L("sub", "1"), L("other", "")], [L("other", ""), L("digit", "1")]],
@@ -49,6 +50,10 @@ describe("dotLeaves (R355): the line dots what a row dots", () => {
   });
   it("a pair drawn side by side more often than the line multiplies it gets no dot (no wrong one)", () => {
     expect(dotted("0xFF+xF")).toEqual([]); // x F twice in the drawing, once a product: which one is not told
+  });
+  it("R358: a word's glue keeps it beside the next name; glue after a letter does not (as before)", () => {
+    expect(dotLeaves("\\operatorname{rate}x", [[L("word", "rate"), L("glue", ""), L("glue", ""), L("name", "x")]])).toEqual([[0, 3]]);
+    expect(dotLeaves("ab", [[L("name", "a"), L("glue", ""), L("name", "b")]])).toEqual([]);
   });
   it("a fraction's rows: both products dotted, whichever row is drawn first", () => {
     expect(dotted("\\frac{ab}{cd}")).toEqual(["d", "b"]);

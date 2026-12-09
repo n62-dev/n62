@@ -9,8 +9,9 @@ import { appAction, appText, lineKind, type Where } from "./appValue.ts";
 import type { Chip, ChipTable } from "../input/chips.ts";
 import type { EntryController } from "./controller.ts";
 import { emptyBase, keyDone, press, signBeforeBase, wholeOp } from "./delete.ts";
+import { endWord, isWordLetter, joinWord, started, wordBack } from "./alphaWord.ts";
 import { ownBox } from "./keyCaret.ts";
-import { asOneTerm, asPick, isPlainTerm, resultOnLine } from "./oneTerm.ts";
+import { asOneTerm, asPick, beforeFraction, fracTimes, isPlainTerm, resultOnLine } from "./oneTerm.ts";
 import { withEntryMacros } from "../render/macros.ts";
 import { EMARK, isChipLatex } from "./macros.ts";
 import { lineTouch } from "./lineTouch.ts";
@@ -19,6 +20,7 @@ import { crossRun, nextBox, settle } from "./stops.ts";
 import { GROW_MATRIX, type Grown } from "./matgrow.ts";
 import { PLACEHOLDER, atomStart, depthAt, isOperator, isPair, latexAt } from "./boxes.ts";
 import { termRange } from "./term.ts";
+import { undoStep } from "./undoStep.ts";
 import { linePowerStart } from "./linePower.ts";
 import { baseForm, CARET, infixForm, isDmsInsert, isPowerInsert, TEN_POW, tenPowAfterDigit, wrapForm, wrapRest } from "./runtimeForms.ts";
 
@@ -110,6 +112,11 @@ const OPENS_TERM = /^(?:|[-+=<>,;([]|\\(?:times|div|cdot|lt|gt|le|leq|ge|geq|ne|
 const NO_OPERAND = /^\\(?:mathbin|blacktriangleright|degree|prime|doubleprime|emark)(?![A-Za-z])/;
 /** R585: a mark after its term, one operand with it: 5 % and 5!. */
 const POSTFIX = /^(?:!|\\%)$/;
+
+/** R985f1: the + − × keys, the infix operators that take the place of the × a digit gained before a stacked fraction. */
+function isInfixKey(a: ActionBody): boolean {
+  return (a.kind === "type" && (a.text === "+" || a.text === "-")) || (a.kind === "insert" && a.latex === "\\times");
+}
 
 /** The exponent key (R14): the mark ᴇ, one token. */
 function isEMark(a: ActionBody): boolean {
@@ -326,6 +333,9 @@ export function runOnField(mf: MathfieldElement, a: ActionBody, grown?: Grown, d
 
 function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, decimalComma: boolean): void {
   if (a.kind !== "cmd" || a.name !== "deleteBackward") keyDone(mf); // R973f1, R989: only the ⌫ right after the key takes it back
+  // R358: a letter or ⌫ under Alpha lock, its lock run (route.ts wordKey); any other key closes the word
+  const word = (a.kind === "type" && isWordLetter(a.text)) || (a.kind === "cmd" && a.name === "deleteBackward") ? a.word : undefined;
+  if (word === undefined) endWord(mf);
   // R185: a tapped ▶ or ▼ (or a hardware arrow) at the edge of Shift + 5's matrix adds a column or row, or takes back an
   // empty one; a drag step on the pad (its action marked `drag` by the Keypad) only moves
   if (a.kind === "cmd" && !("drag" in a) && grown?.key(mf, a.name)) {
@@ -336,14 +346,14 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
     mf.focus();
     return;
   }
-  if (a.kind === "cmd" && a.name === "deleteBackward" && grown?.back(mf)) {
-    // R186: ⌫ in an empty last row or column of Shift + 5's matrix takes it back
-    mf.focus();
-    return;
-  }
   if (a.kind === "cmd" && (a.name === "deleteBackward" || a.name === "deleteForward")) {
-    // R945: every ⌫ and Del press on the line is ours (entry/delete.ts, rules 1-4); MathLive's own delete is not reached
-    press(mf, a.name === "deleteBackward" ? -1 : 1);
+    const dir = a.name === "deleteBackward" ? -1 : 1;
+    let back = false; // R358: ⌫ inside the Alpha-lock word takes its last letter
+    if (dir < 0 && word !== undefined) undoStep(mf, () => void (back = wordBack(mf, word)));
+    if (back) return void mf.focus();
+    // R186: ⌫ in an empty last row or column of Shift + 5's matrix takes it back; R945: every other ⌫ and Del press on the line
+    // is ours (entry/delete.ts, rules 1-4), MathLive's own delete is not reached. R987: each press is its own Undo step
+    undoStep(mf, () => void ((dir < 0 && grown?.back(mf)) || press(mf, dir)));
     mf.focus();
     return;
   }
@@ -358,6 +368,7 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
       return;
     }
   }
+  if (a.kind === "type" && word !== undefined && joinWord(mf, a.text, word)) return void mf.focus(); // R358: the next letter of the word
   if (a.kind === "insert" || a.kind === "type") wholeOp(mf);
   if (a.kind === "insert" && a.call) {
     typedCall(mf, a.latex, a.call);
@@ -383,6 +394,28 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   if (a.kind === "insert" && a.latex === TEN_POW && afterDigit(mf)) {
     // R27a (F22): after a digit its 10 would join the number (5 10ˣ 2 was 510²); the line says 5×10² instead
     apply(mf, { ...a, latex: tenPowAfterDigit(TEN_POW) });
+    mf.focus();
+    return;
+  }
+  if (a.kind === "type" && /^\d$/.test(a.text) && beforeFraction(mf)) {
+    // R985: a digit typed straight before a stacked fraction is a factor, and the line says so: 3×½, never "3 ½", which looks
+    // like the mixed-number template's 3½ (asOneTerm's rule for a typed key); the caret before the ×, so a next digit joins
+    // R985f2: its Undo step is taken after the caret is back, so an Undo to this line leaves a next + or digit where the key did
+    undoStep(mf, () => {
+      mf.insert(`${a.text}\\times`, { format: "latex", selectionMode: "after" });
+      mf.position -= 1;
+    });
+    mf.focus();
+    return;
+  }
+  if (isInfixKey(a) && mf.selectionIsCollapsed && /^\d$/.test(latexAt(mf, mf.position)) && fracTimes(mf, mf.position) !== undefined) {
+    // R985f1 (pass 308): that × goes with its digit, so + − × typed between them takes its place: 3+½, never 3+×½. The × goes by
+    // MathLive's own delete, then the key as typed. R985f2: both are one Undo step (the delete's own snapshot held 3×½ twice, so one
+    // Undo press did nothing); × leaves the line as it was, so it is no step
+    undoStep(mf, () => {
+      mf.executeCommand("deleteForward");
+      apply(mf, a);
+    });
     mf.focus();
     return;
   }
@@ -419,6 +452,7 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
     apply(mf, { ...a, latex: wrapForm(a.latex, false) });
   } else apply(mf, a);
   if (from !== undefined) ownBox(mf, from, mf.lastOffset - last);
+  if (a.kind === "type" && word !== undefined) started(mf, a.text, word); // R358: a word's first letter
   if (isDms(a)) keyDone(mf, { dms: true });
   else if (base !== undefined) keyDone(mf, { base });
   if (a.kind === "insert" && a.latex === GROW_MATRIX) grown?.add(mf); // R185: this matrix grows

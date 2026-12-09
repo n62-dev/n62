@@ -15,9 +15,10 @@ import {
   type TableRequest,
 } from "../engine/types.ts";
 import { WorkerEngine } from "../engine/workerEngine.ts";
+import { itemsOr, prefetchItems } from "../state/itemLoad.ts";
 import { userNamesOf } from "../engine/defs.ts";
 import { mark } from "../marks.ts";
-import { CalcCancelled, CalcFailure, type Calc, type CalcSettings, type ChipFactsTable, type ConstTable, type CasOutcome, type HomeOutcome, type FormulaResult, type NumberRequest, type Quantity, type UnitError, type UnitRequest, type UserName } from "./port.ts";
+import { CalcCancelled, CalcFailure, type Calc, type CalcSettings, type ChipFactsTable, type ConstTable, type CasOutcome, type HomeOutcome, type FormulaResult, type NumberRequest, type Quantity, type UnitError, type UnitRequest, type UserName, type Allocation, type NamePair } from "./port.ts";
 import type { IndexItem } from "../find/types.ts";
 import type { WordStore } from "../state/wordStore.svelte.ts";
 
@@ -47,16 +48,16 @@ export class EngineCalc implements Calc {
     // an absent table is not sent (WorkerEngine.home); the session sends `consts` only when the input holds one (R40)
     // G211: each outcome says the word its request carried (WordStore.stamp, in the lazy chunk)
     // R930: what passes of the result is calc/portKeys.ts, in the word store's chunk this call waits for anyway
-    const r = this.word().then(([w, m]) => w.stamp(this.engine.home(giac, w.home(s), consts, chips && Object.keys(chips).length ? chips : undefined, valueOnly).then(m.passHome)));
+    const r = this.word().then(([w, m, e]) => w.stamp(e.home(giac, w.home(s), consts, chips && Object.keys(chips).length ? chips : undefined, valueOnly).then(m.passHome)));
     return mapCancel(r);
   }
 
   cas(giac: string, s: CalcSettings): Promise<CasOutcome> {
-    return mapCancel(this.word().then(([w, m]) => w.stamp(this.engine.cas(giac, w.cas(s)).then(m.passCas))));
+    return mapCancel(this.word().then(([w, m, e]) => w.stamp(e.cas(giac, w.cas(s)).then(m.passCas))));
   }
 
   solve(req: SolveRequest, s: CalcSettings): Promise<SolveOutcome> {
-    return mapCancel(this.word().then(([w]) => this.engine.solve(req, w.home(s))));
+    return mapCancel(this.word().then(([w, , e]) => e.solve(req, w.home(s))));
   }
 
   unknowns(equations: string[]): Promise<string[]> {
@@ -64,29 +65,37 @@ export class EngineCalc implements Calc {
   }
 
   analyze(req: AnalysisRequest, s: CalcSettings): Promise<AnalysisResult> {
-    return mapCancel(this.word().then(([w]) => this.engine.analyze(req, w.home(s))));
+    return mapCancel(this.word().then(([w, , e]) => e.analyze(req, w.home(s))));
   }
 
   table(req: TableRequest, s: CalcSettings): Promise<HomeResult[][]> {
-    return mapCancel(this.word().then(([w]) => this.engine.table(req, w.home(s))));
+    return mapCancel(this.word().then(([w, , e]) => e.table(req, w.home(s))));
   }
 
   units(req: NumberRequest, s: CalcSettings): Promise<Quantity | UnitError>;
   units(req: UnitRequest, s: CalcSettings): Promise<Quantity | FormulaResult | UnitError>;
   units(req: UnitRequest, s: CalcSettings): Promise<Quantity | FormulaResult | UnitError> {
     // The builder and the factor table load with the unit view, never in the start chunk (docs/04 4.4).
-    return mapCancel(Promise.all([import("../units/calc.ts"), this.word()]).then(([m, [w]]) => m.evaluateUnits(this.engine, this.findIndex, req, w.home(s))));
+    return mapCancel(Promise.all([import("../units/calc.ts"), this.word()]).then(([m, [w, , e]]) => m.evaluateUnits(e, this.findIndex, req, w.home(s))));
   }
 
   /** R194: the settings of every request (Home's, CAS's) come from the lazy word store (state/wordStore.svelte.ts, in the
    *  base forms' chunk, whose name the start chunk lists already): the defaults, the digits and angle, and the word size and
-   *  sign the short forms shl, bnot… read (engine/wordOps.ts), once it was read. Nothing of the defaults stays in the start chunk. */
-  private word(): Promise<[WordStore, Pick<typeof import("./portKeys.ts"), "passHome" | "passCas">]> {
-    return import("../state/cycleForms.ts").then((m) => m.wordStore.restore().then(() => [m.wordStore, m]));
+   *  sign the short forms shl, bnot… read (engine/wordOps.ts), once it was read. Nothing of the defaults stays in the start chunk.
+   *  G394: and the engine as the port sends it work, each call checked first against the name registry's re-check
+   *  (calc/readRefusal.ts gated, in the same chunk): a name Giac holds now is refused on read in every view. */
+  private word(): Promise<[WordStore, Pick<typeof import("./portKeys.ts"), "passHome" | "passCas">, MathEngine]> {
+    return import("../state/cycleForms.ts").then((m) => m.wordStore.restore().then(() => [m.wordStore, m, m.gated(this.engine)]));
   }
 
   async names(): Promise<UserName[]> {
     return userNamesOf(await mapCancel(this.engine.definitions()));
+  }
+
+  /** G394: the registry's chunk allocates (state/nameStore.ts, through the item chunk's state/jobRun.ts: the start chunk lists
+   *  no chunk of its own for it), with this engine's free test and stored names. */
+  allocate(display: string, earlier?: readonly NamePair[]): Promise<Allocation> {
+    return itemsOr(prefetchItems()).then((m) => m.allocateName(this, display, earlier));
   }
 
   async cancel(): Promise<void> {

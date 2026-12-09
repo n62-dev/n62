@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R953: the entry sweep's runner, shared by the gate spec (test/entrysweep.spec.ts) and the nightly script (scripts/entrysweep.ts).
-// A sequence is pressed key by key through helpers.ts `tap` (the real keypad, Shift or Alpha first), the line read from
+// A sequence is pressed key by key through helpers.ts `anyTap` (the real keypad, Shift or Alpha first), the line read from
 // `window.n62.entry` after each press and checked (checks.ts); after the last press ⇥ and ⌫ empty the line (b4). The first
 // failure ends the sequence; the shrinker then drops presses while the same check still fails (at most 50 runs).
 import type { Page } from "@playwright/test";
-import { flick, tap } from "../helpers.ts";
+import { anyTap, flick, tap } from "../helpers.ts";
 import {
   deadPress, drainLimit, drainProblem, enterProblem, g2Walk, gluedDigits, hasEmptyBox, lineProblem, nDigits, pasteGlued, separatorLeft, strayLeft,
   walkAsked, walkBack, walkLimit,
@@ -131,9 +131,9 @@ async function matrixCell(page: Page): Promise<void> {
   await page.locator('[data-testid="matrix-grid"] td[data-editing="true"]').waitFor({ timeout: 5000 });
 }
 
-/** Press `p`: its taps (helpers.ts tap); a Tmpl palette cell (gen.ts PALETTE) is Tmpl, then a tap on the cell (the palette closes). */
+/** Press `p`: its taps (helpers.ts anyTap: a key drawn dead, R340, is pressed all the same, a press the line must ignore); a Tmpl palette cell (gen.ts PALETTE) is Tmpl, then a tap on the cell (the palette closes). */
 export async function pressOn(page: Page, p: Press): Promise<void> {
-  await tap(page, tapsOf(p));
+  for (const id of tapsOf(p)) await anyTap(page, id);
   if (!p.key.startsWith(PALETTE)) return;
   const menu = page.getByTestId("menu");
   const cell = menu.locator(`[data-id="${p.key.slice(PALETTE.length)}"]`);

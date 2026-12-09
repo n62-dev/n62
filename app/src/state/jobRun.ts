@@ -2,29 +2,42 @@
 // R930 (a start-chunk cut): a job's engine call and its result on the row, split from Session.finish. It runs only once the
 // item chunk is in, which finish awaits before the engine is sent anything (R155f2), so it rides in that load (state/itemLoad.ts)
 // and nothing waits longer than before.
-import { CalcCancelled, CalcFailure, type CalcError, type CalcSettings, type ConstTable } from "../calc/port.ts";
+import { CalcCancelled, CalcFailure, type Allocation, type Calc, type CalcError, type CalcSettings, type ConstTable, type NamePair } from "../calc/port.ts";
 import { hasMessage, t, type MessageKey } from "../i18n/index.ts";
 import { jobText } from "../i18n/enJob.ts";
 import type { ChipTable } from "../input/chips.ts";
+import { isOurName, OUR_OTHER_NAMES } from "../engine/ourNames.ts";
 import { homeResultToLatex } from "../render/home.ts";
 import { casItem, chipFactsOf, homeItem } from "./resultItem.ts";
 import type { HistoryItem, Session, View } from "./session.svelte.ts";
 import { prefetchTidy, tidyOr } from "./tidyLoad.ts";
+import { readRefusal, startNames } from "./namesStart.ts"; // G394
 
 const errorText = (code: CalcError | undefined, fallback: string): string => // G223: words only the worker has (enEngine.ts): its text
   code && hasMessage(`error.${code}`) ? t(`error.${code}` as MessageKey) : fallback;
 
+/** G394: the Calc port's allocate (calc/engine.ts), in the registry's chunk; N62's own names (`pas…`, our definitions') taken. */
+export const allocateName = (calc: Calc, display: string, earlier: readonly NamePair[] = []): Promise<Allocation> =>
+  import("./nameStore.ts").then((m) => m.allocate(calc, display, (e) => isOurName(e) || OUR_OTHER_NAMES.includes(e), earlier));
+
 /** The parsed line `giac` to the engine, its answer on the pending row `live`; a Cancel meanwhile stands (the row is no longer
- *  pending). `defines`: the function the line defines, noted for the next parse at once (R56; refreshNames then reads the log's). */
-export async function runJob(session: Session, live: HistoryItem, view: View, giac: string, defines?: string, named?: ChipTable, consts?: ConstTable): Promise<void> {
+ *  pending). `defines`: the function the line defines, noted for the next parse at once (R56; refreshNames then reads the log's).
+ *  `pairs` (R356): the line's new name pairs, committed to the registry before it runs (a CAS row draws σmax from it). */
+export async function runJob(session: Session, live: HistoryItem, view: View, giac: string, defines?: string, named?: ChipTable, consts?: ConstTable, pairs?: readonly NamePair[]): Promise<void> {
   const st = session.settings;
   const s: CalcSettings = { digits: st.digits, angle: st.angle, format: st.format };
+  // G394: a name the start's re-check found Giac's own now is refused on read, never read as Giac's value
+  await startNames(session);
+  if (pairs?.length) await import("./nameStore.ts").then((m) => m.names.commit(pairs)).catch(() => undefined);
+  if (live.status !== "pending") return; // (a Cancel meanwhile stands)
+  const own = readRefusal(giac);
+  if (own !== undefined) return void Object.assign(live, { status: "error", text: own });
   try {
     const tidy = prefetchTidy();
     if (view === "home") {
       const r = await session.calc.home(giac, s, named && chipFactsOf(named), consts); // an absent table is not sent (EngineCalc.home)
       if (live.status !== "pending") return;
-      const latex = !r.ok ? "" : r.latex !== undefined ? await tidyOr(tidy, r.latex, homeResultToLatex(r.display)) : homeResultToLatex(r.display);
+      const latex = !r.ok ? "" : r.latex !== undefined ? await tidyOr(tidy, r.latex, homeResultToLatex(r.display), r.display) : homeResultToLatex(r.display);
       if (live.status !== "pending") return; // a Cancel while the tidy chunk loaded stands
       live.status = r.ok ? "done" : "error";
       live.text = r.ok ? r.display : errorText(r.error, r.display);
@@ -37,7 +50,7 @@ export async function runJob(session: Session, live: HistoryItem, view: View, gi
     } else {
       const r = await session.calc.cas(giac, s);
       if (live.status !== "pending") return;
-      const latex = r.ok ? await tidyOr(tidy, r.latex, r.latex) : "";
+      const latex = r.ok ? await tidyOr(tidy, r.latex, r.latex, r.text) : "";
       if (live.status !== "pending") return;
       live.status = r.ok ? "done" : "error";
       live.text = r.ok ? r.text : errorText(r.error, r.text);
@@ -48,6 +61,8 @@ export async function runJob(session: Session, live: HistoryItem, view: View, gi
     }
     if (defines && live.status === "done")
       session.userNames = [...session.userNames.filter((u) => u.name !== defines), { name: defines, kind: "fn", preview: live.text, view, time: Date.now() }];
+    // G394: the names the row reads and the stored ones join the registry (state/nameStore.ts), off the row's own time
+    if (live.status === "done") void import("./nameStore.ts").then(async (m) => m.names.noteRow(live.latex, await session.calc.names())).catch(() => undefined);
   } catch (e) {
     if (live.status !== "pending") return;
     if (e instanceof CalcCancelled) {

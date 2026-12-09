@@ -14,6 +14,11 @@ import { confirmedDigits, decimalFromString, decimalToString, isZero } from "./f
 
 /** Time Giac may spend on an exact definite integral when Romberg did not converge (seconds). */
 const EXACT_INT_S = 0.5;
+/** G836: Romberg's step cap, its 6th argument. At 20 Giac stops with its last estimate (a number, never a list), in
+ *  ≈ 0.1 s for e^(−x/4)·sin(10x) on 1..7 at 30 digits; at 30 that one took 2.7 s. */
+const ROMBERG_STEPS = 20;
+/** G836: where the second Romberg estimate splits a..b (a + (b − a)·191/500): other nodes than the first's. */
+const AREA_SPLIT = "191/500";
 
 export { keepingAns };
 
@@ -222,7 +227,14 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
       // Every result is cross-checked against gaussquad (double precision); disagreement → ⚠. The check is relative to
       // S = max(|value|, |gaussquad|, gaussquad of |f|): two missed tails stay far apart at their own size, and a true 0
       // (x on [−1, 1]) is measured against ∫|f| > 0, so it still matches.
+      // 5. G836: the digits shown are those two estimates agree on (numericResult's check), ⚠ n when fewer than digits.
+      //    Romberg converged (its default stops at 1e-12 whatever Digits is: cos(30x) on 0..1 showed −0.0329343874702 for
+      //    −0.03293438746976): Giac's exact integral when it returns a number, its value at W against W+20 as Home's;
+      //    else Romberg again with the tolerance 10^-(W−5) and ROMBERG_STEPS, against Romberg on a..c and c..b at W+20
+      //    (other nodes: one capped Romberg table at two precisions agrees with itself past its error), or against
+      //    gaussquad's double when that gives no number.
       ev(`Digits:=${W}`);
+      const W2 = W + SECOND_POLISH;
       const A = `exact(${ex(req.a)})`;
       const B = `exact(${ex(req.b)})`;
       const rom = ev(`pasar:=romberg(${integrand},${v},${A},${B})`);
@@ -245,13 +257,32 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
       if (gq !== undefined) ev(`pasgqw:=${gqText}`);
       const hasAbs = num(gqaText) !== undefined;
       if (hasAbs) ev(`pasgqa:=${gqaText}`);
-      const agrees = (): boolean =>
-        gq !== undefined && ev(`abs(pasgqw-pasar)<=10^(-8)*max(abs(pasar),abs(pasgqw)${hasAbs ? ",abs(pasgqa)" : ""})`) === "true";
+      const agrees = (x = "pasar"): boolean =>
+        gq !== undefined && ev(`abs(pasgqw-(${x}))<=10^(-8)*max(abs(${x}),abs(pasgqw)${hasAbs ? ",abs(pasgqa)" : ""})`) === "true";
       /** Home's refusal for this integral given Giac's exact answer (converge.ts), or null. */
       const refusedBy = (exact: string): "integralDiverges" | "unchecked" | null => {
         const r = refusalOf(giac, `int(${integrand},${v},${A},${B})`, exact, W, true);
         return r === "integralDiverges" || r === "unchecked" ? r : null;
       };
+      /** Giac's exact integral within EXACT_INT_S, left in pasex; `isNumber` when it is a plain number. */
+      const exactInt = (): { text: string; isNumber: boolean } => {
+        ev(`timeout ${EXACT_INT_S}`);
+        const text = ev(`pasex:=int(${integrand},${v},${A},${B})`);
+        ev(`timeout ${SOLVE_HARD_TIMEOUT_S}`);
+        const plain = !text.startsWith("GIAC_ERROR") && !["integrate", "int(", "undef", "infinity"].some((w) => text.includes(w));
+        return { text, isNumber: plain && num(ev(`evalf(pasex,${W})`)) !== undefined };
+      };
+      /** The second estimate numericResult compares pasar (W) with: pasar2, at W+20. */
+      const second = { expr: "pasar2", work: W2 };
+      /** The exact integral as the area: pasar at W, pasar2 at W+20. */
+      const useExact = (): typeof second => {
+        ev(`pasar:=evalf(pasex,${W})`);
+        ev(`Digits:=${W2}`);
+        ev(`pasar2:=evalf(pasex,${W2})`);
+        ev(`Digits:=${W}`);
+        return second;
+      };
+      let check: typeof second | undefined;
       let method = "romberg";
       let info = "Romberg";
       let warn = false;
@@ -259,17 +290,14 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
       const missed = !rom.startsWith("[") && !noNumber && gq !== undefined && !agrees();
       if (rom.startsWith("[") || noNumber || missed) {
         const why = noNumber ? "Romberg found no value" : missed ? "Romberg and Gauss quadrature disagree" : "Romberg did not converge";
-        ev(`timeout ${EXACT_INT_S}`);
-        const exact = ev(`pasex:=int(${integrand},${v},${A},${B})`);
-        ev(`timeout ${SOLVE_HARD_TIMEOUT_S}`);
-        const exv = !exact.startsWith("GIAC_ERROR") && !["integrate", "int(", "undef", "infinity"].some((w) => exact.includes(w)) ? num(ev(`evalf(pasex,${W})`)) : undefined;
-        const refused = refusedBy(exact);
+        const exact = exactInt();
+        const refused = refusedBy(exact.text);
         // Giac's timeout stopped the divergence check: keep the value, as Home does, but say it is unverified.
         const unchecked = refused === "unchecked";
         if (refused === "integralDiverges") {
           return failed("no-root", enEngine["error.integralDiverges"], "int", t0);
-        } else if (exv !== undefined) {
-          ev(`pasar:=evalf(pasex,${W})`);
+        } else if (exact.isNumber) {
+          check = useExact();
           method = "int";
           info = `${why}; exact integral`;
           if (unchecked) {
@@ -283,13 +311,40 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
           warn = true;
           if (unchecked) info += "; divergence check did not finish";
         } else return failed("no-root", noNumber ? enEngine["error.noValue"] : "the integral does not converge", "romberg", t0);
+      } else {
+        // Step 5: Romberg converged and matches gaussquad to 10^-8; a second estimate confirms its other digits. Giac's
+        // exact integral first: a kink on one of Romberg's nodes (abs(x-0.5) on 0..1) takes the split Romberg to its cap
+        // (0.9 s), the closed form 30 ms. It stands only where it matches gaussquad as Romberg did (a wrong closed form).
+        const exact = exactInt();
+        if (exact.isNumber && agrees(`evalf(pasex,${W})`) && refusedBy(exact.text) === null) {
+          check = useExact();
+          method = "int";
+          info = "Romberg; exact integral";
+        } else {
+          const romberg = (lo: string, hi: string, d: number): string => `romberg(${integrand},${v},${lo},${hi},10^(-${d - 5}),${ROMBERG_STEPS})`;
+          if (num(ev(`pasar1:=${romberg(A, B, W)}`)) !== undefined) ev("pasar:=pasar1");
+          const C = `(${A}+(${B}-${A})*${AREA_SPLIT})`;
+          ev(`Digits:=${W2}`);
+          const split = num(ev(`pasar2:=${romberg(A, C, W2)}+${romberg(C, B, W2)}`)) !== undefined;
+          ev(`Digits:=${W}`);
+          if (split) check = second;
+          else if (gq !== undefined) {
+            ev("pasar2:=pasgqw");
+            check = second;
+          }
+          info = split ? "Romberg, against Romberg on two parts" : "Romberg, against Gauss quadrature";
+        }
+        if (!check) {
+          warn = true;
+          info += "; no second estimate";
+        }
       }
       if (method !== "gaussquad") {
         const agree = agrees();
         if (!agree) warn = true;
         info += agree ? ", matches Gauss quadrature" : ", disagrees with Gauss quadrature";
       }
-      return { ok: true, value: numericResult(giac, "pasar", s.digits, W), warn, info, method, ms: performance.now() - t0 };
+      return { ok: true, value: numericResult(giac, "pasar", s.digits, W, 0, check), warn, info, method, ms: performance.now() - t0 };
     }
   }
 }

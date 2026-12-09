@@ -4,6 +4,8 @@
 import {
   CalcCancelled,
   type AnalysisResult,
+  type Allocation,
+  type NamePair,
   type Calc,
   type CasOutcome,
   type HomeOutcome,
@@ -15,6 +17,7 @@ import {
   type UnitError,
   type UserName,
 } from "./port.ts";
+import { itemsOr, prefetchItems } from "../state/itemLoad.ts";
 
 import { safePrecision } from "../engine/homeDefaults.ts";
 
@@ -75,6 +78,10 @@ export class FakeCalc implements Calc {
   /** The fake engine keeps no definitions. */
   names(): Promise<UserName[]> {
     return Promise.resolve([]);
+  }
+  /** G394: as the engine's (state/nameStore.ts); with no Giac every name is free. */
+  allocate(display: string, earlier?: readonly NamePair[]): Promise<Allocation> {
+    return itemsOr(prefetchItems()).then((m) => m.allocateName(this, display, earlier));
   }
   cancel(): Promise<void> {
     this.reject?.(new CalcCancelled());

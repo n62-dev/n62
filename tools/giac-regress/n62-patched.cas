@@ -1589,6 +1589,69 @@ Digits:=40:; pc("g821-w0-below-1e-20-12",'(LambertW(-exp(-1)-10^-20))',-1+(23316
 // patch 0084-lambertw-branch-point.patch
 // g821-wm1-below-1e-20-12 (precision.yaml, oracle)
 Digits:=40:; pc("g821-wm1-below-1e-20-12",'(LambertW(-exp(-1)-10^-20,-1))',-1-(23316439816/10^20)*i,5/10^12+5/10^22);
+// patch 0089-discrete-icdf-exact.patch
+// g834-binomial-1000-0.5-1e-30-12 (precision.yaml, oracle)
+Digits:=40:; pc("g834-binomial-1000-0.5-1e-30-12",'(binomial_icdf(1000,(5/10^1),10^-30))',321,5/10^10);
+// patch 0089-discrete-icdf-exact.patch
+// g834-binomial-1000-0.5-1e-30-30 (precision.yaml, oracle)
+Digits:=40:; pc("g834-binomial-1000-0.5-1e-30-30",'(binomial_icdf(1000,(5/10^1),10^-30))',321,5/10^28);
+// patch 0089-discrete-icdf-exact.patch
+// g834-binomial-1000-0.5-1e-20-12 (precision.yaml, oracle)
+Digits:=40:; pc("g834-binomial-1000-0.5-1e-20-12",'(binomial_icdf(1000,(5/10^1),10^-20))',355,5/10^10);
+// patch 0089-discrete-icdf-exact.patch
+// g834-binomial-1000-0.5-1e-20-30 (precision.yaml, oracle)
+Digits:=40:; pc("g834-binomial-1000-0.5-1e-20-30",'(binomial_icdf(1000,(5/10^1),10^-20))',355,5/10^28);
+// patch 0089-discrete-icdf-exact.patch
+// g834-binomial-1000-0.5-1e-14-12 (precision.yaml, oracle)
+Digits:=40:; pc("g834-binomial-1000-0.5-1e-14-12",'(binomial_icdf(1000,(5/10^1),10^-14))',380,5/10^10);
+// patch 0089-discrete-icdf-exact.patch
+// g834-binomial-1000-0.5-1e-14-30 (precision.yaml, oracle)
+Digits:=40:; pc("g834-binomial-1000-0.5-1e-14-30",'(binomial_icdf(1000,(5/10^1),10^-14))',380,5/10^28);
+// patch 0089-discrete-icdf-exact.patch
+// g834-binomial-1000-0.5-1-1e-17-12 (precision.yaml, oracle)
+Digits:=40:; pc("g834-binomial-1000-0.5-1-1e-17-12",'(binomial_icdf(1000,(5/10^1),1-10^-17))',633,5/10^10);
+// patch 0089-discrete-icdf-exact.patch
+// g834-binomial-1000-0.5-1-1e-17-30 (precision.yaml, oracle)
+Digits:=40:; pc("g834-binomial-1000-0.5-1-1e-17-30",'(binomial_icdf(1000,(5/10^1),1-10^-17))',633,5/10^28);
+// patch 0089-discrete-icdf-exact.patch
+// g834-binomial-1000-0.5-1-1e-20-12 (precision.yaml, oracle)
+Digits:=40:; pc("g834-binomial-1000-0.5-1-1e-20-12",'(binomial_icdf(1000,(5/10^1),1-10^-20))',645,5/10^10);
+// patch 0089-discrete-icdf-exact.patch
+// g834-binomial-1000-0.5-1-1e-20-30 (precision.yaml, oracle)
+Digits:=40:; pc("g834-binomial-1000-0.5-1-1e-20-30",'(binomial_icdf(1000,(5/10^1),1-10^-20))',645,5/10^28);
+// patch 0089-discrete-icdf-exact.patch
+// g834-poisson-1000-1-1e-15-12 (precision.yaml, oracle)
+Digits:=40:; pc("g834-poisson-1000-1-1e-15-12",'(poisson_icdf(1000,1-10^-15))',1261,5/10^9);
+// patch 0089-discrete-icdf-exact.patch
+// g834-poisson-1000-1-1e-15-30 (precision.yaml, oracle)
+Digits:=40:; pc("g834-poisson-1000-1-1e-15-30",'(poisson_icdf(1000,1-10^-15))',1261,5/10^27);
+// patch 0089-discrete-icdf-exact.patch
+// g834-poisson-1000-1-1e-20-12 (precision.yaml, oracle)
+Digits:=40:; pc("g834-poisson-1000-1-1e-20-12",'(poisson_icdf(1000,1-10^-20))',1307,5/10^9);
+// patch 0089-discrete-icdf-exact.patch
+// g834-poisson-1000-1-1e-20-30 (precision.yaml, oracle)
+Digits:=40:; pc("g834-poisson-1000-1-1e-20-30",'(poisson_icdf(1000,1-10^-20))',1307,5/10^27);
+// patch 0089-discrete-icdf-exact.patch
+// g834-poisson-10-1-1e-20-12 (precision.yaml, oracle)
+Digits:=40:; pc("g834-poisson-10-1-1e-20-12",'(poisson_icdf(10,1-10^-20))',51,5/10^11);
+// patch 0089-discrete-icdf-exact.patch
+// g834-poisson-10-1-1e-20-30 (precision.yaml, oracle)
+Digits:=40:; pc("g834-poisson-10-1-1e-20-30",'(poisson_icdf(10,1-10^-20))',51,5/10^29);
+// patch 0089-discrete-icdf-exact.patch
+// g834-binomial-1000-0.5-1e-30-1-1e-20 (precision.yaml, oracle)
+Digits:=40:; pc("g834-binomial-1000-0.5-1e-30-1-1e-20",'(binomial_icdf(1000,(5/10^1),10^-30,1-10^-20))',324,5/10^10);
+// patch 0089-discrete-icdf-exact.patch
+// g834-binomial-1000-0.5-exp-50-12 (precision.yaml, oracle)
+Digits:=40:; pc("g834-binomial-1000-0.5-exp-50-12",'(binomial_icdf(1000,(5/10^1),exp(-50)))',348,5/10^10);
+// patch 0089-discrete-icdf-exact.patch
+// g834-binomial-1000-0.5-exp-50-30 (precision.yaml, oracle)
+Digits:=40:; pc("g834-binomial-1000-0.5-exp-50-30",'(binomial_icdf(1000,(5/10^1),exp(-50)))',348,5/10^28);
+// patch 0089-discrete-icdf-exact.patch
+// g834-binomial-1001-0.5-0.5-tie (precision.yaml, oracle)
+Digits:=40:; pc("g834-binomial-1001-0.5-0.5-tie",'(binomial_icdf(1001,(5/10^1),(5/10^1)))',500,5/10^10);
+// patch 0010-negbinomial-icdf-exact.patch
+// g834-keep-negbinomial-3-0.5-1-1e-20 (precision.yaml, oracle)
+Digits:=40:; pc("g834-keep-negbinomial-3-0.5-1-1e-20",'(negbinomial_icdf(3,(5/10^1),1-10^-20))',76,5/10^11);
 // patch 0006-reim-root-of-unknown-sign.patch
 // g96-cas-im-2sqrt (bench.yaml, derived)
 Digits:=40:; pc("g96-cas-im-2sqrt",'subst(im(2*sqrt(x)),x,-1)',2,1/10^30);

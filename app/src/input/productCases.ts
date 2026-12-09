@@ -13,6 +13,7 @@ export const PRODUCT_CASES: readonly { latex: string; gaps: readonly (readonly [
   { latex: "x\\left(2\\right)", gaps: [] },
   { latex: "\\operatorname{\\Delta T}", gaps: [] },
   { latex: "\\operatorname{rate}", gaps: [] },
+  { latex: "\\operatorname{rate}x", gaps: [["\\operatorname{rate}", "x"]], giac: [["rate", "x"]] }, // R358: a free word before a name
   { latex: "\\sin x", gaps: [] },
   { latex: "x\\cdot y", gaps: [] },
   { latex: "T_{1}", gaps: [] },

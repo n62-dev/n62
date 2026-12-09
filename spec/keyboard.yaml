@@ -58,7 +58,9 @@
 # entry line insert Ans (the \ans chip) first, as on the reference; (−) stays negation. Only when the view has a result.
 # Letters: Alpha types the capital in the alpha layer, Shift + Alpha its lower case (as on the reference); in the CAS
 # view the case is swapped (R58): Alpha alone is lower case, Shift + Alpha the capital. The letter line (bottom left)
-# draws the letter in the case Alpha and a flick down type in the view: lower case in CAS (R728).
+# draws the letter in the case Alpha and a flick down type in the view: lower case in CAS (R728). A run of letters under
+# Alpha lock is one name (R358, entry/alphaWord.ts): R A T E is `\operatorname{RATE}`; the lock's end, a key that is no
+# letter, a cursor move or a tap ends it, ⌫ inside it takes its last letter; A–F right after `0x` stay hex digits (R191).
 # `label` entries starting with "$" are i18n keys (app/src/i18n), anything else is shown as is, except a backtick pair (R864): the
 # letter between them stands for the template's operand, a variable, drawn in the variable face as R142's letters ("`x`²", "|`x`|"); a
 # modifier letter there (ʸ ˣ ⁿ: "`x``ʸ`", "e`ˣ`") is drawn as its letter, raised (keyboard/variable.ts parts). Spoken names and the
@@ -611,7 +613,9 @@ relations:
 # variable names, never units (μ, Ω) and never Giac's own names (parse.ts GREEK maps β, γ, ε to free names); ε and φ
 # insert \varepsilon and \varphi, the shapes the G2 draws. R110: the fourth row is ours (the G2's grid is 8 × 3): `%` first
 # (`\%`, a percent of a number, and R104's relative σ after ±); the rest of the row stays empty, and a cell with its own
-# `source` is not the palette's `source: device`.
+# `source` is not the palette's `source: device`. R357: in a name field (the store sheet, Vars) Shift + 9 opens this palette as a
+# level over the sheet: a Greek letter's cell types the letter into the name, any other cell types nothing and the palette's line
+# names the grammar (the palette: app/src/views/tmplSheet.ts openNamePalette; the rule: app/src/views/nameField.ts).
 symbols:
   columns: 8
   items:

@@ -35,7 +35,7 @@ describe("the backup fixtures (R122)", () => {
   it.each(FIXTURES)("%s passes the check with every part", (name) => {
     const f = fixture(name);
     expect(f.dataVersion).toBeLessThanOrEqual(DATA_VERSION);
-    expect(Object.keys(checked(f).parts).sort()).toEqual(Object.keys(f.parts).sort());
+    expect(Object.keys(checked(f).parts).sort()).toEqual([...Object.keys(f.parts), "names"].sort()); // G394: names null, the seed
   });
 });
 
