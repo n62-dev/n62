@@ -3,8 +3,9 @@
 // written as Giac's `of`: `L(2)`, `([3/2,9/4,3])(2)`, `pasr_ans(2)`). Giac truncates an index that is no whole number
 // (`L(2.5)` is L(2)), drops a third index of a matrix (`M(1,2,3)` is M(1,2)) and answers one outside with its raw
 // "Invalid dimension"; so each `of` part whose target is a list is checked first: whole numbers in 1..size (rows, then
-// columns), one index for a list, one or two for a matrix, refused with our words otherwise. An index that is no number
-// (a free name in CAS) is left to Giac. Engine code: no UI. Only erasable TypeScript syntax.
+// columns), one index for a list, one or two for a matrix, refused with our words otherwise. An index with a free name
+// (CAS), or one that is no real number, is left to Giac; √2, π and e are numbers, so not whole. Engine code: no UI.
+// Only erasable TypeScript syntax.
 import { enEngine } from "../i18n/enEngine.ts";
 import { changesState } from "./novalue.ts";
 import { isName, names, withoutStrings } from "./giacPrint.ts";
@@ -40,8 +41,12 @@ export function shownName(leaf: string): string | undefined {
 /** "1 row", "3 rows" (and columns, elements): the count with its word, singular for 1. */
 const count = (n: number, one: string, many: string): string => (n === 1 ? one : many.replace("{n}", String(n)));
 
-/** Whole: an integer, or a float with no fractional part; a number that is not: 1; anything else (a name): 0. */
-const whole = (x: string): string => `when(type(${x})==DOM_INT,2,when(type(${x})==DOM_FLOAT or type(${x})==DOM_RAT,when(${x}==floor(${x}),2,1),0))`;
+/** Whole: 2 for an integer, or a real number with no free name (a float, a fraction, `sqrt(16)`, `ln(8)/ln(2)`) whose
+ *  difference from its rounding simplifies to 0; 1 for any other such number (`2.5`, `sqrt(2)`, `pi`, `e`: fix round 3);
+ *  0 for an index with a free name, or one that is no real number (`i`), which is left to Giac. A whole number Giac cannot
+ *  prove whole is refused, never truncated. */
+const whole = (x: string): string =>
+  `when(type(${x})==DOM_INT,2,when(lname(${x})==[] and type(evalf(${x}))==DOM_FLOAT,when(simplify(${x}-round(${x}))==0,2,1),0))`;
 /** Outside 1..n (`x` whole). */
 const outside = (x: string, n: string): string => `(${x}<1 or ${x}>${n})`;
 

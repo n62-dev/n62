@@ -71,6 +71,22 @@ describe.skipIf(!giacAvailable())("R630 an index of a list or matrix, real engin
     expect(home("1+L(4)")).toMatchObject(outside("L has 3 elements"));
   });
 
+  // fix round 3: an index that is a number but not a float (√2, π, e) was left to Giac, which cuts it (L(√2) is L(1))
+  it("Home and CAS: √2, π and e are numbers that are not whole; √16 is 4, outside; √4 is 2", () => {
+    for (const run of [home, cas]) {
+      run("L:=[1.5,2.25,3]");
+      expect(run("L(sqrt(2))")).toMatchObject({ ok: false, error: "indexNotWhole" });
+      expect(run("L(pi)")).toMatchObject({ ok: false, error: "indexNotWhole" });
+      expect(run("L(exp(1))")).toMatchObject({ ok: false, error: "indexNotWhole" });
+      expect(run("L(sqrt(16))")).toMatchObject({ ok: false, error: "indexOutside" });
+    }
+    expect(home("L(sqrt(16))")).toMatchObject(outside("L has 3 elements"));
+    expect(home("L(sqrt(2))")).toMatchObject(notWhole);
+    expect(home("L(sqrt(4))")).toMatchObject({ ok: true, display: "2.25" });
+    expect(cas("L(sqrt(4))")).toMatchObject({ ok: true, text: "9/4" });
+    expect(cas("L(sqrt(2))")).toMatchObject({ text: "An index is a whole number" });
+  });
+
   it("Home: a Greek list says its letter, a pair's engine name is not said; one row or column is singular", () => {
     home("omega:=[1,2,3]");
     expect(home("omega(4)")).toMatchObject(outside("ω has 3 elements"));
