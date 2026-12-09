@@ -63,6 +63,7 @@ One line per module: what it owns, who calls it. Groups as in docs/04 section 6.
 | `constBasis.ts` | G81: an inexact constant's basis (value over its measured leaves); called by `constUnc.ts`, `units/` |
 | `converge.ts` | G39: refusals for a divergent integral or series and a limit that does not exist; called by `homeEval.ts`, `host.ts`, `analysis.ts` |
 | `icdf.ts` | G44: inverse distributions polished by substituting back; called by `homeEval.ts`, `numeric.ts` |
+| `icdfDecide.ts` | G846: a decision over a polished inverse distribution (a cut, an `==` or `≠` test) read on the polished values at P, P + 20 and moved by ±10^(10−P), a tie refused; called by `homeEval.ts`, `casSteps.ts` |
 | `eseries.ts` | IEC 60063 E-series as published (G30); called by `homeEval.ts`, `decisions.ts`, `host.ts` |
 | `binary64.ts` | G140: whether a part Giac printed holds only a double's bits (exact BigInt); called by `numeric.ts` |
 | `hugeAngle.ts` | G814: a periodic call whose angle is past the cap, sized by MPFR's log10 without a reduction (`angleTooBig`, `namedAngleTooBig`), a decision on one (`decidesOnHugeAngle`) and Home's ⚠ 0 answer (`hugeAnswer`, `NO_DIGIT`); called by `homeEval.ts`, `host.ts`, `defsLog.ts` |
