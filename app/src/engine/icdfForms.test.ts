@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// G847: Giac's icdf(law(args),p) and icdf(law,args,p) are the law's own inverse (moyal.cc _icdf); lawForms writes them
+// so for the laws the polish covers, and leaves every other form as typed (text only); a cut the polish cannot reach
+// confirms no digit (real Giac).
+import { beforeAll, describe, expect, it } from "vitest";
+import { defaultHomeSettings } from "./homeEval.ts";
+import { lawForms } from "./icdfForms.ts";
+import { giacAvailable, nodeHost } from "./nodeGiac.ts";
+import type { EngineHost } from "./host.ts";
+import { defaultCasSettings } from "./types.ts";
+
+describe("lawForms (G847)", () => {
+  it("writes icdf(law(args),p) as the law's inverse call", () => {
+    expect(lawForms("icdf(gammad(2,3),10^-13)", "typed")).toBe("gammad_icdf(2,3,10^-13)");
+    expect(lawForms("icdf(betad(2,3),10^-15)", "typed")).toBe("betad_icdf(2,3,10^-15)");
+    expect(lawForms("icdf(normald(0,1),10^-20)", "typed")).toBe("normald_icdf(0,1,10^-20)");
+    expect(lawForms("icdf(studentd(3),1/10)+icdf(fisher(3,4),1/10)", "typed")).toBe("student_icdf(3,1/10)+fisher_icdf(3,4,1/10)");
+    expect(lawForms("icdf(chisquared(3),1/10)", "typed")).toBe("chisquare_icdf(3,1/10)");
+  });
+
+  it("writes icdf(law,args,p) the same", () => {
+    expect(lawForms("icdf(gammad,2,3,10^-13)", "typed")).toBe("gammad_icdf(2,3,10^-13)");
+    expect(lawForms("icdf(normald,0,1,1/10)", "typed")).toBe("normald_icdf(0,1,1/10)");
+  });
+
+  it("writes an inner call first", () => {
+    expect(lawForms("icdf(normald(icdf(gammad(2,3),1/2),1),1/10)", "typed")).toBe("normald_icdf(gammad_icdf(2,3,1/2),1,1/10)");
+  });
+
+  it("leaves a law the polish does not cover, a wrong count and strings as typed", () => {
+    for (const t of ["icdf(binomial(10,1/2),1/10)", "icdf(cauchyd(0,1),1/10)", "icdf(normald(1/10))", "icdf(normald(0,1))", "icdf(gammad,2,1/10)", "icdf([1,2,3],1/2)", "\"icdf(gammad(2,3),1/2)\""]) {
+      expect(lawForms(t, "typed")).toBe(t);
+    }
+  });
+});
+
+/** G847: Giac's gamma or beta inverse that the polish cannot reach (a program body, an unaudited function beside it)
+ *  is cut the same at every precision, so its two reads confirm no digit: ⚠ without a count, never ⚠ 12 or ⚠ 13. */
+describe.skipIf(!giacAvailable())("Giac's cut left unpolished confirms no digit (real Giac)", () => {
+  let host: EngineHost;
+  beforeAll(async () => {
+    host = await nodeHost();
+    host.home("g847h(x):={local y; y:=gammad_icdf(2,3,x); return y+1;}", defaultHomeSettings);
+  });
+  for (const input of ["gammad_icdf(2,3,10^-13)+Psi(1.0)", "g847h(10^-13)"]) {
+    it(`${input}: ⚠ with no count, in Home and CAS`, () => {
+      const home = host.home(input, { ...defaultHomeSettings, digits: 12, angle: "rad", workDigits: 30 }).result;
+      expect(home.facts).toMatchObject({ warn: "unaudited", reliableDigits: null });
+      const cas = host.cas(input, { ...defaultCasSettings, digits: 12, angle: "rad" }).result;
+      expect(cas.facts).toMatchObject({ warn: "unaudited", reliableDigits: null });
+    });
+  }
+});
