@@ -492,10 +492,16 @@ function modifier(c: RouteCtx, name: "shift" | "alpha", layer: Layer | undefined
   else if (layer === "shift") s.flickShiftLock();
 }
 
+/** R358: under Alpha lock a key that reaches the line carries the lock's word run: the field makes the run's letters one name and
+ *  lets ⌫ take its last one (entry/alphaWord.ts), any other key there ends it; so does every other key here (a hardware letter, a
+ *  key a sheet takes: the field ends it, as they carry no run). A name prompt (R89: the device's, a preset's) types text: no word. */
+const wordKey = (s: Session, a: ActionBody, on: boolean): ActionBody => (on && s.alphaLock && a.kind != "special" ? ({ ...a, word: s.wordRun } as ActionBody) : (s.wordRun++, a));
+
 /** The key's action in the layer it was pressed in. */
 export function run(c: RouteCtx, key: Key, mods: Mods): void {
   const { session, shell, entry } = c;
-  const action = actionFor(key, mods.shift, mods.alpha, session.settings.entry === "line", c.casKeys);
+  const a = actionFor(key, mods.shift, mods.alpha, session.settings.entry === "line", c.casKeys);
+  const action = a && wordKey(session, a, !shell.prompt); // R358: a letter or ⌫ under the lock goes on with its word, any other key ends it (a name prompt's text: no word)
   // R300: a matrix grid's cell is edited on this line (matrixGrid.svelte.ts): the line's own jobs on an empty line (Ans
   // first, a b/c's form cycle, Undo of what Clear took, ▲'s pick of a history row) do not reach behind the grid
   const cell = shell.sheet?.level.grid?.editing != null;

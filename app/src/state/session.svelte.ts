@@ -161,6 +161,9 @@ export class Session {
   capsLock = $state(false);
   /** Shift lock (a second tap on Shift, R726, or a flick up on it, R9): shift stays on after each key until Shift is tapped or flicked again. */
   shiftLock = $state(false);
+  /** R358: the Alpha lock's word run (entry/alphaWord.ts): the letters typed under the lock with one number make one name. A lock's
+   *  start and end, and every key off the line (route.ts wordKey), move it on; a Shift tap under the lock does not. */
+  wordRun = 0;
   /** The press counts (R9, R70, R127), shown in Settings; R320: a front that queues them until the counter's chunk is in. */
   readonly taps: Taps;
   /** The use counters by key (uses.svelte.ts, its own chunk), once uses() loaded them: `uses` results mode's (R53), `bar-uses` the bar's (R722). */
@@ -285,7 +288,7 @@ export class Session {
   }
   /** Flick down (capitals) or up (lower case) on Alpha. */
   flickAlphaLock(lower: boolean): void {
-    const on = !(this.alphaLock && this.capsLock === lower);
+    const on = !(this.alphaLock && this.capsLock === lower); // (a lock flick moves the word on: releaseModifiers)
     this.releaseModifiers();
     this.capsLock = this.shift = on && lower;
     this.alphaLock = this.alpha = on;
@@ -293,10 +296,12 @@ export class Session {
   /** Every lock and every armed layer off (a lock flick's first step; R700: Android back; R726: a tap on the bar's ⇧/α sign). */
   releaseModifiers(): void {
     this.shiftLock = this.alphaLock = this.capsLock = this.alpha = this.shift = false;
+    this.wordRun++; // R358: the Alpha-lock word ends
   }
   toggleAlpha(): void {
     if (this.alphaLock) this.releaseModifiers(); // (no shift lock is on beside an Alpha lock: one lock at a time)
     else if (this.alpha) {
+      this.wordRun++; // R358: a new lock, a new word
       this.alphaLock = true;
       this.capsLock = this.shift;
       this.shiftLock = false; // one lock at a time (a shift lock made this a lower-case lock)

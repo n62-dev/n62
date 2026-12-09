@@ -48,6 +48,11 @@ describe("eggOf: rainbow (R881)", () => {
     expect(eggOf("RAINBOW", [name("a")])).toBe("rainbow");
     expect(eggOf("rainbow", [name("x"), name("ab")])).toBe("rainbow");
   });
+  it("R358: the Alpha lock's word is one name: no letter of it is read alone; a stored rainbow still makes it a calculation", () => {
+    for (const v of ["\\operatorname{RAINBOW}", "\\operatorname{\\mathrm{rainbow}}"]) expect(eggOf(v, [name("R"), name("a")])).toBe("rainbow");
+    expect(eggOf("\\operatorname{RAINBOW}", [name("RAINBOW")])).toBeUndefined();
+    expect(eggOf("\\operatorname{RAINBOW}x", [])).toBeUndefined();
+  });
   it("is nothing when the user stored the name rainbow in any case", () => {
     expect(eggOf("rainbow", [name("rainbow")])).toBeUndefined();
     expect(eggOf("RAINBOW", [name("rainbow")])).toBeUndefined();

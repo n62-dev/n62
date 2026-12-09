@@ -21,6 +21,10 @@ const SKIP: Readonly<Record<string, number>> = {
   res: 2, const: 2, unit: 2, pfx: 2,
 };
 
+/** R358: a free word's letters (`\operatorname{RATE}`, MathLive may write `\operatorname{\mathrm{RATE}}`): Latin letters and
+ *  digits, a letter first; undefined for any other LaTeX. One reader: the rows' and the line's dots. */
+export const wordOf = (s: string): string | undefined => /^\\operatorname\{(?:\\mathrm\{([a-z]\w*)\}|([a-z]\w*))\}$/i.exec(s)?.slice(1).join("");
+
 const isLetter = (t: Tok | undefined): boolean => t?.t === "ch" && /^[A-Za-z]$/.test(t.v);
 const isCh = (t: Tok | undefined, v: string): boolean => t?.t === "ch" && t.v === v;
 
@@ -50,7 +54,8 @@ function baseEnd(toks: readonly Tok[], k: number): number {
 /**
  * The places where the parser multiplies two names side by side (`ab`, `x_{1}y`, `\Delta T`, `\mu\Omega`), or a name and a
  * number after it (`F1`): letters and the Greek names, each with its subscript. A name before a bracket (`x(2)`, a call or
- * a product), a number before a name (`2x`), a function's name (`\sin x`), a name entered as one (`\operatorname{…}`), a
+ * a product), a number before a name (`2x`), a function's name (`\sin x`), a name entered as one (`\operatorname{…}`; R358: a free word
+ * is a name before what follows it, `\operatorname{RATE}x`), a
  * chip, a base literal's letters (`0xFF`) and the differential of an integral or derivative (`dx`) are none. A LaTeX the tokenizer refuses has none.
  */
 export function productGaps(latex: string): ProductGap[] {
@@ -70,7 +75,10 @@ export function productGaps(latex: string): ProductGap[] {
     if (t.t === "cmd" && Object.hasOwn(SKIP, t.v)) {
       k++;
       for (let n = 0; n < (SKIP[t.v] as number); n++) k = skipGroup(toks, k);
-      left = null;
+      // R358: a free word (`\operatorname{RATE}`, the Alpha lock's, Vars') is a name before what follows it (RATE·x); the
+      // logic words never come here (tokenize.ts reads them as operators)
+      const at = spans[k - 1]?.[1] ?? end;
+      left = wordOf(latex.slice(start, at)) ? { from: start, at } : null;
       continue;
     }
     if (t.t === "cmd" && t.v === "int") integral = true;

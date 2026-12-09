@@ -338,7 +338,9 @@ Every press counts 1: a key (Shift, Alpha and Enter too), each letter typed in F
 
 **A number right after °, ′, ″, %, ‰ or ! is refused (R376, R725; owner, 2026-11-16):** a product the line shows no × for is a silent wrong answer (`30°15` was 450 in DEG); a letter or a bracket after a mark stays a product. In full: [archive](archive/04-built-2026-11.md) section 44.
 
-**A product of names is drawn with a dot (R354, R355; owner, 2026-11-16):** names entered apart are a product (`ab`), one name only when entered as one; rows, Symb, Copy, `.tex` and the entry line (drawing only) show a dot; the stored LaTeX never holds it. In full: [archive](archive/04-built-2026-11.md) sections 56 and 58.
+**A run of letters under one Alpha lock is one name (R358; owner, 2026-11-16, CAS too):** Alpha-lock R A T E is `\operatorname{RATE}`, a free name (R356; Function and Solve refuse it as any free name), in Home and CAS alike (`xy` there is one name, not x·y); one letter stays a letter; the lock's end, a key that is no letter (the dot's flick `=`, `;`), a cursor move or a tap ends the run; ⌫ inside it takes its last letter, after it one ⌫ takes the name (R258); A–F right after `0x` stay hex digits (R191). The session numbers the lock's runs, `entry/alphaWord.ts` joins a run on the field. A Greek letter needs Shift, so a Greek name comes through Vars' name field (R357).
+
+**A product of names is drawn with a dot (R354, R355; owner, 2026-11-16):** names entered apart are a product (`ab`), one name only when entered as one (R358: a free word is a name before what follows it, `\operatorname{RATE}x` is drawn RATE·x); rows, Symb, Copy, `.tex` and the entry line (drawing only) show a dot; the stored LaTeX never holds it. In full: [archive](archive/04-built-2026-11.md) sections 56 and 58.
 
 **Names: one registry, `engine/nameRegistry.ts` (G393; owner, 2026-11-16):** a defined name is a display paired with an ASCII Giac name, a bijection all readers use. In full: [archive](archive/04-built-2026-11.md) section 58.
 

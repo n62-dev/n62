@@ -20,15 +20,15 @@ test("L3: alpha twice locks capitals, alpha again unlocks; shift alpha alpha loc
   await tap(page, ["alpha", "alpha"]);
   await expect(alpha).toHaveAttribute("data-locked", "true");
   await tap(page, ["sin", "cos", "tan"]);
-  expect(await entryValue(page)).toBe("GHI");
+  expect(await entryValue(page)).toBe("\\operatorname{GHI}"); // R358: one name
   await tap(page, ["alpha"]);
   await expect(alpha).not.toHaveAttribute("data-locked", "true");
   await tap(page, ["d7"]);
-  expect(await entryValue(page)).toBe("GHI7");
+  expect(await entryValue(page)).toBe("\\operatorname{GHI}7");
   await tap(page, ["esc", "shift", "alpha", "alpha", "sin", "cos", "shift", "tan"]);
-  expect(await entryValue(page)).toBe("ghI");
+  expect(await entryValue(page)).toBe("\\operatorname{ghI}"); // (Shift flips one letter inside the word)
   await tap(page, ["alpha", "alpha", "d7"]); // unlock, then a one-shot alpha
-  expect(await entryValue(page)).toBe("ghIQ");
+  expect(await entryValue(page)).toBe("\\operatorname{ghI}Q");
 });
 
 test("alpha: one-shot alpha types the capital of the key, shift alpha its lower case", async ({ page }) => {
