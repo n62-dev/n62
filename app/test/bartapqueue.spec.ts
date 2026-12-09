@@ -46,18 +46,17 @@ async function start(page: Page, held: boolean, fail = false, real = false): Pro
 for (const held of [true, false]) {
   const when = held ? "while the sheet's view is held" : "with the sheet's view in (control)";
 
-  // (c44, c45: the view key after them is tapped as the core list taps it, helpers.ts statusTap, while the view is still held)
-  test(`APP▾, 4, Symb ${when}: Solve opens (the Apps sheet's row 4) on Symb, not the Function app`, async ({ page }) => {
+  // (c44, c45: APP▾ then 4 while the view is held; Solve must be open once it is in, before any view key is tapped)
+  test(`APP▾ then 4 ${when}: once the view is in, Solve is open (the Apps sheet's row 4), not the Function app`, async ({ page }) => {
     const go = await start(page, held);
     await tap(page, ["@place", "d4"]);
     await page.waitForTimeout(300);
     if (held) expect((await state(page)).app, "nothing ran before the view is in").toBeNull();
-    const symb = tap(page, ["@symb"]);
-    await page.waitForTimeout(300);
     go();
-    await symb;
-    await expect.poll(() => page.evaluate(() => [window.n62.shell.app, window.n62.shell.view])).toEqual(["solve", "symb"]);
+    await expect.poll(async () => (await state(page)).app).toBe("solve");
     await expect.poll(async () => (await state(page)).sheet).toBeNull();
+    await tap(page, ["@symb"]);
+    await expect.poll(() => page.evaluate(() => [window.n62.shell.app, window.n62.shell.view])).toEqual(["solve", "symb"]);
   });
 
   test(`Tmpl then back ${when}: the page stays, no sheet is open, 2 + 2 Enter gives 4`, async ({ page }) => {
@@ -110,6 +109,26 @@ for (const held of [true, false]) {
     });
 }
 
+// (held only: with the sheet open at once, the second back has nothing left to close and leaves the page, as it should)
+test(`Tmpl then back, back while the view is held: the page stays, no sheet is open, 2 + 2 Enter gives 4`, async ({ page }) => {
+  const go = await start(page, true, false, true);
+  const url = page.url();
+  await tap(page, ["tmpl"]);
+  for (let i = 0; i < 2; i++) {
+    await page.evaluate(() => history.back());
+    await page.waitForTimeout(300);
+    expect(page.url(), `back ${i + 1}`).toBe(url);
+    expect(await page.evaluate(() => window.n62 !== undefined)).toBe(true);
+  }
+  go();
+  await page.waitForTimeout(300);
+  await expect.poll(() => state(page)).toEqual({ app: null, sheet: null, pending: false });
+  await expect(sheet(page)).toHaveCount(0);
+  await tap(page, ["d2", "add", "d2", "enter"]);
+  await expect(lastResult(page)).toHaveAttribute("data-text", "4");
+  expect(page.url()).toBe(url);
+});
+
 test("a digit pressed while the view is held after a sheet key lands on the line once it is in", async ({ page }) => {
   const go = await start(page, true);
   await tap(page, ["@place", "esc", "d7"]);
@@ -127,3 +146,25 @@ test("a view that fails to load: the sheet closes and the queued keys run withou
   await expect.poll(() => state(page)).toEqual({ app: null, sheet: null, pending: false });
   await expect.poll(() => entryValue(page)).toBe("45");
 });
+
+// route.ts replay (Waiting `row`): an Enter queued behind the view while the row a queued Enter before it started still runs
+// waits once for that row (at most HOLD_MS, 2 s), with the keys after it; a row that outlasts it refuses the Enter as before.
+for (const [ms, runs] of [[800, true], [3500, false]] as const)
+  test(`APP▾, Esc, 2 + 2 Enter 3 Enter while the view is held, each row ${ms} ms: ${runs ? "both rows are done, no refusal" : "the second Enter is refused (control)"}`, async ({ page }) => {
+    const release = await holdView(page);
+    await open(page, `engine=fake&delay=${ms}`);
+    await tap(page, ["@place", "esc", "d2", "add", "d2", "enter", "d3", "enter"]);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => window.n62.session.items.length), "nothing ran before the view is in").toBe(0);
+    release();
+    if (runs) {
+      await expect(rows(page)).toHaveCount(2, { timeout: 5000 });
+      await expect.poll(() => entryValue(page)).toBe("");
+    } else {
+      await expect(rows(page)).toHaveCount(1, { timeout: 8000 });
+      await page.waitForTimeout(500);
+      await expect(rows(page)).toHaveCount(1);
+      expect(await entryValue(page)).toBe("3");
+    }
+    expect(await page.evaluate(() => window.n62.session.items.map((i) => i.latex))).toEqual(runs ? ["2+2", "3"] : ["2+2"]);
+  });

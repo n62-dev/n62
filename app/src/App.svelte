@@ -277,7 +277,8 @@
   const held = $derived(sheetOpen || sheetLoad !== null);
   $effect(() => {
     void backs;
-    if (held) return openLayer(() => route.back(ctx, () => (shell.sheet?.backOut() ? backs++ : shell.closeSheet()))); // R704: a sheet opened at a level closes from it
+    // (a back queued behind a load re-arms the layer at once, so a second back before the load ends waits too and never leaves the page)
+    if (held) return openLayer(() => (sheetLoad !== null && backs++, route.back(ctx, () => (shell.sheet?.backOut() ? backs++ : shell.closeSheet())))); // R704: a sheet opened at a level closes from it
   });
   /** A tap on the bar's format and digits chip (`at`: the row to start on), an app's ☰ › Mode, or a user key that holds
    *  Mode: Settings › Mode (R927: the root with Mode pushed, so back walks up the tree). Without `at` it starts on Angle, so
