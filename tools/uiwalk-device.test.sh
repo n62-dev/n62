@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Test for tools/uiwalk-device.sh (A240): --dry-run prints the commands it would run; no ANDROID_SERIAL is refused; a walk whose summary
+# line says fewer edges as mapped than the map holds exits 1, and the UIWALK line and .coord/uiwalk-<date>.json are written. The device,
+# adb and node are fakes in a temp dir; the real devlock.sh and stay-awake.sh run on a temp N62_COORD. Run: tools/uiwalk-device.test.sh
+set -uo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+script="$here/uiwalk-device.sh"
+fails=0; fail() { echo "FAIL: $*" >&2; fails=$((fails + 1)); }
+[[ -x "$script" ]] || { echo "FAIL: no executable $script" >&2; exit 1; }
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+
+# 1. no ANDROID_SERIAL: refused, nothing run
+out="$(env -u ANDROID_SERIAL "$script" --profile tablet 2>&1)"; rc=$?
+[[ $rc -eq 2 ]] && grep -q 'ANDROID_SERIAL' <<<"$out" || fail "no ANDROID_SERIAL: exit $rc: $out"
+
+# 2. --dry-run: the lock, stay-awake, the self-test, the walk with its serial and profile, the report, in this order; nothing started
+out="$(ANDROID_SERIAL=S123 N62_COORD="$tmp/dry" "$script" --dry-run --profile tablet 2>&1)"; rc=$?
+[[ $rc -eq 0 ]] || fail "--dry-run: exit $rc: $out"
+prev=0
+for pat in 'devlock.sh acquire S123' 'stay-awake.sh S123' 'ANDROID_SERIAL=S123 node test-device/uiwalk.selftest.ts --profile tablet' \
+           'ANDROID_SERIAL=S123 node test-device/uiwalk.ts --mode walk --profile tablet' 'REPORT:.*uiwalk-.*\.json' 'devlock.sh release S123'; do
+  ln="$(grep -n -- "$pat" <<<"$out" | head -n1 | cut -d: -f1)"
+  [[ -n "$ln" ]] || { fail "--dry-run: no line matching '$pat': $out"; continue; }
+  (( ln > prev )) || fail "--dry-run: '$pat' is out of order"; prev=$ln
+done
+[[ ! -e "$tmp/dry/locks" && ! -e "$tmp/dry/devices" ]] || fail "--dry-run touched the coord dir"
+out="$(ANDROID_SERIAL=S123 "$script" --dry-run --profile tablet --roots home 2>&1)"
+grep -q 'uiwalk.ts --mode walk --profile tablet .*--roots home' <<<"$out" || fail "--dry-run --roots home: the walk line has no --roots: $out"
+
+# 3. fakes: adb (a device that is awake and unlocked), node (the self-test and the walk print what $FAKE_* say)
+mkdir -p "$tmp/bin" "$tmp/coord" "$tmp/out"
+cat > "$tmp/bin/adb" <<'EOS'
+#!/bin/sh
+case "$*" in *get-state*) echo device;; *"dumpsys window"*) echo "isKeyguardShowing=false";; *"wm size"*) echo "Physical size: 800x1340";; *"wm density"*) echo "Physical density: 180";; esac
+exit 0
+EOS
+cat > "$tmp/bin/node" <<'EOS'
+#!/bin/sh
+case "$*" in
+  *uiwalk.selftest.ts*) echo "SELFTEST uiwalk: $FAKE_SELFTEST"; [ "$FAKE_SELFTEST" = ok ] ;;
+  *uiwalk.ts*) echo "$FAKE_WALK"; if [ -n "$FAKE_RESULTS" ]; then r=""; while [ $# -gt 0 ]; do [ "$1" = --results ] && r="$2"; shift; done; [ -z "$r" ] || printf '%s\n' "$FAKE_RESULTS" > "$r"; fi ;;
+  *) exec /usr/local/bin/node "$@" ;;
+esac
+EOS
+chmod +x "$tmp/bin/adb" "$tmp/bin/node"
+# a map of three edges in two roots, and a state each
+cat > "$tmp/out/ui-map.json" <<'EOS'
+{"profiles":{"tablet":{"states":[{"id":"t001","root":"home","path":[]},{"id":"t002","root":"home","path":[]},{"id":"t003","root":"tips","path":[]}],
+"edges":[{"from":"t001","to":"t002"},{"from":"t002","to":"t001"},{"from":"t003","to":"t003"}]}}}
+EOS
+run() {  # <selftest> <walk line> [args]: the script with the fakes; prints the output, returns its exit code
+  local st="$1" walk="$2"; shift 2
+  FAKE_SELFTEST="$st" FAKE_WALK="$walk" FAKE_RESULTS='[]' PATH="$tmp/bin:$PATH" ANDROID_SERIAL=S123 N62_COORD="$tmp/coord" N62_UIWALK_OUT="$tmp/out" \
+    "$script" --profile tablet "$@" 2>&1
+}
+
+# 4. every edge as mapped: exit 0, the UIWALK line, the day's JSON
+out="$(run ok 'WALK tablet: 3/3 edges as mapped, back 0, names 0, targets 0')"; rc=$?
+[[ $rc -eq 0 ]] || fail "3/3: exit $rc: $out"
+grep -qx 'UIWALK tablet 3/3, back 0, names 0, targets 0' <<<"$out" || fail "3/3: no UIWALK line: $out"
+j="$tmp/coord/uiwalk-$(date +%F).json"
+[[ -f "$j" ]] && [[ "$(jq -r '.runs[0].mapped' "$j")" == 3 && "$(jq -r '.runs[0].edges' "$j")" == 3 ]] || fail "3/3: $j missing or wrong: $(cat "$j" 2>/dev/null)"
+[[ ! -e "$tmp/coord/locks/S123" && -z "$(ls "$tmp/coord"/locks 2>/dev/null)" ]] || fail "3/3: the device lock is still held: $(ls "$tmp/coord"/locks)"
+
+# 5. fewer edges as mapped than the map holds: exit 1
+out="$(run ok 'WALK tablet: 2/3 edges as mapped, back 0, names 0, targets 0')"; rc=$?
+[[ $rc -eq 1 ]] || fail "2/3: exit $rc: $out"
+grep -qx 'UIWALK tablet 2/3, back 0, names 0, targets 0' <<<"$out" || fail "2/3: no UIWALK line: $out"
+# the walk ran fewer edges than the map holds (a root dropped): also red
+out="$(run ok 'WALK tablet: 2/2 edges as mapped, back 0, names 0, targets 0')"; rc=$?
+[[ $rc -eq 1 ]] || fail "2/2 of 3: exit $rc: $out"
+# a back, a name or a target that changed: red, with the counts in the line
+out="$(run ok 'WALK tablet: 3/3 edges as mapped, back 1, names 0, targets 2')"; rc=$?
+[[ $rc -eq 1 ]] && grep -qx 'UIWALK tablet 3/3, back 1, names 0, targets 2' <<<"$out" || fail "back 1, targets 2: exit $rc: $out"
+# one root: the map's edges of that root only (tips holds one)
+out="$(run ok 'WALK tablet: 1/1 edges as mapped, back 0, names 0, targets 0' --roots tips)"; rc=$?
+[[ $rc -eq 0 ]] || fail "--roots tips 1/1: exit $rc: $out"
+# no summary line (the walk died): red
+out="$(run ok 'node crashed')"; rc=$?
+[[ $rc -eq 1 ]] && grep -q 'no WALK summary' <<<"$out" || fail "no WALK line: exit $rc: $out"
+# a broken self-test is not read as a broken app: exit 1 before the walk, no UIWALK edge line
+out="$(run 'FAILED (edge 3 passed)' 'WALK tablet: 3/3 edges as mapped, back 0, names 0, targets 0')"; rc=$?
+[[ $rc -eq 1 ]] && grep -q 'self-test failed' <<<"$out" && ! grep -q '^UIWALK tablet 3/3' <<<"$out" || fail "self-test failed: exit $rc: $out"
+# --list-roots: the map's roots
+out="$(PATH="$tmp/bin:$PATH" N62_UIWALK_OUT="$tmp/out" "$script" --profile tablet --list-roots 2>&1)"
+[[ "$out" == $'home\ntips' ]] || fail "--list-roots: '$out'"
+
+[[ $fails -eq 0 ]] || { echo "uiwalk-device.test.sh: $fails failure(s)" >&2; exit 1; }
+echo "uiwalk-device.test.sh: ok"
