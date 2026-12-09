@@ -1,6 +1,6 @@
 # Night review 2026-12-04
 
-**Status: open** (the eight questions answered as recommended on 2026-12-04, one entry in `decisions.md`; the packages are in the brief and `docs/shifts/packages/`; open: the S1 and S2 lines that wait for room in the backlog, pass 302).
+**Status: decided** (the eight questions answered as recommended on 2026-12-04, one entry in `decisions.md`; its packages merged; its open rests moved to the 12-08 note, section 5).
 
 Written 2026-12-04 by Claude (Opus, the coordinator) on `phase-1` `47fe12289`; ids minted and docs written on `fecd9caff`. Eight hunts, each checked by its own verifier; 16 packages (R968–R967, G821–G827, A288–A290) argued by an author and a reviewer in three rounds. Evidence by label: the run's `reports/` and `verified/` (`.tasks/night-review-2026-12-04/`, not in git); probes: `tools/probes/review-1204/`.
 
