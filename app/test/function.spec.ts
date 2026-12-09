@@ -2,7 +2,7 @@
 // Function app key-sequence tests on the real engine (docs/shifts/brief.md section 8, item 2).
 // Expected numbers: oracle = mpmath 1.3.0 at 30 digits, rounded to 12 significant digits.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, flick, open, tap } from "./helpers.ts";
+import { entryValue, flick, open, tap, tapCounts } from "./helpers.ts";
 
 test.beforeEach(async ({ page }) => {
   await open(page, "");
@@ -472,7 +472,7 @@ test.describe("the Plot draws a stored value (R361)", () => {
       [x, k] as const,
     );
   const notes = (page: Page) => page.getByTestId("plot-notes");
-  const keys = (page: Page): Promise<Record<string, number>> => page.evaluate(() => ({ ...window.n62.session.taps.counts.keys }));
+  const keys = (page: Page): Promise<Record<string, number>> => tapCounts(page).then((c) => c.keys);
   /** F1 = A·x² in Symb. */
   async function f1(page: Page): Promise<void> {
     await tap(page, ["@symb"]);
@@ -500,6 +500,7 @@ test.describe("the Plot draws a stored value (R361)", () => {
     await expect.poll(async () => (await keys(page))["event:plot-open"]).toBe(2);
     expect((await keys(page))["event:plot-stored"]).toBe(2);
     // the counts export holds both
+    await tapCounts(page); // the counter's chunk is in (R990)
     const exported = await page.evaluate(async () => {
       const { countsText } = (await (0, eval)('import("/src/state/countsFile.ts")')) as typeof import("../src/state/countsFile.ts");
       return JSON.parse(countsText(window.n62.session.taps.counts)) as { keys: Record<string, number> };

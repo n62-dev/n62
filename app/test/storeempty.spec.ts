@@ -5,10 +5,10 @@
 // (docs/05 3.8). The controls: with a result it is Ans ▶ and "Store in" (store.spec.ts), with 5 on the line 5 ▶.
 // The real engine.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, flick, open, recordVibrations, tap, vibrations } from "./helpers.ts";
+import { entryValue, flick, open, recordVibrations, tap, tapCounts, vibrations } from "./helpers.ts";
 
 const store = (page: Page) => page.getByTestId("store");
-const keys = (page: Page): Promise<Record<string, number>> => page.evaluate(() => ({ ...window.n62.session.taps.counts.keys }));
+const keys = (page: Page): Promise<Record<string, number>> => tapCounts(page).then((c) => c.keys);
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });

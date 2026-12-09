@@ -4,7 +4,7 @@
 // A reserved cell (docs/06 section 3b; Shift + 7 since R871 filled Shift + Fmt): no legend, dimmed in the Shift layer only, a dead
 // press that counts (R127). The Fmt key's tap is unchanged (fmt.spec.ts), and so is Deselect's (selectgrow.spec.ts).
 import { expect, test, type Page } from "@playwright/test";
-import { deadTap, entryValue, flick, open, recordVibrations, sheet, sheetKey, tap, vibrations } from "./helpers.ts";
+import { deadTap, entryValue, flick, open, recordVibrations, sheet, sheetKey, tap, tapCounts, vibrations } from "./helpers.ts";
 
 const title = (page: Page) => page.getByTestId("sheet-title");
 const angle = (page: Page) => page.evaluate(() => window.n62.session.settings.angle);
@@ -70,7 +70,7 @@ test("Shift + a b/c is reserved (R871: Shift + Fmt was, until it opened its page
   await tap(page, ["d1", "add", "d2"]);
   const frac = page.locator('[data-key="frac"]');
   await expect(frac).not.toHaveAttribute("data-dead", "true"); // the tap is live
-  const keys = (): Promise<Record<string, number>> => page.evaluate(() => ({ ...window.n62.session.taps.counts.keys }));
+  const keys = (): Promise<Record<string, number>> => tapCounts(page).then((c) => c.keys);
   const base = await keys();
   await tap(page, ["shift"]);
   await expect(frac).toHaveAttribute("data-dead", "true");

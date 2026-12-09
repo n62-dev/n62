@@ -4,7 +4,7 @@
 // imports that module from the dev server (the app's own instance) and gives it window.n62's session and keys, so
 // the start chunk carries no hook for it.
 import { expect, test } from "@playwright/test";
-import { entryValue, open, tap, waitKeptLine } from "./helpers.ts";
+import { entryValue, open, tap, tapCounts, waitKeptLine } from "./helpers.ts";
 
 /** The Mode sheet's module on the dev server: its presetsFor gives the page's model (one per page). */
 const MODE_SHEET = "/src/views/modeSheet.ts";
@@ -37,6 +37,7 @@ test("the settings and free keys of the last preset applied survive a reload", a
   await page.reload();
   await page.waitForFunction(() => window.n62 !== undefined);
   await page.evaluate(() => window.n62.entry.ready);
+  const switched = (await tapCounts(page)).presets; // the counter's chunk is in (R990)
   const after = await page.evaluate(async (path) => {
     const presets = await ((await import(/* @vite-ignore */ path)) as ModeSheet).presetsFor(window.n62.session, window.n62.userKeys);
     const s = window.n62.session.settings;
@@ -47,7 +48,6 @@ test("the settings and free keys of the last preset applied survive a reload", a
       names: presets.list.map((p) => p.name),
       active: presets.list.find((p) => p.id === presets.active)?.name,
       modified: presets.modified,
-      switched: window.n62.session.taps.counts.presets,
     };
   }, MODE_SHEET);
   expect(after).toEqual({
@@ -57,8 +57,8 @@ test("the settings and free keys of the last preset applied survive a reload", a
     names: ["Lab", "Chemistry"],
     active: "Chemistry",
     modified: false,
-    switched: 3,
   });
+  expect(switched).toBe(3);
   await expect(page.locator('[data-key="u2"] .main')).toHaveText("mol");
 });
 
