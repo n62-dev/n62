@@ -1,0 +1,3 @@
+allocate ΔT with DeltaT stored: {"pair":{"display":"ΔT","engine":"DeltaT_"},"fresh":true}
+worker (no setNames): isOwnName(DeltaT_) = true  typedName(DeltaT_) = DeltaT_
+main (setNames done): isOwnName(DeltaT_) = false  typedName(DeltaT_) = ΔT

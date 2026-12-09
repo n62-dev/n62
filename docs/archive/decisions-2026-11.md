@@ -224,3 +224,7 @@ Moved here as they stood (links adjusted to this folder): decided entries of Opu
 - **The unit alone row is gone (owner, 2026-11-16, R507):** UPART is not offered; the units menu's Tools has the end slot, the SI form, the alternatives, the number into Home and Store in a name (R92's "disabled until built" row removed; lock `units-view:` ☰ 4 to 5, Constants › 7 to 6). Would change if: an engineer asks for the unit part of a result.
 - **R918, the unit view's entries budget (owner, 2026-11-24):** 42.6 kB, for the history-tap guard (0.59 kB). Would change if: the owner wants it cut.
 - **R892's strip, no (owner, 2026-11-24):** the fill button goes to the title row and Chars has none (R931); Find full by default is a setting, off (R932). Would change if: his look on the phone says otherwise.
+
+## Moved 2026-12-09 (night review 2026-12-08: settled two weeks, for the budget)
+- **G798's det rows (pass 239):** F479's rows join G622; patch 0068 fixed them (seed 20781: 3 → 0). Would change if: they return.
+- **R903's line hold (pass 243):** it copies the line (or the selection it had) and still lights the term under the finger (R277). Would change if: on the device the lit term reads as all that was copied.
