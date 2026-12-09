@@ -82,6 +82,18 @@ out="$(run ok 'node crashed')"; rc=$?
 # a broken self-test is not read as a broken app: exit 1 before the walk, no UIWALK edge line
 out="$(run 'FAILED (edge 3 passed)' 'WALK tablet: 3/3 edges as mapped, back 0, names 0, targets 0')"; rc=$?
 [[ $rc -eq 1 ]] && grep -q 'self-test failed' <<<"$out" && ! grep -q '^UIWALK tablet 3/3' <<<"$out" || fail "self-test failed: exit $rc: $out"
+# one part of a root: the map's edges of that part only (home holds two: part 1/2 is one edge)
+out="$(run ok 'WALK tablet: 1/1 edges as mapped, back 0, names 0, targets 0' --roots home --part 1/2)"; rc=$?
+[[ $rc -eq 0 ]] || fail "--roots home --part 1/2, 1/1: exit $rc: $out"
+out="$(run ok 'WALK tablet: 2/2 edges as mapped, back 0, names 0, targets 0' --roots home --part 1/2)"; rc=$?
+[[ $rc -eq 1 ]] || fail "--roots home --part 1/2 with a walk of 2 edges: exit $rc: $out"
+out="$(run ok 'x' --part 1/2)"; rc=$?
+[[ $rc -eq 2 ]] || fail "--part with no single root: exit $rc: $out"
+# --list-slices: a line per slice; --per 1: home (2 edges) in two, tips (1) in one
+out="$(PATH="$tmp/bin:$PATH" N62_UIWALK_OUT="$tmp/out" "$script" --profile tablet --list-slices --per 1 2>&1)"
+[[ "$out" == $'home 1/2\nhome 2/2\ntips 1/1' ]] || fail "--list-slices --per 1: '$out'"
+out="$(PATH="$tmp/bin:$PATH" N62_UIWALK_OUT="$tmp/out" "$script" --profile tablet --list-slices 2>&1)"
+[[ "$out" == $'home 1/1\ntips 1/1' ]] || fail "--list-slices: '$out'"
 # --list-roots: the map's roots
 out="$(PATH="$tmp/bin:$PATH" N62_UIWALK_OUT="$tmp/out" "$script" --profile tablet --list-roots 2>&1)"
 [[ "$out" == $'home\ntips' ]] || fail "--list-roots: '$out'"

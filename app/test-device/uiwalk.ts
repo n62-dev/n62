@@ -12,7 +12,7 @@
 //       from it, the controls with no good name and the too-small controls the map does not know. The last line is
 //       `WALK <profile>: <as mapped>/<edges> edges as mapped, back <bad>, names <bad>, targets <new>` (tools/uiwalk-device.sh reads it).
 //       --results FILE: where the results go (default: walk-<profile>.json beside the map); --fails DIR: a screenshot of each failed edge;
-//       --roots a,b: only these roots.
+//       --roots a,b: only these roots; --part k/n: the k-th of n equal runs of each root's edges (a root too long for one 10-minute slice).
 import { _android as android, type AndroidDevice, type CDPSession, type Page } from "@playwright/test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -33,6 +33,9 @@ const MAX_EDGES = Number(arg("max-edges", "6000"));
 const SAMPLE = Number(arg("sample", "1"));
 const RESULTS = arg("results", "");
 const FAILS = arg("fails", "");
+const partArg = /^([1-9][0-9]*)\/([1-9][0-9]*)$/.exec(arg("part", "1/1"));
+if (!partArg || Number(partArg[1]) > Number(partArg[2])) throw new Error("--part takes k/n with 1 <= k <= n");
+const [PART_K, PART_N] = [Number(partArg[1]), Number(partArg[2])];
 const SHOTS = join(OUT, "shots", PROFILE);
 mkdirSync(SHOTS, { recursive: true });
 
@@ -599,10 +602,11 @@ async function walk(): Promise<void> {
     if (only && !only.split(",").includes(root.name)) continue;
     if (!map.edges.some((e) => byId.get(e.from)?.root === root.name)) continue;
     await hardReset(root);
-    for (const [i, e] of map.edges.entries()) {
+    const mine = [...map.edges.entries()].filter(([, e]) => byId.get(e.from)?.root === root.name);
+    for (const [i, e] of mine.slice(Math.floor((mine.length * (PART_K - 1)) / PART_N), Math.floor((mine.length * PART_K) / PART_N))) {
       const from = byId.get(e.from);
       const want = byId.get(e.to);
-      if (!from || !want || from.root !== root.name) continue;
+      if (!from || !want) continue;
       // --sample N: every Nth edge, and every edge whose map record holds a console error, a note or a Back elsewhere
       const marked = e.errors.length > 0 || e.note !== undefined || (e.back !== undefined && e.back !== e.from);
       if (SAMPLE > 1 && i % SAMPLE !== 0 && !marked) continue;

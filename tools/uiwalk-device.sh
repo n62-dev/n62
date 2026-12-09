@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # A240: the UI walk (app/test-device/uiwalk.ts, T5) as a device test: every edge of the committed map (tests/ui-walk/ui-map.json) replayed
 # on the night's device. Needs the test build installed (tools/device-build.sh --test --install).
-#   ANDROID_SERIAL=<s> tools/uiwalk-device.sh [--profile phone|tablet] [--roots a,b] [--dry-run]
-#   ANDROID_SERIAL=<s> tools/uiwalk-device.sh --profile tablet --list-roots   # the map's roots, one per line (the weekly night: one per slice)
+#   ANDROID_SERIAL=<s> tools/uiwalk-device.sh [--profile phone|tablet] [--roots a,b] [--part k/n] [--dry-run]
+#   tools/uiwalk-device.sh --profile tablet --list-slices [--per N]   # "<root> <k>/<n>", one line per 10-minute slice (the weekly night's loop)
+#   tools/uiwalk-device.sh --profile tablet --list-roots             # the map's roots, one per line
 # Holds the device's lock and keeps it awake (as core-device.sh), runs the self-test of the walker (uiwalk.selftest.ts: three edges pass,
 # one with a wrong `to` fails), then the walk. Prints `UIWALK <profile> <as mapped>/<edges>, back <bad>, names <bad>, targets <new>` and adds the
 # run to .coord/uiwalk-<date>.json; a failed edge's screenshot goes to .coord/uiwalk-fails-<date>/. Exit 0 when every edge of the map (of the
@@ -12,18 +13,27 @@
 # (uiwalk.ts --mode map, then uiwalk-merge.ts) and commits ui-map.json only. N62_UIWALK_OUT: the map's directory (default tests/ui-walk).
 set -uo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PROFILE="" ROOTS="" DRY=0 LIST=0
+PROFILE="" ROOTS="" PART="1/1" PER=150 DRY=0 LIST=0
 while (( $# )); do case "$1" in
   --profile) PROFILE="${2:-}"; shift 2 ;; --roots) ROOTS="${2:-}"; shift 2 ;; --dry-run) DRY=1; shift ;; --list-roots) LIST=1; shift ;;
-  *) echo "unknown option $1 (usage: uiwalk-device.sh [--profile phone|tablet] [--roots a,b] [--dry-run] [--list-roots])" >&2; exit 2 ;; esac; done
+  --part) PART="${2:-}"; shift 2 ;; --list-slices) LIST=2; shift ;; --per) PER="${2:-}"; shift 2 ;;
+  *) echo "unknown option $1 (usage: uiwalk-device.sh [--profile phone|tablet] [--roots a,b] [--part k/n] [--dry-run] [--list-roots|--list-slices [--per N]])" >&2; exit 2 ;; esac; done
+[[ "$PART" =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] && (( BASH_REMATCH[1] <= BASH_REMATCH[2] )) || { echo "--part takes k/n with 1 <= k <= n" >&2; exit 2; }
+PART_K="${BASH_REMATCH[1]}"; PART_N="${BASH_REMATCH[2]}"
+[[ "$PER" =~ ^[1-9][0-9]*$ ]] || { echo "--per takes a number" >&2; exit 2; }
+[[ "$PART" == 1/1 || "$ROOTS" != *,* && -n "$ROOTS" ]] || { echo "--part needs one root (--roots <root>)" >&2; exit 2; }
 [[ -z "$PROFILE" || "$PROFILE" =~ ^(phone|tablet)$ ]] || { echo "--profile takes phone or tablet" >&2; exit 2; }
 OUTDIR="${N62_UIWALK_OUT:-$REPO/tests/ui-walk}"
 MAP="$OUTDIR/ui-map.json"
 
 # --list-roots: the map's roots (no device)
 if (( LIST )); then
-  [[ -n "$PROFILE" ]] || { echo "--list-roots needs --profile" >&2; exit 2; }
-  jq -r --arg p "$PROFILE" '.profiles[$p].states | map(.root) | unique[]' "$MAP"; exit $?
+  [[ -n "$PROFILE" ]] || { echo "--list-roots and --list-slices need --profile" >&2; exit 2; }
+  if (( LIST == 1 )); then jq -r --arg p "$PROFILE" '.profiles[$p].states | map(.root) | unique[]' "$MAP"; exit $?; fi
+  # one line per slice: a root's edges in runs of at most $PER (the walk takes about 3 s an edge, so 150 fit a 10-minute slice)
+  jq -r --arg p "$PROFILE" --argjson per "$PER" '.profiles[$p] as $m | ($m.states | map({key: .id, value: .root}) | from_entries) as $r
+    | [$m.edges[] | $r[.from]] | group_by(.) | map({root: .[0], n: length}) | .[] | select(.root != null) | . as $g
+    | range(0; (($g.n + $per - 1) / $per | floor)) as $k | "\($g.root) \($k + 1)/\(($g.n + $per - 1) / $per | floor)"' "$MAP"; exit $?
 fi
 
 SERIAL="${ANDROID_SERIAL:-}"
@@ -43,9 +53,9 @@ if [[ -z "$PROFILE" ]]; then
   fi
 fi
 FAILS="$COORD/uiwalk-fails-$DATE"
-TAG="${ROOTS:-all}"; TAG="${TAG//,/+}"
+TAG="${ROOTS:-all}"; TAG="${TAG//,/+}"; [[ "$PART" == 1/1 ]] || TAG="$TAG-${PART/\//of}"
 RESULTS="$COORD/uiwalk-walk-$PROFILE-$TAG.json"
-ROOTARG=(); [[ -z "$ROOTS" ]] || ROOTARG=(--roots "$ROOTS")
+ROOTARG=(); [[ -z "$ROOTS" ]] || ROOTARG=(--roots "$ROOTS"); [[ "$PART" == 1/1 ]] || ROOTARG+=(--part "$PART")
 OUTARG=(); [[ -z "${N62_UIWALK_OUT:-}" ]] || OUTARG=(--out "$OUTDIR")
 
 if (( DRY )); then
@@ -64,8 +74,9 @@ fi
 [[ -f "$MAP" ]] || { echo "no map at $MAP" >&2; exit 5; }
 jq -e --arg p "$PROFILE" '.profiles[$p].edges' "$MAP" >/dev/null 2>&1 || { echo "no $PROFILE map in $MAP" >&2; exit 5; }
 # the edges the walk must replay: the map's edges out of the roots run (all roots: all edges)
-WANT="$(jq -r --arg p "$PROFILE" --arg roots "$ROOTS" '.profiles[$p] as $m | ($m.states | map({key: .id, value: .root}) | from_entries) as $r
-  | ($roots | split(",") | map(select(. != ""))) as $only | [$m.edges[] | . as $e | select(($only | length) == 0 or ($only | index($r[$e.from])))] | length' "$MAP")"
+WANT="$(jq -r --arg p "$PROFILE" --arg roots "$ROOTS" --argjson k "$PART_K" --argjson n "$PART_N" '.profiles[$p] as $m | ($m.states | map({key: .id, value: .root}) | from_entries) as $r
+  | ($roots | split(",") | map(select(. != ""))) as $only | [$m.edges[] | . as $e | select(($only | length) == 0 or ($only | index($r[$e.from])))] as $es
+  | if $k == 1 and $n == 1 then ($es | length) else ($es | length) as $len | ($es[(($len * ($k - 1) / $n) | floor):(($len * $k / $n) | floor)] | length) end' "$MAP")"
 [[ "$WANT" =~ ^[0-9]+$ ]] || { echo "cannot count the map's edges: $WANT" >&2; exit 5; }
 
 "$REPO/tools/devlock.sh" acquire "$SERIAL" "$OWNER" 600 || { echo "device $SERIAL busy" >&2; exit 3; }
