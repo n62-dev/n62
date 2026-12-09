@@ -48,6 +48,13 @@ async function statusTap(page: Page, id: string): Promise<void> {
   await page.getByTestId(`tab-${view}`).tap();
 }
 
+/** R977: the bar's format chip read as one text (`STD 12 ▾`): its word (chip-format) and its number with ▾ (chip-digits). */
+export async function expectChip(page: Page, text: string): Promise<void> {
+  const [word, ...rest] = text.split(" ");
+  await expect(page.getByTestId("chip-format")).toHaveText(word as string);
+  await expect(page.getByTestId("chip-digits")).toHaveText(rest.join(" "));
+}
+
 /** Press keys the way a hardware keyboard does (R31: the keypad key with that character, in the current Shift/Alpha
  *  state), the path that steps an open sheet from a hardware keyboard. */
 export async function sheetKey(page: Page, ids: string[]): Promise<void> {

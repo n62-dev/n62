@@ -120,7 +120,7 @@ test.describe("task list", () => {
     expect(tasks.filter((t) => t.kind === undefined && t.status === "active").map((t) => t.id)).toEqual(["t01", "t02", "t03", "t04", "t05", "t09", "t10"]);
     const ui = tasks.filter((t) => t.kind === "ui");
     expect(ui.map((t) => t.id)).toEqual(["u01", "u02", "u03", "u04", "u05"]);
-    for (const t of ui) expect([t.status, t.budget, t.source], t.id).toEqual([t.id === "u05" ? "pending" : "active", 2, "derived"]);
+    for (const t of ui) expect([t.status, t.budget, t.source], t.id).toEqual(["active", 2, "derived"]); // R977: u05 went active
     expect(tasks.length).toBe(15);
     expect(validate(tasks, keyIds())).toEqual([]);
   });
