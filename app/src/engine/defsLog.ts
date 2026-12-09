@@ -11,7 +11,7 @@ import { floatsAsEvalf } from "./homeEval.ts";
 import { resolveAngle } from "./angleMigration.ts";
 import { dropAngleFactor } from "./angles.ts";
 import { DOUBLE_DIGITS, hasFloat, withDigits } from "./numeric.ts";
-import { callsOf, isError, isName, leadingName, namesIn, typedFromPrinted, wholeCall } from "./giacPrint.ts";
+import { callsOf, holdsList, isError, isName, leadingName, namesIn, typedFromPrinted, wholeCall } from "./giacPrint.ts";
 import { formOf, programStores, type InputForm } from "./stores.ts";
 import { storedFacts, type FactsHost } from "./facts.ts";
 import { shapeOfName } from "./nameShape.ts";
@@ -175,7 +175,7 @@ export class DefsLog {
       const side = snap && name !== target ? this.s.side(name, view, home && { s: home.s, float: snap.float, alone: aloneFacts(this.s.host, tree, name, home.r, home.lent) }, digits, angle) : null;
       changes.push(
         snap
-          ? { set: { name, kind: "var", cmds: [snap.cmd], ...(snap.shape ? { shape: snap.shape } : {}), ...storedFacts(side && side.facts !== undefined ? side.facts : facts, snap.float), ...(kept && def?.name === name ? { stores: kept } : {}), ...base, ...(side ? side.shown : home ? storedMark(home.r, digits) : {}), ...(snap.early ? { early: true } : {}), ...(angle ? { angle } : {}) } }
+          ? { set: { name, kind: "var", cmds: [snap.cmd], ...(snap.shape ? { shape: snap.shape } : {}), ...(snap.list ? { list: true as const } : {}), ...storedFacts(side && side.facts !== undefined ? side.facts : facts, snap.float), ...(kept && def?.name === name ? { stores: kept } : {}), ...base, ...(side ? side.shown : home ? storedMark(home.r, digits) : {}), ...(snap.early ? { early: true } : {}), ...(angle ? { angle } : {}) } }
           : { purge: [name] },
       );
     }
@@ -199,13 +199,13 @@ export class DefsLog {
    * they print with (doubles: 14). `early`: the value has names in it, so it must be set before any of them is.
    * Null when the name holds nothing. The command is typed, as every log command is (G105f2: giacPrint.ts typedFromPrinted).
    */
-  private snapshot(name: string, digits: number): { cmd: string; float: boolean; early: boolean; shape?: NameShape } | null {
+  private snapshot(name: string, digits: number): { cmd: string; float: boolean; early: boolean; shape?: NameShape; list?: true } | null {
     const t = withDigits(this.s.giac, DOUBLE_DIGITS, digits, () => this.s.giac.eval(name)).trim();
     if (t === "" || t === name || isError(t)) return null;
     const float = hasFloat(t);
     const early = namesIn(t, "printed").some((n) => !CONSTANT_NAMES.has(n));
     // R818: what the value is, from the engine's own kind of it (nameShape.ts; not from its text); G814: not of an angle past the cap (deaf)
     const shape = angleTooBig(this.s.giac, t, DOUBLE_DIGITS, "printed") ? undefined : shapeOfName(this.s.giac, name);
-    return { cmd: `${name}:=(${typedFromPrinted(float ? floatsAsEvalf(t) : t)})`, float, early, ...(shape ? { shape } : {}) };
+    return { cmd: `${name}:=(${typedFromPrinted(float ? floatsAsEvalf(t) : t)})`, float, early, ...(shape ? { shape } : {}), ...(holdsList(t) ? { list: true as const } : {}) }; // R630: list from the print
   }
 }

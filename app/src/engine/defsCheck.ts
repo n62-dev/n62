@@ -3,7 +3,7 @@
 // reads the stored log once at start, in parallel with the store, and the backup's check runs it too; the start chunk
 // keeps only the log's own functions (defs.ts). Only erasable TypeScript syntax.
 import { DESC_MAX, MAX_DEFS, PREVIEW_MAX, type DefEntry, type DefKind, type NameFacts, type NameShape, type NameUnit } from "./defs.ts";
-import { isName } from "./giacPrintStart.ts";
+import { holdsList, isName } from "./giacPrintStart.ts";
 import { readValueFacts } from "./readFacts.ts";
 
 const KINDS: readonly DefKind[] = ["var", "fn", "assume", "other"];
@@ -29,6 +29,9 @@ function validFacts(x: unknown): NameFacts | undefined | null {
   return x === undefined ? undefined : readValueFacts(x);
 }
 
+/** R630: the value a variable's command sets (`L:=(<value>)`, defsLog.ts snapshot), for a log stored before `list` was kept. */
+const valueOfCmd = (cmd: string): string => cmd.slice(cmd.indexOf(":=(") + 3);
+
 /** Stored entries read back (IndexedDB): the ones with the right shape, at most MAX_DEFS. */
 export function validDefs(x: unknown): DefEntry[] {
   if (!Array.isArray(x)) return [];
@@ -53,6 +56,7 @@ export function validDefs(x: unknown): DefEntry[] {
       ...(facts ? { facts } : {}),
       ...(unit ? { unit } : {}),
       ...(shape ? { shape } : {}),
+      ...(kind === "var" && (e["list"] === true || holdsList(valueOfCmd(cmds[0] as string))) ? { list: true as const } : {}),
       preview,
       view: e["view"] === "cas" ? "cas" : "home",
       time: typeof e["time"] === "number" && Number.isFinite(e["time"]) ? e["time"] : 0,

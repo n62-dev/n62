@@ -31,6 +31,14 @@ export const enEngineShown = {
  *  (state/jobRun.ts errorText falls back to them, i18n/index.ts hasMessage). */
 export const enEngine = {
   ...enEngineShown,
+  // R630 (engine/listIndex.ts): an index of a list or matrix, `L(4)`, `L(2.5)`
+  "error.indexOutside": "{name} has {size}",
+  "error.indexNotWhole": "An index is a whole number",
+  "index.element": "1 element",
+  "index.elements": "{n} elements",
+  "index.matrix": "{r} rows and {c} columns",
+  "index.theList": "The list",
+  "index.theMatrix": "The matrix",
   "error.sumUnchecked": SUM_UNCHECKED,
   "error.notInvertible": "The matrix has no inverse", // G809 (engine/converge.ts errorRefusal)
   "error.matrixOverMatrix": "A matrix over a matrix: write A·B⁻¹ or B⁻¹·A, or ./ element by element", // G555 (engine/nonsquare.ts)

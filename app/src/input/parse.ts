@@ -14,6 +14,7 @@ import { APPROX, ARING, CARET, EMARK, LOGIC, MICRO, PERMILLE, promptId, tokenize
 import { eLiteral, tenPowerAt } from "./tenPower.ts";
 import { groupDisplay, nameToken, refuseOurs, storedValue, storeName, withSubscript, type NameParser } from "./parseNames.ts";
 import type { Names } from "../engine/nameRegistry.ts";
+import { holdsList } from "../engine/giacPrintStart.ts";
 
 export { FUNCS, GREEK, INVERSE, LETTER_NAMES, type ParseInfo, type ParseOptions, type UnitsInfo } from "./parseTables.ts";
 
@@ -28,6 +29,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
   noDiff = 0;
   user: ReadonlySet<string>;
   readonly values: ReadonlySet<string> | undefined; // R258: the session's stored values (ParseOptions)
+  readonly arrays: ReadonlySet<string> | undefined; // R630: those that hold a list or matrix
   readonly registry: Names | undefined; // R356: the name registry (ParseOptions), and the displays it lacks (ParseInfo.names)
   readonly fresh: Record<string, string> = {};
   toks: Tok[];
@@ -52,6 +54,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
     this.spans = spans;
     this.user = o.userFunctions ?? new Set(["f", "g", "h"]);
     this.values = o.userValues;
+    this.arrays = o.userArrays;
     this.registry = o.registry;
     this.chips = o.chips ?? {};
     this.named = o.chipNames ? {} : null;
@@ -59,7 +62,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
   }
 
   subParse(toks: Tok[]): Json {
-    const p = new Parser(toks, { userFunctions: this.user, ...(this.values ? { userValues: this.values } : {}), ...(this.registry ? { registry: this.registry } : {}) });
+    const p = new Parser(toks, { userFunctions: this.user, ...(this.values ? { userValues: this.values } : {}), ...(this.arrays ? { userArrays: this.arrays } : {}), ...(this.registry ? { registry: this.registry } : {}) });
     const e = p.parseAll();
     Object.assign(this.fresh, p.fresh);
     return e;
@@ -557,7 +560,15 @@ class Parser implements CalcParser, ValueParser, NameParser {
       this.pos++;
       return ["Call", letterName(letter), ...this.list(")")];
     }
-    return nameChip(this, name === letter ? letterName(letter) : name);
+    const own = name === letter ? letterName(letter) : name;
+    return this.indexAfter(nameChip(this, own), this.arrays?.has(own) === true);
+  }
+  /** R630: `target` (a stored list or matrix, Ans or a result chip holding one: `list`) with a bracket after it is its element,
+   *  `L(2)`, `M(1,2)`, `M(2)` a row, from 1; else (a number, the unit view) the bracket multiplies, as before. */
+  private indexAfter(target: Json, list: boolean): Json {
+    if (!list || this.units || this.peek()?.t !== "open" || (this.peek() as Tok).v !== "(") return target;
+    this.pos++;
+    return ["Index", target, ...this.list(")")];
   }
   /** `base` with the subscript after it (the `_` is the current token): `T_{1}`, and R356 a Greek letter's, `\omega_{n}`. */
   private subscripted(base: string): string {
@@ -592,13 +603,15 @@ class Parser implements CalcParser, ValueParser, NameParser {
     }
     if (name in FUNCS) return this.func(name);
     switch (name) {
-      case "res":
-        return resultChip(this, resChipKey(this));
+      case "res": {
+        const key = resChipKey(this);
+        return this.indexAfter(resultChip(this, key), holdsList(this.chips[key]?.value ?? ""));
+      }
       case "ans":
         this.pos++;
         if (this.units && this.chips[ANS_KEY]?.unit) throw parseError("parse.ansHasUnit"); // R259: no slot (unitFormula.ts) to keep its unit
         if (this.units && this.chips[ANS_KEY]?.unc) throw parseError("parse.ansHasSigma"); // nor its σ (a dimensionless unit row: σ, no unit)
-        return chip(this, ANS_KEY, "Ans");
+        return this.indexAfter(chip(this, ANS_KEY, "Ans"), holdsList(this.chips[ANS_KEY]?.value ?? ""));
       case "const": {
         // \const{ID}{symbol}: a constant inserted from Find (docs/04 3.6)
         this.pos++;
@@ -671,7 +684,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
         if (name === "mathrm" && text === "e") return "ExponentialE";
         if (name === "mathrm" && text === "i") return "ImaginaryUnit";
         const stored = name === "operatorname" ? storedValue(this, text, display) : undefined;
-        if (stored !== undefined) return nameChip(this, stored); // R258: a stored value; a bracket after it multiplies
+        if (stored !== undefined) return this.indexAfter(nameChip(this, stored), this.arrays?.has(stored) === true); // R258: a stored value; a bracket after a number multiplies, R630: after a list indexes
         const logic = subscripted ? undefined : LOGIC_FUNCS[text];
         if (logic) {
           // R18: NOT(a) and EQ(a, b) from the Shift + 6 palette

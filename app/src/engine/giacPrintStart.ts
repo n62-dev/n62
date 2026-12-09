@@ -110,3 +110,18 @@ export function mapNames(text: string, f: (n: { name: string; at: number; call: 
 
 /** A printed integer or rational (`-7/3`, `12`): groups 1 and 2 are the numerator and the denominator (if any). */
 export const RATIONAL = /^(-?\d+)(?:\/(\d+))?$/;
+
+// R630: moved here unchanged from giacPrint.ts, for the parser and the log reader (an index after a list name or chip)
+/** How Giac prints a value of its list type (`list[1,4]`, subtype 23; a `[ ]` vector is 0): the print says the
+ *  subtype, so bridge-3's text and the state read's give it with no extra call. A solve result is one too. */
+export const LIST_TYPE = "list[";
+
+/** How Giac prints a value of its matrix subtype (11: matrix(2,3), zeros, idn, tran, a matrix times one). Bridge-3's
+ *  kind says "matrix" for a `[[…]]` vector too and carries no subtype (api.cc kindOf; adding it needs an engine rebuild),
+ *  so the print is the one place that says it, as `list[` does for the list type. */
+export const MATRIX_TYPE = "matrix[";
+
+/** G225f2: a value's printed text is a list (`[…]`, a matrix's rows too, `list[…]` or `matrix[…]`). A text test: it routes, Giac's values decide. */
+export function holdsList(text: string): boolean {
+  return text.startsWith("[") || text.startsWith(LIST_TYPE) || text.startsWith(MATRIX_TYPE);
+}

@@ -19,6 +19,8 @@ export interface LatexToGiacOptions extends SerializeOptions {
   /** R258: the stored values, read from `\operatorname{name}` (userValuesOf); without it such a name is refused, as in
    *  Function and Solve. */
   userValues?: ReadonlySet<string> | undefined;
+  /** R630: the stored values that hold a list or matrix (userArraysOf): a bracket after one indexes it. */
+  userArrays?: ReadonlySet<string> | undefined;
   /** R356: the name registry; a display it lacks comes back in `names` (ParseOptions.registry). */
   registry?: Names | undefined;
   /** R28: units mode (docs/04 4.3). The Giac text is then G16's `UnitRequest.formula`: `72*pasu1` per unit slot,
@@ -48,6 +50,11 @@ export function userFunctionsOf(names: readonly Pick<UserName, "name" | "kind">[
  *  so, find/names.svelte.ts), as the definitions log has them: a name deleted since is refused, never loose letters. */
 export function userValuesOf(names: readonly Pick<UserName, "name" | "kind">[]): ReadonlySet<string> {
   return new Set(names.filter((u) => u.kind === "var").map((u) => u.name));
+}
+
+/** R630: the stored values that hold a list or matrix (UserName.list), which a bracket after indexes (`L(2)`). */
+export function userArraysOf(names: readonly Pick<UserName, "name" | "kind" | "list">[]): ReadonlySet<string> {
+  return new Set(names.filter((u) => u.kind === "var" && u.list).map((u) => u.name));
 }
 
 /** The single letter an input defines as a function (`p(x):=...`), if any. */
@@ -84,6 +91,7 @@ export function latexToGiacInfo(
   const { json, inexact, unitDropped, named, units, names } = parseLatexInfo(latex, {
     userFunctions: user,
     ...(o.userValues ? { userValues: o.userValues } : {}),
+    ...(o.userArrays ? { userArrays: o.userArrays } : {}),
     ...(o.registry ? { registry: o.registry } : {}),
     ...(o.chips ? { chips: o.chips } : {}),
     ...(o.chipNames ? { chipNames: true } : {}),
