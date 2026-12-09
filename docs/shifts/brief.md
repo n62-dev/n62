@@ -75,7 +75,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B70g1 | [G846](packages/G846.md) a test or a sign of a polished icdf decides on its polished value, a tie refused … | gorge, Opus | `p1/gorge-icdftests` | G835 |
 | B70g2 | [G847](packages/G847.md) the icdf polish reaches `icdf(law,p)`, a user function and `approx` … | gorge, Opus | `p1/gorge-icdfforms` | G835 |
 | B70g3 | [G848](packages/G848.md) Giac's regularized `igamma` is right for a tiny x … | gorge, Opus | `p1/gorge-igammatail` | – |
 | B70g4 | [G849](packages/G849.md) Giac's `betad_icdf` returns, inside [0,1], in its far tail … | gorge, Opus | `p1/gorge-betanewton` | G835 |

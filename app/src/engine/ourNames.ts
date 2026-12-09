@@ -64,6 +64,12 @@ export function equalityBlock(a: string, b: string, negate: boolean, kept: strin
   return `${BLOCK_OPENER}((d_)->${test})(a_-b_))(${a},${b})`;
 }
 
+/** The two sides of the test form in `input` (`(a_-b_))(A,B)`), the test helpers left out. */
+export function testSides(input: string): string {
+  const k = input.indexOf("(a_-b_))(");
+  return k < 0 ? input : input.slice(k + 9);
+}
+
 /** G377: equalityBlock's fixed text around its slots, read from the block itself: the head up to the first `kept`,
  *  the part between the two, and the tail from the second up to the sides' `(`. */
 const blockShape = (negate: boolean): { head: string; mid: string; tail: string } => {
