@@ -9,7 +9,7 @@ import { bigOp, integral, limit, matrix, tryDerivative, tryPartial, type CalcPar
 import { ABS_LIKE, CONSTS, FACTOR_CMDS, FUNCS, GREEK, INVERSE, LOGIC_FUNCS, NAMED_FUNCS, RELATION, letterName, refuseConstTarget,
   type ParseInfo, type ParseOptions, type UnitsInfo } from "./parseTables.ts";
 import { negateUncertain } from "./pmPercent.ts";
-import { baseLiteral, chip, chipIndex, eNumber, indexAfter, nameChip, resChipKey, resultChip, signedInside, skipGroup, unitsAfter, type ValueParser } from "./parseValues.ts";
+import { baseLiteral, chip, chipIndex, eNumber, indexAfter, nameChip, resChipKey, resultChip, signedInside, skipGroup, unitsAfter, type NameApp, type ValueParser } from "./parseValues.ts";
 import { APPROX, ARING, CARET, EMARK, LOGIC, MICRO, PERMILLE, promptId, tokenize, type Tok } from "./tokenize.ts";
 import { eLiteral, tenPowerAt } from "./tenPower.ts";
 import { groupDisplay, nameToken, refuseOurs, storedValue, storeName, withSubscript, type NameParser } from "./parseNames.ts";
@@ -43,8 +43,11 @@ class Parser implements CalcParser, ValueParser, NameParser {
   /** F25 (R29): the token index right after the last number literal, and right after the last result chip. */
   private numEnd = -1;
   resEnd = -1;
-  /** R315: each stored name with a unit read so far, with the slot its first appearance took (parseValues.ts nameChip). */
-  readonly nameSlots = new Map<string, string | null>();
+  /** R346: the names read in units mode, each name's slot, the second pass's plan and the script depth (parseValues.ts nameChip). */
+  readonly apps: NameApp[] = [];
+  readonly nameSlot = new Map<string, { pasu: string; id: string }>();
+  plan: readonly (string | undefined)[] | undefined;
+  inScript = 0;
   /** R365: the tokens' places in the LaTeX (tokenize's spans), and the typed ± entries by their call (parseValues.ts typedAt). */
   readonly typedBy = new WeakMap<object, NonNullable<UnitsInfo["typed"]>[number]>();
   readonly spans: readonly (readonly [number, number])[];
@@ -91,6 +94,31 @@ class Parser implements CalcParser, ValueParser, NameParser {
     this.pos++;
   }
 
+  /** R346: `read` with the names it reads in a script (an exponent, a root's index, a log's base, a bound): no slot there. */
+  inside<T>(read: () => T): T {
+    this.inScript++;
+    try {
+      return read();
+    } finally {
+      this.inScript--;
+    }
+  }
+  /** R346: the appearances of `name` read since `from` (an index into `apps`) are bound by the construct just read. */
+  bind(from: number, name: unknown): void {
+    for (const a of this.apps.slice(from)) if (a.name === name) a.bound = true;
+  }
+
+  /** R346: the free names with a place outside a script (UnitsInfo.names), in written order, each at its first such place. */
+  freeNames(): NonNullable<UnitsInfo["names"]> {
+    const out = new Map<string, { name: string; at: number; slot?: string }>();
+    for (const a of this.apps) {
+      if (a.bound || a.script || out.has(a.name)) continue;
+      const id = this.nameSlot.get(a.name)?.id;
+      out.set(a.name, { name: a.name, at: a.at, ...(id !== undefined ? { slot: id } : {}) });
+    }
+    return [...out.values()].sort((a, b) => a.at - b.at);
+  }
+
   parseAll(): Json {
     if (this.toks.length === 0) throw parseError("parse.emptyInput");
     const e = this.relation();
@@ -130,6 +158,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
   relation(noStore = false): Json {
     const def = this.definitionName();
     if (def) this.user = new Set([...this.user, def]);
+    const from = this.apps.length;
     const left = this.logicOr();
     // R18: x → body (Shift + 9) is a function of x, Giac's ->; (x, y) → body takes two
     if (this.isCmd("rightarrow") || (!this.units && this.isCmd("to"))) {
@@ -137,6 +166,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
       const vars = Array.isArray(left) && left[0] === "Tuple" ? left.slice(1) : [left];
       if (!vars.every((v) => typeof v === "string")) throw parseError("parse.needsAVariable");
       const body = this.relation(true);
+      for (const v of vars) this.bind(from, v); // R346: the arrow's variables are bound
       // R525: x → body ▶ f defines the function f(x), as f(x):= does (the host logs it as a function)
       if (noStore || !this.isCmd("blacktriangleright")) return ["Lambda", ["Tuple", ...vars], body];
       return ["Assign", ["Call", this.storedName(), ...vars], body];
@@ -145,7 +175,10 @@ class Parser implements CalcParser, ValueParser, NameParser {
     if (!noStore && this.isCmd("blacktriangleright")) return ["Assign", this.storedName(), left];
     if (this.isCh(":") && this.isCh("=", 1)) {
       this.pos += 2;
-      return ["Assign", refuseConstTarget(left), this.relation()];
+      const right = this.relation();
+      // R346: the name stored, a function's own variables, are no free names (no unit slot)
+      for (const v of Array.isArray(left) && left[0] === "Call" ? left.slice(2) : [left]) this.bind(from, v);
+      return ["Assign", refuseConstTarget(left), right];
     }
     return left;
   }
@@ -153,7 +186,9 @@ class Parser implements CalcParser, ValueParser, NameParser {
   /** The name after ▶ (the ▶ is the current token); R550: π, i, e and ∞ are our atoms, Giac keeps them. */
   private storedName(): string {
     this.pos++;
+    const from = this.apps.length;
     const name = refuseConstTarget(storeName(this) ?? this.additive());
+    this.bind(from, name); // R346: the name stored is no free name
     if (typeof name !== "string") this.fail("parse.expectedAName");
     return name;
   }
@@ -348,7 +383,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
           this.pos += this.isCmd("circ") ? 1 : 3;
           base = this.dms(base);
         } else {
-          base = ["Power", base, this.script()];
+          base = ["Power", base, this.inside(() => this.script())];
           if (this.isCh("^")) this.fail("parse.ambiguousDoubleSuperscript");
         }
       } else if (this.isCmd(CARET)) {
@@ -356,8 +391,8 @@ class Parser implements CalcParser, ValueParser, NameParser {
         this.pos++;
         if (this.isCh("-")) {
           this.pos++;
-          base = ["Power", base, ["Negate", this.postfix()]];
-        } else base = ["Power", base, this.postfix()];
+          base = ["Power", base, ["Negate", this.inside(() => this.postfix())]];
+        } else base = ["Power", base, this.inside(() => this.postfix())];
       } else if (this.isCmd("degree")) {
         this.pos++;
         base = this.dms(base);
@@ -413,6 +448,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
     // a \left. closed by a real bracket is half a pair (MathLive's ⌫ at a bracket, F10), not a missing bar
     const unmatched = (u: Tok | undefined): boolean => u?.t === "close" && u.v !== "|" && u.v !== ".";
     if (unmatched(this.peek())) throw parseError("parse.unmatchedBracket");
+    const from = this.apps.length;
     const e = this.relation();
     const t = this.peek();
     if (t?.t === "close" && t.v === ".") {
@@ -425,6 +461,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
     const at = this.arg();
     if (!Array.isArray(at) || at[0] !== "Equal" || typeof at[1] !== "string")
       throw parseError("parse.evaluateAtWrite");
+    this.bind(from, at[1]); // R346: x of |ₓ₌ₐ is bound
     return ["Subst", e, at[1], at[2] as Json];
   }
 
@@ -633,7 +670,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
         this.pos++;
         if (this.isCh("[")) {
           this.pos++;
-          const n = this.relation();
+          const n = this.inside(() => this.relation());
           this.expectCh("]");
           return ["Root", this.arg(), n];
         }
@@ -746,12 +783,12 @@ class Parser implements CalcParser, ValueParser, NameParser {
     for (;;) {
       if (this.isCh("^") && power === undefined && !inverse) {
         this.pos++;
-        const e = this.script();
+        const e = this.inside(() => this.script());
         if (Array.isArray(e) && e[0] === "Negate" && typeof e[1] === "object" && !Array.isArray(e[1]) && "num" in e[1] && e[1].num === "1" && head in INVERSE) inverse = true;
         else power = e;
       } else if (this.isCh("_") && head === "Log" && base === undefined) {
         this.pos++;
-        base = this.arg();
+        base = this.inside(() => this.arg());
       } else break;
     }
     const callHead = inverse ? (INVERSE[head] as string) : head;
@@ -783,9 +820,21 @@ export function parseLatex(latex: string, o: ParseOptions = {}): Json {
   return parseLatexInfo(latex, o).json;
 }
 
+/** R346: in units mode a name with a slot multiplies every appearance by it, ones read before the slot too (2^x·x, ∫'s body
+ *  before its dx): a second pass over the same tokens with the first's plan, one factor per appearance in the order read. */
 export function parseLatexInfo(latex: string, o: ParseOptions = {}): ParseInfo {
-  const spans: [number, number][] = [];
-  const p = new Parser(tokenize(latex, spans), o, spans);
-  const json = p.parseAll();
+  const read = (plan?: Parser["plan"]): [Parser, Json] => {
+    const spans: [number, number][] = [];
+    const q = new Parser(tokenize(latex, spans), o, spans);
+    q.plan = plan;
+    return [q, q.parseAll()];
+  };
+  let [p, json] = read();
+  if (p.units && p.nameSlot.size > 0) [p, json] = read(p.apps.map((a) => (a.bound ? undefined : p.nameSlot.get(a.name)?.pasu)));
+  if (p.units && p.apps.length > 0) {
+    p.units.names = p.freeNames();
+    const lone = Array.isArray(json) && json.length === 3 && json[0] === "Multiply" && p.apps.length === 1 && json[2] === p.plan?.[0] ? p.units.slots.indexOf(p.nameSlot.get(p.apps[0]!.name)!.id) : -1;
+    if (lone >= 0) p.units.lone = lone;
+  }
   return { json, inexact: p.inexact, ...(p.unitDropped ? { unitDropped: true } : {}), ...(p.named && Object.keys(p.named).length ? { named: p.named } : {}), ...(p.units ? { units: p.units } : {}), ...(Object.keys(p.fresh).length ? { names: p.fresh } : {}) };
 }

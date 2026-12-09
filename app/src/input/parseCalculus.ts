@@ -26,6 +26,11 @@ export interface CalcParser {
   symbol(letter: string): Json;
   /** A parser with the same user functions for a token slice (the limit's target), run to the end. */
   subParse(toks: Tok[]): Json;
+  /** R346: the names read so far (units mode), a read in a script (no slot there), and the names read since `from` that the
+   *  construct binds (parse.ts). */
+  readonly apps: readonly unknown[];
+  inside<T>(read: () => T): T;
+  bind(from: number, name: unknown): void;
 }
 
 /**
@@ -36,6 +41,7 @@ export function tryPartial(pr: CalcParser): Json | undefined {
   if (!pr.isCh("{", 1) || !pr.isCmd("partial", 2)) return undefined;
   pr.pos += 3;
   if (pr.isCh("}")) throw parseError("parse.derivativeTheExpression");
+  const from = pr.apps.length;
   const body = pr.relation();
   pr.expectCh("}");
   pr.expectCh("{");
@@ -46,6 +52,7 @@ export function tryPartial(pr: CalcParser): Json | undefined {
   const name = pr.symbol((v as Tok).v);
   if (typeof name !== "string") pr.fail("parse.derivativeExpectedA");
   pr.expectCh("}");
+  pr.bind(from, name); // R346: ∂/∂x binds x (no unit slot for it)
   return ["D", body, name];
 }
 
@@ -100,7 +107,9 @@ export function tryDerivative(pr: CalcParser): Json | undefined {
   const n2 = order();
   if (!pr.isCh("}") || !(n1 >= 1) || n1 !== n2) return restore();
   pr.pos++;
+  const from = pr.apps.length;
   let body = pr.implicit();
+  pr.bind(from, letterName(v.v));
   for (let i = 0; i < n1; i++) body = ["D", body, letterName(v.v)];
   return body;
 }
@@ -112,11 +121,12 @@ export function integral(pr: CalcParser): Json {
   while (pr.isCh("_") || pr.isCh("^")) {
     const which = (pr.peek() as Tok).v;
     pr.pos++;
-    const e = pr.script();
+    const e = pr.inside(() => pr.script());
     if (which === "_") lo = e;
     else hi = e;
   }
   pr.noDiff++;
+  const from = pr.apps.length;
   const body = pr.additive();
   pr.noDiff--;
   const len = pr.diffLen();
@@ -124,6 +134,7 @@ export function integral(pr: CalcParser): Json {
   pr.pos += len; // the d marker; the variable follows
   const v = letterName((pr.peek() as Tok).v);
   pr.pos++;
+  pr.bind(from, v);
   if (lo === undefined && hi === undefined) return ["Integrate", body, v];
   if (lo === undefined || hi === undefined) throw parseError("parse.integralNeedsBoth");
   return ["Integrate", body, ["Tuple", v, lo, hi]];
@@ -137,11 +148,13 @@ export function bigOp(pr: CalcParser, head: "Sum" | "Product"): Json {
   if (v?.t !== "ch" || !/^[A-Za-z]$/.test(v.v)) pr.fail("parse.expectedIndexVariable");
   pr.pos++;
   pr.expectCh("=");
-  const lo = pr.additive();
+  const lo = pr.inside(() => pr.additive());
   pr.expectCh("}");
   pr.expectCh("^");
-  const hi = pr.script();
+  const hi = pr.inside(() => pr.script());
+  const from = pr.apps.length;
   const body = pr.term();
+  pr.bind(from, letterName((v as Tok).v));
   return [head, body, ["Tuple", letterName((v as Tok).v), lo, hi]];
 }
 
@@ -174,7 +187,9 @@ export function limit(pr: CalcParser): Json {
     target = target.slice(0, n - 4);
   }
   const a = pr.subParse(target);
+  const from = pr.apps.length;
   const body = pr.term();
+  pr.bind(from, letterName(v.v));
   const out: Json[] = ["Limit", ["Function", body, letterName(v.v)], a];
   if (dir !== undefined) out.push(dir);
   return out;
