@@ -44,7 +44,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F527 ([R983](shifts/packages/R983.md); S96).** Copy of a matrix result writes `[[1,2],[3,4]]`; Paste refuses it ("Paste: not a number"); a list round-trips.
 - **F528 ([R984](shifts/packages/R984.md); S96).** `(1+)`, `√(1+)`, `1/(2+)` say "unexpected token at '}'" or "…delimiter at ')'", not R575's "the line ends after +".
 - **Night review 2026-12-08, S1** (base `c68f690f4`; reruns from `app/`, absolute `GIAC_OUT`; P = `../tools/probes/review-1208`, E = `FACTS=1 node ../tools/probes/engine.ts`):
-  - **nr1208-bu-1 ([R991](shifts/packages/R991.md)):** a Solve known or Function's Start or Step reads DeltaT's value for ΔT. `npx tsx P/bu-numline-registry.mts`. Reach: both spellings stored.
+  - **nr1208-bu-1 ([R1003](shifts/packages/R1003.md)):** a Solve known or Function's Start or Step reads DeltaT's value for ΔT. `npx tsx P/bu-numline-registry.mts`. Reach: both spellings stored.
   - **nr1208-vr-1 ([R992](shifts/packages/R992.md)):** Share session writes `=` for CAS `evalf(x+sqrt(2))` (⚠), `evalf([1/3,2/3])` (≈). `npx tsx P/vvr-session-mark-real.mts`. Reach: any shared CAS float row.
   - **nr1208-vg-2 ([G853](shifts/packages/G853.md)):** Extremum of `(x-1/3)^2+10^(-61)`: y = 0, 12 digits (1E-61). `npx tsx P/vg/extremum-tiny.mts`. Reach: tiny offsets.
   - **nr1208-be-1 ([G850](shifts/packages/G850.md)):** `conj(sqrt(pi-4))` ≈ +0.926502750352·i (right −). `E 'conj(sqrt(pi-4))'`. Reach: Home, CAS, dot, trn.

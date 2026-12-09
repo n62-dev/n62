@@ -21,12 +21,12 @@ The six S1 root causes: section 3. host-cpu was held for most of the run: engine
 
 ## 2. The queue past the brief
 
-In the brief (owner, 2026-12-09): lane A N36b, N36c (R991, R992, after coord's A295) and N46–N49 (R993, R994, R1001, R1002), lane B B70q–B70t (G850 to G853), lane C D10 (A296), D11 (A253). The rest, as merges free room (agent, model, branch, After):
+In the brief (owner, 2026-12-09): lane A N36b, N36c (R1003, R992, after coord's A295) and N46–N49 (R993, R994, R1001, R1002), lane B B70q–B70t (G850 to G853), lane C D10 (A296), D11 (A253). The rest, as merges free room (agent, model, branch, After):
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | N50 | [R995](../shifts/packages/R995.md) the numpad's decimal key types the decimal mark | ron, Opus | `p1/ron-numpaddecimal` | – |
 | N51 | [R996](../shifts/packages/R996.md) log with three values is refused, not cut | ron, Opus | `p1/ron-logarity` | – |
-| N52 | [R997](../shifts/packages/R997.md) names outside Home's Enter join the registry | ron, Opus | `p1/ron-namesdrawn` | R991 |
+| N52 | [R997](../shifts/packages/R997.md) names outside Home's Enter join the registry | ron, Opus | `p1/ron-namesdrawn` | R1003 |
 | B96 | [G854](../shifts/packages/G854.md) a later pole of a singular family refuses the integral | gorge, Opus | `p1/gorge-trigfamily` | – |
 | B97 | [G855](../shifts/packages/G855.md) a double at a zero of Bessel, Airy or ψ draws the mark alone | gorge, Opus | `p1/gorge-doublemark` | – |
 | B98 | [G856](../shifts/packages/G856.md) Γ next to a pole gets its value at the digits asked | gorge, Opus | `p1/gorge-gammapole` | – |
@@ -55,7 +55,7 @@ The six S1 lines (nr1208-bu-1, -vr-1, -vg-2, -be-1, -be-2, -be-3) are in the bac
 - vg-1 end to end (Home 0.42 % chip × 200, Copy as › Python computes 0.84, derived).
 - The be hunt's unrun batches S, U and followup-P of 12-04 (the extreme night after the tag).
 - From 11-16, carried: be-4's chip and Ans (`precision.yaml:1808-1850`), vr-3 G, vg-1's other forms, G369, S20, bu-2, K29.
-- bu-1's Copy as Python and budget-row readers (R991 step 1 settles them).
+- bu-1's Copy as Python and budget-row readers (R1003 step 1 settles them).
 
 ## 5. Items to place
 
