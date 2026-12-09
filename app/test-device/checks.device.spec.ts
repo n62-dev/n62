@@ -54,7 +54,6 @@ type WatchWindow = Window & { __a202?: Watch };
 
 test("R155f1: the run dash on a cold start is as high as the field", async () => {
   test.setTimeout(240_000);
-  const lines: string[] = [];
   const seen: Sample[][] = [];
   for (let run = 1; run <= RUNS; run++) {
     const page = await coldStart();
@@ -107,13 +106,12 @@ test("R155f1: the run dash on a cold start is as high as the field", async () =>
     const range = (v: number[]): string => (v.length === 0 ? "none" : `${Math.min(...v).toFixed(2)}..${Math.max(...v).toFixed(2)}`);
     const before = watch.samples.filter((s) => s.mathfield === null);
     const after = watch.samples.filter((s) => s.mathfield !== null);
-    lines.push(
+    console.log(
       `run ${run}: attached at ${watch.attached.t} ms (engine ${watch.attached.engine}, math-field ${watch.attached.mounted ? "mounted" : "not yet"}), ` +
         `Enter at ${watch.enterAt} ms, row ${row}; dash before mount ${range(before.map((s) => s.dash))} px (${before.length} samples), ` +
         `after mount ${range(after.map((s) => s.dash))} px (${after.length} samples), .field ${range(watch.samples.map((s) => s.field))}, ` +
         `math-field ${range(after.map((s) => s.mathfield!))}, engine while seen: ${[...new Set(watch.samples.map((s) => s.engine))].join("+")}`,
     );
-    console.log(lines.at(-1));
     seen.push(watch.samples);
   }
   for (const samples of seen) {
@@ -123,6 +121,35 @@ test("R155f1: the run dash on a cold start is as high as the field", async () =>
       expect(Math.abs(s.dash - (s.mathfield ?? s.field))).toBeLessThanOrEqual(1);
     }
   }
+});
+
+// The box R155f1 sized is the one before MathLive is in, which an attach over adb is seldom early enough to see: the same
+// page once more with that chunk held back, against the mounted field of the empty line. Known to fail on the Tab One
+// (63.35 px before, 66.74 px after; 2026-12-09, follow-up R155f3): it turns red when the heights agree, so drop the mark then.
+test("R155f1: before MathLive is in, the dash is as high as the mounted field [known R155f3]", async () => {
+  test.setTimeout(240_000);
+  test.fail(true, "known R155f3");
+  const read: { before: number; mounted: number }[] = [];
+  for (let run = 1; run <= RUNS; run++) {
+    const page = await coldStart();
+    await page.waitForFunction(() => window.n62 !== undefined && document.querySelector("math-field") !== null, undefined, { timeout: 30_000 });
+    await engineReady(page);
+    const mounted = await page.evaluate(() => document.querySelector("math-field")!.getBoundingClientRect().height);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Network.enable");
+    await cdp.send("Network.setBlockedURLs", { urls: ["*mathlive*.js*"] });
+    await page.reload();
+    const dash = page.getByTestId("entry-dash");
+    await dash.waitFor({ state: "attached", timeout: 10_000 });
+    const pre = await dash.evaluate((d) => ({
+      dash: d.getBoundingClientRect().height,
+      absent: customElements.get("math-field") === undefined && document.querySelector("math-field") === null,
+    }));
+    console.log(`run ${run}: MathLive held back: dash ${pre.dash.toFixed(2)} px (math-field ${pre.absent ? "absent" : "mounted"}); empty line mounted ${mounted.toFixed(2)} px`);
+    if (!pre.absent || pre.dash <= 0) return; // not the state under test: no failure, so the mark turns this red
+    read.push({ before: pre.dash, mounted });
+  }
+  for (const r of read) expect(Math.abs(r.before - r.mounted)).toBeLessThanOrEqual(1);
 });
 
 interface LogLine {

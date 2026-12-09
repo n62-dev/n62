@@ -32,7 +32,7 @@ if [[ "$SPEC" == checks.* ]]; then  # the one setting the checks change, read be
   SOUNDS="$(adb -s "$SERIAL" shell settings get system sound_effects_enabled | tr -d '\r')"
   [[ "$SOUNDS" =~ ^([01]|null)$ ]] || { echo "cannot read sound_effects_enabled ($SOUNDS)" >&2; SOUNDS=""; exit 4; }
 fi
-GREP=(); [[ -n "$ONLY" ]] && GREP=(--grep "\b(${ONLY//,/|}) ")
+GREP=(); [[ -n "$ONLY" ]] && GREP=(--grep "\b(${ONLY//,/|})[ :]")
 # A56: never a download: a missing Playwright stops here (npx would fetch an unpinned one from the registry)
 [[ -x "$REPO/app/node_modules/.bin/playwright" ]] || { echo "no Playwright in $REPO/app/node_modules: npm ci there first" >&2; exit 5; }
 cd "$REPO/app" && timeout 3000 npx --no-install playwright test -c playwright.device.config.ts "test-device/$SPEC" "${GREP[@]}"
