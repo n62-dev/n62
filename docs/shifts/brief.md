@@ -67,7 +67,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 | N39 | [R348](packages/R348.md) the unit view on an equation: no → Check, … | ron, Sonnet | `p1/ron-unitequation` | G388, R346 |
 | N40 | [R521](packages/R521.md) Solve solves with the rows' units: the answe … | ron, Opus | `p1/ron-solvewithunits` | R502, G522 |
 | N41 | [R503](packages/R503.md) unit slots in Solve's equations: `d = v·t + … | ron, Opus | `p1/ron-solveeqslots` | R521, R348 |
-| N42 | [R980](packages/R980.md) UI task t09 goes active at 64 presses … | ron, Opus | `p1/ron-t09active` | – |
 | N43 | [R977](packages/R977.md) the format chip's number opens the digits list … | ron, Opus | `p1/ron-chipsplit` | – |
 | N44 | [R978](packages/R978.md) Save backup and the leave say when over the cap … | ron, Opus | `p1/ron-capsay` | – |
 | N45 | [R979](packages/R979.md) the last import cycle goes … | ron, Opus | `p1/ron-sheetcycle` | – |
