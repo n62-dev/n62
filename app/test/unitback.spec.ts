@@ -7,7 +7,7 @@
 // chip's unit. Expected values: oracle (mpmath, tasks.yaml t04: 2π·0.025 = 0.1570796326794896619…, so 4π·0.025 =
 // 0.3141592653589793238…) and derived (t10: 12.34·3.2 = 39.488, σ² = 1.548381 by G41, decisions.md R61).
 import { expect, test, type Page } from "@playwright/test";
-import { COPY, entryValue, flick, open, openCopyAs, PASTE, savedText, savePicker, tap } from "./helpers.ts";
+import { COPY, PASTE, entryValue, flick, open, openCopyAs, savePicker, savedText, tap, tapCounts } from "./helpers.ts";
 import { DATA_VERSION } from "../src/state/storage.ts";
 
 const up = (page: Page): Promise<unknown> =>
@@ -81,9 +81,8 @@ test.describe("a dead hardware key in the unit view counts (R512)", () => {
     await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
   });
   /** The press count once the counter's lazy chunk is in (R320: until then `counts` reads 0 and the presses wait in the front; under load the
-   *  first read came before the chunk and $ on Home's line read 0, run 2126). */
-  const pressed = (page: Page): Promise<number> =>
-    page.evaluate(async () => (await window.n62.session.taps.load().then((c) => c?.ready), window.n62.session.taps.counts.presses));
+   *  first read came before the chunk and $ on Home's line read 0, run 2126); tapCounts waits for it. */
+  const pressed = (page: Page): Promise<number> => tapCounts(page).then((c) => c.presses);
   /** A hardware key on the open view; `repeat`: a second keydown before the keyup, an auto-repeat. */
   const press = async (page: Page, key: string, repeat = false): Promise<void> => {
     await page.keyboard.down(key);

@@ -7,13 +7,13 @@
 // `si`): 381/1250 m is 0.3048 m. N62_SHOTS=<dir>: the three cards at 360 × 740 are saved there for the report.
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { deadTap, flick, open, tap } from "./helpers.ts";
+import { deadTap, flick, open, tap, tapCounts } from "./helpers.ts";
 
 const find = (page: Page) => page.getByTestId("find");
 const title = (page: Page) => find(page).getByTestId("sheet-title");
 const row = (page: Page, id: string) => find(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const active = (page: Page) => find(page).locator('[role^="menuitem"][data-active="true"]');
-const keys = (page: Page): Promise<Record<string, number>> => page.evaluate(() => ({ ...window.n62.session.taps.counts.keys }));
+const keys = (page: Page): Promise<Record<string, number>> => tapCounts(page).then((c) => c.keys);
 const HELP = ["shift", "help"];
 
 /** The letters Find types by a tap (Find takes every key's Alpha letter; a digit key picks on an empty query, so a flick down). */

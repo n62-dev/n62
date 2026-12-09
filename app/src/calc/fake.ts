@@ -28,7 +28,7 @@ function echo(display: string): HomeResult {
 
 export class FakeCalc implements Calc {
   private readonly delayMs: number;
-  private reject: ((e: Error) => void) | undefined;
+  private readonly waiting = new Set<(e: Error) => void>();
   private readonly readyMs: number;
   /** delayMs: each answer; readyMs: the engine's start (R133's test holds "ready" back to see what is drawn before it). */
   constructor(delayMs = 0, readyMs = 0) {
@@ -40,9 +40,9 @@ export class FakeCalc implements Calc {
   }
   private run<T>(v: T): Promise<T> {
     return new Promise<T>((resolve, reject) => {
-      this.reject = reject;
+      this.waiting.add(reject);
       setTimeout(() => {
-        this.reject = undefined;
+        this.waiting.delete(reject);
         resolve(v);
       }, this.delayMs);
     });
@@ -83,9 +83,10 @@ export class FakeCalc implements Calc {
   allocate(display: string, earlier?: readonly NamePair[]): Promise<Allocation> {
     return itemsOr(prefetchItems()).then((m) => m.allocateName(this, display, earlier));
   }
+  /** As the real engine's, which ends its worker: every waiting call stops, not only the latest. */
   cancel(): Promise<void> {
-    this.reject?.(new CalcCancelled());
-    this.reject = undefined;
+    for (const reject of this.waiting) reject(new CalcCancelled());
+    this.waiting.clear();
     return Promise.resolve();
   }
 }

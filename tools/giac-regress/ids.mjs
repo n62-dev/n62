@@ -11,7 +11,7 @@ export const KNOWN_RULES = [
   [/^(g47-)?(prec-g44f?\d?-)?(prec-2-)?(normald|student|chisquare|fisher)_icdf|^prec-g44f?\d?-(normald|student|chisquare|fisher)_icdf|^g47-normald_icdf/, "register row icdf-double (G44): the inverse distribution functions return a double at any Digits (or +infinity far in a tail)"],
   [/^prec-g44f1-(evalf-)?erf-|^prec-g44f1-(evalf-)?erfc|^prec-3-UTPN/, "register row erfc-as-1-erf (G44f1): erfc is 1-erf and cancels, a small erf argument returns the argument"],
   [/^g220-normald?-cdf-/, "register row erfc-as-1-erf (G220): Giac prints normald_cdf as (erf(u)+1)/2, whose sum cancels in the lower tail at Digits 40"],
-  [/^g221-(student|studentd|chi|chisquared)-/, "register row cdf-double (G221): the forward student_cdf and chisquare_cdf are a double at any Digits, a far tail wrong from the 6th digit; a degree of freedom that is no integer is refused"],
+  [/^g221-(student|studentd|chi|chisquared)-|^g848-keep-chisquare-cdf-/, "register row cdf-double (G221): the forward student_cdf and chisquare_cdf are a double at any Digits, a far tail wrong from the 6th digit; a degree of freedom that is no integer is refused"],
   [/^g221-evalf-/, "register row cdf-double (G221): evalf of normald_cdf, normal_cdf and UTPN cancels as the erf form does: 0 in the far tail at Digits 40"],
   [/^g835-/, "register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate"],
   [/^g220-normal-icdf-/, "register row icdf-double (G44, G220): normal_icdf is normald_icdf under another name, a double at any Digits"],
@@ -38,6 +38,8 @@ export const KNOWN_IDS = new Set([
   "g221-student-5-neg100-30",
   "g221-student-30-neg8-12",
   "g221-student-30-neg8-30",
+  "g848-keep-chisquare-cdf-4-1e-12-12", // G848's controls: Home's chisquare_cdf is ours (pascdf), raw Giac's 1-UTPC a double
+  "g848-keep-chisquare-cdf-4-1e-12-30",
   "g221-student-2.5-1-12",
   "g221-student-2.5-1-30",
   "g221-studentd-5-neg100-12",
@@ -595,6 +597,9 @@ export const PATCHED_IDS = new Map([
   ["g834-binomial-1000-0.5-1e-30-1-1e-20", "0089-discrete-icdf-exact.patch"],
   // G834 fix round 3: an irrational t (stock: 365, right 348) and a t equal to a cdf value (501, right 500)
   ...["g834-binomial-1000-0.5-exp-50-12", "g834-binomial-1000-0.5-exp-50-30", "g834-binomial-1001-0.5-0.5-tie"].map((id) => [id, "0089-discrete-icdf-exact.patch"]),
+  // G848: usual.cc's double igamma returned 1 for a lower tail below exp(-37) (igamma(2,3e-13,1) = 1), the regularized igamma had no
+  // MPFR path (unevaluated at Digits 40) and the unregularized one took an MPFR x below epsilon for 0
+  ...["gammad-cdf-2-3-1e-13", "gammad-cdf-half-1-1e-20", "igamma-5-1e-8-reg", "igamma-5/2-1e-20"].flatMap((k) => [`g848-${k}-12`, `g848-${k}-30`]).map((id) => [id, "0090-igamma-lower-tail.patch"]),
 ]);
 // G122: Giac's exact answer is right (patch 0014), but pc()'s evalf of it at Digits 40 cancels the digits of a large k*pi
 // (asin(cos(30!)) = -pi/2+30!-k*pi with k of 32 digits keeps about 7, -pi/2+10^50-k*pi none); Home raises the precision

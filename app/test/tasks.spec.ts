@@ -4,7 +4,7 @@
 //  - a PENDING task replays its `baseline` (today's best sequence), so the baseline stays true and its count is printed;
 //  - every run prints one table: task, status, baseline presses, target presses, budget.
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, sheet, tap } from "./helpers.ts";
+import { flick, open, sheet, tap, tapCounts } from "./helpers.ts";
 import { countPresses, keyIds, loadTasks, validate, withinBudget, type Baseline, type Step, type Task, type UiState } from "./tasks-lib.ts";
 
 const tasks = loadTasks();
@@ -106,8 +106,7 @@ async function replayUi(page: Page, t: Task): Promise<number> {
 }
 
 /** The counter of every press (R70): what the app counted since the page opened. */
-// (R990: the counter's chunk comes after the engine's ready; until it is in the counts read zero, the presses wait in its front)
-const pressed = (page: Page): Promise<number> => page.evaluate(async () => (await window.n62.session.taps.load(), window.n62.session.taps.counts.presses));
+const pressed = (page: Page): Promise<number> => tapCounts(page).then((c) => c.presses);
 
 async function start(page: Page): Promise<void> {
   await open(page, "");
