@@ -638,7 +638,7 @@ export function floatPathFacts(
     // (literalsAtDigits); when that read fails, or the input runs once, the input as it is, and nothing is confirmed.
     const mixed = floatBesideVector(safe);
     const atDigits = mixed && !once ? floatPathFactsOf(giac, name, literalsAtDigits(value), once, W, digits) : null;
-    let out = atDigits && !("error" in atDigits) ? atDigits : floatPathFactsOf(giac, name, value, once, W, digits);
+    let out: ReturnType<typeof floatPathFacts> = atDigits && !("error" in atDigits) ? atDigits : floatPathFactsOf(giac, name, value, once, W, digits);
     if (!("error" in out) && (unreadPrecision(safe) || (mixed && out !== atDigits))) out = { ...out, facts: unreadFacts(out.facts) };
     if (!("error" in out) && !once && !holds(out === atDigits ? literalsAtDigits(value) : value)) out = { ...out, undecided: true };
     if (value !== safe) {
