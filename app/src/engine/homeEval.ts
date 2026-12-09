@@ -34,6 +34,7 @@ import { exactRational, rewriteDecimals, toExactLiterals } from "./exactLiterals
 import { PLAIN_AT, PLAIN_AT_ANY_DEPTH, plainRows, soleMatrixLatex } from "./matrixType.ts";
 import { homeSequence, NO_LOGGED_NAMES, type LoggedNames } from "./sequences.ts";
 import { complexSafe, readsReplaced } from "./complex.ts";
+import { floatPivotsHold } from "./floatPivots.ts";
 import { decidedAtDouble, decideTwice, type Decision, decidingStored, contradictedFloats, floatsBesideName, nonRealArg, pastCapFloats, restsOnDecision } from "./decisions.ts";
 import { PLAIN_FORM, type InputForm } from "./stores.ts";
 import { ESERIES_CUT } from "./eseries.ts";
@@ -455,7 +456,8 @@ export function homeEval(
   if (badIndex) return { ...failed(badIndex.text, "exact"), error: badIndex.code, approximate: false };
 
   const viaFloat = (path: HomePath, exact?: string, text = body): HomeResult => {
-    const f = floatPathFacts(giac, ans, text, once, W, s.digits);
+    // G833 (F522): a rank over a float matrix is decided as G845 decides it on the exact path, else ⚠ without a count
+    const f = floatPathFacts(giac, ans, text, once, W, s.digits, (ran) => floatPivotsHold(giac, ran, W, W + 20, s.digits));
     // G78 (F50): undef or an infinity where a number was asked for (no free name) is refused with its reason.
     const lost = "error" in f && !once ? lostFloat(giac, exactBody, f.error) : null;
     if ("error" in f && lost) return refuse(lost, path);
@@ -465,6 +467,7 @@ export function homeEval(
     if (refused === "unchecked") unverified = true;
     else if (refused) return refuse(refused, path);
     store();
+    if (f.undecided) undecided = true;
     const b = build(f.facts, f.shape, s.digits, path, true);
     return fromBuilt(b, path, true, exact, b.decimal, whyOf(f.facts, once ? null : asg ? asg.rhs : input));
   };

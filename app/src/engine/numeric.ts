@@ -614,6 +614,8 @@ export function doubleFallback(giac: Giac, name: string, input: string, digits: 
 /**
  * Float fallback (docs/04 section 2.4 rule 2 for the float paths): `expr` in floating point at W and at W+20.
  * The W+20 value becomes Ans. With `expr` null (a stateful input that cannot run twice) only W is used, unchecked.
+ * G833 (F522): `holds` gets the text the two runs evaluated (the copies of complexReads still stored) and says whether its
+ * decisions hold between W and W + 20 (homeEval passes G845's floatPivotsHold); `undecided` when they do not.
  */
 export function floatPathFacts(
   giac: Giac,
@@ -622,7 +624,8 @@ export function floatPathFacts(
   once: boolean,
   W: number,
   digits: number,
-): { facts: ElementFacts[]; shape: Shape } | { error: string } {
+  holds: (ran: string) => boolean = () => true,
+): { facts: ElementFacts[]; shape: Shape; undecided?: true } | { error: string } {
   // G50f1: the names the input reads that hold a call Giac gets wrong on complex arguments are read through copies.
   const reads = complexReads(giac, expr, !once);
   try {
@@ -635,8 +638,9 @@ export function floatPathFacts(
     // (literalsAtDigits); when that read fails, or the input runs once, the input as it is, and nothing is confirmed.
     const mixed = floatBesideVector(safe);
     const atDigits = mixed && !once ? floatPathFactsOf(giac, name, literalsAtDigits(value), once, W, digits) : null;
-    let out = atDigits && !("error" in atDigits) ? atDigits : floatPathFactsOf(giac, name, value, once, W, digits);
+    let out: ReturnType<typeof floatPathFacts> = atDigits && !("error" in atDigits) ? atDigits : floatPathFactsOf(giac, name, value, once, W, digits);
     if (!("error" in out) && (unreadPrecision(safe) || (mixed && out !== atDigits))) out = { ...out, facts: unreadFacts(out.facts) };
+    if (!("error" in out) && !once && !holds(out === atDigits ? literalsAtDigits(value) : value)) out = { ...out, undecided: true };
     if (value !== safe) {
       // A non-real argument is Giac's own erf (the flag): not audited.
       const failed = giac.eval(ICDF_FAILED).trim() !== "0";
