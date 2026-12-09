@@ -80,7 +80,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 | B70c | [G832](packages/G832.md) Home's float path after an exact timeout confirms 38 digits of inv(sin(M)) at 30 where 13 are right … | gorge, Opus | `p1/gorge-floatmatsin` | – |
 | B70c1 | [G833](packages/G833.md) Home's float path after an exact timeout confirms rank 3 of sin(10⁵·M) where it is 2 … | gorge, Opus | `p1/gorge-floatrank` | G832 |
 | B70g | [G835](packages/G835.md) `gammad_icdf` and `betad_icdf` join G44' … | gorge, Opus | `p1/gorge-icdfpolish2` | – |
-| B70h | [G836](packages/G836.md) the Function app's Area shows only the d … | gorge, Opus | `p1/gorge-areadigits` | – |
 | B70i | [G837](packages/G837.md) `(x^n)^(p/n)` with odd n is not folded t … | gorge, Opus | `p1/gorge-oddrootfold` | – |
 | B70j | [G838](packages/G838.md) Solve accepts a bracketed root whose f′ … | gorge, Opus | `p1/gorge-rootnoderiv` | – |
 | B70k | [G840](packages/G840.md) a huge exact fraction goes to the float … | gorge, Opus | `p1/gorge-hugerational` | – |
@@ -117,7 +116,6 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| D4 | [A204](packages/A204.md) a Content-Security-Policy | annabell, Sonnet | `p1/annabell-csp` | – |
 | D5 | [A202](packages/A202.md) key click, run dash | annabell, Sonnet | `p1/annabell-clickdash` | – |
 | D6 | [A203](packages/A203.md) IndexedDB open cost | annabell, Sonnet | `p1/annabell-kvopen` | – |
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
