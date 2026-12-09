@@ -414,7 +414,7 @@ describe("R349: the end slot only after → Check", () => {
 
   it("a formula with no number has no slot to leave: the end slot stays on, ✕ Check is dead", () => {
     const { h } = field();
-    const view = new UnitView(CAT, "x", {}, h.host);
+    const view = new UnitView(CAT, "\\pi", {}, h.host); // (R346: a letter has a slot now, π is no name)
     view.start();
     expect(view.canCheck).toBe(false);
     expect(view.checking).toBe(true);

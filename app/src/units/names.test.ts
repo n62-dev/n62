@@ -139,8 +139,8 @@ describe.skipIf(!giacAvailable())("a stored name in the unit view (R121, real Gi
     expect(c.unit).toBe("A");
     expect(c.names).toEqual(["C"]);
     expect(shown(c).names).toBe("C has no unit: a Home value");
-    // C beside Q: Q's slot is u1 (no number on the line), C is named and Q not
-    const cq = view("C\\cdot Q", ["u1"]);
+    // C beside Q: Q's slot is u2 (no number on the line; R346: C's empty slot is u1), C is named and Q not
+    const cq = view("C\\cdot Q", ["u2"]);
     expect(cq.value.display).toBe("15");
     expect(cq.unit).toBe("A");
     expect(cq.names).toEqual(["C"]);
