@@ -37,8 +37,8 @@ if [[ -z "$PROFILE" ]]; then
   else
     size="$(adb -s "$SERIAL" shell wm size 2>/dev/null | tr -d '\r' | grep -oE '[0-9]+x[0-9]+' | tail -n1)"
     dens="$(adb -s "$SERIAL" shell wm density 2>/dev/null | tr -d '\r' | grep -oE '[0-9]+' | tail -n1)"
-    [[ "$size" =~ ^([0-9]+)x([0-9]+)$ && "$dens" =~ ^[0-9]+$ ]] || { echo "cannot read the device's size and density: give --profile" >&2; exit 4; }
-    w=${BASH_REMATCH[1]}; h=${BASH_REMATCH[2]}; (( w < h )) || w=$h
+    [[ "$dens" =~ ^[0-9]+$ && "$size" =~ ^([0-9]+)x([0-9]+)$ ]] || { echo "cannot read the device's size and density: give --profile" >&2; exit 4; }
+    w=${BASH_REMATCH[1]}; h=${BASH_REMATCH[2]}; (( w < h )) || w=$h   # the smaller side, in dp below
     if (( w * 160 / dens >= 600 )); then PROFILE=tablet; else PROFILE=phone; fi
   fi
 fi
@@ -71,6 +71,7 @@ WANT="$(jq -r --arg p "$PROFILE" --arg roots "$ROOTS" '.profiles[$p] as $m | ($m
 "$REPO/tools/devlock.sh" acquire "$SERIAL" "$OWNER" 600 || { echo "device $SERIAL busy" >&2; exit 3; }
 cleanup() { "$REPO/tools/stay-awake.sh" "$SERIAL" --restore >&2 || true; "$REPO/tools/devlock.sh" release "$SERIAL" "$OWNER" >&2 || true; }
 trap cleanup EXIT
+trap "exit 143" TERM INT   # the device is let go (stay-awake restored, lock released) on a stop, too
 "$REPO/tools/stay-awake.sh" "$SERIAL" >&2 || exit 4
 sleep 1
 win="$(adb -s "$SERIAL" shell dumpsys window 2>/dev/null | tr -d '\r' || true)"
