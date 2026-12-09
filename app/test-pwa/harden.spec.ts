@@ -172,6 +172,19 @@ test.describe("on a site that can change", () => {
     await tap(page, ["d1", "add", "d1", "enter"]);
     await expect(page.locator('[data-testid="result"] .result').last()).toHaveAttribute("data-text", "2");
   });
+
+  // A296: the old worker serves the open page while the kill worker deletes our caches; its fetch handler must not make the
+  // cache again (caches.open(CACHE) creates a cache that is gone; an empty n62-… would stay).
+  test("the worker's fetch handler does not make a cache that is gone", async ({ page }) => {
+    await visit(page);
+    await page.waitForLoadState("networkidle"); // the page's own lazy loads are done: a load in flight can make the cache again
+    expect(await page.evaluate(() => caches.keys().then((k) => k.length))).toBe(1);
+    await page.evaluate(() => caches.keys().then((k) => Promise.all(k.map((n) => caches.delete(n)))));
+    // the old worker answers the page's requests from the network now, and makes no cache
+    expect(await page.evaluate(() => fetch("/manifest.webmanifest?x=1").then((r) => r.status))).toBe(200);
+    expect(await page.evaluate(() => fetch("/index.html").then((r) => r.status))).toBe(200);
+    expect(await page.evaluate(() => caches.keys())).toEqual([]);
+  });
 });
 
 test.describe("a lazy chunk that is gone after a deploy", () => {
