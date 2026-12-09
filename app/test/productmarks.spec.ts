@@ -72,7 +72,7 @@ test("x_1y: a dot before y", async ({ page }) => {
   await expect.poll(() => dotted(page)).toEqual(["y"]);
 });
 
-test("no dot after a number or a name entered as one: 2xy and rate (as Vars puts it) then ab dot only the second name", async ({ page }) => {
+test("no dot after a number; a free word is a name before a letter (R358): 2xy dots y, rate (as Vars puts it) then ab dots a and b", async ({ page }) => {
   await page.keyboard.type("2xy");
   expect(await entryValue(page)).toBe("2xy");
   await expect.poll(() => dotted(page)).toEqual(["y"]); // none before x
@@ -80,7 +80,7 @@ test("no dot after a number or a name entered as one: 2xy and rate (as Vars puts
   await page.evaluate(() => window.n62.entry.insert("\\operatorname{rate}")); // what the Vars sheet inserts for rate (storeSheet nameLatex)
   await page.keyboard.type("ab");
   expect(await entryValue(page)).toMatch(/^\\operatorname\{(?:\\mathrm\{rate\}|rate)\}ab$/); // (MathLive's form of the inserted name, with or without the dot)
-  await expect.poll(() => dotted(page)).toEqual(["b"]); // none in rate, none before a
+  await expect.poll(() => dotted(page)).toEqual(["a", "b"]); // none in rate; R358: rate·a·b, as the parser reads it
 });
 
 test("one ⌫ after b leaves a, with no dot", async ({ page }) => {

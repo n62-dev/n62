@@ -60,7 +60,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N34 | [R358](packages/R358.md) letters typed under Alpha lock are one name … | ron, Opus | `p1/ron-alphaword` | R356 |
 | N35 | [R630](packages/R630.md) a list or matrix (stored, Ans or a result ch … | ron, Opus | `p1/ron-listindex` | R356 |
 | N36 | [R370](packages/R370.md) the Function app's F1…F0 are registered fu … | ron, Opus | `p1/ron-slotcalls` | G394, R356, R355 |
 | N37 | [R346](packages/R346.md) a unit slot after each letter, placed by the … | ron, Opus | `p1/ron-nameslots` | R347, R355, R356, R357 |
@@ -80,6 +79,10 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 | B70c | [G832](packages/G832.md) Home's float path after an exact timeout confirms 38 digits of inv(sin(M)) at 30 where 13 are right … | gorge, Opus | `p1/gorge-floatmatsin` | – |
 | B70c1 | [G833](packages/G833.md) Home's float path after an exact timeout confirms rank 3 of sin(10⁵·M) where it is 2 … | gorge, Opus | `p1/gorge-floatrank` | G832 |
 | B70g | [G835](packages/G835.md) `gammad_icdf` and `betad_icdf` join G44' … | gorge, Opus | `p1/gorge-icdfpolish2` | – |
+| B70g1 | [G846](packages/G846.md) a test or a sign of a polished icdf decides on its polished value, a tie refused … | gorge, Opus | `p1/gorge-icdftests` | G835 |
+| B70g2 | [G847](packages/G847.md) the icdf polish reaches `icdf(law,p)`, a user function and `approx` … | gorge, Opus | `p1/gorge-icdfforms` | G835 |
+| B70g3 | [G848](packages/G848.md) Giac's regularized `igamma` is right for a tiny x … | gorge, Opus | `p1/gorge-igammatail` | – |
+| B70g4 | [G849](packages/G849.md) Giac's `betad_icdf` returns, inside [0,1], in its far tail … | gorge, Opus | `p1/gorge-betanewton` | G835 |
 | B70i | [G837](packages/G837.md) `(x^n)^(p/n)` with odd n is not folded t … | gorge, Opus | `p1/gorge-oddrootfold` | – |
 | B70j | [G838](packages/G838.md) Solve accepts a bracketed root whose f′ … | gorge, Opus | `p1/gorge-rootnoderiv` | – |
 | B70k | [G840](packages/G840.md) a huge exact fraction goes to the float … | gorge, Opus | `p1/gorge-hugerational` | – |
