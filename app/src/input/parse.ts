@@ -9,12 +9,11 @@ import { bigOp, integral, limit, matrix, tryDerivative, tryPartial, type CalcPar
 import { ABS_LIKE, CONSTS, FACTOR_CMDS, FUNCS, GREEK, INVERSE, LOGIC_FUNCS, NAMED_FUNCS, RELATION, letterName, refuseConstTarget,
   type ParseInfo, type ParseOptions, type UnitsInfo } from "./parseTables.ts";
 import { negateUncertain } from "./pmPercent.ts";
-import { baseLiteral, chip, eNumber, nameChip, resChipKey, resultChip, signedInside, skipGroup, unitsAfter, type ValueParser } from "./parseValues.ts";
+import { baseLiteral, chip, chipIndex, eNumber, indexAfter, nameChip, resChipKey, resultChip, signedInside, skipGroup, unitsAfter, type ValueParser } from "./parseValues.ts";
 import { APPROX, ARING, CARET, EMARK, LOGIC, MICRO, PERMILLE, promptId, tokenize, type Tok } from "./tokenize.ts";
 import { eLiteral, tenPowerAt } from "./tenPower.ts";
 import { groupDisplay, nameToken, refuseOurs, storedValue, storeName, withSubscript, type NameParser } from "./parseNames.ts";
 import type { Names } from "../engine/nameRegistry.ts";
-import { holdsList } from "../engine/giacPrintStart.ts";
 
 export { FUNCS, GREEK, INVERSE, LETTER_NAMES, type ParseInfo, type ParseOptions, type UnitsInfo } from "./parseTables.ts";
 
@@ -464,7 +463,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
     return s;
   }
 
-  private list(close: string): Json[] {
+  list(close: string): Json[] {
     const items: Json[] = [this.relation()];
     while (this.isCh(",") || this.isCh(";")) {
       this.pos++;
@@ -561,14 +560,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
       return ["Call", letterName(letter), ...this.list(")")];
     }
     const own = name === letter ? letterName(letter) : name;
-    return this.indexAfter(nameChip(this, own), this.arrays?.has(own) === true);
-  }
-  /** R630: `target` (a stored list or matrix, Ans or a result chip holding one: `list`) with a bracket after it is its element,
-   *  `L(2)`, `M(1,2)`, `M(2)` a row, from 1; else (a number, the unit view) the bracket multiplies, as before. */
-  private indexAfter(target: Json, list: boolean): Json {
-    if (!list || this.units || this.peek()?.t !== "open" || (this.peek() as Tok).v !== "(") return target;
-    this.pos++;
-    return ["Index", target, ...this.list(")")];
+    return indexAfter(this, nameChip(this, own), this.arrays?.has(own) === true); // R630: a list's bracket indexes
   }
   /** `base` with the subscript after it (the `_` is the current token): `T_{1}`, and R356 a Greek letter's, `\omega_{n}`. */
   private subscripted(base: string): string {
@@ -603,15 +595,13 @@ class Parser implements CalcParser, ValueParser, NameParser {
     }
     if (name in FUNCS) return this.func(name);
     switch (name) {
-      case "res": {
-        const key = resChipKey(this);
-        return this.indexAfter(resultChip(this, key), holdsList(this.chips[key]?.value ?? ""));
-      }
+      case "res":
+        return chipIndex(this, resultChip, resChipKey(this));
       case "ans":
         this.pos++;
         if (this.units && this.chips[ANS_KEY]?.unit) throw parseError("parse.ansHasUnit"); // R259: no slot (unitFormula.ts) to keep its unit
         if (this.units && this.chips[ANS_KEY]?.unc) throw parseError("parse.ansHasSigma"); // nor its σ (a dimensionless unit row: σ, no unit)
-        return this.indexAfter(chip(this, ANS_KEY, "Ans"), holdsList(this.chips[ANS_KEY]?.value ?? ""));
+        return chipIndex(this, (pr, k) => chip(pr, k, "Ans"), ANS_KEY);
       case "const": {
         // \const{ID}{symbol}: a constant inserted from Find (docs/04 3.6)
         this.pos++;
@@ -684,7 +674,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
         if (name === "mathrm" && text === "e") return "ExponentialE";
         if (name === "mathrm" && text === "i") return "ImaginaryUnit";
         const stored = name === "operatorname" ? storedValue(this, text, display) : undefined;
-        if (stored !== undefined) return this.indexAfter(nameChip(this, stored), this.arrays?.has(stored) === true); // R258: a stored value; a bracket after a number multiplies, R630: after a list indexes
+        if (stored !== undefined) return indexAfter(this, nameChip(this, stored), this.arrays?.has(stored) === true); // R258: a stored value; a bracket after a number multiplies, R630: after a list indexes
         const logic = subscripted ? undefined : LOGIC_FUNCS[text];
         if (logic) {
           // R18: NOT(a) and EQ(a, b) from the Shift + 6 palette
