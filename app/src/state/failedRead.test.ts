@@ -62,6 +62,7 @@ describe("the store's read tells three outcomes apart", () => {
     expect(await storage.kvGet("never")).toEqual({ kind: "none" });
     idb.failGetsOnce.add("view");
     expect(await storage.kvGet("view")).toEqual({ kind: "failed" });
+    idb.dropConnections(); // the one kept connection is gone (A203): the next call opens, and that open fails
     idb.failOpens = 1;
     expect(await storage.kvGet("view")).toEqual({ kind: "failed" });
     expect(await storage.kvGet("view")).toEqual({ kind: "value", value: "cas" });
@@ -146,6 +147,7 @@ describe("each caller keeps the stored record after one failed read", () => {
 
   it("place (AppShell.restorePlace after a failed open, then back to Home)", async () => {
     const before = seed("place", { app: "solve", view: "num" });
+    idb.dropConnections();
     idb.failOpens = 1;
     const shell = new AppShell({} as Calc, kv, { value: "", set() {}, clear() {} }, () => settings);
     expect(await shell.restorePlace()).toBeNull();
