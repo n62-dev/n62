@@ -90,26 +90,21 @@ let connFrom: unknown; // the factory it came from: a test that stubs another in
  * connection is closed first, or that step would be blocked) and when the browser closes it: the next call opens anew.
  */
 export function open(): Promise<IDBDatabase> {
-  if (conn && connFrom === globalThis.indexedDB) return conn;
-  const p: Promise<IDBDatabase> = new Promise<IDBDatabase>((resolve, reject) => {
+  if (conn && connFrom === indexedDB) return conn;
+  const forget = (): void => void (conn === p && (conn = undefined)); // only this connection's own promise
+  const p: Promise<IDBDatabase> = new Promise((resolve, reject) => {
     const req = indexedDB.open(DB, 1);
     req.onupgradeneeded = () => req.result.createObjectStore(STORE);
     req.onsuccess = () => {
       const db = req.result;
-      const forget = (): void => void (conn === p && (conn = undefined)); // only this connection's own promise
-      db.onversionchange = () => {
-        db.close();
-        forget();
-      };
       db.onclose = forget;
+      db.onversionchange = () => (db.close(), forget());
       resolve(db);
     };
     req.onerror = () => reject(req.error ?? new Error("indexedDB open failed"));
-  }).catch((e: unknown) => {
-    if (conn === p) conn = undefined;
-    throw e;
   });
-  connFrom = globalThis.indexedDB;
+  p.catch(forget);
+  connFrom = indexedDB;
   return (conn = p);
 }
 

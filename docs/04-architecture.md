@@ -355,7 +355,7 @@ Every press counts 1: a key (Shift, Alpha and Enter too), each letter typed in F
 - **Decision (P20): Giac's tree, not its text.** Besides `giac_eval`, `api.cc` exports a structured bridge (`bridge.ts`), no Giac patch. Names, stores, settings and kinds come from it; only Giac's print is read as text, in one module; the main thread reads none of it: a Num cell's undef or infinity comes as its kind (HomeResult.kind, G365), and the text ratchet counts src/apps beside src/engine and src/units; new code adds no bracket loop or name regex. Guard that stays: the poly1 check (`polyvec.ts`, one eval for subtype 10); the bridge's kinds (api.cc `kindOf`) have no polynomial, so it moves only when one is added.
 
 ### 6.2 Decision: one storage plan
-One IndexedDB database `n62`, store `kv` (`state/storage.ts`). Keys:
+One IndexedDB database `n62`, store `kv` (`state/storage.ts`): one connection per tab, kept, forgotten when its open fails and closed on a version change (A203). Keys:
 
 | Key | Holds |
 |---|---|
