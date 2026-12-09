@@ -6,7 +6,7 @@
 //   node tools/probes/results-keys.mjs            the two tables (no browser)
 //   node tools/probes/results-keys.mjs --ends     also ⇤ ⇥ and a tap at the entry line's ends, in the app (Vite, ?engine=fake)
 //
-// Part 1's model. A row k back (k = 1 is the last) is visible when k ≤ the rows the history shows (results-geometry.mjs:
+// Part 1's model. A row k back (k = 1 is the last) is visible when k ≤ the rows the history shows (measured 2026-11-05:
 // 2.50 rows of 1÷3 at 412 × 839, 1.36 at 360 × 740, 5.4 more with S9's 44 px slice); a hidden row costs one scroll drag.
 // Today: ▲ on an empty line picks the last row and ▲ walks (app/src/keyboard/route.ts historyKey :164-176); the picked
 // row's five buttons (actions.svelte.ts rowButtons :291-293) or ☰ + digit act; a long press (500 ms, History.svelte :62)
@@ -23,7 +23,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 // ---- part 1: jobs on past results
 const VISIBLE = { '412 × 839': 2.5, '360 × 740': 1.36 };
-const COLLAPSED_EXTRA = 5.4; // results-geometry.mjs: the 44 px slice gives 470 px, 5.4 rows of 1÷3
+const COLLAPSED_EXTRA = 5.4; // measured 2026-11-05: the 44 px slice gives 470 px, 5.4 rows of 1÷3
 const scroll = (k, rows) => (k <= Math.floor(rows) ? 0 : 1);
 // results mode, one action per visit: View, a tap that picks, the button, and the slice unless the action brings the
 // keypad back (Insert, Recall, Store ▶); `after` is what follows the action (a name and Enter for Store ▶)
