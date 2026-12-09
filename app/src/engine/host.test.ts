@@ -305,11 +305,15 @@ describe.skipIf(!giacAvailable())("EngineHost (real Giac)", () => {
       expect(host.cas(t, defaultCasSettings).result.facts.why).toBeUndefined();
     });
     it("a float test with an unaudited function names it, in CAS too", () => {
-      const t = latexToGiac("\\operatorname{normald\\_icdf}(0.3)==-0.5244005127080407");
+      const t = latexToGiac("\\operatorname{romberg}(x^2,x,0,1)==0.3");
       const h = home(t);
       expect(h.facts.warn).toBe("unaudited");
-      expect(h.facts.why).toEqual({ unaudited: ["normald_icdf"] });
-      expect(host.cas(t, defaultCasSettings).result.facts.why).toEqual({ unaudited: ["normald_icdf"] });
+      expect(h.facts.why).toEqual({ unaudited: ["romberg"] });
+      expect(host.cas(t, defaultCasSettings).result.facts.why).toEqual({ unaudited: ["romberg"] });
+      // G846: a polished inverse function's test is decided on its polished value, which audits it: normald_icdf(0.3) is
+      // -0.524400512708040784… (oracle: mpmath, -sqrt(2)*erfinv(0.4) at 40 digits), not the typed 16 digits
+      const n = latexToGiac("\\operatorname{normald\\_icdf}(0.3)==-0.5244005127080407");
+      expect([home(n).display, home(n).facts.warn, host.cas(n, defaultCasSettings).result.text]).toEqual(["false", undefined, "false"]);
     });
     it("CAS: a float in a non-number says it was not compared", () => {
       const r = host.cas("evalf(x-0.54764225985)", defaultCasSettings).result;

@@ -213,25 +213,20 @@ describe.skipIf(!giacAvailable())("gamma and beta inverses (G835)", () => {
   });
 
   // betad_icdf(1,1,p) = p, so each of these sits on a tie: the floor is 1, the sign 0. Our x is p·(1 ± about 1E-35), and
-  // Giac's own answer (0, -1) is of its cut 0.
-  it("a decision on a tie of the polished value is Giac's text with ⚠, never exact", () => {
-    const cases = [
+  // Giac's own answer (0, -1) is of its cut 0. G846: a tie the check cannot separate is refused, never Giac's text.
+  it("a decision on a tie of the polished value is refused, never exact", () => {
+    for (const input of [
       // 0 at 40 digits (Giac's cut answer's equal), 1 at 60
-      ["floor(10^15*betad_icdf(1,1,10^-15))", "0"],
+      "floor(10^15*betad_icdf(1,1,10^-15))",
       // 1 at 40 and at 60 digits: only the nudge sees it
-      ["sign(betad_icdf(1,1,10^-14)-10^-14)", "-1"],
-      ["floor(10^14*betad_icdf(1,1,10^-14))", "0"],
-    ] as const;
-    for (const [input, giac] of cases) {
-      const c = cas(input);
-      expect([c.text, c.approximate, c.facts.warn], input).toEqual([giac, true, "unaudited"]);
-      const h = home(input);
-      expect([h.display, h.approximate, h.facts.warn], input).toEqual([giac, true, "unaudited"]);
+      "sign(betad_icdf(1,1,10^-14)-10^-14)",
+      "floor(10^14*betad_icdf(1,1,10^-14))",
+      // a float beside the tie: the list is refused, its 0 not taken as exact
+      "[floor(10^15*betad_icdf(1,1,10^-15)),betad_icdf(2,3,1/2)]",
+    ]) {
+      const [c, h] = [cas(input), home(input)];
+      expect([c.ok, c.error, h.ok, h.error], input).toEqual([false, "undecided", false, "undecided"]);
     }
-    // a float beside the tie: Giac's list with ⚠, its 0 not taken as exact
-    const list = "[floor(10^15*betad_icdf(1,1,10^-15)),betad_icdf(2,3,1/2)]";
-    expect([cas(list).text, cas(list).facts.warn]).toEqual(["[0,0.385727568132]", "unaudited"]);
-    expect([home(list).display, home(list).facts.warn]).toEqual(["[0,0.385727568132]", "unaudited"]);
   });
 
   it("only an integer, a rational or an infinity replaces Giac's answer as exact: another kind is its text with ⚠", () => {

@@ -8,7 +8,7 @@ import type { GatedGiac } from "./ctxGate.ts";
 import type { DefChange, DefEntry, NameFacts } from "./defs.ts";
 import type { InputForm } from "./stores.ts";
 import type { InputReads } from "./stateRead.ts";
-import { decideFloatTest, latexShown, onceUndecided, resultFromFacts, symbolicWhy, testSides, toExactLiterals } from "./homeEval.ts";
+import { decideFloatTest, latexShown, onceUndecided, resultFromFacts, symbolicWhy, toExactLiterals } from "./homeEval.ts";
 import { floatsAtView, shownOf } from "./shownText.ts";
 import { isDimensionError, shapeRefusal, type nonSquarePower } from "./nonsquare.ts";
 import { unaskedPoly } from "./polyvec.ts";
@@ -24,13 +24,14 @@ import { isError, isTimeout, unquote } from "./giacPrint.ts";
 import { contradictedCall, contradictedFloats, decidedAtDouble, decideTwice, nonRealArg, restsOnDecision } from "./decisions.ts";
 import { inherited, readFacts, type FactsHost } from "./facts.ts";
 import { resultFacts } from "./storedMark.ts";
-import { EQ_INEXACT_FLAG, EQ_VERDICT } from "./ourNames.ts";
+import { EQ_INEXACT_FLAG, EQ_VERDICT, testSides } from "./ourNames.ts";
 import { putBack } from "./assumed.ts";
 import { plainRowsText, soleMatrixLatexOfText } from "./matrixType.ts";
 import { casSequence, nameBack } from "./sequences.ts";
 import { assumeAnswer } from "./assumeWords.ts";
 import { rootofDrawn } from "./rootofDecimals.ts";
 import { icdfAnswer, type IcdfAnswer } from "./icdf.ts";
+import { icdfDecides, icdfTestVerdict, polishedTest } from "./icdfDecide.ts";
 
 export type CasError = NonNullable<CasResult["error"]>;
 export type CasAnswer = { result: CasResult; defs: DefChange[] };
@@ -81,6 +82,8 @@ export interface CasDecided {
   asg: InputForm["assignment"];
   undecided: boolean;
   refusedCut: boolean;
+  /** G846: icdfDecide.ts icdfDecides on the decided input. */
+  icdfDecided: ReturnType<typeof icdfDecides>;
 }
 
 /** casRefusals' findings when nothing was refused. */
@@ -135,9 +138,12 @@ export function casErrorAnswer<P extends CasPost>(r: CasRun<P>): CasAnswer {
 /** The decisions of the answer: a float test, a float argument's run (G325f2), the second run at P + 20 (G38). */
 export function casDecide<P extends CasPost>(r: CasRun<P>): CasDecided {
   const { giac, exactInput, digitsSet, single, guarded, form, test, body } = r;
-  // An == or ≠ test on a float side: decided by its own digits, as in Home (R18f2).
-  const inexactTest = test && giac.eval(EQ_INEXACT_FLAG) === "1";
-  const decided = inexactTest && !single ? decideFloatTest(giac, exactInput, digitsSet) : null;
+  // An == or ≠ test on a float side: decided by its own digits, as in Home (R18f2); G846: over a polished inverse function, on its polished values
+  const giacInexact = test && giac.eval(EQ_INEXACT_FLAG) === "1";
+  const icdfTest = test && !single ? icdfTestVerdict(giac, exactInput, digitsSet) : null;
+  if (typeof icdfTest === "number") [r.text, r.ambiguous] = [polishedTest(giac, exactInput, digitsSet, icdfTest, (e) => r.run(e)), r.ambiguousPower()];
+  const inexactTest = icdfTest !== null || giacInexact;
+  const decided = inexactTest && !single && icdfTest === null ? decideFloatTest(giac, exactInput, digitsSet) : null;
   if (decided) {
     r.text = r.run();
     r.ambiguous = r.ambiguousPower();
@@ -165,8 +171,12 @@ export function casDecide<P extends CasPost>(r: CasRun<P>): CasDecided {
   const checked = !once && !inexactTest && !hasFloat(r.text);
   const decisionText = checked && bare !== null ? withDigits(giac, valuePrecision(digitsSet), digitsSet, () => giac.eval(`(${bare})`)) : r.text;
   // G57: a decision the precisions do not agree on, or a tie Giac cannot prove, is refused as in Home (nothing is stored).
-  let refusedCut = false;
-  if (checked && isError(decisionText)) undecided = true;
+  let refusedCut = icdfTest === "tie";
+  // G846: a decision over a polished inverse function holds on its polished values, or is a tie (refused), as in Home
+  const icdfDecided = once || inexactTest || isError(r.text) ? null : icdfDecides(giac, decisionExpr, digitsSet);
+  if (icdfDecided === "tie") refusedCut = true;
+  if (refusedCut) undecided = true;
+  else if (checked && isError(decisionText)) undecided = true;
   else if (checked && restsOnDecision(decisionExpr, "typed", decisionText, notBuiltin(giac), complexArg)) {
     const d = decideTwice(r.watched, decisionExpr, decisionText, digitsSet, digitsSet, bare === null && mayBeNumbers(r.text)); // G806: Giac's messages (roundedPivot); G404: it climbs as Home's
     if ("undecided" in d) undecided = true;
@@ -180,7 +190,7 @@ export function casDecide<P extends CasPost>(r: CasRun<P>): CasDecided {
       r.text = d.text;
     }
   }
-  return { decided, floatInput, asg, undecided, refusedCut };
+  return { decided, floatInput, asg, undecided, refusedCut, icdfDecided };
 }
 
 /** The refusals of Home on the CAS answer (each puts a refused once store back), then a guarded assignment's store. */
@@ -222,7 +232,8 @@ export function casRefusals<P extends CasPost>(r: CasRun<P>, d: CasDecided): Cas
     if (stored !== undefined) giac.eval(`pcasans:=${stored}`);
     icdfShape = shapeOfValue(giac.value("pcasans", [])) ?? { kind: "scalar" };
     return floatFacts(giac, "pcasans", r.body, icdfShape, askedDigits(input) ?? digitsSet, digitsSet, r.body);
-  });
+  }, d.icdfDecided === "holds");
+  if (icdf === "undecided") return fail(enEngine["error.undecided"], "undecided");
   if (icdf !== null && typeof icdf === "object" && "exact" in icdf) r.text = icdf.exact;
   if (icdf !== null && (typeof icdf !== "object" || "exact" in icdf)) giac.eval(`pcasans:=${r.text}`);
   const polished = icdf !== null && typeof icdf === "object";
