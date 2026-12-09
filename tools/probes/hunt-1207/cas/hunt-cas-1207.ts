@@ -5,13 +5,13 @@
 //   FMT=FIX FIXED=2 node tools/probes/hunt-cas-1207.ts 'pi'         # Home, FIX 2
 //   MODE=cas node tools/probes/hunt-cas-1207.ts 'int(1/x,x,-1,1)'   # CAS: Giac text, casMark
 // Each input on a fresh-state host is not guaranteed: inputs share one engine, as the app's session does.
-import { EngineHost } from "../../../app/src/engine/host.ts";
-import { loadNodeGiac } from "../../../app/src/engine/nodeGiac.ts";
-import { defaultHomeSettings } from "../../../app/src/engine/homeEval.ts";
-import { defaultCasSettings } from "../../../app/src/engine/types.ts";
-import { formatConfirmed, markOf, type NumberFormat } from "../../../app/src/engine/format.ts";
-import { precisionFacts } from "../../../app/src/engine/precisionFacts.ts";
-import { casMark, markText } from "../../../app/src/goldenRun.ts";
+import { EngineHost } from "../../../../app/src/engine/host.ts";
+import { loadNodeGiac } from "../../../../app/src/engine/nodeGiac.ts";
+import { defaultHomeSettings } from "../../../../app/src/engine/homeEval.ts";
+import { defaultCasSettings } from "../../../../app/src/engine/types.ts";
+import { formatConfirmed, markOf, type NumberFormat } from "../../../../app/src/engine/format.ts";
+import { precisionFacts } from "../../../../app/src/engine/precisionFacts.ts";
+import { casMark, markText } from "../../../../app/src/goldenRun.ts";
 
 const mode = process.env.MODE ?? "home";
 const digits = Number(process.env.DIGITS ?? 12);

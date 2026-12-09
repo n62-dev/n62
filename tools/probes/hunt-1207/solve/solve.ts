@@ -4,7 +4,7 @@
 //   node solve.ts poly 'x^3-x=0' x
 //   node solve.ts root|extremum 'f' x0 [lo hi]; isect f g x0 [lo hi]; slope f x0; area f a b [g]
 //   node solve.ts home 'expr'  (Home)
-const W = "../../../app/src/engine/";
+const W = "../../../../app/src/engine/";
 const { EngineHost } = await import(W + "host.ts");
 const { loadNodeGiac } = await import(W + "nodeGiac.ts");
 const { defaultHomeSettings } = await import(W + "homeEval.ts");
