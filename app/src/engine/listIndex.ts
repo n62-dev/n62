@@ -7,7 +7,8 @@
 // (a free name in CAS) is left to Giac. Engine code: no UI. Only erasable TypeScript syntax.
 import { enEngine } from "../i18n/enEngine.ts";
 import { changesState } from "./novalue.ts";
-import { names, withoutStrings } from "./giacPrint.ts";
+import { isName, names, withoutStrings } from "./giacPrint.ts";
+import { isOurName } from "./ourNames.ts";
 import type { Giac } from "./numericRead.ts";
 import { treeOf, type TreeNode } from "./tree.ts";
 
@@ -17,7 +18,7 @@ export type IndexRefusal = "indexOutside" | "indexNotWhole";
  *  chip in brackets (`([1,2])(2)`). */
 export function mayIndexList(input: string, isList: (name: string) => boolean): boolean {
   const t = withoutStrings(input, "", "typed");
-  return /[)\]]\s*\(/.test(t) || [...names(t, "typed")].some((n) => n.call && isList(n.name));
+  return t.includes(")(") || t.includes("](") || [...names(t, "typed")].some((n) => n.call && isList(n.name));
 }
 
 /** Whole: an integer, or a float with no fractional part; a number that is not: 1; anything else (a name): 0. */
@@ -44,36 +45,32 @@ function ofParts(t: TreeNode, out: TreeNode[]): TreeNode[] {
   return out;
 }
 
-/** What a refusal names: the stored name, else the list or matrix. */
-function targetName(leaf: boolean, name: string, flat: boolean): string {
-  if (leaf && /^[A-Za-z]\w*$/.test(name) && !name.startsWith("pas")) return name;
-  return flat ? enEngine["index.theList"] : enEngine["index.theMatrix"];
-}
-
 /** R630: the refusal of `input` (typed decimals exact) for an index of a list or matrix it holds that is no whole number,
  *  or is outside, with its words; null when every index is fine, none is looked for (mayIndexList), the input changes
- *  state (its parts are not run again) or its tree is too large. Two Giac calls: the tree, then one check of every part. */
+ *  state (its parts are not run again) or its tree is too large. Two Giac calls: the tree, then one check of every part
+ *  (its answer read as numbers through the bridge, four per part); a refusal reads the name it says. */
 export function indexRefusal(giac: Giac, input: string, isList: (name: string) => boolean): { code: IndexRefusal; text: string } | null {
   if (!mayIndexList(input, isList) || changesState(input, "typed")) return null;
-  let parts: TreeNode[] = [];
-  let answer = "";
   try {
     const tree = treeOf(giac.value(`pasq:=quote(${input})`, [], true).tree, "pasq");
-    parts = tree ? ofParts(tree, []) : [];
-    const each = parts.map((p) => `[op(((${CHECK})(eval([op(${p.path})][0]),eval(tail([op(${p.path})]))))),string([op(${p.path})][0])]`);
-    if (parts.length) answer = giac.value(`[${each.join(",")}]`, []).text;
+    const parts = tree ? ofParts(tree, []) : [];
+    if (!parts.length) return null;
+    const each = parts.map((p) => `op((${CHECK})(eval([op(${p.path})][0]),eval(tail([op(${p.path})]))))`);
+    const n = (giac.value(`[${each.join(",")}]`, []).exact ?? []).map((e) => (e && e[1] === "1" ? Number(e[0]) : 0));
+    for (let j = 0; j < parts.length; j++) {
+      const [code, rows, cols, flat] = n.slice(4 * j, 4 * j + 4) as [number, number, number, number];
+      if (code === 1) return { code: "indexNotWhole", text: enEngine["error.indexNotWhole"] };
+      if (code !== 2) continue;
+      // the stored name the refusal says, from the target's print (a list literal's print is the list: none)
+      const leaf = parts[j]!.children[0]!.kind === 0 ? giac.value(`[op(${parts[j]!.path})][0]`, []).text.trim() : "";
+      const name = isName(leaf) && !isOurName(leaf) ? leaf : flat === 1 ? enEngine["index.theList"] : enEngine["index.theMatrix"];
+      const size = flat === 1 ? (rows === 1 ? enEngine["index.element"] : enEngine["index.elements"].replace("{n}", String(rows))) : enEngine["index.matrix"].replace("{r}", String(rows)).replace("{c}", String(cols));
+      return { code: "indexOutside", text: enEngine["error.indexOutside"].replace("{name}", name).replace("{size}", size) };
+    }
+    return null;
   } catch {
-    // a text Giac cannot quote (its syntax error comes from the run itself): nothing looked at here
+    return null; // a text Giac cannot quote (its syntax error comes from the run itself): nothing looked at here
   } finally {
     giac.eval("purge(pasq)");
   }
-  for (const [j, m] of [...answer.matchAll(/\[(\d),(\d+),(\d+),(\d),"([^"]*)"\]/g)].entries()) {
-    const [code, rows, cols, flat, name] = [Number(m[1]), m[2]!, m[3]!, m[4] === "1", m[5]!];
-    if (code === 0) continue;
-    const k = parts[j]?.children[0]?.kind === 0; // (a name; a literal's text is the list itself)
-    if (code === 1) return { code: "indexNotWhole", text: enEngine["error.indexNotWhole"] };
-    const size = flat ? (rows === "1" ? enEngine["index.element"] : enEngine["index.elements"].replace("{n}", rows)) : enEngine["index.matrix"].replace("{r}", rows).replace("{c}", cols);
-    return { code: "indexOutside", text: enEngine["error.indexOutside"].replace("{name}", targetName(k, name, flat)).replace("{size}", size) };
-  }
-  return null;
 }
