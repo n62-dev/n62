@@ -17,7 +17,7 @@ import { KEYWORDS } from "./pyWords.ts";
 import { PY_CONSTS, PyUnitMissing, absTemp, pintAttr, pintDim, pintText } from "./pyUnits.ts";
 import { affinity, floatText, isUncertain, sigmaTail } from "./pySigma.ts";
 import { FN, oddIndex, type Json } from "../input/emit.ts";
-import { holdsList } from "../engine/giacPrintStart.ts";
+import { holdsList } from "../engine/giacPrint.ts";
 import { ANS_KEY, type ChipTable } from "../input/chips.ts";
 import { angleInSpec, returnsAngle } from "../engine/angles.ts";
 import { FUNCTIONS, PY_FUNCTIONS } from "./pyFunctions.ts";

@@ -5,8 +5,8 @@
 // brackets or names out of Giac text. Synchronous, UI-free, no engine; only erasable TypeScript syntax.
 // R264: the string skip, the walk, the name pattern and the few reads the start chunk needs are giacPrintStart.ts, this
 // file's own part, re-exported here; the start imports that file, the rest imports this one.
-import { balanced, CLOSERS, holdsList, isName, LIST_TYPE, MATRIX_TYPE, mapNames, NAME, names, OPENERS, RATIONAL, stringEnd, UNCLOSED, walk, withoutStrings, type Quoting } from "./giacPrintStart.ts";
-export { balanced, holdsList, isName, LIST_TYPE, MATRIX_TYPE, mapNames, NAME, names, RATIONAL, stringEnd, UNCLOSED, walk, withoutStrings, type Quoting };
+import { balanced, CLOSERS, isName, mapNames, NAME, names, OPENERS, RATIONAL, stringEnd, UNCLOSED, walk, withoutStrings, type Quoting } from "./giacPrintStart.ts";
+export { balanced, isName, mapNames, NAME, names, RATIONAL, stringEnd, UNCLOSED, walk, withoutStrings, type Quoting };
 
 /**
  * G105f2: a value as Giac printed it, as typed text (the log's commands are all typed). Only strings differ: a doubled
@@ -90,14 +90,28 @@ export function splitList(text: string): string[] | null {
   return parts;
 }
 
-// --- Giac's list type (G109): LIST_TYPE, MATRIX_TYPE and holdsList are in giacPrintStart.ts (R630) ---------------------
+// --- Giac's list type (G109) -----------------------------------------------------------------------------------------
+
+/** How Giac prints a value of its list type (`list[1,4]`, subtype 23; a `[ ]` vector is 0): the print says the
+ *  subtype, so bridge-3's text and the state read's give it with no extra call. A solve result is one too. */
+export const LIST_TYPE = "list[";
 
 // --- Giac's matrix type (G130) ---------------------------------------------------------------------------------------
+
+/** How Giac prints a value of its matrix subtype (11: matrix(2,3), zeros, idn, tran, a matrix times one). Bridge-3's
+ *  kind says "matrix" for a `[[…]]` vector too and carries no subtype (api.cc kindOf; adding it needs an engine rebuild),
+ *  so the print is the one place that says it, as `list[` does for the list type. */
+export const MATRIX_TYPE = "matrix[";
 
 /** `text` (Giac's print) is one value of the matrix type as a whole: `matrix[` opens it and its bracket closes at the
  *  end (not `matrix[[1]]*x`, nor a vector whose element is one). */
 export function matrixTyped(text: string): boolean {
   return text.startsWith(MATRIX_TYPE) && closing(text, MATRIX_TYPE.length - 1, "printed") === text.length - 1;
+}
+
+/** G225f2: a value's printed text is a list (`[…]`, a matrix's rows too, `list[…]` or `matrix[…]`). A text test: it routes, Giac's values decide. */
+export function holdsList(text: string): boolean {
+  return text.startsWith("[") || text.startsWith(LIST_TYPE) || text.startsWith(MATRIX_TYPE);
 }
 
 /** `text` (Giac's print) holds a value of the matrix type, at any depth, outside strings (not `mymatrix[1]`). */

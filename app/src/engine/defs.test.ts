@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { applyDefChanges, MAX_DEFS, replayOrder, userNamesOf, type DefChange, type DefEntry } from "./defs.ts";
 import { validDefs } from "./defsCheck.ts";
+import { userArraysOf } from "../input/latex-to-giac.ts";
 import { floatsAsEvalf } from "./homeEval.ts";
 import { askedDigits, withAskedPrecision } from "./numeric.ts";
 import { namesIn } from "./giacPrint.ts";
@@ -100,35 +101,36 @@ describe("R818: what a name holds", () => {
   });
 });
 
-describe("R630: a name that holds a list or matrix", () => {
-  const lists = (log: DefEntry[]) => Object.fromEntries(userNamesOf(validDefs(JSON.parse(JSON.stringify(log)))).map((u) => [u.name, u.list ?? null]));
-  it("an entry stored before R630 gets `list` from its command when the log is read: a vector, a list, a matrix; a number none", () => {
+describe("R630: the stored values a bracket indexes (userArraysOf)", () => {
+  const arrays = (log: DefEntry[]) => [...userArraysOf(userNamesOf(validDefs(JSON.parse(JSON.stringify(log)))))].sort();
+  it("a stored list or matrix (R818's shape), or a vector shown in brackets; a number, a complex value or a function none", () => {
     const log = [
-      entry("L", "var", "L:=([3/2,9/4,3])"),
-      entry("K", "var", "K:=(list[1,2])"),
-      entry("M", "var", "M:=([[1,2,3],[4,5,6]])"),
-      entry("P", "var", "P:=([evalf((31415926535897932385/10^19),20),2])"),
-      entry("a", "var", "a:=(5)"),
-      entry("s", "var", "s:=(sin(x))"),
-      entry("f", "fn", "f(x):=[x,x]"),
+      entry("K", "var", "K:=(list[1,2])", { shape: "list", preview: "{1,2}" }),
+      entry("M", "var", "M:=([[1,2,3],[4,5,6]])", { shape: "matrix", preview: "[[1,2,3],[4,5,6]]" }),
+      entry("L", "var", "L:=([3/2,9/4,3])", { preview: "[1.5,2.25,3]" }),
+      entry("a", "var", "a:=(5)", { preview: "5" }),
+      entry("z", "var", "z:=(3+4*i)", { shape: "complex", preview: "3+4i" }),
+      entry("f", "fn", "f(x):=[x,x]", { preview: "[x,x]" }),
     ];
-    expect(lists(log)).toEqual({ L: true, K: true, M: true, P: true, a: null, s: null, f: null });
+    expect(arrays(log)).toEqual(["K", "L", "M"]);
   });
-  it("stored data: a kept `list` stays; a function or a non-list value never has one", () => {
-    expect(lists([entry("L", "var", "L:=(5)", { list: true }), { ...entry("g", "fn", "g(x):=x"), list: true }])).toEqual({ L: true, g: null });
+  it("an entry stored before R818 (no shape) is read from its preview as the log is read", () => {
+    const log = [entry("K", "var", "K:=(list[1,2])", { preview: "{1,2}" }), entry("M", "var", "M:=([[1,2],[3,4]])", { preview: "[[1,2],[3,4]]" }), entry("b", "var", "b:=(7)", { preview: "7" })];
+    expect(arrays(log)).toEqual(["K", "M"]);
   });
 });
 
-describe.skipIf(!giacAvailable())("R630: the log marks a stored list or matrix, real engine", () => {
-  it("Home and CAS: a list and a matrix get list: true, a number none", async () => {
+describe.skipIf(!giacAvailable())("R630: a stored list or matrix is indexed, real engine", () => {
+  it("Home and CAS: a list and a matrix are, a number is not", async () => {
     const host = await nodeHost();
-    const set = (changes: readonly DefChange[]) => changes.flatMap((c) => ("set" in c ? [c.set] : []));
-    const flag = (e: DefEntry[]) => Object.fromEntries(e.map((d) => [d.name, d.list ?? null]));
-    expect(flag(set(host.home("L:=[1.5,2.25,3]", defaultHomeSettings).defs))).toEqual({ L: true });
-    expect(flag(set(host.home("M:=[[1,2,3],[4,5,6]]", defaultHomeSettings).defs))).toEqual({ M: true });
-    expect(flag(set(host.home("a:=5", defaultHomeSettings).defs))).toEqual({ a: null });
-    expect(flag(set(host.cas("K:=list[1,2]", defaultCasSettings).defs))).toEqual({ K: true });
-    expect(flag(set(host.cas("b:=7", defaultCasSettings).defs))).toEqual({ b: null });
+    let log: DefEntry[] = [];
+    const run = (r: { defs: DefChange[] }) => (log = applyDefChanges(log, r.defs));
+    run(host.home("L:=[1.5,2.25,3]", defaultHomeSettings));
+    run(host.home("M:=[[1,2,3],[4,5,6]]", defaultHomeSettings));
+    run(host.home("a:=5", defaultHomeSettings));
+    run(host.cas("K:=list[1,2]", defaultCasSettings));
+    run(host.cas("b:=7", defaultCasSettings));
+    expect([...userArraysOf(userNamesOf(log))].sort()).toEqual(["K", "L", "M"]);
   });
 });
 

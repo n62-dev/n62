@@ -18,14 +18,14 @@ type EntryResult = Omit<ReturnType<typeof latexToGiacInfo>, "consts"> & { consts
  *  per view: the entry's chips and the user's names, as the session holds them: its functions are calls (R56), its
  *  values of more than one letter are read as `\operatorname{name}` (R258); with `registry` (Home and CAS, R356) every name
  *  token is read through it, a new display listed in `names`. */
-export function giacOfEntry(latex: string, view: EntryView, o: { chips?: ChipTable; names?: readonly Pick<UserName, "name" | "kind" | "list">[]; registry?: Names } = {}): EntryResult {
+export function giacOfEntry(latex: string, view: EntryView, o: { chips?: ChipTable; names?: readonly (Pick<UserName, "name" | "kind"> & Partial<Pick<UserName, "shape" | "preview">>)[]; registry?: Names } = {}): EntryResult {
   const { names, ...rest } = o;
   const user = names ? { userFunctions: userFunctionsOf(names), userValues: userValuesOf(names), userArrays: userArraysOf(names) } : {};
   const r = latexToGiacInfo(latex, { ...rest, ...user, ...(view === "home" ? { chipNames: true } : {}) });
   return r.consts ? { ...r, consts: constTableOf(r.consts) } : (r as EntryResult);
 }
 
-type EntryOptions = { chips?: ChipTable; names?: readonly Pick<UserName, "name" | "kind" | "list">[] };
+type EntryOptions = { chips?: ChipTable; names?: readonly (Pick<UserName, "name" | "kind"> & Partial<Pick<UserName, "shape" | "preview">>)[] };
 /** R356 (the session's Enter, Home and CAS): giacOfEntry through the session's registry. A line with no new name token is
  *  done at once (a refusal is thrown before this returns, R899); one with new ones is parsed again once `allocate` (the
  *  engine's `calc.allocate`, with Giac's free test) gave them engine names, or refused one with its words. `pairs`: the fresh ones. */

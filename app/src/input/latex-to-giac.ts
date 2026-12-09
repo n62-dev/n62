@@ -52,9 +52,11 @@ export function userValuesOf(names: readonly Pick<UserName, "name" | "kind">[]):
   return new Set(names.filter((u) => u.kind === "var").map((u) => u.name));
 }
 
-/** R630: the stored values that hold a list or matrix (UserName.list), which a bracket after indexes (`L(2)`). */
-export function userArraysOf(names: readonly Pick<UserName, "name" | "kind" | "list">[]): ReadonlySet<string> {
-  return new Set(names.filter((u) => u.kind === "var" && u.list).map((u) => u.name));
+/** R630: the stored values that hold a list or matrix, which a bracket after indexes (`L(2)`): R818's shape (Giac's list type,
+ *  a matrix), or a value shown in brackets (a bare vector, which `shape` leaves out; defsCheck.ts shapeOfEntry reads a
+ *  preview so too). An old log's entry has its shape from its preview as it is read. */
+export function userArraysOf(names: readonly (Pick<UserName, "name" | "kind"> & Partial<Pick<UserName, "shape" | "preview">>)[]): ReadonlySet<string> {
+  return new Set(names.filter((u) => u.kind === "var" && (u.shape === "list" || u.shape === "matrix" || (u.preview ?? "").trimStart().startsWith("["))).map((u) => u.name));
 }
 
 /** The single letter an input defines as a function (`p(x):=...`), if any. */

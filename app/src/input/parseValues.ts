@@ -7,7 +7,7 @@ import { chipName, chipToGiac, nameKey } from "./chip-giac.ts";
 import { pureChip } from "./ratioChip.ts";
 import type { Json } from "./emit.ts";
 import { BASE_PREFIX, type UnitsInfo } from "./parseTables.ts";
-import { holdsList } from "../engine/giacPrintStart.ts";
+import { holdsList } from "../engine/giacPrint.ts";
 import { percentSigma } from "./pmPercent.ts";
 import { CARET, EMARK, PERMILLE, promptId, type Tok } from "./tokenize.ts";
 import { eLiteral, tenPowerAt } from "./tenPower.ts";
