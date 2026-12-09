@@ -69,7 +69,6 @@ The six S1 lines (nr1208-bu-1, -vr-1, -vg-2, -be-1, -be-2, -be-3) are in the bac
 - **The 12-04 (1) Paste-as-typed package:** decided, unplaced; the coord mints it after the tag.
 - **dc-7, 24 package files in no queue:** A201 A205 A208 A209 A210 A250 A251 A252 A253 G501 G503 G512 G513 G514 G517 G521 G523 G525 G526 R515 R516 R517 R520 R523: one coord pass queues those whose After is queued and names the rest with their condition (question 4 settles A250–A253).
 - **Carried since 11-14, a third time, no package:** AZERTY chords; a frozen writer tab's Use here (`state/handOver.ts`); A40's device path; 11-09 vg-2's nine hangs; engine English in the info lines. Recommended: the next pass drops them by name.
-- **`test:pwa` outside the pipeline:** pass 312's A296 (run 2123) fixed the kill switch and its test, but `scripts/pipeline.sh` still never runs `npm run test:pwa`, so it can go red unseen again: a small annabell package, for the coord.
 - **dc-10's line citation** in A288.md:4 (a decisions.md line number): for the coord.
 
 ## 6. Questions for the owner
