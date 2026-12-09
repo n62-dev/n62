@@ -7,7 +7,7 @@
 // moves is a tie that check cannot separate, refused as an unproven tie is (decisions.ts onCut). Synchronous, UI-free;
 // only erasable TypeScript syntax.
 import { decisionCuts } from "./decisions.ts";
-import { icdfCalls, icdfPolished, ICDF_DIGITS, ICDF_FAILED, polishedAt } from "./icdf.ts";
+import { icdfCalls, icdfPolished, ICDF_DIGITS, ICDF_FAILED, polishedAt, type Polished } from "./icdf.ts";
 import { callsOf, isError } from "./giacPrint.ts";
 import { isAudited, valuePrecision, withDigits, type Giac } from "./numericRead.ts";
 import { EQ_DIFF, EQ_INEXACT_FLAG, EQ_VERDICT, testSides } from "./ourNames.ts";
@@ -32,23 +32,26 @@ const AGAINST = (P: number): [number, -1 | 0 | 1][] => [[P + 20, 0], [P, 1], [P,
 
 /**
  * Whether the decisions of `expr` (its cuts) hold on the polished values of the inverse functions it calls: "holds" when
- * every run of AGAINST prints the cuts' list as at P, "tie" when one prints another. Null when `expr` calls none, has no
- * cut, or a run fails or falls back to Giac's value (the caller's checks stand). One run of the list per precision.
+ * every run of AGAINST gives each cut that is an integer at P the same integer, "tie" when one gives another. A cut with
+ * no integer at P (a bound variable: sum(floor(k*student_icdf(1,0.9)),k,1,3)) is not read. Null when `expr` calls none,
+ * has no cut read, or a run fails or falls back to Giac's value (the caller's checks stand). One run of the list per
+ * precision.
  */
 export function icdfDecides(giac: Giac, expr: string, digits: number): "holds" | "tie" | null {
   if (!inverseCalls(expr).length) return null;
   const list = cutList(expr);
   if (!list) return null;
-  const read = (p?: number, nudge: -1 | 0 | 1 = 0): string | null => {
+  const read = (p?: number, nudge: -1 | 0 | 1 = 0): Polished | null => {
     const r = polishedAt(giac, list, digits, p, nudge);
-    return r.failed || isError(r.print) ? null : r.print;
+    return r.failed || isError(r.print) ? null : r;
   };
   const a = read();
-  if (a === null) return null;
+  const at = a ? a.leaves.flatMap((l, k) => (l.kind === "integer" ? [k] : [])) : [];
+  if (!a || !at.length) return null;
   for (const [p, nudge] of AGAINST(valuePrecision(digits))) {
     const b = read(p, nudge);
-    if (b === null) return null;
-    if (b !== a) return "tie";
+    if (!b || b.leaves.length !== a.leaves.length) return null;
+    if (at.some((k) => b.leaves[k]!.text !== a.leaves[k]!.text)) return "tie";
   }
   return "holds";
 }

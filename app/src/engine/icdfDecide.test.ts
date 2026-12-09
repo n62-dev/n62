@@ -64,5 +64,7 @@ describe.skipIf(!giacAvailable())("G846: a decision over a polished inverse dist
     expect(both("floor(student_icdf(1,0.9))")).toEqual(["3", "3"]);
     expect(both("gammad_icdf(2,3,1/2)==0")).toEqual(["false", "false"]);
     expect(both("student_icdf(1,0.9)<1")).toEqual(["false", "false"]);
+    // a cut over a bound variable is not read as a tie: 3 + 6 + 9 (k·3.0777, derived)
+    expect(both("sum(floor(k*student_icdf(1,0.9)),k,1,3)")).toEqual(["18", "18"]);
   });
 });
