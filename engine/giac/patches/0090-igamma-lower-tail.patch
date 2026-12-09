@@ -1,0 +1,147 @@
+# Upstream: giac 2.1.0 usual.cc lower_incomplete_gamma(double,double,bool) and _lower_incomplete_gamma (G848): the double routine returned 1 (Gamma(s) unregularized) whenever z^s*exp(-z)/Gamma(s+1) was below exp(-37), a test for the complete tail past s that also holds for a tiny z below s, where the lower tail is tiny: igamma(2,3e-13,1) = 1 (right 4.49999999999910e-26, mpmath gammainc), igamma(5,1e-8,1) = 1 (8.33333326388889e-43), igamma(2.5,1e-20) = 1.32934038818 (Gamma(5/2); right 4e-51), so gammad_cdf(2,3,10^-13) = 1; the regularized igamma had no MPFR path, so evalf(igamma(2,3/10^13,1),30) stayed unevaluated, and the unregularized one took an MPFR x below epsilon (1e-12) for 0 (evalf(igamma(5/2,10^-20),40) = 0). Now the shortcut runs only for z >= s (the continued fraction below takes z < s, as it did above exp(-37)); and for real a > 0 and x > 0, one MPFR and the other MPFR or exact, with 2*x <= a+1, the lower igamma, regularized or not, is its series x^a*exp(-x)/Gamma(a+1)*sum(x^n/((a+1)...(a+n))) (times Gamma(a) unregularized), whose terms are positive and at most half the one before, at the arguments' precision plus 64 bits and t's exponent (t = a*ln(x)-x-lngamma(a+1)). Other arguments keep Giac's path (unevaluated at Digits > 14).
+# Changed by Pascaline contributors, 2026-12-09
+--- a/src/usual.cc
++++ b/src/usual.cc
+@@ -9854,7 +9854,10 @@
+ 
+   gen lower_incomplete_gamma(double s,double z,bool regularize,GIAC_CONTEXT){ // regularize=true by default
+     // should be fixed if z is large using upper_incomplete_gamma asymptotics
+-    if (z>0 && -z+s*std::log(z)-lngamma(s+1)<-37)
++    // N62 patch 0090 (G848): the tail is complete only past s; below s the same test means the lower tail is tiny
++    // (z^s*exp(-z)/Gamma(s+1) below exp(-37)), which returned 1 (igamma(2,3e-13,1), right 4.5e-26): the continued
++    // fraction below gives it
++    if (z>0 && z>=s && -z+s*std::log(z)-lngamma(s+1)<-37)
+       return regularize?1:std::exp(lngamma(s));
+     if (z<0){
+       // FIXME: this does not work if z is large with double precision
+@@ -9918,6 +9921,114 @@
+     return undef; //error
+   }
+ 
++#if defined HAVE_LIBMPFR && !defined BF2GMP_H
++  // N62 patch 0090 (G848): the value of an exact real number or an MPFR real in r (at r's precision); false otherwise
++  static bool igamma_mpfr_value(mpfr_t r,const gen & g){
++    switch (g.type){
++    case _INT_:
++      mpfr_set_si(r,g.val,MPFR_RNDN);
++      return true;
++    case _ZINT:
++      mpfr_set_z(r,*g._ZINTptr,MPFR_RNDN);
++      return true;
++    case _REAL:
++      mpfr_set(r,g._REALptr->inf,MPFR_RNDN);
++      return true;
++    case _FRAC: {
++      const gen & n=g._FRACptr->num;
++      const gen & d=g._FRACptr->den;
++      if ((n.type!=_INT_ && n.type!=_ZINT) || (d.type!=_INT_ && d.type!=_ZINT))
++	return false;
++      mpfr_t t;
++      mpfr_init2(t,mpfr_get_prec(r));
++      igamma_mpfr_value(r,n);
++      igamma_mpfr_value(t,d);
++      mpfr_div(r,r,t,MPFR_RNDN);
++      mpfr_clear(t);
++      return true;
++    }
++    default:
++      return false;
++    }
++  }
++
++  // N62 patch 0090 (G848): the lower incomplete gamma, regularized P(a,x) or not (gamma(a,x) = Gamma(a)*P(a,x)), for
++  // real a > 0 and x > 0, one of them MPFR (the other MPFR or exact), with 2*x <= a+1, by its series
++  // P(a,x) = x^a*exp(-x)/Gamma(a+1)*sum(n>=0, x^n/((a+1)*...*(a+n))): every term is positive and at most half the one
++  // before (x/(a+n+1) <= 1/2), so nothing cancels and wprec+2 terms reach the last bit. Giac had no MPFR path there
++  // (igamma(a,x,1) stayed unevaluated at Digits > 14, igamma(a,x) was 0 for x below epsilon), and its double path
++  // returned 1 for a tiny lower tail. The factor exp(t), t = a*ln(x)-x-lngamma(a+1) (-ln(a) unregularized), is
++  // computed with the precision raised by t's exponent (exp turns t's absolute error into a relative one).
++  // undef where it does not apply (the caller keeps Giac's path).
++  static gen igamma_lower_mpfr(const gen & a0,const gen & x0,bool regularize){
++    long prec=0;
++    if (a0.type==_REAL)
++      prec=long(mpfr_get_prec(a0._REALptr->inf));
++    if (x0.type==_REAL && long(mpfr_get_prec(x0._REALptr->inf))>prec)
++      prec=long(mpfr_get_prec(x0._REALptr->inf));
++    if (prec<2)
++      return undef;
++    gen res=undef;
++    long wprec=prec+64;
++    mpfr_t a,x,t,sum,term,den;
++    mpfr_inits2(wprec,a,x,t,sum,term,den,(mpfr_ptr) 0);
++    for (int pass=0;pass<2;++pass){
++      if (pass){
++	mpfr_set_prec(a,wprec); mpfr_set_prec(x,wprec); mpfr_set_prec(t,wprec);
++	mpfr_set_prec(sum,wprec); mpfr_set_prec(term,wprec); mpfr_set_prec(den,wprec);
++      }
++      if (!igamma_mpfr_value(a,a0) || !igamma_mpfr_value(x,x0))
++	break;
++      if (!mpfr_number_p(a) || !mpfr_number_p(x) || mpfr_sgn(a)<=0 || mpfr_sgn(x)<=0)
++	break;
++      mpfr_add_ui(den,a,1,MPFR_RNDN); // a+1
++      mpfr_mul_2ui(t,x,1,MPFR_RNDN); // 2*x
++      if (mpfr_cmp(t,den)>0)
++	break;
++      mpfr_log(t,x,MPFR_RNDN);
++      mpfr_mul(t,t,a,MPFR_RNDN);
++      mpfr_sub(t,t,x,MPFR_RNDN);
++      if (regularize)
++	mpfr_lngamma(term,den,MPFR_RNDN);
++      else
++	mpfr_log(term,a,MPFR_RNDN);
++      mpfr_sub(t,t,term,MPFR_RNDN); // a*ln(x)-x-lngamma(a+1), or a*ln(x)-x-ln(a)
++      long et=mpfr_zero_p(t)?0:long(mpfr_get_exp(t));
++      if (pass==0){
++	if (et>0)
++	  wprec=prec+64+et;
++	continue;
++      }
++      mpfr_exp(t,t,MPFR_RNDN);
++      if (mpfr_zero_p(t) || !mpfr_number_p(t))
++	break; // past MPFR's exponent range
++      mpfr_set_ui(sum,1,MPFR_RNDN);
++      mpfr_set_ui(term,1,MPFR_RNDN);
++      bool done=false;
++      for (long n=1;n<=wprec+64;++n){
++	mpfr_add_ui(den,a,(unsigned long) n,MPFR_RNDN); // a+n
++	mpfr_mul(term,term,x,MPFR_RNDN);
++	mpfr_div(term,term,den,MPFR_RNDN);
++	mpfr_add(sum,sum,term,MPFR_RNDN);
++	// the rest is below the last term (each ratio is at most 1/2), so the sum is complete when that term is
++	if (mpfr_zero_p(term) || long(mpfr_get_exp(term))<long(mpfr_get_exp(sum))-wprec-2){
++	  done=true;
++	  break;
++	}
++      }
++      if (!done)
++	break;
++      mpfr_t r;
++      mpfr_init2(r,prec);
++      mpfr_mul(r,t,sum,MPFR_RNDN);
++      res=real_object(r);
++      mpfr_clear(r);
++    }
++    mpfr_clears(a,x,t,sum,term,den,(mpfr_ptr) 0);
++    return res;
++  }
++#endif
++
+   gen _lower_incomplete_gamma(const gen & args,GIAC_CONTEXT){
+     if ( args.type==_STRNG && args.subtype==-1) return  args;
+     if (args.type!=_VECT)
+@@ -9932,6 +10043,15 @@
+       return lower_incomplete_gamma(v[0]._DOUBLE_val,v[1]._DOUBLE_val,s==3?!is_zero(v[2]):false,contextptr);
+     if (s<2 || s>3)
+       return gendimerr(contextptr);
++#if defined HAVE_LIBMPFR && !defined BF2GMP_H
++    // N62 patch 0090 (G848): the lower tail of MPFR arguments by its series where 2*x <= a+1 (before the is_zero test
++    // below, which took an MPFR x below epsilon for 0)
++    if (v[0].type==_REAL || v[1].type==_REAL){
++      gen r=igamma_lower_mpfr(v[0],v[1],s==3 && !is_zero(v[2]));
++      if (!is_undef(r))
++	return r;
++    }
++#endif
+     if (s==2 && is_zero(v[1],contextptr))
+       return 0;
+     if (s==2 && v[1]==plus_inf)
