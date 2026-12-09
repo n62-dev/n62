@@ -3,6 +3,7 @@
 // calls, read from the log. Needs the measurement test build (tools/device-build.sh --test --measure --install: without
 // --measure the plugin logs nothing). Run by tools/core-device.sh --checks, which holds the device lock, keeps the screen
 // awake and puts the system's touch-sound setting back. That the click is heard is not read here: only a person can.
+// The Tab One has no vibration motor: no pulse, no `vibrate` line.
 import { _android as android, expect, test, type AndroidDevice, type Page } from "@playwright/test";
 import { engineReady } from "../test/core-lib.ts";
 import { installTouchTap } from "./touch-tap.ts";
@@ -173,6 +174,8 @@ const median = (v: number[]): number => {
   return s.length % 2 === 1 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2;
 };
 
+type PressWindow = Window & { __presses?: { key: string; input: number; handled: number }[] };
+
 test("A66: one click call per press when Key click is on, none when it is off", async () => {
   test.setTimeout(240_000);
   const page = await coldStart();
@@ -186,6 +189,20 @@ test("A66: one click call per press when Key click is on, none when it is off", 
   // where a CSS point of the page is on the screen: one real tap on the empty history, read back by the page
   await page.evaluate(() => {
     window.addEventListener("pointerdown", (e: PointerEvent) => void ((window as Window & { __at?: [number, number] }).__at = [e.clientX, e.clientY]), { capture: true });
+  });
+  // each press of a key as the page gets it, on the device's clock (the log's): when the input arrived, and when it reached
+  // the page's handlers, where the pulse and the click are called
+  await page.evaluate(() => {
+    const w = window as PressWindow;
+    w.__presses = [];
+    window.addEventListener(
+      "pointerdown",
+      (e: PointerEvent) => {
+        const key = (e.target as Element | null)?.closest("[data-key]")?.getAttribute("data-key");
+        if (key) w.__presses!.push({ key, input: Date.now() - (performance.now() - e.timeStamp), handled: Date.now() });
+      },
+      { capture: true },
+    );
   });
   const probe = [400, 300] as const;
   await sh(`input tap ${probe[0]} ${probe[1]}`);
@@ -205,13 +222,19 @@ test("A66: one click call per press when Key click is on, none when it is off", 
     { click: false, sounds: 1, want: null },
     { click: false, sounds: 0, want: null },
   ];
-  const delays: number[] = [];
-  const results: { row: (typeof rows)[number]; vibrates: number; clicks: string[] }[] = [];
+  // a device with no motor (the Tab One) pulses nothing and logs no `vibrate` line, so the delay is read from the press
+  const motor = !(await sh("cmd vibrator_manager list 2>&1")).includes("No vibrator");
+  console.log(`vibration motor: ${motor ? "yes" : "none (no pulse, no vibrate lines)"}`);
+  const afterPress: number[] = [];
+  const afterInput: number[] = [];
+  const afterPulse: number[] = [];
+  const results: { row: (typeof rows)[number]; pressed: string[]; vibrates: number; clicks: string[] }[] = [];
   for (const row of rows) {
     await sh(`settings put system sound_effects_enabled ${row.sounds}`);
     await page.evaluate((click) => {
-      window.n62.session.setHaptics({ on: true, click }); // the vibration on: its line marks each press
+      window.n62.session.setHaptics({ on: true, click }); // the vibration on too: where there is a motor, a pulse per press
       window.n62.entry.clear();
+      (window as PressWindow).__presses = [];
     }, row.click);
     await wait(1000);
     const since = Number(await sh("date +%s.%N"));
@@ -221,28 +244,43 @@ test("A66: one click call per press when Key click is on, none when it is off", 
     }
     await wait(1000);
     const log = await hapticsLog(since);
+    const presses = await page.evaluate(() => (window as PressWindow).__presses!);
     const vibrates = log.filter((l) => l.text.startsWith("vibrate "));
     const clicks = log.filter((l) => l.text.startsWith("click "));
-    const own: number[] = [];
-    for (let i = 0; i < vibrates.length; i++) {
-      const click = clicks.find((c) => c.at >= vibrates[i]!.at && c.at < (vibrates[i + 1]?.at ?? Infinity));
-      if (click) own.push(Math.round((click.at - vibrates[i]!.at) * 1000));
-    }
-    delays.push(...own);
-    results.push({ row, vibrates: vibrates.length, clicks: clicks.map((c) => c.text) });
+    // a click belongs to the press (or pulse) before it; the taps are 400 ms and more apart
+    const delays = (from: number[]): number[] =>
+      from.flatMap((t, i) => {
+        const click = clicks.find((c) => c.at * 1000 >= t - 2 && c.at * 1000 < (from[i + 1] ?? Infinity) - 2);
+        return click ? [Math.round(click.at * 1000 - t)] : [];
+      });
+    const own = delays(presses.map((p) => p.handled));
+    afterPress.push(...own);
+    afterInput.push(...delays(presses.map((p) => p.input)));
+    afterPulse.push(...delays(vibrates.map((v) => v.at * 1000)));
+    results.push({ row, pressed: presses.map((p) => p.key), vibrates: vibrates.length, clicks: clicks.map((c) => c.text) });
     const counts = (text: string): number => clicks.filter((c) => c.text === text).length;
     console.log(
-      `Key click ${row.click ? "on" : "off"}, touch sounds ${row.sounds ? "on" : "off"}: ${vibrates.length} vibrate, ` +
+      `Key click ${row.click ? "on" : "off"}, touch sounds ${row.sounds ? "on" : "off"}: ${presses.length} presses, ${vibrates.length} vibrate, ` +
         `${counts("click system=true")} system=true, ${counts("click system=false")} system=false` +
-        (own.length > 0 ? `; delays ${own.join(",")} ms` : ""),
+        (own.length > 0 ? `; after the press ${own.join(",")} ms (median ${median(own)}, max ${Math.max(...own)})` : ""),
     );
   }
-  if (delays.length > 0) console.log(`click after its pulse: median ${median(delays)} ms, max ${Math.max(...delays)} ms (${delays.length} presses)`);
+  const stats = (what: string, v: number[]): void => {
+    if (v.length > 0) console.log(`click ${what}: median ${median(v)} ms, max ${Math.max(...v)} ms (${v.length} presses)`);
+  };
+  stats("after its pulse", afterPulse);
+  stats("after the press reached the page", afterPress);
+  stats("after the touch's input time", afterInput);
 
   for (const r of results) {
-    expect(r.vibrates, "every tap reached a key").toBe(PRESSES.length);
+    expect(r.pressed, "every tap reached its key").toEqual(PRESSES);
+    expect(r.vibrates).toBe(motor ? PRESSES.length : 0);
     expect(r.clicks).toEqual(r.row.want === null ? [] : new Array<string>(PRESSES.length).fill(r.row.want));
   }
-  expect(delays.length).toBe(2 * PRESSES.length);
-  expect(Math.max(...delays)).toBeLessThanOrEqual(MAX_DELAY_MS);
+  // The bar is the click's delay after its pulse. With no motor there is none, and the delay after the press is a longer
+  // interval (the call into the plugin is in it): printed above, not held to the bar (Tab One, 2026-12-09: A66f2).
+  if (motor) {
+    expect(afterPulse.length).toBe(2 * PRESSES.length);
+    expect(Math.max(...afterPulse)).toBeLessThanOrEqual(MAX_DELAY_MS);
+  }
 });
