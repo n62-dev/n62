@@ -20,7 +20,7 @@
   "src/engine/formatBase.ts": 1,
   "src/engine/giacPrint.ts": 20,
   "src/engine/giacPrintStart.ts": 7,
-  "src/engine/homeEval.ts": 4,
+  "src/engine/homeEval.ts": 3,
   "src/engine/host.ts": 3,
   "src/engine/icdf.ts": 3,
   "src/engine/library.ts": 8,
