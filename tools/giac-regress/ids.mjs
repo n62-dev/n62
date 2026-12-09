@@ -11,7 +11,7 @@ export const KNOWN_RULES = [
   [/^(g47-)?(prec-g44f?\d?-)?(prec-2-)?(normald|student|chisquare|fisher)_icdf|^prec-g44f?\d?-(normald|student|chisquare|fisher)_icdf|^g47-normald_icdf/, "register row icdf-double (G44): the inverse distribution functions return a double at any Digits (or +infinity far in a tail)"],
   [/^prec-g44f1-(evalf-)?erf-|^prec-g44f1-(evalf-)?erfc|^prec-3-UTPN/, "register row erfc-as-1-erf (G44f1): erfc is 1-erf and cancels, a small erf argument returns the argument"],
   [/^g220-normald?-cdf-/, "register row erfc-as-1-erf (G220): Giac prints normald_cdf as (erf(u)+1)/2, whose sum cancels in the lower tail at Digits 40"],
-  [/^g221-(student|studentd|chi|chisquared)-/, "register row cdf-double (G221): the forward student_cdf and chisquare_cdf are a double at any Digits, a far tail wrong from the 6th digit; a degree of freedom that is no integer is refused"],
+  [/^g221-(student|studentd|chi|chisquared)-|^g848-keep-chisquare-cdf-/, "register row cdf-double (G221): the forward student_cdf and chisquare_cdf are a double at any Digits, a far tail wrong from the 6th digit; a degree of freedom that is no integer is refused"],
   [/^g221-evalf-/, "register row cdf-double (G221): evalf of normald_cdf, normal_cdf and UTPN cancels as the erf form does: 0 in the far tail at Digits 40"],
   [/^g835-/, "register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate"],
   [/^g220-normal-icdf-/, "register row icdf-double (G44, G220): normal_icdf is normald_icdf under another name, a double at any Digits"],
@@ -38,6 +38,8 @@ export const KNOWN_IDS = new Set([
   "g221-student-5-neg100-30",
   "g221-student-30-neg8-12",
   "g221-student-30-neg8-30",
+  "g848-keep-chisquare-cdf-4-1e-12-12", // G848's controls: Home's chisquare_cdf is ours (pascdf), raw Giac's 1-UTPC a double
+  "g848-keep-chisquare-cdf-4-1e-12-30",
   "g221-student-2.5-1-12",
   "g221-student-2.5-1-30",
   "g221-studentd-5-neg100-12",
