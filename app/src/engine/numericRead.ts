@@ -7,9 +7,10 @@
 import type { ValueFacts } from "./types.ts";
 import { confirmedDigits, decimalFromString, isZero, type ComplexValue, type DecimalValue, type PrecisionWhy } from "./format.ts";
 import { decimalFromRational } from "./rational.ts";
+import { toExactLiterals } from "./exactLiterals.ts";
 import { binary64Of } from "./binary64.ts";
 import type { GiacValue } from "./bridge.ts";
-import { callsOf, functionsIn, isError, LIST_TYPE, mapNumbers, matrixTyped, type Quoting, RATIONAL, topLevelArgs, wholeCall, withoutStrings } from "./giacPrint.ts";
+import { callsOf, functionsIn, isError, LIST_TYPE, mapNumbers, matrixTyped, namesIn, numbers, outerLiterals, type Quoting, RATIONAL, topLevelArgs, vectorLiterals, wholeCall, withoutStrings } from "./giacPrint.ts";
 import { complexReplacedIn, partsOf } from "./complex.ts";
 import { AUDITED_FUNCTIONS } from "./names.ts";
 import { noisePart, ZERO } from "./rootofNoise.ts";
@@ -42,6 +43,39 @@ const FLOAT_LITERAL = /(?<![A-Za-z_0-9.])(?:\d+\.\d*|\.\d+|\d+(?=e[+-]?\d))(?:e[
 /** Giac printed a float somewhere in this text (its exact results never contain one). */
 export function hasFloat(text: string): boolean {
   return FLOAT_LITERAL.test(text.includes('"') ? withoutStrings(text, '""', "printed") : text); // G172: `"1.5"` is text
+}
+
+/** The names that hold no float: Giac's constants, and the list type of `list[…]`. */
+const NO_FLOAT_NAMES: ReadonlySet<string> = new Set(["pi", "e", "i", "infinity", "inf", LIST_TYPE.slice(0, -1)]);
+
+/** G832 (F521): typed `text` holds a vector, matrix or list literal (a `[` that indexes nothing, or `list[`) and what may
+ *  put a float beside its exact entries: a typed decimal (`0.1`, `2E3`), `approx` or `evalf`, or a name inside a literal
+ *  (it may hold a float; a name outside one scales every entry alike). Giac's arithmetic on a vector that mixes floats and exact entries runs in doubles at every Digits
+ *  (`[0.1,1]/3` holds 0.33333333333333, `[[0.1,1],[2,3]]^-1` is all doubles), so a read at W and one at W + 20 share
+ *  those doubles and agree on their noise: inv(sin(M)) confirmed 38 digits where 13 are right. */
+export function floatBesideVector(text: string): boolean {
+  const literals = vectorLiterals(text, "typed");
+  if (!literals.length) return false;
+  return (
+    [...numbers(text, "typed")].some((n) => n.mant.includes(".") || n.exp !== undefined) ||
+    functionsIn(text, "typed").some((f) => PRECISION_FNS.includes(f)) ||
+    literals.some((l) => namesIn(text.slice(l.open, l.close + 1), "typed").some((n) => !NO_FLOAT_NAMES.has(n)))
+  );
+}
+
+/** G832f1: typed `text` with each outermost vector, matrix or list literal (vectorLiterals) outside an index written as
+ *  `evalf(…)` of itself with its decimals exact, so the whole vector is Giac's floats at Digits before any arithmetic
+ *  meets it: an all-float vector stays at Digits (`evalf([1/10,1])/3` at 40 digits, inv(sin(M)) right to 38 digits at 40
+ *  where the typed one is right to 13), and a step Giac takes in doubles prints a double, which the reads see (G140). A
+ *  literal inside an index stays exact (`m[[0,1]]` fails, `m[evalf([0,1])]` reads an element). */
+export function literalsAtDigits(text: string): string {
+  let out = "";
+  let i = 0;
+  for (const { start, close } of outerLiterals(text, "typed")) {
+    out += `${text.slice(i, start)}evalf(${toExactLiterals(text.slice(start, close + 1))})`;
+    i = close + 1;
+  }
+  return out + text.slice(i);
 }
 
 /**
@@ -133,8 +167,8 @@ export function unreadPrecision(input: string): boolean {
   return unread;
 }
 
-/** G91: the facts of a value whose input holds an unread precision (unreadPrecision): ⚠ without a count, why
- *  "unchecked" (a warning it already has is kept). */
+/** G91: the facts of a value whose input holds an unread precision (unreadPrecision), or, on the float path, a float
+ *  that may stand beside a vector whose literal read failed (floatBesideVector, G832f1): ⚠ without a count, why "unchecked" (a warning it already has is kept). */
 export function unreadFacts(facts: readonly ElementFacts[]): ElementFacts[] {
   return facts.map((f) => (f.exact ? f : { ...f, reliableDigits: null, warn: f.warn ?? ("unchecked" as const) }));
 }
