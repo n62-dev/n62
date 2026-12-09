@@ -106,7 +106,8 @@ async function replayUi(page: Page, t: Task): Promise<number> {
 }
 
 /** The counter of every press (R70): what the app counted since the page opened. */
-const pressed = (page: Page): Promise<number> => page.evaluate(() => window.n62.session.taps.counts.presses);
+// (R990: the counter's chunk comes after the engine's ready; until it is in the counts read zero, the presses wait in its front)
+const pressed = (page: Page): Promise<number> => page.evaluate(async () => (await window.n62.session.taps.load(), window.n62.session.taps.counts.presses));
 
 async function start(page: Page): Promise<void> {
   await open(page, "");
@@ -114,8 +115,10 @@ async function start(page: Page): Promise<void> {
 }
 
 test.describe("task list", () => {
-  test("tasks.yaml is well formed: ten t tasks and five ui tasks, real key ids, budgets, sources", () => {
+  test("tasks.yaml is well formed: ten t tasks (seven active) and five ui tasks, real key ids, budgets, sources", () => {
     expect(tasks.filter((t) => t.kind === undefined).map((t) => t.id)).toEqual(["t01", "t02", "t03", "t04", "t05", "t06", "t07", "t08", "t09", "t10"]);
+    // R980: t09 went active at 64 presses (owner, 2026-12-07)
+    expect(tasks.filter((t) => t.kind === undefined && t.status === "active").map((t) => t.id)).toEqual(["t01", "t02", "t03", "t04", "t05", "t09", "t10"]);
     const ui = tasks.filter((t) => t.kind === "ui");
     expect(ui.map((t) => t.id)).toEqual(["u01", "u02", "u03", "u04", "u05"]);
     for (const t of ui) expect([t.status, t.budget, t.source], t.id).toEqual([t.id === "u05" ? "pending" : "active", 2, "derived"]);
@@ -164,6 +167,14 @@ test.describe("task list, lists", () => {
     // a string expect.value with a list baseline
     const s: Task = { ...(tasks.find((t) => t.id === "t05") as Task), id: "t96", baseline: { keys: ["d1"], text: ["299792458"] } };
     expect(validate([s], keyIds()).some((m) => m.includes("not a list"))).toBe(true);
+  });
+
+  // R980: an active list task's expect.text (Home's last rows) is held to its value like a baseline's
+  test("validate() rejects an active expect.text list that disagrees with expect.value", () => {
+    const wrong: Task = { ...t09(), id: "t95", expect: { ...t09().expect, text: ["9.81", "0.0182574185900"] } };
+    expect(validate([wrong], keyIds()).some((m) => m.includes("expect.text[1]"))).toBe(true);
+    const short: Task = { ...t09(), id: "t94", expect: { ...t09().expect, text: ["9.81"] } };
+    expect(validate([short], keyIds()).some((m) => m.includes("expect.text has 1 elements"))).toBe(true);
   });
 });
 
@@ -247,7 +258,10 @@ test.describe("replay", () => {
       test(`${t.id} (active) ${t.title}: result and budget`, async ({ page }) => {
         const steps = t.keys ?? [];
         const unit = typeof t.expect.unit === "string" ? t.expect.unit : undefined;
-        expect(await replay(page, steps, unit, t.expect.text as string)).toBe(unit === undefined ? t.expect.text : `${t.expect.text} ${unit}`);
+        const text = t.expect.text;
+        // R980: a list result (t09) is Home's last rows, a store's row before them
+        if (Array.isArray(text)) expect(await replayMany(page, { keys: steps, text })).toEqual(text);
+        else expect(await replay(page, steps, unit, text)).toBe(unit === undefined ? text : `${text} ${unit}`);
         // R63: a task with σ shows it as the value line does (t10: 39.5 ± 1.2)
         if (typeof t.expect.shown === "string") await expect(page.getByTestId("unit-result").locator(".value")).toHaveText(t.expect.shown);
         const n = countPresses(steps);
