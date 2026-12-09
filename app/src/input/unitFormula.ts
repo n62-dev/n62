@@ -6,7 +6,7 @@
 // beside the parser (input/), not under units/ (P20: no text reading there). Plain TS, loaded with the unit view.
 import type { Chip, ChipTable } from "./chips.ts";
 import { nameKey } from "./chip-giac.ts";
-import { chipUnit, sigmaChipOf, uncChipsIn, unitLatex } from "./chipUnit.ts";
+import { chipUnit, sigmaChipOf, uncChipsIn, unitLatex, validSlots } from "./chipUnit.ts";
 import { latexToGiacInfo } from "./latex-to-giac.ts";
 import { parseLatexInfo } from "./parse.ts";
 import { chipKeysIn } from "./chips.ts";
@@ -286,6 +286,30 @@ export function slotReading(v: { formula: SlotFormula; activeId: string }, m: { 
   const text = say(empty ? "units.read.nameEmpty" : "units.read.name", { name, u: r.text });
   // (the panel joins the parts with a space)
   return empty ? { text, parts: [{ text, marked: false }], marked: false } : { ...r, text, parts: [{ text: say("units.read.name", { name, u: "" }).trimEnd(), marked: false }, ...r.parts] };
+}
+
+/** R346 (fix round 2): a picked unit row's slots (UnitRow `units`, read back checked: chipUnit.ts validSlots) by the ids of
+ *  slotFormula(line, false, chips), the formula the view opens on it with. A row written from R346 on with a name slot
+ *  carries `letters` (its request's, UnitRequest.letters) and has them already. An older row is R315's: its name slots were the stored names' with a unit alone,
+ *  slotNames[k] at u(N+k+1), so each such unit moves to the id its name takes now (a name the line no longer slots drops
+ *  it); the numbers' u1…uN and the end slot keep theirs. A unit never lands on another name's slot (C·Q saved as {u1: A}
+ *  for Q gives Q's u2 the A, C's u1 none). Undefined: no slots. */
+export function rowIds(units: unknown, line: string, chips: ChipTable): Record<string, UnitSlot> | undefined {
+  const u = units as { slots?: unknown; slotNames?: unknown; letters?: unknown } | undefined;
+  const slots = validSlots(u?.slots);
+  if (!slots || u?.letters) return slots;
+  const old = Array.isArray(u?.slotNames) ? u.slotNames : [];
+  const f = slotFormula(line, false, chips);
+  const names = f.names ?? [];
+  const n = f.slots.length - names.length;
+  const out: Record<string, UnitSlot> = {};
+  for (const [id, s] of Object.entries(slots)) {
+    const k = Number(id.slice(1)) - n - 1; // (NaN for the end slot)
+    const j = k >= 0 ? names.indexOf(old[k] as string) : -1;
+    if (!(k >= 0)) out[id] = s;
+    else if (j >= 0) out[`u${n + j + 1}`] = s;
+  }
+  return out;
 }
 
 /** R315f1: a table that holds the names `names` (Giac names) as stored with a unit, for slotFormula's slot rule alone: a

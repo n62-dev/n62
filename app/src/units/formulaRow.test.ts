@@ -4,6 +4,7 @@
 // returns for m·v²/2 with m in g and v in km/h (`m*v^2/25920` J: 10⁻³·(1/3.6)²/2 = 1/25920); the letters take their slots
 // as R315's stored names with a unit do (R346 gives every letter one). The rest is the real session, row, clipboard and
 // Copy as Python code. Expected values: derived (the factor above; the texts are the package's).
+import { rowIds } from "../input/unitFormula.ts";
 import { beforeEach, describe, expect, it } from "vitest";
 import { FakeCalc } from "../calc/fake.ts";
 import type { IndexItem } from "../find/types.ts";
@@ -186,6 +187,9 @@ describe("the formula row in Home (R347)", () => {
     expect(calls).toEqual(["set"]);
     expect(entry.value).toBe(LINE);
     expect(keptSlots(LINE)).toEqual(SLOTS); // the units key opens on them (units/view.ts)
+    // R346 fix round 2: the row, read back, carries `letters`, so the units key on it keeps its ids (no R315 remap)
+    expect(it.units?.letters).toBe(true);
+    expect(rowIds(it.units, LINE, CHIPS)).toEqual(SLOTS);
     // text on the line: the request at the caret, as a lit input's Enter
     c.insertResult(it);
     expect(calls).toEqual(["set", "insertRecalled"]);

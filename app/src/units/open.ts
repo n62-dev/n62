@@ -23,7 +23,7 @@ import { isFormula } from "./types.ts";
 import { formulaRow } from "./formulaShown.ts";
 import { engineFormat } from "../calc/port.ts";
 import { ANS_KEY, chipKeysIn, type ChipTable } from "../input/chips.ts";
-import { END, nameChips } from "../input/unitFormula.ts";
+import { END, nameChips, rowIds } from "../input/unitFormula.ts";
 import { openLayer } from "../input/backLayer.ts";
 import { userValuesOf } from "../input/latex-to-giac.ts";
 import { unitText } from "../i18n/enUnits.ts";
@@ -41,7 +41,7 @@ import { slotCatalogue } from "./slot.ts";
 import { makePanel, type PanelCopy } from "./panel.ts";
 import { ownUnits } from "./ownUnits.ts";
 import { unitCells } from "./userCells.svelte.ts";
-import { putRow, rowSlots, unitRow, type RowIn } from "./row.ts";
+import { putRow, unitRow, type RowIn } from "./row.ts";
 import { targetRow } from "../state/pickRows.ts";
 import type { ConstPick } from "./menu.ts";
 import { unitTools, type UnitTool } from "./tools.ts";
@@ -173,7 +173,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
     if (!Field) return c.dead();
     // R63: a picked unit row shows its slots again. Only the picked row: a line typed again (after a relaunch too) is a
     // new request, so its slots start empty and the keys typed into them are the whole unit (72 km/h, not km/h km/h)
-    const seed = row ? rowSlots(row) : undefined;
+    const seed = row && rowIds(row.units, line, parseChips); // R346: an R315 row's names' slots by today's ids
     /** The Home row of this visit's result (R63): a later result takes its place. */
     let rowId: number | undefined;
     /** R838: the angle unit and the digits as one text ("rad12"), those of the last request in `was` (the engine's facts, σ's

@@ -32,8 +32,8 @@ export interface RowIn {
   digits: number;
   /** R915: the request's angle mode and Giac text: the row keeps the angle it ran in, and reads the angle (the tag in the
    *  other mode, R265) by the line's rule (state/resultItem.ts readsAngleOf); R315f1: the stored names with a unit that took a
-   *  slot (UnitRequest.names), which the row keeps (UnitRow.slotNames). */
-  job?: { angle: AngleUnit; formula: string; names?: string[] | undefined };
+   *  slot (UnitRequest.names), which the row keeps (UnitRow.slotNames); R346: `letters`, a name slot on the line (UnitRow.letters). */
+  job?: { angle: AngleUnit; formula: string; names?: string[] | undefined; letters?: true | undefined };
   /** R963 (bu-3): the Ans the line read, when it holds `\ans` (Session.ansOf, at the view's opening): the row draws, copies
    *  and translates the value Ans had, as a Home row does (G642). */
   ans?: AnsSnapshot | undefined;
@@ -51,6 +51,7 @@ export function unitRow({ line, chips, q, slots, input, digits, job, ans }: RowI
   const units: UnitRow = {
     slots,
     slotNames: job?.names,
+    letters: job?.letters,
     unit: q.unit,
     dim: q.dimension,
     dimText: q.dimensionText,
@@ -94,4 +95,3 @@ export { putRow } from "../state/resultItem.ts"; // (R368: the one put path, sha
  *  for a row that is no unit row or holds none. */
 export const rowSlots = (item: HistoryItem | undefined): Record<string, UnitSlot> | undefined =>
   validSlots((item?.units as { slots?: unknown } | undefined)?.slots);
-

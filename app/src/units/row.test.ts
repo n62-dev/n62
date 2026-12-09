@@ -95,6 +95,12 @@ describe.skipIf(!giacAvailable())("the unit row (R63, real Giac)", () => {
     expect(t04row(q).readsAngle).toBeUndefined(); // no job given: neither
   });
 
+  it("R346 fix round 2: a row keeps its request's `letters` (a name slot on the line), the mark that its ids are R346's", () => {
+    const q = t04();
+    expect(unitRow({ line: "", chips: {}, q, slots: {}, input: "", digits: 12, job: { angle: "rad", formula: "x*pasu1", letters: true } }).units?.letters).toBe(true);
+    expect(unitRow({ line: "", chips: {}, q, slots: {}, input: "", digits: 12, job: { angle: "rad", formula: "2*pasu1" } }).units?.letters).toBeUndefined();
+  });
+
   it("R915: a unit row and a line row of the same Giac text get the same tag (one rule, state/resultItem.ts readsAngleOf)", async () => {
     const q = t04();
     for (const formula of ["sin(pasdeg*30)", "2*pi*25*pasu1", "cos(pasdeg*x)+1"]) {
