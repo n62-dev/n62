@@ -2,7 +2,7 @@
 // Solve app key-sequence tests on the real engine (docs/shifts/brief.md section 8, item 2).
 // Expected numbers come from tests/golden/solve.yaml (oracle = mpmath 1.3.0 at 30 digits, or derived).
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, open, tap } from "./helpers.ts";
+import { entryValue, open, tap, tapCounts } from "./helpers.ts";
 
 test.beforeEach(async ({ page }) => {
   await open(page, "");
@@ -400,6 +400,7 @@ test("Solve: Home's R = 4700 starts R in Num; I typed as 4÷2 solves V = 9400; t
   await page.locator('[data-testid="solve-table"] tr[data-name="V"] th button').tap();
   await tap(page, ["@menu", "d1"]); // Solve
   await expect(value(page, "V")).toHaveAttribute("data-value", "9400");
+  await tapCounts(page); // the counter's chunk is in (R990)
   const exported = await page.evaluate(async () => {
     const { countsText } = (await (0, eval)('import("/src/state/countsFile.ts")')) as typeof import("../src/state/countsFile.ts");
     return JSON.parse(countsText(window.n62.session.taps.counts)) as { keys: Record<string, number> };
@@ -422,11 +423,13 @@ test("Solve: Home's R = 4700 starts R in Num; I typed as 4÷2 solves V = 9400; t
 // answer's: a Solve root is numeric, confirmed to its digits and never claimed exact (engine/solve.ts), so ≈ (every digit
 // shown confirmed), as To Home's chip carries it; the package's text said "=", which the root does not claim (principle 3).
 test("Solve: V = I·R with I = 2, R = 4700 solved leaves one Home row V ≈ 9400 with its mark; a tap puts the chip on the line (R368)", async ({ page }) => {
-  const counts = (): Promise<Record<string, number>> =>
-    page.evaluate(async () => {
+  const counts = async (): Promise<Record<string, number>> => {
+    await tapCounts(page); // the counter's chunk is in (R990)
+    return page.evaluate(async () => {
       const { countsText } = (await (0, eval)('import("/src/state/countsFile.ts")')) as typeof import("../src/state/countsFile.ts");
       return (JSON.parse(countsText(window.n62.session.taps.counts)) as { keys: Record<string, number> }).keys;
     });
+  };
   await openSolve(page);
   await page.evaluate(() => (window.n62.shell.loaded.solve!.instance as unknown as { define(i: number, l: string): void }).define(0, "V=I\\cdot R"));
   await tap(page, ["@num"]);

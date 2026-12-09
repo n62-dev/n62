@@ -5,7 +5,7 @@
 // A set key keeps typing (a tap, a flick, a hold). The press is counted under its key and layer (R127). Inside Your keys a free
 // key still goes to its row.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, flick, open, tap, touch } from "./helpers.ts";
+import { entryValue, flick, open, tap, tapCounts, touch } from "./helpers.ts";
 
 const menu = (page: Page) => page.getByTestId("menu");
 const find = (page: Page) => page.getByTestId("find");
@@ -14,7 +14,7 @@ const rows = (page: Page) => menu(page).locator('[role^="menuitem"]');
 const mrow = (page: Page, id: string) => menu(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const frow = (page: Page, id: string) => find(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const mactive = (page: Page) => menu(page).locator('[role^="menuitem"][data-active="true"]');
-const count = (page: Page, name: string) => page.evaluate((n) => window.n62.session.taps.counts.keys[n] ?? 0, name);
+const count = (page: Page, name: string) => tapCounts(page).then((c) => c.keys[name] ?? 0);
 const legendOf = (page: Page, id: string, layer: "primary" | "shift" | "alpha") => page.evaluate(([i, l]) => window.n62.userKeys.labelOf(i as string, l as "primary"), [id, layer]);
 
 test.beforeEach(async ({ page }) => {
