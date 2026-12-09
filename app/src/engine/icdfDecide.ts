@@ -8,7 +8,7 @@
 // only erasable TypeScript syntax.
 import { decisionCuts } from "./decisions.ts";
 import { icdfCalls, icdfPolished, ICDF_DIGITS, ICDF_FAILED, polishedAt, type Polished } from "./icdf.ts";
-import { callsOf, isError } from "./giacPrint.ts";
+import { isError } from "./giacPrint.ts";
 import { isAudited, valuePrecision, withDigits, type Giac } from "./numericRead.ts";
 import { EQ_DIFF, EQ_INEXACT_FLAG, EQ_VERDICT, testSides } from "./ourNames.ts";
 
@@ -17,9 +17,9 @@ import { EQ_DIFF, EQ_INEXACT_FLAG, EQ_VERDICT, testSides } from "./ourNames.ts";
 export const inverseCalls = (text: string): string[] => icdfCalls(text).filter((f) => f.endsWith("_icdf"));
 
 /** The cuts of `expr` (decisions.ts decisionCuts) as one list of integers: the side of 0 of a zero cut, the integer below
- *  of an int cut, the nearest integer of a half cut. Null when there is none, or `expr` stores. */
+ *  of an int cut, the nearest integer of a half cut. Null when there is none. `expr` stores nothing (the callers run an
+ *  input that stores once, and decide an assignment's right-hand side). */
 function cutList(expr: string): string | null {
-  if (/:=|=>/.test(expr) || callsOf(expr, ["sto"], "typed").length) return null;
   const cuts = decisionCuts(expr);
   if (!cuts.length) return null;
   const one = (q: string, kind: "zero" | "int" | "half"): string =>
