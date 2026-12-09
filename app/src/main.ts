@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { idle } from "./idle.ts";
+import { holdForEngine, idle, idleAfterEngine } from "./idle.ts";
 import { mark } from "./marks.ts";
 mark("js-start");
 import "mathlive/static.css";
@@ -35,6 +35,7 @@ claimWriter((writer) => setTimeout(() => void import("./state/handOver.ts").then
 const entry = new EntryController();
 // The engine worker starts at launch (D2): it compiles the wasm on another thread while the page paints.
 const calc = createCalc();
+holdForEngine(calc.ready()); // R990: the start's preloads wait for it (idle.ts idleAfterEngine)
 const session = new Session(calc);
 if (import.meta.env.VITE_MEASURE === "1") {
   void calc.ready().then(() => mark("engine-ready"));
@@ -124,12 +125,15 @@ requestAnimationFrame(() =>
     mark("keyboard-ready");
     // Key vibration with strength needs @capacitor/core, which stays out of the start chunk (R35): load it when idle.
     idle(() => void loadNative());
-    idle(() => void import("./views/modeSheet.ts")); // fetched when idle, so the first Mode or Settings open is not slower
-    idle(() => void loadSheetView().catch(() => {})); // the sheet's view, likewise (R46)
-    idle(() => void loadTidy().catch(() => {})); // the result tidy-up (R91), likewise
-    idle(() => void loadForms()); // the Format and a b/c keys (R135), likewise
-    idle(() => void loadRemoved()); // the Undo copy of Clear and Delete (R98), likewise
-    idle(() => void loadBackLayer()); // Android back's layers (R782), likewise
+    // The preloads wait for the engine's start (R990, idle.ts): a key that needs one before it loads it on demand.
+    idleAfterEngine(() => void import("./views/modeSheet.ts")); // fetched when idle, so the first Mode or Settings open is not slower
+    // the sheet's view (R46) is not held: a bar tap and a key just after ready (the core list's c44, c45, c48) went wrong
+    // while it came on demand (R990, decisions.md "Needs the user"); its Base menu brings the forms' code (cycleForms.ts)
+    idle(() => void loadSheetView().catch(() => {}));
+    idleAfterEngine(() => void loadTidy().catch(() => {})); // the result tidy-up (R91), likewise
+    idleAfterEngine(() => void loadForms()); // the Format and a b/c keys (R135), likewise
+    idleAfterEngine(() => void loadRemoved()); // the Undo copy of Clear and Delete (R98), likewise
+    idleAfterEngine(() => void loadBackLayer()); // Android back's layers (R782), likewise
     // The history is read after the keypad is up, so it does not compete with the first paint. The kept line comes
     // after it (an Ans on it is the restored last result) and only into the view it was typed in.
     const history = session.restoreHistory();

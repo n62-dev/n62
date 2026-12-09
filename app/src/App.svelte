@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { idle } from "./idle.ts";
+  import { idleAfterEngine } from "./idle.ts";
   import type { AppShell, PaletteId } from "./apps/shell.svelte.ts";
   import type { SubMenu } from "./apps/types.ts";
   import type { ClipActions } from "./clipboard/actions.svelte.ts";
@@ -121,10 +121,10 @@
       void import("./keyboard/Fold.svelte").then((m) => (Fold = m), () => {}), session.taps.load(); // R53, R724; R320: the press counters (presses wait in the session's front)
       void import("./views/browserNote.ts").then((m) => m.browserNote(), () => {}); // R285: a browser that has not passed says so once (the chunk decides)
     };
-    idle(loadFold, 1500, 300);
+    idleAfterEngine(loadFold, 1500, 300); // R990: after the engine's start
     // the first start (R15c4): once the keypad is drawn and the browser is idle, so the tips never compete with the start
     // R706: the tips' chunk decides: the place and ☰ at the first start (if quiet), the other five at their moment
-    void tipsDue(location.search).then((due) => due && idle(() => void tipsHost().then((m) => m.startTips(quiet), () => {}), 2000, 500));
+    void tipsDue(location.search).then((due) => due && idleAfterEngine(() => void tipsHost().then((m) => m.startTips(quiet), () => {}), 2000, 500));
     const stopTaps = session.taps.listen(), stopHw = watchHw(); // R783: a hardware keyboard in use brings the ⇧ α badge back
     return () => (stopTaps(), stopHw());
   });
