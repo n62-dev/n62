@@ -18,8 +18,11 @@ import type { SheetKey } from "../views/sheetKeys.ts";
 
 /** Shift and Alpha as one key would see them: the session's state, or the layer a gesture chose. */
 export type Mods = { shift: boolean; alpha: boolean };
-/** A key (or a hardware letter, R45; Android back on a sheet, R991: its `back`) waiting for an app's or a sheet's code. */
-export type Waiting = { key: Key; mods: Mods; layer?: Layer; line?: boolean } | { letter: string } | { back: () => void };
+/** A key (or a hardware letter, R45; Android back on a sheet, R991: its `back`) waiting for an app's or a sheet's code. R991:
+ *  an Enter replayed while the row a queued Enter before it started runs would be refused (docs/05 3.5): it waits once more,
+ *  for that row (`row`; at most HOLD_MS, so an Esc behind it still stops a long job), with the keys after it, and is not lost (R8).
+ *  (Shift + Enter, an app's or a sheet's Enter waits too.) */
+export type Waiting = { key: Key; mods: Mods; layer?: Layer; line?: boolean; row?: boolean } | { letter: string } | { back: () => void };
 
 /** What the routing reads and calls: the models, the App-owned state (as accessors) and the App-owned actions. */
 export interface RouteCtx {
@@ -410,16 +413,10 @@ function replay(c: RouteCtx): void {
   for (const w of keys)
     if (c.waiting.length > 0 || c.shell.loading !== null || c.sheetLoad !== null || c.shell.sheetPending !== null || forLine(c, w)) wait(c, w); // another app or sheet started loading meanwhile (or the field is still to come), and all after it
     else if ("letter" in w) typeLetter(c, w.letter);
-    else if ("back" in w) void (c.shell.sheet && w.back()); // (R991: no sheet open then, as after a load that failed: nothing, the page stays)
-    else if (rowEnter(c, w)) void holdKeys(c, c.session.job as Promise<void>), wait(c, w);
+    else if ("back" in w) w.back(); // (R991: no sheet open then, as after a load that failed: it closes nothing, the page stays)
+    else if (c.session.job && !w.row && w.key.id === "enter") void holdKeys(c, c.session.job), (w.row = true), wait(c, w); // R991: see Waiting
     else if (!(c.shell.sheet && sheetPress(c, w.key, w.layer, w.mods)) && !sheetChunk.pad?.route(c, w.key, w.mods)) run(c, w.key, w.mods); // a sheet or the unit pad opened meanwhile takes its keys
 }
-
-/** R991: a queued Enter for Home's or CAS's line while the row an Enter before it started runs: the line would refuse it
- *  (docs/05 3.5), so it waits for the row (at most HOLD_MS) with the keys after it, and is not lost (R8). */
-const rowEnter = (c: RouteCtx, w: Waiting): boolean =>
-  !!c.session.job && "key" in w && !c.shell.sheet && c.shell.app === null && isEnter(actionFor(w.key, w.mods.shift, w.mods.alpha));
-const isEnter = (a?: ActionBody): boolean => a?.kind === "special" && a.name === "enter";
 
 const SHEET_KEYS: readonly string[] = OPENS_SHEET.slice(3); // all but settings, mode and fmtSettings (OPENS_SHEET lists those three first)
 /** Does this key open a sheet? (Mode and Settings load the view with their lists.) */
@@ -450,13 +447,11 @@ function rowsLoading(c: RouteCtx, key?: Key): boolean {
   return true;
 }
 
-/** Android back on a sheet (App.svelte's layer; `close`: one level back, or the sheet closes). R991: while keys wait for a
- *  load (R8), a sheet's view among them, it waits with them in order and acts on the sheet open then; so back on a sheet
- *  still to come (Tmpl, APP▾ or ☰ tapped before the view is in) closes it once it opens, and the page stays. */
-export function back(c: RouteCtx, close: () => void): void {
-  if (c.waiting.length > 0 || c.sheetLoad !== null || sheetUndrawn(c)) return wait(c, { back: close });
-  if (c.shell.sheet) close();
-}
+/** Android back on a sheet (App.svelte's layer, held while a sheet is open or a load is; `close`: one level back, or the sheet
+ *  closes). R991: it takes the keys' path: it waits with the keys queued for a load (R8), a sheet's view among them, in order,
+ *  and acts on the sheet open then (none: it only drops a pending open); so back on a sheet still to come (Tmpl, APP▾ or ☰
+ *  tapped before the view is in) closes it once it opens, and the page stays. With nothing pending, a microtask later. */
+export const back = (c: RouteCtx, close: () => void): void => wait(c, { back: close });
 
 /** A key fires. `layer` overrides the Shift/Alpha state for this key only: a trackpad step ("primary"), a flick up
  *  ("shift") or down ("alpha"). */

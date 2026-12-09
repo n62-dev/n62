@@ -267,7 +267,7 @@ export class Session {
   }
   get busy(): boolean { return this.pending !== undefined; } // (R860: one test for a running row, the pending getter's)
   /** R991: the job of the row submit started, while it runs (route.ts: an Enter queued behind it waits for it). */
-  job: Promise<void> | undefined;
+  declare job: Promise<void> | undefined;
   get pending(): HistoryItem | undefined {
     return [...this.home, ...this.cas].find((i) => i.status === "pending");
   }

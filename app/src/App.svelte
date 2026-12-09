@@ -91,7 +91,7 @@
     entry.onLetter = counted(hwOther("letter"), typeLetter);
     shell.onSheet = session.taps.sheet; // A241: the mis-tap counters (state/mistaps.ts) read a sheet's open and close
     shell.goTo = goTo; // the Apps sheet's Home and CAS rows
-    shell.held = () => !!sheetLoad || ctx.waiting.length > 0; // R991: keys wait for a load (R8); the e2e harness reads it
+    shell.route = ctx; // R991: the e2e harness reads its queue (test/helpers.ts noneHeld)
     shell.barSlot = () => session.settings.barSlot; // R782: slot 2's sheet marks the place it holds
     shell.setBarSlot = (slot) => {
       session.settings.barSlot = slot;
