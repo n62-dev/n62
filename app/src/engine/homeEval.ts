@@ -19,6 +19,7 @@ import { enEngine } from "../i18n/enEngine.ts";
 import { approxRange, elementAt, lostFloat, lostNumber, mayBeNumbers, powerPastRange, throughInfinity, underflow, zeroElements } from "./novalue.ts";
 import { climbedFacts, doubleElements } from "./doubleElements.ts";
 import { giacCutsOurs, giacRefusesOurs, icdfAnswer, icdfCalls } from "./icdf.ts";
+import { indexRefusal } from "./listIndex.ts";
 import { NO_BODIES, nonSquarePower, shapeRefusal, type Bodies } from "./nonsquare.ts";
 import { POLY_AT, POLY_AT_ANY_DEPTH, unaskedPoly } from "./polyvec.ts";
 import { listAsArguments } from "./listargs.ts";
@@ -450,6 +451,9 @@ export function homeEval(
     return stop ? { ...r, error: "timeout" } : r;
   };
   const refuse = (code: Refusal, path: HomePath): HomeResult => ({ ...failed(enEngine[`error.${code}`], path), error: code, approximate: false });
+  // R630: an index of a list or matrix that is no whole number (Giac truncates it) or outside (its raw error): our words, before any store
+  const badIndex = indexRefusal(giac, exactBody, fnBody.isList ?? (() => false));
+  if (badIndex) return { ...failed(badIndex.text, "exact"), error: badIndex.code, approximate: false };
 
   const viaFloat = (path: HomePath, exact?: string, text = body): HomeResult => {
     // G833 (F522): a rank over a float matrix is decided as G845 decides it on the exact path, else ⚠ without a count

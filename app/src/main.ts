@@ -40,6 +40,7 @@ if (import.meta.env.VITE_MEASURE === "1") {
   void calc.ready().then(() => mark("engine-ready"));
   if (new URLSearchParams(location.search).get("bench") === "defs") void import("./bench.ts").then((m) => m.runDefsBench(session));
   else if (new URLSearchParams(location.search).get("bench") === "library") void import("./bench.ts").then((m) => m.runLibraryBench(session));
+  else if (new URLSearchParams(location.search).get("bench") === "kv") void import("./bench.ts").then((m) => m.runKvBench(session));
   else if (new URLSearchParams(location.search).get("bench") === "keypad") void import("./keypadBench.ts").then((m) => m.runKeypadBench());
   else if (new URLSearchParams(location.search).get("bench") === "find") void import("./findBench.ts").then((m) => m.runFindBench(shell, entry));
   else if (new URLSearchParams(location.search).get("bench") === "golden") void import("./goldenBench.ts").then((m) => m.runGoldenBench());

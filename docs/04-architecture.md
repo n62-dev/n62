@@ -151,6 +151,7 @@ Cost: one `evalf` more (~1 ms, desktop) per irrational or float result.
 - **A unit result's chip (`units/chip.ts`):** Home's chip rule on the number in the unit shown, with `unc` and `unit` (label and the units key's slot, read through `input/chipUnit.ts`); a σ chip is an independent input of σ, as a constant.
 - **Ans:** `\ans` (Shift + `+`) is the view's last result, resolved at Enter from the view's last result chip, so it survives a Cancel and a relaunch; a row that read Ans keeps a snapshot of it (G642, R836), a unit-view row too: the value it drew, in one fixed form (the point, no groups; `entry/ansForm.ts`), drawn, copied and spoken in the mark and groups in force (R963). In full: [archive](archive/04-built-2026-11.md) section 47.
 - **An app's Num line (R367, `apps/numLine.ts`):** a Solve known or Function's Start and Step typed as an expression, Ans or a stored name goes through Home's path, its confirmed digits kept and shown (Solve keeps the exact text and facts as the known's); a Solve unknown with no value of its own starts at Home's stored real value; its refusals and Solve's record: [archive](archive/04-built-2026-11.md) section 49.
+- **An index (R630):** a bracket after a list or matrix (stored, Ans, a result chip) gives its element from 1, `L(2)`, `M(1,2)`, `M(2)` a row (Giac's `of`); after a number it multiplies, and Ans on an empty line goes before an operator, never `(`. An index outside or not whole is refused in our words (`engine/listIndex.ts`).
 - **Operator on an empty line:** `+ − × ÷ xʸ x² x⁻¹` on an empty entry line insert `\ans` first, as the reference does, except in a matrix grid's cell, where it types itself (R300; G2 item 74). `(−)` stays negation.
 - A value that leaves its evaluation (stored, Ans, a chip, an export) is the value shown, independent of the angle mode. Its exact text is radian text, the same in every mode, so it stays exact.
 - A stored name takes the facts of what its input read, and a run-once result that rests on a decision is ⚠. Names stored and read come from Giac's state and tree; whether an input stores, from its tree (stores.ts): a target, a state or string head, or a stored program that stores; over-reads only. The σ sheet's stored-name row (R551): [archive](archive/04-built-2026-11.md) section 55.
@@ -183,7 +184,7 @@ Every Giac path sees radians; a typed or library function keeps `pasdeg` in its 
 
 ### 3.1 State
 - Lists open on the sheet (`app/src/views/Sheet.svelte`; docs/05 3.1).
-- Any `\operatorname{name}\left(…\right)` reaches Giac as `name(…)`, so inserting a function needs no new parser rule.
+- Any `\operatorname{name}\left(…\right)` reaches Giac as `name(…)`, so inserting a function needs no new parser rule; a bracket after a stored number multiplies, after a list or matrix (stored, Ans, a result) it indexes from 1, `M(2)` a row (R630).
 
 ### 3.2 Decision: where it runs
 **Main thread** (a worker adds a round trip per key). **Gate:** `?bench=find` replays 50 queries one character at a time, timing key → list rendered; p95 ≤ 16 ms on the Tab One (annabell). Only the hits in view are built, keyed by item; a longer query searches the last one's candidates, first keys are searched when idle (rank.ts).
@@ -355,7 +356,7 @@ Every press counts 1: a key (Shift, Alpha and Enter too), each letter typed in F
 - **Decision (P20): Giac's tree, not its text.** Besides `giac_eval`, `api.cc` exports a structured bridge (`bridge.ts`), no Giac patch. Names, stores, settings and kinds come from it; only Giac's print is read as text, in one module; the main thread reads none of it: a Num cell's undef or infinity comes as its kind (HomeResult.kind, G365), and the text ratchet counts src/apps beside src/engine and src/units; new code adds no bracket loop or name regex. Guard that stays: the poly1 check (`polyvec.ts`, one eval for subtype 10); the bridge's kinds (api.cc `kindOf`) have no polynomial, so it moves only when one is added.
 
 ### 6.2 Decision: one storage plan
-One IndexedDB database `n62`, store `kv` (`state/storage.ts`). Keys:
+One IndexedDB database `n62`, store `kv` (`state/storage.ts`): one connection per tab, kept, forgotten when its open fails and closed on a version change (A203). Keys:
 
 | Key | Holds |
 |---|---|

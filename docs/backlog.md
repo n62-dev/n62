@@ -79,7 +79,7 @@ Its lines: [research/background-stream.md](research/background-stream.md) (moved
 
 ### Next (packages and order: brief section 0)
 - **Units (milestone 5; docs/04 section 4):** the first unit result on the Tab One and the Fairphone 6 (< 1 s). Gate: tasks 1–4 and 10; a unit in ≤ 4 presses at the median; `units.yaml`; the owner's hand timing.
-- **Milestone 6, Structure:** built (the archive); after the tag: EN7 (G504), EN4 (R630; `L(2)` from the keys indexes).
+- **Milestone 6, Structure:** built (the archive); after the tag: EN7 (G504); EN4 built (R630: `L(2)`, `M(1,2)` from the keys index, from 1).
 
 ### Without a package yet
 - **R155f3 (A202, the Tab One):** before MathLive mounts the entry box is 63.35 px, mounted 66.74 px: `--field-h` is 3.4 px short, so the line moves at the mount (bar: 1 px; `checks.device.spec.ts`, marked known).

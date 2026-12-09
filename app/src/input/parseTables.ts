@@ -88,6 +88,8 @@ export interface ParseOptions {
   /** R258: the stored values `\operatorname{name}` names (latex-to-giac.ts userValuesOf); absent where stored names are
    *  not read (Function, Solve). */
   userValues?: ReadonlySet<string>;
+  /** R630: the stored values that hold a list or matrix (latex-to-giac.ts userArraysOf): a bracket after one gives its element. */
+  userArrays?: ReadonlySet<string>;
   /** R356: the name registry (engine/nameRegistry.ts), through which a name token (`\operatorname{…}`, its subscript) is read;
    *  without it a name token not stored is refused, as in Function and Solve (input/parseNames.ts). */
   registry?: Names;

@@ -26,6 +26,7 @@ import { wordDefinitions, wordOfSettings } from "./wordSettings.ts";
 import { dropAngleFactor, PASDEG } from "./angles.ts";
 import { valuePrecision, withDigits } from "./numeric.ts";
 import { notBuiltin } from "./names.ts";
+import { indexRefusal } from "./listIndex.ts";
 import { holdsList, isError, leadingName, namesIn, parsePrinted, wholeCall, wordsOf } from "./giacPrint.ts";
 import { restsOnDecision } from "./decisions.ts";
 import { assignmentIn, clearingCall, formIn, formOf, functionTarget, mayStore, NOT_HERE_HEADS, programStores, scratchBack, STATE_HEADS, STRING_HEADS, writesScratch, writesThrough, type InputForm, type ProgramStores } from "./stores.ts";
@@ -837,6 +838,8 @@ export class EngineHost implements FactsHost {
     // G100: how the input stores, from its tree (stores.ts); the value is cut from the exact text
     const form = this.formFor(input);
     const asg0 = formIn(form, exactInput).assignment;
+    const badIndex = indexRefusal(this.giac, asg0 ? asg0.rhs : exactInput, this.isList); // R630: an index of a list or matrix, as in Home, nothing stored
+    if (badIndex) return fail(badIndex.text, badIndex.code);
     // G57: so does one whose value rests on a decision, which may be refused as undecided.
     // G97: and one whose value may be a power of a non-square matrix, which is refused; G106: or a list plus a number;
     // G111: or a call that may read one list as its argument list; G148: or an approx or evalf, refused past the range;

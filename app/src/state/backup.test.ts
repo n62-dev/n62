@@ -42,6 +42,7 @@ function writtenKeys(): { keys: Map<string, string>; unresolved: string[] } {
   const unresolved: string[] = [];
   for (const f of files) {
     const where = f.path.slice(SRC.length);
+    if (where === "bench.ts") continue; // measurement builds only: ?bench=kv (A203) writes its own key, in no user's store
     for (const m of f.text.matchAll(/(?:[kK]v\??\.set|\bkvSet)\(\s*(?:"([^"]+)"|'([^']+)'|([A-Za-z_$][\w$]*))/g)) {
       const literal = m[1] ?? m[2];
       if (literal !== undefined) {

@@ -230,6 +230,8 @@ function ser(e: Json, o: SerializeOptions): Out {
       throw parseError("parse.badChip");
     case "Call": // our own parser: ["Call", name, ...args]
       return call(a0 as string, args.slice(1), o);
+    case "Index": // R630: a list or matrix and its index from 1, Giac's `of` (`L(2)`, `M(1,2)`, `([3/2,9/4,3])(2)`)
+      return { s: `${wrap(ser(a0, o), 5)}(${args.slice(1).map((a) => ser(a, o).s).join(",")})`, p: 5 };
     case "Error":
       throw parseError("parse.parseError", { json: JSON.stringify(e) });
     case "Add": {

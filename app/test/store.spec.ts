@@ -267,3 +267,45 @@ test("R525: x, →, x, x², Store ▶ f, Enter defines the function f; f(3) is 9
   await tap(page, ["enter"]);
   await expect(lastResult(page)).toHaveAttribute("data-text", "9");
 });
+
+// R630 (owner, 2026-11-16, EN4): a list or matrix before a bracket gives its element, from 1; M(2) is row 2, M(1,2) the element
+// (the G2, virtual calculator, owner). Keys only. Values derived: M = [[1,2,3],[4,5,6]], L = {1.5, 2.25, 3}.
+const MATRIX23 = ["shift", "d5", "d1", "right", "d2", "right", "d3", "down", "d4", "right", "d5", "right", "d6", "right", "right"];
+const LIST3 = ["shift", "d8", "d1", "dot", "d5", "comma", "d2", "dot", "d2", "d5", "comma", "d3", "right"];
+for (const view of ["home", "cas"] as const) {
+  test(`R630 (${view}): [[1,2,3],[4,5,6]] ▶ M; Alpha M ( 2 is the row [4,5,6], Alpha M ( 1 , 2 is 2`, async ({ page }) => {
+    await tap(page, [...(view === "cas" ? ["@cas"] : []), ...MATRIX23, "shift", "emark", "alpha", "neg", "enter"]);
+    await expect(done(page)).toHaveCount(1);
+    await tap(page, ["alpha", "neg", "paren", "d2", "enter"]);
+    await expect(done(page)).toHaveCount(2);
+    await expect(lastResult(page)).toHaveAttribute("data-text", "[4,5,6]");
+    await tap(page, ["alpha", "neg", "paren", "d1", "comma", "d2", "enter"]);
+    await expect(done(page)).toHaveCount(3);
+    await expect(lastResult(page)).toHaveAttribute("data-text", "2");
+  });
+}
+
+test("R630 (Home): {1.5,2.25,3} Enter, Ans ( 2 is 2.25; a tapped list result ( 2 the same; Ans 5 ( 2 is 10", async ({ page }) => {
+  await tap(page, [...LIST3, "enter"]);
+  await expect(done(page)).toHaveCount(1);
+  await tap(page, ["shift", "add", "paren", "d2", "enter"]);
+  await expect(lastResult(page)).toHaveAttribute("data-text", "2.25");
+  await page.locator('[data-testid="result"] .result').first().tap(); // picks the list's row
+  await page.locator('[data-testid="result"] .result').first().tap(); // and puts it on the line, a result chip
+  await tap(page, ["paren", "d2", "enter"]);
+  await expect(done(page)).toHaveCount(3);
+  await expect(lastResult(page)).toHaveAttribute("data-text", "2.25");
+  await tap(page, ["d5", "enter", "shift", "add", "paren", "d2", "enter"]);
+  await expect(done(page)).toHaveCount(5);
+  await expect(lastResult(page)).toHaveAttribute("data-text", "10");
+});
+
+test("R630 (Home): {1.5,2.25,3} ▶ L; Alpha L ( 4 is refused with the words L has 3 elements", async ({ page }) => {
+  await tap(page, [...LIST3, "shift", "emark", "alpha", "sq", "enter"]);
+  await expect(done(page)).toHaveCount(1);
+  await tap(page, ["alpha", "sq", "paren", "d4", "enter"]);
+  const refused = page.locator('[data-status="error"]');
+  await expect(refused).toHaveCount(1);
+  await expect(refused.last()).toContainText("L has 3 elements");
+  await expect(refused.last()).not.toContainText("Invalid dimension");
+});
