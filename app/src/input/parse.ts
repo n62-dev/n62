@@ -9,7 +9,8 @@ import { bigOp, integral, limit, matrix, tryDerivative, tryPartial, type CalcPar
 import { ABS_LIKE, CONSTS, FACTOR_CMDS, FUNCS, GREEK, INVERSE, LOGIC_FUNCS, NAMED_FUNCS, RELATION, letterName, refuseConstTarget,
   type ParseInfo, type ParseOptions, type UnitsInfo } from "./parseTables.ts";
 import { negateUncertain } from "./pmPercent.ts";
-import { baseLiteral, chip, chipIndex, eNumber, indexAfter, nameChip, resChipKey, resultChip, signedInside, skipGroup, unitsAfter, type NameApp, type ValueParser } from "./parseValues.ts";
+import { baseLiteral, chip, chipIndex, dms, eNumber, indexAfter, markThen, nameChip, resChipKey, resultChip, signedInside, skipGroup, unitsAfter, type ValueParser } from "./parseValues.ts";
+import { bind, freeNames, inside, loneOf, planOf, type NameApp } from "./parseNameSlots.ts";
 import { APPROX, ARING, CARET, EMARK, LOGIC, MICRO, PERMILLE, promptId, tokenize, type Tok } from "./tokenize.ts";
 import { eLiteral, tenPowerAt } from "./tenPower.ts";
 import { groupDisplay, nameToken, refuseOurs, storedValue, storeName, withSubscript, type NameParser } from "./parseNames.ts";
@@ -94,31 +95,6 @@ class Parser implements CalcParser, ValueParser, NameParser {
     this.pos++;
   }
 
-  /** R346: `read` with the names it reads in a script (an exponent, a root's index, a log's base, a bound): no slot there. */
-  inside<T>(read: () => T): T {
-    this.inScript++;
-    try {
-      return read();
-    } finally {
-      this.inScript--;
-    }
-  }
-  /** R346: the appearances of `name` read since `from` (an index into `apps`) are bound by the construct just read. */
-  bind(from: number, name: unknown): void {
-    for (const a of this.apps.slice(from)) if (a.name === name) a.bound = true;
-  }
-
-  /** R346: the free names with a place outside a script (UnitsInfo.names), in written order, each at its first such place. */
-  freeNames(): NonNullable<UnitsInfo["names"]> {
-    const out = new Map<string, { name: string; at: number; slot?: string }>();
-    for (const a of this.apps) {
-      if (a.bound || a.script || out.has(a.name)) continue;
-      const id = this.nameSlot.get(a.name)?.id;
-      out.set(a.name, { name: a.name, at: a.at, ...(id !== undefined ? { slot: id } : {}) });
-    }
-    return [...out.values()].sort((a, b) => a.at - b.at);
-  }
-
   parseAll(): Json {
     if (this.toks.length === 0) throw parseError("parse.emptyInput");
     const e = this.relation();
@@ -166,7 +142,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
       const vars = Array.isArray(left) && left[0] === "Tuple" ? left.slice(1) : [left];
       if (!vars.every((v) => typeof v === "string")) throw parseError("parse.needsAVariable");
       const body = this.relation(true);
-      for (const v of vars) this.bind(from, v); // R346: the arrow's variables are bound
+      for (const v of vars) bind(this, from, v); // R346: the arrow's variables are bound
       // R525: x → body ▶ f defines the function f(x), as f(x):= does (the host logs it as a function)
       if (noStore || !this.isCmd("blacktriangleright")) return ["Lambda", ["Tuple", ...vars], body];
       return ["Assign", ["Call", this.storedName(), ...vars], body];
@@ -177,7 +153,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
       this.pos += 2;
       const right = this.relation();
       // R346: the name stored, a function's own variables, are no free names (no unit slot)
-      for (const v of Array.isArray(left) && left[0] === "Call" ? left.slice(2) : [left]) this.bind(from, v);
+      for (const v of Array.isArray(left) && left[0] === "Call" ? left.slice(2) : [left]) bind(this, from, v);
       return ["Assign", refuseConstTarget(left), right];
     }
     return left;
@@ -188,7 +164,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
     this.pos++;
     const from = this.apps.length;
     const name = refuseConstTarget(storeName(this) ?? this.additive());
-    this.bind(from, name); // R346: the name stored is no free name
+    bind(this, from, name); // R346: the name stored is no free name
     if (typeof name !== "string") this.fail("parse.expectedAName");
     return name;
   }
@@ -381,9 +357,9 @@ class Parser implements CalcParser, ValueParser, NameParser {
         this.pos++;
         if (this.isCmd("circ") || (this.isCh("{") && this.isCmd("circ", 1) && this.isCh("}", 2))) {
           this.pos += this.isCmd("circ") ? 1 : 3;
-          base = this.dms(base);
+          base = dms(this, base);
         } else {
-          base = ["Power", base, this.inside(() => this.script())];
+          base = ["Power", base, inside(this, () => this.script())];
           if (this.isCh("^")) this.fail("parse.ambiguousDoubleSuperscript");
         }
       } else if (this.isCmd(CARET)) {
@@ -391,56 +367,25 @@ class Parser implements CalcParser, ValueParser, NameParser {
         this.pos++;
         if (this.isCh("-")) {
           this.pos++;
-          base = ["Power", base, ["Negate", this.inside(() => this.postfix())]];
-        } else base = ["Power", base, this.inside(() => this.postfix())];
+          base = ["Power", base, ["Negate", inside(this, () => this.postfix())]];
+        } else base = ["Power", base, inside(this, () => this.postfix())];
       } else if (this.isCmd("degree")) {
         this.pos++;
-        base = this.dms(base);
+        base = dms(this, base);
       } else if (this.isCh("!")) {
         this.pos++;
         base = ["Factorial", base];
-        this.markThen("!");
+        markThen(this, "!");
       } else if (this.isCmd("%")) {
         this.pos++;
         base = ["Divide", base, { num: "100" }];
-        this.markThen("%");
+        markThen(this, "%");
       } else if (this.isCmd(PERMILLE)) {
         this.pos++; // R725: per mille, read as % is
         base = ["Divide", base, { num: "1000" }];
-        this.markThen("‰");
+        markThen(this, "‰");
       } else return base;
     }
-  }
-
-  /** R376 (be-7): a number right after a mark (30°15, 2%3, 5!3) is refused, naming the mark it lacks; never a product
-   *  with no × on the line (the G2 reads 30°15 as 30°15′, G2 checklist row 76). A result chip draws its digits (F25),
-   *  so 5![3] reads 5!3 and is refused as a chip beside a number is (R376f1); Ans draws a name and multiplies. */
-  private markThen(mark: string): void {
-    const t = this.peek();
-    if (t?.t === "cmd" && t.v === "res") throw parseError("parse.timesResultNumber");
-    if (t?.t !== "num") return;
-    // ° and ′ name the mark that may follow them; after ″, %, ‰ and ! only × is left (one key with {mark}: start chunk, R91)
-    throw mark === "°" ? parseError("parse.numberAfterDegree") : mark === "′" ? parseError("parse.numberAfterPrime") : parseError("parse.numberAfterMark", { mark });
-  }
-
-  /**
-   * After a degree sign: the minutes and seconds of the DMS template (Tmpl, R10), `30\degree15\prime36\doubleprime`
-   * = 30 + 15/60 + 36/3600 degrees. A prime anywhere else is not ours and stays an error. A number after the last
-   * mark (30°15, 30°15′36″2) is refused (R376).
-   */
-  private dms(deg: Json): Json {
-    const parts: Json[] = [deg];
-    let last = "°";
-    for (const [mark, per, key] of [["prime", "60", "′"], ["doubleprime", "3600", "″"]] as const) {
-      const t = this.peek();
-      if (t?.t === "num" && this.isCmd(mark, 1)) {
-        this.pos += 2;
-        parts.push(["Divide", { num: t.v }, { num: per }]);
-        last = key;
-      }
-    }
-    this.markThen(last);
-    return ["Degrees", parts.length === 1 ? deg : ["Add", ...parts]];
   }
 
   /** `\left. e \right|_{x=a}`: e evaluated at x = a (the evaluate-at template, R10). The `\left.` is consumed. */
@@ -461,7 +406,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
     const at = this.arg();
     if (!Array.isArray(at) || at[0] !== "Equal" || typeof at[1] !== "string")
       throw parseError("parse.evaluateAtWrite");
-    this.bind(from, at[1]); // R346: x of |ₓ₌ₐ is bound
+    bind(this, from, at[1]); // R346: x of |ₓ₌ₐ is bound
     return ["Subst", e, at[1], at[2] as Json];
   }
 
@@ -670,7 +615,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
         this.pos++;
         if (this.isCh("[")) {
           this.pos++;
-          const n = this.inside(() => this.relation());
+          const n = inside(this, () => this.relation());
           this.expectCh("]");
           return ["Root", this.arg(), n];
         }
@@ -783,12 +728,12 @@ class Parser implements CalcParser, ValueParser, NameParser {
     for (;;) {
       if (this.isCh("^") && power === undefined && !inverse) {
         this.pos++;
-        const e = this.inside(() => this.script());
+        const e = inside(this, () => this.script());
         if (Array.isArray(e) && e[0] === "Negate" && typeof e[1] === "object" && !Array.isArray(e[1]) && "num" in e[1] && e[1].num === "1" && head in INVERSE) inverse = true;
         else power = e;
       } else if (this.isCh("_") && head === "Log" && base === undefined) {
         this.pos++;
-        base = this.inside(() => this.arg());
+        base = inside(this, () => this.arg());
       } else break;
     }
     const callHead = inverse ? (INVERSE[head] as string) : head;
@@ -830,10 +775,10 @@ export function parseLatexInfo(latex: string, o: ParseOptions = {}): ParseInfo {
     return [q, q.parseAll()];
   };
   let [p, json] = read();
-  if (p.units && p.nameSlot.size > 0) [p, json] = read(p.apps.map((a) => (a.bound ? undefined : p.nameSlot.get(a.name)?.pasu)));
+  if (p.units && p.nameSlot.size > 0) [p, json] = read(planOf(p));
   if (p.units && p.apps.length > 0) {
-    p.units.names = p.freeNames();
-    const lone = Array.isArray(json) && json.length === 3 && json[0] === "Multiply" && p.apps.length === 1 && json[2] === p.plan?.[0] ? p.units.slots.indexOf(p.nameSlot.get(p.apps[0]!.name)!.id) : -1;
+    p.units.names = freeNames(p);
+    const lone = loneOf(p, json, p.plan, p.units.slots);
     if (lone >= 0) p.units.lone = lone;
   }
   return { json, inexact: p.inexact, ...(p.unitDropped ? { unitDropped: true } : {}), ...(p.named && Object.keys(p.named).length ? { named: p.named } : {}), ...(p.units ? { units: p.units } : {}), ...(Object.keys(p.fresh).length ? { names: p.fresh } : {}) };

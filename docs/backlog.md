@@ -69,7 +69,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 Its lines: [research/background-stream.md](research/background-stream.md) (moved 2026-11-22 for the budget; one place, edited there), and since passes 303, 305 and 311 the older lines without a package (passes 146–297).
 
 ### Next (packages and order: brief section 0)
-- **Units (milestone 5; docs/04 section 4):** the first unit result on the Tab One and the Fairphone 6 (< 1 s). Gate: tasks 1–4 and 10; a unit in ≤ 4 presses at the median; `units.yaml`; the owner's hand timing.
+- **Units (milestone 5; docs/04 section 4):** the first unit result on the Tab One and the Fairphone 6 (< 1 s). Every name on the line has a unit slot (R346, done): `m·c·T` is checked and worked out as a formula. Gate: tasks 1–4 and 10; a unit in ≤ 4 presses at the median; `units.yaml`; the owner's hand timing.
 - **Milestone 6, Structure:** built (the archive); after the tag: EN7 (G504); EN4 built (R630: `L(2)`, `M(1,2)` from the keys index, from 1).
 
 ### Without a package yet

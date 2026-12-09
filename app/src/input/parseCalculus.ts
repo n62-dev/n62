@@ -5,6 +5,7 @@ import { parseError, type ParseKey, type ParseVars } from "../i18n/enParser.ts";
 import type { Json } from "./emit.ts";
 import { letterName } from "./parseTables.ts";
 import type { Tok } from "./tokenize.ts";
+import { bind, inside, type NameApp, type NameReader } from "./parseNameSlots.ts";
 
 /** What the calculus templates use of the parser (parse.ts Parser). */
 export interface CalcParser {
@@ -26,11 +27,10 @@ export interface CalcParser {
   symbol(letter: string): Json;
   /** A parser with the same user functions for a token slice (the limit's target), run to the end. */
   subParse(toks: Tok[]): Json;
-  /** R346: the names read so far (units mode), a read in a script (no slot there), and the names read since `from` that the
-   *  construct binds (parse.ts). */
-  readonly apps: readonly unknown[];
-  inside<T>(read: () => T): T;
-  bind(from: number, name: unknown): void;
+  /** R346: the names read in units mode (parseNameSlots.ts: a script's take no slot, a bound one none). */
+  readonly apps: NameApp[];
+  inScript: number;
+  readonly nameSlot: NameReader["nameSlot"];
 }
 
 /**
@@ -52,7 +52,7 @@ export function tryPartial(pr: CalcParser): Json | undefined {
   const name = pr.symbol((v as Tok).v);
   if (typeof name !== "string") pr.fail("parse.derivativeExpectedA");
   pr.expectCh("}");
-  pr.bind(from, name); // R346: ∂/∂x binds x (no unit slot for it)
+  bind(pr, from, name); // R346: ∂/∂x binds x (no unit slot for it)
   return ["D", body, name];
 }
 
@@ -109,7 +109,7 @@ export function tryDerivative(pr: CalcParser): Json | undefined {
   pr.pos++;
   const from = pr.apps.length;
   let body = pr.implicit();
-  pr.bind(from, letterName(v.v));
+  bind(pr, from, letterName(v.v));
   for (let i = 0; i < n1; i++) body = ["D", body, letterName(v.v)];
   return body;
 }
@@ -121,7 +121,7 @@ export function integral(pr: CalcParser): Json {
   while (pr.isCh("_") || pr.isCh("^")) {
     const which = (pr.peek() as Tok).v;
     pr.pos++;
-    const e = pr.inside(() => pr.script());
+    const e = inside(pr, () => pr.script());
     if (which === "_") lo = e;
     else hi = e;
   }
@@ -134,7 +134,7 @@ export function integral(pr: CalcParser): Json {
   pr.pos += len; // the d marker; the variable follows
   const v = letterName((pr.peek() as Tok).v);
   pr.pos++;
-  pr.bind(from, v);
+  bind(pr, from, v);
   if (lo === undefined && hi === undefined) return ["Integrate", body, v];
   if (lo === undefined || hi === undefined) throw parseError("parse.integralNeedsBoth");
   return ["Integrate", body, ["Tuple", v, lo, hi]];
@@ -148,13 +148,13 @@ export function bigOp(pr: CalcParser, head: "Sum" | "Product"): Json {
   if (v?.t !== "ch" || !/^[A-Za-z]$/.test(v.v)) pr.fail("parse.expectedIndexVariable");
   pr.pos++;
   pr.expectCh("=");
-  const lo = pr.inside(() => pr.additive());
+  const lo = inside(pr, () => pr.additive());
   pr.expectCh("}");
   pr.expectCh("^");
-  const hi = pr.inside(() => pr.script());
+  const hi = inside(pr, () => pr.script());
   const from = pr.apps.length;
   const body = pr.term();
-  pr.bind(from, letterName((v as Tok).v));
+  bind(pr, from, letterName((v as Tok).v));
   return [head, body, ["Tuple", letterName((v as Tok).v), lo, hi]];
 }
 
@@ -189,7 +189,7 @@ export function limit(pr: CalcParser): Json {
   const a = pr.subParse(target);
   const from = pr.apps.length;
   const body = pr.term();
-  pr.bind(from, letterName(v.v));
+  bind(pr, from, letterName(v.v));
   const out: Json[] = ["Limit", ["Function", body, letterName(v.v)], a];
   if (dir !== undefined) out.push(dir);
   return out;
