@@ -39,6 +39,13 @@ async function statusTap(page: Page, id: string): Promise<void> {
   await page.getByTestId(`tab-${view}`).tap();
 }
 
+/** R977: the bar's format chip read as one text (`STD 12 ▾`): its word (chip-format) and its number with ▾ (chip-digits). */
+export async function expectChip(page: Page, text: string): Promise<void> {
+  const [word, ...rest] = text.split(" ");
+  await expect(page.getByTestId("chip-format")).toHaveText(word as string);
+  await expect(page.getByTestId("chip-digits")).toHaveText(rest.join(" "));
+}
+
 /** Press keys the way a hardware keyboard does (R31: the keypad key with that character, in the current Shift/Alpha
  *  state), the path that steps an open sheet from a hardware keyboard. */
 export async function sheetKey(page: Page, ids: string[]): Promise<void> {
@@ -145,6 +152,18 @@ export async function closeSheet(page: Page): Promise<void> {
   if (p) await page.mouse.click(p.x, p.y);
   else await page.locator('[role="menu"]').first().getByRole("button", { name: "Close" }).tap();
 }
+
+/** The press counters (window.n62.session.taps.counts) as a plain copy, read once the counter's chunk is in (R990: it loads after
+ *  the engine is ready and the browser is idle; until then the counts read zero and a press waits in its front) and the stored
+ *  counts are in too (R990f1: `load` resolves before the store read, `ready` after it). */
+export const tapCounts = (page: Page): Promise<{ shift: number; alpha: number; presses: number; presets: number; keys: Record<string, number> }> =>
+  page.evaluate(async () => {
+    const t = window.n62.session.taps;
+    const c = await t.load();
+    await c?.ready;
+    const { shift, alpha, presses, presets, keys } = t.counts;
+    return { shift, alpha, presses, presets, keys: { ...keys } };
+  });
 
 export const entryValue = (page: Page): Promise<string> => page.evaluate(() => window.n62.entry.value);
 

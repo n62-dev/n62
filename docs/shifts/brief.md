@@ -67,8 +67,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 | N39 | [R348](packages/R348.md) the unit view on an equation: no → Check, … | ron, Sonnet | `p1/ron-unitequation` | G388, R346 |
 | N40 | [R521](packages/R521.md) Solve solves with the rows' units: the answe … | ron, Opus | `p1/ron-solvewithunits` | R502, G522 |
 | N41 | [R503](packages/R503.md) unit slots in Solve's equations: `d = v·t + … | ron, Opus | `p1/ron-solveeqslots` | R521, R348 |
-| N42 | [R980](packages/R980.md) UI task t09 goes active at 64 presses … | ron, Opus | `p1/ron-t09active` | – |
-| N43 | [R977](packages/R977.md) the format chip's number opens the digits list … | ron, Opus | `p1/ron-chipsplit` | – |
 | N44 | [R978](packages/R978.md) Save backup and the leave say when over the cap … | ron, Opus | `p1/ron-capsay` | – |
 | N45 | [R979](packages/R979.md) the last import cycle goes … | ron, Opus | `p1/ron-sheetcycle` | – |
 | N46 | [R993](packages/R993.md) allocate waits for the name store's start | ron, Opus | `p1/ron-namestart` | – |
@@ -81,7 +79,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | B70g2 | [G847](packages/G847.md) the icdf polish reaches `icdf(law,p)`, a user function and `approx` … | gorge, Opus | `p1/gorge-icdfforms` | G835 |
-| B70g3 | [G848](packages/G848.md) Giac's regularized `igamma` is right for a tiny x … | gorge, Opus | `p1/gorge-igammatail` | – |
 | B70g4 | [G849](packages/G849.md) Giac's `betad_icdf` returns, inside [0,1], in its far tail … | gorge, Opus | `p1/gorge-betanewton` | G835 |
 | B70i | [G837](packages/G837.md) `(x^n)^(p/n)` with odd n is not folded t … | gorge, Opus | `p1/gorge-oddrootfold` | – |
 | B70j | [G838](packages/G838.md) Solve accepts a bracketed root whose f′ … | gorge, Opus | `p1/gorge-rootnoderiv` | – |
@@ -124,11 +121,10 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
-| D8 | [A240](packages/A240.md) the UI walk, weekly: review-only (`--no-worker`), its branch passed run 2110's checks | annabell, Sonnet | `p1/annabell-uiwalk` | A295 |
-| C56 | [R990](packages/R990.md) the start-time background loads wait for the engine | ron, Opus | `p1/ron-loadsafterready` | – |
-| D9 | [A294](packages/A294.md) why giac.mjs arrives late on a cold start; R990 on the Tab One | annabell, Sonnet | `p1/annabell-giacmjswait` | R990 |
-| D10 | [A296](packages/A296.md) the web kill switch passes `test:pwa` | annabell, Sonnet | `p1/annabell-killswitch` | – |
-| D11 | [A253](packages/A253.md) F-Droid's update check reads only release tags (before the tag) | annabell, Sonnet | `p1/annabell-tagpattern` | – |
+| D8 | [A240](packages/A240.md) the UI walk, weekly: review-only (`--no-worker`), its branch passed run 2110's checks; once merged, the next pass adds its `uiwalk-device.test.sh` to rules section 4's shell-test list | annabell, Sonnet | `p1/annabell-uiwalk` | A295 |
+| D8b | [R991](packages/R991.md) a bar tap and the keys after it wait for the sheet's view | ron, Opus | `p1/ron-bartapqueue` | – |
+| D9 | [A294](packages/A294.md) why giac.mjs arrives late on a cold start; R990 and R991 on the Tab One | annabell, Sonnet | `p1/annabell-giacmjswait` | R991 |
+| D10 | [A253](packages/A253.md) F-Droid's update check reads only release tags (before the tag) | annabell, Sonnet | `p1/annabell-tagpattern` | – |
 | C26e | [R981](packages/R981.md) the unit view draws a power on a number's slot in brackets, (2 m)³ | ron, Opus | `p1/ron-unitpowbracket` | – |
 | C26f | [R982](packages/R982.md) a comma in a matrix cell goes to the next cell | ron, Opus | `p1/ron-matrixcomma` | – |
 | C26g | [R983](packages/R983.md) Paste reads a matrix as Copy writes it | ron, Opus | `p1/ron-pastematrix` | R982 |

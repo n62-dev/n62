@@ -5,7 +5,7 @@
 // a switch or box row is menuitemcheckbox with aria-checked, a pick in a list menuitemradio. Hand is a choice row (Right | Left).
 // The fake engine, at 412 × 915 and 360 × 740.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { open, sheet, sheetKey, tap } from "./helpers.ts";
+import { open, sheet, sheetKey, tap, tapCounts } from "./helpers.ts";
 
 const row = (page: Page, id: string): Locator => sheet(page).locator(`[data-id="${id}"]`);
 const title = (page: Page): Locator => page.getByTestId("sheet-title");
@@ -94,7 +94,7 @@ for (const [W, H] of [[412, 915], [360, 740]] as const) {
     });
 
     test("a tap on a switch, a box and a pick in a list counts as screen:row in the press counts (R127)", async ({ page }) => {
-      const rows = (): Promise<number> => page.evaluate(() => window.n62.session.taps.counts.keys["screen:row"] ?? 0);
+      const rows = (): Promise<number> => tapCounts(page).then((c) => c.keys["screen:row"] ?? 0);
       await go(page, ["appearance"]);
       let n = await rows();
       await row(page, "plain").locator(".label").tap(); // a switch row (menuitemcheckbox)

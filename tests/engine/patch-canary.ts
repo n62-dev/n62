@@ -350,6 +350,11 @@ const CANARIES: [string, string, RegExp, string][] = [
   // n*(1-p) >= 30), so the tails are wrong and a t near 10^-15 loops with no control_c; poisson_icdf the same against t*e^m
   ["0089-discrete-icdf-exact.patch", "giac-2.1.0/src/moyal.cc", /if \(N\*P>=30 && N\*\(1-P\)>=30\)\{\s*\/\/ use approximation by normal law as a starting point/, "gen binomial_icdf(const gen & n0,const gen &p0,const gen & x_orig,GIAC_CONTEXT){"],
   ["0089-discrete-icdf-exact.patch", "giac-2.1.0/src/moyal.cc", /long_double T=t\*std::exp\(M\),B=0,prod=1;/, "gen poisson_icdf(double m,double t,GIAC_CONTEXT){"],
+  // G848, patch 0090: the double lower igamma returns 1 (Gamma(s)) when z^s*exp(-z)/Gamma(s+1) < exp(-37), for a tiny z
+  // below s too (igamma(2,3e-13,1) = 1); and an MPFR x below epsilon is 0 for the unregularized igamma, which has no
+  // MPFR path (nor has the regularized one: it stays unevaluated at Digits > 14)
+  ["0090-igamma-lower-tail.patch", "giac-2.1.0/src/usual.cc", /if \(z>0 && -z\+s\*std::log\(z\)-lngamma\(s\+1\)<-37\)\s*return regularize\?1:std::exp\(lngamma\(s\)\);/, "gen lower_incomplete_gamma(double s,double z,bool regularize,GIAC_CONTEXT){"],
+  ["0090-igamma-lower-tail.patch", "giac-2.1.0/src/usual.cc", /return gendimerr\(contextptr\);\s*if \(s==2 && is_zero\(v\[1\],contextptr\)\)\s*return 0;/, "gen _lower_incomplete_gamma(const gen & args,GIAC_CONTEXT){"],
 ];
 
 const tar = tarball(SOURCES.giac);

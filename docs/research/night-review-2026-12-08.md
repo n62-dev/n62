@@ -21,7 +21,7 @@ The six S1 root causes: section 3. host-cpu was held for most of the run: engine
 
 ## 2. The queue past the brief
 
-In the brief (owner, 2026-12-09): lane A N36b, N36c (R1003, R992, after coord's A295) and N46–N49 (R993, R994, R1001, R1002), lane B B70q–B70t (G850 to G853), lane C D10 (A296), D11 (A253). The rest, as merges free room (agent, model, branch, After):
+In the brief (owner, 2026-12-09): lane A N36b, N36c (R1003, R992, after coord's A295) and N46–N49 (R993, R994, R1001, R1002), lane B B70q–B70t (G850 to G853), lane C D10 (A253; A204's kill switch is pass 312's A296, merged in run 2123). The rest, as merges free room (agent, model, branch, After):
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | N50 | [R995](../shifts/packages/R995.md) the numpad's decimal key types the decimal mark | ron, Opus | `p1/ron-numpaddecimal` | – |
@@ -69,6 +69,7 @@ The six S1 lines (nr1208-bu-1, -vr-1, -vg-2, -be-1, -be-2, -be-3) are in the bac
 - **The 12-04 (1) Paste-as-typed package:** decided, unplaced; the coord mints it after the tag.
 - **dc-7, 24 package files in no queue:** A201 A205 A208 A209 A210 A250 A251 A252 A253 G501 G503 G512 G513 G514 G517 G521 G523 G525 G526 R515 R516 R517 R520 R523: one coord pass queues those whose After is queued and names the rest with their condition (question 4 settles A250–A253).
 - **Carried since 11-14, a third time, no package:** AZERTY chords; a frozen writer tab's Use here (`state/handOver.ts`); A40's device path; 11-09 vg-2's nine hangs; engine English in the info lines. Recommended: the next pass drops them by name.
+- **`test:pwa` outside the pipeline:** pass 312's A296 (run 2123) fixed the kill switch and its test, but `scripts/pipeline.sh` still never runs `npm run test:pwa`, so it can go red unseen again: a small annabell package, for the coord.
 - **dc-10's line citation** in A288.md:4 (a decisions.md line number): for the coord.
 
 ## 6. Questions for the owner

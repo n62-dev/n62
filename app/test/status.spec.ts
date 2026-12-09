@@ -2,7 +2,7 @@
 // R8, R722: the bar on the keypad (docs/05 3.2; the status line before R722), the Mode sheet (the chips since R15c2) and Settings (its root, Mode its row 1 since R927) (3.4). The
 // real engine for the angle test (GIAC_OUT); the fake one for the rest.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, hwOn, open, sheet, sheetKey, tap, tapHw } from "./helpers.ts";
+import { entryValue, expectChip, hwOn, open, sheet, sheetKey, tap, tapHw } from "./helpers.ts";
 
 const lastText = (page: Page) => page.locator('[data-testid="result"] .result').last();
 const ready = (page: Page) => page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
@@ -52,7 +52,7 @@ test("the bar shows the place, the angle unit, the format and digits", async ({ 
   await open(page);
   await expect(page.getByTestId("place")).toHaveAccessibleName(/^Place: Home\./);
   await expect(page.getByTestId("chip-angle")).toHaveText("RAD"); // R856: the word
-  await expect(page.getByTestId("chip-format")).toHaveText("STD 12 ▾"); // R785, R856: one target, the format and the digits
+  await expectChip(page, "STD 12 ▾"); // R785, R856, R977: the format and the digits, two targets
   await tap(page, ["@cas"]);
   await expect(page.getByTestId("place")).toHaveAccessibleName(/^Place: CAS\./);
   await tap(page, ["@plot"]);
@@ -268,7 +268,7 @@ test("digits to 20: Mode, 4, 7", async ({ page }) => {
   await expect(sheet(page).locator('[data-id="12"]')).toHaveAttribute("data-selected", "true");
   await tap(page, ["d7"]);
   await expect(sheet(page)).toBeHidden();
-  await expect(page.getByTestId("chip-format")).toHaveText("STD 20 ▾");
+  await expectChip(page, "STD 20 ▾");
   expect(await page.evaluate(() => window.n62.session.settings.digits)).toBe(20);
 });
 
@@ -277,16 +277,16 @@ test("the format and digits chip opens the Mode sheet on Format; ◀ ▶ change 
   await page.getByTestId("chip-format").tap();
   await expect(active(page)).toHaveAttribute("data-id", "format");
   await sheetKey(page, ["right"]);
-  await expect(page.getByTestId("chip-format")).toHaveText("SCI 12 ▾");
+  await expectChip(page, "SCI 12 ▾");
   await sheetKey(page, ["left"]);
-  await expect(page.getByTestId("chip-format")).toHaveText("STD 12 ▾");
+  await expectChip(page, "STD 12 ▾");
   await expect(sheet(page)).toBeVisible(); // ◀ on a setting steps it, it does not go back
   await tap(page, ["esc"]);
   await page.getByTestId("chip-format").tap(); // R785: Format is active, Significant digits the next row
   await sheetKey(page, ["down"]);
   await expect(active(page)).toHaveAttribute("data-id", "digits");
   await sheetKey(page, ["right", "right"]);
-  await expect(page.getByTestId("chip-format")).toHaveText("STD 14 ▾");
+  await expectChip(page, "STD 14 ▾");
   await sheet(page).locator('[data-id="entry"]').tap(); // a tap steps the row forward and the sheet stays
   expect(await page.evaluate(() => window.n62.session.settings.entry)).toBe("line");
   await expect(sheet(page)).toBeVisible();

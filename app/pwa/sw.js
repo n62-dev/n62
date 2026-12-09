@@ -61,16 +61,18 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
   event.respondWith(
-    caches.open(CACHE).then(async (cache) => {
+    (async () => {
+      // caches.match with cacheName never creates the cache: the kill worker (pwa/kill/sw.js) deletes it while this worker may
+      // still serve an open page, and a caches.open here would make an empty one again (A296).
       // ignoreSearch: "/?x=1" is the same page as "/". ignoreVary: servers send "Vary: Origin" and module scripts
       // are fetched with an Origin header, which the install-time requests did not have; the files are the same.
-      const hit = await cache.match(req, { ignoreSearch: true, ignoreVary: true });
+      const hit = await caches.match(req, { cacheName: CACHE, ignoreSearch: true, ignoreVary: true });
       if (hit) return hit;
       if (req.mode === "navigate") {
-        const index = await cache.match("index.html", { ignoreVary: true });
+        const index = await caches.match("index.html", { cacheName: CACHE, ignoreVary: true });
         if (index) return index;
       }
       return fetch(req);
-    }),
+    })(),
   );
 });
