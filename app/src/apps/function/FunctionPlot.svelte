@@ -107,6 +107,9 @@
       const t1 = performance.now();
       JXG = (m as unknown as { default: JXGModule }).default;
       const win = app.win ? fit(app.win) : defaultWindow();
+      // A204: functiongraph makes its x term from the text "x", which JSXGraph compiles with eval; the page's policy refuses
+      // that and JSXGraph then gives a function of nothing (a blank plot). Not compiled, it is interpreted.
+      JXG.Options.jc.compile = false;
       const b = JXG.JSXGraph.initBoard(box, {
         boundingbox: bbox(win),
         axis: true,
