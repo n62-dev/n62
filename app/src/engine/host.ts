@@ -837,10 +837,8 @@ export class EngineHost implements FactsHost {
     // definite integral, a series or a limit runs its right-hand side first, is checked, and only then stored.
     // G100: how the input stores, from its tree (stores.ts); the value is cut from the exact text
     const form = this.formFor(input);
-    const builtin = notBuiltin(this.giac);
-    const userFn = (name: string): boolean => builtin(name) && !(name in ENGINE_DEFINITIONS) && !WORKER_DEFINITION_NAMES.includes(name);
-    const typedExact = toExactLiterals(input); // G847: the polished forms below (icdfForms.ts, as Home); the log keeps it as typed
-    const { text: exactInput, hidden: icdfHidden } = icdfForms(this.giac, typedExact, userFn, form.once || (!form.assignment && form.stores));
+    const userFn = ((b) => (name: string): boolean => b(name) && !(name in ENGINE_DEFINITIONS) && !WORKER_DEFINITION_NAMES.includes(name))(notBuiltin(this.giac));
+    const typedExact = toExactLiterals(input), { text: exactInput, hidden: icdfHidden } = icdfForms(this.giac, typedExact, userFn, form.once || (!form.assignment && form.stores)); // G847
     const asg0 = formIn(form, exactInput).assignment;
     const badIndex = indexRefusal(this.giac, asg0 ? asg0.rhs : exactInput, this.isList); // R630: an index of a list or matrix, as in Home, nothing stored
     if (badIndex) return fail(badIndex.text, badIndex.code);
@@ -860,8 +858,7 @@ export class EngineHost implements FactsHost {
     let text: string;
     let ambiguous: boolean;
     try {
-      text = run();
-      if (isError(text) && body === exactInput && exactInput !== typedExact) text = run(typedExact); // G847: Giac's error names the call as typed
+      text = run(); if (isError(text) && body === exactInput && exactInput !== typedExact) text = run(typedExact); // G847: the error names the input as typed
       ambiguous = this.strict.ambiguousPower();
     } catch (e) {
       if (e instanceof GiacSyntaxError) return fail(e.message, "syntax");
