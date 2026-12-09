@@ -191,7 +191,7 @@ test("at 360 × 740 the folded bar fits with a pick, the same as without: every 
   expect(boxes.length).toBe(7); // ⌃, Home, slot 2, the mode chip's word and number (R977), the angle word, ☰ (R940: no Store ▶ · Copy ›; the modes stay)
   const items = await fbar(page).locator("[data-item]").evaluateAll((els) =>
     els.filter((e) => (e as HTMLElement).checkVisibility({ visibilityProperty: true })).map((e) => ({ n: (e as HTMLElement).dataset["item"], r: e.getBoundingClientRect() })).filter((e) => e.r.width > 0).sort((a, b) => a.r.x - b.r.x).map((e) => e.n));
-  expect(items).toEqual(["unfold", "home", "slot", "mode", "angle", "menu"]); // the lock's folded-bar: (barItems.ts FOLDED_BAR_ITEMS)
+  expect(items).toEqual(["unfold", "home", "slot", "mode", "digits", "angle", "menu"]); // the lock's folded-bar: (barItems.ts FOLDED_BAR_ITEMS; R977: the chip's number)
   for (const b of boxes) {
     expect(b.height, b.id).toBeGreaterThanOrEqual(44);
     expect(b.width, b.id).toBeGreaterThanOrEqual(32);
@@ -246,7 +246,7 @@ test("Tab walks the folded bar with a pick in its pinned order: ⌃, Home, slot 
     await page.keyboard.press("Tab");
     walk.push(await focused(page));
   }
-  expect(walk).toEqual(["unfold", "home", "slot", "mode", "chip-digits", "angle", "menu"]); // R977: the chip's number after its word
+  expect(walk).toEqual(["unfold", "home", "slot", "mode", "digits", "angle", "menu"]); // R977: the chip's number after its word
 });
 
 test("the swipe down on the line acts on the lift: still folded-not while the finger is down; back to the start and lifting cancels (R773)", async ({ page }) => {
@@ -330,7 +330,7 @@ for (const [width, height] of [[360, 740], [412, 915]] as const)
     expect(fmt.x).toBeGreaterThanOrEqual(free.x + free.width - 0.5);
     const items = await fbar(page).locator("[data-item]").evaluateAll((els) =>
       els.filter((e) => (e as HTMLElement).checkVisibility({ visibilityProperty: true })).map((e) => ({ n: (e as HTMLElement).dataset["item"], x: e.getBoundingClientRect().x })).sort((a, b) => a.x - b.x).map((e) => e.n));
-    expect(items).toEqual(["unfold", "home", "slot", "mode", "angle", "menu"]);
+    expect(items).toEqual(["unfold", "home", "slot", "mode", "digits", "angle", "menu"]);
     await fbar(page).getByTestId("chip-angle").tap(); // a tap on the word works folded too
     await expect(fbar(page).getByTestId("chip-angle")).toHaveText("DEG");
     await results(page).last().tap();
