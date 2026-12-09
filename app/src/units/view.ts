@@ -8,7 +8,7 @@
 import type { ChipTable } from "../input/chips.ts";
 import { chipSlot } from "../input/chipUnit.ts";
 import { unitText } from "../i18n/enUnits.ts";
-import { END, constLabels, namedRequest, slotFormula, unitRequest, type Namer, type NamesFound, type SlotFormula } from "../input/unitFormula.ts";
+import { END, constLabels, namedRequest, slotFormula, slotReading, unitRequest, type Namer, type NamesFound, type SlotFormula } from "../input/unitFormula.ts";
 import type { Alternative } from "./alternatives.ts";
 import type { PadEmit } from "./pad.ts";
 import { shownOf, type Shown, type UnitFormat } from "./result.ts";
@@ -18,7 +18,6 @@ import { SlotModel, type PadAction, type Reading, type SlotCatalogue } from "./s
 import { isFormula, type FormulaResult, type Quantity, type UnitError, type UnitRequest, type UnitSlot } from "./types.ts";
 import type { AltSource } from "./alternatives.ts";
 import type { AngleUnit } from "../calc/port.ts";
-import { displayOf } from "../engine/nameRegistry.ts";
 import { keptSlots, leaveLine } from "./kept.ts"; // R902: the line left with slots, for Home's note; R760: and the slots, while it stands
 
 export { shownOf, type Shown } from "./result.ts";
@@ -708,23 +707,6 @@ export class UnitView {
       this.reading = { text, parts: [{ text, marked: false }], marked: false };
       return;
     }
-    const name = this.#nameOf(this.activeId);
-    if (name === undefined) return void (this.reading = m.reading);
-    // R346: a name's slot names its name, as the registry shows it (ΔT, not DeltaT): "m: kilogram", "m: no unit"
-    if (m.empty) {
-      const text = unitText("units.read.nameEmpty", { name });
-      this.reading = { text, parts: [{ text, marked: false }], marked: false };
-      return;
-    }
-    const r = m.reading;
-    this.reading = { ...r, text: unitText("units.read.name", { name, u: r.text }), parts: [{ text: unitText("units.read.name", { name, u: "" }).trimEnd(), marked: false }, ...r.parts] }; // (the panel joins the parts with a space)
-  }
-
-  /** R346: the name (its display) whose slot `id` is: SlotFormula.names, their ids after the numbers'. */
-  #nameOf(id: string): string | undefined {
-    const f = this.formula;
-    const k = Number(id.slice(1)) - (f.slots.length - (f.names?.length ?? 0)) - 1;
-    const name = id === END ? undefined : f.names?.[k];
-    return name === undefined ? undefined : (f.displays?.[name] ?? displayOf(name));
+    this.reading = slotReading(this, m, unitText); // R346: a name's slot names it
   }
 }

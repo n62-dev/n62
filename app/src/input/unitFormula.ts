@@ -13,7 +13,9 @@ import { chipKeysIn } from "./chips.ts";
 import { TEN_POWER } from "./tenPower.ts";
 import { isName } from "../engine/giacPrintStart.ts";
 import type { UnitRequest, UnitSlot } from "../units/types.ts";
-import { currentNames, type Allocation, type NamePair, type Names } from "../engine/nameRegistry.ts";
+import type { Reading } from "../units/slot.ts";
+import type { UnitMessageKey } from "../i18n/enUnits.ts";
+import { currentNames, displayOf, type Allocation, type NamePair, type Names } from "../engine/nameRegistry.ts";
 import { withNames } from "./parseNames.ts";
 import type { UserName } from "../engine/defs.ts";
 
@@ -271,6 +273,19 @@ export function slotFormula(latex: string, end = true, table: ChipTable = {}): S
   // R356: a name token the registry does not hold yet is shown as typed (ΔT), its engine name proposed (DeltaT)
   const displays = Object.fromEntries(Object.entries(fresh ?? {}).filter(([, e]) => names.includes(e)).map(([d, e]) => [e, d]));
   return { latex: out.replace(/\u0001\d+/g, id) + to, slots: slots.map(id), ...(Object.keys(byId).length ? { chips: byId } : {}), names, ...(Object.keys(displays).length ? { displays } : {}) };
+}
+
+/** R346: the reading of the view's active slot (its model `m`): a name's slot names its name as the registry shows it (ΔT, not DeltaT), "m: kilogram" or
+ *  "m: no unit" when `empty`; any other slot's `r` as it is. `say` is the unit view's words (i18n/enUnits.ts unitText), here
+ *  in the parser's chunk, not the view's (its size pin). */
+export function slotReading(v: { formula: SlotFormula; activeId: string }, m: { reading: Reading; empty: boolean }, say: (key: UnitMessageKey, vars: Record<string, string>) => string): Reading {
+  const f = v.formula, r = m.reading, empty = m.empty;
+  const n = f.names?.[Number(v.activeId.slice(1)) - (f.slots.length - f.names.length) - 1];
+  if (n === undefined) return r;
+  const name = f.displays?.[n] ?? displayOf(n);
+  const text = say(empty ? "units.read.nameEmpty" : "units.read.name", { name, u: r.text });
+  // (the panel joins the parts with a space)
+  return empty ? { text, parts: [{ text, marked: false }], marked: false } : { ...r, text, parts: [{ text: say("units.read.name", { name, u: "" }).trimEnd(), marked: false }, ...r.parts] };
 }
 
 /** R315f1: a table that holds the names `names` (Giac names) as stored with a unit, for slotFormula's slot rule alone: a
