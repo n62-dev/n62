@@ -117,7 +117,6 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| D6 | [A203](packages/A203.md) IndexedDB open cost | annabell, Sonnet | `p1/annabell-kvopen` | – |
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
 | D8 | [A240](packages/A240.md) the UI walk, weekly | annabell, Sonnet | `p1/annabell-uiwalk` | R701 |
 | C56 | [R990](packages/R990.md) the start-time background loads wait for the engine | ron, Opus | `p1/ron-loadsafterready` | – |
