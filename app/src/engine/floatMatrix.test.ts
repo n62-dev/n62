@@ -31,11 +31,26 @@ describe("G832: floatBesideVector", () => {
     expect(floatBesideVector("l[0]*0.5")).toBe(false);
     expect(floatBesideVector("f(x)[1]+2.5")).toBe(false);
     expect(floatBesideVector('["a 2.5",1]/3')).toBe(false);
-    expect(floatBesideVector("[x1e5,2]/3")).toBe(false); // x1e5 and a2E3 are names: their digits are no typed float
-    expect(floatBesideVector("[a2E3,1]/3")).toBe(false);
-    expect(floatBesideVector("[x1e5,2]/3.5")).toBe(true); // the control: a real decimal beside the same vector
     expect(floatBesideVector('"a]"[0]*0.5')).toBe(false); // a string indexed, not a literal
     expect(floatBesideVector(`inv(sin(${M.replace("0.1", "1/10")}))`)).toBe(false);
+  });
+});
+
+describe("G832: a float that no typed decimal shows", () => {
+  it("reads approx or evalf beside a vector literal, in it or outside", () => {
+    expect(floatBesideVector("[approx(1/10),1]/3")).toBe(true);
+    expect(floatBesideVector("[evalf(1/10,20),1]/3")).toBe(true);
+    expect(floatBesideVector("[1,2]*approx(1/3)")).toBe(true);
+    expect(floatBesideVector("approx(1/10)*3")).toBe(false); // no literal
+  });
+  it("reads a name inside a vector literal (it may hold a float), not one outside, a constant or the list type", () => {
+    expect(floatBesideVector("[a,1]/3")).toBe(true);
+    expect(floatBesideVector("[[1,2],[3,a]]^-1")).toBe(true);
+    expect(floatBesideVector("[1,2]/a")).toBe(false); // outside a literal: every entry alike (G814f2's named inputs)
+    expect(floatBesideVector("list[x1e5,2]/3")).toBe(true);
+    expect(floatBesideVector("a*3")).toBe(false); // no literal
+    expect(floatBesideVector("list[pi,e,i,-infinity]/3")).toBe(false);
+    expect(floatBesideVector('["a",1]/3')).toBe(false); // a string is no name
   });
 });
 
@@ -104,6 +119,32 @@ describe.skipIf(!giacAvailable())("G832: the float path's reads of a literal bes
     const out = floatPathFacts(failing, "pasg832", `inv(sin(${M}))`, false, 30, 12);
     expect("facts" in out && out.facts.every((f) => f.reliableDigits === null && f.warn === "unchecked")).toBe(true);
     L.eval("purge(pasg832)");
+  });
+
+  // The float path itself: Home's exact run answers these inputs before it (approx) or the name must hold a float.
+  // mpmath inverse(sinm(M)) [1,1] and [1,2] with 1/10 exact, the 30 digits of RIGHT[30]
+  it.each([
+    ["approx() in the literal", "approx(1/10)", null],
+    ["a stored float name in the literal", "pasg832a", "pasg832a:=approx(1/10,100)"],
+    ["a stored exact name in the literal", "pasg832a", "pasg832a:=1/10"],
+  ])("confirms no wrong digit with %s", (_what, entry, store) => {
+    const L = engine();
+    if (store) L.eval(store);
+    const out = floatPathFacts(L, "pasg832", `inv(sin(${M.replace("0.1", entry)}))`, false, 40, 30);
+    L.eval("purge(pasg832)");
+    L.eval("purge(pasg832a)");
+    if (!("facts" in out)) throw new Error(out.error);
+    for (const [k, neg, digits, exp] of [
+      [0, true, "839553963893328597354138890208", 1],
+      [1, false, "172246591593290346949016027592", -4],
+    ] as const) {
+      const f = out.facts[k]!;
+      expect(f.warn).toBeUndefined();
+      expect(f.reliableDigits).toBeGreaterThanOrEqual(30);
+      expect(f.value.re).toMatchObject({ neg, exp });
+      // the read holds more digits than are shown: it rounds to the oracle's 30
+      expect((BigInt(f.value.re.digits.slice(0, 31).padEnd(31, "0")) + 5n) / 10n).toBe(BigInt(digits));
+    }
   });
 
   it("leaves sin(M) on the exact path, with its own ⚠ (pastCap)", () => {

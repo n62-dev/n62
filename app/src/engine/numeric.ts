@@ -630,8 +630,8 @@ export function floatPathFacts(
     const safe = forValue(giac, reads.text, "typed");
     const value = erfValueText(giac, safe, "typed");
     if (value !== safe) giac.eval(`${ICDF_FAILED}:=0`);
-    // G832: a vector literal beside a typed decimal holds Giac's doubles at W and W + 20 alike (Giac's arithmetic on a
-    // vector of floats and exact entries). G832f1: so both reads take each literal as Giac's floats at their Digits
+    // G832: a vector literal beside a float (typed, from approx, or from a name in it) holds Giac's doubles at W and W + 20 alike
+    // (Giac's arithmetic on a vector of floats and exact entries). G832f1: so both reads take each literal as Giac's floats at their Digits
     // (literalsAtDigits); when that read fails, or the input runs once, the input as it is, and nothing is confirmed.
     const mixed = floatBesideVector(safe);
     const atDigits = mixed && !once ? floatPathFactsOf(giac, name, literalsAtDigits(value), once, W, digits) : null;

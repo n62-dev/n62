@@ -10,7 +10,7 @@ import { decimalFromRational } from "./rational.ts";
 import { toExactLiterals } from "./exactLiterals.ts";
 import { binary64Of } from "./binary64.ts";
 import type { GiacValue } from "./bridge.ts";
-import { callsOf, functionsIn, isError, LIST_TYPE, mapNumbers, matrixTyped, numbers, outerLiterals, type Quoting, RATIONAL, topLevelArgs, vectorLiterals, wholeCall, withoutStrings } from "./giacPrint.ts";
+import { callsOf, functionsIn, isError, LIST_TYPE, mapNumbers, matrixTyped, namesIn, numbers, outerLiterals, type Quoting, RATIONAL, topLevelArgs, vectorLiterals, wholeCall, withoutStrings } from "./giacPrint.ts";
 import { complexReplacedIn, partsOf } from "./complex.ts";
 import { AUDITED_FUNCTIONS } from "./names.ts";
 import { noisePart, ZERO } from "./rootofNoise.ts";
@@ -45,12 +45,22 @@ export function hasFloat(text: string): boolean {
   return FLOAT_LITERAL.test(text.includes('"') ? withoutStrings(text, '""', "printed") : text); // G172: `"1.5"` is text
 }
 
-/** G832 (F521): typed `text` holds a vector, matrix or list literal (a `[` that indexes nothing, or `list[`) and a typed decimal (`0.1`,
- *  `2E3`). Giac's arithmetic on a vector that mixes floats and exact entries runs in doubles at every Digits
+/** The names that hold no float: Giac's constants, and the list type of `list[…]`. */
+const NO_FLOAT_NAMES: ReadonlySet<string> = new Set(["pi", "e", "i", "infinity", "inf", LIST_TYPE.slice(0, -1)]);
+
+/** G832 (F521): typed `text` holds a vector, matrix or list literal (a `[` that indexes nothing, or `list[`) and what may
+ *  put a float beside its exact entries: a typed decimal (`0.1`, `2E3`), `approx` or `evalf`, or a name inside a literal
+ *  (it may hold a float; a name outside one scales every entry alike). Giac's arithmetic on a vector that mixes floats and exact entries runs in doubles at every Digits
  *  (`[0.1,1]/3` holds 0.33333333333333, `[[0.1,1],[2,3]]^-1` is all doubles), so a read at W and one at W + 20 share
  *  those doubles and agree on their noise: inv(sin(M)) confirmed 38 digits where 13 are right. */
 export function floatBesideVector(text: string): boolean {
-  return vectorLiterals(text, "typed").length > 0 && [...numbers(text, "typed")].some((n) => n.mant.includes(".") || n.exp !== undefined);
+  const literals = vectorLiterals(text, "typed");
+  if (!literals.length) return false;
+  return (
+    [...numbers(text, "typed")].some((n) => n.mant.includes(".") || n.exp !== undefined) ||
+    functionsIn(text, "typed").some((f) => PRECISION_FNS.includes(f)) ||
+    literals.some((l) => namesIn(text.slice(l.open, l.close + 1), "typed").some((n) => !NO_FLOAT_NAMES.has(n)))
+  );
 }
 
 /** G832f1: typed `text` with each outermost vector, matrix or list literal (vectorLiterals) outside an index written as
@@ -158,7 +168,7 @@ export function unreadPrecision(input: string): boolean {
 }
 
 /** G91: the facts of a value whose input holds an unread precision (unreadPrecision), or, on the float path, a float
- *  beside a vector whose literal read failed (floatBesideVector, G832f1): ⚠ without a count, why "unchecked" (a warning it already has is kept). */
+ *  that may stand beside a vector whose literal read failed (floatBesideVector, G832f1): ⚠ without a count, why "unchecked" (a warning it already has is kept). */
 export function unreadFacts(facts: readonly ElementFacts[]): ElementFacts[] {
   return facts.map((f) => (f.exact ? f : { ...f, reliableDigits: null, warn: f.warn ?? ("unchecked" as const) }));
 }
