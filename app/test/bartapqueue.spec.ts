@@ -6,7 +6,7 @@
 // reads it); the controls run the same presses with the chunk in at once. The fake engine.
 import { expect, test, type Page } from "@playwright/test";
 import { engineReady } from "./core-lib.ts";
-import { entryValue, lastResult, open, sheet, tap } from "./helpers.ts";
+import { entryValue, lastResult, noneHeld, open, sheet, tap } from "./helpers.ts";
 
 /** The sheet's view module (its style part too) and the sheet's model, which comes in the same load (sheetView.svelte.ts). */
 const SHEET_VIEW = /\/src\/views\/(Sheet\.svelte|sheet\.svelte\.ts)(\?|$)/;
@@ -168,3 +168,19 @@ for (const [ms, runs] of [[800, true], [3500, false]] as const)
     }
     expect(await page.evaluate(() => window.n62.session.items.map((i) => i.latex))).toEqual(runs ? ["2+2", "3"] : ["2+2"]);
   });
+
+// R991f2 (store.spec's R550 on a loaded host): Store ▶ waits for the view, Esc queues behind it, Shift is pressed at once; the
+// queued Esc, replayed on the store sheet, closed it and used up that later Shift too, so π came out as 3. A key replayed
+// from the queue leaves the Shift or Alpha pressed after it (sheetKeys.ts: only a live press uses a one-shot up).
+test("Store ▶, Esc and Shift while the view is held, then 3 once it is in: π, the store refused, the line kept", async ({ page }) => {
+  const go = await start(page, true, false, true);
+  await tap(page, ["d3", "shift", "emark", "esc", "shift"]);
+  await page.waitForTimeout(300);
+  go();
+  await page.waitForFunction(noneHeld, undefined, { timeout: 10_000 });
+  await expect.poll(async () => (await state(page)).sheet).toBeNull();
+  expect(await page.evaluate(() => window.n62.session.shift), "the Shift pressed after Esc").toBe(true);
+  await tap(page, ["d3", "enter"]);
+  const row = page.locator('[data-status="error"]').last();
+  await expect(row).toContainText("π is a built-in name: store into another name");
+});

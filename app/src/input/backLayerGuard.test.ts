@@ -100,6 +100,28 @@ describe("backLayerFront hands its guard entry to backLayer", () => {
     expect(h.index()).toBe(0);
   });
 
+  it("an entry put over the guard before the load (the tips' chunk imports backLayer.ts, R991f2) is no back: the load closes nothing", async () => {
+    const front = await fresh();
+    const closed: string[] = [];
+    front.openLayer(() => closed.push("shift"));
+    history.pushState({ n62Layer: 0 }, ""); // (the real module's own push, over the guard)
+    await loaded(front);
+    await tick();
+    expect(closed).toEqual([]);
+  });
+
+  it("a back onto the guard from an entry over it does not use the guard up", async () => {
+    const front = await fresh();
+    const closed: string[] = [];
+    front.openLayer(() => closed.push("sheet"));
+    history.pushState({ n62Layer: 0 }, "");
+    history.go(-1);
+    await tick();
+    await loaded(front);
+    await tick();
+    expect(closed).toEqual([]);
+  });
+
   it("back before the load with every layer released only uses the guard up", async () => {
     const front = await fresh();
     front.openLayer(() => {})();

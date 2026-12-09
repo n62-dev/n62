@@ -279,7 +279,7 @@ export function sheetPress(c: RouteCtx, key: Key, layer: Layer | undefined, mods
   // R4b: while Your keys is open, a free key goes to its own slot's row (the cluster stays live above the sheet)
   if (key.user && sheet.goKey(key.id, layerOf(modsFor(c, layer)))) return true;
   const cell = level.grid?.key(c, key, layer); // R189: a matrix grid's cell is edited on the line (matrixGrid.svelte.ts)
-  if (cell === true && layer === undefined) c.session.clearModifiers(); // R300: a key the grid takes (Clear, Store ▶) uses a one-shot Shift up, as on the line
+  if (cell === true && layer === undefined && !mods) c.session.clearModifiers(); // R300: a key the grid takes (Clear, Store ▶) uses a one-shot Shift up, as on the line (a queued key, `mods`, not the Shift pressed after it: R991f2)
   if (cell !== undefined) return cell;
   // a grid whose cells show keys (Shift + 6, R18): a tap on such a key picks its cell, before its usual sheet job
   const byPlace = layer === "alpha" || layer === "shift" ? undefined : sheet.pickKey(key.id);
@@ -328,8 +328,9 @@ export function sheetAct(c: RouteCtx, key: Key, layer: Layer | undefined, mods?:
   // the line (`line`) with its Shift or Alpha, and one the sheet takes uses a one-shot Shift or Alpha up, as on the line
   const m = mods ?? (find ? { shift: c.session.shift, alpha: c.session.alpha } : modsFor(c, layer));
   const k = sheetJob(key, { kind: find ? "find" : store ? "store" : "other", filter: level.filterable, numbered: level.numbered, empty: level.filter === "", cas: c.casKeys, paste: pastes(sheet), of: sheet }, m, layer);
-  if (store && k.kind !== "line" && layer === undefined) c.session.clearModifiers();
-  if (sheet.helpCloses && k.kind === "back" && layer === undefined && isHelp(key, m, layer)) c.session.clearModifiers(); // R870: Shift + ⚙ uses its one-shot Shift up
+  // (R991f2: only a key pressed now: a queued key's replay must not take a Shift or Alpha pressed after it, Store ▶, Esc, Shift + 3)
+  if (store && k.kind !== "line" && layer === undefined && !mods) c.session.clearModifiers();
+  if (sheet.helpCloses && k.kind === "back" && layer === undefined && !mods && isHelp(key, m, layer)) c.session.clearModifiers(); // R870: Shift + ⚙ uses its one-shot Shift up
   // in Find a one-shot Shift or Alpha is used up by the key it types (a lock stays, R889); elsewhere a sheet leaves it as it is
   if (find && !mods && ((c.session.shift && !c.session.shiftLock) || (c.session.alpha && !c.session.alphaLock))) c.session.clearModifiers(); // (a queued key's was used up when it was pressed)
   switch (k.kind) {

@@ -65,12 +65,11 @@ let guard = false;
 /** R991: a back used the front's guard up before this code was in: the newest layer that waited closes instead of being pushed. */
 let backed = false;
 
-/** Called once, when the code arrives, before the layers that waited open (backLayerFront.ts; `guarded`: it put a guard on the
- *  history). If the guard is there (state 1; it is the current entry unless a back has used it up), the first layer pushed replaces it, and
+/** Called once, when the code arrives, before the layers that waited open (backLayerFront.ts; `used`: a back popped its guard). If the guard is there (state 1; it is the current entry unless a back has used it up), the first layer pushed replaces it, and
  *  when none is left to push it goes back (one traversal of ours, so onPop closes nothing). A task later, so those layers
  *  have opened. A guard left by a reload is taken the same way: it only goes back to the app's own entry. */
-export function adopt(guarded = false): void {
-  if (history.state !== 1) return void (guarded && ((backed = true), setTimeout(settle))); // (no guard, or a back before the code was in has used it up: the current entry is not it; the timeout ends `backed` when no layer waited)
+export function adopt(used = false): void {
+  if (history.state !== 1) return void (used && ((backed = true), setTimeout(settle))); // (no guard, or a back before the code was in has used it up: the current entry is not it; the timeout ends `backed` when no layer waited)
   guard = true;
   listen();
   setTimeout(settle);

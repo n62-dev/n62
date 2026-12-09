@@ -11,14 +11,17 @@
 // backLayer's own, so back with nothing open still leaves the app.
 let code: typeof import("./backLayer.ts") | undefined;
 let loading: Promise<unknown> | undefined;
-/** A guard was put on the history (adopt: one no longer there was used up by a back). */
-let guarded = false;
+/** A back popped the guard before the code was in (adopt: the newest layer that waited closes). Seen by the popstate itself, not
+ *  by the state at the load: the tips' chunk imports backLayer.ts and may have pushed its own entry over the guard (R991f2). */
+let used = false;
+const onPop = (): void => void (history.state !== 1 && (used = true)); // (a back onto the guard from an entry over it leaves the guard)
 
 /** One load for every caller (so the layers waiting on it are pushed in the order they were opened); a failed one is tried again by the next call. */
 export const loadBackLayer = (): Promise<unknown> =>
   (loading ??= import("./backLayer.ts").then(
     (m) => {
-      m.adopt(guarded); // (before the layers that waited open: their thens come after this one)
+      if (typeof window !== "undefined") window.removeEventListener("popstate", onPop);
+      m.adopt(used); // (before the layers that waited open: their thens come after this one)
       code = m;
     },
     () => (loading = undefined),
@@ -29,7 +32,7 @@ export function openLayer(close: () => void): () => void {
   if (!code && history.state !== 1)
     try {
       history.pushState(1, ""); // (state 1 marks the guard: backLayer.ts adopt finds it, or finds a back before the load has used it up)
-      guarded = true;
+      if (typeof window !== "undefined") window.addEventListener("popstate", onPop);
     } catch {
       // no history here (a sandboxed frame): back just leaves
     }
