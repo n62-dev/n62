@@ -7,6 +7,7 @@ import { chipName, chipToGiac, nameKey } from "./chip-giac.ts";
 import { pureChip } from "./ratioChip.ts";
 import type { Json } from "./emit.ts";
 import { BASE_PREFIX, type UnitsInfo } from "./parseTables.ts";
+import { holdsList } from "../engine/giacPrint.ts";
 import { percentSigma } from "./pmPercent.ts";
 import { CARET, EMARK, PERMILLE, promptId, type Tok } from "./tokenize.ts";
 import { eLiteral, tenPowerAt } from "./tenPower.ts";
@@ -35,6 +36,8 @@ export interface ValueParser {
   isCmd(v: string, k?: number): boolean;
   expectCh(v: string): void;
   groupText(): string;
+  /** The items up to the closing `close` (parse.ts Parser.list). */
+  list(close: string): Json[];
 }
 
 /**
@@ -226,6 +229,20 @@ export function chip(pr: ValueParser, key: string, what: string): Json {
     return ["Chip", { str: name }];
   }
   return ["Chip", { str: chipToGiac(c.value) }];
+}
+
+/** R630: `target` (a stored list or matrix, Ans or a result chip holding one: `list`) with a bracket after it is its element,
+ *  `L(2)`, `M(1,2)`, `M(2)` a row, from 1 (emit.ts Index, Giac's `of`); else (a number, the unit view) the bracket multiplies. */
+export function indexAfter(pr: ValueParser, target: Json, list: boolean): Json {
+  const t = pr.peek();
+  if (!list || pr.units || t?.t !== "open" || t.v !== "(") return target;
+  pr.pos++;
+  return ["Index", target, ...pr.list(")")];
+}
+
+/** R630: the chip `key` as `read` gives it, indexed when its value (Giac's text) holds a list or matrix. */
+export function chipIndex(pr: ValueParser, read: (pr: ValueParser, key: string) => Json, key: string): Json {
+  return indexAfter(pr, read(pr, key), holdsList(pr.chips[key]?.value ?? ""));
 }
 
 /** Skip one {…} group (a chip's display argument), braces balanced. */

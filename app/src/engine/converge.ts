@@ -15,6 +15,7 @@
 // two points (two checks each; two for an enclosing variable alone); any other integral pays for the second integral only
 // when f has a real singular point in [a, b]. The integral check reads its variable free of the user's assumption (G615:
 // f is rewritten to the bound name pask_, so assume(x>0) does not hide a pole). The checks run next to the engine, synchronously; only erasable TypeScript syntax.
+import type { IndexRefusal } from "./listIndex.ts";
 import { hasFloat, valuePrecision, withDigits, type Giac } from "./numeric.ts";
 import { namesOf } from "./lname.ts";
 import { callsOf, functionsIn, isError, isName, isTimeout, mapNames, splitList, topLevelArgs, wordsOf, type Quoting } from "./giacPrint.ts";
@@ -38,7 +39,7 @@ import { sumRefuted } from "./sumcheck.ts";
 /** The refusals a check of ours gives (all but the stats and word ones and `notInvertible`, which only errorRefusal reads;
  *  G223, G229, G809; and G555's `matrixOverMatrix`, which only the shape walk gives, nonsquare.ts). */
 export type CheckRefusal = "integralDiverges" | "seriesDiverges" | "sumUnchecked" | "noLimit" | "undecided" | "divisionByZero" | "overflow" | "underflow" | "noValue" | "notSquare" | "listPlusNumber" | "listAsArguments" | "listInArgument" | "lengthsDiffer" | "vectorsOnly" | "unknownFunction" | "notHere";
-export type Refusal = StatsRefusal | WordRefusal | CheckRefusal | "notInvertible" | "matrixOverMatrix";
+export type Refusal = StatsRefusal | WordRefusal | CheckRefusal | "notInvertible" | "matrixOverMatrix" | IndexRefusal;
 
 /** A check's answer: the result stands, it is refused, or the check could not finish (an error or Giac's timeout), in
  *  which case the result stands with ⚠ (nothing confirmed that it exists). */
