@@ -3,7 +3,7 @@
 // the lock flicks on Shift and Alpha, the bubble, one motion with no wait, two thumbs, the tap counter, and
 // keys typed while an app loads keeping their layer. Synthetic touches through CDP, as in gestures.spec.ts.
 import { expect, test, type CDPSession, type Page } from "@playwright/test";
-import { deadTap, entryValue, flick, hwOn, open, recordVibrations, tap, touch, vibrations } from "./helpers.ts";
+import { deadTap, entryValue, flick, hwOn, open, recordVibrations, tap, tapCounts, touch, vibrations } from "./helpers.ts";
 
 test.beforeEach(async ({ page }) => {
   await recordVibrations(page);
@@ -17,7 +17,7 @@ const mods = (page: Page) =>
     const s = window.n62.session;
     return { shift: s.shift, alpha: s.alpha, shiftLock: s.shiftLock, alphaLock: s.alphaLock, capsLock: s.capsLock };
   });
-const taps = (page: Page) => page.evaluate(() => ({ shift: window.n62.session.taps.counts.shift, alpha: window.n62.session.taps.counts.alpha }));
+const taps = (page: Page) => tapCounts(page).then((c) => ({ shift: c.shift, alpha: c.alpha }));
 
 async function centre(page: Page, id: string): Promise<{ x: number; y: number }> {
   const box = await page.locator(`[data-key="${id}"]`).boundingBox();

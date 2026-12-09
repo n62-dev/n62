@@ -6,6 +6,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { start, replayTask } from "./tasks-play.ts";
 import { benchmarkPresses, loadBenchmark, validateBenchmark, type BenchTask, type Cell } from "./benchmark-lib.ts";
+import { tapCounts } from "./helpers.ts";
 import { keyIds } from "./tasks-lib.ts";
 
 const tasks = loadBenchmark();
@@ -13,7 +14,7 @@ const rows: string[] = [];
 const keys = keyIds();
 const task = (id: string): BenchTask => tasks.find((t) => t.id === id) as BenchTask;
 /** The app's own counter of every press (R70): what docs/04 5.2 counts, as in tasks.spec.ts. */
-const pressed = (page: Page): Promise<number> => page.evaluate(() => window.n62.session.taps.counts.presses);
+const pressed = (page: Page): Promise<number> => tapCounts(page).then((c) => c.presses);
 const blank = (): Cell => ({ presses: null, seconds: null, source: null, date: null });
 /** A copy of t01 with `change` applied, for the rejection tests. */
 const variant = (change: (t: BenchTask) => void): BenchTask => {

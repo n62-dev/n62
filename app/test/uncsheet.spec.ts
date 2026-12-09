@@ -9,13 +9,13 @@
 // 8.958ᴇ9 / 3.98589ᴇ14 = 0.002247 % → 0.0022 %.
 import { expect, test, type Page } from "@playwright/test";
 import type * as Finder from "../src/find/finder.ts";
-import { entryValue, flick, open, recordVibrations, sheet, tap, vibrations } from "./helpers.ts";
+import { entryValue, flick, open, recordVibrations, sheet, tap, tapCounts, vibrations } from "./helpers.ts";
 
 const key = (page: Page, id: string) => page.locator(`[data-key="${id}"]`);
 const shiftLegend = (page: Page, id: string) => key(page, id).evaluate((k) => k.querySelector(".shiftlegend")?.textContent?.trim() ?? "");
 const head = (page: Page) => page.getByTestId("unc-head");
 const title = (page: Page) => sheet(page).getByTestId("sheet-title");
-const counts = (page: Page): Promise<Record<string, number>> => page.evaluate(() => ({ ...window.n62.session.taps.counts.keys }));
+const counts = (page: Page): Promise<Record<string, number>> => tapCounts(page).then((c) => c.keys);
 const done = (page: Page, n: number) => expect(page.locator('[data-status="done"]')).toHaveCount(n, { timeout: 20_000 });
 const up = (page: Page): Promise<unknown> =>
   page.waitForFunction(() => window.n62.unitView !== undefined && document.querySelector('[data-pad="unit"]') !== null);
