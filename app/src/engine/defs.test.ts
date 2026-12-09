@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The definitions log (docs/04 6.2) and the helpers the engine uses to build it and to check evalf(e,n) (M4-6).
 import { describe, expect, it } from "vitest";
-import { applyDefChanges, MAX_DEFS, replayOrder, userNamesOf, type DefEntry } from "./defs.ts";
+import { applyDefChanges, MAX_DEFS, replayOrder, userNamesOf, type DefChange, type DefEntry } from "./defs.ts";
 import { validDefs } from "./defsCheck.ts";
 import { floatsAsEvalf } from "./homeEval.ts";
 import { askedDigits, withAskedPrecision } from "./numeric.ts";
 import { namesIn } from "./giacPrint.ts";
+import { giacAvailable, nodeHost } from "./nodeGiac.ts";
+import { defaultHomeSettings } from "./homeEval.ts";
+import { defaultCasSettings } from "./types.ts";
 
 const entry = (name: string, kind: DefEntry["kind"], cmd: string, extra: Partial<DefEntry> = {}): DefEntry => ({
   name,
@@ -94,6 +97,38 @@ describe("R818: what a name holds", () => {
   it("stored data: a known shape is kept, any other dropped", () => {
     const good = entry("L", "var", "L:=(1)", { shape: "list" });
     expect(validDefs([good, { ...good, name: "B", shape: "tensor" }, { ...good, name: "C", kind: "assume" }]).map((e) => e.shape)).toEqual(["list", undefined, undefined]);
+  });
+});
+
+describe("R630: a name that holds a list or matrix", () => {
+  const lists = (log: DefEntry[]) => Object.fromEntries(userNamesOf(validDefs(JSON.parse(JSON.stringify(log)))).map((u) => [u.name, u.list ?? null]));
+  it("an entry stored before R630 gets `list` from its command when the log is read: a vector, a list, a matrix; a number none", () => {
+    const log = [
+      entry("L", "var", "L:=([3/2,9/4,3])"),
+      entry("K", "var", "K:=(list[1,2])"),
+      entry("M", "var", "M:=([[1,2,3],[4,5,6]])"),
+      entry("P", "var", "P:=([evalf((31415926535897932385/10^19),20),2])"),
+      entry("a", "var", "a:=(5)"),
+      entry("s", "var", "s:=(sin(x))"),
+      entry("f", "fn", "f(x):=[x,x]"),
+    ];
+    expect(lists(log)).toEqual({ L: true, K: true, M: true, P: true, a: null, s: null, f: null });
+  });
+  it("stored data: a kept `list` stays; a function or a non-list value never has one", () => {
+    expect(lists([entry("L", "var", "L:=(5)", { list: true }), { ...entry("g", "fn", "g(x):=x"), list: true }])).toEqual({ L: true, g: null });
+  });
+});
+
+describe.skipIf(!giacAvailable())("R630: the log marks a stored list or matrix, real engine", () => {
+  it("Home and CAS: a list and a matrix get list: true, a number none", async () => {
+    const host = await nodeHost();
+    const set = (changes: readonly DefChange[]) => changes.flatMap((c) => ("set" in c ? [c.set] : []));
+    const flag = (e: DefEntry[]) => Object.fromEntries(e.map((d) => [d.name, d.list ?? null]));
+    expect(flag(set(host.home("L:=[1.5,2.25,3]", defaultHomeSettings).defs))).toEqual({ L: true });
+    expect(flag(set(host.home("M:=[[1,2,3],[4,5,6]]", defaultHomeSettings).defs))).toEqual({ M: true });
+    expect(flag(set(host.home("a:=5", defaultHomeSettings).defs))).toEqual({ a: null });
+    expect(flag(set(host.cas("K:=list[1,2]", defaultCasSettings).defs))).toEqual({ K: true });
+    expect(flag(set(host.cas("b:=7", defaultCasSettings).defs))).toEqual({ b: null });
   });
 });
 

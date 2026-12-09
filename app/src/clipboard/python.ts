@@ -17,6 +17,7 @@ import { KEYWORDS } from "./pyWords.ts";
 import { PY_CONSTS, PyUnitMissing, absTemp, pintAttr, pintDim, pintText } from "./pyUnits.ts";
 import { affinity, floatText, isUncertain, sigmaTail } from "./pySigma.ts";
 import { FN, oddIndex, type Json } from "../input/emit.ts";
+import { holdsList } from "../engine/giacPrintStart.ts";
 import { ANS_KEY, type ChipTable } from "../input/chips.ts";
 import { angleInSpec, returnsAngle } from "../engine/angles.ts";
 import { FUNCTIONS, PY_FUNCTIONS } from "./pyFunctions.ts";
@@ -31,8 +32,10 @@ const PINT = new Set(["Fraction", "ureg", "Q_", "UnitRegistry", "ufloat"]);
 for (const f of FUNCTIONS.values()) SYMPY.add(f.py);
 
 /** Python ints stay exact under + - * and ** n; a division or a negative power of two of them would be a float. G216:
- *  `unit` is a pint Quantity (sympy cannot take it); in a unit row `sym` is a Fraction. */
-type Kind = "int" | "sym" | "unit";
+ *  `unit` is a pint Quantity (sympy cannot take it); in a unit row `sym` is a Fraction. R630: `list` and `matrix` are Python
+ *  lists of sympy numbers (a matrix one of rows), read only by an index (`L[2-1]`), a store or a row of their own: Python's
+ *  + and * on a list join or repeat it, so anything else refuses them (Row.ser). */
+type Kind = "int" | "sym" | "unit" | "list" | "matrix";
 /** Precedence as Python reads it: 1 + -, 2 * /, 3 unary minus, 4 **, 5 an atom. */
 interface Out {
   s: string;
@@ -134,9 +137,18 @@ class Row {
     return { s: `${wrap(base, 5)}**${wrap(ex, 5)}`, p: 4, k: "sym" };
   }
 
-  /** The allow-list: each head this package translates, and nothing else; a unit row's own (uSer) in a unit row. */
-  ser(e: Json): Out {
-    return this.u ? this.uSer(e) : this.core(e);
+  /** The allow-list: each head this package translates, and nothing else; a unit row's own (uSer) in a unit row. R630: a
+   *  list or matrix only where `lists` allows it (an index's target, a row's whole value). */
+  ser(e: Json, lists = false): Out {
+    const o = this.u ? this.uSer(e) : this.core(e);
+    return !lists && (o.k === "list" || o.k === "matrix") ? no("a list in arithmetic is not translated") : o;
+  }
+
+  /** R630: an element of a list or matrix literal, as a sympy number (an int would divide as a float once read out). */
+  private element(e: Json): string {
+    const o = this.ser(e);
+    if (o.k === "unit") no("a unit in a list is not translated");
+    return o.k === "int" ? `${this.use("Integer")}(${o.s})` : o.s;
   }
 
   /** The heads of a Home or CAS row. + − × and brackets serve a unit row too, its terms through ser. */
@@ -184,6 +196,21 @@ class Row {
         return { s: `${this.use("sqrt")}(${this.ser(one()).s})`, p: 5, k: "sym" };
       case "Delimiter":
         return this.ser(one());
+      case "List":
+      case "Vector": // R630: a list or vector of numbers, a Python list
+        return { s: `[${args.map((a) => this.element(a)).join(", ")}]`, p: 5, k: "list" };
+      case "Matrix": {
+        const rows = isHead(args[0] as Json, "List") ? (args[0] as Json[]).slice(1) : no("a matrix is not translated");
+        const row = (r: Json): string => (isHead(r, "List") ? `[${r.slice(1).map((x) => this.element(x as Json)).join(", ")}]` : no("a matrix is not translated"));
+        return { s: `[${rows.map(row).join(", ")}]`, p: 5, k: "matrix" };
+      }
+      case "Index": {
+        // R630: N62 counts from 1, Python from 0 (`L(2)` is `L[2-1]`, `M(1,2)` `M[1-1][2-1]`, `M(2)` a row)
+        const [target, ...at] = args;
+        const t = this.ser(target as Json, true);
+        if ((t.k !== "list" && t.k !== "matrix") || at.length < 1 || at.length > (t.k === "matrix" ? 2 : 1)) return no("an index is not translated");
+        return { s: `${wrap(t, 5)}${at.map((a) => `[${this.ser(a).s}-1]`).join("")}`, p: 5, k: t.k === "matrix" && at.length === 1 ? "list" : "sym" };
+      }
       case "Chip":
         return this.chip(one());
       case "Call": {
@@ -558,11 +585,14 @@ class Translator {
   private parse(r: PyRow, chips: ChipTable): Json {
     const read = new Set([...(r.defs ?? []), ...(Array.isArray(r.reads) ? r.reads : [])].map((d) => d.name));
     const values = { has: (n: string) => read.has(n) || this.names.has(n) } as unknown as ReadonlySet<string>;
+    // R630: a name that held a list or matrix (its kept value, or this file's line) indexes, as the app read it
+    const kept = Array.isArray(r.reads) ? r.reads : [];
+    const arrays = { has: (n: string) => kept.some((d) => d.name === n && typeof d.value === "string" && holdsList(d.value)) || ((b) => b !== undefined && "k" in b && (b.k === "list" || b.k === "matrix"))(this.names.get(n)) } as unknown as ReadonlySet<string>;
     try {
-      return parseLatex(r.input, { chips, userValues: values });
+      return parseLatex(r.input, { chips, userValues: values, userArrays: arrays });
     } catch {
       const loose = { has: (n: string) => values.has(n) || !PY_FUNCTIONS.has(n) } as unknown as ReadonlySet<string>;
-      return parseLatex(r.input, { chips, userValues: loose });
+      return parseLatex(r.input, { chips, userValues: loose, userArrays: arrays });
     }
   }
 
@@ -647,7 +677,7 @@ class Translator {
       // G217: σ through uncertainties, its note from the tree (pySigma.ts), never from `why`
       const unc = u ? affinity(body) : 0;
       t.float = unc > 0;
-      let o = u ? t.unitTop(body) : t.ser(body);
+      let o = u ? t.unitTop(body) : t.ser(body, true);
       const end = u?.info.end !== undefined ? u.slots[u.info.end] : undefined;
       if (end) o = t.toEnd(o, end);
       for (const u of t.uses) uses.add(u);
