@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Sweep: the Function app's Area of cos(b·x) and e^(-x/4)·sin(b·x) on everyday windows, as the app asks it (analysis.ts
 // "area"); prints one TSV row per case: f, a, b, shown text, mark, warn, method. oracle5.py judges the rows.
-const W = "../../../app/src/engine/";
+const W = "../../../../app/src/engine/";
 const { EngineHost } = await import(W + "host.ts");
 const { loadNodeGiac } = await import(W + "nodeGiac.ts");
 const { defaultHomeSettings } = await import(W + "homeEval.ts");

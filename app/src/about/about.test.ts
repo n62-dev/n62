@@ -94,7 +94,7 @@ describe("About trust facts (A94)", () => {
     expect(about.trust.patches.total).toBeGreaterThan(5);
   });
 
-  it("counts the patches as Parisse's 22 Nov tarball has them (G787): 49 integrated, 0043 and 0045 applied, 0052–0058 sent 2026-11-23, 0059–0090 not sent", () => {
+  it("counts the patches as Parisse's 22 Nov tarball has them (G787): 49 integrated, 0043 and 0045 applied, 0052–0058 sent in email 8, 0059–0090 not sent", () => {
     expect(about.trust.patches).toEqual({ total: 90, sent: 58, reported: 49, applied: 2, waiting: 7, notSent: 32, authorDate: "22 Nov" });
     expect(p.rows.filter((r) => r.status === "applied, with differences").map((r) => r.patch.slice(0, 4))).toEqual(["0043", "0045"]);
     expect(p.rows.filter((r) => r.status === "sent 2026-11-23").map((r) => r.patch.slice(0, 4))).toEqual(["0052", "0053", "0054", "0055", "0056", "0057", "0058"]);
