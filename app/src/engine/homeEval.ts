@@ -355,7 +355,7 @@ export function homeEval(
   // G78: a function of the user's (a program may change globals) stops the walk for an infinity; ours do not.
   const userFn = ((builtin) => (name: string): boolean => builtin(name) && !(name in ENGINE_DEFINITIONS) && !WORKER_DEFINITION_NAMES.includes(name))(notBuiltin(giac));
   // G847: icdf(law(args),p) as law_icdf(args,p), a user function that reaches a polished call as its program (icdfForms.ts)
-  const { text: exactBody, hidden: icdfHidden } = icdfForms(giac, toExactLiterals(body), userFn, once);
+  const { text: exactBody, hidden: icdfHidden } = icdfForms(giac, toExactLiterals(body), userFn, once, form.noValue);
   // G814 (F145, F462): an angle past the cap, typed or through a name or Ans (G814f2), a purge's value too (G814f1)
   const huge = !(form.noValue && form.defined) && reachesHugeAngle(giac, exactBody, P, userFn);
   const at = !huge && isAudited(exactBody, "typed") && complexSafe(exactBody, "typed") === exactBody ? [P, P + 20] : [];

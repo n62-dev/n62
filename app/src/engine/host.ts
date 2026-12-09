@@ -835,10 +835,10 @@ export class EngineHost implements FactsHost {
     if (test) this.giac.eval(`purge(${EQ_INEXACT_FLAG},${EQ_DIFF})`);
     // G39: `a:=sum(cos(k),k,1,inf)` must store nothing when its value is refused, so an assignment whose value holds a
     // definite integral, a series or a limit runs its right-hand side first, is checked, and only then stored.
-    // G100: how the input stores, from its tree (stores.ts); the value is cut from the exact text
+    // G100: how the input stores, from its tree (stores.ts); the value is cut from the exact text; G847: icdfForms.ts
     const form = this.formFor(input);
     const userFn = ((b) => (name: string): boolean => b(name) && !(name in ENGINE_DEFINITIONS) && !WORKER_DEFINITION_NAMES.includes(name))(notBuiltin(this.giac));
-    const typedExact = toExactLiterals(input), { text: exactInput, hidden: icdfHidden } = icdfForms(this.giac, typedExact, userFn, form.once || (!form.assignment && form.stores)); // G847
+    const typedExact = toExactLiterals(input), { text: exactInput, hidden: icdfHidden } = icdfForms(this.giac, typedExact, userFn, form.once || (!form.assignment && form.stores), form.noValue);
     const asg0 = formIn(form, exactInput).assignment;
     const badIndex = indexRefusal(this.giac, asg0 ? asg0.rhs : exactInput, this.isList); // R630: an index of a list or matrix, as in Home, nothing stored
     if (badIndex) return fail(badIndex.text, badIndex.code);
