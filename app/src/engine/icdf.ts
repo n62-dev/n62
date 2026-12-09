@@ -426,7 +426,7 @@ export function icdfAnswer(giac: Giac, expr: string, answer: () => GiacValue, ou
       // G847: an approx of an end the polish gives exactly keeps it (approx(gammad_icdf(2,3,1)) is Giac's 1.0, right +infinity)
       if (once || !calls.some((f) => EXACT_CUT.includes(f))) return null;
       const end = polishedAt(giac, expr, digits);
-      return !end.failed && INFINITE.test(end.print) ? { exact: end.print } : null;
+      return !end.failed && end.leaves.length === 1 && end.leaves[0]!.kind === "infinity" ? { exact: end.print } : null;
     }
     const trees = partsOf(v);
     if (!trees.length) return "unaudited";

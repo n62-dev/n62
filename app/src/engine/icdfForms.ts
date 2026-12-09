@@ -51,9 +51,6 @@ export function lawForms(text: string, q: Quoting): string {
   return s;
 }
 
-/** A stored program as Giac prints it: `(x)->…`. */
-const PROGRAM = /^\(\s*[^()]*\)\s*->/;
-
 /** Reaching the polish through `input`'s user functions (`userFn`): the input with each of them that reaches a polished
  *  call written as its program, or `hidden` when one could not be (it recurses, or its body holds a string). */
 function throughFunctions(giac: Giac, input: string, userFn: (name: string) => boolean): { text: string; hidden: boolean } {
@@ -68,8 +65,10 @@ function throughFunctions(giac: Giac, input: string, userFn: (name: string) => b
       cycle = true;
       return { program: null, polished: false };
     }
+    // a stored program, by its tree's head (bridge-2), not its print
+    const tree = giac.value(name, [], true).tree;
+    if (!tree || tree[0] !== 1 || tree[1] !== "program") return { program: null, polished: false };
     const print = namePrint(giac, name).trim();
-    if (!PROGRAM.test(print)) return { program: null, polished: false };
     let body = lawForms(print, "printed");
     const inner = functionsIn(body, "printed").filter(userFn).map((f) => [f, visit(f, [...stack, name])] as const);
     const polished = icdfCalls(body).length > 0 || inner.some(([, r]) => r.polished);
