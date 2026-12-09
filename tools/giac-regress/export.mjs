@@ -99,8 +99,8 @@ export function caseLine(c, file) {
   if (c.oracle === `F('${c.input}')`) return { leftOut: "rounding text (our layer)" }; // the oracle is the typed input: only our display rounding is tested
   if (explicitPrecision(c.input)) return { leftOut: "approx or evalf with an explicit precision (Home's rewrite, G91)" };
   if (c.mark === "⚠" && /(?<![A-Za-z_0-9])int\(/.test(c.input) && !PATCHED_IDS.has(c.id)) return { leftOut: "shown value from Home's numeric integration (G90), not Giac's answer" };
-  // G111: Home shows the double of a function with no MPFR path (igamma), which Giac keeps unevaluated at Digits 40
-  if (c.id.startsWith("g111-") && c.mark === "⚠" && /no MPFR path/.test(c.note ?? "")) return { leftOut: "a double of a function with no MPFR path (Home's value, G111)" };
+  // G111: Home shows the double of a function with no MPFR path (igamma), which Giac keeps unevaluated at Digits 40 (G848's controls: past 2x <= a+1)
+  if (/^g(111|848)-/.test(c.id) && c.mark === "⚠" && /no MPFR path/.test(c.note ?? "")) return { leftOut: "a double of a function with no MPFR path (Home's value, G111)" };
   if (CANCELS_IDS.has(c.id)) return { leftOut: "an exact answer whose evalf at Digits 40 cancels (a large k*pi: Home raises the precision, G122; G325f1)" };
   if (c.expect === undefined) return { leftOut: "mark only (no value)" };
   if (partsOf(c.expect) === null) return { leftOut: "not a number (refusal, text, list or truth value)" };
