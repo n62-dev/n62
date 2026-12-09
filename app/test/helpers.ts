@@ -147,11 +147,13 @@ export async function closeSheet(page: Page): Promise<void> {
 }
 
 /** The press counters (window.n62.session.taps.counts) as a plain copy, read once the counter's chunk is in (R990: it loads after
- *  the engine is ready and the browser is idle; until then the counts read zero and a press waits in its front). */
+ *  the engine is ready and the browser is idle; until then the counts read zero and a press waits in its front) and the stored
+ *  counts are in too (R990f1: `load` resolves before the store read, `ready` after it). */
 export const tapCounts = (page: Page): Promise<{ shift: number; alpha: number; presses: number; presets: number; keys: Record<string, number> }> =>
   page.evaluate(async () => {
     const t = window.n62.session.taps;
-    await t.load();
+    const c = await t.load();
+    await c?.ready;
     const { shift, alpha, presses, presets, keys } = t.counts;
     return { shift, alpha, presses, presets, keys: { ...keys } };
   });

@@ -120,3 +120,26 @@ test("C while naming clears the name only: the line comes back after the prompt 
   const next = await relaunch(page); // a kill with no hide since: the kept line is still the one stored
   expect(await entryValue(next)).toBe("2+3");
 });
+
+// R990f1: tapCounts reads the stored counts however late the store answers, not the new counter's zeros.
+test("tapCounts waits for the stored counts of a slow store", async ({ page }) => {
+  await open(page);
+  await page.evaluate(async () => {
+    const c = await window.n62.session.taps.load();
+    await c?.ready;
+    c?.tap("presets");
+    await c?.flush();
+  });
+  await page.addInitScript(() => {
+    const get = IDBObjectStore.prototype.get;
+    IDBObjectStore.prototype.get = function (key) {
+      const r = get.call(this, key);
+      if (key === "taps" && this.transaction.mode === "readonly")
+        Object.defineProperty(r, "onsuccess", { set: (fn: (e: Event) => void) => r.addEventListener("success", (e) => setTimeout(() => fn.call(r, e), 3000)) });
+      return r;
+    };
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.n62 !== undefined);
+  expect((await tapCounts(page)).presets).toBe(1);
+});
