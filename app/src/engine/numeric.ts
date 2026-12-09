@@ -390,7 +390,9 @@ export function numericDisagrees(giac: Giac, floatText: (at: number) => string, 
 /**
  * Re-evaluates `expr` (the user's input, decimals exact, or null when it cannot be run twice) for a result that
  * Giac's numeric code returned as a float on the exact path (docs/04 section 2.4 rule 3). The value chosen is stored
- * in `name` (Ans). `digits` is the Home setting and the Digits Giac is left at.
+ * in `name` (Ans). `digits` is the Home setting and the Digits Giac is left at. G847 fix round 1: `cut`, a user function
+ * hides a polished call (icdfForms.ts): Giac's own cut value is the same at every precision, so its reads confirm no
+ * digit of it: ⚠ without a count, as giacCutsOurs below.
  */
 export function floatFacts(
   giac: Giac,
@@ -400,6 +402,7 @@ export function floatFacts(
   digits: number,
   restoreDigits: number,
   typed?: string,
+  cut = false,
 ): ElementFacts[] | null {
   // SB4: an element that is an exact rational in the stored result keeps its own facts (= or ≈), not the mark of the
   // weakest element. Read before the checks below, which store their values in `name`.
@@ -419,6 +422,7 @@ export function floatFacts(
     const complexFns = [...new Set([...complexReplacedIn(typed, "typed"), ...complexReads(giac, typed, false).hidden])];
     if (complexFns.length && nonReal(giac, name)) facts = facts.map((f) => ({ ...f, warn: "unaudited" as const, complexFns }));
   }
+  if (facts && cut) facts = integratedFacts(facts);
   return facts && exact && exact.length === facts.length ? facts.map((f, k) => exact[k] ?? f) : facts;
 }
 

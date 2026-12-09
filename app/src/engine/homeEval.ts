@@ -488,7 +488,7 @@ export function homeEval(
   };
 
   // The input through the polish (icdf.ts), as one number unless `shape` says more; null when it runs once or cannot be polished.
-  const polishedFacts = (shape: Shape = { kind: "scalar" }): ElementFacts[] | null => (once ? null : floatFacts(giac, ans, exactBody, shape, s.digits, s.digits, exactBody));
+  const polishedFacts = (shape: Shape = { kind: "scalar" }): ElementFacts[] | null => (once ? null : floatFacts(giac, ans, exactBody, shape, s.digits, s.digits, exactBody, icdfHidden));
   const polishedResult = (facts = polishedFacts(), shape: Shape = { kind: "scalar" }): HomeResult | null => {
     if (!facts) return null;
     store();
@@ -673,7 +673,7 @@ export function homeEval(
     // asks for, checked at that precision, as in CAS (decisions M4-6; owner, 2026-10-13).
     const asked = askedDigits(input);
     const digits = asked ?? s.digits;
-    const facts = floatFacts(giac, ans, once ? null : exactBody, shape, digits, s.digits, exactBody);
+    const facts = floatFacts(giac, ans, once ? null : exactBody, shape, digits, s.digits, exactBody, icdfHidden); // G847: a hidden polished call, ⚠ with no count
     if (!facts) return symbolic();
     store();
     const b = build(facts, shape, digits, "exact", true);

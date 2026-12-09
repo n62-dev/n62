@@ -34,15 +34,17 @@ describe("lawForms (G847)", () => {
   });
 });
 
-/** G847: Giac's gamma or beta inverse that the polish cannot reach (a program body, an unaudited function beside it)
+/** G847: Giac's gamma or beta inverse that the polish cannot reach (a program body, an unaudited function beside it, a recursive function)
  *  is cut the same at every precision, so its two reads confirm no digit: ⚠ without a count, never ⚠ 12 or ⚠ 13. */
 describe.skipIf(!giacAvailable())("Giac's cut left unpolished confirms no digit (real Giac)", () => {
   let host: EngineHost;
   beforeAll(async () => {
     host = await nodeHost();
     host.home("g847h(x):={local y; y:=gammad_icdf(2,3,x); return y+1;}", defaultHomeSettings);
+    // fix round 1: a recursive function cannot be inlined (icdfForms hidden); with a float beside the cut it showed ⚠ 12
+    host.home("g847s(n):=if n<1 then gammad_icdf(2,3,10^-13)+approx(1/3) else g847s(n-1) fi", defaultHomeSettings);
   });
-  for (const input of ["gammad_icdf(2,3,10^-13)+Psi(1.0)", "g847h(10^-13)"]) {
+  for (const input of ["gammad_icdf(2,3,10^-13)+Psi(1.0)", "g847h(10^-13)", "g847s(2)"]) {
     it(`${input}: ⚠ with no count, in Home and CAS`, () => {
       const home = host.home(input, { ...defaultHomeSettings, digits: 12, angle: "rad", workDigits: 30 }).result;
       expect(home.facts).toMatchObject({ warn: "unaudited", reliableDigits: null });

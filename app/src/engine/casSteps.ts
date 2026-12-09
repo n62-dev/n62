@@ -233,7 +233,7 @@ export function casRefusals<P extends CasPost>(r: CasRun<P>, d: CasDecided): Cas
   const icdf = icdfAnswer(giac, r.body, () => giac.value("pcasans", [], true), r.test ? null : r.text, digitsSet, onceRun, (stored) => {
     if (stored !== undefined) giac.eval(`pcasans:=${stored}`);
     icdfShape = shapeOfValue(giac.value("pcasans", [])) ?? { kind: "scalar" };
-    return floatFacts(giac, "pcasans", r.body, icdfShape, askedDigits(input) ?? digitsSet, digitsSet, r.body);
+    return floatFacts(giac, "pcasans", r.body, icdfShape, askedDigits(input) ?? digitsSet, digitsSet, r.body, r.icdfHidden);
   }, d.icdfDecided === "holds") ?? (r.icdfHidden && !r.test && !hasFloat(r.text) ? "unaudited" : null);
   if (icdf === "undecided") return fail(enEngine["error.undecided"], "undecided");
   if (icdf !== null && typeof icdf === "object" && "exact" in icdf) r.text = icdf.exact;
@@ -298,7 +298,7 @@ export function casAnswer<P extends CasPost>(r: CasRun<P>, d: CasDecided, c: Cas
     // G90: evalf of an integral whose exact answer keeps Giac's integrate(…) is its numeric integration of the typed
     // integrand (float bounds), ⚠ without a count, as in Home.
     const integrated = !polished && !single && integratedNumerically(giac, exactInput, r.text);
-    const read = polished ?? floatFacts(giac, "pcasans", single ? null : integrated ? floatBounds(exactInput) : (d.floatInput ?? exactInput), shape, digits, Math.trunc(s.digits), exactInput);
+    const read = polished ?? floatFacts(giac, "pcasans", single ? null : integrated ? floatBounds(exactInput) : (d.floatInput ?? exactInput), shape, digits, Math.trunc(s.digits), exactInput, r.icdfHidden);
     const facts = read && integrated ? integratedFacts(read) : read;
     if (facts) {
       let numeric = resultFromFacts(facts, shape, digits, "numeric", true, performance.now() - t0);
