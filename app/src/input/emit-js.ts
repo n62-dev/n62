@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // MathJSON -> JavaScript expression source for plotting: real numbers only, one or more named variables,
-// fully parenthesised, so the result can be compiled once with new Function and called allocation-free.
+// fully parenthesised, so the result can be built once into a function (jsClosure.ts) and called allocation-free.
 // 1/0 gives Infinity and invalid points (sqrt(-1), ln(-1)) give NaN, which curve renderers treat as a break.
 import { parseError, parseText, type ParseKey, type ParseVars } from "../i18n/enParser.ts";
 import { ANGLE_IN, ANGLE_OUT } from "../engine/angles.ts";

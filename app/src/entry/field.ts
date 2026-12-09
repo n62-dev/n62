@@ -9,6 +9,7 @@ import { appAction, appText, lineKind, type Where } from "./appValue.ts";
 import type { Chip, ChipTable } from "../input/chips.ts";
 import type { EntryController } from "./controller.ts";
 import { emptyBase, keyDone, press, signBeforeBase, wholeOp } from "./delete.ts";
+import { endWord, isWordLetter, joinWord, started, wordBack } from "./alphaWord.ts";
 import { ownBox } from "./keyCaret.ts";
 import { asOneTerm, asPick, beforeFraction, fracTimes, isPlainTerm, resultOnLine } from "./oneTerm.ts";
 import { withEntryMacros } from "../render/macros.ts";
@@ -332,6 +333,9 @@ export function runOnField(mf: MathfieldElement, a: ActionBody, grown?: Grown, d
 
 function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, decimalComma: boolean): void {
   if (a.kind !== "cmd" || a.name !== "deleteBackward") keyDone(mf); // R973f1, R989: only the ⌫ right after the key takes it back
+  // R358: a letter or ⌫ under Alpha lock, its lock run (route.ts wordKey); any other key closes the word
+  const word = (a.kind === "type" && isWordLetter(a.text)) || (a.kind === "cmd" && a.name === "deleteBackward") ? a.word : undefined;
+  if (word === undefined) endWord(mf);
   // R185: a tapped ▶ or ▼ (or a hardware arrow) at the edge of Shift + 5's matrix adds a column or row, or takes back an
   // empty one; a drag step on the pad (its action marked `drag` by the Keypad) only moves
   if (a.kind === "cmd" && !("drag" in a) && grown?.key(mf, a.name)) {
@@ -344,6 +348,9 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   }
   if (a.kind === "cmd" && (a.name === "deleteBackward" || a.name === "deleteForward")) {
     const dir = a.name === "deleteBackward" ? -1 : 1;
+    let back = false; // R358: ⌫ inside the Alpha-lock word takes its last letter
+    if (dir < 0 && word !== undefined) undoStep(mf, () => void (back = wordBack(mf, word)));
+    if (back) return void mf.focus();
     // R186: ⌫ in an empty last row or column of Shift + 5's matrix takes it back; R945: every other ⌫ and Del press on the line
     // is ours (entry/delete.ts, rules 1-4), MathLive's own delete is not reached. R987: each press is its own Undo step
     undoStep(mf, () => void ((dir < 0 && grown?.back(mf)) || press(mf, dir)));
@@ -361,6 +368,7 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
       return;
     }
   }
+  if (a.kind === "type" && word !== undefined && joinWord(mf, a.text, word)) return void mf.focus(); // R358: the next letter of the word
   if (a.kind === "insert" || a.kind === "type") wholeOp(mf);
   if (a.kind === "insert" && a.call) {
     typedCall(mf, a.latex, a.call);
@@ -444,6 +452,7 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
     apply(mf, { ...a, latex: wrapForm(a.latex, false) });
   } else apply(mf, a);
   if (from !== undefined) ownBox(mf, from, mf.lastOffset - last);
+  if (a.kind === "type" && word !== undefined) started(mf, a.text, word); // R358: a word's first letter
   if (isDms(a)) keyDone(mf, { dms: true });
   else if (base !== undefined) keyDone(mf, { base });
   if (a.kind === "insert" && a.latex === GROW_MATRIX) grown?.add(mf); // R185: this matrix grows

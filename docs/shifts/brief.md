@@ -60,7 +60,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N34 | [R358](packages/R358.md) letters typed under Alpha lock are one name … | ron, Opus | `p1/ron-alphaword` | R356 |
 | N35 | [R630](packages/R630.md) a list or matrix (stored, Ans or a result ch … | ron, Opus | `p1/ron-listindex` | R356 |
 | N36 | [R370](packages/R370.md) the Function app's F1…F0 are registered fu … | ron, Opus | `p1/ron-slotcalls` | G394, R356, R355 |
 | N37 | [R346](packages/R346.md) a unit slot after each letter, placed by the … | ron, Opus | `p1/ron-nameslots` | R347, R355, R356, R357 |
@@ -120,7 +119,6 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| D4 | [A204](packages/A204.md) a Content-Security-Policy | annabell, Sonnet | `p1/annabell-csp` | – |
 | D5 | [A202](packages/A202.md) key click, run dash | annabell, Sonnet | `p1/annabell-clickdash` | – |
 | D6 | [A203](packages/A203.md) IndexedDB open cost | annabell, Sonnet | `p1/annabell-kvopen` | – |
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |

@@ -11,12 +11,13 @@
 import type { MathfieldElement } from "mathlive";
 import { GREEK_NAMES } from "../engine/standIns.ts";
 import { GREEK } from "../input/parseTables.ts";
-import { productGaps } from "../input/products.ts";
+import { productGaps, wordOf } from "../input/products.ts";
 
 /** One child of a row of the drawing: a name's letter (Latin, or Greek with its name), a digit, a subscript after a
- *  letter (it goes with its name), or anything else (it ends a name). */
+ *  letter (it goes with its name), a free word drawn as one (R358: `\operatorname{RATE}`, its text the word), the empty
+ *  glue MathLive draws after it, or anything else (it ends a name). */
 export interface Leaf {
-  kind: "name" | "digit" | "sub" | "other";
+  kind: "name" | "digit" | "sub" | "word" | "glue" | "other";
   text: string;
 }
 
@@ -34,6 +35,8 @@ export function letterName(ch: string): string | undefined {
 
 /** A side of a gap in the LaTeX (`x_{1}`, `\Delta`, `12`): the name or digit it starts with, as letterName reads it. */
 function sideName(s: string): string {
+  const word = wordOf(s); // R358: a free word, by its letters
+  if (word) return word;
   const cmd = /^\\([A-Za-z]+)/.exec(s);
   return cmd ? (GREEK[cmd[1] as string] ?? s) : s.charAt(0);
 }
@@ -53,8 +56,10 @@ export function dotLeaves(latex: string, rows: readonly (readonly Leaf[])[]): [n
   if (want.size === 0) return [];
   const seen = new Map<string, [number, number][]>();
   rows.forEach((row, r) => {
-    let left: { name: string; sub: boolean } | null = null;
+    let left: { name: string; sub: boolean; word?: true } | null = null;
     row.forEach((l, i) => {
+      if (l.kind === "word") return void (left = { name: l.text, sub: false, word: true }); // (R358: a word is a name on the left only)
+      if (l.kind === "glue" && left?.word) return;
       if (l.kind === "sub") {
         left = left && !left.sub ? { ...left, sub: true } : null;
         return;
@@ -81,6 +86,8 @@ const DOT = "radial-gradient(circle at 0.085em 50%, var(--muted) 0.05em, transpa
 function leafOf(e: Element): Leaf {
   const text = e.textContent ?? "";
   if (e.classList.contains("ML__msubsup")) return { kind: e.querySelector(".ML__vlist-t2") ? "sub" : "other", text };
+  if (e.classList.contains("ML__op-group") && /^[A-Za-z][A-Za-z0-9]*$/.test(text)) return { kind: "word", text }; // R358
+  if (!e.className && !text && e.children.length === 0) return { kind: "glue", text };
   if (e.children.length > 0 || e.closest('[style*="--chip-tint"], .ML__text')) return { kind: "other", text };
   if (/^[0-9]$/.test(text) && e.classList.contains("ML__cmr")) return { kind: "digit", text };
   const greekCap = /^[Α-Ω]$/.test(text) && e.classList.contains("ML__cmr");

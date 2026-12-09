@@ -648,8 +648,9 @@ export const LAZY_PARTS = ["src/views/sheetKeys.ts", "src/views/tmplSheet.ts", "
  *  kB raw): EngineCalc.allocate, which reaches the registry's chunk through the item chunk (state/jobRun.ts allocateName; its
  *  own import of nameStore.ts measured 59.93 kB), and our tables in jobRun's chunk (engine/ourNames.ts, a chunk the preload
  *  list names; without it 59.87 kB). 59.89 kB + 0.05 kB, rounded up to 10 B.
- *  59,830 → 60,010 B (G394 merged with phase-1's R368 and R368f1): the merge measures 59,952 B (169,653 B raw): R368's row parts and G394's registry chunk and allocate side by side, each as measured on its own branch above (R368f1 59.82 kB, G394 fix round 1 59.89 kB, both on 59.75 kB). 59,952 B + 0.05 kB, rounded up to 10 B. */
-export const START_PIN_GZIP = 60_010;
+ *  59,830 → 60,010 B (G394 merged with phase-1's R368 and R368f1): the merge measures 59,952 B (169,653 B raw): R368's row parts and G394's registry chunk and allocate side by side, each as measured on its own branch above (R368f1 59.82 kB, G394 fix round 1 59.89 kB, both on 59.75 kB). 59,952 B + 0.05 kB, rounded up to 10 B.
+ *  60,010 → 60,190 B (R358, the Alpha-lock word): its base measures 60.00 kB (169.73 kB raw), the branch 60.13 kB (169.97 kB raw): the lock's run number (Session.wordRun, a lock's start and end move it on), route.ts wordKey (a key under the lock carries it; the letter test and the word itself are entry/alphaWord.ts, in the MathLive chunk) and the eggs' reading of the word (entry/credits.ts), a name prompt left out. 60.13 kB + 0.05 kB, rounded up to 10 B. */
+export const START_PIN_GZIP = 60_190;
 
 /** R103 (vr-4): the classic inline scripts of index.html run before the first paint, outside every chunk: the stored look
  *  (R50e) and the too-old WebView check. Their gzip sizes, each script alone and summed (as the start chunk sums its

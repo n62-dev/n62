@@ -164,6 +164,25 @@ describe("alpha lock (L3)", () => {
   });
 });
 
+describe("the Alpha lock's word run (R358)", () => {
+  it("lasts while the lock does: a lock's start and end, a lock flick and a release move it on; a Shift tap and one-shot Alpha do not", () => {
+    const s = new Session(new FakeCalc(), fakeKv());
+    const moved = (act: () => void): boolean => {
+      const r = s.wordRun;
+      act();
+      return s.wordRun !== r;
+    };
+    expect(moved(() => s.toggleAlpha())).toBe(false); // one-shot Alpha: no lock yet
+    expect(moved(() => s.toggleAlpha())).toBe(true); // the lock: a new word
+    expect(moved(() => (s.toggleShift(), s.clearModifiers()))).toBe(false); // Shift flips one letter's case inside the word
+    expect(moved(() => s.clearModifiers())).toBe(false); // a letter keeps the lock and its word
+    expect(moved(() => s.toggleAlpha())).toBe(true); // the lock ends
+    expect(moved(() => s.flickAlphaLock(false))).toBe(true);
+    expect(moved(() => s.flickAlphaLock(true))).toBe(true); // capitals to lower case: a new word
+    expect(moved(() => s.releaseModifiers())).toBe(true);
+  });
+});
+
 describe("Shift locks on a second tap, as Alpha does (R726)", () => {
   const mods = (s: Session) => ({ shift: s.shift, alpha: s.alpha, shiftLock: s.shiftLock, alphaLock: s.alphaLock, capsLock: s.capsLock });
   const off = { shift: false, alpha: false, shiftLock: false, alphaLock: false, capsLock: false };
