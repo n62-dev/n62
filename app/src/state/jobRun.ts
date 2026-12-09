@@ -12,6 +12,7 @@ import { casItem, chipFactsOf, homeItem } from "./resultItem.ts";
 import type { HistoryItem, Session, View } from "./session.svelte.ts";
 import { prefetchTidy, tidyOr } from "./tidyLoad.ts";
 import { readRefusal, startNames } from "./namesStart.ts"; // G394
+import { callsSlot } from "../apps/slotDefs.ts";
 
 const errorText = (code: CalcError | undefined, fallback: string): string => // G223: words only the worker has (enEngine.ts): its text
   code && hasMessage(`error.${code}`) ? t(`error.${code}` as MessageKey) : fallback;
@@ -59,6 +60,8 @@ export async function runJob(session: Session, live: HistoryItem, view: View, gi
       if (r.ok && r.uses?.length) live.uses = r.uses;
       Object.assign(live, casItem(r, live.inexactInput === true, giac, s));
     }
+    // R370: a line that calls a Function slot (F1(2.5) by Vars), the removal test's count
+    if (callsSlot(giac, session.userNames)) void session.taps.load().then((c) => c?.event("slot-call"), () => undefined);
     if (defines && live.status === "done")
       session.userNames = [...session.userNames.filter((u) => u.name !== defines), { name: defines, kind: "fn", preview: live.text, view, time: Date.now() }];
     // G394: the names the row reads and the stored ones join the registry (state/nameStore.ts), off the row's own time

@@ -43,6 +43,9 @@ export interface AppHost {
   /** R368: the app's row in Home's history (apps/appRow.ts), one per visit: a second one in the same visit takes the first's
    *  place. Counted as `event:<kind>-row`. */
   appRow?(row: AppRow): void;
+  /** R370: a Function slot as an engine function Home and CAS call by name: `name(x):=giac`, through the definitions log, its
+   *  pair `name`↔`name` registered; "" purges it and drops the pair (apps/slotDefs.ts setSlot). Vars' names are read again. */
+  slot?(name: string, giac: string): Promise<void>;
 }
 
 /** A place's glyph on the status line's tile (R82f2) and in the apps list (R84): maths-font text, or a drawn icon (Home's house). */

@@ -21,7 +21,8 @@ The six S1 root causes: section 3. host-cpu was held for most of the run: engine
 
 ## 2. The queue past the brief
 
-In the brief (at the lanes' ends; question 9 asks to move the S1 rows up): lane A N46, N47 (R991, R992), lane B B92–B95 (G850 to G853). N48 and N49 did not fit (the brief at 40,061 B). The rest, as merges free room (row texts as written; agent, model, branch, After): | Step | What | Agent, model | Branch | After |
+In the brief (owner, 2026-12-09): lane A N36b, N36c (R991, R992, after coord's A295) and N46–N49 (R993, R994, R1001, R1002), lane B B70q–B70t (G850 to G853), lane C D10 (A296), D11 (A253). The rest, as merges free room (agent, model, branch, After):
+| Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | N50 | [R995](../shifts/packages/R995.md) the numpad's decimal key types the decimal mark | ron, Opus | `p1/ron-numpaddecimal` | – |
 | N51 | [R996](../shifts/packages/R996.md) log with three values is refused, not cut | ron, Opus | `p1/ron-logarity` | – |
