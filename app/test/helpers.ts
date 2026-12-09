@@ -7,7 +7,7 @@ import { errors, expect, test, type BrowserContext, type Locator, type Page } fr
  *  (☰), `@symb` / `@plot` / `@num` (the view tab; from Home or CAS the last app is opened first from the Apps sheet, as
  *  the old view keys did), `@home` and `@cas` (the bar's Home tab, and slot 2 when it holds CAS, one tap; else APP▾ › CAS), `@mode` (the Mode sheet on its
  *  Angle row, as Shift + Apps opened it before R15c2: in Home and CAS the format chip, in an app ☰ › Mode (R785), then ▲). */
-/** R991: no key waits for a load (route.ts, R8): for page.waitForFunction, in the page. */
+/** R991: no key waits for a load (route.ts, R8): for page.waitForFunction, in the page (core-lib.ts settled). */
 export const noneHeld = (): boolean => {
   const r = window.n62.shell.route;
   return !r || (r.sheetLoad === null && r.waiting.length === 0);
@@ -40,8 +40,9 @@ async function statusTap(page: Page, id: string): Promise<void> {
   }
   const view = id.slice(1);
   if (!["symb", "plot", "num"].includes(view)) throw new Error(`no bar control ${id}`);
-  // R991: keys still queued for a load (APP▾ then 4 before the sheet's view is in) run first: the place they open is the one the view key is for
-  await page.waitForFunction(noneHeld, undefined, { timeout: 15_000 });
+  // R991: keys still queued for a sheet's code (APP▾ then 4 before the sheet's view is in) run first: the place they open is the one the
+  // view key is for (an app's load is not waited for: a view key during it is R148f2's case, function.spec)
+  await page.waitForFunction(() => !window.n62.shell.route?.sheetLoad, undefined, { timeout: 15_000 });
   const inApp = await page.evaluate(() => window.n62.shell.app !== null);
   if (!inApp) await fromApps(await page.evaluate(() => window.n62.shell.lastApp ?? "function"));
   await page.getByTestId(`tab-${view}`).tap();
