@@ -36,6 +36,12 @@ describe("productGaps (R354)", () => {
     expect(productGaps("0xFF+0b101+0O17")).toEqual([]);
     expect(sides("0xy")).toEqual([["x", "y"]]);
   });
+  it("R358: a free word is a name before what follows it, never after; a logic word and a call are none", () => {
+    expect(sides("\\operatorname{\\mathrm{RATE}}2")).toEqual([["\\operatorname{\\mathrm{RATE}}", "2"]]);
+    expect(productGaps("x\\operatorname{RATE}")).toEqual([]);
+    expect(productGaps("x\\operatorname{AND}y+\\operatorname{NOT}\\left(x\\right)+\\operatorname{p}\\left(2\\right)")).toEqual([]);
+    expect(productGaps("\\operatorname{\\Delta T}x")).toEqual([]); // (a Greek word is no free word of the lock's: no dot rather than a wrong one)
+  });
   it("a LaTeX the tokenizer refuses has none (never throws)", () => {
     expect(productGaps("2.5.3a")).toEqual([]);
   });

@@ -10,7 +10,7 @@
 #   --dev            engine built with the local emsdk instead (engine/giac/build-wasm.sh; fast iteration only)
 #   --engine-dir D   use an existing engine build (giac.mjs + giac.wasm in D) and skip the engine step
 #   --no-units       leave units, prefixes and constants out of the Find index (functions only); the numbers come from find/factors.yaml, no libqalculate build (A21)
-#   --measure        measurement build: timing marks to logcat (N62_MEASURE=1); never for release
+#   --measure        measurement build: timing marks to logcat (N62_MEASURE=1), no size check; never for release
 #   --test           device test build (A32): the WebView's remote debugging on so Playwright can attach over adb; never for release
 #   --unsigned       leave the APK unsigned (what F-Droid wants); default signs with the throwaway key in ~/.cache/n62/keys/ (N62_KEYS; copied once from ~/.cache/pascaline/keys/)
 #   --release        the release (A7): signed with the owner's key from N62_KEYSTORE, N62_KEYSTORE_PASS, N62_KEY_ALIAS and N62_KEY_PASS
@@ -82,7 +82,13 @@ export GIAC_OUT
 unset N62_WEBVIEW_DEBUG
 (( TEST )) && export N62_WEBVIEW_DEBUG=1
 INDEX_ARGS=(); (( WITH_UNITS )) || INDEX_ARGS=(--no-units)
-(cd app && npm ci --no-audit --no-fund >&2 && npm run index -- "${INDEX_ARGS[@]}" >&2 && npm run build >&2)
+(cd app && npm ci --no-audit --no-fund >&2 && npm run index -- "${INDEX_ARGS[@]}" >&2)
+if (( MEASURE )); then
+  # no size check: the timing marks put the start chunk over its pin (R91), which holds what ships; this build never does
+  (cd app && npm run engine:copy >&2 && npm run typecheck >&2 && npx --no-install vite build >&2)
+else
+  (cd app && npm run build >&2)
+fi
 
 (( WEB )) && { echo "$ROOT/app/dist"; exit 0; }
 

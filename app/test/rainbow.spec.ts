@@ -46,7 +46,7 @@ for (const width of [412, 360])
 
       test("Alpha lock, R A I N B O W, Enter in Home: the same", async ({ page }) => {
         await tap(page, ALPHA_RAINBOW);
-        expect(await entryValue(page)).toBe("RAINBOW");
+        expect(await entryValue(page)).toBe("\\operatorname{RAINBOW}"); // R358: one name
         await tap(page, ["enter"]);
         await cameOn(page);
       });
