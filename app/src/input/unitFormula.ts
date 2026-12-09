@@ -102,7 +102,7 @@ function groupEnd(s: string, i: number): number {
 /** Where the number that starts at `i` ends: digits, the point, the decimal comma `{,}`, an ᴇ mark (`\emark` or the
  *  character) and its signed digits, or (R925) `\times10^{n}` / `\cdot10^{n}` with a whole n (tenPower.ts, as the parser
  *  reads it), and a mixed number's `\tfrac` (2½ is one quantity). Any other power is not part of it: the parser reads a
- *  slot only right after a number literal, so `5^{2}`'s slot goes before the power, (5 u)² (R28). */
+ *  slot only right after a number literal, so `5^{2}`'s slot goes before the power, (5 u)² (R28), the two in brackets (R981). */
 function numberEnd(s: string, i: number): number {
   const m = /^(?:\d|\.|\{,\})+(?:(?:\\emark|ᴇ)\s*(?:\{[-−+]?\d+\}|[-−+]?\d+))?/.exec(s.slice(i));
   let j = i + (m?.[0].length ?? 0);
@@ -112,6 +112,9 @@ function numberEnd(s: string, i: number): number {
   if (t) j = groupEnd(s, groupEnd(s, j + t[0].length));
   return j;
 }
+
+/** A power after a number: `^`, or MathLive's one-line `\char"5E` (F26). */
+const POWER = /^\s*(?:\^|\\char\s*"5E)/;
 
 /** A number followed by `\degree`, `\prime` or `\doubleprime` is part of a DMS angle, which takes no slot. */
 const DMS = /^\\(?:degree|prime|doubleprime)(?![A-Za-z])/;
@@ -270,11 +273,15 @@ export function slotFormula(latex: string, end = true, table: ChipTable = {}): S
         continue;
       }
       const sigma = afterSigma(src, j);
+      // R981: a power on a plain number is the number's and its slot's (R28 reads (2 u)³), so the two go in brackets and
+      // the power is never drawn as the slot's own (2 m³); a σ's or an ᴇ number's (×10ⁿ's) power is refused (R365), so not there
+      const bracket = sigma.end === j && !/ᴇ|\\emark|\\times|\\cdot/.test(src.slice(i, j)) && POWER.test(src.slice(j));
       j = sigma.end;
       const id = `u${slots.length - names.length + 1}`; // (R315: a name's slot comes after)
       slots.push(id);
       if (sigma.chip) chips[id] = sigma.chip;
-      out += `${src.slice(i, j)}\\placeholder[${id}]{}`;
+      const slotted = `${src.slice(i, j)}\\placeholder[${id}]{}`;
+      out += bracket ? `\\left(${slotted}\\right)` : slotted;
       i = j;
     } else {
       out += c;
