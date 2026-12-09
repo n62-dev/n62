@@ -81,7 +81,8 @@ export function unstamp(key: string, stored: unknown, steps: Migrations): { valu
   return { value, upgraded: from < DATA_VERSION };
 }
 
-function open(): Promise<IDBDatabase> {
+/** Exported for the ?bench=kv measure only (bench.ts, measurement builds). */
+export function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(DB, 1);
     req.onupgradeneeded = () => req.result.createObjectStore(STORE);
