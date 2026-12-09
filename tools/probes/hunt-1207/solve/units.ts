@@ -17,20 +17,20 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { EngineHost } from "../../../app/src/engine/host.ts";
-import { loadNodeGiac } from "../../../app/src/engine/nodeGiac.ts";
-import { defaultHomeSettings, precisionFacts } from "../../../app/src/engine/homeEval.ts";
-import { markOf } from "../../../app/src/engine/format.ts";
-import type { IndexItem } from "../../../app/src/find/types.ts";
-import { buildJob } from "../../../app/src/units/build.ts";
-import { factorTable } from "../../../app/src/units/factors.ts";
-import { dimensionText } from "../../../app/src/units/dims.ts";
-import { unitErrorMessage, unitNoteText, unitWhyText } from "../../../app/src/units/messages.ts";
-import { formulaNotesText } from "../../../app/src/units/formulaNotes.ts";
-import { isFormula, isUnitError } from "../../../app/src/units/types.ts";
-import { requestOf } from "../../../app/scripts/unit-case.ts";
+import { EngineHost } from "../../../../app/src/engine/host.ts";
+import { loadNodeGiac } from "../../../../app/src/engine/nodeGiac.ts";
+import { defaultHomeSettings, precisionFacts } from "../../../../app/src/engine/homeEval.ts";
+import { markOf } from "../../../../app/src/engine/format.ts";
+import type { IndexItem } from "../../../../app/src/find/types.ts";
+import { buildJob } from "../../../../app/src/units/build.ts";
+import { factorTable } from "../../../../app/src/units/factors.ts";
+import { dimensionText } from "../../../../app/src/units/dims.ts";
+import { unitErrorMessage, unitNoteText, unitWhyText } from "../../../../app/src/units/messages.ts";
+import { formulaNotesText } from "../../../../app/src/units/formulaNotes.ts";
+import { isFormula, isUnitError } from "../../../../app/src/units/types.ts";
+import { requestOf } from "../../../../app/scripts/unit-case.ts";
 
-const root = fileURLToPath(new URL("../../../", import.meta.url));
+const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const indexFile = process.env.FIND_INDEX_JSON ?? join(root, "app/src/find/_gen/find-index.json");
 if (!existsSync(indexFile)) {
   console.error(`no Find index at ${indexFile}: run npm run index, or set FIND_INDEX_JSON`);
