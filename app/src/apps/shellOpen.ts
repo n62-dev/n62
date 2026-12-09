@@ -39,6 +39,10 @@ export function host(s: AppShell): AppHost {
     mode: () => s.openMode?.(),
     count: (e: string) => countEvent(s, e),
     ans: () => s.session?.lastChip("home"),
+    slot: async (name: string, giac: string) => {
+      const home = s.session;
+      if (home) await import("./slotDefs.ts").then((m) => m.setSlot(home, name, giac), () => undefined); // (offline after an update: the next edit tries again)
+    },
     appRow: (r: AppRow) => {
       // R368: one row per visit, as the unit view's: a later answer of the visit takes the row's place (while it is there);
       // in order, through the put chunk (apps/appRowPut.ts)

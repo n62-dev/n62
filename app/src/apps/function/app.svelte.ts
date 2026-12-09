@@ -134,6 +134,7 @@ export class FunctionApp implements AppInstance {
     if (view === "symb") {
       // R261: an empty line leaves the slot alone (Menu › Clear empties it); the stored text comes back on the line
       if (latex.trim() !== "") this.define(this.slots.selected, latex);
+      if (latex.trim() !== "" && this.compiled[this.slots.selected]?.giac) this.host.count?.("slot-define"); // R370's removal test
       this.host.setEntry(this.slots.latex[this.slots.selected] ?? "");
     } else if (view === "num") {
       const edit = this.num.edit; // R99f1: an empty line is no value (no notice, as Solve's Num). R367: π/4, Ans or a name through Home's path
@@ -221,6 +222,7 @@ export class FunctionApp implements AppInstance {
   clearSlot(): void {
     const i = this.slots.selected;
     this.slots.clear(i);
+    void this.host.slot?.(this.slots.names[i] ?? "", ""); // R370: no longer callable from Home and CAS
     const next = [...this.compiled];
     next[i] = compileDefinition("", this.host.settings.angle);
     this.compiled = next;
@@ -324,6 +326,7 @@ export class FunctionApp implements AppInstance {
   define(i: number, latex: string): void {
     const c = this.compile(latex, this.host.settings.angle);
     this.slots.set(i, latex, c.error === "not a function of x" ? numText("function.notFunction") : c.error);
+    void this.host.slot?.(this.slots.names[i] ?? "", c.giac); // R370: F1(x):=… for Home and CAS; a text that does not compile purges it
     const next = [...this.compiled];
     next[i] = c;
     this.compiled = next;
