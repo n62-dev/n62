@@ -43,6 +43,14 @@ describe.skipIf(!giacAvailable())("floatPivotsHold (G845; real Giac)", () => {
     expect(holds("rank(approx([[1,1],[1,1+10^-39]]))", 60)).toBe(true);
   });
 
+  it("G833 (F522): on the float path's text (G832's evalf of each literal), at W = 30 and W + 20", () => {
+    const lit = (m: string): string => toExactLiterals(m).replace(/^\[/, "evalf([").replace(/\]$/, "])");
+    // g833-rank-sin-sum-rows-12: rank 2 derived; the last pivot is 1.4E-25 at 30 digits and 3.5E-46 at 50 (≈ 3 shown before)
+    expect(floatPivotsHold(giac, `rank(sin(10^5*${lit("[[2E8,pi,0],[6.02E-8,9.81,3],[(2E8)+(6.02E-8),pi+9.81,0+3]]")}))`, 30, 50, 12)).toBe(false);
+    // g832's float matrix through sin: its pivots hold, so the float path keeps its count
+    expect(floatPivotsHold(giac, `rank(sin(${lit("[[0.1,12,12],[factorial(7),factorial(10),12],[3,1,3]]")}/10^3))`, 30, 50, 12)).toBe(true);
+  });
+
   it("leaves none of its names stored", () => {
     holds("rank(approx([[0.001,0,6],[6.02E22,6,1.05],[0.001+6.02E22,0+6,6+1.05]]/10))");
     holds("rank([1,2])");

@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The definitions log (docs/04 6.2) and the helpers the engine uses to build it and to check evalf(e,n) (M4-6).
 import { describe, expect, it } from "vitest";
-import { applyDefChanges, MAX_DEFS, replayOrder, userNamesOf, type DefEntry } from "./defs.ts";
+import { applyDefChanges, MAX_DEFS, replayOrder, userNamesOf, type DefChange, type DefEntry } from "./defs.ts";
 import { validDefs } from "./defsCheck.ts";
+import { userArraysOf } from "../input/latex-to-giac.ts";
 import { floatsAsEvalf } from "./homeEval.ts";
 import { askedDigits, withAskedPrecision } from "./numeric.ts";
 import { namesIn } from "./giacPrint.ts";
+import { giacAvailable, nodeHost } from "./nodeGiac.ts";
+import { defaultHomeSettings } from "./homeEval.ts";
+import { defaultCasSettings } from "./types.ts";
 
 const entry = (name: string, kind: DefEntry["kind"], cmd: string, extra: Partial<DefEntry> = {}): DefEntry => ({
   name,
@@ -94,6 +98,39 @@ describe("R818: what a name holds", () => {
   it("stored data: a known shape is kept, any other dropped", () => {
     const good = entry("L", "var", "L:=(1)", { shape: "list" });
     expect(validDefs([good, { ...good, name: "B", shape: "tensor" }, { ...good, name: "C", kind: "assume" }]).map((e) => e.shape)).toEqual(["list", undefined, undefined]);
+  });
+});
+
+describe("R630: the stored values a bracket indexes (userArraysOf)", () => {
+  const arrays = (log: DefEntry[]) => [...userArraysOf(userNamesOf(validDefs(JSON.parse(JSON.stringify(log)))))].sort();
+  it("a stored list or matrix (R818's shape), or a vector shown in brackets; a number, a complex value or a function none", () => {
+    const log = [
+      entry("K", "var", "K:=(list[1,2])", { shape: "list", preview: "{1,2}" }),
+      entry("M", "var", "M:=([[1,2,3],[4,5,6]])", { shape: "matrix", preview: "[[1,2,3],[4,5,6]]" }),
+      entry("L", "var", "L:=([3/2,9/4,3])", { preview: "[1.5,2.25,3]" }),
+      entry("a", "var", "a:=(5)", { preview: "5" }),
+      entry("z", "var", "z:=(3+4*i)", { shape: "complex", preview: "3+4i" }),
+      entry("f", "fn", "f(x):=[x,x]", { preview: "[x,x]" }),
+    ];
+    expect(arrays(log)).toEqual(["K", "L", "M"]);
+  });
+  it("an entry stored before R818 (no shape) is read from its preview as the log is read", () => {
+    const log = [entry("K", "var", "K:=(list[1,2])", { preview: "{1,2}" }), entry("M", "var", "M:=([[1,2],[3,4]])", { preview: "[[1,2],[3,4]]" }), entry("b", "var", "b:=(7)", { preview: "7" })];
+    expect(arrays(log)).toEqual(["K", "M"]);
+  });
+});
+
+describe.skipIf(!giacAvailable())("R630: a stored list or matrix is indexed, real engine", () => {
+  it("Home and CAS: a list and a matrix are, a number is not", async () => {
+    const host = await nodeHost();
+    let log: DefEntry[] = [];
+    const run = (r: { defs: DefChange[] }) => (log = applyDefChanges(log, r.defs));
+    run(host.home("L:=[1.5,2.25,3]", defaultHomeSettings));
+    run(host.home("M:=[[1,2,3],[4,5,6]]", defaultHomeSettings));
+    run(host.home("a:=5", defaultHomeSettings));
+    run(host.cas("K:=list[1,2]", defaultCasSettings));
+    run(host.cas("b:=7", defaultCasSettings));
+    expect([...userArraysOf(userNamesOf(log))].sort()).toEqual(["K", "L", "M"]);
   });
 });
 

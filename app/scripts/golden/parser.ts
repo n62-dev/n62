@@ -88,8 +88,8 @@ export async function stageParser(): Promise<void> {
       // A function a `before` entry defines is a call in what follows, as the session counts it (R56)
       const userFunctions = new Set(DEFAULT_USER_FUNCTIONS);
       // R258: the stored values of more than one letter the session would list (a set, as userValuesOf gives it)
-      const { userValues, names, ...opts } = c.options ?? {};
-      const o = { ...opts, ...(userValues ? { userValues: new Set(userValues) } : {}), ...(c.chips ? { chips: c.chips } : {}), userFunctions };
+      const { userValues, userArrays, names, ...opts } = c.options ?? {}; // R630: userArrays, those holding a list or matrix
+      const o = { ...opts, ...(userValues ? { userValues: new Set(userValues) } : {}), ...(userArrays ? { userArrays: new Set(userArrays) } : {}), ...(c.chips ? { chips: c.chips } : {}), userFunctions };
       for (const b of c.before ?? []) {
         const d = latexToGiacInfo(b, o).defines;
         if (d) userFunctions.add(d);
