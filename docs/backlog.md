@@ -50,7 +50,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F73 (lists, strings: G172).** A list or matrix element only a double values shows its number with ⚠ (longer than 32 elements: Giac's text). Left: `hasFloat` reads `1..3` as a float. Families 5, 6.
 - **F221 (G322; pass 141).** An inequality's bound shows as Giac's rootof: `solve(x^3-x-1<0,x)` is `{x<(-rootof(…)/54)}`, not x<1.32471795724. After the tag.
 - **F256 (night review K7; R354 built, R355 built in run 2054: the entry line draws the dot):** R354, R355 and R370 hold the evidence (pass 302 folded it). R354 draws `F·1(2.5)` and Copy writes "Δ·T" for the product, "ΔT" for the name; the unmarked `= 25` is R355's; R370 built (run 2114): F1 picked in Vars, `\operatorname{F1}\left(2.5\right)`, calls the set slot (7.25 for x²+1). The line moves to built after R355.
-- **F172:** A73f2 measured (12-08, Tab One): engine ready 1722 ms Home, 1745 CAS, over the 1.5 s bar; 11-08's build the same day 1288 / 1455: the app slowed (run 2084's report). [R990](shifts/packages/R990.md), then [A294](shifts/packages/A294.md) (pass 309).
+- **F172:** A73f2 measured (12-08, Tab One): engine ready 1722 ms Home, 1745 CAS, over the 1.5 s bar; 11-08's build the same day 1288 / 1455: the app slowed (run 2084's report). R990 done (the start's preloads wait for the engine's ready; start chunk +0.04 kB gzip), then [A294](shifts/packages/A294.md) (pass 309).
 - **F196, G301 built.** CAS DEG reduces a constant's `pi/180` quotient; a free name or Home keeps it, 5+ `sqrt` are slow (open).
 - **F252:** [G537](shifts/packages/G537.md) holds the evidence (S20; pass 302 folded it).
 - **nr1116-vg.** Left: a tiny value in a name, or one the double cannot size (S20).
