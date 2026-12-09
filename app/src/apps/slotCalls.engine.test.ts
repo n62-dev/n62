@@ -11,6 +11,7 @@ import { defaultHomeSettings } from "../engine/homeDefaults.ts";
 import { engineGiac, giacAvailable, loadNodeGiac } from "../engine/nodeGiac.ts";
 import { defaultCasSettings } from "../engine/types.ts";
 import { giacOfEntry } from "../input/entry.ts";
+import { latexToGiacInfo } from "../input/latex-to-giac.ts";
 import { compileDefinition } from "./function/compile.ts";
 import { callsSlot, slotCommand, SLOT_FUNCTIONS } from "./slotDefs.ts";
 
@@ -78,7 +79,7 @@ describe.skipIf(!giacAvailable())("R370: F1 set in the Function app, called from
     expect(cas(CALL)).toBe("F1(5/2)");
   });
 
-  it("controls: F, 1, (2.5) typed apart with F = 10 is the product 25; a Home f(x):= beside F1; x_{1} a name", () => {
+  it("controls: F, 1, (2.5) typed apart with F = 10 is the product 25; a Home f(x):= beside F1; x_{1} a name; Solve refuses the token", () => {
     log = [];
     set("F1", "x^{2}+1");
     log = applyDefChanges(log, h.home(giacOfEntry("F:=10", "home").giac, S).defs);
@@ -87,5 +88,6 @@ describe.skipIf(!giacAvailable())("R370: F1 set in the Function app, called from
     expect(home("f\\left(2\\right)")).toBe("3");
     expect(home(CALL)).toBe("7.25");
     expect(giacOfEntry("x_{1}", "home").giac).toBe("x_1");
+    expect(() => latexToGiacInfo("\\operatorname{F1}")).toThrow("read in Home and CAS only"); // Solve's read (no registry): R356's refusal stays
   });
 });
