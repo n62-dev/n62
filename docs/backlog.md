@@ -11,7 +11,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 
 ## Needs the user
 0. **The core list (P23):** cut or extend [tests/core/core.yaml](../tests/core/core.yaml); do the [hand check](../tests/core/MORNING.md) before a release tag (P25; about 10 minutes, 15 cases; tell the next session what failed); keep the automatic runs' device plugged in, unlocked and on the charger (A32, A33). The one-time checks: [ONE-TIME.md](../tests/core/ONE-TIME.md).
-2. **G2 questions:** item 77 open in `tests/golden/G2-CHECKLIST.md` (R726: Shift twice, Alpha twice on the Virtual Calculator; no code waits on it) (2026-11-19; the G2 answers keys and flow only, decisions.md P5); spot checks of keys and flow (SPOT-CHECK.md items 1–3; maths follows Giac, P5).
+2. **G2 questions:** items 77 and 80 open in `tests/golden/G2-CHECKLIST.md` (R726: Shift twice, Alpha twice; R370: Home F1(2.5) with F1(X)=X²+1, and after Clear; on the Virtual Calculator; no code waits on them) (2026-11-19; the G2 answers keys and flow only, decisions.md P5); spot checks of keys and flow (SPOT-CHECK.md items 1–3; maths follows Giac, P5).
 3. **From daily use:** the key sequence that left ⌫ stuck "at log" (F39); feel R112 (one pulse per touch) on the next build; more points into [feedback.md](feedback.md).
 4. **The new application id** (`dev.n62.calc`, A77): N62 installs as a new app beside the old app Pascaline; on a phone of your own copy what you need, then uninstall Pascaline (the test devices hold only N62, A77). Android's own backup is off (A23).
 5. **Tap "Allow USB debugging"** on a device when it shows `unauthorized`.
@@ -85,6 +85,7 @@ Its lines: [research/background-stream.md](research/background-stream.md) (moved
 - **A review's probes skip typecheck (pass 292):** review 12-04 merged `tools/probes/review-1204` imports of its worktree; phase-1's typecheck was red until G578f1 (7b840c61c). Its merge should run probe-imports.
 - **pydiff.test.ts without the Find index (R506f1, pass 302):** its 3 cases fail on a tree without `npm run index`; skip them there unless FIND_INDEX=required, as queries.test.ts does.
 - **R970's rest (pass 304):** dead exports and copies in files that queued rows name (by file and row: R970's report, `cd6e89cac`); one package once those rows merge. `sync/queue.ts` keeps its own count: an import of `state/isCount.ts` makes it a chunk past the start pin.
+- **test:pwa outside the pipeline (A296, pass 314):** `npm run test:pwa` (the kill switch, the policy, the lazy chunk after a deploy) is in no pipeline check and no gate stage, so the kill-switch test was red unseen until A204 ran it by hand; add it to `npm run gate` and the pipeline's checks (an annabell package).
 - **tools/probes/results-geometry.mjs stale (R355, pass 305):** it waits for `row-actions`, gone from app/src.
 - **C3. CI** (needs your OK);
 
