@@ -80,7 +80,10 @@ test.describe("a dead hardware key in the unit view counts (R512)", () => {
     await open(page, "");
     await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
   });
-  const pressed = (page: Page): Promise<number> => page.evaluate(() => window.n62.session.taps.counts.presses);
+  /** The press count once the counter's lazy chunk is in (R320: until then `counts` reads 0 and the presses wait in the front; under load the
+   *  first read came before the chunk and $ on Home's line read 0, run 2126). */
+  const pressed = (page: Page): Promise<number> =>
+    page.evaluate(async () => (await window.n62.session.taps.load().then((c) => c?.ready), window.n62.session.taps.counts.presses));
   /** A hardware key on the open view; `repeat`: a second keydown before the keyup, an auto-repeat. */
   const press = async (page: Page, key: string, repeat = false): Promise<void> => {
     await page.keyboard.down(key);
