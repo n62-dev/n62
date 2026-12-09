@@ -3,7 +3,7 @@
 // that saves a press: a tap on a button sets the value and closes the sheet. The digits chip opens the digits list
 // itself. By keys nothing changes: ◀ ▶ move the mark with the sheet open, a digit steps the row, Enter closes. Fake engine.
 import { expect, test, type Page } from "@playwright/test";
-import { open, sheet, sheetKey, tap } from "./helpers.ts";
+import { expectChip, open, sheet, sheetKey, tap } from "./helpers.ts";
 
 const title = (page: Page) => page.getByTestId("sheet-title");
 const opt = (page: Page, row: string, id: string) => sheet(page).locator(`[data-id="${row}"] [data-option="${id}"]`);
@@ -21,7 +21,7 @@ test.describe("by touch", () => {
     await opt(page, "format", "sci").tap();
     await expect(sheet(page)).toHaveCount(0);
     expect(await setting(page, "format")).toBe("sci");
-    await expect(page.getByTestId("chip-format")).toHaveText("SCI 12 ▾");
+    await expectChip(page, "SCI 12 ▾");
   });
 
   test("STD → PFX in 2 taps", async ({ page }) => {

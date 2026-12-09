@@ -20,8 +20,8 @@
     cas: boolean;
     /** A tap on a control, as the press of a key (the same path as a key press). */
     onpress: (key: Key, layer: Layer) => void;
-    /** A tap on `STD 12 ▾`: the Mode sheet, on that row. */
-    onmode: (at: string) => void;
+    /** A tap on `STD 12 ▾`: the Mode sheet, on that row; `list` (R977, the number): that row's list opened. */
+    onmode: (at: string, list?: boolean) => void;
     /** R786: ⌄ at the bar's left end folds the keypad (Home, CAS and Plot, R928; not wide, the fold's code in). Not given: the 28 px cell stays empty, so nothing to its right moves. */
     onfold?: () => void;
     /** R783: a hardware keyboard is in use (input/hwSeen.svelte.ts): the ⇧ α badge shows with the keys up too. */
@@ -170,11 +170,15 @@
         {/if}
       </span>
     {/if}
-    <!-- R856: the modes, one outlined group before ☰: `STD 12 ▾` (Home and CAS; it opens Mode on Format, R785), a divider, and the
+    <!-- R856: the modes, one outlined group before ☰: `STD 12 ▾` (Home and CAS; the word opens Mode on Format, R785, the number the digits list, R977), a divider, and the
          angle as a word, RAD or DEG, last, so it stands at the same x in every place and folded; a tap on it switches. Never filled. -->
     <span class="modes" data-testid="bar-modes">
       {#if shell.app === null}
-        <button type="button" class="mode" use:pressFlag data-testid="chip-format" data-item="mode" aria-label={t("status.format", { format: t(`format.${session.settings.format}`), digits: String(session.settings.digits) })} onclick={() => onmode("format")}><span>{session.settings.format.toUpperCase()}</span> <span>{session.settings.digits}</span> <span class="cv" aria-hidden="true">▾</span></button>
+        <!-- R977: two targets, the word (Mode on Format) and the number with ▾ (the digits list itself, R86's rule for each half) -->
+        <span class="fmt">
+          <button type="button" class="mode" use:pressFlag data-testid="chip-format" data-item="mode" aria-label={t("status.format", { format: t(`format.${session.settings.format}`) })} onclick={() => onmode("format")}><span>{session.settings.format.toUpperCase()}</span></button>
+          <button type="button" class="digits" use:pressFlag data-testid="chip-digits" aria-label={t("status.digits", { digits: String(session.settings.digits) })} onclick={() => onmode("digits", true)}><span>{session.settings.digits}</span> <span class="cv" aria-hidden="true">▾</span></button>
+        </span>
       {/if}
       <button type="button" class="angle" use:pressFlag data-testid="chip-angle" data-item="angle" data-angle={angle} aria-label={t(`status.angle.${angle}`)} onclick={switchAngle}>{angle.toUpperCase()}</button>
     </span>
@@ -267,7 +271,7 @@
      control, into the room the faces leave (an empty cell, the gap, the free stretch, a neighbour's blank margin); a later
      control wins an overlap (--rz lifts an earlier one over the track's padding). No box covers another control's face (the tabs', ☰'s edges 2 px in stay theirs: statusfit.spec.ts).
      Hand = Left swaps the sides. Not in the folded bar (Fold's own row). */
-  .bar:not(.folded) :is(.place, .ptab, .angle, .menubtn)::after {
+  .bar:not(.folded) :is(.place, .ptab, .mode, .angle, .menubtn)::after {
     content: "";
     position: absolute;
     inset-block: 0;
@@ -278,7 +282,7 @@
   .bar :is(.place, .menubtn) {
     position: relative;
   }
-  /* wide: the place over the empty or ⌄'s blank cell and a blank margin of ⌄; Slot to the views; the angle over the format's
+  /* wide: the place over the empty or ⌄'s blank cell and a blank margin of ⌄; Slot to the views; the angle over the number's
      blank margin (an app has none: the free stretch); ☰ over the angle's blank end */
   .bar:not(.folded) .place {
     --ra: calc(var(--sp-2) + var(--stroke-thin));
@@ -291,8 +295,18 @@
   .bar:not(.folded) .ptab:last-child {
     --rb: calc(var(--sp-1) - var(--sp-05));
   }
+  /* R977: the format's word over the free stretch before it (12 px: the unit view's segment stands 15 px away at 360), not over
+     the ⇧ α sign when it shows, nor with Hand = Left (☰ is its neighbour there) */
+  .bar:not(.folded) .mode {
+    --ra: var(--sp-3);
+  }
+  .bar.bar:not(.folded):has(.mod) .mode,
+  :global(:root[data-hand="left"]) .bar:not(.folded) .mode {
+    --ra: 0;
+  }
+  /* (R977: 4 px of the number's 8 px end margin, so the number keeps the bar's 28 px of its own) */
   .bar:not(.folded) .angle {
-    --ra: var(--sp-2);
+    --ra: var(--sp-1);
   }
   .bar:not(.folded).inapp .angle {
     --ra: var(--sp-4);
@@ -304,7 +318,7 @@
   .bar.bar:not(.folded).inapp:has(.mod) .angle {
     --ra: 0;
   }
-  :global(:root[data-hand="left"]) .bar:not(.folded) :is(.place, .ptab, .angle, .menubtn)::after {
+  :global(:root[data-hand="left"]) .bar:not(.folded) :is(.place, .ptab, .mode, .angle, .menubtn)::after {
     left: calc(-1 * var(--rb));
     right: calc(-1 * var(--ra));
   }
@@ -552,12 +566,20 @@
   .modes button > :global(*) {
     position: relative;
   }
-  .mode {
-    gap: var(--sp-1);
-    padding: 0 var(--sp-2);
+  /* R977: the format chip's two targets side by side, the word and the number with ▾; the inner gap split between them */
+  .fmt {
+    flex: none;
+    display: flex;
   }
-  /* the divider between the halves, inside the outline's height */
-  .mode::after {
+  .mode {
+    padding: 0 var(--sp-05) 0 var(--sp-2);
+  }
+  .digits {
+    gap: var(--sp-1);
+    padding: 0 var(--sp-2) 0 var(--sp-05);
+  }
+  /* the divider between the chip and the angle word, inside the outline's height */
+  .digits::after {
     content: "";
     position: absolute;
     right: 0;
@@ -566,7 +588,7 @@
     width: var(--stroke-thin);
     background: var(--line);
   }
-  .mode .cv {
+  .digits .cv {
     color: var(--muted);
     font-size: var(--fs-cell);
   }
@@ -617,9 +639,6 @@
     }
     .bar:not(.folded) .place {
       --rb: calc(var(--sp-05) + var(--stroke-thin));
-    }
-    .bar:not(.folded) .angle {
-      --ra: calc(var(--sp-2) - var(--stroke-thin));
     }
     .bar:not(.folded).inapp .angle {
       --ra: var(--sp-3);

@@ -188,7 +188,7 @@ test("at 360 × 740 the folded bar fits with a pick, the same as without: every 
     const r = e.getBoundingClientRect();
     return { id: (e as HTMLElement).dataset["testid"] ?? e.textContent ?? "", x: r.x, y: r.y, width: r.width, height: r.height };
   }).filter((b, i) => b.width > 0 && (els[i] as HTMLElement).checkVisibility({ visibilityProperty: true })).sort((a, b) => a.x - b.x));
-  expect(boxes.length).toBe(6); // ⌃, Home, slot 2, the mode chip, the angle word, ☰ (R940: no Store ▶ · Copy ›; the modes stay)
+  expect(boxes.length).toBe(7); // ⌃, Home, slot 2, the mode chip's word and number (R977), the angle word, ☰ (R940: no Store ▶ · Copy ›; the modes stay)
   const items = await fbar(page).locator("[data-item]").evaluateAll((els) =>
     els.filter((e) => (e as HTMLElement).checkVisibility({ visibilityProperty: true })).map((e) => ({ n: (e as HTMLElement).dataset["item"], r: e.getBoundingClientRect() })).filter((e) => e.r.width > 0).sort((a, b) => a.r.x - b.r.x).map((e) => e.n));
   expect(items).toEqual(["unfold", "home", "slot", "mode", "angle", "menu"]); // the lock's folded-bar: (barItems.ts FOLDED_BAR_ITEMS)
@@ -234,7 +234,7 @@ test("a drag up that unfolds leaves no stale drag: Alt+K folds, Tab to ⌃, Ente
   await isFolded(page, false);
 });
 
-test("Tab walks the folded bar with a pick in its pinned order: ⌃, Home, slot 2, the mode chip, the angle word, ☰", async ({ page }) => {
+test("Tab walks the folded bar with a pick in its pinned order: ⌃, Home, slot 2, the mode chip's word and number, the angle word, ☰", async ({ page }) => {
   await rows(page);
   await fold(page);
   await results(page).last().tap();
@@ -242,11 +242,11 @@ test("Tab walks the folded bar with a pick in its pinned order: ⌃, Home, slot 
   await page.evaluate(() => window.n62.entry.focus());
   await tabToUnfold(page);
   const walk = ["unfold"];
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 6; i++) {
     await page.keyboard.press("Tab");
     walk.push(await focused(page));
   }
-  expect(walk).toEqual(["unfold", "home", "slot", "mode", "angle", "menu"]);
+  expect(walk).toEqual(["unfold", "home", "slot", "mode", "chip-digits", "angle", "menu"]); // R977: the chip's number after its word
 });
 
 test("the swipe down on the line acts on the lift: still folded-not while the finger is down; back to the start and lifting cancels (R773)", async ({ page }) => {
