@@ -89,6 +89,17 @@ class NameStore {
   }
   private commits: Promise<void> = Promise.resolve();
 
+  /** R370: a Function slot cleared: its plain pair (`F1`↔`F1`) leaves the registry and the store, in the commits' order. A
+   *  pair spelled differently is never dropped (an old row may read it); a name it does not hold changes nothing. */
+  drop(name: string): Promise<void> {
+    const run = async (): Promise<void> => {
+      if (this.table.byDisplay.get(name) !== name || this.table.byEngine.get(name) !== name) return;
+      this.hand(new NameTable(this.table.pairs.filter((p) => p.engine !== name)));
+      await this.kv?.set(NAMES_KEY, [...this.table.pairs]);
+    };
+    return (this.commits = this.commits.then(run, run));
+  }
+
   private async commitNow(pairs: readonly NamePair[]): Promise<void> {
     let t = this.table;
     for (const p of pairs) {
