@@ -221,4 +221,42 @@ Digits:=40:; pc("g221-evalf-normal-neg20-30",'(evalf(normal_cdf(0,1,-20)))',(275
 Digits:=40:; pc("g221-evalf-normald-mu-sigma-12",'(evalf(normald_cdf(3,2,-37)))',(275362411861/10^100),5/10^101);
 // g221-evalf-normald-mu-sigma-30 (precision.yaml, oracle): register row cdf-double (G221): evalf of normald_cdf, normal_cdf and UTPN cancels as the erf form does: 0 in the far tail at Digits 40
 Digits:=40:; pc("g221-evalf-normald-mu-sigma-30",'(evalf(normald_cdf(3,2,-37)))',(275362411860623369507562278086/10^118),5/10^119);
+// g835-gammad_icdf-2-3-1e-13-12 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-gammad_icdf-2-3-1e-13-12",'(gammad_icdf(2,3,10^-13))',(149071220722/10^18),5/10^19);
+// g835-gammad_icdf-2-3-1e-13-30 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-gammad_icdf-2-3-1e-13-30",'(gammad_icdf(2,3,10^-13))',(14907122072221275693718302837/10^35),5/10^37);
+// g835-gammad_icdf-2-3-1e-20-12 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-gammad_icdf-2-3-1e-20-12",'(gammad_icdf(2,3,10^-20))',(471404520813/10^22),5/10^23);
+// g835-gammad_icdf-2-3-1e-20-30 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-gammad_icdf-2-3-1e-20-30",'(gammad_icdf(2,3,10^-20))',(471404520813253905157558866328/10^40),5/10^41);
+// g835-gammad_icdf-2-3-1-1e-14-12 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-gammad_icdf-2-3-1-1e-14-12",'(gammad_icdf(2,3,1-10^-14))',(119476176507/10^10),5/10^11);
+// g835-gammad_icdf-2-3-1-1e-14-30 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-gammad_icdf-2-3-1-1e-14-30",'(gammad_icdf(2,3,1-10^-14))',(119476176506663595231936399057/10^28),5/10^29);
+// g835-gammad_icdf-2-3-1-1e-15-12 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-gammad_icdf-2-3-1-1e-15-12",'(gammad_icdf(2,3,1-10^-15))',(127358827435/10^10),5/10^11);
+// g835-gammad_icdf-2-3-1-1e-15-30 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-gammad_icdf-2-3-1-1e-15-30",'(gammad_icdf(2,3,1-10^-15))',(127358827435331609264030426837/10^28),5/10^29);
+// g835-betad_icdf-2-3-1e-13-12 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-betad_icdf-2-3-1e-13-12",'(betad_icdf(2,3,10^-13))',(129099455985/10^18),5/10^19);
+// g835-betad_icdf-2-3-1e-13-30 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-betad_icdf-2-3-1e-13-30",'(betad_icdf(2,3,10^-13))',(129099455984693526766907598237/10^36),5/10^37);
+// g835-betad_icdf-2-3-1e-20-12 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-betad_icdf-2-3-1e-20-12",'(betad_icdf(2,3,10^-20))',(408248290475/10^22),5/10^23);
+// g835-betad_icdf-2-3-1e-20-30 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-betad_icdf-2-3-1e-20-30",'(betad_icdf(2,3,10^-20))',(40824829047497412747791103546/10^39),5/10^41);
+// g835-betad_icdf-2-3-1-1e-14-12 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-betad_icdf-2-3-1-1e-14-12",'(betad_icdf(2,3,1-10^-14))',(999986427866/10^12),5/10^13);
+// g835-betad_icdf-2-3-1-1e-14-30 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-betad_icdf-2-3-1-1e-14-30",'(betad_icdf(2,3,1-10^-14))',(999986427865866162977952288246/10^30),5/10^31);
+// g835-betad_icdf-2-3-1-1e-15-12 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-betad_icdf-2-3-1-1e-15-12",'(betad_icdf(2,3,1-10^-15))',(999993700385/10^12),5/10^13);
+// g835-betad_icdf-2-3-1-1e-15-30 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-betad_icdf-2-3-1-1e-15-30",'(betad_icdf(2,3,1-10^-15))',(999993700384829222184087823855/10^30),5/10^31);
+// g835-betad_icdf-2-3-0.5-30 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-betad_icdf-2-3-0.5-30",'(betad_icdf(2,3,(5/10^1)))',(385727568132389548275502751157/10^30),5/10^31);
+// g835-gammad_icdf-0.01-3-0.5 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-gammad_icdf-0.01-3-0.5",'(gammad_icdf(1/100,3,(5/10^1)))',(148851167297/10^42),5/10^43);
+// g835-gammad_icdf-times-1e7 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-gammad_icdf-times-1e7",'(10^7*gammad_icdf(2,3,10^-13))',(149071220722/10^11),5/10^12);
 print("n62-known: "+pasfail+" of "+pasn+" failed (all must fail)");

@@ -36,7 +36,6 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **E9 of `../drafts/2026-11-28-owner-bugs5/bksp-model.md`** (F495, F496 ✓): not queued.
 - **F378, F379 (`../drafts/2026-11-23-owner-bugs4/`).** A271's double back next (the rest ✓). Hardware Esc cannot unfold Plot (its line is hidden; pass 247).
 - **F366–F377 (layers study 2026-11-23; `../drafts/2026-11-23-layers-study/`).** F369 open (⌄ folds the keys under the view; no package, nothing lost). Net: `layers.spec.ts`.
-- **F516–F521 (pass 300, nightlies 296, 298):** G832 (wrong values under = and ≈; families 3, 4).
 - **F522–F524 (pass 303, nightly 300, R976):** F522 G833 (rank ≈ 3 where 2; families 3, 4). F523, no package: R976's FIX rows (a result's own mode) are not in the unit sweep's FORMATS; drawn, 61 rows cut the headline at more digits than the row, which falls to SCI (R976's report). F524: nightly 300's rest, in the background stream.
 - **F531 (pass 305, nightly 303).** No package: the rest, in the background stream.
 - **F536–F540 (pass 310, G835's and G834's rest).** F536 [G846](shifts/packages/G846.md), F537 [G847](shifts/packages/G847.md) (polished icdfs shown = 0 or decided on Giac's cut value), F538 [G848](shifts/packages/G848.md), F539 [G849](shifts/packages/G849.md) (Giac's gamma and beta tails; families 3, 5, 6). F540, no package: `string(gammad_icdf(2,3,10^-13))` shows "0"; patch 0089's 100000-step walk refuses `poisson_icdf(2*10^5,1/2)` where Giac answered (background stream).
