@@ -241,6 +241,8 @@ export class AppShell {
   }
   /** Home and CAS, the first two rows of the Apps sheet (S2 point 4, R15b): set by the app shell (App.svelte). */
   goTo: ((view: "home" | "cas") => void) | undefined;
+  /** R991: keys wait for a load (route.ts, R8): set by App.svelte, read by the e2e harness (test/helpers.ts statusTap). */
+  held: (() => boolean) | undefined;
   /** The bar's second place (R782): read from the settings and written to them by App.svelte. */
   barSlot: (() => BarSlot) | undefined;
   setBarSlot: ((slot: BarSlot) => void) | undefined;

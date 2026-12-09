@@ -34,6 +34,8 @@ async function statusTap(page: Page, id: string): Promise<void> {
   }
   const view = id.slice(1);
   if (!["symb", "plot", "num"].includes(view)) throw new Error(`no bar control ${id}`);
+  // R991: keys still queued for a load (APP▾ then 4 before the sheet's view is in) run first: the place they open is the one the view key is for
+  await page.waitForFunction(() => !window.n62.shell.held?.());
   const inApp = await page.evaluate(() => window.n62.shell.app !== null);
   if (!inApp) await fromApps(await page.evaluate(() => window.n62.shell.lastApp ?? "function"));
   await page.getByTestId(`tab-${view}`).tap();

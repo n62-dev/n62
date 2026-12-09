@@ -266,6 +266,8 @@ export class Session {
     return this.view === "home" ? this.home : this.cas;
   }
   get busy(): boolean { return this.pending !== undefined; } // (R860: one test for a running row, the pending getter's)
+  /** R991: the job of the row submit started, while it runs (route.ts: an Enter queued behind it waits for it). */
+  job: Promise<void> | undefined;
   get pending(): HistoryItem | undefined {
     return [...this.home, ...this.cas].find((i) => i.status === "pending");
   }
@@ -407,11 +409,12 @@ export class Session {
       this.saveHistory();
       return Promise.resolve();
     }
-    return this.finish(live, view, latex, table, giacOverride, refused).finally(() => {
+    return (this.job = this.finish(live, view, latex, table, giacOverride, refused).finally(() => {
+      this.job = undefined;
       live.at = Date.now(); // G211: when it finished
       this.saveHistory();
       if (live.status === "done") void this.refreshNames();
-    });
+    }));
   }
 
   /** The chip a finished result gives when it is tapped or picked (docs/04 2.8); undefined: insert it as drawn. R63: a

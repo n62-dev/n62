@@ -30,8 +30,8 @@
   import EntryLine from "./views/EntryLine.svelte";
   import { hw, watchHw } from "./input/hwSeen.svelte.ts";
   import { WIDE_QUERY } from "./views/wide.ts";
-  /** Set while the first Mode or Settings open waits for that code. */
-  let sheetLoad: Promise<void> | null = null;
+  /** Set while the first Mode or Settings open waits for that code (R991: Android back's layer reads it). */
+  let sheetLoad = $state.raw<Promise<void> | null>(null);
   // The sheet's view (Sheet.svelte with sheetFit.ts) is its own chunk, fetched when idle after the keypad is drawn (R46);
   // the model and the keys stay here. A key that opens a sheet before it is in waits in the queue.
   import { loadSheetView, sheetChunk } from "./views/sheetView.svelte.ts";
@@ -91,6 +91,7 @@
     entry.onLetter = counted(hwOther("letter"), typeLetter);
     shell.onSheet = session.taps.sheet; // A241: the mis-tap counters (state/mistaps.ts) read a sheet's open and close
     shell.goTo = goTo; // the Apps sheet's Home and CAS rows
+    shell.held = () => !!sheetLoad || ctx.waiting.length > 0; // R991: keys wait for a load (R8); the e2e harness reads it
     shell.barSlot = () => session.settings.barSlot; // R782: slot 2's sheet marks the place it holds
     shell.setBarSlot = (slot) => {
       session.settings.barSlot = slot;
@@ -270,15 +271,13 @@
     onModeSheet((m) => m.showSettings(shell, session, settingsEnv, undefined, path));
   }
   // Android back is Esc for the open sheet (R21b, R49): it goes back one level, and the root closes. Each level it goes
-  // back takes a new history entry for the level now on top.
+  // back takes a new history entry for the level now on top. R991: a load the keys wait for (a sheet's view after Tmpl,
+  // APP▾ or ☰) holds the layer too: back waits with them and closes the sheet once it is open (route.back), never the page.
   let backs = $state(0);
+  const held = $derived(sheetOpen || sheetLoad !== null);
   $effect(() => {
     void backs;
-    if (!sheetOpen) return;
-    return openLayer(() => {
-      if (shell.sheet?.backOut()) backs++; // R704: a sheet opened at a level closes from it
-      else shell.closeSheet();
-    });
+    if (held) return openLayer(() => route.back(ctx, () => (shell.sheet?.backOut() ? backs++ : shell.closeSheet()))); // R704: a sheet opened at a level closes from it
   });
   /** A tap on the bar's format and digits chip (`at`: the row to start on), an app's ☰ › Mode, or a user key that holds
    *  Mode: Settings › Mode (R927: the root with Mode pushed, so back walks up the tree). Without `at` it starts on Angle, so

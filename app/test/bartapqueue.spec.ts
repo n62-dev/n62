@@ -1,0 +1,129 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// R991: a bar tap that opens a sheet (APP▾, ☰), Tmpl, and the keys after them, while the sheet's view (views/Sheet.svelte, R46)
+// is not in yet: the tap waits for the view as a keypad key does (route.ts `wait`), the keys after it queue behind it (R8),
+// and Android back while the sheet is pending drops the open and stays on the page. The view's chunk is held back by
+// `page.route` until the test lets it go (the dev server serves the module at its source path, as loadsafterready.spec.ts
+// reads it); the controls run the same presses with the chunk in at once. The fake engine.
+import { expect, test, type Page } from "@playwright/test";
+import { engineReady } from "./core-lib.ts";
+import { entryValue, lastResult, open, sheet, tap } from "./helpers.ts";
+
+/** The sheet's view module (its style part too) and the sheet's model, which comes in the same load (sheetView.svelte.ts). */
+const SHEET_VIEW = /\/src\/views\/(Sheet\.svelte|sheet\.svelte\.ts)(\?|$)/;
+
+/** Hold the view's chunk back from the start: the returned function lets it go. `fail`: the requests abort when let go. */
+async function holdView(page: Page, fail = false): Promise<() => void> {
+  let go!: () => void;
+  const gate = new Promise<void>((r) => (go = r));
+  await page.route(SHEET_VIEW, async (route) => {
+    await gate;
+    await (fail ? route.abort() : route.continue());
+  });
+  return go;
+}
+
+const viewIn = (p: Page): Promise<boolean> =>
+  p.evaluate(async () => {
+    const url = "/src/views/sheetView.svelte.ts";
+    const m = (await import(/* @vite-ignore */ url)) as typeof import("../src/views/sheetView.svelte.ts");
+    return m.sheetChunk.C !== null;
+  });
+const state = (p: Page) =>
+  p.evaluate(() => ({ app: window.n62.shell.app, sheet: window.n62.shell.sheet?.id ?? null, pending: window.n62.shell.sheetPending !== null }));
+const rows = (p: Page) => p.locator('[data-status="done"]');
+
+/** Open the page with the view held (or not) and wait until it is up; a held view is checked to be still out. `real`: the
+ *  engine, not the fake one (which echoes the input). */
+async function start(page: Page, held: boolean, fail = false, real = false): Promise<() => void> {
+  const go = held ? await holdView(page, fail) : (): void => {};
+  await open(page, real ? "" : undefined);
+  if (real) await engineReady(page);
+  if (held) expect(await viewIn(page)).toBe(false);
+  else await expect.poll(() => viewIn(page)).toBe(true);
+  return go;
+}
+
+for (const held of [true, false]) {
+  const when = held ? "while the sheet's view is held" : "with the sheet's view in (control)";
+
+  // (c44, c45: the view key after them is tapped as the core list taps it, helpers.ts statusTap, while the view is still held)
+  test(`APP▾, 4, Symb ${when}: Solve opens (the Apps sheet's row 4) on Symb, not the Function app`, async ({ page }) => {
+    const go = await start(page, held);
+    await tap(page, ["@place", "d4"]);
+    await page.waitForTimeout(300);
+    if (held) expect((await state(page)).app, "nothing ran before the view is in").toBeNull();
+    const symb = tap(page, ["@symb"]);
+    await page.waitForTimeout(300);
+    go();
+    await symb;
+    await expect.poll(() => page.evaluate(() => [window.n62.shell.app, window.n62.shell.view])).toEqual(["solve", "symb"]);
+    await expect.poll(async () => (await state(page)).sheet).toBeNull();
+  });
+
+  test(`Tmpl then back ${when}: the page stays, no sheet is open, 2 + 2 Enter gives 4`, async ({ page }) => {
+    const go = await start(page, held, false, true);
+    const url = page.url();
+    await tap(page, ["tmpl"]);
+    if (!held) await expect(sheet(page)).toBeVisible();
+    await page.evaluate(() => history.back());
+    await page.waitForTimeout(300);
+    expect(page.url()).toBe(url);
+    expect(await page.evaluate(() => window.n62 !== undefined)).toBe(true);
+    go();
+    await page.waitForTimeout(300);
+    await expect.poll(() => state(page)).toEqual({ app: null, sheet: null, pending: false });
+    await expect(sheet(page)).toHaveCount(0);
+    await tap(page, ["d2", "add", "d2", "enter"]);
+    await expect(lastResult(page)).toHaveAttribute("data-text", "4");
+    expect(page.url()).toBe(url);
+  });
+
+  test(`☰ then 1 ${when}: the menu's row 1 runs (Delete the last row)`, async ({ page }) => {
+    const go = await start(page, held);
+    await tap(page, ["d2", "add", "d3", "enter", "d4", "add", "d4", "enter"]);
+    await expect(rows(page)).toHaveCount(2);
+    await tap(page, ["@menu", "d1"]);
+    go();
+    await expect(rows(page)).toHaveCount(1);
+    await expect.poll(async () => (await state(page)).sheet).toBeNull();
+    expect(await entryValue(page)).toBe("");
+  });
+
+  for (const bar of ["@menu", "@place"])
+    test(`${bar} then back ${when}: the sheet closes once open, the page stays, a digit lands`, async ({ page }) => {
+      const go = await start(page, held);
+      const url = page.url();
+      await tap(page, ["d2", "add", "d3", "enter"]);
+      await expect(rows(page)).toHaveCount(1);
+      await tap(page, [bar]);
+      if (!held) await expect.poll(async () => (await state(page)).sheet).not.toBeNull();
+      await page.evaluate(() => history.back());
+      await page.waitForTimeout(300);
+      expect(page.url()).toBe(url);
+      go();
+      await page.waitForTimeout(300);
+      await expect.poll(() => state(page)).toEqual({ app: null, sheet: null, pending: false });
+      await tap(page, ["d7"]);
+      await expect.poll(() => entryValue(page)).toBe("7");
+      await expect(rows(page)).toHaveCount(1);
+      expect(page.url()).toBe(url);
+    });
+}
+
+test("a digit pressed while the view is held after a sheet key lands on the line once it is in", async ({ page }) => {
+  const go = await start(page, true);
+  await tap(page, ["@place", "esc", "d7"]);
+  await page.waitForTimeout(300);
+  expect(await entryValue(page)).toBe("");
+  go();
+  await expect.poll(() => entryValue(page)).toBe("7");
+  await expect.poll(async () => (await state(page)).sheet).toBeNull();
+});
+
+test("a view that fails to load: the sheet closes and the queued keys run without it", async ({ page }) => {
+  const go = await start(page, true, true);
+  await tap(page, ["@place", "d4", "d5"]);
+  go();
+  await expect.poll(() => state(page)).toEqual({ app: null, sheet: null, pending: false });
+  await expect.poll(() => entryValue(page)).toBe("45");
+});

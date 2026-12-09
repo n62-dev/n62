@@ -180,9 +180,10 @@ async function swipeRow(page: Page, name: string, dir: "left" | "right"): Promis
   await finger(page, name, { dx: (dir === "left" ? -0.6 : 0.6) * width, steps: 10, still: STILL_MS });
 }
 
-/** Every row's status is settled (nothing pending). */
+/** Every row's status is settled (nothing pending), and no key waits for a load (R991: an Enter queued behind the sheet's view
+ *  has made no row yet; shell.held). */
 async function settled(page: Page): Promise<void> {
-  await page.waitForFunction(() => !document.querySelector('article.item[data-status="pending"]'), undefined, { timeout: 15_000 });
+  await page.waitForFunction(() => !window.n62.shell.held?.() && !document.querySelector('article.item[data-status="pending"]'), undefined, { timeout: 15_000 });
 }
 
 export async function engineReady(page: Page): Promise<void> {
