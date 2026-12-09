@@ -7,7 +7,7 @@
 //   sheet is taken, so a regenerated map does not break the self-test.)
 //   ANDROID_SERIAL=<s> node test-device/uiwalk.selftest.ts [--profile phone|tablet] [--out ../tests/ui-walk]
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -47,7 +47,7 @@ try {
   writeFileSync(join(dir, "ui-map.json"), JSON.stringify({ profiles: { [PROFILE]: { made: "selftest", viewport: null, states, edges: plain } } }));
   const results = join(dir, "results.json");
   try {
-    execFileSync(process.execPath, ["test-device/uiwalk.ts", "--mode", "walk", "--profile", PROFILE, "--out", dir, "--roots", "home", "--results", results], { stdio: ["ignore", "inherit", "inherit"], timeout: 300_000 });
+    execFileSync(process.execPath, ["test-device/uiwalk.ts", "--mode", "walk", "--profile", PROFILE, "--out", dir, "--roots", "home", "--results", results, "--fails", join(dir, "fails")], { stdio: ["ignore", "inherit", "inherit"], timeout: 300_000 });
   } catch (e) {
     fail(`the walk did not run: ${String(e).slice(0, 120)}`);
   }
@@ -57,7 +57,8 @@ try {
   const bad = [0, 1, 2].filter((i) => !got[i]?.ok).map((i) => `${names[i]}: got ${got[i]?.got}, expected ${got[i]?.expect}`);
   if (bad.length) fail(`an edge that must pass failed: ${bad.join("; ")}`);
   if (got[3]?.ok) fail("the edge with the wrong `to` passed: the walker does not compare");
-  console.log(`SELFTEST uiwalk ${PROFILE}: ok (3 edges as mapped, 1 wrong \`to\` fails)`);
+  if (!existsSync(join(dir, "fails")) || readdirSync(join(dir, "fails")).length === 0) fail("the failed edge left no screenshot (--fails)");
+  console.log(`SELFTEST uiwalk ${PROFILE}: ok (3 edges as mapped, 1 wrong \`to\` fails, with its screenshot)`);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

@@ -13,7 +13,7 @@
 # (uiwalk.ts --mode map, then uiwalk-merge.ts) and commits ui-map.json only. N62_UIWALK_OUT: the map's directory (default tests/ui-walk).
 set -uo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PROFILE="" ROOTS="" PART="1/1" PER=150 DRY=0 LIST=0
+PROFILE="" ROOTS="" PART="1/1" PER=100 DRY=0 LIST=0
 while (( $# )); do case "$1" in
   --profile) PROFILE="${2:-}"; shift 2 ;; --roots) ROOTS="${2:-}"; shift 2 ;; --dry-run) DRY=1; shift ;; --list-roots) LIST=1; shift ;;
   --part) PART="${2:-}"; shift 2 ;; --list-slices) LIST=2; shift ;; --per) PER="${2:-}"; shift 2 ;;
@@ -30,7 +30,7 @@ MAP="$OUTDIR/ui-map.json"
 if (( LIST )); then
   [[ -n "$PROFILE" ]] || { echo "--list-roots and --list-slices need --profile" >&2; exit 2; }
   if (( LIST == 1 )); then jq -r --arg p "$PROFILE" '.profiles[$p].states | map(.root) | unique[]' "$MAP"; exit $?; fi
-  # one line per slice: a root's edges in runs of at most $PER (the walk takes about 3 s an edge, so 150 fit a 10-minute slice)
+  # one line per slice: a root's edges in runs of at most $PER (the walk takes 3 to 4 s an edge, so 100 fit a 10-minute slice with room)
   jq -r --arg p "$PROFILE" --argjson per "$PER" '.profiles[$p] as $m | ($m.states | map({key: .id, value: .root}) | from_entries) as $r
     | [$m.edges[] | $r[.from]] | group_by(.) | map({root: .[0], n: length}) | .[] | select(.root != null) | . as $g
     | range(0; (($g.n + $per - 1) / $per | floor)) as $k | "\($g.root) \($k + 1)/\(($g.n + $per - 1) / $per | floor)"' "$MAP"; exit $?
@@ -91,13 +91,13 @@ if grep -q 'isKeyguardShowing=true' <<<"$win"; then
 fi
 mkdir -p "$COORD" "$FAILS"
 t0=$SECONDS
-st="$(cd "$REPO/app" && ANDROID_SERIAL="$SERIAL" timeout 600 node test-device/uiwalk.selftest.ts --profile "$PROFILE" "${OUTARG[@]}" 2>&1 | tee /dev/stderr | tail -n1)"
+st="$(cd "$REPO/app" && ANDROID_SERIAL="$SERIAL" timeout 120 node test-device/uiwalk.selftest.ts --profile "$PROFILE" "${OUTARG[@]}" 2>&1 | tee /dev/stderr | tail -n1)"
 if ! grep -q 'SELFTEST uiwalk.*: ok' <<<"$st"; then
   echo "UIWALK $PROFILE: the walker's self-test failed, so the walk was not run (the walker is broken, not the app): ${st:-no output}"; exit 1
 fi
 t1=$SECONDS
 log="$(mktemp)"
-(cd "$REPO/app" && ANDROID_SERIAL="$SERIAL" timeout 900 node test-device/uiwalk.ts --mode walk --profile "$PROFILE" "${OUTARG[@]}" "${ROOTARG[@]}" --results "$RESULTS" --fails "$FAILS") 2>&1 | tee "$log" >&2
+(cd "$REPO/app" && ANDROID_SERIAL="$SERIAL" timeout 560 node test-device/uiwalk.ts --mode walk --profile "$PROFILE" "${OUTARG[@]}" "${ROOTARG[@]}" --results "$RESULTS" --fails "$FAILS") 2>&1 | tee "$log" >&2
 wline="$(grep -E '^WALK ' "$log" | tail -n1)"; rm -f "$log"
 t2=$SECONDS
 re='^WALK [a-z]+: ([0-9]+)/([0-9]+) edges as mapped, back ([0-9]+), names ([0-9]+), targets ([0-9]+)$'
