@@ -77,7 +77,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | B70c1 | [G833](packages/G833.md) Home's float path after an exact timeout confirms rank 3 of sin(10⁵·M) where it is 2 … | gorge, Opus | `p1/gorge-floatrank` | G832 |
-| B70g | [G835](packages/G835.md) `gammad_icdf` and `betad_icdf` join G44' … | gorge, Opus | `p1/gorge-icdfpolish2` | – |
 | B70g1 | [G846](packages/G846.md) a test or a sign of a polished icdf decides on its polished value, a tie refused … | gorge, Opus | `p1/gorge-icdftests` | G835 |
 | B70g2 | [G847](packages/G847.md) the icdf polish reaches `icdf(law,p)`, a user function and `approx` … | gorge, Opus | `p1/gorge-icdfforms` | G835 |
 | B70g3 | [G848](packages/G848.md) Giac's regularized `igamma` is right for a tiny x … | gorge, Opus | `p1/gorge-igammatail` | – |
@@ -118,7 +117,6 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| D6 | [A203](packages/A203.md) IndexedDB open cost | annabell, Sonnet | `p1/annabell-kvopen` | – |
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
 | D8 | [A240](packages/A240.md) the UI walk, weekly | annabell, Sonnet | `p1/annabell-uiwalk` | R701 |
 | C56 | [R990](packages/R990.md) the start-time background loads wait for the engine | ron, Opus | `p1/ron-loadsafterready` | – |
