@@ -41,7 +41,7 @@ const mirror = (b: Box, twiceMid: number): Box => ({ ...b, x: twiceMid - b.x - b
 const near = (a: Box, b: Box): boolean => Math.abs(a.x - b.x) < 0.6 && Math.abs(a.y - b.y) < 0.6 && Math.abs(a.w - b.w) < 0.6 && Math.abs(a.h - b.h) < 0.6;
 
 /** The bar's two groups turn as wholes; inside each, its controls keep their order (Home before slot 2, `STD 12 ▾` before RAD). */
-const GROUP: Record<string, string> = { "bar:home": "bar:track", "bar:slot": "bar:track", "bar:mode": "bar:bar-modes", "bar:angle": "bar:bar-modes" };
+const GROUP: Record<string, string> = { "bar:home": "bar:track", "bar:slot": "bar:track", "bar:mode": "bar:bar-modes", "bar:digits": "bar:bar-modes", "bar:angle": "bar:bar-modes" };
 
 /** What does not hold of `left` as the mirror of `right` (none is the rule). */
 function mirrored(right: Boxes, left: Boxes): string[] {

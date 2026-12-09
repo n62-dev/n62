@@ -256,11 +256,10 @@ tasks:
     kind: ui
     title: Change digits to 20
     milestone: 5
-    status: pending
-    needs: "a path to the digits list in one tap: the format chip opens Mode on Format (App.svelte openMode), so Significant digits (row 4) and then 20 (the list's 7th row) make 3 taps, one over; the chip (or a 20 on the Mode sheet) would have to open the list itself"
+    status: active   # since R977 (owner, 2026-12-07): the chip's number opens the digits list itself
     budget: 2
-    # today's best: the format chip, row 4 (Significant digits), 20 the 7th row of that list: 3 taps, replayed and counted
-    keys: [{tap: "chip:format"}, {tap: "item:4"}, {tap: "item:7"}]
+    # a tap on the number in `STD 12 ▾` (chip-digits) opens Settings › Mode › Significant digits; 20 is that list's 7th row
+    keys: [{tap: "chip:digits"}, {tap: "item:7"}]
     expect: { state: { digits: 20 } }
     source: derived   # the list of digits ends 15, 20 (modeSheet.ts DIGITS_PRESETS)
     baseline: null

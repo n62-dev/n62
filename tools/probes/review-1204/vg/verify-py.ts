@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // vg verifier (night review 2026-12-04): vg-1 end to end below the UI. A Home row as session.svelte.ts keeps it (chips
 // as unitback.spec.ts:197 reads a % chip: value 21/50, exact, unit %), through sessionLine and pyExport.pythonText,
 // and through the parser Home uses (latexToGiac), so both sides of the claim come from the code at 47fe12289.

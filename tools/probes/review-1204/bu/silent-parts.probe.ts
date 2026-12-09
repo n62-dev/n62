@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // vitest form of silent-parts.mts (backup.ts imports spec/keyboard.yaml, which needs the app's Vite YAML plugin).
 it("silent restore over a part that made no row", async () => {
 const R = new URL("../../../../app/src", import.meta.url).pathname;

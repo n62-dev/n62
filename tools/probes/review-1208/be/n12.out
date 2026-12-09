@@ -1,0 +1,47 @@
+"product(k,k,1,5/2)" => {"ok":true,"path":"exact","display":"2","approximate":false,"exact":"2"}
+   value re 0.2e1  16.0 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"2","fullLength":1,"exactLength":1}
+"sum(k,k,1,5/2)" => {"ok":true,"path":"exact","display":"3","approximate":false,"exact":"3"}
+   value re 0.3e1  7.6 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"3","fullLength":1,"exactLength":1}
+"product(k,k,5/2,1)" => {"ok":true,"path":"exact","display":"0.5","approximate":false,"exact":"1/2"}
+   value re 0.5e0  0.9 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"1/2","fullLength":3,"exactLength":3}
+"sum(k,k,5/2,1)" => {"ok":true,"path":"exact","display":"-2","approximate":false,"exact":"-2"}
+   value re -0.2e1  1.6 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"-2","fullLength":2,"exactLength":2}
+"product(k,k,3,1)" => {"ok":true,"path":"exact","display":"0.5","approximate":false,"exact":"1/2"}
+   value re 0.5e0  0.6 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"1/2","fullLength":3,"exactLength":3}
+"sum(k,k,3,1)" => {"ok":true,"path":"exact","display":"-2","approximate":false,"exact":"-2"}
+   value re -0.2e1  0.9 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"-2","fullLength":2,"exactLength":2}
+"product(k,k,-5/2,-1)" => {"ok":true,"path":"exact","display":"2","approximate":false,"exact":"2"}
+   value re 0.2e1  0.6 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"2","fullLength":1,"exactLength":1}
+"product(1+1/k,k,1,10.5)" => {"ok":true,"path":"exact","display":"11","approximate":false,"exact":"11"}
+   value re 0.11e2  3.5 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"11","fullLength":2,"exactLength":2}
+"product(k,k,1,sqrt(10))" => {"ok":true,"path":"exact","display":"6","approximate":true,"exact":"6.000000000000000000000000000000000000000"}
+   value re 0.6e1  8.9 ms
+   facts {"facts":{"exact":false,"reliableDigits":13,"warn":"unaudited","why":{"unaudited":["product"]}},"full":"6","fullLength":1,"exactLength":41}
+"product(k,k,1,pi)" => {"ok":true,"path":"exact","display":"6","approximate":true,"exact":"6.000000000000000000000000000000000000000"}
+   value re 0.6e1  1.9 ms
+   facts {"facts":{"exact":false,"reliableDigits":13,"warn":"unaudited","why":{"unaudited":["product"]}},"full":"6","fullLength":1,"exactLength":41}
+"sum(k,k,1,pi)" => {"ok":true,"path":"exact","display":"6","approximate":true,"exact":"6.000000000000000000000000000000000000000"}
+   value re 0.6e1  2.0 ms
+   facts {"facts":{"exact":false,"reliableDigits":13,"warn":"unaudited","why":{"unaudited":["sum"]}},"full":"6","fullLength":1,"exactLength":41}
+"product(2,k,1,7/2)" => {"ok":true,"path":"exact","display":"8","approximate":false,"exact":"8"}
+   value re 0.8e1  0.7 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"8","fullLength":1,"exactLength":1}
+"product(k,k,1/2,5/2)" => {"ok":true,"path":"exact","display":"2","approximate":false,"exact":"2"}
+   value re 0.2e1  0.5 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"2","fullLength":1,"exactLength":1}
+int(1/t^2,t,-1,x)=0 | 1 => {"ok":true,"display":"-1","facts":{"exact":false,"reliableDigits":28},"method":"brent","info":"sign change in [-1.56, -0.28]; exact root (checked by CAS)","warn":false,"rr":0} 85 ms
+int(t,t,0,x)=2 | 1 => {"ok":true,"display":"2","facts":{"exact":false,"reliableDigits":29},"method":"brent","info":"sign change in [1.64, 2.28]; exact root (checked by CAS)","warn":false,"rr":0} 12 ms
+int(1/t,t,1,x)=1 | 2 => {"ok":true,"display":"2.71828182846","facts":{"exact":false,"reliableDigits":28},"method":"brent","info":"sign change in [2.64, 3.28]","warn":false,"rr":0} 18 ms
+sum(1/k^2,k,1,x)=1.4 | 3 => {"ok":false,"method":"none","info":"no sign change, Newton did not converge","warn":false,"error":"no-root"} 27 ms
+int(1/sqrt(t),t,0,x)=2 | 0.5 => {"ok":true,"display":"1","facts":{"exact":false,"reliableDigits":28},"method":"brent","info":"sign change in [0.82, 1.14]; exact root (checked by CAS)","warn":false,"rr":0} 34 ms
+int(1/(t-2),t,0,x)=-1 | 3 => {"ok":true,"display":"1.26424111766","facts":{"exact":false,"reliableDigits":29},"method":"brent","info":"sign change in [1.08, 2.04]","warn":false,"rr":0} 29 ms
+product(k,k,1,x)=24 | 3 => {"ok":true,"display":"4","facts":{"exact":false,"reliableDigits":29},"method":"brent","info":"sign change in [3.96, 4.92]; exact root (checked by CAS)","warn":false,"rr":0} 9 ms
+# exit 0 23:33:34

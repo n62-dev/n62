@@ -66,6 +66,14 @@
 - **Rootof parts draw from Giac's generator, no package (family 2; G624f1, pass 297).** Home's exact path asks re() and im() of a rootof (`numeric.ts` splitParts), which draws from Giac's random generator: Home `r:=solve(x^3-x-1=0,x)` moves `rand()`, and a later call whose Giac routine restarts at random can change (CAS `normald_icdf(10^-300)` gave undef; Home polishes it, G44f2).
 - **F357, no package (T4, S14).** Function Symb: Enter keeps the line on F1 (the owner's G2 check).
 
+## Lines without a package moved by the night review of 2026-12-08 (word for word; owner, 2026-12-09)
+
+- **Nightly 259, extreme reach:** `cos(x+10^22)` and a stored 2ᴇ22 still plot flat: R948 flags literals only; Giac's double `cos(1e22)` 0.8367, right 0.5232 (std::cos, the build's libm; no road reaches it since G812).
+- **Casback 268:** inv, linsolve of a near-singular matrix ×10^±7, ±13 break the law (G809). Giac (no package): simplify(9.81^factorial(n)) 15 s at 8, >130 s at 9, `…(10)/exp(0.3)` never (G820 skips them); seed 20787's simplify((asin(e)/pasdeg)^(0.3^x)) over 300 s, still asked (the budget stops the run).
+- **F462 (G814–G814f2 ✓).** Left, past the cap: a periodic call in a list or matrix (each element deaf; purge(g,h)), a user function's body, `exp(i·X)`, a negative base's power, a store past powLimit (g:=tan(3^(10!)), 8 s); CAS after G815f1: floor, sign, a test, a store on one (deaf guess). Family 4.
+- **F480 (G811's rest).** Home RAD 12 `sin(e^[[3.7,10,9.81],[1.5ᴇ3,2.5,5],[π,1,6.02ᴇ-15]])` refuses (right -0.44167507629): at P = 40 the rounded e^M gives an undef sin and Home's ladder stops there (`g811-sin-exp-rad` pending). After the tag (pass 263: a refusal, no wrong value). Family 3.
+- **F514 (G821's rest).** CAS `approx(LambertW(-exp(-1)+10^-20))` at Digits ≤ 14: -1 ⚠ (a double argument; 0084 is MPFR only). At the branch point 0084 reads z's rounding: CAS `approx(LambertW(-exp(-1),-1))` -1-9E-21·i, Home `LambertW(-exp(-1),-1)+1` -1E-340, both ⚠ (right -1, 0). Family 4.
+
 ## Lines without a package moved by Opus pass 313 (word for word, for the backlog's budget)
 - **F534, F535 (pass 307, nightly 305).** F534, no package: RAD 30 `ln(tan(e^(5!)))` drops its imaginary part π (tan(e^120) = −2.1434, family 3); `ln(tanh(7!+0.001))` and `acos(tanh(6140))` show 0 (right −4.09057ᴇ−4378 and 5.40644ᴇ−2667, mpmath at 9000 digits), the background stream. F535, no package: casback's check calls `simplify(tanh(ln(x))) = (x²−1)/(x²+1)` wrong at x = −0.7; it holds (tanh has period iπ): the check learns it.
-- **F540 (pass 310, G835's rest).** `string(gammad_icdf(2,3,10^-13))` shows "0"; patch 0089's 100000-step walk refuses `poisson_icdf(2*10^5,1/2)` where Giac answered.
+- **F540 (pass 310, G835's rest).** `string(gammad_icdf(2,3,10^-13))` shows "0"; patch 0089's 100000-step walk refuses `poisson_icdf(2*10^5,1/2)` where Giac answered. Package: [G862](../shifts/packages/G862.md).

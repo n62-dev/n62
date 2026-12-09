@@ -1,0 +1,50 @@
+"abs(sqrt(pi-4)+1)" => {"ok":true,"path":"exact","display":"1.36323414952","approximate":false,"exact":"sqrt(1-pi+4)"}
+   value re 0.136323414951731852569288086389311880321115e1 (more digits)  31.3 ms
+   facts {"facts":{"exact":false,"reliableDigits":39},"full":"sqrt(1-pi+4)","fullLength":12,"exactLength":12}
+"abs(ln(pi-4))" => {"ok":true,"path":"exact","display":"3.14530038688","approximate":false,"exact":"abs(ln(pi-4))"}
+   value re 0.314530038688389157404855213647299268657518e1 (more digits)  7.2 ms
+   facts {"facts":{"exact":false,"reliableDigits":38},"full":"abs(ln(pi-4))","fullLength":13,"exactLength":13}
+"abs(asin(pi))" => {"ok":true,"path":"exact","display":"2.39771318887","approximate":false,"exact":"abs(asin(pi))"}
+   value re 0.239771318887148232259031813534424582979808e1 (more digits)  21.2 ms
+   facts {"facts":{"exact":false,"reliableDigits":39},"full":"abs(asin(pi))","fullLength":13,"exactLength":13}
+"abs(sqrt(pi-4)-sqrt(2-pi))" => {"ok":true,"path":"exact","display":"0.141950642918","approximate":false,"exact":"-sqrt(-pi+4)+sqrt(-2+pi)"}
+   value re 0.141950642917611795120043358139403629020342e0 (more digits)  2.4 ms
+   facts {"facts":{"exact":false,"reliableDigits":38},"full":"-sqrt(-pi+4)+sqrt(-2+pi)","fullLength":24,"exactLength":24}
+"sqrt(sqrt(pi-4)^2)" => {"ok":true,"path":"exact","display":"0.926502750352*i","approximate":false,"exact":"sqrt(pi-4)"}
+   value re 0 im 0.926502750352208485842759667589139740066199e0 (more digits) 4.7 ms
+   facts {"facts":{"exact":false,"reliableDigits":39},"full":"sqrt(pi-4)","fullLength":10,"exactLength":10}
+"abs(sqrt(pi-4)^3)" => {"ok":true,"path":"exact","display":"0.795316767372","approximate":false,"exact":"sqrt(-pi+4)*(-pi+4)"}
+   value re 0.795316767371597544348395335056806580727639e0 (more digits)  1.6 ms
+   facts {"facts":{"exact":false,"reliableDigits":39},"full":"sqrt(-pi+4)*(-pi+4)","fullLength":19,"exactLength":19}
+"sqrt(pi-4)>0" => {"ok":false,"path":"exact","display":"No value found","approximate":false,"error":"noValue"}
+   facts {"facts":{"exact":false,"reliableDigits":null},"full":"No value found","fullLength":14}
+"sqrt(pi-4)<1" => {"ok":false,"path":"exact","display":"No value found","approximate":false,"error":"noValue"}
+   facts {"facts":{"exact":false,"reliableDigits":null},"full":"No value found","fullLength":14}
+"max(sqrt(pi-4),1)" => {"ok":false,"path":"exact","display":"No value found","approximate":false,"error":"noValue"}
+   facts {"facts":{"exact":false,"reliableDigits":null},"full":"No value found","fullLength":14}
+"floor(sqrt(pi-4))" => {"ok":true,"path":"exact","display":"0","approximate":false,"exact":"0"}
+   value re 0  2.5 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"0","fullLength":1,"exactLength":1}
+"round(asin(pi))" => {"ok":true,"path":"exact","display":"2-2*i","approximate":false,"exact":"2-2*i"}
+   value re 0.2e1 im -0.2e1 2.6 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"full":"2-2*i","fullLength":5,"exactLength":5}
+"abs(exp(sqrt(pi-4)))" => {"ok":true,"path":"exact","display":"1","approximate":false,"exact":"1"}
+   value re 0.1e1  1.0 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"1","fullLength":1,"exactLength":1}
+"abs(1/(sqrt(pi-4)+1))" => {"ok":true,"path":"exact","display":"0.733549698967","approximate":false,"exact":"1/sqrt(1-pi+4)"}
+   value re 0.733549698967026941171439984246696002069577e0 (more digits)  1.8 ms
+   facts {"facts":{"exact":false,"reliableDigits":38},"full":"1/sqrt(1-pi+4)","fullLength":14,"exactLength":14}
+"arg(sqrt(pi-4)+1)" => {"ok":true,"path":"exact","display":"0.747266049083","approximate":false,"exact":"atan(sqrt(-pi+4))"}
+   value re 0.747266049083437255869489897500646216599308e0 (more digits)  6.4 ms
+   facts {"facts":{"exact":false,"reliableDigits":39},"full":"atan(sqrt(-pi+4))","fullLength":17,"exactLength":17}
+"abs(sqrt(pi-4)*i+1)" => {"ok":true,"path":"exact","display":"0.0734972496478","approximate":false,"exact":"sqrt(pi-4)*i+1"}
+   value re 0.734972496477915141572403324108602599338006e-1 (more digits)  1.4 ms
+   facts {"facts":{"exact":false,"reliableDigits":39},"full":"sqrt(pi-4)*i+1","fullLength":14,"exactLength":14}
+"sign(sqrt(pi-4)+1)" => {"ok":true,"path":"exact","display":"1","approximate":false,"exact":"1"}
+   value re 0.1e1  1.0 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"1","fullLength":1,"exactLength":1}
+"when(sqrt(pi-4)>0,1,2)" => {"ok":false,"path":"exact","display":"No value found","approximate":false,"error":"noValue"}
+   facts {"facts":{"exact":false,"reliableDigits":null},"full":"No value found","fullLength":14}
+"sqrt(pi-4)==sqrt(4-pi)*i" => {"ok":true,"path":"exact","display":"false","approximate":true,"exact":"false"}
+   facts {"facts":{"exact":false,"reliableDigits":null,"warn":"unchecked","why":{"decided":true}},"full":"false","fullLength":5,"exactLength":5}
+# exit 0 23:33:35
