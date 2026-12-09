@@ -20,6 +20,7 @@ import { approxRange, elementAt, lostFloat, lostNumber, mayBeNumbers, powerPastR
 import { climbedFacts, doubleElements } from "./doubleElements.ts";
 import { giacCutsOurs, giacRefusesOurs, icdfAnswer, icdfCalls } from "./icdf.ts";
 import { icdfDecides, icdfTestVerdict, polishedTest } from "./icdfDecide.ts";
+import { icdfForms } from "./icdfForms.ts";
 import { indexRefusal } from "./listIndex.ts";
 import { NO_BODIES, nonSquarePower, shapeRefusal, type Bodies } from "./nonsquare.ts";
 import { POLY_AT, POLY_AT_ANY_DEPTH, unaskedPoly } from "./polyvec.ts";
@@ -337,7 +338,6 @@ export function homeEval(
   // Other stateful inputs (f(x):=…, purge, assume, =>) must not run twice, nor a call to a stored function that
   // stores (inc(x):={c:=c+1;c}), assigned or not.
   const once = form.once || (!asg && form.stores);
-  const exactBody = toExactLiterals(body);
   const test = input.includes(EQ_INEXACT_FLAG);
   if (test) giac.eval(`purge(${EQ_INEXACT_FLAG},${EQ_DIFF})`);
   // G38 (docs/04 2.4 rule 2): the exact evaluation runs at Digits = P, since Giac decides signs, comparisons and
@@ -354,6 +354,8 @@ export function homeEval(
   // at P and P + 20 in the same call (exactFacts reads them); any other input asks when they are needed.
   // G78: a function of the user's (a program may change globals) stops the walk for an infinity; ours do not.
   const userFn = ((builtin) => (name: string): boolean => builtin(name) && !(name in ENGINE_DEFINITIONS) && !WORKER_DEFINITION_NAMES.includes(name))(notBuiltin(giac));
+  // G847: icdf(law(args),p) as law_icdf(args,p), a user function that reaches a polished call as its program (icdfForms.ts)
+  const { text: exactBody, hidden: icdfHidden } = icdfForms(giac, toExactLiterals(body), userFn, once);
   // G814 (F145, F462): an angle past the cap, typed or through a name or Ans (G814f2), a purge's value too (G814f1)
   const huge = !(form.noValue && form.defined) && reachesHugeAngle(giac, exactBody, P, userFn);
   const at = !huge && isAudited(exactBody, "typed") && complexSafe(exactBody, "typed") === exactBody ? [P, P + 20] : [];
@@ -631,8 +633,8 @@ export function homeEval(
     exactOut = value.text;
     return symbolic(undefined, false);
   }
-  if (icdf !== null) {
-    giac.eval(`${ans}:=${exactOut}`);
+  if (icdf !== null || (icdfHidden && !test && !hasFloat(exactOut))) {
+    giac.eval(`${ans}:=${exactOut}`); // G847: a polished call a user function hides is ⚠, never =
     return icdf === "end" ? symbolic() : symbolic("unaudited");
   }
 

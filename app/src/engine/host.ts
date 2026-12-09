@@ -51,6 +51,7 @@ import { readPlotValues, type PlotValue } from "./plotValues.ts";
 import { exportText, importText } from "./library.ts";
 import { DefsReplay } from "./defsReplay.ts";
 import { CONSTANT_NAMES, DefsLog } from "./defsLog.ts";
+import { icdfForms } from "./icdfForms.ts";
 import { casAnswer, casDecide, casErrorAnswer, casRefusals, type CasError, type CasRun } from "./casSteps.ts";
 import { deadEngine, startDead } from "./dead.ts";
 import { giacFree } from "./giacFree.ts";
@@ -830,13 +831,16 @@ export class EngineHost implements FactsHost {
     const first = this.refusedFirst(input);
     if (first) return fail(enEngine[`error.${first}`], first);
     // P9 (docs/04 section 2.9): typed decimals are exact rationals, as in Home; approx() gives decimals.
-    const exactInput = toExactLiterals(input);
     const test = input.includes(EQ_INEXACT_FLAG);
     if (test) this.giac.eval(`purge(${EQ_INEXACT_FLAG},${EQ_DIFF})`);
     // G39: `a:=sum(cos(k),k,1,inf)` must store nothing when its value is refused, so an assignment whose value holds a
     // definite integral, a series or a limit runs its right-hand side first, is checked, and only then stored.
     // G100: how the input stores, from its tree (stores.ts); the value is cut from the exact text
     const form = this.formFor(input);
+    const builtin = notBuiltin(this.giac);
+    const userFn = (name: string): boolean => builtin(name) && !(name in ENGINE_DEFINITIONS) && !WORKER_DEFINITION_NAMES.includes(name);
+    const typedExact = toExactLiterals(input); // G847: the polished forms below (icdfForms.ts, as Home); the log keeps it as typed
+    const { text: exactInput, hidden: icdfHidden } = icdfForms(this.giac, typedExact, userFn, form.once || (!form.assignment && form.stores));
     const asg0 = formIn(form, exactInput).assignment;
     const badIndex = indexRefusal(this.giac, asg0 ? asg0.rhs : exactInput, this.isList); // R630: an index of a list or matrix, as in Home, nothing stored
     if (badIndex) return fail(badIndex.text, badIndex.code);
@@ -850,8 +854,6 @@ export class EngineHost implements FactsHost {
     // G38 (docs/04 2.4 rule 2): Giac decides signs, comparisons and floor at Digits, so the evaluation runs at P; the
     // mode's Digits stays the setting, which prints the floats of a non-number.
     const digitsSet = Math.trunc(s.digits);
-    const builtin = notBuiltin(this.giac);
-    const userFn = (name: string): boolean => builtin(name) && !(name in ENGINE_DEFINITIONS) && !WORKER_DEFINITION_NAMES.includes(name);
     const held = guarded || form.stores ? null : holdHugeDecisions(this.giac, exactInput, valuePrecision(digitsSet), (e) => withDigits(this.giac, valuePrecision(digitsSet), digitsSet, () => this.giac.eval(`(${e})`)), userFn); // G815 fix round 2: an abs over an angle past the cap, held (not in a store, which runs once)
     const body = held?.held ?? (guarded ? guarded.rhs : exactInput);
     const run = (e = body): string => withDigits(this.giac, valuePrecision(digitsSet), digitsSet, () => this.strict.eval(`pcasans:=(${e})`));
@@ -859,6 +861,7 @@ export class EngineHost implements FactsHost {
     let ambiguous: boolean;
     try {
       text = run();
+      if (isError(text) && body === exactInput && exactInput !== typedExact) text = run(typedExact); // G847: Giac's error names the call as typed
       ambiguous = this.strict.ambiguousPower();
     } catch (e) {
       if (e instanceof GiacSyntaxError) return fail(e.message, "syntax");
@@ -871,7 +874,7 @@ export class EngineHost implements FactsHost {
     // G314: the steps are casSteps.ts's; r carries the run and its current answer
     const r: CasRun<AfterInput> = {
       giac: this.giac, watched: this.watched, host: this, byName: () => this.byName, input, s, t0, exactInput, test, form, asg0, guarded, digitsSet, body, bare: held?.bare ?? null, run,
-      ambiguousPower: this.strict.ambiguousPower, single, onceRun, userFn, text, ambiguous, fail,
+      ambiguousPower: this.strict.ambiguousPower, single, onceRun, userFn, icdfHidden, text, ambiguous, fail,
       shapes: () => onceRun && form.noValue ? false : nonSquarePower(this.giac, onceRun && asg0 ? asg0.rhs : body, r.text, r.ambiguous, () => false, performance.now() - t0, userFn, this.bodiesFor(input), onceRun, "pcasans"),
       // G65: the call after the input (its checks ran it again; nothing after this does but print the result).
       after: () => this.after(input, true, single, r.text),
@@ -880,7 +883,7 @@ export class EngineHost implements FactsHost {
         if (!single) return [];
         const read = readsFacts(this, post.reads).facts;
         const fn = post.reads.fn ? fnFacts(facts ? [facts] : [], read) : null;
-        return this.defsLog.defsAfter(input, [exactInput], preview, storeFacts(facts, [], read), fn, "cas", Math.trunc(s.digits), s.angle, post);
+        return this.defsLog.defsAfter(input, [typedExact], preview, storeFacts(facts, [], read), fn, "cas", Math.trunc(s.digits), s.angle, post);
       },
     };
     if (isError(text)) return casErrorAnswer(r);

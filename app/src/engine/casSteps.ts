@@ -65,6 +65,8 @@ export interface CasRun<P extends CasPost> {
   readonly single: boolean;
   readonly onceRun: boolean;
   userFn(name: string): boolean;
+  /** G847: a user function hides a polished call (icdfForms.ts): an exact answer is ⚠, never =. */
+  readonly icdfHidden: boolean;
   text: string;
   ambiguous: boolean;
   shapes(): ReturnType<typeof nonSquarePower>;
@@ -232,7 +234,7 @@ export function casRefusals<P extends CasPost>(r: CasRun<P>, d: CasDecided): Cas
     if (stored !== undefined) giac.eval(`pcasans:=${stored}`);
     icdfShape = shapeOfValue(giac.value("pcasans", [])) ?? { kind: "scalar" };
     return floatFacts(giac, "pcasans", r.body, icdfShape, askedDigits(input) ?? digitsSet, digitsSet, r.body);
-  }, d.icdfDecided === "holds");
+  }, d.icdfDecided === "holds") ?? (r.icdfHidden && !r.test && !hasFloat(r.text) ? "unaudited" : null);
   if (icdf === "undecided") return fail(enEngine["error.undecided"], "undecided");
   if (icdf !== null && typeof icdf === "object" && "exact" in icdf) r.text = icdf.exact;
   if (icdf !== null && (typeof icdf !== "object" || "exact" in icdf)) giac.eval(`pcasans:=${r.text}`);

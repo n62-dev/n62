@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// G847: the forms of a polished call that icdf.ts does not see in the text. Giac's icdf(law(args),p) and icdf(law,args,p)
+// are law_icdf(args,p) (moyal.cc _icdf: the law's own inverse, the same arguments), and a user function's body is not in
+// the input that calls it. Before the run, Home and CAS write the first as the law's call and a user function whose body
+// reaches a polished call as its own program, a lambda Giac applies as it calls the function; so the polish (icdf.ts)
+// reads every such call as typed, and Giac's answer is the one it gave before. A user function that cannot be written so
+// (recursion, a string in its body) is `hidden`: its result is marked ⚠, never =. Synchronous, UI-free; only erasable
+// TypeScript syntax.
+import { icdfCalls } from "./icdf.ts";
+import { callsOf, functionsIn, renameCalls, topLevelArgs, wholeCall, type Quoting } from "./giacPrint.ts";
+import { namePrint } from "./names.ts";
+import type { Giac } from "./numeric.ts";
+
+/** The laws the polish covers (moyal.cc is_distribution, with Giac's aliases): their inverse and their parameter count. */
+const LAWS: Readonly<Record<string, readonly [string, number]>> = {
+  normald: ["normald_icdf", 2],
+  NORMALD: ["normald_icdf", 2],
+  student: ["student_icdf", 1],
+  studentd: ["student_icdf", 1],
+  chisquare: ["chisquare_icdf", 1],
+  chisquared: ["chisquare_icdf", 1],
+  fisher: ["fisher_icdf", 2],
+  fisherd: ["fisher_icdf", 2],
+  snedecor: ["fisher_icdf", 2],
+  gammad: ["gammad_icdf", 2],
+  betad: ["betad_icdf", 2],
+};
+
+/** The law's call `[law_icdf, args]` of one icdf call's arguments, as Giac reads them; null for any other. */
+function lawCall(args: readonly string[], q: Quoting): [string, string[]] | null {
+  const [first = "", ...rest] = args.map((a) => a.trim());
+  const bare = Object.hasOwn(LAWS, first) ? LAWS[first]! : null;
+  if (bare) return rest.length === bare[1] + 1 ? [bare[0], rest] : null;
+  for (const [law, [inverse, n]] of Object.entries(LAWS)) {
+    const inner = wholeCall(first, law, q);
+    if (inner && inner.length === n && rest.length === 1) return [inverse, [...inner, rest[0]!]];
+  }
+  return null;
+}
+
+/** `text` with every icdf(law(args),p) and icdf(law,args,p) of a polished law written as law_icdf(args,p). */
+export function lawForms(text: string, q: Quoting): string {
+  let s = text;
+  // from the last call back: a rewrite leaves the places before it as they were; an inner call is written first
+  for (let guard = 0; guard < 100; guard++) {
+    const c = callsOf(s, ["icdf"], q).reverse().find((k) => k.close > 0 && lawCall(topLevelArgs(s.slice(k.open + 1, k.close), q), q));
+    if (!c) return s;
+    const [inverse, args] = lawCall(topLevelArgs(s.slice(c.open + 1, c.close), q), q)!;
+    s = `${s.slice(0, c.at)}${inverse}(${args.join(",")})${s.slice(c.close + 1)}`;
+  }
+  return s;
+}
+
+/** A stored program as Giac prints it: `(x)->…`. */
+const PROGRAM = /^\(\s*[^()]*\)\s*->/;
+
+/** Reaching the polish through `input`'s user functions (`userFn`): the input with each of them that reaches a polished
+ *  call written as its program, or `hidden` when one could not be (it recurses, or its body holds a string). */
+function throughFunctions(giac: Giac, input: string, userFn: (name: string) => boolean): { text: string; hidden: boolean } {
+  const read = new Map<string, { program: string | null; polished: boolean }>();
+  let cycle = false;
+  let blocked = false;
+  // a program reaches the polish when its body calls a polished name, or a user function that does
+  const visit = (name: string, stack: readonly string[]): { program: string | null; polished: boolean } => {
+    const known = read.get(name);
+    if (known) return known;
+    if (stack.includes(name) || stack.length > 8) {
+      cycle = true;
+      return { program: null, polished: false };
+    }
+    const print = namePrint(giac, name).trim();
+    if (!PROGRAM.test(print)) return { program: null, polished: false };
+    let body = lawForms(print, "printed");
+    const inner = functionsIn(body, "printed").filter(userFn).map((f) => [f, visit(f, [...stack, name])] as const);
+    const polished = icdfCalls(body).length > 0 || inner.some(([, r]) => r.polished);
+    if (polished && print.includes('"')) blocked = true;
+    const to = Object.fromEntries(inner.filter(([, r]) => r.program !== null).map(([f, r]) => [f, `(${r.program})`]));
+    body = renameCalls(body, to, "printed");
+    const out = { program: polished ? body : null, polished };
+    read.set(name, out);
+    return out;
+  };
+  const called = functionsIn(input, "typed").filter(userFn).map((f) => [f, visit(f, [])] as const);
+  const polished = called.some(([, r]) => r.polished);
+  if (!polished) return { text: input, hidden: false };
+  if (cycle || blocked) return { text: input, hidden: true };
+  return { text: renameCalls(input, Object.fromEntries(called.filter(([, r]) => r.program !== null).map(([f, r]) => [f, `(${r.program})`])), "typed"), hidden: false };
+}
+
+/** G847: `input` (a typed text, decimals exact) with the forms of a polished call the polish does not see written as the
+ *  call itself, and whether a user function hides one. An input that runs once (a definition, a store) is left as typed. */
+export function icdfForms(giac: Giac, input: string, userFn: (name: string) => boolean, once: boolean): { text: string; hidden: boolean } {
+  if (once) return { text: input, hidden: false };
+  const text = lawForms(input, "typed");
+  return throughFunctions(giac, text, userFn);
+}
