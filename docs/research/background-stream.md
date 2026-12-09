@@ -52,3 +52,24 @@
 - **groupDigits is quadratic (R904, pass 243):** render/home.ts's integer pattern took seconds on 10⁵ digits; R904 bounds the notice only. Can a row reach that length? Family 6.
 - **Flaky persist.spec.ts kills with no key pressed (R302):** at 16 workers the kept line's read outlasts `EntryController.load`'s 1 s cap (R339 waits longer only while a key waits); in the quiet project: R302's (R840f2), R255's (A281f1). No package unless a device shows it.
 - **Pass 286:** `tools/giac-regress/run.mjs` lists patches to 0070 only (G560). A ⚠ 0 repeated root of float coefficients shows the rejected Newton step: `expand((X-evalf(1/7))^3)=0` "0.03", was "0.1" (G600).
+
+## Lines without a package moved by Opus pass 311 (word for word, for the backlog's budget)
+- **F183, no package (G171's report).** `p(A)^2` (`A:=[[1,2,3]]`, `p(M):={local t; t:=M; return t;}`) is ⚠ 14, not refused: a program with a local has no known body. Fix: a `pure(name)` in Bodies (writesThrough false) so its call is evaluated.
+- **F85, no package (G102's Not done; cost only).** A Home input with chips is parsed twice per Enter (G100); the parse is its own bridge-2 call, so G102 could not fold it.
+- **F207, no package (G173's Not done).** A matrix inside a set, a coefficient vector or an equation keeps Giac's word (`set[matrix…]`, `poly1[matrix…]`, `matrix[[1,0],[0,1]]=x`). Family 1.
+- **F215, no package (G328's rest, run 1033).** A name set beside the result keeps the line's ⚠ after a decision or inexact chip: `(A:=5)*floor(sin(10^100)*10^12)`. Family 1.
+- **F209, no package (G179's Not done).** A stored ≈ float through a user function is ⚠: `H:=evalf(sqrt(2))`, `f(t):=t`, `f(H)` (why: f unaudited). A rule needs care: such a line can still rest on an unaudited decision (`when`). Family 1.
+- **F198, no package (named limit).** `1/0`, `tan(90°)` show `infinity` unmarked; `0/0` is refused (G168).
+- **F492, no package (G403f1's report).** `literalStart` throws RangeError on a power tower `2^2^…^2` of 10000 carets, phase-1 too: giacPrint.ts `operandEnd` recurses (via `powersIn`, `constantPowers`). Fix: a stack, or read as too deep (⚠). Family 6.
+- **F309, no package (T2; owner: after the tag).** Home σ is first order only: a chip at a stationary point loses σ, near a pole it is too small, never ⚠.
+- **F310, F316, F317, F319, no package (T2, low).** linterp refuses an x inside the table when the end check needs > 40 digits; Ans and the last chip are two σ inputs; `floor(evalf(pi,3)*1000)` = 3139 with `=`; weights summing to 0 give `infinity` unmarked.
+- **Rootof parts draw from Giac's generator, no package (family 2; G624f1, pass 297).** Home's exact path asks re() and im() of a rootof (`numeric.ts` splitParts), which draws from Giac's random generator: Home `r:=solve(x^3-x-1=0,x)` moves `rand()`, and a later call whose Giac routine restarts at random can change (CAS `normald_icdf(10^-300)` gave undef; Home polishes it, G44f2).
+- **F357, no package (T4, S14).** Function Symb: Enter keeps the line on F1 (the owner's G2 check).
+
+## Lines without a package moved by the night review of 2026-12-08 (word for word; owner, 2026-12-09)
+
+- **Nightly 259, extreme reach:** `cos(x+10^22)` and a stored 2ᴇ22 still plot flat: R948 flags literals only; Giac's double `cos(1e22)` 0.8367, right 0.5232 (std::cos, the build's libm; no road reaches it since G812).
+- **Casback 268:** inv, linsolve of a near-singular matrix ×10^±7, ±13 break the law (G809). Giac (no package): simplify(9.81^factorial(n)) 15 s at 8, >130 s at 9, `…(10)/exp(0.3)` never (G820 skips them); seed 20787's simplify((asin(e)/pasdeg)^(0.3^x)) over 300 s, still asked (the budget stops the run).
+- **F462 (G814–G814f2 ✓).** Left, past the cap: a periodic call in a list or matrix (each element deaf; purge(g,h)), a user function's body, `exp(i·X)`, a negative base's power, a store past powLimit (g:=tan(3^(10!)), 8 s); CAS after G815f1: floor, sign, a test, a store on one (deaf guess). Family 4.
+- **F480 (G811's rest).** Home RAD 12 `sin(e^[[3.7,10,9.81],[1.5ᴇ3,2.5,5],[π,1,6.02ᴇ-15]])` refuses (right -0.44167507629): at P = 40 the rounded e^M gives an undef sin and Home's ladder stops there (`g811-sin-exp-rad` pending). After the tag (pass 263: a refusal, no wrong value). Family 3.
+- **F514 (G821's rest).** CAS `approx(LambertW(-exp(-1)+10^-20))` at Digits ≤ 14: -1 ⚠ (a double argument; 0084 is MPFR only). At the branch point 0084 reads z's rounding: CAS `approx(LambertW(-exp(-1),-1))` -1-9E-21·i, Home `LambertW(-exp(-1),-1)+1` -1E-340, both ⚠ (right -1, 0). Family 4.

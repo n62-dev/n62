@@ -467,3 +467,35 @@ describe("translateRows: the function table (G214)", () => {
     expect(code).toEqual([]);
   });
 });
+
+// R630: a list or matrix before a bracket is its element from 1 (the parser's Index), Python's from 0; a list stays out of
+// arithmetic (Python's * repeats a list, + joins two). Values derived: L = [3/2, 9/4, 3], M = [[1,2,3],[4,5,6]].
+describe("translateRows: an index of a list or matrix (R630)", () => {
+  const L = { name: "L", value: "[3/2,9/4,3]", exact: true };
+  const M = { name: "M", value: "[[1,2,3],[4,5,6]]", exact: true };
+  it("L(2) is L[2-1], M(1,2) is M[1-1][2-1], M(2) the row M[2-1]", () => {
+    const out = py([
+      row("\\left[1.5,2.25,3\\right]\\blacktriangleright L", { exact: "[3/2,9/4,3]", reads: [] }),
+      row("L\\left(2\\right)", { exact: "9/4", reads: [L] }),
+      row("\\begin{pmatrix}1 & 2 & 3\\\\ 4 & 5 & 6\\end{pmatrix}\\blacktriangleright M", { exact: "[[1,2,3],[4,5,6]]", reads: [] }),
+      row("M\\left(1,2\\right)", { exact: "2", reads: [M] }),
+      row("M\\left(2\\right)", { exact: "[4,5,6]", reads: [M] }),
+      row("L\\left(2\\right)+M\\left(1,2\\right)", { exact: "17/4", reads: [L, M] }),
+    ]);
+    expect(out).toBe(
+      file(
+        "from sympy import Integer, Rational",
+        "L = [Rational('1.5'), Rational('2.25'), Integer(3)]  # N62: = [3/2,9/4,3]",
+        "_2 = L[2-1]  # N62: = 9/4",
+        "M = [[Integer(1), Integer(2), Integer(3)], [Integer(4), Integer(5), Integer(6)]]  # N62: = [[1,2,3],[4,5,6]]",
+        "_4 = M[1-1][2-1]  # N62: = 2",
+        "_5 = M[2-1]  # N62: = [4,5,6]",
+        "_6 = L[2-1] + M[1-1][2-1]  # N62: = 17/4",
+      ),
+    );
+  });
+  it("a list in arithmetic is not translated (Python's * would repeat it), and its line binds nothing", () => {
+    const out = py([row("\\left[1,2\\right]\\blacktriangleright L", { exact: "[1,2]", reads: [] }), row("L\\times2", { exact: "[2,4]", reads: [{ name: "L", value: "[1,2]", exact: true }] })]);
+    expect(out.split("\n")[3]).toBe("# N62 NOT TRANSLATED (a list in arithmetic is not translated): L\\times2");
+  });
+});

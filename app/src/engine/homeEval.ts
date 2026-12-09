@@ -18,7 +18,9 @@ import { errorRefusal, floatBounds, invertRefusal, refusalOf, giacPair, hasDefin
 import { enEngine } from "../i18n/enEngine.ts";
 import { approxRange, elementAt, lostFloat, lostNumber, mayBeNumbers, powerPastRange, throughInfinity, underflow, zeroElements } from "./novalue.ts";
 import { climbedFacts, doubleElements } from "./doubleElements.ts";
-import { giacRefusesOurs, icdfAnswer, icdfCalls } from "./icdf.ts";
+import { giacCutsOurs, giacRefusesOurs, icdfAnswer, icdfCalls } from "./icdf.ts";
+import { icdfDecides, icdfTestVerdict, polishedTest } from "./icdfDecide.ts";
+import { indexRefusal } from "./listIndex.ts";
 import { NO_BODIES, nonSquarePower, shapeRefusal, type Bodies } from "./nonsquare.ts";
 import { POLY_AT, POLY_AT_ANY_DEPTH, unaskedPoly } from "./polyvec.ts";
 import { listAsArguments } from "./listargs.ts";
@@ -26,20 +28,21 @@ import { backInDegrees, needsDegrees } from "./degrees.ts";
 import { floatBasePowers, principalPowers } from "./powers.ts";
 import { dropAngleFactor, hasAngleFactor } from "./angles.ts";
 import { decimalFromString, formatConfirmed, isZero, type PrecisionFacts, type PrecisionWarn, type PrecisionWhy } from "./format.ts";
-import { askedDigits, DOUBLE_DIGITS, exactFacts, floatFacts, floatPathFacts, integratedFacts, hasFloat, isAudited, doubleFormsIn, unauditedIn, numericDisagrees, floatsShown, heavySplit, REGROUP_MAX, shapeOfValue, valuePrecision, whyOf, withDigits, type ElementFacts, type Giac } from "./numeric.ts";
+import { askedDigits, DOUBLE_DIGITS, exactFacts, floatFacts, floatPathFacts, integratedFacts, hasFloat, isAudited, doubleFormsIn, unauditedIn, numericDisagrees, floatsShown, heavySplit, REGROUP_MAX, shapeOfValue, valuePrecision, whyOf, withDigits, type ElementFacts, type Giac, type Shape } from "./numeric.ts";
 import { notBuiltin } from "./names.ts";
 import { bracesOf, functionsIn, holdsMatrixType, isError, isTimeout, LIST_TYPE, replaceLiteral, unquote, whenCalls, wordsOf } from "./giacPrint.ts";
 import { exactRational, rewriteDecimals, toExactLiterals } from "./exactLiterals.ts";
 import { PLAIN_AT, PLAIN_AT_ANY_DEPTH, plainRows, soleMatrixLatex } from "./matrixType.ts";
 import { homeSequence, NO_LOGGED_NAMES, type LoggedNames } from "./sequences.ts";
 import { complexSafe, readsReplaced } from "./complex.ts";
+import { floatPivotsHold } from "./floatPivots.ts";
 import { decidedAtDouble, decideTwice, type Decision, decidingStored, contradictedFloats, floatsBesideName, nonRealArg, pastCapFloats, restsOnDecision } from "./decisions.ts";
 import { PLAIN_FORM, type InputForm } from "./stores.ts";
 import { ESERIES_CUT } from "./eseries.ts";
 import { STATS_DEFINITIONS } from "./stats.ts";
 import { WORD_DEFINITIONS } from "./wordOps.ts";
 import { defaultHomeSettings } from "./homeDefaults.ts";
-import { EQ_DIFF, EQ_INEXACT_FLAG, EQ_VERDICT } from "./ourNames.ts";
+import { EQ_DIFF, EQ_INEXACT_FLAG, EQ_VERDICT, testSides } from "./ourNames.ts";
 import { countFacts } from "./counts.ts";
 import { decidesOnHugeAngle, hugeAnswer, NO_DIGIT, reachesHugeAngle, withoutHugeFloats } from "./hugeAngle.ts";
 import { assumeAnswer } from "./assumeWords.ts";
@@ -187,12 +190,6 @@ export function decideFloatTest(giac: Giac, input: string, digits: number): { wa
   giac.eval(`purge(pasdd,pasdm,${EQ_DIFF})`);
   giac.eval(`${EQ_VERDICT}:=${verdict}`);
   return unaudited ? { warn: "unaudited" } : {};
-}
-
-/** The two sides of the test form in `input` (`(a_-b_))(A,B)`), the test helpers left out. */
-export function testSides(input: string): string {
-  const k = input.indexOf("(a_-b_))(");
-  return k < 0 ? input : input.slice(k + 9);
 }
 
 /** The `why` of a symbolic result's `warn`: the unaudited functions of the test sides (R18f2), or that nothing was
@@ -374,9 +371,13 @@ export function homeEval(
   const hugeDecides = huge && decidesOnHugeAngle(giac, exactBody, "", P, userFn);
   let exactOut = hugeDecides ? value.text : exactRun(huge ? withoutHugeFloats(giac, exactBody, P, userFn) : exactBody); // G814f1: no float of it
   // An == or ≠ test on a side with a float in it (input/emit.ts equalityTest): its true or false is approximate, and
-  // decided by its own digits (R18f2): run once more with the verdict set.
-  const inexactTest = test && giac.eval(EQ_INEXACT_FLAG) === "1";
-  const decided = inexactTest && !once ? decideFloatTest(giac, exactBody, s.digits) : null;
+  // decided by its own digits (R18f2): run once more with the verdict set. G846: one over a polished inverse function is
+  // decided on its polished values (icdfDecide.ts), run polished with that verdict; a tie is refused below.
+  const giacInexact = test && giac.eval(EQ_INEXACT_FLAG) === "1";
+  const icdfTest = test && !once ? icdfTestVerdict(giac, exactBody, s.digits) : null;
+  if (typeof icdfTest === "number") exactOut = polishedTest(giac, exactBody, s.digits, icdfTest, exactRun);
+  const inexactTest = icdfTest !== null || giacInexact;
+  const decided = inexactTest && !once && icdfTest === null ? decideFloatTest(giac, exactBody, s.digits) : null;
   if (decided) {
     exactOut = exactRun();
     giac.eval(`purge(${EQ_VERDICT})`);
@@ -389,9 +390,12 @@ export function homeEval(
   let undecided = once && !inexactTest && onceUndecided(giac, form, exactBody, exactOut);
   if (rounded && hasFloat(exactOut)) undecided = true; // G806: det(exp(approx(M))) is 0 for e^19.31: no digit to confirm
   // G57: a decision the precisions do not agree on, or a tie Giac cannot prove, is refused (any value would be a guess).
-  let refusedCut: boolean | "branch" = false;
+  let refusedCut: boolean | "branch" = icdfTest === "tie";
   let decidedBelow = false; // G358: decided with the value not asked at P (`at`), so not from its climb: ⚠ when it climbs
-  if (!once && !inexactTest && !isError(exactOut) && !hasFloat(exactOut) && restsOnDecision(exactBody, "typed", exactOut, notBuiltin(giac), nonRealArg(giac, P))) {
+  // G846: a decision over a polished inverse function holds on its polished values, or is a tie (refused), float result too
+  const icdfDecided = once || inexactTest || isError(exactOut) ? null : icdfDecides(giac, exactBody, s.digits);
+  if (icdfDecided === "tie") refusedCut = true;
+  if (!refusedCut && !once && !inexactTest && !isError(exactOut) && !hasFloat(exactOut) && restsOnDecision(exactBody, "typed", exactOut, notBuiltin(giac), nonRealArg(giac, P))) {
     decidedBelow = value.at?.[String(P)] === undefined;
     // G814: a decision on an angle past the cap is a guess at every level, and asking one is deaf: refused, as G156's literal
     const d: Decision = huge && decidesOnHugeAngle(giac, exactBody, exactOut, P, userFn) ? { undecided: true, refused: true } : decideTwice(giac, exactBody, exactOut, s.digits, s.digits, value.at?.[String(P)] === null);
@@ -449,9 +453,13 @@ export function homeEval(
     return stop ? { ...r, error: "timeout" } : r;
   };
   const refuse = (code: Refusal, path: HomePath): HomeResult => ({ ...failed(enEngine[`error.${code}`], path), error: code, approximate: false });
+  // R630: an index of a list or matrix that is no whole number (Giac truncates it) or outside (its raw error): our words, before any store
+  const badIndex = indexRefusal(giac, exactBody, fnBody.isList ?? (() => false));
+  if (badIndex) return { ...failed(badIndex.text, "exact"), error: badIndex.code, approximate: false };
 
   const viaFloat = (path: HomePath, exact?: string, text = body): HomeResult => {
-    const f = floatPathFacts(giac, ans, text, once, W, s.digits);
+    // G833 (F522): a rank over a float matrix is decided as G845 decides it on the exact path, else ⚠ without a count
+    const f = floatPathFacts(giac, ans, text, once, W, s.digits, (ran) => floatPivotsHold(giac, ran, W, W + 20, s.digits));
     // G78 (F50): undef or an infinity where a number was asked for (no free name) is refused with its reason.
     const lost = "error" in f && !once ? lostFloat(giac, exactBody, f.error) : null;
     if ("error" in f && lost) return refuse(lost, path);
@@ -461,6 +469,7 @@ export function homeEval(
     if (refused === "unchecked") unverified = true;
     else if (refused) return refuse(refused, path);
     store();
+    if (f.undecided) undecided = true;
     const b = build(f.facts, f.shape, s.digits, path, true);
     return fromBuilt(b, path, true, exact, b.decimal, whyOf(f.facts, once ? null : asg ? asg.rhs : input));
   };
@@ -476,12 +485,12 @@ export function homeEval(
     return fromBuilt(b, path, true, exact, b.decimal, why);
   };
 
-  // The input as one number through the polish (icdf.ts); null when it runs once or cannot be polished.
-  const polishedFacts = (): ElementFacts[] | null => (once ? null : floatFacts(giac, ans, exactBody, { kind: "scalar" }, s.digits, s.digits, exactBody));
-  const polishedResult = (facts = polishedFacts()): HomeResult | null => {
+  // The input through the polish (icdf.ts), as one number unless `shape` says more; null when it runs once or cannot be polished.
+  const polishedFacts = (shape: Shape = { kind: "scalar" }): ElementFacts[] | null => (once ? null : floatFacts(giac, ans, exactBody, shape, s.digits, s.digits, exactBody));
+  const polishedResult = (facts = polishedFacts(), shape: Shape = { kind: "scalar" }): HomeResult | null => {
     if (!facts) return null;
     store();
-    const b = build(facts, { kind: "scalar" }, s.digits, "exact", true);
+    const b = build(facts, shape, s.digits, "exact", true);
     return fromBuilt(b, "exact", true, undefined, b.decimal, whyOf(facts, exactBody));
   };
 
@@ -549,7 +558,8 @@ export function homeEval(
   const badShape = shapeRefusal(square); // G225: or dot, cross of vectors of different lengths
   if (badShape) return refuse(badShape, "exact");
   if (square === "unchecked") unsquared = { ...(once ? { once: true } : {}), squareUnchecked: true };
-  if (isTimeout(exactOut)) return viaFloat("float-timeout");
+  // G835: Giac's own gamma or beta inverse that did not return: the polish never calls it.
+  if (isTimeout(exactOut)) return (giacCutsOurs(exactBody) ? polishedResult() : null) ?? viaFloat("float-timeout");
   const noLimit = errorRefusal(exactBody, exactOut); // G305 (F182): one-sided limits that differ: no limit, never the float's one side
   if (noLimit) return refuse(noLimit === "notInvertible" ? invertRefusal(giac, exactBody, Math.trunc(s.digits), once, form.targets) : noLimit, "exact"); // G809 (F498): no inverse, never the double's
   // G221 (F195): Giac refuses a ν that is no integer (student_cdf(2.5,1)): the polish computes it, or the float path answers as before.
@@ -607,10 +617,20 @@ export function homeEval(
   }
 
   const shape = shapeOfValue(value);
-  // G44f1, G44f2, G828: an inverse distribution function Giac gives as ±infinity or undef, by icdf.ts icdfAnswer (as CAS):
-  // the polished value, Giac's infinity exact at the end of the support, else ⚠ (an undef the polish could not replace is lost).
-  const icdf = icdfAnswer(giac, exactBody, () => noValueOf(value).kind, s.digits, once, polishedFacts);
-  if (icdf !== null && typeof icdf === "object") return polishedResult(icdf.facts)!;
+  // G44f1, G44f2, G828, G835: an inverse distribution function Giac gives as ±infinity, undef or a cut-off 0 or 1, by
+  // icdf.ts icdfAnswer (as CAS): the polished value, an infinity exact at the end of the support, else ⚠ (an undef the
+  // polish could not replace is lost).
+  const icdf = icdfAnswer(giac, exactBody, () => giac.value(ans, [], true), test ? null : exactOut, s.digits, once, (stored) => {
+    if (stored !== undefined) giac.eval(`${ans}:=${stored}`);
+    return polishedFacts(shape ?? undefined);
+  }, icdfDecided === "holds");
+  if (icdf === "undecided") return refuse("undecided", "exact");
+  if (icdf !== null && typeof icdf === "object" && "facts" in icdf) return polishedResult(icdf.facts, shape ?? undefined)!;
+  if (icdf !== null && typeof icdf === "object") {
+    value = giac.value(`${ans}:=${icdf.exact}`, []);
+    exactOut = value.text;
+    return symbolic(undefined, false);
+  }
   if (icdf !== null) {
     giac.eval(`${ans}:=${exactOut}`);
     return icdf === "end" ? symbolic() : symbolic("unaudited");

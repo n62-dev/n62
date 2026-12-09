@@ -8,7 +8,7 @@ import type { GatedGiac } from "./ctxGate.ts";
 import type { DefChange, DefEntry, NameFacts } from "./defs.ts";
 import type { InputForm } from "./stores.ts";
 import type { InputReads } from "./stateRead.ts";
-import { decideFloatTest, latexShown, onceUndecided, resultFromFacts, symbolicWhy, testSides, toExactLiterals } from "./homeEval.ts";
+import { decideFloatTest, latexShown, onceUndecided, resultFromFacts, symbolicWhy, toExactLiterals } from "./homeEval.ts";
 import { floatsAtView, shownOf } from "./shownText.ts";
 import { isDimensionError, shapeRefusal, type nonSquarePower } from "./nonsquare.ts";
 import { unaskedPoly } from "./polyvec.ts";
@@ -17,21 +17,21 @@ import { approxRange, lostCas, mayBeNumbers, throughInfinity } from "./novalue.t
 import { listAsArguments } from "./listargs.ts";
 import { errorRefusal, floatBounds, giacPair, invertRefusal, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, refusalOf, singularCheck, unplacedSingularities } from "./converge.ts";
 import { enEngine } from "../i18n/enEngine.ts";
-import { askedDigits, DOUBLE_DIGITS, doubleFormsIn, unauditedIn, floatFacts, hasFloat, integratedFacts, numberLatex, shapeOfValue, valuePrecision, whyOf, withDigits, type Giac } from "./numeric.ts";
+import { askedDigits, DOUBLE_DIGITS, doubleFormsIn, unauditedIn, floatFacts, hasFloat, integratedFacts, numberLatex, shapeOfValue, valuePrecision, whyOf, withDigits, type Giac, type Shape } from "./numeric.ts";
 import { notBuiltin } from "./names.ts";
 import { angleTooBig } from "./hugeAngle.ts";
 import { isError, isTimeout, unquote } from "./giacPrint.ts";
 import { contradictedCall, contradictedFloats, decidedAtDouble, decideTwice, nonRealArg, restsOnDecision } from "./decisions.ts";
 import { inherited, readFacts, type FactsHost } from "./facts.ts";
 import { resultFacts } from "./storedMark.ts";
-import { EQ_INEXACT_FLAG, EQ_VERDICT } from "./ourNames.ts";
+import { EQ_INEXACT_FLAG, EQ_VERDICT, testSides } from "./ourNames.ts";
 import { putBack } from "./assumed.ts";
 import { plainRowsText, soleMatrixLatexOfText } from "./matrixType.ts";
 import { casSequence, nameBack } from "./sequences.ts";
 import { assumeAnswer } from "./assumeWords.ts";
 import { rootofDrawn } from "./rootofDecimals.ts";
 import { icdfAnswer, type IcdfAnswer } from "./icdf.ts";
-import { noValueOf } from "./bridge.ts";
+import { icdfDecides, icdfTestVerdict, polishedTest } from "./icdfDecide.ts";
 
 export type CasError = NonNullable<CasResult["error"]>;
 export type CasAnswer = { result: CasResult; defs: DefChange[] };
@@ -82,6 +82,8 @@ export interface CasDecided {
   asg: InputForm["assignment"];
   undecided: boolean;
   refusedCut: boolean;
+  /** G846: icdfDecide.ts icdfDecides on the decided input. */
+  icdfDecided: ReturnType<typeof icdfDecides>;
 }
 
 /** casRefusals' findings when nothing was refused. */
@@ -92,6 +94,8 @@ export interface CasChecked {
   pastCap: boolean;
   /** G828: an inverse distribution function's ±infinity or undef, by Home's rule (icdf.ts icdfAnswer); null otherwise. */
   icdf: IcdfAnswer | null;
+  /** The shape of a polished `icdf` value. */
+  icdfShape: Shape | null;
 }
 
 /** Giac answered the run with an error. */
@@ -134,9 +138,12 @@ export function casErrorAnswer<P extends CasPost>(r: CasRun<P>): CasAnswer {
 /** The decisions of the answer: a float test, a float argument's run (G325f2), the second run at P + 20 (G38). */
 export function casDecide<P extends CasPost>(r: CasRun<P>): CasDecided {
   const { giac, exactInput, digitsSet, single, guarded, form, test, body } = r;
-  // An == or ≠ test on a float side: decided by its own digits, as in Home (R18f2).
-  const inexactTest = test && giac.eval(EQ_INEXACT_FLAG) === "1";
-  const decided = inexactTest && !single ? decideFloatTest(giac, exactInput, digitsSet) : null;
+  // An == or ≠ test on a float side: decided by its own digits, as in Home (R18f2); G846: over a polished inverse function, on its polished values
+  const giacInexact = test && giac.eval(EQ_INEXACT_FLAG) === "1";
+  const icdfTest = test && !single ? icdfTestVerdict(giac, exactInput, digitsSet) : null;
+  if (typeof icdfTest === "number") [r.text, r.ambiguous] = [polishedTest(giac, exactInput, digitsSet, icdfTest, (e) => r.run(e)), r.ambiguousPower()];
+  const inexactTest = icdfTest !== null || giacInexact;
+  const decided = inexactTest && !single && icdfTest === null ? decideFloatTest(giac, exactInput, digitsSet) : null;
   if (decided) {
     r.text = r.run();
     r.ambiguous = r.ambiguousPower();
@@ -164,8 +171,12 @@ export function casDecide<P extends CasPost>(r: CasRun<P>): CasDecided {
   const checked = !once && !inexactTest && !hasFloat(r.text);
   const decisionText = checked && bare !== null ? withDigits(giac, valuePrecision(digitsSet), digitsSet, () => giac.eval(`(${bare})`)) : r.text;
   // G57: a decision the precisions do not agree on, or a tie Giac cannot prove, is refused as in Home (nothing is stored).
-  let refusedCut = false;
-  if (checked && isError(decisionText)) undecided = true;
+  let refusedCut = icdfTest === "tie";
+  // G846: a decision over a polished inverse function holds on its polished values, or is a tie (refused), as in Home
+  const icdfDecided = once || inexactTest || isError(r.text) ? null : icdfDecides(giac, decisionExpr, digitsSet);
+  if (icdfDecided === "tie") refusedCut = true;
+  if (refusedCut) undecided = true;
+  else if (checked && isError(decisionText)) undecided = true;
   else if (checked && restsOnDecision(decisionExpr, "typed", decisionText, notBuiltin(giac), complexArg)) {
     const d = decideTwice(r.watched, decisionExpr, decisionText, digitsSet, digitsSet, bare === null && mayBeNumbers(r.text)); // G806: Giac's messages (roundedPivot); G404: it climbs as Home's
     if ("undecided" in d) undecided = true;
@@ -179,7 +190,7 @@ export function casDecide<P extends CasPost>(r: CasRun<P>): CasDecided {
       r.text = d.text;
     }
   }
-  return { decided, floatInput, asg, undecided, refusedCut };
+  return { decided, floatInput, asg, undecided, refusedCut, icdfDecided };
 }
 
 /** The refusals of Home on the CAS answer (each puts a refused once store back), then a guarded assignment's store. */
@@ -215,9 +226,16 @@ export function casRefusals<P extends CasPost>(r: CasRun<P>, d: CasDecided): Cas
   // G828 (G44f1, G44f2): an inverse distribution function Giac gives as ±infinity or undef, by Home's rule before Home's
   // next steps: the polished value (pcasans holds it, a guarded name stores it below), Giac's infinity exact at the end of
   // the support, else Giac's text with ⚠ (an undef the polish could not replace is lost, below).
-  const icdf = icdfAnswer(giac, r.body, () => noValueOf(giac.value("pcasans", [])).kind, digitsSet, onceRun, () =>
-    floatFacts(giac, "pcasans", r.body, { kind: "scalar" }, askedDigits(input) ?? digitsSet, digitsSet, r.body));
-  if (icdf !== null && typeof icdf !== "object") giac.eval(`pcasans:=${r.text}`);
+  // G835: or a cut-off 0 or 1 (gammad_icdf, betad_icdf), and the polish's own infinity in its place.
+  let icdfShape: Shape | null = null;
+  const icdf = icdfAnswer(giac, r.body, () => giac.value("pcasans", [], true), r.test ? null : r.text, digitsSet, onceRun, (stored) => {
+    if (stored !== undefined) giac.eval(`pcasans:=${stored}`);
+    icdfShape = shapeOfValue(giac.value("pcasans", [])) ?? { kind: "scalar" };
+    return floatFacts(giac, "pcasans", r.body, icdfShape, askedDigits(input) ?? digitsSet, digitsSet, r.body);
+  }, d.icdfDecided === "holds");
+  if (icdf === "undecided") return fail(enEngine["error.undecided"], "undecided");
+  if (icdf !== null && typeof icdf === "object" && "exact" in icdf) r.text = icdf.exact;
+  if (icdf !== null && (typeof icdf !== "object" || "exact" in icdf)) giac.eval(`pcasans:=${r.text}`);
   const polished = icdf !== null && typeof icdf === "object";
   // G148: approx or evalf of a finite value past MPFR's range (±infinity, or a float 0) is refused as in Home.
   const range0 = icdf === null && (guarded || !single) ? approxRange(giac, asg0 ? asg0.rhs : exactInput, r.text, valuePrecision(digitsSet), () => false, userFn) : null;
@@ -243,7 +261,7 @@ export function casRefusals<P extends CasPost>(r: CasRun<P>, d: CasDecided): Cas
     const stored = giac.eval(`${guarded.name}:=pcasans`);
     if (isError(stored)) return fail(stored, isTimeout(stored) ? "timeout" : "engine");
   }
-  return { refused, square, climbed, pastCap, icdf };
+  return { refused, square, climbed, pastCap, icdf, icdfShape };
 }
 
 /** The answer that passed every check: a climbed number, a checked number, or Giac's text with its mark. */
@@ -269,8 +287,9 @@ export function casAnswer<P extends CasPost>(r: CasRun<P>, d: CasDecided, c: Cas
   // `evalf(e,n)` alone is shown with the n digits it asks for, checked at that precision (decisions M4-6).
   // G103: its shape from bridge-3's kind and elements (one call, only for a text with a float)
   // G828: or the polished value of an inverse distribution function Giac gave as ±infinity or undef (casRefusals)
-  const polished = c.icdf !== null && typeof c.icdf === "object" ? c.icdf.facts : null;
-  const shape = polished ? ({ kind: "scalar" } as const) : hasFloat(r.text) && !pair ? shapeOfValue(giac.value("pcasans", [])) : null;
+  const polished = c.icdf !== null && typeof c.icdf === "object" && "facts" in c.icdf ? c.icdf.facts : null;
+  // G835: an "unaudited" one is Giac's text (casText), a float in it too: no float path, whose facts would drop the ⚠
+  const shape = polished ? c.icdfShape : hasFloat(r.text) && !pair && c.icdf !== "unaudited" ? shapeOfValue(giac.value("pcasans", [])) : null;
   if (shape) {
     const asked = askedDigits(input);
     const digits = asked ?? Math.trunc(s.digits);

@@ -1,6 +1,6 @@
 # Night review 2026-12-08
 
-**Status: open** (ten questions for the owner, section 6; the packages are in `docs/shifts/packages/`, six of their rows in the brief, the rest in section 2; the six S1 lines wait for room, section 3).
+**Status: open** (the questions answered 2026-12-09, decisions.md "Night review 2026-12-08"; the packages are in `docs/shifts/packages/`, twelve rows in the brief, the rest in section 2; sections 4 and 5 stay open for the next passes).
 
 Written 2026-12-08 by Claude (Opus, the coordinator) on `phase-1` `c68f690f4`; ids minted and docs written on `96e3e050e`. Eight hunts, each checked by its own verifier; 23 packages, agreed by an author and a reviewer in three rounds. Evidence: the probes in `tools/probes/review-1208/`; the reports in `.tasks/night-review-2026-12-08/` (untracked).
 
@@ -23,8 +23,6 @@ The six S1 root causes: section 3. host-cpu was held for most of the run: engine
 
 In the brief (at the lanes' ends; question 9 asks to move the S1 rows up): lane A N46, N47 (R991, R992), lane B B92–B95 (G850 to G853). N48 and N49 did not fit (the brief at 40,061 B). The rest, as merges free room (row texts as written; agent, model, branch, After): | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N48 | [R993](../shifts/packages/R993.md) allocate waits for the name store's start | ron, Opus | `p1/ron-namestart` | – |
-| N49 | [R994](../shifts/packages/R994.md) Restore silently offers a row deleted here | ron, Opus | `p1/ron-restoredeleted` | – |
 | N50 | [R995](../shifts/packages/R995.md) the numpad's decimal key types the decimal mark | ron, Opus | `p1/ron-numpaddecimal` | – |
 | N51 | [R996](../shifts/packages/R996.md) log with three values is refused, not cut | ron, Opus | `p1/ron-logarity` | – |
 | N52 | [R997](../shifts/packages/R997.md) names outside Home's Enter join the registry | ron, Opus | `p1/ron-namesdrawn` | R991 |
@@ -35,7 +33,8 @@ In the brief (at the lanes' ends; question 9 asks to move the S1 rows up): lane 
 | B100 | [G858](../shifts/packages/G858.md) gcd, pow10 and scaled written once | gorge, Opus | `p1/gorge-numhelpers` | – |
 | B101 | [G859](../shifts/packages/G859.md) split units/build.ts and units/evaluate.ts | gorge, Opus | `p1/gorge-splitunits` | G508, G500, G388, R502 |
 | B102 | [G860](../shifts/packages/G860.md) the engine's extra requests named on the port | gorge, Opus | `p1/gorge-porttyped` | G829, R993 |
-| C57 | [A295](../shifts/packages/A295.md) gc's merged list uses the pipeline's merge rule | annabell, Sonnet | `p1/annabell-gcmerged` | – |
+| B103 | [G862](../shifts/packages/G862.md) the exact discrete icdfs start their walk at the mode | gorge, Opus | `p1/gorge-icdfmode` | – |
+| C57 | [A297](../shifts/packages/A297.md) gc's merged list uses the pipeline's merge rule | annabell, Sonnet | `p1/annabell-gcmerged` | – |
 | C58 | [R998](../shifts/packages/R998.md) a sheet's refusal line clears on the next press | ron, Sonnet | `p1/ron-saidline` | – |
 | C59 | [R999](../shifts/packages/R999.md) PFX draws σ past 12 digits in its own prefix | ron, Sonnet | `p1/ron-pfxsigma` | – |
 | C60 | [R1000](../shifts/packages/R1000.md) one plain-object guard, one group-end scanner | ron, Opus | `p1/ron-dupguards` | – |
@@ -45,13 +44,7 @@ Amendments, written into the package files: G395 (lane B B83, now Opus) gains ca
 
 ## 3. Backlog lines
 
-The backlog was 20,365 B on phase-1 at step 5 (over its 20 kB); the six S1 lines wait here, one pointer line stands under "Open bugs". Question 10's yes makes room. Base `c68f690f4`; reruns from `app/`, absolute `GIAC_OUT`; P = `../tools/probes/review-1208`, E = `FACTS=1 node ../tools/probes/engine.ts`:
-- **nr1208-bu-1 ([R991](../shifts/packages/R991.md)):** a Solve known or Function's Start or Step reads DeltaT's value for ΔT. `npx tsx P/bu-numline-registry.mts`. Reach: both spellings stored.
-- **nr1208-vr-1 ([R992](../shifts/packages/R992.md)):** Share session writes `=` for CAS `evalf(x+sqrt(2))` (⚠), `evalf([1/3,2/3])` (≈). `npx tsx P/vvr-session-mark-real.mts`. Reach: any shared CAS float row.
-- **nr1208-vg-2 ([G853](../shifts/packages/G853.md)):** Extremum of `(x-1/3)^2+10^(-61)`: y = 0, 12 digits (1E-61). `npx tsx P/vg/extremum-tiny.mts`. Reach: tiny offsets.
-- **nr1208-be-1 ([G850](../shifts/packages/G850.md)):** `conj(sqrt(pi-4))` ≈ +0.926502750352·i (right −). `E 'conj(sqrt(pi-4))'`. Reach: Home, CAS, dot, trn.
-- **nr1208-be-2 ([G851](../shifts/packages/G851.md)):** `sqrt(1/(pi-4)^3)` times `sqrt((pi-4)^3)` shows `= 1` (right −1). `E 'sqrt(1/(pi-4)^3)*sqrt((pi-4)^3)'`. Reach: Home, CAS.
-- **nr1208-be-3 ([G852](../shifts/packages/G852.md)):** `sign((pi-4)^(-1/2))` = 1 (right −i); `0^(sin(4)^(-1/2))` = 0 (no value). `E 'sign((pi-4)^(-1/2))'`. Reach: Home, CAS.
+The six S1 lines (nr1208-bu-1, -vr-1, -vg-2, -be-1, -be-2, -be-3) are in the backlog's "Open bugs" since question 10's yes moved five extreme lines to research/background-stream.md.
 
 ## 4. To verify
 
@@ -79,6 +72,8 @@ The backlog was 20,365 B on phase-1 at step 5 (over its 20 kB); the six S1 lines
 
 ## 6. Questions for the owner
 
+Answered 2026-12-09, all as recommended except 2 (the owner: a sign typed into the box goes into it, R1002); the answers: decisions.md "Night review 2026-12-08". The questions as asked:
+
 1. **bu-2, name pairs from rows that store nothing:** seed rows (`T_1`, `rate`, `ΔT`) add pairs, and `names` is a made part (R964), so such a row on B turns A's silent start into an offer. Recommended: only a store allocates a pair; R964's rule stays for real stores. Cost: one ron Opus package. Alternative: count only the pairs a store made.
 2. **vr-5, x², neg, 3:** R989's reading gives `-3^2` = −9. Recommended: keep R989 (decided) and pin the reading with a golden and a core row. Would change it: you want (−3)².
 3. **fh-2, fh-6:** Copy "input = result" for chosen rows; a history search. Recommended: wait for a tester.
@@ -92,4 +87,4 @@ The backlog was 20,365 B on phase-1 at step 5 (over its 20 kB); the six S1 lines
 
 ## 7. Budget
 
-At step 5 (`96e3e050e`): brief 39,823 B of 40,000; backlog 19,602 of 20,000; decisions.md 35,599 of 40,000 (pass 310 and this review's archive moves). S55's 36 kB for the brief is out of reach while three lanes queue.
+After the answers (phase-1 of 2026-12-09 merged): brief 39,774 B of 40,000; backlog 17,595 of 20,000; decisions.md 32,931 of 40,000. S55's 36 kB for the brief is out of reach while three lanes queue.

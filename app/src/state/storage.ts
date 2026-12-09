@@ -81,13 +81,31 @@ export function unstamp(key: string, stored: unknown, steps: Migrations): { valu
   return { value, upgraded: from < DATA_VERSION };
 }
 
-function open(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
+let conn: Promise<IDBDatabase> | undefined;
+let connFrom: unknown; // the factory it came from: a test that stubs another indexedDB gets its own connection
+
+/**
+ * The tab's one connection (A203; exported for the ?bench=kv measure too, bench.ts): opened on the first call, kept for
+ * every later one. Forgotten (as lazyOnce does) when the open fails, when another tab asks for a schema step (the
+ * connection is closed first, or that step would be blocked) and when the browser closes it: the next call opens anew.
+ */
+export function open(): Promise<IDBDatabase> {
+  if (conn && connFrom === indexedDB) return conn;
+  const forget = (): void => void (conn === p && (conn = undefined)); // only this connection's own promise
+  const p: Promise<IDBDatabase> = new Promise((resolve, reject) => {
     const req = indexedDB.open(DB, 1);
     req.onupgradeneeded = () => req.result.createObjectStore(STORE);
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onclose = forget;
+      db.onversionchange = () => (db.close(), forget());
+      resolve(db);
+    };
     req.onerror = () => reject(req.error ?? new Error("indexedDB open failed"));
   });
+  p.catch(forget);
+  connFrom = indexedDB;
+  return (conn = p);
 }
 
 /** The value under `key`, brought up to DATA_VERSION (and written back when older), nothing stored, or "failed": a

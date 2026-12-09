@@ -63,6 +63,7 @@ One line per module: what it owns, who calls it. Groups as in docs/04 section 6.
 | `constBasis.ts` | G81: an inexact constant's basis (value over its measured leaves); called by `constUnc.ts`, `units/` |
 | `converge.ts` | G39: refusals for a divergent integral or series and a limit that does not exist; called by `homeEval.ts`, `host.ts`, `analysis.ts` |
 | `icdf.ts` | G44: inverse distributions polished by substituting back; called by `homeEval.ts`, `numeric.ts` |
+| `icdfDecide.ts` | G846: a decision over a polished inverse distribution (a cut, an `==` or `≠` test) read on the polished values at P, P + 20 and moved by ±10^(10−P), a tie refused; called by `homeEval.ts`, `casSteps.ts` |
 | `eseries.ts` | IEC 60063 E-series as published (G30); called by `homeEval.ts`, `decisions.ts`, `host.ts` |
 | `binary64.ts` | G140: whether a part Giac printed holds only a double's bits (exact BigInt); called by `numeric.ts` |
 | `hugeAngle.ts` | G814: a periodic call whose angle is past the cap, sized by MPFR's log10 without a reduction (`angleTooBig`, `namedAngleTooBig`), a decision on one (`decidesOnHugeAngle`) and Home's ⚠ 0 answer (`hugeAnswer`, `NO_DIGIT`); called by `homeEval.ts`, `host.ts`, `defsLog.ts` |
@@ -90,6 +91,7 @@ One line per module: what it owns, who calls it. Groups as in docs/04 section 6.
 | `ourNames.ts` | G54: our replacements for Giac functions by the name the user writes; called by `input/emit.ts`, `host.ts`, `library.ts` |
 | `listargs.ts` | G111: functions that read one list argument as their argument list; called by `homeEval.ts`, `host.ts` |
 | `listargsTable.ts` | generated table for `listargs.ts` (`tools/probes/list-args.ts`); the evidence behind it is `tests/engine/listargs-evidence.ts` (G189), read by `listargsTable.test.ts` only |
+| `listIndex.ts` | R630: an index of a list or matrix (`L(2)`, `M(1,2)`) that is no whole number or outside, refused; called by `homeEval.ts`, `host.ts` |
 | `matrixType.ts` | G130, G173: Giac's matrix subtype printed as `matrix[…]`, at any depth; called by `homeEval.ts`, `host.ts` |
 | `sequences.ts` | G119, G173: Giac's sequence answers as a value or a list, none refused; called by `homeEval.ts`, `host.ts` |
 | `nonsquare.ts` | G97: powers of a non-square matrix; called by `homeEval.ts`, `host.ts` |

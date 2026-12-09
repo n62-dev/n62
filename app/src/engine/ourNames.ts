@@ -64,6 +64,12 @@ export function equalityBlock(a: string, b: string, negate: boolean, kept: strin
   return `${BLOCK_OPENER}((d_)->${test})(a_-b_))(${a},${b})`;
 }
 
+/** The two sides of the test form in `input` (`(a_-b_))(A,B)`), the test helpers left out. */
+export function testSides(input: string): string {
+  const k = input.indexOf("(a_-b_))(");
+  return k < 0 ? input : input.slice(k + 9);
+}
+
 /** G377: equalityBlock's fixed text around its slots, read from the block itself: the head up to the first `kept`,
  *  the part between the two, and the tail from the second up to the sides' `(`. */
 const blockShape = (negate: boolean): { head: string; mid: string; tail: string } => {
@@ -246,7 +252,7 @@ export const CAS_ANS = "pcasans";
  *  meaning is ours too), and CAS_ANS. A user may call these; ourNames.test.ts fails on a new name outside both. */
 export const OUR_OTHER_NAMES: readonly string[] = [
   "sigfig", "par", "linreg", "stats1", "linterp", "shl", "shr", "rotl", "rotr", "bnot", "eseries",
-  "normald_icdf", "student_icdf", "chisquare_icdf", "fisher_icdf", "normal_icdf", "erf", "erfc",
+  "normald_icdf", "student_icdf", "chisquare_icdf", "fisher_icdf", "normal_icdf", "gammad_icdf", "betad_icdf", "erf", "erfc",
   "student_cdf", "studentd_cdf", "chisquare_cdf", "chisquared_cdf", "normald_cdf", "normal_cdf", "UTPN",
   CAS_ANS,
 ];
