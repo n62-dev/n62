@@ -29,7 +29,8 @@ export async function runJob(session: Session, live: HistoryItem, view: View, gi
   const s: CalcSettings = { digits: st.digits, angle: st.angle, format: st.format };
   // G394: a name the start's re-check found Giac's own now is refused on read, never read as Giac's value
   await startNames(session);
-  if (pairs?.length) await import("./nameStore.ts").then((m) => m.names.commit(pairs)).catch(() => undefined);
+  // R993: a start whose re-check a Cancel or a crash stopped is asked again first; then the line's pairs
+  await import("./nameStore.ts").then((m) => m.names.settle().then(() => (pairs?.length ? m.names.commit(pairs) : undefined))).catch(() => undefined);
   if (live.status !== "pending") return; // (a Cancel meanwhile stands)
   const own = readRefusal(giac);
   if (own !== undefined) return void Object.assign(live, { status: "error", text: own });

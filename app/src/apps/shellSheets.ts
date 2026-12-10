@@ -1,19 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R930 (a start-chunk cut): the Apps sheet's and the ☰ Menu's rows and titles, out of AppShell (apps/shell.svelte.ts). The shell
 // builds a sheet only once the sheet's model is in (openSheet waits for it, R151), so these ride in the model's chunk
-// (views/sheet.svelte.ts re-exports them) and nothing waits longer than before.
+// (views/sheet.svelte.ts imports them) and nothing waits longer than before. R979: the model passes its Sheet class in (`S`),
+// so this file imports views/sheet.svelte.ts for its types only and the two make no import cycle.
 import { t } from "../i18n/index.ts";
 import { shellText } from "../i18n/enShell.ts";
-import { Sheet } from "../views/sheet.svelte.ts";
+import type { Sheet } from "../views/sheet.svelte.ts";
 import { APPS, appEntry, placeGlyph, type BarSlot } from "./registry.ts";
 import type { AppShell } from "./shell.svelte.ts";
 import type { MenuItem } from "./types.ts";
 
+/** R979: the sheet model's Sheet class, passed in by the model (views/sheet.svelte.ts appsSheet, menuSheet). */
+export type SheetClass = typeof Sheet;
+
 /** Apps key: the Apps sheet (1 Home, 2 CAS, then the apps). `slot` (R782, a second tap on the current slot-2 place): the same
  *  sheet titled "Slot 2", where a pick puts that place in slot 2 and opens it, Home's row is dead and the CAS row puts CAS back. `back` (R849,
  *  Settings › Your keys' slot 2 cell): the sheet it was opened from; a pick only sets the slot and returns to it. */
-export const appsSheet = (shell: AppShell, id: string, slot: boolean, back?: Sheet): Sheet => {
-  const sheet = new Sheet(id, shellText(slot ? "apps.slot" : "apps.title"), () =>
+export const appsSheet = (S: SheetClass, shell: AppShell, id: string, slot: boolean, back?: Sheet): Sheet => {
+  const sheet = new S(id, shellText(slot ? "apps.slot" : "apps.title"), () =>
     (["home", "cas", ...APPS.map((a) => a.id)] as const).map((p) => ({
       id: p,
       label: t(p === "home" || p === "cas" ? `view.${p}` : appEntry(p).name),
@@ -41,9 +45,9 @@ export function menuItems(shell: AppShell): readonly MenuItem[] {
 }
 
 /** Menu key: the open view's menu, titled with the view whose Menu it is and that view's icon. */
-export function menuSheet(shell: AppShell, at?: string): Sheet {
+export function menuSheet(S: SheetClass, shell: AppShell, at?: string): Sheet {
   const v = shell.app === null ? (shell.homeView?.() ?? "home") : shell.view;
   const home = shell.app === null; // R879: Home's and CAS's ☰ is the History menu (its rows act on the history); an empty history says why they are dead
   const note = home ? () => shell.clip?.emptyNote?.() : undefined; // (both come from the clip chunk, whose texts stay out of the start chunk and this one)
-  return new Sheet(`menu:${home ? "home" : `${shell.app}:${shell.view}`}`, home ? (shell.clip?.menuTitle?.() ?? "") : shellText("menu.title", { view: t(`view.${v}`) }), () => menuItems(shell), { icon: v, at, settings: shell.toSettings, ...(note && { note }) });
+  return new S(`menu:${home ? "home" : `${shell.app}:${shell.view}`}`, home ? (shell.clip?.menuTitle?.() ?? "") : shellText("menu.title", { view: t(`view.${v}`) }), () => menuItems(shell), { icon: v, at, settings: shell.toSettings, ...(note && { note }) });
 }

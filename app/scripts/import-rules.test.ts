@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkDirection, checkImportDirection, ENGINE_EXCEPTIONS, importsOf, startReach } from "./import-rules.ts";
+import { checkDirection, checkImportDirection, ENGINE_EXCEPTIONS, importsOf, readSources, startReach, valueCycles } from "./import-rules.ts";
 
 const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const exceptionSources = (): Record<string, string> =>
@@ -125,6 +125,34 @@ describe("the main-thread side holds no worker evaluator (G163)", () => {
     const v = checkDirection(tree({ "src/units/result.ts": 'import { precisionFacts } from "../engine/precisionFacts.ts"; import { toExactLiterals } from "../engine/exactLiterals.ts";', "src/engine/precisionFacts.ts": "", "src/engine/exactLiterals.ts": "" }));
     expect(v.failures).toEqual([]);
   });
+});
+
+describe("no cycle of value imports (R979)", () => {
+  it("finds a two-file cycle through a re-export, and a longer one, each once", () => {
+    const s = {
+      "src/apps/rows.ts": 'import { Sheet } from "../views/sheet.ts";',
+      "src/views/sheet.ts": 'export { rows } from "../apps/rows.ts";',
+      "src/a.ts": 'import "./b.ts";',
+      "src/b.ts": 'import { c } from "./c.ts";',
+      "src/c.ts": 'import { a } from "./a.ts";\nimport { d } from "./d.ts";',
+      "src/d.ts": "",
+    };
+    expect(valueCycles(s)).toEqual([["src/a.ts", "src/b.ts", "src/c.ts"], ["src/apps/rows.ts", "src/views/sheet.ts"]]);
+    const v = checkDirection(tree(s));
+    expect(v.failures.filter((f) => f.includes("cycle"))).toHaveLength(2);
+    expect(v.failures).toContain("src/apps/rows.ts <-> src/views/sheet.ts: a cycle of static value imports (R979): break it with a type-only import, an import(), or a function passed in");
+  });
+  it("lets a type-only import, an import() or a test close the loop", () => {
+    const s = {
+      "src/apps/rows.ts": 'import type { Sheet } from "../views/sheet.ts";',
+      "src/views/sheet.ts": 'export { rows } from "../apps/rows.ts";\nconst l = import("./lazy.ts");',
+      "src/views/lazy.ts": 'import { s } from "./sheet.ts";',
+      "src/views/sheet.test.ts": 'import { s } from "./sheet.ts";',
+      "src/views/x.ts": 'import { t } from "./sheet.test.ts";',
+    };
+    expect(valueCycles(s)).toEqual([]);
+  });
+  it("finds none in app/src (the probes' last one was apps/shellSheets.ts <-> views/sheet.svelte.ts)", () => expect(valueCycles(readSources(app))).toEqual([]));
 });
 
 describe("the real tree (G147)", () => {
