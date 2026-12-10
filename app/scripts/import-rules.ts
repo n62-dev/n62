@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// G147: the import direction between the main thread and the engine, checked by the gate's `rules` stage. Two rules:
+// G147: the import direction between the main thread and the engine, checked by the gate's `rules` stage, and R979's import cycles. The rules:
 //  1. What the start chunk reaches (static value imports from src/main.ts) may import from src/engine/ only START_ENGINE
 //     (small, UI-free modules): the worker side (homeEval, host, numeric, ...) loads in the Worker, not at start (G30's
 //     start-chunk overrun came from the entry holding homeEval's graph).
@@ -9,6 +9,8 @@
 //     (UNIT_WORKER_FILES), and none under src/views/, src/state/ or src/apps/, reaches engine/homeEval, numeric, host,
 //     converge or decisions (WORKER_ENGINE) by a chain of static value imports (type-only imports are erased): the unit view's chunks would carry the whole evaluator's graph (docs/04 8.2:
 //     views see `Calc`; 8.1: format.ts is pure).
+//  4. R979: no cycle of static value imports in src/ (a strongly connected set of two files or more; type-only imports are
+//     erased, import() is lazy): the probes of review-1109/1114 found the last one, apps/shellSheets.ts <-> views/sheet.svelte.ts.
 // Imports are read from the source text (import/export ... from, and bare `import "x"`); `import()` is lazy and not
 // counted for rule 1. Tests (*.test.ts) are not checked.
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -118,13 +120,59 @@ export function startReach(sources: Sources, entry = "src/main.ts"): Set<string>
   return seen;
 }
 
+/** Rule 4: the cycles of static value imports among the non-test files of `sources` (Tarjan's strongly connected sets of two
+ *  files or more, iterative), each sorted, in file order. */
+export function valueCycles(sources: Sources): string[][] {
+  const files = Object.keys(sources).filter((f) => !isTest(f)).sort();
+  const next = new Map(files.map((f) => [f, importsOf(sources[f]!).flatMap((i) => (i.type ? [] : [resolveImport(sources, f, i.spec)])).filter((to): to is string => to !== null && !isTest(to))]));
+  const index = new Map<string, number>();
+  const low = new Map<string, number>();
+  const stack: string[] = [];
+  const on = new Set<string>();
+  const out: string[][] = [];
+  for (const root of files) {
+    if (index.has(root)) continue;
+    const work: { f: string; i: number }[] = [{ f: root, i: 0 }];
+    index.set(root, index.size);
+    low.set(root, index.get(root)!);
+    stack.push(root);
+    on.add(root);
+    while (work.length > 0) {
+      const top = work.at(-1)!;
+      const to = next.get(top.f)![top.i++];
+      if (to !== undefined) {
+        if (!index.has(to)) {
+          index.set(to, index.size);
+          low.set(to, index.get(to)!);
+          stack.push(to);
+          on.add(to);
+          work.push({ f: to, i: 0 });
+        } else if (on.has(to)) low.set(top.f, Math.min(low.get(top.f)!, index.get(to)!));
+        continue;
+      }
+      work.pop();
+      const up = work.at(-1);
+      if (up) low.set(up.f, Math.min(low.get(up.f)!, low.get(top.f)!));
+      if (low.get(top.f) !== index.get(top.f)) continue;
+      const set: string[] = [];
+      for (let w = ""; w !== top.f; ) {
+        w = stack.pop()!;
+        on.delete(w);
+        set.push(w);
+      }
+      if (set.length > 1) out.push(set.sort());
+    }
+  }
+  return out.sort((a, b) => a[0]!.localeCompare(b[0]!));
+}
+
 export interface Verdict {
   ok: boolean;
   detail: string;
   failures: string[];
 }
 
-/** Both rules over `sources`. */
+/** The four rules over `sources`. */
 export function checkDirection(sources: Sources, entry = "src/main.ts"): Verdict {
   const failures: string[] = [];
   const used = new Set<string>();
@@ -153,6 +201,7 @@ export function checkDirection(sources: Sources, entry = "src/main.ts"): Verdict
     if (isTest(f) || UNIT_WORKER_FILES.has(f) || !MAIN_THREAD_DIRS.some((d) => f.startsWith(d))) continue;
     for (const chain of workerChains(sources, f)) failures.push(`${f}:${chain.line}: ${chain.path.join(" -> ")}: reaches ${chain.path.at(-1)}, the worker's evaluator, by value imports (the main thread loads none of it; move what is needed into a pure module such as src/engine/format.ts or exactLiterals.ts)`);
   }
+  for (const set of valueCycles(sources)) failures.push(`${set.join(" <-> ")}: a cycle of static value imports (R979): break it with a type-only import, an import(), or a function passed in`);
   for (const key of Object.keys(ENGINE_EXCEPTIONS)) if (!used.has(key)) failures.push(`ENGINE_EXCEPTIONS lists "${key}", which nothing uses any more: remove it (import-rules.ts)`);
   const note = `${reach.size} files reached from start, ${Object.keys(ENGINE_EXCEPTIONS).length} named exceptions`;
   return failures.length > 0 ? { ok: false, detail: `${failures.length} failed: ${failures.slice(0, 3).join("; ")}`, failures } : { ok: true, detail: `import direction holds (${note})`, failures };

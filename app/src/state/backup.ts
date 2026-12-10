@@ -49,7 +49,7 @@ export const BACKUP_KEYS: readonly string[] = [
 /** R964: the parts the user makes. "Restore silently" (sync/backupSync.ts) applies another device's file unasked only
  *  while it holds each of them as the store does (or the store has none); else it offers the file and names them. A new
  *  BACKUP_KEYS key joins this list or SILENT_PARTS (backupSync.test.ts fails until it does); `history` is in neither:
- *  its own rule (sawRows, cleared). `names` (G394): the registry holds how the user spelled the names they stored. */
+ *  its own rule (sawRows, removedHere). `names` (G394): the registry holds how the user spelled the names they stored. */
 export const MADE_PARTS: readonly string[] = ["app.function", "app.solve", UNITS_OWN, "unitPadCells", "userKeys", "userKeysAlpha", "presets", "defs", "rpn", NAMES_KEY];
 /** R964: the parts "Restore silently" applies whatever this device holds: two devices' open view, kept line, settings and
  *  counts differ on nearly every start. */
@@ -116,7 +116,8 @@ export async function saveBackup(now: Date = new Date()): Promise<string> {
     if (result === "saved") await kvSet("backup.last", now.toISOString()); // Settings › Data's "Last backup" (R96)
     if (result === "offered") await kvSet("backup.offered", now.toISOString()); // "Last backup offered" (R122)
     const notice = { saved: "backup.saved", offered: "backup.offered", cancelled: "backup.cancelled", failed: "backup.failed" } as const;
-    return dataText(notice[result]);
+    // R978: a file over the cap is written all the same, and the notice says no restore reads it
+    return result === "saved" || result === "offered" ? overCap(dataText(notice[result]), byteSize(text)) : dataText(notice[result]);
   } catch {
     return dataText("backup.failed");
   }
@@ -133,6 +134,16 @@ export const BACKUP_FORMAT = 1;
  *  `giac`, `ans` or `reads`.) A row that reads many stored names (`reads`, up to 40) can pass it: not a row the cap
  *  is set on. */
 export const MAX_BACKUP_BYTES = 9 * 1024 * 1024;
+/** A text's size in bytes as UTF-8, as a file holds it. */
+export const byteSize = (text: string): number => new TextEncoder().encode(text).length;
+/** R978: the one size check of a backup this app writes (Save a backup and the sync folder's leave): a file of `bytes`
+ *  over MAX_BACKUP_BYTES is written all the same (never refused at write), and its notice gets its size and the cap in
+ *  words, since no restore, and no start look of the sync folder, reads it back; at the cap or under it the notice is
+ *  as it was. The size in MB is rounded up to a tenth, so it never reads as the cap. */
+export function overCap(notice: string, bytes: number): string {
+  if (bytes <= MAX_BACKUP_BYTES) return notice;
+  return dataText("backup.overCap", { notice, size: (Math.ceil((bytes / (1024 * 1024)) * 10) / 10).toFixed(1), mb: MAX_BACKUP_BYTES / (1024 * 1024) });
+}
 /** The refusal of a file over MAX_BACKUP_BYTES, the cap in MB in its words. */
 export const tooBig = (): string => dataText("refuse.size", { mb: MAX_BACKUP_BYTES / (1024 * 1024) });
 const FORMAT = "n62-backup";

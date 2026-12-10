@@ -135,7 +135,7 @@ function slotCell(env: SettingsEnv): MenuItem {
       const shell = env.shell as AppShell | undefined; // (the app's shell: a test's fake has no sheet and opens nothing)
       const back = shell?.sheet;
       // (the sheet model's chunk is in already, Settings is a sheet: shell.svelte.ts SLOT_SHEET is the id the status line knows the sheet by)
-      if (shell && back) void import("../apps/shellSheets.ts").then((m) => void (shell.sheet === back && (shell.sheet = m.appsSheet(shell, "apps:slot", true, back))));
+      if (shell && back) void import("./sheet.svelte.ts").then((m) => void (shell.sheet === back && (shell.sheet = m.appsSheet(shell, "apps:slot", true, back))));
     },
   };
 }

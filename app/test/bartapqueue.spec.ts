@@ -11,11 +11,14 @@ import { entryValue, lastResult, noneHeld, open, sheet, tap } from "./helpers.ts
 /** The sheet's view module (its style part too) and the sheet's model, which comes in the same load (sheetView.svelte.ts). */
 const SHEET_VIEW = /\/src\/views\/(Sheet\.svelte|sheet\.svelte\.ts)(\?|$)/;
 
-/** Hold the view's chunk back from the start: the returned function lets it go. `fail`: the requests abort when let go. */
-async function holdView(page: Page, fail = false): Promise<() => void> {
+/** Android back's own code (R782: loaded when idle after the start; backLayerFront.ts waits for it). */
+const BACK_LAYER = /\/src\/input\/backLayer\.ts(\?|$)/;
+
+/** Hold the view's chunk (or `what`) back from the start: the returned function lets it go. `fail`: the requests abort when let go. */
+async function holdView(page: Page, fail = false, what = SHEET_VIEW): Promise<() => void> {
   let go!: () => void;
   const gate = new Promise<void>((r) => (go = r));
-  await page.route(SHEET_VIEW, async (route) => {
+  await page.route(what, async (route) => {
     await gate;
     await (fail ? route.abort() : route.continue());
   });
@@ -108,6 +111,28 @@ for (const held of [true, false]) {
       expect(page.url()).toBe(url);
     });
 }
+
+// R991f1 (c48 under load): back before its own code (backLayer.ts) was in popped the front's guard and closed nothing until that
+// code came, so the 2 typed meanwhile picked the open Tmpl sheet's row 2. The back now closes at once, in order with the keys.
+for (const held of [true, false])
+  test(`Tmpl then back while back's code is held${held ? " and the view too" : ", the view in"}: the sheet closes before the next keys, 2 + 2 Enter gives 4`, async ({ page }) => {
+    const backIn = await holdView(page, false, BACK_LAYER);
+    const go = await start(page, held, false, true);
+    const url = page.url();
+    await tap(page, ["tmpl"]);
+    if (!held) await expect(sheet(page)).toBeVisible();
+    await page.evaluate(() => history.back());
+    await page.waitForTimeout(300);
+    await tap(page, ["d2", "add", "d2"]);
+    go();
+    await expect.poll(() => state(page)).toEqual({ app: null, sheet: null, pending: false });
+    await expect.poll(() => entryValue(page), "the keys after the back, on the line before back's code is in").toBe("2+2");
+    expect(page.url()).toBe(url);
+    backIn();
+    await tap(page, ["enter"]);
+    await expect(lastResult(page)).toHaveAttribute("data-text", "4");
+    expect(page.url()).toBe(url);
+  });
 
 // (held only: with the sheet open at once, the second back has nothing left to close and leaves the page, as it should)
 test(`Tmpl then back, back while the view is held: the page stays, no sheet is open, 2 + 2 Enter gives 4`, async ({ page }) => {

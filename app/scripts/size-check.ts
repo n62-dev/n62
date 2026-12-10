@@ -237,8 +237,8 @@ function subjects(manifest: Record<string, ManifestChunk>, all: string[], module
   // 50.97 kB (R347, the unit view draws G387's formula result): phase-1 5efc9d49 47.18 kB, the branch 50,919 B (+3.74 kB, open: units/formulaShown.ts, the formula's drawing, key line and Home row, with formulaNotes.ts and its words; the view's formula branch and letter units, the panel's rows, Tools and the alternatives' source). A chunk of its own (loaded with the first formula result) measured 51.61 kB: this rule counts every chunk under src/units/, so the split only added its import code. + 0.05 kB, rounded up.
   // 51.82 kB (R351, a letter remembers its unit): phase-1 912f6498 50,920 B, the branch 51,766 B (+846 B, open: the letters'
   // last units read at the open and written at each Eval, the seed after a row's and a stored name's, "(last used)" in the
-  // reading and the key line; the cut: filled() through the new filledSlot, −30 B); + 0.05 kB.
-  add("Unit view chunk", dynamic("src/units/"), { rawMax: 51.82 * KB });
+  // reading and the key line; the cut: filled() through the new filledSlot, −30 B); + 0.05 kB. 51.83 kB (R979, no unit code: 51,820 B to 51,821 B, open's build names); + 0.01 kB.
+  add("Unit view chunk", dynamic("src/units/"), { rawMax: 51.83 * KB });
   // G163: Rollup hoists the units modules that two lazy chunks import (factors.ts with the builder, slot.ts, the cells'
   // store) into shared chunks, which the row above does not see (as finder.ts once was for Find). This row is the unit
   // view's whole code: its entries plus every shared chunk that holds a src/units/ module. Its bar is a pin at today's
@@ -663,8 +663,11 @@ export const LAZY_PARTS = ["src/views/sheetKeys.ts", "src/views/tmplSheet.ts", "
  *  60,260 → 60,410 B (R991, a bar tap and back wait for the sheet's view): its base (phase-1 24ee2fa5b) measures 60,259-60,260 B (170.31 kB raw), the branch 60,353-60,355 B (170.55 kB raw; both by pins 5 B apart): route.ts back (Android back on a sheet joins the keys' queue) and a queued Enter's wait for the row before it (Session.job), App.svelte's back layer held while a load is (sheetLoad reactive), the front's guard flag for backLayer.ts adopt, the routing context for the e2e harness (shell.route). 60,355 B + 0.05 kB, rounded up to 10 B.
  *  60,390 → 60,500 B (R991 merged with phase-1's R977): the merge measures 60,442 B (170,896 B raw): R977's second chip button
  *  and R991's back in the keys' queue side by side, each as measured on its own branch above (both on 60,259-60,260 B).
- *  60,442 B + 0.05 kB, rounded up to 10 B. */
-export const START_PIN_GZIP = 60_500;
+ *  60,442 B + 0.05 kB, rounded up to 10 B.
+ *  60,500 → 60,570 B (R991f1, c48: Android back before backLayer.ts is in closes the newest waiting layer at once, in order with
+ *  the keys): its base (phase-1 7bb5c438d) measures 60,488 B (171,082 B raw), the branch 60,518 B (171,097 B raw): the front's
+ *  list of waiting layers, its popstate closing the newest and putting the guard up again. 60,518 B + 0.05 kB, rounded up to 10 B. */
+export const START_PIN_GZIP = 60_570;
 
 /** R103 (vr-4): the classic inline scripts of index.html run before the first paint, outside every chunk: the stored look
  *  (R50e) and the too-old WebView check. Their gzip sizes, each script alone and summed (as the start chunk sums its
