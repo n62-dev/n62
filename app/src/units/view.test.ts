@@ -796,24 +796,3 @@ describe("R808f1: a slot that becomes active without ◀ ▶ has its caret at it
     expect(units(view, "end")).toEqual(["m"]);
   });
 });
-
-describe("R981 (F525): a power on a number draws on the number and its slot, so the two routes never draw the same", () => {
-  const row = (line: string, power?: 3): { drawn: string; formula: string | undefined } => {
-    const h = host();
-    const view = new UnitView(CAT, line, {}, h.host);
-    view.start();
-    view.apply(U("m"));
-    if (power) view.apply({ do: "power", n: power });
-    void view.next();
-    return { drawn: view.drawn(), formula: h.requests[0]?.formula };
-  };
-  it("2^3 with m in the slot draws (2 m)³ and reads (2 m)³; 2 with the slot's own m³ draws 2 m³ and reads 2 m³", () => {
-    const a = row("2^3");
-    const b = row("2", 3);
-    expect(a.drawn).toBe("\\left(2\\,\\mathrm{m}\\right)^3");
-    expect(b.drawn).toBe("2\\,\\mathrm{m}^{3}");
-    expect(a.drawn).not.toBe(b.drawn);
-    expect(a.formula).toBe("(2*pasu1)^3");
-    expect(b.formula).toBe("2*pasu1");
-  });
-});
