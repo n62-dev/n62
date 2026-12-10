@@ -24,7 +24,7 @@ describe("R346: the parser decides which names take a slot", () => {
     ["x2+x", ["x"], "x\\placeholder[u1]{}2+x"],
     ["f\\left(x\\right)", ["x"], "f\\left(x\\placeholder[u1]{}\\right)"],
     ["x\\left(2+3\\right)", ["x"], "x\\placeholder[u3]{}\\left(2\\placeholder[u1]{}+3\\placeholder[u2]{}\\right)"],
-    ["2^{x}\\cdot x", ["x"], "2\\placeholder[u1]{}^{x}\\cdot x\\placeholder[u2]{}"],
+    ["2^{x}\\cdot x", ["x"], "\\left(2\\placeholder[u1]{}\\right)^{x}\\cdot x\\placeholder[u2]{}"], // (R981: the 2 and its slot in brackets)
     ["\\int_0^1 x\\,dx", [], "\\int_0^1 x\\,dx"],
     ["\\sum_{k=1}^{n}k", [], "\\sum_{k=1}^{n}k"],
     ["\\Delta T", ["Delta", "T"], "\\Delta\\placeholder[u1]{} T\\placeholder[u2]{}"],
@@ -61,6 +61,34 @@ describe("R346: the parser decides which names take a slot", () => {
     expect(latexToGiacInfo(slotFormula("x\\cdot\\int_0^1 x\\,dx", false).latex, { units: true }).giac).toBe("(x*pasu1)*integrate(x,x,0,1)");
     expect(slotFormula("\\frac{d}{dx}x^{2}", false).names).toBeUndefined();
     expect(slotFormula("\\left.x^2\\right|_{x=3}", false).names).toBeUndefined();
+  });
+});
+
+/** R346's lines (the package's list and the bound names), and R346f1's evaluate-at line with a free name after x=. */
+const LINES = ["x2+x", "f\\left(x\\right)", "x\\left(2+3\\right)", "2^{x}\\cdot x", "\\int_0^1 x\\,dx", "\\sum_{k=1}^{n}k", "\\Delta T", "T_{1}",
+  "\\operatorname{rate}", "\\operatorname{dT}\\cdot2", "m\\cdot c\\cdot\\operatorname{\\Delta T}", "m\\cdot c\\cdot T", "x^{2}+x", "2x", "a\\int_0^1 x\\,dx",
+  "x\\cdot\\int_0^1 x\\,dx", "\\frac{d}{dx}x^{2}", "\\left.x^2\\right|_{x=3}", "\\left.x^{2}\\right|_{x=a}"];
+
+describe("R346f1: each prompt where the parser said", () => {
+  it.each(LINES)("%s: the slot formula read again has each reported name's prompt right after it", (line) => {
+    const f = slotFormula(line, false);
+    const again = reported(f.latex) ?? [];
+    expect(again.map((n) => n.name)).toEqual(reported(line)?.map((n) => n.name));
+    for (const n of again) expect(f.latex.slice(n.at)).toMatch(new RegExp(`^\\\\placeholder\\[${n.slot ?? "none"}\\]\\{\\}`));
+  });
+  it("\\left.x^{2}\\right|_{x=a}: a after x= is read in the subscript, as ∫'s bounds are: no names, and the line evaluates", () => {
+    const line = "\\left.x^{2}\\right|_{x=a}";
+    expect(reported(line)).toEqual([]);
+    const f = slotFormula(line, false);
+    expect(f).toEqual({ latex: line, slots: [] });
+    expect(unitRequest(f, () => undefined, {}).formula).toBe(latexToGiacInfo(line).giac);
+  });
+  it("2\\tfrac{x}{3}: x inside the mixed number the scan copies whole gets no slot, never one moved after it; the request names it free", () => {
+    const line = "2\\tfrac{x}{3}";
+    expect(reported(line)?.map((n) => n.name)).toEqual(["x"]);
+    const f = slotFormula(line, false);
+    expect(f).toEqual({ latex: "2\\tfrac{x}{3}\\placeholder[u1]{}", slots: ["u1"] });
+    expect(unitRequest(f, (id) => ({ u1: m })[id], {})).toMatchObject({ letters: true, slotted: [], slots: [m] });
   });
 });
 
