@@ -33,7 +33,7 @@ describe("slotFormula (R24c)", () => {
   it("no slot inside a power, a subscript, a name, a constant or a root's index", () => {
     expect(slotFormula("5^{2}").latex).toBe("\\left(5\\placeholder[u1]{}\\right)^{2}\\to\\placeholder[end]{}"); // (5 u)²: the parser reads a slot only right after a number (R28), drawn in brackets (R981)
     // R346: a name's slot goes after the name (x, x_2), never in its power or its subscript; x23's digits are no number
-    expect(slotFormula("x^{3}+x_{2}", false).latex).toBe("x\\placeholder[u1]{}^{3}+x_{2}\\placeholder[u2]{}");
+    expect(slotFormula("x^{3}+x_{2}", false).latex).toBe("\\left(x\\placeholder[u1]{}\\right)^{3}+x_{2}\\placeholder[u2]{}"); // (R981f2: x's power with its slot)
     expect(slotFormula("x23", false).latex).toBe("x\\placeholder[u1]{}23");
     expect(slotFormula("\\const{c}{c}").slots).toEqual([]);
     expect(slotFormula("\\sqrt[3]{8}").latex).toBe("\\sqrt[3]{8\\placeholder[u1]{}}\\to\\placeholder[end]{}");
@@ -300,12 +300,25 @@ describe("R981f1: a power on a result chip or a stored name draws on it and its 
     expect(giac(ends("R^{2}", nameR), nameR)).toBe("((R)*pasu1)^2");
     expect(giac(ends("2R^{2}", nameR), nameR)).toBe(giac("2\\placeholder[u1]{}R\\placeholder[u2]{}^{2}", nameR)); // (phase-1's text)
   });
-  it("controls: a chip with no power, a σ chip, a free name and an opened row with its brackets", () => {
+  it("R981f2: a free name with a power: (x u)³, the value unchanged", () => {
+    expect(ends("x^{3}")).toBe("\\left(x\\placeholder[u1]{}\\right)^{3}");
+    expect(ends('x\\char"5E 3')).toBe('\\left(x\\placeholder[u1]{}\\right)\\char"5E 3'); // (the one-line ^, F26)
+    expect(giac(ends("x^{3}"), {})).toBe("(x*pasu1)^3");
+    expect(giac(ends("x^{3}"), {})).toBe(giac("x\\placeholder[u1]{}^{3}", {})); // (phase-1's text)
+    expect(ends("T_{a}^{2}")).toBe("\\left(T_{a}\\placeholder[u1]{}\\right)^{2}");
+    expect(giac(ends("T_{a}^{2}"), {})).toBe(giac("T_{a}\\placeholder[u1]{}^{2}", {})); // (phase-1's text)
+    // the second x has no slot, so no brackets; it reads the first's
+    expect(ends("x^{2}+x")).toBe("\\left(x\\placeholder[u1]{}\\right)^{2}+x");
+    expect(giac(ends("x^{2}+x"), {})).toBe(giac("x\\placeholder[u1]{}^{2}+x", {})); // (phase-1's text)
+    // a row opened again (its brackets already there) takes no second pair
+    expect(ends("\\left(x\\right)^{3}")).toBe("\\left(x\\placeholder[u1]{}\\right)^{3}");
+    expect(giac(ends("\\left(x\\right)^{3}"), {})).toBe("(x*pasu1)^3");
+  });
+  it("controls: a chip with no power, a σ chip and an opened row with its brackets", () => {
     expect(ends("\\res{3}{42}\\times2")).toBe("\\res{3}{42}\\placeholder[u1]{}\\times2\\placeholder[u2]{}");
     expect(ends("R\\cdot2", nameR)).toBe("R\\placeholder[u2]{}\\cdot2\\placeholder[u1]{}");
     // the σ chip's power stays refused (R365), with no brackets
     expect(ends("10\\pm\\res{7}{0.5}^{2}")).toBe("10\\pm\\res{7}{0.5}\\placeholder[u1]{}^{2}");
-    expect(ends("x^{3}")).toBe("x\\placeholder[u1]{}^{3}"); // (a free name: no stored unit, as before)
     // a row opened again (its brackets already there) takes no second pair
     expect(ends("\\left(\\res{3}{42}\\right)^{2}")).toBe("\\left(\\res{3}{42}\\placeholder[u1]{}\\right)^{2}");
     expect(ends("\\left(R\\right)^{2}", nameR)).toBe("\\left(R\\placeholder[u1]{}\\right)^{2}");
