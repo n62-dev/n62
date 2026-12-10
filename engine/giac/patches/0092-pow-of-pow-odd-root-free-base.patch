@@ -1,4 +1,4 @@
-# Upstream: giac 2.1.0 gen.cc pow, after patches 0018 and 0075 (hunt 2026-12-07, verified by sofia; G837). pow_of_pow_branch kept the old rewrite of (a^b)^c as a^(b*c) for an a with no numeric value (a free x, read as real), so (x^n)^(p/n) with an odd n became x^p: (x^3)^(1/3) = x, (x^3)^(2/3) = x^2, (x^5)^(1/5) = x. For a negative real x the principal value is |x|^p*e^(i*p*pi/n) (((-1/2)^3)^(1/3) is 0.25+0.433012701892*i), so every route that put a value in later claimed the real root: int((x^3)^(1/3),x,-1,0) = -1/2 (principal 0.25+0.433012701892*i), limit((x^3)^(1/3),x,-1) = -1 (0.5+0.866025403784*i), subst(diff((x^3)^(1/3),x),x=-1) = 1, solve((x^3)^(1/3)=-2,x) = [-2] (no principal solution). Now an odd b (not 1 or -1) with b*c an integer and c not an integer takes the rule only where a >= 0 is proven (is_greater(a,0): assume(x>=0), x^2+1, exp(x)); elsewhere the power stays as typed and its evalf is the principal value. An even b ((x^2)^(1/2) = abs(x)), a numeric a (patch 0018 decides on its double), and surd keep their form.
+# Upstream: giac 2.1.0 gen.cc pow (after patches 0018 and 0075), sym2poly.cc normal, intg.cc integrate and surd (hunt 2026-12-07, verified by sofia; G837). pow_of_pow_branch kept the old rewrite of (a^b)^c as a^(b*c) for an a with no numeric value (a free x, read as real), so (x^n)^(p/n) with an odd n became x^p: (x^3)^(1/3) = x, (x^3)^(2/3) = x^2, (x^5)^(1/5) = x. For a negative real x the principal value is |x|^p*e^(i*p*pi/n) (((-1/2)^3)^(1/3) is 0.25+0.433012701892*i), so every route that put a value in later claimed the real root: int((x^3)^(1/3),x,-1,0) = -1/2 (principal 0.25+0.433012701892*i), limit((x^3)^(1/3),x,-1) = -1 (0.5+0.866025403784*i), subst(diff((x^3)^(1/3),x),x=-1) = 1 (-0.5-0.866025403784*i), solve((x^3)^(1/3)=-2,x) = [-2] (no principal solution). Now an odd b (not 1 or -1) with b*c an integer and c not one takes the rule only where a >= 0 is proven (is_greater(a,0): assume(x>=0), x^2+1); elsewhere the power stays as typed and its evalf is the principal value. Three places folded it on their own and follow the same rule: normal (recursive_normal took a d-th power factor out of the root, and as an algebraic extension sym2rxroot did; normal((x^3)^(1/3)) was x, now the power is a plain variable there), the integrator (its own (a^b)^c = a^(b*c) step: int((x^3)^(1/3),x) was x^2/2; now P is K*a^(n*c) with a constant K = P/a^(n*c), so it is x*(x^3)^(1/3)/2, and int(1/(x^3)^(1/3),x) = x*ln(abs(x))/(x^3)^(1/3)), and surd, the real root, which leaned on the fold (surd(x^3,3) stays x: v^(k/c) for v^k, k a multiple of the odd c). An even b ((x^2)^(1/2) = abs(x)) and a numeric a (0018 decides on its double) keep their form.
 # Changed by Pascaline contributors, 2026-12-10
 --- a/src/gen.cc
 +++ b/src/gen.cc
@@ -23,3 +23,124 @@
      if (im==0 && bi==0 && (re>=0 || (bd==std::floor(bd) && std::fmod(bd,2.0)==0)))
        return 1;
      double t=bd*std::atan2(im,re); // im(b*ln(a))
+--- a/src/intg.cc
++++ b/src/intg.cc
+@@ -428,6 +428,10 @@
+     if (c.type==_FLOAT_)
+       c=get_int(c._FLOAT_val);
+     if (!has_evalf(a,aa,1,contextptr)){
++      // N62 patch 0092 (G837): the real root of v^k, k a multiple of the odd c, is v^(k/c); pow no longer folds
++      // (v^k)^(1/c) for a v not proven >= 0 (the principal root), which surd(x^3,3) took for x
++      if (c.type==_INT_ && c==b && c.val%2 && a.is_symb_of_sommet(at_pow) && a._SYMBptr->feuille[1].type==_INT_ && a._SYMBptr->feuille[1].val % c.val==0)
++	return pow(a._SYMBptr->feuille[0],a._SYMBptr->feuille[1].val/c.val,contextptr);
+       if (c.type==_INT_ && c==b && (c.val %2 ==0 || (a.is_symb_of_sommet(at_pow) && a._SYMBptr->feuille[1].type==_INT_ && a._SYMBptr->feuille[1].val % c.val==0)) )
+ 	return pow(a,inv(c,contextptr),contextptr);	
+       return symbolic(at_NTHROOT,gen(makevecteur(b,a),_SEQ__VECT));
+@@ -2669,12 +2673,55 @@
+ 
+   // intmode bit 0 is used for sqrt int control, bit 1 control step/step info
+   // bit 2 = 1 to avoid Risch call
++  // N62 patch 0092 (G837): B^c with B = a^n, an odd n (not 1 or -1) that c's denominator divides, an a with no numeric
++  // value and a >= 0 not proven (pow keeps it unfolded, patch 0092 in gen.cc)
++  static bool odd_root_of_free_power(const gen & B,const gen & c,GIAC_CONTEXT){
++    if (!B.is_symb_of_sommet(at_pow) || B._SYMBptr->feuille.type!=_VECT || B._SYMBptr->feuille._VECTptr->size()!=2)
++      return false;
++    const gen & a=B._SYMBptr->feuille._VECTptr->front();
++    const gen & n=B._SYMBptr->feuille._VECTptr->back();
++    if (n.type!=_INT_ || n.val%2==0 || n.val==1 || n.val==-1)
++      return false;
++    if (c.type!=_FRAC || c._FRACptr->den.type!=_INT_ || c._FRACptr->den.val==0 || n.val%c._FRACptr->den.val)
++      return false;
++    gen av=evalf_double(a,1,contextptr);
++    if (av.type==_DOUBLE_ || av.type==_CPLX)
++      return false;
++    return !is_greater(a,0,contextptr);
++  }
++
+   gen integrate_id_rem(const gen & e_orig,const gen & gen_x,gen & remains_to_integrate,GIAC_CONTEXT,int intmode){
+ #ifdef LOGINT
+     *logptr(contextptr) << gettext("integrate id_rem ") << e_orig << '\n';
+ #endif
+     remains_to_integrate=0;
+     gen e(e_orig);
++    // N62 patch 0092 (G837): P = (a^n)^c, an odd root of a free power that pow keeps (patch 0092 in gen.cc), is
++    // K*a^(n*c) with K = P/a^(n*c) constant on each side of a = 0 (1 for a > 0, its unit root for a < 0). The integrator
++    // folded P to a^(n*c) in places (int((x^3)^(1/3),x) = x^2/2, the antiderivative of x); now each P is K_i*a^(n*c)
++    // with a fresh constant K_i, and K_i is P/a^(n*c) in the result: int((x^3)^(1/3),x) = (x^3)^(1/3)*x/2.
++    {
++      vecteur lp(lop(e,at_pow)),pin,pout,kin,kout;
++      for (size_t i=0;i<lp.size();++i){
++        const gen & pf=lp[i]._SYMBptr->feuille;
++        if (pf.type!=_VECT || pf._VECTptr->size()!=2 || is_constant_wrt(lp[i],gen_x,contextptr))
++          continue;
++        const gen & B=pf._VECTptr->front();
++        if (!odd_root_of_free_power(B,pf._VECTptr->back(),contextptr))
++          continue;
++        gen a=B._SYMBptr->feuille._VECTptr->front(),m=B._SYMBptr->feuille._VECTptr->back()*pf._VECTptr->back();
++        gen K=identificateur(" n62_g837_k"+print_INT_(int(kin.size())));
++        pin.push_back(lp[i]);
++        pout.push_back(K*pow(a,m,contextptr));
++        kin.push_back(K);
++        kout.push_back(lp[i]*symbolic(at_pow,makesequence(a,-m)));
++      }
++      if (!pin.empty()){
++        gen rem2,res2=integrate_id_rem(subst(e,pin,pout,false,contextptr),gen_x,rem2,contextptr,intmode);
++        remains_to_integrate=subst(rem2,kin,kout,false,contextptr);
++        return ratnormal(subst(res2,kin,kout,false,contextptr),contextptr);
++      }
++    }
+     // Additional check: atan/asin in degree/grad
+     if (angle_mode(contextptr)){
+       if (has_op(e,*at_asin)|| has_op(e,*at_atan) || has_op(e,*at_acos))
+--- a/src/sym2poly.cc
++++ b/src/sym2poly.cc
+@@ -176,6 +176,26 @@
+   static define_unary_function_eval (__lvar,&cklvar,_lvar_s);
+   define_unary_function_ptr5( at_lvar ,alias_at_lvar,&__lvar,0,true);
+ 
++  // N62 patch 0092 (G837): (a^n)^(p/d) with an odd n that d divides, an a with no numeric value and a >= 0 not proven
++  // (pow keeps it unfolded, patch 0092 in gen.cc). As an extension, normal took the d-th root of a^n as a^(n/d), the
++  // real root ((x^3)^(1/3) = x), and the integrator, which normalizes first, gave x^2/2 for it; it is a plain variable.
++  static bool odd_root_of_free_power(const gen & e){
++    const gen & B=e._SYMBptr->feuille._VECTptr->front();
++    const gen & c=e._SYMBptr->feuille._VECTptr->back();
++    if (!B.is_symb_of_sommet(at_pow) || B._SYMBptr->feuille.type!=_VECT || B._SYMBptr->feuille._VECTptr->size()!=2)
++      return false;
++    const gen & a=B._SYMBptr->feuille._VECTptr->front();
++    const gen & n=B._SYMBptr->feuille._VECTptr->back();
++    if (n.type!=_INT_ || n.val%2==0 || n.val==1 || n.val==-1)
++      return false;
++    if (c.type!=_FRAC || c._FRACptr->den.type!=_INT_ || c._FRACptr->den.val==0 || n.val%c._FRACptr->den.val)
++      return false;
++    gen av=evalf_double(a,1,context0);
++    if (av.type==_DOUBLE_ || av.type==_CPLX)
++      return false;
++    return !is_greater(a,0,context0);
++  }
++
+   static bool is_algebraic_EXTension(const gen & e){
+     if (e.type==_EXT)
+       return true;
+@@ -183,6 +203,8 @@
+       return false;
+     if ( (e._SYMBptr->sommet==at_sqrt) || (e._SYMBptr->sommet==at_rootof) )
+       return true;
++    if ( (e._SYMBptr->sommet==at_pow) && odd_root_of_free_power(e) )
++      return false;
+     if ( (e._SYMBptr->sommet==at_pow) && (e._SYMBptr->feuille._VECTptr->back().type==_FRAC) && (e._SYMBptr->feuille._VECTptr->back()._FRACptr->den.type==_INT_) &&(absint(e._SYMBptr->feuille._VECTptr->back()._FRACptr->den.val)<=MAX_ALG_EXT_ORDER_SIZE)  )
+       return true;
+     return false;
+@@ -5617,7 +5639,12 @@
+               vecteur v=*fbase._VECTptr;
+               for (int i=0;i<v.size();i+=2){
+                 int mult=v[i+1].val;
+-                if (mult%den.val==0){
++                // N62 patch 0092 (G837): for an odd den the root of f^mult is f^(mult/den) only for f >= 0; a factor
++                // with no numeric value and f >= 0 not proven stays in the root (normal((x^3)^(1/3)) was x)
++                gen fv=evalf_double(v[i],1,contextptr);
++                if (mult%den.val==0 && den.val%2 && fv.type!=_DOUBLE_ && fv.type!=_CPLX && !is_greater(v[i],0,contextptr))
++                  base2=base2*pow(v[i],mult,contextptr);
++                else if (mult%den.val==0){
+                   if (den.val%2==0 && is_real(v[i],contextptr))
+                     v[i]=abs(v[i],contextptr);
+                   base1=base1*pow(v[i],mult*num.val/den.val,contextptr);
