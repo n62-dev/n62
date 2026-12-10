@@ -312,7 +312,7 @@ Positions use our rows and columns (`spec/keyboard.yaml`); the reference's id is
 Every press counts 1: a key (Shift, Alpha and Enter too), each letter typed in Find, a held ⌫ (once), a trackpad drag, a flick (lock flicks too), a screen tap (history row, Find result, chip, menu item). Nothing is free. Each press also counts per key and layer (R127; names and export: `app/src/state/taps.svelte.ts`). A task stores its sequence as data (`keys:` key ids, `up:`/`down:` flicks, `tap:` targets); the harness replays it and counts.
 
 ### 5.3 Decision: matrices and lists (EN5)
-- **Entry:** Shift + 5 inserts a 1×1 `pmatrix`, grown by ▶ at the end of the last column and ▼ in the last row (a 3×3 needs only digits, ▶ and ▼) and shrunk by ⌫ in an empty last row or column; Shift + 8 inserts `\{□\}`, a Giac list of comma-separated elements, refused when empty; [archive](archive/04-built-2026-11.md) section 19.
+- **Entry:** Shift + 5 inserts a 1×1 `pmatrix`, grown by ▶ at the end of the last column and ▼ in the last row (a 3×3 needs only digits, ▶ and ▼) and shrunk by ⌫ in an empty last row or column; in any matrix's cell, outside a bracket, `,` (`;` with the decimal comma) is ▶ from the cell's end, so it grows the same (R982); Shift + 8 inserts `\{□\}`, a Giac list of comma-separated elements, refused when empty; [archive](archive/04-built-2026-11.md) section 19.
 - **Parser:** `pmatrix`, `bmatrix`, `matrix` are read (`parse.ts`); new round-trip cases for grown matrices and for chips inside cells.
 - **Stored matrices** are Giac variables (▶ to store); the matrix editor (Shift + 4) writes one back with `name:=[[…]]`, which the definitions log persists (6.2).
 - **Display in Home:** every element through our formatter, one mark for the whole (2.4).
