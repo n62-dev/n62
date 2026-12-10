@@ -504,7 +504,7 @@ describe("Restore silently only while the parts the user makes agree (R964)", ()
     });
     it("per view: A deleted a CAS row, Home as in the file: offered", async () => {
       const cas = [row(T0 + 10_000, 7), row(T0 + 20_000, 8)].map((r) => ({ ...r, view: "cas" }));
-      expect((await offeredHistory(three, cas.slice(1), cas)).result).toBe("offered");
+      expect((await offeredHistory(three, cas.slice(0, 1), cas)).result).toBe("offered");
     });
     it("control: rows older than A's oldest (A's cap trimmed them, R363), B's new row: applied", async () => {
       const aStore = base([r2, r3]);

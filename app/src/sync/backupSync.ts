@@ -7,10 +7,10 @@
 // there and not holding this device's own parts (R128f1: else it is marked read and nothing shows), is offered (the
 // default), or with "Restore silently" applied whole, but only while this device's own backup in the folder holds its
 // state as it is (the last leave wrote it), the file has seen this device's rows (R363, `sawRows`: it holds the newest
-// and lacks none but those older than its own oldest, the cap's trim) and brings back no rows of a view cleared here
-// (R964, `cleared`), and it holds each part the user makes (MADE_PARTS: the apps' entries, own units, unit pad cells,
+// and lacks none but those older than its own oldest, the cap's trim) and brings back no row cleared or deleted here
+// (R964, R994, `removedHere`), and it holds each part the user makes (MADE_PARTS: the apps' entries, own units, unit pad cells,
 // your keys, presets, Memory's definitions, the RPN stack) as the store does or the store has none (R964); else it is
-// offered, the offer naming those parts, so a fresh device's empty history, rows made apart or a part edited here never
+// offered, the offer naming those parts, so a fresh device's empty history, rows made apart, a row deleted or a part edited here never
 // replace this device's own unasked. The other parts (SILENT_PARTS: settings, counts, open view and app, entry line,
 // word, Say the format, unit targets) apply whatever they hold here. What a silent restore replaces is kept in `backup.undo` until the
 // next restore; this device's next leave rewrites its own file with the restored state. A file the check refuses
@@ -198,7 +198,7 @@ export class SyncFolder {
     }
     // R964: the parts the user makes that the file would change here, history among them when its rows would change
     const here = values(ourBackup);
-    const rowsKept = sawRows(here["history"], checked.parts["history"]) && !cleared(here["history"], checked.parts["history"], mine?.made);
+    const rowsKept = sawRows(here["history"], checked.parts["history"]) && !removedHere(here["history"], checked.parts["history"], mine?.made);
     const differs = [...MADE_PARTS.filter((k) => k in here && k in checked.parts && stable(here[k]) !== stable(checked.parts[k])), ...(rowsKept ? [] : ["history"])];
     if ((await readMode(kv)) === "silent" && mine?.key === now && differs.length === 0) {
       await ui.apply(from, checked);
@@ -253,17 +253,26 @@ export function sawRows(store: unknown, file: unknown): boolean {
   });
 }
 
-/** R964: Clear history here since the file's rows were made: a view this store holds no row in, where the file holds
- *  one made no later than this device's own file in the folder (`before`, its `made`; none: a fresh look, never cleared).
- *  A row made after it is the other device's own and replaces nothing. */
-export function cleared(store: unknown, file: unknown, before: string | undefined): boolean {
+/** R964, R994: a row removed here since the file's rows were made (Clear history, ☰ › Delete, a swipe): per view, a row
+ *  the file holds and this store lacks (by uid), made no later than this device's own file in the folder (`before`, its
+ *  `made`; none: a fresh look, nothing removed) and not older than the store's oldest row in that view (an older one is
+ *  the cap's trim, R363; a view with no row: every such row, a cleared view). A row made after `before` is the other
+ *  device's own and replaces nothing. A change to a row kept here (its Format key's `fmt`) has no time of its own and
+ *  is not seen. */
+export function removedHere(store: unknown, file: unknown, before: string | undefined): boolean {
   if (before === undefined) return false;
   const t = Date.parse(before);
-  const rows = (h: unknown, view: string): readonly unknown[] => {
+  const rows = (h: unknown, view: string): readonly { uid?: unknown }[] => {
     const xs = typeof h === "object" && h !== null ? (h as Record<string, unknown>)[view] : undefined;
-    return Array.isArray(xs) ? xs : [];
+    return Array.isArray(xs) ? xs.map((x: unknown) => (typeof x === "object" && x !== null ? (x as { uid?: unknown }) : {})) : [];
   };
-  return ["home", "cas"].some((view) => rows(store, view).length === 0 && rows(file, view).some((r) => uidTime((r as { uid?: unknown } | null)?.uid) <= t));
+  return ["home", "cas"].some((view) => {
+    const mine = rows(store, view);
+    const uids = new Set(mine.map((r) => r.uid).filter((u) => typeof u === "string"));
+    const oldest = mine.reduce((o, r) => Math.min(o, uidTime(r.uid)), Infinity);
+    const from = mine.length === 0 ? -Infinity : oldest;
+    return rows(file, view).some((r) => !(typeof r.uid === "string" && uids.has(r.uid)) && uidTime(r.uid) <= t && uidTime(r.uid) >= from);
+  });
 }
 
 /** R964: the store's parts brought up as the check brings a file's, so the two compare value for value; a store the
