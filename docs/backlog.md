@@ -84,7 +84,7 @@ Its lines: [research/background-stream.md](research/background-stream.md) (one p
 - **pydiff.test.ts without the Find index (R506f1, pass 302):** its 3 cases fail on a tree without `npm run index`; skip them there unless FIND_INDEX=required, as queries.test.ts does.
 - **R970's rest (pass 304):** dead exports and copies in files that queued rows name (by file and row: R970's report, `cd6e89cac`); one package once those rows merge. `sync/queue.ts` keeps its own count: an import of `state/isCount.ts` makes it a chunk past the start pin.
 - **test:pwa outside the pipeline (A296, pass 314):** `npm run test:pwa` (the kill switch, the policy, the lazy chunk after a deploy) is in no pipeline check and no gate stage, so the kill-switch test was red unseen until A204 ran it by hand; add it to `npm run gate` and the pipeline's checks (an annabell package).
-- **A240's map (pass 317, decisions.md):** the tablet map lacks about 50 of home's states and 8 roots; the phone map is from 11-16. `ui-map.json` is one 3.26 MB line: a device package maps the rest and writes one edge per line, so a diff names the edges.
+- **A240's map (pass 317, decisions.md):** the tablet map lacks about 50 of home's states and 8 roots; the phone map is from 11-16. `ui-map.json` is one 3.26 MB line: [A300](shifts/packages/A300.md) maps the rest, one root a run, and writes one edge per line, so a diff names the edges.
 - **C3. CI** (needs your OK);
 
 ### MVP release (docs/02 section 8)
