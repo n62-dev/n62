@@ -241,3 +241,10 @@ Moved here as they stood (links adjusted to this folder): decided entries of Opu
 - **G783:** a free name keeps ln(1/x) and sqrt(1/x); the rewrite needs a proven positive argument (owner, 2026-11-22).
 - **R505, Copy of the uncertainty sheet (owner, 2026-11-16, T1 item 15; built run 1895):** the sheet's last item, "Copy": plain text, columns joined by ` | `, the sheet stays open, counted as `event:unc-copy`. Would change if: `event:unc-copy` is under 2 % of Shift + 1 presses over four weeks after it ships (the row goes).
 - **A280 (pass 246):** docs/backlog.md and find/ plan no e2e (no core case has a `known:` id). Would change if: one gets one.
+
+## Moved 2026-12-09 (Opus pass 313: settled more than two weeks, for S55's target; each rule where its line names it)
+- **Find words with no function (G401; pass 258):** `cylindrical`, `spherical` and `percent change` stay out of Find: Giac has no command for them. Would change if: EN7 brings the functions.
+- **kindOf on a vector led by undef (G365; pass 258):** api.cc `kindOf` calls `[undef,1]` undef (Giac's `is_undef` reads v[0]); bridge.ts `noValueOf` tells it apart by shape or tree, so nothing shows wrong. api.cc changes (is_undef on a non-vector only, with the golden gate) in the next package that rebuilds the engine for api.cc. Would change if: code reads `kind` without `noValueOf`.
+- **G404's climb (pass 249):** its top level is CLIMB_TOP = 980 (the check's second run at MAX_EVAL_DIGITS); infinite at every level is ⚠ past the cap when its stated size is within MPFR's range, else an overflow; CAS approx and evalf climb as Home's; a list element past reach leaves Giac's text. Would change if: a value finite only from 981 digits.
+- **R807's look (pass 257):** the caret a 1.5 px `--text` bar; armed `--key-on`, rare `--warn`, empty □ muted. Would change if: the owner's look.
+- **A257's queue (pass 254):** a try without a wait (`devlock.sh acquire … 0`) takes only a lock nobody waits for, a free one too, so a poller never jumps the queue; `lock_wait` then waits in it, its log line naming the holder `?`. Would change if: a caller needs a free lock at once.

@@ -5,7 +5,7 @@
 // picked by touch (a tap on a chip) and by keys (▼ ◀ ▶ Enter, Esc leaves). A pick writes the unit into the end slot and
 // evaluates again.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { flick, open, openCopyAs, tap, tapTwice } from "./helpers.ts";
+import { flick, open, openCopyAs, tap, tapCounts, tapTwice } from "./helpers.ts";
 
 const up = (page: Page): Promise<unknown> =>
   page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
@@ -127,7 +127,7 @@ test.describe("the unit result view (R62)", () => {
       document.addEventListener("click", () => void (w.clicks += 1), true);
     });
   const clicks = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as { clicks: number }).clicks);
-  const presses = (page: Page): Promise<number> => page.evaluate(() => window.n62.session.taps.counts.presses);
+  const presses = (page: Page): Promise<number> => tapCounts(page).then((c) => c.presses);
   /** A finger of radius 16 down and up at `y(height)` below the chip's top and its centre's x, through CDP. The chip's box is read
    *  once it has stopped moving (the row's layout shifts a few px after it is drawn), so the point is where the chip is. */
   const touchAt = async (page: Page, target: Locator, y: (height: number) => number): Promise<void> => {

@@ -282,9 +282,9 @@
   });
   /** A tap on the bar's format and digits chip (`at`: the row to start on), an app's ☰ › Mode, or a user key that holds
    *  Mode: Settings › Mode (R927: the root with Mode pushed, so back walks up the tree). Without `at` it starts on Angle, so
-   *  Mode, ▶, Enter always switches the angle unit. */
-  function openMode(at = "angle"): void {
-    onModeSheet((m) => m.showSettings(shell, session, settingsEnv, at));
+   *  Mode, ▶, Enter always switches the angle unit. `list` (R977, the chip's number): that row's list opened, Back closing from it. */
+  function openMode(at = "angle", list = false): void {
+    onModeSheet((m) => m.showSettings(shell, session, settingsEnv, at, list ? [at] : undefined));
   }
   /** Run `open` at once when the lists are loaded; else after the load, with every key meanwhile waiting in the queue
    *  (decisions.md R8), so none of them lands on the line before the sheet is there. */

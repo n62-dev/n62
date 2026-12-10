@@ -1,0 +1,32 @@
+engine build: Tue Dec  8 12:41:00 CET 2026
+=== find 22:37:23
+"length"       slot: unit:l_P  unit:bohr_unit  unit:l_N                 | math: fn:norm*  fn:size  unit:l_P
+"pressure"     slot: (nothing)                                          | math: const:StdP*
+"energy"       slot: unit:Ha  unit:m_eunit*c_unit^2                     | math: const:Ha_constant*  unit:Ha  unit:m_eunit*c_unit^2
+"power"        slot: unit:VA*  unit:var*  unit:MVA*                     | math: fn:powerpc  fn:powmod  fn:power_regression
+"torque"       slot: (nothing)                                          | math: (nothing)
+"viscosity"    slot: (nothing)                                          | math: (nothing)
+"flow"         slot: unit:fl_oz_US*  unit:fl_oz_UK*                     | math: fn:flow_polynomial  fn:maxflow  unit:fl_oz_US*
+"flow rate"    slot: (nothing)                                          | math: (nothing)
+"density"      slot: unit:planck_unit/(e_unit*bohr_unit^2)              | math: fn:plotdensity  fn:student*  fn:normald*
+"force"        slot: unit:lbf*  unit:ozf*  unit:ft*lbf*                 | math: unit:lbf*  unit:ozf*  const:k_e*
+"speed"        slot: unit:c_unit                                        | math: const:c*  unit:c_unit  fn:cir
+"velocity"     slot: unit:bohr_unit*Ha/planck_unit  unit:c_unit         | math: unit:bohr_unit*Ha/planck_unit  unit:c_unit
+"temperature"  slot: unit:T_P  unit:eV/k_Bunit                          | math: const:StdT*  unit:T_P  unit:eV/k_Bunit
+"volume"       slot: (nothing)                                          | math: const:V_m*  const:V_m101*
+"mass"         slot: unit:lb*  unit:solar_mass  unit:m_P                | math: const:m_tau*  const:m_mu*  const:M_u*
+"weight"       slot: (nothing)                                          | math: fn:weight_matrix  fn:is_weighted  fn:get_edge_weight
+"area"         slot: (nothing)                                          | math: fn:area  fn:areaat  fn:plotarea
+"radiation"    slot: (nothing)                                          | math: const:c_1*  const:c_2*  const:c_1L*
+"angle"        slot: (nothing)                                          | math: fn:angle  fn:angleat  fn:angleatraw
+=== exit 0 22:37:25
+=== engine2 22:37:25
+"round(3,5)" => {"ok":true,"path":"exact","display":"3","approximate":true,"exact":"3.0"}
+   value re 0.3e1  44.8 ms
+"round(3.5)" => {"ok":true,"path":"exact","display":"4","approximate":false,"exact":"4"}
+   value re 0.4e1  6.3 ms
+"max(0,5)" => {"ok":true,"path":"exact","display":"5","approximate":false,"exact":"5"}
+   value re 0.5e1  2.2 ms
+"sin(3,5)" => {"ok":true,"path":"exact","display":"{0.14112000806,-0.958924274663}","approximate":false,"exact":"list[sin(3),sin(5)]"}
+=== exit 0 22:37:25
+=== done 22:37:26

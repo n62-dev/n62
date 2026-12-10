@@ -6,7 +6,7 @@
 // g223-linreg (x 1..4, y 2.1 3.9 6.2 7.8: slope 97/50, intercept 3/20) and 2+3 = 5.
 import { expect, test, type Page } from "@playwright/test";
 import { finger, STILL_MS } from "./core-lib.ts";
-import { entryValue, open, setClipboard, sheetKey, tap } from "./helpers.ts";
+import { entryValue, open, setClipboard, sheetKey, tap, tapCounts } from "./helpers.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 test.describe.configure({ mode: "serial" });
@@ -58,7 +58,7 @@ test("a pick of Slope counts as screen:stat-sheet, not screen:row (R184f1)", asy
   await page.evaluate(() => window.n62.session.taps.reset());
   await menu(page).locator('[data-id="stat.slope"]').tap(); // a touch on the row, as the owner picks (a number key would count as a key)
   await expect(menu(page)).toHaveCount(0);
-  const keys = await page.evaluate(() => window.n62.session.taps.counts.keys);
+  const { keys } = await tapCounts(page);
   expect(keys["screen:stat-sheet"]).toBe(1);
 });
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // bu-probe (night review 2026-12-04): a row's frozen Ans (`ans.shown`, G642/R836) is stored as the screen drew it at Enter
 // (session.svelte.ts:488 `this.display(src, true).latex`: decimal comma and digit groups applied), but read back with the
 // decimal mark in force *now* (entry/macros.ts noGapsOf via clipboard/plaintext.ts entryText). A comma that was the

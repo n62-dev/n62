@@ -51,8 +51,9 @@ const FLOOR: Record<string, { narrow: [number, number]; wide: [number, number] }
   place: { narrow: [43, 43], wide: [46, 46] },
   "tab-home": { narrow: [48, 48], wide: [48, 48] },
   "tab-slot": { narrow: [48, 48], wide: [48, 48] },
-  "chip-format": { narrow: [48, 0], wide: [48, 0] },
-  "chip-angle": { narrow: [37, 42], wide: [42, 48] },
+  "chip-format": { narrow: [44, 0], wide: [44, 0] }, // R977: the word, over 12 px of the free stretch
+  "chip-digits": { narrow: [28, 0], wide: [28, 0] }, // R977: the number between the word and the angle word's box
+  "chip-angle": { narrow: [34, 42], wide: [38, 48] }, // (R977: in Home 4 px of the number's end margin, not 8)
   "menu-button": { narrow: [35, 35], wide: [46, 46] },
   "tab-symb": { narrow: [0, 36], wide: [0, 36] },
   "tab-plot": { narrow: [0, 32], wide: [0, 32] },
@@ -113,17 +114,21 @@ for (const [w, h] of [[360, 740], [412, 839]] as const)
     expect(await at(left - 10)).toBe("chip-angle");
   });
 
-test("in Home the format chip and the angle word share their edge: a touch on each side of it picks the nearer (R708)", async ({ page }) => {
+test("in Home the format chip's halves and the angle word share their edges: a touch on each side of each picks the nearer (R708, R977)", async ({ page }) => {
   await ready(page, 412, 839);
   const m = await page.evaluate(() => {
     const f = document.querySelector('[data-testid="chip-format"]')!.getBoundingClientRect();
+    const d = document.querySelector('[data-testid="chip-digits"]')!.getBoundingClientRect();
     const a = document.querySelector('[data-testid="chip-angle"]')!.getBoundingClientRect();
     const bar = document.querySelector('[data-testid="bar"]')!.getBoundingClientRect();
-    return { fl: f.left, fr: f.right, ar: a.right, y: bar.top + 14 };
+    return { fl: f.left, fr: f.right, dr: d.right, ar: a.right, y: bar.top + 14 };
   });
   const at = (x: number) => page.evaluate(([xx, yy]) => (document.elementFromPoint(xx as number, yy as number)?.closest("button") as HTMLElement | null)?.dataset["testid"], [x, m.y] as const);
-  expect(await at(m.fr - 20)).toBe("chip-format");
-  expect(await at(m.fr + 4)).toBe("chip-angle");
+  expect(await at(m.fl - 10)).toBe("chip-format"); // the word's box over the free stretch
+  expect(await at(m.fr - 4)).toBe("chip-format");
+  expect(await at(m.fr + 4)).toBe("chip-digits");
+  expect(await at(m.dr - 12)).toBe("chip-digits");
+  expect(await at(m.dr + 4)).toBe("chip-angle");
   expect(await at(m.ar + 12)).toBe("menu-button");
 });
 

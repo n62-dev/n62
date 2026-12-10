@@ -101,12 +101,15 @@ for (const [state, go] of STATES)
 
 test("the bar's format chip is named in words, in each format and digits; the angle chip as before", async ({ page }) => {
   const chip = page.getByTestId("chip-format");
-  await expect(chip).toHaveAccessibleName("Number format: Standard. Significant digits: 12. Tap to choose.");
+  const digits = page.getByTestId("chip-digits"); // R977: the number is a button of its own
+  await expect(chip).toHaveAccessibleName("Number format: Standard. Tap to choose.");
+  await expect(digits).toHaveAccessibleName("Significant digits: 12. Tap to choose.");
   await page.evaluate(() => {
     window.n62.session.setFormat("eng");
     window.n62.session.setDigits(5);
   });
-  await expect(chip).toHaveAccessibleName("Number format: Engineering. Significant digits: 5. Tap to choose.");
+  await expect(chip).toHaveAccessibleName("Number format: Engineering. Tap to choose.");
+  await expect(digits).toHaveAccessibleName("Significant digits: 5. Tap to choose.");
   await expect(page.getByTestId("chip-angle")).toHaveAccessibleName("Angle: radians");
 });
 

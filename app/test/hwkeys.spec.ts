@@ -511,7 +511,7 @@ test.describe("R131: the desktop keys", () => {
   // outside, as ▶ (the matrix: ▶ adds a column, ▶ on the empty column takes it back and leaves, R185) does on the keys
   for (const [typed, keys, line] of [
     ["{1,2}+3", ["shift", "d8", "d1", "comma", "d2", "right", "add", "d3"], "\\left\\{1,2\\right\\}+3"],
-    ["[1,2]*3", ["shift", "d5", "d1", "comma", "d2", "right", "right", "mul", "d3"], "\\begin{pmatrix}1,2\\end{pmatrix}\\times3"],
+    ["[1,2]*3", ["shift", "d5", "d1", "comma", "d2", "right", "right", "mul", "d3"], "\\begin{pmatrix}1 & 2\\end{pmatrix}\\times3"], // R982: , goes to the next cell
     ["2*{1}*[3]-4", ["d2", "mul", "shift", "d8", "d1", "right", "mul", "shift", "d5", "d3", "right", "right", "sub", "d4"], undefined],
   ] as const) {
     test(`${typed}: the closing bracket leaves its pair, the same line as the keys`, async ({ page }) => {

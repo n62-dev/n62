@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # dc hunter's scans (night review 2026-12-04), read-only, no node. Usage: bash dc-scan.sh <section>
 # R = the review worktree at 47fe12289. Sections: probes | testonly | unplaced | notes | merged <ID...>
 R=$(readlink -f "$(dirname "$0")/../../..")
