@@ -2263,6 +2263,18 @@ Digits:=40:; pc("g849-betad_icdf-2-3-1-1e-12-40",'betad_icdf(2,3,1-10^-12)',9999
 // patch 0091-betad-icdf-bracket.patch
 // g849-betad_icdf-2-3-float-1e-13-40 (oracle)
 Digits:=40:; pc("g849-betad_icdf-2-3-float-1e-13-40",'betad_icdf(2,3,1e-13)',1290994559846935/10^22,1/10^19);
+// patch 0091-betad-icdf-bracket.patch
+// g849-betad_icdf-1000-half-3-10-40 (oracle)
+Digits:=40:; pc("g849-betad_icdf-1000-half-3-10-40",'betad_icdf(1000,1/2,3/10)',999462912912467908632683568517/10^30,1/10^14);
+// patch 0091-betad-icdf-bracket.patch
+// g849-betad_icdf-1000-1000-half-40 (derived: symmetry)
+Digits:=40:; pc("g849-betad_icdf-1000-1000-half-40",'betad_icdf(1000,1000,1/2)',1/2,1/10^30);
+// patch 0091-betad-icdf-bracket.patch
+// g849-betad_icdf-tenth-1000-7-10-40 (oracle)
+Digits:=40:; pc("g849-betad_icdf-tenth-1000-7-10-40",'betad_icdf(1/10,1000,7/10)',174354696885301126424/10^25,2/10^17);
+// patch 0091-betad-icdf-bracket.patch
+// g849-betad_icdf-tenth-1-1e-20-40 (derived: x^(1/10) = 10^-20)
+Digits:=40:; pc("g849-betad_icdf-tenth-1-1e-20-40",'betad_icdf(1/10,1,10^-20)',1/10^200,1/10^212);
 // patch 0019-atan-exact-cut.patch
 // g135-deg-atan-2i (DEG, oracle)
 angle_radian:=0:; Digits:=40:; pc("g135-deg-atan-2i",'atan(2*i)',90+(3147292373094538001977241539068588825237/10^38)*i,1/10^35);
