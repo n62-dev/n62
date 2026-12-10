@@ -343,7 +343,7 @@ Every press counts 1: a key (Shift, Alpha and Enter too), each letter typed in F
 
 **A product of names is drawn with a dot (R354, R355; owner, 2026-11-16):** names entered apart are a product (`ab`), one name only when entered as one (R358: a free word is a name before what follows it, `\operatorname{RATE}x` is drawn RATE·x); rows, Symb, Copy, `.tex` and the entry line (drawing only) show a dot; the stored LaTeX never holds it. In full: [archive](archive/04-built-2026-11.md) sections 56 and 58.
 
-**Names: one registry, `engine/nameRegistry.ts` (G393; owner, 2026-11-16):** a defined name is a display paired with an ASCII Giac name, a bijection all readers use. In full: [archive](archive/04-built-2026-11.md) section 58.
+**Names: one registry, `engine/nameRegistry.ts` (G393; owner, 2026-11-16):** a defined name is a display paired with an ASCII Giac name, a bijection all readers use (a reader that allocates none, a Num line, Copy as Python, the budget's rows, refuses a new display: `input/parseNames.ts` storedNames, R1003). In full: [archive](archive/04-built-2026-11.md) section 58.
 
 ---
 
