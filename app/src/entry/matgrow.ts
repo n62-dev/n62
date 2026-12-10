@@ -138,6 +138,18 @@ function markNewColumn(mf: Field): void {
   if (h) mf.position = h.end(k); // the end of the cursor's cell
 }
 
+/**
+ * R982: the separator key typed in a matrix cell (`,`, or `;` with the decimal comma, R57), directly in the cell and not in
+ * a bracket or template in it: the cursor goes to the end of the cell and true comes back, so the key acts as ▶ from
+ * there (to the next cell in reading order, a new column at the end of a grown matrix's row). Any matrix, Tmpl's too.
+ */
+export function toCellEnd(mf: Field): boolean {
+  const g = gridOf(mf, () => true);
+  if (!g) return false;
+  mf.position = g.end(g.k);
+  return true;
+}
+
 /** The matrices Shift + 5 made on the line (EntryController holds one, made with the field). */
 export class Grown {
   private anchors: Anchor[] = [];
