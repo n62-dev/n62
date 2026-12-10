@@ -6,11 +6,11 @@
 import { walk } from "../engine/giacPrint.ts";
 import type { UnitError, UnitJob, UnitRequest } from "./types.ts";
 
-/** The two sides of a formula with exactly one `=` outside brackets (not part of <=, >=, !=, ==, :=), else null. */
+/** The two sides of a formula with exactly one `=` outside brackets (not part of <=, >=, !=, ==, :=, =>), else null. */
 export function equationSides(formula: string): [string, string] | null {
   const at: number[] = [];
   walk(formula, 0, (k, depth, ch) => {
-    if (depth === 0 && ch === "=" && !"<>!=:".includes(formula.charAt(k - 1)) && formula.charAt(k + 1) !== "=") at.push(k);
+    if (depth === 0 && ch === "=" && !"<>!=:".includes(formula.charAt(k - 1)) && !"=>".includes(formula.charAt(k + 1))) at.push(k);
   }, "typed");
   if (at.length !== 1) return null;
   const [left, right] = [formula.slice(0, at[0]).trim(), formula.slice(at[0]! + 1).trim()];

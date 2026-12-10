@@ -15,6 +15,7 @@ import type { IndexItem } from "../find/types.ts";
 import { requestOf, type LetterKeys } from "../../scripts/unit-case.ts";
 import { buildJob } from "./build.ts";
 import { factorTable } from "./factors.ts";
+import { equationSides, sideRequest } from "./equationJob.ts";
 import { unitCheckText, unitErrorMessage } from "./messages.ts";
 import { isCheck, isUnitError } from "./types.ts";
 
@@ -83,5 +84,21 @@ describe.skipIf(!giacAvailable() || !hasIndex)("an equation in the unit view (G3
     const job = buildJob(requestOf("5*{kg}*2*{m / s^2}", "N", table), table);
     const r = isUnitError(job) ? job : host.unitsOrFormula(job, defaultHomeSettings);
     expect(!isUnitError(r) && "value" in r && r.value.display).toBe("10");
+  });
+});
+
+describe("an equation's two sides (G388, equationJob.ts)", () => {
+  it("one = outside brackets splits the formula; the other relations, a store and a nested = do not", () => {
+    expect(equationSides("10*pasu1=(5*pasu2)*(2*pasu3)")).toEqual(["10*pasu1", "(5*pasu2)*(2*pasu3)"]);
+    for (const f of ["x*pasu1<=2*pasu2", "x*pasu1>=2*pasu2", "x*pasu1!=2*pasu2", "x*pasu1==2*pasu2", "x:=2*pasu1", "3*pasu1=>x", "sin(1*pasu1=2)", "a=b=c", "=2*pasu1"])
+      expect(equationSides(f)).toBeNull();
+  });
+
+  it("a side keeps its own slots and constants, renumbered from 1 in the request's order, and no end slot", () => {
+    const m = { tokens: [{ unit: "m" }] };
+    const s = { tokens: [{ unit: "s" }] };
+    const kg = { tokens: [{ unit: "kg" }] };
+    const req = { formula: "", slots: [m, s, kg], consts: ["c", "h"], end: m, lone: 0 };
+    expect(sideRequest(req, "2*pasu3*pask2/pasu2")).toEqual({ formula: "2*pasu2*pask1/pasu1", slots: [s, kg], consts: ["h"] });
   });
 });
