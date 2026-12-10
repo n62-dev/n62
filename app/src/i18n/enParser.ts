@@ -105,7 +105,7 @@ export const enParser = {
   "parse.ansHasUnit": "Ans has a unit here: use its row's chip",
   "parse.ansHasSigma": "Ans has a σ here: use its row's chip",
   "parse.valueMissing": "{what}: its value is missing",
-  "parse.slotNeedsNumber": "a unit slot goes right after a number",
+  "parse.slotNeedsNumber": "a unit slot goes right after a number or a name",
   "parse.slotTwice": "unit slot {id} appears twice",
   "parse.toNeedsEndSlot": "→ needs the end slot after it, at the end of the line",
   "parse.pmNeedsNumber": "± goes right after a number: 12.3 ± 0.1",

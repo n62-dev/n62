@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The values of the parser (parse.ts): number literals (ᴇ numbers, base literals), the unit view's ± σ and unit slots,
-// and the chips (result, Ans, constant, R315 a stored name with a unit), as functions that take the parser (R316 moved them out of parse.ts).
+// the chips (result, Ans, constant, R315 a stored name with a unit), R346 the names' slots and the marks after a number (DMS,
+// R376), as functions that take the parser (R316 and R346 moved them out of parse.ts).
 import { parseError, type ParseKey, type ParseVars } from "../i18n/enParser.ts";
 import { ANS_KEY, resKey, type ChipTable } from "./chips.ts";
 import { chipName, chipToGiac, nameKey } from "./chip-giac.ts";
@@ -11,6 +12,7 @@ import { holdsList } from "../engine/giacPrint.ts";
 import { percentSigma } from "./pmPercent.ts";
 import { CARET, EMARK, PERMILLE, promptId, type Tok } from "./tokenize.ts";
 import { eLiteral, tenPowerAt } from "./tenPower.ts";
+import type { NameApp } from "./parseNameSlots.ts";
 
 /** What the value readers use of the parser (parse.ts Parser). */
 export interface ValueParser {
@@ -24,8 +26,14 @@ export interface ValueParser {
   unitDropped: boolean;
   /** F25 (R29): the token index right after the last result chip. */
   resEnd: number;
-  /** R315: each stored name with a unit read so far, with the slot its first appearance took (`pasu<i>`; null: none). */
-  readonly nameSlots: Map<string, string | null>;
+  /** R346: each name read in units mode, in the order read (nameChip). */
+  readonly apps: NameApp[];
+  /** R346: each name's slot, read right after one of its appearances: `pasu<i>` and the prompt id. */
+  readonly nameSlot: Map<string, { pasu: string; id: string }>;
+  /** R346: the second pass's factor for each appearance (apps' order): its name's `pasu<i>`, none for a bound one. */
+  readonly plan: readonly (string | undefined)[] | undefined;
+  /** R346: > 0 while a script is read (an exponent, a root's index, a log's base, a bound): a name there takes no slot. */
+  inScript: number;
   /** R365: each token's place in the LaTeX read (tokenize's spans); empty for a token list with none. */
   readonly spans: readonly (readonly [number, number])[];
   /** R365: the typed value ± σ entries of UnitsInfo.typed by their pasupm call, so a sign put inside one later finds it. */
@@ -167,23 +175,63 @@ function slotAfter(pr: ValueParser, v: Json): Json {
 /** R63, units mode: a result chip is a number. Its σ (R61: in the unit shown) makes it an uncertain value, G18's
  *  `pasupm(value,σ,key)` with the chip's name as its key (R115: one chip used twice is one input, decisions R61), so
  *  the unit view keeps it; a prompt after it is its unit slot. Elsewhere the chip as it is. */
-export function resultChip(pr: ValueParser, key: string, later?: string | null): Json {
+export function resultChip(pr: ValueParser, key: string, bare = false): Json {
   const v = chip(pr, key, "result chip");
   if (!pr.units) return v;
   const unc = pr.chips[key]?.unc;
   const name = chipName(key);
   const u: Json = unc ? ["Call", "pasupm", v, ["Chip", { str: chipToGiac(unc) }], ...(name ? [["Chip", { str: name }] as Json] : [])] : v;
-  return later === undefined ? slotAfter(pr, u) : later === null ? u : ["Multiply", u, later]; // (R315: `later`, nameChip's below)
+  return bare ? u : slotAfter(pr, u); // (`bare`: a name's, whose slot nameChip reads)
 }
 
-/** R315, units mode: a stored name with a unit (`name:<n>`, unitFormula.ts nameChips) is a result chip, its σ one input
- *  (`pasn_<n>`); a later appearance reads its first one's slot (unitFormula.ts puts none there). Elsewhere the name. */
+/** R346, units mode: a name (parse.ts symbol, a Greek letter, a name token; R315: a stored one with a unit reads as a result
+ *  chip, its σ one input `pasn_<n>`) is noted where it is read, and a prompt right after it is its unit slot. The second pass
+ *  (parse.ts parseLatexInfo) multiplies every appearance that is not bound by that slot, in an exponent too. Elsewhere the name. */
 export function nameChip(pr: ValueParser, name: string): Json {
-  const key = nameKey(name), n = pr.units?.slots.length ?? 0, slot = pr.nameSlots.get(name);
-  if (!pr.units || !pr.chips[key] || slot !== undefined) return pr.units && pr.chips[key] ? resultChip(pr, key, slot) : name;
-  const v = resultChip(pr, key);
-  pr.nameSlots.set(name, pr.units.slots.length > n ? `pasu${pr.units.slots.length}` : null);
-  return v;
+  if (!pr.units) return name;
+  const key = nameKey(name), i = pr.apps.length;
+  pr.apps.push({ name, at: pr.spans[pr.pos - 1]?.[1] ?? -1, script: pr.inScript > 0, bound: false });
+  const v = pr.chips[key] ? resultChip(pr, key, true) : name;
+  const id = promptId(pr.peek());
+  if (id !== undefined) {
+    pr.pos++;
+    if (pr.units.slots.includes(id) || pr.nameSlot.has(name)) throw parseError("parse.slotTwice", { id });
+    pr.units.slots.push(id);
+    pr.nameSlot.set(name, { pasu: `pasu${pr.units.slots.length}`, id });
+  }
+  const by = pr.plan?.[i];
+  return by === undefined ? v : ["Multiply", v, by];
+}
+
+/** R376 (be-7): a number right after a mark (30°15, 2%3, 5!3) is refused, naming the mark it lacks; never a product
+ *  with no × on the line (the G2 reads 30°15 as 30°15′, G2 checklist row 76). A result chip draws its digits (F25),
+ *  so 5![3] reads 5!3 and is refused as a chip beside a number is (R376f1); Ans draws a name and multiplies. */
+export function markThen(pr: ValueParser, mark: string): void {
+  const t = pr.peek();
+  if (t?.t === "cmd" && t.v === "res") throw parseError("parse.timesResultNumber");
+  if (t?.t !== "num") return;
+  // ° and ′ name the mark that may follow them; after ″, %, ‰ and ! only × is left (one key with {mark}: start chunk, R91)
+  throw mark === "°" ? parseError("parse.numberAfterDegree") : mark === "′" ? parseError("parse.numberAfterPrime") : parseError("parse.numberAfterMark", { mark });
+}
+
+/**
+ * After a degree sign: the minutes and seconds of the DMS template (Tmpl, R10), `30\degree15\prime36\doubleprime`
+ * = 30 + 15/60 + 36/3600 degrees. A prime anywhere else is not ours and stays an error. A number after the last
+ * mark (30°15, 30°15′36″2) is refused (R376).
+ */
+export function dms(pr: ValueParser, deg: Json): Json {
+  const parts: Json[] = [deg];
+  let last = "°";
+  for (const [mark, per, key] of [["prime", "60", "′"], ["doubleprime", "3600", "″"]] as const) {
+    const t = pr.peek();
+    if (t?.t === "num" && pr.isCmd(mark, 1)) {
+      pr.pos += 2;
+      parts.push(["Divide", { num: t.v }, { num: per }]);
+      last = key;
+    }
+  }
+  markThen(pr, last);
+  return ["Degrees", parts.length === 1 ? deg : ["Add", ...parts]];
 }
 
 /**

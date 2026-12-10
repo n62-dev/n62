@@ -341,6 +341,9 @@ export interface UnitRow {
   /** R315f1: the stored names with a unit the formula read as result chips, each with its slot (input/unitFormula.ts
    *  SlotFormula.names): Giac names in the order they first appear. The slot ids in `slots` follow from them. */
   slotNames?: string[];
+  /** R346: the request had a name slot (UnitRequest.letters), so `slots` has R346's ids: every name's slot after the
+   *  numbers' (input/unitFormula.ts rowIds). A row without it is R315's (or has no name slot), whose slotNames[k] had u(N+k+1). */
+  letters?: true;
   /** R886: σ's warning as the view showed it (messages.ts unitWhyText of `unc.why`): the row's reason line. */
   why?: string;
   /** What the row draws after Home's number: ± σ (± ⚠σ with a `why`, R886), then the unit set apart (smaller, muted, upright). */

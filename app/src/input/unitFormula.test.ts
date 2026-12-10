@@ -32,8 +32,9 @@ describe("slotFormula (R24c)", () => {
   });
   it("no slot inside a power, a subscript, a name, a constant or a root's index", () => {
     expect(slotFormula("5^{2}").latex).toBe("\\left(5\\placeholder[u1]{}\\right)^{2}\\to\\placeholder[end]{}"); // (5 u)²: the parser reads a slot only right after a number (R28), drawn in brackets (R981)
-    expect(slotFormula("x^{3}+x_{2}").slots).toEqual([]);
-    expect(slotFormula("x23").slots).toEqual([]);
+    // R346: a name's slot goes after the name (x, x_2), never in its power or its subscript; x23's digits are no number
+    expect(slotFormula("x^{3}+x_{2}", false).latex).toBe("x\\placeholder[u1]{}^{3}+x_{2}\\placeholder[u2]{}");
+    expect(slotFormula("x23", false).latex).toBe("x\\placeholder[u1]{}23");
     expect(slotFormula("\\const{c}{c}").slots).toEqual([]);
     expect(slotFormula("\\sqrt[3]{8}").latex).toBe("\\sqrt[3]{8\\placeholder[u1]{}}\\to\\placeholder[end]{}");
   });
@@ -47,7 +48,8 @@ describe("slotFormula (R24c)", () => {
     expect(slotFormula("2\\tfrac12").latex).toBe("2\\tfrac12\\placeholder[u1]{}\\to\\placeholder[end]{}");
     expect(slotFormula("30\\degree15\\prime36\\doubleprime").slots).toEqual([]);
     expect(slotFormula("\\left.x^2\\right|_{x=3}").latex).toBe("\\left.x^2\\right|_{x=3}\\to\\placeholder[end]{}");
-    expect(slotFormula('1\\div2\\char"5E 3x').latex).toBe('1\\placeholder[u1]{}\\div\\left(2\\placeholder[u2]{}\\right)\\char"5E 3x\\to\\placeholder[end]{}');
+    // R346: the one-line ^'s exponent is the next factor (3), so x after it is a factor of the product, with its slot
+    expect(slotFormula('1\\div2\\char"5E 3x').latex).toBe('1\\placeholder[u1]{}\\div\\left(2\\placeholder[u2]{}\\right)\\char"5E 3x\\placeholder[u3]{}\\to\\placeholder[end]{}');
     expect(slotFormula("1.5ᴇ-3").slots).toEqual(["u1"]);
     expect(slotFormula("1.5\\emark+3").slots).toEqual(["u1"]);
   });
@@ -230,14 +232,15 @@ describe("constLabels (R929): a constant's own unit after its chip, muted and re
 // R315's controls: a name with no stored unit, the numbers' and \res chips' ids, Home's reading (pass before R315 too)
 const nameF = { "name:F": { value: "F", exact: false, unc: "0.7", unit: { text: "N", dim: "kg1m1s-2", slot: { tokens: [{ unit: "N" }] } } } };
 describe("controls (R315): what does not change", () => {
-  it("a name with no stored unit has no slot, and a slot after it is refused (R28 default 3)", () => {
-    expect(slotFormula("F\\cdot2", false)).toEqual({ latex: "F\\cdot2\\placeholder[u1]{}", slots: ["u1"] });
-    expect(slotFormula("F\\cdot2", false, {})).toEqual({ latex: "F\\cdot2\\placeholder[u1]{}", slots: ["u1"] });
-    expect(() => latexToGiacInfo("F\\placeholder[u1]{}\\cdot2", { units: true })).toThrow(expect.objectContaining({ key: "parse.slotNeedsNumber" }));
+  it("R346 (rewritten): a name with no stored unit gets an empty slot after it, its id after the number's", () => {
+    expect(slotFormula("F\\cdot2", false)).toEqual({ latex: "F\\placeholder[u2]{}\\cdot2\\placeholder[u1]{}", slots: ["u2", "u1"], names: ["F"] });
+    expect(latexToGiacInfo("F\\placeholder[u1]{}\\cdot2", { units: true }).giac).toBe("(F*pasu1)*2");
+    // a slot after anything else than a number, a chip or a name stays refused
+    expect(() => latexToGiacInfo("\\left(2\\right)\\placeholder[u1]{}", { units: true })).toThrow(expect.objectContaining({ key: "parse.slotNeedsNumber" }));
   });
   it("numbers and \\res chips keep their ids with names in the table that the line does not hold", () => {
     expect(slotFormula("\\res{3}{42}\\times2", false, nameF)).toEqual({ latex: "\\res{3}{42}\\placeholder[u1]{}\\times2\\placeholder[u2]{}", slots: ["u1", "u2"], chips: { u1: "res:3" } });
-    expect(slotFormula("x\\cdot2", false, nameF).slots).toEqual(["u1"]);
+    expect(slotFormula("x\\cdot2", false, nameF).slots).toEqual(["u2", "u1"]); // (R346: x's slot after the 2's)
   });
   it("Home's reading of F is unchanged: no units mode, F is its name", () => {
     expect(latexToGiacInfo("F\\cdot2", { chips: nameF }).giac).toBe("F*2");

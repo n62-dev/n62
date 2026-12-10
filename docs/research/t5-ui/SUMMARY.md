@@ -43,7 +43,7 @@ Ultra terminal T5 on lin99, branch `p1/t5-ui` from `origin/phase-1` at `e93dec77
 - **The map:** from `app/`, `ANDROID_SERIAL=<serial> node test-device/uiwalk.ts --profile phone` (the data goes to `tests/ui-walk/`).
   - The roots: tips, home, home-rows, home-line, cas, function, function-plot, function-num, solve.
   - To run them in parallel, give each emulator its own `--roots` and `--out`, then `node test-device/uiwalk-merge.ts --profile phone --out ../tests/ui-walk <other out dirs>`.
-  - Then `--mode walk` replays every edge against the map, and `node test-device/uiwalk-report.ts` writes `ui-map.md` and `checks.md` here, from `tests/ui-walk/`.
+  - Then `--mode walk` replays every edge against the map (on a device, weekly: `tools/uiwalk-device.sh`, A240: the lock, the walker's self-test, the `UIWALK` line; tools/README.md), and `node test-device/uiwalk-report.ts` writes `ui-map.md` and `checks.md` here, from `tests/ui-walk/`.
 - **Why Playwright over CDP and not uiautomator:** the app is one WebView, so uiautomator sees only Chrome's accessibility tree: no sheet path, no Shift or Alpha state, no console and no layout boxes. Over CDP (the A32 route of `test-device/core.device.spec.ts`) one channel gives all of it:
   - the state (`window.n62`) and the console errors;
   - the boxes for the overflow and 48 dp checks;
@@ -72,7 +72,7 @@ In the brief's table form. The steps are left for the owner to number. "Fix" row
 | – | R704 a sheet opened at a deep level closes on Back and Esc (the owner's yes) | ron, Sonnet | `p1/ron-deepback` | R700 |
 | – | R706 the first start shows two tips; five come at their moment (the owner's yes; after the tag) | ron, Opus | `p1/ron-tipsinplace` | – |
 | – | A241 count the likely mis-taps for R15b's and R21's "would change if" (after the tag) | ron, Sonnet | `p1/ron-mistaps` | – |
-| – | [A240](../../shifts/packages/A240.md) the UI walk as a weekly device test (after the tag) | annabell, Sonnet | `p1/annabell-uiwalk` | R700, R701, R709 |
+| – | A240 the UI walk as a weekly device test (after the tag) | annabell, Sonnet | `p1/annabell-uiwalk` | R700, R701, R709 |
 | – | R711 a setting for where menus sit: over the keys, or above them with the keypad free (the owner's idea; after the tag) | ron, Opus | `p1/ron-menuplace` | R700, R704 |
 
 ## The owner's answers (2026-11-16)
