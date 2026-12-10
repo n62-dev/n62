@@ -83,6 +83,8 @@ export const enUnits = {
   // R346: the reading of a name's slot (a letter, ΔT, rate) names the name: "m: kilogram"; an empty one "m: no unit"
   "units.read.name": "{name}: {u}",
   "units.read.nameEmpty": "{name}: no unit",
+  // R351: a letter's slot the view filled with the unit it last held (units.letters): "m: gram (last used)"
+  "units.read.lastUsed": "(last used)",
   // R24b: the pad's own keys (Math is Find in a slot, Enter goes to the next slot, a flick up on Enter evaluates).
   "units.pad.find": "Find",
   "units.pad.enter": "Enter",
@@ -151,6 +153,7 @@ export const enUnits = {
   "units.tool.needsNumber": "needs a number",
   // R347: a formula result's key: each letter's unit ({name} as typed, {unit} its symbol), then the angle unit of sin, cos, tan
   "units.key.name": "{name} in {unit}",
+  "units.key.nameLast": "{name} in {unit} (last used)", // R351: the letter's unit is the one it last held, unchanged
   "units.key.rad": "angles in rad",
   // G233: a unit of your own refused (units/userUnits.ts): {name} as given, {unit} and {prefix} Find's symbols
   "units.own.name": "A name is letters, digits and _, a letter first (at most 24)",

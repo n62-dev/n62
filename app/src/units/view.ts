@@ -58,6 +58,8 @@ export interface ViewHost {
    *  unit as the app writes it (build.ts slotText: `km/h`), for a formula's key line. */
   angle?(): AngleUnit;
   slotText?(slot: UnitSlot): string;
+  /** R351: an evaluation's letters with a unit (not a name that holds a value), by Giac name: `units.letters` remembers them. */
+  letters?(slots: Readonly<Record<string, UnitSlot>>): void;
 }
 
 /** The active slot's look: drawn inline, since a class does not reach into the field's shadow root. */
@@ -112,6 +114,9 @@ export class UnitView {
   #redo: string[] = [];
   /** R838: what the result shown was drawn from (the engine's answer, its row and the format as JSON), for a redraw with no request. */
   #result: [Quantity | UnitError, readonly Alternative[], string] | undefined;
+  /** R351: the letter slots filled from `units.letters`, by id, with that slot as JSON: while a slot holds it, its reading and
+   *  the key line say "(last used)". */
+  readonly #remembered = new Map<string, string>();
 
   /** R62: how many of the row's chips fit (the panel measures); undefined: all. A smaller number moves a focus on a hidden chip to "More…". */
   get fit(): number | undefined {
@@ -160,8 +165,9 @@ export class UnitView {
 
   /** `seed`: the slots to start with (a picked unit row's, R63); else the ones this line kept. A slot after a result
    *  chip that neither fills starts with the chip's unit (R63, r17 section 2), which the user can change; R315: a stored
-   *  name's with a unit too (its `name:` chip in `chips`). */
-  constructor(catalogue: SlotCatalogue, line: string, chips: ChipTable, host: ViewHost, seed?: Readonly<Record<string, UnitSlot>>) {
+   *  name's with a unit too (its `name:` chip in `chips`). R351: a letter's slot that none of these fills starts with the unit
+   *  `letters` (`units.letters`) remembers for it; never a name that holds a value. */
+  constructor(catalogue: SlotCatalogue, line: string, chips: ChipTable, host: ViewHost, seed?: Readonly<Record<string, UnitSlot>>, letters?: Readonly<Record<string, UnitSlot>>) {
     this.line = line;
     const on = slotFormula(line, true, chips); // R315: a stored name with a unit has a slot too
     this.#forms = [slotFormula(line, false, chips), on];
@@ -174,11 +180,16 @@ export class UnitView {
     // formula with no number (no slot to evaluate in but the end slot)
     this.#checking = from?.[END] !== undefined || !this.canCheck;
     const after = on.chips ?? {};
+    const letterOf = new Map(this.#letterIds().map(([name, id]) => [id, name]));
     for (const id of this.#ids[1]) {
       let m: SlotModel;
       try {
         const key = after[id];
-        m = new SlotModel(catalogue, from?.[id] ?? (key !== undefined ? chipSlot(chips[key]) : undefined));
+        const given = from?.[id] ?? (key !== undefined ? chipSlot(chips[key]) : undefined);
+        const name = given === undefined ? letterOf.get(id) : undefined;
+        const last = name !== undefined && this.#letter(id, name) ? letters?.[name] : undefined;
+        m = new SlotModel(catalogue, given ?? last);
+        if (given === undefined && last !== undefined) this.#remembered.set(id, JSON.stringify(m.slot));
       } catch {
         m = new SlotModel(catalogue); // (a kept slot the catalogue no longer reads: empty)
       }
@@ -608,6 +619,7 @@ export class UnitView {
       return;
     }
     if (asked !== this.#run) return; // (a slot changed while its names were allocated)
+    this.#host.letters?.(this.#givenLetters()); // R351: each evaluation remembers its letters' units
     const run = ++this.#run;
     this.shown = { kind: "working" };
     try {
@@ -638,15 +650,48 @@ export class UnitView {
   }
 
   /** R347: each name with a slot (R315's stored names, R346's letters: SlotFormula.names, their ids after the numbers' in
-   *  that order) whose slot is filled, as `[Giac name, the unit as typed]`. */
-  #letterUnits(): [string, string][] {
-    const f = this.formula;
+   *  that order) as `[Giac name, its slot's id]`. */
+  #letterIds(): [string, string][] {
+    const f = this.#forms[0];
     const names = f.names ?? [];
     const n = f.slots.length - names.length;
-    return names.flatMap((name, i): [string, string][] => {
-      const m = this.#models.get(`u${n + i + 1}`);
-      const text = m && !m.empty && m.check().ok ? this.#host.slotText?.(m.slot) : undefined;
-      return text ? [[name, text]] : [];
+    return names.map((name, i) => [name, `u${n + i + 1}`]);
+  }
+
+  /** R351: the slot `id` of name `name` is a letter's: no stored name's with a unit (a `name:` chip) and no name that holds a value. */
+  #letter(id: string, name: string): boolean {
+    return this.#forms[0].chips?.[id] === undefined && !(this.#host.values?.().has(name) ?? false);
+  }
+
+  /** The complete, filled slot `id`, or undefined. */
+  #filledSlot(id: string): UnitSlot | undefined {
+    const m = this.#models.get(id);
+    return m && !m.empty && m.check().ok ? m.slot : undefined;
+  }
+
+  /** R351: the slot `id` still holds the unit `units.letters` filled it with. */
+  lastUsed(id: string): boolean {
+    const s = this.#remembered.get(id);
+    const slot = s === undefined ? undefined : this.#filledSlot(id);
+    return slot !== undefined && JSON.stringify(slot) === s;
+  }
+
+  /** R351: the letters' filled slots by Giac name, for `units.letters`. */
+  #givenLetters(): Record<string, UnitSlot> {
+    const out: Record<string, UnitSlot> = {};
+    for (const [name, id] of this.#letterIds()) {
+      const slot = this.#letter(id, name) ? this.#filledSlot(id) : undefined;
+      if (slot) out[name] = slot;
+    }
+    return out;
+  }
+
+  /** R347: each name with a slot whose slot is filled, as `[Giac name, the unit as typed, R351: the unit it last held]`. */
+  #letterUnits(): [string, string, boolean][] {
+    return this.#letterIds().flatMap(([name, id]): [string, string, boolean][] => {
+      const slot = this.#filledSlot(id);
+      const text = slot ? this.#host.slotText?.(slot) : undefined;
+      return text ? [[name, text, this.lastUsed(id)]] : [];
     });
   }
 
@@ -675,8 +720,8 @@ export class UnitView {
   filled(): Record<string, UnitSlot> {
     const slots: Record<string, UnitSlot> = {};
     for (const id of this.ids) {
-      const m = this.#models.get(id) as SlotModel;
-      if (!m.empty && m.check().ok) slots[id] = m.slot;
+      const slot = this.#filledSlot(id);
+      if (slot) slots[id] = slot;
     }
     return slots;
   }
@@ -707,6 +752,9 @@ export class UnitView {
       this.reading = { text, parts: [{ text, marked: false }], marked: false };
       return;
     }
-    this.reading = slotReading(this, m, unitText); // R346: a name's slot names it
+    const r = slotReading(this, m, unitText); // R346: a name's slot names it
+    // R351: a letter's slot that holds the unit it last held says so: "m: gram (last used)"
+    const last = this.lastUsed(this.activeId) ? unitText("units.read.lastUsed") : undefined;
+    this.reading = last ? { ...r, text: `${r.text} ${last}`, parts: [...r.parts, { text: last, marked: false }] } : r;
   }
 }

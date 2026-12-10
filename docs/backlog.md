@@ -46,7 +46,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F528 ([R984](shifts/packages/R984.md); S96).** `(1+)`, `√(1+)`, `1/(2+)` say "unexpected token at '}'" or "…delimiter at ')'", not R575's "the line ends after +".
 - **Night review 2026-12-08, S1** (base `c68f690f4`; reruns from `app/`, absolute `GIAC_OUT`; P = `../tools/probes/review-1208`, E = `FACTS=1 node ../tools/probes/engine.ts`):
   - **nr1208-bu-1 (R1003 ✓):** a Solve known or Function's Start or Step reads DeltaT's value for ΔT. `npx tsx P/bu-numline-registry.mts`. Reach: both spellings stored.
-  - **nr1208-vr-1 ([R992](shifts/packages/R992.md)):** Share session writes `=` for CAS `evalf(x+sqrt(2))` (⚠), `evalf([1/3,2/3])` (≈). `npx tsx P/vvr-session-mark-real.mts`. Reach: any shared CAS float row.
+  - **nr1208-vr-1 (R992 ✓):** Share session writes `=` for CAS `evalf(x+sqrt(2))` (⚠), `evalf([1/3,2/3])` (≈). `npx tsx P/vvr-session-mark-real.mts`. Reach: any shared CAS float row.
   - **nr1208-vg-2 ([G853](shifts/packages/G853.md)):** Extremum of `(x-1/3)^2+10^(-61)`: y = 0, 12 digits (1E-61). `npx tsx P/vg/extremum-tiny.mts`. Reach: tiny offsets.
   - **nr1208-be-1 ([G850](shifts/packages/G850.md)):** `conj(sqrt(pi-4))` ≈ +0.926502750352·i (right −). `E 'conj(sqrt(pi-4))'`. Reach: Home, CAS, dot, trn.
   - **nr1208-be-2 ([G851](shifts/packages/G851.md)):** `sqrt(1/(pi-4)^3)` times `sqrt((pi-4)^3)` shows `= 1` (right −1). `E 'sqrt(1/(pi-4)^3)*sqrt((pi-4)^3)'`. Reach: Home, CAS.
@@ -55,7 +55,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F73 (lists, strings: G172).** A list or matrix element only a double values shows its number with ⚠ (longer than 32 elements: Giac's text). Left: `hasFloat` reads `1..3` as a float. Families 5, 6.
 - **F221 (G322; pass 141).** An inequality's bound shows as Giac's rootof: `solve(x^3-x-1<0,x)` is `{x<(-rootof(…)/54)}`, not x<1.32471795724. After the tag.
 - **F256 (night review K7; R354 built, R355 built in run 2054: the entry line draws the dot):** R354, R355 and R370 hold the evidence (pass 302 folded it). R354 draws `F·1(2.5)` and Copy writes "Δ·T" for the product, "ΔT" for the name; the unmarked `= 25` is R355's; R370 built (run 2114): F1 picked in Vars, `\operatorname{F1}\left(2.5\right)`, calls the set slot (7.25 for x²+1). The line moves to built after R355.
-- **F172:** A73f2 measured (12-08, Tab One): engine ready 1722 ms Home, 1745 CAS, over the 1.5 s bar; 11-08's build the same day 1288 / 1455: the app slowed (run 2084's report). R990 done (the start's preloads wait for the engine's ready, the sheet's view not), R991 done (the view held too: back and a queued Enter wait with the keys, run 2127), then [A294](shifts/packages/A294.md) (pass 309).
+- **F172:** engine ready 1669 ms Home, 1703 CAS on the Tab One (A294, 12-10), over the 1.5 s bar; `4cb8e068` (11-08) 1305 / 1452. Cause (A294's report): the app's UI thread waits 260–300 ms behind the first frame's draw when a second frame comes during it, and the engine's file requests need that thread; a race, lost in every start of today's build, so no one commit. R990 gives 30–55 ms. The cut (the engine's files asked for before the first frame) is a package text in that report.
 - **F196, G301 built.** CAS DEG reduces a constant's `pi/180` quotient; a free name or Home keeps it, 5+ `sqrt` are slow (open).
 - **F252:** [G537](shifts/packages/G537.md) holds the evidence (S20; pass 302 folded it).
 - **nr1116-vg.** Left: a tiny value in a name, or one the double cannot size (S20).
@@ -71,7 +71,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 Its lines: [research/background-stream.md](research/background-stream.md) (one place, edited there).
 
 ### Next (packages and order: brief section 0)
-- **Units (milestone 5; docs/04 section 4):** the first unit result on the Tab One and the Fairphone 6 (< 1 s). Every name on the line has a unit slot (R346, done): `m·c·T` is checked and worked out as a formula. Gate: tasks 1–4 and 10; a unit in ≤ 4 presses at the median; `units.yaml`; the owner's hand timing.
+- **Units (milestone 5; docs/04 section 4):** the first unit result on the Tab One and the Fairphone 6 (< 1 s). Every name on the line has a unit slot (R346, done): `m·c·T` is checked and worked out as a formula. A letter's slot starts with the unit it last held (R351, done: `units.letters`, data version 9). Gate: tasks 1–4 and 10; a unit in ≤ 4 presses at the median; `units.yaml`; the owner's hand timing.
 - **Milestone 6, Structure:** built (the archive); after the tag: EN7 (G504); EN4 built (R630: `L(2)`, `M(1,2)` from the keys index, from 1).
 
 ### Without a package yet

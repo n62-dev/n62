@@ -72,6 +72,8 @@ export interface Stats {
   runs: number;
   kinds: Record<string, number>;
   bareWarn: number;
+  /** A298: skips of cases past the oracle's memory cap. */
+  memCapped: number;
   parserRefused: number;
   restarts: number;
   oracleSecs: number;
@@ -82,14 +84,15 @@ export function statsOf(judged: readonly Judged[], parserRefused: number, restar
   const kinds: Record<string, number> = {};
   for (const j of judged) kinds[j.verdict.kind] = (kinds[j.verdict.kind] ?? 0) + 1;
   const bareWarn = judged.filter((j) => j.verdict.kind === "ok" && j.verdict.detail === "⚠ without a count").length;
-  return { runs: judged.length, kinds, bareWarn, parserRefused, restarts, oracleSecs, secs };
+  const memCapped = judged.filter((j) => j.verdict.kind === "skip" && j.verdict.detail?.startsWith("oracle memory cap")).length;
+  return { runs: judged.length, kinds, bareWarn, memCapped, parserRefused, restarts, oracleSecs, secs };
 }
 
 export function addStats(a: readonly Stats[]): Stats {
   const kinds: Record<string, number> = {};
   for (const s of a) for (const [k, v] of Object.entries(s.kinds)) kinds[k] = (kinds[k] ?? 0) + v;
   const sum = (f: (s: Stats) => number): number => a.reduce((t, s) => t + f(s), 0);
-  return { runs: sum((s) => s.runs), kinds, bareWarn: sum((s) => s.bareWarn), parserRefused: sum((s) => s.parserRefused), restarts: sum((s) => s.restarts), oracleSecs: sum((s) => s.oracleSecs), secs: sum((s) => s.secs) };
+  return { runs: sum((s) => s.runs), kinds, bareWarn: sum((s) => s.bareWarn), memCapped: sum((s) => s.memCapped), parserRefused: sum((s) => s.parserRefused), restarts: sum((s) => s.restarts), oracleSecs: sum((s) => s.oracleSecs), secs: sum((s) => s.secs) };
 }
 
 /** The run's stats line (sweep.ts prints it for the gate and the nightly report). */
@@ -97,7 +100,7 @@ export function statsLine(s: Stats, count: number, seed: number): string {
   const k = (name: string): number => s.kinds[name] ?? 0;
   const numbers = k("ok") + k("wrong");
   const crashes = k("crash");
-  return `${s.runs} runs of ${count} trees (seed ${seed}): ${numbers} numbers judged, ${k("refused")} refused by Home,${crashes ? ` ${crashes} engine crashes,` : ""} ${k("nonnumber")} not numbers, ${k("skip")} skipped (${s.parserRefused} parser), ${s.bareWarn} bare ⚠ (${numbers ? ((100 * s.bareWarn) / numbers).toFixed(1) : "0"} %), ${s.restarts} worker restarts; oracle ${s.oracleSecs.toFixed(1)} s, total ${s.secs.toFixed(1)} s`;
+  return `${s.runs} runs of ${count} trees (seed ${seed}): ${numbers} numbers judged, ${k("refused")} refused by Home,${crashes ? ` ${crashes} engine crashes,` : ""} ${k("nonnumber")} not numbers, ${k("skip")} skipped (${s.parserRefused} parser${s.memCapped ? `, ${s.memCapped} past the oracle's memory cap` : ""}), ${s.bareWarn} bare ⚠ (${numbers ? ((100 * s.bareWarn) / numbers).toFixed(1) : "0"} %), ${s.restarts} worker restarts; oracle ${s.oracleSecs.toFixed(1)} s, total ${s.secs.toFixed(1)} s`;
 }
 
 /** The oracle and the judged runs of one list of runs (the whole run list or one slice). */
