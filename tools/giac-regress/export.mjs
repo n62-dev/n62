@@ -707,6 +707,18 @@ export function build(cases) {
     check.push(`// ${id} (derived: Giac's help example, unchanged by patch 0067)`, `Digits:=40:; pc("${id}",'when((${input})==${value},1,0)',1,1/10^30);`);
     nCheck++;
   }
+  // Patch 0091 (G849), written lines: betad_icdf ran newton from its own start with random restarts and no bracket. The
+  // first line must answer within 2 s of Giac's time() (stock never returned; the run's timeout 120 stops it), the others
+  // are the double's value (12 digits, oracle: mpmath betainc's root): at Digits 40 stock gave 3.44 for 1-10^-12, and a
+  // float t below 1e-12 was taken for 0 by is_zero and returned itself (betad_icdf(2,3,1e-13) = 1e-13).
+  for (const [id, input, value, tol] of [
+    ["g849-betad_icdf-half-100-1-1e-13-time", "when(time(betad_icdf(1/2,100,1-10^-13))<2,betad_icdf(1/2,100,1-10^-13),-1)", "2423335290396390/10^16", "1/10^13"],
+    ["g849-betad_icdf-2-3-1-1e-12-40", "betad_icdf(2,3,1-10^-12)", "9999370029553327/10^16", "1/10^13"],
+    ["g849-betad_icdf-2-3-float-1e-13-40", "betad_icdf(2,3,1e-13)", "1290994559846935/10^22", "1/10^19"],
+  ]) {
+    patched.push("// patch 0091-betad-icdf-bracket.patch", `// ${id} (oracle)`, `Digits:=40:; pc("${id}",'${input}',${value},${tol});`);
+    nPatched++;
+  }
   // G848f1, a written time line (a check line: stock Giac, which has no MPFR igamma series, is as fast): patch 0090's series
   // raised the precision by t's exponent (t = a*ln(x)-x-lngamma(a+1)) before it found exp(t) past MPFR's range, so a huge a
   // paid for an MPFR lngamma at millions of bits for the same unevaluated answer (58 s on phase-1's engine, 0.03 s now).

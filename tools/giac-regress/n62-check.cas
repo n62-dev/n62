@@ -1513,6 +1513,10 @@ Digits:=40:; pc("g835-keep-gammad_icdf-2-3-0",'(gammad_icdf(2,3,0))',0,1/10^30);
 Digits:=40:; pc("g835-keep-betad_icdf-2-3-0",'(betad_icdf(2,3,0))',0,1/10^30);
 // g835-keep-betad_icdf-2-3-1 (precision.yaml, derived)
 Digits:=40:; pc("g835-keep-betad_icdf-2-3-1",'(betad_icdf(2,3,1))',1,5/10^12);
+// g849-keep-betad_icdf-half-100-half-12 (precision.yaml, oracle)
+Digits:=40:; pc("g849-keep-betad_icdf-half-100-half-12",'(betad_icdf(1/2,100,1/2))',(227777674596/10^14),5/10^15);
+// g849-keep-betad_icdf-2-3-quarter-3quarter-12 (precision.yaml, oracle)
+Digits:=40:; pc("g849-keep-betad_icdf-2-3-quarter-3quarter-12",'(betad_icdf(2,3,1/4,3/4))',(300656201663/10^12),5/10^13);
 // g848-keep-igamma-2-3e-13-unreg (precision.yaml, oracle)
 Digits:=40:; pc("g848-keep-igamma-2-3e-13-unreg",'(igamma(2,3*10^-13))',(45/10^27),5/10^38);
 // g793f1-keep-lcm-neg6-float4 (derived: Giac's own value, unchanged by patch 0065; at Digits 12, a double)
