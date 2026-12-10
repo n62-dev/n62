@@ -98,6 +98,8 @@ export function fracTimes(mf: Pick<Field, "getElementInfo" | "lastOffset">, c: n
 const I = "\\imaginaryI";
 /** R988: a pasted list, one bracket group already (clipboard/paste.ts refuses a nested one, so its first closing brace is its own). */
 const isList = (l: string): boolean => l.startsWith("\\left\\{") && l.indexOf("\\right\\}") === l.length - "\\right\\}".length;
+/** R983: a pasted matrix, one atom already (clipboard/paste.ts writes one pmatrix of numbers, never a nested one). */
+const isMatrix = (l: string): boolean => l.startsWith("\\begin{pmatrix}") && l.indexOf("\\end{pmatrix}") === l.length - "\\end{pmatrix}".length;
 /** A number as typed: digits, a point or decimal comma, and an ᴇ part. */
 const NUMBER = /^[\d.]+(?:\{,\}[\d.]+)?(?:\\emark-?\d+)?$/;
 
@@ -107,7 +109,7 @@ const NUMBER = /^[\d.]+(?:\{,\}[\d.]+)?(?:\\emark-?\d+)?$/;
  * in brackets unless it is one plain term or a number (no second LaTeX reader: P20), with a × beside a neighbour that ends or starts a term; after ᴇ it
  * goes in bare (an integer only: undefined is the refusal, as typing a point there is). A store (`5▶A`) puts its value
  * only, unless the whole line is empty (the recall). R988 (owner, 2026-12-07): a `paste` on the empty line is bracketed
- * too unless it is one plain term, a number, the constant i or a list, so the key after it takes the whole value (Paste −3, x² is (−3)²); a recalled input stays as typed.
+ * too unless it is one plain term, a number, the constant i, a list or a matrix (R983), so the key after it takes the whole value (Paste −3, x² is (−3)²); a recalled input stays as typed.
  * R988f1 (pass 308): alone in a box below the line (an exponent, a denominator, an argument, an index) a pick or a Paste takes the
  * same test, after a store's ▶ part is cut off: 5^□, Paste −3, x² is 5^((−3)²).
  */
@@ -116,7 +118,7 @@ export function asPick(mf: Field, latex: string, paste = false): string | undefi
   const alone = (prev === undefined || prev === "") && next === undefined;
   let l = latex.trim();
   const body = (): string => (isPlainTerm(l) || NUMBER.test(l) ? l : `\\left(${l}\\right)`);
-  const term = (): string => (isList(l) || l === I ? l : body()); // alone in its box: i and a list bare too
+  const term = (): string => (isList(l) || isMatrix(l) || l === I ? l : body()); // alone in its box: i, a list and a matrix bare too (R983)
   if (alone && depth === root) return paste ? term() : l; // an empty line: a recall as it is, a store's ▶ name too
   const at = l.indexOf(STORE);
   if (at > 0) l = l.slice(0, at).trim();
