@@ -59,7 +59,7 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N36a | [A295](packages/A295.md) the audit shows a huge file as a stat line | annabell, Sonnet | `p1/annabell-auditcap` | – |
+| N36a1 | [A298](packages/A298.md) the sweep's oracle has a memory cap (lane A lost to a 55 GB python, 12-10) | annabell, Sonnet | `p1/annabell-oraclecap` | – |
 | N36b | [R1003](packages/R1003.md) a Num line and Copy as Python read names through the registry | ron, Opus | `p1/ron-numlinenames` | – |
 | N36c | [R992](packages/R992.md) Share session marks each row as the screen does | ron, Opus | `p1/ron-sharemark` | – |
 | N37 | [R346](packages/R346.md) a unit slot after each letter, placed by the … | ron, Opus | `p1/ron-nameslots` | R347, R355, R356, R357 |
@@ -122,9 +122,8 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 |---|---|---|---|---|
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
 | D8 | [A240](packages/A240.md) the UI walk, weekly: review-only (`--no-worker`), its branch passed run 2110's checks; once merged, the next pass adds its `uiwalk-device.test.sh` to rules section 4's shell-test list | annabell, Sonnet | `p1/annabell-uiwalk` | A295 |
-| D8b | [R991](packages/R991.md) a bar tap and the keys after it wait for the sheet's view | ron, Opus | `p1/ron-bartapqueue` | – |
+| D8b | [R991](packages/R991.md) a bar tap and the keys after it wait for the sheet's view: review-only (`--no-worker`; pass 315: run 2127's round 2 failed only phase-1's probe imports, which A253 fixed) | ron, Opus | `p1/ron-bartapqueue` | – |
 | D9 | [A294](packages/A294.md) why giac.mjs arrives late on a cold start; R990 and R991 on the Tab One | annabell, Sonnet | `p1/annabell-giacmjswait` | R991 |
-| C26g | [R983](packages/R983.md) Paste reads a matrix as Copy writes it | ron, Opus | `p1/ron-pastematrix` | R982 |
 | C26h | [R984](packages/R984.md) a sign at a box's end says "the line ends after +" | ron, Opus | `p1/ron-boxendsafter` | – |
 | C39 | [G391](packages/G391.md) a mismatch names the units as well as the di … | gorge, Opus | `p1/gorge-mismatchunits` | – |
 | C40 | [G388](packages/G388.md) an equation in the unit view checks its unit … | gorge, Opus | `p1/gorge-unitequation` | – |
