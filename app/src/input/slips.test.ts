@@ -58,6 +58,24 @@ describe("key slips in plain words", () => {
     expect(m).toBe(`the line ends after ${sign}: something is missing`);
   });
 
+  // R984 (F528): a box's closing token after the sign (its `}`, `\right…`, a matrix's `&`, `\\` or `\end`) ends that box
+  it.each([
+    ["\\left(1+\\right)", "+"],
+    ["\\sqrt{1+}", "+"],
+    ["\\frac{1}{2+}", "+"],
+    ["\\frac{1+}{2}", "+"],
+    ["\\left|1-\\right|", "−"],
+    ["2^{3\\times}", "×"],
+    ["\\left\\{1,2\\div\\right\\}", "÷"],
+    ["\\begin{pmatrix}1+&2\\end{pmatrix}", "+"],
+    ["\\begin{pmatrix}1&2\\\\3&4\\cdot\\end{pmatrix}", "·"],
+    ["\\begin{pmatrix}1&2-\\\\3&4\\end{pmatrix}", "−"],
+  ])("a box ends after an operator: %s", (latex, sign) => {
+    const m = message(latex);
+    plain(m);
+    expect(m).toBe(`the line ends after ${sign}: something is missing`);
+  });
+
   it("the line ends early elsewhere: one message, said once", () => {
     const m = message("\\frac{4}");
     plain(m);
