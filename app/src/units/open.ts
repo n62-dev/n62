@@ -31,6 +31,7 @@ import { idbKv } from "../state/storage.ts";
 import { loadSheetView, sheetChunk } from "../views/sheetView.svelte.ts";
 import { guardTaps } from "../input/tapGuard.ts";
 import { alternatives, readTargets, writeTarget } from "./alternatives.ts";
+import { readLetters, writeLetters } from "./letters.ts";
 import { storeChip } from "./chip.ts";
 import { constUnits, slotText } from "./build.ts";
 import { factorTable } from "./factors.ts";
@@ -160,7 +161,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
     void unitFind().catch(() => undefined);
     // MathLive comes with the entry line (its field is up once `ready`): the class is taken from the element registry
     // G234: your units are Find's items in the slot too (the store is read first: the list is as it was left)
-    const [, { finder, index }, hw, , , pf, place] = await Promise.all([
+    const [, { finder, index }, hw, , , pf, place, letters] = await Promise.all([
       c.entry.ready,
       Promise.all([import("../find/finder.ts"), ownUnits.restore()]).then(async ([m]) => ({ finder: m, index: m.withOwnUnits(await m.loadIndex(true), ownUnits.list()) })),
       import("../entry/hwkeys.ts"),
@@ -168,6 +169,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
       hooks()?.hold?.(),
       unit && unitFind(),
       import("../views/UnitPlace.svelte").then((m) => m.default), // R707: the bar's segment, a chunk of its own
+      readLetters(idbKv), // R351: each letter's last unit
     ]);
     const Field = customElements.get("math-field") as typeof MathfieldElement | undefined;
     if (!Field) return c.dead();
@@ -218,6 +220,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
       },
       angle: () => session.settings.angle, // R347: a formula's key says "angles in rad"
       slotText: (slot) => slotText(slot, table), // R347: and each letter's unit
+      letters: (slots) => void writeLetters(idbKv, slots).catch(() => undefined), // R351
     };
     /** R92: a constant from the units menu goes on Home's line at its cursor (Find's own pick path); the view leaves
      *  keeping its slots, they go with the new line text, and the view opens again on it. */
@@ -294,7 +297,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
     const panel = makePanel(() => made, () => session.settings.marks, { run: store, said: () => (said && made?.shown === said.on ? said.text : undefined) }, copy);
     const cat = slotCatalogue(index.items);
     const table = factorTable(index.items);
-    const view = new UnitView(cat, line, parseChips, host, seed);
+    const view = new UnitView(cat, line, parseChips, host, seed, letters);
     made = view;
     entryEl.insertBefore((shown = panel.element), fieldEl);
     fieldEl.style.display = "none";

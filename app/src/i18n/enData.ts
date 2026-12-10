@@ -63,6 +63,7 @@ export const enData = {
   "part.app.function": "Function app",
   "part.app.solve": "Solve app",
   "part.units.targets": "Unit targets",
+  "part.units.letters": "Letters' last units", // R351
   "part.units.own": "Your units",
   "part.word": "Word size and sign",
   "part.rpn": "RPN stack", // R252

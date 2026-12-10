@@ -42,8 +42,8 @@ export interface FormulaShown {
 
 /** The key line: each letter with its unit as typed (`[Giac name, unit text]`, in the order they first appear), then
  *  "angles in rad" when `rad` (the formula ran in RAD and calls sin, cos or tan: FormulaResult.trig); "" for none. */
-export function formulaKey(units: readonly (readonly [string, string])[], rad: boolean): string {
-  const parts = units.map(([name, unit]) => unitText("units.key.name", { name: typedName(name), unit }));
+export function formulaKey(units: readonly (readonly [string, string, boolean?])[], rad: boolean): string {
+  const parts = units.map(([name, unit, last]) => unitText(last ? "units.key.nameLast" : "units.key.name", { name: typedName(name), unit })); // R351: a unit it last held
   if (rad) parts.push(unitText("units.key.rad"));
   return parts.join(", ");
 }
