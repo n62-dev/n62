@@ -43,7 +43,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F525 (R981 ✓, R981f1 ✓; S96).** Unit view: Home `2³`, units key, m draws "2 m³ = 8 m³"; 2, units key, m, x³ draws "2 m³ = 2 m³". Same line drawn, two values; a result chip or a stored name with a unit the same (R981f1). Family 1.
 - **F526 (R982 ✓; S96).** A comma in a matrix cell (`[ ] 1 , 2`, hardware `[1,2]`, `[[1,2],[3,4]]`) is refused: "expected \end at ','". Rest: hardware `[[1,2],[3,4]]` still nests a matrix in each cell (R983 reads that text on Paste).
 - **F527 (R983 ✓; S96).** Copy of a matrix result writes `[[1,2],[3,4]]`; Paste refuses it ("Paste: not a number"); a list round-trips.
-- **F528 ([R984](shifts/packages/R984.md); S96).** `(1+)`, `√(1+)`, `1/(2+)` say "unexpected token at '}'" or "…delimiter at ')'", not R575's "the line ends after +".
+- **F528 (R984 ✓; S96).** `(1+)`, `√(1+)`, `1/(2+)` say "unexpected token at '}'" or "…delimiter at ')'", not R575's "the line ends after +".
 - **Night review 2026-12-08, S1** (base `c68f690f4`; reruns from `app/`, absolute `GIAC_OUT`; P = `../tools/probes/review-1208`, E = `FACTS=1 node ../tools/probes/engine.ts`):
   - **nr1208-bu-1 (R1003 ✓):** a Solve known or Function's Start or Step reads DeltaT's value for ΔT. `npx tsx P/bu-numline-registry.mts`. Reach: both spellings stored.
   - **nr1208-vr-1 (R992 ✓):** Share session writes `=` for CAS `evalf(x+sqrt(2))` (⚠), `evalf([1/3,2/3])` (≈). `npx tsx P/vvr-session-mark-real.mts`. Reach: any shared CAS float row.
