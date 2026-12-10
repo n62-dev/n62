@@ -1,0 +1,51 @@
+"binomial_icdf(10,0.1,0.3486784401)" => {"ok":true,"text":"0","latex":"0"} 30.5 ms
+   facts {"facts":{"exact":false,"reliableDigits":null}}
+"binomial_icdf(5,0.1,0.59049)" => {"ok":true,"text":"0","latex":"0"} 2.4 ms
+   facts {"facts":{"exact":false,"reliableDigits":null}}
+"binomial_icdf(2,0.3,0.49)" => {"ok":true,"text":"0","latex":"0"} 2.2 ms
+   facts {"facts":{"exact":false,"reliableDigits":null}}
+"binomial_icdf(2,0.7,0.09)" => {"ok":true,"text":"0","latex":"0"} 1.8 ms
+   facts {"facts":{"exact":false,"reliableDigits":null}}
+"binomial_icdf(3,0.1,0.729)" => {"ok":true,"text":"0","latex":"0"} 2.1 ms
+   facts {"facts":{"exact":false,"reliableDigits":null}}
+"binomial_icdf(2,0.1,0.81)" => {"ok":true,"text":"0","latex":"0"} 1.4 ms
+   facts {"facts":{"exact":false,"reliableDigits":null}}
+"binomial_icdf(4,0.5,0.6875)" => {"ok":true,"text":"2","latex":"2"} 2.0 ms
+   facts {"facts":{"exact":false,"reliableDigits":null}}
+"poisson_icdf(0.5,0.5)" => {"ok":true,"text":"0","latex":"0"} 3.8 ms
+   facts {"facts":{"exact":false,"reliableDigits":null}}
+"binomial_cdf(10,0.1,0)" => {"ok":true,"text":"3486784401/10000000000","latex":"\\frac{3486784401}{10000000000}"} 6.3 ms
+   facts {"facts":{"exact":false,"reliableDigits":null}}
+"approx(binomial_icdf(2,0.3,0.49))" => {"ok":true,"text":"0","latex":"0"} 11.0 ms
+   facts {"facts":{"exact":false,"reliableDigits":40,"warn":"unaudited","why":{"unaudited":["binomial_icdf"]}},"numeric":{"display":"0","facts":{"exact":false,"reliableDigits":40,"warn":"unaudited","why":{"unaudited":["binomial_icdf"]}},"full":"0"}}
+"binomial_icdf(10,0.1,0.3486784401)" => {"ok":true,"path":"exact","display":"0","approximate":false,"exact":"0"}
+   value re 0  23.4 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"0","fullLength":1,"exactLength":1}
+"binomial_icdf(5,0.1,0.59049)" => {"ok":true,"path":"exact","display":"0","approximate":false,"exact":"0"}
+   value re 0  2.6 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"0","fullLength":1,"exactLength":1}
+"binomial_icdf(2,0.3,0.49)" => {"ok":true,"path":"exact","display":"0","approximate":false,"exact":"0"}
+   value re 0  1.9 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"0","fullLength":1,"exactLength":1}
+"binomial_icdf(2,0.7,0.09)" => {"ok":true,"path":"exact","display":"0","approximate":false,"exact":"0"}
+   value re 0  1.3 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"0","fullLength":1,"exactLength":1}
+"binomial_icdf(3,0.1,0.729)" => {"ok":true,"path":"exact","display":"0","approximate":false,"exact":"0"}
+   value re 0  1.6 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"0","fullLength":1,"exactLength":1}
+"binomial_icdf(2,0.1,0.81)" => {"ok":true,"path":"exact","display":"0","approximate":false,"exact":"0"}
+   value re 0  1.4 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"0","fullLength":1,"exactLength":1}
+"binomial_icdf(4,0.5,0.6875)" => {"ok":true,"path":"exact","display":"2","approximate":false,"exact":"2"}
+   value re 0.2e1  2.4 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"2","fullLength":1,"exactLength":1}
+"poisson_icdf(0.5,0.5)" => {"ok":true,"path":"exact","display":"0","approximate":false,"exact":"0"}
+   value re 0  3.7 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"0","fullLength":1,"exactLength":1}
+"binomial_cdf(10,0.1,0)" => {"ok":true,"path":"exact","display":"0.3486784401","approximate":false,"exact":"3486784401/10000000000"}
+   value re 0.3486784401e0  7.5 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"3486784401/10000000000","fullLength":22,"exactLength":22}
+"approx(binomial_icdf(2,0.3,0.49))" => {"ok":true,"path":"exact","display":"0","approximate":true,"exact":"0.0000000000000000000000000000000000000000"}
+   value re 0  5.8 ms
+   facts {"facts":{"exact":false,"reliableDigits":40,"warn":"unaudited","why":{"unaudited":["binomial_icdf"]}},"full":"0","fullLength":1,"exactLength":42}
+# exit 0 22:37:23

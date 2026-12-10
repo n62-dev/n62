@@ -53,7 +53,7 @@ function shrink(text: HTMLElement, f: number, z: number): void {
 }
 
 export function fitBar(bar: HTMLElement): void {
-  const chip = bar.querySelector<HTMLElement>("[data-testid='chip-format']");
+  const chip = bar.querySelector<HTMLElement>(".modes .fmt"); // R977: both halves of the chip, the word and the number
   const pairs = FIXED.flatMap(([b, t]) =>
     [...bar.querySelectorAll<HTMLElement>(b)].map((box) => ({ box, text: t ? box.querySelector<HTMLElement>(t) : box })),
   ).filter((p): p is { box: HTMLElement; text: HTMLElement } => p.text !== null);

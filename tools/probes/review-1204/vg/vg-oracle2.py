@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # vg hunter (night review 2026-12-04): oracle for vg-4 (mpmath, 60 digits).
 from mpmath import mp, cos, pi
 mp.dps = 60

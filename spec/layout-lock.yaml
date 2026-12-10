@@ -390,6 +390,7 @@ bar:
   "5": "mode"
   "6": "angle"
   "7": "menu"
+  "8": "menu" # R977: ☰ one slot on (moves:)
 folded-bar:
   "1": "unfold"
   "2": "home"
@@ -460,3 +461,9 @@ moves:
   - { entry: units-view/5, from: "utool:number", to: "utool:store", version: v0.1.1, decision: "The unit alone row is gone" }
   - { entry: units-view/6, from: "utool:store", to: "ucat:const", version: v0.1.1, decision: "The unit alone row is gone" }
   - { entry: units-view/7, from: "ucat:const", to: "reserved", version: v0.1.1, decision: "The unit alone row is gone" }
+  # R977 (u05, the owner's yes of 2026-12-07): the chip's number `digits` after its word `mode`; the angle word and ☰ one slot on
+  - { entry: bar/6, from: "angle", to: "digits", version: v0.1.1, decision: "Owner answers 2026-12-07" }
+  - { entry: bar/7, from: "menu", to: "angle", version: v0.1.1, decision: "Owner answers 2026-12-07" }
+  - { entry: folded-bar/5, from: "angle", to: "digits", version: v0.1.1, decision: "Owner answers 2026-12-07" }
+  - { entry: folded-bar/6, from: "menu", to: "angle", version: v0.1.1, decision: "Owner answers 2026-12-07" }
+  - { entry: folded-bar/7, from: "reserved", to: "menu", version: v0.1.1, decision: "Owner answers 2026-12-07" }

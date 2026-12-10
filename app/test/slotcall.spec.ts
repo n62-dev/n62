@@ -4,16 +4,12 @@
 // t² + 1 for CAS's free t; 2³ = 8. A cleared slot answers as a free name does (the package's step 1, recorded on phase-1:
 // `\operatorname{F9}\left(2.5\right)` with no slot F9 gives `F9(5/2)` in Home and in CAS): `F1(5/2)`, never a stale 7.25.
 import { expect, test, type Page } from "@playwright/test";
-import { lastResult, menuItem, open, tap } from "./helpers.ts";
+import { lastResult, menuItem, open, tap, tapCounts } from "./helpers.ts";
 
 const find = (page: Page) => page.getByTestId("find");
 const fnRow = (page: Page) => find(page).locator('[role^="menuitem"][data-id="userfn:F1"]');
 const done = (page: Page) => page.locator('[data-status="done"]');
-const keys = (page: Page): Promise<Record<string, number>> =>
-  page.evaluate(async () => {
-    const { countsText } = (await (0, eval)('import("/src/state/countsFile.ts")')) as typeof import("../src/state/countsFile.ts");
-    return (JSON.parse(countsText(window.n62.session.taps.counts)) as { keys: Record<string, number> }).keys;
-  });
+const keys = (page: Page): Promise<Record<string, number>> => tapCounts(page).then((c) => c.keys);
 
 async function ready(page: Page): Promise<void> {
   await page.waitForFunction(() => window.n62?.session.engineState === "ready", undefined, { timeout: 20_000 });

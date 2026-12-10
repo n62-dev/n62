@@ -259,4 +259,8 @@ Digits:=40:; pc("g835-betad_icdf-2-3-0.5-30",'(betad_icdf(2,3,(5/10^1)))',(38572
 Digits:=40:; pc("g835-gammad_icdf-0.01-3-0.5",'(gammad_icdf(1/100,3,(5/10^1)))',(148851167297/10^42),5/10^43);
 // g835-gammad_icdf-times-1e7 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
 Digits:=40:; pc("g835-gammad_icdf-times-1e7",'(10^7*gammad_icdf(2,3,10^-13))',(149071220722/10^11),5/10^12);
+// g848-keep-chisquare-cdf-4-1e-12-12 (precision.yaml, oracle): register row cdf-double (G221): the forward student_cdf and chisquare_cdf are a double at any Digits, a far tail wrong from the 6th digit; a degree of freedom that is no integer is refused
+Digits:=40:; pc("g848-keep-chisquare-cdf-4-1e-12-12",'(chisquare_cdf(4,10^-12))',(125/10^27),5/10^37);
+// g848-keep-chisquare-cdf-4-1e-12-30 (precision.yaml, oracle): register row cdf-double (G221): the forward student_cdf and chisquare_cdf are a double at any Digits, a far tail wrong from the 6th digit; a degree of freedom that is no integer is refused
+Digits:=40:; pc("g848-keep-chisquare-cdf-4-1e-12-30",'(chisquare_cdf(4,10^-12))',(124999999999958333333333341146/10^54),5/10^55);
 print("n62-known: "+pasfail+" of "+pasn+" failed (all must fail)");

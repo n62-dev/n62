@@ -55,20 +55,26 @@ async function slow(page: Page, glob: string, ms: number): Promise<{ done: Promi
 // The rows drawn while the engine starts were drawn again when the Format keys' code (cycleForms) and the tidy chunk came in
 // after MathLive: the display function's new object, with the same LaTeX, redrew each result once per chunk (10, then 15, then 20).
 // The delays below put the chunks after MathLive, or MathLive after them; both orders draw 5 rows, input and result each: 10 renders.
+// Since R990 the tidy chunk is fetched after the engine's ready (the forms still before it): the count after it holds its arrival.
 for (const order of ["the chunks after MathLive", "MathLive after the chunks"]) {
   test(`engine not ready: the newest five rows (10 renders), ${order}; a frame after ready, twenty (about 40)`, async ({ page }) => {
     const late = order === "the chunks after MathLive";
     let lazy: { done: Promise<void> }[] = [];
     await held(page, 5000, async () => {
       lazy = await Promise.all([
+        slow(page, "**/node_modules/.vite/deps/mathlive.js*", late ? 0 : 1500),
         slow(page, "**/src/state/cycleForms.ts*", late ? 1500 : 0),
         slow(page, "**/src/render/tidy.ts*", late ? 1500 : 0),
-        slow(page, "**/node_modules/.vite/deps/mathlive.js*", late ? 0 : 1500),
       ]);
     });
     // (bounded: a glob that never matches, a chunk the dev server already holds, must end in the count check below, not a timeout)
-    await Promise.all(lazy.map((l) => Promise.race([l.done, new Promise((r) => setTimeout(r, 8000))])));
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); // (the draws after the last chunk)
+    const landed = (ls: { done: Promise<void> }[], ms: number) => Promise.all(ls.map((l) => Promise.race([l.done, new Promise((r) => setTimeout(r, ms))])));
+    const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); // (the draws after the last chunk)
+    // R990: the sheet's view keeps its early idle load and imports the forms' code (cycleForms), so MathLive and the forms both
+    // land before ready and the first count holds them (a forms chunk that redraws the five rows is 20 there, not 10); only the
+    // tidy chunk waits for the engine's ready (main.ts's preloads), counted after it
+    await landed(lazy.slice(0, 2), 4000);
+    await frames();
     expect(await page.evaluate(() => window.n62.session.engineState)).toBe("starting");
     await expect(page.locator("article.item")).toHaveCount(5);
     // 5 rows, input and result each: 10 renders, far from 400 for all 200 rows
@@ -78,6 +84,8 @@ for (const order of ["the chunks after MathLive", "MathLive after the chunks"]) 
     await expect(page.locator("article.item").last()).toContainText(String(N));
     await expect.poll(() => page.evaluate(() => window.n62.session.engineState)).toBe("ready");
     await expect(page.locator("article.item")).toHaveCount(20);
+    await landed(lazy.slice(2), 8000); // the tidy chunk, then its draws: none redraws a row
+    await frames();
     // 15 rows more, 2 renders each
     const after = await page.evaluate(() => window.n62.renderStats.count);
     expect(after - before).toBeGreaterThanOrEqual(30);

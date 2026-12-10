@@ -1,0 +1,5 @@
+ΔT first | \operatorname{DeltaT}+1 | Home: DeltaT_+1 | Num line: DeltaT+1
+ΔT first | \operatorname{\Delta T}+1 | Home: DeltaT+1 | Num line: DeltaT+1
+DeltaT first | \operatorname{DeltaT}+1 | Home: DeltaT+1 | Num line: DeltaT+1
+DeltaT first | \operatorname{\Delta T}+1 | Home: DeltaT_+1 | Num line: DeltaT+1
+numline exit 0
