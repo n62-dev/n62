@@ -484,6 +484,37 @@ describe("Restore silently only while the parts the user makes agree (R964)", ()
     const fn = await run(base(rows, { "app.function": { F1: "x^3" } }), base([...rows, bRow]), "offer");
     expect(fn).toEqual({ result: "offered", said: [`offer Tab-S9-0ae1: ${partName("app.function")}`] });
   });
+  describe("a row deleted here after B's copy (R994)", () => {
+    const three = [...rows, row(T0 + 120_000, 3)];
+    const [r1, r2, r3] = three as [unknown, unknown, unknown];
+    const offeredHistory = async (aHome: unknown[], aCas: unknown[] = [], fileCas: unknown[] = []) => {
+      const aStore = base(aHome);
+      aStore.set("history", rec({ home: aHome, cas: aCas }));
+      const b = base([...three, bRow]);
+      b.set("history", rec({ home: [...three, bRow], cas: fileCas }));
+      const out = await run(aStore, b);
+      expect(aStore.get("history")?.value).toEqual({ home: aHome, cas: aCas });
+      return out;
+    };
+    it("A deleted its last row r3, B made a row: offered, the offer naming History", async () => {
+      expect(await offeredHistory([r1, r2])).toEqual({ result: "offered", said: [`offer Tab-S9-0ae1: ${partName("history")}`] });
+    });
+    it("A deleted a middle row r2: offered, the offer naming History", async () => {
+      expect(await offeredHistory([r1, r3])).toEqual({ result: "offered", said: [`offer Tab-S9-0ae1: ${partName("history")}`] });
+    });
+    it("per view: A deleted a CAS row, Home as in the file: offered", async () => {
+      const cas = [row(T0 + 10_000, 7), row(T0 + 20_000, 8)].map((r) => ({ ...r, view: "cas" }));
+      expect((await offeredHistory(three, cas.slice(1), cas)).result).toBe("offered");
+    });
+    it("control: rows older than A's oldest (A's cap trimmed them, R363), B's new row: applied", async () => {
+      const aStore = base([r2, r3]);
+      expect((await run(aStore, base([...three, bRow]))).result).toBe("applied");
+      expect((aStore.get("history")?.value as { home: unknown[] }).home).toHaveLength(4);
+    });
+    it("control: only B's new rows, made after A's file: applied", async () => {
+      expect((await run(base(three), base([...three, bRow, row(Date.UTC(2026, 10, 9, 12, 40), 2)]))).result).toBe("applied");
+    });
+  });
   it("every backup key is in MADE_PARTS, in SILENT_PARTS or is the history; the table holds MADE_PARTS", () => {
     for (const k of BACKUP_KEYS) expect([...MADE_PARTS, ...SILENT_PARTS, "history"].filter((x) => x === k), k).toHaveLength(1);
     expect([...MADE_PARTS, ...SILENT_PARTS, "history"].sort()).toEqual([...BACKUP_KEYS].sort());
