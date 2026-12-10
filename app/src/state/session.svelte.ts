@@ -3,7 +3,7 @@
 // Plain logic on Svelte 5 runes; the engine comes in through the Calc port.
 import { CalcFailure, type AngleUnit, type Calc, type ConstTable, type NamePair, type NumberFormat, type StoredRead, type UncTerm, type UserName } from "../calc/port.ts";
 import { ANS_KEY, pruneChips, validChips, type Chip, type ChipTable } from "../input/chips.ts";
-import { parseFailText } from "../input/errors.ts";
+import { SerializeError } from "../input/errors.ts";
 import { loadEntry } from "../input/parser.ts";
 import { t } from "../i18n/index.ts";
 import type { ComplexValue, MarkInfo } from "../engine/format.ts";
@@ -227,6 +227,7 @@ export class Session {
         // G315: the port's kind, never engine/types.ts
         this.engineFailure = e instanceof CalcFailure && (e.kind === "load" || e.kind === "memory") ? e.kind : "crash";
         this.engineState = "failed";
+        import("./namesStart.ts").then((m) => m.startNames(this), () => {}); // R993: a row's allocation fails rather than waits
       },
     );
   }
@@ -473,8 +474,9 @@ export class Session {
         consts = p.consts; // R40: G26's uncDigits (and σ) come back for them
       }
     } catch (e) {
+      if (live.status !== "pending") return; // R993: a Cancel while the names were allocated stands
       live.status = "error";
-      live.text = parseFailText(e);
+      live.text = e instanceof SerializeError ? e.message : t("error.engine"); // G183: our own line, never a JS error's text (R993)
       refused?.(); // R899: the parser refused the line: its error row is made, and the caller keeps the line (before submit returns when the entry step is in, else after)
       return;
     }
