@@ -9,7 +9,7 @@ import type { AppShell } from "../apps/shell.svelte.ts";
 import { folderList, folderModel, folderName, folderRead, folderWrite, forgetFolder, pickFolder } from "../clipboard/folder.ts";
 import { dataText, shownTime } from "../i18n/enData.ts";
 import type { Session } from "../state/session.svelte.ts";
-import { partName } from "../state/backup.ts";
+import { overCap, partName } from "../state/backup.ts";
 import { holdWrites, restoreParts } from "../state/restore.ts";
 import { idbKv } from "../state/storage.ts";
 import { kvGetRaw } from "../state/storageRaw.ts";
@@ -120,8 +120,9 @@ export async function syncJob(job: "pick" | "now" | "stop", session: Session, sh
   return notice;
 }
 
-/** Write now's notice for what the leave did (one file in the singular, R128f1). */
+/** Write now's notice for what the leave did (one file in the singular, R128f1); a backup it wrote over the cap is said
+ *  once, as Save says it (R978). */
 export function leaveNotice(r: LeaveResult): string {
-  if (typeof r === "object") return r.written === 1 ? dataText("sync.writtenOne") : dataText("sync.written", { n: r.written });
+  if (typeof r === "object") return overCap(r.written === 1 ? dataText("sync.writtenOne") : dataText("sync.written", { n: r.written }), r.overCap ?? 0);
   return dataText(r === "unchanged" ? "sync.unchanged" : r === "unavailable" ? "sync.unavailable" : "sync.failed");
 }
