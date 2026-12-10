@@ -124,7 +124,6 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 | D8 | [A240](packages/A240.md) the UI walk, weekly: review-only (`--no-worker`), its branch passed run 2110's checks; once merged, the next pass adds its `uiwalk-device.test.sh` to rules section 4's shell-test list | annabell, Sonnet | `p1/annabell-uiwalk` | A295 |
 | D8b | [R991](packages/R991.md) a bar tap and the keys after it wait for the sheet's view | ron, Opus | `p1/ron-bartapqueue` | – |
 | D9 | [A294](packages/A294.md) why giac.mjs arrives late on a cold start; R990 and R991 on the Tab One | annabell, Sonnet | `p1/annabell-giacmjswait` | R991 |
-| C26f | [R982](packages/R982.md) a comma in a matrix cell goes to the next cell | ron, Opus | `p1/ron-matrixcomma` | – |
 | C26g | [R983](packages/R983.md) Paste reads a matrix as Copy writes it | ron, Opus | `p1/ron-pastematrix` | R982 |
 | C26h | [R984](packages/R984.md) a sign at a box's end says "the line ends after +" | ron, Opus | `p1/ron-boxendsafter` | – |
 | C39 | [G391](packages/G391.md) a mismatch names the units as well as the di … | gorge, Opus | `p1/gorge-mismatchunits` | – |
