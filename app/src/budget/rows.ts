@@ -10,6 +10,7 @@ import { ANS_KEY, type Chip } from "../input/chips.ts";
 import { uncText } from "../i18n/enUnc.ts";
 import { storedNameOf } from "../engine/ourNames.ts";
 import { parseLatexInfo, type UnitsInfo } from "../input/parse.ts";
+import { storedNames } from "../input/entry.ts";
 import { END, nameTable, slotFormula, type SlotFormula } from "../input/unitFormula.ts";
 import { typedName } from "../engine/nameRegistry.ts";
 import { commaResult, type FmtMode } from "../state/displayMode.ts";
@@ -173,7 +174,7 @@ export function typedInputs(item: HistoryItem, comma: boolean, values?: Readonly
   let typed: NonNullable<UnitsInfo["typed"]>;
   try {
     const chips = { ...nameTable(names), ...item.chips, ...(item.ans ? { [ANS_KEY]: item.ans } : {}) };
-    typed = parseLatexInfo(f.latex, { units: true, chips, ...(values ? { userValues: values } : {}) }).units?.typed ?? [];
+    typed = storedNames((registry) => parseLatexInfo(f.latex, { units: true, chips, registry, ...(values ? { userValues: values } : {}) })).units?.typed ?? [];
   } catch {
     return null;
   }

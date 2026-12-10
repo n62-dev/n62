@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // bu-1 probe (night review 2026-12-08): the same LaTeX read by Home's Enter (namedEntry, through the name registry, R356)
-// and by a Num value line (apps/numLine.ts: giacOfEntry without the registry; Solve's knowns, Function's Start and Step),
+// and by a Num value line (apps/numLine.ts: storedEntry, the registry without allocation since R1003; Solve's knowns, Function's Start and Step),
 // with the stored names Vars lists. Two orders: ΔT stored first (ΔT→DeltaT, a later ASCII DeltaT→DeltaT_), and ASCII
 // DeltaT first (DeltaT→DeltaT, a later ΔT→DeltaT_), as nameRegistry.ts allocate gives them (name-rules.md section 3).
 // Run: env -C <review>/app npx tsx <this file>
 import { NameTable, setNames } from "../../../app/src/engine/nameRegistry.ts";
-import { giacOfEntry, namedEntry } from "../../../app/src/input/entry.ts";
+import { namedEntry, storedEntry } from "../../../app/src/input/entry.ts";
 
 const noAlloc = { allocate: () => Promise.reject(new Error("no fresh name expected")) };
 const cases: [string, { display: string; engine: string }[]][] = [
@@ -19,7 +19,7 @@ for (const [label, pairs] of cases) {
     const home = await namedEntry(latex, "home", { names }, noAlloc);
     let num: string;
     try {
-      num = giacOfEntry(latex, "home", { names }).giac;
+      num = storedEntry(latex, "home", { names }).giac;
     } catch (e) {
       num = `refused: ${(e as Error).message}`;
     }

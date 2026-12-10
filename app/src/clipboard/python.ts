@@ -9,7 +9,8 @@
 // the session line) through pint, by pyUnits.ts's table: numbers, + − × ÷, whole powers, its slots and constants, and
 // nothing else. G217: σ through uncertainties (pySigma.ts), a ufloat per typed ± and per chip with σ. Lazy: reached only
 // through clipboard/impl.ts.
-import { parseLatex, parseLatexInfo, type UnitsInfo } from "../input/parse.ts";
+import { parseLatexInfo, type UnitsInfo } from "../input/parse.ts";
+import { storedNames } from "../input/entry.ts";
 import { validSlots } from "../input/chipUnit.ts";
 import { END, filledLatex, nameTable, slotFormula } from "../input/unitFormula.ts";
 import type { UnitSlot } from "../units/types.ts";
@@ -588,11 +589,12 @@ class Translator {
     // R630: a name that held a list or matrix (its kept value, or this file's line) indexes, as the app read it
     const kept = Array.isArray(r.reads) ? r.reads : [];
     const arrays = { has: (n: string) => kept.some((d) => d.name === n && typeof d.value === "string" && holdsList(d.value)) || ((b) => b !== undefined && "k" in b && (b.k === "list" || b.k === "matrix"))(this.names.get(n)) } as unknown as ReadonlySet<string>;
+    // R1003: a name token through the registry, as the row's Enter read it (ΔT's DeltaT_ beside a typed DeltaT)
+    const tree = (userValues: ReadonlySet<string>): Json => storedNames((registry) => parseLatexInfo(r.input, { chips, userValues, userArrays: arrays, registry })).json;
     try {
-      return parseLatex(r.input, { chips, userValues: values, userArrays: arrays });
+      return tree(values);
     } catch {
-      const loose = { has: (n: string) => values.has(n) || !PY_FUNCTIONS.has(n) } as unknown as ReadonlySet<string>;
-      return parseLatex(r.input, { chips, userValues: loose, userArrays: arrays });
+      return tree({ has: (n: string) => values.has(n) || !PY_FUNCTIONS.has(n) } as unknown as ReadonlySet<string>);
     }
   }
 
@@ -619,7 +621,7 @@ class Translator {
   private forget(r: PyRow, line: number): void {
     let tree: Json;
     try {
-      tree = parseLatex(r.input, { chips: markers(r).table, userValues: ANY });
+      tree = storedNames((registry) => parseLatexInfo(r.input, { chips: markers(r).table, userValues: ANY, registry })).json; // R1003: the name the row stored to
     } catch {
       if (/\\blacktriangleright|:=/.test(r.input)) this.allUnknown = line;
       return;
