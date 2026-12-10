@@ -4,8 +4,10 @@
 // or seeded from old data when there is none (the DATA_VERSION 8 step, or a restored backup made before it); then every
 // pair is checked again with Giac's free test, and one Giac now reads as its own (an unstored name that is not free, a
 // stored one whose value is no longer the user's) is drawn "⚠ X is now Giac's own name" in Vars and refused on read
-// (setOwned). R356: a line's new name tokens are allocated at Enter and committed before its job (state/jobRun.ts); after a
-// row, the stored names it left join by the seed's rule. A lazy chunk: the session loads it once the engine is ready.
+// (setOwned). R356: a line's new name tokens are allocated at Enter and held before its job (state/jobRun.ts); after a
+// row, the stored names it left join by the seed's rule. R1001: only a store or a definition keeps a pair: a pair a row only
+// reads is held for the page (its job and its drawing) and never written to `names`, so a row that stores nothing leaves the
+// backup's part as it was. A lazy chunk: the session loads it once the engine is ready.
 import type { Calc, UserName } from "../calc/port.ts";
 import type { MathEngine } from "../engine/types.ts";
 import type { WorkerEngine } from "../engine/workerEngine.ts";
@@ -50,6 +52,8 @@ class NameStore {
   /** The table was read or seeded (a failed seed is asked again); the re-check answered. */
   private read = false;
   private checked = false;
+  /** R1001: the displays of the table held for the page only (a row read them; no store or definition kept them). */
+  private held = new Set<string>();
   private trying: Promise<void> | undefined;
 
   /** Read (or seed) the registry, hand it to the drawers, check every pair against Giac. */
@@ -92,6 +96,7 @@ class NameStore {
         pairs = await seeded(seedSources(parts), this.free);
         await kv.set(NAMES_KEY, pairs);
       }
+      this.held.clear();
       this.hand(new NameTable(pairs));
       this.read = true;
     }
@@ -110,11 +115,13 @@ class NameStore {
     setNames(table);
   }
 
-  /** Add `pairs` (a row's seed, an allocation) and store the registry: a display it holds is kept; a Greek display whose
-   *  engine name is a plain pair's is its alias; past the cap a spelled one is left out. */
-  commit(pairs: readonly NamePair[]): Promise<void> {
+  /** Add `pairs` (a store's, a definition's, a slot's) and store the registry: a display it holds is kept (one held for the
+   *  page only is stored now, R1001); a Greek display whose engine name is a plain pair's is its alias; past the cap a spelled
+   *  one is left out. `hold` (R1001: a row's pairs before its job, the names a row only reads): added to the table for the
+   *  page's jobs and drawing, never written to `names`. */
+  commit(pairs: readonly NamePair[], hold = false): Promise<void> {
     // one at a time: a commit waits for Giac's free test, and the next one builds on the table it leaves
-    const run = (): Promise<void> => this.commitNow(pairs);
+    const run = (): Promise<void> => this.commitNow(pairs, hold);
     return (this.commits = this.commits.then(run, run));
   }
   private commits: Promise<void> = Promise.resolve();
@@ -124,13 +131,25 @@ class NameStore {
   drop(name: string): Promise<void> {
     const run = async (): Promise<void> => {
       if (this.table.byDisplay.get(name) !== name || this.table.byEngine.get(name) !== name) return;
+      this.held.delete(name);
       this.hand(new NameTable(this.table.pairs.filter((p) => p.engine !== name)));
-      if (this.read) await this.kv?.set(NAMES_KEY, [...this.table.pairs]);
+      await this.write();
     };
     return (this.commits = this.commits.then(run, run));
   }
 
-  private async commitNow(pairs: readonly NamePair[]): Promise<void> {
+  /** The table without the pairs held for the page (an alias kept keeps its plain pair), written to `names`. */
+  private async write(): Promise<void> {
+    const plains = new Set(this.table.pairs.filter((p) => p.alias && !this.held.has(p.display)).map((p) => p.engine));
+    for (const p of this.table.pairs) if (!p.alias && plains.has(p.engine)) this.held.delete(p.display);
+    // (R993: unread, the seed asked again reads old data, as at a start)
+    if (this.read) await this.kv?.set(NAMES_KEY, this.table.pairs.filter((p) => !this.held.has(p.display)));
+  }
+
+  private async commitNow(pairs: readonly NamePair[], hold: boolean): Promise<void> {
+    // R1001: a pair the page held is kept now, as it stands in the table
+    const kept = hold ? [] : pairs.filter((p) => this.held.has(p.display) && this.table.byDisplay.get(p.display) === p.engine);
+    for (const p of kept) this.held.delete(p.display);
     let t = this.table;
     for (const p of pairs) {
       if (t.byDisplay.has(p.display)) continue;
@@ -140,7 +159,7 @@ class NameStore {
       if (owner === undefined && !p.alias) t = t.add({ display: p.display, engine: p.engine });
       else if (owner === p.engine && spelled) t = t.add({ display: p.display, engine: p.engine, alias: true });
     }
-    if (t === this.table) return;
+    if (t === this.table) return kept.length ? this.write() : undefined;
     // the free test of each new pair's engine name, as the start's re-check asks it: a Greek group joins with no test of
     // its own (seedPairs), and one Giac holds (`\operatorname{\beta d}`: betad) is refused on read from now on, as after a
     // relaunch, never read as Giac's value
@@ -148,13 +167,19 @@ class NameStore {
     const free = await this.free(added);
     const taken = added.filter((_, k) => free[k] !== true);
     if (taken.length) setOwned(new Map([...ownedNotes(), ...taken.map((e) => [e, dataText("names.giacOwn", { name: displayOf(e, t) })] as const)]));
+    if (hold) for (const p of t.pairs) if (!this.table.byDisplay.has(p.display)) this.held.add(p.display);
     this.hand(t);
-    if (this.read) await this.kv?.set(NAMES_KEY, [...t.pairs]); // (R993: unread, the seed asked again reads old data, as at a start)
+    if (!hold || kept.length) await this.write();
   }
 
-  /** After a finished row: the names its LaTeX reads and the stored names, by the seed's rule, join the registry. */
+  /** After a finished row: the names its LaTeX reads and the stored names, by the seed's rule, join the registry. R1001: a
+   *  pair is kept (written to `names`) only when its engine name is stored (a store or a definition); the others are held
+   *  for the page, and a held pair whose name is stored now is kept. */
   async noteRow(latex: string, stored: readonly UserName[]): Promise<void> {
     await this.started;
+    const isStored = new Set(stored.map((n) => n.name));
+    const keep = (ps: readonly NamePair[]): NamePair[] => ps.filter((p) => isStored.has(p.engine));
+    const nowStored = keep(this.table.pairs.filter((p) => this.held.has(p.display)));
     const src = seedSources({ defs: stored.map((n) => ({ name: n.name })), history: { home: [{ latex }] } });
     // a name the row's own Greek group stored (`5▶\operatorname{\Delta T}` stores DeltaT) is that display's, not a plain one
     const spelledHere = new Set(src.greek.map((g) => g.engine));
@@ -163,10 +188,12 @@ class NameStore {
       plain: src.plain.filter((n) => !this.table.byDisplay.has(n) && !this.table.byEngine.has(n)),
       greek: src.greek.filter((g) => !this.table.byDisplay.has(g.display)),
     };
-    if (fresh.stored.length + fresh.plain.length + fresh.greek.length === 0) return;
+    if (fresh.stored.length + fresh.plain.length + fresh.greek.length === 0) return nowStored.length ? this.commit(nowStored) : undefined;
     // a Greek group whose engine name is already a plain pair's is that pair's alias (seedPairs needs the plain name)
     const plainOf = fresh.greek.map((g) => g.engine).filter((e) => this.table.byEngine.get(e) === e);
-    await this.commit(await seeded({ ...fresh, stored: [...fresh.stored, ...plainOf] }, this.free));
+    const pairs = await seeded({ ...fresh, stored: [...fresh.stored, ...plainOf] }, this.free);
+    await this.commit([...nowStored, ...keep(pairs)]);
+    await this.commit(pairs.filter((p) => !isStored.has(p.engine)), true);
   }
 
   /** The engine name of a new display (G393's allocate), with Giac's free test asked once for every candidate; `earlier`:

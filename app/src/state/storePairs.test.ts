@@ -33,9 +33,10 @@ describe("R1001: only a store allocates a name pair", () => {
 
   it("a name read before any store draws as today: the ΔT row's job and its drawing read the pair", async () => {
     const kv = memKv({ [NAMES_KEY]: [] });
-    const rows = await rowNames(kv, [{ latex: "\\operatorname{\\Delta T}\\cdot 3", view: "cas" }]);
+    const rows = await rowNames(kv, [{ latex: "\\operatorname{\\Delta T}\\cdot 3", view: "home" }]);
     expect(rows[0]?.status).toBe("done");
     expect(rows[0]?.text).toBe("DeltaT*3"); // (the fake engine echoes the Giac text it was sent)
+    expect(rows[0]?.resultLatex).toContain("\\Delta"); // (Home draws the result ΔT through the pair, as before R1001)
     expect(displayOf("DeltaT")).toBe("ΔT");
     expect(currentNames().byDisplay.get("ΔT")).toBe("DeltaT");
     expect(kv.data.get(NAMES_KEY)).toEqual([]);
