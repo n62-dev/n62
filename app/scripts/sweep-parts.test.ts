@@ -31,7 +31,7 @@ describe("sweep parts: slices and files", () => {
       expect(parts.flat()).toEqual(list);
     }
   });
-  const file = (part: number, of: number): PartFile => ({ seed: 7, count: 100, edges: false, part, of, total: 4, from: 0, to: 0, ran: [`r${part}`], failed: [], stats: { runs: 1, kinds: { ok: 1 }, bareWarn: 0, parserRefused: 0, restarts: 0, oracleSecs: 0, secs: 0 } });
+  const file = (part: number, of: number): PartFile => ({ seed: 7, count: 100, edges: false, part, of, total: 4, from: 0, to: 0, ran: [`r${part}`], failed: [], stats: { runs: 1, kinds: { ok: 1 }, bareWarn: 0, memCapped: 0, parserRefused: 0, restarts: 0, oracleSecs: 0, secs: 0 } });
   it("names the missing parts and refuses an incomplete set", () => {
     writeSaved(tmp, "part", file(1, 4));
     writeSaved(tmp, "part", file(3, 4));
