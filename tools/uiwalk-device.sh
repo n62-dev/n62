@@ -6,7 +6,8 @@
 #   tools/uiwalk-device.sh --profile tablet --list-slices [--per N]   # "<root> <k>/<n>", one line per 10-minute slice (the weekly night's loop)
 #   tools/uiwalk-device.sh --profile tablet --list-roots             # the map's roots, one per line
 # Holds the device's lock and keeps it awake (as core-device.sh), runs the self-test of the walker (uiwalk.selftest.ts: three edges pass,
-# one with a wrong `to` fails), then the walk. Prints `UIWALK <profile> <as mapped>/<edges>, back <bad>, names <bad>, targets <new>` and adds the
+# one with a wrong `to` and one with a new page error fail), then the walk. A console or page error the map does not hold for an edge fails
+# it (an edge's Back: counted as a bad back). Prints `UIWALK <profile> <as mapped>/<edges>, back <bad>, names <bad>, targets <new>` and adds the
 # run to .coord/uiwalk-<date>.json; a failed edge's screenshot goes to .coord/uiwalk-fails-<date>/. Exit 0 when every edge of the map (of the
 # roots run) is as mapped and no Back, name or target changed; 1 otherwise (a self-test that fails, a walk with no summary line included).
 # --profile: default by the device's smallest width (600 dp and up: tablet). A UI changed on purpose regenerates the map first
@@ -91,13 +92,17 @@ if grep -q 'isKeyguardShowing=true' <<<"$win"; then
 fi
 mkdir -p "$COORD" "$FAILS"
 t0=$SECONDS
-st="$(cd "$REPO/app" && ANDROID_SERIAL="$SERIAL" timeout 120 node test-device/uiwalk.selftest.ts --profile "$PROFILE" "${OUTARG[@]}" 2>&1 | tee /dev/stderr | tail -n1)"
+st="$(cd "$REPO/app" && ANDROID_SERIAL="$SERIAL" timeout 120 node test-device/uiwalk.selftest.ts --profile "$PROFILE" "${OUTARG[@]}" 2>&1)"
+printf '%s\n' "$st" >&2   # not tee /dev/stderr: it reopens a stderr that is a file and truncates what is there
+st="$(tail -n1 <<<"$st")"
 if ! grep -q 'SELFTEST uiwalk.*: ok' <<<"$st"; then
   echo "UIWALK $PROFILE: the walker's self-test failed, so the walk was not run (the walker is broken, not the app): ${st:-no output}"; exit 1
 fi
 t1=$SECONDS
 log="$(mktemp)"
-(cd "$REPO/app" && ANDROID_SERIAL="$SERIAL" timeout 560 node test-device/uiwalk.ts --mode walk --profile "$PROFILE" "${OUTARG[@]}" "${ROOTARG[@]}" --results "$RESULTS" --fails "$FAILS") 2>&1 | tee "$log" >&2
+# a --part is one 10-minute slice of the weekly night; a whole root or map gets 6 s an edge (3 to 4 s measured) and 2 minutes
+LIMIT=560; [[ "$PART" != 1/1 ]] || (( WANT * 6 + 120 <= LIMIT )) || LIMIT=$(( WANT * 6 + 120 ))
+(cd "$REPO/app" && ANDROID_SERIAL="$SERIAL" timeout "$LIMIT" node test-device/uiwalk.ts --mode walk --profile "$PROFILE" "${OUTARG[@]}" "${ROOTARG[@]}" --results "$RESULTS" --fails "$FAILS") 2>&1 | tee "$log" >&2
 wline="$(grep -E '^WALK ' "$log" | tail -n1)"; rm -f "$log"
 t2=$SECONDS
 re='^WALK [a-z]+: ([0-9]+)/([0-9]+) edges as mapped, back ([0-9]+), names ([0-9]+), targets ([0-9]+)$'
@@ -111,7 +116,7 @@ rc=0
 if (( edges != WANT )); then echo "the walk ran $edges edges, the map holds $WANT" >&2; fi
 # the day's file: this run added to the runs of the day; the failed edges from the walk's results
 J="$COORD/uiwalk-$DATE.json"
-failed='[]'; [[ ! -s "$RESULTS" ]] || failed="$(jq -c '[.[] | select((.ok | not) or (.back and (.back.ok | not)) or .names or .targets) | {edge, from, action, expect, got, back, names, targets}]' "$RESULTS" 2>/dev/null || echo '[]')"
+failed='[]'; [[ ! -s "$RESULTS" ]] || failed="$(jq -c '[.[] | select((.ok | not) or (.back and (.back.ok | not)) or .names or .targets) | {edge, from, action, expect, got, errors, back, names, targets}]' "$RESULTS" 2>/dev/null || echo '[]')"
 run="$(jq -n --arg roots "${ROOTS:-all}" --arg line "$line" --argjson mapped "$mapped" --argjson edges "$edges" --argjson want "$WANT" --argjson back "$back" --argjson names "$names" --argjson targets "$targets" \
   --argjson selftest "$((t1 - t0))" --argjson walk "$((t2 - t1))" --argjson failed "$failed" --arg at "$(date -Iseconds)" --arg fails "$FAILS" \
   '{at: $at, roots: $roots, line: $line, mapped: $mapped, edges: $edges, map_edges: $want, back: $back, names: $names, targets: $targets, selftest_s: $selftest, walk_s: $walk, failed: $failed, screenshots: $fails}')"

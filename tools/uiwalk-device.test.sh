@@ -43,7 +43,13 @@ case "$*" in
   *) exec /usr/local/bin/node "$@" ;;
 esac
 EOS
-chmod +x "$tmp/bin/adb" "$tmp/bin/node"
+# timeout: notes the limit it was given for the walk, then the real one
+cat > "$tmp/bin/timeout" <<EOS
+#!/bin/sh
+case "\$*" in *uiwalk.ts*) echo "\$1" > "$tmp/limit" ;; esac
+exec $(command -v timeout) "\$@"
+EOS
+chmod +x "$tmp/bin/adb" "$tmp/bin/node" "$tmp/bin/timeout"
 # a map of three edges in two roots, and a state each
 cat > "$tmp/out/ui-map.json" <<'EOS'
 {"profiles":{"tablet":{"states":[{"id":"t001","root":"home","path":[]},{"id":"t002","root":"home","path":[]},{"id":"t003","root":"tips","path":[]}],
@@ -89,6 +95,24 @@ out="$(run ok 'WALK tablet: 2/2 edges as mapped, back 0, names 0, targets 0' --r
 [[ $rc -eq 1 ]] || fail "--roots home --part 1/2 with a walk of 2 edges: exit $rc: $out"
 out="$(run ok 'x' --part 1/2)"; rc=$?
 [[ $rc -eq 2 ]] || fail "--part with no single root: exit $rc: $out"
+# the walk's time limit: a whole map the size of the tablet's (741 edges, 3 to 4 s each) is not cut off at one slice's 560 s
+mkdir -p "$tmp/big"
+jq -n '{profiles: {tablet: {states: [{id: "t001", root: "home", path: []}], edges: [range(741) | {from: "t001", to: "t001"}]}}}' > "$tmp/big/ui-map.json"
+biggest() { FAKE_SELFTEST=ok FAKE_WALK="WALK tablet: $1/$1 edges as mapped, back 0, names 0, targets 0" FAKE_RESULTS='[]' PATH="$tmp/bin:$PATH" ANDROID_SERIAL=S123 N62_COORD="$tmp/coord" N62_UIWALK_OUT="$tmp/big" "$script" --profile tablet "${@:2}" 2>&1; }
+out="$(biggest 741)"; rc=$?
+[[ $rc -eq 0 && "$(cat "$tmp/limit")" -ge $((741 * 4)) ]] || fail "741 edges without --part: exit $rc, walk limit $(cat "$tmp/limit") s: $out"
+out="$(biggest 123 --roots home --part 1/6)"; rc=$?
+[[ $rc -eq 0 && "$(cat "$tmp/limit")" -eq 560 ]] || fail "--part: exit $rc, walk limit $(cat "$tmp/limit") s, 560 expected: $out"
+
+# stderr in a file (the weekly night's slice loop, >> night.log 2>&1): a second run keeps the first one's lines
+for n in 1 2; do FAKE_SELFTEST=ok FAKE_WALK='WALK tablet: 3/3 edges as mapped, back 0, names 0, targets 0' FAKE_RESULTS='[]' PATH="$tmp/bin:$PATH" ANDROID_SERIAL=S123 N62_COORD="$tmp/coord" N62_UIWALK_OUT="$tmp/out" \
+  "$script" --profile tablet >> "$tmp/night.log" 2>&1 || fail "run $n into night.log: exit $?"; done
+[[ "$(grep -c '^UIWALK tablet 3/3' "$tmp/night.log")" == 2 && "$(grep -c '^SELFTEST uiwalk: ok' "$tmp/night.log")" == 2 ]] || fail "night.log lost lines: $(cat "$tmp/night.log")"
+
+# the walk's judgement of an edge's errors (uiwalk-checks.ts newErrors): only what the map does not hold, "after Back: " included
+got="$(node --input-type=module -e 'const { newErrors } = await import(process.argv[1]); console.log(JSON.stringify(newErrors(["pageerror: a", "console: b", "console: c"], ["pageerror: a", "after Back: console: b"])))' "$here/../app/test-device/uiwalk-checks.ts" 2>&1)"
+[[ "$got" == '["console: c"]' ]] || fail "newErrors: $got"
+
 # --list-slices: a line per slice; --per 1: home (2 edges) in two, tips (1) in one
 out="$(PATH="$tmp/bin:$PATH" N62_UIWALK_OUT="$tmp/out" "$script" --profile tablet --list-slices --per 1 2>&1)"
 [[ "$out" == $'home 1/2\nhome 2/2\ntips 1/1' ]] || fail "--list-slices --per 1: '$out'"

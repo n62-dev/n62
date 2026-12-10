@@ -9,3 +9,6 @@ export const nameProblem = (name: string): string => {
 
 /** One kind of too-small control: the audit's label without the quoted text and the bracketed part (a key, a chip, a sheet row). */
 export const smallKind = (what: string): string => what.replace(/"[^"]*"|\[[^\]]*\]/g, "").trim() || what;
+
+/** The console and page errors an edge (or its Back) raised that the map does not hold for it (the map marks a Back's "after Back: "). */
+export const newErrors = (raised: string[], known: string[]): string[] => raised.filter((e) => !known.includes(e) && !known.includes(`after Back: ${e}`));

@@ -17,7 +17,7 @@ import { _android as android, type AndroidDevice, type CDPSession, type Page } f
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { audit, inventory, locate, readSig, type Audit, type Sig, type Target } from "./uiwalk-page.ts";
-import { nameProblem, smallKind } from "./uiwalk-checks.ts";
+import { nameProblem, newErrors, smallKind } from "./uiwalk-checks.ts";
 
 const PKG = "dev.n62.calc";
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
@@ -216,6 +216,8 @@ const box = async (sel: string, last = true): Promise<{ x: number; y: number; w:
     [sel, last] as const,
   );
 const GESTURES: Record<string, () => Promise<void>> = {
+  // A240: for the walker's self-test alone, an "edge" that raises a page error (no map holds it)
+  "selftest-error": async () => { await page.evaluate(() => { setTimeout(() => { throw new Error("uiwalk self-test"); }); }); },
   "row-hold-result": async () => { const b = await box("article.item [data-testid=result]"); if (b) await hold(b.x + b.w / 2, b.y + b.h / 2, 700); },
   "row-hold-input": async () => { const b = await box("article.item button.in"); if (b) await hold(b.x + b.w / 2, b.y + b.h / 2, 700); },
   "row-swipe-left": async () => { const b = await box("article.item"); if (b) await drag(b.x + b.w * 0.8, b.y + b.h / 2, -b.w * 0.6, 0, 200); },
@@ -616,11 +618,11 @@ async function walk(): Promise<void> {
       const r = await settle(e.action);
       const got = idOf(r, root.name);
       const au = await page.evaluate(audit).catch(() => null);
-      const res: (typeof results)[number] = { edge: i, from: e.from, action: actName(e.action), expect: e.to, got, ok: got === e.to, ms: r.ms, firstMs: r.firstMs, errors: [...errors], notice: r.notice ?? au?.notice, rows: au?.rows, undo: au?.undo || undefined, line: au?.line || undefined };
+      const reached = got === e.to;
+      const res: (typeof results)[number] = { edge: i, from: e.from, action: actName(e.action), expect: e.to, got, ok: reached, ms: r.ms, firstMs: r.firstMs, errors: [], notice: r.notice ?? au?.notice, rows: au?.rows, undo: au?.undo || undefined, line: au?.line || undefined };
       results.push(res);
-      if (!res.ok) await failShot(`e${i}-${got.startsWith("new") ? "new" : got}`);
       // once per state, in the state the map says: the controls' spoken names, and the too-small kinds the map does not hold
-      if (res.ok && !want.foreign && au && !audited.has(want.id)) {
+      if (reached && !want.foreign && au && !audited.has(want.id)) {
         audited.add(want.id);
         const badNames = (await axNames().catch(() => [])).map((n) => ({ n, why: nameProblem(n.name) })).filter((x) => x.why).map((x) => `${want.id} ${x.n.role} “${x.n.name}” (${x.why})`);
         const known = new Set((want.audit?.small ?? []).map((t) => smallKind(t.what)));
@@ -628,12 +630,19 @@ async function walk(): Promise<void> {
         if (badNames.length) res.names = badNames;
         if (newKinds.length) res.targets = newKinds;
       }
+      // an error the map does not hold fails the edge, even when it reached the mapped state
+      const acted = errors.splice(0);
+      res.errors = acted;
+      res.ok = reached && newErrors(acted, e.errors).length === 0;
+      if (!res.ok) await failShot(`e${i}-${got.startsWith("new") ? "new" : got}`);
       // Back from a state the edge opened: where the map says it leads (last: the next edge starts from its own state)
-      if (res.ok && e.back !== undefined && !want.foreign && e.action.k !== "back") {
+      if (reached && e.back !== undefined && !want.foreign && e.action.k !== "back") {
         await perform({ k: "back" });
         const b = await settle({ k: "back" });
         const backGot = idOf(b, root.name);
-        res.back = { expect: e.back, got: backGot, ok: backGot === e.back };
+        const after = errors.splice(0);
+        res.errors.push(...after.map((x) => `after Back: ${x}`));
+        res.back = { expect: e.back, got: backGot, ok: backGot === e.back && newErrors(after, e.errors).length === 0 };
         if (!res.back.ok) await failShot(`e${i}-back-${backGot.startsWith("new") ? "new" : backGot}`);
       }
       if (results.length % 50 === 0) writeFileSync(resultsFile, JSON.stringify(results, null, 1));
