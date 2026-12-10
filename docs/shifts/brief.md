@@ -117,7 +117,6 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
-| D9 | [A294](packages/A294.md) why giac.mjs arrives late on a cold start; R990 and R991 on the Tab One | annabell, Sonnet | `p1/annabell-giacmjswait` | R991 |
 | C26h | [R984](packages/R984.md) a sign at a box's end says "the line ends after +" | ron, Opus | `p1/ron-boxendsafter` | – |
 | C39 | [G391](packages/G391.md) a mismatch names the units as well as the di … | gorge, Opus | `p1/gorge-mismatchunits` | – |
 | C40 | [G388](packages/G388.md) an equation in the unit view checks its unit … | gorge, Opus | `p1/gorge-unitequation` | – |
