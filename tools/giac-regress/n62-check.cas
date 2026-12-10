@@ -1519,6 +1519,8 @@ Digits:=40:; pc("g847-keep-icdf-gammad-body",'(icdf(gammad(2,3),1/2))',(55944899
 Digits:=40:; pc("g847-keep-icdf-binomial",'(icdf(binomial(10,1/2),1/10))',3,5/10^12);
 // g847-keep-icdf-cauchyd (precision.yaml, oracle)
 Digits:=40:; pc("g847-keep-icdf-cauchyd",'(icdf(cauchyd(0,1),1/10))',-(307768353718/10^11),5/10^12);
+// g848-keep-igamma-2-3e-13-unreg (precision.yaml, oracle)
+Digits:=40:; pc("g848-keep-igamma-2-3e-13-unreg",'(igamma(2,3*10^-13))',(45/10^27),5/10^38);
 // g793f1-keep-lcm-neg6-float4 (derived: Giac's own value, unchanged by patch 0065; at Digits 12, a double)
 Digits:=12:; pc("g793f1-keep-lcm-neg6-float4",'when(string(lcm(-6,approx(4)))=="-12.0",1,0)',1,1/10^30);
 // g149-cas-keep-forms (precision.yaml g149-cas-keep-acosh-neg2, g149-cas-keep-ln-neg-pi-pow-3/2, g149-cas-keep-sqrt-neg-pi-cubed, g149f1-cas-keep-*, derived)

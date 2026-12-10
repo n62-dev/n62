@@ -61,7 +61,7 @@ test("folded with a pick: the folded bar keeps its own boxes and has no Store â–
   await expect(toolbars(page)).toHaveCount(0);
   await expect(page.locator(FBAR).getByRole("button", { name: /Store|Copy/ })).toHaveCount(0);
   await expect(page.locator("[data-fold-acts]")).toHaveCount(0);
-  expect(await items()).toEqual(["unfold", "home", "slot", "mode", "angle", "menu"]); // the lock's folded-bar: (R940)
+  expect(await items()).toEqual(["unfold", "home", "slot", "mode", "digits", "angle", "menu"]); // the lock's folded-bar: (R940; R977: the chip's number)
   expect(await items()).toEqual(without); // a pick changes none of it
 });
 

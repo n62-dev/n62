@@ -442,6 +442,14 @@ describe("a move is a line the owner's decision backs", () => {
       'layers/help.shift: pinned "special settings", now "special help"',
     ]);
   });
+  it("R977: the chip's number is pinned after its word, open and folded; without its moves the lock fails", () => {
+    const pinned = applyMoves(lock, decisions).pins;
+    expect(Object.values(pinned["bar"] ?? {})).toEqual(["fold", "apps", "home", "slot", "mode", "digits", "angle", "menu"]);
+    expect(Object.values(pinned["folded-bar"] ?? {})).toEqual(["unfold", "home", "slot", "mode", "digits", "angle", "menu", "reserved"]);
+    const r977 = lock.moves.filter((m) => /^(folded-)?bar\//.test(m.entry) && m.decision === "Owner answers 2026-12-07");
+    expect(r977.map((m) => m.entry)).toEqual(["bar/6", "bar/7", "folded-bar/5", "folded-bar/6", "folded-bar/7"]);
+    expect(problems(actual, { ...lock, moves: lock.moves.filter((m) => !r977.includes(m)) })).toContain('bar/6: pinned "angle", now "digits" ("angle" is at 7)');
+  });
   it("needs a version and an existing line", () => {
     expect(compareLayout(edited(), { ...settled(), moves: [{ ...move, version: "soon" }] }, fixture)[0]).toContain('version "soon" is no version');
     expect(compareLayout(actual, { ...settled(), moves: [{ ...move, entry: "layers/nokey.shift" }] }, fixture)[0]).toBe("move layers/nokey.shift: no such line in the lock");

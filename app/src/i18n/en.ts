@@ -106,7 +106,8 @@ export const en = {
   "status.angle.rad": "Angle: radians",
   "status.angle.deg": "Angle: degrees",
   /** R709: the `STD 12 ▾` chip, read in words (the walk heard "STD" and "12"); a tap opens Mode on Format. */
-  "status.format": "Number format: {format}. Significant digits: {digits}. Tap to choose.",
+  "status.format": "Number format: {format}. Tap to choose.",
+  "status.digits": "Significant digits: {digits}. Tap to choose.",
   "status.modOff": "{mod} on. Double-tap to turn it off",
   "status.busy": "Working",
 } as const;

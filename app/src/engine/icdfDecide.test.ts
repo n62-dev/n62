@@ -67,4 +67,20 @@ describe.skipIf(!giacAvailable())("G846: a decision over a polished inverse dist
     // a cut over a bound variable is not read as a tie: 3 + 6 + 9 (k·3.0777, derived)
     expect(both("sum(floor(k*student_icdf(1,0.9)),k,1,3)")).toEqual(["18", "18"]);
   });
+
+  // G846f1: a difference 0 at all four runs only bounds it (below 10^-(P+20)): equal only when the two sides are the
+  // same expression, else a tie, refused. normald_icdf(3/10+10^-80) − normald_icdf(3/10) = 2.876E-80 (oracle, mpmath,
+  // tests/golden/precision.yaml prec-g846f1-*), so == is false and ≠ true, neither provable from the polish.
+  const N3 = "\\operatorname{normald\\_icdf}(\\frac{3}{10})";
+  it("G846f1: a difference 0 at every run between different sides is a tie, refused", () => {
+    const near = "\\operatorname{normald\\_icdf}(\\frac{3}{10}+10^{-80})";
+    expect(both(test(N3, "==", near))).toEqual(["error.undecided", "error.undecided"]);
+    expect(both(test(N3, "\\ne", near))).toEqual(["error.undecided", "error.undecided"]);
+  });
+
+  it("G846f1 control: the same expression on both sides is equal; a sign apart stays refused", () => {
+    expect(both(test(N3, "==", N3))).toEqual(["true", "true"]);
+    expect(both(test(N3, "\\ne", N3))).toEqual(["false", "false"]);
+    expect(both(test(N3, "==", "-\\operatorname{normald\\_icdf}(\\frac{7}{10})"))).toEqual(["error.undecided", "error.undecided"]);
+  });
 });
