@@ -355,6 +355,9 @@ const CANARIES: [string, string, RegExp, string][] = [
   // MPFR path (nor has the regularized one: it stays unevaluated at Digits > 14)
   ["0090-igamma-lower-tail.patch", "giac-2.1.0/src/usual.cc", /if \(z>0 && -z\+s\*std::log\(z\)-lngamma\(s\+1\)<-37\)\s*return regularize\?1:std::exp\(lngamma\(s\)\);/, "gen lower_incomplete_gamma(double s,double z,bool regularize,GIAC_CONTEXT){"],
   ["0090-igamma-lower-tail.patch", "giac-2.1.0/src/usual.cc", /return gendimerr\(contextptr\);\s*if \(s==2 && is_zero\(v\[1\],contextptr\)\)\s*return 0;/, "gen _lower_incomplete_gamma(const gen & args,GIAC_CONTEXT){"],
+  // G837, patch 0092 (after 0018, 0075): pow takes (a^b)^c as a^(b*c) for a free a ((x^3)^(1/3) = x, the real root,
+  // where the principal value at x < 0 is complex); the canary is 0018's cause
+  ["0092-pow-of-pow-odd-root-free-base.patch", "giac-2.1.0/src/gen.cc", /return inv\(pow\(base\._SYMBptr->feuille,exponent,contextptr\),contextptr\);\s*if \(u==at_pow && !has_i\(base\)\)\{/, "if (u==at_inv && base._SYMBptr->feuille.type==_SYMB"],
 ];
 
 const tar = tarball(SOURCES.giac);

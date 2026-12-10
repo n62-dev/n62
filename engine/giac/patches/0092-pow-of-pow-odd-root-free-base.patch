@@ -1,0 +1,25 @@
+# Upstream: giac 2.1.0 gen.cc pow, after patches 0018 and 0075 (hunt 2026-12-07, verified by sofia; G837). pow_of_pow_branch kept the old rewrite of (a^b)^c as a^(b*c) for an a with no numeric value (a free x, read as real), so (x^n)^(p/n) with an odd n became x^p: (x^3)^(1/3) = x, (x^3)^(2/3) = x^2, (x^5)^(1/5) = x. For a negative real x the principal value is |x|^p*e^(i*p*pi/n) (((-1/2)^3)^(1/3) is 0.25+0.433012701892*i), so every route that put a value in later claimed the real root: int((x^3)^(1/3),x,-1,0) = -1/2 (principal 0.25+0.433012701892*i), limit((x^3)^(1/3),x,-1) = -1 (0.5+0.866025403784*i), subst(diff((x^3)^(1/3),x),x=-1) = 1, solve((x^3)^(1/3)=-2,x) = [-2] (no principal solution). Now an odd b (not 1 or -1) with b*c an integer and c not an integer takes the rule only where a >= 0 is proven (is_greater(a,0): assume(x>=0), x^2+1, exp(x)); elsewhere the power stays as typed and its evalf is the principal value. An even b ((x^2)^(1/2) = abs(x)), a numeric a (patch 0018 decides on its double), and surd keep their form.
+# Changed by Pascaline contributors, 2026-12-10
+--- a/src/gen.cc
++++ b/src/gen.cc
+@@ -6965,8 +6965,19 @@
+     else if (av.type==_CPLX && av._CPLXptr->type==_DOUBLE_ && (av._CPLXptr+1)->type==_DOUBLE_){
+       re=av._CPLXptr->_DOUBLE_val; im=(av._CPLXptr+1)->_DOUBLE_val;
+     }
+-    else
++    else {
++      // N62 patch 0092 (G837): (a^n)^(p/n) with an odd n and an a with no numeric value is a^p only where a >= 0 is
++      // proven (an assumed x>=0, x^2+1, exp(x)): for a negative real a the principal value is |a|^p*e^(i*p*pi/n), so
++      // (x^3)^(1/3) = x claimed the real root ((-1/8)^(1/3) is 0.25+0.433*i, not -0.5). Elsewhere the power stays.
++      if (b.type==_INT_ && b.val%2!=0 && b.val!=1 && b.val!=-1){
++        gen bc=b*c;
++        if (bc.type>_IDNT)
++          bc=normal(bc,contextptr);
++        if (is_integer(bc))
++          return is_greater(a,0,contextptr)?1:0;
++      }
+       return 1;
++    }
+     if (im==0 && bi==0 && (re>=0 || (bd==std::floor(bd) && std::fmod(bd,2.0)==0)))
+       return 1;
+     double t=bd*std::atan2(im,re); // im(b*ln(a))
