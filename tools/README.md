@@ -10,7 +10,7 @@ tools/stay-awake.sh <serial> --restore-real   # when the device leaves the lanes
 tools/devlock.sh acquire <serial|host-cpu|integ|nodemods|pass> <owner> [wait_s]   # release / status / break; integ = the phase-1 worktree
 tools/ntfy.sh <decide|approve|stopped|done|info> "<title>" "<message>"   # ping the owner's phone; when: .claude/agents/coord.md "Calling the owner"
 
-tools/device-build.sh [--measure] [--install] [--engine-dir DIR] # build our APK (wraps ./build.sh), prints its path; --measure skips the size check
+tools/device-build.sh [--measure] [--install] [--engine-dir DIR] # build our APK (wraps ./build.sh), prints its path; under --measure a failing size check only warns
 tools/core-device.sh --checks [--only A66]                        # A202: run dash and key click readings (test-device/checks.device.spec.ts); build with --test --measure; sets and restores sound_effects_enabled
 tools/device-build.sh --test --install                             # the test build: WebView debugging on (never release), installed on $ANDROID_SERIAL
 tools/core-device.sh [--only c05,c07]                             # the core list on the device's WebView over adb (A32): lock, stay-awake, pm clear per case; CORE DEVICE line, .coord/device-runs.jsonl
