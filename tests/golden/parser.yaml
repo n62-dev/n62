@@ -44,6 +44,11 @@ cases:
   - { id: "arithmetic-36", latex: "1\\div x^{2}", expect: "1/x^2", source: "derived", g2: 6, group: "arithmetic", note: "F26 (R30): unchanged" }
   - { id: "arithmetic-37", latex: "2x\\div4", expect: "x/2", source: "derived", g2: 6, group: "arithmetic", note: "F26 (R30): unchanged" }
   - { id: "arithmetic-38", latex: "1\\div2^{3}x", expect: "x/8", source: "derived", g2: 6, group: "arithmetic", note: "F26 (R30): in a flat line ÷ takes one factor, then the product goes on left to right" }
+  - { id: "r984-paren-plus", latex: "\\left(1+\\right)", error: true, message: "the line ends after +: something is missing", source: "derived", group: "arithmetic", note: "R984 (F528): the bracket ends after +, said as 1+ is (R575), never its closing delimiter" }
+  - { id: "r984-sqrt-plus", latex: "\\sqrt{1+}", error: true, message: "the line ends after +: something is missing", source: "derived", group: "arithmetic", note: "R984: never the LaTeX brace the user did not type" }
+  - { id: "r984-frac-plus", latex: "\\frac{1}{2+}", error: true, message: "the line ends after +: something is missing", source: "derived", group: "arithmetic", note: "R984: the denominator ends after +" }
+  - { id: "r984-abs-minus", latex: "\\left|1-\\right|", error: true, message: "the line ends after −: something is missing", source: "derived", group: "arithmetic", note: "R984: the |…| box ends after −" }
+  - { id: "r984-pow-times", latex: "2^{3\\times}", error: true, message: "the line ends after ×: something is missing", source: "derived", group: "arithmetic", note: "R984: the exponent ends after ×" }
   # --- fractions
   - { id: "fractions-01", latex: "\\frac12", expect: "1/2", source: "derived", group: "fractions" }
   - { id: "fractions-02", latex: "\\frac{1}{2}", expect: "1/2", source: "derived", group: "fractions" }
