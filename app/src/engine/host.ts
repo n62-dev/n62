@@ -51,7 +51,7 @@ import { readPlotValues, type PlotValue } from "./plotValues.ts";
 import { exportText, importText } from "./library.ts";
 import { DefsReplay } from "./defsReplay.ts";
 import { CONSTANT_NAMES, DefsLog } from "./defsLog.ts";
-import { icdfForms } from "./icdfForms.ts";
+import { icdfForms, typedError } from "./icdfForms.ts";
 import { casAnswer, casDecide, casErrorAnswer, casRefusals, type CasError, type CasRun } from "./casSteps.ts";
 import { deadEngine, startDead } from "./dead.ts";
 import { giacFree } from "./giacFree.ts";
@@ -836,9 +836,9 @@ export class EngineHost implements FactsHost {
     // G39: `a:=sum(cos(k),k,1,inf)` must store nothing when its value is refused, so an assignment whose value holds a
     // definite integral, a series or a limit runs its right-hand side first, is checked, and only then stored.
     // G100: how the input stores, from its tree (stores.ts); the value is cut from the exact text; G847: icdfForms.ts
-    const form = this.formFor(input);
+    const form = this.formFor(input), once = form.once || (!form.assignment && form.stores); // G847 fix round 2: an error of `once` is not run again
     const userFn = ((b) => (name: string): boolean => b(name) && !(name in ENGINE_DEFINITIONS) && !WORKER_DEFINITION_NAMES.includes(name))(notBuiltin(this.giac));
-    const typedExact = toExactLiterals(input), { text: exactInput, hidden: icdfHidden } = icdfForms(this.giac, typedExact, userFn, form.once || (!form.assignment && form.stores), form.noValue);
+    const typedExact = toExactLiterals(input), { text: exactInput, hidden: icdfHidden } = icdfForms(this.giac, typedExact, userFn, once, form.noValue);
     const asg0 = formIn(form, exactInput).assignment;
     const badIndex = indexRefusal(this.giac, asg0 ? asg0.rhs : exactInput, this.isList); // R630: an index of a list or matrix, as in Home, nothing stored
     if (badIndex) return fail(badIndex.text, badIndex.code);
@@ -858,7 +858,7 @@ export class EngineHost implements FactsHost {
     let text: string;
     let ambiguous: boolean;
     try {
-      text = run(); if (isError(text) && body === exactInput && exactInput !== typedExact) text = run(typedExact); // G847: the error names the input as typed
+      text = run(); if (isError(text) && body === exactInput && exactInput !== typedExact) text = once ? typedError(this.giac, text, typedExact) : run(typedExact); // G847: as typed
       ambiguous = this.strict.ambiguousPower();
     } catch (e) {
       if (e instanceof GiacSyntaxError) return fail(e.message, "syntax");

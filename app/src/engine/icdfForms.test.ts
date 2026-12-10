@@ -129,3 +129,27 @@ describe.skipIf(!giacAvailable())("G847f1: a Giac word no built-in by its print 
     });
   }
 });
+
+/** G847f1 fix round 2 (run 2138): Giac's error for a written law form named the call as typed by running the input again as
+ *  typed; an input that runs once (a call of a function that stores a global) did its store twice. */
+describe.skipIf(!giacAvailable())("G847f1: a failed input that runs once is not run again (real Giac)", () => {
+  let host: EngineHost;
+  const cs = { ...defaultCasSettings, digits: 12 };
+  beforeAll(async () => {
+    host = await nodeHost();
+    host.cas("g847qi(x):={g847qn:=g847qn+1; return x;}", cs);
+  });
+  const counted = (input: string): [string, string] => {
+    host.cas("g847qn:=0", cs);
+    const r = host.cas(input, cs).result;
+    return [r.ok ? `ok ${r.text}` : r.text.split("\n")[0]!.trim(), host.cas("g847qn", cs).result.text];
+  };
+  it("its store is done once and its error names the call as typed", () => {
+    expect(counted("g847qi(1)+icdf(gammad(2,3),2)")).toEqual(["GIAC_ERROR: icdf(gammad(2,3),2)", "1"]);
+    expect(counted("g847qi(1)*icdf(normald(0,1),3)")).toEqual(["GIAC_ERROR: icdf(normald(0,1),3)", "1"]);
+    expect(counted("g847qi(1)+icdf(normald(icdf(gammad(2,3),2),1),1/10)")).toEqual(["GIAC_ERROR: icdf(gammad(2,3),2)", "1"]);
+  });
+  it("control: an input that runs again names its error as typed too", () => {
+    expect(counted("icdf(gammad(2,3),2)")).toEqual(["GIAC_ERROR: icdf(gammad(2,3),2)", "0"]);
+  });
+});

@@ -39,17 +39,38 @@ function lawCall(args: readonly string[], q: Quoting): [string, string[]] | null
   return null;
 }
 
-/** `text` with every icdf(law(args),p) and icdf(law,args,p) of a polished law written as law_icdf(args,p). */
-export function lawForms(text: string, q: Quoting): string {
+/** The rewrites of lawForms in their order: each call's text before (`from`) and after (`to`), inner calls written. */
+function lawSteps(text: string, q: Quoting): { text: string; steps: { from: string; to: string }[] } {
   let s = text;
+  const steps: { from: string; to: string }[] = [];
   // from the last call back: a rewrite leaves the places before it as they were; an inner call is written first
   for (let guard = 0; guard < 100; guard++) {
     const c = callsOf(s, ["icdf"], q).reverse().find((k) => k.close > 0 && lawCall(topLevelArgs(s.slice(k.open + 1, k.close), q), q));
-    if (!c) return s;
+    if (!c) break;
     const [inverse, args] = lawCall(topLevelArgs(s.slice(c.open + 1, c.close), q), q)!;
-    s = `${s.slice(0, c.at)}${inverse}(${args.join(",")})${s.slice(c.close + 1)}`;
+    const to = `${inverse}(${args.join(",")})`;
+    steps.push({ from: s.slice(c.at, c.close + 1), to });
+    s = `${s.slice(0, c.at)}${to}${s.slice(c.close + 1)}`;
   }
-  return s;
+  return { text: s, steps };
+}
+
+/** `text` with every icdf(law(args),p) and icdf(law,args,p) of a polished law written as law_icdf(args,p). */
+export function lawForms(text: string, q: Quoting): string {
+  return lawSteps(text, q).text;
+}
+
+/** Fix round 2 (run 2138): Giac's `error` for the run of lawForms(`typed`) with each written call as typed, in Giac's print
+ *  of both (quote: nothing runs), the last rewrite undone first. For an input that runs once, which must not run again as
+ *  typed to name its error so (a store would be done twice). */
+export function typedError(giac: Giac, error: string, typed: string): string {
+  const printed = (e: string): string => giac.eval(`quote(${e})`);
+  let out = error;
+  for (const { from, to } of lawSteps(typed, "typed").steps.reverse()) {
+    const [f, t] = [printed(from), printed(to)];
+    if (!f.startsWith("GIAC_ERROR") && !t.startsWith("GIAC_ERROR") && t.length > 0) out = out.split(t).join(f);
+  }
+  return out;
 }
 
 /** Reaching the polish through `input`'s user functions (`userFn`): the input with each of them that reaches a polished
