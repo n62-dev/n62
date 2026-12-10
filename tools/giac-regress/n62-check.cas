@@ -1525,4 +1525,6 @@ Digits:=40:; pc("g553-keep-floor-pythagoras-minus-2-40",'floor(sin(1)^2+cos(1)^2
 Digits:=40:; pc("g803-keep-convert-129-2-8",'when((convert(129,2,8))==[1,0,0,0,0,0,0,1],1,0)',1,1/10^30);
 // g803-keep-convert-123-base-8 (derived: Giac's help example, unchanged by patch 0067)
 Digits:=40:; pc("g803-keep-convert-123-base-8",'when((convert(123,base,8))==[3,7,1],1,0)',1,1/10^30);
+// g848f1-igamma-huge-a-time-30 (derived: Giac's time() of the evaluation, in seconds, under 2)
+Digits:=40:; pc("g848f1-igamma-huge-a-time-30",'when(time(evalf(igamma(10^(10^6),1/10,1),30))<2,1,0)',1,1/10^30);
 print("n62-check: "+pasfail+" of "+pasn+" failed");

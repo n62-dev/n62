@@ -107,6 +107,11 @@ function numberEnd(s: string, i: number): number {
 /** A power after a number: `^`, or MathLive's one-line `\char"5E` (F26). */
 const POWER = /^\s*(?:\^|\\char\s*"5E)/;
 
+/** R981, R981f1: a quantity and its slot (`slotted`: a plain number, a result chip or a stored name with a unit) before a
+ *  power (`rest` starts with one) go in brackets: the parser reads the power on the two (R28: (2 u)³), so it is never drawn
+ *  as the slot's own (2 m³). `can`: false where the power is refused anyway (a σ's, an ᴇ number's; R365). */
+const powerBracket = (slotted: string, rest: string, can = true): string => (can && POWER.test(rest) ? `\\left(${slotted}\\right)` : slotted);
+
 /** A number followed by `\degree`, `\prime` or `\doubleprime` is part of a DMS angle, which takes no slot. */
 const DMS = /^\\(?:degree|prime|doubleprime)(?![A-Za-z])/;
 
@@ -202,8 +207,11 @@ export function slotFormula(latex: string, end = true, table: ChipTable = {}): S
    *  parser places inside a chunk copied whole gets none (never one moved), so the request names it free (not `slotted`). */
   const names: string[] = [];
   let next = 0;
-  const nameSlots = (i: number): string => {
-    let at = "";
+  let out = "";
+  /** Where in `out` the last thing written that is no subscript or space began: a name's start when a name ends here. */
+  let atom = 0;
+  /** `out` with the slots of the names that end at `i`; R981f1: a stored one's (a `name:` chip) in brackets with its name before a power. */
+  const nameSlots = (i: number): void => {
     for (; next < found.length && (found[next] as { at: number }).at <= i; next++) {
       const { name: n, at: where } = found[next] as { name: string; at: number };
       if (where !== i) continue;
@@ -211,17 +219,16 @@ export function slotFormula(latex: string, end = true, table: ChipTable = {}): S
       const mark = `\u0001${names.length}`;
       slots.push(mark);
       if (table[nameKey(n)]) chips[mark] = nameKey(n);
-      at += `\\placeholder[${mark}]{}`;
+      out = out.slice(0, atom) + powerBracket(`${out.slice(atom)}\\placeholder[${mark}]{}`, src.slice(i), table[nameKey(n)] !== undefined);
     }
-    return at;
   };
-  let out = "";
   let i = 0;
   /** The last thing written was a name's letter (x2: the 2 is the name's, no number with a slot; R346: x's slot is before it). */
   let name = false;
   while (i < src.length) {
-    out += nameSlots(i);
+    nameSlots(i);
     const c = src[i] as string;
+    if (c !== "_" && c !== " ") atom = out.length;
     const letter: boolean = name;
     name = /[A-Za-z]/.test(c) || (letter && /\d/.test(c)); // (x23: the digits stay the name's)
     if (c === "\\") {
@@ -238,15 +245,15 @@ export function slotFormula(latex: string, end = true, table: ChipTable = {}): S
           if (hex[1]?.toUpperCase() === "5E") j = exponentEnd(src, j);
         }
       }
-      out += src.slice(i, j);
-      // R63: a result chip is a number with a slot after it, which the units key fills with the chip's unit
+      // R63: a result chip is a number with a slot after it, which the units key fills with the chip's unit (R981f1: before
+      // a power, the two in brackets)
       const res = macro === "res" ? /^\\res\s*\{(\d+)\}/.exec(src.slice(i, j)) : null;
       if (res) {
         const id = `u${slots.length - names.length + 1}`; // (R315: a name's slot comes after)
         slots.push(id);
         chips[id] = `res:${res[1] as string}`;
-        out += `\\placeholder[${id}]{}`;
-      }
+        out += powerBracket(`${src.slice(i, j)}\\placeholder[${id}]{}`, src.slice(j));
+      } else out += src.slice(i, j);
       i = j;
     } else if (c === "^" || c === "_") {
       // an exponent or a subscript holds no slot (a unit's power is the slot's own); a name's subscript (T_{a}) is the name's
@@ -264,20 +271,20 @@ export function slotFormula(latex: string, end = true, table: ChipTable = {}): S
       const sigma = afterSigma(src, j);
       // R981: a power on a plain number is the number's and its slot's (R28 reads (2 u)³), so the two go in brackets and
       // the power is never drawn as the slot's own (2 m³); a σ's or an ᴇ number's (×10ⁿ's) power is refused (R365), so not there
-      const bracket = sigma.end === j && !/ᴇ|\\emark|\\times|\\cdot/.test(src.slice(i, j)) && POWER.test(src.slice(j));
+      const can = sigma.end === j && !/ᴇ|\\emark|\\times|\\cdot/.test(src.slice(i, j));
+      const rest = src.slice(sigma.end);
       j = sigma.end;
       const id = `u${slots.length - names.length + 1}`; // (R315: a name's slot comes after)
       slots.push(id);
       if (sigma.chip) chips[id] = sigma.chip;
-      const slotted = `${src.slice(i, j)}\\placeholder[${id}]{}`;
-      out += bracket ? `\\left(${slotted}\\right)` : slotted;
+      out += powerBracket(`${src.slice(i, j)}\\placeholder[${id}]{}`, rest, can);
       i = j;
     } else {
       out += c;
       i++;
     }
   }
-  out += nameSlots(i);
+  nameSlots(i);
   if (names.length === 0) return { latex: `${out}${to}`, slots, ...(Object.keys(chips).length ? { chips } : {}) };
   const n = slots.length - names.length;
   const id = (s: string): string => (s.startsWith("\u0001") ? `u${n + Number(s.slice(1))}` : s);

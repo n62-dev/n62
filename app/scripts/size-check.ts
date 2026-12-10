@@ -654,8 +654,12 @@ export const LAZY_PARTS = ["src/views/sheetKeys.ts", "src/views/tmplSheet.ts", "
  *  60,260 → 60,390 B (R977, the format chip's two targets): phase-1 7d6000f47 holds 60,259 B (170,315 B raw), the branch 60,335 B
  *  (170,618 B raw): StatusLine.svelte's second button (`chip-digits`, its press flag, label and CSS: the word's touch box, the
  *  divider moved to the number), its spoken name in en.ts and App.svelte's openMode opening the row's list. 60,335 B + 0.05 kB,
- *  rounded up to 10 B. */
-export const START_PIN_GZIP = 60_390;
+ *  rounded up to 10 B.
+ *  60,260 → 60,410 B (R991, a bar tap and back wait for the sheet's view): its base (phase-1 24ee2fa5b) measures 60,259-60,260 B (170.31 kB raw), the branch 60,353-60,355 B (170.55 kB raw; both by pins 5 B apart): route.ts back (Android back on a sheet joins the keys' queue) and a queued Enter's wait for the row before it (Session.job), App.svelte's back layer held while a load is (sheetLoad reactive), the front's guard flag for backLayer.ts adopt, the routing context for the e2e harness (shell.route). 60,355 B + 0.05 kB, rounded up to 10 B.
+ *  60,390 → 60,500 B (R991 merged with phase-1's R977): the merge measures 60,442 B (170,896 B raw): R977's second chip button
+ *  and R991's back in the keys' queue side by side, each as measured on its own branch above (both on 60,259-60,260 B).
+ *  60,442 B + 0.05 kB, rounded up to 10 B. */
+export const START_PIN_GZIP = 60_500;
 
 /** R103 (vr-4): the classic inline scripts of index.html run before the first paint, outside every chunk: the stored look
  *  (R50e) and the too-old WebView check. Their gzip sizes, each script alone and summed (as the start chunk sums its

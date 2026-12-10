@@ -1,4 +1,4 @@
-# Upstream: giac 2.1.0 usual.cc lower_incomplete_gamma(double,double,bool) and _lower_incomplete_gamma (G848): the double routine returned 1 (Gamma(s) unregularized) whenever z^s*exp(-z)/Gamma(s+1) was below exp(-37), a test for the complete tail past s that also holds for a tiny z below s, where the lower tail is tiny: igamma(2,3e-13,1) = 1 (right 4.49999999999910e-26, mpmath gammainc), igamma(5,1e-8,1) = 1 (8.33333326388889e-43), igamma(2.5,1e-20) = 1.32934038818 (Gamma(5/2); right 4e-51), so gammad_cdf(2,3,10^-13) = 1; the regularized igamma had no MPFR path, so evalf(igamma(2,3/10^13,1),30) stayed unevaluated, and the unregularized one took an MPFR x below epsilon (1e-12) for 0 (evalf(igamma(5/2,10^-20),40) = 0). Now the shortcut runs only for z >= s (the continued fraction below takes z < s, as it did above exp(-37)); and for real a > 0 and x > 0, one MPFR and the other MPFR or exact, with 2*x <= a+1, the lower igamma, regularized or not, is its series x^a*exp(-x)/Gamma(a+1)*sum(x^n/((a+1)...(a+n))) (times Gamma(a) unregularized), whose terms are positive and at most half the one before, at the arguments' precision plus 64 bits and t's exponent (t = a*ln(x)-x-lngamma(a+1)). Other arguments keep Giac's path (unevaluated at Digits > 14).
+# Upstream: giac 2.1.0 usual.cc lower_incomplete_gamma(double,double,bool) and _lower_incomplete_gamma (G848): the double routine returned 1 (Gamma(s) unregularized) whenever z^s*exp(-z)/Gamma(s+1) was below exp(-37), a test for the complete tail past s that also holds for a tiny z below s, where the lower tail is tiny: igamma(2,3e-13,1) = 1 (right 4.49999999999910e-26, mpmath gammainc), igamma(5,1e-8,1) = 1 (8.33333326388889e-43), igamma(2.5,1e-20) = 1.32934038818 (Gamma(5/2); right 4e-51), so gammad_cdf(2,3,10^-13) = 1; the regularized igamma had no MPFR path, so evalf(igamma(2,3/10^13,1),30) stayed unevaluated, and the unregularized one took an MPFR x below epsilon (1e-12) for 0 (evalf(igamma(5/2,10^-20),40) = 0). Now the shortcut runs only for z >= s (the continued fraction below takes z < s, as it did above exp(-37)); and for real a > 0 and x > 0, one MPFR and the other MPFR or exact, with 2*x <= a+1, the lower igamma, regularized or not, is its series x^a*exp(-x)/Gamma(a+1)*sum(x^n/((a+1)...(a+n))) (times Gamma(a) unregularized), whose terms are positive and at most half the one before, at the arguments' precision plus 64 bits and t's exponent (t = a*ln(x)-x-lngamma(a+1)); a t past MPFR's exponent range (below (emin-1)*ln(2) or above emax*ln(2)) stops before the precision grows (G848f1: evalf(igamma(10^(10^6),1/10,1),30) took 93 s at the raised precision for the same refusal). Other arguments keep Giac's path (unevaluated at Digits > 14).
 # Changed by Pascaline contributors, 2026-12-09
 --- a/src/usual.cc
 +++ b/src/usual.cc
@@ -14,7 +14,7 @@
        return regularize?1:std::exp(lngamma(s));
      if (z<0){
        // FIXME: this does not work if z is large with double precision
-@@ -9918,6 +9921,114 @@
+@@ -9918,6 +9921,119 @@
      return undef; //error
    }
  
@@ -92,6 +92,11 @@
 +      mpfr_sub(t,t,term,MPFR_RNDN); // a*ln(x)-x-lngamma(a+1), or a*ln(x)-x-ln(a)
 +      long et=mpfr_zero_p(t)?0:long(mpfr_get_exp(t));
 +      if (pass==0){
++	// past MPFR's exponent range (t below (emin-1)*ln(2) or above emax*ln(2)) exp(t) is 0 or infinite in pass 1 too:
++	// stop before the precision grows by t's exponent, which made a huge a pay for an MPFR lngamma at millions of bits
++	// (G848f1: evalf(igamma(10^(10^6),1/10,1),30) took 93 s for the same unevaluated answer)
++	if (mpfr_cmp_d(t,(double(mpfr_get_emin())-1)*std::log(2.0))<0 || mpfr_cmp_d(t,double(mpfr_get_emax())*std::log(2.0))>0)
++	  break;
 +	if (et>0)
 +	  wprec=prec+64+et;
 +	continue;
@@ -129,7 +134,7 @@
    gen _lower_incomplete_gamma(const gen & args,GIAC_CONTEXT){
      if ( args.type==_STRNG && args.subtype==-1) return  args;
      if (args.type!=_VECT)
-@@ -9932,6 +10043,15 @@
+@@ -9932,6 +10048,15 @@
        return lower_incomplete_gamma(v[0]._DOUBLE_val,v[1]._DOUBLE_val,s==3?!is_zero(v[2]):false,contextptr);
      if (s<2 || s>3)
        return gendimerr(contextptr);
