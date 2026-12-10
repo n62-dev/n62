@@ -62,7 +62,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 | N39 | [R348](packages/R348.md) the unit view on an equation: no → Check, … | ron, Sonnet | `p1/ron-unitequation` | G388, R346 |
 | N40 | [R521](packages/R521.md) Solve solves with the rows' units: the answe … | ron, Opus | `p1/ron-solvewithunits` | R502, G522 |
 | N41 | [R503](packages/R503.md) unit slots in Solve's equations: `d = v·t + … | ron, Opus | `p1/ron-solveeqslots` | R521, R348 |
-| N46 | [R993](packages/R993.md) allocate waits for the name store's start | ron, Opus | `p1/ron-namestart` | – |
 | N47 | [R994](packages/R994.md) Restore silently offers a row deleted here | ron, Opus | `p1/ron-restoredeleted` | – |
 | N48 | [R1001](packages/R1001.md) only a store allocates a name pair | ron, Opus | `p1/ron-storepairs` | – |
 | N49 | [R1002](packages/R1002.md) a sign typed into a power's empty base goes into the box | ron, Opus | `p1/ron-signinbase` | – |
