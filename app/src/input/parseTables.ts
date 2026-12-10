@@ -121,6 +121,13 @@ export interface UnitsInfo {
    *  the σ's last (its % with it, R104; a sign before it not), the prompt id of the unit slot right after it, and `neg`
    *  when a unary minus went inside it (negateUncertain: -20 ± 0.5 is pasupm(-20,0.5)). The sheet's labels (budget/rows.ts). */
   typed?: { from: number; to: number; slot?: string; neg?: true }[];
+  /** R346: the free names (a letter, with its subscript, a Greek letter, a name token; never a call's name or a name bound by
+   *  ∫, ∑, ∏, d/dx, lim, → or |ₓ₌ₐ) that appear outside a script (an exponent, a root's index, a log's base, a bound), in
+   *  written order: the engine name, `at` the LaTeX index right after its first such appearance (where the unit view puts its
+   *  slot, unitFormula.ts slotFormula), and the prompt id of the slot read right after a name, if any. */
+  names?: { name: string; at: number; slot?: string }[];
+  /** R346: the whole formula is one name times its slot: that slot's index in `slots` (G387's `lone`). */
+  lone?: number;
 }
 
 /** What the parser found besides the expression. */

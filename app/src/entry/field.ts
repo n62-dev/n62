@@ -17,7 +17,7 @@ import { EMARK, isChipLatex } from "./macros.ts";
 import { lineTouch } from "./lineTouch.ts";
 import { eNumberStart, isNumberLatex, numberRunStart } from "./numberRun.ts";
 import { crossRun, nextBox, settle } from "./stops.ts";
-import { GROW_MATRIX, type Grown } from "./matgrow.ts";
+import { GROW_MATRIX, toCellEnd, type Grown } from "./matgrow.ts";
 import { PLACEHOLDER, atomStart, depthAt, isOperator, isPair, latexAt } from "./boxes.ts";
 import { termRange } from "./term.ts";
 import { undoStep } from "./undoStep.ts";
@@ -336,6 +336,9 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   // R358: a letter or ⌫ under Alpha lock, its lock run (route.ts wordKey); any other key closes the word
   const word = (a.kind === "type" && isWordLetter(a.text)) || (a.kind === "cmd" && a.name === "deleteBackward") ? a.word : undefined;
   if (word === undefined) endWord(mf);
+  // R982 (F526): the separator key (`,`; `;` with the decimal comma) in a matrix cell outside any bracket is ▶ from the cell's end
+  if (a.kind === "type" && a.text === (decimalComma ? ";" : ",") && toCellEnd(mf))
+    return onField(mf, { kind: "cmd", name: "moveToNextChar" }, grown, decimalComma);
   // R185: a tapped ▶ or ▼ (or a hardware arrow) at the edge of Shift + 5's matrix adds a column or row, or takes back an
   // empty one; a drag step on the pad (its action marked `drag` by the Keypad) only moves
   if (a.kind === "cmd" && !("drag" in a) && grown?.key(mf, a.name)) {

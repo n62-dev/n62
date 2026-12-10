@@ -4,13 +4,14 @@
 // rows a and b G272's oracle rows (tests/golden/oracle_budget.py, via budget/model.test.ts); the rest derived by hand:
 // a chip of σ 1.2 times (2.000 ± 0.005): t = (2·1.2)² = 5.76, (39.488·0.005)² = 0.0389825536, second 1.2²·0.005² =
 // 0.000036, so 99.3 %, 0.7 %, < 0.1 %; three equal terms 33.3 % each (G272 row m); one term alone 100.0 %.
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import type { HistoryItem } from "../state/session.svelte.ts";
 import type { UnitRow } from "../units/types.ts";
 import { decimalFromString, type DecimalValue } from "../engine/format.ts";
 import { latexToGiacInfo } from "../input/latex-to-giac.ts";
 import { filledLatex, slotFormula } from "../input/unitFormula.ts";
 import { typedInputs, uncRows } from "./rows.ts";
+import { NameTable, setNames } from "../engine/nameRegistry.ts";
 import { uncHead } from "../views/uncSheet.ts";
 
 const dec = (s: string): DecimalValue => decimalFromString(s) as DecimalValue;
@@ -352,5 +353,30 @@ describe("R328: the uncertainty sheet's rows (variant A)", () => {
     expect(uncRows(unitRow("5\\pm0.2", "", "m", {}), false)).toBeNull();
     // stored terms are read back unchecked: a bad shape is no table, never a throw
     expect(uncRows(row({ uncTerms: [{ key: "G", t: 5 }] as never }), false)).toBeNull();
+  });
+});
+
+describe("R1003: typedInputs reads a row's name tokens through the registry, as the row read them", () => {
+  afterEach(() => setNames(new NameTable()));
+  const DELTA_FIRST = [{ display: "ΔT", engine: "DeltaT" }, { display: "DeltaT", engine: "DeltaT_" }];
+  const ASCII_FIRST = [{ display: "DeltaT", engine: "DeltaT" }, { display: "ΔT", engine: "DeltaT_" }];
+  const item = (name: string) =>
+    unitRow(`${name}\\times\\left(3\\pm0.1\\right)`, `${name}\\times\\left(3\\pm0.1\\,\\mathrm{m}\\right)`, "m", { terms: [{ t: "0.04", uy: "0.2" }], second: "0" }, { chips: {} });
+  // each row with only its own name's value stored (the other one purged): the row's name is the pair's engine name
+  it.each([
+    ["ΔT first", "\\operatorname{\\Delta T}", "DeltaT", DELTA_FIRST],
+    ["ΔT first", "\\operatorname{DeltaT}", "DeltaT_", DELTA_FIRST],
+    ["DeltaT first", "\\operatorname{DeltaT}", "DeltaT", ASCII_FIRST],
+    ["DeltaT first", "\\operatorname{\\Delta T}", "DeltaT_", ASCII_FIRST],
+  ])("%s: %s with %s stored is read, its ± labelled", (_order, name, engine, pairs) => {
+    setNames(new NameTable(pairs));
+    expect(typedInputs(item(name), false, new Set([engine]))).toEqual(["3 ± 0.1 m"]);
+  });
+  it("controls: with both values stored each row reads; a name with no pair and no value is still refused", () => {
+    setNames(new NameTable(ASCII_FIRST));
+    const both = new Set(["DeltaT", "DeltaT_"]);
+    expect(typedInputs(item("\\operatorname{\\Delta T}"), false, both)).toEqual(["3 ± 0.1 m"]);
+    expect(typedInputs(item("\\operatorname{DeltaT}"), false, both)).toEqual(["3 ± 0.1 m"]);
+    expect(typedInputs(item("\\operatorname{\\Delta x}"), false, both)).toBeNull();
   });
 });

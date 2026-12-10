@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Debug: what Giac holds after the Function app's Area of x^-0.99 on [0, 1] (pasex: the exact integral; pasar: Romberg)
-const W = "../../../app/src/engine/";
+const W = "../../../../app/src/engine/";
 const { EngineHost } = await import(W + "host.ts");
 const { loadNodeGiac } = await import(W + "nodeGiac.ts");
 const { defaultHomeSettings } = await import(W + "homeEval.ts");

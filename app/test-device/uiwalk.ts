@@ -8,11 +8,16 @@
 // map:  explores every state reachable from the roots (sheets, layers, overlays) and every edge out of it, and writes
 //       its profile's part of ui-map.json: states (with a screenshot, an audit and the accessibility names) and edges (from, action, to,
 //       ms, console errors, where Back and × lead).
-// walk: replays every edge of an existing map and writes walk-<profile>.json: the state reached against the map's.
+// walk: replays every edge of an existing map and writes walk-<profile>.json: the state reached against the map's, where Back leads
+//       from it, the controls with no good name and the too-small controls the map does not know. The last line is
+//       `WALK <profile>: <as mapped>/<edges> edges as mapped, back <bad>, names <bad>, targets <new>` (tools/uiwalk-device.sh reads it).
+//       --results FILE: where the results go (default: walk-<profile>.json beside the map); --fails DIR: a screenshot of each failed edge;
+//       --roots a,b: only these roots; --part k/n: the k-th of n equal runs of each root's edges (a root too long for one 10-minute slice).
 import { _android as android, type AndroidDevice, type CDPSession, type Page } from "@playwright/test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { audit, inventory, locate, readSig, type Audit, type Sig, type Target } from "./uiwalk-page.ts";
+import { nameProblem, newErrors, smallKind } from "./uiwalk-checks.ts";
 
 const PKG = "dev.n62.calc";
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
@@ -26,6 +31,11 @@ const MODE = arg("mode", "map");
 const MAX_DEPTH = Number(arg("depth", "6"));
 const MAX_EDGES = Number(arg("max-edges", "6000"));
 const SAMPLE = Number(arg("sample", "1"));
+const RESULTS = arg("results", "");
+const FAILS = arg("fails", "");
+const partArg = /^([1-9][0-9]*)\/([1-9][0-9]*)$/.exec(arg("part", "1/1"));
+if (!partArg || Number(partArg[1]) > Number(partArg[2])) throw new Error("--part takes k/n with 1 <= k <= n");
+const [PART_K, PART_N] = [Number(partArg[1]), Number(partArg[2])];
 const SHOTS = join(OUT, "shots", PROFILE);
 mkdirSync(SHOTS, { recursive: true });
 
@@ -206,6 +216,8 @@ const box = async (sel: string, last = true): Promise<{ x: number; y: number; w:
     [sel, last] as const,
   );
 const GESTURES: Record<string, () => Promise<void>> = {
+  // A240: for the walker's self-test alone, an "edge" that raises a page error (no map holds it)
+  "selftest-error": async () => { await page.evaluate(() => { setTimeout(() => { throw new Error("uiwalk self-test"); }); }); },
   "row-hold-result": async () => { const b = await box("article.item [data-testid=result]"); if (b) await hold(b.x + b.w / 2, b.y + b.h / 2, 700); },
   "row-hold-input": async () => { const b = await box("article.item button.in"); if (b) await hold(b.x + b.w / 2, b.y + b.h / 2, 700); },
   "row-swipe-left": async () => { const b = await box("article.item"); if (b) await drag(b.x + b.w * 0.8, b.y + b.h / 2, -b.w * 0.6, 0, 200); },
@@ -574,16 +586,29 @@ async function walk(): Promise<void> {
     if (s.path.length === 0 && !s.foreign) rootKey.set(s.root, s.key); // so an edge back at the root's rest replays, no relaunch
   }
   const byId = new Map(map.states.map((s) => [s.id, s]));
-  const results: { edge: number; from: string; action: string; expect: string; got: string; ok: boolean; ms: number | null; firstMs?: number | null; errors: string[]; notice?: string; rows?: number; undo?: string; line?: string }[] = [];
+  const results: { edge: number; from: string; action: string; expect: string; got: string; ok: boolean; ms: number | null; firstMs?: number | null; errors: string[]; notice?: string; rows?: number; undo?: string; line?: string; back?: { expect: string; got: string; ok: boolean }; names?: string[]; targets?: string[] }[] = [];
+  const resultsFile = RESULTS || join(OUT, `walk-${PROFILE}.json`);
+  const audited = new Set<string>();
+  const failShot = async (tag: string): Promise<void> => {
+    if (!FAILS) return;
+    mkdirSync(FAILS, { recursive: true });
+    const file = join(FAILS, `${PROFILE}-${tag}`);
+    try { await page.screenshot({ path: `${file}.jpg`, type: "jpeg", quality: 70, scale: "css" }); } catch { writeFileSync(`${file}.png`, await device.screenshot().catch(() => Buffer.alloc(0))); }
+  };
+  const idOf = (r: { s: Sig | null; fgName: string }, root: string): string => {
+    const key = r.s && r.fgName.startsWith(PKG) ? `${root}|${sigKey(r.s)}` : `${root}|foreign:${r.fgName}`;
+    return states.get(key)?.id ?? `new ${r.s ? label(r.s) : r.fgName}`;
+  };
   const only = arg("roots", "");
   for (const root of ROOTS) {
     if (only && !only.split(",").includes(root.name)) continue;
     if (!map.edges.some((e) => byId.get(e.from)?.root === root.name)) continue;
     await hardReset(root);
-    for (const [i, e] of map.edges.entries()) {
+    const mine = [...map.edges.entries()].filter(([, e]) => byId.get(e.from)?.root === root.name);
+    for (const [i, e] of mine.slice(Math.floor((mine.length * (PART_K - 1)) / PART_N), Math.floor((mine.length * PART_K) / PART_N))) {
       const from = byId.get(e.from);
       const want = byId.get(e.to);
-      if (!from || !want || from.root !== root.name) continue;
+      if (!from || !want) continue;
       // --sample N: every Nth edge, and every edge whose map record holds a console error, a note or a Back elsewhere
       const marked = e.errors.length > 0 || e.note !== undefined || (e.back !== undefined && e.back !== e.from);
       if (SAMPLE > 1 && i % SAMPLE !== 0 && !marked) continue;
@@ -591,16 +616,44 @@ async function walk(): Promise<void> {
       errors.length = 0;
       try { await perform(e.action); } catch (err) { results.push({ edge: i, from: e.from, action: actName(e.action), expect: e.to, got: `not done: ${String(err)}`, ok: false, ms: null, errors: [] }); continue; }
       const r = await settle(e.action);
-      const gotKey = r.s && r.fgName.startsWith(PKG) ? `${root.name}|${sigKey(r.s)}` : `${root.name}|foreign:${r.fgName}`;
-      const got = states.get(gotKey)?.id ?? `new ${r.s ? label(r.s) : r.fgName}`;
+      const got = idOf(r, root.name);
       const au = await page.evaluate(audit).catch(() => null);
-      results.push({ edge: i, from: e.from, action: actName(e.action), expect: e.to, got, ok: got === e.to, ms: r.ms, firstMs: r.firstMs, errors: [...errors], notice: r.notice ?? au?.notice, rows: au?.rows, undo: au?.undo || undefined, line: au?.line || undefined });
-      if (results.length % 50 === 0) writeFileSync(join(OUT, `walk-${PROFILE}.json`), JSON.stringify(results, null, 1));
+      const reached = got === e.to;
+      const res: (typeof results)[number] = { edge: i, from: e.from, action: actName(e.action), expect: e.to, got, ok: reached, ms: r.ms, firstMs: r.firstMs, errors: [], notice: r.notice ?? au?.notice, rows: au?.rows, undo: au?.undo || undefined, line: au?.line || undefined };
+      results.push(res);
+      // once per state, in the state the map says: the controls' spoken names, and the too-small kinds the map does not hold
+      if (reached && !want.foreign && au && !audited.has(want.id)) {
+        audited.add(want.id);
+        const badNames = (await axNames().catch(() => [])).map((n) => ({ n, why: nameProblem(n.name) })).filter((x) => x.why).map((x) => `${want.id} ${x.n.role} “${x.n.name}” (${x.why})`);
+        const known = new Set((want.audit?.small ?? []).map((t) => smallKind(t.what)));
+        const newKinds = [...new Set(au.small.map((t) => smallKind(t.what)).filter((k) => !known.has(k)))].map((k) => `${want.id} ${k}`);
+        if (badNames.length) res.names = badNames;
+        if (newKinds.length) res.targets = newKinds;
+      }
+      // an error the map does not hold fails the edge, even when it reached the mapped state
+      const acted = errors.splice(0);
+      res.errors = acted;
+      res.ok = reached && newErrors(acted, e.errors).length === 0;
+      if (!res.ok) await failShot(`e${i}-${got.startsWith("new") ? "new" : got}`);
+      // Back from a state the edge opened: where the map says it leads (last: the next edge starts from its own state)
+      if (reached && e.back !== undefined && !want.foreign && e.action.k !== "back") {
+        await perform({ k: "back" });
+        const b = await settle({ k: "back" });
+        const backGot = idOf(b, root.name);
+        const after = errors.splice(0);
+        res.errors.push(...after.map((x) => `after Back: ${x}`));
+        res.back = { expect: e.back, got: backGot, ok: backGot === e.back && newErrors(after, e.errors).length === 0 };
+        if (!res.back.ok) await failShot(`e${i}-back-${backGot.startsWith("new") ? "new" : backGot}`);
+      }
+      if (results.length % 50 === 0) writeFileSync(resultsFile, JSON.stringify(results, null, 1));
     }
   }
-  writeFileSync(join(OUT, `walk-${PROFILE}.json`), JSON.stringify(results, null, 1));
-  const bad = results.filter((r) => !r.ok);
-  console.log(`WALK ${PROFILE}: ${results.length - bad.length}/${results.length} edges as mapped`);
+  writeFileSync(resultsFile, JSON.stringify(results, null, 1));
+  const mappedN = results.filter((r) => r.ok).length;
+  const backBad = results.filter((r) => r.back && !r.back.ok).length;
+  const namesBad = results.reduce((n, r) => n + (r.names?.length ?? 0), 0);
+  const targetsNew = results.reduce((n, r) => n + (r.targets?.length ?? 0), 0);
+  console.log(`WALK ${PROFILE}: ${mappedN}/${results.length} edges as mapped, back ${backBad}, names ${namesBad}, targets ${targetsNew}`);
 }
 
 // ---- main ---------------------------------------------------------------------------------------------------------------

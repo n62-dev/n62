@@ -19,7 +19,7 @@ State: the newest night report in this folder. Every merge: `git log --merges --
 
 **Before a release tag, not daily (P25):** the owner's hand check (MORNING.md, on the device of the last automatic run, about 10 minutes). The next session writes each failed step as a backlog bug line on phase-1 and logs one line in `.coord/log.md`: `- HH:MM morning <date>: clean` or `- HH:MM morning <date>: fails <ids>`.
 
-**The weekly extreme night** (owner, 2026-10-29): paused until after the v0.1.0 tag (owner, 2026-11-20); then lane B runs G306–G308 and the fuzz G309 weekly in 10-minute slices (G138's file at d1278849: commands, triage), the Opus pass filing backlog lines.
+**The weekly extreme night** (owner, 2026-10-29): paused until after the v0.1.0 tag (owner, 2026-11-20); then lane B runs G306–G308 and the fuzz G309 weekly in 10-minute slices (G138's file at d1278849: commands, triage), the Opus pass filing backlog lines. After CORE DEVICE the night walks the UI (A240): `tools/uiwalk-device.sh --profile tablet --roots <root> --part <k>/<n>` once per line `<root> <k>/<n>` of `tools/uiwalk-device.sh --profile tablet --list-slices` (a root in runs of at most 100 edges, so one slice is under 10 minutes), each ending in a `UIWALK <profile> <as mapped>/<edges>, back <bad>, names <bad>, targets <new>` line (red when an edge, a Back, a name or a target differs from tests/ui-walk/ui-map.json; the day's file `.coord/uiwalk-<date>.json`, the failed edges' screenshots in `.coord/uiwalk-fails-<date>/`); the Opus pass files each red line. A package that changes the UI on purpose regenerates the map (`uiwalk.ts --mode map`, then `uiwalk-merge.ts`) and commits `ui-map.json` only.
 
 **The night review** (owner, 2026-11-01; `/night-review`, `.claude/skills/night-review/`): by hand, when the owner starts it (above); its packages wait in its open note (`docs/research/night-review-<date>`, section 2), and section 0c takes them a few rows at a time.
 
@@ -59,10 +59,8 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N36a | [A295](packages/A295.md) the audit shows a huge file as a stat line | annabell, Sonnet | `p1/annabell-auditcap` | – |
-| N36b | [R1003](packages/R1003.md) a Num line and Copy as Python read names through the registry | ron, Opus | `p1/ron-numlinenames` | – |
+| N36a1 | [A298](packages/A298.md) the sweep's oracle has a memory cap (lane A lost to a 55 GB python, 12-10) | annabell, Sonnet | `p1/annabell-oraclecap` | – |
 | N36c | [R992](packages/R992.md) Share session marks each row as the screen does | ron, Opus | `p1/ron-sharemark` | – |
-| N37 | [R346](packages/R346.md) a unit slot after each letter, placed by the … | ron, Opus | `p1/ron-nameslots` | R347, R355, R356, R357 |
 | N38 | [R351](packages/R351.md) a letter remembers its unit across formulas … | ron, Opus | `p1/ron-letterunits` | R346 |
 | N39 | [R348](packages/R348.md) the unit view on an equation: no → Check, … | ron, Sonnet | `p1/ron-unitequation` | G388, R346 |
 | N40 | [R521](packages/R521.md) Solve solves with the rows' units: the answe … | ron, Opus | `p1/ron-solvewithunits` | R502, G522 |
@@ -121,13 +119,8 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
-| D8 | [A240](packages/A240.md) the UI walk, weekly: review-only (`--no-worker`), its branch passed run 2110's checks; once merged, the next pass adds its `uiwalk-device.test.sh` to rules section 4's shell-test list | annabell, Sonnet | `p1/annabell-uiwalk` | A295 |
-| D8b | [R991](packages/R991.md) a bar tap and the keys after it wait for the sheet's view | ron, Opus | `p1/ron-bartapqueue` | – |
+| D8b | [R991](packages/R991.md) a bar tap and the keys after it wait for the sheet's view: review-only (`--no-worker`; pass 315: run 2127's round 2 failed only phase-1's probe imports, which A253 fixed) | ron, Opus | `p1/ron-bartapqueue` | – |
 | D9 | [A294](packages/A294.md) why giac.mjs arrives late on a cold start; R990 and R991 on the Tab One | annabell, Sonnet | `p1/annabell-giacmjswait` | R991 |
-| D10 | [A253](packages/A253.md) F-Droid's update check reads only release tags (before the tag) | annabell, Sonnet | `p1/annabell-tagpattern` | – |
-| C26e | [R981](packages/R981.md) the unit view draws a power on a number's slot in brackets, (2 m)³ | ron, Opus | `p1/ron-unitpowbracket` | – |
-| C26f | [R982](packages/R982.md) a comma in a matrix cell goes to the next cell | ron, Opus | `p1/ron-matrixcomma` | – |
-| C26g | [R983](packages/R983.md) Paste reads a matrix as Copy writes it | ron, Opus | `p1/ron-pastematrix` | R982 |
 | C26h | [R984](packages/R984.md) a sign at a box's end says "the line ends after +" | ron, Opus | `p1/ron-boxendsafter` | – |
 | C39 | [G391](packages/G391.md) a mismatch names the units as well as the di … | gorge, Opus | `p1/gorge-mismatchunits` | – |
 | C40 | [G388](packages/G388.md) an equation in the unit view checks its unit … | gorge, Opus | `p1/gorge-unitequation` | – |

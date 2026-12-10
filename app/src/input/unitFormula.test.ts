@@ -2,7 +2,7 @@
 // R24c: the unit view's formula, a slot after every number (docs/04 4.3), read back by the parser's units mode (R28).
 import { describe, expect, it } from "vitest";
 import { latexToGiacInfo } from "./latex-to-giac.ts";
-import { ANS_KEY, type Chip } from "./chips.ts";
+import { ANS_KEY, type Chip, type ChipTable } from "./chips.ts";
 import { unitLatex } from "./chipUnit.ts";
 import { constLabels, filledLatex, slotFormula } from "./unitFormula.ts";
 
@@ -31,9 +31,10 @@ describe("slotFormula (R24c)", () => {
     expect(slotFormula("10\\pm\\res{3}{0.4}\\%").latex).toBe("10\\pm\\res{3}{0.4}\\%\\placeholder[u1]{}\\to\\placeholder[end]{}");
   });
   it("no slot inside a power, a subscript, a name, a constant or a root's index", () => {
-    expect(slotFormula("5^{2}").latex).toBe("5\\placeholder[u1]{}^{2}\\to\\placeholder[end]{}"); // (5 u)²: the parser reads a slot only right after a number (R28)
-    expect(slotFormula("x^{3}+x_{2}").slots).toEqual([]);
-    expect(slotFormula("x23").slots).toEqual([]);
+    expect(slotFormula("5^{2}").latex).toBe("\\left(5\\placeholder[u1]{}\\right)^{2}\\to\\placeholder[end]{}"); // (5 u)²: the parser reads a slot only right after a number (R28), drawn in brackets (R981)
+    // R346: a name's slot goes after the name (x, x_2), never in its power or its subscript; x23's digits are no number
+    expect(slotFormula("x^{3}+x_{2}", false).latex).toBe("x\\placeholder[u1]{}^{3}+x_{2}\\placeholder[u2]{}");
+    expect(slotFormula("x23", false).latex).toBe("x\\placeholder[u1]{}23");
     expect(slotFormula("\\const{c}{c}").slots).toEqual([]);
     expect(slotFormula("\\sqrt[3]{8}").latex).toBe("\\sqrt[3]{8\\placeholder[u1]{}}\\to\\placeholder[end]{}");
   });
@@ -47,7 +48,8 @@ describe("slotFormula (R24c)", () => {
     expect(slotFormula("2\\tfrac12").latex).toBe("2\\tfrac12\\placeholder[u1]{}\\to\\placeholder[end]{}");
     expect(slotFormula("30\\degree15\\prime36\\doubleprime").slots).toEqual([]);
     expect(slotFormula("\\left.x^2\\right|_{x=3}").latex).toBe("\\left.x^2\\right|_{x=3}\\to\\placeholder[end]{}");
-    expect(slotFormula('1\\div2\\char"5E 3x').latex).toBe('1\\placeholder[u1]{}\\div2\\placeholder[u2]{}\\char"5E 3x\\to\\placeholder[end]{}');
+    // R346: the one-line ^'s exponent is the next factor (3), so x after it is a factor of the product, with its slot
+    expect(slotFormula('1\\div2\\char"5E 3x').latex).toBe('1\\placeholder[u1]{}\\div\\left(2\\placeholder[u2]{}\\right)\\char"5E 3x\\placeholder[u3]{}\\to\\placeholder[end]{}');
     expect(slotFormula("1.5ᴇ-3").slots).toEqual(["u1"]);
     expect(slotFormula("1.5\\emark+3").slots).toEqual(["u1"]);
   });
@@ -64,7 +66,7 @@ describe("slotFormula (R24c)", () => {
       chips: { u1: "res:3" },
     });
     expect(slotFormula("\\res{1}{0.1\\htmlStyle{color:var(--muted)}{\\,\\text{m}}}^{2}").latex).toBe(
-      "\\res{1}{0.1\\htmlStyle{color:var(--muted)}{\\,\\text{m}}}\\placeholder[u1]{}^{2}\\to\\placeholder[end]{}",
+      "\\left(\\res{1}{0.1\\htmlStyle{color:var(--muted)}{\\,\\text{m}}}\\placeholder[u1]{}\\right)^{2}\\to\\placeholder[end]{}", // (R981f1: with its power, in brackets)
     );
     // R259: the view has an Ans (units/open.ts reads the view's last result once, when it opens), with no slot of its own
     expect(slotFormula("\\ans\\times2").slots).toEqual(["u1"]);
@@ -137,10 +139,31 @@ describe("R925 (F379): ×10ⁿ after a number is part of it, one slot after the 
     expect(giac("1.5\\times10^{3}")).toBe("1.5e3*pasu1");
     expect(giac("3\\times10^{3}\\pm2")).toBe("pasupm(3e3,2)*pasu1"); // a σ after it is the value's, as after 3ᴇ3
   });
-  it("a power of a number alone keeps its slot before the power (R28): (5 u)², (10 u)²", () => {
-    expect(ends("5^{2}")).toBe("5\\placeholder[u1]{}^{2}");
-    expect(ends("10^{2}")).toBe("10\\placeholder[u1]{}^{2}");
+  it("a power of a number alone keeps its slot before the power (R28), the two in brackets (R981): (5 u)², (10 u)²", () => {
+    expect(ends("5^{2}")).toBe("\\left(5\\placeholder[u1]{}\\right)^{2}");
+    expect(ends("10^{2}")).toBe("\\left(10\\placeholder[u1]{}\\right)^{2}");
     expect(giac("10^{2}")).toBe("(10*pasu1)^2");
+  });
+  it("R981 (F525): a power on a plain number draws on the number and its slot, (2 m)³, never as the slot's own m³", () => {
+    expect(ends("2^3")).toBe("\\left(2\\placeholder[u1]{}\\right)^3");
+    expect(ends("1+2.5^{2}")).toBe("1\\placeholder[u1]{}+\\left(2.5\\placeholder[u2]{}\\right)^{2}");
+    expect(ends("2\\tfrac12^2")).toBe("\\left(2\\tfrac12\\placeholder[u1]{}\\right)^2"); // (a mixed number is one quantity)
+    expect(ends('2\\char"5E 3')).toBe('\\left(2\\placeholder[u1]{}\\right)\\char"5E 3'); // (the one-line ^, F26)
+    expect(ends("\\frac{2^3}{4}")).toBe("\\frac{\\left(2\\placeholder[u1]{}\\right)^3}{4\\placeholder[u2]{}}");
+    // the values are as before (R28): (2 u)³, and 2·m³ when the power is the slot's own
+    expect(giac("2^3")).toBe("(2*pasu1)^3");
+    const m3 = filledLatex(slotFormula("2^3"), () => true).replace("\\placeholder[u1]{}", "\\placeholder[u1]{\\mathrm{m}}");
+    expect(m3).toBe("\\left(2\\placeholder[u1]{\\mathrm{m}}\\right)^3\\to\\placeholder[end]{}");
+    // a line read again (a row's request, the brackets already there) takes no second pair
+    expect(ends("\\left(2\\right)^3")).toBe("\\left(2\\placeholder[u1]{}\\right)^3");
+    // no brackets with no power, nor for a σ, an ᴇ number or ×10ⁿ: R365 refuses their power (units-pmpow-e1, e2)
+    expect(ends("2")).toBe("2\\placeholder[u1]{}");
+    expect(ends("3\\pm0.1^{2}")).toBe("3\\pm0.1\\placeholder[u1]{}^{2}");
+    expect(ends("1.5\\emark3^{2}")).toBe("1.5\\emark3\\placeholder[u1]{}^{2}");
+    expect(() => info("3\\pm0.1^{2}")).toThrow(expect.objectContaining({ key: "parse.pmPower" }));
+    expect(() => info("1.5\\emark3^{2}")).toThrow(expect.objectContaining({ key: "parse.putTheNumber" }));
+    expect(ends("\\left(2.5\\pm0.1\\right)^{2}")).toBe("\\left(2.5\\pm0.1\\placeholder[u1]{}\\right)^{2}");
+    expect(giac("\\left(2.5\\pm0.1\\right)^{2}")).toBe("(pasupm(2.5,0.1)*pasu1)^2");
   });
   it("a σ right before ×10ⁿ is refused: 3 ± 0.1×10³ would read σ = 100", () => {
     expect(ends("3\\pm0.1\\times10^{3}")).toBe("3\\pm0.1\\times10^{3}\\placeholder[u1]{}");
@@ -153,16 +176,16 @@ describe("R925 (F379): ×10ⁿ after a number is part of it, one slot after the 
     expect(() => latexToGiacInfo(slotFormula("10\\pm\\res{7}{0.5}\\times10^{3}").latex, { units: true, chips })).toThrow(expect.objectContaining({ key: "parse.pmTenPower" }));
   });
   it("(3 ± 0.1)×10³: the bracket closes the quantity; the 10 is a number of its own with its R28 slot", () => {
-    expect(ends("\\left(3\\pm0.1\\right)\\times10^{3}")).toBe("\\left(3\\pm0.1\\placeholder[u1]{}\\right)\\times10\\placeholder[u2]{}^{3}");
+    expect(ends("\\left(3\\pm0.1\\right)\\times10^{3}")).toBe("\\left(3\\pm0.1\\placeholder[u1]{}\\right)\\times\\left(10\\placeholder[u2]{}\\right)^{3}");
     expect(giac("\\left(3\\pm0.1\\right)\\times10^{3}")).toBe("(pasupm(3,0.1)*pasu1)*(10*pasu2)^3");
   });
   it("controls: a variable or a non-whole exponent, 10 with more digits, the ᴇ form and a mixed number stay as they were", () => {
-    expect(ends("2\\times10^{x}")).toBe("2\\placeholder[u1]{}\\times10\\placeholder[u2]{}^{x}");
+    expect(ends("2\\times10^{x}")).toBe("2\\placeholder[u1]{}\\times\\left(10\\placeholder[u2]{}\\right)^{x}");
     expect(giac("2\\times10^{x}")).toBe("(2*pasu1)*(10*pasu2)^x");
-    expect(ends("2\\times10^{1.5}")).toBe("2\\placeholder[u1]{}\\times10\\placeholder[u2]{}^{1.5}");
-    expect(ends("2\\times100^{3}")).toBe("2\\placeholder[u1]{}\\times100\\placeholder[u2]{}^{3}");
+    expect(ends("2\\times10^{1.5}")).toBe("2\\placeholder[u1]{}\\times\\left(10\\placeholder[u2]{}\\right)^{1.5}");
+    expect(ends("2\\times100^{3}")).toBe("2\\placeholder[u1]{}\\times\\left(100\\placeholder[u2]{}\\right)^{3}");
     expect(ends("1.5\\emark-3")).toBe("1.5\\emark-3\\placeholder[u1]{}");
-    expect(ends("2\\tfrac12\\times10^{3}")).toBe("2\\tfrac12\\placeholder[u1]{}\\times10\\placeholder[u2]{}^{3}");
+    expect(ends("2\\tfrac12\\times10^{3}")).toBe("2\\tfrac12\\placeholder[u1]{}\\times\\left(10\\placeholder[u2]{}\\right)^{3}");
     expect(latexToGiacInfo("2\\times10^{3}").giac).toBe("2*10^3"); // Home: a product, as before
   });
   it("the slot reader and the units-mode parser agree: the parser reads exactly the formula's slots", () => {
@@ -209,14 +232,15 @@ describe("constLabels (R929): a constant's own unit after its chip, muted and re
 // R315's controls: a name with no stored unit, the numbers' and \res chips' ids, Home's reading (pass before R315 too)
 const nameF = { "name:F": { value: "F", exact: false, unc: "0.7", unit: { text: "N", dim: "kg1m1s-2", slot: { tokens: [{ unit: "N" }] } } } };
 describe("controls (R315): what does not change", () => {
-  it("a name with no stored unit has no slot, and a slot after it is refused (R28 default 3)", () => {
-    expect(slotFormula("F\\cdot2", false)).toEqual({ latex: "F\\cdot2\\placeholder[u1]{}", slots: ["u1"] });
-    expect(slotFormula("F\\cdot2", false, {})).toEqual({ latex: "F\\cdot2\\placeholder[u1]{}", slots: ["u1"] });
-    expect(() => latexToGiacInfo("F\\placeholder[u1]{}\\cdot2", { units: true })).toThrow(expect.objectContaining({ key: "parse.slotNeedsNumber" }));
+  it("R346 (rewritten): a name with no stored unit gets an empty slot after it, its id after the number's", () => {
+    expect(slotFormula("F\\cdot2", false)).toEqual({ latex: "F\\placeholder[u2]{}\\cdot2\\placeholder[u1]{}", slots: ["u2", "u1"], names: ["F"] });
+    expect(latexToGiacInfo("F\\placeholder[u1]{}\\cdot2", { units: true }).giac).toBe("(F*pasu1)*2");
+    // a slot after anything else than a number, a chip or a name stays refused
+    expect(() => latexToGiacInfo("\\left(2\\right)\\placeholder[u1]{}", { units: true })).toThrow(expect.objectContaining({ key: "parse.slotNeedsNumber" }));
   });
   it("numbers and \\res chips keep their ids with names in the table that the line does not hold", () => {
     expect(slotFormula("\\res{3}{42}\\times2", false, nameF)).toEqual({ latex: "\\res{3}{42}\\placeholder[u1]{}\\times2\\placeholder[u2]{}", slots: ["u1", "u2"], chips: { u1: "res:3" } });
-    expect(slotFormula("x\\cdot2", false, nameF).slots).toEqual(["u1"]);
+    expect(slotFormula("x\\cdot2", false, nameF).slots).toEqual(["u2", "u1"]); // (R346: x's slot after the 2's)
   });
   it("Home's reading of F is unchanged: no units mode, F is its name", () => {
     expect(latexToGiacInfo("F\\cdot2", { chips: nameF }).giac).toBe("F*2");
@@ -249,5 +273,42 @@ describe("R365: a power right after a σ or an ᴇ number is refused in the unit
     expect(withSlot("5^{2}").giac).toBe("(5*pasu1)^2");
     expect(withSlot("\\left(1.5\\emark3\\right)^{2}").giac).toBe("(1.5e3*pasu1)^2");
     expect(withSlot("3\\pm0.1\\times2^{2}").giac).toBe("(pasupm(3,0.1)*pasu1)*(2*pasu2)^2");
+  });
+});
+
+// R981f1 (F525, family 1): R981 put a number and its slot in brackets before a power; a result chip or a stored name with a
+// unit still drew the power on its slot (42 m² for the value (42 m)² = 1764 m², the same row as 42 with the slot's own m²).
+// The chip or the name and its slot go in brackets too, by R981's one rule; the values are as before (R28, R315).
+describe("R981f1: a power on a result chip or a stored name draws on it and its slot", () => {
+  const ends = (latex: string, table = {}): string => slotFormula(latex, false, table).latex;
+  const chips = { "res:3": { value: "42", exact: true }, "res:7": { value: "0.5", exact: true } };
+  const nameR = { "name:R": { value: "R", exact: false, unit: { text: "Ω", dim: "kg1m2s-3A-2", slot: { tokens: [{ unit: "Ω" }] } } } };
+  const giac = (latex: string, table: ChipTable): string => latexToGiacInfo(latex, { units: true, chips: table }).giac;
+  it("a result chip with a power: (chip u)², the value unchanged", () => {
+    expect(ends("\\res{3}{42}^{2}")).toBe("\\left(\\res{3}{42}\\placeholder[u1]{}\\right)^{2}");
+    expect(ends('\\res{3}{42}\\char"5E 2')).toBe('\\left(\\res{3}{42}\\placeholder[u1]{}\\right)\\char"5E 2'); // (the one-line ^, F26)
+    expect(ends("1+\\res{3}{42}^{2}")).toBe("1\\placeholder[u1]{}+\\left(\\res{3}{42}\\placeholder[u2]{}\\right)^{2}");
+    expect(slotFormula("\\res{3}{42}^{2}").chips).toEqual({ u1: "res:3" });
+    expect(giac(ends("\\res{3}{42}^{2}"), chips)).toBe("((42)*pasu1)^2");
+    expect(giac(ends("\\res{3}{42}^{2}"), chips)).toBe(giac("\\res{3}{42}\\placeholder[u1]{}^{2}", chips)); // (phase-1's text)
+  });
+  it("a stored name with a unit and a power: (R u)², the value unchanged", () => {
+    expect(ends("R^{2}", nameR)).toBe("\\left(R\\placeholder[u1]{}\\right)^{2}");
+    expect(ends('R\\char"5E 2', nameR)).toBe('\\left(R\\placeholder[u1]{}\\right)\\char"5E 2');
+    expect(ends("2R^{2}", nameR)).toBe("2\\placeholder[u1]{}\\left(R\\placeholder[u2]{}\\right)^{2}");
+    expect(slotFormula("R^{2}", false, nameR).chips).toEqual({ u1: "name:R" });
+    expect(giac(ends("R^{2}", nameR), nameR)).toBe("((R)*pasu1)^2");
+    expect(giac(ends("2R^{2}", nameR), nameR)).toBe(giac("2\\placeholder[u1]{}R\\placeholder[u2]{}^{2}", nameR)); // (phase-1's text)
+  });
+  it("controls: a chip with no power, a σ chip, a free name and an opened row with its brackets", () => {
+    expect(ends("\\res{3}{42}\\times2")).toBe("\\res{3}{42}\\placeholder[u1]{}\\times2\\placeholder[u2]{}");
+    expect(ends("R\\cdot2", nameR)).toBe("R\\placeholder[u2]{}\\cdot2\\placeholder[u1]{}");
+    // the σ chip's power stays refused (R365), with no brackets
+    expect(ends("10\\pm\\res{7}{0.5}^{2}")).toBe("10\\pm\\res{7}{0.5}\\placeholder[u1]{}^{2}");
+    expect(ends("x^{3}")).toBe("x\\placeholder[u1]{}^{3}"); // (a free name: no stored unit, as before)
+    // a row opened again (its brackets already there) takes no second pair
+    expect(ends("\\left(\\res{3}{42}\\right)^{2}")).toBe("\\left(\\res{3}{42}\\placeholder[u1]{}\\right)^{2}");
+    expect(ends("\\left(R\\right)^{2}", nameR)).toBe("\\left(R\\placeholder[u1]{}\\right)^{2}");
+    expect(giac(ends("\\left(\\res{3}{42}\\right)^{2}"), chips)).toBe("((42)*pasu1)^2");
   });
 });

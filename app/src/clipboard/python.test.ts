@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // G213: Copy as Python, the core. Exact expected code, no engine: the templates are the package's own (G213 block),
 // the `# N62:` answers are the rows' own text as given here, never computed. Whether the code runs and agrees is G215.
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 import { PY_FUNCTIONS, translateRows, type PyRow } from "./python.ts";
+import { NameTable, setNames } from "../engine/nameRegistry.ts";
 
 const HEAD = "# N62 0.1.0 · Copy as Python · preview: the form of this file can change";
 const py = (rows: PyRow[]): string => translateRows(rows, { app: "0.1.0" });
@@ -497,5 +498,26 @@ describe("translateRows: an index of a list or matrix (R630)", () => {
   it("a list in arithmetic is not translated (Python's * would repeat it), and its line binds nothing", () => {
     const out = py([row("\\left[1,2\\right]\\blacktriangleright L", { exact: "[1,2]", reads: [] }), row("L\\times2", { exact: "[2,4]", reads: [{ name: "L", value: "[1,2]", exact: true }] })]);
     expect(out.split("\n")[3]).toBe("# N62 NOT TRANSLATED (a list in arithmetic is not translated): L\\times2");
+  });
+});
+
+describe("R1003: a row's name tokens are read through the registry, as the row read them (Home's Enter, R356)", () => {
+  afterEach(() => setNames(new NameTable()));
+  // the session holds both pairs: ASCII DeltaT stored first (DeltaT), then ΔT (DeltaT_, name-rules.md section 3)
+  const pairs = [{ display: "DeltaT", engine: "DeltaT" }, { display: "ΔT", engine: "DeltaT_" }];
+  it("ΔT's row writes DeltaT_, its engine name, never the ASCII DeltaT", () => {
+    setNames(new NameTable(pairs));
+    const read = py([row("\\operatorname{\\Delta T}+1", { exact: "4", reads: [{ name: "DeltaT_", value: "3", exact: true }] })]);
+    expect(read).toContain("DeltaT_");
+    expect(read).not.toMatch(/DeltaT(?!_)/);
+    const out = py([row("3\\blacktriangleright\\operatorname{\\Delta T}", { exact: "3" }), row("\\operatorname{\\Delta T}+1", { exact: "4", reads: [{ name: "DeltaT_", value: "3", exact: true }] })]);
+    expect(out).toContain("DeltaT_");
+    expect(out).not.toMatch(/DeltaT(?!_)/);
+  });
+  it("control: the ASCII row \\operatorname{DeltaT} writes DeltaT", () => {
+    setNames(new NameTable(pairs));
+    const out = py([row("5\\blacktriangleright\\operatorname{DeltaT}", { exact: "5" }), row("\\operatorname{DeltaT}+1", { exact: "6", reads: [{ name: "DeltaT", value: "5", exact: true }] })]);
+    expect(out).toMatch(/DeltaT(?!_)/);
+    expect(out).not.toContain("DeltaT_");
   });
 });

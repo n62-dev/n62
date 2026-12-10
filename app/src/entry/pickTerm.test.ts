@@ -84,7 +84,7 @@ describe("asPick: a pick on a line with text is one term (R937)", () => {
     expect(asPick(pow, "2-5")).toBe(L("2-5")); // a picked input
     expect(asPick(index, "-3")).toBe(L("-3"));
     for (const v of ["-3", "-1.5", "1+2\\imaginaryI", "\\frac{1}{3}", "\\ans+1"]) expect(asPick(pow, v, true), v).toBe(L(v));
-    for (const v of ["36", "2.5", "1{,}5", "2.5\\emark-3", "x", "\\res{1}{-3}", "\\imaginaryI", "\\left\\{1{,}5;2{,}25\\right\\}"])
+    for (const v of ["36", "2.5", "1{,}5", "2.5\\emark-3", "x", "\\res{1}{-3}", "\\imaginaryI", "\\left\\{1{,}5;2{,}25\\right\\}", "\\begin{pmatrix}1 & 2\\\\ 3 & 4\\end{pmatrix}"])
       for (const f of [over, sin, pow, index]) expect(asPick(f, v, true), v).toBe(v);
     expect(asPick(pow, "2+3\\blacktriangleright A")).toBe(L("2+3")); // a store: its value part, then the rule
     expect(asPick(pow, "5\\blacktriangleright A")).toBe("5");
@@ -92,7 +92,7 @@ describe("asPick: a pick on a line with text is one term (R937)", () => {
   test("R988: a Paste on an empty line is one term: a sign, a sum or a complex in brackets, a number bare; a recall as it is", () => {
     const empty = field([["", 0]], 0);
     for (const v of ["-3", "-1.5", "1+2\\imaginaryI", "\\frac{1}{3}"]) expect(asPick(empty, v, true), v).toBe(L(v));
-    for (const v of ["36", "2.5", "1{,}5", "2.5\\emark-3", "\\res{1}{36}", "\\imaginaryI", "\\left\\{1{,}5;2{,}25\\right\\}", "\\left\\{\\right\\}"]) expect(asPick(empty, v, true), v).toBe(v);
+    for (const v of ["36", "2.5", "1{,}5", "2.5\\emark-3", "\\res{1}{36}", "\\imaginaryI", "\\left\\{1{,}5;2{,}25\\right\\}", "\\left\\{\\right\\}", "\\begin{pmatrix}1 & 2\\\\ 3 & 4\\end{pmatrix}", "\\begin{pmatrix}1 & 2\\end{pmatrix}"]) expect(asPick(empty, v, true), v).toBe(v); // R983: a matrix bare
     expect(asPick(field(FIVE_FIVE, [0, 3]), "-3", true)).toBe(L("-3")); // a whole-line selection leaves an empty line
     expect(asPick(empty, "-\\imaginaryI", true)).toBe(L("-\\imaginaryI"));
     expect(asPick(empty, "-3")).toBe("-3"); // a recalled input: as typed
