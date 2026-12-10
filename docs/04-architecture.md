@@ -162,6 +162,7 @@ Cost: one `evalf` more (~1 ms, desktop) per irrational or float result.
 
 - A CAS result that is a number with a float gets its mark from our formatter (`≈`, or `⚠` by 2.4), and a symbolic result with a float gets `⚠` (2.4; 2.3 #17); numbers are drawn by our formatter at the digits setting (`CasResult` gains the numeric value when the result is a number, 8.2); its text and LaTeX come from `numeric`, never Giac's float. Exact CAS results get no mark, unless they read stored facts (2.8). An explicit precision (`evalf(x,50)`) is honoured: that many digits, only the confirmed ones.
 - **P9:** typed decimals in CAS become exact rationals before evaluation, as in Home (`toExactLiterals`); `approx()` (Shift + Enter) gives decimals. The visible change: `1.5x` shows as `3/2·x`, where the reference CAS keeps `1.5·x`. The `bench` stage of the golden gate runs in CAS mode, so its decimal inputs are re-checked.
+- **Principal root (P5, [decisions](decisions.md)):** in Home and CAS a rewrite that holds only for a non-negative argument runs only where Giac proves it ≥ 0: `ln(1/y)`, `sqrt(1/y)` (G783) and `(x^n)^(p/n)` with an odd n (G837, patch 0092: pow, `normal`, the integrator and `surd`) stay as typed for a free name, so `int((x^3)^(1/3),x,-1,0)` is the principal ≈ 0.25+0.433012701892·i, not −0.5. Function and Solve keep the real odd root (R39).
 
 ### 2.10 Python
 Removed with the app (P11, 2026-10-13).
