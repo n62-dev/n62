@@ -2548,6 +2548,6 @@ kg="$(bwk 1 0)"; kb="$(bwk 0 0)"; km="$(bwk 0 1)"
 [[ "$(bwv 1 1 none)" == "stock-mpfi-$(bwk 1 1)" ]] || fail "A162: WITH_GSL=1 WITH_MPFI=1 GIAC_PATCHES=none is '$(bwv 1 1 none)'"
 [[ "$(bwv 1 0 all)" == gsl && "$(bwv 0 0 all)" == base && "$(bwv 0 1 all)" == mpfi ]] || fail "A162: the patched variants changed: $(bwv 1 0 all) $(bwv 0 0 all) $(bwv 0 1 all)"
 [[ "$(WITH_GSL=1 WITH_MPFI=0 GIAC_PATCHES=none "$bw" stock-key)" == "$kg" ]] || fail "A162: build-wasm.sh stock-key differs from the key of the stock-<key> directory"
-
+source "$here/pipeline-auditin.test-part.sh"  # A295: a huge file is a stat line in the audit input and the bundle
 [[ $fails -eq 0 ]] || { echo "pipeline.test.sh: $fails failure(s) in $count packages" >&2; exit 1; }
 echo "pipeline.test.sh: ok ($count packages)"

@@ -78,7 +78,7 @@ export N62_LOCK_PID=$$   # A35: locks taken here (and by the agents it starts) r
 self_dir="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"  # before the cd below: a relative call (night.sh's) resolves here
 # shellcheck source=scripts/pipeline-lib.sh
 source "$self_dir/pipeline-lib.sh"
-source "$self_dir/pipeline-tokens.sh"; source "$self_dir/pipeline-redfirst.sh"  # A274: red_first and the stock engine build
+source "$self_dir/pipeline-tokens.sh"; source "$self_dir/pipeline-redfirst.sh"; source "$self_dir/pipeline-auditin.sh"  # A274: red_first; A295: huge files
 source "$self_dir/pipeline-books.sh"  # A287: the books after a merge, the resolve round's brief and prompt, the pass's two rounds
 own_traps  # A54: TERM, HUP and INT end the child sessions first (owned_kill), then the job (its EXIT trap drops the locks)
 
@@ -626,7 +626,7 @@ bundle="$run/spec.md"
   { grep -oE '\b[A-Za-z0-9_][A-Za-z0-9_./-]*\.(ts|svelte|yaml|yml|md|mjs|js|sh|py|cc|json|css|html)\b' "$spec_file" || true; } | sort -u |
   while read -r f; do
     [[ "$f" == docs/shifts/* || "$f" == *package-lock.json ]] && continue
-    p1file "$f" || continue
+    p1file "$f" || continue; ! bundle_skip "$f" || continue
     [[ $total -ge 2000 ]] && { echo "(more files omitted: bundle cap reached)"; break; }
     lines=$(git show "phase-1:$f" | wc -l); echo; echo "### $f ($lines lines)"; echo '```'; { git show "phase-1:$f" || true; } | head -n 400; echo '```'
     total=$((total + (lines < 400 ? lines : 400)))
@@ -1100,10 +1100,10 @@ audit_start() {
   if [[ $sync -eq 1 ]]; then  # A256: the resolutions, the run's own commits, a stat of the rest (audited where it was made)
     sync_diff "$wt" "$audited" > "$run/audit-$rounds.diff"
     { cat "$run/criteria.md"; echo "- Sync run (--sync): judge the resolutions and the run's own commits; the stat lists what was audited elsewhere."; echo
-      echo "## Sync diff (the merge commits' conflict resolutions, then the run's own commits, then a stat; $branch at $audited, $(wc -l < "$run/audit-$rounds.diff") lines)"; cat "$run/audit-$rounds.diff"; } > "$run/audit-$rounds.in"
+      echo "## Sync diff (the merge commits' conflict resolutions, then the run's own commits, then a stat; $branch at $audited, $(wc -l < "$run/audit-$rounds.diff") lines)"; audit_diff_trim < "$run/audit-$rounds.diff"; } > "$run/audit-$rounds.in"
   else
     git -C "$wt" diff -U5 "phase-1...$audited" > "$run/audit-$rounds.diff"
-    { cat "$run/criteria.md"; echo; echo "## Diff (git diff -U5 phase-1...$audited, the HEAD of $branch, $(wc -l < "$run/audit-$rounds.diff") lines)"; cat "$run/audit-$rounds.diff"; } > "$run/audit-$rounds.in"
+    { cat "$run/criteria.md"; echo; echo "## Diff (git diff -U5 phase-1...$audited, the HEAD of $branch, $(wc -l < "$run/audit-$rounds.diff") lines)"; audit_diff_trim < "$run/audit-$rounds.diff"; } > "$run/audit-$rounds.in"
   fi
   if changed | behaviour_selected; then  # A18: once per audit round, 20-minute cap
     [[ $host_cpu_held -eq 1 ]] || { host_cpu_take "pipeline-$n" "pipeline #$n $id:" || die "host-cpu lock busy for 7200 s"; took=1; }
