@@ -198,14 +198,19 @@ export function slotFormula(latex: string, end = true, table: ChipTable = {}): S
   const chips: Record<string, string> = {};
   /** R346: the names' slots, in written order; marked `\u0001<k>` until the numbers' count is known. */
   const { found, fresh } = namesOf(src, table);
-  const names = found.map((n) => n.name);
+  /** The names that took a slot. R346f1: a prompt goes only where the scan stands exactly at the parser's index; a name the
+   *  parser places inside a chunk copied whole gets none (never one moved), so the request names it free (not `slotted`). */
+  const names: string[] = [];
   let next = 0;
   const nameSlots = (i: number): string => {
     let at = "";
     for (; next < found.length && (found[next] as { at: number }).at <= i; next++) {
-      const mark = `\u0001${next + 1}`;
+      const { name: n, at: where } = found[next] as { name: string; at: number };
+      if (where !== i) continue;
+      names.push(n);
+      const mark = `\u0001${names.length}`;
       slots.push(mark);
-      if (table[nameKey(names[next] as string)]) chips[mark] = nameKey(names[next] as string);
+      if (table[nameKey(n)]) chips[mark] = nameKey(n);
       at += `\\placeholder[${mark}]{}`;
     }
     return at;
@@ -237,7 +242,7 @@ export function slotFormula(latex: string, end = true, table: ChipTable = {}): S
       // R63: a result chip is a number with a slot after it, which the units key fills with the chip's unit
       const res = macro === "res" ? /^\\res\s*\{(\d+)\}/.exec(src.slice(i, j)) : null;
       if (res) {
-        const id = `u${slots.length - next + 1}`; // (R315: a name's slot comes after)
+        const id = `u${slots.length - names.length + 1}`; // (R315: a name's slot comes after)
         slots.push(id);
         chips[id] = `res:${res[1] as string}`;
         out += `\\placeholder[${id}]{}`;
@@ -261,7 +266,7 @@ export function slotFormula(latex: string, end = true, table: ChipTable = {}): S
       // the power is never drawn as the slot's own (2 m³); a σ's or an ᴇ number's (×10ⁿ's) power is refused (R365), so not there
       const bracket = sigma.end === j && !/ᴇ|\\emark|\\times|\\cdot/.test(src.slice(i, j)) && POWER.test(src.slice(j));
       j = sigma.end;
-      const id = `u${slots.length - next + 1}`; // (R315: a name's slot comes after)
+      const id = `u${slots.length - names.length + 1}`; // (R315: a name's slot comes after)
       slots.push(id);
       if (sigma.chip) chips[id] = sigma.chip;
       const slotted = `${src.slice(i, j)}\\placeholder[${id}]{}`;
@@ -272,7 +277,7 @@ export function slotFormula(latex: string, end = true, table: ChipTable = {}): S
       i++;
     }
   }
-  out += nameSlots(Infinity);
+  out += nameSlots(i);
   if (names.length === 0) return { latex: `${out}${to}`, slots, ...(Object.keys(chips).length ? { chips } : {}) };
   const n = slots.length - names.length;
   const id = (s: string): string => (s.startsWith("\u0001") ? `u${n + Number(s.slice(1))}` : s);
@@ -366,9 +371,10 @@ export function unitRequest(f: SlotFormula, slot: (id: string) => UnitSlot | und
   if (names && r.names) names.fresh = r.names;
   const u = r.units ?? { slots: [], consts: [] };
   // R346 (finding 14): a line with a name slot, filled or not, asks for a formula result; `slotted` names the names whose slot
-  // holds a unit, by their engine names (an empty slot is no unit: such a name is a pure number, and the result's note says so)
+  // holds a unit, by their engine names (an empty slot is no unit: such a name is a pure number, and the result's note says so;
+  // R346f1: so is a free name that took no slot, slotFormula's names)
   const n = f.slots.length - (f.names?.length ?? 0);
-  const slotted = f.names?.length ? (u.names ?? []).flatMap((x) => (x.slot !== undefined && Number(x.slot.slice(1)) > n ? [x.name] : [])) : undefined;
+  const slotted = f.names?.length || u.names?.length ? (u.names ?? []).flatMap((x) => (x.slot !== undefined && Number(x.slot.slice(1)) > n ? [x.name] : [])) : undefined;
   const stored = f.names?.filter((x, k) => f.chips?.[`u${n + k + 1}`] === `name:${x}`);
   const at = (id: string): UnitSlot => slot(id) as UnitSlot;
   const sigmas = u.sigmas?.map((c) => sigmaChipOf(chips[c.key], c.slot));

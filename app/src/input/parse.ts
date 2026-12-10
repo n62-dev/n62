@@ -403,7 +403,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
     if (unmatched(t)) throw parseError("parse.unmatchedBracket");
     if (t?.t !== "close" || t.v !== "|" || !this.isCh("_", 1)) this.fail("parse.expectedTheEvaluate");
     this.pos += 2;
-    const at = this.arg();
+    const at = inside(this, () => this.arg()); // R346f1: the subscript is a script, as ∫'s and ∑'s bounds are (a in x=a takes no slot)
     if (!Array.isArray(at) || at[0] !== "Equal" || typeof at[1] !== "string")
       throw parseError("parse.evaluateAtWrite");
     bind(this, from, at[1]); // R346: x of |ₓ₌ₐ is bound
