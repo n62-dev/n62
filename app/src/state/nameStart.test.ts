@@ -4,6 +4,7 @@
 // line, and a row cancelled while it waits stays cancelled. Real modules, fresh for each test (the store is one per page).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Allocation, Calc, NamePair, UserName } from "../calc/port.ts";
+import type { MathEngine } from "../engine/types.ts";
 import { fakeKv } from "./fakeKv.ts";
 
 const ΔT: NamePair = { display: "ΔT", engine: "DeltaT" };
@@ -90,7 +91,7 @@ describe("R993: a failed start settles and is asked again", () => {
           }
           return { type: "giacFree", result: req.names.map(() => true) };
         },
-      };
+      } as unknown as MathEngine; // (the worker's giacFree request only: state/nameStore.ts freeTestOf)
       override home(giac: string) {
         log.push(`home ${giac}`);
         return super.home(giac);

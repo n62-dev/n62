@@ -41,30 +41,60 @@ async function seeded(src: SeedSources, free: FreeTest): Promise<NamePair[]> {
 class NameStore {
   table = new NameTable();
   private kv: Kv | undefined;
-  private free: FreeTest = async (names) => names.map(() => true);
-  /** Settles once the registry was read or seeded and checked (a row's names wait for it). */
-  started: Promise<void> = Promise.resolve();
+  /** R993: fails closed (no name is free) while no engine has answered. */
+  private free: FreeTest = async (names) => names.map(() => false);
+  private opened: () => void = () => undefined;
+  /** Settles once the start's first try at reading (or seeding) and checking the registry ended, failed or not (R993: from the
+   *  page's start; a row's allocation and names wait for it). */
+  readonly started: Promise<void> = new Promise((r) => (this.opened = r));
+  /** The table was read or seeded (a failed seed is asked again); the re-check answered. */
+  private read = false;
+  private checked = false;
+  private trying: Promise<void> | undefined;
 
   /** Read (or seed) the registry, hand it to the drawers, check every pair against Giac. */
   start(kv: Kv, free: FreeTest): Promise<void> {
     this.kv = kv;
     this.free = free;
-    return (this.started = this.load());
+    this.read = this.checked = false; // (once per page; a test starts it again on another store)
+    return this.settle();
+  }
+
+  /** R993: the start's read and re-check, asked again while one has not answered (a Cancel or a worker crash rejects the free
+   *  test): the table as read stays, and the next job asks again (state/jobRun.ts). Never rejects. */
+  settle(): Promise<void> {
+    if (!this.kv || this.checked) return this.started;
+    // in the commits' order: a retried seed never overwrites a commit's table, nor a commit the seed's
+    const run = (): Promise<void> => this.load().then(() => void (this.checked = true), () => undefined);
+    return (this.trying ??= (this.commits = this.commits.then(run, run)).finally(() => {
+      this.trying = undefined;
+      this.opened();
+    }));
+  }
+
+  /** R993: the engine never got ready: the start's waiters go on, and an allocation fails (our own line, never a wait). */
+  unavailable(): void {
+    if (this.kv) return;
+    this.free = () => Promise.reject(new Error("no engine"));
+    this.opened();
   }
 
   private async load(): Promise<void> {
-    const kv = this.kv as Kv;
-    const rec = await kv.get<NamesRecord>(NAMES_KEY);
-    let pairs: NamePair[];
-    if (Array.isArray(rec) && namesOk(rec)) pairs = rec;
-    else {
-      // the step (DATA_VERSION 8) or a restored backup made before it: seed from what old data reaches, and keep it
-      const parts: Record<string, unknown> = {};
-      for (const k of SEED_KEYS) parts[k] = await kv.get(k);
-      pairs = await seeded(seedSources(parts), this.free);
-      await kv.set(NAMES_KEY, pairs);
+    if (!this.read) {
+      const kv = this.kv as Kv;
+      const rec = await kv.get<NamesRecord>(NAMES_KEY);
+      let pairs: NamePair[];
+      if (Array.isArray(rec) && namesOk(rec)) pairs = rec;
+      else {
+        // the step (DATA_VERSION 8) or a restored backup made before it: seed from what old data reaches, and keep it
+        const parts: Record<string, unknown> = {};
+        for (const k of SEED_KEYS) parts[k] = await kv.get(k);
+        pairs = await seeded(seedSources(parts), this.free);
+        await kv.set(NAMES_KEY, pairs);
+      }
+      this.hand(new NameTable(pairs));
+      this.read = true;
     }
-    this.hand(new NameTable(pairs));
     await this.recheck();
   }
 
@@ -95,7 +125,7 @@ class NameStore {
     const run = async (): Promise<void> => {
       if (this.table.byDisplay.get(name) !== name || this.table.byEngine.get(name) !== name) return;
       this.hand(new NameTable(this.table.pairs.filter((p) => p.engine !== name)));
-      await this.kv?.set(NAMES_KEY, [...this.table.pairs]);
+      if (this.read) await this.kv?.set(NAMES_KEY, [...this.table.pairs]);
     };
     return (this.commits = this.commits.then(run, run));
   }
@@ -119,7 +149,7 @@ class NameStore {
     const taken = added.filter((_, k) => free[k] !== true);
     if (taken.length) setOwned(new Map([...ownedNotes(), ...taken.map((e) => [e, dataText("names.giacOwn", { name: displayOf(e, t) })] as const)]));
     this.hand(t);
-    await this.kv?.set(NAMES_KEY, [...t.pairs]);
+    if (this.read) await this.kv?.set(NAMES_KEY, [...t.pairs]); // (R993: unread, the seed asked again reads old data, as at a start)
   }
 
   /** After a finished row: the names its LaTeX reads and the stored names, by the seed's rule, join the registry. */
@@ -175,6 +205,6 @@ export function startNames(kv: Kv, calc: Calc, refuse: (r: typeof refusal) => vo
 /** The Calc port's allocate (calc/engine.ts, through state/jobRun.ts allocateName): the engine name for a new display, the
  *  stored names taken (the store sheet, R356, R357); `ours`: N62's own tables (engine/ourNames.ts), which the caller holds. */
 export async function allocate(calc: Calc, display: string, ours: (engine: string) => boolean, earlier: readonly NamePair[] = []): Promise<Allocation> {
-  await names.started;
+  await names.settle(); // R993: never before the start (a pair stored before this page would be allocated anew)
   return names.allocate(display, (await calc.names()).map((n) => n.name), ours, earlier);
 }
