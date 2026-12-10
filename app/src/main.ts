@@ -127,9 +127,7 @@ requestAnimationFrame(() =>
     idle(() => void loadNative());
     // The preloads wait for the engine's start (R990, idle.ts): a key that needs one before it loads it on demand.
     idleAfterEngine(() => void import("./views/modeSheet.ts")); // fetched when idle, so the first Mode or Settings open is not slower
-    // the sheet's view (R46) is not held: a bar tap and a key just after ready (the core list's c44, c45, c48) went wrong
-    // while it came on demand (R990, decisions.md "Needs the user"); its Base menu brings the forms' code (cycleForms.ts)
-    idle(() => void loadSheetView().catch(() => {}));
+    idleAfterEngine(() => void loadSheetView().catch(() => {})); // the sheet's view (R46), likewise (R991: a press before it waits for it); its Base menu brings the forms' code (cycleForms.ts)
     idleAfterEngine(() => void loadTidy().catch(() => {})); // the result tidy-up (R91), likewise
     idleAfterEngine(() => void loadForms()); // the Format and a b/c keys (R135), likewise
     idleAfterEngine(() => void loadRemoved()); // the Undo copy of Clear and Delete (R98), likewise

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R990 (F172, A73f2): the start-time background loads (the Mode code, tidy, removed rows, the back layer, the key
-// names, the fold) wait for the engine's ready, so they never slow the worker's start. A press needs none of them: a key
-// before ready lands, the Mode sheet opens on demand. Not held: the native haptics (key vibration must not come late) and
-// the sheet's view with the forms it imports (a bar tap and a key just after ready went wrong while it came on demand:
-// core c44, c45, c48).
+// names, the fold, and since R991 the sheet's view with the forms it imports) wait for the engine's ready, so they never
+// slow the worker's start. A press needs none of them: a key before ready lands, the Mode sheet opens on demand (R991: a
+// bar tap, the keys and back after it wait for the view, bartapqueue.spec.ts). Not held: the native haptics (key
+// vibration must not come late).
 // The fake engine holds its ready back (readydelay); the page's own request list (Resource Timing) is read in the same
 // evaluate as the engine's state, so "before ready" is exact.
 import { expect, test, type Page } from "@playwright/test";
@@ -17,13 +17,12 @@ const PRELOADS: Record<string, RegExp> = {
   backLayer: /\/src\/input\/backLayer\.ts/,
   keyNames: /\/src\/keyboard\/keyNames\.ts/,
   fold: /\/src\/keyboard\/Fold\.svelte/,
+  sheetView: /\/src\/views\/Sheet\.svelte/,
+  forms: /\/src\/state\/cycleForms\.ts/, // (also tmplSheet.ts's Base menu's, which comes with the sheet's view)
 };
-/** Not held: fetched when idle after the keypad, before ready (the forms come with the sheet's view: tmplSheet.ts's Base menu
- *  imports cycleForms.ts). */
+/** Not held: fetched when idle after the keypad, before ready. */
 const EARLY: Record<string, RegExp> = {
   native: /capacitor_core|@capacitor\/core/,
-  sheetView: /\/src\/views\/Sheet\.svelte/,
-  forms: /\/src\/state\/cycleForms\.ts/,
 };
 
 type Seen = { state: string; urls: string[] };
@@ -42,7 +41,7 @@ async function launch(page: Page, readyMs: number): Promise<void> {
   await page.waitForFunction(() => customElements.get("math-field") !== undefined && window.n62 !== undefined);
 }
 
-test("no preload is requested before the engine is ready; each is after it; the native haptics and the sheet's view before it", async ({ page }) => {
+test("no preload is requested before the engine is ready; each is after it; the native haptics before it", async ({ page }) => {
   await launch(page, 2000);
   let samples = 0;
   const kept = new Set<string>();

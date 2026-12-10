@@ -253,7 +253,7 @@ sin, cos and tan take an angle or a pure number; any other function of a quantit
 
 The formula result (G387; `FormulaResult`, asked for by the request's `letters`, which the parser sets for a line with a name slot, R346): a number part of free names only; in full: [archive](archive/04-built-2026-11.md) section 53.
 
-`± n %` is σ = |value|·n/100, a standard uncertainty; a tolerance limit ± a is not σ (its standard uncertainty is a/√3 for a rectangular distribution) and is not typed this way. A power right after a typed σ or an ᴇ number (`3 ± 0.1²`, `1.5ᴇ3²`, with only the slot between) is refused, not read as (value unit)²: brackets say which (R365); a plain number's power takes its slot inside a bracket, (2 m)³ (R981).
+`± n %` is σ = |value|·n/100, a standard uncertainty; a tolerance limit ± a is not σ (its standard uncertainty is a/√3 for a rectangular distribution) and is not typed this way. A power right after a typed σ or an ᴇ number (`3 ± 0.1²`, `1.5ᴇ3²`, with only the slot between) is refused, not read as (value unit)²: brackets say which (R365); a plain number's, a result chip's or a stored name's (with a unit) power takes its slot inside a bracket, (2 m)³, (chip m)², (R Ω)² (R981, R981f1).
 
 A result chip after ± is the σ too (R271): its whole value in the value's unit (a chip with a unit of the same dimension is converted, another dimension is refused), its confirmed digits and its ⚠; a negative or complex chip is refused, and a chip's own σ is dropped (the uncertainty of an uncertainty is not carried). The result's mark is the worse of the value's and σ's, decided once in the evaluator and stored with the result (R271f1, `units/sigmaFacts.ts`; [archive](archive/04-built-2026-11.md) section 17).
 
@@ -343,7 +343,7 @@ Every press counts 1: a key (Shift, Alpha and Enter too), each letter typed in F
 
 **A product of names is drawn with a dot (R354, R355; owner, 2026-11-16):** names entered apart are a product (`ab`), one name only when entered as one (R358: a free word is a name before what follows it, `\operatorname{RATE}x` is drawn RATE·x); rows, Symb, Copy, `.tex` and the entry line (drawing only) show a dot; the stored LaTeX never holds it. In full: [archive](archive/04-built-2026-11.md) sections 56 and 58.
 
-**Names: one registry, `engine/nameRegistry.ts` (G393; owner, 2026-11-16):** a defined name is a display paired with an ASCII Giac name, a bijection all readers use. In full: [archive](archive/04-built-2026-11.md) section 58.
+**Names: one registry, `engine/nameRegistry.ts` (G393; owner, 2026-11-16):** a defined name is a display paired with an ASCII Giac name, a bijection all readers use (a reader that allocates none, a Num line, Copy as Python, the budget's rows, refuses a new display: `input/parseNames.ts` storedNames, R1003). In full: [archive](archive/04-built-2026-11.md) section 58.
 
 ---
 
