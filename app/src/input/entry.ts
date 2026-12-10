@@ -6,8 +6,7 @@ import type { ChipTable } from "./chips.ts";
 import type { ConstEntry, ConstTable } from "../engine/constUnc.ts";
 import type { UserName } from "../engine/defs.ts";
 import { currentNames, type Allocation, type NamePair, type Names } from "../engine/nameRegistry.ts";
-import { withNames } from "./parseNames.ts";
-import { parseError } from "../i18n/enParser.ts";
+import { storedNames, withNames } from "./parseNames.ts";
 
 export type EntryView = "home" | "cas";
 
@@ -36,17 +35,7 @@ export function namedEntry(latex: string, view: EntryView, o: EntryOptions, calc
   return p.names ? withNames(parse, currentNames(), (d, earlier) => calc.allocate(d, earlier)).then(({ r, pairs }) => ({ ...r, pairs })) : p;
 }
 
-/** R1003: Home's grammar with the user's names, allocating none (a Num value line, the matrix grid's checks, Copy as Python,
- *  the budget's typed inputs): `parse` through the session's registry, so a name token reads the value Home's Enter reads
- *  (R356: ΔT's `DeltaT_` beside a typed DeltaT); a display the registry lacks is refused ("Δx is not a stored name"). */
-export function storedNames<R extends { names?: Readonly<Record<string, string>> }>(parse: (registry: Names) => R): R {
-  const r = parse(currentNames());
-  const fresh = r.names && Object.keys(r.names)[0];
-  if (fresh !== undefined) throw parseError("parse.notStored", { text: fresh });
-  return r;
-}
-
-/** R1003: giacOfEntry through storedNames (a Num line, the matrix grid). */
+/** R1003: giacOfEntry through storedNames (parseNames.ts: a Num line, the matrix grid). */
 export const storedEntry = (latex: string, view: EntryView, o: EntryOptions): EntryResult =>
   storedNames((registry) => giacOfEntry(latex, view, { ...o, registry }));
 

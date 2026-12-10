@@ -4,7 +4,7 @@
 // under its proposed engine name and listed in ParseInfo.names; withNames has the caller's allocation (Giac's free test)
 // give each one its engine name, or refuse it ("PI is Giac's own name", T1), before the Giac text is final.
 import { parseError } from "../i18n/enParser.ts";
-import { displayOf, displayOfGroup, engineOf, isName, NameTable, spell, type Allocation, type NamePair, type Names } from "../engine/nameRegistry.ts";
+import { currentNames, displayOf, displayOfGroup, engineOf, isName, NameTable, spell, type Allocation, type NamePair, type Names } from "../engine/nameRegistry.ts";
 import type { Tok } from "./tokenize.ts";
 import { CAS_ANS, isOurName } from "../engine/ourNames.ts";
 import { refuseStore } from "./parseTables.ts";
@@ -147,4 +147,14 @@ export async function withNames<R extends { names?: Readonly<Record<string, stri
   const left = r.names && Object.keys(r.names)[0];
   if (left !== undefined) throw parseError("parse.notAName", { name: left }); // (allocate gave no pair for it: never read unchecked)
   return { r, pairs: got.filter((a) => a.fresh).map((a) => a.pair) };
+}
+
+/** R1003: Home's grammar with the user's names, allocating none (a Num value line, the matrix grid's checks, Copy as Python,
+ *  the budget's typed inputs): `parse` through the session's registry, so a name token reads the value Home's Enter reads
+ *  (R356: ΔT's `DeltaT_` beside a typed DeltaT); a display the registry lacks is refused ("Δx is not a stored name"). */
+export function storedNames<R extends { names?: Readonly<Record<string, string>> }>(parse: (registry: Names) => R): R {
+  const r = parse(currentNames());
+  const fresh = r.names && Object.keys(r.names)[0];
+  if (fresh !== undefined) throw parseError("parse.notStored", { text: fresh });
+  return r;
 }

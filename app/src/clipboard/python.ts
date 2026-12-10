@@ -10,7 +10,7 @@
 // nothing else. G217: σ through uncertainties (pySigma.ts), a ufloat per typed ± and per chip with σ. Lazy: reached only
 // through clipboard/impl.ts.
 import { parseLatexInfo, type UnitsInfo } from "../input/parse.ts";
-import { storedNames } from "../input/entry.ts";
+import { storedNames } from "../input/parseNames.ts";
 import { validSlots } from "../input/chipUnit.ts";
 import { END, filledLatex, nameTable, slotFormula } from "../input/unitFormula.ts";
 import type { UnitSlot } from "../units/types.ts";

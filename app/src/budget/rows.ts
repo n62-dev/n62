@@ -10,7 +10,7 @@ import { ANS_KEY, type Chip } from "../input/chips.ts";
 import { uncText } from "../i18n/enUnc.ts";
 import { storedNameOf } from "../engine/ourNames.ts";
 import { parseLatexInfo, type UnitsInfo } from "../input/parse.ts";
-import { storedNames } from "../input/entry.ts";
+import { storedNames } from "../input/parseNames.ts";
 import { END, nameTable, slotFormula, type SlotFormula } from "../input/unitFormula.ts";
 import { typedName } from "../engine/nameRegistry.ts";
 import { commaResult, type FmtMode } from "../state/displayMode.ts";
