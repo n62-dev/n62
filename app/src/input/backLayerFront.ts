@@ -11,31 +11,17 @@
 // released meanwhile it goes back with one history.go(-1) of backLayer's own, so back with nothing open still leaves the app.
 let code: typeof import("./backLayer.ts") | undefined;
 let loading: Promise<unknown> | undefined;
-/** The layers opened before the code is in, oldest first, while neither released nor closed by a back. */
-const waiting: { close: () => void }[] = [];
+/** The layers opened before the code is in (their `close`), oldest first, while neither released nor closed by a back. */
+const waiting: (() => void)[] = [];
 /** A back popped the guard (the history leaves state 1; a back onto it from an entry over it does not: the tips' chunk imports
- *  backLayer.ts and pushes its own entries over the guard, R991f2). */
-const onPop = (): void => {
-  if (history.state === 1) return;
-  waiting.pop()?.close();
-  if (waiting.length > 0) guardUp();
-};
-/** The guard entry (state 1 marks it: backLayer.ts adopt finds it, or finds a back before the load has used it up). */
-function guardUp(): void {
-  if (code || history.state === 1) return;
-  try {
-    history.pushState(1, "");
-    if (typeof window !== "undefined") window.addEventListener("popstate", onPop);
-  } catch {
-    // no history here (a sandboxed frame): back just leaves
-  }
-}
+ *  backLayer.ts and pushes its own entries over the guard, R991f2): the newest layer closes, and while others wait the guard
+ *  goes up again. Once the code is in, backLayer.ts has the backs. */
+const onPop = (): void => void (code || history.state === 1 || (waiting.pop()?.(), waiting.length && history.pushState(1, "")));
 
 /** One load for every caller (so the layers waiting on it are pushed in the order they were opened); a failed one is tried again by the next call. */
 export const loadBackLayer = (): Promise<unknown> =>
   (loading ??= import("./backLayer.ts").then(
     (m) => {
-      if (typeof window !== "undefined") window.removeEventListener("popstate", onPop);
       m.adopt(); // (before the layers that waited open: their thens come after this one)
       code = m;
     },
@@ -44,18 +30,22 @@ export const loadBackLayer = (): Promise<unknown> =>
 
 /** `openLayer` of backLayer.ts: `close` runs when the platform's back pops the layer; the result releases it. */
 export function openLayer(close: () => void): () => void {
-  if (code) return code.openLayer(close);
-  const layer = { close };
-  waiting.push(layer);
-  guardUp();
+  if (!code && history.state !== 1)
+    try {
+      history.pushState(1, ""); // (state 1 marks the guard: backLayer.ts adopt finds it, or finds a back before the load has used it up)
+      window.addEventListener("popstate", onPop); // (once: the same listener)
+    } catch {
+      // no history here (a sandboxed frame): back just leaves
+    }
+  waiting.push(close);
   let release: (() => void) | undefined;
+  // (out of `waiting`: 1, or 0 when gone, a back closed it; -1 >>> 0 is past the end: no splice. The same `close` twice: either, they are one)
+  const drop = (): number => waiting.splice(waiting.indexOf(close) >>> 0, 1).length;
   void loadBackLayer().then(() => {
-    const i = waiting.indexOf(layer);
-    if (i >= 0) waiting.splice(i, 1), (release = code?.openLayer(close)); // (in the order opened: one load, its thens in order)
+    if (drop()) release = code?.openLayer(close); // (in the order opened: one load, its thens in order)
   });
   return () => {
-    const i = waiting.indexOf(layer);
-    if (i >= 0) waiting.splice(i, 1);
+    drop();
     release?.();
   };
 }
