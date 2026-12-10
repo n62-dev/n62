@@ -52,6 +52,7 @@ export function unitGot(r: Quantity | FormulaResult | UnitError, c: Case): strin
 /** The same text for what the case expects; `dim` and `si` are checked where the case gives them. */
 export function unitWant(c: Case): string {
   if (c.message !== undefined) return `refused: ${c.message}`;
+  if (c.verdict !== undefined) return `verdict: ${c.verdict}`;
   if (c.expression !== undefined) return `${c.mark ?? "-"} formula ${c.expression}${shape({ dimension: c.dim ?? null, unit: c.unit ?? "", dimensionText: c.dimtext ?? null }, c)}${c.notice !== undefined ? ` note ${c.notice}` : ""}`;
   return `${c.mark ?? "-"} ${str(c.expect as string)} exact ${c.exact ?? "-"}${c.dim !== undefined ? ` dim ${JSON.stringify(c.dim)}` : ""}${c.unit !== undefined ? ` unit ${JSON.stringify(c.unit)}` : ""}${c.dimtext !== undefined ? ` dimtext ${JSON.stringify(c.dimtext)}` : ""}${c.si !== undefined ? ` si ${c.si}` : ""}${c.unc !== undefined ? ` unc ${c.unc}` : ""}${c.shown !== undefined ? ` shown ${c.shown}` : ""}${c.unc_terms !== undefined ? ` terms ${c.unc_terms.join(",")}` : ""}${c.unc_why !== undefined ? ` ⚠ ${c.unc_why}` : ""}${c.notice !== undefined ? ` note ${c.notice}` : ""}`;
 }

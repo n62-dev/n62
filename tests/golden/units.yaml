@@ -473,3 +473,16 @@ cases:
   - { id: "r346-square", latex: "x\\placeholder[u1]{}^{2}+x", input: "(x*{m})^2+x*pasu1", letters: true, slotted: ["x"], message: "Units don't match: L vs L²", source: "derived", note: "one slot before the power, read by both x: (x m)² + x m" }
   - { id: "r346-square-bracket", latex: "\\left(x\\placeholder[u1]{}\\right)^{2}+x", input: "(x*{m})^2+x*pasu1", letters: true, slotted: ["x"], message: "Units don't match: L vs L²", source: "derived", note: "R981f2: the slot before a power drawn in brackets with its x, the same formula as r346-square" }
   - { id: "r346-2x", latex: "2\\placeholder[u1]{}x\\placeholder[u2]{}", input: "(2*{m})*(x*{s})", letters: true, slotted: ["x"], mark: "=", expression: "2*x", expression_oracle: "2*x", dim: "m1s1", unit: "m·s", source: "derived", note: "u1 after the 2, u2 after x" }
+  # --- G388: an equation is a units check, then a value check (docs/04 4.3); `verdict` is the text the user reads ---
+  - { id: "g388-equal", input: "10*{N}=5*{kg}*2*{m / s^2}", verdict: "Units match: N. Both sides 10 N", source: "derived", note: "5 kg × 2 m/s² = 10 kg·m/s² = 10 N (was the function refusal)" }
+  - { id: "g388-differ", input: "10*{N}=5*{kg}*3*{m / s^2}", verdict: "Units match: N. The values differ: 10 N and 15 N", source: "derived", note: "5 kg × 3 m/s² = 15 N ≠ 10 N: the units alone never read as a pass" }
+  - { id: "g388-km", input: "1*{k:m}=1000*{m}", verdict: "Units match: km. Both sides 1 km", source: "derived", note: "1000 m = 1 km exactly: the values compared in SI, both shown in the left side's unit" }
+  - { id: "g388-mismatch", input: "10*{N}=5*{kg}*2*{m / s}", message: "Units don't match: M·L·T⁻² vs M·L·T⁻¹", source: "derived", note: "N is M·L·T⁻², kg·m/s is M·L·T⁻¹: the left side first" }
+  - { id: "g388-letters", input: "F*{N}=m*{kg}*a*{m / s^2}", letters: true, slotted: ["F", "m", "a"], verdict: "Units match: N (values not compared: letters)", source: "derived", note: "kg·m/s² is N; free letters have no values to compare" }
+  - { id: "g388-sigma", input: "pasupm(10,0.1)*{N}=5*{kg}*2*{m / s^2}", verdict: "Units match: N. ≈ 10.00 ± 0.10 N and = 10 N, not compared exactly", source: "derived", note: "a side with a σ is not exact: the units stand, the values are only shown (never 'differ' from rounding)" }
+  - { id: "g388-lt", input: "x*{m}<2*{m}", message: "The unit view checks = only", source: "derived", note: "was 'The unit view could not evaluate this'" }
+  - { id: "g388-le", input: "x*{m}<=2*{m}", message: "The unit view checks = only", source: "derived" }
+  - { id: "g388-gt", input: "x*{m}>2*{m}", message: "The unit view checks = only", source: "derived" }
+  - { id: "g388-ge", input: "x*{m}>=2*{m}", message: "The unit view checks = only", source: "derived" }
+  - { id: "g388-ne", input: "x*{m}!=2*{m}", message: "The unit view checks = only", source: "derived" }
+  - { id: "g388-end", input: "10*{N}=5*{kg}*2*{m / s^2}", to: "N", message: "An equation has no end slot", source: "derived" }
