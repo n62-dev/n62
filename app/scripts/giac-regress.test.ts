@@ -87,7 +87,8 @@ describe("giac-regress exporter", () => {
     // G830: patch 0087's two written g830-*-undef lines (0 to a root of a negative constant)
     // G830f1: patch 0088's written g830f1-zero-pow-exp-2sqrt-sin4-undef line (0 to exp of a constant whose real part is negative)
     // G848f1: one written check line, g848f1-igamma-huge-a-time-30 (igamma of a huge a evaluated in under 2 s; stock is as fast)
-    // G849: patch 0091's three written g849-betad_icdf-* lines (an answer within 2 s, Digits 40 inside [0, 1], a float t)
+    // G849: patch 0091's seven written g849-betad_icdf-* lines (an answer within 2 s, Digits 40 inside [0, 1], a float t,
+    // the ln B of a parameter of 1000, the symmetry at a = b = 1000, the 1-z side of (1/10,1000,7/10), the root 10^-200)
     expect([r.nCheck, r.nPatched]).toEqual([6, 219]);
     expect(r.check).toContain(`pc("g848f1-igamma-huge-a-time-30",'when(time(evalf(igamma(10^(10^6),1/10,1),30))<2,1,0)',1,1/10^30);`);
     expect(r.patched.match(/\/\/ patch 0081-int-mobius-substitution-remainder-factor\.patch\n/g)).toHaveLength(3);
