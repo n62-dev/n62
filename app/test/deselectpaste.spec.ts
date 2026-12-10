@@ -7,7 +7,7 @@
 // sequences on the real engine; the expected values are derived (9 + 1 = 10, 12 ÷ 4 = 3).
 import { expect, test, type Page } from "@playwright/test";
 import { finger } from "./core-lib.ts";
-import { entryValue, flick, lastResult, open, PASTE, recordVibrations, setClipboard, tap, vibrations } from "./helpers.ts";
+import { entryValue, flick, KEYCOPY, lastResult, open, PASTE, recordVibrations, setClipboard, tap, vibrations } from "./helpers.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
@@ -54,6 +54,21 @@ test("R950: a copied 2^4500 (1355 digits) pastes back as the same integer; the l
   await expect(page.locator('[data-status="done"]')).toHaveCount(1, { timeout: 15_000 });
   console.log(`R950 paste of ${big.length} digits: line holds it after ${pasted} ms; next key + result after ${Date.now() - t0} ms`);
   await expect(lastResult(page)).toHaveAttribute("data-text", /^4\.3149968987\dE1355$/); // 10 × 2^4500 + 1, drawn to 12 digits (2^4500 ≈ 4.3149968987E1354)
+});
+
+test("R983: a 2×2 matrix row copied with Shift + Select pastes back with Shift + Deselect as the matrix, and Enter gives the same matrix", async ({ page }) => {
+  await tap(page, ["tmpl"]);
+  await page.getByTestId("menu").locator('[data-id="matrix22"]').tap();
+  await tap(page, ["d1", "right", "d2", "right", "d3", "right", "d4", "enter"]);
+  await expect(page.locator('[data-status="done"]')).toHaveCount(1, { timeout: 15_000 });
+  const first = await lastResult(page).getAttribute("data-text");
+  expect(first).toMatch(/1.*2.*3.*4/);
+  await tap(page, KEYCOPY);
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("[[1,2],[3,4]]");
+  await tap(page, PASTE);
+  await expect.poll(() => entryValue(page)).toBe("\\begin{pmatrix}1 & 2\\\\ 3 & 4\\end{pmatrix}");
+  await tap(page, ["enter"]);
+  await resultIs(page, first ?? "", 2);
 });
 
 test("Solve Symb: the copied result goes on the equation's line, as its ☰ Paste row puts it", async ({ page }) => {
