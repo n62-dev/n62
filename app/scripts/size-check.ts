@@ -237,9 +237,7 @@ function subjects(manifest: Record<string, ManifestChunk>, all: string[], module
   // 50.97 kB (R347, the unit view draws G387's formula result): phase-1 5efc9d49 47.18 kB, the branch 50,919 B (+3.74 kB, open: units/formulaShown.ts, the formula's drawing, key line and Home row, with formulaNotes.ts and its words; the view's formula branch and letter units, the panel's rows, Tools and the alternatives' source). A chunk of its own (loaded with the first formula result) measured 51.61 kB: this rule counts every chunk under src/units/, so the split only added its import code. + 0.05 kB, rounded up.
   // 51.82 kB (R351, a letter remembers its unit): phase-1 912f6498 50,920 B, the branch 51,766 B (+846 B, open: the letters'
   // last units read at the open and written at each Eval, the seed after a row's and a stored name's, "(last used)" in the
-  // reading and the key line; the cut: filled() through the new filledSlot, −30 B); + 0.05 kB. 51.83 kB (R979, no unit code
-  // changed): phase-1 3f715970 51,820 B, the branch 51,821 B (open's chunk +1 B, the build's names after the Apps and ☰ rows'
-  // exports moved into the sheet model's own, sheet.svelte.ts; the start chunk holds its 171,084 B raw); + 0.01 kB.
+  // reading and the key line; the cut: filled() through the new filledSlot, −30 B); + 0.05 kB. 51.83 kB (R979, no unit code: 51,820 B to 51,821 B, open's build names); + 0.01 kB.
   add("Unit view chunk", dynamic("src/units/"), { rawMax: 51.83 * KB });
   // G163: Rollup hoists the units modules that two lazy chunks import (factors.ts with the builder, slot.ts, the cells'
   // store) into shared chunks, which the row above does not see (as finder.ts once was for Find). This row is the unit
