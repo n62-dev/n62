@@ -392,7 +392,9 @@ export function homeEval(
   let undecided = once && !inexactTest && onceUndecided(giac, form, exactBody, exactOut);
   if (rounded && hasFloat(exactOut)) undecided = true; // G806: det(exp(approx(M))) is 0 for e^19.31: no digit to confirm
   // G57: a decision the precisions do not agree on, or a tie Giac cannot prove, is refused (any value would be a guess).
-  let refusedCut: boolean | "branch" = icdfTest === "tie";
+  // G847f1: a test over a user function that hides a polished call (icdfHidden) compares Giac's cut, which no run at any
+  // precision separates (its 0 for 1.49E-7 showed true): refused as G846's tie, unless icdfTestVerdict decided it
+  let refusedCut: boolean | "branch" = icdfTest === "tie" || (test && icdfHidden && icdfTest === null);
   let decidedBelow = false; // G358: decided with the value not asked at P (`at`), so not from its climb: ⚠ when it climbs
   // G846: a decision over a polished inverse function holds on its polished values, or is a tie (refused), float result too
   const icdfDecided = once || inexactTest || isError(exactOut) ? null : icdfDecides(giac, exactBody, s.digits);

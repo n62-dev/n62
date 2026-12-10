@@ -173,7 +173,7 @@ export function casDecide<P extends CasPost>(r: CasRun<P>): CasDecided {
   const checked = !once && !inexactTest && !hasFloat(r.text);
   const decisionText = checked && bare !== null ? withDigits(giac, valuePrecision(digitsSet), digitsSet, () => giac.eval(`(${bare})`)) : r.text;
   // G57: a decision the precisions do not agree on, or a tie Giac cannot prove, is refused as in Home (nothing is stored).
-  let refusedCut = icdfTest === "tie";
+  let refusedCut = icdfTest === "tie" || (test && r.icdfHidden && icdfTest === null); // G847f1: a test over a hidden polished call, as in Home
   // G846: a decision over a polished inverse function holds on its polished values, or is a tie (refused), as in Home
   const icdfDecided = once || inexactTest || isError(r.text) ? null : icdfDecides(giac, decisionExpr, digitsSet);
   if (icdfDecided === "tie") refusedCut = true;
