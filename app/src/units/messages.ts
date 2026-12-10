@@ -7,10 +7,16 @@ import { typedName } from "../render/home.ts";
 import { dimensionText } from "./dims.ts";
 import type { UncWhy, UnitError, UnitNote } from "./types.ts";
 
+/** G391: the sides of a mismatch ("L vs T"), a pure number's ("") in words: dimensionText keeps "1" for the panel and a row. */
+const vs = (list: readonly string[], text: (s: string) => string = dimensionText): string =>
+  list.map((s) => (s ? text(s) : unitText("units.pure"))).join(unitText("units.mismatchSep"));
+
 export function unitErrorMessage(e: UnitError): string {
   switch (e.error) {
     case "dimension":
-      return unitText("units.mismatch", { dims: e.dims.map(dimensionText).join(unitText("units.mismatchSep")) });
+    case "sigmadim":
+      // G391: the end slot's names both units first (the unit view's chunk has no room for a template of its own)
+      return unitText(e.error === "dimension" ? "units.mismatch" : "units.sigmadim", { dims: e.units ? `${vs(e.units, String)} (${vs(e.dims)})` : vs(e.dims) });
     case "cycle":
       return unitText(e.unit === "rpm" ? "units.cycle.rpm" : "units.cycle.rev", { unit: e.unit });
     case "scales":
@@ -21,8 +27,6 @@ export function unitErrorMessage(e: UnitError): string {
       return unitText("units.absoluteInSum", { unit: e.unit });
     case "nofactor":
       return unitText("units.nofactor", { unit: e.unit });
-    case "sigmadim":
-      return unitText("units.sigmadim", { dims: e.dims.map(dimensionText).join(unitText("units.mismatchSep")) });
     case "minus":
       return unitText("units.minus", { unit: e.unit });
     case "symbolic":

@@ -598,6 +598,13 @@ function formulaOf(job: UnitJob, text: string, tree: FormulaTree, p: FormulaPart
   };
 }
 
+/** G391: the end slot's mismatch with both units: the result's as it is shown without the end slot (an absolute
+ *  temperature in K, else chosenUnit; "" for a pure number), the end slot's as typed. */
+function endMismatch(giac: Giac, job: UnitJob, dimension: string, end: string, num: string, angle: HomeSettings["angle"]): UnitError {
+  const shown = dimension === "" ? "" : job.absTemp ? siUnit(dimension).text : chosenUnit(job, dimension, siPrefixed(giac, dimension, num), angle).text;
+  return { error: "dimension", dims: [dimension, end], end: true, units: [shown, job.endUnit ?? (end === "" ? "" : siUnit(end).text)] };
+}
+
 /** G387: an answer that cannot be a formula result (its job had no `letters`) as Quantity's type: one would be the
  *  engine's error. */
 export function withoutFormula(r: Quantity | FormulaResult | UnitError): Quantity | UnitError {
@@ -669,7 +676,7 @@ export function unitEval(giac: Giac, job: UnitJob, s: HomeSettings, reader: Form
   if (dimension !== null && job.end && dimension !== dimKeyOf(dst.exps)) {
     // G40: one rad more or less than the end slot is dropped (rad = 1: ω·r → m/s, τ·θ → J), unless a cycle unit is in.
     if (!job.cycles && oneRadApart(dimension, dimKeyOf(dst.exps))) note = { note: "radDropped" };
-    else return cycleRefusal(job, dimension, dimKeyOf(dst.exps)) ?? { error: "dimension", dims: [dimension, dimKeyOf(dst.exps)], end: true };
+    else return cycleRefusal(job, dimension, dimKeyOf(dst.exps)) ?? endMismatch(giac, job, dimension, dimKeyOf(dst.exps), src.kind === "term" ? src.num : "0", s.angle);
   }
   // G40: rpm or rev times a dimension other than time counts turns (a feed per turn); a speed at a radius needs 2π.
   if (job.cycle && dimension !== null && [...parseDimKey(dimension).keys()].some((b) => b !== "s")) note = { note: "cycle", unit: job.cycle };

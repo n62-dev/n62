@@ -761,8 +761,9 @@ function jobOf(req: UnitRequest, table: FactorTable): UnitJob | UnitError {
     const count = { k: 0, sum: false };
     const form = dimensionForm(formula, count);
     const check = count.k ? values(form.replace(PLACEHOLDER, (_, kind: string, n: string) => (kind === "u" ? slots[Number(n) - 1]! : consts[Number(n) - 1]!.giac))) : null;
-    const shows = req.end ? [] : shownUnits(req, table);
-    const own = req.end ? [] : constUnits(req, table);
+    // G391: with an end slot too, for the unit a mismatch names (the one the result is shown in without it)
+    const shows = shownUnits(req, table);
+    const own = constUnits(req, table);
     const chip = sigmaFacts(req);
     const cycle = cycleUnit([...req.slots, ...(req.end ? [req.end] : [])]);
     return {
