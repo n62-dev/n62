@@ -80,6 +80,9 @@ export const enUnits = {
   "units.read.endEmpty": "Check against a unit: the result is converted to it, or refused if it does not fit",
   // G37: °C or °F inside a compound unit or with a power is a temperature interval ("per degree Celsius (difference)").
   "units.read.interval": "{u} (difference)",
+  // R346: the reading of a name's slot (a letter, ΔT, rate) names the name: "m: kilogram"; an empty one "m: no unit"
+  "units.read.name": "{name}: {u}",
+  "units.read.nameEmpty": "{name}: no unit",
   // R24b: the pad's own keys (Math is Find in a slot, Enter goes to the next slot, a flick up on Enter evaluates).
   "units.pad.find": "Find",
   "units.pad.enter": "Enter",

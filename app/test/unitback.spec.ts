@@ -246,7 +246,7 @@ test.describe("the way back from the unit view (R63)", () => {
     await page.evaluate(() => window.n62.entry.clear());
     await tap(page, ["alpha", "d8", "mul", "d2"]);
     await unitsKey(page);
-    await tap(page, ["sin"]);
+    await tap(page, ["enter", "sin"]); // (R346: past R's own slot, left empty, A in the 2's)
     await flick(page, "enter", "up");
     await expect(result(page)).toHaveAttribute("data-text", "9400");
     await expect(page.getByTestId("unit-unit")).toHaveText("A");

@@ -130,8 +130,8 @@ test.describe("a stored name with a unit in the unit view (R315)", () => {
     await expect(done(page)).toHaveCount(1);
     await tap(page, [...F, "mul", "d2"]);
     await unitsKey(page);
-    expect(await ids(page)).toEqual(["u1"]); // the control: a name with no unit has no slot (R28 default 3)
-    await tap(page, ["d9"]); // m
+    expect(await ids(page)).toEqual(["u2", "u1"]); // R346 (the control rewritten): a name with no unit gets an empty slot, its id after the 2's
+    await tap(page, ["enter", "d9"]); // past F's empty slot, m in the 2's
     await flick(page, "enter", "up");
     await expect(result(page)).toHaveAttribute("data-text", "10");
     await leave(page);
@@ -147,7 +147,7 @@ test.describe("a stored name with a unit in the unit view (R315)", () => {
     expect(await slotText(page, "u2")).toBe(unit);
   });
 
-  test("R315f1: 3 m ▶ F, then 2^F × F: F met first in the exponent takes no slot, reads as a number, R121's note names it", async ({ page }) => {
+  test("R346 (was R315f1): 3 m ▶ F, then 2^F × F: F's slot goes after the F outside the power, which the F in it reads too", async ({ page }) => {
     await tap(page, ["d3"]);
     await unitsKey(page);
     await tap(page, ["d9"]); // m
@@ -160,10 +160,11 @@ test.describe("a stored name with a unit in the unit view (R315)", () => {
     await page.evaluate(() => window.n62.entry.clear());
     await tap(page, ["d2", "pow", ...F, "right", "mul", ...F]);
     await unitsKey(page);
-    expect(await ids(page)).toEqual(["u1"]); // the 2's only: the second F reads the first one's, which took none
+    expect(await ids(page)).toEqual(["u1", "u2"]); // the 2's, then F's after the second F
+    expect(await slotText(page, "u2")).toBe("m");
     await flick(page, "enter", "up");
-    await expect(result(page)).toHaveAttribute("data-text", "24"); // 2³ × 3 (derived)
-    const note = page.getByTestId("unit-view").getByTestId("unit-names");
-    await expect(note).toHaveText("F has no unit: a Home value");
+    // 2 to the power 3 m: an exponent with a unit is refused, never read as 2³
+    await expect(page.getByTestId("unit-message")).toBeVisible();
+    await expect(result(page)).toHaveCount(0);
   });
 });

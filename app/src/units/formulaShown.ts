@@ -129,6 +129,7 @@ export function formulaRow({ line, chips, slots, input, job, ans, key = "" }: Om
   const units: UnitRow = {
     slots,
     slotNames: job?.names,
+    letters: true, // (G387: only a request with letters gets a formula)
     unit: f.unit,
     dim: f.dimension,
     dimText: f.dimensionText,
