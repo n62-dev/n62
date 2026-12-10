@@ -55,7 +55,9 @@ describe("R271: a σ chip in the builder (no engine)", () => {
     expect(bad).toEqual({ error: "sigmadim", dims: ["s1", "m1"] });
     expect(unitErrorMessage(bad as UnitError)).toBe("The result after ± doesn't fit the value's unit: T vs L");
     // no slot: the value is a pure number, so a σ with a dimension does not fit it
-    expect(buildJob(request("10.1\\pm\\res{5}{0.002}", { "res:5": km }, []), table)).toEqual({ error: "sigmadim", dims: ["m1", ""] });
+    const pure = buildJob(request("10.1\\pm\\res{5}{0.002}", { "res:5": km }, []), table);
+    expect(pure).toEqual({ error: "sigmadim", dims: ["m1", ""] });
+    expect(unitErrorMessage(pure as UnitError)).toBe("The result after ± doesn't fit the value's unit: L vs a pure number"); // G391
     // °C as σ is an interval (1 °C = 1 K): no offset
     const degC: Chip = { value: "0.5", exact: false, reliableDigits: 12, unit: { text: "°C", dim: "K1", slot: { tokens: [{ unit: "oC" }] } } };
     const t = buildJob(request("300\\pm\\res{6}{0.5}\\placeholder[u1]{}", { "res:6": degC }, [{ tokens: [{ unit: "K" }] }]), table);
