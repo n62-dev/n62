@@ -4,15 +4,16 @@
 // exact, their values in SI are compared exactly: equal only on Giac's exact 0 for left − right, different only when
 // that difference is a rational or plainly far from 0; anything else, and a side that is not exact (a float, a σ, an
 // inexact constant), leaves the values shown and not compared. Synchronous, UI-free. Only erasable TypeScript syntax.
+import type { ParseNode } from "../engine/bridge.ts";
 import type { HomeSettings } from "../engine/homeEval.ts";
 import { rationalValue, type Giac } from "../engine/numeric.ts";
 import { isError } from "../engine/giacPrint.ts";
 import { dimensionText } from "./dims.ts";
-import { unitEval, type FormulaReader } from "./evaluate.ts";
-import { isFormula, isUnitError, type Quantity, type UnitCheck, type UnitError, type UnitJob } from "./types.ts";
+import { unitEval, withNames, type FormulaReader } from "./evaluate.ts";
+import { isFormula, isUnitError, type FormulaResult, type Quantity, type UnitCheck, type UnitError, type UnitJob } from "./types.ts";
 
 /** The relations the parser writes at the top of a formula; only `=` is checked. */
-export const RELATIONS: ReadonlySet<string> = new Set(["=", "==", "<", "<=", ">", ">=", "!=", "≠"]);
+const RELATIONS: ReadonlySet<string> = new Set(["=", "==", "<", "<=", ">", ">=", "!=", "≠"]);
 
 /** The SI number of the side unitEval just ran (pasuR[0], pasuq's answer: a term's number, or an exact 0) as `name`. */
 function keepSide(giac: Giac, name: string): void {
@@ -52,4 +53,15 @@ export function unitCheck(giac: Giac, job: UnitJob, s: HomeSettings, reader: For
   if (isFormula(left) || isFormula(right)) return { ...verdict, ms: performance.now() - t0 };
   const equal = exact(left, lj) && exact(right, rj) ? compared(giac) : undefined;
   return { ...verdict, values: [left, right], ...(equal !== undefined ? { equal } : {}), ms: performance.now() - t0 };
+}
+
+/** The unit view's answer to a job (EngineHost.unitsOrFormula): by the relation at the top of `job.expr`, the head of
+ *  the bridge's tree of it unevaluated (`treeOf`, P20), an equation's verdict, or another relation's refusal; else
+ *  unitEval's answer with R121's names (`read`). */
+export function unitAnswer(giac: Giac, job: UnitJob, s: HomeSettings, reader: FormulaReader, treeOf: (text: string) => ParseNode | null | undefined, read: () => readonly string[]): Quantity | FormulaResult | UnitCheck | UnitError {
+  const top = treeOf(`quote(${job.expr})`);
+  const relation = Array.isArray(top) && top[0] === 1 && RELATIONS.has(top[1]) ? top[1] : null;
+  if (relation === "=") return unitCheck(giac, job, s, reader);
+  if (relation !== null) return { error: "relation" };
+  return withNames(unitEval(giac, job, s, reader), read);
 }
