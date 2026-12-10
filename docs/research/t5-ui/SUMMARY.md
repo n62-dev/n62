@@ -72,7 +72,7 @@ In the brief's table form. The steps are left for the owner to number. "Fix" row
 | – | R704 a sheet opened at a deep level closes on Back and Esc (the owner's yes) | ron, Sonnet | `p1/ron-deepback` | R700 |
 | – | R706 the first start shows two tips; five come at their moment (the owner's yes; after the tag) | ron, Opus | `p1/ron-tipsinplace` | – |
 | – | A241 count the likely mis-taps for R15b's and R21's "would change if" (after the tag) | ron, Sonnet | `p1/ron-mistaps` | – |
-| – | [A240](../../shifts/packages/A240.md) the UI walk as a weekly device test (after the tag) | annabell, Sonnet | `p1/annabell-uiwalk` | R700, R701, R709 |
+| – | A240 the UI walk as a weekly device test (after the tag) | annabell, Sonnet | `p1/annabell-uiwalk` | R700, R701, R709 |
 | – | R711 a setting for where menus sit: over the keys, or above them with the keypad free (the owner's idea; after the tag) | ron, Opus | `p1/ron-menuplace` | R700, R704 |
 
 ## The owner's answers (2026-11-16)
