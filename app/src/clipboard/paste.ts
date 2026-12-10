@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Paste a number (docs/04 section 2.6): the clipboard is read as one number, or a list of numbers in braces (G109), and it
+// Paste a number (docs/04 section 2.6): the clipboard is read as one number, a list of numbers in braces (G109), or a matrix
+// or vector in brackets (R983), and it
 // enters as the LaTeX our own keys would have typed, so the parser sees nothing it does not already know. A unit row's
 // Copy text (`39.488 ± 1.2 m²`) is pasteUnit.ts's, read with these numbers (R325); anything else is refused.
 import { EMARK } from "../entry/macros.ts";
@@ -105,9 +106,31 @@ function pastedList(s: string, o: TextOptions): PastedNumber | null {
 }
 
 /**
+ * R983: a matrix or a vector as Copy writes it (format.ts itemsText: `[[1,2],[3,4]]`, `[1,2]`), onto the entry line as the
+ * [ ] key and the Tmpl matrices type it (`\begin{pmatrix}1 & 2\\ 3 & 4\end{pmatrix}`; a vector as one row), each cell through
+ * the number reader. With the decimal comma Copy writes `;` between the cells and between the rows (`[[1,5;2];[3;4]]`), and
+ * one with a comma but no `;` is refused, as a list is. Ragged rows, an empty cell or one that is no number: refused.
+ */
+function pastedMatrix(s: string, o: TextOptions): PastedNumber | null {
+  if (!s.startsWith("[") || !s.endsWith("]")) return null;
+  const inner = s.slice(1, -1).trim();
+  const comma = o.decimalComma === true;
+  if (comma && inner.includes(",") && !inner.includes(";")) return null;
+  const sep = comma ? ";" : ",";
+  let rows: string[];
+  if (inner.startsWith("[") && inner.endsWith("]")) rows = inner.slice(1, -1).split(new RegExp(String.raw`\]\s*${sep}\s*\[`));
+  else rows = [inner];
+  if (rows.some((r) => r.trim() === "" || /[{}[\]()]/.test(r))) return null;
+  const cells = rows.map((r) => r.split(sep).map((e) => parsePastedNumber(e, o)?.latex ?? null));
+  const width = cells[0]?.length ?? 0;
+  if (cells.some((r) => r.length !== width || r.some((e) => e === null))) return null;
+  return { latex: `\\begin{pmatrix}${cells.map((r) => r.join(" & ")).join("\\\\ ")}\\end{pmatrix}` };
+}
+
+/**
  * The clipboard text as one number, or null when it is something else. Accepts `-1.5`, `1.5e-3`, `1.5E-3`,
  * `1.5×10^-3`, `1,5` with the decimal comma (and then no `.`), and complex `a+b*i`, `a-bi`, `2i`, `-i`; a list of them
- * in braces (pastedList, `;` between them with the decimal comma).
+ * in braces (pastedList, `;` between them with the decimal comma), and a matrix or vector of them in brackets (pastedMatrix).
  */
 export function parsePastedNumber(clip: string, o: TextOptions = {}): PastedNumber | null {
   const comma = o.decimalComma === true;
@@ -115,6 +138,7 @@ export function parsePastedNumber(clip: string, o: TextOptions = {}): PastedNumb
   if (s === null) return null;
   const re = realPattern(comma ? "," : String.raw`\.`);
   if (s.startsWith("{")) return pastedList(s, o);
+  if (s.startsWith("[")) return pastedMatrix(s, o);
 
   const real = parseReal(s, re) ?? parseReal(degroup(s, comma), re);
   if (real) return { latex: latexOf(real, comma) };
