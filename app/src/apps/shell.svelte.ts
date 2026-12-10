@@ -6,6 +6,7 @@ import type { Calc, UserName } from "../calc/port.ts";
 import type { Chip, ChipTable } from "../input/chips.ts";
 import { t } from "../i18n/index.ts";
 import type { ActionBody } from "../keyboard/keyboard.ts";
+import type { RouteCtx } from "../keyboard/route.ts";
 import type { Kv } from "../state/storage.ts";
 import type { Session } from "../state/session.svelte.ts";
 import type { CreditBlock, Picked, Sheet, UncHead } from "../views/sheet.svelte.ts";
@@ -241,6 +242,8 @@ export class AppShell {
   }
   /** Home and CAS, the first two rows of the Apps sheet (S2 point 4, R15b): set by the app shell (App.svelte). */
   goTo: ((view: "home" | "cas") => void) | undefined;
+  /** R991: the key routing's context (App.svelte): the e2e harness reads whether keys wait for a load (test/helpers.ts noneHeld). */
+  declare route: RouteCtx | undefined;
   /** The bar's second place (R782): read from the settings and written to them by App.svelte. */
   barSlot: (() => BarSlot) | undefined;
   setBarSlot: ((slot: BarSlot) => void) | undefined;

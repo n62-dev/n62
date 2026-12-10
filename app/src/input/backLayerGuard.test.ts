@@ -80,7 +80,7 @@ describe("backLayerFront hands its guard entry to backLayer", () => {
     expect(h.index()).toBe(0);
   });
 
-  it("back before the load uses the guard up and closes nothing; the layers get their entries at the load", async () => {
+  it("back before the load uses the guard up; at the load it closes the newest layer (R991), the others get their entries", async () => {
     const front = await fresh();
     const closed: string[] = [];
     front.openLayer(() => closed.push("fold"));
@@ -91,14 +91,35 @@ describe("backLayerFront hands its guard entry to backLayer", () => {
     expect(closed).toEqual([]);
     expect(h.index()).toBe(0); // the app is still here
     await loaded(front);
-    expect(h.index()).toBe(2); // one entry per layer, none under them
-    history.go(-1);
     await tick();
-    expect(closed).toEqual(["sheet"]); // (the sheet, the newest, closes first)
+    expect(closed).toEqual(["sheet"]); // (the back closed the newest, as it would have with the code in)
+    expect(h.index()).toBe(1); // one entry for the fold, none for the sheet, none under them
     history.go(-1);
     await tick();
     expect(closed).toEqual(["sheet", "fold"]);
     expect(h.index()).toBe(0);
+  });
+
+  it("an entry put over the guard before the load (the tips' chunk imports backLayer.ts, R991f2) is no back: the load closes nothing", async () => {
+    const front = await fresh();
+    const closed: string[] = [];
+    front.openLayer(() => closed.push("shift"));
+    history.pushState({ n62Layer: 0 }, ""); // (the real module's own push, over the guard)
+    await loaded(front);
+    await tick();
+    expect(closed).toEqual([]);
+  });
+
+  it("a back onto the guard from an entry over it does not use the guard up", async () => {
+    const front = await fresh();
+    const closed: string[] = [];
+    front.openLayer(() => closed.push("sheet"));
+    history.pushState({ n62Layer: 0 }, "");
+    history.go(-1);
+    await tick();
+    await loaded(front);
+    await tick();
+    expect(closed).toEqual([]);
   });
 
   it("back before the load with every layer released only uses the guard up", async () => {

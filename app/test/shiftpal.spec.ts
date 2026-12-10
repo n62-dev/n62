@@ -74,7 +74,7 @@ const BY_KEY: [string, string[], string, string][] = [
 for (const [name, keys, entry, result] of BY_KEY)
   test(`Shift + 6 by key: ${name} = ${result}`, async ({ page }) => {
     await tap(page, keys);
-    expect(await entryValue(page)).toBe(entry);
+    await expect.poll(() => entryValue(page)).toBe(entry); // (R991: before the sheet's view is in, the keys wait for it)
     await tap(page, ["enter"]);
     await expect(lastResult(page)).toHaveAttribute("data-text", result);
   });
