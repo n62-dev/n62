@@ -5,6 +5,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parse } from "yaml";
+import { nameProblem, smallKind } from "./uiwalk-checks.ts";
 
 const argOf = (n: string, d: string): string => {
   const i = process.argv.indexOf(`--${n}`);
@@ -207,14 +208,14 @@ for (const [profile, p] of Object.entries(map.profiles)) {
     for (const c of a.clipped) if (!(s.sig.folded && c.startsWith("#keys "))) lay.push(`- ${name(s.id)}: clipped: ${esc(c)}`);
     for (const t of a.small) {
       // one line per kind of control (a key, a chip, a sheet row, a cell), with one example's label
-      const k = t.what.replace(/"[^"]*"|\[[^\]]*\]/g, "").trim() || t.what;
+      const k = smallKind(t.what);
       const v = small.get(k) ?? { n: 0, w: t.w, h: t.h, states: new Set<string>(), eg: t.what };
       v.n++; v.w = Math.min(v.w, t.w); v.h = Math.min(v.h, t.h); v.states.add(s.id);
       small.set(k, v);
     }
     for (const n of s.names ?? []) {
       const nm = n.name.trim();
-      const bad = nm === "" ? "no name" : !/[\p{L}\p{N}]/u.test(nm) ? "symbols only" : /^[A-Z]{2,4}$/.test(nm) || /^[0-9]{2,}$/.test(nm) ? "a bare abbreviation or number" : "";
+      const bad = nameProblem(nm);
       allNames.add(`${n.role} “${nm}”`);
       if (bad) names.set(`${n.role} “${n.name}” (${bad})`, (names.get(`${n.role} “${n.name}” (${bad})`) ?? new Set()).add(s.id));
     }

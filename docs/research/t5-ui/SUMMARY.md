@@ -43,7 +43,7 @@ Ultra terminal T5 on lin99, branch `p1/t5-ui` from `origin/phase-1` at `e93dec77
 - **The map:** from `app/`, `ANDROID_SERIAL=<serial> node test-device/uiwalk.ts --profile phone` (the data goes to `tests/ui-walk/`).
   - The roots: tips, home, home-rows, home-line, cas, function, function-plot, function-num, solve.
   - To run them in parallel, give each emulator its own `--roots` and `--out`, then `node test-device/uiwalk-merge.ts --profile phone --out ../tests/ui-walk <other out dirs>`.
-  - Then `--mode walk` replays every edge against the map, and `node test-device/uiwalk-report.ts` writes `ui-map.md` and `checks.md` here, from `tests/ui-walk/`.
+  - Then `--mode walk` replays every edge against the map (on a device, weekly: `tools/uiwalk-device.sh`, A240: the lock, the walker's self-test, the `UIWALK` line; tools/README.md), and `node test-device/uiwalk-report.ts` writes `ui-map.md` and `checks.md` here, from `tests/ui-walk/`.
 - **Why Playwright over CDP and not uiautomator:** the app is one WebView, so uiautomator sees only Chrome's accessibility tree: no sheet path, no Shift or Alpha state, no console and no layout boxes. Over CDP (the A32 route of `test-device/core.device.spec.ts`) one channel gives all of it:
   - the state (`window.n62`) and the console errors;
   - the boxes for the overflow and 48 dp checks;
