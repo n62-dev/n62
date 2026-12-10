@@ -153,3 +153,39 @@ describe("parsePastedNumber, a list in braces", () => {
     expect(latex("{1,16}", { decimalComma: true })).toBeUndefined();
   });
 });
+
+// R983 (F527): Copy writes a matrix `[[1,2],[3,4]]` and a vector `[1,2]` (format.ts itemsText); Paste reads them back as the
+// [ ] key and the Tmpl matrices type them, each cell through the number reader.
+describe("parsePastedNumber, a matrix in brackets (R983)", () => {
+  it("reads a matrix and a row as Copy writes them", () => {
+    expect(latex("[[1,2],[3,4]]")).toBe("\\begin{pmatrix}1 & 2\\\\ 3 & 4\\end{pmatrix}");
+    expect(latex("[1,2]")).toBe("\\begin{pmatrix}1 & 2\\end{pmatrix}");
+    expect(latex("[[1,2]]")).toBe("\\begin{pmatrix}1 & 2\\end{pmatrix}");
+    expect(latex("[[1],[2]]")).toBe("\\begin{pmatrix}1\\\\ 2\\end{pmatrix}");
+    expect(latex("[5]")).toBe("\\begin{pmatrix}5\\end{pmatrix}");
+    expect(latex(" [ [-1.5, 2e-3] , [1+2*i, −4] ] ")).toBe("\\begin{pmatrix}-1.5 & 2\\emark-3\\\\ 1+2\\imaginaryI & -4\\end{pmatrix}");
+  });
+  it("the pasted LaTeX means what was copied", () => {
+    expect(latexToGiac(latex("[[1,2],[3,4]]") ?? "")).toBe(latexToGiac("\\begin{pmatrix}1 & 2\\\\ 3 & 4\\end{pmatrix}"));
+    expect(latexToGiac(latex("[[1,2],[3,4]]") ?? "")).toBe("[[1,2],[3,4]]");
+  });
+  it("with the decimal comma reads the `;` form Copy writes, and refuses a comma with no `;`", () => {
+    const c = { decimalComma: true };
+    expect(latex("[[1,5;2];[3;4,25]]", c)).toBe("\\begin{pmatrix}1{,}5 & 2\\\\ 3 & 4{,}25\\end{pmatrix}");
+    expect(latex("[1;2]", c)).toBe("\\begin{pmatrix}1 & 2\\end{pmatrix}");
+    expect(latexToGiac(latex("[[1,5;2];[3;4]]", c) ?? "")).toBe(latexToGiac("\\begin{pmatrix}1.5 & 2\\\\ 3 & 4\\end{pmatrix}"));
+    for (const s of ["[1,5]", "[[1,5],[2,5]]", "[[1,2],[3,4]]", "[[1.5;2];[3;4]]"]) expect(parsePastedNumber(s, c), s).toBeNull();
+    expect(parsePastedNumber("[1;2]"), "point mode: ; is no separator").toBeNull();
+  });
+  it("refuses ragged rows, an empty cell, a non-number cell, nesting and more than 400 characters", () => {
+    for (const s of [
+      "[[1,2],[3]]", "[[1],[2,3]]", "[[1,],[3,4]]", "[[1,2],[,4]]", "[]", "[[]]", "[[1,2],[]]", "[[1,2],[x,4]]", "[[1/3,2],[3,4]]",
+      "[[1,2],[3,4]", "[[1,2],3]", "[1,[2]]", "[[[1]]]", "[{1},2]", "[(1),2]", "[[1,2]][[3,4]]", "[[1,2],[3,4]]x", "[1,2", "1,2]",
+      `[${Array.from({ length: 200 }, () => "1").join(",")}]`,
+    ])
+      expect(parsePastedNumber(s), s).toBeNull();
+    expect(`[${Array.from({ length: 200 }, () => "1").join(",")}]`.length).toBeGreaterThan(400);
+    expect(parsePastedNumber("[[1\t2],[3\t4]]")).toBeNull();
+    expect(parsePastedNumber("1\t2\n3\t4")).toBeNull(); // a tab grid stays refused
+  });
+});
