@@ -18,6 +18,7 @@ import { USER_KEY_IDS, UserKeys } from "../keyboard/userKeys.svelte.ts";
 import { UNIT_TARGETS, writeTarget } from "../units/alternatives.ts";
 import { CELL_KEYS, UNIT_PAD_CELLS, UnitCells } from "../units/userCells.svelte.ts";
 import { fakeIndexedDb, type FakeIdb } from "./fakeIdb.ts";
+import { NAMES_KEY } from "./namesRecord.ts";
 import { PRESETS_KEY, Presets, PresetError, idbPresetStore } from "./presets.svelte.ts";
 import { defaultSettings, Session, SETTINGS_SCHEMA, type HistoryItem } from "./session.svelte.ts";
 import { stamp, type Kv } from "./storage.ts";
@@ -233,6 +234,9 @@ describe("each caller keeps the stored record after one failed read", () => {
 
   it("presets (R88: a failed read refuses every change; already so on phase-1)", async () => {
     const before = seed(PRESETS_KEY, { presets: [{ id: 1, name: "Lab", groups: { mode: { angle: "deg" } } }], active: 1, next: 2 });
+    // the registry is stored: without it the session's name seed (state/nameStore.ts, SEED_KEYS) reads `presets` too, and
+    // under load its read came first and took the one failed read (R992 fix round 1)
+    seed(NAMES_KEY, []);
     idb.failGetsOnce.add(PRESETS_KEY);
     const session = new Session(new QuickCalc(), kv);
     const p = await Presets.open({ session, userKeys: new UserKeys(kv), cells: new UnitCells(kv), store: idbPresetStore });
