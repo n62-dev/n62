@@ -60,7 +60,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | N36a1 | [A298](packages/A298.md) the sweep's oracle has a memory cap (lane A lost to a 55 GB python, 12-10) | annabell, Sonnet | `p1/annabell-oraclecap` | – |
-| N36b | [R1003](packages/R1003.md) a Num line and Copy as Python read names through the registry | ron, Opus | `p1/ron-numlinenames` | – |
 | N36c | [R992](packages/R992.md) Share session marks each row as the screen does | ron, Opus | `p1/ron-sharemark` | – |
 | N38 | [R351](packages/R351.md) a letter remembers its unit across formulas … | ron, Opus | `p1/ron-letterunits` | R346 |
 | N39 | [R348](packages/R348.md) the unit view on an equation: no → Check, … | ron, Sonnet | `p1/ron-unitequation` | G388, R346 |
