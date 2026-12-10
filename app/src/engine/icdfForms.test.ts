@@ -9,6 +9,7 @@ import { LAWS, lawForms } from "./icdfForms.ts";
 import { giacAvailable, nodeHost } from "./nodeGiac.ts";
 import type { EngineHost } from "./host.ts";
 import { defaultCasSettings } from "./types.ts";
+import { latexToGiac } from "../input/latex-to-giac.ts";
 
 describe("LAWS against ICDF_REPLACED (G847 fix round 3)", () => {
   it("every law's inverse is polished, and every polished inverse has a law", () => {
@@ -67,4 +68,47 @@ describe.skipIf(!giacAvailable())("Giac's cut left unpolished confirms no digit 
       expect(cas.facts).toMatchObject({ warn: "unaudited", reliableDigits: null });
     });
   }
+});
+
+/** G847f1: an == or ≠ test over a user function that hides a polished call (recursive, a string in its body, or storing a
+ *  global) compares Giac's cut 0 of gammad_icdf(2,3,10^-13) (oracle 1.49071220722E-7, tests/golden/precision.yaml
+ *  g835-gammad_icdf-2-3-1e-13-12): it showed true with no mark. Refused as G846's tie, in Home and CAS; a function written
+ *  as its program is decided on its polished body (icdfTestVerdict). Gamma's 0.559448996672 at 1/2 (oracle, g847-keep-fn-gammad-body). */
+describe.skipIf(!giacAvailable())("G847f1: a test over a hidden polished call is refused (real Giac)", () => {
+  let host: EngineHost;
+  const hs = { ...defaultHomeSettings, digits: 12, budgetSteps: 20 * defaultHomeSettings.budgetSteps };
+  const cs = { ...defaultCasSettings, digits: 12 };
+  beforeAll(async () => {
+    host = await nodeHost();
+    for (const d of [
+      "g847pf(x):=gammad_icdf(2,3,x)",
+      "g847pr(x,n):=when(n<1,gammad_icdf(2,3,x),g847pr(x,n-1))",
+      'g847ps(x):={local s; s:="a"; return gammad_icdf(2,3,x);}',
+      "g847pn:=0",
+      "g847pc(x):={g847pn:=g847pn+1; return gammad_icdf(2,3,x);}",
+    ]) host.home(d, hs);
+  });
+  /** What Home and CAS show for the test as the parser sends it (emit.ts equalityTest): the text, or the refusal's code. */
+  const both = (latex: string): [string, string] => {
+    const i = latexToGiac(latex);
+    const [h, c] = [host.home(i, hs).result, host.cas(i, cs).result];
+    return [h.ok ? h.display : `error.${h.error}`, c.ok ? c.text : `error.${c.error}`];
+  };
+  const call = (f: string, args: string): string => `\\operatorname{${f}}(${args})`;
+  const E13 = "10^{-13}";
+
+  it("a hidden call's test is refused, never Giac's cut verdict", () => {
+    for (const fn of [call("g847pr", `${E13},2`), call("g847ps", E13), call("g847pc", E13)]) {
+      expect(both(`${fn}==0`), `${fn}==0`).toEqual(["error.undecided", "error.undecided"]);
+      expect(both(`${fn}\\ne 0`), `${fn}≠0`).toEqual(["error.undecided", "error.undecided"]);
+    }
+    // a body value is refused too: no polished value decides it (it stayed as typed with ⚠)
+    expect(both(`${call("g847pr", "\\frac{1}{2},2")}==0`)).toEqual(["error.undecided", "error.undecided"]);
+  });
+
+  it("control: a function written as its program is decided on its polished body", () => {
+    expect(both(`${call("g847pf", E13)}==0`)).toEqual(["false", "false"]);
+    expect(both(`${call("g847pf", E13)}\\ne 0`)).toEqual(["true", "true"]);
+    expect(both(`${call("g847pf", "\\frac{1}{2}")}==0`)).toEqual(["false", "false"]);
+  });
 });
