@@ -22,7 +22,7 @@
 // Pure but for its port (live.ts gives the real one). Lazy: never in the start chunk.
 import type { FolderFile, ReadResult, Unavailable, WriteResult } from "../clipboard/folder.ts";
 import { dataText } from "../i18n/enData.ts";
-import { checkBackup, MADE_PARTS, makeBackup, MAX_BACKUP_BYTES, type Backup, type CheckedBackup, type RawReader } from "../state/backup.ts";
+import { byteSize, checkBackup, MADE_PARTS, makeBackup, MAX_BACKUP_BYTES, type Backup, type CheckedBackup, type RawReader } from "../state/backup.ts";
 import { countsText } from "../state/countsFile.ts";
 import type { Kv } from "../state/storage.ts";
 import type { TapCounts } from "../state/taps.svelte.ts";
@@ -55,8 +55,9 @@ export type Part = (typeof PARTS)[number];
 export const fileOf = (device: string, part: Part): string => `n62-${device}-${part}`;
 const BACKUP_FILE = /^n62-(.+)-backup\.json$/;
 
-/** What a leave did: wrote `n` files, found nothing changed, had no folder, or a write failed. */
-export type LeaveResult = { written: number } | "unchanged" | "unavailable" | "failed";
+/** What a leave did: wrote `n` files, found nothing changed, had no folder, or a write failed. `overCap` (R978): the
+ *  size in bytes of the backup it wrote, when over MAX_BACKUP_BYTES (written all the same; the notice says so). */
+export type LeaveResult = { written: number; overCap?: number } | "unchanged" | "unavailable" | "failed";
 
 /** A backup file's parts as one text, the compare key: two backups of the same data differ only in `made`. */
 function partsKey(text: string): string | undefined {
@@ -103,6 +104,7 @@ export class SyncFolder {
     const device = await this.device(list);
     const there = new Set(list.map((f) => f.name));
     let written = 0;
+    let big: number | undefined;
     // one file at a time, the backup first: the library's export waits for the engine
     const texts: Record<Part, () => Promise<{ text: string; key: string } | undefined>> = {
       "backup.json": async () => {
@@ -139,8 +141,9 @@ export class SyncFolder {
       if (w === "failed") return "failed";
       this.written.set(name, t.key);
       written++;
+      if (part === "backup.json" && byteSize(t.text) > MAX_BACKUP_BYTES) big = byteSize(t.text); // R978: no start look reads it
     }
-    return written === 0 ? "unchanged" : { written };
+    return written === 0 ? "unchanged" : { written, ...(big === undefined ? {} : { overCap: big }) };
   }
 
   /** The start's look at the other devices' backups (see the header); `ui` shows the outcome. */

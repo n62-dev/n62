@@ -9,6 +9,7 @@ export const enData = {
   "backup.offered": "Backup offered as a download",
   "backup.cancelled": "Backup cancelled",
   "backup.failed": "Could not save the backup",
+  "backup.overCap": "{notice}, but it is {size} MB, over the {mb} MB a restore reads: it cannot be restored", // R978: Save a backup and Write now of a file over the cap
   // R272: the one note, once per install, when a view's history first drops its oldest row (state/dropNote.ts)
   "history.dropped": "Older rows are dropped after 200. Save a backup: Settings › Data.",
   // R127: Settings › Counters › Export the counts
