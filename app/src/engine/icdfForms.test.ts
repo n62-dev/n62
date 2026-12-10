@@ -112,3 +112,20 @@ describe.skipIf(!giacAvailable())("G847f1: a test over a hidden polished call is
     expect(both(`${call("g847pf", "\\frac{1}{2}")}==0`)).toEqual(["false", "false"]);
   });
 });
+
+/** G847f1 fix round 1 (run 2138, findcensus): icdfForms walks the input's names that are no built-in by their print; a bare
+ *  read of LQ or SVD (Giac words that print as undef) is a syntax error the next run reported, so Home refused both. */
+describe.skipIf(!giacAvailable())("G847f1: a Giac word no built-in by its print is not read bare (real Giac)", () => {
+  let host: EngineHost;
+  beforeAll(async () => {
+    host = await nodeHost();
+  });
+  for (const input of ["LQ([[1,2],[3,4]])", "SVD([[1,4],[4,1]])"]) {
+    it(`${input}: Giac's answer in Home and CAS, no syntax error`, () => {
+      const home = host.home(input, { ...defaultHomeSettings, digits: 12 }).result;
+      expect(home.ok ? "ok" : home.display).toBe("ok");
+      const cas = host.cas(input, { ...defaultCasSettings, digits: 12 }).result;
+      expect(cas.ok ? "ok" : cas.text).toBe("ok");
+    });
+  }
+});

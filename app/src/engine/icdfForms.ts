@@ -67,10 +67,12 @@ function throughFunctions(giac: Giac, input: string, userFn: (name: string) => b
       cycle = true;
       return { program: null, polished: false };
     }
-    // a stored program, by its tree's head (bridge-2), not its print
+    // a stored program, by its tree's head (bridge-2), not its print; fix round 1 (run 2138): the tree asked only of a
+    // name that prints as a program (a free name or a Giac word has none; names.ts PARSE_BARE keeps LQ from being read)
+    const print = namePrint(giac, name).trim();
+    if (!print.includes("->")) return { program: null, polished: false };
     const tree = giac.value(name, [], true).tree;
     if (!tree || tree[0] !== 1 || tree[1] !== "program") return { program: null, polished: false };
-    const print = namePrint(giac, name).trim();
     let body = lawForms(print, "printed");
     const inner = functionsIn(body, "printed").filter(userFn).map((f) => [f, visit(f, [...stack, name])] as const);
     const polished = icdfCalls(body).length > 0 || inner.some(([, r]) => r.polished);
