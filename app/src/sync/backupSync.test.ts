@@ -557,6 +557,51 @@ describe("Write now's notice (R128f1)", () => {
   });
 });
 
+// R978: the leave writes a backup over the cap all the same, and Write now's notice says so once, size and cap in words.
+describe("a backup over the cap, on leave (R978)", () => {
+  /** A finished row that reads `n` stored names of 2 kB each (a row may read up to 40). */
+  const row = (i: number, n: number) => ({ uid: `${(Date.UTC(2026, 11, 1) + i).toString(36)}-${i}`, status: "done", latex: "M_{0}+M_{1}", reads: Array.from({ length: n }, (_, k) => ({ name: `M${k}`, value: "1".repeat(2000), exact: true })) });
+  const many = (): Map<string, RawRecord> => new Map([["settings", rec({ digits: 12 })], ["history", rec({ home: Array.from({ length: 120 }, (_, i) => row(i, 40)), cas: [] })]]);
+  const mine = "n62-Pixel-7-0ae1-backup.json";
+  const size = (dir: Folder): number => new TextEncoder().encode(dir.files.get(mine)?.text ?? "").length;
+  const words = (n: number): string => `, but it is ${(Math.ceil((n / 2 ** 20) * 10) / 10).toFixed(1)} MB, over the ${MAX_BACKUP_BYTES / 2 ** 20} MB a restore reads: it cannot be restored`;
+
+  it("writes it, and the leave's notice gives its size and the cap, once", async () => {
+    const dir = folder();
+    const r = await new SyncFolder(host(dir, many())).leave();
+    expect(dir.writes).toContain(mine);
+    expect(size(dir)).toBeGreaterThan(MAX_BACKUP_BYTES);
+    expect(r).toEqual({ written: 3, overCap: size(dir) });
+    const notice = leaveNotice(r);
+    expect(notice).toBe(`Written to the sync folder: 3 files${words(size(dir))}`);
+    expect(notice.split("a restore reads").length).toBe(2); // once per leave
+    expect(leaveNotice({ written: 1, overCap: size(dir) })).toBe(`Written to the sync folder: 1 file${words(size(dir))}`);
+  });
+  it("another device's start look still names it too big to read, unread", async () => {
+    const dir = folder();
+    await new SyncFolder(host(dir, many())).leave();
+    const theirs = host(dir, undefined, { random: () => 0.9 });
+    const u = ui();
+    expect(await new SyncFolder(theirs).onStart(u)).toBe("none");
+    expect(u.shown).toEqual([`skipped Pixel-7-0ae1: too big to read (over ${MAX_BACKUP_BYTES / 2 ** 20} MB)`]);
+    expect(dir.reads).not.toContain(mine);
+  });
+  it("a file under the cap, and one of exactly the cap, get no words", async () => {
+    const measure = folder();
+    const entry = (latex: string): Map<string, RawRecord> => new Map([["settings", rec({ digits: 12 })], ["entry", rec({ view: "home", latex })]]);
+    await new SyncFolder(host(measure, entry(""))).leave();
+    const dir = folder();
+    const r = await new SyncFolder(host(dir, entry("x".repeat(MAX_BACKUP_BYTES - size(measure))))).leave();
+    expect(size(dir)).toBe(MAX_BACKUP_BYTES);
+    expect(r).toEqual({ written: 3 });
+    expect(leaveNotice(r)).toBe("Written to the sync folder: 3 files");
+    const over = folder();
+    const r2 = await new SyncFolder(host(over, entry("x".repeat(MAX_BACKUP_BYTES - size(measure) + 1)))).leave();
+    expect(r2).toEqual({ written: 3, overCap: MAX_BACKUP_BYTES + 1 });
+    expect(leaveNotice(r2)).toBe(`Written to the sync folder: 3 files${words(MAX_BACKUP_BYTES + 1)}`);
+  });
+});
+
 describe("the page's own record (R128)", () => {
   it("is per install: left out of a backup, never in one", async () => {
     expect(LEFT_OUT).toContain(SYNC_KEY);
