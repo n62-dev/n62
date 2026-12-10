@@ -11,6 +11,7 @@
 #     TANH_CAP (past DPS_CAP: tanh(7!) needs 4378); past that, a value that moves when the saturated tanh is nudged off ±1 is a skip.
 #   {"kind": "matrix", "rows": r, "cols": c, "cells": [{"re", "im"}, …]}   G797: a matrix (rows flattened; cols null for linsolve's list),
 #     each cell agreeing to 1e-45 of itself between the rungs, or below 10^-(hi-10) of the matrix at the higher rung (round-off of an exact 0: 0)
+#   A298: the process caps its own memory (cap_memory); a case past the cap is the skip "oracle memory cap (<n> MB)"
 #   {"kind": "novalue"}   a pole, a non-finite result; G797: inv of a singular matrix, linsolve of a singular system (no unique solution)
 #     G805: a matrix exponential is never singular (det e^a = e^tr a): RANK, DET, INV and LINSOLVE of an EXPM node give n, e^tr a at the
 #     rung's digits, e^-a and e^-a·b, never the SVD's verdict (its cut, 10^(15-dps) of the largest singular value, takes e^-3628800 for 0)
@@ -19,7 +20,7 @@
 #   {"kind": "skip", "reason": "..."}   unstable, an infinite intermediate under a finite value (G345), a convention (negative base to a non-integer power, 0^0), complex in DEG, too slow
 #     G116, G813: an argument on a branch cut whose off-cut part is round-off noise (real-axis cuts; asinh's and atan's on the imaginary axis)
 # Run: tests/golden/.venv/bin/python -I tools/probes/sweep/oracle.py < requests.json   (mpmath 1.3.0)
-import json, math, re as _re, signal, sys
+import json, math, os, re as _re, resource, signal, sys
 from decimal import Decimal, InvalidOperation
 from mpmath import matrix, eig, inverse, det as mdet, lu_solve, expm, sinm, cosm, svd_r, svd_c, mp, mpf, mpc, sqrt, exp, sinh, cosh, tanh, asinh, acosh, atanh, cbrt, sign, log, pi, e, factorial, fabs, sin, cos, tan, asin, acos, atan, isfinite
 
@@ -578,8 +579,20 @@ def one_scalar(expr, up):
     return _unstable(up)
 
 
+def cap_memory():
+    """A298: the oracle's own address-space limit, N62_ORACLE_MEM_MB (default 4096; 0: none), so one runaway case ends in a MemoryError,
+    a skip, and not in the kernel's out-of-memory kill of the whole lane. Returns the cap in MB."""
+    mb = int(os.environ.get("N62_ORACLE_MEM_MB") or 4096)
+    if mb > 0:
+        hard = resource.getrlimit(resource.RLIMIT_AS)[1]
+        soft = mb << 20 if hard == resource.RLIM_INFINITY else min(mb << 20, hard)
+        resource.setrlimit(resource.RLIMIT_AS, (soft, hard))
+    return mb
+
+
 def main():
     global DEG
+    cap = cap_memory()
     out = []
     signal.signal(signal.SIGALRM, _alarm)
     for q in json.load(sys.stdin):
@@ -593,7 +606,9 @@ def main():
             out.append({"kind": "novalue"})
         except Slow:
             out.append({"kind": "skip", "reason": "oracle too slow (3 s)"})
-        except (OverflowError, MemoryError, RecursionError):  # G307: mpmath recurses on exp(1ᴇ300 - …) at 1000 digits, an overflow
+        except MemoryError:
+            out.append({"kind": "skip", "reason": f"oracle memory cap ({cap} MB)"})
+        except (OverflowError, RecursionError):  # G307: mpmath recurses on exp(1ᴇ300 - …) at 1000 digits, an overflow
             out.append({"kind": "skip", "reason": "oracle overflow"})
         except Exception as x:  # G116: an edge input mpmath cannot take (NoConvergence, …) is a skip, never the end of the run
             out.append({"kind": "skip", "reason": f"oracle error: {type(x).__name__}"})

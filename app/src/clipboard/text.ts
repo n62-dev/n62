@@ -269,7 +269,9 @@ export function copyMark(i: CopySource, ctx: DisplayContext): { mark: Mark; n?: 
   return m ?? undefined;
 }
 
-const markText = (m: ReturnType<typeof copyMark>): string => (m === undefined ? "=" : m.mark === "⚠" && m.n !== undefined && !m.warn ? `⚠ ${m.n}` : m.mark);
+/** R992: the session line's mark, rowMark's glyph (the rule CSV, LaTeX and the sync line share, so the screen's), with a
+ *  counted ⚠ written `⚠ n` as the screen draws it. */
+const markText = (m: { mark: Mark; info?: MarkInfo }): string => (m.mark === "⚠" && m.info?.n !== undefined && !m.info.warn ? `⚠ ${m.info.n}` : m.mark);
 
 import { frozenInput, type FrozenAns } from "../entry/ansForm.ts";
 import { entryText, exportLatex } from "./plaintext.ts";
@@ -301,7 +303,7 @@ export function sessionText(items: readonly CopySource[], o: TextOptions, ctx: D
       const { input, unitRow } = rowInput(i, !!o.decimalComma);
       const sigma = unitRow ? null : rowSigma({ facts: i.facts }, "sci", !!o.decimalComma); // the value's notation (E), not the row's
       const result = ((unitRow ? copyFull(i, o) : undefined) ?? valueFull(i, o) ?? i.text) + (sigma === null ? "" : ` ± ${sigma}`);
-      lines.push(`${entryText(input, o)} ${markText(copyMark(i, ctx))} ${result}`);
+      lines.push(`${entryText(input, o)} ${markText(rowMark(i, ctx))} ${result}`);
     } else if (i.status === "error") lines.push(`${entryText(frozenInput(i.latex, i.ans, { decimalComma: !!o.decimalComma }), o)} → ${i.text}`);
   }
   return lines.join("\n");

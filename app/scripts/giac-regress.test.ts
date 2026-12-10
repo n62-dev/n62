@@ -86,7 +86,9 @@ describe("giac-regress exporter", () => {
     // G603f1: patch 0086's three written g603f1-product-* lines (a float bound, an irrational one, two float bounds)
     // G830: patch 0087's two written g830-*-undef lines (0 to a root of a negative constant)
     // G830f1: patch 0088's written g830f1-zero-pow-exp-2sqrt-sin4-undef line (0 to exp of a constant whose real part is negative)
-    expect([r.nCheck, r.nPatched]).toEqual([5, 212]);
+    // G848f1: one written check line, g848f1-igamma-huge-a-time-30 (igamma of a huge a evaluated in under 2 s; stock is as fast)
+    expect([r.nCheck, r.nPatched]).toEqual([6, 212]);
+    expect(r.check).toContain(`pc("g848f1-igamma-huge-a-time-30",'when(time(evalf(igamma(10^(10^6),1/10,1),30))<2,1,0)',1,1/10^30);`);
     expect(r.patched.match(/\/\/ patch 0081-int-mobius-substitution-remainder-factor\.patch\n/g)).toHaveLength(3);
     expect(r.patched.match(/\/\/ patch 0082-sum-residue-assumed-index\.patch\n/g)).toHaveLength(5);
     expect(r.patched.match(/\/\/ patch 0085-eigenvals-float-matrix-diagonal\.patch\n/g)).toHaveLength(3);

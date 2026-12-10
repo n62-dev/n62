@@ -8,6 +8,7 @@ import { markFor, modeOf, renderNumeric, type DisplayContext } from "../state/di
 import { parsePastedNumber } from "./paste.ts";
 import { unitLatex } from "../input/chipUnit.ts";
 import { muter } from "../render/uncMute.ts";
+import { reportText } from "./report.ts";
 
 const CTX: DisplayContext = { format: "std", digits: 12, fixDecimals: 4, angle: "rad" };
 
@@ -303,6 +304,67 @@ describe("sessionText", () => {
     expect(sessionText([row], { decimalComma: true }, { ...CTX, decimalComma: true })).toBe("[[1;2];[3;4]] → x");
     expect(sessionText([row], {}, CTX)).toBe("[[1,2],[3,4]] → x");
     expect(sessionCsv([row], { decimalComma: true }, { ...CTX, decimalComma: true }).split("\r\n")[1]).toBe('"[[1;2];[3;4]]";x;;;');
+  });
+});
+
+// R992: Share session and Report a problem mark a row as the screen does (Session.mark: markFor), as CSV and LaTeX do.
+// The items are casItem's for the real engine's CAS results (probe tools/probes/review-1208/vvr-session-mark-real.mts, RAD 12).
+describe("R992: sessionText marks a row without a value as the screen does", () => {
+  // casItem marks it `approximate` (a float in a non-number), which the screen's markFor reads; Share gets the whole item
+  const evalfX = Object.assign(done({
+    latex: "\\operatorname{evalf}\\left(x+\\sqrt{2}\\right)", view: "cas", text: "x+1.41421356237", resultLatex: "x+1.41421356237",
+    full: "x+1.41421356237", fullExact: false, facts: { exact: false, reliableDigits: null, warn: "unchecked", why: { once: true } },
+  }), { approximate: true });
+  const third39 = "0." + "3".repeat(39);
+  const twoThirds39 = "0." + "6".repeat(38) + "7";
+  const element = (v: ComplexValue) => ({ exact: false, reliableDigits: 39, value: v });
+  const evalfList = done({
+    latex: "\\operatorname{evalf}\\left(\\left[\\frac13,\\frac23\\right]\\right)", view: "cas", text: "[0.333333333333,0.666666666667]",
+    resultLatex: "\\left[0.333333333333,0.666666666667\\right]", full: `[${third39},${twoThirds39}]`, fullExact: false,
+    facts: { exact: false, reliableDigits: 39, items: [element(ratio(1n, 3n)), element(ratio(2n, 3n))] },
+  });
+  const xSquared = done({ latex: "x^{2}", view: "cas", text: "x^2", resultLatex: "x^{2}", full: "x^2", fullExact: true });
+  const glyph = (i: CopySource): string => {
+    const line = sessionText([i], {}, CTX);
+    return line.slice(entryText(i.latex).length + 1).split(" ")[0] ?? "";
+  };
+  it("the screen's marks: ⚠ for evalf(x+sqrt(2)), ≈ for evalf([1/3,2/3]), none for x^2", () => {
+    expect(markFor(evalfX, modeOf(evalfX, CTX), CTX)?.mark).toBe("⚠");
+    expect(markFor(evalfList, modeOf(evalfList, CTX), CTX)?.mark).toBe("≈");
+    expect(markFor(xSquared, modeOf(xSquared, CTX), CTX)).toBeNull();
+  });
+  it("evalf(x+sqrt(2)): ⚠ in the shared line, as in the CSV", () => {
+    expect(sessionText([evalfX], {}, CTX)).toBe(`${entryText(evalfX.latex)} ⚠ x+1.41421356237`);
+    expect(sessionCsv([evalfX], {}, CTX).split("\r\n")[1]).toBe(`${entryText(evalfX.latex)},x+1.41421356237,⚠,,`);
+  });
+  it("evalf([1/3,2/3]): ≈ in the shared line, as in the CSV", () => {
+    expect(glyph(evalfList)).toBe("≈");
+    expect(sessionCsv([evalfList], {}, CTX).split("\r\n")[1]?.split(",").at(-3)).toBe("≈");
+  });
+  it("the Report a problem text of the session holds the same glyphs", () => {
+    const text = reportText("0.0.0", "test", sessionText([evalfX, evalfList, xSquared], {}, CTX));
+    expect(text.split("\n").slice(3).map((l) => l.split(" ").find((w) => /^[=≈⚠→⇒]$/.test(w)))).toEqual(["⚠", "≈", "="]);
+  });
+  it("controls: CSV and LaTeX of the three rows as before, byte for byte", () => {
+    const rows = [evalfX, evalfList, xSquared];
+    expect(sessionCsv(rows, {}, CTX)).toBe(
+      `input,value,mark,unit,sigma\r\nevalf(x+sqrt(2)),x+1.41421356237,⚠,,\r\n"evalf([1/3,2/3])","[${third39},${twoThirds39}]",≈,,\r\nx^2,x^2,=,,\r\n`,
+    );
+    expect(sessionLatex(rows, {}, CTX, "v")).toBe(
+      "% N62 v · preview: the form of this file can change\n" +
+        "\\begin{align*}\\operatorname{evalf}\\left(x+\\sqrt{2}\\right) &\\mathrel{\\triangle} x+1.41421356237\\quad\\text{(evaluated once, nothing to compare)}\\end{align*}\n" +
+        "\\begin{align*}\\operatorname{evalf}\\left(\\left[\\frac13,\\frac23\\right]\\right) &\\approx [0.333333333333,0.666666666667]\\end{align*}\n" +
+        "\\begin{align*}x^{2} &= x^{2}\\end{align*}\n",
+    );
+  });
+  it("controls: √2 with its value and nothing in doubt stays ≈ (R69)", () => {
+    const sqrt2 = done({ latex: "\\sqrt{2}", text: "1.41421356237", full: "1.4142135623730950488016887242096980785697", fullExact: false, value: re("1.4142135623730950488016887242096980785697"), facts: { exact: false, reliableDigits: null } });
+    expect(markFor(sqrt2, modeOf(sqrt2, CTX), CTX)?.mark).toBe("≈");
+    expect(glyph(sqrt2)).toBe("≈");
+  });
+  it("controls: CAS x^2 stays =, an error row keeps →", () => {
+    expect(sessionText([xSquared], {}, CTX)).toBe("x^2 = x^2");
+    expect(sessionText([done({ latex: "1+", status: "error", text: "Syntax error" })], {}, CTX)).toBe("1+ → Syntax error");
   });
 });
 

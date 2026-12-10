@@ -707,6 +707,11 @@ export function build(cases) {
     check.push(`// ${id} (derived: Giac's help example, unchanged by patch 0067)`, `Digits:=40:; pc("${id}",'when((${input})==${value},1,0)',1,1/10^30);`);
     nCheck++;
   }
+  // G848f1, a written time line (a check line: stock Giac, which has no MPFR igamma series, is as fast): patch 0090's series
+  // raised the precision by t's exponent (t = a*ln(x)-x-lngamma(a+1)) before it found exp(t) past MPFR's range, so a huge a
+  // paid for an MPFR lngamma at millions of bits for the same unevaluated answer (58 s on phase-1's engine, 0.03 s now).
+  check.push("// g848f1-igamma-huge-a-time-30 (derived: Giac's time() of the evaluation, in seconds, under 2)", `Digits:=40:; pc("g848f1-igamma-huge-a-time-30",'when(time(evalf(igamma(10^(10^6),1/10,1),30))<2,1,0)',1,1/10^30);`);
+  nCheck++;
   for (const [mode, n, tag, value] of [
     ["DEG", 0, "deg", "90+(3147292373094538001977241539068588825237/10^38)*i"],
     ["GRAD", 2, "grad", "100+(3496991525660597779974712821187320916930/10^38)*i"],
