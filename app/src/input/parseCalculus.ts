@@ -25,8 +25,6 @@ export interface CalcParser {
   groupText(): string;
   diffLen(): number;
   symbol(letter: string): Json;
-  /** A parser with the same user functions for a token slice (the limit's target), run to the end. */
-  subParse(toks: Tok[]): Json;
   /** R346: the names read in units mode (parseNameSlots.ts: a script's take no slot, a bound one none). */
   readonly apps: NameApp[];
   inScript: number;
@@ -158,6 +156,22 @@ export function bigOp(pr: CalcParser, head: "Sum" | "Product"): Json {
   return [head, body, ["Tuple", letterName((v as Tok).v), lo, hi]];
 }
 
+/** R346f1: the limit's target (tokens `start` to `end`) read by the line's own parser, in a script (as ∫'s and ∑'s bounds
+ *  are): a name there is one of the line's names, so in units mode it reads its slot as every other appearance does. */
+function limitTarget(pr: CalcParser, start: number, end: number): Json {
+  if (end === start) throw parseError("parse.emptyInput");
+  const toks = pr.toks;
+  pr.toks = toks.slice(0, end); // (the parser sees the target's end as the line's)
+  pr.pos = start;
+  try {
+    const a = inside(pr, () => pr.relation());
+    if (pr.pos < end) pr.fail("parse.unexpectedToken");
+    return a;
+  } finally {
+    pr.toks = toks;
+  }
+}
+
 export function limit(pr: CalcParser): Json {
   pr.pos++;
   pr.expectCh("_");
@@ -174,19 +188,21 @@ export function limit(pr: CalcParser): Json {
     if (pr.isCh("}")) depth--;
     pr.pos++;
   }
-  let target = pr.toks.slice(start, pr.pos);
-  pr.pos++; // }
+  const close = pr.pos;
+  const target = pr.toks.slice(start, close);
   let dir: Json | undefined;
+  let end = close; // the target's end, before its direction (a^+, a^{-})
   const sign = (tk: Tok | undefined): string | undefined => (tk?.t === "ch" && (tk.v === "+" || tk.v === "-") ? tk.v : undefined);
   const n = target.length;
   if (n >= 3 && target[n - 2]?.t === "ch" && (target[n - 2] as Tok).v === "^" && sign(target[n - 1])) {
     dir = { num: sign(target[n - 1]) === "+" ? "1" : "-1" };
-    target = target.slice(0, n - 2);
+    end -= 2;
   } else if (n >= 5 && (target[n - 4] as Tok).v === "^" && (target[n - 3] as Tok).v === "{" && sign(target[n - 2]) && (target[n - 1] as Tok).v === "}") {
     dir = { num: sign(target[n - 2]) === "+" ? "1" : "-1" };
-    target = target.slice(0, n - 4);
+    end -= 4;
   }
-  const a = pr.subParse(target);
+  const a = limitTarget(pr, start, end);
+  pr.pos = close + 1; // }
   const from = pr.apps.length;
   const body = pr.term();
   bind(pr, from, letterName(v.v));

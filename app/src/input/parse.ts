@@ -64,12 +64,6 @@ class Parser implements CalcParser, ValueParser, NameParser {
     this.units = o.units ? { slots: [], consts: [] } : null;
   }
 
-  subParse(toks: Tok[]): Json {
-    const p = new Parser(toks, { userFunctions: this.user, ...(this.values ? { userValues: this.values } : {}), ...(this.arrays ? { userArrays: this.arrays } : {}), ...(this.registry ? { registry: this.registry } : {}) });
-    const e = p.parseAll();
-    Object.assign(this.fresh, p.fresh);
-    return e;
-  }
   peek(k = 0): Tok | undefined {
     return this.toks[this.pos + k];
   }

@@ -67,7 +67,7 @@ describe("R346: the parser decides which names take a slot", () => {
 /** R346's lines (the package's list and the bound names), and R346f1's evaluate-at line with a free name after x=. */
 const LINES = ["x2+x", "f\\left(x\\right)", "x\\left(2+3\\right)", "2^{x}\\cdot x", "\\int_0^1 x\\,dx", "\\sum_{k=1}^{n}k", "\\Delta T", "T_{1}",
   "\\operatorname{rate}", "\\operatorname{dT}\\cdot2", "m\\cdot c\\cdot\\operatorname{\\Delta T}", "m\\cdot c\\cdot T", "x^{2}+x", "2x", "a\\int_0^1 x\\,dx",
-  "x\\cdot\\int_0^1 x\\,dx", "\\frac{d}{dx}x^{2}", "\\left.x^2\\right|_{x=3}", "\\left.x^{2}\\right|_{x=a}"];
+  "x\\cdot\\int_0^1 x\\,dx", "\\frac{d}{dx}x^{2}", "\\left.x^2\\right|_{x=3}", "\\left.x^{2}\\right|_{x=a}", "a\\cdot\\lim_{x\\to a}x"];
 
 describe("R346f1: each prompt where the parser said", () => {
   it.each(LINES)("%s: the slot formula read again has each reported name's prompt right after it", (line) => {
@@ -89,6 +89,16 @@ describe("R346f1: each prompt where the parser said", () => {
     const f = slotFormula(line, false);
     expect(f).toEqual({ latex: "2\\tfrac{x}{3}\\placeholder[u1]{}", slots: ["u1"] });
     expect(unitRequest(f, (id) => ({ u1: m })[id], {})).toMatchObject({ letters: true, slotted: [], slots: [m] });
+  });
+  it("a\\cdot\\lim_{x\\to a}x: the a in the limit's target reads a's slot too, never limit(x,x,a) beside a*pasu1", () => {
+    const line = "a\\cdot\\lim_{x\\to a}x";
+    const f = slotFormula(line, false);
+    expect(f.latex).toBe("a\\placeholder[u1]{}\\cdot\\lim_{x\\to a}x");
+    expect(unitRequest(f, (id) => ({ u1: m })[id], {}).formula).toBe("(a*pasu1)*limit(x,x,a*pasu1)");
+    // controls: a number, a direction and a lone target keep their requests
+    expect(latexToGiacInfo("\\lim_{x\\to a^{+}}x", { units: true }).giac).toBe("limit(x,x,a,1)");
+    expect(latexToGiacInfo("\\lim_{x\\to2}x").giac).toBe("limit(x,x,2)");
+    expect(latexToGiacInfo("\\lim_{x\\to-\\infty}x").giac).toBe("limit(x,x,-inf)");
   });
 });
 
