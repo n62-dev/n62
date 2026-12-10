@@ -6,7 +6,7 @@ import type { ChipTable } from "./chips.ts";
 import type { ConstEntry, ConstTable } from "../engine/constUnc.ts";
 import type { UserName } from "../engine/defs.ts";
 import { currentNames, type Allocation, type NamePair, type Names } from "../engine/nameRegistry.ts";
-import { withNames } from "./parseNames.ts";
+import { storedNames, withNames } from "./parseNames.ts";
 
 export type EntryView = "home" | "cas";
 
@@ -34,6 +34,10 @@ export function namedEntry(latex: string, view: EntryView, o: EntryOptions, calc
   const p = parse(currentNames());
   return p.names ? withNames(parse, currentNames(), (d, earlier) => calc.allocate(d, earlier)).then(({ r, pairs }) => ({ ...r, pairs })) : p;
 }
+
+/** R1003: giacOfEntry through storedNames (parseNames.ts: a Num line, the matrix grid). */
+export const storedEntry = (latex: string, view: EntryView, o: EntryOptions): EntryResult =>
+  storedNames((registry) => giacOfEntry(latex, view, { ...o, registry }));
 
 /** R40: the constants an input holds by name (`pasc_<id>`), as the engine takes them (G26): the value and σ, and G81's
  *  basis and leaves (constants that share a leaf enter through their basis; without the two, each is an input of its
