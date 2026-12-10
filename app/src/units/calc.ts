@@ -9,7 +9,7 @@ import type { IndexItem } from "../find/types.ts";
 import { loadIndex } from "../find/finder.ts";
 import { buildJob } from "./build.ts";
 import { factorTable, type FactorTable } from "./factors.ts";
-import type { FormulaResult, Quantity, UnitError, UnitRequest } from "./types.ts";
+import type { FormulaResult, Quantity, UnitCheck, UnitError, UnitRequest } from "./types.ts";
 import { ownUnits } from "./ownUnits.ts";
 import { mergedTable, type UnitDef } from "./userUnits.ts";
 
@@ -21,7 +21,7 @@ const appIndex: IndexSource = () => loadIndex(true).then((ix) => ix.items);
 
 const tables = new WeakMap<IndexSource, Promise<FactorTable>>();
 
-export async function evaluateUnits(engine: MathEngine, from: IndexSource | undefined, req: UnitRequest, s: HomeSettings, own?: readonly UnitDef[]): Promise<Quantity | FormulaResult | UnitError> {
+export async function evaluateUnits(engine: MathEngine, from: IndexSource | undefined, req: UnitRequest, s: HomeSettings, own?: readonly UnitDef[]): Promise<Quantity | FormulaResult | UnitCheck | UnitError> {
   const load = from ?? appIndex;
   let pending = tables.get(load);
   if (!pending) tables.set(load, (pending = load().then(factorTable)));

@@ -8,6 +8,14 @@ export const enUnits = {
   // G391: a pure number's side of a mismatch, in words ("L vs a pure number"); the end slot's names both units, then the
   // dimensions in brackets (messages.ts: "J vs W (M·L²·T⁻² vs M·L²·T⁻³)")
   "units.pure": "a pure number",
+  // G388: an equation's verdict (messages.ts unitCheckText): {unit} the left side's, {value}, {a}, {b} a side's value
+  // with its unit ({a} and {b} with their marks when the values are not compared exactly)
+  "units.check.equal": "Units match: {unit}. Both sides {value}",
+  "units.check.differ": "Units match: {unit}. The values differ: {a} and {b}",
+  "units.check.inexact": "Units match: {unit}. {a} and {b}, not compared exactly",
+  "units.check.letters": "Units match: {unit} (values not compared: letters)",
+  "units.relation": "The unit view checks = only",
+  "units.equationEnd": "An equation has no end slot",
   "units.cycle.rpm": "{unit} counts turns: write tr/min for an angular speed",
   "units.cycle.rev": "{unit} counts turns: write tr for an angle",
   "units.power": "VA, var and W differ by the power factor",

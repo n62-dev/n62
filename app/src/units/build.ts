@@ -8,6 +8,7 @@ import { balanced, callsOf, closing, isName, mapNames, names, outerGroups, topLe
 import { basisGiac, basisOf, correlated, LEAF_PREFIX } from "../engine/constBasis.ts";
 import { isChipName } from "../engine/ourNames.ts";
 import { PASDEG } from "../engine/pasdeg.ts";
+import { equationJob, equationSides } from "./equationJob.ts";
 
 const letters = (s: string): boolean => s !== "" && [...s].every((c) => (c >= "a" && c <= "z") || (c >= "A" && c <= "Z"));
 const digits = (s: string): boolean => s !== "" && [...s].every((c) => c >= "0" && c <= "9");
@@ -663,6 +664,8 @@ function sumMixesPowers(text: string, kindsOf: (n: number) => readonly string[])
  *  (W, VA, var) into another, by its end slot or as terms of one sum, carries the kinds its units name, for the
  *  evaluator's refusal; a product or quotient of kinds (P/S, Q/P) is let through. */
 export function buildJob(req: UnitRequest, table: FactorTable): UnitJob | UnitError {
+  const eq = equationSides(req.formula); // G388: an equation, each side a job of its own (equationJob.ts)
+  if (eq) return equationJob(req, eq, (side) => buildJob(side, table));
   const job = jobOf(req, table);
   if ("error" in job) return job;
   job.names = req.names; // R315f2: the names read as chips, for R121's note

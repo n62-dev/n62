@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// G388 (docs/04 4.3): an equation in the unit view, Giac side: a units check, then a value check. Each side is
+// evaluated as a formula of its own (unitEval); the two must have one dimension. With no free letter and both sides
+// exact, their values in SI are compared exactly: equal only on Giac's exact 0 for left − right, different only when
+// that difference is a rational or plainly far from 0; anything else, and a side that is not exact (a float, a σ, an
+// inexact constant), leaves the values shown and not compared. Synchronous, UI-free. Only erasable TypeScript syntax.
+import type { HomeSettings } from "../engine/homeEval.ts";
+import { rationalValue, type Giac } from "../engine/numeric.ts";
+import { isError } from "../engine/giacPrint.ts";
+import { dimensionText } from "./dims.ts";
+import { unitEval, type FormulaReader } from "./evaluate.ts";
+import { isFormula, isUnitError, type Quantity, type UnitCheck, type UnitError, type UnitJob } from "./types.ts";
+
+/** The relations the parser writes at the top of a formula; only `=` is checked. */
+export const RELATIONS: ReadonlySet<string> = new Set(["=", "==", "<", "<=", ">", ">=", "!=", "≠"]);
+
+/** The SI number of the side unitEval just ran (pasuR[0], pasuq's answer: a term's number, or an exact 0) as `name`. */
+function keepSide(giac: Giac, name: string): void {
+  giac.eval(`${name}:=${giac.eval("pasuR[0][0]").trim() === "0" ? "pasuR[0][2]" : "0"}`);
+}
+
+/** Whether the exact values pasuL and pasuM are equal: Giac's normal() of the difference is 0 (true); the difference is a
+ *  rational other than 0, or above 10⁻³⁰ of the larger side at 50 digits (false); else undecided (undefined). */
+function compared(giac: Giac): boolean | undefined {
+  const d = giac.eval("pasuD:=normal(pasuL-pasuM)").trim();
+  if (isError(d)) return undefined;
+  if (d === "0") return true;
+  if (rationalValue(d)) return false;
+  const far = giac.eval("evalf(abs(pasuD),50)>evalf(10^(-30)*max(abs(pasuL),abs(pasuM)),50)").trim();
+  return far === "true" || far === "1" ? false : undefined;
+}
+
+/** The value of a side is exact: its facts, no σ, no constant with a σ. */
+const exact = (q: Quantity, job: UnitJob): boolean => q.value.facts.exact && !q.unc && !job.inexact;
+
+/** The verdict on an equation's job (`sides`, equationJob.ts): a side's refusal, the mismatch of the two dimensions (the
+ *  left's first), or UnitCheck. */
+export function unitCheck(giac: Giac, job: UnitJob, s: HomeSettings, reader: FormulaReader): UnitCheck | UnitError {
+  const t0 = performance.now();
+  if (!job.sides) return { error: "engine", detail: "an equation without its sides" };
+  const [lj, rj] = job.sides;
+  const left = unitEval(giac, lj, s, reader);
+  if (isUnitError(left)) return left;
+  if (!isFormula(left)) keepSide(giac, "pasuL");
+  const right = unitEval(giac, rj, s, reader);
+  if (isUnitError(right)) return right;
+  if (!isFormula(right)) keepSide(giac, "pasuM");
+  const [a, b] = [left.dimension, right.dimension];
+  if (a === null || b === null) return { error: "engine", detail: "a side of 0 without a dimension" };
+  if (a !== b) return { error: "dimension", dims: [a, b] };
+  const verdict: UnitCheck = { kind: "check", dimension: a, dimensionText: dimensionText(a), unit: left.unit, ms: 0 };
+  if (isFormula(left) || isFormula(right)) return { ...verdict, ms: performance.now() - t0 };
+  const equal = exact(left, lj) && exact(right, rj) ? compared(giac) : undefined;
+  return { ...verdict, values: [left, right], ...(equal !== undefined ? { equal } : {}), ms: performance.now() - t0 };
+}

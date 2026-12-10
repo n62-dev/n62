@@ -5,7 +5,9 @@ import { t } from "../i18n/index.ts";
 import { SUM_UNCHECKED } from "../i18n/sumWords.ts";
 import { typedName } from "../render/home.ts";
 import { dimensionText } from "./dims.ts";
-import type { UncWhy, UnitError, UnitNote } from "./types.ts";
+import { markOf, type FormatOptions } from "../engine/format.ts";
+import { precisionFacts } from "../engine/precisionFacts.ts";
+import type { Quantity, UncWhy, UnitCheck, UnitError, UnitNote } from "./types.ts";
 
 /** G391: the sides of a mismatch ("L vs T"), a pure number's ("") in words: dimensionText keeps "1" for the panel and a row. */
 const vs = (list: readonly string[], text: (s: string) => string = dimensionText): string =>
@@ -59,4 +61,20 @@ export function unitNamesText(names: readonly string[]): string {
 /** G41: the why-line of a σ shown with ⚠. */
 export function unitWhyText(w: UncWhy): string {
   return unitText(w === "order2" ? "units.why.order2" : w === "jump" ? "units.why.jump" : "units.why.singular");
+}
+
+/** G388: an equation's verdict (docs/04 4.3): the units match, then both sides' values; letters leave the values out,
+ *  and values not compared exactly are shown with their marks (as the view marks a value: ≈ with a σ, ⚠ kept). */
+export function unitCheckText(c: UnitCheck, o: FormatOptions = { format: "STD", digits: 12 }): string {
+  const unit = c.unit || unitText("units.pure");
+  if (!c.values) return unitText("units.check.letters", { unit });
+  const side = (q: Quantity, marked: boolean): string => {
+    const m = markOf(precisionFacts(q.value), o)?.mark;
+    const mark = m === "⚠" ? "⚠" : q.unc ? "≈" : (m ?? "≈");
+    return `${marked ? `${mark} ` : ""}${q.unc?.shown ?? q.value.display}${q.unit ? ` ${q.unit}` : ""}`;
+  };
+  const [a, b] = c.values;
+  if (c.equal === true) return unitText("units.check.equal", { unit, value: side(a, false) });
+  if (c.equal === false) return unitText("units.check.differ", { unit, a: side(a, false), b: side(b, false) });
+  return unitText("units.check.inexact", { unit, a: side(a, true), b: side(b, true) });
 }
