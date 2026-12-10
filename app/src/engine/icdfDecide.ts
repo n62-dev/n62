@@ -8,7 +8,7 @@
 // only erasable TypeScript syntax.
 import { decisionCuts } from "./decisions.ts";
 import { icdfCalls, icdfPolished, ICDF_DIGITS, ICDF_FAILED, polishedAt, type Polished } from "./icdf.ts";
-import { isError } from "./giacPrint.ts";
+import { closing, isError, topLevelArgs } from "./giacPrint.ts";
 import { isAudited, valuePrecision, withDigits, type Giac } from "./numericRead.ts";
 import { EQ_DIFF, EQ_INEXACT_FLAG, EQ_VERDICT, testSides } from "./ourNames.ts";
 
@@ -59,9 +59,11 @@ export function icdfDecides(giac: Giac, expr: string, digits: number): "holds" |
 /**
  * The verdict of an input that holds one == or ≠ test (ourNames.ts equalityBlock) over a polished inverse function, its
  * sides audited but for them: its difference (EQ_DIFF) at P, at P + 20 and moved up and down (AGAINST). 1 (not equal)
- * when each agrees with P's to its first digit; 0 (equal) when all four are 0, the sides the same values; "tie" otherwise
- * (student_icdf(1,3/4)==1: ±10^-38 at P, moved by 10^-30). Null when the input is no such test, the polish fails at a run,
- * or its difference is exact (the polish gives an end of the support, as Giac's own run does).
+ * when each agrees with P's to its first digit; 0 (equal) when all four are 0 and the two sides are the same expression
+ * (sameSides); "tie" otherwise (student_icdf(1,3/4)==1: ±10^-38 at P, moved by 10^-30). G846f1: four zeros between
+ * different sides only bound the difference: normald_icdf(3/10)==normald_icdf(3/10+10^-80) is 0 at every run, 2.876E-80
+ * in mpmath. Null when the input is no such test, the polish fails at a run, or its difference is exact (the polish gives
+ * an end of the support, as Giac's own run does).
  */
 export function icdfTestVerdict(giac: Giac, input: string, digits: number): 0 | 1 | "tie" | null {
   if (input.split(`sto(1,${EQ_INEXACT_FLAG})`).length !== 2 || !inverseCalls(input).length) return null;
@@ -81,10 +83,21 @@ export function icdfTestVerdict(giac: Giac, input: string, digits: number): 0 | 
     const agree = others.map((o) => `abs(${o}-${d})<abs(${d})/2`).join(" and ");
     const zero = slots.map((s) => `${s}==0`).join(" and ");
     const v = withDigits(giac, P + 20, digits, () => giac.eval(`when(${zero},0,when(${agree},1,2))`).trim());
-    return v === "0" ? 0 : v === "1" ? 1 : v === "2" ? "tie" : null;
+    return v === "0" ? (sameSides(giac, input) ? 0 : "tie") : v === "1" ? 1 : v === "2" ? "tie" : null;
   } finally {
     giac.eval(`purge(${[EQ_INEXACT_FLAG, EQ_DIFF, ...slots].join(",")})`);
   }
+}
+
+/** G846f1: whether the two sides of the test in `input` (ourNames.ts testSides) are the same expression as Giac parses
+ *  them, unevaluated (spaces and brackets aside): only then do equal polished values prove equality. */
+function sameSides(giac: Giac, input: string): boolean {
+  const rest = testSides(input);
+  const close = closing(`(${rest}`, 0, "typed");
+  const sides = close < 0 ? [] : topLevelArgs(rest.slice(0, close - 1), "typed");
+  if (sides.length !== 2) return false;
+  const [a, b] = sides.map((side) => giac.eval(`string(quote(${side}))`));
+  return !isError(a!) && a === b;
 }
 
 /** The text of the test `input` with `verdict` (icdfTestVerdict) set: its polished form through `run` (the view's run at
