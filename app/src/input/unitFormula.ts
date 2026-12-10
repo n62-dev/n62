@@ -107,7 +107,7 @@ function numberEnd(s: string, i: number): number {
 /** A power after a number: `^`, or MathLive's one-line `\char"5E` (F26). */
 const POWER = /^\s*(?:\^|\\char\s*"5E)/;
 
-/** R981, R981f1: a quantity and its slot (`slotted`: a plain number, a result chip or a stored name with a unit) before a
+/** R981, R981f1, R981f2: a quantity and its slot (`slotted`: a plain number, a result chip or a name) before a
  *  power (`rest` starts with one) go in brackets: the parser reads the power on the two (R28: (2 u)³), so it is never drawn
  *  as the slot's own (2 m³). `can`: false where the power is refused anyway (a σ's, an ᴇ number's; R365). */
 const powerBracket = (slotted: string, rest: string, can = true): string => (can && POWER.test(rest) ? `\\left(${slotted}\\right)` : slotted);
@@ -210,7 +210,7 @@ export function slotFormula(latex: string, end = true, table: ChipTable = {}): S
   let out = "";
   /** Where in `out` the last thing written that is no subscript or space began: a name's start when a name ends here. */
   let atom = 0;
-  /** `out` with the slots of the names that end at `i`; R981f1: a stored one's (a `name:` chip) in brackets with its name before a power. */
+  /** `out` with the slots of the names that end at `i`; R981f1, R981f2: each in brackets with its name before a power. */
   const nameSlots = (i: number): void => {
     for (; next < found.length && (found[next] as { at: number }).at <= i; next++) {
       const { name: n, at: where } = found[next] as { name: string; at: number };
@@ -219,7 +219,7 @@ export function slotFormula(latex: string, end = true, table: ChipTable = {}): S
       const mark = `\u0001${names.length}`;
       slots.push(mark);
       if (table[nameKey(n)]) chips[mark] = nameKey(n);
-      out = out.slice(0, atom) + powerBracket(`${out.slice(atom)}\\placeholder[${mark}]{}`, src.slice(i), table[nameKey(n)] !== undefined);
+      out = out.slice(0, atom) + powerBracket(`${out.slice(atom)}\\placeholder[${mark}]{}`, src.slice(i));
     }
   };
   let i = 0;

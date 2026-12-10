@@ -71,3 +71,20 @@ test("a result chip squared with m in its slot draws (42 m)² = 1764 m²; with t
   await expect(rows.nth(1).locator(".result")).toHaveAttribute("data-text", "1764 m²");
   await expect(rows.nth(3).locator(".result")).toHaveAttribute("data-text", "42 m²");
 });
+
+// R981f2 (family 1): R346 multiplies every appearance of x by its slot, so x³ with m in x's slot is (x m)³, and the power
+// draws on x and its slot, not as the slot's own m³.
+test("x³ with m in x's slot draws (x m)³ (R981f2)", async ({ page }) => {
+  await open(page, "");
+  await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
+  await tap(page, ["x", "pow", "d3"]);
+  await flick(page, "tmpl", "up"); // the units key
+  await up(page);
+  await tap(page, ["d9", "enter"]); // m
+  await expect(result(page)).toBeVisible();
+  await tap(page, ["esc"]);
+  await page.waitForFunction(() => window.n62.unitView === undefined);
+  const rows = page.locator("article.item");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.nth(0).locator(".in .math")).toHaveAttribute("data-latex", /^\\left\(x\\,\\mathrm\{m\}\\right\)\^\{?3\}?$/);
+});
