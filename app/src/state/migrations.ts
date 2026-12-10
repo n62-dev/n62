@@ -29,6 +29,9 @@ export const MIGRATIONS: Migrations = {
   // seeded at the next start from what the old records reach (state/nameStore.ts: a seed needs Giac's free test, so it
   // runs where the engine is, never in a step); the stamp keeps the old records from builds that know no registry.
   7: {},
+  // 8 → 9 (R351): the new key `units.letters`, the last unit per letter (units/letters.ts); nothing stored is rewritten (an
+  // older record has no such key, and none is a letter with no unit remembered); the stamp keeps it from builds that know no such key.
+  8: {},
 };
 
 /** Plain text (a library file, G33) written in `from`, brought up to DATA_VERSION by the same steps as the stored `defs`. */

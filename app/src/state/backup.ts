@@ -9,6 +9,7 @@ import { dataText, enData, type DataKey } from "../i18n/enData.ts";
 import { KeyboardSpecError, keyboard, parseAction } from "../keyboard/keyboard.ts";
 import { USER_LAYERS } from "../keyboard/userKeys.svelte.ts";
 import { defaultLook, validLook } from "../theme/look.ts";
+import { lettersOk, UNIT_LETTERS } from "../units/letters.ts";
 import { recordOk, UNITS_OWN } from "../units/ownRecord.ts";
 import { CELL_KEYS } from "../units/userCells.svelte.ts";
 import { isFmtMode, normalizeCycle } from "./displayMode.ts";
@@ -37,6 +38,7 @@ export const BACKUP_KEYS: readonly string[] = [
   "app.function",
   "app.solve",
   "units.targets",
+  UNIT_LETTERS, // R351: the last unit per letter (units/letters.ts)
   UNITS_OWN,
   "word",
   "rpn", // R252: the RPN stack (entry/rpnStore.ts)
@@ -51,7 +53,7 @@ export const BACKUP_KEYS: readonly string[] = [
 export const MADE_PARTS: readonly string[] = ["app.function", "app.solve", UNITS_OWN, "unitPadCells", "userKeys", "userKeysAlpha", "presets", "defs", "rpn", NAMES_KEY];
 /** R964: the parts "Restore silently" applies whatever this device holds: two devices' open view, kept line, settings and
  *  counts differ on nearly every start. */
-export const SILENT_PARTS: readonly string[] = ["settings", "taps", "view", "place", "entry", "word", "fmtSay", "units.targets"];
+export const SILENT_PARTS: readonly string[] = ["settings", "taps", "view", "place", "entry", "word", "fmtSay", "units.targets", UNIT_LETTERS];
 
 /** Parts an older app wrote that this one no longer keeps: an old file's part is skipped, never refused (R122;
  *  `units.history`: unit results are Home rows since R63). */
@@ -262,6 +264,7 @@ export const VALIDATORS: Validators = {
   "app.function": isObject,
   "app.solve": isObject,
   "units.targets": (v) => typeof v === "object" && v !== null,
+  [UNIT_LETTERS]: lettersOk, // R351: an object of slots, as its read keeps them
   [UNITS_OWN]: recordOk, // G234: `{ units: [{ name, factor, of }] }` as strict as the start's read (units/ownRecord.ts)
   rpn: (v) => isObject(v) && Array.isArray(v["levels"]) && v["levels"].every(levelOk), // R252
   fmtSay: bool, // R871: the switch (fmtSay.svelte.ts reads anything else as off)
