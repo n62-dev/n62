@@ -8,7 +8,7 @@
 import type { ChipTable } from "../input/chips.ts";
 import { chipSlot } from "../input/chipUnit.ts";
 import { unitText } from "../i18n/enUnits.ts";
-import { END, constLabels, namedRequest, slotFormula, unitRequest, type Namer, type NamesFound, type SlotFormula } from "../input/unitFormula.ts";
+import { END, constLabels, namedRequest, slotFormula, slotReading, unitRequest, type Namer, type NamesFound, type SlotFormula } from "../input/unitFormula.ts";
 import type { Alternative } from "./alternatives.ts";
 import type { PadEmit } from "./pad.ts";
 import { shownOf, type Shown, type UnitFormat } from "./result.ts";
@@ -707,6 +707,6 @@ export class UnitView {
       this.reading = { text, parts: [{ text, marked: false }], marked: false };
       return;
     }
-    this.reading = m.reading;
+    this.reading = slotReading(this, m, unitText); // R346: a name's slot names it
   }
 }

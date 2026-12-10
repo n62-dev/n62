@@ -36,7 +36,8 @@ describe("units mode (R28)", () => {
     expect(() => latexToGiacInfo("12.34\\pm0.05")).toThrow("± is read in the unit view: press the units key");
   });
   it("says why a slot, a ± or a → is refused", () => {
-    expect(() => units("x\\placeholder[u1]{}")).toThrow("a unit slot goes right after a number");
+    expect(units("x\\placeholder[u1]{}").giac).toBe("x*pasu1"); // R346: a name takes a slot too
+    expect(() => units("\\left(x\\right)\\placeholder[u1]{}")).toThrow("a unit slot goes right after a number or a name");
     expect(() => units("\\pm1")).toThrow("± goes right after a number");
     expect(() => units("5\\pm x")).toThrow("± needs a plain number after it");
     expect(() => units("5\\placeholder[u1]{}\\to")).toThrow("→ needs the end slot after it");

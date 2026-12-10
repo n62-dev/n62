@@ -811,7 +811,8 @@ cases:
   - { id: "units-e02", latex: "12.34\\pm0.05", error: true, source: "derived", group: "units", note: "± outside units mode" }
   - { id: "units-e03", latex: "5\\to", error: true, source: "derived", group: "units", note: "→ outside units mode is the function arrow, which needs a name" }
   - { id: "units-e04", latex: "72\\placeholder[u1]{}", error: true, source: "derived", group: "units", note: "a prompt outside units mode" }
-  - { id: "units-e05", latex: "x\\placeholder[u1]{}", options: { units: true }, error: true, source: "derived", group: "units", note: "a slot with no number before it" }
+  - { id: "units-e05", latex: "\\left(x\\right)\\placeholder[u1]{}", options: { units: true }, error: true, source: "derived", group: "units", note: "a slot with no number or name before it (R346: was x and its slot, which a name now takes)" }
+  - { id: "units-r346-01", latex: "x\\placeholder[u1]{}", options: { units: true }, formula: "x*pasu1", slots: ["m"], expect: "x*pasdimL", source: "derived", group: "units", note: "R346: a name takes a slot, its unit multiplies it" }
   - { id: "units-e06", latex: "\\placeholder[u1]{}", options: { units: true }, error: true, source: "derived", group: "units", note: "a slot with no number before it" }
   - { id: "units-e07", latex: "\\left(2\\right)\\placeholder[u1]{}", options: { units: true }, error: true, source: "derived", group: "units", note: "a bracket is not a number" }
   - { id: "units-e08", latex: "\\pm0.1\\placeholder[u1]{}", options: { units: true }, error: true, source: "derived", group: "units", note: "± with no number before it" }
