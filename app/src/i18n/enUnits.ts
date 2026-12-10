@@ -5,6 +5,9 @@
 export const enUnits = {
   "units.mismatch": "Units don't match: {dims}",
   "units.mismatchSep": " vs ",
+  // G391: a pure number's side of a mismatch, in words ("L vs a pure number"); the end slot's names both units, then the
+  // dimensions in brackets (messages.ts: "J vs W (M·L²·T⁻² vs M·L²·T⁻³)")
+  "units.pure": "a pure number",
   "units.cycle.rpm": "{unit} counts turns: write tr/min for an angular speed",
   "units.cycle.rev": "{unit} counts turns: write tr for an angle",
   "units.power": "VA, var and W differ by the power factor",

@@ -58,7 +58,7 @@ test.describe("a unit slot after each name (R346)", () => {
     await page.getByTestId("unit-check").tap();
     await tap(page, ["paren"]); // W
     await flick(page, "enter", "up");
-    await expect(page.getByTestId("unit-message")).toHaveText("Units don't match: M·L²·T⁻² vs M·L²·T⁻³");
+    await expect(page.getByTestId("unit-message")).toHaveText("Units don't match: J vs W (M·L²·T⁻² vs M·L²·T⁻³)");
   });
 
   test("picking the row brings its slots back", async ({ page }) => {

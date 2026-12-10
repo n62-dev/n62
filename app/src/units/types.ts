@@ -269,8 +269,9 @@ export interface Uncertainty {
 
 /** A refusal. The message is built by messages.ts from the i18n table. */
 export type UnitError =
-  /** Terms or the end slot do not fit: the dimension keys (two or more; the end slot's last). */
-  | { error: "dimension"; dims: string[]; end?: true }
+  /** Terms or the end slot do not fit: the dimension keys (two or more; the end slot's last). G391: with the end slot,
+   *  `units` names both sides: the unit the result is shown in without the end slot ("" for a pure number), the end slot as typed. */
+  | { error: "dimension"; dims: string[]; end?: true; units?: [string, string] }
   /** An absolute temperature (°C, °F) or a logarithmic unit anywhere but alone (G17: alone it converts), a unit with
    *  no exact factor (G13); `unit` is its symbol. */
   | { error: "temperature" | "logarithmic" | "nofactor"; unit: string }
@@ -295,7 +296,7 @@ export type UnitError =
   /** R271: a result chip after ± is negative or not a real number. */
   | { error: "sigma" }
   /** R271: a result chip after ± has another dimension than the value's unit: the two dimension keys, σ's first. */
-  | { error: "sigmadim"; dims: [string, string] }
+  | { error: "sigmadim"; dims: [string, string]; units?: never }
   /** G35: a minus before a bracketed °C, °F or level quantity, −(5 °C): the minus belongs on the number. */
   | { error: "minus"; unit: string }
   /** G387: a formula result with a ± (typed, a chip's or a stored name's σ) beside a free letter: σ needs every value. */

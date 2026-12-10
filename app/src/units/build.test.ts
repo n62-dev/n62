@@ -326,6 +326,10 @@ describe("dimensions (G16)", () => {
     expect(dimensionText("A-1kg1m2s-5/2")).toBe("M·L²·T^(-5/2)·I⁻¹");
     expect(dimensionText("")).toBe("1");
     expect(unitErrorMessage({ error: "dimension", dims: ["m1", "s1"] })).toBe("Units don't match: L vs T");
+    // G391: a pure number's side in words (the dimension text keeps "1"); the end slot's mismatch names both units first
+    expect(unitErrorMessage({ error: "dimension", dims: ["m1", ""] })).toBe("Units don't match: L vs a pure number");
+    expect(unitErrorMessage({ error: "dimension", dims: ["kg1m2s-2", "kg1m2s-3"], end: true, units: ["J", "W"] })).toBe("Units don't match: J vs W (M·L²·T⁻² vs M·L²·T⁻³)");
+    expect(unitErrorMessage({ error: "dimension", dims: ["", "s1"], end: true, units: ["", "s"] })).toBe("Units don't match: a pure number vs s (a pure number vs T)");
     expect(unitErrorMessage({ error: "cycle", unit: "rpm" })).toBe("rpm counts turns: write tr/min for an angular speed");
     expect(unitErrorMessage({ error: "cycle", unit: "rev" })).toBe("rev counts turns: write tr for an angle");
   });
@@ -573,8 +577,8 @@ describe("G389: a typed product of SI base units is shown in its named SI unit, 
     expect(shown("m^3")?.slot).toEqual({ tokens: [{ unit: "m^3" }] });
     expect(first("kg", "m^2 / s^3")).toBe("W kg1m2s-3 1 W");
   });
-  it("control: an end slot is used as given (no shown units at all)", () => {
+  it("control: an end slot is used as given (G391: the shown units stay in the job, for a mismatch's words only; ns12)", () => {
     const job = buildJob({ formula: "5*pasu1*2*pasu2", slots: [slot("kg"), slot("m / s^2")], end: slot("kg m / s^2") }, t);
-    expect("error" in job ? job : job.shows).toBeUndefined();
+    expect("error" in job ? job : [job.endUnit, job.shows?.[0]?.text]).toEqual(["kg·m/s²", "N"]);
   });
 });

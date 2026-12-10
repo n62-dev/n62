@@ -116,7 +116,6 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
-| C39 | [G391](packages/G391.md) a mismatch names the units as well as the di … | gorge, Opus | `p1/gorge-mismatchunits` | – |
 | C40 | [G388](packages/G388.md) an equation in the unit view checks its unit … | gorge, Opus | `p1/gorge-unitequation` | – |
 | C41 | [G527](packages/G527.md) rule C: a polynomial equation shows as many … | gorge, Opus | `p1/gorge-rootcount` | – |
 | C42 | [G504](packages/G504.md) Find has dB ↔ ratio as four templates (pow … | gorge, Opus | `p1/gorge-dbtemplates` | – |
