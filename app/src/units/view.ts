@@ -720,8 +720,8 @@ export class UnitView {
   filled(): Record<string, UnitSlot> {
     const slots: Record<string, UnitSlot> = {};
     for (const id of this.ids) {
-      const m = this.#models.get(id) as SlotModel;
-      if (!m.empty && m.check().ok) slots[id] = m.slot;
+      const slot = this.#filledSlot(id);
+      if (slot) slots[id] = slot;
     }
     return slots;
   }
