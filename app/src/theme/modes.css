@@ -2,8 +2,8 @@
 /* Plain keys and High contrast (R50d). Lazy: applyTheme loads it with the switch, so the start chunk does not carry it.
    Plain keys turns the colour off and changes nothing else (R142): the meaning stays in position (Shift top left, the
    letter bottom left) and in the italic letter, which every mode has (Keypad.svelte). The two exceptions keep their
-   colour: the ⚠ mark and error text (principle 3), and the plot curves (not touched here). R729: the legends' ring and fill stay
-   (the shape tells armed from locked), in the text's colour; Enter keeps its own (Keypad.svelte sets them on .key.enter). */
+   colour: the ⚠ mark and error text (principle 3), and the plot curves (not touched here). R729, R1006: the Shift and Alpha keys'
+   ring and the fill stay (the shape tells armed from locked), in the text's colour; Enter keeps its own (Keypad.svelte sets them on .key.enter). */
 :root[data-keys="plain"] .pad {
   --c-shift: var(--key-text);
   --c-alpha: var(--key-text);
