@@ -11,7 +11,7 @@
 //     not shrink with the precision, the rounding's noise does.
 // Erasable TypeScript only (Node runs it directly).
 import { callsIn } from "./converge.ts";
-import { callsOf, isName } from "./giacPrint.ts";
+import { isName, unbracket } from "./giacPrint.ts";
 import { withDigits, type Giac } from "./numeric.ts";
 
 export interface IntegralParts {
@@ -28,9 +28,7 @@ const AT_P20 = "paszib";
 /** The parts of `input` when it is one definite integral (`int` or `integrate`, four arguments, a plain variable) and
  *  nothing else, outer brackets aside, with no int, sum or limit inside it; else null. */
 export function wholeIntegral(input: string): IntegralParts | null {
-  let whole = input.trim();
-  // outer brackets around the whole only (not "(a)+(b)"): as hasNestedIntegral reads them (converge.ts)
-  while (whole.startsWith("(") && callsOf(`f${whole}`, new Set(["f"]), "typed")[0]?.close === whole.length) whole = whole.slice(1, -1).trim();
+  const whole = unbracket(input, "typed");
   const calls = callsIn(whole);
   const c = calls[0];
   if (calls.length !== 1 || !c || c.kind !== "int" || c.args.length !== 4 || c.at !== 0 || c.end !== whole.length) return null;
