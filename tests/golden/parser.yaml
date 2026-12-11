@@ -698,6 +698,10 @@ cases:
   - { id: "tmpl-dms-03", latex: "\\sin\\left(30\\degree0\\prime0\\doubleprime\\right)", expect: "1/2", source: "derived", group: "tmpl" }
   - { id: "tmpl-dms-04", latex: "45\\degree", expect: "pi/4", source: "derived", group: "tmpl" }
   - { id: "tmpl-dms-05", latex: "15\\prime", error: true, source: "derived", group: "tmpl", note: "minutes only after degrees" }
+  - { id: "tmpl-dbp-01", latex: "10\\log_{10}\\left(x\\right)", expect: "10*(ln(x)/ln(10))", source: "derived", group: "tmpl", note: "G504: tmpl:dbp, dB from a power ratio" }
+  - { id: "tmpl-dbv-01", latex: "20\\log_{10}\\left(x\\right)", expect: "20*(ln(x)/ln(10))", source: "derived", group: "tmpl", note: "G504: tmpl:dbv, dB from a voltage ratio" }
+  - { id: "tmpl-dbpinv-01", latex: "10^{\\frac{x}{10}}", expect: "10^(x/10)", source: "derived", group: "tmpl", note: "G504: tmpl:dbpinv, the power ratio from dB" }
+  - { id: "tmpl-dbvinv-01", latex: "10^{\\frac{x}{20}}", expect: "10^(x/20)", source: "derived", group: "tmpl", note: "G504: tmpl:dbvinv, the voltage ratio from dB" }
   # --- R18 (2026-10-14): the Shift palettes (spec/keyboard.yaml `relations:` and `symbols:`), as MathLive writes them
   # (app/test/shiftpal.spec.ts types the same); expected values derived by hand. The gate runs in RAD.
   - { id: "pal-rel-01", latex: "2\\le3", expect: "true", source: "derived", group: "palettes" }

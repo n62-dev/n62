@@ -31,9 +31,9 @@ const SLOT: FindContext = { filter: ["unit", "pfx"], prefer: ["unit"] };
 const ctxOf = (q: Query): FindContext => (q.where === "slot" ? SLOT : {});
 
 describe("find-queries.yaml", () => {
-  it("has 198 active phrases (19 that find no unit) and 2 pending ones, each saying what it needs, no duplicates in one place", () => {
+  it("has 205 active phrases (19 that find no unit) and 2 pending ones, each saying what it needs, no duplicates in one place", () => {
     expect(doc.schema).toBe(1);
-    expect(active.length).toBe(198);
+    expect(active.length).toBe(205);
     expect(absent.length).toBe(19);
     for (const q of doc.queries) expect([undefined, "slot"], q.query).toContain(q.where);
     expect(doc.queries.length - active.length).toBe(2);
