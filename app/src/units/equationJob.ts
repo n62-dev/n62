@@ -26,7 +26,11 @@ const sideSlot = (n: number | undefined): number | null => (n === undefined ? nu
  *  chip (R271) keeps its index and gets its value's slot as renumbered. */
 export function sideRequest(req: UnitRequest, side: string): UnitRequest {
   const used = { u: new Set<number>(), k: new Set<number>() };
-  for (const m of side.matchAll(PLACEHOLDER)) used[m[1] as "u" | "k"].add(Number(m[2]));
+  // the placeholders, read as build.ts reads them
+  side.replace(PLACEHOLDER, (all, kind: "u" | "k", n: string) => {
+    used[kind].add(Number(n));
+    return all;
+  });
   const order = (s: Set<number>): number[] => [...s].sort((a, b) => a - b);
   const renumber = { u: new Map(order(used.u).map((n, i) => [n, i + 1])), k: new Map(order(used.k).map((n, i) => [n, i + 1])) };
   const formula = side.replace(PLACEHOLDER, (all, kind: "u" | "k", n: string) => {
