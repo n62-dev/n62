@@ -134,7 +134,7 @@ function agreement(a: ComplexValue, b: ComplexValue, cap: number): number {
 }
 
 /** A result with no more than `n` confirmed digits; the text shown and copied follows. */
-function confirmAtMost(r: HomeResult, n: number, digits: number): HomeResult {
+export function confirmAtMost(r: HomeResult, n: number, digits: number): HomeResult {
   if (!r.ok || !r.value || !(n < (r.facts.reliableDigits ?? Infinity))) return r;
   const facts = { ...r.facts, exact: false, reliableDigits: n };
   const p = { ...facts, value: r.value };
@@ -220,7 +220,8 @@ function one(giac: Giac, eq: string, v: string, guess: string, ks: ReturnType<ty
     return { ok: false, roots: [], method: "none", info: r.info || r.display, warn: false, error, ms: performance.now() - t0 };
   }
   // solve1 leaves the root in pasx (work precision) and pasx2 (polished again at work precision + 20).
-  const result = numericResult(giac, "pasx", s.digits, s.workDigits, r.ms, { expr: "pasx2", work: s.workDigits + SECOND_POLISH });
+  // G838: a double-only f confirms at most its own digits (digitsCap).
+  const result = confirmAtMost(numericResult(giac, "pasx", s.digits, s.workDigits, r.ms, { expr: "pasx2", work: s.workDigits + SECOND_POLISH }), r.digitsCap ?? Infinity, s.digits);
   return {
     ok: result.ok,
     roots: [{ name: v, result }],
