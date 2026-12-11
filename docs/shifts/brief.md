@@ -63,7 +63,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 | N39 | [R348](packages/R348.md) the unit view on an equation: no → Check, … | ron, Sonnet | `p1/ron-unitequation` | G388, R346 |
 | N40 | [R521](packages/R521.md) Solve solves with the rows' units: the answe … | ron, Opus | `p1/ron-solvewithunits` | R502, G522 |
 | N41 | [R503](packages/R503.md) unit slots in Solve's equations: `d = v·t + … | ron, Opus | `p1/ron-solveeqslots` | R521, R348 |
-| N48 | [R1001](packages/R1001.md) only a store allocates a name pair | ron, Opus | `p1/ron-storepairs` | – |
 | N49 | [R1002](packages/R1002.md) a sign typed into a power's empty base goes into the box | ron, Opus | `p1/ron-signinbase` | – |
 | N50 | [R1005](packages/R1005.md) no note for a name whose slot is empty | ron, Opus | `p1/ron-nofreenote` | – |
 
@@ -72,8 +71,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | B70g2 | [G847](packages/G847.md) the icdf polish reaches `icdf(law,p)`, a user function and `approx` … | gorge, Opus | `p1/gorge-icdfforms` | G835 |
-| B70g5 | [G849](packages/G849.md) Giac's `betad_icdf` in its far tail: review-only (`--no-worker`; run 2151 hit the 6 h cap after its fix round 2, waiting for integ and host-cpu, no RESULT) | gorge, Opus | `p1/gorge-betanewton` | G835 |
-| B70i | [G837](packages/G837.md) `(x^n)^(p/n)` with odd n is not folded t … | gorge, Opus | `p1/gorge-oddrootfold` | – |
 | B70j | [G838](packages/G838.md) Solve accepts a bracketed root whose f′ … | gorge, Opus | `p1/gorge-rootnoderiv` | – |
 | B70k | [G840](packages/G840.md) a huge exact fraction goes to the float … | gorge, Opus | `p1/gorge-hugerational` | – |
 | B70l | [G841](packages/G841.md) an integral of an identically zero integ … | gorge, Opus | `p1/gorge-zerointegral` | – |
