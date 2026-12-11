@@ -25,7 +25,7 @@ In the brief (owner, 2026-12-09): lane A N36b, N36c (R1003, R992, after coord's 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | N50 | [R995](../shifts/packages/R995.md) the numpad's decimal key types the decimal mark | ron, Opus | `p1/ron-numpaddecimal` | – |
-| N51 | [R996](../shifts/packages/R996.md) log with three values is refused, not cut | ron, Opus | `p1/ron-logarity` | – |
+| N51 | R996 log with three values is refused, not cut | ron, Opus | `p1/ron-logarity` | – |
 | N52 | [R997](../shifts/packages/R997.md) names outside Home's Enter join the registry | ron, Opus | `p1/ron-namesdrawn` | R1003 |
 | B96 | [G854](../shifts/packages/G854.md) a later pole of a singular family refuses the integral | gorge, Opus | `p1/gorge-trigfamily` | – |
 | B97 | [G855](../shifts/packages/G855.md) a double at a zero of Bessel, Airy or ψ draws the mark alone | gorge, Opus | `p1/gorge-doublemark` | – |
