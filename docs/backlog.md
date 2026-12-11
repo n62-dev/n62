@@ -68,7 +68,7 @@ Its lines: [research/background-stream.md](research/background-stream.md) (one p
 
 ### Next (packages and order: brief section 0)
 - **Units (milestone 5; docs/04 section 4):** the first unit result on the Tab One and the Fairphone 6 (< 1 s). Every name on the line has a unit slot (R346, done): `m·c·T` is checked and worked out as a formula. A letter's slot starts with the unit it last held (R351, done: `units.letters`, data version 9). Gate: tasks 1–4 and 10; a unit in ≤ 4 presses at the median; `units.yaml`; the owner's hand timing.
-- **Milestone 6, Structure:** built (the archive); after the tag: EN7 (G504); EN4 built (R630: `L(2)`, `M(1,2)` from the keys index, from 1).
+- **Milestone 6, Structure:** built (the archive); EN7 built (G504: dB ↔ ratio as four Find templates, 10 and 20 log, both ways); EN4 built (R630: `L(2)`, `M(1,2)` from the keys index, from 1).
 
 ### Without a package yet
 - **R155f3 (A202, the Tab One):** before MathLive mounts the entry box is 63.35 px, mounted 66.74 px: `--field-h` is 3.4 px short, so the line moves at the mount (bar: 1 px; `checks.device.spec.ts`, marked known).
