@@ -65,6 +65,7 @@ One line per module: what it owns, who calls it. Groups as in docs/04 section 6.
 | `converge.ts` | G39: refusals for a divergent integral or series and a limit that does not exist; called by `homeEval.ts`, `host.ts`, `analysis.ts` |
 | `zeroIntegral.ts` | G841: a whole definite integral whose exact run timed out is exactly 0 when simplify makes its integrand 0 and romberg's value at P and P + 20 is 0 within 10^(10−d) and shrinks; called by `homeEval.ts` |
 | `icdf.ts` | G44: inverse distributions polished by substituting back; called by `homeEval.ts`, `numeric.ts` |
+| `icdfForms.ts` | G847: `icdf(law(args),p)` as `law_icdf(args,p)` and a user function that reaches a polished call as its program, before the run, so the polish reads them (G847f2: one passed uncalled, `map([p],f)`, is ⚠); called by `homeEval.ts`, `host.ts` |
 | `icdfDecide.ts` | G846: a decision over a polished inverse distribution (a cut, an `==` or `≠` test) read on the polished values at P, P + 20 and moved by ±10^(10−P), a tie refused; called by `homeEval.ts`, `casSteps.ts` |
 | `eseries.ts` | IEC 60063 E-series as published (G30); called by `homeEval.ts`, `decisions.ts`, `host.ts` |
 | `binary64.ts` | G140: whether a part Giac printed holds only a double's bits (exact BigInt); called by `numeric.ts` |
