@@ -475,6 +475,8 @@ cases:
   - { id: "decimals-e02", latex: "1..5", error: true, source: "derived", group: "decimals", note: "was 1.*.5" }
   - { id: "decimals-e03", latex: ".5.5", error: true, source: "derived", group: "decimals", note: "was .5*.5" }
   - { id: "decimals-e04", latex: "1.5.", error: true, source: "derived", group: "decimals", note: "a trailing point after a decimal part" }
+  - { id: "r995-top-comma", latex: "3,5", error: true, message: "a comma separates arguments; the decimal mark is the point (Settings › Numbers)", source: "derived", group: "decimals", note: "R995: 3,5 typed for 3.5 (a continental habit, the number pad's , before R995) says the rule, not unexpected token at ','" }
+  - { id: "r995-round-two", latex: "\\operatorname{round}\\left(3,5\\right)", expect: "round(3,5)", source: "derived", group: "decimals", note: "R995 control: in a call the comma stays the separator, two arguments as typed" }
   # a space between two numbers (R51, F43): the space key or a spacing command between two numbers is an error, never a
   # product with no × on the line; spacing anywhere else stays nothing
   - { id: "decimals-e05", latex: "2 3", error: true, source: "derived", group: "decimals", note: "was 2*3 = 6" }
