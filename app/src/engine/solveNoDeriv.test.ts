@@ -54,6 +54,16 @@ describe.skipIf(!giacAvailable())("a root whose f′ or f″ has no number at W 
     expect(r.facts.reliableDigits).toBeLessThanOrEqual(14);
   });
 
+  // Fix round 1: f counted as a double from how Giac printed a value (≤ 17 digits), not from bridge-3's flag (P20). The
+  // search meets f = -1 at x < 5, an exact integer: the MPFR f was then narrowed as a double, ⚠ 17 or fewer at 20 digits.
+  it("an MPFR f with an integer-valued piece is no double: all 20 digits confirmed", () => {
+    const o = solve("when(x<5,-1,Gamma(x)-100)=0", "5.1", 20);
+    expect(o.ok, o.info).toBe(true);
+    const r = o.roots[0]!.result;
+    expect([r.display, o.warn]).toEqual(["5.8925186963437728087", false]);
+    expect(r.facts.reliableDigits).toBeGreaterThanOrEqual(20);
+  });
+
   it("Γ is a number at W: Γ(x)=100 keeps all 30 digits", () => {
     const r = solve("Gamma(x)=100", "5", 30).roots[0]!.result;
     expect(r.display).toBe("5.89251869634377280868378737774");

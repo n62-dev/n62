@@ -3,7 +3,8 @@
 // extremum, intersection, slope, signed area), built on solve1.ts and Giac. Every number shown to the
 // user comes from here (D7), never from the plot evaluator. Synchronous, UI-free.
 import { homeEval, homeSetupCommands, toExactLiterals, type Giac, type HomeResult, type HomeSettings } from "./homeEval.ts";
-import { asExact, digitsWithin, DOUBLE_DIGITS, num, solve1, type SolveSettings } from "./solve1.ts";
+import { asExact, atInDoubles, digitsWithin, num, solve1, type SolveSettings } from "./solve1.ts";
+import { DOUBLE_DIGITS } from "./numericRead.ts";
 import { confirmAtMost, numericResult, SECOND_POLISH, SOLVE_HARD_TIMEOUT_S, solveSettingsFor, withUnassigned } from "./solve.ts";
 import { IDENT, type AnalysisRequest, type AnalysisResult, type TableRequest } from "./types.ts";
 import { refusalOf } from "./converge.ts";
@@ -78,7 +79,7 @@ function failed(error: AnalysisResult["error"], info: string, method: string, t0
 function yInDoubles(giac: Giac, f: string, v: string, xDigits: number, digits: number, W: number): HomeResult | undefined {
   giac.eval(`Digits:=${DOUBLE_DIGITS}`);
   const x = num(giac.eval(`evalf(pasxr,${DOUBLE_DIGITS})`));
-  const fAt = (p: number) => num(giac.eval(`evalf(subst(${f},${v}=evalf(${asExact(String(p))},${DOUBLE_DIGITS})))`));
+  const fAt = (p: number) => atInDoubles(giac, f, v, asExact(String(p)), W);
   const dx = x === undefined ? 0 : Math.abs(x) * 10 ** -Math.max(1, xDigits);
   const ys = x === undefined ? [] : [fAt(x), fAt(x - dx), fAt(x + dx)];
   giac.eval(`Digits:=${W}`);

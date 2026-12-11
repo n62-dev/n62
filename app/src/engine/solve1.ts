@@ -17,6 +17,7 @@
 import { toExactLiterals, type Giac } from "./homeEval.ts";
 import { confirmedDigits, decimalFromString, formatReal, roundSignificant, toText } from "./format.ts";
 import { splitList } from "./giacPrint.ts";
+import { DOUBLE_DIGITS } from "./numericRead.ts";
 import type { HomeCheck } from "./rootAtHome.ts";
 
 export interface SolveSettings {
@@ -40,12 +41,9 @@ export const defaultSolveSettings: SolveSettings = {
 
 /** A residual up to this many times the estimated rounding noise of f counts as 0 (SB1). */
 const NOISE_FACTOR = 100;
-/** G838: Giac evaluates in doubles at this many digits, and prints a double with at most this many. Psi, igamma and
- *  besselJ/Y have a number only there; the cdfs are doubles at every Digits. */
-export const DOUBLE_DIGITS = 14;
-/** A printed float with no more significant digits than this, at Digits = W ≥ 30, is a double (an MPFR float prints
- *  all W digits, trailing zeros included). */
-const DOUBLE_PRINT_MAX = 17;
+/** G838: a double-only f's bracket is narrowed until its relative width is below 10^-(this + 1): a binary64 holds no
+ *  more significant digits than this. */
+const DOUBLE_NARROW_DIGITS = 17;
 
 /** The growth test's step is at least this many times x's uncertainty noise/|f'| (G823): beyond NOISE_FACTOR, so a
  *  root's |f| climbs above the noise-level f(x) on both sides. */
@@ -84,28 +82,27 @@ export function negZero(t: string): string {
   return t.replace(/^0\.-(0+)$/, "-0.$1");
 }
 
-/** Significant digits in Giac's printed float (its mantissa, trailing zeros included); 0 for zero. Only for a text
- *  num() reads as a number. */
-function printedDigits(t: string): number {
-  let n = 0;
-  for (const c of t) {
-    if (c === "e") break;
-    if (c >= "0" && c <= "9" && (n > 0 || c !== "0")) n++;
-  }
-  return n;
-}
-
-/** The significant digits on which every value in [lo, hi] agrees when rounded (0 when none, at most 17). */
+/** The significant digits on which every value in [lo, hi] agrees when rounded (0 when none; at most a JS number's). */
 export function digitsWithin(lo: number, hi: number): number {
   const a = decimalFromString(String(lo));
   const b = decimalFromString(String(hi));
   if (!a || !b || !Number.isFinite(lo) || !Number.isFinite(hi) || Math.sign(lo) !== Math.sign(hi)) return 0;
-  for (let n = DOUBLE_PRINT_MAX; n >= 1; n--) {
+  for (let n = Math.max(a.digits.length, b.digits.length); n >= 1; n--) {
     const x = roundSignificant(a, n);
     const y = roundSignificant(b, n);
     if (x.digits === y.digits && x.exp === y.exp) return n;
   }
   return 0;
+}
+
+/** G838: the Giac expression `e` (holding `v`) at the point `x` (a Giac value) in doubles (DOUBLE_DIGITS), the point
+ *  made a double too (an MPFR point stays MPFR in Psi(…)): Psi, igamma and besselJ/Y have a number only there. Digits
+ *  is left at `back`. The one rule for f in doubles, in Solve (valAt) and in the Function app's y (yInDoubles). */
+export function atInDoubles(giac: Giac, e: string, v: string, x: string, back: number): number | undefined {
+  giac.eval(`Digits:=${DOUBLE_DIGITS}`);
+  const r = num(giac.eval(`evalf(subst(${e},${v}=evalf(${x},${DOUBLE_DIGITS})))`));
+  giac.eval(`Digits:=${back}`);
+  return r;
 }
 
 /** A search point for the info line, through our formatter (no binary noise such as 1.6400000000000001). */
@@ -162,21 +159,22 @@ export function solve1(
   // noise near x = 15, which made the bracket search see sign changes that are not there (SB3). The point goes in by
   // its digits (asExact), so bisection tests x itself, not a nearby fraction (G605).
   // G838: f has a number only in doubles at some points (Psi, igamma, besselJ at W digits are unevaluated or a
-  // GIAC_ERROR; the cdfs are doubles at every Digits). Then f counts as double-only (dbl) for the rest of the solve.
+  // GIAC_ERROR), or is a C double at W (the cdfs, bridge-3's `doubles` flag, G140). Then f counts as double-only (dbl)
+  // for the rest of the solve.
   let dbl = false;
   /** Giac expression `e` (holding v) at the point `x` (a Giac value), as a number: at `digits`, else in doubles. */
   const valAt = (e: string, x: string, digits: number): number | undefined => {
     ev(`Digits:=${digits}`);
-    const t = ev(`evalf(subst(${e},${v}=${x}))`);
-    let r = num(t);
-    if (r !== undefined && r !== 0 && printedDigits(t) <= DOUBLE_PRINT_MAX && digits > DOUBLE_PRINT_MAX) dbl = true;
-    if (r === undefined) {
-      ev(`Digits:=${DOUBLE_DIGITS}`);
-      r = num(ev(`evalf(subst(${e},${v}=evalf(${x},${DOUBLE_DIGITS})))`)); // an MPFR point stays MPFR in Psi(…) otherwise
-      if (r !== undefined) dbl = true;
-    }
-    ev(`Digits:=${digits}`);
-    return r;
+    // bridge-3's value at `digits` (at[]: evalf again, so a piece `when` leaves symbolic at an exact point is a number)
+    const at = giac.value(`evalf(subst(${e},${v}=${x}))`, [digits]);
+    const part = at.at?.[String(digits)]?.[0];
+    const r = part && num(part[1]) === 0 ? num(part[0]) : undefined;
+    // a part that is 0 has no digits a double could get wrong (numericRead.ts atParts)
+    if (r !== undefined && r !== 0 && digits > DOUBLE_DIGITS + 1 && ((at.doubles?.[String(digits)]?.[0] ?? 0) & 1)) dbl = true;
+    if (r !== undefined) return r;
+    const d = atInDoubles(giac, e, v, x, digits);
+    if (d !== undefined) dbl = true;
+    return d;
   };
   const f = (x: number) => {
     const r = valAt("pasf", asExact(String(x)), s.workDigits);
@@ -440,7 +438,7 @@ export function solve1(
     for (let i = 0; i < 400 && now() <= end; i++) {
       ev(`Digits:=${digits}`);
       const w0 = rel();
-      if (w0 <= (dbl ? 10 ** -(DOUBLE_PRINT_MAX + 1) : 10 ** -(digits - 2))) {
+      if (w0 <= (dbl ? 10 ** -(DOUBLE_NARROW_DIGITS + 1) : 10 ** -(digits - 2))) {
         converged = true;
         break;
       }
