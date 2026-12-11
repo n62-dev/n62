@@ -61,7 +61,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F461 (pass 213, code read).** A CAS row that reads a name stored with a unit (G371) has no unit-dropped note; G392's is Home's. Family 12.
 - **F493 (G550).** The unit view refuses `W!` and `factorial(G·1ᴇ11)` ("could not evaluate") where Home carries σ; a true/false of a σ input (`W>700`) gets no ⚠. Families 8, 1.
 - **F494 (G403f2, run 1690).** Flaky vitest: rainbow.test.ts bw light "every key face against its texts", 5094 ms of 5000 under load: bar its growth.
-- **F350–F365 (T4's sessions, 2026-11-16; evidence in each package).** F350 G575, F358 R579.
+- **F350–F365 (T4's sessions, 2026-11-16; evidence in each package).** F350 G575 ✓ (12-11), F358 R579.
 - **F400–F414, F425–F442 (T6's hunts, 2026-11-16; evidence in each package and `../drafts/2026-11-16-ultra/t6a/`, `t6b/`).** unpackaged: F409, F410, F413, F430, F438, F439, F442; F440 stays Giac's (owner).
 
 ### Background stream (extreme inputs; at night, by reach)
