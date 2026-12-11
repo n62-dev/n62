@@ -84,10 +84,15 @@ export function negZero(t: string): string {
   return t.replace(/^0\.-(0+)$/, "-0.$1");
 }
 
-/** Significant digits in Giac's printed float (its mantissa); 0 for zero or a non-number. */
+/** Significant digits in Giac's printed float (its mantissa, trailing zeros included); 0 for zero. Only for a text
+ *  num() reads as a number. */
 function printedDigits(t: string): number {
-  const m = /^-?(\d*)\.?(\d*)(e[+-]?\d+)?$/.exec(negZero(t.trim()));
-  return m ? (m[1]! + m[2]!).replace(/^0+/, "").length : 0;
+  let n = 0;
+  for (const c of t) {
+    if (c === "e") break;
+    if (c >= "0" && c <= "9" && (n > 0 || c !== "0")) n++;
+  }
+  return n;
 }
 
 /** The significant digits on which every value in [lo, hi] agrees when rounded (0 when none, at most 17). */
