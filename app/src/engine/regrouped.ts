@@ -3,7 +3,8 @@
 // constant Giac's `normal`, each kept only when it reads better. Moved out of homeEval.ts (G575), which re-exports it.
 // Synchronous, UI-free; runs next to the engine. Only erasable TypeScript syntax.
 import { isError } from "./giacPrint.ts";
-import { hasFloat, isAudited, REGROUP_MAX, type Giac } from "./numericRead.ts";
+import { angleTooBig } from "./hugeAngle.ts";
+import { DOUBLE_DIGITS, hasFloat, isAudited, REGROUP_MAX, type Giac } from "./numericRead.ts";
 
 /** The numeric literals of a printed text, sorted: the same for a pure reordering, other ones after a reduction. */
 function numbersOf(text: string): string {
@@ -24,9 +25,11 @@ export const NORMAL_STEPS = 50_000;
  * Only for a text of audited functions (names.ts AUDITED_FUNCTIONS: elementary, MPFR's quick evalf): lname is empty for an
  * unevaluated integrate(…,x,2,5) too, whose evalf integrated numerically, and after it asinh(-2) stayed unevaluated.
  * Nor a form with a power of exp(1) the text had not: normal writes e^k as one, so exp(2)*exp(1) became exp(1)^3, drawn (e¹)³.
+ * Nor over an angle past the cap (hugeAngle.ts angleTooBig, as casSteps.ts sizes it): MPFR's reduction in the evalf is
+ * deaf to the step budget, abs(cos(exp(3628800)*pasdeg)) in DEG took 7.8 s (G815's test, fix round 2).
  */
 function collected(giac: Giac, name: string, text: string, budget: number): string {
-  if (hasFloat(text) || !isAudited(text, "printed") || giac.eval(`lname(${name})`) !== "[]") return text;
+  if (hasFloat(text) || !isAudited(text, "printed") || giac.eval(`lname(${name})`) !== "[]" || angleTooBig(giac, text, DOUBLE_DIGITS, "printed")) return text;
   let kind: string, out: string;
   giac.eval(`ckbudget ${NORMAL_STEPS}`);
   try {
