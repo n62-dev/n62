@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // G387: the formula result (docs/04 4.2): a request with `letters` whose value holds free names only gives Giac's text
-// in the shown unit, its unit and dimension, whether it is exact, and the free names with no unit, instead of "Not a
+// in the shown unit, its unit and dimension, whether it is exact, and the free names with no unit (no note for them, R1005), instead of "Not a
 // number". On the real Find index and the real engine (skipped without them, unless FIND_INDEX=required or a build is
 // found, nodeGiac.ts). Expected values are derived by hand (tests/golden/units.yaml's g387 rows, which oracle.py proves
 // by an identity): ½·1/1000·(1000/3600)² = 1/25920, g0 = 9.80665 = 196133/20000, G = 66743/10¹⁵, 273.15 = 5463/20.
@@ -58,20 +58,23 @@ describe.skipIf(!giacAvailable() || !hasIndex)("the formula result (G387)", () =
     expect(formulaNotesText(r)).toEqual([]);
   });
 
-  it("m·c·ΔT → kJ: Delta·T·c·m/1000, Δ (its slot left empty) a pure number", () => {
+  it("m·c·ΔT → kJ: Delta·T·c·m/1000, Δ (its slot left empty) a pure number with no note (R1005)", () => {
     const r = formula("m*{kg}*c*{J / kg K}*Delta*T*{K}", "k:J", { slotted: ["m", "c", "T"] });
     expect(r).toMatchObject({ expression: "1/1000*Delta*T*c*m", unit: "kJ", exact: true, free: ["Delta"] });
-    expect(formulaNotesText(r)).toEqual(["Δ has no unit: a pure number"]);
+    expect(formulaNotesText(r)).toEqual([]);
   });
 
   it("m·g0·h → kJ: 196133/20000000·h·m, exact (g0 has no σ)", () => {
     expect(formula("m*{kg}*{=g_0}*h*{m}", "k:J", { slotted: ["m", "h"] })).toMatchObject({ expression: "196133/20000000*h*m", exact: true });
   });
 
-  it("m·G·M/r²: 66743/10¹⁵·M·m/r² in N (coherent SI), ≈, and G's σ needs values", () => {
+  it("m·G·M/r²: 66743/10¹⁵·M·m/r² in N (coherent SI), ≈, and G's σ needs values; with m's slot empty the σ line alone (R1005)", () => {
     const r = formula("m*{kg}*{=G}*M*{kg}/(r*{m})^2", undefined, { slotted: ["m", "M", "r"] });
     expect(r).toMatchObject({ expression: "66743*M*m/(1000000000000000*r^2)", unit: "N", dimension: "kg1m1s-2", exact: false, sigmaConsts: ["G"] });
     expect(formulaNotesText(r)).toEqual(["G's σ needs values"]);
+    const free = formula("m*{=G}*M*{kg}/(r*{m})^2", undefined, { slotted: ["M", "r"] });
+    expect(free).toMatchObject({ free: ["m"], sigmaConsts: ["G"] });
+    expect(formulaNotesText(free)).toEqual(["G's σ needs values"]);
   });
 
   it("the mark: a stored float A beside a letter gives ≈; a stored name with inexact facts too; control 2·x m is =", () => {
@@ -93,11 +96,13 @@ describe.skipIf(!giacAvailable() || !hasIndex)("the formula result (G387)", () =
     expect(!isUnitError(q) && !isFormula(q) ? q.unc?.text : q).toBe("0.30");
   });
 
-  it("a free letter with no unit is a pure number: x m · y is x·y in m; two of them; control x m + y stays a mismatch", () => {
+  it("a free letter with no unit is a pure number, with no note (R1005): x m · y is x·y in m; two of them; control x m + y stays a mismatch", () => {
     const one = formula("x*{m}*y", undefined, { slotted: ["x"] });
     expect(one).toMatchObject({ expression: "x*y", unit: "m", free: ["y"] });
-    expect(formulaNotesText(one)).toEqual(["y has no unit: a pure number"]);
-    expect(formulaNotesText(formula("x*y*z*{m}", undefined, { slotted: ["z"] }))).toEqual(["x, y have no unit: pure numbers"]);
+    expect(formulaNotesText(one)).toEqual([]);
+    const two = formula("x*y*z*{m}", undefined, { slotted: ["z"] });
+    expect(two).toMatchObject({ free: ["x", "y"] });
+    expect(formulaNotesText(two)).toEqual([]);
     expect(refusal("x*{m}+y", undefined, { letters: true, slotted: ["x"] })).toBe("Units don't match: L vs a pure number"); // G391
   });
 

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R346: in the unit view each name takes a slot, placed by the parser (one rule with the request). m·v²/2 with g, km/h and
 // → J gives the formula result m·v²/25920 J (R347's drawing, G387: ½ · 1/1000 · (1000/3600)² = 1/25920, derived); → W is
-// the mismatch; a picked row brings its slots back; a name stored with a unit fills its slot (R315's path) with no note. The
-// real engine; key sequences only.
+// the mismatch; a picked row brings its slots back; a name stored with a unit fills its slot (R315's path) with no note. R1005:
+// a name whose slot is left empty is a pure number with no note under the result (m·c·T, c in J/K, T in K: T·c·m J, derived);
+// a constant's σ keeps its note. The real engine; key sequences only.
 import { expect, test, type Page } from "@playwright/test";
 import { flick, open, tap } from "./helpers.ts";
 
@@ -19,8 +20,24 @@ const leave = async (page: Page): Promise<void> => {
 const result = (page: Page) => page.getByTestId("unit-result");
 const ids = (page: Page): Promise<readonly string[] | undefined> => page.evaluate(() => window.n62.unitView?.view.ids);
 const filled = (page: Page) => page.evaluate(() => JSON.stringify(window.n62.unitView?.view.filled() ?? null));
-const m = ["shift", "alpha", "neg"]; // (Shift + Alpha types the lower case: m on the (−) key, v on 5)
+const m = ["shift", "alpha", "neg"]; // (Shift + Alpha types the lower case: m on the (−) key, v on 5, c on Tmpl)
 const v = ["shift", "alpha", "d5"];
+const c = ["shift", "alpha", "tmpl"];
+const T = ["alpha", "div"];
+/** Any note that names a pure number (the free names' line R1005 dropped). */
+const freeNote = (page: Page) => page.getByText(/has no unit|pure numbers?$/);
+const find = (page: Page) => page.getByTestId("find");
+const row = (page: Page, id: string) => find(page).locator(`[role^="menuitem"][data-id="${id}"]`);
+
+/** m·c·T on the line, the units key, m's slot left empty, J/K in c's, K in T's. */
+async function heat(page: Page): Promise<void> {
+  await tap(page, [...m, "mul", ...c, "mul", ...T]);
+  await unitsKey(page);
+  expect(await ids(page)).toEqual(["u1", "u2", "u3"]);
+  await tap(page, ["enter", "neg", "div", "space"]); // m's slot left empty; J/K in c's
+  await tap(page, ["enter", "space"]); // K in T's
+  expect(JSON.parse(await filled(page))).toEqual({ u2: { tokens: [{ unit: "J" }, { unit: "K" }], per: 1 }, u3: { tokens: [{ unit: "K" }] } });
+}
 
 /** m·v²/2 on the line, the units key, g in m's slot, km/h in v's, Enter past the 2's empty slot (it evaluates). */
 async function kinetic(page: Page): Promise<void> {
@@ -92,5 +109,31 @@ test.describe("a unit slot after each name (R346)", () => {
     await flick(page, "enter", "up");
     await expect(result(page)).toHaveAttribute("data-text", "6");
     await expect(page.getByTestId("unit-names")).toHaveCount(0);
+  });
+
+  test("R1005: m·c·T with m's slot empty: the formula T·c·m J and no note that m is a pure number", async ({ page }) => {
+    await heat(page);
+    await flick(page, "enter", "up"); // evaluate
+    await expect(result(page)).toHaveAttribute("data-kind", "formula");
+    await expect(result(page)).toHaveAttribute("data-text", "T*c*m");
+    await expect(result(page)).toHaveAttribute("data-unit", "J");
+    await expect(page.getByTestId("unit-key")).toContainText("c in J/K");
+    await expect(freeNote(page)).toHaveCount(0);
+  });
+
+  test("R1005: m·c·T·G (Math › Constants › Physics › G), m's slot empty: G's σ note stays, no pure-number note", async ({ page }) => {
+    await heat(page);
+    await tap(page, ["math"]);
+    await expect(find(page)).toBeVisible();
+    for (const id of ["ucat:const", "uconst:Physics", "const:G"]) await row(page, id).tap();
+    await expect(find(page)).toBeHidden();
+    await page.waitForFunction(() => /\\const\{G\}/.test(window.n62.unitView?.view.line ?? ""));
+    await up(page);
+    await flick(page, "enter", "up"); // evaluate
+    await expect(result(page)).toHaveAttribute("data-kind", "formula");
+    await expect(page.getByTestId("unit-mark")).toHaveText("≈");
+    await expect(page.getByText("G's σ needs values")).toBeVisible();
+    await expect(freeNote(page)).toHaveCount(0);
+    await expect(page.getByTestId("unit-sigma")).toHaveText("G's σ needs values"); // (the σ notes' own test id)
   });
 });
