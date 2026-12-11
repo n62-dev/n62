@@ -27,7 +27,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 
 ### Upstream reports (owner; drafts in `../outreach/upstream-reports.md`)
 - **MathLive**, filed 2026-10-19: [#3122](https://github.com/arnog/mathlive/issues/3122) (⌫ at `\left…\right`), [#3123](https://github.com/arnog/mathlive/issues/3123) (touch caret), [#3124](https://github.com/arnog/mathlive/issues/3124) (focus restore); [#3125](https://github.com/arnog/mathlive/issues/3125) (Redo after ⌫, 2026-10-20); M5, M7 (`isImplicitArg` takes no matrix, F68, nor i or e, F184) drafted by R75, R334; M6 (no public sideways scroll) drafted by R277.
-- **Giac** (B. Parisse, by email; the thread: `../outreach/README.md`; each patch's state: the Status column of `engine/giac/patches/README.md`). Email 8 (sent 11-23; answer 11-24: 2.1.0-2 unpublished, G788 waits; convert errors, G803); the pin stays giac_2.1.0-1 until a numbered archive (P21; G788). His open points from email 7: `rotate` on an integer (Q34, F241), `timeout` without `ckevery` (Q36). Regression files: `tools/giac-regress/` (in the golden gate since G108). Email 9: a sandra session checks his newest tarball, then drafts it with every not-sent patch he lacks (0059–0089; owner, 2026-12-09); repro in each header.
+- **Giac** (B. Parisse, by email; the thread: `../outreach/README.md`; each patch's state: the Status column of `engine/giac/patches/README.md`). Email 8 (sent 11-23; answer 11-24: 2.1.0-2 unpublished, G788 waits; convert errors, G803); the pin stays giac_2.1.0-1 until a numbered archive (P21; G788). His open points from email 7: `rotate` on an integer (Q34, F241), `timeout` without `ckevery` (Q36). Regression files: `tools/giac-regress/` (in the golden gate since G108). Email 9: [S97](shifts/packages/S97.md) checks his newest tarball, then drafts it with every not-sent patch he lacks (owner, 2026-12-09; queued 2026-12-11); repro in each header.
 
 ## Tasks
 
@@ -68,7 +68,7 @@ Its lines: [research/background-stream.md](research/background-stream.md) (one p
 
 ### Next (packages and order: brief section 0)
 - **Units (milestone 5; docs/04 section 4):** the first unit result on the Tab One and the Fairphone 6 (< 1 s). Every name on the line has a unit slot (R346, done): `m·c·T` is checked and worked out as a formula. A letter's slot starts with the unit it last held (R351, done: `units.letters`, data version 9). Gate: tasks 1–4 and 10; a unit in ≤ 4 presses at the median; `units.yaml`; the owner's hand timing.
-- **Milestone 6, Structure:** built (the archive); after the tag: EN7 (G504); EN4 built (R630: `L(2)`, `M(1,2)` from the keys index, from 1).
+- **Milestone 6, Structure:** built (the archive); EN7 built (G504: dB ↔ ratio as four Find templates, 10 and 20 log, both ways); EN4 built (R630: `L(2)`, `M(1,2)` from the keys index, from 1).
 
 ### Without a package yet
 - **R155f3 (A202, the Tab One):** before MathLive mounts the entry box is 63.35 px, mounted 66.74 px: `--field-h` is 3.4 px short, so the line moves at the mount (bar: 1 px; `checks.device.spec.ts`, marked known).
