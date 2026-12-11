@@ -48,4 +48,12 @@ describe("R1002: a sign typed on a power's selected □ base goes into it, brack
     runOnField(mf, { kind: "type", text: "\\times" });
     expect(done).toEqual([`\\times${PH}`]);
   });
+  // R1002f1: the × key is an insert of \times (spec/keyboard.yaml), not a typed character; so is one-line ÷ (\div) and the dot product
+  for (const latex of ["\\times", "\\div", "\\cdot"])
+    for (const [what, atoms] of [["x²", SQ], ["x⁻¹", INV]] as const)
+      test(`${what}, then the key that inserts ${latex}: before the □, the □ selected (R1002f1)`, () => {
+        const { mf, done } = field(atoms, [0, 1]);
+        runOnField(mf, { kind: "insert", latex });
+        expect(done).toEqual([`${latex}${PH}`]);
+      });
 });
