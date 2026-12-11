@@ -37,12 +37,13 @@ import { PREVIEW_MAX, type DefChange, type DefEntry, type NameFacts, type Stored
 import { resultFacts, sideShown, storedMark } from "./storedMark.ts";
 import { SOLVE_HARD_TIMEOUT_S, solveRequest, unknownsOf } from "./solve.ts";
 import { analyze, table } from "./analysis.ts";
-import { UNIT_DEFINITIONS, unitEval, withNames, withoutFormula, type FormulaReader } from "../units/evaluate.ts";
+import { UNIT_DEFINITIONS, withoutFormula, type FormulaReader } from "../units/evaluate.ts";
 import { constUncDigits, inexactConstsIn, withConstValues, type ConstTable } from "./constUnc.ts";
 import { CHIP_PREFIX, CONST_PREFIX, EQ_DIFF, EQ_INEXACT_FLAG } from "./ourNames.ts";
 import { chipCommand, chipNameFacts, chipSigma, chipsIn, literalChip, withChipValues, type ChipFactsTable } from "./chipFacts.ts";
 import { nameSigma, nameSigmaInputs, namesChanged, sigmaStart, programsOf, sigmaThrough, unitNamesOf, unitOfStore, withSigmaLost } from "./nameSigma.ts";
-import type { FormulaResult, Quantity, UnitError, UnitJob } from "../units/types.ts";
+import type { FormulaResult, Quantity, UnitCheck, UnitError, UnitJob } from "../units/types.ts";
+import { unitAnswer } from "../units/equation.ts";
 import { contextDiff, hostContext, namesFlag, namesUnreadFlag } from "./flags.ts";
 import { contextOf, gated, type GatedGiac } from "./ctxGate.ts";
 import { aboutsOf, leakPart, namesAssuming, putBack, selfHolding, setsAssumption } from "./assumed.ts";
@@ -920,7 +921,7 @@ export class EngineHost implements FactsHost {
   }
 
   /** G387: units(), and with the job's `letters` a FormulaResult (docs/04 4.2): the worker's answer to a unit job. */
-  unitsOrFormula(job: UnitJob, s: HomeSettings): Quantity | FormulaResult | UnitError {
+  unitsOrFormula(job: UnitJob, s: HomeSettings): Quantity | FormulaResult | UnitCheck | UnitError {
     // G390: a store of any depth (sto, =>, purge too) would leave a name holding our dimension symbols: refused before any eval
     if (this.bridge.parse(job.expr).targets.length) return { error: "store" };
     this.need(expressionsOf([job.expr, job.check, job.end]));
@@ -936,7 +937,7 @@ export class EngineHost implements FactsHost {
       // G387 (P20): the formula result's float leaf and free names (not ours, not stored) from the tree of pasuv's print; R347: its heads
       const tree = (p: GiacParse): ReturnType<FormulaReader["tree"]> => ({ float: p.float, free: p.reads.filter((n) => !isOurs(n) && !this.stored.has(n)), heads: p.heads });
       const reader: FormulaReader = { inexactNames: () => stored().some((n) => this.byName.get(n)?.facts !== undefined), tree: (text) => tree(this.bridge.parse(text)) };
-      return withNames(unitEval(this.strict, job, s, reader), () => stored().filter((n) => !job.names?.includes(n) && !job.slotted?.includes(n)));
+      return unitAnswer(this.strict, job, s, reader, (t) => this.bridge.value(t, [], true).tree, () => stored().filter((n) => !job.names?.includes(n) && !job.slotted?.includes(n)));
     } catch (e) {
       if (e instanceof GiacSyntaxError) return { error: "engine", detail: e.message };
       throw e;

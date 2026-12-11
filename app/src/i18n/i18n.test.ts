@@ -60,7 +60,7 @@ const FAMILIES: readonly { prefix: string; suffixes: readonly string[] | "any"; 
   // every CalcError code (calc/port.ts, engine/converge.ts Refusal), shown by errorText
   {
     prefix: "error.",
-    suffixes: ["syntax", "timeout", "engine", "integralDiverges", "seriesDiverges", "sumUnchecked", "noLimit", "undecided", "divisionByZero", "overflow", "underflow", "noValue", "unknownFunction", "notSquare", "notInvertible", "matrixOverMatrix", "listPlusNumber", "listAsArguments", "listInArgument", "lengthsDiffer", "vectorsOnly", "notHere", "notData", "listsDiffer", "emptyList", "fewValues", "xAllEqual", "yAllEqual", "tableArgs", "tablePoints", "tableOrder", "tableOutside", "wordArgs", "wordSize", "wordValue", "wordCount"],
+    suffixes: ["syntax", "timeout", "engine", "integralDiverges", "seriesDiverges", "sumUnchecked", "noLimit", "undecided", "divisionByZero", "overflow", "underflow", "noValue", "unknownFunction", "notSquare", "notInvertible", "matrixOverMatrix", "listPlusNumber", "listAsArguments", "listInArgument", "lengthsDiffer", "vectorsOnly", "notHere", "rootsLost", "notData", "listsDiffer", "emptyList", "fewValues", "xAllEqual", "yAllEqual", "tableArgs", "tablePoints", "tableOrder", "tableOutside", "wordArgs", "wordSize", "wordValue", "wordCount"],
     file: "state/jobRun.ts", // (R930: errorText, out of session.svelte.ts)
   },
   { prefix: "part.", suffixes: "any", file: "state/backup.ts" }, // a backup part's name, from the part's key
@@ -68,7 +68,7 @@ const FAMILIES: readonly { prefix: string; suffixes: readonly string[] | "any"; 
   { prefix: "units.cell.", suffixes: ["tap", "up", "down"], file: "units/find.ts" },
   { prefix: "units.const.", suffixes: "any", file: "units/menu.ts" }, // R92: a constant list of spec/units-menu.yaml, Math's e, pi, i
   // G385: a unit-view refusal without a value, its key from the error (unitErrorMessage)
-  { prefix: "units.", suffixes: ["power", "temperature", "bracket", "level", "belowzero", "function", "divzero", "uncpower", "sigma", "uncletters", "toolong", "store", "engine"], file: "units/messages.ts" },
+  { prefix: "units.", suffixes: ["power", "temperature", "bracket", "level", "belowzero", "function", "divzero", "uncpower", "sigma", "uncletters", "toolong", "store", "engine", "relation", "equationEnd", "equationMany"], file: "units/messages.ts" },
   { prefix: "units.tool.", suffixes: ["end", "si", "alts", "number", "store"], file: "units/menu.ts" }, // R92: a tool's row (units/tools.ts ToolId)
 ];
 

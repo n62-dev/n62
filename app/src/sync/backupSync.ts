@@ -14,7 +14,8 @@
 // replace this device's own unasked. The other parts (SILENT_PARTS: settings, counts, open view and app, entry line,
 // word, Say the format, unit targets) apply whatever they hold here. What a silent restore replaces is kept in `backup.undo` until the
 // next restore; this device's next leave rewrites its own file with the restored state. A file the check refuses
-// is never applied and the notice says why; a file too big to read is named, never read (R364). Nothing writes while
+// is never applied and the notice says why; a file too big to read is named, never read (R364), this device's own among
+// them (R978f1). Nothing writes while
 // no folder is chosen; there is no reminder.
 // `written` (R364) is a cache of what the chosen folder holds, never the truth: a name the folder's listing lacks is
 // written whatever the cache says (a file deleted by hand, a new folder), and a SyncFolder serves one folder: Choose
@@ -22,7 +23,7 @@
 // Pure but for its port (live.ts gives the real one). Lazy: never in the start chunk.
 import type { FolderFile, ReadResult, Unavailable, WriteResult } from "../clipboard/folder.ts";
 import { dataText } from "../i18n/enData.ts";
-import { byteSize, checkBackup, MADE_PARTS, makeBackup, MAX_BACKUP_BYTES, type Backup, type CheckedBackup, type RawReader } from "../state/backup.ts";
+import { byteSize, checkBackup, MADE_PARTS, makeBackup, MAX_BACKUP_BYTES, overCap, type Backup, type CheckedBackup, type RawReader } from "../state/backup.ts";
 import { countsText } from "../state/countsFile.ts";
 import type { Kv } from "../state/storage.ts";
 import type { TapCounts } from "../state/taps.svelte.ts";
@@ -157,7 +158,12 @@ export class SyncFolder {
     let newest: { name: string; device: string; made: string; text: string } | undefined;
     for (const f of list) {
       const m = BACKUP_FILE.exec(f.name);
-      if (!m || f.name === own) continue;
+      if (!m) continue;
+      if (f.name === own) {
+        // R978f1: a leave on a hide says nothing, so this device's own over-cap file is named at each look too, unread
+        if (f.size > MAX_BACKUP_BYTES) ui.own(overCap(dataText("sync.ownThere"), f.size));
+        continue;
+      }
       if (f.size > MAX_BACKUP_BYTES) {
         // never read (the check would refuse it), never silent (R364): named at each look, then the others are looked at
         ui.skipped({ name: f.name, device: m[1] as string }, dataText("sync.tooBig", { mb: MAX_BACKUP_BYTES / (1024 * 1024) }));
@@ -308,4 +314,6 @@ export interface StartUi {
   apply(from: OtherBackup, checked: CheckedBackup): Promise<void>;
   refused(from: OtherBackup, message: string): void;
   skipped(from: SkippedBackup, why: string): void;
+  /** R978f1: the notice of this device's own file over the cap, the whole line. */
+  own(message: string): void;
 }

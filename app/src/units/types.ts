@@ -122,6 +122,9 @@ export interface UnitJob {
   slotted?: string[] | undefined;
   /** G387, with `letters`: the symbols of the constants with a σ, once per use (FormulaResult.sigmaConsts). */
   sigmaConsts?: string[];
+  /** G388: the formula is an equation (a top-level `=`, which the host reads from the bridge's tree): each side's job of
+   *  its own slots and constants (equationJob.ts), shown in the same units. `expr` is `(left)=(right)`. */
+  sides?: [UnitJob, UnitJob];
 }
 
 /** R271: the worst facts of the result chips read as a σ: the fewest confirmed digits, and a ⚠ reason. */
@@ -213,8 +216,29 @@ export interface FormulaResult {
 }
 
 /** G387: the answer is a formula, not a Quantity. */
-export function isFormula(r: Quantity | FormulaResult | UnitError): r is FormulaResult {
+export function isFormula(r: Quantity | FormulaResult | UnitCheck | UnitError): r is FormulaResult {
   return "expression" in r;
+}
+
+/** G388 (docs/04 4.3): an equation's verdict. Both sides have `dimension`; `unit` is the left side's shown unit ("" for a
+ *  pure number). `values`: each side as it alone would show (the right one in the left one's unit when it has it), absent
+ *  when a side holds free letters. `equal`: the two exact values compared exactly; absent when they are not compared (a
+ *  side not exact: a float, a σ, an inexact constant; or a difference Giac could not decide). */
+export interface UnitCheck {
+  kind: "check";
+  dimension: string;
+  dimensionText: string;
+  unit: string;
+  values?: [Quantity, Quantity];
+  equal?: boolean;
+  /** R121: as Quantity's, the stored names the equation read as pure numbers. */
+  names?: string[];
+  ms: number;
+}
+
+/** G388: the answer is an equation's verdict. */
+export function isCheck(r: object): r is UnitCheck {
+  return "kind" in r && r.kind === "check";
 }
 
 /** G40 (decisions.md "Angles in the unit view"). */
@@ -310,6 +334,12 @@ export type UnitError =
   /** G319: Home's refusal of the formula's number part (a division by zero through an infinity, a divergent integral or
    *  series, no limit, no value found): worded with Home's message (`error.<code>`, enEngine.ts). */
   | { error: "refused"; code: CheckRefusal }
+  /** G388: a relation other than `=` (<, ≤, >, ≥, ≠, ==) at the top: the view checks equations only. */
+  | { error: "relation" }
+  /** G388: an equation with an end slot: both sides are shown in one unit already. */
+  | { error: "equationEnd" }
+  /** G388: two `=` or more (a = b = c): an equation has two sides. */
+  | { error: "equationMany" }
   /** G390: the line stores a name (`x:=3 m`, `3 m ▶ x`, sto, purge): the unit view does not store, it would leave our dimension symbols in the name. */
   | { error: "store" }
   /** G234: a unit of your own that no definition has (deleted, or a restore without it): `name` is its name. */

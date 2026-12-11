@@ -59,3 +59,27 @@ test("⌫ ⌫ then a typed key: Undo takes back the key, then each ⌫ on its ow
   expect(await entryValue(page)).toBe("15");
   await walk(page, ["undo"], ["1", "1+", "1+2"]);
 });
+
+// R1002 (audit, fix round 2): a sign typed on x²'s selected □ base goes into it, (−)², in two edits (an insert, then a delete of
+// the □ after the sign); one Undo takes the whole key back to the □ selected, never to the never-drawn (−□)²
+/** The line and its selection's LaTeX ("" when collapsed). */
+const lineSel = (page: Page): Promise<[string, string]> =>
+  page.evaluate(() => {
+    const mf = document.querySelector("math-field") as unknown as { value: string; selectionIsCollapsed: boolean; selection: unknown; getValue: (s: unknown, f: string) => string };
+    return [mf.value, mf.selectionIsCollapsed ? "" : mf.getValue(mf.selection, "latex")] as [string, string];
+  });
+
+test("R1002: x², (−), Undo leaves □² with the □ selected", async ({ page }) => {
+  await open(page);
+  await tap(page, ["sq", "neg"]);
+  expect(await entryValue(page)).toBe("\\left(-\\right)^2");
+  await tap(page, ["undo"]);
+  expect(await lineSel(page)).toEqual(["\\placeholder{}^2", "\\placeholder{}"]);
+});
+
+test("R1002: x², (−), 3, Undo takes back the 3 alone", async ({ page }) => {
+  await open(page);
+  await tap(page, ["sq", "neg", "d3"]);
+  expect(await entryValue(page)).toBe("\\left(-3\\right)^2");
+  await walk(page, ["undo"], ["\\left(-\\right)^2", "\\placeholder{}^2"]);
+});

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // G387: the formula result (docs/04 4.2): a request with `letters` whose value holds free names only gives Giac's text
-// in the shown unit, its unit and dimension, whether it is exact, and the free names with no unit, instead of "Not a
+// in the shown unit, its unit and dimension, whether it is exact, and the free names with no unit (no note for them, R1005), instead of "Not a
 // number". On the real Find index and the real engine (skipped without them, unless FIND_INDEX=required or a build is
 // found, nodeGiac.ts). Expected values are derived by hand (tests/golden/units.yaml's g387 rows, which oracle.py proves
 // by an identity): ½·1/1000·(1000/3600)² = 1/25920, g0 = 9.80665 = 196133/20000, G = 66743/10¹⁵, 273.15 = 5463/20.
@@ -20,7 +20,7 @@ import { buildJob } from "./build.ts";
 import { factorTable } from "./factors.ts";
 import { unitErrorMessage } from "./messages.ts";
 import { formulaNotesText } from "./formulaNotes.ts";
-import { isFormula, isUnitError, type FormulaResult, type NumberRequest, type Quantity, type UnitError, type UnitRequest } from "./types.ts";
+import { isCheck, isFormula, isUnitError, type FormulaResult, type NumberRequest, type Quantity, type UnitCheck, type UnitError, type UnitRequest } from "./types.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const indexFile = join(here, "../find/_gen/find-index.json");
@@ -35,7 +35,7 @@ describe.skipIf(!giacAvailable() || !hasIndex)("the formula result (G387)", () =
     const L = await loadNodeGiac();
     host = new EngineHost(L.giac, L.bridge);
   });
-  const run = (input: string, to: string | undefined, keys: LetterKeys, s: HomeSettings = defaultHomeSettings): Quantity | FormulaResult | UnitError => {
+  const run = (input: string, to: string | undefined, keys: LetterKeys, s: HomeSettings = defaultHomeSettings): Quantity | FormulaResult | UnitCheck | UnitError => {
     const job = buildJob(requestOf(input, to, table, keys), table);
     return isUnitError(job) ? job : host.unitsOrFormula(job, s);
   };
@@ -58,20 +58,23 @@ describe.skipIf(!giacAvailable() || !hasIndex)("the formula result (G387)", () =
     expect(formulaNotesText(r)).toEqual([]);
   });
 
-  it("m·c·ΔT → kJ: Delta·T·c·m/1000, Δ (its slot left empty) a pure number", () => {
+  it("m·c·ΔT → kJ: Delta·T·c·m/1000, Δ (its slot left empty) a pure number with no note (R1005)", () => {
     const r = formula("m*{kg}*c*{J / kg K}*Delta*T*{K}", "k:J", { slotted: ["m", "c", "T"] });
     expect(r).toMatchObject({ expression: "1/1000*Delta*T*c*m", unit: "kJ", exact: true, free: ["Delta"] });
-    expect(formulaNotesText(r)).toEqual(["Δ has no unit: a pure number"]);
+    expect(formulaNotesText(r)).toEqual([]);
   });
 
   it("m·g0·h → kJ: 196133/20000000·h·m, exact (g0 has no σ)", () => {
     expect(formula("m*{kg}*{=g_0}*h*{m}", "k:J", { slotted: ["m", "h"] })).toMatchObject({ expression: "196133/20000000*h*m", exact: true });
   });
 
-  it("m·G·M/r²: 66743/10¹⁵·M·m/r² in N (coherent SI), ≈, and G's σ needs values", () => {
+  it("m·G·M/r²: 66743/10¹⁵·M·m/r² in N (coherent SI), ≈, and G's σ needs values; with m's slot empty the σ line alone (R1005)", () => {
     const r = formula("m*{kg}*{=G}*M*{kg}/(r*{m})^2", undefined, { slotted: ["m", "M", "r"] });
     expect(r).toMatchObject({ expression: "66743*M*m/(1000000000000000*r^2)", unit: "N", dimension: "kg1m1s-2", exact: false, sigmaConsts: ["G"] });
     expect(formulaNotesText(r)).toEqual(["G's σ needs values"]);
+    const free = formula("m*{=G}*M*{kg}/(r*{m})^2", undefined, { slotted: ["M", "r"] });
+    expect(free).toMatchObject({ free: ["m"], sigmaConsts: ["G"] });
+    expect(formulaNotesText(free)).toEqual(["G's σ needs values"]);
   });
 
   it("the mark: a stored float A beside a letter gives ≈; a stored name with inexact facts too; control 2·x m is =", () => {
@@ -90,14 +93,16 @@ describe.skipIf(!giacAvailable() || !hasIndex)("the formula result (G387)", () =
     expect(refusal("pasupm(F,0.7,pasn_F)*{N}*x*{m}", undefined, { letters: true, slotted: ["F", "x"] })).toBe("± needs a value for every letter");
     // control: with values the ± stands (2 ± 0.1 m · 3 m)
     const q = run("pasupm(2,0.1)*{m}*3*{m}", undefined, { letters: true });
-    expect(!isUnitError(q) && !isFormula(q) ? q.unc?.text : q).toBe("0.30");
+    expect(!isUnitError(q) && !isFormula(q) && !isCheck(q) ? q.unc?.text : q).toBe("0.30");
   });
 
-  it("a free letter with no unit is a pure number: x m · y is x·y in m; two of them; control x m + y stays a mismatch", () => {
+  it("a free letter with no unit is a pure number, with no note (R1005): x m · y is x·y in m; two of them; control x m + y stays a mismatch", () => {
     const one = formula("x*{m}*y", undefined, { slotted: ["x"] });
     expect(one).toMatchObject({ expression: "x*y", unit: "m", free: ["y"] });
-    expect(formulaNotesText(one)).toEqual(["y has no unit: a pure number"]);
-    expect(formulaNotesText(formula("x*y*z*{m}", undefined, { slotted: ["z"] }))).toEqual(["x, y have no unit: pure numbers"]);
+    expect(formulaNotesText(one)).toEqual([]);
+    const two = formula("x*y*z*{m}", undefined, { slotted: ["z"] });
+    expect(two).toMatchObject({ free: ["x", "y"] });
+    expect(formulaNotesText(two)).toEqual([]);
     expect(refusal("x*{m}+y", undefined, { letters: true, slotted: ["x"] })).toBe("Units don't match: L vs a pure number"); // G391
   });
 
@@ -126,7 +131,7 @@ describe.skipIf(!giacAvailable() || !hasIndex)("the formula result (G387)", () =
     expect(refusal("L*{dB}", undefined, { letters: true, slotted: ["L"], lone: 0 })).toBe("dB converts only");
     home("T:=20");
     const q = run("T*{oC}", "K", { letters: true, slotted: ["T"], lone: 0 });
-    if (isUnitError(q) || isFormula(q)) throw new Error(JSON.stringify(q));
+    if (isUnitError(q) || isFormula(q) || isCheck(q)) throw new Error(JSON.stringify(q));
     expect(q.value.display).toBe("293.15");
     expect(markOf(precisionFacts(q.value), { format: "STD", digits: 12 })?.mark).toBe("=");
     // R121: T took a slot, so it is no pure number of the note
@@ -136,9 +141,9 @@ describe.skipIf(!giacAvailable() || !hasIndex)("the formula result (G387)", () =
   it("R121's note leaves out a stored name that took a slot (UnitRequest.slotted); control: one with none is named", () => {
     home("B:=5");
     const slotted = run("B*{m}", undefined, { slotted: ["B"] });
-    expect(!isUnitError(slotted) && !isFormula(slotted) ? [slotted.value.display, slotted.names] : slotted).toEqual(["5", undefined]);
+    expect(!isUnitError(slotted) && !isFormula(slotted) && !isCheck(slotted) ? [slotted.value.display, slotted.names] : slotted).toEqual(["5", undefined]);
     const plain = run("B*2*{m}", undefined, { slotted: [] });
-    expect(!isUnitError(plain) && !isFormula(plain) ? plain.names : plain).toEqual(["B"]);
+    expect(!isUnitError(plain) && !isFormula(plain) && !isCheck(plain) ? plain.names : plain).toEqual(["B"]);
   });
 
   it("controls: without letters the same inputs keep Not a number; host.units never gives a formula; a mismatch stays", () => {
@@ -182,12 +187,12 @@ describe.skipIf(!giacAvailable() || !hasIndex)("the formula result reads its tre
 });
 
 describe("Calc.units's type (G387, finding 15)", () => {
-  it("a NumberRequest gets a Quantity or a refusal; a request that may carry letters may get a FormulaResult", () => {
+  it("a NumberRequest gets a Quantity, an equation's verdict (G388) or a refusal; a request that may carry letters may get a FormulaResult", () => {
     const plain = (c: Calc, r: NumberRequest, s: CalcSettings) => c.units(r, s);
     const wide = (c: Calc, r: UnitRequest, s: CalcSettings) => c.units(r, s);
     const asked = (c: Calc, r: UnitRequest & { letters: true }, s: CalcSettings) => c.units(r, s);
-    expectTypeOf(plain).returns.toEqualTypeOf<Promise<Quantity | UnitError>>();
-    expectTypeOf(wide).returns.toEqualTypeOf<Promise<Quantity | FormulaResult | UnitError>>();
-    expectTypeOf(asked).returns.toEqualTypeOf<Promise<Quantity | FormulaResult | UnitError>>();
+    expectTypeOf(plain).returns.toEqualTypeOf<Promise<Quantity | UnitCheck | UnitError>>();
+    expectTypeOf(wide).returns.toEqualTypeOf<Promise<Quantity | FormulaResult | UnitCheck | UnitError>>();
+    expectTypeOf(asked).returns.toEqualTypeOf<Promise<Quantity | FormulaResult | UnitCheck | UnitError>>();
   });
 });

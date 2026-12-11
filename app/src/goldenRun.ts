@@ -130,6 +130,8 @@ export interface Case {
   expression?: string;
   expression_oracle?: string;
   message?: string;
+  /** units.yaml (G388): an equation's verdict, the text the user reads (units match, then the values). */
+  verdict?: string;
   /** bench.yaml (G46): the CAS text in DEG, where it differs from the RAD one. */
   deg?: string;
   /** parser.yaml: the input must be rejected by the parser (docs/04 2.3 #1). */

@@ -64,7 +64,7 @@
 
   // R729 (docs/05 3.7): nothing on a key moves. The face is always the tap, the top left always the Shift layer (and the flick up),
   // the bottom left the letter (and the flick down), in the case Alpha types in this view and state. The state lights what the next
-  // press does (CSS: a ring when armed, a fill when locked) and dims the rest; an empty corner is an empty layer.
+  // press does (CSS: lit when armed, the Shift or Alpha key ringed; filled when locked, R1006) and dims the rest; an empty corner is an empty layer.
   /** The keys as drawn and fired: the free keys with the user's slots. */
   /** The unit pad is up (R24b): a key that is one of its cells is the cell, in the same face and legends. */
   const keys = $derived(keyboard.keys.map((k) => sheetChunk.pad?.key(k, sheet) ?? userKeys.resolve(k)));
@@ -103,7 +103,7 @@
   const letterRows = new Set(keyboard.keys.filter((k) => k.label.alpha).map((k) => k.row));
   // (a lower-case lock holds Shift on with it: the Shift key is filled too)
   const locked = (k: Key): boolean => (k.id === "alpha" && alphaLock) || (k.id === "shift" && (shiftLock || (alphaLock && capsLock)));
-  /** The active layer is locked: its lit legends are filled, not ringed. */
+  /** The active layer is locked: its lit legends are filled (armed, they are only lit, R1006). */
   const layerLocked = $derived(alpha ? alphaLock : shift && shiftLock);
 
   /** What a tap on the key does in the current layer. */
@@ -607,9 +607,8 @@
   .pad:has(.key[data-key="right"][data-dead="true"]) .arrows [data-arrow="right"] {
     color: var(--dim);
   }
-  /* armed is a ring (inset, in the text's colour), locked a fill: on the lit legends and on the Shift and Alpha keys' faces */
-  .shifted:not(.alphaed) .key:not([data-mod], [data-dead="true"]) .shiftlegend:not(:empty),
-  .alphaed .key:not([data-mod], [data-dead="true"]) .alphalegend:not(:empty),
+  /* armed is a ring (inset, in the text's colour) on the Shift and Alpha keys' faces, the lit legends their colour alone (R1006: a
+     ring round every lit legend read as borders); locked a fill on both */
   .key[data-key="shift"][aria-pressed="true"] .main,
   .key[data-key="alpha"][aria-pressed="true"] .main {
     box-shadow: inset 0 0 0 var(--stroke-mid) currentColor;

@@ -617,6 +617,11 @@ export function isError(out: string): boolean {
   return out.startsWith("GIAC_ERROR");
 }
 
+/** G840: Giac prints an integer past its print limit (a million digits), alone or as a fraction's part, as this word. */
+export function tooLargeToPrint(out: string): boolean {
+  return out.includes("Integer_too_large_for_display");
+}
+
 /** Giac prints a string result in double quotes; latex() returns one. */
 export function unquote(s: string): string {
   return s.length >= 2 && s.startsWith('"') && s.endsWith('"') ? s.slice(1, -1) : s;

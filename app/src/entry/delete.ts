@@ -406,6 +406,20 @@ export function signBeforeBase(mf: Field, text: string): number | undefined {
   return s;
 }
 
+/**
+ * R1002 (owner, 2026-12-09): a sign (`-`, `+`) typed on a selected □ that is a power's empty base goes into it, drawn bracketed, the
+ * caret after the sign: `□²` then (−) is `(−)²`, and the base's later digits join it, `(−3)²` = 9. Returns the base's offset (keyDone's
+ * `base`: ⌫ right after takes the bracket back to the selected □), or undefined when the selection is no such □.
+ */
+export function signIntoBase(mf: Field, text: string): number | undefined {
+  if (text !== "-" && text !== "+") return undefined;
+  const s = emptyBase(mf);
+  if (s === undefined) return undefined;
+  mf.insert(`\\left(${text}${PLACEHOLDER}\\right)`, { format: "latex", selectionMode: "placeholder" });
+  mf.executeCommand("deleteBackward"); // (the □ after the sign goes: the caret stays after it)
+  return s;
+}
+
 /** R989: the atom at `s` + 1 is an operator typed right before a power's empty base, selected. */
 function signAt(mf: Field, s: number): boolean {
   return isOperator(latexAt(mf, s + 1)) && latexAt(mf, s + 1) !== "" && emptyBase(mf) === s + 1;

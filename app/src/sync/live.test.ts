@@ -4,7 +4,7 @@
 // at once, the folder plugin and the store stubbed (vi.mock) by maps.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FolderFile, PickResult, ReadResult } from "../clipboard/folder.ts";
-import { makeBackup } from "../state/backup.ts";
+import { makeBackup, MAX_BACKUP_BYTES } from "../state/backup.ts";
 import { DATA_VERSION } from "../state/storage.ts";
 import { FakeCalc } from "../calc/fake.ts";
 import { dataText } from "../i18n/enData.ts";
@@ -79,6 +79,16 @@ describe("the sync folder in the app (R128)", () => {
     const session = new Session(new FakeCalc(), fakeKv());
     const shell = { calc: new FakeCalc(), showMenu: () => {}, clip: undefined } as unknown as Parameters<typeof onStart>[1];
     expect(await syncJob("now", session, shell)).toBe(dataText("sync.unavailable"));
+  });
+  it("this device's own backup over the cap is said at the start (R978f1)", async () => {
+    const session = new Session(new FakeCalc(), fakeKv());
+    const said: string[] = [];
+    const shell = { calc: new FakeCalc(), showMenu: () => {}, clip: { say: (m: string) => void said.push(m) } } as unknown as Parameters<typeof onStart>[1];
+    fake.chosen = true;
+    await (fake.kv as ReturnType<typeof memKv>).set("sync", { device: "Pixel-7-0ae1" });
+    fake.files.set("n62-Pixel-7-0ae1-backup.json", "x".repeat(MAX_BACKUP_BYTES + 1));
+    await onStart(session, shell, kept());
+    expect(said).toEqual(["This device's backup is in the sync folder, but it is 9.1 MB, over the 9 MB a restore reads: it cannot be restored"]);
   });
   it("the hook (main.ts's one import) listens for a hide on Android only", () => {
     const listened: string[] = [];

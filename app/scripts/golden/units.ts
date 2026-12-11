@@ -9,11 +9,11 @@ import { markOf } from "../../src/engine/format.ts";
 import { alternatives, withEnd } from "../../src/units/alternatives.ts";
 import { buildJob } from "../../src/units/build.ts";
 import { factorTable } from "../../src/units/factors.ts";
-import { unitErrorMessage, unitNoteText, unitWhyText } from "../../src/units/messages.ts";
+import { unitCheckText, unitErrorMessage, unitNoteText, unitWhyText } from "../../src/units/messages.ts";
 import { formulaNotesText } from "../../src/units/formulaNotes.ts";
 import { padUnitCells, userUnitCells } from "../../src/units/padCells.ts";
 import type { UserCells } from "../../src/units/pad.ts";
-import { isFormula, isUnitError, type FormulaResult, type Quantity, type UnitError, type UnitJob } from "../../src/units/types.ts";
+import { isCheck, isFormula, isUnitError, type FormulaResult, type Quantity, type UnitCheck, type UnitError, type UnitJob } from "../../src/units/types.ts";
 import type { FactorTable } from "../../src/units/factors.ts";
 import type { IndexItem } from "../../src/find/types.ts";
 import { findNames, mergedTable, validateDef, type FindNames, type UnitDef } from "../../src/units/userUnits.ts";
@@ -35,16 +35,17 @@ function shape(r: { dimension: string | null; unit: string; dimensionText: strin
   return `${c.dim !== undefined ? ` dim ${JSON.stringify(r.dimension)}` : ""}${c.unit !== undefined ? ` unit ${JSON.stringify(r.unit)}` : ""}${c.dimtext !== undefined ? ` dimtext ${JSON.stringify(r.dimensionText)}` : ""}`;
 }
 
-/** G387: a formula result as text: its mark, Giac's text, and its notes (the free letters, the constants' σ, the note). */
+/** G387: a formula result as text: its mark, Giac's text, and its notes (the constants' σ, the note; R1005: none for a free letter). */
 function formulaGot(r: FormulaResult, c: Case): string {
   const notes = [...formulaNotesText(r), ...(r.note ? [unitNoteText(r.note)] : [])];
   return `${r.exact ? "=" : "≈"} formula ${r.expression}${shape(r, c)}${notes.length ? ` note ${notes.join("; ")}` : ""}`;
 }
 
 /** What a units case got, as text to compare and print. */
-export function unitGot(r: Quantity | FormulaResult | UnitError, c: Case): string {
+export function unitGot(r: Quantity | FormulaResult | UnitCheck | UnitError, c: Case): string {
   if (isUnitError(r)) return `refused: ${unitErrorMessage(r)}`;
   if (isFormula(r)) return formulaGot(r, c);
+  if (isCheck(r)) return `verdict: ${unitCheckText(r)}`;
   const m = markText(markOf(precisionFacts(r.value), { format: "STD", digits: 12 }));
   return `${m ?? "-"} ${r.value.display} exact ${r.value.exact ?? "-"}${c.dim !== undefined ? ` dim ${JSON.stringify(r.dimension)}` : ""}${c.unit !== undefined ? ` unit ${JSON.stringify(r.unit)}` : ""}${c.dimtext !== undefined ? ` dimtext ${JSON.stringify(r.dimensionText)}` : ""}${c.si !== undefined ? ` si ${r.si ?? "-"}` : ""}${c.unc !== undefined ? ` unc ${r.unc?.text ?? "none"}` : ""}${c.shown !== undefined ? ` shown ${r.unc?.shown ?? "-"}` : ""}${c.unc_terms !== undefined ? ` terms ${termsAt2(r)}` : ""}${r.unc?.why ? ` ⚠ ${unitWhyText(r.unc.why)}` : ""}${r.note ? ` note ${unitNoteText(r.note)}` : ""}`;
 }
@@ -52,6 +53,7 @@ export function unitGot(r: Quantity | FormulaResult | UnitError, c: Case): strin
 /** The same text for what the case expects; `dim` and `si` are checked where the case gives them. */
 export function unitWant(c: Case): string {
   if (c.message !== undefined) return `refused: ${c.message}`;
+  if (c.verdict !== undefined) return `verdict: ${c.verdict}`;
   if (c.expression !== undefined) return `${c.mark ?? "-"} formula ${c.expression}${shape({ dimension: c.dim ?? null, unit: c.unit ?? "", dimensionText: c.dimtext ?? null }, c)}${c.notice !== undefined ? ` note ${c.notice}` : ""}`;
   return `${c.mark ?? "-"} ${str(c.expect as string)} exact ${c.exact ?? "-"}${c.dim !== undefined ? ` dim ${JSON.stringify(c.dim)}` : ""}${c.unit !== undefined ? ` unit ${JSON.stringify(c.unit)}` : ""}${c.dimtext !== undefined ? ` dimtext ${JSON.stringify(c.dimtext)}` : ""}${c.si !== undefined ? ` si ${c.si}` : ""}${c.unc !== undefined ? ` unc ${c.unc}` : ""}${c.shown !== undefined ? ` shown ${c.shown}` : ""}${c.unc_terms !== undefined ? ` terms ${c.unc_terms.join(",")}` : ""}${c.unc_why !== undefined ? ` ⚠ ${c.unc_why}` : ""}${c.notice !== undefined ? ` note ${c.notice}` : ""}`;
 }

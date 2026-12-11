@@ -323,6 +323,14 @@ Digits:=40:; pc("fn-irem-neg",'(irem(-7,3))',2,5/10^12);
 Digits:=40:; pc("fn-gcd",'(gcd(1071,462))',21,5/10^11);
 // fn-lcm (home.yaml, derived)
 Digits:=40:; pc("fn-lcm",'(lcm(4,6))',12,5/10^11);
+// db-power-2 (home.yaml, oracle)
+Digits:=40:; pc("db-power-2",'(10*(ln(2)/ln(10)))',(301029995664/10^11),5/10^12);
+// db-voltage-10 (home.yaml, derived)
+Digits:=40:; pc("db-voltage-10",'(20*(ln(10)/ln(10)))',20,5/10^11);
+// db-power-inv-3 (home.yaml, oracle)
+Digits:=40:; pc("db-power-inv-3",'(10^(3/10))',(199526231497/10^11),5/10^12);
+// db-voltage-inv-m6 (home.yaml, oracle)
+Digits:=40:; pc("db-voltage-inv-m6",'(10^((-6)/20))',(501187233627/10^12),5/10^13);
 // g793-keep-lcm-neg4-neg6 (home.yaml, derived)
 Digits:=40:; pc("g793-keep-lcm-neg4-neg6",'(lcm(-4,-6))',12,5/10^11);
 // g793-keep-lcm-0-5 (home.yaml, derived)

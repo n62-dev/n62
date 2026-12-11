@@ -141,7 +141,10 @@ for (const f of readdirSync(join(REPO, "tests/golden")).filter((x) => x.endsWith
   for (const m of readFileSync(join(REPO, "tests/golden", f), "utf8").matchAll(/\bid: "([^"]+)"/g)) goldenIds.add(m[1]);
 }
 for (const f of curated) {
-  if (!f.id || !f.giac || !f.title || !f.desc) fail(`find/functions.yaml: ${f.id ?? "?"} needs id, giac, title, desc`);
+  // G504: a template that becomes no single call names its whole Giac text (`becomes`) instead of `giac`
+  const tmplText = f.id?.startsWith("tmpl:") && f.becomes && f.insert && !f.giac;
+  if (!f.id || !(f.giac || tmplText) || !f.title || !f.desc) fail(`find/functions.yaml: ${f.id ?? "?"} needs id, giac (or a tmpl: insert with becomes), title, desc`);
+  if (f.giac && f.becomes) fail(`find/functions.yaml ${f.id}: giac or becomes, not both`);
   if (!f.golden || !goldenIds.has(f.golden)) fail(`find/functions.yaml ${f.id}: golden case "${f.golden}" not found in tests/golden/`);
   // G231: one example per tier-0 function, checked on the engine by app/src/find/examples.test.ts
   if (!f.example?.input || !f.example.expect || f.example.mark === undefined) fail(`find/functions.yaml ${f.id}: needs example: { input, expect, mark }`);

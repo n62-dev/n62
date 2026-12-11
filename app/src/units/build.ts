@@ -8,6 +8,8 @@ import { balanced, callsOf, closing, isName, mapNames, names, outerGroups, topLe
 import { basisGiac, basisOf, correlated, LEAF_PREFIX } from "../engine/constBasis.ts";
 import { isChipName } from "../engine/ourNames.ts";
 import { PASDEG } from "../engine/pasdeg.ts";
+import { equationJob, equationSides } from "./equationJob.ts";
+import { holdsPlaceholder, withPlaceholders } from "./placeholders.ts";
 
 const letters = (s: string): boolean => s !== "" && [...s].every((c) => (c >= "a" && c <= "z") || (c >= "A" && c <= "Z"));
 const digits = (s: string): boolean => s !== "" && [...s].every((c) => c >= "0" && c <= "9");
@@ -563,9 +565,6 @@ export function constUnits(req: UnitRequest, table: FactorTable): ShownUnit[] {
   return all && (slots.length < 2 || all.slot.tokens.length < parseDimKey(all.dim).size) ? [all, ...one] : one;
 }
 
-const PLACEHOLDER = /\bpas([uk])(\d+)\b/g;
-const HAS_SLOT = /\bpas[uk]\d+\b/;
-
 /** The places in `text` where it splits at depth 0: `+`, `-` (binary, not E notation) and `,` for terms; `*` and `/`
  *  for factors. Each piece keeps the operator before it. */
 function splitTop(text: string, ops: "terms" | "factors"): string[] {
@@ -601,9 +600,9 @@ function dimensionForm(text: string, n: { k: number; sum: boolean }): string {
     .map((term) => {
       const m = /^([+\-,]?)([\s\S]*)$/.exec(term)!;
       const factors = splitTop(m[2]!, "factors");
-      if (!factors.some((f) => HAS_SLOT.test(f))) return term;
+      if (!factors.some((f) => holdsPlaceholder(f))) return term;
       const kept = factors
-        .filter((f) => HAS_SLOT.test(f))
+        .filter((f) => holdsPlaceholder(f))
         .map((f) => {
           const op = /^[*/]/.test(f) ? f[0]! : "*";
           return op + insideBrackets(f.replace(/^[*/]/, ""), n);
@@ -663,6 +662,9 @@ function sumMixesPowers(text: string, kindsOf: (n: number) => readonly string[])
  *  (W, VA, var) into another, by its end slot or as terms of one sum, carries the kinds its units name, for the
  *  evaluator's refusal; a product or quotient of kinds (P/S, Q/P) is let through. */
 export function buildJob(req: UnitRequest, table: FactorTable): UnitJob | UnitError {
+  const eq = equationSides(req.formula); // G388: an equation, each side a job of its own (equationJob.ts)
+  if (eq === "many") return { error: "equationMany" };
+  if (eq) return equationJob(req, eq, (side) => buildJob(side, table));
   const job = jobOf(req, table);
   if ("error" in job) return job;
   job.names = req.names; // R315f2: the names read as chips, for R121's note
@@ -738,8 +740,8 @@ function jobOf(req: UnitRequest, table: FactorTable): UnitJob | UnitError {
     const through = correlated((req.consts ?? []).map((id) => [id, table.consts.get(id) ?? {}] as const));
     const consts = (req.consts ?? []).map((id) => constGiac(id, table, vars, seen, through));
     const used = new Set<string>();
-    const replaced = formula.replace(PLACEHOLDER, (all, kind: string, n: string) => {
-      const k = Number(n) - 1;
+    const replaced = withPlaceholders(formula, (kind, n, all) => {
+      const k = n - 1;
       const out = kind === "u" ? slots[k] : consts[k]?.giac;
       if (out === undefined) throw new Refused({ error: "engine", detail: `${all} has no slot or constant` });
       used.add(all);
@@ -755,12 +757,12 @@ function jobOf(req: UnitRequest, table: FactorTable): UnitJob | UnitError {
     const values = (t: string): string => (vars.length ? mapNames(t, (w) => (uncName(w.name) ? `(${vars[Number(w.name.slice(4)) - 1]!.value})` : null), "typed") : t);
     const expr = values(sym);
     // G319: the number part, each slot and constant as its factor, for Home's refusals in the worker.
-    const numbers = formula.replace(PLACEHOLDER, (_, kind: string, n: string) => (kind === "u" ? slotNumbers[Number(n) - 1]! : consts[Number(n) - 1]!.number));
+    const numbers = withPlaceholders(formula, (kind, n) => (kind === "u" ? slotNumbers[n - 1]! : consts[n - 1]!.number));
     const number = values(plus ? `(${numbers})${offset(numberDims)}` : numbers);
     // G35: the dimension check's text, the slots and constants put in as in `sym`.
     const count = { k: 0, sum: false };
     const form = dimensionForm(formula, count);
-    const check = count.k ? values(form.replace(PLACEHOLDER, (_, kind: string, n: string) => (kind === "u" ? slots[Number(n) - 1]! : consts[Number(n) - 1]!.giac))) : null;
+    const check = count.k ? values(withPlaceholders(form, (kind, n) => (kind === "u" ? slots[n - 1]! : consts[n - 1]!.giac))) : null;
     // G391: with an end slot too, for the unit a mismatch names (the one the result is shown in without it)
     const shows = shownUnits(req, table);
     const own = constUnits(req, table);

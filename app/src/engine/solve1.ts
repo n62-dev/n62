@@ -71,10 +71,39 @@ export interface SolveResult {
 
 /** Internal numbers only (search points, comparisons); never shown to users. */
 export function num(s: string): number | undefined {
+  const v = numeral(s);
+  return v !== undefined && Number.isFinite(v) ? v : undefined;
+}
+
+/** A plain decimal numeral (sign, digits, exponent) as a JS number: ±Infinity past double range. */
+function numeral(s: string): number | undefined {
   const t = negZero(s.trim());
-  if (!/^-?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/.test(t)) return undefined;
-  const v = Number(t);
-  return Number.isFinite(v) ? v : undefined;
+  return /^-?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/.test(t) ? Number(t) : undefined;
+}
+
+/** G842: a value for the sign test only. As num(), but a real number past double range is ±Infinity, and so is Giac's
+ *  signed ±infinity (ln(0)); the unsigned `infinity` of a pole stays undefined. */
+export function signedNum(s: string): number | undefined {
+  const t = s.trim();
+  if (t === "+infinity" || t === "-infinity") return t.startsWith("-") ? -Infinity : Infinity;
+  return numeral(t);
+}
+
+const ordView = new DataView(new ArrayBuffer(8));
+/** G842: a double's place among the ordered doubles (±0 both 0). */
+function ordOf(x: number): bigint {
+  ordView.setFloat64(0, Math.abs(x));
+  const o = ordView.getBigInt64(0);
+  return x < 0 ? -o : o;
+}
+
+/** G842: the double halfway between a and b in the ordered doubles: a bisection on it halves the number of doubles
+ *  between its ends, so it reaches an edge at 1E-300 (or 1 + 2E-16) in at most 64 steps, as one at 0.5. */
+export function ordMid(a: number, b: number): number {
+  const o = (ordOf(a) + ordOf(b)) / 2n;
+  ordView.setBigInt64(0, o < 0n ? -o : o);
+  const v = ordView.getFloat64(0);
+  return o < 0n ? -v : v;
 }
 
 /** Giac prints a negative zero MPFR float as `0.-000…`; read it as `-0.000…`. */
@@ -163,12 +192,17 @@ export function solve1(
   // for the rest of the solve.
   let dbl = false;
   /** Giac expression `e` (holding v) at the point `x` (a Giac value), as a number: at `digits`, else in doubles. */
-  const valAt = (e: string, x: string, digits: number): number | undefined => {
+  const valAt = (e: string, x: string, digits: number, signed = false): number | undefined => {
     ev(`Digits:=${digits}`);
     // bridge-3's value at `digits` (at[]: evalf again, so a piece `when` leaves symbolic at an exact point is a number)
     const at = giac.value(`evalf(subst(${e},${v}=${x}))`, [digits]);
     const part = at.at?.[String(digits)]?.[0];
     const r = part && num(part[1]) === 0 ? num(part[0]) : undefined;
+    if (r === undefined && signed) {
+      // G842: past double range (or Giac's signed infinity) the sign is still known
+      const big = part ? (num(part[1]) === 0 ? signedNum(part[0]) : undefined) : at.kind === "infinity" ? signedNum(at.text) : undefined;
+      if (big !== undefined) return big;
+    }
     // a part that is 0 has no digits a double could get wrong (numericRead.ts atParts)
     if (r !== undefined && r !== 0 && digits > DOUBLE_DIGITS + 1 && ((at.doubles?.[String(digits)]?.[0] ?? 0) & 1)) dbl = true;
     if (r !== undefined) return r;
@@ -176,8 +210,9 @@ export function solve1(
     if (d !== undefined) dbl = true;
     return d;
   };
+  /** f at x for the sign tests: ±Infinity past double range (G842). */
   const f = (x: number) => {
-    const r = valAt("pasf", asExact(String(x)), s.workDigits);
+    const r = valAt("pasf", asExact(String(x)), s.workDigits, true);
     ev(`Digits:=${s.digits}`);
     return r;
   };
@@ -532,6 +567,67 @@ export function solve1(
     return { rr: n1.rr, second, cap: Math.min(own, digitsWithin(x - delta, x + delta)) };
   };
 
+  type Bracket = { a: number; b: number; zero: boolean };
+  /** G842. A sign change of f between a and b (f(a) = fa), narrowed on the ordered doubles to adjacent ones (or to a
+   *  point where f is 0), so a root 1E-40 or 1E-305 from an edge is inside a bracket Brent and the polish can use. */
+  const tighten = (a: number, fa: number, b: number): Bracket => {
+    for (let i = 0; i < 80 && now() - t0 <= s.budgetMs; i++) {
+      const m = ordMid(a, b);
+      if (m === a || m === b) break;
+      const fm = f(m);
+      if (fm === undefined) break;
+      if (fm === 0) return { a: m, b: m, zero: true };
+      if (Math.sign(fm) === Math.sign(fa)) [a, fa] = [m, fm];
+      else b = m;
+    }
+    return { a: Math.min(a, b), b: Math.max(a, b), zero: false };
+  };
+  /** G842. Between `good` (f = fg) and `bad`, where f has no number (outside the domain, complex, a pole), a root can sit
+   *  right at the edge (sqrt(x) = 1E-20 at 1E-40, ln(x) = -700 at 1E-304): bisect on the ordered doubles toward the
+   *  edge, and look for a sign change on the way. */
+  const toEdge = (good: number, fg: number, bad: number): Bracket | undefined => {
+    for (let i = 0; i < 80 && now() - t0 <= s.budgetMs; i++) {
+      const m = ordMid(good, bad);
+      if (m === good || m === bad) return undefined;
+      const fm = f(m);
+      if (fm === undefined) bad = m;
+      else if (fm === 0) return { a: m, b: m, zero: true };
+      else if (Math.sign(fm) !== Math.sign(fg)) return tighten(m, fm, good);
+      else [good, fg] = [m, fm];
+    }
+    return undefined;
+  };
+  /** G842. The real poles of f where its denominator is a polynomial in v (1/x², 1/(x−1)): two search points of the same
+   *  sign can hold a pole and a root next to it between them. */
+  let poleList: number[] | undefined;
+  const poles = (): number[] => {
+    if (poleList) return poleList;
+    ev(`Digits:=${s.digits}`);
+    ev("paspd:=denom(pasf)");
+    const pure = ev("lvar(paspd)") === `[${v}]`;
+    poleList = pure ? (splitList(ev(`evalf(solve(paspd=0,${v}))`)) ?? []).map(num).filter((c): c is number => c !== undefined) : [];
+    return poleList;
+  };
+  /** G842. The brackets between two neighbouring search points p (f = fp) and q (f = fq): toward the edge when f has no
+   *  number at one of them, toward each pole between them when f has the same sign at both. */
+  const edges = (p: number, fp: number | undefined, q: number, fq: number | undefined): Bracket[] => {
+    if (fp === undefined && fq === undefined) return [];
+    if (fp === undefined || fq === undefined) {
+      const e = fp === undefined ? toEdge(q, fq!, p) : toEdge(p, fp, q);
+      return e ? [e] : [];
+    }
+    if (Math.sign(fp) !== Math.sign(fq) || fp === 0 || fq === 0) return [];
+    const out: Bracket[] = [];
+    for (const c of poles()) {
+      if (c <= Math.min(p, q) || c >= Math.max(p, q)) continue;
+      for (const [g, fg] of [[p, fp], [q, fq]] as const) {
+        const e = toEdge(g, fg, c);
+        if (e) out.push(e);
+      }
+    }
+    return out;
+  };
+
   // 2. bracket search
   const x0 = num(ev(`evalf(${guess})`));
   if (x0 === undefined) return done({ ok: false, display: "guess is not a real number", method: "none", info: "", warn: false });
@@ -539,10 +635,11 @@ export function solve1(
   const f0 = f(x0);
   const lo = s.lo ?? -Infinity;
   const hi = s.hi ?? Infinity;
-  const sides = [-1, 1].map((dir) => ({ dir, x: x0, fx: f0, out: false }));
+  // x, fx: the last point where f has a number; px, pf: the last point, with a number or not (G842)
+  const sides = [-1, 1].map((dir) => ({ dir, x: x0, fx: f0, px: x0, pf: f0, out: false }));
   for (let k = -1; k <= s.maxBracketSteps; k++) {
     if (now() - t0 > s.budgetMs || sides.every((sd) => sd.out)) break;
-    const found: { a: number; b: number; zero: boolean }[] = [];
+    const found: Bracket[] = [];
     if (k < 0) {
       if (f0 === 0) found.push({ a: x0, b: x0, zero: true });
     } else {
@@ -555,6 +652,9 @@ export function solve1(
           if (p === side.x) continue;
         }
         const fp = f(p);
+        found.push(...edges(side.px, side.pf, p, fp)); // G842: a root at a domain edge or next to a pole
+        side.px = p;
+        side.pf = fp;
         if (fp === undefined) continue; // outside the domain, a pole, or complex: keep the last good point
         if (fp === 0) found.push({ a: p, b: p, zero: true }); // zero in double precision: confirmed below
         else if (side.fx !== undefined && Math.sign(fp) !== Math.sign(side.fx)) found.push({ a: Math.min(side.x, p), b: Math.max(side.x, p), zero: false });
@@ -586,8 +686,13 @@ export function solve1(
       }
       if (!br.zero && !a.ok) {
         // Brent runs in doubles: on an expanded high-degree polynomial its sign tests near the root are rounding
-        // noise (SB3). Bisect with sign tests at workDigits instead, then polish again.
-        setX(String(bisect(br.a, br.b)));
+        // noise (SB3). Bisect with sign tests at workDigits instead, then polish again. A bracket of two adjacent doubles
+        // (G842: 1 + 1E-20 next to the edge 1) has no double inside: the polish starts at its exact midpoint.
+        const xm = bisect(br.a, br.b);
+        if (xm === br.a || xm === br.b) {
+          ev(`Digits:=${s.workDigits}`);
+          ev(`pasx:=evalf((${asExact(String(br.a))}+${asExact(String(br.b))})/2,${s.workDigits})`);
+        } else setX(String(xm));
         ev("pasy:=pasx");
         a = accept();
         const xq = num(ev("pasx"));
