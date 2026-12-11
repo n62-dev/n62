@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R729 (owner, 2026-11-17; docs/mockups/key-legends.html): the key legends. Nothing on a key moves: the face is always the tap,
-// the top left the Shift layer, the bottom left the letter. What the next press does is lit, the rest dims: armed is a ring (an
-// inset box-shadow, no fill), locked a fill (no ring), on the legends, the Shift and Alpha keys and the bar's ⇧/α button. An empty
-// corner is an empty layer. At 412 (the Pixel 7) and 360 px wide.
+// the top left the Shift layer, the bottom left the letter. What the next press does is lit, the rest dims. R1006 (owner,
+// 2026-12-11): armed is the lit legends' colour alone (no ring, no fill) and a ring (an inset box-shadow, no fill) on the Shift
+// or Alpha key's face and the bar's ⇧/α button; locked a fill (no ring) on all three. Plain keys and High contrast alike, in
+// the text's colour. An empty corner is an empty layer. At 412 (the Pixel 7) and 360 px wide.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { flick, hwOn, open, tap, tapHw, touch } from "./helpers.ts";
 
@@ -37,6 +38,20 @@ async function filled(l: Locator, bg: string, fg: string): Promise<void> {
   expect(s.bg, `${s.text}: the fill`).toBe(bg);
   expect(s.color, `${s.text}: the text on the fill`).toBe(fg);
 }
+/** R1006: an armed layer's lit legend: its colour alone, no ring and no fill. */
+async function lit(l: Locator, fg: string): Promise<void> {
+  const s = await style(l);
+  expect(s.shadow, `${s.text}: no ring`).not.toContain("inset");
+  expect(s.bg, `${s.text}: no fill`).toBe(NONE);
+  expect(s.color, `${s.text}: the layer's colour`).toBe(fg);
+}
+/** A look of the Appearance switches (theme/apply.ts), the family and brightness as at the start. */
+const look = (page: Page, theme: Record<string, string>): Promise<void> =>
+  page.evaluate(async (t) => {
+    const url = "/src/theme/apply.ts";
+    const m = (await import(/* @vite-ignore */ url)) as typeof import("../src/theme/apply.ts");
+    await m.applyTheme({ family: "n62", brightness: "dark", contrast: "normal", keys: "colour", ...t } as never, document.documentElement);
+  }, theme);
 async function plain(l: Locator): Promise<void> {
   const s = await style(l);
   expect(s.shadow, `${s.text}: no ring`).not.toContain("inset");
@@ -71,32 +86,32 @@ for (const width of [412, 360])
     });
 
     test("lit and dimmed: Shift lights the Shift legends, Alpha the letters; the faces stay the tap", async ({ page }) => {
-      const [dead, text] = [await token(page, "key-text-dead"), await token(page, "key-text")];
+      const [dead, text, ks, ka] = [await token(page, "key-text-dead"), await token(page, "key-text"), await token(page, "key-shift"), await token(page, "key-alpha")];
       await tap(page, ["shift"]);
       await expect(part(page, "sin", ".main")).toHaveText("sin");
       expect((await style(part(page, "sin", ".main"))).color).toBe(dead);
       await expect(part(page, "sin", ".shiftlegend")).toHaveText("sin⁻¹");
-      await ringed(part(page, "sin", ".shiftlegend"));
+      await lit(part(page, "sin", ".shiftlegend"), ks);
       expect((await style(part(page, "sin", ".alphalegend"))).color).toBe(dead);
       await tap(page, ["shift", "shift"]); // (the lock, then its end)
       await tap(page, ["alpha"]);
       await expect(part(page, "sin", ".main")).toHaveText("sin");
       expect((await style(part(page, "sin", ".main"))).color).toBe(dead);
       await expect(part(page, "sin", ".alphalegend")).toHaveText("G");
-      await ringed(part(page, "sin", ".alphalegend"));
+      await lit(part(page, "sin", ".alphalegend"), ka);
       expect((await style(part(page, "sin", ".shiftlegend"))).color).toBe(dead);
       expect((await style(part(page, "esc", ".main"))).color).toBe(text); // no letter: Alpha there is its tap
       await page.evaluate(() => window.n62.session.releaseModifiers());
       await tap(page, ["shift", "alpha"]);
       await expect(part(page, "sin", ".alphalegend")).toHaveText("g");
-      await ringed(part(page, "sin", ".alphalegend"));
+      await lit(part(page, "sin", ".alphalegend"), ka);
     });
 
-    test("ring and fill: armed is a ring on the legend, the key and the bar's sign; locked a fill", async ({ page }) => {
+    test("ring and fill: armed is the legend's colour and a ring on the key and the bar's sign; locked a fill on all three", async ({ page }) => {
       const [ks, oks, ka, oka, s, os, a, oa] = await Promise.all(["key-shift", "on-key-shift", "key-alpha", "on-key-alpha", "shift", "on-shift", "alpha", "on-alpha"].map((n) => token(page, n)));
       await hwOn(page);
       await tapHw(page, ["shift"]);
-      await ringed(part(page, "sin", ".shiftlegend"));
+      await lit(part(page, "sin", ".shiftlegend"), ks!);
       await ringed(part(page, "shift", ".main"));
       await ringed(page.getByTestId("mod-shift"));
       await tapHw(page, ["shift"]);
@@ -107,7 +122,7 @@ for (const width of [412, 360])
       await plain(part(page, "sin", ".shiftlegend"));
       await plain(part(page, "shift", ".main"));
       await tapHw(page, ["alpha"]);
-      await ringed(part(page, "sin", ".alphalegend"));
+      await lit(part(page, "sin", ".alphalegend"), ka!);
       await ringed(part(page, "alpha", ".main"));
       await ringed(page.getByTestId("mod-alpha"));
       await plain(part(page, "sin", ".shiftlegend"));
@@ -123,15 +138,39 @@ for (const width of [412, 360])
       await filled(page.getByTestId("mod-alpha"), a!, oa!);
     });
 
-    test("Enter rings and fills in --on-enter", async ({ page }) => {
+    test("Enter's legend is lit and filled in --on-enter", async ({ page }) => {
       const [oe, ke] = [await token(page, "on-enter"), await token(page, "key-enter")];
       await tap(page, ["shift"]);
       const l = part(page, "enter", ".shiftlegend");
-      await ringed(l);
-      expect((await style(l)).color).toBe(oe);
+      await lit(l, oe);
       await tap(page, ["shift"]);
       await filled(l, oe, ke);
     });
+
+    for (const [name, theme] of [["Plain keys", { keys: "plain" }], ["High contrast", { contrast: "high" }], ["Plain keys and High contrast", { keys: "plain", contrast: "high" }]] as const)
+      test(`R1006, ${name}: armed lights the legends in their colour, no ring; the keys and the bar's sign ring; locked fills`, async ({ page }) => {
+        await look(page, theme);
+        const plainKeys = "keys" in theme;
+        await expect(page.locator(`:root${plainKeys ? '[data-keys="plain"]' : ":not([data-keys])"}${"contrast" in theme ? '[data-contrast="high"]' : ":not([data-contrast])"}`)).toHaveCount(1);
+        const [text, num, ks, oks, ka, oka] = await Promise.all(["key-text", "key-num", "key-shift", "on-key-shift", "key-alpha", "on-key-alpha"].map((n) => token(page, n)));
+        // (Plain keys: the legends and the fill in the text's colour, on --key-num)
+        const [sc, so, ac, ao] = plainKeys ? [text!, num!, text!, num!] : [ks!, oks!, ka!, oka!];
+        await hwOn(page);
+        await tapHw(page, ["shift"]);
+        await lit(part(page, "sin", ".shiftlegend"), sc);
+        await ringed(part(page, "shift", ".main"));
+        await ringed(page.getByTestId("mod-shift"));
+        await tapHw(page, ["shift"]);
+        await filled(part(page, "sin", ".shiftlegend"), sc, so);
+        await filled(part(page, "shift", ".main"), sc, so);
+        await tapHw(page, ["shift", "alpha"]);
+        await lit(part(page, "sin", ".alphalegend"), ac);
+        await ringed(part(page, "alpha", ".main"));
+        await ringed(page.getByTestId("mod-alpha"));
+        await tapHw(page, ["alpha"]);
+        await filled(part(page, "sin", ".alphalegend"), ac, ao);
+        await filled(part(page, "alpha", ".main"), ac, ao);
+      });
 
     test("an empty corner is an empty layer: under Shift a b/c is dead (7 is the list sheet since R330), nothing on it is ringed", async ({ page }) => {
       await tap(page, ["shift"]);
