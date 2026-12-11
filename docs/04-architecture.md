@@ -105,7 +105,7 @@ Cost: one `evalf` more (~1 ms, desktop) per irrational or float result.
 **Risk:** both evaluations wrong the same way is not caught (2.3 #2; section 9 risk 1), hence `⚠` for an unaudited function's float.
 **Would change if:** Tab One timing shows the extra `evalf` costs over 20 % of Enter p95; then it runs only above 15 digits, on float results.
 
-**Built in G3:** stored floats keep their facts, a result using them inherits the weakest; `evalf(e,n)` shows n digits; a value 0 in every evaluation not exactly rational shows `⚠`, no count, never `≈ 0` ([archive](archive/04-built-2026-11.md) section 18); a timed-out integral is `= 0` only if proven (G841).
+**Built in G3:** stored floats keep their facts, a result using them inherits the weakest; `evalf(e,n)` shows n digits; a value 0 in every evaluation not exactly rational shows `⚠`, no count, never `≈ 0` ([archive](archive/04-built-2026-11.md) section 18); a timed-out integral is `= 0` only if proven (G841); unproven or inside a larger expression: ERR timeout.
 
 ### 2.5 Decision: digits up to 30
 
