@@ -62,6 +62,11 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 | N49 | [R1002](packages/R1002.md) a sign typed into a power's empty base goes into the box | ron, Opus | `p1/ron-signinbase` | – |
 | N50 | [R1005](packages/R1005.md) no note for a name whose slot is empty | ron, Opus | `p1/ron-nofreenote` | – |
 | N51 | [R1006](packages/R1006.md) armed Shift or Alpha draws no ring on the lit legends | ron, Opus | `p1/ron-armednoring` | – |
+| N52 | [R996](packages/R996.md) log with three values, or a subscript base and two, is refused, not cut | ron, Opus | `p1/ron-logarity` | – |
+| N53 | [R995](packages/R995.md) the number pad's decimal key types the decimal mark on every layout | ron, Opus | `p1/ron-numpaddecimal` | – |
+| N54 | [R999](packages/R999.md) PFX draws σ past 12 digits in its own prefix | ron, Sonnet | `p1/ron-pfxsigma` | – |
+| N55 | [R998](packages/R998.md) a sheet's refusal line clears on the next press | ron, Sonnet | `p1/ron-saidline` | – |
+| N56 | [R1000](packages/R1000.md) one plain-object guard and one LaTeX group-end scanner | ron, Opus | `p1/ron-dupguards` | – |
 
 ### Lane B queue (owner, 2026-11-22: gorge's maths fixes, wrong answers first; then G797–G800, the tag's bar)
 
