@@ -362,18 +362,20 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   }
   // R27b (F23): right after piecewise's `if ` MathLive would type text; our keys only ever type maths
   if (a.kind !== "cmd" && mf.mode === "text") mf.mode = "math";
-  if (a.kind === "type" && isOperator(a.text) && a.text !== "") {
+  // R1002f1: an operator key is a typed character (+ −) or an insert (× \times, one-line ÷ \div): both take this path
+  const op = a.kind === "type" ? a.text : a.kind === "insert" && !a.call && !a.infix ? a.latex : "";
+  if (op !== "" && isOperator(op)) {
     // R1002: a sign typed on a power's selected □ base goes into it, bracketed; ⌫ right after takes it back to the □. Its two
     // edits (an insert, then a delete of the □ after the sign) are one Undo step: the delete's own snapshot held (−□)²
     let into: number | undefined;
-    undoStep(mf, () => void (into = signIntoBase(mf, a.text)));
+    undoStep(mf, () => void (into = signIntoBase(mf, op)));
     if (into !== undefined) {
       keyDone(mf, { base: into });
       mf.focus();
       return;
     }
     // R989: another operator typed there goes before it, the □ selected; ⌫ right after takes it back
-    const sign = signBeforeBase(mf, a.text);
+    const sign = signBeforeBase(mf, op);
     if (sign !== undefined) {
       keyDone(mf, { sign });
       mf.focus();

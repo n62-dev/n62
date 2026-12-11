@@ -193,6 +193,9 @@ cases:
   - { id: "log-exp-constants-10", latex: "\\log_{2}x", expect: "ln(x)/ln(2)", source: "derived", group: "log-exp-constants" }
   - { id: "log-exp-constants-11", latex: "\\log_{10}\\left(x\\right)", expect: "ln(x)/ln(10)", source: "derived", group: "log-exp-constants" }
   - { id: "log-exp-constants-12", latex: "\\log_{b}\\left(x\\right)", expect: "ln(x)/ln(b)", source: "derived", group: "log-exp-constants" }
+  - { id: "r996-log-three", latex: "\\log\\left(8,2,5\\right)", error: true, message: "log takes a value and at most one base", source: "derived", group: "log-exp-constants", note: "R996: the 5 was dropped without a word (Home 3); log takes one value and at most one base" }
+  - { id: "r996-log-sub-two", latex: "\\log_{2}\\left(8,4\\right)", error: true, message: "log takes a value and at most one base", source: "derived", group: "log-exp-constants", note: "R996: the subscript base 2 was dropped (Home 1.5): two bases" }
+  - { id: "r996-log-two", latex: "\\log\\left(8,2\\right)", expect: "3", source: "derived", group: "log-exp-constants", note: "R996 control: a value and one base in the bracket, log₂ 8 = 3" }
   - { id: "log-exp-constants-13", latex: "\\exp\\left(x\\right)", expect: "exp(x)", source: "derived", group: "log-exp-constants" }
   - { id: "log-exp-constants-14", latex: "\\exp\\left(1\\right)", expect: "exp(1)", source: "derived", group: "log-exp-constants" }
   - { id: "log-exp-constants-15", latex: "\\pi", expect: "pi", source: "derived", group: "log-exp-constants" }

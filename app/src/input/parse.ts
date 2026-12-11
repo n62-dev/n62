@@ -13,6 +13,7 @@ import { baseLiteral, chip, chipIndex, dms, eNumber, indexAfter, markThen, nameC
 import { bind, freeNames, inside, loneOf, planOf, type NameApp } from "./parseNameSlots.ts";
 import { APPROX, ARING, CARET, EMARK, LOGIC, MICRO, PERMILLE, promptId, tokenize, type Tok } from "./tokenize.ts";
 import { eLiteral, tenPowerAt } from "./tenPower.ts";
+import { assertLogArity } from "./logArity.ts";
 import { groupDisplay, nameToken, refuseOurs, storedValue, storeName, withSubscript, type NameParser } from "./parseNames.ts";
 import type { Names } from "../engine/nameRegistry.ts";
 
@@ -754,6 +755,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
       args = [parts.length === 1 ? (parts[0] as Json) : ["Multiply", ...parts]];
     }
     if (base !== undefined) args.push(base);
+    if (head === "Log") assertLogArity(args.length); // R996: log(8,2,5) and log₂(8,4) are refused, not cut
     const call: Json = [callHead, ...args];
     return power === undefined ? call : ["Power", call, power];
   }

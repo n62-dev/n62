@@ -63,6 +63,7 @@ One line per module: what it owns, who calls it. Groups as in docs/04 section 6.
 | `constUnc.ts` | G26: constants sent by name (`pasc_<id>`) with CODATA values and σ; the first-order σ of a Home result and its `uncDigits`; called by `host.ts` |
 | `constBasis.ts` | G81: an inexact constant's basis (value over its measured leaves); called by `constUnc.ts`, `units/` |
 | `converge.ts` | G39: refusals for a divergent integral or series and a limit that does not exist; called by `homeEval.ts`, `host.ts`, `analysis.ts` |
+| `zeroIntegral.ts` | G841: a whole definite integral whose exact run timed out is exactly 0 when simplify makes its integrand 0 and romberg's value at P and P + 20 is 0 within 10^(10−d) and shrinks; called by `homeEval.ts` |
 | `icdf.ts` | G44: inverse distributions polished by substituting back; called by `homeEval.ts`, `numeric.ts` |
 | `icdfDecide.ts` | G846: a decision over a polished inverse distribution (a cut, an `==` or `≠` test) read on the polished values at P, P + 20 and moved by ±10^(10−P), a tie refused; called by `homeEval.ts`, `casSteps.ts` |
 | `eseries.ts` | IEC 60063 E-series as published (G30); called by `homeEval.ts`, `decisions.ts`, `host.ts` |

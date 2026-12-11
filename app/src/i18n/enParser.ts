@@ -55,6 +55,7 @@ export const enParser = {
   "parse.microNoMeaning": "µ (the micro sign) has no meaning on a maths line: for the Greek letter use μ (Shift + Vars); the unit view reads µ as a prefix",
   "parse.unsupportedCommand": "unsupported command \\{name}",
   "parse.needsAnArgument": "\\{name} needs an argument",
+  "parse.logArity": "log takes a value and at most one base",
   "parse.putItsWhole": "{name}: put its whole argument in the brackets, as {name}(…)",
   "parse.derivativeTheExpression": "derivative: the expression goes after ∂ in the numerator",
   "parse.derivativeExpectedBefore": "derivative: expected ∂ before the variable",

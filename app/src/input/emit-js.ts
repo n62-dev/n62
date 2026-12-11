@@ -5,6 +5,7 @@
 import { parseError, parseText, type ParseKey, type ParseVars } from "../i18n/enParser.ts";
 import { ANGLE_IN, ANGLE_OUT } from "../engine/angles.ts";
 import { FN, oddIndex, oddRootExponent, type Json } from "./emit.ts";
+import { assertLogArity } from "./logArity.ts";
 import { parseLatex } from "./parse.ts";
 
 export const FN1: Record<string, string> = {
@@ -63,7 +64,7 @@ function js(e: Json, vars: ReadonlySet<string>, deg = false, values: NameValues 
       // Same default as emit.ts (L6): an odd whole index gives the real root.
       if (oddIndex(a[1])) return r(1) === "3" ? `Math.cbrt(${r(0)})` : `(Math.sign(${r(0)})*Math.pow(Math.abs(${r(0)}),1/${r(1)}))`;
       return `Math.pow(${r(0)},1/${r(1)})`;
-    case "Log": return a.length === 1 ? "Math.log10(" + r(0) + ")" : `(Math.log(${r(0)})/Math.log(${r(1)}))`;
+    case "Log": assertLogArity(a.length); return a.length === 1 ? "Math.log10(" + r(0) + ")" : `(Math.log(${r(0)})/Math.log(${r(1)}))`;
     case "Max": return `Math.max(${a.map((_, i) => r(i)).join(",")})`;
     case "Min": return `Math.min(${a.map((_, i) => r(i)).join(",")})`;
     case "Cot": case "Sec": case "Csc": {

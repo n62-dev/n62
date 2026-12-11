@@ -2,6 +2,7 @@
 // MathJSON (Compute Engine's shape, also produced by our own parser) -> Giac input string.
 import { parseError } from "../i18n/enParser.ts";
 import { SerializeError } from "./errors.ts";
+import { assertLogArity } from "./logArity.ts";
 import { CALL_NAME, equalityBlock, TEST_REL } from "../engine/ourNames.ts";
 import { DEGREE, PASDEG, POLAR, POLAR_OUT, RECT, angleInSpec, angleName, numericLiteral, rectArg, returnsAngle, withFactor } from "../engine/angles.ts";
 
@@ -277,6 +278,7 @@ function ser(e: Json, o: SerializeOptions): Out {
       return { s: `${wrap(ser(a0, o), 5)}^(1/${wrap(ser(a1, o), 5)})`, p: 4 };
     }
     case "Log": {
+      assertLogArity(args.length); // R996
       if (args.length === 1) return call("log10", args, o);
       return { s: `ln(${ser(a0, o).s})/ln(${ser(a1, o).s})`, p: 2 };
     }

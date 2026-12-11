@@ -7,6 +7,7 @@
 import { ANGLE_IN, ANGLE_OUT } from "../engine/angles.ts";
 import { parseError, parseText, type ParseKey, type ParseVars } from "../i18n/enParser.ts";
 import { FN, oddIndex, oddRootExponent, type Json } from "./emit.ts";
+import { assertLogArity } from "./logArity.ts";
 import type { NameValues } from "./emit-js.ts";
 import { closureOf } from "./jsClosure.ts";
 
@@ -153,7 +154,7 @@ function cj(e: Json, vars: ReadonlySet<string>, deg: boolean, values: NameValues
     case "Root":
       if (oddIndex(a[1])) return `C.oddroot(${r(0)},1,${num(a[1] as Json) ?? String(a[1])})`;
       return `C.pow(${r(0)},C.div(C.cx(1),${r(1)}))`;
-    case "Log": return a.length === 1 ? `C.log10(${r(0)})` : `C.div(C.ln(${r(0)}),C.ln(${r(1)}))`;
+    case "Log": assertLogArity(a.length); return a.length === 1 ? `C.log10(${r(0)})` : `C.div(C.ln(${r(0)}),C.ln(${r(1)}))`;
     case "Abs": return `C.cx(C.abs(${r(0)}))`;
     case "Max": case "Min": // real arguments only: an argument with an imaginary part is NaN
       return `C.cx(Math.${h === "Max" ? "max" : "min"}(${all.map((x) => `C.real(${x},Number).re`).join(",")}))`;
