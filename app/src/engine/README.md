@@ -53,6 +53,7 @@ One line per module: what it owns, who calls it. Groups as in docs/04 section 6.
 | `decisions.ts` | G38: the decisions Giac makes inside an exact evaluation, and their second run at P+20 and P+40; called by `homeEval.ts`, `host.ts` |
 | `floatPivots.ts` | G845: whether a float rank's kept pivots (lu's U) hold between two precisions (`floatPivotsHold`), else the rank is ⚠ as G806's; called by `decisions.ts` (decideTwice) |
 | `counts.ts` | G405: `size`, `dim`, `nops` of a list Giac computed with floats take the list's mark (⚠ when a function in it is not audited, else ≈), never =; called by `homeEval.ts` |
+| `rootCount.ts` | G527 (HUNT-2's rule C): a whole `solve(eq,x)` of a rational polynomial (degree 1 to 30, no assumption on x) whose answer shows fewer real elements than `nops(realroot(p))` is refused (`rootsLost`); one Giac call; called by `homeEval.ts` and `casSteps.ts` |
 | `decisionAlias.ts` | G360: Giac's other spellings of the decision functions (`ceiling`, `IP`, `FP`, …) → the canonical name (`DECISION_ALIAS`, census in `tools/probes/g360/`), the angle commands' through `angles.ts`; called by `decisions.ts`, `numeric.ts`, `converge.ts` |
 | `facts.ts` | the mark facts that stored names lend (M4-7); called by `host.ts` |
 | `nameShape.ts` | R818: `shapeOfName`, what a stored name holds (list, matrix, complex) from the bridge's kind and `subtype` (the one eval, reason in its header); called by `defsLog.ts` when a name is stored (snapshot) |

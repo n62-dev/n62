@@ -45,6 +45,7 @@ export const enEngine = {
   "index.theMatrix": "The matrix",
   "error.sumUnchecked": SUM_UNCHECKED,
   "error.notInvertible": "The matrix has no inverse", // G809 (engine/converge.ts errorRefusal)
+  "error.rootsLost": "Not every real solution was found", // G527 (engine/rootCount.ts)
   "error.matrixOverMatrix": "A matrix over a matrix: write A·B⁻¹ or B⁻¹·A, or ./ element by element", // G555 (engine/nonsquare.ts)
   "error.notData": "Needs lists of real numbers",
   "error.listsDiffer": "The lists have different lengths",
