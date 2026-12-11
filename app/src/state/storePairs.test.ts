@@ -3,10 +3,13 @@
 // `2\cdot\operatorname{rate}`, a ΔT row) leaves the stored `names` key as it was, though its pairs serve its job and its
 // drawing (R356); a store (`5▶\operatorname{\Delta T}`, `:=`) still commits its pair, also one a row read before.
 // Every row runs the session's path: namedEntry (the allocation) then runJob (state/jobRun.ts), on the fake engine.
+// R1001f1: after a relaunch or a restore, the pairs the stored history's rows read are held again (never written), so
+// Copy and the export of an old row write its display (ΔT*3), not our engine name (DeltaT*3).
 import { beforeEach, describe, expect, it } from "vitest";
 import { FakeCalc } from "../calc/fake.ts";
 import type { UserName } from "../engine/defs.ts";
-import { currentNames, displayOf, setOwned } from "../engine/nameRegistry.ts";
+import { copyNames } from "../clipboard/text.ts";
+import { currentNames, displayOf, MAX_SPELLED, ownedNote, setOwned } from "../engine/nameRegistry.ts";
 import { namedEntry } from "../input/entry.ts";
 import { runJob } from "./jobRun.ts";
 import { names as store } from "./nameStore.ts";
@@ -86,5 +89,58 @@ describe("R1001: only a store allocates a name pair", () => {
     const live = { id: 1, view: "home", latex: "x^2+1", status: "pending", resultLatex: "", text: "", approximate: false, startedAt: 0 } as HistoryItem;
     await runJob(session, live, "home", p.giac, p.defines, undefined, undefined, p.pairs);
     expect(live.status).toBe("done");
+  });
+});
+
+describe("R1001f1: a relaunch or a restore holds the pairs the stored history reads", () => {
+  beforeEach(() => setOwned(new Map()));
+  const ALL_FREE = async (ns: readonly string[]) => ns.map(() => true);
+  const PROBE = "\\operatorname{\\Delta T}\\cdot 3";
+  const history = (cas: { latex: string; text: string }[]) => ({ home: [], cas: cas.map((r, id) => ({ id, view: "cas", status: "done", approximate: false, ...r })) });
+
+  it("the probe: a CAS ΔT row with no store, then a relaunch: Copy writes ΔT*3, the names key stays []", async () => {
+    const kv = memKv({ [NAMES_KEY]: [] });
+    const rows = await rowNames(kv, [{ latex: PROBE, view: "cas" }]);
+    expect(rows[0]?.text).toBe("DeltaT*3");
+    await kv.set("history", history([{ latex: PROBE, text: rows[0]?.text ?? "" }]));
+    await store.start(kv, ALL_FREE);
+    expect(copyNames("DeltaT*3").text).toBe("ΔT*3");
+    expect(kv.data.get(NAMES_KEY)).toEqual([]);
+  });
+
+  it("a restored backup whose history reads ΔT: Copy writes ΔT*3, the names key stays as restored", async () => {
+    const kv = memKv({ [NAMES_KEY]: [{ display: "ΔP", engine: "DeltaP" }], history: history([{ latex: PROBE, text: "DeltaT*3" }]) });
+    await store.start(kv, ALL_FREE);
+    expect(copyNames("DeltaT*3").text).toBe("ΔT*3");
+    expect(kv.data.get(NAMES_KEY)).toEqual([{ display: "ΔP", engine: "DeltaP" }]);
+  });
+
+  it("a store after the relaunch still writes its pair (and only its own)", async () => {
+    const kv = memKv({ [NAMES_KEY]: [], history: history([{ latex: PROBE, text: "DeltaT*3" }, { latex: "2\\cdot\\operatorname{rate}", text: "2*rate" }]) });
+    await store.start(kv, ALL_FREE);
+    expect(copyNames("DeltaT*3").text).toBe("ΔT*3");
+    expect(kv.data.get(NAMES_KEY)).toEqual([]);
+    await rowNames(kv, [{ latex: "5\\blacktriangleright\\operatorname{\\Delta T}", view: "home", stores: [v("DeltaT")] }], false);
+    expect(kv.data.get(NAMES_KEY)).toEqual([{ display: "ΔT", engine: "DeltaT" }]); // (rate, read only, stays out)
+  });
+
+  it("a Greek name Giac now holds is not held (βd: betad), and no note refuses it; a free one beside it is (ΔT)", async () => {
+    const kv = memKv({ [NAMES_KEY]: [], history: history([{ latex: "\\operatorname{\\beta d}\\left(1,2,0.5\\right)", text: "betad(1,2,0.5)" }, { latex: PROBE, text: "DeltaT*3" }]) });
+    await store.start(kv, async (ns) => ns.map((n) => n !== "betad"));
+    expect(store.table.byDisplay.get("ΔT")).toBe("DeltaT");
+    expect(store.table.byEngine.get("betad")).toBeUndefined();
+    expect(ownedNote("betad")).toBeUndefined();
+    expect(copyNames("betad(1,2,0.5)").text).toBe("betad(1,2,0.5)");
+  });
+
+  it("the held pairs stay within MAX_SPELLED (the table's spelled pairs counted)", async () => {
+    const most = Array.from({ length: MAX_SPELLED - 1 }, (_, k) => ({ display: `Δx${k}`, engine: `Deltax${k}` }));
+    const rows = [{ latex: PROBE, text: "DeltaT*3" }, { latex: "\\operatorname{\\Delta P}\\cdot 2", text: "DeltaP*2" }];
+    const kv = memKv({ [NAMES_KEY]: most, history: history(rows) });
+    await store.start(kv, ALL_FREE);
+    expect(store.table.spelled).toBe(MAX_SPELLED);
+    expect(store.table.byDisplay.get("ΔT")).toBe("DeltaT");
+    expect(store.table.byDisplay.has("ΔP")).toBe(false);
+    expect(kv.data.get(NAMES_KEY)).toEqual(most);
   });
 });
