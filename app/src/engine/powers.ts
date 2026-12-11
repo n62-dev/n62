@@ -96,13 +96,16 @@ export const EXPONENT_OVERFLOW = "Exponent overflow";
  *  times in the power, so a base near 1 ((1-1/10^45)^(10^9) at Digits 40 would be 1^n = 1 at both precisions of the
  *  agreement check) keeps its digits. The limit decides through Giac's own error, so it is not copied; an n past 1000
  *  digits keeps that error (Giac writes such a power as exp(n*ln(a)) without one); a base or exponent of any other kind
- *  (a name, a matrix, a float) keeps its power as Giac evaluates it. */
+ *  (a name, a matrix, a float) keeps its power as Giac evaluates it. G840: a power whose exact value is a fraction (10^-6)
+ *  is its float at Digits, as on the rest of the float path: a call that takes it exact (geometric_cdf(10^-6,10^6), whose
+ *  (1-p)^n passes the limit inside Giac) gets its value in floats too; the agreement of the path's two precisions decides
+ *  its digits. */
 export const BIG_POW = "pasbigpow";
 const BIG_POW_DEFINITION =
   `${BIG_POW}(pasa_,pasb_):={ local pasr_,pask_; ` +
   "if (type(pasb_)!=integer or (type(pasa_)!=integer and type(pasa_)!=rational)) return pasa_^pasb_; " +
   "try { pasr_:=pasa_^pasb_; } catch(pase_) { pask_:=ceil(evalf(log10(abs(pasb_)),15)); " +
-  "if (pask_>1000) pasr_:=pasa_^pasb_; else pasr_:=evalf(pasa_,Digits+pask_)^pasb_; } return pasr_; }";
+  "if (pask_>1000) pasr_:=pasa_^pasb_; else pasr_:=evalf(pasa_,Digits+pask_)^pasb_; } if (type(pasr_)==rational) return evalf(pasr_,Digits); return pasr_; }";
 
 /** G576: `text` with each power a^b written as BIG_POW(a,b), the innermost first; null when it holds none (or a string).
  *  A power whose operands it cannot read (an element-wise `.^`, a list base, `x!^2`) stays as typed. */

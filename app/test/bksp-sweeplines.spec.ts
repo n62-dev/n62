@@ -55,6 +55,8 @@ const ROWS: [string, string][] = [
   ["b6g, x² then the matrix key", "cas textbook comma: sq shift+d5 bksp"],
   ["c1, a matrix's last cell", "function line comma: shift+d5 shift+tan d6 walk"],
   ["b6g, a sign on x⁻¹'s □ base (the gate's seed, met through the matrix key's take-back)", "home textbook: shift+div neg d5 bksp"],
+  ["R1002, a sign into x²'s □ base", "cas textbook: sq neg d3 bksp bksp bksp"],
+  ["R1002, a sign into x²'s □ base (line entry)", "home line: sq sub d3 left bksp"],
   ["c1, a matrix's cell with a power", "function textbook: d1 shift+pow bksp shift+d5 d2 d9 sq bksp touch:97l sin alpha+vars right d6 bksp shift+paren tmpl:mixed bksp tmpl:integral touch:18l walk"],
 ];
 
@@ -103,7 +105,7 @@ const LINES: [string, string, string, string][] = [
   ["a key on ∂'s numerator selected with its mark takes all of ∂", "home line: tmpl:deriv shift+d3 bksp select shift+ln", `\\exponentialE^{\\frac{\\partial${PH}}{\\partial${PH}}}`, PH],
   ["x² then the matrix key: ⌫ takes back the matrix, the base's □ selected", "cas textbook comma: sq shift+d5 bksp", `${PH}^2`, PH],
   ["(a palette template the same way)", "home textbook: sq tmpl:deriv bksp", `${PH}^2`, PH],
-  ["a sign typed on x⁻¹'s □ base goes before it, the □ still selected", "home textbook: shift+div neg", `-${PH}^{-1}`, PH],
+  ["a sign typed on x⁻¹'s □ base goes into it, bracketed, the caret after it (R1002)", "home textbook: shift+div neg", "\\left(-\\right)^{-1}", ""],
   ["⌫ right after takes the sign back", "home textbook: shift+div neg bksp", `${PH}^{-1}`, PH],
   ["(a digit typed in the matrix first: the second ⌫ selects the whole power, rule 3)", "cas textbook: sq shift+d5 d3 bksp bksp", `\\begin{pmatrix}${PH}\\end{pmatrix}^2`, `\\begin{pmatrix}${PH}\\end{pmatrix}^2`],
 ];
