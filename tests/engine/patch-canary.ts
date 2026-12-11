@@ -355,6 +355,15 @@ const CANARIES: [string, string, RegExp, string][] = [
   // MPFR path (nor has the regularized one: it stays unevaluated at Digits > 14)
   ["0090-igamma-lower-tail.patch", "giac-2.1.0/src/usual.cc", /if \(z>0 && -z\+s\*std::log\(z\)-lngamma\(s\+1\)<-37\)\s*return regularize\?1:std::exp\(lngamma\(s\)\);/, "gen lower_incomplete_gamma(double s,double z,bool regularize,GIAC_CONTEXT){"],
   ["0090-igamma-lower-tail.patch", "giac-2.1.0/src/usual.cc", /return gendimerr\(contextptr\);\s*if \(s==2 && is_zero\(v\[1\],contextptr\)\)\s*return 0;/, "gen _lower_incomplete_gamma(const gen & args,GIAC_CONTEXT){"],
+  // G849, patch 0091: betad_icdf runs newton from its own start with random restarts and no bracket (betad_icdf(1/2,100,1-10^-13)
+  // never returns; at Digits 40 betad_icdf(2,3,1-10^-12) = 3.44); the canary is that call
+  ["0091-betad-icdf-bracket.patch", "giac-2.1.0/src/moyal.cc", /return newton\(symbolic\(at_Beta,makesequence\(alpha,beta,x,1\)\)-y,x,x0,NEWTON_DEFAULT_ITERATION,1e-5,1e-12,true,1,0,1,0,prefactor,contextptr\);/, "gen betad_icdf(const gen &alpha_orig,const gen & beta_orig,const gen & t_orig,GIAC_CONTEXT){"],
+  // G837, patch 0092 (after 0018, 0075): pow takes (a^b)^c as a^(b*c) for a free a ((x^3)^(1/3) = x, the real root,
+  // where the principal value at x < 0 is complex); the canary is 0018's cause
+  ["0092-pow-of-pow-odd-root-free-base.patch", "giac-2.1.0/src/gen.cc", /return inv\(pow\(base\._SYMBptr->feuille,exponent,contextptr\),contextptr\);\s*if \(u==at_pow && !has_i\(base\)\)\{/, "if (u==at_inv && base._SYMBptr->feuille.type==_SYMB"],
+  // the integrator's own (a^b)^c = a^(b*c) step, and recursive_normal's extraction of a d-th power factor from the root
+  ["0092-pow-of-pow-odd-root-free-base.patch", "giac-2.1.0/src/intg.cc", /if \( \(\(intmode & 4\)==0\) && u==at_pow && f\[0\]\.is_symb_of_sommet\(at_pow\)\)\{\s*e=symbolic\(at_pow,makesequence\(f\[0\]\._SYMBptr->feuille\[0\],f\[0\]\._SYMBptr->feuille\[1\]\*f\[1\]\)\);/, "gen integrate_id_rem(const gen & e_orig,const gen & gen_x,gen & remains_to_integrate,GIAC_CONTEXT,int intmode){"],
+  ["0092-pow-of-pow-odd-root-free-base.patch", "giac-2.1.0/src/sym2poly.cc", /if \(mult%den\.val==0\)\{\s*if \(den\.val%2==0 && is_real\(v\[i\],contextptr\)\)/, "// extract from the root before pow"],
 ];
 
 const tar = tarball(SOURCES.giac);

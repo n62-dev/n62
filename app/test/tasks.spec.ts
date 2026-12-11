@@ -4,7 +4,7 @@
 //  - a PENDING task replays its `baseline` (today's best sequence), so the baseline stays true and its count is printed;
 //  - every run prints one table: task, status, baseline presses, target presses, budget.
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, sheet, tap, tapCounts } from "./helpers.ts";
+import { flick, noneHeld, open, sheet, tap, tapCounts } from "./helpers.ts";
 import { countPresses, keyIds, loadTasks, validate, withinBudget, type Baseline, type Step, type Task, type UiState } from "./tasks-lib.ts";
 
 const tasks = loadTasks();
@@ -94,9 +94,12 @@ async function readState(page: Page, key: keyof UiState): Promise<string | numbe
 }
 
 /** R509: play a ui task's `setup` (not counted), then its `keys`; every state of `expect.state` must come to read as given
- *  (polled: a copy and a readout arrive late). Returns the presses the app counted for the keys alone. */
+ *  (polled: a copy and a readout arrive late). Returns the presses the app counted for the keys alone. The setup's rows finish
+ *  first (R991f2: u02's Copy takes the last finished row, and on a loaded host 7 × 6 was still running when Shift + Select came). */
 async function replayUi(page: Page, t: Task): Promise<number> {
   await play(page, t.setup ?? []);
+  await page.waitForFunction(noneHeld, undefined, { timeout: 15_000 });
+  await page.waitForFunction(() => !window.n62.session.busy, undefined, { timeout: 15_000 });
   const before = await pressed(page);
   await play(page, t.keys ?? []);
   const n = (await pressed(page)) - before;

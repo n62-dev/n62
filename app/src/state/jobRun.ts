@@ -23,13 +23,15 @@ export const allocateName = (calc: Calc, display: string, earlier: readonly Name
 
 /** The parsed line `giac` to the engine, its answer on the pending row `live`; a Cancel meanwhile stands (the row is no longer
  *  pending). `defines`: the function the line defines, noted for the next parse at once (R56; refreshNames then reads the log's).
- *  `pairs` (R356): the line's new name pairs, committed to the registry before it runs (a CAS row draws σmax from it). */
+ *  `pairs` (R356): the line's new name pairs, held in the registry before it runs (a CAS row draws σmax from it); a store or
+ *  a definition keeps them after the row (R1001, nameStore.ts noteRow). */
 export async function runJob(session: Session, live: HistoryItem, view: View, giac: string, defines?: string, named?: ChipTable, consts?: ConstTable, pairs?: readonly NamePair[]): Promise<void> {
   const st = session.settings;
   const s: CalcSettings = { digits: st.digits, angle: st.angle, format: st.format };
   // G394: a name the start's re-check found Giac's own now is refused on read, never read as Giac's value
   await startNames(session);
-  if (pairs?.length) await import("./nameStore.ts").then((m) => m.names.commit(pairs)).catch(() => undefined);
+  // R993: a start whose re-check a Cancel or a crash stopped is asked again first; then the line's pairs
+  await import("./nameStore.ts").then((m) => m.names.settle().then(() => (pairs?.length ? m.names.commit(pairs, true) : undefined))).catch(() => undefined);
   if (live.status !== "pending") return; // (a Cancel meanwhile stands)
   const own = readRefusal(giac);
   if (own !== undefined) return void Object.assign(live, { status: "error", text: own });
@@ -64,7 +66,8 @@ export async function runJob(session: Session, live: HistoryItem, view: View, gi
     if (callsSlot(giac, session.userNames)) void session.taps.load().then((c) => c?.event("slot-call"), () => undefined);
     if (defines && live.status === "done")
       session.userNames = [...session.userNames.filter((u) => u.name !== defines), { name: defines, kind: "fn", preview: live.text, view, time: Date.now() }];
-    // G394: the names the row reads and the stored ones join the registry (state/nameStore.ts), off the row's own time
+    // G394: the names the row reads and the stored ones join the registry (state/nameStore.ts), off the row's own time; only
+    // the stored ones are written (R1001)
     if (live.status === "done") void import("./nameStore.ts").then(async (m) => m.names.noteRow(live.latex, await session.calc.names())).catch(() => undefined);
   } catch (e) {
     if (live.status !== "pending") return;

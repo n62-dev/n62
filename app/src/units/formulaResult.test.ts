@@ -98,7 +98,7 @@ describe.skipIf(!giacAvailable() || !hasIndex)("the formula result (G387)", () =
     expect(one).toMatchObject({ expression: "x*y", unit: "m", free: ["y"] });
     expect(formulaNotesText(one)).toEqual(["y has no unit: a pure number"]);
     expect(formulaNotesText(formula("x*y*z*{m}", undefined, { slotted: ["z"] }))).toEqual(["x, y have no unit: pure numbers"]);
-    expect(refusal("x*{m}+y", undefined, { letters: true, slotted: ["x"] })).toBe("Units don't match: L vs 1");
+    expect(refusal("x*{m}+y", undefined, { letters: true, slotted: ["x"] })).toBe("Units don't match: L vs a pure number"); // G391
   });
 
   it("size: (a+b+c+d m)¹² is too long to show (past FULL_LIMIT); one term keeps the user's form scaled by its factor", () => {
@@ -146,8 +146,8 @@ describe.skipIf(!giacAvailable() || !hasIndex)("the formula result (G387)", () =
     expect(refusal("x*{m}*y", undefined, { slotted: ["x"] })).toBe("Not a number: x*y");
     const job = buildJob(requestOf("x*{m}*y", undefined, table, { letters: true, slotted: ["x"] }), table);
     expect(isUnitError(job) ? job : unitErrorMessage(host.units(job, defaultHomeSettings) as UnitError)).toBe("Not a number: x*y");
-    expect(refusal("m*{kg}*c*{J / kg K}*T*{K}", "W", { letters: true, slotted: ["m", "c", "T"] })).toBe("Units don't match: M·L²·T⁻² vs M·L²·T⁻³");
-    expect(refusal("m*{kg}*c*{J / kg K}*T*{K}", "W", {})).toBe("Units don't match: M·L²·T⁻² vs M·L²·T⁻³");
+    expect(refusal("m*{kg}*c*{J / kg K}*T*{K}", "W", { letters: true, slotted: ["m", "c", "T"] })).toBe("Units don't match: J vs W (M·L²·T⁻² vs M·L²·T⁻³)");
+    expect(refusal("m*{kg}*c*{J / kg K}*T*{K}", "W", {})).toBe("Units don't match: J vs W (M·L²·T⁻² vs M·L²·T⁻³)");
   });
 });
 

@@ -223,12 +223,13 @@ job_port() { echo $((5200 + $1 % 100)); }
 # lock_wait <resource> <owner> <log prefix> <wait s> [quiet]: a devlock lock, waiting up to <wait s>; logs (with the caller's log
 # function, when it has one) "waiting for <resource> (<holder>)" once, and the wait's length when it ends. With quiet it logs nothing
 # (the caller logs one line, A86). Either way it sets lock_was_busy (1 when the first try found the lock held) and lock_waited (s).
-lock_was_busy=0; lock_waited=0
+# A301: every busy wait is added to lock_waits_total, and the work cap's alarm (pipeline-lockwaits.sh; no-ops here) stops while it waits.
+lock_was_busy=0; lock_waited=0; lock_waits_total=0; work_cap_pause() { :; }; work_cap_resume() { :; }
 lock_wait() {
   local res="$1" owner="$2" pre="$3" wait="$4" t0=$SECONDS holder locks
   lock_was_busy=0; lock_waited=0
   tools/devlock.sh acquire "$res" "$owner" 0 >/dev/null 2>&1 && return 0
-  lock_was_busy=1
+  lock_was_busy=1; work_cap_pause
   local say=_lib_log; [[ "${5:-}" != quiet ]] || say=:
   locks="${coord:-${N62_COORD:-$(cd "$(git rev-parse --git-common-dir)/.." && pwd)/.coord}}/locks"
   holder="$(cat "$locks/$res/owner" 2>/dev/null || echo '?')"
@@ -254,7 +255,7 @@ lock_wait() {
   wait "$pid" || rc=$?
   session_kill "$pid" || true
   owned_forget "$pid"
-  lock_waited=$((SECONDS - t0))
+  lock_waited=$((SECONDS - t0)); lock_waits_total=$((lock_waits_total + lock_waited)); work_cap_resume
   if [[ $rc -eq 0 ]]; then
     $say "$pre $res taken after a wait of $lock_waited s"; return 0
   fi

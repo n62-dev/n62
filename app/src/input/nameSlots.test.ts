@@ -32,7 +32,7 @@ describe("R346: the parser decides which names take a slot", () => {
     ["\\operatorname{rate}", ["rate"], "\\operatorname{rate}\\placeholder[u1]{}"],
     ["m\\cdot c\\cdot\\operatorname{\\Delta T}", ["m", "c", "DeltaT"], "m\\placeholder[u1]{}\\cdot c\\placeholder[u2]{}\\cdot\\operatorname{\\Delta T}\\placeholder[u3]{}"],
     ["m\\cdot c\\cdot T", ["m", "c", "T"], "m\\placeholder[u1]{}\\cdot c\\placeholder[u2]{}\\cdot T\\placeholder[u3]{}"],
-    ["x^{2}+x", ["x"], "x\\placeholder[u1]{}^{2}+x"],
+    ["x^{2}+x", ["x"], "\\left(x\\placeholder[u1]{}\\right)^{2}+x"], // (R981f2: x's power with its slot)
     ["2x", ["x"], "2\\placeholder[u1]{}x\\placeholder[u2]{}"],
   ] as const)("%s: slotFormula's names are the parser's free names, each slot right after its name", (line, names, latex) => {
     const f = slotFormula(line, false);

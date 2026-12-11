@@ -221,7 +221,7 @@ export class MatrixGrid {
     if (!at) return;
     try {
       const entry = await import("../input/entry.ts"); // (input/parser.ts loadEntry's module; not that loader: the start chunk would export it for this chunk)
-      entry.giacOfEntry(latex, "cas", { chips, names: line.session.userNames }); // the parser's refusal of the cell itself, shown as Home shows it
+      entry.storedEntry(latex, "cas", { chips, names: line.session.userNames }); // the parser's refusal of the cell itself, shown as Home shows it (R1003: its names as Enter reads them)
     } catch (e) {
       this.refusal = parseFailText(e);
       return;
@@ -314,7 +314,7 @@ export class MatrixGrid {
     const row = `${nameTex(this.name)}:=\\begin{pmatrix}${lines.join("\\\\")}\\end{pmatrix}`;
     let store: string;
     try {
-      store = entry.giacOfEntry(row, "cas", { chips, names }).giac;
+      store = entry.storedEntry(row, "cas", { chips, names }).giac;
     } catch {
       return void (this.refusal = findText("matrix.notKept"));
     }

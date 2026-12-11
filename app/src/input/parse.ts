@@ -23,6 +23,8 @@ const SIGN: Readonly<Record<string, string>> = { "+": "+", "-": "−", "*": "×"
 /** R702: the infix and postfix commands that need a value before them, as their keys draw them (none is a name the user typed). */
 const NEEDS_LEFT: Readonly<Record<string, string>> = { [`${LOGIC}and`]: "AND", [`${LOGIC}or`]: "OR", [`${LOGIC}xor`]: "XOR", measuredangle: "∡", bmod: "mod", degree: "°", circ: "°", "%": "%", [PERMILLE]: "‰" };
 const signOf = (t: Tok | undefined): string | undefined => (t && (t.t === "ch" || t.t === "cmd") && Object.hasOwn(SIGN, t.v) ? SIGN[t.v] : undefined);
+/** R984: a token that closes a box (a group's `}`, any `\right…`, a matrix cell's `&`, its row's `\\` or `\end`). */
+const endsBox = (t: Tok): boolean => t.t === "close" || (t.t === "ch" && (t.v === "}" || t.v === "&")) || (t.t === "cmd" && (t.v === "\\" || t.v === "end"));
 
 class Parser implements CalcParser, ValueParser, NameParser {
   pos = 0;
@@ -452,10 +454,12 @@ class Parser implements CalcParser, ValueParser, NameParser {
   // ---- atoms ----
   private atom(): Json {
     const t = this.peek();
-    if (!t) {
-      // R575: the message says where itself, so it is not wrapped in "at end of input"
+    if (!t || endsBox(t)) {
+      // R575: the message says where itself, so it is not wrapped in "at end of input"; R984: a box's closing token
+      // after the sign ends that box as the line's end does (never its `}` or `)`, which the user did not type there)
       const sign = signOf(this.toks[this.pos - 1]);
-      throw sign ? parseError("parse.endsAfter", { sign }) : parseError("parse.endsEarly");
+      if (sign) throw parseError("parse.endsAfter", { sign });
+      if (!t) throw parseError("parse.endsEarly");
     }
     const tok = t;
     switch (tok.t) {

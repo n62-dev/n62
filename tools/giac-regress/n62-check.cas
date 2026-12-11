@@ -1407,6 +1407,8 @@ Digits:=40:; pc("g398-keep-inv-sqrt-pi-minus-4",'(1/sqrt(pi-4))',-(107932761087/
 Digits:=40:; pc("g398-keep-ln-cot2",'(ln(cot(2)))',-(781634072437/10^12)+(314159265359/10^11)*i,5/10^13+5/10^12);
 // g398-keep-sqrt-prod-neg (precision.yaml, oracle)
 Digits:=40:; pc("g398-keep-sqrt-prod-neg",'(sqrt((1-sqrt(2))*(1-sqrt(3))))',(550659035013/10^12),5/10^13);
+// g837-keep-point-cube-cuberoot-neg-half (precision.yaml, oracle)
+Digits:=40:; pc("g837-keep-point-cube-cuberoot-neg-half",'(((-(5/10^1))^3)^(1/3))',(25/10^2)+(433012701892/10^12)*i,5/10^13+5/10^13);
 // g786-keep-median-exact-list (precision.yaml, derived)
 Digits:=40:; pc("g786-keep-median-exact-list",'(median([3,1,2]))',2,5/10^12);
 // g786f1-keep-median-frequency (precision.yaml, derived)
@@ -1513,6 +1515,10 @@ Digits:=40:; pc("g835-keep-gammad_icdf-2-3-0",'(gammad_icdf(2,3,0))',0,1/10^30);
 Digits:=40:; pc("g835-keep-betad_icdf-2-3-0",'(betad_icdf(2,3,0))',0,1/10^30);
 // g835-keep-betad_icdf-2-3-1 (precision.yaml, derived)
 Digits:=40:; pc("g835-keep-betad_icdf-2-3-1",'(betad_icdf(2,3,1))',1,5/10^12);
+// g849-keep-betad_icdf-half-100-half-12 (precision.yaml, oracle)
+Digits:=40:; pc("g849-keep-betad_icdf-half-100-half-12",'(betad_icdf(1/2,100,1/2))',(227777674596/10^14),5/10^15);
+// g849-keep-betad_icdf-2-3-quarter-3quarter-12 (precision.yaml, oracle)
+Digits:=40:; pc("g849-keep-betad_icdf-2-3-quarter-3quarter-12",'(betad_icdf(2,3,1/4,3/4))',(300656201663/10^12),5/10^13);
 // g847-keep-icdf-gammad-body (precision.yaml, oracle)
 Digits:=40:; pc("g847-keep-icdf-gammad-body",'(icdf(gammad(2,3),1/2))',(559448996672/10^12),5/10^13);
 // g847-keep-icdf-binomial (precision.yaml, oracle)
@@ -1531,4 +1537,6 @@ Digits:=40:; pc("g553-keep-floor-pythagoras-minus-2-40",'floor(sin(1)^2+cos(1)^2
 Digits:=40:; pc("g803-keep-convert-129-2-8",'when((convert(129,2,8))==[1,0,0,0,0,0,0,1],1,0)',1,1/10^30);
 // g803-keep-convert-123-base-8 (derived: Giac's help example, unchanged by patch 0067)
 Digits:=40:; pc("g803-keep-convert-123-base-8",'when((convert(123,base,8))==[3,7,1],1,0)',1,1/10^30);
+// g848f1-igamma-huge-a-time-30 (derived: Giac's time() of the evaluation, in seconds, under 2)
+Digits:=40:; pc("g848f1-igamma-huge-a-time-30",'when(time(evalf(igamma(10^(10^6),1/10,1),30))<2,1,0)',1,1/10^30);
 print("n62-check: "+pasfail+" of "+pasn+" failed");

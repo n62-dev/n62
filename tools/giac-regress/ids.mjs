@@ -121,9 +121,9 @@ export const KNOWN_IDS = new Set([
   "g360-LN-sin1e70-squared",
   "g140f2-negbinomial_cdf-2.5-30",
   "g184-sum-harmonic-1e6",
-  ...["13", "20"].flatMap((k) => ["gammad", "betad"].flatMap((f) => [`g835-${f}_icdf-2-3-1e-${k}-12`, `g835-${f}_icdf-2-3-1e-${k}-30`])),
-  ...["14", "15"].flatMap((k) => ["gammad", "betad"].flatMap((f) => [`g835-${f}_icdf-2-3-1-1e-${k}-12`, `g835-${f}_icdf-2-3-1-1e-${k}-30`])),
-  "g835-betad_icdf-2-3-0.5-30",
+  // G849: the g835-betad_icdf-* rows pass since patch 0091 (PATCHED_IDS)
+  ...["13", "20"].flatMap((k) => [`g835-gammad_icdf-2-3-1e-${k}-12`, `g835-gammad_icdf-2-3-1e-${k}-30`]),
+  ...["14", "15"].flatMap((k) => [`g835-gammad_icdf-2-3-1-1e-${k}-12`, `g835-gammad_icdf-2-3-1-1e-${k}-30`]),
   "g835-gammad_icdf-0.01-3-0.5",
   "g835-gammad_icdf-times-1e7",
   ...["gammad-1e-13", "betad-1e-15", "normald-1e-20"].flatMap((k) => [`g847-icdf-${k}-12`, `g847-icdf-${k}-30`]),
@@ -528,6 +528,9 @@ export const PATCHED_IDS = new Map([
   // G783: the same rule for a free name, rewritten before a value came (subst(ln(1/y),y=-2) = -ln(-2), the conjugate); patch 0057
   // now rewrites only a proven positive argument; the g783-*keep-* rows are CAS forms or sequences, left out
   ...["subst-ln-inv-y-neg2-12", "subst-ln-inv-y-neg2-30", "subst-sqrt-inv-y-neg2-12", "subst-sqrt-inv-y-neg2-30", "subst-ln-inv-y-plus-1-neg3-12", "subst-ln-inv-y-plus-1-neg3-30", "subst-ln-y-pow-neg1-neg2-12", "subst-ln-y-pow-neg1-neg2-30"].map((k) => [`g783-${k}`, "0057-ln-sqrt-inv-negative-real.patch"]),
+  // G837: gen.cc pow_of_pow_branch folded (x^n)^(p/n), odd n, to x^p for a free x (the real root) before a value came; patch 0092
+  // folds only a proven x >= 0; the g837-keep-* rows pass on stock and stay in the check file, the CAS forms are left out
+  ...["int-cuberoot-cube-neg1-0", "limit-cuberoot-cube-at-neg1", "int-fifthroot-fifth-neg1-0", "subst-diff-cuberoot-cube-at-neg1", "subst-cube-two-thirds-neg-half", "int-cuberoot-cube-sin-neg1-0", "int-inv-cuberoot-cube-plus2-neg1-0"].map((k) => [`g837-${k}`, "0092-pow-of-pow-odd-root-free-base.patch"]),
   // G786: permu.cc ascsort read an MPFR element as 0, so median, quartile1, quartile3 and quantile of a float list above 14 digits
   // were 0; the g786-keep-* row (an exact list) passes on stock and stays in the check file
   ...["quartile3-approx-list", "quartile1-approx-list-30", "median-approx-list-30", "quantile-approx-list-30", "quartile1-approx-list-12", "median-approx-list-12", "quantile-approx-list-12", "median-approx-third-30", "quartiles-approx-list-30", "median-approx-matrix-30"].map((k) => [`g786-${k}`, "0058-ascsort-mpfr-elements.patch"]),
@@ -603,6 +606,11 @@ export const PATCHED_IDS = new Map([
   // G848: usual.cc's double igamma returned 1 for a lower tail below exp(-37) (igamma(2,3e-13,1) = 1), the regularized igamma had no
   // MPFR path (unevaluated at Digits 40) and the unregularized one took an MPFR x below epsilon for 0
   ...["gammad-cdf-2-3-1e-13", "gammad-cdf-half-1-1e-20", "igamma-5-1e-8-reg", "igamma-5/2-1e-20"].flatMap((k) => [`g848-${k}-12`, `g848-${k}-30`]).map((id) => [id, "0090-igamma-lower-tail.patch"]),
+  // G849: betad_icdf without the cut at 1E-13, by a bracketed Newton on the smaller tail (stock: 0 or 1 within 1E-13 of an end,
+  // and a body value some units off in its last bits); G835's betad_icdf rows pass, the 30-digit ones too: the result is still a
+  // double, now the one nearest the value, and pc() subtracts the expected value in doubles at Digits 40, which gives exactly 0.
+  ...["1e-13", "1e-20", "1-1e-14", "1-1e-15"].flatMap((k) => [`g835-betad_icdf-2-3-${k}-12`, `g835-betad_icdf-2-3-${k}-30`]).map((id) => [id, "0091-betad-icdf-bracket.patch"]),
+  ["g835-betad_icdf-2-3-0.5-30", "0091-betad-icdf-bracket.patch"],
 ]);
 // G122: Giac's exact answer is right (patch 0014), but pc()'s evalf of it at Digits 40 cancels the digits of a large k*pi
 // (asin(cos(30!)) = -pi/2+30!-k*pi with k of 32 digits keeps about 7, -pi/2+10^50-k*pi none); Home raises the precision

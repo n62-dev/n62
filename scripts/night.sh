@@ -20,6 +20,8 @@
 # started while any other lane runs writes none.
 # --stop writes the STOPPED line and a stop file (.coord/night-<lane>.stop), read before each step: the lane ends after its running
 # step and never kills a running pipeline.
+# A301: each step runs under `timeout -k 60 N62_STEP_CAP` (36000 s, 10 h), a hang guard only: a package run ends itself past its work
+# budget (pipeline.sh, N62_WORK_CAP, 6 h of work; its lock waits do not count), with a RESULT line. A step killed by the guard has none.
 # The end (A17): from --until (the next HH:MM after the start, so 07:30 started at 23:00 is tomorrow's) or at step
 # N - 2, whichever comes first, the night closes with two steps: henri is asked only for the last Opus pass (or
 # NO PASS when no package finished since the last one), then night.sh runs `scripts/pipeline.sh report` and stops.
@@ -145,6 +147,7 @@ export CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0
 limit_max="${N62_NIGHT_LIMIT_MAX:-0}"   # A262: 0 = never stop on usage limits (a wait costs no usage); N: stop after N waits in a row
 henri_limit='(henri: usage limit)'
 dry_rc=0; steps=0; limits=0; bad=0; closing=0; declare -A norsl=() waited_at=() steplim=(); merges=0; lim_skipped=0
+step_cap="${N62_STEP_CAP:-36000}"; [[ "$step_cap" =~ ^[1-9][0-9]*$ ]] || step_cap=36000  # A301: 10 h, the hang guard of one step
 step_limits="${N62_NIGHT_STEP_LIMITS:-4}"  # A262: one command's limits in a row, henri answering before each, before it is SKIPPED
 PASS_EVERY=6  # A260 (owner, 2026-11-17, on Pro): an Opus pass after every six finished packages; henri_input keeps the lane since its last pass
 henri_prompt='You are henri, the night coordinator. Read docs/shifts/brief.md section 0c (the rules, the queue table and the Opus pass) and the tail of .coord/log.md on stdin. Reply with exactly one line and nothing else: the next command to run, one of
@@ -219,8 +222,8 @@ run_cmd() {  # <cmd>: run one pipeline line; returns its exit code (75: usage li
     local r=$dry_rc; dry_rc=0; return "$r"
   fi
   set +e; cmdout="$(mktemp)"
-  # A147: 6 h: the worker's 4 h (pipeline.sh agent_start) and 2 h for the checks, the audit and a fix round
-  (cd "$integ" && eval "timeout -k 60 21600 $cmd") > "$cmdout" 2>&1; rc=$?
+  # A301: a hang guard only: a run ends itself past its work budget (pipeline.sh, N62_WORK_CAP: 6 h of work, its lock waits not counted)
+  (cd "$integ" && eval "timeout -k 60 $step_cap $cmd") > "$cmdout" 2>&1; rc=$?
   set -e
   cat "$cmdout" >> "$out"
   say "rc=$rc: $(tail -n 1 "$cmdout")"
@@ -229,7 +232,7 @@ run_cmd() {  # <cmd>: run one pipeline line; returns its exit code (75: usage li
     # no RESULT line: the step counts as NOT MERGED; the same command twice is SKIPPED (brief 0c rule 8)
     norsl["$cmd"]=$(( ${norsl["$cmd"]:-0} + 1 ))
     if (( ${norsl["$cmd"]} >= 2 )); then log "RESULT -: SKIPPED ($cmd: no RESULT line twice); do not repeat it"
-    else log "RESULT -: NOT MERGED ($cmd: no RESULT line, rc=$rc)"; fi
+    else log "RESULT -: NOT MERGED ($cmd: no RESULT line, rc=$rc$([[ $rc -ne 124 && $rc -ne 137 ]] || echo "; the step cap of $step_cap s"))"; fi
   fi
   rm -f "$cmdout"
   step_waits "$cmd"  # A127: a row whose After is not merged

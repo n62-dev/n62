@@ -80,7 +80,7 @@ describe("backLayerFront hands its guard entry to backLayer", () => {
     expect(h.index()).toBe(0);
   });
 
-  it("back before the load uses the guard up and closes nothing; the layers get their entries at the load", async () => {
+  it("back before the load closes the newest layer at once (R991f1) and puts the guard up again; the others get their entries at the load", async () => {
     const front = await fresh();
     const closed: string[] = [];
     front.openLayer(() => closed.push("fold"));
@@ -88,17 +88,55 @@ describe("backLayerFront hands its guard entry to backLayer", () => {
     history.go(-1);
     await Promise.resolve(); // (the popstate is in; the import of the real code is not)
     await Promise.resolve();
-    expect(closed).toEqual([]);
-    expect(h.index()).toBe(0); // the app is still here
-    await loaded(front);
-    expect(h.index()).toBe(2); // one entry per layer, none under them
+    expect(closed).toEqual(["sheet"]); // (before the code: the keys after the back meet no sheet, c48)
+    expect(h.index()).toBe(1); // the guard again, for the fold
     history.go(-1);
-    await tick();
-    expect(closed).toEqual(["sheet"]); // (the sheet, the newest, closes first)
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(closed).toEqual(["sheet", "fold"]);
+    expect(h.index()).toBe(0); // the app is still here, nothing waits
+    await loaded(front);
+    expect(h.index()).toBe(0); // no entry for a layer a back closed
+  });
+
+  it("back before the load closes one layer; the one left gets its entry at the load, and back closes it then", async () => {
+    const front = await fresh();
+    const closed: string[] = [];
+    front.openLayer(() => closed.push("fold"));
+    front.openLayer(() => closed.push("sheet"));
+    history.go(-1);
+    await Promise.resolve();
+    await Promise.resolve();
+    await loaded(front);
+    expect(closed).toEqual(["sheet"]);
+    expect(h.index()).toBe(1); // the fold's entry took the guard's place
+    expect(h.stack[1]).toEqual({ n62Layer: 0 });
     history.go(-1);
     await tick();
     expect(closed).toEqual(["sheet", "fold"]);
     expect(h.index()).toBe(0);
+  });
+
+  it("an entry put over the guard before the load (the tips' chunk imports backLayer.ts, R991f2) is no back: nothing closes", async () => {
+    const front = await fresh();
+    const closed: string[] = [];
+    front.openLayer(() => closed.push("shift"));
+    history.pushState({ n62Layer: 0 }, ""); // (the real module's own push, over the guard)
+    await loaded(front);
+    await tick();
+    expect(closed).toEqual([]);
+  });
+
+  it("a back onto the guard from an entry over it does not use the guard up", async () => {
+    const front = await fresh();
+    const closed: string[] = [];
+    front.openLayer(() => closed.push("sheet"));
+    history.pushState({ n62Layer: 0 }, "");
+    history.go(-1);
+    await tick();
+    await loaded(front);
+    await tick();
+    expect(closed).toEqual([]);
   });
 
   it("back before the load with every layer released only uses the guard up", async () => {

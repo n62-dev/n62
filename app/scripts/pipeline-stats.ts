@@ -73,7 +73,9 @@ export interface Parsed {
 const START = /^- \d\d:\d\d (?:\[([A-Z])\] )?pipeline #(\d+) (\S+) \(([^,)]+), ([^,)]+)[^)]*\) on \S+: started/;
 const LINE = /^- \d\d:\d\d (?:\[([A-Z])\] )?pipeline #(\d+) ([^\s:]+): (.*)$/;
 const HENRI = /^- \d\d:\d\d (?:\[([A-Z])\] )?night\.sh: henri tokens(?: (\d+)k in, (\d+)k out, \$([\d.]+)|: unknown) \((\d+) calls?(?:, (\d+) unknown)?\)/;
-const TOKENS = /^tokens (\d+)k in, (\d+)k out, \$([\d.]+) \((.*)\)$/;
+/** A301: a run's tokens line ends in `; waits <s> s` (its lock waits); a pass's and the report's do not. */
+const TOKENS = /^tokens (\d+)k in, (\d+)k out, \$([\d.]+) \((.*)\)(?:; waits \d+ s)?$/;
+const TOKENS_UNKNOWN = /^tokens: unknown(?:; waits \d+ s)?$/;
 
 /** The runs of a log (a run is a `started` line), the numbers that ended with no start line (refusals) and the lock waits. */
 export function parseLog(text: string): Parsed {
@@ -111,7 +113,7 @@ export function parseLog(text: string): Parsed {
     const id = m[3]!;
     const msg = m[4]!;
     let w: RegExpExecArray | null;
-    if (msg === "tokens: unknown") tokens.push({ n, id, lane, unknown: true, inK: 0, outK: 0, cost: 0, unknownCalls: 0, parts: [] });
+    if (TOKENS_UNKNOWN.test(msg)) tokens.push({ n, id, lane, unknown: true, inK: 0, outK: 0, cost: 0, unknownCalls: 0, parts: [] });
     else if ((w = TOKENS.exec(msg))) {
       const parts: TokenLine["parts"] = [];
       let unknownCalls = 0;

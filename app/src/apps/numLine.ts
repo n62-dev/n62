@@ -7,7 +7,7 @@ import type { CalcSettings, HomeOutcome, ValueFacts } from "../calc/port.ts";
 import { isWarned } from "../calc/shown.ts";
 import { confirmedOptions, decimalToString, DECIMAL_KEEP, formatReal, isZero, roundSignificant, toText, trimZeros, type DecimalValue } from "../engine/format.ts";
 import type { ChipFactsTable } from "../engine/chipFacts.ts";
-import { giacOfEntry } from "../input/entry.ts";
+import { storedEntry } from "../input/entry.ts";
 import { ANS_KEY, type Chip, type ChipTable } from "../input/chips.ts";
 import { parseDec, plainNumber, type Dec } from "./decimal.ts";
 import type { AppHost } from "./types.ts";
@@ -86,9 +86,9 @@ export async function lineValue(host: AppHost, latex: string): Promise<LineValue
     if (!a) return undefined;
     chips[ANS_KEY] = a;
   }
-  let e: ReturnType<typeof giacOfEntry>;
+  let e: ReturnType<typeof storedEntry>;
   try {
-    e = giacOfEntry(latex, "home", { chips, names: host.userNames });
+    e = storedEntry(latex, "home", { chips, names: host.userNames }); // R1003: Home's reading of a name; a new one is refused
   } catch {
     return undefined;
   }

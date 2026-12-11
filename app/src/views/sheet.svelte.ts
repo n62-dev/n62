@@ -8,8 +8,15 @@ import type { MatrixGrid } from "./matrixGrid.svelte.ts";
 import { lastPicks } from "./picks.ts";
 import { t } from "../i18n/index.ts";
 import { sheetKey } from "./sheetKeys.ts";
-export { appsSheet, menuItems, menuSheet } from "../apps/shellSheets.ts"; // R930: the shell's Apps and ☰ sheets, built once this model is in
+import * as shellRows from "../apps/shellSheets.ts";
 import type { Key, PaletteItem } from "../keyboard/keyboard.ts";
+
+/** The shell's Apps and ☰ sheets (R930: apps/shellSheets.ts, in this chunk, built once this model is in). R979: this model passes its
+ *  Sheet in, so shellSheets.ts imports this file for types only and the two make no import cycle. */
+type Rest<F> = F extends (S: typeof Sheet, ...rest: infer A) => Sheet ? A : never;
+export const appsSheet = (...a: Rest<typeof shellRows.appsSheet>): Sheet => shellRows.appsSheet(Sheet, ...a);
+export const menuSheet = (...a: Rest<typeof shellRows.menuSheet>): Sheet => shellRows.menuSheet(Sheet, ...a);
+export const menuItems = shellRows.menuItems;
 
 /** Lists with more items than this get the letter filter (docs/05 3.1: "for lists longer than 10 items"). */
 export const FILTER_ABOVE = 10;

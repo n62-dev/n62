@@ -207,6 +207,61 @@ describe("a failed read fails the backup", () => {
   });
 });
 
+// R978: Save a backup writes a file over the cap all the same and its notice says so, the size and the cap in words.
+describe("Save a backup over the cap (R978)", () => {
+  let idb: FakeIdb;
+  beforeEach(() => {
+    idb = fakeIndexedDb();
+    vi.stubGlobal("indexedDB", idb.factory);
+    saveFile.mockClear();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  const seed = (key: string, value: unknown): void => {
+    if (!idb.stores.has("kv")) idb.stores.set("kv", new Map());
+    idb.stores.get("kv")?.set(key, stamp(value));
+  };
+  const at = new Date(2026, 11, 7, 9, 30);
+  const written = (): string => (saveFile.mock.calls.at(-1) as unknown as [string, string, string])[2];
+  const bytes = (t: string): number => new TextEncoder().encode(t).length;
+  const said = (notice: string, size: string): string => `${dataText(notice as "backup.saved")}, but it is ${size} MB, over the ${MAX_BACKUP_BYTES / 2 ** 20} MB a restore reads: it cannot be restored`;
+
+  it("a history whose rows read many stored names: the file is written, and the notice gives its size and the cap", async () => {
+    // 200 + 200 rows at their caps, each reading 8 stored names of 2 kB (a row may read up to 40)
+    seed("history", { home: Array.from({ length: HISTORY_LIMIT }, (_, i) => capRow(i, "home", 8)), cas: Array.from({ length: HISTORY_LIMIT }, (_, i) => capRow(i, "cas", 8)) });
+    const notice = await saveBackup(at);
+    expect(saveFile).toHaveBeenCalledTimes(1);
+    const size = bytes(written());
+    expect(size).toBeGreaterThan(MAX_BACKUP_BYTES);
+    expect(checkBackup(new TextEncoder().encode(written())).ok).toBe(false); // what the words warn of
+    expect(notice).toBe(said("backup.saved", (Math.ceil((size / 2 ** 20) * 10) / 10).toFixed(1)));
+    expect(idb.stores.get("kv")?.get("backup.last")).toEqual(stamp(at.toISOString())); // saved, so noted as saved
+  });
+  it("a web download only offered says it too; a cancelled one says only that it was cancelled", async () => {
+    seed("entry", { view: "home", latex: "x".repeat(MAX_BACKUP_BYTES) });
+    saveFile.mockResolvedValueOnce("offered" as "saved");
+    expect(await saveBackup(at)).toMatch(new RegExp(`^${dataText("backup.offered")}, but it is 9\\.1 MB, over the 9 MB a restore reads`));
+    saveFile.mockResolvedValueOnce("cancelled" as "saved");
+    expect(await saveBackup(at)).toBe(dataText("backup.cancelled"));
+  });
+  it("a file under the cap, and one of exactly the cap, get no words", async () => {
+    seed("settings", { digits: 12 });
+    expect(await saveBackup(at)).toBe(dataText("backup.saved"));
+    seed("entry", { view: "home", latex: "" });
+    await saveBackup(at);
+    const base = bytes(written());
+    seed("entry", { view: "home", latex: "x".repeat(MAX_BACKUP_BYTES - base) });
+    const notice = await saveBackup(at);
+    expect(bytes(written())).toBe(MAX_BACKUP_BYTES);
+    expect(checkBackup(new TextEncoder().encode(written())).ok).toBe(true); // the cap is read back
+    expect(notice).toBe(dataText("backup.saved"));
+    seed("entry", { view: "home", latex: "x".repeat(MAX_BACKUP_BYTES - base + 1) });
+    expect(await saveBackup(at)).toBe(said("backup.saved", "9.1"));
+    expect(bytes(written())).toBe(MAX_BACKUP_BYTES + 1);
+  });
+});
+
 // R38af2: storageRaw.ts repeats storage.ts's database, version, store and stamp field (an export would cost the start
 // chunk bytes); the two must agree.
 describe("storageRaw.ts opens the same store as storage.ts", () => {
@@ -304,16 +359,20 @@ describe("the userKeysAlpha part (R821)", () => {
   });
 });
 
+/** tools/probes/backup-file.mjs's worst row: every text at its cap, with `giac`, `ans` and `reads` entries (one by
+ *  default; R978: up to 40) at FULL_LIMIT. */
+const pad = (s: string, n: number): string => (s.length >= n ? s.slice(0, n) : s + "x".repeat(n - s.length));
+const capRow = (i: number, view: "home" | "cas", reads = 1) => ({
+  id: i, uid: `r${i}`, view, latex: pad("\\frac{\\sin\\left(x\\right)}{x}+", 400), status: "done",
+  resultLatex: pad("1.41421356237", 600), text: pad("1.41421356237", 600), approximate: true,
+  facts: { exact: false, reliableDigits: 12 }, full: pad("5.0926390649634", FULL_LIMIT), fullExact: false,
+  chips: { a: { value: pad("3", 200), exact: true } }, uses: [{ name: "a", preview: pad("3", 200), view }],
+  giac: pad("evalf(", FULL_LIMIT), ans: { value: pad("7", FULL_LIMIT), exact: false },
+  reads: Array.from({ length: reads }, (_, k) => ({ name: `M${k}`, value: pad("[[1,2]", FULL_LIMIT), exact: true })),
+});
+
 describe("the size cap against today's rows (R364)", () => {
-  /** tools/probes/backup-file.mjs's worst row: every text at its cap, with `giac`, `ans` and one `reads` at FULL_LIMIT. */
-  const pad = (s: string, n: number): string => (s.length >= n ? s.slice(0, n) : s + "x".repeat(n - s.length));
-  const row = (i: number, view: "home" | "cas") => ({
-    id: i, uid: `r${i}`, view, latex: pad("\\frac{\\sin\\left(x\\right)}{x}+", 400), status: "done",
-    resultLatex: pad("1.41421356237", 600), text: pad("1.41421356237", 600), approximate: true,
-    facts: { exact: false, reliableDigits: 12 }, full: pad("5.0926390649634", FULL_LIMIT), fullExact: false,
-    chips: { a: { value: pad("3", 200), exact: true } }, uses: [{ name: "a", preview: pad("3", 200), view }],
-    giac: pad("evalf(", FULL_LIMIT), ans: { value: pad("7", FULL_LIMIT), exact: false }, reads: [{ name: "M", value: pad("[[1,2]", FULL_LIMIT), exact: true }],
-  });
+  const row = (i: number, view: "home" | "cas") => capRow(i, view);
   it("a backup of 200 + 200 such rows, over 4 MiB, passes checkBackup", async () => {
     const history = { home: Array.from({ length: HISTORY_LIMIT }, (_, i) => row(i, "home")), cas: Array.from({ length: HISTORY_LIMIT }, (_, i) => row(i, "cas")) };
     const b = await makeBackup(async (k) => (k === "history" ? { "@n62": DATA_VERSION, value: history } : undefined), new Date("2026-11-16T09:00:00Z"));
