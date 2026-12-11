@@ -91,7 +91,7 @@ describe.skipIf(!giacAvailable() || !hasIndex)("an equation in the unit view (G3
   });
 
   it("two = are refused with words, not the engine's error; so is a side that is a relation (a = b < c)", () => {
-    expect(text("1*{m}=1*{m}=1*{m}")).toBe("refused: An equation has one =: check each pair apart");
+    expect(text("1*{m}=1*{m}=1*{m}")).toBe("refused: An equation has one =");
     expect(text("1*{m}=1*{m}<2*{m}")).toBe("refused: The unit view checks = only");
   });
 
