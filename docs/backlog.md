@@ -24,7 +24,6 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 23. **R706** (decisions.md): the first start's two cards and the five notes on the phone; shorter note words, one line each?
 24. **A stronger charger for the Tab One** (A294): on USB power its battery fell from 17 to 11 % in a run; device steps stop at 10 %.
 25. **G837's `sqrt(x^3)`** (decisions.md): the principal-root rule for an odd power under any root (a package; CAS forms change)?
-26. **S98, Units as its own place** (decisions.md): own history and a third bar tab? Look at [the mockup](mockups/units-place.html) on your phone (A, B, C, four walk-throughs each).
 
 ### Upstream reports (owner; drafts in `../outreach/upstream-reports.md`)
 - **MathLive**, filed 2026-10-19: [#3122](https://github.com/arnog/mathlive/issues/3122) (⌫ at `\left…\right`), [#3123](https://github.com/arnog/mathlive/issues/3123) (touch caret), [#3124](https://github.com/arnog/mathlive/issues/3124) (focus restore); [#3125](https://github.com/arnog/mathlive/issues/3125) (Redo after ⌫, 2026-10-20); M5, M7 (`isImplicitArg` takes no matrix, F68, nor i or e, F184) drafted by R75, R334; M6 (no public sideways scroll) drafted by R277.
