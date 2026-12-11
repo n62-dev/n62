@@ -105,11 +105,12 @@ describe("the unit view's formula result (R347)", () => {
     expect(s.key).toBe(KEY);
   });
 
-  it("the mark: = when exact, ≈ otherwise; the free-names note, one name and several", async () => {
+  it("the mark: = when exact, ≈ otherwise; R1005: a free name (its slot empty) gets no note, a constant's σ keeps its own", async () => {
     expect((await shownFor(F)).s).toMatchObject({ mark: "=", markText: "=", notes: [] });
     const one = (await shownFor({ ...F, exact: false, free: ["k"] })).s;
-    expect(one).toMatchObject({ mark: "≈", notes: ["k has no unit: a pure number"] });
-    expect((await shownFor({ ...F, free: ["k", "beta_"] })).s.notes).toEqual(["k, β have no unit: pure numbers"]);
+    expect(one).toMatchObject({ mark: "≈", notes: [] });
+    expect((await shownFor({ ...F, free: ["k", "beta_"] })).s.notes).toEqual([]);
+    expect((await shownFor({ ...F, exact: false, free: ["k"], sigmaConsts: ["G"] })).s.notes).toEqual(["G's σ needs values"]);
   });
 
   it("the row of other units: SI and the unit tapped last, no SI with a prefix; a tap sets the end slot and asks again", async () => {
