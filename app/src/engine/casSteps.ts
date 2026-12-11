@@ -31,6 +31,7 @@ import { casSequence, nameBack } from "./sequences.ts";
 import { assumeAnswer } from "./assumeWords.ts";
 import { rootofDrawn } from "./rootofDecimals.ts";
 import { icdfAnswer, type IcdfAnswer } from "./icdf.ts";
+import { solveLostRoots } from "./rootCount.ts";
 import { icdfDecides, icdfTestVerdict, polishedTest } from "./icdfDecide.ts";
 
 export type CasError = NonNullable<CasResult["error"]>;
@@ -211,6 +212,8 @@ export function casRefusals<P extends CasPost>(r: CasRun<P>, d: CasDecided): Cas
   const refused = guarded ? refusalOf(giac, guarded.rhs, r.text, digitsSet) : single ? null : refusalOf(giac, exactInput, r.text, digitsSet);
   if (refused && refused !== "unchecked") return fail(enEngine[`error.${refused}`], refused);
   if (d.refusedCut) return fail(enEngine["error.undecided"], "undecided");
+  // G527 (rule C): a polynomial equation shown with fewer real solutions than realroot counts, refused as in Home
+  if (!asg0 && !single && solveLostRoots(giac, input, "pcasans")) return fail(enEngine["error.rootsLost"], "rootsLost");
   // G97 (F69): a power, inverse or division of a non-square matrix is Giac's elementwise answer, refused as in Home.
   const square = r.shapes();
   // a refused once store keeps the name's earlier value, as Home (which stores only on success): its logged entry back
