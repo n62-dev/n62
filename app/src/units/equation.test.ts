@@ -77,6 +77,17 @@ describe.skipIf(!giacAvailable() || !hasIndex)("an equation in the unit view (G3
     expect(text("sqrt(2.)*{m}=sqrt(2.)*{m}")).toBe("Units match: m. ≈ 1.41421356237 m and ≈ 1.41421356237 m, not compared exactly");
   });
 
+  it("G388f1: an exact irrational side is not compared exactly: the values with their marks, never 'differ' or 'Both sides'", () => {
+    // √2 = 1.41421356237309…, 1.41421356237 at 12 digits (rounded: ≈); 1.4142 is exact (=) and ≠ √2, still not 'differ'
+    expect(text("sqrt(2)*{m}=sqrt(2)*{m}")).toBe("Units match: m. ≈ 1.41421356237 m and ≈ 1.41421356237 m, not compared exactly");
+    expect(text("sqrt(2)*{m}=1.4142*{m}")).toBe("Units match: m. ≈ 1.41421356237 m and = 1.4142 m, not compared exactly");
+  });
+
+  it("G388f1: brackets around the whole equation are taken off: its two sides are checked", () => {
+    expect(text("(10*{N}=5*{kg}*2*{m / s^2})")).toBe("Units match: N. Both sides 10 N");
+    expect(text("(1*{m}=1*{m})")).toBe("Units match: m. Both sides 1 m");
+  });
+
   it("a side with an inexact constant (job.inexact) is not compared, even where the shown values agree", () => {
     // G = 6.6743E-11 m³/(kg·s²) ± 1.5E-15 (CODATA, units.yaml d42): G·1 kg²/1 m² is 6.6743E-11 N
     expect(text("{=G}*{kg^2}/{m^2}=6.6743E-11*{N}")).toBe("Units match: N. ≈ 6.67430E-11 ± 1.5E-15 N and = 6.6743E-11 N, not compared exactly");
@@ -123,6 +134,9 @@ describe("an equation's two sides (G388, equationJob.ts)", () => {
     for (const f of ["x*pasu1<=2*pasu2", "x*pasu1>=2*pasu2", "x*pasu1!=2*pasu2", "x*pasu1==2*pasu2", "x:=2*pasu1", "3*pasu1=>x", "sin(1*pasu1=2)", "=2*pasu1"])
       expect(equationSides(f)).toBeNull();
     expect(equationSides("a*pasu1=b*pasu2=c*pasu3")).toBe("many");
+    // G388f1: brackets that hold the whole formula go first; brackets of each side stay
+    expect(equationSides("((1*pasu1=1*pasu2))")).toEqual(["1*pasu1", "1*pasu2"]);
+    expect(equationSides("(1*pasu1)=(1*pasu2)")).toEqual(["(1*pasu1)", "(1*pasu2)"]);
   });
 
   it("a side keeps its own slots and constants, renumbered from 1 in the request's order, and no end slot", () => {

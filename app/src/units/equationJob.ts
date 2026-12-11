@@ -3,13 +3,15 @@
 // and each side becomes a request of its own slots and constants (renumbered from 1), which build.ts makes a job as any
 // formula; an end slot is refused. Whether the job is an equation is the host's to read from the bridge's tree
 // (units/equation.ts); this split only finds the text of the two sides. Plain TS, no engine.
-import { walk } from "../engine/giacPrint.ts";
+import { unbracket, walk } from "../engine/giacPrint.ts";
 import { withPlaceholders } from "./placeholders.ts";
 import type { UnitError, UnitJob, UnitRequest } from "./types.ts";
 
 /** The two sides of a formula with exactly one `=` outside brackets (not part of <=, >=, !=, ==, :=, =>); "many" with
- *  two or more (a = b = c: no equation of two sides, refused); null with none, or a side empty. */
-export function equationSides(formula: string): [string, string] | "many" | null {
+ *  two or more (a = b = c: no equation of two sides, refused); null with none, or a side empty. Brackets that hold the
+ *  whole formula are taken off first (G388f1: `(1 m = 1 m)` is the equation, as the bridge's tree reads it). */
+export function equationSides(typed: string): [string, string] | "many" | null {
+  const formula = unbracket(typed, "typed");
   const at: number[] = [];
   walk(formula, 0, (k, depth, ch) => {
     if (depth === 0 && ch === "=" && !"<>!=:".includes(formula.charAt(k - 1)) && !"=>".includes(formula.charAt(k + 1))) at.push(k);

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // G388 (docs/04 4.3): an equation in the unit view, Giac side: a units check, then a value check. Each side is
 // evaluated as a formula of its own (unitEval); the two must have one dimension. With no free letter and both sides
-// exact, their values in SI are compared exactly: equal only on Giac's exact 0 for left − right, different only when
-// that difference is a rational or plainly far from 0; anything else, and a side that is not exact (a float, a σ, an
-// inexact constant), leaves the values shown and not compared. Synchronous, UI-free. Only erasable TypeScript syntax.
+// exact, their values in SI are compared exactly, as the bridge gives them (kind and num/den, P20: no Giac text is
+// compared): equal or different only when both are rationals; anything else (an exact irrational, G388f1), and a side
+// that is not exact (a float, a σ, an inexact constant), leaves the values shown and not compared. Synchronous, UI-free.
+// Only erasable TypeScript syntax.
 import type { ParseNode } from "../engine/bridge.ts";
 import type { HomeSettings } from "../engine/homeEval.ts";
-import { rationalValue, type Giac } from "../engine/numeric.ts";
-import { isError } from "../engine/giacPrint.ts";
+import type { Giac } from "../engine/numeric.ts";
 import { dimensionText } from "./dims.ts";
 import { unitEval, withNames, type FormulaReader } from "./evaluate.ts";
 import { isFormula, isUnitError, type FormulaResult, type Quantity, type UnitCheck, type UnitError, type UnitJob } from "./types.ts";
@@ -15,20 +15,30 @@ import { isFormula, isUnitError, type FormulaResult, type Quantity, type UnitChe
 /** The relations the parser writes at the top of a formula; only `=` is checked. */
 const RELATIONS: ReadonlySet<string> = new Set(["=", "==", "<", "<=", ">", ">=", "!=", "≠"]);
 
-/** The SI number of the side unitEval just ran (pasuR[0], pasuq's answer: a term's number, or an exact 0) as `name`. */
+/** The SI number of the side unitEval just ran (pasuR[0], pasuq's answer: a term's number, or an exact 0) as `name`;
+ *  the answer's tag read through the bridge's value (P20). */
 function keepSide(giac: Giac, name: string): void {
-  giac.eval(`${name}:=${giac.eval("pasuR[0][0]").trim() === "0" ? "pasuR[0][2]" : "0"}`);
+  const tag = giac.value("pasuR[0][0]", []);
+  giac.eval(`${name}:=${tag.kind === "integer" && tag.num === "0" ? "pasuR[0][2]" : "0"}`);
 }
 
-/** Whether the exact values pasuL and pasuM are equal: Giac's normal() of the difference is 0 (true); the difference is a
- *  rational other than 0, or above 10⁻³⁰ of the larger side at 50 digits (false); else undecided (undefined). */
+/** The exact rational stored as `name`, from the bridge's value (its kind and num/den, as numberOf reads them), else null. */
+function rationalOf(giac: Giac, name: string): { p: bigint; q: bigint } | null {
+  const v = giac.value(name, []);
+  if ((v.kind !== "integer" && v.kind !== "rational") || v.num === undefined || v.den === undefined) return null;
+  try {
+    const q = BigInt(v.den);
+    return q === 0n ? null : { p: BigInt(v.num), q };
+  } catch {
+    return null;
+  }
+}
+
+/** Whether the exact values pasuL and pasuM are equal: both rationals, p₁·q₂ against p₂·q₁; undefined when either is
+ *  not a rational (an exact irrational as √2: not compared, never a wrong verdict, G388f1). */
 function compared(giac: Giac): boolean | undefined {
-  const d = giac.eval("pasuD:=normal(pasuL-pasuM)").trim();
-  if (isError(d)) return undefined;
-  if (d === "0") return true;
-  if (rationalValue(d)) return false;
-  const far = giac.eval("evalf(abs(pasuD),50)>evalf(10^(-30)*max(abs(pasuL),abs(pasuM)),50)").trim();
-  return far === "true" || far === "1" ? false : undefined;
+  const [l, r] = [rationalOf(giac, "pasuL"), rationalOf(giac, "pasuM")];
+  return l && r ? l.p * r.q === r.p * l.q : undefined;
 }
 
 /** The value of a side is exact: its facts, no σ, no constant with a σ. */
