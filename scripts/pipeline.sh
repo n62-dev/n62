@@ -201,18 +201,18 @@ copy_node_modules() {
 # queue_node_modules: in the queue (integ held), after phase-1 was merged into the branch: a branch whose node_modules lack a package
 # of its lock (another lane merged a dependency meanwhile) gets the phase-1 worktree's, refreshed first (nodemods inside integ); a
 # branch whose own lock differs from phase-1's gets npm ci in its worktree (under host-cpu: integ before host-cpu). A failing npm ci
-# is a machine failure. A301: host-cpu only by a try (queue_cpu); busy, it returns 1 and queue_enter releases integ while it waits.
+# is a machine failure. A301: host-cpu only by a try (queue_cpu); busy, it sets entry_busy and queue_enter releases integ while it waits.
 queue_node_modules() {
   [[ -f "$wt/app/package-lock.json" ]] && node_modules_stale "$wt/app" || return 0
   local t0=$SECONDS rc=0
   if git -C "$wt" diff --quiet phase-1 HEAD -- app/package-lock.json; then
     queue_nodemods
-    ! phase1_nm_stale || queue_cpu || { nodemods_drop; return 1; }
+    ! phase1_nm_stale || queue_cpu || { nodemods_drop; entry_busy=1; return 0; }
     refresh_integ_node_modules  # nodemods, and host-cpu for its npm ci, held already
     copy_node_modules "$wt"; nodemods_drop
     log "pipeline #$n $id: node_modules refreshed from $integ/app after merging phase-1 ($((SECONDS - t0)) s)"; return 0
   fi
-  queue_cpu || return 1  # A301: kept for the checks
+  queue_cpu || { entry_busy=1; return 0; }  # A301: kept for the checks
   own_sh 'cd "$1" && timeout 1800 npm ci --prefer-offline' "$wt/app" > "$run/npm-ci-branch.log" 2>&1 < /dev/null || rc=1
   [[ $rc -eq 0 ]] || queue_stop "machine: npm ci in $wt failed; see $run/npm-ci-branch.log"
   log "pipeline #$n $id: npm ci in the branch's worktree after merging phase-1 ($((SECONDS - t0)) s)"
@@ -928,7 +928,7 @@ run_checks() {  # <round>; returns 1 and writes fail-<round>.txt on failure; onc
   local round="$1" list name rc=0 why redwhy="" kind p1_engine="${N62_P1_ENGINE:-$GIAC_OUT}"
   [[ $engine_managed -eq 0 ]] || p1_engine="$engine_root/key-$p1key"
   list="$(want_checks)"; [[ ",$list," == *,stages,* ]] || list="${list//golden/golden,stages}"  # A25: the engine stages follow golden
-  [[ -n "$list" ]] || { runlog "checks: none"; audit_start; return 0; }
+  [[ -n "$list" ]] || { runlog "checks: none"; audit_start; host_cpu_drop; return 0; }  # A301: a host-cpu the queue took for the behaviour diff
   host_cpu_take "pipeline-$n" "pipeline #$n $id:" || die "host-cpu lock busy for 7200 s"
   : > "$run/fail-$round.txt"; checks_stopped=0
   for name in ${list//,/ }; do
@@ -1090,26 +1090,27 @@ dirty_stop() {  # an edit nobody took integ for (rules section 4 point 5): stop 
   echo "RESULT #$n $id: NOT MERGED (phase-1 worktree not clean; branch $branch, worktree $wt kept)"; exit 1
 }
 # A301: queue_entry, then queue_cpu_wait while host-cpu is busy (the queue's lock helpers are in pipeline-lockwaits.sh)
-queue_entry() {  # under integ; 1: host-cpu was needed and busy (nothing but integ is held then)
+# Called bare, never in a condition (set -e holds inside): host-cpu needed and busy sets entry_busy (nothing but integ is held then).
+queue_entry() {  # under integ
   integ_clean "$integ" || dirty_stop
   merge_phase1
   entry_conflicts=$((entry_conflicts | merge_conflicts))
-  queue_node_modules || return 1  # the merge may have brought a new dependency
+  queue_node_modules; [[ $entry_busy -eq 0 ]] || return 0  # the merge may have brought a new dependency
   if [[ $engine_managed -eq 1 ]]; then  # phase-1's engine as it is now (red-first; promoted by the last merge, so usually a copy)
     p1key="$(engine_key "$main" phase-1)"
-    engine_built "$p1key" || queue_cpu || return 1
+    engine_built "$p1key" || queue_cpu || { entry_busy=1; return 0; }
     engine_ensure "$integ" "$p1key" "$engine_root" "$engine_log" || die "engine build (phase-1, key $p1key): $engine_why"
-    engine_built "$(engine_key "$wt" HEAD)" || queue_cpu || return 1
+    engine_built "$(engine_key "$wt" HEAD)" || queue_cpu || { entry_busy=1; return 0; }
   fi
   select_engine  # the merge may have changed the key
-  if queue_wants_cpu; then queue_cpu || return 1; else host_cpu_drop; fi
+  if ! queue_wants_cpu; then host_cpu_drop; elif ! queue_cpu; then entry_busy=1; fi
 }
 first_entry=1
 queue_enter() {
   log "pipeline #$n $id: in the queue (round $rounds)"
   integ_take "pipeline-$n" "pipeline #$n $id:" || queue_stop "integ lock busy for 7200 s"
   in_queue=1; entry_conflicts=0
-  until queue_entry; do queue_cpu_wait; done
+  while :; do entry_busy=0; queue_entry; [[ $entry_busy -eq 1 ]] || break; queue_cpu_wait; done
   [[ $nowork -eq 0 || $first_entry -eq 0 ]] || { rounds=$((rounds + entry_conflicts)); counted=$((counted + entry_conflicts)); }  # review-only: its first resolve round is a fix round (A10), the only one the new counter takes (A124)
   first_entry=0
 }
