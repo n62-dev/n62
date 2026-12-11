@@ -34,11 +34,12 @@ import { sumRefuted } from "./sumcheck.ts";
  *  polyvec.ts: Giac's polynomial of a list plus a number. `listAsArguments` (G111) and `listInArgument` (R80f1) come from
  *  listargs.ts: a list read as the argument list, or answered wrongly. `lengthsDiffer` (G225) comes from nonsquare.ts:
  *  dot or cross of two vectors of different lengths. `notHere` (G174) comes from host.ts: a command N62 cannot serve (debug,
- *  stores.ts NOT_HERE_HEADS). `notInvertible` (G809) comes from errorRefusal: Giac's "Not invertible" of a matrix. The `StatsRefusal` codes (G223) come from stats.ts: linreg and stats1 refusing their data; the `WordRefusal` codes
+ *  stores.ts NOT_HERE_HEADS). `rootsLost` (G527) comes from rootCount.ts: a polynomial equation shown with fewer real solutions
+ *  than realroot counts. `notInvertible` (G809) comes from errorRefusal: Giac's "Not invertible" of a matrix. The `StatsRefusal` codes (G223) come from stats.ts: linreg and stats1 refusing their data; the `WordRefusal` codes
  *  (G229) from wordOps.ts: a word operation refusing its arguments. */
 /** The refusals a check of ours gives (all but the stats and word ones and `notInvertible`, which only errorRefusal reads;
  *  G223, G229, G809; and G555's `matrixOverMatrix`, which only the shape walk gives, nonsquare.ts). */
-export type CheckRefusal = "integralDiverges" | "seriesDiverges" | "sumUnchecked" | "noLimit" | "undecided" | "divisionByZero" | "overflow" | "underflow" | "noValue" | "notSquare" | "listPlusNumber" | "listAsArguments" | "listInArgument" | "lengthsDiffer" | "vectorsOnly" | "unknownFunction" | "notHere";
+export type CheckRefusal = "integralDiverges" | "seriesDiverges" | "sumUnchecked" | "noLimit" | "undecided" | "divisionByZero" | "overflow" | "underflow" | "noValue" | "notSquare" | "listPlusNumber" | "listAsArguments" | "listInArgument" | "lengthsDiffer" | "vectorsOnly" | "unknownFunction" | "notHere" | "rootsLost";
 export type Refusal = StatsRefusal | WordRefusal | CheckRefusal | "notInvertible" | "matrixOverMatrix" | IndexRefusal;
 
 /** A check's answer: the result stands, it is refused, or the check could not finish (an error or Giac's timeout), in
