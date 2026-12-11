@@ -71,7 +71,7 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B70l | [G841](packages/G841.md) an integral of an identically zero integ … | gorge, Opus | `p1/gorge-zerointegral` | – |
+| B70l1 | [G841f1](packages/G841f1.md) G841 answered: merge the proven-zero integral | gorge, Sonnet | `p1/gorge-zerointegral` | – |
 | B70n | [G842](packages/G842.md) Solve finds a root near a domain edge, a … | gorge, Opus | `p1/gorge-edgeroots` | G838 |
 | B70o | [G843](packages/G843.md) Solve answers the root nearest the guess … | gorge, Opus | `p1/gorge-nearestroot` | G842 |
 | B70p | [G844](packages/G844.md) Solve's and the Plot's info lines say wh … | gorge, Opus | `p1/gorge-solvecorners` | G505, G838 |
@@ -79,6 +79,7 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 | B70r | [G851](packages/G851.md) √(1/bⁿ), b a negative constant, n odd ≥ 3 | gorge, Opus | `p1/gorge-sqrtinvpow` | – |
 | B70s | [G852](packages/G852.md) sign of a negative-exponent root; 0^x | gorge, Opus | `p1/gorge-signnegexp` | – |
 | B70t | [G853](packages/G853.md) Extremum and Intersection: y = 0 only when proved | gorge, Opus | `p1/gorge-extremumzero` | – |
+| B70u | [G864](packages/G864.md) √(x³) stays unfolded unless x ≥ 0 is proven | gorge, Opus | `p1/gorge-oddpowroot` | – |
 | B72 | [G533](packages/G533.md) the hunt's golden rows, part 2: HUNT-2's rows with an oracle, in Home and CAS at 12 and 30 … | gorge, Opus | `p1/gorge-huntdecisions` | G509 |
 | B73 | [G534](packages/G534.md) the hunt's golden rows, part 3: CAS, units, Solve and the Function views … | gorge, Opus | `p1/gorge-huntviews` | G509 |
 | B74 | [A161](packages/A161.md) `size-check.ts` keeps the rule and the newest raise; the raise history stays in git … | annabell, Opus | `p1/annabell-pinlog` | – |
