@@ -8,6 +8,7 @@
 import type { ChipTable } from "../input/chips.ts";
 import { chipSlot } from "../input/chipUnit.ts";
 import { unitText } from "../i18n/enUnits.ts";
+import { unitCheckText } from "./messages.ts";
 import { END, constLabels, namedRequest, slotFormula, slotReading, unitRequest, type Namer, type NamesFound, type SlotFormula } from "../input/unitFormula.ts";
 import type { Alternative } from "./alternatives.ts";
 import type { PadEmit } from "./pad.ts";
@@ -15,7 +16,7 @@ import { shownOf, type Shown, type UnitFormat } from "./result.ts";
 import { formulaKey, formulaShownOf } from "./formulaShown.ts";
 import type { CellLeg } from "./userCells.svelte.ts";
 import { SlotModel, type PadAction, type Reading, type SlotCatalogue } from "./slot.ts";
-import { isFormula, type FormulaResult, type Quantity, type UnitError, type UnitRequest, type UnitSlot } from "./types.ts";
+import { isCheck, isFormula, type FormulaResult, type Quantity, type UnitCheck, type UnitError, type UnitRequest, type UnitSlot } from "./types.ts";
 import type { AltSource } from "./alternatives.ts";
 import type { AngleUnit } from "../calc/port.ts";
 import { keptSlots, leaveLine } from "./kept.ts"; // R902: the line left with slots, for Home's note; R760: and the slots, while it stands
@@ -27,7 +28,7 @@ export interface ViewHost {
   /** Write a slot's LaTeX into its prompt (the field's setPromptValue). */
   write(id: string, latex: string): void;
   /** G387: Calc.units; R347: a request with `letters` (R346) may get a FormulaResult, which the view draws. */
-  evaluate(req: UnitRequest): Promise<Quantity | FormulaResult | UnitError>;
+  evaluate(req: UnitRequest): Promise<Quantity | FormulaResult | UnitCheck | UnitError>;
   /** Math: Find on units; a pick comes back through `apply`. `into`: an empty user cell was pressed (R24d), the pick sets it.
    *  `dim`: R62's "More…", only the units of that dimension. */
   find(into?: { key: string; leg: CellLeg }, dim?: string): void;
@@ -624,6 +625,11 @@ export class UnitView {
     this.shown = { kind: "working" };
     try {
       const got = await this.#host.evaluate(req);
+      // G388: an equation's verdict is a line of words: no row of alternatives, no Home row
+      if (isCheck(got)) {
+        if (run === this.#run) [this.shown, this.#result] = [{ kind: "message", text: unitCheckText(got, this.#host.format()) }, undefined];
+        return;
+      }
       // R347: a formula's row has no SI with a prefix (a formula has no size to pick one by)
       const alts = "error" in got ? [] : await this.#host.alternatives(isFormula(got) ? { dimension: got.dimension, shownSlot: got.shownSlot, siPrefixed: "" } : got, req).catch(() => []);
       // the chip's own text is the unit (the index's symbol for ton is s_ton)
