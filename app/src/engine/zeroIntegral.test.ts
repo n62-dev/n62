@@ -52,6 +52,13 @@ describe.skipIf(!giacAvailable())("G841: Home, an integral of an identically zer
     expect(h.home("g841a+2", defaultHomeSettings).result.display).toBe("2");
   });
 
+  // the owner's answer (2026-12-11): only a whole integral is proved; inside a larger expression the time-out stays
+  it("control: int(sin(x)^2+cos(x)^2-1,x,0,1)+1 still ends ERR timeout", () => {
+    const r = h.home("int(sin(x)^2+cos(x)^2-1,x,0,1)+1", defaultHomeSettings).result;
+    expect(r.ok).toBe(false);
+    expect(r.error).toBe("timeout");
+  });
+
   it("control: int(sin(x)^2+cos(x)^2,x,0,1) = 1", () => {
     const r = h.home("int(sin(x)^2+cos(x)^2,x,0,1)", defaultHomeSettings).result;
     expect(r.display).toBe("1");
