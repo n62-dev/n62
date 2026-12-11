@@ -59,7 +59,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N50 | [R1005](packages/R1005.md) no note for a name whose slot is empty | ron, Opus | `p1/ron-nofreenote` | – |
 | N51 | [R1006](packages/R1006.md) armed Shift or Alpha draws no ring on the lit legends | ron, Opus | `p1/ron-armednoring` | – |
 | N52 | [R996](packages/R996.md) log with three values, or a subscript base and two, is refused, not cut | ron, Opus | `p1/ron-logarity` | – |
 | N53 | [R995](packages/R995.md) the number pad's decimal key types the decimal mark on every layout | ron, Opus | `p1/ron-numpaddecimal` | – |
