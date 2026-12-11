@@ -105,7 +105,7 @@ Cost: one `evalf` more (~1 ms, desktop) per irrational or float result.
 **Risk:** both evaluations wrong in the same way is not caught (2.3 #2; section 9 risk 1), hence `⚠` for an unaudited function's float.
 **Would change if:** Tab One timing shows the extra `evalf` costs over 20 % of Enter p95; then the check runs only above 15 digits and for float-returning inputs.
 
-**Built in G3:** stored floats keep their facts and a result using them inherits the weakest; `evalf(e,n)` shows n digits; a value 0 in every evaluation that is not exactly rational shows `⚠` without a count, never `≈ 0` ([archive](archive/04-built-2026-11.md) section 18); a whole definite integral whose exact run timed out is `= 0` when Giac's simplify makes its integrand 0 and its numeric integral is within 10^(10−d) of 0 at Digits d = P and P + 20, shrinking between them (G841, `zeroIntegral.ts`).
+**Built in G3:** stored floats keep their facts and a result using them inherits the weakest; `evalf(e,n)` shows n digits; a value 0 in every evaluation that is not exactly rational shows `⚠` without a count, never `≈ 0` ([archive](archive/04-built-2026-11.md) section 18); a definite integral that timed out is `= 0` if simplify makes its integrand 0 and its numeric one is below 10^(10−d) at d = P, P + 20, shrinking (G841).
 
 ### 2.5 Decision: digits up to 30
 
