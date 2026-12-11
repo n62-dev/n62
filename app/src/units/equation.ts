@@ -34,12 +34,21 @@ function compared(giac: Giac): boolean | undefined {
 /** The value of a side is exact: its facts, no σ, no constant with a σ. */
 const exact = (q: Quantity, job: UnitJob): boolean => q.value.facts.exact && !q.unc && !job.inexact;
 
+/** The relation at the top of `text`: the head of the bridge's tree of it unevaluated (`treeOf`, P20), else null. */
+function relationOf(text: string, treeOf: (text: string) => ParseNode | null | undefined): string | null {
+  const top = treeOf(`quote(${text})`);
+  return Array.isArray(top) && top[0] === 1 && RELATIONS.has(top[1]) ? top[1] : null;
+}
+
 /** The verdict on an equation's job (`sides`, equationJob.ts): a side's refusal, the mismatch of the two dimensions (the
- *  left's first), or UnitCheck. */
-export function unitCheck(giac: Giac, job: UnitJob, s: HomeSettings, reader: FormulaReader): UnitCheck | UnitError {
+ *  left's first), or UnitCheck with R121's names (`read`). A side that is a relation itself (Giac reads a = b < c as
+ *  a = (b < c)) is refused as the text's split would refuse it: a second `=`, or another relation. */
+export function unitCheck(giac: Giac, job: UnitJob, s: HomeSettings, reader: FormulaReader, treeOf: (text: string) => ParseNode | null | undefined, read: () => readonly string[]): UnitCheck | UnitError {
   const t0 = performance.now();
   if (!job.sides) return { error: "engine", detail: "an equation without its sides" };
   const [lj, rj] = job.sides;
+  const inner = relationOf(lj.expr, treeOf) ?? relationOf(rj.expr, treeOf);
+  if (inner !== null) return { error: inner === "=" ? "equationMany" : "relation" };
   const left = unitEval(giac, lj, s, reader);
   if (isUnitError(left)) return left;
   if (!isFormula(left)) keepSide(giac, "pasuL");
@@ -49,19 +58,18 @@ export function unitCheck(giac: Giac, job: UnitJob, s: HomeSettings, reader: For
   const [a, b] = [left.dimension, right.dimension];
   if (a === null || b === null) return { error: "engine", detail: "a side of 0 without a dimension" };
   if (a !== b) return { error: "dimension", dims: [a, b] };
-  const verdict: UnitCheck = { kind: "check", dimension: a, dimensionText: dimensionText(a), unit: left.unit, ms: 0 };
+  const names = read();
+  const verdict: UnitCheck = { kind: "check", dimension: a, dimensionText: dimensionText(a), unit: left.unit, ...(names.length ? { names: [...names] } : {}), ms: 0 };
   if (isFormula(left) || isFormula(right)) return { ...verdict, ms: performance.now() - t0 };
   const equal = exact(left, lj) && exact(right, rj) ? compared(giac) : undefined;
   return { ...verdict, values: [left, right], ...(equal !== undefined ? { equal } : {}), ms: performance.now() - t0 };
 }
 
-/** The unit view's answer to a job (EngineHost.unitsOrFormula): by the relation at the top of `job.expr`, the head of
- *  the bridge's tree of it unevaluated (`treeOf`, P20), an equation's verdict, or another relation's refusal; else
- *  unitEval's answer with R121's names (`read`). */
+/** The unit view's answer to a job (EngineHost.unitsOrFormula): by the relation at the top of `job.expr` (relationOf),
+ *  an equation's verdict, or another relation's refusal; else unitEval's answer; both with R121's names (`read`). */
 export function unitAnswer(giac: Giac, job: UnitJob, s: HomeSettings, reader: FormulaReader, treeOf: (text: string) => ParseNode | null | undefined, read: () => readonly string[]): Quantity | FormulaResult | UnitCheck | UnitError {
-  const top = treeOf(`quote(${job.expr})`);
-  const relation = Array.isArray(top) && top[0] === 1 && RELATIONS.has(top[1]) ? top[1] : null;
-  if (relation === "=") return unitCheck(giac, job, s, reader);
+  const relation = relationOf(job.expr, treeOf);
+  if (relation === "=") return unitCheck(giac, job, s, reader, treeOf, read);
   if (relation !== null) return { error: "relation" };
   return withNames(unitEval(giac, job, s, reader), read);
 }

@@ -4,20 +4,21 @@
 // formula; an end slot is refused. Whether the job is an equation is the host's to read from the bridge's tree
 // (units/equation.ts); this split only finds the text of the two sides. Plain TS, no engine.
 import { walk } from "../engine/giacPrint.ts";
+import { withPlaceholders } from "./placeholders.ts";
 import type { UnitError, UnitJob, UnitRequest } from "./types.ts";
 
-/** The two sides of a formula with exactly one `=` outside brackets (not part of <=, >=, !=, ==, :=, =>), else null. */
-export function equationSides(formula: string): [string, string] | null {
+/** The two sides of a formula with exactly one `=` outside brackets (not part of <=, >=, !=, ==, :=, =>); "many" with
+ *  two or more (a = b = c: no equation of two sides, refused); null with none, or a side empty. */
+export function equationSides(formula: string): [string, string] | "many" | null {
   const at: number[] = [];
   walk(formula, 0, (k, depth, ch) => {
     if (depth === 0 && ch === "=" && !"<>!=:".includes(formula.charAt(k - 1)) && !"=>".includes(formula.charAt(k + 1))) at.push(k);
   }, "typed");
+  if (at.length > 1) return "many";
   if (at.length !== 1) return null;
   const [left, right] = [formula.slice(0, at[0]).trim(), formula.slice(at[0]! + 1).trim()];
   return left && right ? [left, right] : null;
 }
-
-const PLACEHOLDER = /\bpas([uk])(\d+)\b/g;
 
 /** A σ chip's slot index on its side (null: its value is on the other side, where the chip is not read). */
 const sideSlot = (n: number | undefined): number | null => (n === undefined ? null : n - 1);
@@ -27,14 +28,14 @@ const sideSlot = (n: number | undefined): number | null => (n === undefined ? nu
 export function sideRequest(req: UnitRequest, side: string): UnitRequest {
   const used = { u: new Set<number>(), k: new Set<number>() };
   // the placeholders, read as build.ts reads them
-  side.replace(PLACEHOLDER, (all, kind: "u" | "k", n: string) => {
-    used[kind].add(Number(n));
+  withPlaceholders(side, (kind, n, all) => {
+    used[kind].add(n);
     return all;
   });
   const order = (s: Set<number>): number[] => [...s].sort((a, b) => a - b);
   const renumber = { u: new Map(order(used.u).map((n, i) => [n, i + 1])), k: new Map(order(used.k).map((n, i) => [n, i + 1])) };
-  const formula = side.replace(PLACEHOLDER, (all, kind: "u" | "k", n: string) => {
-    const to = renumber[kind].get(Number(n));
+  const formula = withPlaceholders(side, (kind, n, all) => {
+    const to = renumber[kind].get(n);
     return to === undefined ? all : `pas${kind}${to}`;
   });
   const { end: _end, lone: _lone, ...rest } = req;
@@ -48,8 +49,9 @@ export function sideRequest(req: UnitRequest, side: string): UnitRequest {
 }
 
 /** The job of an equation: each side's job (`build`, build.ts buildJob of sideRequest) with both sides' typed units, the
- *  left's first, so the two show in one unit; `expr` and `number` are `(left)=(right)`. An end slot is refused: both
- *  sides are shown in one unit already. */
+ *  left's first, so the two show in one unit; `expr` and `number` are `(left)=(right)`; R121's `names` and `slotted` as
+ *  the request's (the host's note on the names read as pure numbers leaves them out). An end slot is refused: both sides
+ *  are shown in one unit already. */
 export function equationJob(req: UnitRequest, [l, r]: [string, string], build: (side: UnitRequest) => UnitJob | UnitError): UnitJob | UnitError {
   if (req.end) return { error: "equationEnd" };
   const [a, b] = [build(sideRequest(req, l)), build(sideRequest(req, r))];
@@ -57,5 +59,5 @@ export function equationJob(req: UnitRequest, [l, r]: [string, string], build: (
   if ("error" in b) return b;
   const shows = [...(a.shows ?? []), ...(b.shows ?? [])];
   const both = (j: UnitJob): UnitJob => (shows.length ? { ...j, shows } : j);
-  return { expr: `(${a.expr})=(${b.expr})`, number: `(${a.number})=(${b.number})`, inexact: a.inexact || b.inexact, sides: [both(a), both(b)] };
+  return { expr: `(${a.expr})=(${b.expr})`, number: `(${a.number})=(${b.number})`, inexact: a.inexact || b.inexact, names: req.names, slotted: req.slotted, sides: [both(a), both(b)] };
 }

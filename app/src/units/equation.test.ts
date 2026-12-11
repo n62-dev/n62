@@ -71,6 +71,36 @@ describe.skipIf(!giacAvailable() || !hasIndex)("an equation in the unit view (G3
     expect(text("pasupm(10,0.1)*{N}=5*{kg}*3*{m / s^2}")).toBe("Units match: N. ≈ 10.00 ± 0.10 N and = 15 N, not compared exactly");
   });
 
+  it("a float side is not exact: both values with their marks, never 'Both sides' or 'differ' from rounding", () => {
+    // √2 = 1.41421356237309…, 1.41421356237 at 12 digits; the float's rounding is no difference
+    expect(text("sqrt(2.)*{m}=1.41421356237*{m}")).toBe("Units match: m. ≈ 1.41421356237 m and = 1.41421356237 m, not compared exactly");
+    expect(text("sqrt(2.)*{m}=sqrt(2.)*{m}")).toBe("Units match: m. ≈ 1.41421356237 m and ≈ 1.41421356237 m, not compared exactly");
+  });
+
+  it("a side with an inexact constant (job.inexact) is not compared, even where the shown values agree", () => {
+    // G = 6.6743E-11 m³/(kg·s²) ± 1.5E-15 (CODATA, units.yaml d42): G·1 kg²/1 m² is 6.6743E-11 N
+    expect(text("{=G}*{kg^2}/{m^2}=6.6743E-11*{N}")).toBe("Units match: N. ≈ 6.67430E-11 ± 1.5E-15 N and = 6.6743E-11 N, not compared exactly");
+    // μ₀·ε₀·c² is exactly 1 (units.yaml q05), its σ 0: still a value of inexact constants, never "Both sides"
+    expect(text("{=mu_0}*{=epsilon_0}*{=c}^2=1")).toBe("Units match: a pure number. ≈ 1 ± 0 and = 1, not compared exactly");
+  });
+
+  it("a value not shown exactly keeps its ≈ in the 'differ' and 'Both sides' verdicts (principle 3)", () => {
+    // 1/3 = 0.333…, shown 0.333333333333 (≈); 0.333333333333 is exact: they differ, and the marks say why
+    expect(text("1/3*{m}=0.333333333333*{m}")).toBe("Units match: m. The values differ: ≈ 0.333333333333 m and 0.333333333333 m");
+    expect(text("1/3*{m}=(2/6)*{m}")).toBe("Units match: m. Both sides ≈ 0.333333333333 m");
+  });
+
+  it("two = are refused with words, not the engine's error; so is a side that is a relation (a = b < c)", () => {
+    expect(text("1*{m}=1*{m}=1*{m}")).toBe("refused: An equation has one =: check each pair apart");
+    expect(text("1*{m}=1*{m}<2*{m}")).toBe("refused: The unit view checks = only");
+  });
+
+  it("R121: a stored name read as a pure number is named after the verdict, as without the =", () => {
+    host.home("B:=5", defaultHomeSettings);
+    expect(text("B*2*{m}=10*{m}")).toBe("Units match: m. Both sides 10 m; B has no unit: a Home value");
+    host.home("purge(B)", defaultHomeSettings);
+  });
+
   it("<, ≤, >, ≥ and ≠ are refused: the view checks = only", () => {
     for (const r of ["<", "<=", ">", ">=", "!="]) expect(text(`x*{m}${r}2*{m}`)).toBe("refused: The unit view checks = only");
   });
@@ -90,8 +120,9 @@ describe.skipIf(!giacAvailable() || !hasIndex)("an equation in the unit view (G3
 describe("an equation's two sides (G388, equationJob.ts)", () => {
   it("one = outside brackets splits the formula; the other relations, a store and a nested = do not", () => {
     expect(equationSides("10*pasu1=(5*pasu2)*(2*pasu3)")).toEqual(["10*pasu1", "(5*pasu2)*(2*pasu3)"]);
-    for (const f of ["x*pasu1<=2*pasu2", "x*pasu1>=2*pasu2", "x*pasu1!=2*pasu2", "x*pasu1==2*pasu2", "x:=2*pasu1", "3*pasu1=>x", "sin(1*pasu1=2)", "a=b=c", "=2*pasu1"])
+    for (const f of ["x*pasu1<=2*pasu2", "x*pasu1>=2*pasu2", "x*pasu1!=2*pasu2", "x*pasu1==2*pasu2", "x:=2*pasu1", "3*pasu1=>x", "sin(1*pasu1=2)", "=2*pasu1"])
       expect(equationSides(f)).toBeNull();
+    expect(equationSides("a*pasu1=b*pasu2=c*pasu3")).toBe("many");
   });
 
   it("a side keeps its own slots and constants, renumbered from 1 in the request's order, and no end slot", () => {

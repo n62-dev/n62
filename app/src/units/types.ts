@@ -231,6 +231,8 @@ export interface UnitCheck {
   unit: string;
   values?: [Quantity, Quantity];
   equal?: boolean;
+  /** R121: as Quantity's, the stored names the equation read as pure numbers. */
+  names?: string[];
   ms: number;
 }
 
@@ -336,6 +338,8 @@ export type UnitError =
   | { error: "relation" }
   /** G388: an equation with an end slot: both sides are shown in one unit already. */
   | { error: "equationEnd" }
+  /** G388: two `=` or more (a = b = c): an equation has two sides. */
+  | { error: "equationMany" }
   /** G390: the line stores a name (`x:=3 m`, `3 m ▶ x`, sto, purge): the unit view does not store, it would leave our dimension symbols in the name. */
   | { error: "store" }
   /** G234: a unit of your own that no definition has (deleted, or a restore without it): `name` is its name. */

@@ -63,15 +63,22 @@ export function unitWhyText(w: UncWhy): string {
   return unitText(w === "order2" ? "units.why.order2" : w === "jump" ? "units.why.jump" : "units.why.singular");
 }
 
-/** G388: an equation's verdict (docs/04 4.3): the units match, then both sides' values; letters leave the values out,
- *  and values not compared exactly are shown with their marks (as the view marks a value: ≈ with a σ, ⚠ kept). */
+/** G388: an equation's verdict (docs/04 4.3): the units match, then both sides' values; letters leave the values out.
+ *  A value carries its mark whenever it is not "=" (as the view marks a value: ≈ with a σ, ⚠ kept): 1/3 m shown as
+ *  0.333333333333 m is ≈; values not compared exactly carry theirs, "=" too. R121's note on the names read as pure
+ *  numbers follows the verdict. */
 export function unitCheckText(c: UnitCheck, o: FormatOptions = { format: "STD", digits: 12 }): string {
+  const verdict = checkVerdict(c, o);
+  return c.names?.length ? unitText("units.check.names", { verdict, note: unitNamesText(c.names) }) : verdict;
+}
+
+function checkVerdict(c: UnitCheck, o: FormatOptions): string {
   const unit = c.unit || unitText("units.pure");
   if (!c.values) return unitText("units.check.letters", { unit });
-  const side = (q: Quantity, marked: boolean): string => {
+  const side = (q: Quantity, always: boolean): string => {
     const m = markOf(precisionFacts(q.value), o)?.mark;
     const mark = m === "⚠" ? "⚠" : q.unc ? "≈" : (m ?? "≈");
-    return `${marked ? `${mark} ` : ""}${q.unc?.shown ?? q.value.display}${q.unit ? ` ${q.unit}` : ""}`;
+    return `${always || mark !== "=" ? `${mark} ` : ""}${q.unc?.shown ?? q.value.display}${q.unit ? ` ${q.unit}` : ""}`;
   };
   const [a, b] = c.values;
   if (c.equal === true) return unitText("units.check.equal", { unit, value: side(a, false) });

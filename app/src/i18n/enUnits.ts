@@ -16,6 +16,9 @@ export const enUnits = {
   "units.check.letters": "Units match: {unit} (values not compared: letters)",
   "units.relation": "The unit view checks = only",
   "units.equationEnd": "An equation has no end slot",
+  "units.equationMany": "An equation has one =: check each pair apart",
+  // G388: the verdict, then R121's note on the names read as pure numbers ({note}, units.note.name)
+  "units.check.names": "{verdict}; {note}",
   "units.cycle.rpm": "{unit} counts turns: write tr/min for an angular speed",
   "units.cycle.rev": "{unit} counts turns: write tr for an angle",
   "units.power": "VA, var and W differ by the power factor",
