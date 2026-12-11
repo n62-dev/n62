@@ -7,7 +7,7 @@ import type { ChipEntry, ChipFactsTable } from "./chipFacts.ts";
 import type { PrecisionWarn, PrecisionWhy } from "./format.ts";
 import type { Refusal } from "./converge.ts";
 import type { StoreRefusal } from "./stores.ts";
-import type { FormulaResult, Quantity, UnitError, UnitJob } from "../units/types.ts";
+import type { FormulaResult, Quantity, UnitCheck, UnitError, UnitJob } from "../units/types.ts";
 
 export type { ChipEntry, ChipFactsTable, ConstEntry, ConstTable, HomeResult, HomeSettings };
 
@@ -287,7 +287,7 @@ export interface MathEngine {
   /** Num table: rows by x, each cell what Home shows for fn at x. One engine call. */
   table(req: TableRequest, settings: HomeSettings): Promise<HomeResult[][]>;
   /** The unit view (G16, docs/04 4.2): a job built by units/build.ts, evaluated in Home's mode. */
-  units(job: UnitJob, settings: HomeSettings): Promise<Quantity | FormulaResult | UnitError>;
+  units(job: UnitJob, settings: HomeSettings): Promise<Quantity | FormulaResult | UnitCheck | UnitError>;
   /** Raw Giac call in whatever mode the engine is in (tools and benchmarks; not the UI). */
   eval(input: string): Promise<EvalResult>;
   /** The definitions log (docs/04 6.2): what the user defined, the stored log included once it has been read. */

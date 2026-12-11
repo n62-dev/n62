@@ -14,7 +14,7 @@ import { callsOf, isError, isNameChar, mapNames, names, splitList, topLevelArgs 
 import { PASDEG } from "../engine/angles.ts";
 import { decimalToString, roundSignificant } from "../engine/format.ts";
 import { BASES, dimKeyOf, dimensionText, isExponent, parseDimKey, siSlot, siUnit } from "./dims.ts";
-import { isUnitError, type FormulaResult, type Quantity, type Uncertainty, type UncVar, type UnitError, type UnitJob, type UnitNote, type UnitSlot } from "./types.ts";
+import { isUnitError, type FormulaResult, type Quantity, type UnitCheck, type Uncertainty, type UncVar, type UnitError, type UnitJob, type UnitNote, type UnitSlot } from "./types.ts";
 import { FULL_LIMIT } from "../state/results.ts";
 import { limitDigits, worseFacts } from "./sigmaFacts.ts";
 import { expandedText, parseDecimal, relativeSigma, shortForm, shownWithUncertainty, uncertaintyText } from "./uncertainty.ts";
@@ -606,9 +606,9 @@ function endMismatch(giac: Giac, job: UnitJob, dimension: string, end: string, n
 }
 
 /** G387: an answer that cannot be a formula result (its job had no `letters`) as Quantity's type: one would be the
- *  engine's error. */
-export function withoutFormula(r: Quantity | FormulaResult | UnitError): Quantity | UnitError {
-  return isUnitError(r) || !("expression" in r) ? r : { error: "engine", detail: "a formula result" };
+ *  engine's error; G388: so would an equation's verdict. */
+export function withoutFormula(r: Quantity | FormulaResult | UnitCheck | UnitError): Quantity | UnitError {
+  return isUnitError(r) || !("expression" in r || "kind" in r) ? r : { error: "engine", detail: "a formula result or an equation's verdict" };
 }
 
 /** Evaluates a job in the engine's current (Home) mode. One Giac call when the value is rational; the agreement

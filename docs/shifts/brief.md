@@ -59,7 +59,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N36c | [A303](packages/A303.md) no step holds the merge queue while it waits for the CPU (owner, 2026-12-11: first) | annabell, Opus | `p1/annabell-devicewaits` | – |
 | N52 | [R996](packages/R996.md) log with three values, or a subscript base and two, is refused, not cut | ron, Opus | `p1/ron-logarity` | – |
 | N53 | [R995](packages/R995.md) the number pad's decimal key types the decimal mark on every layout | ron, Opus | `p1/ron-numpaddecimal` | – |
 | N57 | [R997](packages/R997.md) names outside Home's Enter join the registry (before the Units chain: the same lines of open.ts) | ron, Opus | `p1/ron-namesdrawn` | – |
@@ -115,9 +114,7 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C59 | [S97](packages/S97.md) email 9 to Parisse: the patches his newest tarball lacks (owner, 2026-12-11: first) | sandra, Opus | `p1/sandra-email9` | – |
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
-| C40 | [G388](packages/G388.md) an equation in the unit view checks its unit … | gorge, Opus | `p1/gorge-unitequation` | – |
 | C43 | [G575](packages/G575.md) CAS shows ∫₋₁¹√(1−x²)dx as π/2, … | gorge, Opus | `p1/gorge-regroupconst` | – |
 | C44 | [A200](packages/A200.md) the `--fetch-only` test's flake: the build s … | annabell, Opus | `p1/annabell-fetchflake` | – |
 | C45 | [A206](packages/A206.md) the workaround register and its canaries are … | annabell, Opus | `p1/annabell-registercheck` | – |
