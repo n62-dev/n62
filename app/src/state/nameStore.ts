@@ -7,7 +7,8 @@
 // (setOwned). R356: a line's new name tokens are allocated at Enter and held before its job (state/jobRun.ts); after a
 // row, the stored names it left join by the seed's rule. R1001: only a store or a definition keeps a pair: a pair a row only
 // reads is held for the page (its job and its drawing) and never written to `names`, so a row that stores nothing leaves the
-// backup's part as it was. A lazy chunk: the session loads it once the engine is ready.
+// backup's part as it was; R1001f1: at a start (a relaunch, a restore) the pairs the stored history's rows read are held
+// again, so Copy and the export of an old row write its display. A lazy chunk: the session loads it once the engine is ready.
 import type { Calc, UserName } from "../calc/port.ts";
 import type { MathEngine } from "../engine/types.ts";
 import type { WorkerEngine } from "../engine/workerEngine.ts";
@@ -16,6 +17,20 @@ import { dataText } from "../i18n/enData.ts";
 import { functionsIn, leadingName, namesIn, wholeCall } from "../engine/giacPrint.ts";
 import type { Kv } from "./storage.ts";
 import { namesOk, NAMES_KEY, SEED_KEYS, seedPairs, seedSources, type NamesRecord, type SeedSources } from "./names.ts";
+
+/** The pairs commit adds to `t` (a display it holds is kept; a Greek display whose engine name is a plain pair's is its
+ *  alias; past MAX_SPELLED a spelled one is left out); `t` itself when none joins. */
+function grow(t: NameTable, pairs: readonly NamePair[]): NameTable {
+  for (const p of pairs) {
+    if (t.byDisplay.has(p.display)) continue;
+    const owner = t.byEngine.get(p.engine);
+    const spelled = p.display !== p.engine;
+    if (spelled && t.spelled >= MAX_SPELLED) continue;
+    if (owner === undefined && !p.alias) t = t.add({ display: p.display, engine: p.engine });
+    else if (owner === p.engine && spelled) t = t.add({ display: p.display, engine: p.engine, alias: true });
+  }
+  return t;
+}
 
 /** The engine's free test (one call for all names). An engine without a worker (the fake engine) holds every name free. */
 export type FreeTest = (names: readonly string[]) => Promise<boolean[]>;
@@ -98,9 +113,32 @@ class NameStore {
       }
       this.held.clear();
       this.hand(new NameTable(pairs));
+      await this.holdHistory(kv);
       this.read = true;
     }
     await this.recheck();
+  }
+
+  /** R1001f1: the pairs the stored history's rows read (noteRow's rule over the history key), held for the page again and
+   *  never written: each engine name free, a Greek group's too (one Giac holds now is not held, so no note refuses it). */
+  private async holdHistory(kv: Kv): Promise<void> {
+    const src = seedSources({ history: await kv.get("history") });
+    const t = this.table;
+    const fresh: SeedSources = {
+      stored: [],
+      plain: src.plain.filter((n) => !t.byDisplay.has(n) && !t.byEngine.has(n)),
+      greek: src.greek.filter((g) => !t.byDisplay.has(g.display)),
+    };
+    if (fresh.plain.length + fresh.greek.length === 0) return;
+    // a Greek group whose engine name is already a plain pair's is that pair's alias (seedPairs needs the plain name)
+    const plainOf = fresh.greek.map((g) => g.engine).filter((e) => t.byEngine.get(e) === e);
+    const asked = [...new Set([...fresh.plain, ...fresh.greek.map((g) => g.engine)])];
+    const answers = await this.free(asked);
+    const by = new Map(asked.map((n, k) => [n, answers[k] === true]));
+    const isFree = (n: string): boolean => by.get(n) === true;
+    const grown = grow(t, seedPairs({ ...fresh, stored: plainOf }, (ns) => ns.map(isFree)).filter((p) => isFree(p.engine)));
+    for (const p of grown.pairs) if (!t.byDisplay.has(p.display)) this.held.add(p.display);
+    this.hand(grown);
   }
 
   /** The re-check: each pair's engine name, free or the user's own, else Giac's now. */
@@ -150,15 +188,7 @@ class NameStore {
     // R1001: a pair the page held is kept now, as it stands in the table
     const kept = hold ? [] : pairs.filter((p) => this.held.has(p.display) && this.table.byDisplay.get(p.display) === p.engine);
     for (const p of kept) this.held.delete(p.display);
-    let t = this.table;
-    for (const p of pairs) {
-      if (t.byDisplay.has(p.display)) continue;
-      const owner = t.byEngine.get(p.engine);
-      const spelled = p.display !== p.engine;
-      if (spelled && t.spelled >= MAX_SPELLED) continue;
-      if (owner === undefined && !p.alias) t = t.add({ display: p.display, engine: p.engine });
-      else if (owner === p.engine && spelled) t = t.add({ display: p.display, engine: p.engine, alias: true });
-    }
+    const t = grow(this.table, pairs);
     if (t === this.table) return kept.length ? this.write() : undefined;
     // the free test of each new pair's engine name, as the start's re-check asks it: a Greek group joins with no test of
     // its own (seedPairs), and one Giac holds (`\operatorname{\beta d}`: betad) is refused on read from now on, as after a
