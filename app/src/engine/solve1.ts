@@ -71,20 +71,22 @@ export interface SolveResult {
 
 /** Internal numbers only (search points, comparisons); never shown to users. */
 export function num(s: string): number | undefined {
+  const v = numeral(s);
+  return v !== undefined && Number.isFinite(v) ? v : undefined;
+}
+
+/** A plain decimal numeral (sign, digits, exponent) as a JS number: ±Infinity past double range. */
+function numeral(s: string): number | undefined {
   const t = negZero(s.trim());
-  if (!/^-?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/.test(t)) return undefined;
-  const v = Number(t);
-  return Number.isFinite(v) ? v : undefined;
+  return /^-?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/.test(t) ? Number(t) : undefined;
 }
 
 /** G842: a value for the sign test only. As num(), but a real number past double range is ±Infinity, and so is Giac's
  *  signed ±infinity (ln(0)); the unsigned `infinity` of a pole stays undefined. */
 export function signedNum(s: string): number | undefined {
-  const t = negZero(s.trim());
+  const t = s.trim();
   if (t === "+infinity" || t === "-infinity") return t.startsWith("-") ? -Infinity : Infinity;
-  if (!/^-?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/.test(t)) return undefined;
-  const v = Number(t);
-  return Number.isNaN(v) ? undefined : v;
+  return numeral(t);
 }
 
 const ordView = new DataView(new ArrayBuffer(8));
