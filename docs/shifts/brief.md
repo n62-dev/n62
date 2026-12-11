@@ -59,6 +59,7 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
+| N36c | [A303](packages/A303.md) no step holds the merge queue while it waits for the CPU (owner, 2026-12-11: first) | annabell, Opus | `p1/annabell-devicewaits` | – |
 | N51 | [R1006](packages/R1006.md) armed Shift or Alpha draws no ring on the lit legends | ron, Opus | `p1/ron-armednoring` | – |
 | N52 | [R996](packages/R996.md) log with three values, or a subscript base and two, is refused, not cut | ron, Opus | `p1/ron-logarity` | – |
 | N53 | [R995](packages/R995.md) the number pad's decimal key types the decimal mark on every layout | ron, Opus | `p1/ron-numpaddecimal` | – |
