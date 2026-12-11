@@ -70,6 +70,12 @@ describe.skipIf(!giacAvailable())("G840: a huge exact fraction is shown by its v
     expect(casWhy(input, r)).toBe("⚠ too long to show exactly");
   });
 
+  it("control: CAS of a non-number holding a part past the print limit keeps Giac's text at once, never evaluated at P", () => {
+    // tan(3^10!) at 40 digits runs past the CAS deadline (audit of run 2179): only a number is read by its digits
+    const r = cas("tan(3^factorial(10))-2");
+    expect([r.ok, r.timedOut, r.text, r.numeric]).toEqual([true, false, `tan(${TOO_LARGE})-2`, undefined]);
+  });
+
   it("control: Home's huge integer (G103) stays exact, shown from its digits", () => {
     const r = homeEval(raw, "10^1000000+7", defaultHomeSettings, () => 0);
     expect([r.display, r.facts.exact, r.path, r.exact]).toEqual(["1E1000000", true, "exact-big", undefined]);

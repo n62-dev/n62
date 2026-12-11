@@ -328,8 +328,10 @@ function hugeNumber<P extends CasPost>(r: CasRun<P>, c: CasChecked): CasAnswer |
   const { giac, host, t0, s } = r;
   const digits = Math.trunc(s.digits);
   const P = valuePrecision(digits);
-  const v = giac.value("pcasans", [P, P + 20]);
-  const read = v.kind === "integer" || v.kind === "rational" ? exactFacts(giac, "pcasans", { kind: "scalar" }, digits, Infinity, r.text, v) : null;
+  // the kind first: a non-number holding such a part (tan(3^factorial(10))-2) is never evaluated at P (that runs for ever)
+  const kind = giac.value("pcasans", []).kind;
+  if (kind !== "integer" && kind !== "rational") return null;
+  const read = exactFacts(giac, "pcasans", { kind: "scalar" }, digits, Infinity, r.text, giac.value("pcasans", [P, P + 20]));
   if (!read) return null;
   const facts = read.map((f) => ({ ...f, warn: "unchecked" as const }));
   const checks = { ...(c.refused === "unchecked" ? { existsUnchecked: true } : {}), ...(c.square === "unchecked" ? { squareUnchecked: true } : {}) };

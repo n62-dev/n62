@@ -738,8 +738,11 @@ export function homeEval(
   const b = build(facts, shape, s.digits, "exact", differ);
   store();
   // G103: an integer past Giac's print limit prints as Integer_too_large_for_display: no exact text, its digits are full.
-  // G840: so does a fraction with such a numerator or denominator; it is big too, so Ans continues as a float.
-  const printed = !(shape.kind === "scalar" && (value.kind === "integer" ? value.num === undefined : value.kind === "rational" && tooLargeToPrint(exactText)));
+  // G840: so does a fraction with such a numerator or denominator; it is big too, so Ans continues as a float. The bridge
+  // decides (a part without num/den); Giac's word only parts the print limit from bridge-3's cut, which leaves num/den out
+  // past 2048 digits (api.cc CUT), far below it: (8/7)^40000, parts of 36,000 digits, prints whole and stays exact.
+  const hugePart = value.num === undefined || value.den === undefined;
+  const printed = !(shape.kind === "scalar" && (value.kind === "integer" ? value.num === undefined : value.kind === "rational" && hugePart && tooLargeToPrint(exactText)));
   const full = printed && exactText.length <= FULL_EXACT_MAX ? exactText : b.decimal;
   const big = shape.kind === "scalar" && (facts[0]!.big || !printed);
   // G44f1: an erf Giac computed itself (a non-real argument) leaves the value unaudited.
