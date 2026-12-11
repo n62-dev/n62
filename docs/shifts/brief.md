@@ -72,7 +72,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B70k | [G840](packages/G840.md) a huge exact fraction goes to the float … | gorge, Opus | `p1/gorge-hugerational` | – |
 | B70l | [G841](packages/G841.md) an integral of an identically zero integ … | gorge, Opus | `p1/gorge-zerointegral` | – |
 | B70m | [G839](packages/G839.md) the Area never claims divergence it did … | gorge, Opus | `p1/gorge-areafallback` | G836 |
 | B70n | [G842](packages/G842.md) Solve finds a root near a domain edge, a … | gorge, Opus | `p1/gorge-edgeroots` | G838 |
