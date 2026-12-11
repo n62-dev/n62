@@ -3,7 +3,7 @@
 // (host.ts casRun) and a name set beside a result (storedMark.ts sideShown) both print through it.
 import { backInDegrees, needsDegrees, withoutDegreeQuotient } from "./degrees.ts";
 import { bracesOf, LIST_TYPE, whenCalls } from "./giacPrint.ts";
-import { regrouped } from "./homeEval.ts";
+import { regrouped } from "./regrouped.ts";
 import { floatsShown, hasFloat, type Giac } from "./numeric.ts";
 
 /** The value held in `slot`, printed as `text`, with its floats at the view's `digits` (G38: a float made at P prints all
