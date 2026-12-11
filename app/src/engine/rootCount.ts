@@ -35,16 +35,18 @@ function difference(eq: string): string {
 
 /** The one Giac call: [no assumption on v, is_polynomial, no free name in the coefficients, the count of coefficients
  *  neither DOM_INT nor DOM_RAT, degree, nops(realroot(p)), the real elements of `answer`]; realroot is asked only inside
- *  the rule's scope (-1 outside). An element is real when its float at 30 digits has |im| ≤ 10^-20·(1 + |re|): Giac's
- *  symbolic im() of a rootof draws from its random generator (G624f1, rootofDecimals.ts), and the float of a real rootof
- *  carries rounding noise in im at high Digits (HUNT-2 section 3). The bound can only raise the count shown, so it may
- *  miss a lost root, never refuse a right answer. */
+ *  the rule's scope (-1 outside). An element is real when its float at 30 digits has |im| ≤ 10^-20·(1 + m), m the
+ *  largest modulus of the answer's floats: Giac's symbolic im() of a rootof draws from its random generator (G624f1,
+ *  rootofDecimals.ts), and the float of a real rootof carries rounding noise in im at high Digits (HUNT-2 section 3),
+ *  which scales with the largest root of its minimal polynomial, not with the element (fix round 2). The bound can only
+ *  raise the count shown: it may miss a lost root, and refuses a right answer only when that noise passes it. */
 export function rootCountCall(eq: string, v: string, answer: string): string {
   const p = difference(eq);
   const scoped = `pasrq_->[about(${v})==${v},is_polynomial(pasrq_,${v}),lname(coeff(pasrq_,${v}))==[],` +
     `size(select(pasrt_->type(pasrt_)!=DOM_INT and type(pasrt_)!=DOM_RAT,coeff(pasrq_,${v}))),degree(pasrq_,${v})]`;
   return `(pasrf_->[op(pasrf_),when(pasrf_[0] and pasrf_[1] and pasrf_[2] and pasrf_[3]==0 and pasrf_[4]>=1 and pasrf_[4]<=${ROOT_COUNT_MAX_DEGREE},` +
-    `nops(realroot(${p})),-1),size(select(pasrt_->(pasrv_->abs(im(pasrv_))<=10^-20*(1+abs(re(pasrv_))))(evalf(pasrt_,30)),${answer}))])((${scoped})(${p}))`;
+    `nops(realroot(${p})),-1),(pasra_->(pasrm_->size(select(pasrv_->abs(im(pasrv_))<=pasrm_,pasra_)))` +
+    `(10^-20*(1+max(append(map(pasra_,pasrw_->abs(pasrw_)),0)))))(evalf(${answer},30))])((${scoped})(${p}))`;
 }
 
 /** How Giac prints the call's three tests. */

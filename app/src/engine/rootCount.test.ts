@@ -96,6 +96,21 @@ describe.skipIf(!giacAvailable())("rootsLost on the real Giac (the call's own re
     expect(lost("solve(x^2+x+1=0,x)", "[]")).toBe(false);
     expect(lost("solve(x^3-3*x+1=0,x)", "solve(x^3-3*x+1=0,x)")).toBe(false);
   });
+  it("controls of a wide spread of roots (fix round 2): the realness bound scales with the answer's largest element", () => {
+    // roots ±1e11 and 1e-22; Giac's own answer, three rootofs over a degree-6 polynomial with coefficients up to 4e66
+    expect(lost("solve(x^3-10^22*x+1=0,x)", "solve(x^3-10^22*x+1=0,x)")).toBe(false);
+    // an element whose im is noise below 10^-20 of the largest root counts as real, though far above 10^-20 of itself
+    expect(lost("solve((x-10^11)*(x-10^-22)=0,x)", "[10^11,10^-22+10^-12*i]")).toBe(false);
+    // …and one whose im is not noise of the largest stays complex
+    expect(lost("solve((x-10^11)*(x-10^-22)=0,x)", "[10^11,10^-22+i]")).toBe(true);
+    // Giac's own solve drops the roots ±1e-15 at Digits 30 and above (realroot: 4); the rule refuses it
+    giac.eval("Digits:=40");
+    try {
+      expect(lost("solve(x^4-10^30*x^2+1=0,x)", "solve(x^4-10^30*x^2+1=0,x)")).toBe(true);
+    } finally {
+      giac.eval("Digits:=12");
+    }
+  });
   it("says nothing where the rule says nothing, even on an empty answer", () => {
     expect(lost("solve(x^2-2.5=0,x)", "[]")).toBe(false); // a float coefficient
     expect(lost("solve(x^2=a,x)", "[]")).toBe(false); // a free parameter

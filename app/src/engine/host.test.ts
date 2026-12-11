@@ -711,7 +711,7 @@ describe.skipIf(!giacAvailable())("a solve answer that lost a real root (G527)",
   });
 
   it("controls: every real root shown, or none there, passes in both views", () => {
-    for (const input of ["solve(x^2=2,x)", "solve(x^3-x-1=0,x)", "solve(x^3-3*x+1=0,x)", "solve(x^3-3*x+2-10^-30=0,x)", "solve(x^5-5*x+4-10^-30=0,x)"]) {
+    for (const input of ["solve(x^2=2,x)", "solve(x^3-x-1=0,x)", "solve(x^3-3*x+1=0,x)", "solve(x^3-3*x+2-10^-30=0,x)", "solve(x^5-5*x+4-10^-30=0,x)", "solve(x^3-10^22*x+1=0,x)"]) {
       expect(plain.home(input, defaultHomeSettings).result, input).toMatchObject({ ok: true });
       expect(plain.cas(input, defaultCasSettings).result.ok, input).toBe(true);
     }
