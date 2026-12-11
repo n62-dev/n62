@@ -106,6 +106,8 @@ cases:
   - { id: "powers-28", latex: "\\left(x^2\\right)^3", expect: "x^6", source: "derived", group: "powers" }
   - { id: "powers-29", latex: "x^{2}+y^{2}", expect: "x^2+y^2", source: "derived", group: "powers" }
   - { id: "powers-30", latex: "\\pi^2", expect: "pi^2", source: "derived", group: "powers" }
+  - { id: "powers-31", latex: "\\left(-3\\right)^{2}", expect: "9", source: "derived", group: "powers", note: "R1002: x², (−), 3 puts the sign in the base, (−3)² = 9" }
+  - { id: "powers-32", latex: "-3^{2}", expect: "-9", source: "derived", group: "powers", note: "R1002: (−), 3, x² is −(3²) = −9, as on paper" }
   # --- roots
   - { id: "roots-01", latex: "\\sqrt9", expect: "3", source: "derived", group: "roots" }
   - { id: "roots-02", latex: "\\sqrt{9}", expect: "3", source: "derived", group: "roots" }
@@ -696,6 +698,10 @@ cases:
   - { id: "tmpl-dms-03", latex: "\\sin\\left(30\\degree0\\prime0\\doubleprime\\right)", expect: "1/2", source: "derived", group: "tmpl" }
   - { id: "tmpl-dms-04", latex: "45\\degree", expect: "pi/4", source: "derived", group: "tmpl" }
   - { id: "tmpl-dms-05", latex: "15\\prime", error: true, source: "derived", group: "tmpl", note: "minutes only after degrees" }
+  - { id: "tmpl-dbp-01", latex: "10\\log_{10}\\left(x\\right)", expect: "10*(ln(x)/ln(10))", source: "derived", group: "tmpl", note: "G504: tmpl:dbp, dB from a power ratio" }
+  - { id: "tmpl-dbv-01", latex: "20\\log_{10}\\left(x\\right)", expect: "20*(ln(x)/ln(10))", source: "derived", group: "tmpl", note: "G504: tmpl:dbv, dB from a voltage ratio" }
+  - { id: "tmpl-dbpinv-01", latex: "10^{\\frac{x}{10}}", expect: "10^(x/10)", source: "derived", group: "tmpl", note: "G504: tmpl:dbpinv, the power ratio from dB" }
+  - { id: "tmpl-dbvinv-01", latex: "10^{\\frac{x}{20}}", expect: "10^(x/20)", source: "derived", group: "tmpl", note: "G504: tmpl:dbvinv, the voltage ratio from dB" }
   # --- R18 (2026-10-14): the Shift palettes (spec/keyboard.yaml `relations:` and `symbols:`), as MathLive writes them
   # (app/test/shiftpal.spec.ts types the same); expected values derived by hand. The gate runs in RAD.
   - { id: "pal-rel-01", latex: "2\\le3", expect: "true", source: "derived", group: "palettes" }

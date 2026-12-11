@@ -89,6 +89,7 @@ function ui(): StartUi & { shown: string[] } {
     apply: async (f: OtherBackup) => void shown.push(`apply ${f.device} ${f.made}`),
     refused: (f: OtherBackup, why: string) => void shown.push(`refused ${f.device}: ${why}`),
     skipped: (f: SkippedBackup, why: string) => void shown.push(`skipped ${f.device}: ${why}`),
+    own: (message: string) => void shown.push(`own: ${message}`),
   };
 }
 
@@ -315,6 +316,7 @@ describe("Restore silently only over rows the file has seen (R363)", () => {
       },
       refused: (f, why) => void said.push(`refused ${f.device}: ${why}`),
       skipped: (f, why) => void said.push(`skipped ${f.device}: ${why}`),
+      own: (message) => void said.push(message),
     };
     return { said, u };
   }
@@ -432,6 +434,7 @@ describe("Restore silently only while the parts the user makes agree (R964)", ()
       },
       refused: (f, why) => void said.push(`refused ${f.device}: ${why}`),
       skipped: (f, why) => void said.push(`skipped ${f.device}: ${why}`),
+      own: (message) => void said.push(message),
     };
     return { result: await new SyncFolder(a).onStart(u), said };
   }
@@ -640,6 +643,32 @@ describe("a backup over the cap, on leave (R978)", () => {
     expect(await new SyncFolder(theirs).onStart(u)).toBe("none");
     expect(u.shown).toEqual([`skipped Pixel-7-0ae1: too big to read (over ${MAX_BACKUP_BYTES / 2 ** 20} MB)`]);
     expect(dir.reads).not.toContain(mine);
+  });
+  // R978f1: a leave on a hide shows no notice, so this device's own next start looks name the file.
+  it("this device's own start look names it too, once a look, unread", async () => {
+    const dir = folder();
+    const h = host(dir, many());
+    await new SyncFolder(h).leave();
+    dir.reads.length = 0;
+    const own = `own: This device's backup is in the sync folder${words(size(dir))}`;
+    const u = ui();
+    expect(await new SyncFolder(h).onStart(u)).toBe("none");
+    expect(u.shown).toEqual([own]);
+    const again = ui();
+    await new SyncFolder(h).onStart(again);
+    expect(again.shown).toEqual([own]);
+    expect(dir.reads).toEqual([]);
+  });
+  it("this device's own file of exactly the cap, or under it, is not named", async () => {
+    for (const bytes of [MAX_BACKUP_BYTES, MAX_BACKUP_BYTES - 1]) {
+      const dir = folder();
+      dir.files.set(mine, { text: "x".repeat(bytes), modified: 9 });
+      const h = host(dir);
+      await h.kv.set(SYNC_KEY, { device: "Pixel-7-0ae1" });
+      const u = ui();
+      expect(await new SyncFolder(h).onStart(u)).toBe("none");
+      expect(u.shown).toEqual([]);
+    }
   });
   it("a file under the cap, and one of exactly the cap, get no words", async () => {
     const measure = folder();

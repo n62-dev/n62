@@ -686,3 +686,36 @@ describe.skipIf(!giacAvailable())("G51: a CAS result that reads stored facts get
     expect(cas("gg(1)").facts.warn).toBeUndefined();
   });
 });
+
+// G527 (rule C): Giac wrapped so that every solve( answer loses its last element (a stand-in for HUNT-2's dropped root);
+// Home and CAS refuse the shorter list. The controls run on the plain engine. Counts: realroot's (rootCount.test.ts).
+describe.skipIf(!giacAvailable())("a solve answer that lost a real root (G527)", () => {
+  let lossy: EngineHost;
+  let plain: EngineHost;
+  beforeAll(async () => {
+    const L = await loadNodeGiac();
+    const SOLVE = /\bsolve\(/g;
+    const drop = (t: string): string => t.replace(SOLVE, "pasg527solve(");
+    L.giac.eval("pasg527solve(pasa_,pasb_):={ local pasr_; pasr_:=solve(pasa_,pasb_); if (type(pasr_)==DOM_LIST and size(pasr_)>0) return mid(pasr_,0,size(pasr_)-1); return pasr_; }");
+    const ev = L.giac.eval.bind(L.giac);
+    const value = L.bridge.value.bind(L.bridge);
+    lossy = new EngineHost({ ...L.giac, eval: (t) => ev(drop(t)) }, { ...L.bridge, value: (t, p, tree) => value(drop(t), p, tree) });
+    plain = await nodeHost();
+  });
+
+  it("Home and CAS refuse solve(x^3-3*x+1=0,x) shown with two of its three real roots", () => {
+    const home = lossy.home("solve(x^3-3*x+1=0,x)", defaultHomeSettings).result;
+    expect(home).toMatchObject({ ok: false, error: "rootsLost", display: "Not every real solution was found" });
+    const cas = lossy.cas("solve(x^3-3*x+1=0,x)", defaultCasSettings).result;
+    expect(cas).toMatchObject({ ok: false, error: "rootsLost" });
+  });
+
+  it("controls: every real root shown, or none there, passes in both views", () => {
+    for (const input of ["solve(x^2=2,x)", "solve(x^3-x-1=0,x)", "solve(x^3-3*x+1=0,x)", "solve(x^3-3*x+2-10^-30=0,x)", "solve(x^5-5*x+4-10^-30=0,x)", "solve(x^3-10^22*x+1=0,x)"]) {
+      expect(plain.home(input, defaultHomeSettings).result, input).toMatchObject({ ok: true });
+      expect(plain.cas(input, defaultCasSettings).result.ok, input).toBe(true);
+    }
+    expect(plain.home("solve(x^2+x+1=0,x)", defaultHomeSettings).result).toMatchObject({ ok: true, display: "[]" });
+    expect(plain.cas("solve(x^2+x+1=0,x)", defaultCasSettings).result).toMatchObject({ ok: true, text: "[]" });
+  });
+});

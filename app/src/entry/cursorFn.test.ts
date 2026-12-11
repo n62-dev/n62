@@ -20,7 +20,7 @@ const yaml = <T>(f: string): T => parse(readFileSync(join(root, f), "utf8")) as 
 /** find/where.yaml: the key templates of Find's functions (id → the insert, `#0` and `#?` its slots). */
 const links = yaml<{ links: Record<string, string> }>("find/where.yaml").links;
 /** find/functions.yaml: the curated functions; no `insert` means `\operatorname{<giac>}\left(#0\right)`. */
-const curated = yaml<{ functions: { id: string; giac: string; insert?: string }[] }>("find/functions.yaml").functions;
+const curated = yaml<{ functions: { id: string; giac?: string; insert?: string }[] }>("find/functions.yaml").functions;
 /** Templates the cursor is never inside, each with its reason. */
 const NOT_A_TEMPLATE: Readonly<Record<string, string>> = {
   "fn:factorial": "! is a postfix mark with no box: its operand is what stands before it, on the line",
@@ -28,6 +28,11 @@ const NOT_A_TEMPLATE: Readonly<Record<string, string>> = {
 /** Find's templates whose boxes are on the line, each with its reason (G401). */
 const ON_THE_LINE: Readonly<Record<string, string>> = {
   "tmpl:dms": "°, ′ and ″ are marks on the line (spec/keyboard.yaml templates): no bracket holds the minutes or seconds",
+  // G504: the dB templates are a factor, log₁₀ and powers on the line; the cursor in their box is in log₁₀ (fn:logb) or in no function
+  "tmpl:dbp": "10 and log₁₀ on the line: the box is log₁₀'s",
+  "tmpl:dbv": "20 and log₁₀ on the line: the box is log₁₀'s",
+  "tmpl:dbpinv": "a power of 10 on the line: the box is a numerator in its exponent",
+  "tmpl:dbvinv": "a power of 10 on the line: the box is a numerator in its exponent",
 };
 
 /** Each slot of `template` filled as a key leaves it (□ for `#?`, nothing for `#0`), with the offset of that slot. */
@@ -130,7 +135,7 @@ describe("functionAt (R196)", () => {
   });
 
   it.each(curated.map((f) => [f.id, f] as const))("finds %s at #0 of its Find insert (find/functions.yaml)", (id, f) => {
-    const insert = f.insert ?? `\\operatorname{${f.giac.replace(/_/g, "\\_")}}\\left(#0\\right)`;
+    const insert = f.insert ?? `\\operatorname{${(f.giac ?? "").replace(/_/g, "\\_")}}\\left(#0\\right)`;
     if (ON_THE_LINE[id] !== undefined) return expect(slots(insert).map(({ latex, offset }) => functionAt(latex, offset))).not.toContain(id);
     for (const { latex, offset } of slots(insert)) expect(functionAt(latex, offset), `${latex} at ${offset}`).toBe(id);
   });

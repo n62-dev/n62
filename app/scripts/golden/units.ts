@@ -35,7 +35,7 @@ function shape(r: { dimension: string | null; unit: string; dimensionText: strin
   return `${c.dim !== undefined ? ` dim ${JSON.stringify(r.dimension)}` : ""}${c.unit !== undefined ? ` unit ${JSON.stringify(r.unit)}` : ""}${c.dimtext !== undefined ? ` dimtext ${JSON.stringify(r.dimensionText)}` : ""}`;
 }
 
-/** G387: a formula result as text: its mark, Giac's text, and its notes (the free letters, the constants' σ, the note). */
+/** G387: a formula result as text: its mark, Giac's text, and its notes (the constants' σ, the note; R1005: none for a free letter). */
 function formulaGot(r: FormulaResult, c: Case): string {
   const notes = [...formulaNotesText(r), ...(r.note ? [unitNoteText(r.note)] : [])];
   return `${r.exact ? "=" : "≈"} formula ${r.expression}${shape(r, c)}${notes.length ? ` note ${notes.join("; ")}` : ""}`;

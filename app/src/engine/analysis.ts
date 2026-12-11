@@ -3,8 +3,9 @@
 // extremum, intersection, slope, signed area), built on solve1.ts and Giac. Every number shown to the
 // user comes from here (D7), never from the plot evaluator. Synchronous, UI-free.
 import { homeEval, homeSetupCommands, toExactLiterals, type Giac, type HomeResult, type HomeSettings } from "./homeEval.ts";
-import { asExact, num, solve1, type SolveSettings } from "./solve1.ts";
-import { numericResult, SECOND_POLISH, SOLVE_HARD_TIMEOUT_S, solveSettingsFor, withUnassigned } from "./solve.ts";
+import { asExact, atInDoubles, digitsWithin, num, solve1, type SolveSettings } from "./solve1.ts";
+import { DOUBLE_DIGITS } from "./numericRead.ts";
+import { confirmAtMost, numericResult, SECOND_POLISH, SOLVE_HARD_TIMEOUT_S, solveSettingsFor, withUnassigned } from "./solve.ts";
 import { IDENT, type AnalysisRequest, type AnalysisResult, type TableRequest } from "./types.ts";
 import { refusalOf } from "./converge.ts";
 import { hasBoundUnknown, keepingAns, pasxAtHome } from "./rootAtHome.ts";
@@ -45,16 +46,14 @@ export function table(giac: Giac, req: TableRequest, s: HomeSettings, form: (cel
 }
 
 /** G330: Home lines (the Num table's cell road, Giac's undef shows NaN) in Home's clock and budget, from inside the
- *  analysis (the host's Solve mode, put back after; Digits stays the caller's `work`). Ans is kept. */
-function homeLines(giac: Giac, inputs: readonly [string, string], h: HomeSettings, work: number): [HomeResult, HomeResult] {
+ *  analysis (the host's Solve mode, put back after; Digits stays the caller's `work`). Ans is kept. A failed line keeps
+ *  Home's error (G839: the Area tells Home's divergence refusal from no value). */
+function homeLines<T extends readonly string[]>(giac: Giac, inputs: T, h: HomeSettings, work: number): { [K in keyof T]: HomeResult } {
   for (const c of homeSetupCommands(h)) giac.eval(c);
   giac.eval(`Digits:=${h.digits}`);
   try {
-    const line = (input: string): HomeResult => {
-      const r = homeEval(giac, input, h, undefined, PLAIN_FORM, undefined, true);
-      return r.ok ? r : { ...r, error: "engine" as const };
-    };
-    return keepingAns(giac, () => [line(inputs[0]), line(inputs[1])]);
+    const line = (input: string): HomeResult => homeEval(giac, input, h, undefined, PLAIN_FORM, undefined, true);
+    return keepingAns(giac, () => inputs.map(line)) as { [K in keyof T]: HomeResult };
   } finally {
     giac.eval(`timeout ${SOLVE_HARD_TIMEOUT_S}`);
     giac.eval("ckbudget 0");
@@ -71,6 +70,22 @@ function realOf(r: HomeResult): number | undefined {
 
 function failed(error: AnalysisResult["error"], info: string, method: string, t0: number): AnalysisResult {
   return { ok: false, warn: false, info, method, error, ms: performance.now() - t0 };
+}
+
+/** G838. f at pasxr in doubles (DOUBLE_DIGITS), its digits those on which f at x and at x moved by one unit in its
+ *  `xDigits`-th digit agree, a double's last digit included. Undefined when f has no number in doubles either. */
+function yInDoubles(giac: Giac, f: string, v: string, xDigits: number, digits: number, W: number): HomeResult | undefined {
+  giac.eval(`Digits:=${DOUBLE_DIGITS}`);
+  const x = num(giac.eval(`evalf(pasxr,${DOUBLE_DIGITS})`));
+  const fAt = (p: number) => atInDoubles(giac, f, v, asExact(String(p)), W);
+  const dx = x === undefined ? 0 : Math.abs(x) * 10 ** -Math.max(1, xDigits);
+  const ys = x === undefined ? [] : [fAt(x), fAt(x - dx), fAt(x + dx)];
+  giac.eval(`Digits:=${W}`);
+  if (ys.length < 3 || ys.some((y) => y === undefined)) return undefined;
+  const y0 = ys[0]!;
+  const noise = Math.max(1, Math.abs(y0)) * 10 ** -DOUBLE_DIGITS;
+  const n = digitsWithin(Math.min(...(ys as number[])) - noise, Math.max(...(ys as number[])) + noise);
+  return confirmAtMost(numericResult(giac, asExact(String(y0)), digits, W), n, digits);
 }
 
 function bound(giac: Giac, x: string | undefined): number | undefined {
@@ -122,12 +137,14 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
       // solve1 also polished the root at W+20 (pasx2, decisions M4-8): the digits on which the two agree are shown.
       const W2 = W + SECOND_POLISH;
       ev(`pasxr2:=pasx2`);
-      const x = numericResult(giac, "pasxr", s.digits, W, 0, { expr: "pasxr2", work: W2 });
+      const x = confirmAtMost(numericResult(giac, "pasxr", s.digits, W, 0, { expr: "pasxr2", work: W2 }), r.digitsCap ?? Infinity, s.digits); // G838
       // At a root that passed the residual check, f is 0 to work precision: show 0, not 3E-30.
       let y =
         req.kind === "root" && !r.warn
           ? numericResult(giac, "0", s.digits, W)
           : numericResult(giac, `evalf(${at(`(${f})`, "pasxr")},${W})`, s.digits, W, 0, { expr: `evalf(${at(`(${f})`, "pasxr2")},${W2})`, work: W2 });
+      // G838: f has no number at W (besselJ): y in doubles, with the digits on which f agrees across x's confirmed digits.
+      if (!y.ok && x.ok && r.digitsCap !== undefined) y = yInDoubles(giac, `(${f})`, v, x.facts.reliableDigits ?? s.digits, s.digits, W) ?? y;
       // G606: at an extremum or an intersection whose y is 0, f at pasxr (W) and at pasxr2 (W+20) are f′·(x − x*) or
       // f″·(x − x*)²/2 for two different roundings of x: they agree on no digit (2E-62 ⚠ 0). When both are also within
       // |f′(x)|·Δx + |f″(x)|·Δx² of 0, Δx = |pasxr − pasxr2| + |x|·10^(−W) (how far x may be from the point), that is
@@ -173,8 +190,21 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
         if (d2Holds) extremum = d2 > 0 ? "min" : "max";
         else {
           ev(`pasdl:=evalf(max(abs(pasxr),1)*10^(-6),${W})`);
-          const l = num(ev(`evalf(${at(`(${f})`, "pasxr-pasdl")}-${at(`(${f})`, "pasxr")},${W})`));
-          const rr = num(ev(`evalf(${at(`(${f})`, "pasxr+pasdl")}-${at(`(${f})`, "pasxr")},${W})`));
+          let l = num(ev(`evalf(${at(`(${f})`, "pasxr-pasdl")}-${at(`(${f})`, "pasxr")},${W})`));
+          let rr = num(ev(`evalf(${at(`(${f})`, "pasxr+pasdl")}-${at(`(${f})`, "pasxr")},${W})`));
+          // G838: f has no number at W (besselJ): f on both sides in doubles. dl = |x|·1E-6 moves f by f″·dl²/2, about
+          // 1E-13 of f, above a double's last digit; a difference below the noise stays undecided ("flat" then).
+          if (r.digitsCap !== undefined && (l === undefined || rr === undefined)) {
+            const fx = atInDoubles(giac, `(${f})`, v, "pasxr", W);
+            const side = (p: string): number | undefined => {
+              const fp = atInDoubles(giac, `(${f})`, v, p, W);
+              if (fp === undefined || fx === undefined) return undefined;
+              const d = fp - fx;
+              return Math.abs(d) > 64 * Number.EPSILON * Math.max(Math.abs(fp), Math.abs(fx)) ? d : undefined;
+            };
+            l = side("pasxr-pasdl");
+            rr = side("pasxr+pasdl");
+          }
           extremum = l !== undefined && rr !== undefined && l > 0 && rr > 0 ? "min" : l !== undefined && rr !== undefined && l < 0 && rr < 0 ? "max" : "flat";
         }
         info = `f'=0 (${r.info})${extremum === "flat" ? "; not a minimum or maximum (inflection)" : ""}`;
@@ -189,7 +219,8 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
       // G330 (F227): f' and f at x0 take Home's road (homeEval: the typed x0 exact, exact-first, the second precision
       // and the marks of a Home line). Giac's unsimplified diff in floats at W cancels an exact 0 to 1E-31, shown with
       // 12 digits.
-      const [value, y] = homeLines(giac, [`subst(diff((${req.f}),${v}),${v}=(${req.x0}))`, `subst((${req.f}),${v}=(${req.x0}))`], h, W);
+      const [value, yHome] = homeLines(giac, [`subst(diff((${req.f}),${v}),${v}=(${req.x0}))`, `subst((${req.f}),${v}=(${req.x0}))`] as const, h, W);
+      const y: HomeResult = yHome.ok ? yHome : { ...yHome, error: "engine" };
       const dv = realOf(value);
       if (dv === undefined) return failed("no-root", `f' is not defined here (${value.display})`, "diff", t0);
       // Consistency: a central difference at work precision must agree with the exact derivative.
@@ -221,7 +252,8 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
       //    principal value exists).
       // 2. Not converged: Giac's exact integral within EXACT_INT_S (abs(x-0.3) → 29/100), used only
       //    when it is a plain number.
-      // 3. Otherwise Gauss quadrature in double precision, with ⚠.
+      // 3. Otherwise Gauss quadrature in double precision, with ⚠; without a number from it, Home's integral road once
+      //    (G839), else "No value found": a divergence is said only where converge.ts refused (here or on Home's road).
       // 4. Romberg converged but disagrees with gaussquad (G604: both sample around a narrow pulse, e^(−10⁶(x−0.3)²),
       //    and see only its tail, 3.7E-69 and 0): steps 2 and 3, as when it did not converge.
       // Every result is cross-checked against gaussquad (double precision); disagreement → ⚠. The check is relative to
@@ -310,7 +342,19 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
           info = `${why}; Gauss quadrature (double precision)`;
           warn = true;
           if (unchecked) info += "; divergence check did not finish";
-        } else return failed("no-root", noNumber ? enEngine["error.noValue"] : "the integral does not converge", "romberg", t0);
+        } else {
+          // G839: no step gave a value (the exact integral cut by EXACT_INT_S, Romberg an interval, gaussquad none: 1/x^0.99
+          // on 0..1). That proves no divergence: Home's integral road once, with Home's value and marks; its refusal
+          // (converge.ts) is the only divergence said, anything else is "No value found".
+          const typed = req.g === undefined ? `(${req.f})` : `(${req.f})-(${req.g})`;
+          const [home] = homeLines(giac, [`int(${typed},${v},(${req.a}),(${req.b}))`] as const, h, W);
+          if (realOf(home) === undefined) {
+            const diverges = home.error === "integralDiverges";
+            return failed("no-root", enEngine[diverges ? "error.integralDiverges" : "error.noValue"], diverges ? "home" : "romberg", t0);
+          }
+          const marked = home.facts.warn !== undefined;
+          return { ok: true, value: home, warn: marked, info: `${why}; Home's integral${marked ? " (unverified)" : ""}`, method: "home", ms: performance.now() - t0 };
+        }
       } else {
         // Step 5: Romberg converged and matches gaussquad to 10^-8; a second estimate confirms its other digits. Giac's
         // exact integral first: a kink on one of Romberg's nodes (abs(x-0.5) on 0..1) takes the split Romberg to its cap
