@@ -15,8 +15,9 @@
 // Runs synchronously next to the engine (inside the Giac worker, or in Node for tests).
 // Giac variable names have no underscore: `name_d`, `name_f` … parse as a value with a unit.
 import { toExactLiterals, type Giac } from "./homeEval.ts";
-import { decimalFromString, formatReal, toText } from "./format.ts";
+import { confirmedDigits, decimalFromString, formatReal, roundSignificant, toText } from "./format.ts";
 import { splitList } from "./giacPrint.ts";
+import { DOUBLE_DIGITS } from "./numericRead.ts";
 import type { HomeCheck } from "./rootAtHome.ts";
 
 export interface SolveSettings {
@@ -40,6 +41,10 @@ export const defaultSolveSettings: SolveSettings = {
 
 /** A residual up to this many times the estimated rounding noise of f counts as 0 (SB1). */
 const NOISE_FACTOR = 100;
+/** G838: a double-only f's bracket is narrowed until its relative width is below 10^-(this + 1): a binary64 holds no
+ *  more significant digits than this. */
+const DOUBLE_NARROW_DIGITS = 17;
+
 /** The growth test's step is at least this many times x's uncertainty noise/|f'| (G823): beyond NOISE_FACTOR, so a
  *  root's |f| climbs above the noise-level f(x) on both sides. */
 const GROWTH_FACTOR = 10 * NOISE_FACTOR;
@@ -59,6 +64,8 @@ export interface SolveResult {
   warn: boolean;
   /** Sign changes rejected as poles/jumps before the answer. */
   rejected: number;
+  /** G838: the root's confirmed significant digits are at most this many (a double-only f: its own digits). */
+  digitsCap?: number;
   ms: number;
 }
 
@@ -73,6 +80,29 @@ export function num(s: string): number | undefined {
 /** Giac prints a negative zero MPFR float as `0.-000…`; read it as `-0.000…`. */
 export function negZero(t: string): string {
   return t.replace(/^0\.-(0+)$/, "-0.$1");
+}
+
+/** The significant digits on which every value in [lo, hi] agrees when rounded (0 when none; at most a JS number's). */
+export function digitsWithin(lo: number, hi: number): number {
+  const a = decimalFromString(String(lo));
+  const b = decimalFromString(String(hi));
+  if (!a || !b || !Number.isFinite(lo) || !Number.isFinite(hi) || Math.sign(lo) !== Math.sign(hi)) return 0;
+  for (let n = Math.max(a.digits.length, b.digits.length); n >= 1; n--) {
+    const x = roundSignificant(a, n);
+    const y = roundSignificant(b, n);
+    if (x.digits === y.digits && x.exp === y.exp) return n;
+  }
+  return 0;
+}
+
+/** G838: the Giac expression `e` (holding `v`) at the point `x` (a Giac value) in doubles (DOUBLE_DIGITS), the point
+ *  made a double too (an MPFR point stays MPFR in Psi(…)): Psi, igamma and besselJ/Y have a number only there. Digits
+ *  is left at `back`. The one rule for f in doubles, in Solve (valAt) and in the Function app's y (yInDoubles). */
+export function atInDoubles(giac: Giac, e: string, v: string, x: string, back: number): number | undefined {
+  giac.eval(`Digits:=${DOUBLE_DIGITS}`);
+  const r = num(giac.eval(`evalf(subst(${e},${v}=evalf(${x},${DOUBLE_DIGITS})))`));
+  giac.eval(`Digits:=${back}`);
+  return r;
 }
 
 /** A search point for the info line, through our formatter (no binary noise such as 1.6400000000000001). */
@@ -106,6 +136,7 @@ export function solve1(
   /** Points where f is undefined that a cancellation "root" stood for (G823): removable singularities. */
   const holes: string[] = [];
   let holeRejected = 0; // sign changes rejected for a hole (counted in `rejected` too)
+  let undecided = 0; // G838: sign changes where f lost its number inside the bracket (counted in `rejected` too)
   const refused: string[] = []; // G607: why each root that passed the checks was refused by `check`
   const done = (r: Omit<SolveResult, "ms" | "rejected">): SolveResult => {
     ev(`Digits:=${s.digits}`);
@@ -127,9 +158,26 @@ export function solve1(
   // Sign tests run at workDigits on the exact point: at 12 digits an expanded degree-20 polynomial is rounding
   // noise near x = 15, which made the bracket search see sign changes that are not there (SB3). The point goes in by
   // its digits (asExact), so bisection tests x itself, not a nearby fraction (G605).
+  // G838: f has a number only in doubles at some points (Psi, igamma, besselJ at W digits are unevaluated or a
+  // GIAC_ERROR), or is a C double at W (the cdfs, bridge-3's `doubles` flag, G140). Then f counts as double-only (dbl)
+  // for the rest of the solve.
+  let dbl = false;
+  /** Giac expression `e` (holding v) at the point `x` (a Giac value), as a number: at `digits`, else in doubles. */
+  const valAt = (e: string, x: string, digits: number): number | undefined => {
+    ev(`Digits:=${digits}`);
+    // bridge-3's value at `digits` (at[]: evalf again, so a piece `when` leaves symbolic at an exact point is a number)
+    const at = giac.value(`evalf(subst(${e},${v}=${x}))`, [digits]);
+    const part = at.at?.[String(digits)]?.[0];
+    const r = part && num(part[1]) === 0 ? num(part[0]) : undefined;
+    // a part that is 0 has no digits a double could get wrong (numericRead.ts atParts)
+    if (r !== undefined && r !== 0 && digits > DOUBLE_DIGITS + 1 && ((at.doubles?.[String(digits)]?.[0] ?? 0) & 1)) dbl = true;
+    if (r !== undefined) return r;
+    const d = atInDoubles(giac, e, v, x, digits);
+    if (d !== undefined) dbl = true;
+    return d;
+  };
   const f = (x: number) => {
-    ev(`Digits:=${s.workDigits}`);
-    const r = num(ev(`evalf(subst(pasf,${v}=${asExact(String(x))}))`));
+    const r = valAt("pasf", asExact(String(x)), s.workDigits);
     ev(`Digits:=${s.digits}`);
     return r;
   };
@@ -333,10 +381,15 @@ export function solve1(
     return c.ok;
   };
 
-  const finish = (method: SolveMethod, info: string, rr: number, bracket?: [number, number]): SolveResult => {
+  /** `alone` (G838): the root of a bracket narrowed on f alone; its second value replaces the second polish. */
+  const finish = (method: SolveMethod, info: string, rr: number, bracket?: [number, number], alone?: { second: string; cap?: number }): SolveResult => {
     const exact = snap();
-    polishAgain();
-    return done({ ok: true, display: show(), method, info: exact ? `${info}; exact root (checked by CAS)` : info, bracket, residualRel: rr, warn: rr > s.warnRel });
+    if (alone && !exact) {
+      ev(`Digits:=${s.workDigits + 20}`);
+      ev(`pasx2:=evalf(${asExact(alone.second)},${s.workDigits + 20})`);
+    } else polishAgain();
+    const digitsCap = alone && !exact ? alone.cap : undefined;
+    return done({ ok: true, display: show(), method, info: exact ? `${info}; exact root (checked by CAS)` : info, bracket, residualRel: rr, warn: rr > s.warnRel, digitsCap });
   };
 
   /** Bisection on [a, b] with the sign tests of f (workDigits); returns the midpoint of the last interval. */
@@ -354,6 +407,129 @@ export function solve1(
       } else b = mid;
     }
     return (a + b) / 2;
+  };
+
+  /**
+   * G838. A sign change of f on [a, b] whose root accept() refused because f′ or f″ has no number there (Γ″ holds
+   * Psi(x,1), ψ and besselJ have none at W, ζ″ a 1E-31 imaginary part) or because f is a double: the bracket is
+   * narrowed on the signs of f alone (Illinois steps, a bisection when they stall) at `digits`, into the Giac
+   * variable `into` (the midpoint). A root is where |f| at both ends is at f's noise level (the residual check); at a
+   * pole |f| grows without bound as the bracket narrows, at a jump it stays the jump's size. "no-number": f has no
+   * number at a point inside the bracket, or the narrowing ran out of steps or time (nothing decided); undefined: the
+   * ends do not pass.
+   */
+  const narrow = (a: number, b: number, digits: number, into: string): { rr: number; after: number; width: number; lohi: [string, string] } | "no-number" | undefined => {
+    ev(`Digits:=${digits}`);
+    ev(`pasna:=evalf(${asExact(String(a))},${digits})`);
+    ev(`pasnb:=evalf(${asExact(String(b))},${digits})`);
+    let fa = valAt("pasf", "pasna", digits);
+    let fb = valAt("pasf", "pasnb", digits);
+    if (fa === undefined || fb === undefined || fa === 0 || fb === 0 || Math.sign(fa) === Math.sign(fb)) return undefined;
+    const before = Math.min(Math.abs(fa), Math.abs(fb));
+    let converged = false;
+    let side = 0; // Illinois: the end kept last time (-1 a, 1 b)
+    /** The bracket's width relative to its ends (or to its first width, for a root or pole at 0), from Giac: a, b here
+     *  are doubles, whose difference stops at 1E-16. */
+    const first = Math.abs(b - a);
+    const rel = (): number => (num(ev("evalf(abs(pasnb-pasna))")) ?? Infinity) / Math.max(Math.abs(a), Math.abs(b), first);
+    let width = rel();
+    let stall = 0;
+    const end = now() + s.budgetMs; // its own budget: the search may have spent the solve's
+    for (let i = 0; i < 400 && now() <= end; i++) {
+      ev(`Digits:=${digits}`);
+      const w0 = rel();
+      if (w0 <= (dbl ? 10 ** -(DOUBLE_NARROW_DIGITS + 1) : 10 ** -(digits - 2))) {
+        converged = true;
+        break;
+      }
+      // The weight of b in [a, b]: the secant through the ends; a bisection after three steps that did not halve it.
+      let w = stall >= 3 ? 0.5 : fb / (fb - fa);
+      if (!(w > 1e-9 && w < 1 - 1e-9)) w = w > 0.5 ? 1 - 1e-9 : 1e-9;
+      ev(`Digits:=${digits}`);
+      ev(`pasnc:=pasnb-${asExact(String(w))}*(pasnb-pasna)`);
+      const fc = valAt("pasf", "pasnc", digits);
+      const c = num(ev("pasnc"));
+      if (fc === undefined || c === undefined) return "no-number";
+      if (fc === 0) {
+        ev("pasna:=pasnc;pasnb:=pasnc");
+        a = b = c;
+        converged = true;
+        break;
+      }
+      if (Math.sign(fc) === Math.sign(fa)) {
+        ev("pasna:=pasnc");
+        a = c;
+        fa = fc;
+        if (side === 1) fb /= 2;
+        side = 1;
+      } else {
+        ev("pasnb:=pasnc");
+        b = c;
+        fb = fc;
+        if (side === -1) fa /= 2;
+        side = -1;
+      }
+      const w1 = rel();
+      stall = w1 <= width / 2 ? 0 : stall + 1;
+      if (stall === 0) width = w1;
+    }
+    if (!converged) return "no-number"; // out of steps or time: nothing decided
+    ev(`Digits:=${digits}`);
+    ev(`${into}:=(pasna+pasnb)/2`);
+    const ends = [valAt("pasf", "pasna", digits), valAt("pasf", "pasnb", digits)];
+    const scale = Math.max(1, Math.abs(valAt("paslft", into, digits) ?? NaN), Math.abs(valAt("pasrgt", into, digits) ?? NaN));
+    ev(`Digits:=${s.workDigits}`);
+    if (ends.some((y) => y === undefined) || !Number.isFinite(scale)) return undefined;
+    const after = Math.max(...ends.map((y) => Math.abs(y!)));
+    const rr = after / scale;
+    ev(`Digits:=${digits}`);
+    const lohi: [string, string] = [ev("pasna"), ev("pasnb")];
+    ev(`Digits:=${s.workDigits}`);
+    // An MPFR f passes the usual residual check, and |f| fell as the bracket narrowed: between Γ's poles at -50 and -51
+    // |f| is about 1E-64, so ends 1E-40 from a pole pass the residual check. A double's noise is no fixed share of its
+    // scale (Psi(x,1)+2x near -5.4: 3E-12 of 1), so there |f| must have fallen a millionfold: at a root it falls to
+    // the noise, at a pole it grows, at a jump it stays near the jump's size.
+    const ok = dbl ? after <= 1e-6 * before : after < before && rr <= s.warnRel;
+    return ok ? { rr, after, width: Math.abs(b - a), lohi } : undefined;
+  };
+
+  /** f, f′ and f″ at pasx (W) are all numbers. */
+  const derivatives = (): boolean => {
+    ev(`Digits:=${s.workDigits}`);
+    ev(`pasv:=evalf(subst([pasf,pasfa,pasfb],${v}=pasx))`);
+    return [0, 1, 2].every((i) => num(ev(`pasv[${i}]`)) !== undefined);
+  };
+
+  /** G838. The root of a bracket narrowed on f alone: at W into pasx, again at W+20 into the second value (the digits on
+   *  which the two agree are shown, decisions M4-8). The cap is the digits the W bracket's ends agree on; a double-only
+   *  f confirms no digit inside its own noise either: the digits on which x ± noise/|f′| agree, f′ a central difference
+   *  (f′ itself may have no number). */
+  const bracketed = (a: number, b: number): { rr: number; second: string; cap?: number } | "no-number" | undefined => {
+    const W2 = s.workDigits + 20;
+    const n2 = narrow(a, b, W2, "pasx3");
+    const n1 = typeof n2 === "object" ? narrow(a, b, s.workDigits, "pasx") : n2;
+    if (typeof n1 !== "object" || typeof n2 !== "object") return n1 === "no-number" || n2 === "no-number" ? "no-number" : undefined;
+    ev(`Digits:=${W2}`);
+    const second = ev("pasx3");
+    ev(`Digits:=${s.workDigits}`);
+    // The digits the W bracket confirms: its ends agree on them.
+    const [lo, hi] = n1.lohi.map((t) => decimalFromString(negZero(t)));
+    const own = lo && hi ? confirmedDigits(lo, hi, s.workDigits) : 0;
+    if (!dbl) return { rr: n1.rr, second, cap: own };
+    // Within a double's noise f is 0 to its own digits: no ⚠ for the residual (as noiseLimited); the cap holds the digits.
+    n1.rr = 0;
+    const x = num(ev("pasx"))!;
+    const h = Math.max(Math.abs(x), Math.abs(b - a)) * 1e-6;
+    const up = valAt("pasf", asExact(String(x + h)), s.workDigits);
+    const down = valAt("pasf", asExact(String(x - h)), s.workDigits);
+    const scale = Math.max(1, Math.abs(valAt("paslft", "pasx", s.workDigits) ?? 0), Math.abs(valAt("pasrgt", "pasx", s.workDigits) ?? 0));
+    ev(`Digits:=${s.workDigits}`);
+    if (up === undefined || down === undefined || up === down) return { rr: n1.rr, second, cap: 0 };
+    const slope = Math.abs(up - down) / (2 * h);
+    // The noise: a double's last digit of f's scale, or twice the largest |f| at the four narrowed ends (f is 0 there but
+    // for noise; besselJ near 2.405: 3.5E-14 at most over 81 points 1E-15 apart, the ends 4E-14).
+    const delta = Math.max(scale * 10 ** -DOUBLE_DIGITS, 2 * Math.max(n1.after, n2.after)) / slope + n1.width;
+    return { rr: n1.rr, second, cap: Math.min(own, digitsWithin(x - delta, x + delta)) };
   };
 
   // 2. bracket search
@@ -388,7 +564,7 @@ export function solve1(
     }
     // Both sides grow symmetrically, so brackets found in the same round can be equally far away:
     // solve each and keep the root nearest the guess.
-    let best: { root: string; dist: number; br: (typeof found)[number]; rr: number } | null = null;
+    let best: { root: string; dist: number; br: (typeof found)[number]; rr: number; alone?: { second: string; cap?: number }; why: string } | null = null;
     for (const br of found) {
       const h0 = holes.length;
       if (br.zero) {
@@ -420,6 +596,16 @@ export function solve1(
           a = { ok: residual() <= s.warnRel, rr: residual() };
         }
       }
+      // G838: refused because f′ or f″ has no number at W, or f is a double: the bracket decides on f alone.
+      let alone: ReturnType<typeof bracketed>;
+      let why = "";
+      if (!br.zero && !a.ok && holes.length === h0 && (dbl || !derivatives())) {
+        // the reason that applied, for the info line (derivatives() is not asked when f is a double)
+        why = dbl ? "f is a double" : "f′ or f″ has no number there";
+        alone = bracketed(br.a, br.b);
+        if (alone === "no-number") undecided++;
+        else if (alone) a = { ok: true, rr: alone.rr };
+      }
       if (!a.ok) {
         rejected++; // a sign change (or double-precision zero) that isn't a root: pole, jump or underflow
         if (holes.length > h0) holeRejected++;
@@ -428,20 +614,22 @@ export function solve1(
       if (!checked()) continue;
       const root = ev("pasx");
       const dist = Math.abs((num(root) ?? Infinity) - x0);
-      if (!best || dist < best.dist) best = { root, dist, br, rr: a.rr };
+      if (!best || dist < best.dist) best = { root, dist, br, rr: a.rr, alone: typeof alone === "object" ? alone : undefined, why };
     }
     if (best) {
-      const { br, rr } = best;
+      const { br, rr, alone, why } = best;
       ev(`Digits:=${s.workDigits}`);
       ev(`pasx:=${best.root}`);
-      return finish(br.zero ? "exact-zero" : "brent", br.zero ? `f(${pt(br.a)})=0` : `sign change in [${pt(br.a)}, ${pt(br.b)}]`, rr, br.zero ? undefined : [br.a, br.b]);
+      const info = br.zero ? `f(${pt(br.a)})=0` : `sign change in [${pt(br.a)}, ${pt(br.b)}]${alone ? `, narrowed on the signs of f (${why})` : ""}`;
+      return finish(br.zero ? "exact-zero" : "brent", info, rr, br.zero ? undefined : [br.a, br.b], alone);
     }
   }
 
   /** Why no root: removable singularities first (G823), then the other rejected sign changes. */
   const noRootInfo = (): string => {
-    const other = rejected - holeRejected;
+    const other = rejected - holeRejected - undecided;
     const parts = [...new Set(holes)].map((c) => `no root (removable singularity at ${c})`);
+    if (undecided > 0) parts.push(`${undecided} sign change(s) not decided (f has no number inside, or no time left)`);
     if (other > 0) parts.push(`${other} sign change(s) without a root (pole, jump or underflow)`);
     if (refused.length) parts.push(`root(s) of Giac's closed form refused as typed (${[...new Set(refused)].join("; ")})`);
     return parts.length ? parts.join("; ") : "no sign change, Newton did not converge";
