@@ -80,7 +80,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | B70l1 | [G841f1](packages/G841f1.md) G841 answered: merge the proven-zero integral | gorge, Sonnet | `p1/gorge-zerointegral` | – |
-| B70n | [G842](packages/G842.md) Solve finds a root near a domain edge, a … | gorge, Opus | `p1/gorge-edgeroots` | G838 |
 | B70o | [G843](packages/G843.md) Solve answers the root nearest the guess … | gorge, Opus | `p1/gorge-nearestroot` | G842 |
 | B70p | [G844](packages/G844.md) Solve's and the Plot's info lines say wh … | gorge, Opus | `p1/gorge-solvecorners` | G505, G838 |
 | B70q | [G850](packages/G850.md) conj of a constant non-real by its value | gorge, Opus | `p1/gorge-conjconst` | – |
