@@ -20,6 +20,7 @@ import { approxRange, elementAt, lostFloat, lostNumber, mayBeNumbers, powerPastR
 import { climbedFacts, doubleElements } from "./doubleElements.ts";
 import { giacCutsOurs, giacRefusesOurs, icdfAnswer, icdfCalls } from "./icdf.ts";
 import { icdfDecides, icdfTestVerdict, polishedTest } from "./icdfDecide.ts";
+import { icdfForms } from "./icdfForms.ts";
 import { indexRefusal } from "./listIndex.ts";
 import { NO_BODIES, nonSquarePower, shapeRefusal, type Bodies } from "./nonsquare.ts";
 import { POLY_AT, POLY_AT_ANY_DEPTH, unaskedPoly } from "./polyvec.ts";
@@ -339,7 +340,6 @@ export function homeEval(
   // Other stateful inputs (f(x):=…, purge, assume, =>) must not run twice, nor a call to a stored function that
   // stores (inc(x):={c:=c+1;c}), assigned or not.
   const once = form.once || (!asg && form.stores);
-  const exactBody = toExactLiterals(body);
   const test = input.includes(EQ_INEXACT_FLAG);
   if (test) giac.eval(`purge(${EQ_INEXACT_FLAG},${EQ_DIFF})`);
   // G38 (docs/04 2.4 rule 2): the exact evaluation runs at Digits = P, since Giac decides signs, comparisons and
@@ -356,6 +356,8 @@ export function homeEval(
   // at P and P + 20 in the same call (exactFacts reads them); any other input asks when they are needed.
   // G78: a function of the user's (a program may change globals) stops the walk for an infinity; ours do not.
   const userFn = ((builtin) => (name: string): boolean => builtin(name) && !(name in ENGINE_DEFINITIONS) && !WORKER_DEFINITION_NAMES.includes(name))(notBuiltin(giac));
+  // G847: icdf(law(args),p) as law_icdf(args,p), a user function that reaches a polished call as its program (icdfForms.ts)
+  const { text: exactBody, hidden: icdfHidden } = icdfForms(giac, toExactLiterals(body), userFn, once, form.noValue, fnBody.isProgram);
   // G814 (F145, F462): an angle past the cap, typed or through a name or Ans (G814f2), a purge's value too (G814f1)
   const huge = !(form.noValue && form.defined) && reachesHugeAngle(giac, exactBody, P, userFn);
   const at = !huge && isAudited(exactBody, "typed") && complexSafe(exactBody, "typed") === exactBody ? [P, P + 20] : [];
@@ -392,7 +394,9 @@ export function homeEval(
   let undecided = once && !inexactTest && onceUndecided(giac, form, exactBody, exactOut);
   if (rounded && hasFloat(exactOut)) undecided = true; // G806: det(exp(approx(M))) is 0 for e^19.31: no digit to confirm
   // G57: a decision the precisions do not agree on, or a tie Giac cannot prove, is refused (any value would be a guess).
-  let refusedCut: boolean | "branch" = icdfTest === "tie";
+  // G847f1: a test over a user function that hides a polished call (icdfHidden) compares Giac's cut, which no run at any
+  // precision separates (its 0 for 1.49E-7 showed true): refused as G846's tie, unless icdfTestVerdict decided it
+  let refusedCut: boolean | "branch" = icdfTest === "tie" || (test && icdfHidden && icdfTest === null);
   let decidedBelow = false; // G358: decided with the value not asked at P (`at`), so not from its climb: ⚠ when it climbs
   // G846: a decision over a polished inverse function holds on its polished values, or is a tie (refused), float result too
   const icdfDecided = once || inexactTest || isError(exactOut) ? null : icdfDecides(giac, exactBody, s.digits);
@@ -488,7 +492,7 @@ export function homeEval(
   };
 
   // The input through the polish (icdf.ts), as one number unless `shape` says more; null when it runs once or cannot be polished.
-  const polishedFacts = (shape: Shape = { kind: "scalar" }): ElementFacts[] | null => (once ? null : floatFacts(giac, ans, exactBody, shape, s.digits, s.digits, exactBody));
+  const polishedFacts = (shape: Shape = { kind: "scalar" }): ElementFacts[] | null => (once ? null : floatFacts(giac, ans, exactBody, shape, s.digits, s.digits, exactBody, icdfHidden));
   const polishedResult = (facts = polishedFacts(), shape: Shape = { kind: "scalar" }): HomeResult | null => {
     if (!facts) return null;
     store();
@@ -644,8 +648,8 @@ export function homeEval(
     exactOut = value.text;
     return symbolic(undefined, false);
   }
-  if (icdf !== null) {
-    giac.eval(`${ans}:=${exactOut}`);
+  if (icdf !== null || (icdfHidden && !test && !hasFloat(exactOut))) {
+    giac.eval(`${ans}:=${exactOut}`); // G847: a polished call a user function hides is ⚠, never =
     return icdf === "end" ? symbolic() : symbolic("unaudited");
   }
 
@@ -684,7 +688,7 @@ export function homeEval(
     // asks for, checked at that precision, as in CAS (decisions M4-6; owner, 2026-10-13).
     const asked = askedDigits(input);
     const digits = asked ?? s.digits;
-    const facts = floatFacts(giac, ans, once ? null : exactBody, shape, digits, s.digits, exactBody);
+    const facts = floatFacts(giac, ans, once ? null : exactBody, shape, digits, s.digits, exactBody, icdfHidden); // G847: a hidden polished call, ⚠ with no count
     if (!facts) return symbolic();
     store();
     const b = build(facts, shape, digits, "exact", true);

@@ -117,6 +117,8 @@ export interface Bodies {
   writes?: () => ReadonlySet<string> | null;
   /** G225f1: whether a stored name (or a chip) holds a list, from the host's table: no engine call. */
   isList?: (name: string) => boolean;
+  /** G847f2: whether a stored name may hold a program, from the host's table: no engine call (icdfForms.ts). */
+  isProgram?: (name: string) => boolean;
 }
 
 export const NO_BODIES: Bodies = { reads: () => [], of: () => undefined };

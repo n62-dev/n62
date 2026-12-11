@@ -73,7 +73,7 @@ classes:
   "Row": "r|r"
   "Rref": "r|u"
   "SVD": "s|u"
-  "SVL": "r|u"
+  "SVL": "u|u"
   "Si": "cccc|cccc"
   "SortA": "-"
   "SortD": "-"

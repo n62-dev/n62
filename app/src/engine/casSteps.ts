@@ -66,6 +66,8 @@ export interface CasRun<P extends CasPost> {
   readonly single: boolean;
   readonly onceRun: boolean;
   userFn(name: string): boolean;
+  /** G847: a user function hides a polished call (icdfForms.ts): an exact answer is ⚠, never =. */
+  readonly icdfHidden: boolean;
   text: string;
   ambiguous: boolean;
   shapes(): ReturnType<typeof nonSquarePower>;
@@ -172,7 +174,7 @@ export function casDecide<P extends CasPost>(r: CasRun<P>): CasDecided {
   const checked = !once && !inexactTest && !hasFloat(r.text);
   const decisionText = checked && bare !== null ? withDigits(giac, valuePrecision(digitsSet), digitsSet, () => giac.eval(`(${bare})`)) : r.text;
   // G57: a decision the precisions do not agree on, or a tie Giac cannot prove, is refused as in Home (nothing is stored).
-  let refusedCut = icdfTest === "tie";
+  let refusedCut = icdfTest === "tie" || (test && r.icdfHidden && icdfTest === null); // G847f1: a test over a hidden polished call, as in Home
   // G846: a decision over a polished inverse function holds on its polished values, or is a tie (refused), as in Home
   const icdfDecided = once || inexactTest || isError(r.text) ? null : icdfDecides(giac, decisionExpr, digitsSet);
   if (icdfDecided === "tie") refusedCut = true;
@@ -234,8 +236,8 @@ export function casRefusals<P extends CasPost>(r: CasRun<P>, d: CasDecided): Cas
   const icdf = icdfAnswer(giac, r.body, () => giac.value("pcasans", [], true), r.test ? null : r.text, digitsSet, onceRun, (stored) => {
     if (stored !== undefined) giac.eval(`pcasans:=${stored}`);
     icdfShape = shapeOfValue(giac.value("pcasans", [])) ?? { kind: "scalar" };
-    return floatFacts(giac, "pcasans", r.body, icdfShape, askedDigits(input) ?? digitsSet, digitsSet, r.body);
-  }, d.icdfDecided === "holds");
+    return floatFacts(giac, "pcasans", r.body, icdfShape, askedDigits(input) ?? digitsSet, digitsSet, r.body, r.icdfHidden);
+  }, d.icdfDecided === "holds") ?? (r.icdfHidden && !r.test && !hasFloat(r.text) ? "unaudited" : null);
   if (icdf === "undecided") return fail(enEngine["error.undecided"], "undecided");
   if (icdf !== null && typeof icdf === "object" && "exact" in icdf) r.text = icdf.exact;
   if (icdf !== null && (typeof icdf !== "object" || "exact" in icdf)) giac.eval(`pcasans:=${r.text}`);
@@ -301,7 +303,7 @@ export function casAnswer<P extends CasPost>(r: CasRun<P>, d: CasDecided, c: Cas
     // G90: evalf of an integral whose exact answer keeps Giac's integrate(…) is its numeric integration of the typed
     // integrand (float bounds), ⚠ without a count, as in Home.
     const integrated = !polished && !single && integratedNumerically(giac, exactInput, r.text);
-    const read = polished ?? floatFacts(giac, "pcasans", single ? null : integrated ? floatBounds(exactInput) : (d.floatInput ?? exactInput), shape, digits, Math.trunc(s.digits), exactInput);
+    const read = polished ?? floatFacts(giac, "pcasans", single ? null : integrated ? floatBounds(exactInput) : (d.floatInput ?? exactInput), shape, digits, Math.trunc(s.digits), exactInput, r.icdfHidden);
     const facts = read && integrated ? integratedFacts(read) : read;
     if (facts) {
       let numeric = resultFromFacts(facts, shape, digits, "numeric", true, performance.now() - t0);
