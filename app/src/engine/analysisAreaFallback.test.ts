@@ -25,7 +25,7 @@ const DIVERGENT: [string, string, string][] = [
 
 /** A value (⚠ as Home, its digits the true value's) or "No value found"; never a divergence it did not prove. */
 const expectValueOrNone = (r: AnalysisResult, truth: string) => {
-  expect(r.info).not.toMatch(/not converge/i);
+  expect(r.info).not.toMatch(/integral does not converge/i);
   if (!r.ok) {
     expect(r.info).toBe(enEngine["error.noValue"]);
     return;

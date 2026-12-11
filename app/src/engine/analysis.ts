@@ -46,16 +46,14 @@ export function table(giac: Giac, req: TableRequest, s: HomeSettings, form: (cel
 }
 
 /** G330: Home lines (the Num table's cell road, Giac's undef shows NaN) in Home's clock and budget, from inside the
- *  analysis (the host's Solve mode, put back after; Digits stays the caller's `work`). Ans is kept. */
-function homeLines(giac: Giac, inputs: readonly [string, string], h: HomeSettings, work: number): [HomeResult, HomeResult] {
+ *  analysis (the host's Solve mode, put back after; Digits stays the caller's `work`). Ans is kept. A failed line keeps
+ *  Home's error (G839: the Area tells Home's divergence refusal from no value). */
+function homeLines<T extends readonly string[]>(giac: Giac, inputs: T, h: HomeSettings, work: number): { [K in keyof T]: HomeResult } {
   for (const c of homeSetupCommands(h)) giac.eval(c);
   giac.eval(`Digits:=${h.digits}`);
   try {
-    const line = (input: string): HomeResult => {
-      const r = homeEval(giac, input, h, undefined, PLAIN_FORM, undefined, true);
-      return r.ok ? r : { ...r, error: "engine" as const };
-    };
-    return keepingAns(giac, () => [line(inputs[0]), line(inputs[1])]);
+    const line = (input: string): HomeResult => homeEval(giac, input, h, undefined, PLAIN_FORM, undefined, true);
+    return keepingAns(giac, () => inputs.map(line)) as { [K in keyof T]: HomeResult };
   } finally {
     giac.eval(`timeout ${SOLVE_HARD_TIMEOUT_S}`);
     giac.eval("ckbudget 0");
@@ -221,7 +219,8 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
       // G330 (F227): f' and f at x0 take Home's road (homeEval: the typed x0 exact, exact-first, the second precision
       // and the marks of a Home line). Giac's unsimplified diff in floats at W cancels an exact 0 to 1E-31, shown with
       // 12 digits.
-      const [value, y] = homeLines(giac, [`subst(diff((${req.f}),${v}),${v}=(${req.x0}))`, `subst((${req.f}),${v}=(${req.x0}))`], h, W);
+      const [value, yHome] = homeLines(giac, [`subst(diff((${req.f}),${v}),${v}=(${req.x0}))`, `subst((${req.f}),${v}=(${req.x0}))`] as const, h, W);
+      const y: HomeResult = yHome.ok ? yHome : { ...yHome, error: "engine" };
       const dv = realOf(value);
       if (dv === undefined) return failed("no-root", `f' is not defined here (${value.display})`, "diff", t0);
       // Consistency: a central difference at work precision must agree with the exact derivative.
@@ -253,7 +252,8 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
       //    principal value exists).
       // 2. Not converged: Giac's exact integral within EXACT_INT_S (abs(x-0.3) → 29/100), used only
       //    when it is a plain number.
-      // 3. Otherwise Gauss quadrature in double precision, with ⚠.
+      // 3. Otherwise Gauss quadrature in double precision, with ⚠; without a number from it, Home's integral road once
+      //    (G839), else "No value found": a divergence is said only where converge.ts refused (here or on Home's road).
       // 4. Romberg converged but disagrees with gaussquad (G604: both sample around a narrow pulse, e^(−10⁶(x−0.3)²),
       //    and see only its tail, 3.7E-69 and 0): steps 2 and 3, as when it did not converge.
       // Every result is cross-checked against gaussquad (double precision); disagreement → ⚠. The check is relative to
@@ -342,7 +342,19 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
           info = `${why}; Gauss quadrature (double precision)`;
           warn = true;
           if (unchecked) info += "; divergence check did not finish";
-        } else return failed("no-root", noNumber ? enEngine["error.noValue"] : "the integral does not converge", "romberg", t0);
+        } else {
+          // G839: no step gave a value (the exact integral cut by EXACT_INT_S, Romberg an interval, gaussquad none: 1/x^0.99
+          // on 0..1). That proves no divergence: Home's integral road once, with Home's value and marks; its refusal
+          // (converge.ts) is the only divergence said, anything else is "No value found".
+          const typed = req.g === undefined ? `(${req.f})` : `(${req.f})-(${req.g})`;
+          const [home] = homeLines(giac, [`int(${typed},${v},(${req.a}),(${req.b}))`] as const, h, W);
+          if (realOf(home) === undefined) {
+            const diverges = home.error === "integralDiverges";
+            return failed("no-root", enEngine[diverges ? "error.integralDiverges" : "error.noValue"], diverges ? "home" : "romberg", t0);
+          }
+          const marked = home.facts.warn !== undefined;
+          return { ok: true, value: home, warn: marked, info: `${why}; Home's integral${marked ? " (unverified)" : ""}`, method: "home", ms: performance.now() - t0 };
+        }
       } else {
         // Step 5: Romberg converged and matches gaussquad to 10^-8; a second estimate confirms its other digits. Giac's
         // exact integral first: a kink on one of Romberg's nodes (abs(x-0.5) on 0..1) takes the split Romberg to its cap
