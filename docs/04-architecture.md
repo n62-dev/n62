@@ -219,7 +219,7 @@ No usage boost (P11), so the same query always gives the same order (docs/03 rul
 - MathLive macros on the entry field (`\const{ID}{symbol}`, `\res{k}{shown}`, `\ans`; `entry/macros.test.ts`): [archive](archive/04-built-2026-11.md) section 50.
 - **Parser:** `\const{ID}` is the constant's exact value, `inexact` with an uncertainty (2.4); chips carry their own values in the entry's chip table, never the index: [archive](archive/04-built-2026-11.md) section 51.
 - **In an app's line a constant goes in as its value; the apps keep no chips** (R747, `entry/appValue.ts`): [archive](archive/04-built-2026-11.md) section 52.
-- Functions insert `\operatorname{name}\left(#0\right)` (`#0`: a selection becomes the argument); templates insert their LaTeX, each with a parser rule and round-trip case.
+- Functions insert `\operatorname{name}\left(#0\right)` (`#0`: a selection becomes the argument); templates (the cube root; dB ↔ ratio, G504) insert their LaTeX, each with a parser rule and round-trip case.
 
 ### 3.7 Keys inside Find
 Every key types its Alpha letter in lower case (no Alpha press); a hardware `/`, `*` or `^` types itself (R946); Shift + key types the key's primary character (digits, `.`); the space key types a space; ⌫ deletes; ▲▼ and the trackpad move the selection; Enter inserts; Esc closes. Vars, Memory, a digit and Help in the sheet: [archive](archive/04-built-2026-11.md) section 32.

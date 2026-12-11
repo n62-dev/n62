@@ -215,6 +215,14 @@ queries:
   - { query: "curve fit", expect: "fn:polynomial_regression", note: "G401: the four regressions carry the words; ties go by id, so this one is third" }
   - { query: "dms", expect: "tmpl:dms", note: "G401: the Tmpl palette's degrees-minutes-seconds template" }
   - { query: "degrees minutes seconds", expect: "tmpl:dms", note: "G401" }
+  # G504 (EN7): dB ↔ ratio as four templates, the factor 10 or 20 on the line
+  - { query: "power ratio to db", expect: "tmpl:dbp", note: "G504" }
+  - { query: "db power", expect: "tmpl:dbp", note: "G504" }
+  - { query: "db to power ratio", expect: "tmpl:dbpinv", note: "G504" }
+  - { query: "voltage ratio to db", expect: "tmpl:dbv", note: "G504" }
+  - { query: "db voltage", expect: "tmpl:dbv", note: "G504" }
+  - { query: "field ratio", expect: "tmpl:dbv", note: "G504: a field quantity (voltage, current, pressure) takes 20" }
+  - { query: "db to voltage ratio", expect: "tmpl:dbvinv", note: "G504" }
   # G824: the words engineers type for round, taylor and sum (night review 2026-12-04, fh-2)
   - { query: "round to 2 decimals", expect: "fn:round", note: "G824" }
   - { query: "rounding", expect: "fn:round", note: "G824" }
