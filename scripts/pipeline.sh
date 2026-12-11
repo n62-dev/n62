@@ -31,6 +31,8 @@
 #   scripts/pipeline.sh device <n> [--dry-run]
 #                           A33: the core list on the night's device ($ANDROID_SERIAL): test APK of phase-1's HEAD, install, tools/core-device.sh;
 #                           logs `CORE DEVICE <p>/<a> (known <k>, new <ids or none>) on <sha>`; skips (DEVICE SKIPPED), never fails
+#                           A303: the build under integ, nodemods and host-cpu; host-cpu busy: integ and nodemods released while it waits
+#                           (at most 7200 s in all, then DEVICE SKIPPED), taken again with host-cpu; the APK is of the HEAD it then holds
 #   scripts/pipeline.sh nightly <n> [--dry-run]
 #                           A273: the family tests' nightly runs (NIGHTLY_TOOLS in order: entrysweep, sweep, casback, viewsweep, unitsweep) on phase-1's engine under host-cpu, each at most 20 min;
 #                           logs `NIGHTLY <n> <tool>: <runs> runs, <known> known, <new> new (seed <s>)` or `NIGHTLY <n> <tool>: FAILED (<first line>)`,
@@ -69,8 +71,11 @@
 # alone; host-cpu around the checks and builds.
 # pass (A86): a whole Opus pass, from before its number to its end, so two passes run one after the other; runs never take it.
 # Lock order: integ, then nodemods, then host-cpu, everywhere, all after the pass lock (a pass takes it first, A86); nothing holding a
-# later one waits for an earlier one (a try, which never waits, may: A301). No hold and wait in the queue (A301): under integ host-cpu is
-# only tried; busy, the run releases integ, waits for host-cpu without it, takes integ again and repeats the queue's entry.
+# later one waits for an earlier one (a try, which never waits, may: A301). No hold and wait on host-cpu (A301 the queue, A303 the rest):
+# under integ host-cpu is only tried; busy, the run releases integ, waits for host-cpu without it, takes integ again and repeats the
+# queue's entry. So do the device step (integ and nodemods released), a start's rebuild of phase-1's engine and a start's npm ci in
+# phase-1 (cpu_wait_released, pipeline-lockwaits.sh; host-cpu waits at most 7200 s in all), and the engine's promotion after a merge
+# only tries host-cpu (busy: the next start builds it). nodemods is still waited for under integ: its only holder without integ is a copy.
 # Work cap (A301, pipeline-lockwaits.sh): a run ends itself (RESULT ... NOT MERGED (work cap ...), branch and worktree kept) once its time
 # minus its lock waits passes N62_WORK_CAP s (21600: the worker's 4 h and 2 h for the checks, the audit and a fix round); its tokens line
 # ends in `waits <s> s`. night.sh's timeout (N62_STEP_CAP, 10 h) is only a hang guard.
@@ -150,19 +155,17 @@ queue_leave() {
 }
 
 # Node modules: each worktree gets its own hard-link copy of the phase-1 worktree's (A24, A34), under nodemods alone (A47bf1); a
-# phase-1 copy that lacks a package of its lock gets npm ci first, under integ, then nodemods, then host-cpu (a failure is a
-# machine failure). A symlink left by an older run is replaced.
+# phase-1 copy that lacks a package of its lock gets npm ci first, under integ, then nodemods, then host-cpu, host-cpu only tried (A303:
+# busy, integ and nodemods are released while the start waits for it); a failure is a machine failure. A symlink left by an older run is replaced.
 phase1_nm_stale() { [[ ! -e "$integ/app/node_modules" ]] || node_modules_stale "$integ/app"; }
-refresh_integ_node_modules() {  # under integ; takes nodemods (kept for the caller's copy): no copy reads it while npm ci rebuilds it
+refresh_integ_node_modules() {  # npm ci when stale, under integ, nodemods (no copy reads it meanwhile) and host-cpu, all held by the caller
   [[ $integ_held -eq 1 ]] || die "refresh_integ_node_modules without the integ lock"
   phase1_nm_stale || return 0
-  nodemods_take "pipeline-$n" "pipeline #$n $id:" || die "nodemods lock busy for 7200 s (npm ci in phase-1)"
-  phase1_nm_stale || return 0
+  # A303: the callers take nodemods and host-cpu first (host-cpu by a try: setup_node_modules, queue_node_modules), so it never waits here
+  [[ $nodemods_held -eq 1 && $host_cpu_held -eq 1 ]] || die "refresh_integ_node_modules without the nodemods and host-cpu locks"
   runlog "node_modules of $integ/app are missing or stale: npm ci"
-  local rc=0 took=0; [[ $host_cpu_held -eq 1 ]] || took=1  # A301: a host-cpu the queue holds is kept for its checks
-  host_cpu_take "pipeline-$n" "pipeline #$n $id:" || die "host-cpu lock busy for 7200 s"
+  local rc=0
   own_sh 'cd "$1" && timeout 1800 npm ci --prefer-offline' "$integ/app" > "$run/npm-ci.log" 2>&1 < /dev/null || rc=1
-  [[ $took -eq 0 ]] || host_cpu_drop
   if [[ $rc -ne 0 ]]; then
     log "pipeline #$n $id: NOT MERGED (machine: npm ci in phase-1 failed); see $run/npm-ci.log"
     echo "RESULT #$n $id: NOT MERGED (machine: npm ci in the phase-1 worktree failed; see $run/npm-ci.log)"; exit 1
@@ -181,9 +184,13 @@ setup_node_modules() {
     nodemods_drop  # went stale while it waited (a failed npm ci, a new lock): never wait for integ holding nodemods
   fi
   integ_take "pipeline-$n" "pipeline #$n $id:" || die "integ lock busy for 7200 s (node_modules)"
-  refresh_integ_node_modules  # takes nodemods, then host-cpu for the npm ci
   nodemods_take "pipeline-$n" "pipeline #$n $id:" || die "nodemods lock busy for 7200 s (node_modules)"
-  copy_node_modules "$wt"
+  cpu_waited=0  # A303: the npm ci's host-cpu only by a try; busy, integ and nodemods are released while the start waits for it
+  while phase1_nm_stale && ! host_cpu_try "pipeline-$n"; do
+    cpu_wait_released "pipeline-$n" "pipeline #$n $id:" "the run's start" || die "$lock_why (node_modules)"
+  done
+  refresh_integ_node_modules  # npm ci when still stale (integ, nodemods and host-cpu held)
+  host_cpu_drop; copy_node_modules "$wt"
   nodemods_drop; integ_drop
   runlog "node_modules refreshed in $integ/app and copied under integ and nodemods ($((SECONDS - t0)) s)"
 }
@@ -326,11 +333,11 @@ if [[ "${1:-}" == "device" ]]; then
   if [[ "${3:-}" == "--dry-run" ]]; then
     integ="$(integ_dir)"; : "${integ:=$main/.claude/worktrees/phase-1}"
     echo "DRY RUN: device step $n on ${dev:-<ANDROID_SERIAL unset: DEVICE SKIPPED>}; output in $run; at most 30 minutes"
-    echo "1. under integ, then nodemods, then host-cpu (device-$n, each waits up to 7200 s; the build runs npm ci in the phase-1 worktree, A54): (cd $integ && NO_LOCK=1 tools/device-build.sh --test) = the test APK of phase-1's HEAD, built in a session of its own under the host-cpu lock this step holds (build.sh's own lock is off); the APK copied to $run; host-cpu released; the runner's own tree (A56): git archive <sha> into $run/tree, cp -al $integ/app/node_modules $run/tree/app/node_modules; nodemods and integ released"
+    echo "1. under integ, then nodemods, then host-cpu (device-$n; integ and nodemods wait up to 7200 s; host-cpu is only tried: busy, integ and nodemods are released while the step waits for it, at most 7200 s in all, then tried again, A303; the build runs npm ci in the phase-1 worktree, A54): (cd $integ && NO_LOCK=1 tools/device-build.sh --test) = the test APK of phase-1's HEAD, built in a session of its own under the host-cpu lock this step holds (build.sh's own lock is off); the APK copied to $run; host-cpu released; the runner's own tree (A56): git archive <sha> into $run/tree, cp -al $integ/app/node_modules $run/tree/app/node_modules; nodemods and integ released"
     echo "2. $run/tree/tools/devlock.sh acquire ${dev:-<serial>} device-$n-install 600; adb -s ${dev:-<serial>} install -r $run/n62.apk (our app only); release"
     echo "3. ANDROID_SERIAL=${dev:-<serial>} $run/tree/tools/core-device.sh   (A32's runner from the run's tree, no lock held: npx --no-install; holds the device lock, stay-awake and restore); the tree removed after a CORE DEVICE line, kept on a skip"
     echo "4. log: - HH:MM pipeline device $n: CORE DEVICE <p>/<a> (known <k>, new <ids or none>) on <sha>"
-    echo "skipped, never failed (exit 0): integ busy for 7200 s, a dirty phase-1 worktree, no device or unauthorized, battery under 10 %, screen locked (KEYCODE_WAKEUP and wm dismiss-keyguard, then dumpsys window isKeyguardShowing=true; checked before the build and again before the runner), a build failure -> DEVICE SKIPPED (<why>)"
+    echo "skipped, never failed (exit 0): integ busy for 7200 s, host-cpu busy for 7200 s in all, a dirty phase-1 worktree, no device or unauthorized, battery under 10 %, screen locked (KEYCODE_WAKEUP and wm dismiss-keyguard, then dumpsys window isKeyguardShowing=true; checked before the build and again before the runner), a build failure -> DEVICE SKIPPED (<why>)"
     echo "RESULT device $n: DRY RUN"; exit 0
   fi
   ensure_integ; mkdir -p "$run"
@@ -350,11 +357,14 @@ if [[ "${1:-}" == "device" ]]; then
   locked && skip "screen locked"
   # A47b: integ while the APK is built (one HEAD, no merge meanwhile), released before the device run; build.sh takes host-cpu itself
   trap 'owned_kill; host_cpu_drop; nodemods_drop; integ_drop' EXIT
-  integ_take "device-$n" "pipeline device $n:" || skip "integ lock busy"; integ_clean "$integ" || skip "phase-1 worktree not clean"
+  integ_take "device-$n" "pipeline device $n:" || skip "integ lock busy"
   # nodemods inside integ: build.sh's npm ci (A47bf1) and the runner's own tree (A56): no start's copy, other npm ci or merge meets them
-  nodemods_take "device-$n" "pipeline device $n:" || skip "nodemods lock busy"; sha="$(git -C "$integ" rev-parse --short HEAD)"
-  # A54: host-cpu after integ and nodemods, around the build only (build.sh runs npm ci, the index and vite build before its own lock)
-  host_cpu_take "device-$n" "pipeline device $n:" || skip "host-cpu lock busy"
+  nodemods_take "device-$n" "pipeline device $n:" || skip "nodemods lock busy"
+  # A54: host-cpu after integ and nodemods, around the build only (build.sh runs npm ci, the index and vite build before its own lock).
+  # A303: only tried; busy, integ and nodemods are released while the step waits for it (cpu_wait_released), so the lanes merge meanwhile
+  cpu_waited=0
+  until host_cpu_try "device-$n"; do cpu_wait_released "device-$n" "pipeline device $n:" "the step" || skip "$lock_why"; done
+  integ_clean "$integ" || skip "phase-1 worktree not clean"; sha="$(git -C "$integ" rev-parse --short HEAD)"  # the HEAD it now holds
   t0=$SECONDS; rm -f "$run/n62.apk"
   rc=0; own_sh 'cd "$1" && NO_LOCK=1 timeout -k 60 1200 tools/device-build.sh --test' "$integ" > "$run/build.log" 2>&1 < /dev/null || rc=$?
   host_cpu_drop
@@ -745,7 +755,12 @@ if [[ $engine_managed -eq 1 ]]; then
   p1key="$(engine_key "$main" phase-1)"
   if [[ "$(engine_stamp "$engine_root/gsl")" != "$p1key" || "$(engine_stamp "$engine_root/key-$p1key")" != "$p1key" ]]; then
     integ_take "pipeline-$n" "pipeline #$n $id:" || die "integ lock busy for 7200 s (phase-1's engine)"
-    p1key="$(engine_key "$main" phase-1)"  # phase-1 may have moved while this run waited
+    cpu_waited=0  # A303: a build's host-cpu only by a try under integ; busy, integ is released while the start waits for it
+    while :; do
+      p1key="$(engine_key "$main" phase-1)"  # phase-1 may have moved while this run waited
+      engine_built "$p1key" || host_cpu_try "pipeline-$n" && break  # built (or a stamped gsl to copy): no host-cpu needed
+      cpu_wait_released "pipeline-$n" "pipeline #$n $id:" "the run's start" || die "$lock_why (phase-1's engine)"
+    done
     if [[ "$(engine_stamp "$engine_root/gsl")" != "$p1key" ]]; then
       log "pipeline #$n $id: shared engine is not phase-1's ($p1key); rebuilding first"
       t0=$SECONDS
@@ -753,7 +768,7 @@ if [[ $engine_managed -eq 1 ]]; then
       log "pipeline #$n $id: shared engine rebuilt: key $p1key, giac.wasm sha256 $(engine_sha "$engine_root/gsl") ($((SECONDS - t0)) s)"
     fi
     engine_ensure "$integ" "$p1key" "$engine_root" "$engine_log" || die "engine build (phase-1, key $p1key): $engine_why"
-    integ_drop
+    host_cpu_drop; integ_drop
   fi
 fi
 
@@ -1232,11 +1247,14 @@ fi
 if [[ $rc -eq 0 && $engine_managed -eq 1 ]]; then
   mkey="$(engine_key "$main" phase-1)"; engine_why=""
   if [[ "$mkey" != "$merge_key_before" ]]; then
-    if [[ "$(engine_key "$integ" HEAD)" == "$mkey" ]] && engine_build "$integ" "$mkey" "$engine_root" "$engine_log" && engine_promote "$engine_root" "$mkey"; then
+    if [[ "$(engine_stamp "$engine_root/key-$mkey")" != "$mkey" ]] && ! host_cpu_try "pipeline-$n"; then  # A303: never a host-cpu wait under integ
+      log "pipeline #$n $id: engine promotion for key $mkey left to the next start (host-cpu busy: $(cat "$coord/locks/host-cpu/owner" 2>/dev/null || echo '?'))"
+    elif [[ "$(engine_key "$integ" HEAD)" == "$mkey" ]] && engine_build "$integ" "$mkey" "$engine_root" "$engine_log" && engine_promote "$engine_root" "$mkey"; then
       log "pipeline #$n $id: shared engine is now key $mkey, giac.wasm sha256 $(sha256sum "$engine_root/gsl/giac.wasm" | cut -d' ' -f1) (old kept as gsl.prev)"
     else
       log "pipeline #$n $id: engine promotion FAILED for key $mkey (${engine_why:-promote failed}); the next start rebuilds it"
     fi
+    host_cpu_drop
   fi
 fi
 queue_leave
