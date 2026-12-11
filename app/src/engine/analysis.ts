@@ -342,7 +342,7 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
           info = `${why}; Gauss quadrature (double precision)`;
           warn = true;
           if (unchecked) info += "; divergence check did not finish";
-        } else return failed("no-root", noNumber ? enEngine["error.noValue"] : "the integral does not converge", "romberg", t0);
+        } else return failed("no-root", enEngine[noNumber ? "error.noValue" : "error.integralDiverges"], "romberg", t0);
       } else {
         // Step 5: Romberg converged and matches gaussquad to 10^-8; a second estimate confirms its other digits. Giac's
         // exact integral first: a kink on one of Romberg's nodes (abs(x-0.5) on 0..1) takes the split Romberg to its cap
