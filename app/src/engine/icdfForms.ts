@@ -5,7 +5,8 @@
 // reaches a polished call as its own program, a lambda Giac applies as it calls the function; so the polish (icdf.ts)
 // reads every such call as typed, and Giac's answer is the one it gave before. A user function that cannot be written so
 // (recursion, a string in its body), or whose call runs once (it stores a global), is `hidden`: its result is marked ⚠,
-// never =. Synchronous, UI-free; only erasable TypeScript syntax.
+// never =. G847f2: so is one named but not called (map([p],f), apply(f,[p]), in a body that is reached) that reaches a
+// polished call: it runs where no text shows its call. Synchronous, UI-free; only erasable TypeScript syntax.
 import { icdfCalls } from "./icdf.ts";
 import { afterStore, callsOf, definedName, functionsIn, namesIn, renameCalls, topLevelArgs, wholeCall, type Quoting } from "./giacPrint.ts";
 import { namePrint } from "./names.ts";
@@ -78,7 +79,9 @@ export function typedError(giac: Giac, error: string, typed: string): string {
  *  `rewrite` false (an input that runs once), the input as typed, `hidden` when one reaches a polished call. G847f2: a
  *  user function named but not called, in the input or a body that is reached (`map([p],f)`, `apply(f,[p])`), runs where
  *  no text shows its call, so one that reaches a polished call makes the input `hidden` too. */
-function throughFunctions(giac: Giac, input: string, userFn: (name: string) => boolean, rewrite = true): { text: string; hidden: boolean } {
+function throughFunctions(giac: Giac, input: string, userFn: (name: string) => boolean, rewrite = true, program: (name: string) => boolean = () => true): { text: string; hidden: boolean } {
+  // G847f2: a name not called is read only when the host's table may hold a program in it (no engine call for x)
+  const passedFn = (f: string): boolean => program(f) && userFn(f);
   const read = new Map<string, { program: string | null; polished: boolean }>();
   let cycle = false;
   let blocked = false;
@@ -99,7 +102,7 @@ function throughFunctions(giac: Giac, input: string, userFn: (name: string) => b
     if (!tree || tree[0] !== 1 || tree[1] !== "program") return { program: null, polished: false };
     let body = lawForms(print, "printed");
     const inner = functionsIn(body, "printed").filter(userFn).map((f) => [f, visit(f, [...stack, name])] as const);
-    const named = namesIn(body, "printed").filter(userFn).some((f) => visit(f, [...stack, name]).polished);
+    const named = namesIn(body, "printed").filter(passedFn).some((f) => visit(f, [...stack, name]).polished);
     if (named) passed = true;
     const polished = icdfCalls(body).length > 0 || inner.some(([, r]) => r.polished) || named;
     if (polished && print.includes('"')) blocked = true;
@@ -110,7 +113,7 @@ function throughFunctions(giac: Giac, input: string, userFn: (name: string) => b
     return out;
   };
   const called = functionsIn(input, "typed").filter(userFn).map((f) => [f, visit(f, [])] as const);
-  if (passedNames(input).filter(userFn).some((f) => visit(f, []).polished)) passed = true;
+  if (passedNames(input).filter(passedFn).some((f) => visit(f, []).polished)) passed = true;
   const polished = passed || called.some(([, r]) => r.polished);
   if (!polished) return { text: input, hidden: false };
   if (cycle || blocked || passed || !rewrite) return { text: input, hidden: true };
@@ -131,8 +134,8 @@ function passedNames(input: string): string[] {
  *  is left as typed; fix round 3: one with a value (a call of a function that stores a global, `a:=h(p)`) gets its law
  *  forms written and its user functions read, not written: `hidden` when one reaches a polished call (Giac's cut 0 of
  *  h(x):={c:=c+1;gammad_icdf(2,3,x)} is ⚠). */
-export function icdfForms(giac: Giac, input: string, userFn: (name: string) => boolean, once: boolean, noValue = false): { text: string; hidden: boolean } {
-  if (once) return noValue ? { text: input, hidden: false } : throughFunctions(giac, lawForms(input, "typed"), userFn, false);
+export function icdfForms(giac: Giac, input: string, userFn: (name: string) => boolean, once: boolean, noValue = false, program?: (name: string) => boolean): { text: string; hidden: boolean } {
+  if (once) return noValue ? { text: input, hidden: false } : throughFunctions(giac, lawForms(input, "typed"), userFn, false, program);
   const text = lawForms(input, "typed");
-  return throughFunctions(giac, text, userFn);
+  return throughFunctions(giac, text, userFn, true, program);
 }

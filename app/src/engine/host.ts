@@ -468,11 +468,12 @@ export class EngineHost implements FactsHost {
 
   /** G101: the stored functions `input` reads (its tree, G99) and their bodies, for nonsquare.ts. */
   private bodiesFor(input: string): Bodies {
-    return { reads: () => this.treeOf(input).reads, of: this.bodyOf, writes: () => this.candidatesOf(input), isList: this.isList };
+    return { reads: () => this.treeOf(input).reads, of: this.bodyOf, writes: () => this.candidatesOf(input), isList: this.isList, isProgram: this.isProgram };
   }
 
   /** G106, G225f1: a name that holds a list (G109: `list[…]` too), from the stored table's print or the chip's value. */
   private readonly isList = (n: string): boolean => this.listChips.has(n) || holdsList(this.stored.get(n)?.text ?? "");
+  private readonly isProgram = (n: string): boolean => this.stored.get(n)?.fn === true; // G847f2: a program in the stored table (skipped names are ours or hold themselves)
 
   /** G100/G101: the tree of a stored text (bridge-2), parsed once per text. */
   private readonly treeByText = new Map<string, GiacParse>();
@@ -839,7 +840,7 @@ export class EngineHost implements FactsHost {
     // G100: how the input stores, from its tree (stores.ts); the value is cut from the exact text; G847: icdfForms.ts
     const form = this.formFor(input), once = form.once || (!form.assignment && form.stores); // G847 fix round 2: an error of `once` is not run again
     const userFn = ((b) => (name: string): boolean => b(name) && !(name in ENGINE_DEFINITIONS) && !WORKER_DEFINITION_NAMES.includes(name))(notBuiltin(this.giac));
-    const typedExact = toExactLiterals(input), { text: exactInput, hidden: icdfHidden } = icdfForms(this.giac, typedExact, userFn, once, form.noValue);
+    const typedExact = toExactLiterals(input), { text: exactInput, hidden: icdfHidden } = icdfForms(this.giac, typedExact, userFn, once, form.noValue, this.isProgram);
     const asg0 = formIn(form, exactInput).assignment;
     const badIndex = indexRefusal(this.giac, asg0 ? asg0.rhs : exactInput, this.isList); // R630: an index of a list or matrix, as in Home, nothing stored
     if (badIndex) return fail(badIndex.text, badIndex.code);
