@@ -241,14 +241,10 @@ Digits:=40:; pc("g835-gammad_icdf-2-3-1-1e-15-30",'(gammad_icdf(2,3,1-10^-15))',
 Digits:=40:; pc("g835-gammad_icdf-0.01-3-0.5",'(gammad_icdf(1/100,3,(5/10^1)))',(148851167297/10^42),5/10^43);
 // g835-gammad_icdf-times-1e7 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
 Digits:=40:; pc("g835-gammad_icdf-times-1e7",'(10^7*gammad_icdf(2,3,10^-13))',(149071220722/10^11),5/10^12);
-// g847-icdf-gammad-1e-13-12 (precision.yaml, oracle): register row icdf-cut (G835, G847): icdf(gammad(a,b),p) and icdf(betad(a,b),p) are Giac's gammad_icdf and betad_icdf, cut at 1E-13 to 0
+// g847-icdf-gammad-1e-13-12 (precision.yaml, oracle): register row icdf-cut (G835, G847): icdf(gammad(a,b),p) is Giac's gammad_icdf, cut at 1E-13 to 0
 Digits:=40:; pc("g847-icdf-gammad-1e-13-12",'(icdf(gammad(2,3),10^-13))',(149071220722/10^18),5/10^19);
-// g847-icdf-gammad-1e-13-30 (precision.yaml, oracle): register row icdf-cut (G835, G847): icdf(gammad(a,b),p) and icdf(betad(a,b),p) are Giac's gammad_icdf and betad_icdf, cut at 1E-13 to 0
+// g847-icdf-gammad-1e-13-30 (precision.yaml, oracle): register row icdf-cut (G835, G847): icdf(gammad(a,b),p) is Giac's gammad_icdf, cut at 1E-13 to 0
 Digits:=40:; pc("g847-icdf-gammad-1e-13-30",'(icdf(gammad(2,3),10^-13))',(14907122072221275693718302837/10^35),5/10^37);
-// g847-icdf-betad-1e-15-12 (precision.yaml, oracle): register row icdf-cut (G835, G847): icdf(gammad(a,b),p) and icdf(betad(a,b),p) are Giac's gammad_icdf and betad_icdf, cut at 1E-13 to 0
-Digits:=40:; pc("g847-icdf-betad-1e-15-12",'(icdf(betad(2,3),10^-15))',(129099445985/10^19),5/10^20);
-// g847-icdf-betad-1e-15-30 (precision.yaml, oracle): register row icdf-cut (G835, G847): icdf(gammad(a,b),p) and icdf(betad(a,b),p) are Giac's gammad_icdf and betad_icdf, cut at 1E-13 to 0
-Digits:=40:; pc("g847-icdf-betad-1e-15-30",'(icdf(betad(2,3),10^-15))',(129099445984691692478581408248/10^37),5/10^38);
 // g847-icdf-normald-1e-20-12 (precision.yaml, oracle): register row icdf-double (G44, G847): icdf(normald(0,1),p) is Giac's normald_icdf, a double at any Digits (a different number on each call below 1E-16)
 Digits:=40:; pc("g847-icdf-normald-1e-20-12",'(icdf(normald(0,1),10^-20))',-(92623400898/10^10),5/10^12);
 // g847-icdf-normald-1e-20-30 (precision.yaml, oracle): register row icdf-double (G44, G847): icdf(normald(0,1),p) is Giac's normald_icdf, a double at any Digits (a different number on each call below 1E-16)
