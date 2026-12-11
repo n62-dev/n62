@@ -4,7 +4,7 @@
 // tan = sin/cos, cosh²−sinh² = 1, cos 2x = cos²−sin²; stock Giac and N62's CAS give 0). On phase-1 Giac's integrator spent
 // Home's step budget on each of the four and Home showed ERR timeout (path float-timeout).
 import { beforeAll, describe, expect, it } from "vitest";
-import { giacAvailable, nodeHost } from "./nodeGiac.ts";
+import { engineGiac, giacAvailable, loadNodeGiac, nodeHost, type NodeLoadedGiac } from "./nodeGiac.ts";
 import { defaultHomeSettings, type HomeResult } from "./homeEval.ts";
 import { markOf } from "./format.ts";
 import type { EngineHost } from "./host.ts";
@@ -84,38 +84,58 @@ describe("G841: wholeIntegral reads the input's one definite integral", () => {
   });
 });
 
-/** A stand-in Giac whose simplify answers `simplified` and whose romberg answers `atP`, `atP20` by the Digits set. */
-function standIn(simplified: string, atP: string, atP20: string): Giac {
+/** The real Giac with simplify(f) answering `simplified` and romberg answering `atP` at Digits 40, `atP20` above: the
+ *  checks Giac decides run as they are. */
+function standIn(L: NodeLoadedGiac, simplified: string, atP: string, atP20: string): Giac {
+  const g = engineGiac(L);
   let digits = 12;
   return {
     eval: (t) => {
       const set = /^Digits:=(\d+)$/.exec(t);
-      if (set) return String((digits = Number(set[1])));
-      if (t.startsWith("simplify(")) return simplified;
-      if (t.includes("romberg(")) return digits === 40 ? atP : atP20;
-      if (t.startsWith("when(type(evalf(")) return "1";
-      return "0";
+      if (set) digits = Number(set[1]);
+      const out = t.replace(/simplify\([^=]*\)==0/, `(${simplified})==0`).replace(/romberg\(.*\)$/, digits === 40 ? atP : atP20);
+      return g.eval(out);
     },
-    value: () => ({ kind: "error", text: "GIAC_ERROR: not used" }),
+    value: (t, p) => g.value(t, p),
   };
 }
 
-describe("G841: zeroIntegral's two checks", () => {
+describe.skipIf(!giacAvailable())("G841: zeroIntegral's two checks", () => {
   const INPUT = "int(sin(x)^2+cos(x)^2-1,x,0,1)";
-  it("simplify 0 and the numeric integral 0 within its bound at P and P + 20: proved", () => {
-    expect(zeroIntegral(standIn("0", "-0.196e-40", "-0.579e-61"), INPUT, 40, 12)).toBe(true);
+  let L: NodeLoadedGiac;
+  beforeAll(async () => {
+    L = await loadNodeGiac();
+  });
+  const proved = (simplified: string, atP: string, atP20: string): boolean => zeroIntegral(standIn(L, simplified, atP, atP20), INPUT, 40, 12);
+  it("simplify 0 and the numeric integral 0 within its bound at P and P + 20: proved (the real romberg values)", () => {
+    expect(proved("0", "-0.1961637729043035857860352173892352343727e-40", "-0.579761263257200678369184065634280608540912551611863131261017e-61")).toBe(true);
+    expect(proved("0", "0.0", "0.0")).toBe(true);
   });
   it("a simplify that says 0 for a non-zero integrand: the numeric integral contradicts it, no proof", () => {
-    expect(zeroIntegral(standIn("0", "0.3", "0.3"), INPUT, 40, 12)).toBe(false);
+    expect(proved("0", "0.3", "0.3")).toBe(false);
   });
   it("a value that stays the same at P and P + 20 (1E-45, below P's bound alone) is no zero", () => {
-    expect(zeroIntegral(standIn("0", "0.1e-44", "0.1e-44"), INPUT, 40, 12)).toBe(false);
+    expect(proved("0", "1.0e-45", "1.0e-45")).toBe(false);
+  });
+  it("noise that does not shrink with the precision is no zero", () => {
+    expect(proved("0", "1.0e-41", "-1.0e-41")).toBe(false);
   });
   it("a numeric integral that does not converge (Giac's pair) or fails: no proof", () => {
-    expect(zeroIntegral(standIn("0", "[0.1,0.2]", "[0.1,0.2]"), INPUT, 40, 12)).toBe(false);
-    expect(zeroIntegral(standIn("0", "GIAC_ERROR: x", "GIAC_ERROR: x"), INPUT, 40, 12)).toBe(false);
+    expect(proved("0", "[0.1,0.2]", "[0.1,0.2]")).toBe(false);
+    expect(proved("0", "undef", "undef")).toBe(false);
   });
   it("simplify leaves something: no proof", () => {
-    expect(zeroIntegral(standIn("1/100000000000000000000", "0.1e-19", "0.1e-19"), INPUT, 40, 12)).toBe(false);
+    expect(proved("1/100000000000000000000", "1.0e-20", "1.0e-20")).toBe(false);
+  });
+  it("leaves no name behind", () => {
+    proved("0", "0.0", "0.0");
+    expect(L.giac.eval("paszia")).toBe("paszia");
+    expect(L.giac.eval("paszib")).toBe("paszib");
+  });
+  it.each(["inf", "-inf", "+infinity", "pi", "-1/3"])("a real bound or ±∞ is read: int(f,x,%s,1)", (a) => {
+    expect(zeroIntegral(standIn(L, "0", "0.0", "0.0"), `int(sin(x)^2+cos(x)^2-1,x,${a},1)`, 40, 12)).toBe(true);
+  });
+  it("a complex bound is not (the integral along a path in the plane)", () => {
+    expect(zeroIntegral(standIn(L, "0", "0.0", "0.0"), "int(sin(x)^2+cos(x)^2-1,x,0,i)", 40, 12)).toBe(false);
   });
 });

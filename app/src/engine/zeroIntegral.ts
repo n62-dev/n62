@@ -11,7 +11,7 @@
 //     not shrink with the precision, the rounding's noise does.
 // Erasable TypeScript only (Node runs it directly).
 import { callsIn } from "./converge.ts";
-import { callsOf, isError } from "./giacPrint.ts";
+import { callsOf, isName } from "./giacPrint.ts";
 import { withDigits, type Giac } from "./numeric.ts";
 
 export interface IntegralParts {
@@ -21,9 +21,9 @@ export interface IntegralParts {
   b: string;
 }
 
-const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
-const INFINITE = new Set(["inf", "+inf", "-inf", "infinity", "+infinity", "-infinity"]);
-const NUMBER = /^-?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
+/** Where the numeric integral at P and at P + 20 is kept for the comparison (purged after it). */
+const AT_P = "paszia";
+const AT_P20 = "paszib";
 
 /** The parts of `input` when it is one definite integral (`int` or `integrate`, four arguments, a plain variable) and
  *  nothing else, outer brackets aside, with no int, sum or limit inside it; else null. */
@@ -35,7 +35,7 @@ export function wholeIntegral(input: string): IntegralParts | null {
   const c = calls[0];
   if (calls.length !== 1 || !c || c.kind !== "int" || c.args.length !== 4 || c.at !== 0 || c.end !== whole.length) return null;
   const [f, x, a, b] = c.args as [string, string, string, string];
-  return NAME.test(x) ? { f, x, a, b } : null;
+  return isName(x) ? { f, x, a, b } : null;
 }
 
 /** Whether `input` (Home's exact body, decimals as exact rationals) is a definite integral that is exactly 0: its integrand
@@ -45,19 +45,23 @@ export function zeroIntegral(giac: Giac, input: string, P: number, digits: numbe
   const parts = wholeIntegral(input);
   if (!parts) return false;
   const { f, x, a, b } = parts;
-  return withDigits(giac, P, digits, () => {
-    const realBound = (t: string): boolean => INFINITE.has(t.replace(/\s/g, "")) || giac.eval(`when(type(evalf(${t}))==DOM_FLOAT,1,0)`).trim() === "1";
-    if (!realBound(a) || !realBound(b)) return false;
-    if (giac.eval(`simplify(${f})`).trim() !== "0") return false;
-    const at = (d: number): number | null => {
-      const out = withDigits(giac, d, P, () => giac.eval(`romberg(${f},${x},${a},${b})`)).trim();
-      if (isError(out) || !NUMBER.test(out)) return null;
-      const v = Number(out);
-      return Number.isFinite(v) && Math.abs(v) <= 10 ** (10 - d) ? v : null;
-    };
-    const vA = at(P);
-    const vB = vA === null ? null : at(P + 20);
-    // a double's arithmetic is enough here: both are already below 10^(10−P) (above the double's smallest normal for P ≤ 300)
-    return vA !== null && vB !== null && Math.abs(vB) <= Math.abs(vA - vB);
-  });
+  const yes = (t: string): boolean => giac.eval(t).trim() === "1";
+  try {
+    return withDigits(giac, P, digits, () => {
+      const realBound = (t: string): boolean => yes(`when(type(evalf(${t}))==DOM_FLOAT or abs(${t})==+infinity,1,0)`);
+      if (!realBound(a) || !realBound(b) || !yes(`when(simplify(${f})==0,1,0)`)) return false;
+      // the numeric integral at P and P + 20 (Giac's pair of a romberg that did not converge, or an error, is no float)
+      giac.eval(`purge(${AT_P},${AT_P20})`);
+      giac.eval(`${AT_P}:=romberg(${f},${x},${a},${b})`);
+      withDigits(giac, P + 20, P, () => giac.eval(`${AT_P20}:=romberg(${f},${x},${a},${b})`));
+      return withDigits(giac, P + 20, P, () =>
+        yes(
+          `when(type(${AT_P})==DOM_FLOAT and type(${AT_P20})==DOM_FLOAT and abs(${AT_P})<=10^(${10 - P}) and abs(${AT_P20})<=10^(${-10 - P}) ` +
+            `and abs(${AT_P20})<=abs(${AT_P}-${AT_P20}),1,0)`,
+        ),
+      );
+    });
+  } finally {
+    giac.eval(`purge(${AT_P},${AT_P20})`);
+  }
 }
