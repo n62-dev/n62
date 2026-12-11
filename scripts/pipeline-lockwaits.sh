@@ -80,3 +80,28 @@ queue_cpu_wait() {  # integ held, host-cpu busy: integ released, host-cpu waited
   fi
   in_queue=1
 }
+
+# A303: no hold and wait outside the queue either (the device step, a start's rebuild of phase-1's engine, a start's npm ci in phase-1).
+# Such a step holds integ (and nodemods, when it needs them) and only tries host-cpu: `until host_cpu_try <owner>; do cpu_wait_released
+# <owner> <log prefix> <who> || <stop with $lock_why>; done`. cpu_wait_released: integ (and nodemods) released, host-cpu waited for holding
+# nothing, then integ (and nodemods) only tried; busy, host-cpu is dropped and integ (then nodemods) waited for in the order. It returns 0
+# holding integ (and nodemods), host-cpu held or not (the loop tries again; the caller reads phase-1 again: it may have moved). A step's
+# host-cpu waits add up in cpu_waited (the caller sets it to 0): past N62_CPU_WAIT (7200 s) in all, or an integ or nodemods wait past its
+# own 7200 s, it returns 1 with the reason in lock_why (the EXIT trap drops what is held).
+cpu_waited=0; lock_why=""
+cpu_wait_released() {  # <owner> <log prefix> <who waits: the step, the run's start>
+  local nm=$nodemods_held left too=""
+  [[ $nm -eq 0 ]] || too=" (nodemods too)"
+  log "$2 host-cpu busy ($(cat "$coord/locks/host-cpu/owner" 2>/dev/null || echo '?')): integ released while $3 waits for it$too"
+  nodemods_drop; integ_drop
+  left=$(( ${N62_CPU_WAIT:-7200} - cpu_waited )); (( left > 0 )) || left=0
+  if ! N62_CPU_WAIT=$left host_cpu_take "$1" "$2"; then
+    cpu_waited=$((cpu_waited + lock_waited)); lock_why="host-cpu lock busy for $cpu_waited s"; return 1
+  fi
+  cpu_waited=$((cpu_waited + lock_waited))
+  if integ_try "$1" && { [[ $nm -eq 0 ]] || nodemods_try "$1"; }; then log "$2 integ taken again with host-cpu$too"; return 0; fi
+  nodemods_drop; integ_drop; host_cpu_drop  # never wait for integ or nodemods holding host-cpu
+  integ_take "$1" "$2" || { lock_why="integ lock busy for ${N62_INTEG_WAIT:-7200} s"; return 1; }
+  [[ $nm -eq 0 ]] || nodemods_take "$1" "$2" || { lock_why="nodemods lock busy for ${N62_NODEMODS_WAIT:-7200} s"; return 1; }
+  log "$2 integ taken again (host-cpu dropped while integ was busy)$too"
+}
