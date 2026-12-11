@@ -21,6 +21,8 @@
 //   bracket): a name of the parser's FUNCS, or of a function or template of Find's index (tier 1 too), which the first
 //   letter loads (finder.ts loadIndex; until it is in, FUNCS alone). One letter (`f(`), pi and the user's own names stay
 //   as before. The keypad's letters and ( ) key are untouched.
+// - R995: the number pad's decimal key (`code` NumpadDecimal) is the keypad's . key, the decimal mark, whatever character the
+//   layout sends (`,` on a German, French or Nordic layout), on the line and in the unit view (typedChar); every other key is its `ev.key`.
 // - Every other character (`\ ' " $ & ? @ ~` and the backtick) does nothing: no key types it (a dead press, R107).
 // - Alt + a letter (or a digit, F1 to F4, Home, End, Shift+Enter, …) presses the key or the action the table names;
 //   Ctrl+Z is the Undo key, Ctrl+Y and Ctrl+Shift+Z the Redo key (R119; Cmd on a Mac): on an empty line Undo brings
@@ -112,6 +114,13 @@ export function controlKey(ev: Pick<KeyboardEvent, "key" | "shiftKey">): readonl
   return arrow && !ev.shiftKey ? [arrow, "primary"] : undefined;
 }
 
+/** R995: the character a keydown types: the number pad's decimal key is `.` (the decimal-mark key, R57 types the comma with
+ *  it) whatever character the layout sends; with Num Lock off (Delete) and for every other key, `ev.key`. One rule for the
+ *  entry line and the unit view's field. */
+export function typedChar(ev: Pick<KeyboardEvent, "key" | "code">): string {
+  return ev.code === "NumpadDecimal" && ev.key.length === 1 ? "." : ev.key;
+}
+
 /** The keypad key (and its layer) that types `ch` (R24c: the unit view's field takes the same path). */
 export function keypadKeyOf(ch: string, decimalComma: boolean): readonly [string, Layer] | undefined {
   return LINE_ONLY.has(ch) ? undefined : KEYS.get(decimalComma && ch === "," ? "." : ch);
@@ -163,14 +172,15 @@ export function unitViewKey(ev: KeyboardEvent, tg: HwTarget, sheet: boolean, pas
   if (mod && !sheet && ev.key.toLowerCase() === "v") return paste(); // R895: a paste, refused with its notice (no paste event follows a stopped keydown)
   if (mod) return void (pressChord(ev, tg, (t) => !("action" in t && t.action === "fold")) || tg.onDead(ev.repeat));
   if (sheet && /^[A-Za-z]$/.test(ev.key)) return tg.onLetter(ev.key, ev.repeat);
-  const k = controlKey(ev) ?? (ev.key.length === 1 ? keypadKeyOf(ev.key, tg.decimalComma) : undefined);
+  const ch = typedChar(ev);
+  const k = controlKey(ev) ?? (ch.length === 1 ? keypadKeyOf(ch, tg.decimalComma) : undefined);
   if (k) tg.onKey(k[0], k[1], ev.repeat);
   else tg.onDead(ev.repeat);
 }
 
 /** Handle a keydown on the entry line. True: handled, and the caller stops the event. */
 export function hardwareKey(ev: KeyboardEvent, tg: HwTarget): boolean {
-  const ch = ev.key;
+  const ch = typedChar(ev);
   const mf = tg.field;
   if (!mf || ev.isComposing) return false;
   const sheet = !!tg.shell?.sheet; // R922: a sheet takes what follows the focus

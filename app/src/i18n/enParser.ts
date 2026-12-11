@@ -11,6 +11,7 @@ export const enParser = {
   "parse.expectedClosing": "expected closing {kind}",
   "parse.emptyInput": "empty input",
   "parse.unexpectedToken": "unexpected token",
+  "parse.topComma": "a comma separates arguments; the decimal mark is the point (Settings › Numbers)",
   "parse.needsAVariable": "→ needs a variable name before it (x → x²)",
   "parse.expectedAName": "expected a name after ▶",
   "parse.storeNeedsValue": "Store needs a value before ▶",
