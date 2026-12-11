@@ -3,8 +3,8 @@
 // extremum, intersection, slope, signed area), built on solve1.ts and Giac. Every number shown to the
 // user comes from here (D7), never from the plot evaluator. Synchronous, UI-free.
 import { homeEval, homeSetupCommands, toExactLiterals, type Giac, type HomeResult, type HomeSettings } from "./homeEval.ts";
-import { asExact, num, solve1, type SolveSettings } from "./solve1.ts";
-import { numericResult, SECOND_POLISH, SOLVE_HARD_TIMEOUT_S, solveSettingsFor, withUnassigned } from "./solve.ts";
+import { asExact, digitsWithin, DOUBLE_DIGITS, num, solve1, type SolveSettings } from "./solve1.ts";
+import { confirmAtMost, numericResult, SECOND_POLISH, SOLVE_HARD_TIMEOUT_S, solveSettingsFor, withUnassigned } from "./solve.ts";
 import { IDENT, type AnalysisRequest, type AnalysisResult, type TableRequest } from "./types.ts";
 import { refusalOf } from "./converge.ts";
 import { hasBoundUnknown, keepingAns, pasxAtHome } from "./rootAtHome.ts";
@@ -73,6 +73,22 @@ function failed(error: AnalysisResult["error"], info: string, method: string, t0
   return { ok: false, warn: false, info, method, error, ms: performance.now() - t0 };
 }
 
+/** G838. f at pasxr in doubles (DOUBLE_DIGITS), its digits those on which f at x and at x moved by one unit in its
+ *  `xDigits`-th digit agree, a double's last digit included. Undefined when f has no number in doubles either. */
+function yInDoubles(giac: Giac, f: string, v: string, xDigits: number, digits: number, W: number): HomeResult | undefined {
+  giac.eval(`Digits:=${DOUBLE_DIGITS}`);
+  const x = num(giac.eval(`evalf(pasxr,${DOUBLE_DIGITS})`));
+  const fAt = (p: number) => num(giac.eval(`evalf(subst(${f},${v}=evalf(${asExact(String(p))},${DOUBLE_DIGITS})))`));
+  const dx = x === undefined ? 0 : Math.abs(x) * 10 ** -Math.max(1, xDigits);
+  const ys = x === undefined ? [] : [fAt(x), fAt(x - dx), fAt(x + dx)];
+  giac.eval(`Digits:=${W}`);
+  if (ys.length < 3 || ys.some((y) => y === undefined)) return undefined;
+  const y0 = ys[0]!;
+  const noise = Math.max(1, Math.abs(y0)) * 10 ** -DOUBLE_DIGITS;
+  const n = digitsWithin(Math.min(...(ys as number[])) - noise, Math.max(...(ys as number[])) + noise);
+  return confirmAtMost(numericResult(giac, asExact(String(y0)), digits, W), n, digits);
+}
+
 function bound(giac: Giac, x: string | undefined): number | undefined {
   return x === undefined ? undefined : num(giac.eval(`evalf(${toExactLiterals(x)})`));
 }
@@ -122,12 +138,14 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
       // solve1 also polished the root at W+20 (pasx2, decisions M4-8): the digits on which the two agree are shown.
       const W2 = W + SECOND_POLISH;
       ev(`pasxr2:=pasx2`);
-      const x = numericResult(giac, "pasxr", s.digits, W, 0, { expr: "pasxr2", work: W2 });
+      const x = confirmAtMost(numericResult(giac, "pasxr", s.digits, W, 0, { expr: "pasxr2", work: W2 }), r.digitsCap ?? Infinity, s.digits); // G838
       // At a root that passed the residual check, f is 0 to work precision: show 0, not 3E-30.
       let y =
         req.kind === "root" && !r.warn
           ? numericResult(giac, "0", s.digits, W)
           : numericResult(giac, `evalf(${at(`(${f})`, "pasxr")},${W})`, s.digits, W, 0, { expr: `evalf(${at(`(${f})`, "pasxr2")},${W2})`, work: W2 });
+      // G838: f has no number at W (besselJ): y in doubles, with the digits on which f agrees across x's confirmed digits.
+      if (!y.ok && x.ok && r.digitsCap !== undefined) y = yInDoubles(giac, `(${f})`, v, x.facts.reliableDigits ?? s.digits, s.digits, W) ?? y;
       // G606: at an extremum or an intersection whose y is 0, f at pasxr (W) and at pasxr2 (W+20) are f′·(x − x*) or
       // f″·(x − x*)²/2 for two different roundings of x: they agree on no digit (2E-62 ⚠ 0). When both are also within
       // |f′(x)|·Δx + |f″(x)|·Δx² of 0, Δx = |pasxr − pasxr2| + |x|·10^(−W) (how far x may be from the point), that is
