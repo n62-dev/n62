@@ -27,7 +27,7 @@ import { listAsArguments } from "./listargs.ts";
 import { backInDegrees, needsDegrees } from "./degrees.ts";
 import { floatBasePowers, principalPowers } from "./powers.ts";
 import { dropAngleFactor, hasAngleFactor } from "./angles.ts";
-import { decimalFromString, formatConfirmed, isZero, type PrecisionFacts, type PrecisionWarn, type PrecisionWhy } from "./format.ts";
+import { decimalFromString, formatConfirmed, isZero, ZERO_VALUE, type PrecisionFacts, type PrecisionWarn, type PrecisionWhy } from "./format.ts";
 import { askedDigits, DOUBLE_DIGITS, exactFacts, floatFacts, floatPathFacts, integratedFacts, hasFloat, isAudited, doubleFormsIn, unauditedIn, numericDisagrees, floatsShown, heavySplit, REGROUP_MAX, shapeOfValue, valuePrecision, whyOf, withDigits, type ElementFacts, type Giac, type Shape } from "./numeric.ts";
 import { notBuiltin } from "./names.ts";
 import { bracesOf, functionsIn, holdsMatrixType, isError, isTimeout, LIST_TYPE, replaceLiteral, tooLargeToPrint, unquote, whenCalls, wordsOf } from "./giacPrint.ts";
@@ -47,6 +47,7 @@ import { countFacts } from "./counts.ts";
 import { solveLostRoots } from "./rootCount.ts";
 import { decidesOnHugeAngle, hugeAnswer, NO_DIGIT, reachesHugeAngle, withoutHugeFloats } from "./hugeAngle.ts";
 import { assumeAnswer } from "./assumeWords.ts";
+import { zeroIntegral } from "./zeroIntegral.ts";
 import { build, provedByNormal, provedRational, undecidedResult, type Built, type HomePath, type HomeResult } from "./homeResult.ts";
 
 export type { Giac };
@@ -495,6 +496,15 @@ export function homeEval(
     return fromBuilt(b, "exact", true, undefined, b.decimal, whyOf(facts, exactBody));
   };
 
+  // G841: a definite integral whose integrand simplifies to 0, the numeric integral 0 within its bound at P and P + 20: = 0
+  const zeroResult = (): HomeResult | null => {
+    if (once || !zeroIntegral(giac, exactBody, P, s.digits)) return null;
+    giac.eval(`${ans}:=0`);
+    store();
+    const b = build([{ value: { re: ZERO_VALUE, im: ZERO_VALUE }, exact: true, reliableDigits: null, big: false }], { kind: "scalar" }, s.digits, "exact", false);
+    return fromBuilt(b, "exact", false, "0", "0");
+  };
+
   const symbolic = (forced?: "unaudited" | "pastCap", asked = true): HomeResult => {
     // G78: Giac's text with no free name where a number was asked for (asin(acos(π²)), sinh(6020³)), or undef through ∞.
     // G168: a polish that could not replace Giac's undef is a lost answer too, ⚠ or not (only an infinity stays Giac's word).
@@ -560,7 +570,7 @@ export function homeEval(
   if (badShape) return refuse(badShape, "exact");
   if (square === "unchecked") unsquared = { ...(once ? { once: true } : {}), squareUnchecked: true };
   // G835: Giac's own gamma or beta inverse that did not return: the polish never calls it.
-  if (isTimeout(exactOut)) return (giacCutsOurs(exactBody) ? polishedResult() : null) ?? viaFloat("float-timeout");
+  if (isTimeout(exactOut)) return (giacCutsOurs(exactBody) ? polishedResult() : null) ?? zeroResult() ?? viaFloat("float-timeout");
   const noLimit = errorRefusal(exactBody, exactOut); // G305 (F182): one-sided limits that differ: no limit, never the float's one side
   if (noLimit) return refuse(noLimit === "notInvertible" ? invertRefusal(giac, exactBody, Math.trunc(s.digits), once, form.targets) : noLimit, "exact"); // G809 (F498): no inverse, never the double's
   // G221 (F195): Giac refuses a ν that is no integer (student_cdf(2.5,1)): the polish computes it, or the float path answers as before.
