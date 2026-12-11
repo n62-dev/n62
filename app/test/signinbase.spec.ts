@@ -3,6 +3,8 @@
 // the box, drawn bracketed, and the base's later digits join it: x², (−), 3 is (−3)² = 9. Typed the other way, (−), 3, x² stays
 // −3² = −(3²) = −9, as on paper. ⌫ right after the sign takes it back to the selected □ (R989's rule kept). Values derived:
 // (−3)² = 9, −(3²) = −9, (−3)⁻¹ = −1/3. Textbook entry, Home and CAS, on the real engine.
+// R1002f1: × (an insert key, not a typed one) on that □ goes before it, the □ still selected (R989): ×□², never \times^2 with the
+// × as the base; ⌫ right after takes it back to □², and 3 then Enter gives ×3², which Home refuses as it refuses ×9.
 import { expect, test, type Page } from "@playwright/test";
 import { entryValue, lastResult, open, tap } from "./helpers.ts";
 
@@ -58,4 +60,32 @@ for (const view of ["home", "cas"] as const) {
     await tap(page, ["shift", "div", "neg", "d3"]);
     expect(await entryValue(page)).toBe("\\left(-3\\right)^{-1}");
   });
+
+  for (const [what, power, keys] of [["x²", "^2", ["sq"]], ["x⁻¹", "^{-1}", ["shift", "div"]]] as const) {
+    test(`${view}: ${what}, × goes before the □, the □ still selected (R1002f1)`, async ({ page }) => {
+      if (view === "cas") await toCas(page);
+      await tap(page, [...keys, "mul"]);
+      expect(await lineSel(page)).toEqual([`\\times${PH}${power}`, PH]);
+    });
+
+    test(`${view}: ${what}, ×, ⌫ takes the × back, the □ selected (R1002f1)`, async ({ page }) => {
+      if (view === "cas") await toCas(page);
+      await tap(page, [...keys, "mul"]);
+      expect(await lineSel(page)).toEqual([`\\times${PH}${power}`, PH]);
+      await tap(page, ["bksp"]);
+      expect(await lineSel(page)).toEqual([`${PH}${power}`, PH]);
+    });
+
+    test(`${view}: ${what}, ×, 3, Enter is ×3, refused as ×9 is (R1002f1)`, async ({ page }) => {
+      if (view === "cas") await toCas(page);
+      await tap(page, [...keys, "mul"]);
+      expect(await lineSel(page)).toEqual([`\\times${PH}${power}`, PH]);
+      await tap(page, ["d3"]);
+      expect(await entryValue(page)).toBe(`\\times3${power}`);
+      await tap(page, ["enter"]);
+      const row = page.locator('[data-status="error"]');
+      await expect(row).toHaveCount(1);
+      await expect(row.last()).toContainText("× needs a number or name before it");
+    });
+  }
 }
