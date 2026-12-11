@@ -114,7 +114,6 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C59 | [S97](packages/S97.md) email 9 to Parisse: the patches his newest tarball lacks (owner, 2026-12-11: first) | sandra, Opus | `p1/sandra-email9` | – |
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
 | C43 | [G575](packages/G575.md) CAS shows ∫₋₁¹√(1−x²)dx as π/2, … | gorge, Opus | `p1/gorge-regroupconst` | – |
 | C44 | [A200](packages/A200.md) the `--fetch-only` test's flake: the build s … | annabell, Opus | `p1/annabell-fetchflake` | – |
