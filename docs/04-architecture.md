@@ -162,6 +162,7 @@ Cost: one `evalf` more (~1 ms, desktop) per irrational or float result.
 
 - A CAS result that is a number with a float gets its mark from our formatter (`≈`, or `⚠` by 2.4), and a symbolic result with a float gets `⚠` (2.4; 2.3 #17); numbers are drawn by our formatter at the digits setting (`CasResult` gains the numeric value when the result is a number, 8.2); its text and LaTeX come from `numeric`, never Giac's float. Exact CAS results get no mark, unless they read stored facts (2.8). An explicit precision (`evalf(x,50)`) is honoured: that many digits, only the confirmed ones.
 - **P9:** typed decimals in CAS become exact rationals before evaluation, as in Home (`toExactLiterals`); `approx()` (Shift + Enter) gives decimals. The visible change: `1.5x` shows as `3/2·x`, where the reference CAS keeps `1.5·x`. The `bench` stage of the golden gate runs in CAS mode, so its decimal inputs are re-checked.
+- **Principal root (P5, [decisions](decisions.md)):** in Home and CAS a rewrite that holds only for a non-negative argument runs only where Giac proves it ≥ 0: `ln(1/y)`, `sqrt(1/y)` (G783) and `(x^n)^(p/n)` with an odd n (G837, patch 0092: pow, `normal`, the integrator and `surd`) stay as typed for a free name, so `int((x^3)^(1/3),x,-1,0)` is the principal ≈ 0.25+0.433012701892·i, not −0.5. Function and Solve keep the real odd root (R39).
 
 ### 2.10 Python
 Removed with the app (P11, 2026-10-13).
@@ -209,7 +210,7 @@ Its sources and steps (Giac's English help and libqalculate's XML, `find/factors
 **Licences:** 7.2 (Giac's English lines under P10); the About screen credits Giac and libqalculate.
 
 ### 3.4 Live entries
-The engine host reports the name each stateful input defines (`defined: {name, kind}`, from `:=` and ▶). The session keeps `userNames` (name, kind, shape, value preview, view, time), read through `Calc.names()` from the persisted defs log (6.2), so Vars works after a relaunch. **The Function app's slots are functions too (R370, `apps/slotDefs.ts`):** each slot that compiles is `F1(x):=…` through the log, listed in Vars with the user functions ([archive](archive/04-built-2026-11.md) section 59). Find merges them at query time; a library function brings its one-line `desc` (G33) and is in the Math key's Find too (R508).
+The engine host reports the name each stateful input defines (`defined: {name, kind}`, from `:=` and ▶). The session keeps `userNames` (name, kind, shape, value preview, view, time), read through `Calc.names()` from the persisted defs log (6.2), so Vars works after a relaunch. **The Function app's slots are functions too (R370, `apps/slotDefs.ts`):** each slot that compiles is `F1(x):=…` through the log, listed in Vars with the user functions ([archive](archive/04-built-2026-11.md) section 59). Find merges them at query time; a library function brings its one-line `desc` (G33) and is in the Math key's Find too (R508). A name pair (G394's registry, `state/nameStore.ts`) is kept in the stored `names` only by a store or a definition; a row that only reads a name holds its pair for the page, for its job and its drawing (R1001).
 
 ### 3.5 Ranking
 No usage boost (P11), so the same query always gives the same order (docs/03 rule 8); with an empty query Find shows the G2-style Math menu (fixed categories, fixed order). Our own code (`app/src/find/rank.ts`, built in G4). The order, ties and matching: the header of `rank.ts` ([archive](archive/04-built-2026-11.md) section 9). Nothing is stored.
@@ -253,7 +254,7 @@ sin, cos and tan take an angle or a pure number; any other function of a quantit
 
 The formula result (G387; `FormulaResult`, asked for by the request's `letters`, which the parser sets for a line with a name slot, R346): a number part of free names only; in full: [archive](archive/04-built-2026-11.md) section 53.
 
-`± n %` is σ = |value|·n/100, a standard uncertainty; a tolerance limit ± a is not σ (its standard uncertainty is a/√3 for a rectangular distribution) and is not typed this way. A power right after a typed σ or an ᴇ number (`3 ± 0.1²`, `1.5ᴇ3²`, with only the slot between) is refused, not read as (value unit)²: brackets say which (R365); a plain number's, a result chip's or a stored name's (with a unit) power takes its slot inside a bracket, (2 m)³, (chip m)², (R Ω)² (R981, R981f1).
+`± n %` is σ = |value|·n/100, a standard uncertainty; a tolerance limit ± a is not σ (its standard uncertainty is a/√3 for a rectangular distribution) and is not typed this way. A power right after a typed σ or an ᴇ number (`3 ± 0.1²`, `1.5ᴇ3²`, with only the slot between) is refused, not read as (value unit)²: brackets say which (R365); a plain number's, a result chip's or a name's (free, or stored with a unit) power takes its slot inside a bracket, (2 m)³, (chip m)², (R Ω)², (x m)³ (R981, R981f1, R981f2).
 
 A result chip after ± is the σ too (R271): its whole value in the value's unit (a chip with a unit of the same dimension is converted, another dimension is refused), its confirmed digits and its ⚠; a negative or complex chip is refused, and a chip's own σ is dropped (the uncertainty of an uncertainty is not carried). The result's mark is the worse of the value's and σ's, decided once in the evaluator and stored with the result (R271f1, `units/sigmaFacts.ts`; [archive](archive/04-built-2026-11.md) section 17).
 
@@ -374,7 +375,7 @@ One IndexedDB database `n62`, store `kv` (`state/storage.ts`): one connection pe
 | `word` | `{ bits, signed }` (R194) |
 | `fmtSay` | `true` or `false`: Say the format on each Fmt press (R871, `state/fmtSay.svelte.ts`) |
 | `rpn` | `{ levels: [{ uid, chip, shown, inputs }] }`, level 1 first (R252, `entry/rpnStore.ts`) |
-| `names` | the name registry (G394, `state/names.ts`): `[{ display, engine }]`, an alias `alias: true`; a set Function slot `{ display: "F1", engine: "F1" }` (R370; dropped on Clear); ≤ 1,000 spelled differently; null or absent: seeded at the next start from the old records (no rewrite), then each pair checked with Giac's free test |
+| `names` | the name registry (G394, `state/names.ts`): `[{ display, engine }]`, an alias `alias: true`; a set Function slot `{ display: "F1", engine: "F1" }` (R370; dropped on Clear); ≤ 1,000 spelled differently; null or absent: seeded at the next start from the old records (no rewrite), then each pair checked with Giac's free test; a row's allocation waits for that start, and a check a Cancel stopped is asked again before the next job (R993) |
 | `uses`, `bar-uses` | the results mode's counts (R53, `state/uses.svelte.ts`) and the bar's angle-chip taps (R722), each with its own since, for decisions.md's removal tests; not backed up |
 | `backup.last`, `backup.offered`, `backup.undo`, `sync.queue`, `sync` | not backed up |
 

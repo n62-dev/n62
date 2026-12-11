@@ -18,8 +18,11 @@ export const startNames = (session: Session): Promise<void> => {
   if (namesStart) return namesStart;
   namesStart = Promise.resolve()
     .then(() => session.calc.ready())
-    .then(() => import("./nameStore.ts"))
-    .then((m) => m.startNames(session.kv, session.calc, (r) => (refusal = r)))
+    .then(
+      () => import("./nameStore.ts").then((m) => m.startNames(session.kv, session.calc, (r) => (refusal = r))),
+      // R993: an engine that never got ready: a row's allocation waits for the start, so it fails with our own line instead
+      (e: unknown) => import("./nameStore.ts").then((m) => m.names.unavailable(), () => undefined).then(() => Promise.reject(e)),
+    )
     // Vars and Find draw the names again, now as the registry shows them (a sheet opened before the start ended)
     .then(() => void (session.userNames = [...(session.userNames ?? [])]))
     .catch(() => undefined);

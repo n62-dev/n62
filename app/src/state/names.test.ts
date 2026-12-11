@@ -276,14 +276,18 @@ describe("the start (G394)", () => {
     setOwned(new Map());
   });
 
-  it("a row's Greek group whose engine name Giac holds (βd: betad) is refused on read from then on, as after a relaunch", async () => {
+  it("a row's Greek group whose engine name Giac holds (βd: betad) is refused on read from then on; a stored one after a relaunch too", async () => {
     setOwned(new Map());
     const kv = memKv({ names: [] });
     await store.start(kv, async (ns) => free(ns));
     await store.noteRow("\\operatorname{\\beta d}\\left(1,2,0.5\\right)", []);
     expect(store.table.byEngine.get("betad")).toBe("βd");
     expect(ownedNote("betad")).toBe("⚠ βd is now Giac's own name");
-    // the relaunch's re-check says the same
+    // R1001: a row that only reads it keeps no pair: the relaunch has none to refuse
+    await store.start(kv, async (ns) => free(ns));
+    expect(ownedNote("betad")).toBeUndefined();
+    // a store keeps it: the relaunch's re-check says the same
+    await store.commit([{ display: "βd", engine: "betad" }]);
     await store.start(kv, async (ns) => free(ns));
     expect(ownedNote("betad")).toBe("⚠ βd is now Giac's own name");
     setOwned(new Map());

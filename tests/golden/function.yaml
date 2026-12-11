@@ -51,6 +51,7 @@ cases:
   - { id: "slope-sin-1", kind: "slope", f: "sin(x)", x0: "1", oracle: "cos(F(1))", expect: "0.540302305868", source: "oracle", note: "G330 control" }
   - { id: "area-sin", kind: "area", f: "sin(x)", a: "0", b: "pi", oracle: "F(2)", expect: "2", source: "derived" }
   - { id: "area-between", kind: "area", f: "sin(x)", g: "x^3-2*x", a: "0", b: "1", oracle: "M(F(7,4))-cos(1)", expect: "1.20969769413", source: "oracle" }
+  - { id: "g837-area-surd-cube-neg1-0", kind: "area", f: "surd(x^3,3)", a: "-1", b: "0", oracle: "F(-1,2)", expect: "-0.5", source: "derived", note: "G837 control: Function types (x^3)^(1/3) as the real root surd(x^3,3) (R39), x on [-1,0], area -1/2; Home and CAS take the principal root" }
   - { id: "area-gauss", kind: "area", f: "exp(-x^2)", a: "0", b: "3", oracle: "quad(lambda t: mp.exp(-t**2), [0, 3])", expect: "0.88620734826", source: "oracle" }
   - { id: "area-reversed", kind: "area", f: "x", a: "0", b: "-1", oracle: "F(1,2)", expect: "0.5", source: "derived", note: "signed: from 0 down to -1" }
   - { id: "area-kink", kind: "area", f: "abs(x-0.3)", a: "0", b: "1", oracle: "F(29,100)", expect: "0.29", source: "derived", note: "Romberg does not converge at the kink; the exact integral is used" }

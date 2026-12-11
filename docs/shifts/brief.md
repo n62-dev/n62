@@ -59,23 +59,19 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
+| N36b | [A301](packages/A301.md) lock waits no longer count against the 6 h; no merge queue held while waiting for host-cpu | annabell, Opus | `p1/annabell-lockwaits` | – |
 | N39 | [R348](packages/R348.md) the unit view on an equation: no → Check, … | ron, Sonnet | `p1/ron-unitequation` | G388, R346 |
 | N40 | [R521](packages/R521.md) Solve solves with the rows' units: the answe … | ron, Opus | `p1/ron-solvewithunits` | R502, G522 |
 | N41 | [R503](packages/R503.md) unit slots in Solve's equations: `d = v·t + … | ron, Opus | `p1/ron-solveeqslots` | R521, R348 |
-| N44 | [R978](packages/R978.md) Save backup and the leave say when over the cap … | ron, Opus | `p1/ron-capsay` | – |
-| N45 | [R979](packages/R979.md) the last import cycle goes … | ron, Opus | `p1/ron-sheetcycle` | – |
-| N46 | [R993](packages/R993.md) allocate waits for the name store's start | ron, Opus | `p1/ron-namestart` | – |
-| N47 | [R994](packages/R994.md) Restore silently offers a row deleted here | ron, Opus | `p1/ron-restoredeleted` | – |
-| N48 | [R1001](packages/R1001.md) only a store allocates a name pair | ron, Opus | `p1/ron-storepairs` | – |
 | N49 | [R1002](packages/R1002.md) a sign typed into a power's empty base goes into the box | ron, Opus | `p1/ron-signinbase` | – |
+| N50 | [R1005](packages/R1005.md) no note for a name whose slot is empty | ron, Opus | `p1/ron-nofreenote` | – |
 
 ### Lane B queue (owner, 2026-11-22: gorge's maths fixes, wrong answers first; then G797–G800, the tag's bar)
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | B70g2 | [G847](packages/G847.md) the icdf polish reaches `icdf(law,p)`, a user function and `approx` … | gorge, Opus | `p1/gorge-icdfforms` | G835 |
-| B70g4 | [G849](packages/G849.md) Giac's `betad_icdf` returns, inside [0,1], in its far tail … | gorge, Opus | `p1/gorge-betanewton` | G835 |
-| B70i | [G837](packages/G837.md) `(x^n)^(p/n)` with odd n is not folded t … | gorge, Opus | `p1/gorge-oddrootfold` | – |
+| B70g5 | [G849](packages/G849.md) Giac's `betad_icdf` in its far tail: review-only (`--no-worker`; run 2151 hit the 6 h cap after its fix round 2, waiting for integ and host-cpu, no RESULT) | gorge, Opus | `p1/gorge-betanewton` | G835 |
 | B70j | [G838](packages/G838.md) Solve accepts a bracketed root whose f′ … | gorge, Opus | `p1/gorge-rootnoderiv` | – |
 | B70k | [G840](packages/G840.md) a huge exact fraction goes to the float … | gorge, Opus | `p1/gorge-hugerational` | – |
 | B70l | [G841](packages/G841.md) an integral of an identically zero integ … | gorge, Opus | `p1/gorge-zerointegral` | – |
@@ -128,8 +124,11 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 | C49 | [R579](packages/R579.md) Solve and Plot read out their numbers and me … | ron, Opus | `p1/ron-solvewords` | G505 |
 | C50 | [A207](packages/A207.md) a layer order for `app/src`, held by a ratch … | annabell, Opus | `p1/annabell-layers` | G407 |
 | C55 | [R781f1](packages/R781f1.md) Hand = Left keeps the reading order inside a run … | ron, Opus | `p1/ron-leftorder` | – |
+| C56 | [G863](packages/G863.md) the engine's files are asked for before the first frame (F172, A294) | gorge, Opus | `p1/gorge-earlyengine` | – |
+| C57 | [A299](packages/A299.md) G863 measured on the Tab One | annabell, Sonnet | `p1/annabell-earlyenginetime` | G863 |
+| C58 | [A300](packages/A300.md) the tablet UI map: the roots it lacks, one edge per line | annabell, Sonnet | `p1/annabell-tabletmap` | – |
 
-**Not queue rows** (henri never starts them; a session moves a row in when its condition is met). [R519](packages/R519.md) (pass 298; branch `p1/ron-worstrow` kept at 5fa775fff, the sheet's row done): after G518 merges (G518 waits for G508 and G520, none queued); its rerun: R519.md's last line. Night review 2026-12-04: [A288](packages/A288.md) then [A290](packages/A290.md) with no lane running; [A293](packages/A293.md) (pass 305) the same way; the owner calls one stop this week for A293, then A288 (2026-12-09; they change the scripts the lanes run); [G825](packages/G825.md) on the weekly extreme night after the tag. [A271](packages/A271.md) (pass 240; branch `p1/annabell-backtwice` kept, code done): its device check on the night's device or by day, the Tab One or the Fairphone, whichever is plugged in first; the rerun drops its "Needs the user" line and its report gives the docs/05 text. Waiting for the owner: R225 (the iPhone check), R223 (the measurements), A61 (the Fairphone), A82 (the release candidate on the Fairphone); after the tag S90 and S95 (after A230), then A231, then A240 (after R700, R709). By day A91, then G406 (no lane running); R292 on the release candidate. With no lane running (a stop the owner calls): S33. When Parisse publishes a numbered giac_2.1.0-<n> (a session checks his Debian folder): G788, the re-pin. After the tag: R254 then R343 (RPN's keys and stack view; owner, 2026-11-16), A76, A133 to A135, A141 to A143, A154 to A156. Night review 2026-12-08: rows for R995 to R1000, G854 to G862 and A297 when merges free room (row texts: [its note](../research/night-review-2026-12-08.md) section 2); R518 (decisions.md) after the tag.
+**Not queue rows** (henri never starts them; a session moves a row in when its condition is met). [R519](packages/R519.md) (pass 298; branch `p1/ron-worstrow` kept at 5fa775fff, the sheet's row done): after G518 merges (G518 waits for G508 and G520, none queued); its rerun: R519.md's last line. Night review 2026-12-04: [A288](packages/A288.md) then [A290](packages/A290.md) with no lane running; [A293](packages/A293.md) (pass 305) the same way; the owner calls one stop this week for A293, then A288 (2026-12-09; they change the scripts the lanes run); [G825](packages/G825.md) on the weekly extreme night after the tag. [A271](packages/A271.md) (pass 240; branch `p1/annabell-backtwice` kept, code done): its device check on the night's device or by day, the Tab One or the Fairphone, whichever is plugged in first; the rerun drops its "Needs the user" line and its report gives the docs/05 text. Waiting for the owner: R225 (the iPhone check), R223 (the measurements), A61 (the Fairphone), A82 (the release candidate on the Fairphone); after the tag S90 and S95 (after A230), then A231. By day A91, then G406 (no lane running); R292 on the release candidate. With no lane running (a stop the owner calls): S33. When Parisse publishes a numbered giac_2.1.0-<n> (a session checks his Debian folder): G788, the re-pin. After the tag: R254 then R343 (RPN's keys and stack view; owner, 2026-11-16), A76, A133 to A135, A141 to A143, A154 to A156. Night review 2026-12-08: rows for R995 to R1000, G854 to G862 and A297 when merges free room (row texts: [its note](../research/night-review-2026-12-08.md) section 2); R518 (decisions.md) after the tag.
 
 ### The commands henri replies with (one per decision; `scripts/night.sh` runs it)
 - `scripts/pipeline.sh <agent> "<ID>" --model <sonnet|opus|fable> --audit-model auto` (the row's model; a Fable row adds `--audit-model opus`): the next queue step not done (the queue's skip rule above); `--audit-model opus` where its row says "audit Opus".
