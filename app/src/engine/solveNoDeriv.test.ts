@@ -80,6 +80,23 @@ describe.skipIf(!giacAvailable())("a root whose f′ or f″ has no number at W 
     expect([cut.ok, cut.x?.display, cut.y?.display]).toEqual([true, "5.89251869634", "100"]);
   });
 
+  // Fix round 2: the info line named "f′ or f″ has no number there" for a double f too, whose f′ (the pdf) is a number.
+  it("the info line names the reason that applied", () => {
+    expect(solve("chisquare_cdf(3,x)=0.5", "2", 12).info).toMatch(/narrowed on the signs of f \(f is a double\)/);
+    expect(solve("Gamma(x)=100", "5", 12).info).toMatch(/narrowed on the signs of f \(f′ or f″ has no number there\)/);
+  });
+
+  // Fix round 2: a double-only f (Psi has a number only in doubles): f″ and f(x ± dl) have none at W, so the label fell
+  // through to "flat" (inflection). The audit's besselJ(x,0) is refused on this engine (Giac has no derivative of it).
+  it.each([
+    ["x*Psi(x)", "0.3", "0.216098745313", "-1.05809296486", "min"], // oracle: findroot(digamma(t)+t*psi(1,t), 0.22); f″ 2.18
+    ["Psi(x)-x^2", "0.9", "0.924082037993", "-1.56346221571", "max"], // oracle: findroot(psi(1,t)-2t, 0.92); f″ -4.98
+  ])("Extremum of %s from %s: min or max, never an inflection", (f, x0, x, y, kind) => {
+    const ext = host.analyze({ kind: "extremum", f, x0 }, settings(12));
+    expect([ext.ok, ext.x?.display, ext.y?.display, ext.extremum], ext.info).toEqual([true, x, y, kind]);
+    expect(ext.info).not.toMatch(/inflection/);
+  });
+
   // Controls: true poles are still refused and named; an integer root still goes through the CAS snap.
   it.each([
     ["1/(x-1)=0", "0.5"],

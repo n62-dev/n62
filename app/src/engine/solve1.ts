@@ -564,7 +564,7 @@ export function solve1(
     }
     // Both sides grow symmetrically, so brackets found in the same round can be equally far away:
     // solve each and keep the root nearest the guess.
-    let best: { root: string; dist: number; br: (typeof found)[number]; rr: number; alone?: { second: string; cap?: number } } | null = null;
+    let best: { root: string; dist: number; br: (typeof found)[number]; rr: number; alone?: { second: string; cap?: number }; why: string } | null = null;
     for (const br of found) {
       const h0 = holes.length;
       if (br.zero) {
@@ -598,7 +598,10 @@ export function solve1(
       }
       // G838: refused because f′ or f″ has no number at W, or f is a double: the bracket decides on f alone.
       let alone: ReturnType<typeof bracketed>;
+      let why = "";
       if (!br.zero && !a.ok && holes.length === h0 && (dbl || !derivatives())) {
+        // the reason that applied, for the info line (derivatives() is not asked when f is a double)
+        why = dbl ? "f is a double" : "f′ or f″ has no number there";
         alone = bracketed(br.a, br.b);
         if (alone === "no-number") undecided++;
         else if (alone) a = { ok: true, rr: alone.rr };
@@ -611,13 +614,13 @@ export function solve1(
       if (!checked()) continue;
       const root = ev("pasx");
       const dist = Math.abs((num(root) ?? Infinity) - x0);
-      if (!best || dist < best.dist) best = { root, dist, br, rr: a.rr, alone: typeof alone === "object" ? alone : undefined };
+      if (!best || dist < best.dist) best = { root, dist, br, rr: a.rr, alone: typeof alone === "object" ? alone : undefined, why };
     }
     if (best) {
-      const { br, rr, alone } = best;
+      const { br, rr, alone, why } = best;
       ev(`Digits:=${s.workDigits}`);
       ev(`pasx:=${best.root}`);
-      const info = br.zero ? `f(${pt(br.a)})=0` : `sign change in [${pt(br.a)}, ${pt(br.b)}]${alone ? ", narrowed on the signs of f (f′ or f″ has no number there)" : ""}`;
+      const info = br.zero ? `f(${pt(br.a)})=0` : `sign change in [${pt(br.a)}, ${pt(br.b)}]${alone ? `, narrowed on the signs of f (${why})` : ""}`;
       return finish(br.zero ? "exact-zero" : "brent", info, rr, br.zero ? undefined : [br.a, br.b], alone);
     }
   }

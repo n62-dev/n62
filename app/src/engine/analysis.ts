@@ -192,8 +192,21 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
         if (d2Holds) extremum = d2 > 0 ? "min" : "max";
         else {
           ev(`pasdl:=evalf(max(abs(pasxr),1)*10^(-6),${W})`);
-          const l = num(ev(`evalf(${at(`(${f})`, "pasxr-pasdl")}-${at(`(${f})`, "pasxr")},${W})`));
-          const rr = num(ev(`evalf(${at(`(${f})`, "pasxr+pasdl")}-${at(`(${f})`, "pasxr")},${W})`));
+          let l = num(ev(`evalf(${at(`(${f})`, "pasxr-pasdl")}-${at(`(${f})`, "pasxr")},${W})`));
+          let rr = num(ev(`evalf(${at(`(${f})`, "pasxr+pasdl")}-${at(`(${f})`, "pasxr")},${W})`));
+          // G838: f has no number at W (besselJ): f on both sides in doubles. dl = |x|·1E-6 moves f by f″·dl²/2, about
+          // 1E-13 of f, above a double's last digit; a difference below the noise stays undecided ("flat" then).
+          if (r.digitsCap !== undefined && (l === undefined || rr === undefined)) {
+            const fx = atInDoubles(giac, `(${f})`, v, "pasxr", W);
+            const side = (p: string): number | undefined => {
+              const fp = atInDoubles(giac, `(${f})`, v, p, W);
+              if (fp === undefined || fx === undefined) return undefined;
+              const d = fp - fx;
+              return Math.abs(d) > 64 * Number.EPSILON * Math.max(Math.abs(fp), Math.abs(fx)) ? d : undefined;
+            };
+            l = side("pasxr-pasdl");
+            rr = side("pasxr+pasdl");
+          }
           extremum = l !== undefined && rr !== undefined && l > 0 && rr > 0 ? "min" : l !== undefined && rr !== undefined && l < 0 && rr < 0 ? "max" : "flat";
         }
         info = `f'=0 (${r.info})${extremum === "flat" ? "; not a minimum or maximum (inflection)" : ""}`;
