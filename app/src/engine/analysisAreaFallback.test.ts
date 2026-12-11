@@ -45,25 +45,27 @@ describe.skipIf(!giacAvailable())("Area never claims a divergence it did not pro
     const wrapped = { ...real, eval: (t: string) => (/^pasex:=int\(/.test(t) ? "GIAC_ERROR: interrupted" : real.eval(t)) } as typeof real;
     slow = new EngineHost(wrapped, bridge);
   });
+  /** Romberg alone takes ≈ 2 s here; the gate runs every file at once. */
+  const SLOW_MS = 60_000;
   const area = (h: EngineHost, f: string, a: string, b: string) => h.analyze({ kind: "area", f, a, b }, defaultHomeSettings);
 
   it.each(CONVERGENT)("∫ %s on %s..%s: a value or no value, never divergent", (f, a, b, truth) => {
     expectValueOrNone(area(host, f, a, b), truth);
-  });
+  }, SLOW_MS);
 
   it.each(CONVERGENT)("∫ %s on %s..%s with the exact integral cut: Home's road", (f, a, b, truth) => {
     expectValueOrNone(area(slow, f, a, b), truth);
-  });
+  }, SLOW_MS);
 
   it.each(DIVERGENT)("control ∫ %s on %s..%s is refused as divergent", (f, a, b) => {
     const r = area(host, f, a, b);
     expect(r.ok).toBe(false);
     expect(r.info).toBe(enEngine["error.integralDiverges"]);
-  });
+  }, SLOW_MS);
 
   it.each(DIVERGENT)("control ∫ %s on %s..%s with the exact integral cut is still refused (Home's refusal)", (f, a, b) => {
     const r = area(slow, f, a, b);
     expect(r.ok).toBe(false);
     expect(r.info).toBe(enEngine["error.integralDiverges"]);
-  });
+  }, SLOW_MS);
 });
