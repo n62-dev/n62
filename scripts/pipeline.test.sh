@@ -38,12 +38,8 @@ out="$("$script" gorge "$(basename "$(ls "$integ"/docs/shifts/packages/G*.md | h
 grep -q 'audit model raised to opus: gorge' <<<"$out" || fail "gorge with --audit-model sonnet: no 'audit model raised to opus' line"
 out="$("$script" ron "$ron_pkg" --dry-run --audit-model sonnet 2>&1)"
 grep -q 'audit model raised' <<<"$out" && fail "ron with --audit-model sonnet is raised without a reason"
-# A262: model-cap sonnet (N62_MODEL_CAP): an opus gorge package runs on sonnet and is audited on opus (a maths diff); the dry run says so
-# a package with no limit-resume marker (A258) in the main checkout's .tasks: a live run's marker makes its dry run a no-worker resume
-gpkg=""; for f in "$integ"/docs/shifts/packages/G*.md; do
-  g="$(basename "$f" .md)"; compgen -G "$(cd "$(git rev-parse --git-common-dir)/.." && pwd)/.tasks/limit-resume/$g@*" >/dev/null || { gpkg="$g"; break; }
-done
-[[ -n "$gpkg" ]] || fail "A262: every gorge package has a limit-resume marker"
+# A262: model-cap sonnet: an opus gorge package runs on sonnet, audited on opus (a maths diff); the package has no A258 limit-resume marker (with one, its dry run is a no-worker resume)
+gpkg="$(cd "$(git rev-parse --git-common-dir)/.."; for f in "$integ"/docs/shifts/packages/G*.md; do g=$(basename "$f" .md); ls .tasks/limit-resume/$g@* &>/dev/null || { echo $g; break; }; done)"
 out="$(N62_MODEL_CAP=sonnet "$script" gorge "$gpkg" --model opus --dry-run 2>&1)"
 grep -q 'model cap (A262): sonnet' <<<"$out" && grep -q 'the audit opus only for a gorge package' <<<"$out" && grep -qE 'claude -p --agent gorge --model sonnet ' <<<"$out" && ! grep -q 'raised to opus' <<<"$out" || fail "A262: model-cap sonnet does not run an opus gorge package on sonnet: $(grep -E 'model|cap' <<<"$out" | head -n 5)"
 grep -q 'model <capped: opus for a gorge package' <<<"$out" || fail "A262: the capped dry run's audit command does not say the cap"
