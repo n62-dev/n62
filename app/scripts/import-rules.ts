@@ -50,13 +50,14 @@ export const ENGINE_EXCEPTIONS: Readonly<Record<string, string>> = {
   "src/engine/host.ts -> src/units/types.ts": "likewise (type-only)",
   "src/engine/host.ts -> src/units/evaluate.ts": "the unit evaluator runs in the Giac worker beside Home (P15, docs/04 4.2) and imports engine/homeEval.ts and numeric.ts back; moving it into engine/ is a package of its own (G147 'Not done')",
   "src/engine/stateRead.ts -> src/units/evaluate.ts": "reads UNIT_DEFINITIONS: the same unit evaluator (see host.ts above)",
+  "src/engine/host.ts -> src/units/equation.ts": "G388: an equation's verdict, the same unit evaluator's (units/equation.ts runs unitEval on each side; see host.ts above)",
 };
 
 /** Rule 3: the engine modules that run in the Giac worker (the evaluator and its decision code). */
 export const WORKER_ENGINE: ReadonlySet<string> = new Set(["homeEval", "numeric", "host", "converge", "decisions"].map((n) => `src/engine/${n}.ts`));
 
 /** Rule 3: the files of src/units/ that run in the worker beside Home (units/evaluate.ts and what it builds on) and may import them. */
-export const UNIT_WORKER_FILES: ReadonlySet<string> = new Set(["evaluate", "build", "dims", "types", "uncertainty"].map((n) => `src/units/${n}.ts`));
+export const UNIT_WORKER_FILES: ReadonlySet<string> = new Set(["evaluate", "equation", "build", "dims", "types", "uncertainty"].map((n) => `src/units/${n}.ts`));
 
 /** Rule 3: the main-thread folders whose files may not import WORKER_ENGINE (src/units/ with UNIT_WORKER_FILES left out). */
 const MAIN_THREAD_DIRS = ["src/units/", "src/views/", "src/state/", "src/apps/"] as const;
