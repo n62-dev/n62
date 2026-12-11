@@ -8,7 +8,7 @@ import { APPROX_TEMPLATE } from "./approx.ts";
 import { appAction, appText, lineKind, type Where } from "./appValue.ts";
 import type { Chip, ChipTable } from "../input/chips.ts";
 import type { EntryController } from "./controller.ts";
-import { emptyBase, keyDone, press, signBeforeBase, wholeOp } from "./delete.ts";
+import { emptyBase, keyDone, press, signBeforeBase, signIntoBase, wholeOp } from "./delete.ts";
 import { endWord, isWordLetter, joinWord, started, wordBack } from "./alphaWord.ts";
 import { ownBox } from "./keyCaret.ts";
 import { asOneTerm, asPick, beforeFraction, fracTimes, isPlainTerm, resultOnLine } from "./oneTerm.ts";
@@ -363,7 +363,14 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   // R27b (F23): right after piecewise's `if ` MathLive would type text; our keys only ever type maths
   if (a.kind !== "cmd" && mf.mode === "text") mf.mode = "math";
   if (a.kind === "type" && isOperator(a.text) && a.text !== "") {
-    // R989: a sign typed on a power's selected □ base goes before it, the □ selected; ⌫ right after takes it back
+    // R1002: a sign typed on a power's selected □ base goes into it, bracketed; ⌫ right after takes it back to the □
+    const into = signIntoBase(mf, a.text);
+    if (into !== undefined) {
+      keyDone(mf, { base: into });
+      mf.focus();
+      return;
+    }
+    // R989: another operator typed there goes before it, the □ selected; ⌫ right after takes it back
     const sign = signBeforeBase(mf, a.text);
     if (sign !== undefined) {
       keyDone(mf, { sign });

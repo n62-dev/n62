@@ -106,6 +106,8 @@ cases:
   - { id: "powers-28", latex: "\\left(x^2\\right)^3", expect: "x^6", source: "derived", group: "powers" }
   - { id: "powers-29", latex: "x^{2}+y^{2}", expect: "x^2+y^2", source: "derived", group: "powers" }
   - { id: "powers-30", latex: "\\pi^2", expect: "pi^2", source: "derived", group: "powers" }
+  - { id: "powers-31", latex: "\\left(-3\\right)^{2}", expect: "9", source: "derived", group: "powers", note: "R1002: x², (−), 3 puts the sign in the base, (−3)² = 9" }
+  - { id: "powers-32", latex: "-3^{2}", expect: "-9", source: "derived", group: "powers", note: "R1002: (−), 3, x² is −(3²) = −9, as on paper" }
   # --- roots
   - { id: "roots-01", latex: "\\sqrt9", expect: "3", source: "derived", group: "roots" }
   - { id: "roots-02", latex: "\\sqrt{9}", expect: "3", source: "derived", group: "roots" }
