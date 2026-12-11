@@ -52,6 +52,14 @@ describe("rootsLost with a stand-in engine", () => {
     expect(rootsLostIn("[true,true,true,0,31,5,0]")).toBe(false); // out of scope even with a count
     expect(rootsLost(standIn({}), "x^2=2", "x", "pasans")).toBe(false);
   });
+  it("reads Giac's print by its list, spaces or not, and a print of another shape as nothing (G527 fix round 1)", () => {
+    expect(rootsLostIn("[ true, true, true, 0, 3, 3, 2 ]")).toBe(true);
+    expect(rootsLostIn("[1,1,1,0,3,3,2]")).toBe(true);
+    expect(rootsLostIn("[true,true,true,0,3,3]")).toBe(false); // six elements
+    expect(rootsLostIn("[true,true,true,0,3,3,x]")).toBe(false); // a count that is no integer
+    expect(rootsLostIn("[true,true,maybe,0,3,3,2]")).toBe(false); // a test that is no boolean
+    expect(rootsLostIn("[true,true,true,0,3,3,]")).toBe(false); // an empty element
+  });
   it("asks Giac nothing for an input that is no whole solve(eq,x)", () => {
     const g = standIn({});
     expect(solveLostRoots(g, "solve(x^2=2,x=0..5)", "pasans")).toBe(false);

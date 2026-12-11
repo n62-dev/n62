@@ -6,9 +6,8 @@
 // Giac's solve dropped a real root whose imaginary part was rounding noise (HUNT-2 section 3; G405 fixed the cause in
 // patch 0050, this is the net). Not checked, the rule says nothing: a float coefficient (`x^2-2.5`), a free parameter,
 // a non-polynomial, a rational function (is_polynomial is false), the `x=a..b` form, an inequality or a system.
-import { isError, topLevelOps, wholeCall } from "./giacPrint.ts";
+import { isError, isName, splitList, topLevelOps, wholeCall } from "./giacPrint.ts";
 import type { Giac } from "./numeric.ts";
-import { IDENT } from "./types.ts";
 
 /** Above this degree realroot is not asked (its cost grows; the rule's scope, G527). */
 export const ROOT_COUNT_MAX_DEGREE = 30;
@@ -20,7 +19,7 @@ const LOGIC: ReadonlySet<string> = new Set(["and", "or", "not", "xor"]);
  *  top level (an expression is read as expr = 0); null otherwise. */
 export function solveOf(input: string): { eq: string; v: string } | null {
   const args = wholeCall(input, "solve", "typed");
-  if (args?.length !== 2 || !IDENT.test(args[1]!)) return null;
+  if (args?.length !== 2 || !isName(args[1]!, true)) return null;
   const eq = args[0]!;
   if (eq.startsWith("[") || eq.startsWith("{")) return null;
   const ops = topLevelOps(eq, RELATIONS, LOGIC);
@@ -48,13 +47,18 @@ export function rootCountCall(eq: string, v: string, answer: string): string {
     `nops(realroot(${p})),-1),size(select(pasrt_->(pasrv_->abs(im(pasrv_))<=10^-20*(1+abs(re(pasrv_))))(evalf(pasrt_,30)),${answer}))])((${scoped})(${p}))`;
 }
 
+/** How Giac prints the call's three tests. */
+const FLAGS: ReadonlySet<string> = new Set(["true", "false", "1", "0"]);
+
 /** The rule on the call's answer: inside its scope, fewer real elements than real roots. */
 export function rootsLostIn(out: string): boolean {
-  const m = /^\[(true|false|1|0),(true|false|1|0),(true|false|1|0),(-?\d+),(-?\d+),(-?\d+),(-?\d+)\]$/.exec(out.replace(/\s/g, ""));
-  if (!m) return false;
-  const yes = (s: string): boolean => s === "true" || s === "1";
-  const [free, poly, plain] = [yes(m[1]!), yes(m[2]!), yes(m[3]!)];
-  const [inexact, degree, roots, shown] = [4, 5, 6, 7].map((k) => Number(m[k]!)) as [number, number, number, number];
+  const parts = splitList(out);
+  if (parts?.length !== 7) return false;
+  const flags = parts.slice(0, 3);
+  const counts = parts.slice(3).map((t) => (t === "" ? NaN : Number(t)));
+  if (!flags.every((t) => FLAGS.has(t)) || !counts.every(Number.isInteger)) return false;
+  const [free, poly, plain] = flags.map((t) => t === "true" || t === "1") as [boolean, boolean, boolean];
+  const [inexact, degree, roots, shown] = counts as [number, number, number, number];
   if (!free || !poly || !plain || inexact !== 0 || degree < 1 || degree > ROOT_COUNT_MAX_DEGREE || roots < 0) return false;
   return shown < roots;
 }
