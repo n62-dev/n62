@@ -321,7 +321,7 @@ grep -qE 'timeout [0-9]' "$here/night.sh" && fail "A35: night.sh has a timeout w
 for pat in 'timeout -k 60 14400 claude' 'timeout -k 60 7200 claude' 'timeout -k 60 1800 claude'; do  # A147: the worker 4 h, the Opus pass 2 h
   grep -qF "$pat" "$here/pipeline.sh" || fail "A35: no '$pat' in pipeline.sh"
 done
-grep -qF 'timeout -k 60 21600 $cmd' "$here/night.sh" || fail "A147: night.sh's step limit is not 6 h (timeout -k 60 21600 \$cmd)"  # worker 4 h + checks, audit and a fix round
+grep -qF 'timeout -k 60 $step_cap $cmd' "$here/night.sh" && grep -qF 'N62_STEP_CAP:-36000' "$here/night.sh" || fail "A301: night.sh's step limit is not the 10 h hang guard (timeout -k 60 \$step_cap, N62_STEP_CAP 36000)"  # the 6 h are pipeline.sh's work cap now
 # build.sh, behaviour: a sandbox copy with stub npm/npx and a stub gradle that records its stdin and arguments
 bs="$tmp/bs"; mkdir -p "$bs/bin" "$bs/cache/gradle-8.14.3/bin" "$bs/app" "$bs/android" "$bs/eng"; cp "$here/../build.sh" "$bs/"
 printf '#!/bin/sh\nexit 0\n' > "$bs/bin/npm"; cp "$bs/bin/npm" "$bs/bin/npx"
@@ -2549,5 +2549,6 @@ kg="$(bwk 1 0)"; kb="$(bwk 0 0)"; km="$(bwk 0 1)"
 [[ "$(bwv 1 0 all)" == gsl && "$(bwv 0 0 all)" == base && "$(bwv 0 1 all)" == mpfi ]] || fail "A162: the patched variants changed: $(bwv 1 0 all) $(bwv 0 0 all) $(bwv 0 1 all)"
 [[ "$(WITH_GSL=1 WITH_MPFI=0 GIAC_PATCHES=none "$bw" stock-key)" == "$kg" ]] || fail "A162: build-wasm.sh stock-key differs from the key of the stock-<key> directory"
 source "$here/pipeline-auditin.test-part.sh"  # A295: a huge file is a stat line in the audit input and the bundle
+source "$here/pipeline-lockwaits.test-part.sh"  # A301: lock waits do not count against the work cap; no hold and wait in the queue
 [[ $fails -eq 0 ]] || { echo "pipeline.test.sh: $fails failure(s) in $count packages" >&2; exit 1; }
 echo "pipeline.test.sh: ok ($count packages)"

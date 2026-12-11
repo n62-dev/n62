@@ -183,6 +183,7 @@ case "$1" in
   device) echo "RESULT device $2: DEVICE SKIPPED (stub)";;
   report) echo "RESULT report: abc1234";;
   *) case "$2" in W*) echo "RESULT #1 $2: WAITS for X9"; exit 2;; esac   # A127: an id starting with W waits
+     case "$2" in H*) sleep 4;; esac   # A301: an id starting with H takes 4 s (past a small N62_STEP_CAP)
      case "$2" in X*) echo "- 00:00 [B] pipeline #99 OTHER: MERGED abc" >> "$SBN_LOG"; echo "RESULT #1 $2: NOT MERGED (x)"; exit 1;; esac   # A286: another lane merges meanwhile
      if [ "$2" = "$SBN_STOP_ON" ]; then "$SBN_NIGHT" --stop "$SBN_STOP_LANE" >> "$SBN_CALLS" 2>&1; sleep 1; echo "finished $2" >> "$SBN_CALLS"; fi
      echo "RESULT #1 $2: MERGED abc";;
@@ -420,6 +421,16 @@ printf '%s\n' "$W1" 'scripts/pipeline.sh ron "X1" --model sonnet' "$W1" > "$tmp/
 out="$(sbnight w4 --lane C 2>&1)"; rc=$?
 [[ "$(grep -c ' W1 ' "$tmp/w4.calls")" -eq 2 ]] && ! newlog | grep -q 'SKIPPED' || fail "A286: lane C: another lane's MERGED line between two WAITS did not reset the count: $(newlog)"
 grep -qF 'A step whose log line says WAITS is not finished: take the next row whose After is met and come back to it' "$night" || fail "WAITS: henri's prompt does not say a WAITS step is not finished"
+# A301: each step runs under N62_STEP_CAP (a hang guard, 36000 s by default; pipeline.sh's work cap ends a run with a RESULT line): a step
+# past it has no RESULT line and is NOT MERGED naming the cap; under it the same step merges
+H1='scripts/pipeline.sh ron "H1" --model sonnet'
+printf '%s\n' "$H1" > "$tmp/h1.replies"; lcase
+out="$(N62_STEP_CAP=2 sbnight h1 2>&1)"; rc=$?
+newlog | grep -qF 'RESULT -: NOT MERGED (scripts/pipeline.sh ron "H1" --model sonnet --audit-model auto: no RESULT line, rc=124; the step cap of 2 s)' || fail "A301: a step past N62_STEP_CAP=2 does not end NOT MERGED naming the cap (rc $rc): $(newlog | tail -n 4)"
+printf '%s\n' "$H1" > "$tmp/h2.replies"; lcase
+out="$(N62_STEP_CAP=30 sbnight h2 2>&1)"; rc=$?
+[[ $rc -eq 0 ]] && grep -q 'ron H1' "$tmp/h2.calls" && ! newlog | grep -q 'no RESULT line' || fail "A301: a step under N62_STEP_CAP=30 was cut (rc $rc): $(newlog | tail -n 4)"
+grep -qF 'step_cap="${N62_STEP_CAP:-36000}"' "$night" && ! grep -q '21600' "$night" || fail "A301: night.sh's step cap is not N62_STEP_CAP, 36000 s by default"
 # LIMIT_RE: the CLI's words
 for t in "You've hit your 5-hour limit" "You've hit your weekly limit" "You're out of usage credits" "You're out of extra usage" "Claude usage limit reached" "API Error: 429"; do
   (source "$dir/pipeline-lib.sh"; grep -qiE "$LIMIT_RE" <<<"$t") || fail "LIMIT_RE does not match: $t"

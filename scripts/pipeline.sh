@@ -69,7 +69,11 @@
 # alone; host-cpu around the checks and builds.
 # pass (A86): a whole Opus pass, from before its number to its end, so two passes run one after the other; runs never take it.
 # Lock order: integ, then nodemods, then host-cpu, everywhere, all after the pass lock (a pass takes it first, A86); nothing holding a
-# later one waits for an earlier one.
+# later one waits for an earlier one (a try, which never waits, may: A301). No hold and wait in the queue (A301): under integ host-cpu is
+# only tried; busy, the run releases integ, waits for host-cpu without it, takes integ again and repeats the queue's entry.
+# Work cap (A301, pipeline-lockwaits.sh): a run ends itself (RESULT ... NOT MERGED (work cap ...), branch and worktree kept) once its time
+# minus its lock waits passes N62_WORK_CAP s (21600: the worker's 4 h and 2 h for the checks, the audit and a fix round); its tokens line
+# ends in `waits <s> s`. night.sh's timeout (N62_STEP_CAP, 10 h) is only a hang guard.
 # Children (A54): every check, agent, npm ci and device build runs in a session of its own (own_sh, pipeline-lib.sh); TERM, HUP, INT and
 # every EXIT trap kill those sessions and wait until they are empty (owned_kill) before integ, nodemods and host-cpu are dropped.
 # Starts read the package and the brief from phase-1's commit (git show), so a dirty phase-1 worktree never stops a start.
@@ -80,6 +84,7 @@ self_dir="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"  # before the cd belo
 source "$self_dir/pipeline-lib.sh"
 source "$self_dir/pipeline-tokens.sh"; source "$self_dir/pipeline-redfirst.sh"; source "$self_dir/pipeline-auditin.sh"  # A274: red_first; A295: huge files
 source "$self_dir/pipeline-books.sh"  # A287: the books after a merge, the resolve round's brief and prompt, the pass's two rounds
+source "$self_dir/pipeline-lockwaits.sh"  # A301: the work budget (lock waits not counted) and the queue's lock tries
 own_traps  # A54: TERM, HUP and INT end the child sessions first (owned_kill), then the job (its EXIT trap drops the locks)
 
 main="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"
@@ -154,9 +159,10 @@ refresh_integ_node_modules() {  # under integ; takes nodemods (kept for the call
   nodemods_take "pipeline-$n" "pipeline #$n $id:" || die "nodemods lock busy for 7200 s (npm ci in phase-1)"
   phase1_nm_stale || return 0
   runlog "node_modules of $integ/app are missing or stale: npm ci"
+  local rc=0 took=0; [[ $host_cpu_held -eq 1 ]] || took=1  # A301: a host-cpu the queue holds is kept for its checks
   host_cpu_take "pipeline-$n" "pipeline #$n $id:" || die "host-cpu lock busy for 7200 s"
-  local rc=0; own_sh 'cd "$1" && timeout 1800 npm ci --prefer-offline' "$integ/app" > "$run/npm-ci.log" 2>&1 < /dev/null || rc=1
-  host_cpu_drop
+  own_sh 'cd "$1" && timeout 1800 npm ci --prefer-offline' "$integ/app" > "$run/npm-ci.log" 2>&1 < /dev/null || rc=1
+  [[ $took -eq 0 ]] || host_cpu_drop
   if [[ $rc -ne 0 ]]; then
     log "pipeline #$n $id: NOT MERGED (machine: npm ci in phase-1 failed); see $run/npm-ci.log"
     echo "RESULT #$n $id: NOT MERGED (machine: npm ci in the phase-1 worktree failed; see $run/npm-ci.log)"; exit 1
@@ -195,19 +201,19 @@ copy_node_modules() {
 # queue_node_modules: in the queue (integ held), after phase-1 was merged into the branch: a branch whose node_modules lack a package
 # of its lock (another lane merged a dependency meanwhile) gets the phase-1 worktree's, refreshed first (nodemods inside integ); a
 # branch whose own lock differs from phase-1's gets npm ci in its worktree (under host-cpu: integ before host-cpu). A failing npm ci
-# is a machine failure.
+# is a machine failure. A301: host-cpu only by a try (queue_cpu); busy, it returns 1 and queue_enter releases integ while it waits.
 queue_node_modules() {
   [[ -f "$wt/app/package-lock.json" ]] && node_modules_stale "$wt/app" || return 0
   local t0=$SECONDS rc=0
   if git -C "$wt" diff --quiet phase-1 HEAD -- app/package-lock.json; then
-    refresh_integ_node_modules
-    nodemods_take "pipeline-$n" "pipeline #$n $id:" || queue_stop "nodemods lock busy for 7200 s (node_modules)"
+    queue_nodemods
+    ! phase1_nm_stale || queue_cpu || { nodemods_drop; return 1; }
+    refresh_integ_node_modules  # nodemods, and host-cpu for its npm ci, held already
     copy_node_modules "$wt"; nodemods_drop
     log "pipeline #$n $id: node_modules refreshed from $integ/app after merging phase-1 ($((SECONDS - t0)) s)"; return 0
   fi
-  host_cpu_take "pipeline-$n" "pipeline #$n $id:" || queue_stop "host-cpu lock busy for 7200 s (npm ci)"
+  queue_cpu || return 1  # A301: kept for the checks
   own_sh 'cd "$1" && timeout 1800 npm ci --prefer-offline' "$wt/app" > "$run/npm-ci-branch.log" 2>&1 < /dev/null || rc=1
-  host_cpu_drop
   [[ $rc -eq 0 ]] || queue_stop "machine: npm ci in $wt failed; see $run/npm-ci-branch.log"
   log "pipeline #$n $id: npm ci in the branch's worktree after merging phase-1 ($((SECONDS - t0)) s)"
 }
@@ -568,8 +574,8 @@ branch_lock="branch-${branch//\//-}"
 limit_marker=""
 cleanup() {
   local rc=$?
-  owned_kill; host_cpu_drop; nodemods_drop; queue_leave; rm -f "$spec_file" "$brief"
-  [[ -z "$runno" || ! -s "${run:-/nonexistent}/tokens.tsv" ]] || log "pipeline #$runno $id: $(tokens_summary "$run/tokens.tsv")" || true  # A259: one line per run, whatever its end
+  work_cap_stop; owned_kill; host_cpu_drop; nodemods_drop; queue_leave; rm -f "$spec_file" "$brief"
+  [[ -z "$runno" || ! -s "${run:-/nonexistent}/tokens.tsv" ]] || log "pipeline #$runno $id: $(tokens_summary "$run/tokens.tsv"); waits $lock_waits_total s" || true  # A259: one line per run, whatever its end; A301: its lock waits
   [[ -z "$limit_marker" || $rc -eq 75 || $rc -gt 128 ]] || rm -f "$limit_marker"
   [[ "${branch_locked:-0}" -eq 0 ]] || tools/devlock.sh release "$branch_lock" "pipeline-$$" >/dev/null 2>&1 || true
 }
@@ -693,7 +699,7 @@ if [[ $dry -eq 1 ]]; then
   echo "pre-flight (auto; after the worker and after each fix round, before the queue, in $wt without integ): lint (a new engine/giac/patches/NNNN-*.patch has its README row; a report commit), the Docs step (each docs file the task's Docs step names is changed on the branch, A275f1; no way out, A287), docs (--budgets warn: a full shared file warns, A287), trust (npm run trust:check, only when a file under tests/golden/, README.md, engine/giac/patches/ or tools/trust/ changed, TRUST_RE, A279; a stale count says to run npm run trust:refresh from app/), typecheck, size when app/ or a file the build reads changed (BUILD_RE; under host-cpu); a failure is a fix round (one of the two; free when only docs, the Docs step, trust or size failed, A124) and never enters the queue"
   if git show-ref --verify --quiet "refs/heads/$branch"; then changed() { git diff --name-only "phase-1...$branch"; }; echo "checks for $branch as it is now: $(want_checks)"; fi
   echo "stray check (A88): before the worker and each fix or resolve round the top level of $(dirname "$main") and $main/.claude/worktrees is listed; afterwards one log line per new entry: pipeline #<n> $id: WARN new file outside the worktree: <path> (a worktree git knows is not new; warns only)"
-  echo "locks: $branch_lock for the whole run (a second run on $branch is refused); integ and host-cpu wait up to 7200 s each; lock order integ before host-cpu"
+  echo "locks: $branch_lock for the whole run (a second run on $branch is refused); integ and host-cpu wait up to 7200 s each; lock order integ before host-cpu; in the queue host-cpu is only tried under integ: busy, integ is released while the run waits for it, then taken again and the entry repeated (A301); work cap ${N62_WORK_CAP:-21600} s of work, the lock waits not counted (A301)"
   if [[ "$(model_cap "$coord")" == sonnet ]]; then echo "model cap (A262): sonnet for the worker and its rounds${cap_note:+ ($cap_note)}; the audit opus only for a gorge package or a diff matching $maths_re, else sonnet"; else
   [[ "$audit_model" == auto || "$audit_model" == opus ]] || { [[ "$agent" == gorge ]] && echo "audit model raised to opus: gorge package (--audit-model $audit_model is a floor)"; }
   echo "audit model: $audit_model$([[ "$audit_model" == auto ]] && { [[ "$model" == opus ]] && echo " (opus: --model opus; else opus when the diff touches app/src/input/, app/src/engine/, app/src/units/, engine/ or spec/keyboard.yaml, else sonnet)" || echo " (opus when the diff touches app/src/input/, app/src/engine/, app/src/units/, engine/ or spec/keyboard.yaml, else sonnet)"; })"; fi
@@ -721,6 +727,16 @@ runno="$n"
 log "pipeline #$n $id ($agent, $model, effort $effort) on $branch: started; PW_PORT $PW_PORT; bundle $bundle"
 [[ -z "$cap_note" ]] || log "pipeline #$n $id: $cap_note"
 runlog "start $id $agent $model $branch"
+# A301: the work budget (pipeline-lockwaits.sh): past N62_WORK_CAP s (21600) of work, its lock waits not counted, the run ends itself.
+# The handler may run inside a redirected call (a check's own_sh > log), so the RESULT line goes to the run's own stdout, kept as result_fd.
+exec {result_fd}>&1
+work_cap_hit() {
+  trap - USR1; work_alarm=""
+  local w; w="$(work_done) s of work, $lock_waits_total s of lock waits"
+  log "pipeline #$n $id: NOT MERGED (work cap $work_cap s: $w); branch $branch kept"
+  echo "RESULT #$n $id: NOT MERGED (work cap $work_cap s: $w; branch $branch, worktree $wt kept; see $run)" >&"$result_fd"; exit 1
+}
+work_cap_start "${N62_WORK_CAP:-21600}" work_cap_hit
 
 # A28: no run checks against an engine that phase-1 lacks.
 engine_log="$run/engine-build.log"
@@ -1073,21 +1089,29 @@ dirty_stop() {  # an edit nobody took integ for (rules section 4 point 5): stop 
   queue_leave; log "pipeline #$n $id: NOT MERGED (phase-1 worktree not clean); branch $branch kept"
   echo "RESULT #$n $id: NOT MERGED (phase-1 worktree not clean; branch $branch, worktree $wt kept)"; exit 1
 }
+# A301: queue_entry, then queue_cpu_wait while host-cpu is busy (the queue's lock helpers are in pipeline-lockwaits.sh)
+queue_entry() {  # under integ; 1: host-cpu was needed and busy (nothing but integ is held then)
+  integ_clean "$integ" || dirty_stop
+  merge_phase1
+  entry_conflicts=$((entry_conflicts | merge_conflicts))
+  queue_node_modules || return 1  # the merge may have brought a new dependency
+  if [[ $engine_managed -eq 1 ]]; then  # phase-1's engine as it is now (red-first; promoted by the last merge, so usually a copy)
+    p1key="$(engine_key "$main" phase-1)"
+    engine_built "$p1key" || queue_cpu || return 1
+    engine_ensure "$integ" "$p1key" "$engine_root" "$engine_log" || die "engine build (phase-1, key $p1key): $engine_why"
+    engine_built "$(engine_key "$wt" HEAD)" || queue_cpu || return 1
+  fi
+  select_engine  # the merge may have changed the key
+  if queue_wants_cpu; then queue_cpu || return 1; else host_cpu_drop; fi
+}
 first_entry=1
 queue_enter() {
   log "pipeline #$n $id: in the queue (round $rounds)"
   integ_take "pipeline-$n" "pipeline #$n $id:" || queue_stop "integ lock busy for 7200 s"
-  in_queue=1
-  integ_clean "$integ" || dirty_stop
-  merge_phase1
-  queue_node_modules  # the merge may have brought a new dependency
-  [[ $nowork -eq 0 || $first_entry -eq 0 ]] || { rounds=$((rounds + merge_conflicts)); counted=$((counted + merge_conflicts)); }  # review-only: its first resolve round is a fix round (A10), the only one the new counter takes (A124)
+  in_queue=1; entry_conflicts=0
+  until queue_entry; do queue_cpu_wait; done
+  [[ $nowork -eq 0 || $first_entry -eq 0 ]] || { rounds=$((rounds + entry_conflicts)); counted=$((counted + entry_conflicts)); }  # review-only: its first resolve round is a fix round (A10), the only one the new counter takes (A124)
   first_entry=0
-  if [[ $engine_managed -eq 1 ]]; then  # phase-1's engine as it is now (red-first; promoted by the last merge, so usually a copy)
-    p1key="$(engine_key "$main" phase-1)"
-    engine_ensure "$integ" "$p1key" "$engine_root" "$engine_log" || die "engine build (phase-1, key $p1key): $engine_why"
-  fi
-  select_engine  # the merge may have changed the key
 }
 
 # A84: the audit beside the long checks. audit_start, from run_checks once the cheap checks passed (host-cpu held): the commit it reads
@@ -1172,6 +1196,7 @@ done
 
 # Still in the queue: merge into phase-1 in its worktree. Only the audited commit is merged, only when the branch points at it
 # (A17), and only when it holds phase-1 as it is now (A47b: then the merge commit's tree is the audited tree).
+work_cap_stop  # A301: the merge, the books and the engine's promotion are never cut by the work cap
 if ! why="$(audited_head_check "$wt" "$branch" "$audited")"; then
   queue_leave; log "pipeline #$n $id: NOT MERGED (the branch is not the audited HEAD): $why; branch $branch kept"
   echo "RESULT #$n $id: NOT MERGED (the branch is not the audited HEAD; $why; worktree $wt kept)"; exit 1
