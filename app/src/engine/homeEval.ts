@@ -496,7 +496,7 @@ export function homeEval(
     const atN = hasFloat(exactOut) ? floatsShown(giac, exactOut, s.digits, "pasfl") : null;
     const slot = atN === null ? ans : "pasfl";
     const base = atN ?? exactOut;
-    const shown = base.includes("*") ? regrouped(giac, slot, base) : base;
+    const shown = base.includes("*") ? regrouped(giac, slot, base, s.budgetSteps) : base;
     // An open test shows its decimals as typed, not as the exact rationals the engine read (G14).
     const text = /==|<>/.test(shown) ? restoreLiterals(shown, body) : shown;
     store();
