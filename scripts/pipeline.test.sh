@@ -2062,7 +2062,7 @@ grep -q '^audit beside the checks (A84): ' <<<"$("$script" ron "$ron_pkg" --dry-
 grep -q 'the checks run meanwhile; judge the diff' "$here/pipeline.sh" && ! grep -q 'the deterministic checks passed' "$here/pipeline.sh" || fail "A84: the audit prompt still says the checks passed"
 # A259: a run's end logs its tokens (the worker's and the audit's counts of the JSON replies), each reply file holds the plain text, the JSON is beside it
 tl="$(grep -E 'pipeline #[0-9]+ B1: tokens' "$ab/.coord/log.md")"
-grep -qE 'pipeline #[0-9]+ B1: tokens 9k in, 2k out, \$1\.00 \(annabell sonnet 6k, audit opus 6k\)$' <<<"$tl" && [[ "$(wc -l <<<"$tl")" -eq 1 ]] || fail "A259: the run's tokens line is not 'tokens 9k in, 2k out, \$1.00 (annabell sonnet 6k, audit opus 6k)', once: $tl"
+grep -qE 'pipeline #[0-9]+ B1: tokens 9k in, 2k out, \$1\.00 \(annabell sonnet 6k, audit opus 6k\); waits [0-9]+ s$' <<<"$tl" && [[ "$(wc -l <<<"$tl")" -eq 1 ]] || fail "A259: the run's tokens line is not 'tokens 9k in, 2k out, \$1.00 (annabell sonnet 6k, audit opus 6k)', once: $tl"
 b1d="$(ls -d "$ab"/.tasks/*-b1 | head -n1)"
 [[ "$(cat "$b1d/worker-0.log" 2>/dev/null)" == done && "$(cat "$b1d/audit-0.log" 2>/dev/null)" == APPROVED ]] || fail "A259: a reply file does not hold the plain reply text: $(head -c 200 "$b1d/worker-0.log")"
 jq -e '.usage.output_tokens == 1200 and .result == "done"' "$b1d/worker-0.log.json" >/dev/null 2>&1 && [[ -s "$b1d/audit-0.log.json" ]] || fail "A259: the JSON is not kept beside the reply (<reply>.json)"
@@ -2071,13 +2071,13 @@ grep -q -- 'claude_common=(--permission-mode auto --output-format json' "$here/p
 # A262: under model-cap sonnet an opus worker runs on sonnet (its own log line, the start line unchanged) and a maths diff keeps an opus audit
 out="$(abrun env N62_MODEL_CAP=sonnet "$script" annabell "ab task" --id B6 --branch p1/b6 --model opus --checks docs 2>&1)"
 grep -q '^RESULT #[0-9]* B6: MERGED' <<<"$out" || fail "A262: a capped run does not merge: $out"
-grep -qE 'pipeline #[0-9]+ B6: tokens .*\(annabell sonnet 6k, audit opus 6k\)$' "$ab/.coord/log.md" && grep -qE 'pipeline #[0-9]+ B6 \(annabell, sonnet, effort high\) on p1/b6: started' "$ab/.coord/log.md" && grep -qE 'pipeline #[0-9]+ B6: worker model opus capped to sonnet \(model-cap, A262\)$' "$ab/.coord/log.md" || fail "A262: a capped maths run: $(grep B6 "$ab/.coord/log.md")"
+grep -qE 'pipeline #[0-9]+ B6: tokens .*\(annabell sonnet 6k, audit opus 6k\); waits [0-9]+ s$' "$ab/.coord/log.md" && grep -qE 'pipeline #[0-9]+ B6 \(annabell, sonnet, effort high\) on p1/b6: started' "$ab/.coord/log.md" && grep -qE 'pipeline #[0-9]+ B6: worker model opus capped to sonnet \(model-cap, A262\)$' "$ab/.coord/log.md" || fail "A262: a capped maths run: $(grep B6 "$ab/.coord/log.md")"
 out="$(abrun env N62_MODEL_CAP=sonnet AB_PLAIN=1 "$script" annabell "ab task" --id B7 --branch p1/b7 --audit-model opus --checks docs 2>&1)"
-grep -qE 'pipeline #[0-9]+ B7: tokens .*\(annabell sonnet 6k, audit sonnet 6k\)$' "$ab/.coord/log.md" || fail "A262: a capped diff that is not maths is not audited on sonnet (--audit-model opus): $(grep B7 "$ab/.coord/log.md")"
+grep -qE 'pipeline #[0-9]+ B7: tokens .*\(annabell sonnet 6k, audit sonnet 6k\); waits [0-9]+ s$' "$ab/.coord/log.md" || fail "A262: a capped diff that is not maths is not audited on sonnet (--audit-model opus): $(grep B7 "$ab/.coord/log.md")"
 # a reply that is not JSON (an old CLI, a crash) is kept as text, logged 'tokens: unknown', and never fails the run
 out="$(JOUT_TEXT=1 abrun "$script" annabell "ab task" --id B4 --branch p1/b4 --checks docs 2>&1)"
 grep -q '^RESULT #[0-9]* B4: MERGED' <<<"$out" || fail "A259: a text reply fails the run: $out"
-grep -qE 'pipeline #[0-9]+ B4: tokens: unknown$' "$ab/.coord/log.md" || fail "A259: a text reply is not logged 'tokens: unknown': $(grep B4 "$ab/.coord/log.md")"
+grep -qE 'pipeline #[0-9]+ B4: tokens: unknown; waits [0-9]+ s$' "$ab/.coord/log.md" || fail "A259: a text reply is not logged 'tokens: unknown': $(grep B4 "$ab/.coord/log.md")"
 b4d="$(ls -d "$ab"/.tasks/*-b4 | head -n1)"; [[ "$(cat "$b4d/worker-0.log")" == done && ! -e "$b4d/worker-0.log.json" ]] || fail "A259: a text reply was changed or got a .json"
 # A259f1: jq is a checked requirement: on a PATH without it a run, a pass and a report stop at once with a clear RESULT (no run number, no
 # raw JSON in a reply file, no agent started); a dry run needs no jq
