@@ -230,7 +230,11 @@ describe("the start (G394)", () => {
     // a second start reads the record: no seed (a stored rate no longer in any row stays)
     kv.data.set("names", JSON.stringify([{ display: "rate", engine: "rate" }]));
     await store.start(kv, async (ns) => free(ns));
-    expect(store.table.pairs).toEqual([{ display: "rate", engine: "rate" }]);
+    expect(JSON.parse(kv.data.get("names") as string)).toEqual([{ display: "rate", engine: "rate" }]);
+    // R1001f1: the history's rows' pairs are held for the page (ΔT, T_1); nothing else old data reaches (defs, entry)
+    expect(store.table.byDisplay.get("ΔT")).toBe("DeltaT");
+    expect(store.table.byDisplay.get("T_1")).toBe("T_1");
+    for (const n of ["beam_w", "gain", "βd"]) expect(store.table.byDisplay.has(n), n).toBe(false);
   });
 
   it("a null record (a restored backup made before the registry) is seeded", async () => {
