@@ -15,6 +15,10 @@ import type { TapCounts } from "../state/taps.svelte.ts";
 import { SyncFolder, type FolderPort, type OtherBackup, type SkippedBackup, type StartUi, type SyncHost } from "./backupSync.ts";
 import { deviceSlug, newDeviceName, renameDevice } from "./device.ts";
 import { memKv } from "./fakeFolder.ts";
+import { fakeKv } from "../state/fakeKv.ts";
+import { rowNames } from "../state/fakeRows.ts";
+import { NAMES_KEY } from "../state/names.ts";
+import type { UserName } from "../engine/defs.ts";
 import { leaveNotice } from "./live.ts";
 import { readSync, SYNC_KEY } from "./record.ts";
 import { partSummary } from "../views/restoreSheet.svelte.ts";
@@ -456,6 +460,26 @@ describe("Restore silently only while the parts the user makes agree (R964)", ()
     const aStore = base(rows);
     expect((await run(aStore, b)).result).toBe("applied");
     expect((aStore.get("history")?.value as { home: unknown[] }).home).toHaveLength(3);
+  });
+  /** R1001: B's file after B's own row `latex` ran through the registry (state/fakeRows.ts), every other part A's. */
+  async function bAfter(latex: string, stores: UserName[] = []): Promise<Map<string, RawRecord>> {
+    const file = MADE.find(([k]) => k === NAMES_KEY)?.[2];
+    const kv = fakeKv([[NAMES_KEY, file]]);
+    await rowNames(kv, [{ latex, view: "home", stores }]);
+    const b = base([...rows, { ...bRow, latex }]);
+    b.set(NAMES_KEY, rec(kv.data.get(NAMES_KEY)));
+    return b;
+  }
+  it("only B's new row that reads a name and stores nothing (T_1+1, R1001): applied, A's names as they were", async () => {
+    const aStore = base(rows);
+    expect((await run(aStore, await bAfter("T_{1}+1"))).result).toBe("applied");
+    expect(aStore.get(NAMES_KEY)?.value).toEqual(MADE.find(([k]) => k === NAMES_KEY)?.[2]);
+  });
+  it("control: B's new row stores a name (T_1:=5, R1001): offered, the offer naming Names", async () => {
+    const stored: UserName = { name: "T_1", kind: "var", preview: "5", view: "home", time: 1 };
+    const { result, said } = await run(base(rows), await bAfter("T_{1}:=5", [stored]));
+    expect(result).toBe("offered");
+    expect(said).toEqual([`offer Tab-S9-0ae1: ${partName(NAMES_KEY)}`]);
   });
   it("control: a file that differs only in the open view, the open app and the entry line: applied", async () => {
     const b = base([...rows, bRow]);
