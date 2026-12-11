@@ -40,6 +40,6 @@ describe("R996: the emitters take a Log of at most two arguments", () => {
   });
   it("emit-js-complex.ts", () => {
     expect(() => jsonToJsComplex(three)).toThrow(MSG);
-    expect(jsonToJsComplex(two)).toBe("C.div(C.ln(x),C.ln(C.cx(2)))");
+    expect(jsonToJsComplex(two)).toBe("C.div(C.ln(C.cx(x)),C.ln(C.cx(2)))");
   });
 });
