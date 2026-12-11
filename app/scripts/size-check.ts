@@ -201,8 +201,12 @@ export function extraStartFiles(manifest: Record<string, ManifestChunk>): string
  *  preload lists name the registry's chunk, split out once the name store and the backup reach it; the start chunk's pin
  *  has the cuts); + 0.05 kB, up.
  *  96.04 → 97.35 kB (R351): phase-1 912f6498 96,028 B, the branch 97,294 B (+1,266 B: the unit view chunk's +846 B, the row
- *  above, and units/letters.ts, a shared chunk of its own, which the backup's check reads too); + 0.05 kB, rounded up. */
-export const UNIT_VIEW_PIN_RAW = 97_350;
+ *  above, and units/letters.ts, a shared chunk of its own, which the backup's check reads too); + 0.05 kB, rounded up.
+ *  97.35 → 99.30 kB (G388, an equation's verdict): phase-1 ba233812 97.33 kB, the branch 99.25 kB (+1.92 kB: the builder's
+ *  side split, units/equationJob.ts, the verdict's words in enUnits.ts and messages.ts unitCheckText, the view's branch,
+ *  the row above). A cut was tried: unitCheckText in a chunk of its own measured 99.59 kB (every units chunk counts, and
+ *  a chunk adds its own glue); + 0.05 kB, rounded up. */
+export const UNIT_VIEW_PIN_RAW = 99_300;
 
 /** The budgets of docs/04 section 8.3 that apply to files of the build; the device bars are not here. */
 function subjects(manifest: Record<string, ManifestChunk>, all: string[], modules: Record<string, string[]> | null): { present: Subject[]; absent: string[]; missing: string[] } {
@@ -238,7 +242,10 @@ function subjects(manifest: Record<string, ManifestChunk>, all: string[], module
   // 51.82 kB (R351, a letter remembers its unit): phase-1 912f6498 50,920 B, the branch 51,766 B (+846 B, open: the letters'
   // last units read at the open and written at each Eval, the seed after a row's and a stored name's, "(last used)" in the
   // reading and the key line; the cut: filled() through the new filledSlot, −30 B); + 0.05 kB. 51.83 kB (R979, no unit code: 51,820 B to 51,821 B, open's build names); + 0.01 kB.
-  add("Unit view chunk", dynamic("src/units/"), { rawMax: 51.83 * KB });
+  // 52.52 kB (G388, an equation's verdict): phase-1 ba233812 51.82 kB, the branch 52.47 kB (+0.65 kB, open: the view draws
+  // the verdict's words, messages.ts unitCheckText with the marks of format.ts; a chunk of its own for it measured 52.82
+  // kB, since every units chunk counts); + 0.05 kB.
+  add("Unit view chunk", dynamic("src/units/"), { rawMax: 52.52 * KB });
   // G163: Rollup hoists the units modules that two lazy chunks import (factors.ts with the builder, slot.ts, the cells'
   // store) into shared chunks, which the row above does not see (as finder.ts once was for Find). This row is the unit
   // view's whole code: its entries plus every shared chunk that holds a src/units/ module. Its bar is a pin at today's
