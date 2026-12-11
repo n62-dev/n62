@@ -153,3 +153,42 @@ describe.skipIf(!giacAvailable())("G847f1: a failed input that runs once is not 
     expect(counted("icdf(gammad(2,3),2)")).toEqual(["GIAC_ERROR: icdf(gammad(2,3),2)", "0"]);
   });
 });
+
+/** G847f2 (Opus pass 322): a user function named but not called (passed to map or apply, or by a body that is reached)
+ *  was never visited, so Giac's cut 0 of gammad_icdf(2,3,10^-13) (oracle 1.49071220722E-7, tests/golden/precision.yaml
+ *  g835-gammad_icdf-2-3-1e-13-12) showed = [0] in Home and [0] in CAS. Such a use hides the polished call: ⚠, never =. */
+describe.skipIf(!giacAvailable())("G847f2: a user function passed uncalled hides its polished call (real Giac)", () => {
+  let host: EngineHost;
+  const hs = { ...defaultHomeSettings, digits: 12, angle: "rad" as const, workDigits: 30 };
+  const cs = { ...defaultCasSettings, digits: 12, angle: "rad" as const };
+  beforeAll(async () => {
+    host = await nodeHost();
+    for (const d of ["g847uf(x):=gammad_icdf(2,3,x)", "g847ug(x):=map([x],g847uf)", "g847uh(x):=x^2", "g847uk:=g847uf"]) host.home(d, hs);
+  });
+  for (const input of ["map([10^-13],g847uf)", "apply(g847uf,[10^-13])", "g847ug(10^-13)", "map([10^-13],g847uk)"]) {
+    it(`${input}: ⚠ in Home and CAS, never =`, () => {
+      const home = host.home(input, hs).result;
+      expect(home.ok && home.facts.exact, `Home ${input}`).toBe(false);
+      expect(home.facts).toMatchObject({ warn: "unaudited", reliableDigits: null });
+      const cas = host.cas(input, cs).result;
+      expect(cas.ok && cas.facts.exact, `CAS ${input}`).toBe(false);
+      expect(cas.facts).toMatchObject({ warn: "unaudited", reliableDigits: null });
+    });
+  }
+  it("controls: the called function keeps its polished value, a function with no polished call stays exact", () => {
+    expect(host.home("g847uf(10^-13)", hs).result).toMatchObject({ ok: true, display: "1.49071220722E-7" });
+    expect(host.cas("g847uf(10^-13)", cs).result).toMatchObject({ ok: true, text: "1.49071220722E-7" });
+    const home = host.home("map([1/2],g847uh)", hs).result;
+    expect([home.ok, home.ok && home.display, home.facts]).toEqual([true, "[0.25]", { exact: true, reliableDigits: null }]);
+    const cas = host.cas("map([1/2],g847uh)", cs).result;
+    expect([cas.ok, cas.text, cas.facts.warn]).toEqual([true, "[1/4]", undefined]);
+  });
+  it("controls: a program shown or stored by its name alone is not run, so not marked; a call of the stored name stays polished", () => {
+    for (const input of ["g847uf", "g847uk2:=g847uf"]) {
+      expect(host.home(input, hs).result.facts.warn, `Home ${input}`).toBeUndefined();
+      expect(host.cas(input, cs).result.facts, `CAS ${input}`).toEqual({ exact: false, reliableDigits: null });
+    }
+    expect(host.home("g847uk2(10^-13)", hs).result).toMatchObject({ ok: true, display: "1.49071220722E-7", facts: { reliableDigits: 38 } });
+    expect(host.home("g847uk2(10^-13)", hs).result.facts.warn).toBeUndefined();
+  });
+});

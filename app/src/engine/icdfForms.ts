@@ -7,7 +7,7 @@
 // (recursion, a string in its body), or whose call runs once (it stores a global), is `hidden`: its result is marked ⚠,
 // never =. Synchronous, UI-free; only erasable TypeScript syntax.
 import { icdfCalls } from "./icdf.ts";
-import { callsOf, functionsIn, renameCalls, topLevelArgs, wholeCall, type Quoting } from "./giacPrint.ts";
+import { afterStore, callsOf, definedName, functionsIn, namesIn, renameCalls, topLevelArgs, wholeCall, type Quoting } from "./giacPrint.ts";
 import { namePrint } from "./names.ts";
 import type { Giac } from "./numeric.ts";
 
@@ -75,11 +75,14 @@ export function typedError(giac: Giac, error: string, typed: string): string {
 
 /** Reaching the polish through `input`'s user functions (`userFn`): the input with each of them that reaches a polished
  *  call written as its program, or `hidden` when one could not be (it recurses, or its body holds a string); with
- *  `rewrite` false (an input that runs once), the input as typed, `hidden` when one reaches a polished call. */
+ *  `rewrite` false (an input that runs once), the input as typed, `hidden` when one reaches a polished call. G847f2: a
+ *  user function named but not called, in the input or a body that is reached (`map([p],f)`, `apply(f,[p])`), runs where
+ *  no text shows its call, so one that reaches a polished call makes the input `hidden` too. */
 function throughFunctions(giac: Giac, input: string, userFn: (name: string) => boolean, rewrite = true): { text: string; hidden: boolean } {
   const read = new Map<string, { program: string | null; polished: boolean }>();
   let cycle = false;
   let blocked = false;
+  let passed = false;
   // a program reaches the polish when its body calls a polished name, or a user function that does
   const visit = (name: string, stack: readonly string[]): { program: string | null; polished: boolean } => {
     const known = read.get(name);
@@ -96,7 +99,9 @@ function throughFunctions(giac: Giac, input: string, userFn: (name: string) => b
     if (!tree || tree[0] !== 1 || tree[1] !== "program") return { program: null, polished: false };
     let body = lawForms(print, "printed");
     const inner = functionsIn(body, "printed").filter(userFn).map((f) => [f, visit(f, [...stack, name])] as const);
-    const polished = icdfCalls(body).length > 0 || inner.some(([, r]) => r.polished);
+    const named = namesIn(body, "printed").filter(userFn).some((f) => visit(f, [...stack, name]).polished);
+    if (named) passed = true;
+    const polished = icdfCalls(body).length > 0 || inner.some(([, r]) => r.polished) || named;
     if (polished && print.includes('"')) blocked = true;
     const to = Object.fromEntries(inner.filter(([, r]) => r.program !== null).map(([f, r]) => [f, `(${r.program})`]));
     body = renameCalls(body, to, "printed");
@@ -105,10 +110,20 @@ function throughFunctions(giac: Giac, input: string, userFn: (name: string) => b
     return out;
   };
   const called = functionsIn(input, "typed").filter(userFn).map((f) => [f, visit(f, [])] as const);
-  const polished = called.some(([, r]) => r.polished);
+  if (passedNames(input).filter(userFn).some((f) => visit(f, []).polished)) passed = true;
+  const polished = passed || called.some(([, r]) => r.polished);
   if (!polished) return { text: input, hidden: false };
-  if (cycle || blocked || !rewrite) return { text: input, hidden: true };
+  if (cycle || blocked || passed || !rewrite) return { text: input, hidden: true };
   return { text: renameCalls(input, Object.fromEntries(called.filter(([, r]) => r.program !== null).map(([f, r]) => [f, `(${r.program})`])), "typed"), hidden: false };
+}
+
+/** The names of `input` not called that may run (G847f2): those of a store's value (the name stored to is not run),
+ *  none when that value is one bare name (`f`, `k:=f`: a program shown or stored, not run). */
+function passedNames(input: string): string[] {
+  const target = definedName(input);
+  const value = (target !== null ? afterStore(input, target) : null) ?? input;
+  const names = namesIn(value, "typed");
+  return names[0] === value.trim() ? [] : names;
 }
 
 /** G847: `input` (a typed text, decimals exact) with the forms of a polished call the polish does not see written as the
