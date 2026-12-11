@@ -83,6 +83,7 @@ export function whyLine(item: CopySource, mark: MarkInfo | null, digits: number)
   if (why?.pastCap) parts.push(tc("why.pastCap"));
   if (why?.squareUnchecked) parts.push(tc("why.squareUnchecked"));
   if (why?.existsUnchecked) parts.push(tc("why.existsUnchecked"));
+  if (why?.tooLong) parts.push(tc("why.tooLong"));
   if (why?.unaudited?.length) parts.push(`${list(why.unaudited)} ${tc(why.unaudited.length > 1 ? "why.areNotChecked" : "why.isNotChecked")}`);
   if (why?.inherited?.length) parts.push(`${tc("why.uses")} ${list(why.inherited)}, ${tc("why.itselfUncertain")}`);
   if (why?.sigmaLost?.length) parts.push(sigmaLostText(item, why.sigmaLost));

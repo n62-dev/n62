@@ -31,11 +31,10 @@ describe.skipIf(!giacAvailable())("G840: a huge exact fraction is shown by its v
   });
   const home = (input: string) => host.home(input, defaultHomeSettings).result;
   const cas = (input: string) => host.cas(input, defaultCasSettings).result;
-  /** The line a picked CAS row shows under its mark. */
-  const casWhy = (input: string): string | null => {
-    const r = cas(input);
+  /** The line a picked CAS row of `r` shows under its mark (a numeric result's mark, as Home's). */
+  const casWhy = (input: string, r: ReturnType<typeof cas>): string | null => {
     const item = { id: 1, latex: input, status: "done", resultLatex: "", startedAt: 0, ...casItem(r, false) } as HistoryItem;
-    return item.facts ? whyLine(item, markOf(item.facts, { format: "STD", digits: 12 }), 12) : null;
+    return r.numeric ? whyLine(item, markOf(precisionFacts(r.numeric), { format: "STD", digits: 12 }), 12) : null;
   };
 
   it.each([
@@ -67,8 +66,8 @@ describe.skipIf(!giacAvailable())("G840: a huge exact fraction is shown by its v
     expect([r.ok, r.text]).toEqual([true, want]);
     expect(r.latex).not.toContain(TOO_LARGE);
     expect(r.numeric?.display).toBe(want);
-    expect(markOf(r.numeric!.facts, { format: "STD", digits: 12 })?.mark).toBe("⚠");
-    expect(casWhy(input)).toBe("⚠ the exact value is too long to show");
+    expect(markOf(precisionFacts(r.numeric!), { format: "STD", digits: 12 })?.mark).toBe("⚠");
+    expect(casWhy(input, r)).toBe("⚠ too long to show exactly");
   });
 
   it("control: Home's huge integer (G103) stays exact, shown from its digits", () => {

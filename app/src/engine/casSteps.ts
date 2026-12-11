@@ -17,10 +17,10 @@ import { approxRange, lostCas, mayBeNumbers, throughInfinity } from "./novalue.t
 import { listAsArguments } from "./listargs.ts";
 import { errorRefusal, floatBounds, giacPair, invertRefusal, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, refusalOf, singularCheck, unplacedSingularities } from "./converge.ts";
 import { enEngine } from "../i18n/enEngine.ts";
-import { askedDigits, DOUBLE_DIGITS, doubleFormsIn, unauditedIn, floatFacts, hasFloat, integratedFacts, numberLatex, shapeOfValue, valuePrecision, whyOf, withDigits, type Giac, type Shape } from "./numeric.ts";
+import { askedDigits, DOUBLE_DIGITS, doubleFormsIn, exactFacts, unauditedIn, floatFacts, hasFloat, integratedFacts, numberLatex, shapeOfValue, valuePrecision, whyOf, withDigits, type Giac, type Shape } from "./numeric.ts";
 import { notBuiltin } from "./names.ts";
 import { angleTooBig } from "./hugeAngle.ts";
-import { isError, isTimeout, unquote } from "./giacPrint.ts";
+import { isError, isTimeout, tooLargeToPrint, unquote } from "./giacPrint.ts";
 import { contradictedCall, contradictedFloats, decidedAtDouble, decideTwice, nonRealArg, restsOnDecision } from "./decisions.ts";
 import { inherited, readFacts, type FactsHost } from "./facts.ts";
 import { resultFacts } from "./storedMark.ts";
@@ -283,6 +283,8 @@ export function casAnswer<P extends CasPost>(r: CasRun<P>, d: CasDecided, c: Cas
     const numeric = inherited(host, climbed, post.reads, null, climbed.digits ?? r.digitsSet, r.digitsSet);
     return { result: { ok: true, text: numeric.display, latex: numberLatex(numeric.display), timedOut: false, engineMs: performance.now() - t0, numeric, facts: numeric.facts }, defs: r.defsOf(post, numeric.display, resultFacts(numeric)) };
   }
+  const huge = tooLargeToPrint(r.text) ? hugeNumber(r, c) : null; // G840: a number past Giac's print limit, by its value
+  if (huge) return huge;
   // A number with a float in it: checked like Home (the value as `numeric`, its text and LaTeX from our formatter).
   // `evalf(e,n)` alone is shown with the n digits it asks for, checked at that precision (decisions M4-6).
   // G103: its shape from bridge-3's kind and elements (one call, only for a text with a float)
@@ -314,6 +316,28 @@ export function casAnswer<P extends CasPost>(r: CasRun<P>, d: CasDecided, c: Cas
     }
   }
   return casText(r, d, c, unverified, pair);
+}
+
+/** G840: an integer or fraction with a part past Giac's print limit (Integer_too_large_for_display): its value from its
+ *  digits at P and P + 20 (exactFacts, as Home's G103), ⚠ with "too long to show exactly"; pcasans keeps the exact value.
+ *  Null for anything else (a non-number holding such a part stays Giac's text). */
+function hugeNumber<P extends CasPost>(r: CasRun<P>, c: CasChecked): CasAnswer | null {
+  const { giac, host, t0, s } = r;
+  const digits = Math.trunc(s.digits);
+  const P = valuePrecision(digits);
+  const v = giac.value("pcasans", [P, P + 20]);
+  const read = v.kind === "integer" || v.kind === "rational" ? exactFacts(giac, "pcasans", { kind: "scalar" }, digits, Infinity, r.text, v) : null;
+  if (!read) return null;
+  const facts = read.map((f) => ({ ...f, warn: "unchecked" as const }));
+  const checks = { ...(c.refused === "unchecked" ? { existsUnchecked: true } : {}), ...(c.square === "unchecked" ? { squareUnchecked: true } : {}) };
+  let numeric = resultFromFacts(facts, { kind: "scalar" }, digits, "numeric", true, performance.now() - t0);
+  numeric.facts = { ...numeric.facts, why: { ...(whyOf(read, r.single ? null : r.exactInput) ?? {}), ...checks, tooLong: true } };
+  const post = r.after();
+  numeric = inherited(host, numeric, post.reads, null, digits, digits);
+  return {
+    result: { ok: true, text: numeric.display, latex: numberLatex(numeric.display), timedOut: false, engineMs: performance.now() - t0, numeric, facts: numeric.facts },
+    defs: r.defsOf(post, numeric.display, resultFacts(numeric)),
+  };
 }
 
 /** Giac's text as the answer: its floats at the view's digits, its mark and why, its LaTeX. */
