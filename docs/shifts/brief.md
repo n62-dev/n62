@@ -59,7 +59,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N53 | [R995](packages/R995.md) the number pad's decimal key types the decimal mark on every layout | ron, Opus | `p1/ron-numpaddecimal` | – |
 | N57 | [R997](packages/R997.md) names outside Home's Enter join the registry (before the Units chain: the same lines of open.ts) | ron, Opus | `p1/ron-namesdrawn` | – |
 | N57a | [R1012](packages/R1012.md) one helper opens the unit view in every e2e spec | ron, Sonnet | `p1/ron-unitshelper` | – |
 | N58 | [R1007](packages/R1007.md) Units' own history list; Home's unit rows moved into it | ron, Opus | `p1/ron-unitslist` | R997, R1012 |
