@@ -22,8 +22,10 @@ cat > "$lw/bin/claude" <<STUB
 br=\$(git rev-parse --abbrev-ref HEAD 2>/dev/null | tr / -)
 case "\$*" in
   *"--agent sofia"*) jout "\$*" APPROVED;;
+  *" -n resolve-"*) echo "\$br host-cpu=\$(cat "$lw/.coord/locks/host-cpu/owner" 2>/dev/null || echo free)" >> "$lw/resolves"   # W5: the locks a resolve round runs under
+     git checkout -q --ours . && git add -A && git -c user.name=t -c user.email=t@t commit -q --no-edit; jout "\$*" resolved;;
   *) touch "$lw/started-\$br"; i=0; while [ \$i -lt "\${LW_WORK:-0}" ]; do sleep 1; i=\$((i + 1)); done   # LW_WORK seconds of work
-     echo w > "\$br.txt"; git add -A; git -c user.name=t -c user.email=t@t commit -qm "work \$br"; jout "\$*" done;;
+     echo w > "\$br.txt"; [ -z "\${LW_SHARED:-}" ] || echo "\$br" > "\$LW_SHARED"; git add -A; git -c user.name=t -c user.email=t@t commit -qm "work \$br"; jout "\$*" done;;
 esac
 STUB
 chmod +x "$lw/bin/"*; git -C "$lw" add -A; gc "$lw" init; git -C "$lw" branch phase-1
@@ -72,6 +74,18 @@ grep -qE '^p1/q6 integ=pipeline-[0-9]+ host-cpu=pipeline-[0-9]+$' "$lw/checks" |
 q7c="$(git -C "$lw" log -1 --format=%H --grep='Q7' phase-1)"; q6c="$(git -C "$lw" log -1 --format=%H --grep='Q6' phase-1)"
 [[ -n "$q7c" && -n "$q6c" ]] && git -C "$lw" merge-base --is-ancestor "$q7c" "$q6c" || fail "A301: Q7 did not merge before Q6"
 
+# W5: as W3, but Q10's merge conflicts with Q9's branch: Q9's resolve round runs under integ alone (host-cpu dropped before the merge of
+# phase-1, taken again for the checks), so no other lane's check waits for host-cpu through a resolve round
+lwhold host-cpu holder-w5 120
+LW_SHARED=shared.txt LW_WORK=0 lwrun typecheck --id Q9 --branch p1/q9 > "$tmp/q9.out" & q9=$!
+lwsee 'Q9: host-cpu busy \(holder-w5\): integ released while the run waits for it' || fail "A301: Q9 did not release integ when host-cpu was busy: $(grep ' Q9: ' "$lwlog" | tail -n 4)"
+out="$(N62_INTEG_WAIT=40 LW_SHARED=shared.txt LW_WORK=0 lwrun none --id Q10 --branch p1/q10)"
+grep -q '^RESULT #[0-9]* Q10: MERGED' <<<"$out" || fail "A301: W5: Q10 could not merge while Q9 waited for host-cpu: $out"
+lwfree host-cpu holder-w5; wait "$q9"
+grep -q '^RESULT #[0-9]* Q9: MERGED' "$tmp/q9.out" && grep -q 'Q9: conflicts with phase-1 resolved by ron' "$lwlog" || fail "A301: W5: Q9 did not resolve its conflict with Q10 and merge: $(cat "$tmp/q9.out"; grep ' Q9: ' "$lwlog" | tail -n 6)"
+[[ "$(cat "$lw/resolves" 2>/dev/null)" == "p1-q9 host-cpu=free" ]] || fail "A301: W5: Q9's resolve round ran while the run held host-cpu: $(cat "$lw/resolves" 2>&1)"
+grep -qE '^p1/q9 integ=pipeline-[0-9]+ host-cpu=pipeline-[0-9]+$' "$lw/checks" || fail "A301: W5: Q9's checks did not run under integ and host-cpu again: $(cat "$lw/checks")"
+
 # W4: no deadlock with a device step that holds integ and waits for host-cpu: Q8 gets host-cpu first, finds integ held by the device
 # step, drops host-cpu and waits for integ; the device step gets host-cpu and ends; Q8 then merges. Both finish.
 lwhold host-cpu holder-w4 120
@@ -86,3 +100,6 @@ lwfree host-cpu holder-w4; wait "$dv"; wait "$q8"
 grep -q '^RESULT #[0-9]* Q8: MERGED' "$tmp/q8.out" || fail "A301: Q8 did not merge after the device step: $(cat "$tmp/q8.out")"
 grep -q 'Q8: integ taken again (host-cpu dropped while integ was busy)' "$lwlog" || fail "A301: Q8 did not drop host-cpu while integ was busy: $(grep ' Q8: ' "$lwlog" | tail -n 6)"
 grep -qF 'nobody waits for a lock while holding one taken later' "$here/../tools/README.md" || fail "A301: the lock rule (no hold and wait in the queue) is not written down"
+# work_cap_stop ignores USR1: an alarm that fires between it and the alarm's end (before the merge, in cleanup) must not end the run
+out="$(bash -c 'source "$1"; lock_waits_total=0; work_cap_start 3600 "echo cut; exit 9"; work_cap_stop; kill -USR1 $$; sleep 0.3; echo alive' _ "$here/pipeline-lockwaits.sh" 2>&1)"; rc=$?
+[[ $rc -eq 0 && "$out" == alive ]] || fail "A301: a USR1 after work_cap_stop ended the run (rc $rc): $out"

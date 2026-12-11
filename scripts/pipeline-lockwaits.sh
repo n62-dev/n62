@@ -37,7 +37,7 @@ work_cap_pause() {
   wait "$work_alarm" 2>/dev/null || true; work_alarm=""
 }
 # work_cap_stop: no budget from here on (the merge and the books, the EXIT trap): the alarm ends and USR1 is ignored again.
-work_cap_stop() { work_cap=0; trap - USR1; work_cap_pause; }
+work_cap_stop() { work_cap=0; trap '' USR1; work_cap_pause; }  # '' ignores USR1 (trap - would make it end the run)
 
 # lock_try <resource> <owner>: the lock without a wait; fails when it is held or someone waits for it.
 lock_try() { tools/devlock.sh acquire "$1" "$2" 0 >/dev/null 2>&1; }
@@ -59,7 +59,8 @@ integ_try() {  # <owner>: integ_take (pipeline.sh) without a wait: tried while h
 
 # A301: no hold and wait in the queue. Under integ host-cpu is only tried (queue_cpu, a try without a wait); busy, queue_cpu_wait releases
 # integ, waits for host-cpu without it, then tries integ (a try while holding host-cpu keeps the lock order); busy too, it drops host-cpu
-# and waits for integ, holding nothing. Either way the queue's entry runs again (phase-1 merged in, node_modules, the engine keys).
+# and waits for integ, holding nothing. Either way the queue's entry runs again (phase-1 merged in, node_modules, the engine keys); a
+# merge of phase-1 (it may start a resolve round) never runs under host-cpu: merge_phase1 drops it first and queue_cpu takes it again.
 queue_cpu() { host_cpu_try "pipeline-$n"; }
 queue_wants_cpu() { [[ -n "$(want_checks)" ]] || changed | behaviour_selected; }  # the checks, or the audit's behaviour diff, run under host-cpu
 queue_nodemods() {  # nodemods in the queue: a try while host-cpu is held; busy, host-cpu is dropped and nodemods waited for (integ held only)

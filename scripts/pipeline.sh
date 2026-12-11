@@ -1036,7 +1036,7 @@ dead_links_drop() {
 merge_phase1() {
   merge_conflicts=0
   git -C "$wt" merge-base --is-ancestor phase-1 HEAD && return 0
-  log "pipeline #$n $id: merging phase-1 into $branch"
+  host_cpu_drop; log "pipeline #$n $id: merging phase-1 into $branch"  # A301: never under host-cpu (a resolve round; queue_cpu retakes it)
   if ! git -C "$wt" merge --no-edit --signoff phase-1 > "$run/premerge.log" 2>&1; then
     local conflicts r; conflicts="$(git -C "$wt" diff --name-only --diff-filter=U)"
     if [[ -z "$conflicts" ]]; then
