@@ -30,7 +30,7 @@ import { dropAngleFactor, hasAngleFactor } from "./angles.ts";
 import { decimalFromString, formatConfirmed, isZero, type PrecisionFacts, type PrecisionWarn, type PrecisionWhy } from "./format.ts";
 import { askedDigits, DOUBLE_DIGITS, exactFacts, floatFacts, floatPathFacts, integratedFacts, hasFloat, isAudited, doubleFormsIn, unauditedIn, numericDisagrees, floatsShown, heavySplit, REGROUP_MAX, shapeOfValue, valuePrecision, whyOf, withDigits, type ElementFacts, type Giac, type Shape } from "./numeric.ts";
 import { notBuiltin } from "./names.ts";
-import { bracesOf, functionsIn, holdsMatrixType, isError, isTimeout, LIST_TYPE, replaceLiteral, unquote, whenCalls, wordsOf } from "./giacPrint.ts";
+import { bracesOf, functionsIn, holdsMatrixType, isError, isTimeout, LIST_TYPE, replaceLiteral, tooLargeToPrint, unquote, whenCalls, wordsOf } from "./giacPrint.ts";
 import { exactRational, rewriteDecimals, toExactLiterals } from "./exactLiterals.ts";
 import { PLAIN_AT, PLAIN_AT_ANY_DEPTH, plainRows, soleMatrixLatex } from "./matrixType.ts";
 import { homeSequence, NO_LOGGED_NAMES, type LoggedNames } from "./sequences.ts";
@@ -738,9 +738,13 @@ export function homeEval(
   const b = build(facts, shape, s.digits, "exact", differ);
   store();
   // G103: an integer past Giac's print limit prints as Integer_too_large_for_display: no exact text, its digits are full.
-  const printed = !(shape.kind === "scalar" && value.kind === "integer" && value.num === undefined);
+  // G840: so does a fraction with such a numerator or denominator; it is big too, so Ans continues as a float. The bridge
+  // decides (a part without num/den); Giac's word only parts the print limit from bridge-3's cut, which leaves num/den out
+  // past 2048 digits (api.cc CUT), far below it: (8/7)^40000, parts of 36,000 digits, prints whole and stays exact.
+  const hugePart = value.num === undefined || value.den === undefined;
+  const printed = !(shape.kind === "scalar" && (value.kind === "integer" ? value.num === undefined : value.kind === "rational" && hugePart && tooLargeToPrint(exactText)));
   const full = printed && exactText.length <= FULL_EXACT_MAX ? exactText : b.decimal;
-  const big = shape.kind === "scalar" && facts[0]!.big;
+  const big = shape.kind === "scalar" && (facts[0]!.big || !printed);
   // G44f1: an erf Giac computed itself (a non-real argument) leaves the value unaudited.
   // G182: an input that runs once cannot be compared again: a past-the-cap term keeps its once beside pastCap
   const why0 = differ ? { differ: true } : facts.some((f) => f.warn) ? whyOf(facts, exactBody) : undefined;
@@ -748,7 +752,8 @@ export function homeEval(
   const shownExact = printed ? exactText : undefined;
   if (!big) return fromBuilt(b, "exact", differ, shownExact, full, why);
   if (s.guardMode === "reeval-float") return viaFloat("float-big", shownExact);
-  // Shown from the exact value (already computed); Ans continues as a float.
+  // Shown from the exact value (already computed); Ans continues as a float. G840: a fraction past the print limit is
+  // read from its digits at P and P + 20 (exactFacts), approximate.
   giac.eval(`${ans}:=evalf(${ans},${W})`);
-  return fromBuilt(b, "exact-big", false, shownExact, full, why);
+  return fromBuilt(b, "exact-big", !facts[0]!.exact, shownExact, full, why);
 }

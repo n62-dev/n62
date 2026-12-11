@@ -322,6 +322,8 @@ export interface PrecisionWhy {
   /** G550: the σ inputs (a stored name, `pasc_<id>`, `pasr_<k>`) whose σ the result does not carry: no derivative at the
    *  point, not one real number, or a name read only through a call. Never dropped in silence: ⚠ (docs/04 2.4). */
   sigmaLost?: string[];
+  /** G840: a number past Giac's print limit (a part of a million digits) shown by its value in CAS: "too long to show exactly". */
+  tooLong?: boolean;
 }
 
 /** The engine's facts about one result with its value (ValueFacts, so the formatter does not depend on HomeResult). */

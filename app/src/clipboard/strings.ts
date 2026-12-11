@@ -109,6 +109,7 @@ const clip = {
   "why.pastCap": "more than 1000 digits: compared at two precisions only, not raised further",
   "why.squareUnchecked": "a matrix shape or vector length not checked",
   "why.existsUnchecked": "the check that this value exists did not finish",
+  "why.tooLong": "too long to show exactly",
   "why.isNotChecked": "is not checked",
   "why.areNotChecked": "are not checked",
   "why.notChecked": "not checked",
