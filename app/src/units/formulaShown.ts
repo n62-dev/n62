@@ -29,7 +29,7 @@ export interface FormulaShown {
   markText: string;
   /** "m in g, v in km/h" (each letter with a unit, and "angles in rad"); "" when there is nothing to say. */
   key: string;
-  /** The free names' note (a letter with no unit is a pure number) and the σ constants' (formulaNotes.ts). */
+  /** The σ constants' notes (formulaNotes.ts); a free name, its slot empty, has none (R1005). */
   notes: string[];
   note?: string;
   names?: string;
@@ -111,7 +111,7 @@ export function formulaRows(s: FormulaShown, p: PanelParts): HTMLElement[] {
   if (s.dim) r.append(el("span", "dim", "unit-dim", s.dim));
   const out = [r];
   if (s.key) out.push(el("div", "note key", "unit-key", s.key));
-  for (const n of s.notes) out.push(el("div", "note", "unit-free", n));
+  for (const n of s.notes) out.push(el("div", "note", "unit-sigma", n));
   if (s.note) out.push(el("div", "note", "unit-note", s.note));
   if (s.names) out.push(el("div", "note", "unit-names", s.names));
   if (s.dimension !== "") out.push(p.alts());

@@ -149,3 +149,20 @@ cases:
   - { id: "g838-besselj-poles", kind: "one", eq: "1/besselJ(x,0)=0", var: "x", guess: "2", expect: "no root found", source: "derived", note: "control: 1/J0 is never 0; its sign changes are the poles at J0's zeros, f in doubles, still refused" }
   - { id: "g838-psi1-negative", kind: "one", eq: "Psi(x,1)+2*x=0", var: "x", guess: "-5.5", oracle: "findroot(lambda t: mp.psi(1, t)+2*t, -5.4)", expect: "-5.39765988355", source: "oracle", note: "a double-only f whose noise is 3E-12 of 1 (the reflection's cancellation): |f| falls a millionfold as the bracket narrows" }
   - { id: "g838-pole", kind: "one", eq: "1/(x-1)=0", var: "x", guess: "0.5", expect: "no root found", source: "derived", note: "control: a true pole" }
+# G842: a root next to a domain edge, a pole or past double overflow. The bracket search skipped a point where f has no
+# number, and read |f| > 1.8E308 as no number, so these sign changes were never bracketed. A side that turns undefined
+# (or passes a pole of a polynomial denominator) is now bisected on the doubles toward the edge; the sign test keeps ±∞.
+# Before G842 each was refused: "no sign change, Newton did not converge".
+  - { id: "g842-sqrt-edge", kind: "one", eq: "sqrt(x)=10^-20", var: "x", guess: "1", oracle: "F(1,10**40)", expect: "1E-40", source: "derived", note: "the root is 1E-40 from the domain edge 0" }
+  - { id: "g842-root10-edge", kind: "one", eq: "x^(1/10)=0.01", var: "x", guess: "1", oracle: "F(1,10**20)", expect: "1E-20", source: "derived" }
+  - { id: "g842-ln-edge", kind: "one", eq: "ln(x)=-700", var: "x", guess: "0.5", oracle: "mp.exp(-700)", expect: "9.85967654376E-305", source: "oracle" }
+  - { id: "g842-pole-sq", kind: "one", eq: "1/x^2=10^30", var: "x", guess: "0.5", oracle: "F(1,10**15)", expect: "1E-15", source: "derived", note: "the search steps over the pole at 0 and both roots (+-1E-15) between two points where f < 0; the root nearest the guess" }
+  - { id: "g842-pole-shift", kind: "one", eq: "1/(x-1)=10^15", var: "x", guess: "0", oracle: "1+mpf(10)**-15", expect: "1", source: "oracle", note: "1 + 1E-15, next to the pole at 1: 1 at 12 digits" }
+  - { id: "g842-sqrt-shift-edge", kind: "one", eq: "sqrt(x-1)=10^-10", var: "x", guess: "2", oracle: "1+mpf(10)**-20", expect: "1", source: "oracle", note: "1 + 1E-20, between the edge 1 and the next double" }
+  - { id: "g842-pow10-overflow", kind: "one", eq: "10^x=10^250", var: "x", guess: "1", oracle: "F(250)", expect: "250", source: "derived", note: "f past double range is +inf for the sign test" }
+  - { id: "g842-pow2-overflow", kind: "one", eq: "2^x=10^200", var: "x", guess: "1", oracle: "200*mp.log(10)/mp.log(2)", expect: "664.385618977", source: "oracle" }
+  - { id: "g842-exp-overflow", kind: "one", eq: "exp(x)=10^300", var: "x", guess: "1", oracle: "300*mp.log(10)", expect: "690.775527898", source: "oracle" }
+  - { id: "g842-exp-overflow-690", kind: "one", eq: "exp(x)=10^300", var: "x", guess: "690", oracle: "300*mp.log(10)", expect: "690.775527898", source: "oracle", note: "control: found before G842" }
+  - { id: "g842-pole-no-root", kind: "one", eq: "1/x^2=0", var: "x", guess: "0.5", expect: "no root found", source: "derived", note: "control: the search toward the pole at 0 finds no sign change" }
+  - { id: "g842-ln-no-root", kind: "one", eq: "sqrt(x)=-1", var: "x", guess: "1", expect: "no root found", source: "derived", note: "control: sqrt(x)+1 >= 1 up to the domain edge 0" }
+  - { id: "g842-sqrt-sin-edge", kind: "one", eq: "sqrt(sin(x))=0.5", var: "x", guess: "1", oracle: "mp.asin(mpf(1)/4)", expect: "0.252680255142", source: "oracle", note: "sin(x) = 1/4 next to the domain edge 0, the root nearest the guess. Before G842: -326.472955718 (a root, but far from the guess)" }

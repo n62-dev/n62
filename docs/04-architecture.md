@@ -252,7 +252,7 @@ The evaluator (`app/src/units/`):
 
 sin, cos and tan take an angle or a pure number; any other function of a quantity with units is refused. σ is G18's and G41's (GUM 5.1.2 to second order): each `pasupm(value,sigma)` is an independent input, a result with a σ is never `=`, constants that share a leaf enter through their basis, and a σ that cannot be carried is ⚠ (G550). In full: [archive](archive/04-built-2026-11.md) section 41.
 
-The formula result (G387; `FormulaResult`, asked for by the request's `letters`, which the parser sets for a line with a name slot, R346): a number part of free names only; in full: [archive](archive/04-built-2026-11.md) section 53.
+The formula result (G387; `FormulaResult`, asked for by the request's `letters`, which the parser sets for a line with a name slot, R346): a number part of free names only; a name whose slot is left empty is a pure number with no note under the result (its unit shows it, R1005), a constant's σ keeps its note; in full: [archive](archive/04-built-2026-11.md) section 53.
 
 `± n %` is σ = |value|·n/100, a standard uncertainty; a tolerance limit ± a is not σ (its standard uncertainty is a/√3 for a rectangular distribution) and is not typed this way. A power right after a typed σ or an ᴇ number (`3 ± 0.1²`, `1.5ᴇ3²`, with only the slot between) is refused, not read as (value unit)²: brackets say which (R365); a plain number's, a result chip's or a name's (free, or stored with a unit) power takes its slot inside a bracket, (2 m)³, (chip m)², (R Ω)², (x m)³ (R981, R981f1, R981f2).
 
