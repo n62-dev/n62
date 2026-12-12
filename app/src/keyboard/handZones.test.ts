@@ -21,8 +21,7 @@ const leftOf = (id: string) => fromLeft(handPlace(keyboard, key(id)) ?? place(id
 
 describe("R781f1: runs under Hand = Left", () => {
   it("the runs are the digit rows, 0 . ␣, Undo | Redo and the pad's ◀ ▶", () => {
-    const runs = new Set([...keyboard.runs.values()].map((r) => r.map((k) => k.id).join(" ")));
-    expect([...runs].sort()).toEqual(["d0 dot space", "d1 d2 d3", "d4 d5 d6", "d7 d8 d9", "left right", "undo redo"]);
+    expect(keyboard.runs.map((r) => r.join(" ")).sort()).toEqual(["d0 dot space", "d1 d2 d3", "d4 d5 d6", "d7 d8 d9", "left right", "undo redo"]);
   });
   it("a run reads left to right in Left too: 7 8 9, 4 5 6, 1 2 3, 0 . ␣, Undo before Redo, ◀ before ▶", () => {
     for (const run of [["d7", "d8", "d9"], ["d4", "d5", "d6"], ["d1", "d2", "d3"], ["d0", "dot", "space"], ["undo", "redo"], ["left", "right"]]) {
@@ -50,7 +49,7 @@ describe("R781f1: runs under Hand = Left", () => {
   });
   it("the loader refuses a run that is not side by side in one row, a key in two runs, or an unknown key", () => {
     const base = { schema: 1, columns: 3, keys: ["a", "b", "c"].map((id, col) => ({ id, row: 0, col, cls: "num", label: { primary: id }, primary: { type: id }, source: "assumed" })) };
-    expect(loadKeyboard({ ...base, runs: [["a", "b", "c"]] }).runs.get("b")?.map((k) => k.id)).toEqual(["a", "b", "c"]);
+    expect(loadKeyboard({ ...base, runs: [["a", "b", "c"]] }).runs).toEqual([["a", "b", "c"]]);
     for (const runs of [[["a", "c"]], [["b", "a"]], [["a", "b"], ["b", "c"]], [["a", "x"]], [["a"]]]) expect(() => loadKeyboard({ ...base, runs }), JSON.stringify(runs)).toThrow(KeyboardSpecError);
   });
 });
