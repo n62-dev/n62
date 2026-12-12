@@ -67,7 +67,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 | N62 | [R1011](packages/R1011.md) the first open of Units shows one tip card | ron, Sonnet | `p1/ron-unitshint` | R1009 |
 | N63 | [A302](packages/A302.md) the Units walk-throughs in the press replay and the tasks | annabell, Sonnet | `p1/annabell-unitspresses` | R1010 |
 | N64 | [S99](packages/S99.md) the Units docs as a whole; the design note archived | sandra, Opus | `p1/sandra-unitsdocs` | A302 |
-| N54 | [R999](packages/R999.md) PFX draws σ past 12 digits in its own prefix | ron, Sonnet | `p1/ron-pfxsigma` | – |
 | N55 | [R998](packages/R998.md) a sheet's refusal line clears on the next press | ron, Sonnet | `p1/ron-saidline` | – |
 | N56 | [R1000](packages/R1000.md) one plain-object guard and one LaTeX group-end scanner | ron, Opus | `p1/ron-dupguards` | – |
 
