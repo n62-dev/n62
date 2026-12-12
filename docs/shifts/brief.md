@@ -87,7 +87,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | B70p | [G844](packages/G844.md) Solve's and the Plot's info lines say wh … | gorge, Sonnet | `p1/gorge-solvecorners` | G505, G838 |
-| B70t | [G853](packages/G853.md) Extremum and Intersection: y = 0 only when proved | gorge, Sonnet | `p1/gorge-extremumzero` | – |
 | B70u | [G864](packages/G864.md) √(x³) stays unfolded unless x ≥ 0 is proven | gorge, Sonnet | `p1/gorge-oddpowroot` | – |
 | B70v | [G868](packages/G868.md) sin/cos/exp of an exact matrix with huge entries: right digits or no claim | gorge, Sonnet | `p1/gorge-matfnprec` | – |
 | B70w | [G869](packages/G869.md) √(1/e^(3·acosh(−2))) has the right sign at every Digits | gorge, Sonnet | `p1/gorge-sqrtinvexp` | – |
