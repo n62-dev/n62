@@ -2,10 +2,11 @@
 // vbu probe for bu-3 (night review 2026-12-08, verifier): the unit view's Eval path (units/view.ts:605 namedRequest with
 // unitRequest, as view.ts request() builds it) allocates a fresh ΔT; is the pair in the session registry afterwards?
 // R997: namedRequest gives the fresh pairs, and the view holds them once the request went (units/view.ts evaluate, through
-// unitFormula.ts holdPairs: state/nameStore.ts names.commit, held); here on an empty store, every name free.
+// input/unitHold.ts holdPairs: state/nameStore.ts names.commit, held); here on an empty store, every name free.
 // Run: env -C <review>/app npx tsx <this file>
 import { NameTable, setNames, currentNames } from "../../../app/src/engine/nameRegistry.ts";
-import { holdPairs, namedRequest, slotFormula, unitRequest } from "../../../app/src/input/unitFormula.ts";
+import { namedRequest, slotFormula, unitRequest } from "../../../app/src/input/unitFormula.ts";
+import { holdPairs } from "../../../app/src/input/unitHold.ts";
 import { names } from "../../../app/src/state/nameStore.ts";
 import type { Kv } from "../../../app/src/state/storage.ts";
 

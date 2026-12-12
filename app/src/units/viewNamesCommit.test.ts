@@ -18,7 +18,7 @@ const memKv = (): Kv => {
 };
 const allFree = async (ns: readonly string[]): Promise<boolean[]> => ns.map(() => true);
 const allocate = (d: string, earlier: readonly NamePair[]) => names.allocate(d, [], () => false, earlier);
-/** A host as units/open.ts makes it, with the session's allocation (the view holds the pairs, input/unitFormula.ts holdPairs). */
+/** A host as units/open.ts makes it, with the session's allocation (the view holds the pairs, input/unitHold.ts holdPairs). */
 function host(): { host: ViewHost; requests: UnitRequest[] } {
   const requests: UnitRequest[] = [];
   return {
