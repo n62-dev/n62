@@ -155,6 +155,19 @@ describe("no cycle of value imports (R979)", () => {
   it("finds none in app/src (the probes' last one was apps/shellSheets.ts <-> views/sheet.svelte.ts)", () => expect(valueCycles(readSources(app))).toEqual([]));
 });
 
+describe("one plain-object guard (R1000)", () => {
+  it("fails on a local copy outside state/guards.ts, in any order and name, not on an inline test", () => {
+    const copy = 'const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);\n';
+    const v = checkDirection(tree({
+      "src/state/guards.ts": copy,
+      "src/views/a.ts": copy,
+      "src/views/b.svelte": 'function f(v: unknown) {\n  return v !== null && typeof v === "object" && !Array.isArray(v);\n}',
+      "src/views/c.ts": 'const k = (x: unknown) => typeof x === "object" && x !== null && !Array.isArray(x) ? x : {};\nconst o = (v: unknown) => typeof v === "object" && v !== null;',
+    }));
+    expect(v.failures.filter((f) => f.includes("R1000")).map((f) => f.split(": ")[0])).toEqual(["src/views/a.ts:1", "src/views/b.svelte:2"]);
+  });
+});
+
 describe("the real tree (G147)", () => {
   it("holds the direction, every exception named", () => {
     const v = checkImportDirection(app);

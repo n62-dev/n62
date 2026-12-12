@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The tokenizer of the LaTeX parser (parse.ts): LaTeX text to tokens (R72 moved it out of parse.ts).
 import { parseError } from "../i18n/enParser.ts";
+import { groupClose } from "./groupClose.ts";
 
 export type Tok =
   /** gap (F43, R51): spacing (a space or a spacing command) separates this number from a number just before it. */
@@ -37,17 +38,10 @@ const MARK_CMDS: Readonly<Record<string, string>> = { permille: PERMILLE, textpe
  *  skipped: a slot's units live in R24a's model and are never read back from the LaTeX (docs/04 4.3). */
 export const promptId = (t: Tok | undefined): string | undefined => (t?.t === "cmd" ? t.id : undefined);
 
-/** The end of a `{…}` group starting at `j` (braces balanced, `\{` and `\}` skipped), or -1. */
+/** The end of a `{…}` group starting at `j`, after its "}", or -1. */
 export function groupEnd(src: string, j: number): number {
-  if (src[j] !== "{") return -1;
-  let depth = 0;
-  for (let k = j; k < src.length; k++) {
-    const c = src[k];
-    if (c === "\\") k++;
-    else if (c === "{") depth++;
-    else if (c === "}" && --depth === 0) return k + 1;
-  }
-  return -1;
+  const k = groupClose(src, j);
+  return k < 0 ? -1 : k + 1;
 }
 
 /** The length of a decimal comma at `j`: 3 for MathLive's "{,}", else 0. Parsing never depends on the decimal mark

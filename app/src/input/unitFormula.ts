@@ -11,6 +11,7 @@ import { latexToGiacInfo } from "./latex-to-giac.ts";
 import { parseLatexInfo } from "./parse.ts";
 import { chipKeysIn } from "./chips.ts";
 import { TEN_POWER } from "./tenPower.ts";
+import { groupClose } from "./groupClose.ts";
 import { isName } from "../engine/giacPrintStart.ts";
 import type { UnitRequest, UnitSlot } from "../units/types.ts";
 import type { Reading } from "../units/slot.ts";
@@ -80,14 +81,8 @@ function groupEnd(s: string, i: number): number {
     return i + (m?.[0].length ?? 1);
   }
   if (s[i] !== "{" && s[i] !== "[") return i + 1;
-  const [open, close] = s[i] === "{" ? ["{", "}"] : ["[", "]"];
-  let depth = 0;
-  for (let j = i; j < s.length; j++) {
-    if (s[j] === "\\") j++;
-    else if (s[j] === open) depth++;
-    else if (s[j] === close && --depth === 0) return j + 1;
-  }
-  return s.length;
+  const k = groupClose(s, i, s[i] as "{" | "[");
+  return k < 0 ? s.length : k + 1; // (unclosed: the rest of the line, as one group)
 }
 
 /** Where the number that starts at `i` ends: digits, the point, the decimal comma `{,}`, an ᴇ mark (`\emark` or the

@@ -2,6 +2,7 @@
 // R24c: the unit view's formula, a slot after every number (docs/04 4.3), read back by the parser's units mode (R28).
 import { describe, expect, it } from "vitest";
 import { latexToGiacInfo } from "./latex-to-giac.ts";
+import { parseLatex } from "./parse.ts";
 import { ANS_KEY, type Chip, type ChipTable } from "./chips.ts";
 import { unitLatex } from "./chipUnit.ts";
 import { constLabels, filledLatex, slotFormula } from "./unitFormula.ts";
@@ -37,6 +38,12 @@ describe("slotFormula (R24c)", () => {
     expect(slotFormula("x23", false).latex).toBe("x\\placeholder[u1]{}23");
     expect(slotFormula("\\const{c}{c}").slots).toEqual([]);
     expect(slotFormula("\\sqrt[3]{8}").latex).toBe("\\sqrt[3]{8\\placeholder[u1]{}}\\to\\placeholder[end]{}");
+  });
+  it("R1000: a ] inside braces does not end a root's index: the unit view keeps the line Home reads", () => {
+    const line = "\\sqrt[{]}]{8}";
+    expect(slotFormula(line, false).latex).toBe("\\sqrt[{]}]{8\\placeholder[u1]{}}");
+    expect(() => parseLatex(line)).toThrow("unexpected token at ']'");
+    expect(() => giac(line)).toThrow("unexpected token at ']'");
   });
   it("an ᴇ number and a decimal comma are one number", () => {
     expect(slotFormula("1.5\\emark-3").slots).toEqual(["u1"]);
