@@ -724,6 +724,6 @@ cases:
     area: units
     title: "Units through Apps (row 5): 72 typed on Units' own line, the units key, k m, Enter shows = 72 km"
     keys: ["@place", d5, d7, d2, {up: tmpl}, d4, d9, enter]
-    expect: { unit: { text: "72", unit: "km" }, text: { '[data-testid="tab-slot"] .tile': "m/s" } }
+    expect: { unit: { text: "72", unit: "km" }, text: { '[data-testid="tab-slot"]': "m/s Unit ◢" } }
     value: "72 km"
     source: derived
