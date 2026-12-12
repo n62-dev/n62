@@ -3,10 +3,8 @@
 // row step one whole slot, as a tap on that slot would (R801); dim and dead at the ends; a 44 px hit box each that takes no
 // tap from the bar; → Check stays where it was (R790).
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, tap } from "./helpers.ts";
+import { flick, open, tap, unitsKey } from "./helpers.ts";
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
 const activeId = (page: Page): Promise<string | undefined> => page.evaluate(() => window.n62.unitView?.view.activeId);
 const focusOnView = (page: Page): Promise<boolean> => page.evaluate(() => document.activeElement === window.n62.unitView?.element);
 type Box = { top: number; bottom: number; left: number; right: number };
@@ -45,8 +43,7 @@ for (const [w, h] of [[412, 915], [360, 740]] as const) {
       await page.setViewportSize({ width: w, height: h });
       await open(page, "engine=fake");
       await tap(page, ["d1", "add", "d2"]);
-      await flick(page, "tmpl", "up");
-      await up(page);
+      await unitsKey(page);
       await tap(page, ["d4", "d6", "right", "d9"]); // k g, ▶ to the second slot, m
       expect(await activeId(page)).toBe("u2");
     });
@@ -126,8 +123,7 @@ for (const [w, h] of [[412, 915], [360, 740]] as const) {
       await open(page, "");
       await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
       await tap(page, ["d7", "d2"]);
-      await flick(page, "tmpl", "up");
-      await up(page);
+      await unitsKey(page);
       await tap(page, ["d4", "d9", "div"]);
       await flick(page, "d3", "up");
       await flick(page, "enter", "up"); // 72 km/h at once

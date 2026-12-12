@@ -8,14 +8,8 @@
 // every digit is above σ's place, nothing is muted. R885: the unit row draws the value to σ's last digit (9.810 ± 0.020,
 // 2.50 ± 0.10, 2.500 ± 0.010), so its muted span holds the digits drawn from σ's first digit's place on (10, 50, 00).
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { flick, lastResult, open, tap } from "./helpers.ts";
+import { flick, lastResult, open, tap, unitsKey } from "./helpers.ts";
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
-const unitsKey = async (page: Page): Promise<void> => {
-  await flick(page, "tmpl", "up");
-  await up(page);
-};
 const done = (page: Page) => page.locator('[data-status="done"]');
 const view = (page: Page) => page.getByTestId("unit-view");
 const sub = (page: Page) => page.getByTestId("unit-sub");
@@ -34,7 +28,7 @@ async function mutedShows(page: Page): Promise<void> {
 }
 
 /** The value on Home's line (typed digits and ± are Shift + ,), the units key, `unit` in its slot, Eval. */
-async function inUnits(page: Page, value: string[], unit: string[]): Promise<void> {
+async function evalInUnits(page: Page, value: string[], unit: string[]): Promise<void> {
   await tap(page, value);
   await unitsKey(page);
   await tap(page, unit);
@@ -77,34 +71,34 @@ test.describe("a typed ± mutes the digits past σ (R883)", () => {
   });
 
   test("9.81 ± 0.02 m/s²: 9.8 plain, 1 muted; the same with Muted digits (no σ on tap)", async ({ page }) => {
-    await inUnits(page, NINE81, M_S2);
+    await evalInUnits(page, NINE81, M_S2);
     await mutedIs(sub(page).locator(".unc"), "1");
     await mutedShows(page);
     await leave(page, 1);
     await mutedIs(rowMuted(page), "10");
     await page.evaluate(() => (window.n62.session.settings.uncertainty = "muted"));
-    await inUnits(page, NINE81, M_S2);
+    await evalInUnits(page, NINE81, M_S2);
     await mutedIs(sub(page).locator(".unc"), "1");
     await leave(page, 2);
     await mutedIs(rowMuted(page), "10");
   });
 
   test("2.5 ± 0.1 m mutes the 5 at σ's place; 2.5 ± 0.01 m mutes only the row's 00 drawn to σ (R885); 5 m nothing", async ({ page }) => {
-    await inUnits(page, ["d2", "dot", "d5", "shift", "comma", "d0", "dot", "d1"], ["d9"]);
+    await evalInUnits(page, ["d2", "dot", "d5", "shift", "comma", "d0", "dot", "d1"], ["d9"]);
     await leave(page, 1);
     await mutedIs(rowMuted(page), "50");
-    await inUnits(page, ["d2", "dot", "d5", "shift", "comma", "d0", "dot", "d0", "d1"], ["d9"]);
+    await evalInUnits(page, ["d2", "dot", "d5", "shift", "comma", "d0", "dot", "d0", "d1"], ["d9"]);
     await expect(sub(page).locator(".unc")).toHaveCount(0);
     await leave(page, 2);
     await expect(lastResult(page)).toHaveAttribute("data-text", "2.500 ± 0.010 m");
     await mutedIs(rowMuted(page), "00");
-    await inUnits(page, ["d5"], ["d9"]);
+    await evalInUnits(page, ["d5"], ["d9"]);
     await leave(page, 3);
     await expect(rowMuted(page)).toHaveCount(0);
   });
 
   test("a name stored from the row and the row's chip read back keep the muted 1; the chip on the line keeps every digit", async ({ page }) => {
-    await inUnits(page, NINE81, M_S2);
+    await evalInUnits(page, NINE81, M_S2);
     await leave(page, 1);
     // the row's chip: a tap picks the result, a second inserts it; Enter reads it back
     const row = lastResult(page);
@@ -116,7 +110,7 @@ test.describe("a typed ± mutes the digits past σ (R883)", () => {
     await expect(done(page)).toHaveCount(2);
     await mutedIs(rowMuted(page), "1");
     // Store ▶ G from the unit row, then G read back
-    await inUnits(page, NINE81, M_S2);
+    await evalInUnits(page, NINE81, M_S2);
     await tap(page, ["shift", "emark"]);
     await store(page).locator('[data-id="name:G"]').tap();
     await expect(store(page)).toBeHidden();

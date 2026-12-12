@@ -5,7 +5,7 @@
 // sheet: a Vars row (its tap still inserts the name, the sheet stays open on a hold) and a constant's row in Find. The delete has its
 // swipe (R813) and Shift + ⌫ (R814). The real engine; expected values derived: 1/3 = 0.333… (40 digits), A = 7.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { deadTap, entryValue, flick, KEYCOPY, open, setClipboard, tap } from "./helpers.ts";
+import { deadTap, entryValue, flick, KEYCOPY, open, setClipboard, tap, unitsKey } from "./helpers.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
@@ -111,8 +111,7 @@ test.describe("Memory copies", () => {
   test("a name stored from the unit view copies as `v ± σ unit`, as its history row does", async ({ page }) => {
     await start(page);
     await tap(page, ["d9", "dot", "d8", "d1", "shift", "comma", "d0", "dot", "d0", "d1"]);
-    await flick(page, "tmpl", "up");
-    await page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
+    await unitsKey(page);
     await tap(page, ["d9", "div", "d3", "sq"]); // m ÷ s²
     await flick(page, "enter", "up");
     await expect(page.getByTestId("unit-result").locator(".value")).toHaveText("9.810 ± 0.010");

@@ -4,10 +4,8 @@
 // reading sits beside → Check in the panel's last row (bottoms aligned), the empty `.below` takes no gap, the panel no bottom
 // padding and the reading no min-height: the gap is about 36 px, and the panel does not move the field when the first unit is typed.
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, tap } from "./helpers.ts";
+import { open, tap, unitsKey } from "./helpers.ts";
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
 type Box = { top: number; bottom: number; left: number; right: number };
 /** The test id's box once it has stopped moving (two equal reads a frame apart). */
 const box = async (page: Page, id: string): Promise<Box> => {
@@ -35,8 +33,7 @@ for (const size of [
     await open(page, "");
     await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
     await tap(page, ["d5"]);
-    await flick(page, "tmpl", "up");
-    await up(page);
+    await unitsKey(page);
     await expect(page.getByTestId("unit-check")).toHaveText("→ Check");
 
     const field = await box(page, "unit-field");

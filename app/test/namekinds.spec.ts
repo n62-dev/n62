@@ -4,14 +4,12 @@
 // The shape is recorded when the name is stored (engine/defs.ts NameShape), so it survives a reload. At 360 × 740 the tag never
 // pushes the value off the row. The real engine.
 import { expect, test, type Page } from "@playwright/test";
-import { open, tap, flick } from "./helpers.ts";
+import { open, tap, flick, unitsKey } from "./helpers.ts";
 
 const find = (page: Page) => page.getByTestId("find");
 const row = (page: Page, id: string) => find(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const done = (page: Page) => page.locator('[data-status="done"]');
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
 
 /** `giac` run as Home's line (the one store path), once `count` rows are done. */
 async function run(page: Page, giac: string, count: number): Promise<void> {
@@ -22,8 +20,7 @@ async function run(page: Page, giac: string, count: number): Promise<void> {
 /** 5 km in the unit view, Shift + ᴇ, a tap on X: X holds 5 km with its unit (R353). */
 async function unitX(page: Page, count: number): Promise<void> {
   await tap(page, ["d5"]);
-  await flick(page, "tmpl", "up");
-  await up(page);
+  await unitsKey(page);
   await tap(page, ["d4", "d9"]); // k, m
   await flick(page, "enter", "up");
   await expect(page.getByTestId("unit-result")).toHaveAttribute("data-text", "5");

@@ -5,10 +5,8 @@
 // the keys: its top is the same (±0.5 px) whatever the reading, the message or the result holds, Check on or off. The real
 // engine (a result and a refusal of an incompatible unit).
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, tap } from "./helpers.ts";
+import { flick, open, tap, unitsKey } from "./helpers.ts";
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
 const check = (page: Page) => page.getByTestId("unit-check");
 const reading = (page: Page) => page.getByTestId("unit-reading");
 /** The button's top once it has stopped moving (two equal reads a frame apart). */
@@ -32,8 +30,7 @@ for (const size of [
     await open(page, "");
     await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
     await tap(page, ["d5"]);
-    await flick(page, "tmpl", "up");
-    await up(page);
+    await unitsKey(page);
     await expect(check(page)).toHaveText("→ Check");
     const at: Record<string, number> = { empty: await top(page) };
 

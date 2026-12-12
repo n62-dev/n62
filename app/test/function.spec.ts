@@ -2,7 +2,7 @@
 // Function app key-sequence tests on the real engine (docs/shifts/brief.md section 8, item 2).
 // Expected numbers: oracle = mpmath 1.3.0 at 30 digits, rounded to 12 significant digits.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, flick, open, tap, tapCounts } from "./helpers.ts";
+import { entryValue, flick, open, tap, tapCounts, unitsKey } from "./helpers.ts";
 
 test.beforeEach(async ({ page }) => {
   await open(page, "");
@@ -536,8 +536,7 @@ test.describe("the Plot draws a stored value (R361)", () => {
 
   test("A stored as 3 ± 0.1 m (G371): F1 drawn at 3, the note names σ and the unit dropped", async ({ page }) => {
     await tap(page, ["d3", "shift", "comma", "d0", "dot", "d1"]); // 3 ± 0.1
-    await flick(page, "tmpl", "up");
-    await page.waitForFunction(() => window.n62.unitView !== undefined && document.querySelector('[data-pad="unit"]') !== null);
+    await unitsKey(page);
     await tap(page, ["d9"]); // m
     await flick(page, "enter", "up");
     await expect(page.getByTestId("unit-result").locator(".value")).toHaveText("3.00 ± 0.10");

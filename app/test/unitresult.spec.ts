@@ -5,14 +5,8 @@
 // picked by touch (a tap on a chip) and by keys (▼ ◀ ▶ Enter, Esc leaves). A pick writes the unit into the end slot and
 // evaluates again.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { flick, open, openCopyAs, tap, tapCounts, tapTwice } from "./helpers.ts";
+import { flick, open, openCopyAs, tap, tapCounts, tapTwice, unitsKey } from "./helpers.ts";
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
-const unitsKey = async (page: Page): Promise<void> => {
-  await flick(page, "tmpl", "up");
-  await up(page);
-};
 const result = (page: Page) => page.getByTestId("unit-result");
 const mark = (page: Page) => page.getByTestId("unit-mark");
 const chips = (page: Page) => page.getByTestId("unit-alt");

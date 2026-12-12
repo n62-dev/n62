@@ -4,10 +4,8 @@
 // (a) the units chunk's request held back (page.route), a fault thrown once the field is hidden, and a key pressed in the same
 // task as the constant pick that reopens the view. After Esc the line is the one the view took and the focus is on its field.
 import { expect, test, type Page } from "@playwright/test";
-import { open, tap } from "./helpers.ts";
+import { open, tap, inUnits } from "./helpers.ts";
 
-const viewUp = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
 const ready = (page: Page): Promise<unknown> => page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
 const row = (page: Page, i: number) => page.locator("article.item").nth(i).locator(".result");
 const line = (page: Page): Promise<string> => page.evaluate(() => window.n62.entry.value);
@@ -54,7 +52,7 @@ test.describe("R917: the unit view opens in one step and gives the line back", (
     await row(page, 0).tap();
     expect(await line(page)).toBe("72"); // the taps wait for the open, as keys do (R8); once it is up they reach the lent line (R918)
     await page.evaluate(() => (window as unknown as { release: () => void }).release());
-    await viewUp(page);
+    await inUnits(page);
     expect(await viewLine(page)).toBe("72");
     await leaves(page, "72");
   });
@@ -72,7 +70,7 @@ test.describe("R917: the unit view opens in one step and gives the line back", (
     await row(page, 0).tap();
     expect(await line(page)).toBe("72"); // the taps wait for the load, as keys do (R8)
     release();
-    await viewUp(page);
+    await inUnits(page);
     expect(await viewLine(page)).toBe("72");
     await leaves(page, "72");
   });
@@ -92,7 +90,7 @@ test.describe("R917: the unit view opens in one step and gives the line back", (
     expect(await line(page)).toBe("723");
     await page.evaluate(() => (window.n62.unitHooks = undefined));
     await tap(page, ["shift", "tmpl"]);
-    await viewUp(page);
+    await inUnits(page);
     expect(await panels(page)).toBe(1);
     expect(await viewLine(page)).toBe("723");
     await leaves(page, "723");
@@ -101,7 +99,7 @@ test.describe("R917: the unit view opens in one step and gives the line back", (
   test("a key pressed as a constant reopens the view waits for it: it goes to the view, not the line", async ({ page }) => {
     await ready(page);
     await tap(page, ["d2", "shift", "tmpl"]);
-    await viewUp(page);
+    await inUnits(page);
     await tap(page, ["math"]);
     const find = page.getByTestId("find");
     await expect(find).toBeVisible();
@@ -115,7 +113,7 @@ test.describe("R917: the unit view opens in one step and gives the line back", (
       window.n62.entry.onKey("d3", undefined as never, false);
     });
     await page.waitForFunction(() => /\\pi/.test(window.n62.unitView?.view.line ?? ""));
-    await viewUp(page);
+    await inUnits(page);
     const taken = await line(page);
     expect(taken).toMatch(/^2.*\\pi$/); // the 3 did not go after π on the line
     // ... it reached the view: on the unit pad 3 is the second, so the active slot holds s (a dropped or dead 3 leaves it empty)
