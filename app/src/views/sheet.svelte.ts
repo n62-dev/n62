@@ -132,7 +132,7 @@ export class Level {
   /** R357: the level is a name field (the store sheet, Vars): its filter takes a defined name, and Shift + 9's Greek letters (sheetKeys.ts). */
   readonly nameField: NameField | undefined;
   /** R357: why the last press typed nothing (a name field's refusal, or a pick refused on the palette over it), drawn as the sheet's
-   *  line before anything else; the next letter typed or deleted clears it. */
+   *  line before anything else; R998: the next press clears it (a key: Sheet.disarm; a tap: activate, pickChip). */
   said = $state<string | undefined>(undefined);
 
   constructor(title: string, source: () => readonly MenuItem[], memo: string, opts?: SheetOptions) {
@@ -290,6 +290,7 @@ export class Level {
 
   /** R819: a tap on a chip shows only that kind; on All, or on the chosen chip again, everything. The typed letters stay. */
   pickChip(id: string): void {
+    this.said = undefined; // R998
     this.chip = id === this.chosen ? "" : id;
     this.refresh();
     this.highlight = this.firstRow();
@@ -547,9 +548,11 @@ export class Sheet {
     return this.activate(this.level.highlight, true);
   }
 
-  /** Any press but the armed item's second pick (R281): the armed item goes back to its plain state. */
+  /** Any press but the armed item's second pick (R281): the armed item goes back to its plain state, and the refusal line of the press
+   *  before goes (R998; a press that is refused sets it again after this). */
   disarm(): void {
     this.armed = null;
+    this.level.said = undefined;
   }
 
   /** ▶: step the highlighted setting up, else open the highlighted item's submenu (only an item that has one). */
@@ -674,6 +677,7 @@ export class Sheet {
    *  steps forward (unless `confirm`: Enter), a switch (`keep`) runs and stays, anything else runs and closes. */
   activate(index: number, confirm = false): Picked {
     const level = this.level;
+    level.said = undefined; // R998: a tap and Enter come here without disarm
     const item = level.items[index];
     if (!item || item.disabled) return STAY;
     level.highlight = index;
