@@ -69,7 +69,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | N64 | [S99](packages/S99.md) the Units docs as a whole; the design note archived | sandra, Sonnet | `p1/sandra-unitsdocs` | A302 |
 | N68 | [R1017](packages/R1017.md) keys mode in Units: letters press the unit pad at their places | ron, Sonnet | `p1/ron-keysunits` | R1011, R1016 |
 | N69 | [S100](packages/S100.md) the desktop keys docs as a whole; the note archived | sandra, Sonnet | `p1/sandra-keysdocs` | R1017 |
-| N56 | [R1000](packages/R1000.md) one plain-object guard and one LaTeX group-end scanner | ron, Sonnet | `p1/ron-dupguards` | – |
 | N70 | [R1019](packages/R1019.md) Select then a digit replaces only the box | ron, Sonnet | `p1/ron-selectreplace` | – |
 | N71 | [R1020](packages/R1020.md) line ⌫ after asin keeps the ^ | ron, Sonnet | `p1/ron-lineasinbksp` | – |
 | N72 | [R1024](packages/R1024.md) fit History flake: wait | ron, Sonnet | `p1/ron-fithistorywait` | – |
