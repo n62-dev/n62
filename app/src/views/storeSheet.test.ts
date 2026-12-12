@@ -6,9 +6,12 @@
 import { describe, expect, it } from "vitest";
 import { FakeCalc } from "../calc/fake.ts";
 import type { UserName } from "../engine/defs.ts";
+import { keyboard, type Key } from "../keyboard/keyboard.ts";
+import { showNames } from "../find/names.svelte.ts";
 import { Session, type HistoryItem } from "../state/session.svelte.ts";
 import type { Kv } from "../state/storage.ts";
 import type { Picked, Sheet } from "./sheet.svelte.ts";
+import { sheetLetter, sheetPress } from "./sheetKeys.ts";
 import { findHeld, showStore, STORE_SHEET, storedText, typedLatex } from "./storeSheet.svelte.ts";
 
 const kv = (): Kv => ({ get: () => Promise.resolve(undefined), set: () => Promise.resolve() });
@@ -271,5 +274,92 @@ describe("the title's value (R281)", () => {
     expect(await storedText(session, row, "2+\\res{0}{5}\\blacktriangleright")).toBe("2+5");
     // the row alone on the line (an empty line before Store ▶): the row's value, with its mark when it has one (none over the fake engine), as before
     expect(await storedText(session, row, "\\res{0}{5}\\blacktriangleright")).toBe("5");
+  });
+});
+
+describe("a refusal line lasts until the next press (R998)", () => {
+  const key = (id: string): Key => keyboard.byId.get(id) as Key;
+  const plain = { shift: false, alpha: false };
+  /** The sheet over `shell`, keys pressed as route.ts presses them (sheetPress, with their modifiers). */
+  function ctx(shell: { sheet: Sheet | null }, session: Session) {
+    const entry = { empty: true, endSelect() {}, run() {} };
+    const picked = (p: Picked): void => void (p.kind === "run" && p.item.run?.());
+    const sh = Object.assign(shell, { picked, closeSheet: () => void (shell.sheet = null) });
+    const c = { session, shell: sh, entry, casKeys: false, sheetLoad: null, waiting: [], dead() {} };
+    const press = (id: string, mods = plain): void => void sheetPress(c as never, key(id), undefined, mods);
+    /** A letter from a hardware keyboard (π on Shift + 3 goes to the line instead). */
+    return Object.assign(press, { letter: (ch: string): void => void sheetLetter(c as never, ch) });
+  }
+  function store() {
+    const made = setup();
+    const press = ctx({ sheet: made.sheet }, made.session);
+    return { ...made, press };
+  }
+  /** ▼ until the highlight is on the stored name A, then a pick (a tap): it arms. */
+  function pickA(sheet: Sheet, press: (id: string) => void): void {
+    for (let i = 0; i < 40 && sheet.level.current?.id !== "name:A"; i++) press("right");
+    expect(sheet.level.current?.id).toBe("name:A");
+    sheet.activate(sheet.level.highlight);
+    expect(sheet.armed).toBe("name:A");
+  }
+
+  it("a refused digit, then a move and a pick: the question shows, not the refusal", () => {
+    const { sheet, press } = store();
+    press("d5");
+    expect(sheet.level.said).toMatch(/is not a name/);
+    press("right");
+    expect(sheet.level.said).toBeUndefined();
+    pickA(sheet, press);
+    expect(sheet.level.said).toBeUndefined();
+    expect(sheet.level.current?.confirm?.note).toMatch(/Tap A again to replace it/);
+  });
+  it("π, then a tap with no key between: the question shows", () => {
+    const { sheet, press, tap } = store();
+    press.letter("π");
+    expect(sheet.level.said).toMatch(/π is not a name/);
+    tap("name:A");
+    expect(sheet.armed).toBe("name:A");
+    expect(sheet.level.said).toBeUndefined();
+  });
+  it("a refusal, then Enter on a stored name: the question shows", () => {
+    const { sheet, press } = store();
+    sheet.level.highlight = 0;
+    press("d5");
+    press("enter");
+    expect(sheet.armed).toBe("name:A");
+    expect(sheet.level.said).toBeUndefined();
+  });
+  it("a refusal after the arming press is the newest press: it shows", () => {
+    const { sheet, press, tap } = store();
+    tap("name:A");
+    press("d5");
+    expect(sheet.armed).toBeNull();
+    expect(sheet.level.said).toMatch(/is not a name/);
+  });
+  it("a letter typed or ⌫ after a refusal clears it", () => {
+    const { sheet, press } = store();
+    press("d5");
+    press("div");
+    expect(sheet.level.filter).toBe("T");
+    expect(sheet.level.said).toBeUndefined();
+    press.letter("π");
+    expect(sheet.level.said).toMatch(/π is not a name/);
+    press("bksp");
+    expect(sheet.level.said).toBeUndefined();
+  });
+  it("Vars: a refused letter, then a move: the highlighted name's details show", () => {
+    const session = new Session(new FakeCalc(), kv());
+    session.userNames = [name("A", "5", 1), name("C", "2", 2)];
+    const shell: { sheet: Sheet | null } = { sheet: null };
+    showNames(shell, { empty: true } as never, session, false);
+    const sheet = shell.sheet as unknown as Sheet;
+    const press = ctx(shell, session);
+    press.letter("π");
+    expect(sheet.level.said).toMatch(/π is not a name/);
+    press("right");
+    expect(sheet.level.said).toBeUndefined();
+    press.letter("π");
+    sheet.level.pickChip("var"); // a tap on a chip is a press too
+    expect(sheet.level.said).toBeUndefined();
   });
 });
