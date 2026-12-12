@@ -29,6 +29,7 @@ import type { Kv } from "../state/storage.ts";
 import type { TapCounts } from "../state/taps.svelte.ts";
 import { deviceName } from "./device.ts";
 import { patchSync, readMode, readSync } from "./record.ts";
+import { movedUnits, PLACES } from "../state/unitsMove.ts";
 
 /** The folder calls the sync code makes (clipboard/folder.ts in the app; a map in the tests). */
 export interface FolderPort {
@@ -242,12 +243,13 @@ function uidTime(uid: unknown): number {
 /** R363: whether a backup's history (`file`) has seen this store's (`store`), so a silent restore loses none of its rows:
  *  per view where the store has rows, the file holds the store's newest row and every store row not older than the
  *  file's oldest (by uid). A file with no row there has seen none; one whose rows are all newer misses the newest. */
-export function sawRows(store: unknown, file: unknown): boolean {
+export function sawRows(stored: unknown, read: unknown): boolean {
+  const [store, file] = [movedUnits(stored), movedUnits(read)]; // R1007: an older device's file holds its unit rows in Home
   const rows = (h: unknown, view: string): readonly { uid?: unknown }[] => {
     const xs = typeof h === "object" && h !== null ? (h as Record<string, unknown>)[view] : undefined;
     return Array.isArray(xs) ? xs.filter((x): x is { uid?: unknown } => typeof x === "object" && x !== null) : [];
   };
-  return ["home", "cas"].every((view) => {
+  return PLACES.every((view) => {
     const mine = rows(store, view);
     if (mine.length === 0) return true;
     const theirs = rows(file, view);
@@ -265,14 +267,15 @@ export function sawRows(store: unknown, file: unknown): boolean {
  *  the cap's trim, R363; a view with no row: every such row, a cleared view). A row made after `before` is the other
  *  device's own and replaces nothing. A change to a row kept here (its Format key's `fmt`) has no time of its own and
  *  is not seen. */
-export function removedHere(store: unknown, file: unknown, before: string | undefined): boolean {
+export function removedHere(stored: unknown, read: unknown, before: string | undefined): boolean {
+  const [store, file] = [movedUnits(stored), movedUnits(read)]; // R1007, as sawRows
   if (before === undefined) return false;
   const t = Date.parse(before);
   const rows = (h: unknown, view: string): readonly { uid?: unknown }[] => {
     const xs = typeof h === "object" && h !== null ? (h as Record<string, unknown>)[view] : undefined;
     return Array.isArray(xs) ? xs.map((x: unknown) => (typeof x === "object" && x !== null ? (x as { uid?: unknown }) : {})) : [];
   };
-  return ["home", "cas"].some((view) => {
+  return PLACES.some((view) => {
     const mine = rows(store, view);
     const uids = new Set(mine.map((r) => r.uid).filter((u) => typeof u === "string"));
     const oldest = mine.reduce((o, r) => Math.min(o, uidTime(r.uid)), Infinity);

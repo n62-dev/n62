@@ -119,7 +119,7 @@ describe.skipIf(!giacAvailable())("R271f1: a σ chip's mark in the view, the row
     expect(s.mark(s.home[0] as HistoryItem)).toEqual({ mark: "⚠", n: 6 });
     s.flushHistory();
     const back = await session(kv);
-    const item = back.home[0] as HistoryItem;
+    const item = back.units[0] as HistoryItem; // (R1007: read back into Units' list)
     expect(item.units?.unc).toEqual(r.units?.unc);
     const marks = SETTINGS.map((t) => {
       back.setFormat(t.format);

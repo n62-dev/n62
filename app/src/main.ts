@@ -14,7 +14,7 @@ import { EntryController } from "./entry/controller.ts";
 import { lineKeeper, lineRecord, type KeptLine } from "./entry/keep.ts";
 import type { ChipTable } from "./input/chips.ts";
 import { renderStats } from "./render/mathlive.svelte.ts";
-import { loadForms, loadRemoved, loadTidy, Session } from "./state/session.svelte.ts";
+import { lineView, loadForms, loadRemoved, loadTidy, Session } from "./state/session.svelte.ts";
 import { AppShell } from "./apps/shell.svelte.ts";
 import { idbKv } from "./state/storage.ts";
 import { UserKeys } from "./keyboard/userKeys.svelte.ts";
@@ -63,7 +63,7 @@ void userKeys.restore();
 // R34 (F30): the half-typed Home/CAS line survives a kill (an app's line belongs to the app, which keeps its slots).
 const keeper = lineKeeper(idbKv);
 // R270: while an app is open the kept line is Home's line set aside in the shell, and an app's clear leaves it.
-const record = (l: { latex: string; chips: ChipTable } | null): KeptLine | null => l && lineRecord(session.view, l.latex, l.chips);
+const record = (l: { latex: string; chips: ChipTable } | null): KeptLine | null => l && lineRecord(lineView(session.view), l.latex, l.chips);
 // R302: a matrix cell's edit on Home's line set the user's line aside: a clear of the cell's line leaves it kept.
 entry.onClear = () => keeper.save(record(shell.app !== null ? shell.aside : shell.editAside));
 const flush = (): void => {
