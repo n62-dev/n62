@@ -27,9 +27,9 @@ function fill(template: string, values: Readonly<Record<string, string>>): strin
   return template.replace(/\{(\w+)\}/g, (_, k: string) => values[k] ?? `{${k}}`);
 }
 
-/** The date of the author's source that the sentence names ("his 22 Nov source"); the one constant beside the Status column.
+/** The date of the author's source that the sentence names ("his 11 Dec source"); the one constant beside the Status column.
  *  `aboutTrust` carries it in `patches.authorDate` for the page. */
-export const AUTHOR_SOURCE_DATE = "22 Nov";
+export const AUTHOR_SOURCE_DATE = "11 Dec";
 
 /** The counts the sentences read: facts.mts's `TrustFacts`, and `virtual:about`'s `trust`, both have them. */
 export interface TrustCounts {
