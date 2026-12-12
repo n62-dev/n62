@@ -158,7 +158,7 @@ describe.skipIf(!giacAvailable())("G83: the user's functions are defined on firs
     const { host, raw } = await fresh(chain);
     expect(raw.eval("g(2)")).toBe("g(2)"); // not in Giac yet
     expect(host.home("f(2)", defaultHomeSettings).result.display).toBe("6");
-    expect(host.cas("f(y)", defaultCasSettings).result.text).toBe("3*y"); // derived: y+g(y) = y+2*y = 3*y (G575: regroup's reduction kept)
+    expect(host.cas("f(y)", defaultCasSettings).result.text).toBe("y+2*y"); // derived: y+g(y), g(y)=2*y
   });
 
   it("an input that loads f does not make f a var in the log: f(a), then b:=1 (derived: f stays fn with its command)", async () => {

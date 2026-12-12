@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// G575f1: rule 2 (regrouped.ts collected) reads the value's kind and normal's answer through the bridge (P20), never
-// from Giac's printed text, and puts back the step budget the caller set, as homeSetupCommands sets it. A fake engine
-// whose prints and bridge values disagree tells the two reads apart; its values are the shapes bridge-3 gave on the real
-// engine (probed 2026-12-12: 2*sqrt(3)+3*sqrt(3) at 12 digits [["8.66025403784","0"]], x+2*x null, [sqrt(3)] shape [1],
-// normal past its budget kind error).
+// G575f1: rule 2 (regrouped.ts) reads the value's kind, and the values of regroup's and normal's answers, through the
+// bridge (P20), never from Giac's printed text, keeps a rewrite of a constant only with the same value at both reads
+// (fix round 1), and puts back the step budget the caller set, as homeSetupCommands sets it. A fake engine whose prints
+// and bridge values disagree tells the reads apart; its values have the shapes bridge-3 gives on the real engine (probed
+// 2026-12-12: a free name's at[P] null, [sqrt(3)] shape [1], normal past its budget kind error) and mpmath's digits
+// (5*sqrt(3); z = acosh(-2) = ln(2+sqrt(3))+i*pi and the principal cube root of z^3, 2.0622200978889-2.7113153212463*i).
 import { describe, expect, it } from "vitest";
 import type { GiacValue } from "./bridge.ts";
 import { defaultHomeSettings, homeSetupCommands } from "./homeEval.ts";
@@ -11,27 +12,32 @@ import type { Giac } from "./numericRead.ts";
 import { budgetCommand, regrouped } from "./regrouped.ts";
 
 const TEXT = "2*sqrt(3)+3*sqrt(3)";
-const ONE_NUMBER: GiacValue = { kind: "symbolic", text: TEXT, at: { "12": [["8.66025403784", "0"]] } };
-const NORMAL: GiacValue = { kind: "symbolic", text: "5*sqrt(3)", at: {} };
+const at = (re30: string, re50: string, im30 = "0", im50 = "0"): GiacValue["at"] => ({ "30": [[re30, im30]], "50": [[re50, im50]] });
+const FIVE_ROOT3 = at("8.66025403784438646763723170753", "8.6602540378443864676372317075293618347140262690519");
+const ONE_NUMBER: GiacValue = { kind: "symbolic", text: TEXT, at: FIVE_ROOT3 };
+const NORMAL: GiacValue = { kind: "symbolic", text: "5*sqrt(3)", at: FIVE_ROOT3 };
 
-/** A fake engine: regroup leaves the text, the prints say "a real constant, normal 5*sqrt(3)" (what the old text reads
- *  took), the bridge says `value` for the answer and `normal` for normal's. */
-function fake(value: GiacValue, normal: GiacValue = NORMAL): { giac: Giac; evals: string[] } {
+/** A fake engine: regroup gives `regroup` (by default the text itself), the prints say "a real constant, normal
+ *  5*sqrt(3)" (what the old text reads took), the bridge says `value` for the answer, `normal` for normal's and
+ *  `regroupValue` for regroup's text. */
+function fake(value: GiacValue, normal: GiacValue = NORMAL, regroup = TEXT, regroupValue: GiacValue = value): { giac: Giac; evals: string[]; reads: string[] } {
   const evals: string[] = [];
+  const reads: string[] = [];
   const giac: Giac = {
     eval(input: string): string {
       evals.push(input);
-      if (input.startsWith("regroup(")) return TEXT;
+      if (input.startsWith("regroup(")) return regroup;
       if (input.startsWith("lname(")) return "[]";
       if (input.startsWith("type(")) return "real";
       if (input.startsWith("normal(")) return "5*sqrt(3)";
       return "";
     },
     value(text: string): GiacValue {
-      return text.startsWith("normal(") ? normal : value;
+      reads.push(text);
+      return text.startsWith("normal(") ? normal : text === regroup && text !== TEXT ? regroupValue : value;
     },
   };
-  return { giac, evals };
+  return { giac, evals, reads };
 }
 
 const lastBudget = (evals: string[]): string | undefined => evals.filter((e) => e.startsWith("ckbudget")).at(-1);
@@ -45,15 +51,15 @@ describe("G575f1: rule 2 through the bridge", () => {
   });
 
   it("leaves a value the bridge gives a shape (a list of one number), whatever the prints say", () => {
-    const { giac, evals } = fake({ kind: "list", text: "[sqrt(3)]", shape: [1], at: { "12": [["1.73205080757", "0"]] } });
+    const { giac, evals } = fake({ kind: "list", text: "[sqrt(3)]", shape: [1], at: at("1.73205080756887729352744634151", "1.7320508075688772935274463415058723669428052538104") });
     expect(regrouped(giac, "ans", TEXT)).toBe(TEXT);
     expect(evals).not.toContain("ans:=normal(ans)");
   });
 
-  it("leaves a value with no number at 12 digits (a free name, a test)", () => {
+  it("leaves a value with no number (a free name, a test)", () => {
     for (const v of [
-      { kind: "symbolic", text: "x+2*x", at: { "12": null } },
-      { kind: "boolean", text: "true", at: { "12": null } },
+      { kind: "symbolic", text: "x+2*x", at: { "30": null, "50": null } },
+      { kind: "boolean", text: "true", at: { "30": null, "50": null } },
     ] as GiacValue[])
       expect(regrouped(fake(v).giac, "ans", TEXT)).toBe(TEXT);
   });
@@ -64,6 +70,46 @@ describe("G575f1: rule 2 through the bridge", () => {
       expect(regrouped(giac, "ans", TEXT), kind).toBe(TEXT);
       expect(evals).not.toContain("ans:=normal(ans)");
     }
+  });
+
+  it("refuses normal's answer when its value is another number", () => {
+    const { giac, evals } = fake(ONE_NUMBER, { kind: "symbolic", text: "5*sqrt(2)", at: at("7.07106781186547524400844362105", "7.0710678118654752440084436210484903928483593768847") });
+    expect(regrouped(giac, "ans", TEXT)).toBe(TEXT);
+    expect(evals).not.toContain("ans:=normal(ans)");
+  });
+
+  // fix round 1, finding 1: regroup's (z^3)^(1/3) → z is another cube root of z^3 when arg(z) is past pi/3
+  it("refuses regroup's rewrite of a constant whose value is another number", () => {
+    const TXT = "(ln(-sqrt(3)-2)^3)^(1/3)";
+    const OUT = "ln(-sqrt(3)-2)";
+    const root: GiacValue = { kind: "symbolic", text: TXT, at: at("2.06222009788891842157859421281", "2.0622200978889184215785942128092493764126083864054", "-2.71131532124631614052796307396", "-2.7113153212463161405279630739603601784010262961083") };
+    const z: GiacValue = { kind: "symbolic", text: OUT, at: at("1.31695789692481670862504634731", "1.3169578969248167086250463473079684440269819714675", "3.14159265358979323846264338328", "3.1415926535897932384626433832795028841971693993751") };
+    const { giac, evals } = fake(root, { ...z, text: OUT }, OUT, z);
+    expect(regrouped(giac, "ans", `${TXT}*1`)).toBe(`${TXT}*1`);
+    expect(evals).not.toContain("ans:=regroup(ans)");
+    expect(evals).not.toContain("ans:=normal(ans)");
+  });
+
+  it("keeps regroup's rewrite of a constant with the same value", () => {
+    const OUT = "5*sqrt(3)";
+    const { giac, evals } = fake(ONE_NUMBER, { ...NORMAL, text: "5*sqrt(3)" }, OUT, { kind: "symbolic", text: OUT, at: FIVE_ROOT3 });
+    expect(regrouped(giac, "ans", TEXT)).toBe(OUT);
+    expect(evals).toContain("ans:=regroup(ans)");
+  });
+
+  it("refuses a constant whose two reads disagree (no value to compare)", () => {
+    const { giac, evals } = fake({ kind: "symbolic", text: TEXT, at: at("8.66025403784438646763723170753", "1.2") });
+    expect(regrouped(giac, "ans", TEXT)).toBe(TEXT);
+    expect(evals).not.toContain("ans:=normal(ans)");
+  });
+
+  // fix round 1, finding 3: a huge integer prints as Integer_too_large_for_display, so its angle cannot be sized; no value
+  // is read (MPFR's reduction is deaf to the step budget), and regroup keeps phase-1's merge rule
+  it("reads no value of a text holding a huge integer", () => {
+    const T = "tan(9*Integer_too_large_for_display)-2*1";
+    const { giac, reads } = fake(ONE_NUMBER, NORMAL, T);
+    expect(regrouped(giac, "ans", T)).toBe(T);
+    expect(reads).toEqual([]);
   });
 
   it("puts back Home's budget as Home set it, and none in CAS", () => {
