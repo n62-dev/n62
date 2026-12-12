@@ -185,8 +185,8 @@ describe("each caller keeps the stored record after one failed read", () => {
     const before = seed("entry", { view: "home", latex: "1+", chips: {} });
     idb.failGetsOnce.add("entry");
     const keeper = lineKeeper(kv);
-    expect(await keeper.read("home")).toBeUndefined();
-    keeper.save({ view: "home", latex: "2+", chips: {} });
+    expect((await keeper.read("home")).line).toBeUndefined();
+    keeper.save({ view: "home", latex: "2+", chips: {} }, null);
     await settle();
     expect(store().get("entry")).toEqual(before);
   });

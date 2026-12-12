@@ -31,6 +31,35 @@ async function inPlace(page: Page, inSlot = true): Promise<void> {
 }
 const closed = (page: Page) => page.waitForFunction(() => window.n62.unitView === undefined);
 
+/** R34 in both places: a hide (the store's write; a kill fires no pagehide), then until the kept record holds Home's line and
+ *  Units' (entry/keep.ts: Units' beside Home's, R1008). */
+async function hide(page: Page, home: string, units: string): Promise<void> {
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { value: true, configurable: true });
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.waitForFunction(
+    async ([h, u]) => {
+      const url = "/src/state/storage.ts";
+      const { kvGet } = (await import(/* @vite-ignore */ url)) as typeof import("../src/state/storage.ts");
+      const r = await kvGet<{ latex?: string; units?: { latex?: string } } | null>("entry");
+      const v = r.kind === "value" ? r.value : null;
+      return (v?.latex ?? "") === h && (v?.units?.latex ?? "") === u;
+    },
+    [home, units] as const,
+    { timeout: 8000, polling: 100 },
+  );
+}
+/** A fresh start on the same store, as after a kill (persist.spec.ts relaunch: the old page lets go of the writer lock). */
+async function relaunch(page: Page): Promise<Page> {
+  await page.evaluate(() => window.n62.yieldWriter());
+  const next = await page.context().newPage();
+  await open(next, "engine=fake");
+  await next.evaluate(() => window.n62.entry.ready);
+  return next;
+}
+
 test.describe("Units, the place (R1008)", () => {
   test.beforeEach(async ({ page }) => {
     await open(page, "");
@@ -144,6 +173,25 @@ test.describe("Units, the place (R1008)", () => {
     await expect(page.getByTestId("tab-home")).toHaveAttribute("aria-selected", "true");
     await expect.poll(() => line(page), "the result put after Home's 72").not.toBe("72");
     expect(await counts(page)).toEqual({ home: 0, cas: 0, units: 1 });
+  });
+
+  test("a kill in Units or in Home keeps both lines (R34): each comes back in its own place", async ({ page }) => {
+    await tap(page, ["d1", "d2", "@place", "d5"]);
+    await inPlace(page);
+    await tap(page, ["d3"]);
+    await hide(page, "12", "3");
+    const units = await relaunch(page);
+    await inPlace(units);
+    expect(await line(units), "Units' line after a kill in Units").toBe("3");
+    await tap(units, ["@home"]);
+    expect(await line(units), "Home's line after a kill in Units").toBe("12");
+    await hide(units, "12", "3");
+    const home = await relaunch(units);
+    expect(await home.evaluate(() => window.n62.session.view)).toBe("home");
+    expect(await line(home), "Home's line after a kill in Home").toBe("12");
+    await slot(home).tap();
+    await inPlace(home);
+    expect(await line(home), "Units' line after a kill in Home").toBe("3");
   });
 
   test("Android back in Units: an open layer first (the picked row, then the boxes), and the place stays Units", async ({ page }) => {

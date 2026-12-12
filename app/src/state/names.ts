@@ -123,6 +123,7 @@ export function seedSources(parts: Readonly<Record<string, unknown>>): SeedSourc
     }
   const entry = parts["entry"];
   if (isObject(entry) && typeof entry["latex"] === "string") texts.push(entry["latex"]);
+  if (isObject(entry) && isObject(entry["units"]) && typeof entry["units"]["latex"] === "string") texts.push(entry["units"]["latex"]); // R1008
   for (const app of ["app.function", "app.solve"]) {
     const v = parts[app];
     if (isObject(v) && isObject(v["slots"])) texts.push(...strings(v["slots"]["latex"]));

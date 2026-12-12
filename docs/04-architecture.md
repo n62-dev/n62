@@ -361,8 +361,8 @@ One IndexedDB database `n62`, store `kv` (`state/storage.ts`): one connection pe
 
 | Key | Holds |
 |---|---|
-| `settings` | `schema: 6`: the settings fields ([archive](archive/04-built-2026-11.md) section 60), each checked (`migrateSettings`, `state/session.svelte.ts`). A newer schema is read, never written back; each schema bump raises `DATA_VERSION` (`SETTINGS_SINCE`, `state/storage.ts`). An added field or accepted value (an app id too) bumps the schema; `state/settingsShape.test.ts` pins each shape (R966) |
-| `view`, `place`, `entry` | the open view and app; the half-typed line |
+| `settings` | `schema: 7` (data version 10; R1008: `barSlot: "units"`): the settings fields ([archive](archive/04-built-2026-11.md) section 60), each checked (`migrateSettings`, `state/session.svelte.ts`). A newer schema is read, never written back; each schema bump raises `DATA_VERSION` (`SETTINGS_SINCE`, `state/storage.ts`). An added field or accepted value (an app id too) bumps the schema; `state/settingsShape.test.ts` pins each shape (R966) |
+| `view`, `place`, `entry` | the open place and app; the half-typed lines (R34): Home/CAS's with its view, Units' beside it (`units`, R1008) |
 | `history` | ≤ 200 items per view, with `full` (≤ 2 kB) and the mark facts |
 | `defs` | the definitions log (`engine/defs.ts`; `:=`, ▶, `purge`): per name its kind, commands, mark facts, σ, unit, preview, view, time; ≤ 500 lines. **Variables are kept as their value** (`B:=romberg(…)` is stored as `B:=(evalf(<exact>,k))`); functions and `assume` keep their command (a Function slot too, R370: `F1` kind `fn`, `F1(x):=x^2+1`, view `home`; a log without one reads as before). `restore()` replays them (`engine/host.ts`, `stores.ts`; the order: [archive](archive/04-built-2026-11.md) section 55) |
 | `defsStarts` | starts that ran the replay and never got ready (a load failure is not counted, G327); at 2 the engine starts without the log |

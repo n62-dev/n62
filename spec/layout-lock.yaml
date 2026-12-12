@@ -13,6 +13,7 @@
 #
 # Sections (`section/slot`): layers `<key id>.<layer>` = `<kind> <name>` | reserved; tmpl, relations, symbols, chars (the palettes of
 # Tmpl, Shift + 6, Shift + 9, Shift + Vars): `row,col` = the cell's id; home-menu, home-copy (☰ in Home and CAS, four rows since R830 and Copy as › at 5 since R939, and the picked row's Copy ›), mode (Mode's rows),
+# units-row-menu (R1008: ☰ on a picked Units row, Home's rows then The number into Home at 6),
 # settings (Settings' sections: Your keys and Data are in the shipped app, so all seven are pinned), apps, base (Shift + −),
 # matrix (Shift + 4; New is row 9), lists (Shift + 7, R330), function-symb / function-plot / function-num and solve-symb / solve-num (each app view's ☰, Plot
 # with an answer and Solve with an unknown selected, so their last rows are there), stat-linreg and stat-stats1 (R184's sheets),
@@ -253,6 +254,13 @@ home-menu:
   "3": "clear"
   "4": "export"
   "5": "copy-as"
+units-row-menu:
+  "1": "delete"
+  "2": "share"
+  "3": "clear"
+  "4": "export"
+  "5": "copy-as"
+  "6": "tohome"
 home-copy:
   "1": "full"
   "2": "shown"

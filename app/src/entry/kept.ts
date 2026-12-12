@@ -3,7 +3,7 @@
 import { groupEnd } from "../input/tokenize.ts";
 import { validChips, type ChipTable } from "../input/chips.ts";
 import { resultToEntry } from "../render/insertable.ts";
-import type { KeptLine } from "./keep.ts";
+import type { KeptLine, KeptLines } from "./keep.ts";
 
 /**
  * The line without the chips whose value is not in `table` (a damaged store): a result chip becomes the digits it
@@ -37,4 +37,18 @@ export function keptLine(x: unknown, want: string): KeptLine | undefined {
   if ((view !== "home" && view !== "cas" && view !== "units") || view !== want || typeof latex !== "string" || latex === "") return undefined;
   const table = validChips(chips) ?? {};
   return { view, latex: withoutLostChips(latex, table), chips: table };
+}
+
+/**
+ * R1008: both lines of a stored record: Home/CAS's for `want` (for "units", the one typed in either: the line set aside while
+ * Units is up) and Units' own (`units`).
+ */
+export function keptLines(x: unknown, want: string): KeptLines {
+  if (!x || typeof x !== "object") return {};
+  const v = (x as Record<string, unknown>)["view"];
+  const u = (x as Record<string, unknown>)["units"];
+  return {
+    line: keptLine(x, want !== "units" ? want : v === "home" || v === "cas" ? v : ""),
+    units: u && typeof u === "object" ? keptLine({ ...u, view: "units" }, "units") : undefined,
+  };
 }

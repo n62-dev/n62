@@ -12,7 +12,8 @@
 #                     60 % of the row; R276), the target result:last, input:last, row:last or a css selector,
 #                     {wait: <ms>} (a pause, for a job to be running)
 #   expect            one or more of: result (the last result's data-text), mark (= ≈ ⚠ of the last result),
-#                     rows: [{result, mark, status}, …] (every history row of the view, oldest first; status as data-status),
+#                     rows: [{result, mark, status}, …] (every history row of the view, oldest first; status as data-status;
+#                     a case that ends in Units: Home's rows, then Units', R1008),
 #                     clipboard (the clipboard's text contains it),
 #                     entry (the entry's LaTeX after the keys), text: {<css selector>: <text>} (some match has the text)
 #                     or {<css selector>: [<text>, …]} (the matches' texts, exactly and in order),
