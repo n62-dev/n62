@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Giac calls per Enter (G52): the totals of the gate's `calls` stage. A set fails when its calls per input (total / inputs) are more than
 # 10 % above the baseline's (calls / inputs). Raise a value only with the reason in the package's report (the audit reads it).
-commit: G771f1  # home 6434/718 → 10260/996. Measured on phase-1 15eb3b72 without G771: 9463/982 (9.64 per input), so home.yaml's growth since G329 (+264 rows) and the code since cost +3029 calls; G771 owns 797 calls over its 14 rows (sampledCheck: an inner integral is checked at two generic points of each enclosing interval, a free name at four values; the dearest: g771f1-nested-free-a 89, g771-single-x-over-y 70, g771-keep-free-pole-wide 68). bench unchanged. Earlier reasons are in git log of this file
-bench: 498
+commit: G575f1  # bench 498/57 → 606/57. Measured 2026-12-12 on engine key 9c42eb31: phase-1 (no G575) 546, G575 round 1 586, G575f1 606; G575 owns the 60: rule 2 (regrouped.ts collected) reads the kind of each CAS answer that holds "*", no float and only audited functions through the bridge (giac.value at 12 digits, P20) inside its own step budget, so ckbudget, value, ckbudget for every such answer and normal's value and the store for a constant; round 1 read lname as text outside the budget (1 call). home unchanged. Earlier reasons are in git log of this file
+bench: 606
 benchInputs: 57
 home: 10260
 homeInputs: 996
