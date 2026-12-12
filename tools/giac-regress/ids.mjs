@@ -535,6 +535,9 @@ export const PATCHED_IDS = new Map([
   // G851: gen.cc pow took (1/f)^c as 1/f^c for f = b^n or exp(a), the conjugate where f is a negative real; patch 0093 keeps the
   // power there; the g851-keep-* rows pass on stock and stay in the check file, the CAS forms are left out
   ...["sqrt-inv-pi-minus-4-cubed-12", "sqrt-inv-pi-minus-4-cubed-30", "sqrt-inv-pi-minus-4-fifth-12", "sqrt-inv-pi-minus-4-fifth-30", "sqrt-inv-1-minus-sqrt2-cubed-12", "sqrt-inv-1-minus-sqrt2-cubed-30", "sqrt-inv-sin4-cubed-12", "sqrt-inv-sin4-cubed-30", "inv-sqrt-inv-pi-minus-4-cubed-12", "inv-sqrt-inv-pi-minus-4-cubed-30", "sqrt-inv-exp-3-acosh-neg2-12", "sqrt-inv-times-sqrt-cubed", "surd-inv-pi-minus-4-cubed-2", "sqrt-inv-pi-minus-4-seventh", "sqrt-inv-e-minus-3-cubed"].map((k) => [`g851-${k}`, "0093-sqrt-inv-power-negative.patch"]),
+  // G851f1: the same rule for a free name, rewritten before a value came (subst((1/x^3)^(1/3),x=-1), the conjugate); 0093 now
+  // rewrites only an integer exponent or a proven positive argument
+  ...["subst-cuberoot-inv-x-cubed-neg1-12", "subst-cuberoot-inv-x-cubed-neg1-30", "int-cuberoot-inv-x-cubed-neg2-neg1-12", "int-cuberoot-two-inv-x-cubed-neg2-neg1-12", "int-fifthroot-inv-x-fifth-neg2-neg1-12", "int-sqrt-inv-x-fifth-neg2-neg1-12"].map((k) => [`g851f1-${k}`, "0093-sqrt-inv-power-negative.patch"]),
   // G852 (be-3): gen.cc sign took b^n and inv(b) by the base's fastsign (an even root read as positive) and a sum by its terms'
   // fastsigns; patch 0094 asks sign(b) and the terms' signs. The two keep rows of a positive exponent need 0087 (stock gives 1 and -1);
   // the other g852-keep-* rows pass on stock and stay in the check file, the 0^ rows, the 30-digit steps and the CAS rows are left out
