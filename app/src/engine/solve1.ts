@@ -628,16 +628,29 @@ export function solve1(
     return out;
   };
 
+  /** G843: |f′/f″| at the point `x` (a Giac value): the distance over which f's slope changes by its own size, so a
+   *  step of it cannot pass a turn of f (sin's next root, tan's next pole). Undefined when f″ is 0 or has no number. */
+  const scaleAt = (x: string): number | undefined => {
+    ev(`Digits:=${s.workDigits}`);
+    const r = num(ev(`evalf(abs(subst(pasfa/pasfb,${v}=${x})))`)); // not valAt: f′ with no number at W says nothing of f
+    ev(`Digits:=${s.digits}`);
+    return r !== undefined && r > 0 ? r : undefined;
+  };
+
   // 2. bracket search
   const x0 = num(ev(`evalf(${guess})`));
   if (x0 === undefined) return done({ ok: false, display: "guess is not a real number", method: "none", info: "", warn: false });
-  const h = Math.max(Math.abs(x0), 1) * 1e-2;
   const f0 = f(x0);
+  // G843: the first step is at most f's own scale |f′/f″| at the guess (a period's share for sin(x) at 10^15, where
+  // |x0|·1e-2 = 1E13 jumps over 3E12 roots), not below a double's resolution at x0; the extra steps keep the reach.
+  const hWide = Math.max(Math.abs(x0), 1) * 1e-2;
+  const h = Math.min(hWide, Math.max(scaleAt(asExact(String(x0))) ?? Infinity, Math.max(Math.abs(x0), 1) * 1e-15));
+  const maxSteps = s.maxBracketSteps + Math.ceil(Math.log2(hWide / h));
   const lo = s.lo ?? -Infinity;
   const hi = s.hi ?? Infinity;
   // x, fx: the last point where f has a number; px, pf: the last point, with a number or not (G842)
   const sides = [-1, 1].map((dir) => ({ dir, x: x0, fx: f0, px: x0, pf: f0, out: false }));
-  for (let k = -1; k <= s.maxBracketSteps; k++) {
+  for (let k = -1; k <= maxSteps; k++) {
     if (now() - t0 > s.budgetMs || sides.every((sd) => sd.out)) break;
     const found: Bracket[] = [];
     if (k < 0) {
@@ -745,8 +758,16 @@ export function solve1(
   for (let i = 0; i < 120 && now() - t0 < s.budgetMs; i++) {
     const fx = num(ev(`evalf(abs(subst(pasf,${v}=pasx)))`));
     if (fx === undefined || fx === 0) break;
-    const st = num(ev(`passt:=evalf(subst(pasf/pasfa,${v}=pasx))`));
+    let st = num(ev(`passt:=evalf(subst(pasf/pasfa,${v}=pasx))`));
     if (st === undefined) break;
+    // G843: a step at most |f′/f″| (a trust region): Newton's full step from 80 on sin(x)=1 jumped 18 to the left, past
+    // the touch root 3 away; from 89 on tan(x)=10^6 it jumped 2.6E5, past every pole. Near a root it is the larger one.
+    const cap = scaleAt("pasx");
+    ev(`Digits:=${s.workDigits}`);
+    if (cap !== undefined && Math.abs(st) > cap) {
+      ev(`passt:=passt*${asExact(String(cap / Math.abs(st)))}`);
+      st = num(ev("passt")) ?? st;
+    }
     let lambda = 1;
     for (let j = 0; j < 20; j++) {
       const fn = num(ev(`evalf(abs(subst(pasf,${v}=pasx-${lambda}*passt)))`));
