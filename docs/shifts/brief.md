@@ -59,7 +59,7 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N57a | [R1012](packages/R1012.md) one helper opens the unit view in every e2e spec | ron, Sonnet | `p1/ron-unitshelper` | – |
+| N57b | [R1012](packages/R1012.md) one helper opens the unit view: review-only (`--no-worker`; run 2212 APPROVED, its round-2 e2e red on fit.spec.ts:134 and tasks.spec.ts:187, neither in its diff; owner, 2026-12-12: first) | ron, Sonnet | `p1/ron-unitshelper` | – |
 | N58 | [R1007](packages/R1007.md) Units' own history list; Home's unit rows moved into it | ron, Opus | `p1/ron-unitslist` | R997, R1012 |
 | N59 | [R1008](packages/R1008.md) Units is an app: picked in Apps it takes the second tab | ron, Opus | `p1/ron-unitsplace` | R1007 |
 | N60 | [R1009](packages/R1009.md) way 1 in Units: Enter lays out the boxes, walks them, calculates | ron, Opus | `p1/ron-unitsway1` | R1008 |
@@ -67,7 +67,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 | N62 | [R1011](packages/R1011.md) the first open of Units shows one tip card | ron, Sonnet | `p1/ron-unitshint` | R1009 |
 | N63 | [A302](packages/A302.md) the Units walk-throughs in the press replay and the tasks | annabell, Sonnet | `p1/annabell-unitspresses` | R1010 |
 | N64 | [S99](packages/S99.md) the Units docs as a whole; the design note archived | sandra, Opus | `p1/sandra-unitsdocs` | A302 |
-| N54 | [R999](packages/R999.md) PFX draws σ past 12 digits in its own prefix | ron, Sonnet | `p1/ron-pfxsigma` | – |
 | N55 | [R998](packages/R998.md) a sheet's refusal line clears on the next press | ron, Sonnet | `p1/ron-saidline` | – |
 | N56 | [R1000](packages/R1000.md) one plain-object guard and one LaTeX group-end scanner | ron, Opus | `p1/ron-dupguards` | – |
 
@@ -77,7 +76,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 |---|---|---|---|---|
 | B70p | [G844](packages/G844.md) Solve's and the Plot's info lines say wh … | gorge, Opus | `p1/gorge-solvecorners` | G505, G838 |
 | B70q | [G850](packages/G850.md) conj of a constant non-real by its value | gorge, Opus | `p1/gorge-conjconst` | – |
-| B70r | [G851](packages/G851.md) √(1/bⁿ), b a negative constant, n odd ≥ 3 | gorge, Opus | `p1/gorge-sqrtinvpow` | – |
 | B70s | [G852](packages/G852.md) sign of a negative-exponent root; 0^x | gorge, Opus | `p1/gorge-signnegexp` | – |
 | B70t | [G853](packages/G853.md) Extremum and Intersection: y = 0 only when proved | gorge, Opus | `p1/gorge-extremumzero` | – |
 | B70u | [G864](packages/G864.md) √(x³) stays unfolded unless x ≥ 0 is proven | gorge, Opus | `p1/gorge-oddpowroot` | – |
@@ -105,18 +103,20 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 ### Lane C queue (owner, 2026-12-02: a third lane from A286; ron's rows beside lane A's entry rows)
 
-To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner, 2026-12-07: spare usage); coord sets them back then. Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL=HA24BZ2Y`. Wave 1 (owner, 2026-12-02); wave 2 (owner, 2026-12-06): gorge's Sonnet rows.
+To Wed 12-16 07:00 every lane C step runs on Sonnet, a fix a pass queues for lane C too (owner, 2026-12-12: weekly usage 50% on Sat; the Opus passes stay Opus); coord sets the rows back then. Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL=HA24BZ2Y`. Wave 1 (owner, 2026-12-02); wave 2 (owner, 2026-12-06): gorge's Sonnet rows.
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
-| C43 | [G575](packages/G575.md) CAS shows ∫₋₁¹√(1−x²)dx as π/2, … | gorge, Opus | `p1/gorge-regroupconst` | – |
-| C47 | [R369](packages/R369.md) a Plot readout taken To Home leaves one Home … | ron, Opus | `p1/ron-plotrow` | R368 |
-| C48 | [R504](packages/R504.md) the Plot draws a slot that calls a user func … | ron, Opus | `p1/ron-plotuserfn` | G507, R370 |
-| C49 | [R579](packages/R579.md) Solve and Plot read out their numbers and me … | ron, Opus | `p1/ron-solvewords` | G505 |
-| C50 | [A207](packages/A207.md) a layer order for `app/src`, held by a ratch … | annabell, Opus | `p1/annabell-layers` | G407 |
-| C55 | [R781f1](packages/R781f1.md) Hand = Left keeps the reading order inside a run … | ron, Opus | `p1/ron-leftorder` | – |
-| C56 | [G863](packages/G863.md) the engine's files are asked for before the first frame (F172, A294) | gorge, Opus | `p1/gorge-earlyengine` | – |
+| C43 | [G575](packages/G575.md) CAS shows ∫₋₁¹√(1−x²)dx as π/2, … | gorge, Sonnet | `p1/gorge-regroupconst` | – |
+| C62 | [G865](packages/G865.md) n62-check.cas holds only what holds on stock Giac | gorge, Sonnet | `p1/gorge-checksplit` | – |
+| C63 | [G866](packages/G866.md) the patch records say what Parisse's 11 Dec tree holds | gorge, Sonnet | `p1/gorge-patchstatus` | – |
+| C64 | [G867](packages/G867.md) patch 0092's bound variable carries no name of ours | gorge, Sonnet | `p1/gorge-0092name` | – |
+| C47 | [R369](packages/R369.md) a Plot readout taken To Home leaves one Home … | ron, Sonnet | `p1/ron-plotrow` | R368 |
+| C48 | [R504](packages/R504.md) the Plot draws a slot that calls a user func … | ron, Sonnet | `p1/ron-plotuserfn` | G507, R370 |
+| C49 | [R579](packages/R579.md) Solve and Plot read out their numbers and me … | ron, Sonnet | `p1/ron-solvewords` | G505 |
+| C50 | [A207](packages/A207.md) a layer order for `app/src`, held by a ratch … | annabell, Sonnet | `p1/annabell-layers` | G407 |
+| C56 | [G863](packages/G863.md) the engine's files are asked for before the first frame (F172, A294) | gorge, Sonnet | `p1/gorge-earlyengine` | – |
 | C57 | [A299](packages/A299.md) G863 measured on the Tab One | annabell, Sonnet | `p1/annabell-earlyenginetime` | G863 |
 | C58 | [A300](packages/A300.md) the tablet UI map: the roots it lacks, one edge per line | annabell, Sonnet | `p1/annabell-tabletmap` | – |
 

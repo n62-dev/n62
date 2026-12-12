@@ -263,3 +263,6 @@ Moved here as they stood (links adjusted to this folder): decided entries of Opu
 - **The cursor when rule 3 removes a node (R944; pass 264):** after the kept content (`5 xʸ ⌫` gives 5‸), before it only from the start of the main box (⌫ at a numerator's start); always before would end the grid's walk at the line start. Would change if: the owner's phone.
 - **par's separator (R942; pass 261):** par splits at its first top-level `,` or `;` in either decimal setting (boxes.ts does not read it); a `;` there is no valid input with the point. Would change if: it gets a meaning.
 - **G622f2's linsolve (pass 265):** a float `linsolve` whose reduction lost a pivot to the rounding (patch 0076) is refused with inv's words, "The matrix has no inverse", also where the typed system has no solution (`linsolve(approx(A),[3,1,pi])` was `[]`): the owner's "refuse" (2026-11-28). Would change if: the owner wants words of its own for a system (a new i18n string, ron's).
+
+## Moved 2026-12-12 (Opus pass 324: settled more than two weeks, for S55's target; the rule in docs/05 3.8)
+- **A typing error keeps the line (owner, 2026-11-23, R899; G2 check 2026-12-02):** Enter on a line the parser refuses makes the error row and leaves the line; a second Enter on it unchanged makes no row. Rule: docs/05 3.8. Would change if: his phone.

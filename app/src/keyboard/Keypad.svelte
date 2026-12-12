@@ -4,7 +4,7 @@
   import { t } from "../i18n/index.ts";
   import { fitLegends } from "./fit.ts";
   import { keyNames, loadKeyNames } from "./keyNamesLoader.svelte.ts";
-  import { actionFor, alphaLower, gridPlace, keyboard, labelFor, type Key, type Layer } from "./keyboard.ts";
+  import { actionFor, alphaLower, gridPlace, handPlace, keyboard, labelFor, type Key, type Layer } from "./keyboard.ts";
   import { createKeypadPointer, fallsBack, isMod, isPadKey, padArea } from "./keypadPointer.svelte.ts";
   import { opensSheet } from "./opens.ts";
   import { parts, varLayers } from "./variable.ts";
@@ -188,6 +188,7 @@
     <!-- the letter line: the row's, or a pad cell's own flick down (the cluster has none otherwise) -->
     {@const lettered = letterRows.has(key.row) || (key.pad && key.label.alpha) || (key.user && userKeys.alphaLayer)}
     {@const place = gridPlace(keyboard, key)}
+    {@const handed = handPlace(keyboard, key)}
     <button
       type="button"
       class={`key ${key.cls}`}
@@ -197,6 +198,8 @@
       data-locked={locked(key) ? "true" : undefined}
       style:grid-row={key.row + 1}
       style:grid-column={`${place.start} / span ${place.span}`}
+      style:--hand-col={handed && `${handed.start} / span ${handed.span}`}
+      data-run={handed && "true"}
       data-dead={dead(key) ? "true" : undefined} aria-disabled={dead(key) && quiet(key, true) && key.pad !== "user" && key.pad !== "empty" ? "true" : undefined}
       data-fallback={fallsBack(key) ? "true" : undefined}
       data-zone={isPadKey(key) ? "true" : undefined}
@@ -261,12 +264,12 @@
   :global(:root[data-shadow="on"]) .pad {
     --key-drop: 0 var(--key-shadow) 0 var(--key-edge);
   }
-  /* R781: Hand = Left (data-hand on the root, theme/lookApply.ts) runs the grid right to left, the text in each item left to right;
-     ◀ and ▶ trade columns (the centred pad's frozen cells; handZones.test.ts holds them to the spec), so ◀ stays left of ▶ */
+  /* R781: Hand = Left (data-hand on the root, theme/lookApply.ts) runs the grid right to left, the text in each item left to right.
+     R781f1: a run's keys (spec/keyboard.yaml `runs:`) take their place in it from keyboard.ts handPlace, so a run keeps its reading
+     order in its mirrored cells: 7 8 9, Undo before Redo, the pad's ◀ left of ▶ (handZones.test.ts) */
   :global(:root[data-hand="left"]) .pad { direction: rtl; }
   :global(:root[data-hand="left"]) .pad > * { direction: ltr; }
-  :global(:root[data-hand="left"]) .key[data-key="left"] { grid-column: 16 / span 5 !important; }
-  :global(:root[data-hand="left"]) .key[data-key="right"] { grid-column: 11 / span 5 !important; }
+  :global(:root[data-hand="left"]) .key[data-run] { grid-column: var(--hand-col) !important; }
   /* Each key has a legend line above the face (the shift function, top left) and one below it (the letter, bottom
      left), never overlapping it (P7 point 2); fit.ts shrinks what is too wide. */
   .key {
