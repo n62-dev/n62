@@ -147,9 +147,10 @@ function braceArgs(src: string): string {
       }
       if (j >= src.length || src[j] === "\\") break; // a macro argument (\frac\pi2) stops the bracing
       if (src[j] === "{") {
-        const k = groupEnd(src, j);
-        out += `{${braceArgs(src.slice(j + 1, k - 1))}}`;
-        j = k;
+        const k = groupClose(src, j);
+        if (k < 0) break; // R1000: unclosed, kept as written, so the parser refuses it as in Home
+        out += `{${braceArgs(src.slice(j + 1, k))}}`;
+        j = k + 1;
       } else {
         out += `{${src[j]}}`;
         j++;

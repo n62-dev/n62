@@ -45,6 +45,13 @@ describe("slotFormula (R24c)", () => {
     expect(() => parseLatex(line)).toThrow("unexpected token at ']'");
     expect(() => giac(line)).toThrow("unexpected token at ']'");
   });
+  it("R1000: an unclosed argument keeps every character, so the unit view refuses it as Home does", () => {
+    for (const line of ["\\sqrt{12", "\\frac{12"]) {
+      expect(slotFormula(line, false).latex).toBe(`${line}\\placeholder[u1]{}`);
+      expect(() => parseLatex(line)).toThrow("expected '}'");
+      expect(() => giac(line)).toThrow("expected '}'"); // (the view's own line has its end slot after the text)
+    }
+  });
   it("an ᴇ number and a decimal comma are one number", () => {
     expect(slotFormula("1.5\\emark-3").slots).toEqual(["u1"]);
     expect(slotFormula("3{,}25").latex).toBe("3{,}25\\placeholder[u1]{}\\to\\placeholder[end]{}");
