@@ -71,5 +71,5 @@ export function sideShown(giac: Giac, name: string, home: { s: HomeSettings; bod
       return { ...shown, facts: storeFacts(own, home.alone.lent ? [home.alone.lent] : [], null) };
     }
   }
-  return { preview: nameShown(giac, name, digits, angle, home ? home.s.budgetSteps : 0) }; // G575: the budget in force
+  return { preview: nameShown(giac, name, digits, angle, home ? home.s.budgetSteps : null) }; // G575: the budget in force
 }

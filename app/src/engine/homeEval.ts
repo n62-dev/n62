@@ -48,7 +48,7 @@ import { countFacts } from "./counts.ts";
 import { solveLostRoots } from "./rootCount.ts";
 import { decidesOnHugeAngle, hugeAnswer, NO_DIGIT, reachesHugeAngle, withoutHugeFloats } from "./hugeAngle.ts";
 import { assumeAnswer } from "./assumeWords.ts";
-import { regrouped } from "./regrouped.ts";
+import { budgetCommand, regrouped } from "./regrouped.ts";
 import { zeroIntegral } from "./zeroIntegral.ts";
 import { build, provedByNormal, provedRational, undecidedResult, type Built, type HomePath, type HomeResult } from "./homeResult.ts";
 
@@ -237,7 +237,7 @@ export function homeSetupCommands(s: HomeSettings): string[] {
     // How often control_c() looks at the clock: every 10th check (engine/giac/patches/README.md, patch 0002).
     "ckevery 10",
     // G82: the budget that decides, in checks (patch 0004).
-    `ckbudget ${Math.max(1, Math.trunc(s.budgetSteps))}`,
+    budgetCommand(s.budgetSteps),
   ];
 }
 
