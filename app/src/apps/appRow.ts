@@ -61,7 +61,7 @@ function nameLatex(n: string): string {
   const atom = (s: string): string => ([...s].length > 1 ? `\\operatorname{${s}}` : s);
   const [base = "", ...rest] = n.split("_");
   if (rest.length === 0) return atom(n);
-  return rest.length === 1 && rest[0] !== "" ? `${atom(base)}_{${rest[0]}}` : `\\operatorname{${n.replace(/_/g, "\\_")}}`;
+  return rest.length === 1 && rest[0] !== "" ? `${atom(base)}_{${rest[0]}}` : `\\operatorname{${[base, ...rest].join("\\_")}}`;
 }
 const MARK_LATEX: Record<RowMark, string> = { "=": "=", "≈": "\\approx ", "⚠": "\\mathrel{\\text{⚠}}" };
 /** A plain decimal as LaTeX: `E-7` as ×10⁻⁷, with the decimal comma when that is the mark. */
