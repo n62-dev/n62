@@ -280,6 +280,7 @@ apps:
   "2": "cas"
   "3": "function"
   "4": "solve"
+  "5": "units" # R1008: Units, the place (growth)
 base:
   "1": "hex"
   "2": "bin"

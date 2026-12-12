@@ -621,7 +621,7 @@ cases:
 
   - id: c69
     area: units
-    title: "1 m + 1 s is refused: Units don't match: L vs T, and no row"
+    title: "1 m + 1 s is refused: Units don't match: L vs T, and no row (R1008: typed in Home, the keys end in Units; neither list has one)"
     keys: [d1, add, d1, {up: tmpl}, d9, enter, d3, {up: enter}]
     expect: { text: { '[data-testid="unit-message"]': "Units don't match: L vs T" }, rows: [] }
     value: "1 m + 1 s has no value: the dimensions differ"
@@ -717,4 +717,13 @@ cases:
     keys: [d2, sq, bksp, bksp, bksp, enter]
     expect: { result: "2", mark: "=" }
     value: "2"
+    source: derived
+
+  # ---- units: the place (R1008; owner, 2026-12-11) ----
+  - id: c83
+    area: units
+    title: "Units through Apps (row 5): 72 typed on Units' own line, the units key, k m, Enter shows = 72 km"
+    keys: ["@place", d5, d7, d2, {up: tmpl}, d4, d9, enter]
+    expect: { unit: { text: "72", unit: "km" }, text: { '[data-testid="tab-slot"] .tile': "m/s" } }
+    value: "72 km"
     source: derived
