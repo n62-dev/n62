@@ -225,6 +225,18 @@ Digits:=40:; pc("g830f1-keep-sign-exp-1",'(sign(exp(1)))',1,5/10^12);
 Digits:=40:; pc("g830f1-keep-sign-exp-sqrt2",'(sign(exp(sqrt(2))))',1,5/10^12);
 // g830f1-keep-sign-exp-i-sqrt-neg-sin4 (home.yaml, oracle)
 Digits:=40:; pc("g830f1-keep-sign-exp-i-sqrt-neg-sin4",'(sign(exp(i*sqrt(-sin(4)))))',(644869378445/10^12)+(764292800401/10^12)*i,5/10^13+5/10^13);
+// g850-keep-conj-sqrt-neg2 (home.yaml, oracle)
+Digits:=40:; pc("g850-keep-conj-sqrt-neg2",'(conj(sqrt(-2)))',-(141421356237/10^11)*i,5/10^12);
+// g850-keep-conj-acos2 (home.yaml, oracle)
+Digits:=40:; pc("g850-keep-conj-acos2",'(conj(acos(2)))',-(131695789692/10^11)*i,5/10^12);
+// g850-keep-conj-sqrt2 (home.yaml, oracle)
+Digits:=40:; pc("g850-keep-conj-sqrt2",'(conj(sqrt(2)))',(141421356237/10^11),5/10^12);
+// g850-keep-l2norm-sqrt-pi-minus-4 (home.yaml, oracle)
+Digits:=40:; pc("g850-keep-l2norm-sqrt-pi-minus-4",'(l2norm([sqrt(pi-4),1]))',(136323414952/10^11),5/10^12);
+// g850-keep-norm-sqrt-pi-minus-4 (home.yaml, oracle)
+Digits:=40:; pc("g850-keep-norm-sqrt-pi-minus-4",'(norm([sqrt(pi-4),1]))',(136323414952/10^11),5/10^12);
+// g850-keep-maxnorm-sqrt-pi-minus-4 (home.yaml, derived)
+Digits:=40:; pc("g850-keep-maxnorm-sqrt-pi-minus-4",'(maxnorm([sqrt(pi-4),1]))',1,5/10^12);
 // g817-keep-pow-2-acosh-neg3-half (home.yaml, oracle)
 Digits:=40:; pc("g817-keep-pow-2-acosh-neg3-half",'((2^acosh(-3))^((5/10^1)))',(853928082175/10^12)+(163225111435/10^11)*i,5/10^13+5/10^12);
 // g819-keep-cos-pi-squared (home.yaml, oracle)

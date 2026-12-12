@@ -622,6 +622,10 @@ export const PATCHED_IDS = new Map([
   ["g835-betad_icdf-2-3-0.5-30", "0091-betad-icdf-bracket.patch"],
   // G847: icdf(betad(a,b),p) is the same betad_icdf (stock: 0 at p = 10^-15)
   ...["12", "30"].map((k) => [`g847-icdf-betad-1e-15-${k}`, "0091-betad-icdf-bracket.patch"]),
+  // G850: gen.cc gen::conj took a constant non-real only by its value as its own conjugate (conj(sqrt(pi-4)) = sqrt(pi-4), and
+  // dot through it); the g850-keep-* rows pass on stock and stay in the check file
+  ...["conj-sqrt-pi-minus-4", "conj-pow-pi-minus-4-neg-half", "conj-ln-pi-minus-4", "conj-asin-pi", "conj-sqrt-1-minus-sqrt2", "conj-exp-sqrt-sin4", "conj-times-self", "dot-sqrt-pi-minus-4",
+    "conj-pow-50"].map((k) => [`g850-${k}`, "0095-conj-constant-non-real.patch"]),
 ]);
 // G122: Giac's exact answer is right (patch 0014), but pc()'s evalf of it at Digits 40 cancels the digits of a large k*pi
 // (asin(cos(30!)) = -pi/2+30!-k*pi with k of 32 digits keeps about 7, -pi/2+10^50-k*pi none); Home raises the precision
