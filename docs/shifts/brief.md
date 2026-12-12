@@ -86,6 +86,9 @@ To Wed 12-16 07:00 every lane B step runs on Sonnet, a fix a pass queues for lan
 | B70s | [G852](packages/G852.md) sign of a negative-exponent root; 0^x | gorge, Sonnet | `p1/gorge-signnegexp` | – |
 | B70t | [G853](packages/G853.md) Extremum and Intersection: y = 0 only when proved | gorge, Sonnet | `p1/gorge-extremumzero` | – |
 | B70u | [G864](packages/G864.md) √(x³) stays unfolded unless x ≥ 0 is proven | gorge, Sonnet | `p1/gorge-oddpowroot` | – |
+| B70v | [G868](packages/G868.md) sin/cos/exp of an exact matrix with huge entries: right digits or no claim | gorge, Sonnet | `p1/gorge-matfnprec` | – |
+| B70w | [G869](packages/G869.md) √(1/e^(3·acosh(−2))) has the right sign at every Digits | gorge, Sonnet | `p1/gorge-sqrtinvexp` | – |
+| B70x | [G870](packages/G870.md) the quintic x⁵−5x+4−10⁻³⁰ at Digits 40: right roots or a mark | gorge, Sonnet | `p1/gorge-quinticnear` | – |
 | B72 | [G533](packages/G533.md) the hunt's golden rows, part 2: HUNT-2's rows with an oracle, in Home and CAS at 12 and 30 … | gorge, Sonnet | `p1/gorge-huntdecisions` | G509 |
 | B73 | [G534](packages/G534.md) the hunt's golden rows, part 3: CAS, units, Solve and the Function views … | gorge, Sonnet | `p1/gorge-huntviews` | G509 |
 | B74 | [A161](packages/A161.md) `size-check.ts` keeps the rule and the newest raise; the raise history stays in git … | annabell, Sonnet | `p1/annabell-pinlog` | – |
