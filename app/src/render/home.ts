@@ -64,8 +64,9 @@ export function polarToLatex(p: FormattedPolar, group?: string): string {
 
 /** G105f1: the names of Giac's print drawn as LaTeX (giacPrint.ts names: whole names, strings skipped): a Greek name
  *  as its letter, `x_1` with its subscript, `inf` and `infinity` (Giac prints ∞, R18: Shift + 9, as +infinity) as ∞.
- *  G393: a registry pair spelled differently (DeltaT ΔT) as its display's LaTeX; every other name as stored. */
-const nameLatex = ({ name }: { name: string }): string | null => {
+ *  G393: a registry pair spelled differently (DeltaT ΔT) as its display's LaTeX; every other name as stored. R997: an app's
+ *  row draws its names by this rule too (apps/appRow.ts). */
+export const nameLatex = ({ name }: { name: string }): string | null => {
   const pair = pairLatex(name);
   if (pair !== null) return pair;
   if (GREEK_NAMES.includes(name)) return `${greekCommand(name)} `;

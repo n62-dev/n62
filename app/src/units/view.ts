@@ -10,6 +10,7 @@ import { chipSlot } from "../input/chipUnit.ts";
 import { unitText } from "../i18n/enUnits.ts";
 import { unitCheckText } from "./messages.ts";
 import { END, constLabels, namedRequest, slotFormula, slotReading, unitRequest, type Namer, type NamesFound, type SlotFormula } from "../input/unitFormula.ts";
+import type { NamePair } from "../engine/nameRegistry.ts";
 import type { Alternative } from "./alternatives.ts";
 import type { PadEmit } from "./pad.ts";
 import { shownOf, type Shown, type UnitFormat } from "./result.ts";
@@ -611,10 +612,12 @@ export class UnitView {
       }
     }
     let req: UnitRequest;
+    let pairs: readonly NamePair[] = [];
     const asked = this.#run;
     try {
       // R356: with the engine's allocation, the line's new name tokens get engine names (or one is refused) before it goes
-      req = this.#host.namer ? await namedRequest((f) => this.request(f), this.#host.namer) : this.request();
+      if (this.#host.namer) ({ req, pairs } = await namedRequest((f) => this.request(f), this.#host.namer));
+      else req = this.request();
     } catch (e) {
       if (asked === this.#run) this.shown = { kind: "message", text: e instanceof Error ? e.message : String(e) };
       return;
@@ -624,7 +627,9 @@ export class UnitView {
     const run = ++this.#run;
     this.shown = { kind: "working" };
     try {
-      const got = await this.#host.evaluate(req);
+      const sent = this.#host.evaluate(req);
+      if (pairs.length) this.#host.namer?.commit?.(pairs); // R997: the new pairs join the registry once the request went (bu-3)
+      const got = await sent;
       // G388: an equation's verdict is a line of words: no row of alternatives, no Home row
       if (isCheck(got)) {
         if (run === this.#run) [this.shown, this.#result] = [{ kind: "message", text: unitCheckText(got, this.#host.format()) }, undefined];
