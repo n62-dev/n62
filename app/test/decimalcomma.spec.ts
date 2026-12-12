@@ -4,7 +4,7 @@
 // are drawn and copied with the comma, and a pasted 1,5e-3 is a number. Key sequences on the real engine. Expected values
 // are derived: 3,5 × 2 = 7, 1,5 ÷ 2 = 0,75, 1,5ᴇ-3 = 0,0015, 3,ᴇ3 = 3.ᴇ3 = 3000.
 import { expect, test, type Page } from "@playwright/test";
-import { COPY, PASTE, entryValue, lastResult, menuItem, open, setClipboard, sheetKey, tap } from "./helpers.ts";
+import { COPY, PASTE, entryValue, inUnits, lastResult, menuItem, open, setClipboard, sheetKey, tap } from "./helpers.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
@@ -276,6 +276,7 @@ test("the units key on the row max(1,5), typed in point mode, puts max(1;5) on t
   await page.evaluate(() => window.n62.session.setDecimalMark("comma"));
   await tap(page, ["up", "shift", "tmpl"]);
   await expect(page.getByTestId("unit-view")).toBeVisible();
+  await inUnits(page);
   expect(await entryValue(page)).toMatch(/1;5/);
   await tap(page, ["esc"]);
   await expect(page.getByTestId("unit-view")).toBeHidden();

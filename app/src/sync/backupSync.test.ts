@@ -326,7 +326,7 @@ describe("Restore silently only over rows the file has seen (R363)", () => {
     await new SyncFolder(deviceB(dir, new Map([["settings", rec({ digits: 12 })], ["history", rec({ home: [], cas: [] })]]))).leave();
     const { said, u } = shown(a);
     expect(await new SyncFolder(a).onStart(u)).toBe("offered");
-    expect(said).toEqual(["offer Tab-S9-0ae1: Home 0 · CAS 0 rows"]);
+    expect(said).toEqual(["offer Tab-S9-0ae1: Home 0 · CAS 0 · Units 0 rows"]);
     expect(homeOf(a.store)).toEqual(rows(2));
   });
   it("(b) a newer file with rows of its own that A never had is offered", async () => {
@@ -334,7 +334,7 @@ describe("Restore silently only over rows the file has seen (R363)", () => {
     await new SyncFolder(deviceB(dir, store(rows(4, Date.UTC(2026, 9, 20), 50), 10))).leave(); // B's own rows, from 2026-10-20
     const { said, u } = shown(a);
     expect(await new SyncFolder(a).onStart(u)).toBe("offered");
-    expect(said).toEqual(["offer Tab-S9-0ae1: Home 4 · CAS 0 rows"]);
+    expect(said).toEqual(["offer Tab-S9-0ae1: Home 4 · CAS 0 · Units 0 rows"]);
     expect(homeOf(a.store)).toEqual(rows(3));
   });
   it("(c) a file that restored A's backup and added a row and a setting is applied silently", async () => {
@@ -351,7 +351,7 @@ describe("Restore silently only over rows the file has seen (R363)", () => {
     await new SyncFolder(deviceB(dir, new Map([["settings", rec({ digits: 12 })], ["history", rec({ home: [], cas: [] })]]))).leave();
     const { said, u } = shown(a);
     expect(await new SyncFolder(a).onStart(u)).toBe("offered");
-    expect(said).toEqual(["offer Tab-S9-0ae1: Home 0 · CAS 0 rows"]);
+    expect(said).toEqual(["offer Tab-S9-0ae1: Home 0 · CAS 0 · Units 0 rows"]);
   });
   it("(e) at the cap: the file dropped A's oldest row for its own and is applied silently", async () => {
     const full = rows(HISTORY_LIMIT);
@@ -371,7 +371,7 @@ describe("Restore silently only over rows the file has seen (R363)", () => {
     await new SyncFolder(b).leave();
     const { said, u } = shown(a);
     expect(await new SyncFolder(a).onStart(u)).toBe("offered");
-    expect(said).toEqual(["offer Tab-S9-0ae1: Home 5 · CAS 0 rows"]);
+    expect(said).toEqual(["offer Tab-S9-0ae1: Home 5 · CAS 0 · Units 0 rows"]);
     expect(homeOf(a.store)).toEqual(rows(3));
   });
   it("per view, and a row with no readable time counts as old", async () => {

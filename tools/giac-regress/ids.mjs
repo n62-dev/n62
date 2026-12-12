@@ -531,6 +531,14 @@ export const PATCHED_IDS = new Map([
   // G837: gen.cc pow_of_pow_branch folded (x^n)^(p/n), odd n, to x^p for a free x (the real root) before a value came; patch 0092
   // folds only a proven x >= 0; the g837-keep-* rows pass on stock and stay in the check file, the CAS forms are left out
   ...["int-cuberoot-cube-neg1-0", "limit-cuberoot-cube-at-neg1", "int-fifthroot-fifth-neg1-0", "subst-diff-cuberoot-cube-at-neg1", "subst-cube-two-thirds-neg-half", "int-cuberoot-cube-sin-neg1-0", "int-inv-cuberoot-cube-plus2-neg1-0"].map((k) => [`g837-${k}`, "0092-pow-of-pow-odd-root-free-base.patch"]),
+  // G851: gen.cc pow took (1/f)^c as 1/f^c for f = b^n or exp(a), the conjugate where f is a negative real; patch 0093 keeps the
+  // power there; the g851-keep-* rows pass on stock and stay in the check file, the CAS forms are left out
+  ...["sqrt-inv-pi-minus-4-cubed-12", "sqrt-inv-pi-minus-4-cubed-30", "sqrt-inv-pi-minus-4-fifth-12", "sqrt-inv-pi-minus-4-fifth-30", "sqrt-inv-1-minus-sqrt2-cubed-12", "sqrt-inv-1-minus-sqrt2-cubed-30", "sqrt-inv-sin4-cubed-12", "sqrt-inv-sin4-cubed-30", "inv-sqrt-inv-pi-minus-4-cubed-12", "inv-sqrt-inv-pi-minus-4-cubed-30", "sqrt-inv-exp-3-acosh-neg2-12", "sqrt-inv-times-sqrt-cubed", "surd-inv-pi-minus-4-cubed-2", "sqrt-inv-pi-minus-4-seventh", "sqrt-inv-e-minus-3-cubed"].map((k) => [`g851-${k}`, "0093-sqrt-inv-power-negative.patch"]),
+  // G852 (be-3): gen.cc sign took b^n and inv(b) by the base's fastsign (an even root read as positive) and a sum by its terms'
+  // fastsigns; patch 0094 asks sign(b) and the terms' signs. The two keep rows of a positive exponent need 0087 (stock gives 1 and -1);
+  // the other g852-keep-* rows pass on stock and stay in the check file, the 0^ rows, the 30-digit steps and the CAS rows are left out
+  ...["sign-pi-minus-4-pow-neg-half", "sign-sin4-pow-neg-3-2", "sign-pi-minus-4-pow-neg-quarter", "sign-two-neg-half-roots", "sign-inv-sqrt-pi-minus-4", "sign-pi-minus-4-pow-3-4", "sign-sqrt-pi-minus-4-plus-1", "sign-root-product-plus-half", "sign-inv-exp-sqrt-sin4"].map((k) => [`g852-${k}`, "0094-sign-negative-exponent-root.patch"]),
+  ...["keep-sign-pi-minus-4-pow-3-2", "keep-sign-pi-minus-4-pow-quarter"].map((k) => [`g852-${k}`, "0087-sign-even-root-constant-radicand.patch"]),
   // G786: permu.cc ascsort read an MPFR element as 0, so median, quartile1, quartile3 and quantile of a float list above 14 digits
   // were 0; the g786-keep-* row (an exact list) passes on stock and stays in the check file
   ...["quartile3-approx-list", "quartile1-approx-list-30", "median-approx-list-30", "quantile-approx-list-30", "quartile1-approx-list-12", "median-approx-list-12", "quantile-approx-list-12", "median-approx-third-30", "quartiles-approx-list-30", "median-approx-matrix-30"].map((k) => [`g786-${k}`, "0058-ascsort-mpfr-elements.patch"]),
@@ -615,7 +623,7 @@ export const PATCHED_IDS = new Map([
   ...["12", "30"].map((k) => [`g847-icdf-betad-1e-15-${k}`, "0091-betad-icdf-bracket.patch"]),
   // G850: gen.cc gen::conj took a constant non-real only by its value as its own conjugate (conj(sqrt(pi-4)) = sqrt(pi-4), and
   // dot through it); the g850-keep-* rows pass on stock and stay in the check file
-  ...["conj-sqrt-pi-minus-4", "conj-pow-pi-minus-4-neg-half", "conj-ln-pi-minus-4", "conj-asin-pi", "conj-sqrt-1-minus-sqrt2", "conj-exp-sqrt-sin4", "conj-times-self", "dot-sqrt-pi-minus-4"].map((k) => [`g850-${k}`, "0093-conj-constant-non-real.patch"]),
+  ...["conj-sqrt-pi-minus-4", "conj-pow-pi-minus-4-neg-half", "conj-ln-pi-minus-4", "conj-asin-pi", "conj-sqrt-1-minus-sqrt2", "conj-exp-sqrt-sin4", "conj-times-self", "dot-sqrt-pi-minus-4"].map((k) => [`g850-${k}`, "0095-conj-constant-non-real.patch"]),
 ]);
 // G122: Giac's exact answer is right (patch 0014), but pc()'s evalf of it at Digits 40 cancels the digits of a large k*pi
 // (asin(cos(30!)) = -pi/2+30!-k*pi with k of 32 digits keeps about 7, -pi/2+10^50-k*pi none); Home raises the precision

@@ -148,12 +148,12 @@ export function placed(s: Session, row: Omit<HistoryItem, "id">, old: HistoryIte
   return { ...row, id, uid: old?.uid ?? rowUid(id), at: Date.now(), angle: s.settings.angle, digits: s.settings.digits };
 }
 
-/** Put `row` in Home's history: in place of the row `id` while that is still there, else as a new last row. Saved
- *  with the history. Returns the row's id. G211: the row it replaces gives its uid (one per visit; placed). The put path of a
+/** Put `row` in Home's history (R1007: Units' with `place` "units"): in place of the row `id` while that is still there,
+ *  else as a new last row. Saved with the history. Returns the row's id. G211: the row it replaces gives its uid (one per visit; placed). The put path of a
  *  row another view writes: the unit view's (units/row.ts, R63) and an app's (apps/appRowPut.ts, R368); here in the item
  *  chunk with placed, so neither adds a chunk of its own to the start's preload list. */
-export function putRow(s: Session, row: Omit<HistoryItem, "id">, id?: number): number {
-  const list = s.home;
+export function putRow(s: Session, row: Omit<HistoryItem, "id">, id?: number, place: "home" | "units" = "home"): number {
+  const list = s[place];
   const k = id === undefined ? -1 : list.findIndex((i) => i.id === id);
   const item = placed(s, row, list[k]);
   if (k < 0) list.push(item);

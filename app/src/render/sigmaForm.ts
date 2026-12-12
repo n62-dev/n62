@@ -118,8 +118,9 @@ export function sigmaDrawn(v: DecimalValue, sv: DecimalValue, o: FormatOptions, 
   }
   // σ in the value's prefix or exponent; an exponent of 0 is not written on σ (9.810E0 ± 0.050). A σ finer than the
   // value's confirmed digits: in its own form (3.14159265359E20 ± 3.0, not 0.000000000000000000030E20). So too a σ past
-  // 12 plain digits beside a value SCI or ENG wrote with exponent 0 (3.7E0 ± 1.2E13, ENG 5E0 ± 12E12; R976f1)
-  if (last > k || (value.exponent === 0 && k + 2 > LONG)) {
+  // 12 plain digits beside a value SCI or ENG wrote with exponent 0 (3.7E0 ± 1.2E13, ENG 5E0 ± 12E12; R976f1) or PFX
+  // wrote with no prefix (5 ± 12 T; R999)
+  if (last > k || ((value.exponent === 0 || value.prefix === "") && k + 2 > LONG)) {
     const alone = sigmaAlone(sv, o);
     return alone && { value, sigma: alone };
   }

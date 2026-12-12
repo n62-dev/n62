@@ -5,10 +5,8 @@
 // units key on the same text typed again opens an empty slot (unitkeptslots.spec.ts has the Esc and Clear cases).
 // Expected values: derived (72 entered in Home is 72).
 import { expect, test, type Page } from "@playwright/test";
-import { open, tap } from "./helpers.ts";
+import { open, tap, inUnits } from "./helpers.ts";
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
 const ready = (page: Page): Promise<unknown> => page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
 const line = (page: Page): Promise<string> => page.evaluate(() => window.n62.entry.value);
 const lastRow = (page: Page) => page.locator("article.item").last();
@@ -32,7 +30,7 @@ test.describe("R902: a line whose units were dropped says so when entered in Hom
 
   test("7 2, Shift+Tmpl, k m ÷ s, Esc, Enter: 72 = 72 with the note; the units key on 72 typed again has an empty slot (R760)", async ({ page }) => {
     await tap(page, ["d7", "d2", "shift", "tmpl"]);
-    await up(page);
+    await inUnits(page);
     await tap(page, ["d4", "d9", "div", "d3"]);
     expect(await slotText(page, "u1")).toBe("k:m / s");
     await leave(page);
@@ -44,14 +42,14 @@ test.describe("R902: a line whose units were dropped says so when entered in Hom
     await expect(lastRow(page).getByTestId("unit-dropped")).toHaveText("unit dropped: Home has no units");
     // the slots went with the entered line: 7 2 and the units key again
     await tap(page, ["d7", "d2", "shift", "tmpl"]);
-    await up(page);
+    await inUnits(page);
     expect(await slotText(page, "u1")).toBe("");
     await leave(page);
   });
 
   test("control: the noted line entered, 7 2 Enter again has no note (the note was for the left line)", async ({ page }) => {
     await tap(page, ["d7", "d2", "shift", "tmpl"]);
-    await up(page);
+    await inUnits(page);
     await tap(page, ["d4", "d9", "div", "d3"]);
     await leave(page);
     await tap(page, ["enter"]);
@@ -65,7 +63,7 @@ test.describe("R902: a line whose units were dropped says so when entered in Hom
 
   test("control: k m ÷ s, Eval, Store ▶ in X, then 7 2 Enter in Home has no note; the units key on 72 has an empty slot (the result's chip on the line was an edit, R760)", async ({ page }) => {
     await tap(page, ["d7", "d2", "shift", "tmpl"]);
-    await up(page);
+    await inUnits(page);
     await tap(page, ["d4", "d9", "div", "d3", "enter"]); // Eval: 72 km/s
     await expect(page.getByTestId("unit-unit")).toHaveText("km/s");
     await tap(page, ["shift", "emark"]); // Store ▶: the view leaves, the line holds the result's chip
@@ -79,7 +77,7 @@ test.describe("R902: a line whose units were dropped says so when entered in Hom
     await expect(lastRow(page).locator(".result")).toContainText("72");
     await expect(lastRow(page).getByTestId("unit-dropped")).toHaveCount(0); // (the store row's note is R63's, its chip's unit)
     await tap(page, ["d7", "d2", "shift", "tmpl"]);
-    await up(page);
+    await inUnits(page);
     expect(await slotText(page, "u1")).toBe("");
     await leave(page);
   });
@@ -92,7 +90,7 @@ test.describe("R902: a line whose units were dropped says so when entered in Hom
 
   test("control: a line left with its slots empty has no note", async ({ page }) => {
     await tap(page, ["d7", "d4", "shift", "tmpl"]);
-    await up(page);
+    await inUnits(page);
     await leave(page);
     await tap(page, ["enter"]);
     await expect(lastRow(page)).toHaveAttribute("data-status", "done");

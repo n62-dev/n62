@@ -44,7 +44,10 @@ import { clampDigits, defaultSettings, firstLook, hapticsOf, migrateSettings, SE
 export { clamp, defaultSettings, HAPTIC_MS_RANGE, MAX_DIGITS, migrateSettings, SETTING_CHOICES, SETTINGS_SCHEMA } from "./settingsModel.ts";
 export type { DecimalMark, EntryMode, HapticsSettings, MarkStyle, Settings, UncertaintyView } from "./settingsModel.ts";
 
-export type View = "home" | "cas";
+export type View = "home" | "cas" | "units"; // R1007: Units' own list (state/unitsMove.ts; its place: R1008)
+const PLACES: readonly View[] = ["home", "cas", "units"];
+/** R1007: the line a place's Enter runs as: Units' as Home's until its own (R1008, R1009). */
+export const lineView = (v: View): "home" | "cas" => (v === "cas" ? "cas" : "home");
 type FormKey = "cycleFormat" | "cycleForm";
 
 /** "note" is a line the app says itself (G19's safe start): text only, no entry and no result, and never stored. */
@@ -171,6 +174,8 @@ export class Session {
   settings = $state<Settings>(structuredClone(defaultSettings));
   home = $state<HistoryItem[]>([]);
   cas = $state<HistoryItem[]>([]);
+  /** R1007: Units' history: its results (units/row.ts unitRow, a formula row included), stored beside Home's and CAS's. */
+  units = $state<HistoryItem[]>([]);
   /** Set when the engine is starting or failed to start. */
   engineState = $state<"starting" | "ready" | "failed">("starting");
   /** R284: why the engine failed to start, from the port's CalcFailure kind (G318, G315; never its text); unset until it has. */
@@ -236,7 +241,7 @@ export class Session {
    *  restoring). Notes are not stored: the saved history keeps finished entries only. */
   note(text: string, views: readonly View[] = ["home", "cas"]): void {
     for (const view of views) {
-      (view === "home" ? this.home : this.cas).push({
+      this[view].push({
         id: this.nextId++,
         view,
         latex: "",
@@ -264,13 +269,13 @@ export class Session {
   }
 
   get items(): HistoryItem[] {
-    return this.view === "home" ? this.home : this.cas;
+    return this[this.view];
   }
   get busy(): boolean { return this.pending !== undefined; } // (R860: one test for a running row, the pending getter's)
   /** R991: the job of the row submit started, while it runs (route.ts: an Enter queued behind it waits for it). */
   declare job: Promise<void> | undefined;
   get pending(): HistoryItem | undefined {
-    return [...this.home, ...this.cas].find((i) => i.status === "pending");
+    return [...this.home, ...this.cas, ...this.units].find((i) => i.status === "pending");
   }
 
   // ---- modifiers: one tap arms Shift or Alpha for one key, a second tap locks it, a third ends it (R726). Alpha twice locks
@@ -374,7 +379,7 @@ export class Session {
       this.setCopy(view, null); // R98: a new input drops this view's Undo of Clear and Delete (R119: the other view's stays),
       this.saveHistory(); // in the store too at once (a relaunch before a long job ends must not bring it back)
     }
-    const list = view === "home" ? this.home : this.cas;
+    const list = this[view];
     // Ans is the view's last result now, at Enter (as on the reference), not when the key was pressed.
     const src = targetRow(list);
     const ans = src && this.chipFor(src);
@@ -386,7 +391,7 @@ export class Session {
     list.push({
       id,
       uid: rowUid(id), // G211
-      view,
+      view: lineView(view),
       latex,
       status: "pending",
       resultLatex: "",
@@ -410,7 +415,7 @@ export class Session {
       this.saveHistory();
       return Promise.resolve();
     }
-    return (this.job = this.finish(live, view, latex, table, giacOverride, refused).finally(() => {
+    return (this.job = this.finish(live, lineView(view), latex, table, giacOverride, refused).finally(() => {
       this.job = undefined;
       live.at = Date.now(); // G211: when it finished
       this.saveHistory();
@@ -429,23 +434,21 @@ export class Session {
     const { decimalComma: _, ...point } = this.displayContext();
     return { ...ans, ...fixedShown(this.display(src, true, { ...point, groupSep: "thin" }).latex), from: src.uid };
   }
-  /** A fresh row id (units/row.ts adds a unit row to Home's list). */
+  /** A fresh row id (state/resultItem.ts putRow adds a unit or app row to a list). */
   newId(): number {
     return this.nextId++;
   }
   /** Whether the view has a finished result (Ans-first inserts \\ans then, R44). */
   hasResult(view: View = this.view): boolean {
-    const list = view === "home" ? this.home : this.cas;
-    return !!targetRow(list);
+    return !!targetRow(this[view]);
   }
   /** The last finished result of a view, as Ans. */
   lastChip(view: View = this.view): Chip | undefined {
-    const list = view === "home" ? this.home : this.cas;
-    const item = targetRow(list);
+    const item = targetRow(this[view]);
     return item && this.chipFor(item);
   }
 
-  private async finish(live: HistoryItem, view: View, latex: string, chips: ChipTable, giacOverride?: string, refused?: () => void): Promise<void> {
+  private async finish(live: HistoryItem, view: "home" | "cas", latex: string, chips: ChipTable, giacOverride?: string, refused?: () => void): Promise<void> {
     let giac: string;
     let defines: string | undefined;
     let named: ChipTable | undefined;
@@ -586,7 +589,7 @@ export class Session {
   }
 
   /** What the last Clear or Delete took in each view, one level per view, until that view's next Enter (R98, R119). */
-  private copies = $state.raw<Copies>({ home: null, cas: null });
+  private copies = $state.raw<Copies>({ home: null, cas: null, units: null });
   /** The open view's copy (History draws its note). */
   get undoCopy(): RemovedRows | null {
     return this.copies[this.view];
@@ -668,7 +671,7 @@ export class Session {
     const keep = (xs: HistoryItem[]): HistoryItem[] =>
       $state.snapshot(xs).filter((i) => i.status === "done" || i.status === "error").slice(-HISTORY_LIMIT);
     const undo = removedCode?.storedCopies($state.snapshot(this.copies) as Copies);
-    void this.kv.set("history", { home: keep(this.home), cas: keep(this.cas), ...(undo ? { undo } : {}) });
+    void this.kv.set("history", { home: keep(this.home), cas: keep(this.cas), units: keep(this.units), ...(undo ? { undo } : {}) });
   }
   /** The stored history (up to HISTORY_LIMIT entries per view); the app reads it after the keypad is drawn. */
   async restoreHistory(): Promise<void> {
@@ -677,22 +680,22 @@ export class Session {
     // here, and the store drops every write of `history` for the session (R93, storage.ts).
     const reader = storedReader();
     const draw = loadDraw(); // R965: the rows' drawing, fetched beside the reader
-    const hist = await this.kv.get<{ home?: HistoryItem[]; cas?: HistoryItem[]; undo?: unknown }>("history");
-    if (hist) {
+    const stored = await this.kv.get<{ home?: HistoryItem[]; cas?: HistoryItem[]; units?: HistoryItem[]; undo?: unknown }>("history");
+    if (stored) {
       const [r, drawn] = await Promise.all([reader, draw]);
       if (!r || !drawn) return; // R965 fix 1: a row drawn without the draw code would have no mark; left unread, as for the reader
       // Entries typed before the store answered stay after the restored ones.
       // Fresh ids: entries typed before the store answered already use the low numbers (ids key the list).
       const next = (): number => this.nextId++;
-      const { home, cas, gained } = r.restoredLists(hist, next); // (G211: `gained`, a row given its uid now, is written back below)
-      this.home.splice(0, 0, ...home);
-      this.cas.splice(0, 0, ...cas);
+      const hist = r.movedUnits(stored); // R1007: a record from before has its unit rows in Home: they are Units' (written back below)
+      const lists = r.restoredLists(hist, next); // (G211: `gained`, a row given its uid now, is written back below)
+      for (const v of PLACES) this[v].splice(0, 0, ...lists[v]);
       // A Clear or Delete before the read kept places in the list without the stored rows, now in front (a copy means its code is in)
-      if (removedCode) this.copies = removedCode.front(this.copies, home.length, cas.length);
+      if (removedCode) this.copies = removedCode.front(this.copies, lists);
       // R98: the stored Undo copies (one per view, R119), unless an Enter or a Clear before the read (or meanwhile) changed the history
       const m = hist.undo && !this.savePending ? await loadRemoved() : undefined;
       if (m && !this.savePending) this.copies = m.withStored(this.copies, hist.undo, (i) => r.restoredItem(i, next()), HISTORY_LIMIT);
-      if (gained) this.savePending = true;
+      if (lists.gained || hist !== stored) this.savePending = true;
     }
     this.#read = true;
     if (this.savePending) {

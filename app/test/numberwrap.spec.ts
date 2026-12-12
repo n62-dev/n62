@@ -4,7 +4,7 @@
 // its fade. Expected digits: mpmath at 30 digits, e^(π√163) = 262537412640768743.999999999999 (the 30 significant digits),
 // √2 = 1.41421356237309504880168872421; 30 digits shown, the engine's own rounding.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { flick, lastResult, open, setFontScale, tap, tapTwice } from "./helpers.ts";
+import { flick, lastResult, open, setFontScale, tap, tapTwice, unitsKey } from "./helpers.ts";
 
 test.describe.configure({ mode: "serial" });
 
@@ -128,8 +128,7 @@ for (const width of [360, 412] as const) {
 
     test("a unit row (the unit view's, 30 digits) scrolls with the fade", async ({ page }) => {
       await tap(page, ["d2", "mul", "shift", "d3", "mul", "d2", "d5"]);
-      await flick(page, "tmpl", "up");
-      await page.waitForFunction(() => window.n62.unitView !== undefined && document.querySelector('[data-pad="unit"]') !== null);
+      await unitsKey(page);
       await flick(page, "enter", "up");
       await expect(page.getByTestId("unit-result")).toHaveAttribute("data-text", /^157\.0796326794896619/);
       await tap(page, ["esc"]);

@@ -391,6 +391,18 @@ keys:
   - { id: add, row: 9, col: 4, cls: op, label: { primary: "+", shift: "Ans", alpha: ";" }, primary: { type: "+" },
       shift: { insert: "\\ans", sample: ["\\ans", "7"] }, alpha: { type: ";" }, source: virtual-calc }  # r10c5 (shift Ans, docs/04 2.8: the view's last result, read at Enter; alpha ;)
 
+# ---- Runs (R781f1, owner 2026-12-07): keys read in order, left to right. Hand = Left (Settings › Appearance, R781) mirrors every
+# key's column, but a run turns as a whole: it takes its mirrored cells and keeps its order inside them (keyboard.ts handPlace,
+# Keypad.svelte), so the digits read 7 8 9, Undo stands before Redo (⇤ before ⇥) and the round pad's ◀ stays left of ▶. A run is
+# keys side by side in one row, each in at most one run. The layout lock pins Right; Left is no move (docs/06 section 3b).
+runs:
+  - [left, right]
+  - [undo, redo]
+  - [d7, d8, d9]
+  - [d4, d5, d6]
+  - [d1, d2, d3]
+  - [d0, dot, space]
+
 # ---- Desktop keys (R131; owner brief 2026-11-02 sections 2.8 and 3): the hardware key for every key and layer, read
 # by app/src/entry/hwkeys.ts (`keyboard.yaml?desktop`, a lazy chunk with MathLive; not in the start chunk) and listed in
 # Settings › Help and about › Desktop keys. A layer is a key name or a list of them, or `{ why: … }` when it has none.

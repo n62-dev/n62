@@ -3,10 +3,8 @@
 // the caret. `5`, units, J ÷ kg K, then ◀ ⌫ takes the kilogram out of the denominator, g puts the gram in its place, and Enter evaluates
 // (5 J/(g·K) on the engine). ⌫ at the denominator's start with units in it is a dead key with a message.
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, tap } from "./helpers.ts";
+import { open, tap, unitsKey } from "./helpers.ts";
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
 const reading = (page: Page) => page.getByTestId("unit-reading");
 const caret = (page: Page) => page.evaluate(() => window.n62.unitView?.view.model("u1")?.caret);
 const slot = (page: Page) => page.evaluate(() => window.n62.unitView?.view.model("u1")?.slot);
@@ -15,8 +13,7 @@ test.beforeEach(async ({ page }) => {
   await open(page, "");
   await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
   await tap(page, ["d5"]);
-  await flick(page, "tmpl", "up");
-  await up(page);
+  await unitsKey(page);
   await tap(page, ["neg", "div", "d4", "d6", "space"]); // J ÷ k g K
   await expect(reading(page)).toHaveText("joule per kilogram kelvin");
 });

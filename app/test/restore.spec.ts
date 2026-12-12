@@ -93,7 +93,7 @@ test("a backup restores into an empty store as the same state, and Undo gives ba
   expect(await focus()).not.toContain("INPUT");
   const menu = other.getByTestId("menu");
   for (const id of ["settings", "history", "defs", "userKeys"]) await expect(menu.locator(`[data-id="${id}"]`)).toBeVisible();
-  await expect(menu.locator('[data-id="history"]')).toContainText("Home 2 · CAS 0 rows");
+  await expect(menu.locator('[data-id="history"]')).toContainText("Home 2 · CAS 0 · Units 0 rows");
   await reloadingTap(other, "restore");
 
   await expect(other.locator('[data-status="done"]')).toHaveCount(2);

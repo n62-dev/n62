@@ -10,17 +10,11 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { parse } from "yaml";
-import { flick, open, tap } from "./helpers.ts";
+import { flick, open, tap, inUnits, unitsKey } from "./helpers.ts";
 
 type Tok = { prefix?: string; unit: string; power?: string };
 const here = (p: string): string => fileURLToPath(new URL(p, import.meta.url));
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
-const unitsKey = async (page: Page): Promise<void> => {
-  await flick(page, "tmpl", "up");
-  await up(page);
-};
 const find = (page: Page) => page.getByTestId("find");
 const rows = (page: Page) => find(page).getByRole("menuitem");
 const row = (page: Page, id: string) => find(page).locator(`[role^="menuitem"][data-id="${id}"]`);
@@ -235,7 +229,7 @@ test.describe("the user cells", () => {
 
   test("by touch: the button under the preview opens the cells; a restart keeps the leg, and the others keep their defaults", async ({ page }) => {
     await tap(page, ["shift", "tmpl"]); // the G2 way (no flick before the touch taps)
-    await up(page);
+    await inUnits(page);
     await openFind(page);
     await typeFind(page, "mmhg");
     await page.getByTestId("find-put").tap();
@@ -244,7 +238,7 @@ test.describe("the user cells", () => {
     await expect(cell(page, "u6").locator(".alphalegend")).toHaveText("mmHg");
     await restart(page); // the cells come from the stamped store
     await tap(page, ["shift", "tmpl"]);
-    await up(page);
+    await inUnits(page);
     await expect(cell(page, "u6").locator(".alphalegend")).toHaveText("mmHg");
     await expect(cell(page, "u6").locator(".main")).toHaveText("P"); // (the default tap)
     await flick(page, "u6", "down");
@@ -318,7 +312,7 @@ test.describe("a unit picked from Find outside the view (R893)", () => {
     await expect(rows(page).first()).toHaveAttribute("data-id", "unit:km/h");
     await tap(page, ["enter"]);
     await expect(find(page)).toBeHidden();
-    await up(page);
+    await inUnits(page);
     expect(await page.evaluate(() => window.n62.unitView?.view.line)).toBe("3");
     expect(await page.evaluate(() => window.n62.unitView?.view.activeId)).toBe("u1");
     expect((await tokens(page)).map((t) => `${t.prefix ?? ""}${t.unit}${t.power ? `^${t.power}` : ""}`).join(" ")).toBe("km/h");
@@ -350,7 +344,7 @@ test.describe("a unit picked from Find outside the view (R893)", () => {
     await expect(rows(page).first()).toHaveAttribute("data-id", "pfx:k");
     await tap(page, ["enter"]);
     await expect(find(page)).toBeHidden();
-    await up(page);
+    await inUnits(page);
     expect(await page.evaluate(() => window.n62.unitView?.view.line)).toBe("3");
     expect(await page.evaluate(() => window.n62.unitView?.view.activeId)).toBe("u1");
     expect(await page.evaluate(() => window.n62.unitView?.view.model("u1")?.armed)).toEqual({ prefix: "k", sqrt: false });

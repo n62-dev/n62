@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { parse } from "yaml";
-import { open, tap } from "./helpers.ts";
+import { open, tap, inUnits } from "./helpers.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 interface Act { special?: string; opens?: boolean }
@@ -154,7 +154,7 @@ for (const [w, h] of [[412, 915], [360, 740]] as const)
     await page.setViewportSize({ width: w, height: h });
     await open(page);
     await tap(page, ["shift", "tmpl"]);
-    await page.waitForFunction(() => window.n62.unitView !== undefined && document.querySelector('[data-pad="unit"]') !== null);
+    await inUnits(page);
     const cells = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".pad .key[data-pad]")].map((k) => k.dataset["key"] ?? ""));
     expect(cells.length, "the pad is up").toBeGreaterThan(40);
     for (const [brightness, keys] of [["dark", "colour"], ["light", "colour"], ["dark", "plain"], ["light", "plain"]] as const) {

@@ -4,14 +4,8 @@
 // (a row keeps its slots by id). The real engine. Expected values: derived ((9.81 ± 0.01) × 70 = 686.70 ± 0.70, so
 // F ÷ 0.002 m² = 343350 ± 350 Pa = 343.35 ± 0.35 kPa; F + F = 1373.4 ± 1.4, one input, not √2 × 0.7).
 import { expect, test, type Page } from "@playwright/test";
-import { flick, lastResult, open, tap } from "./helpers.ts";
+import { flick, lastResult, open, tap, unitsKey } from "./helpers.ts";
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
-const unitsKey = async (page: Page): Promise<void> => {
-  await flick(page, "tmpl", "up");
-  await up(page);
-};
 const leave = async (page: Page): Promise<void> => {
   await tap(page, ["esc"]);
   await page.waitForFunction(() => window.n62.unitView === undefined);

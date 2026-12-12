@@ -1,0 +1,105 @@
+# Upstream: giac 2.1.0 gen.cc sign, real mode (G852; N62 night review 2026-12-08, be-3): an integer power b^n and inv(b) of a base with a numeric value took the base's fastsign, which reads a root with an even denominator as positive; Giac holds (pi-4)^(-1/2) as (sqrt(pi-4))^-1, so sign((pi-4)^(-1/2)) was 1 (right -i: the principal power |b|^(-1/2)*exp(-i*pi/2)), sign(sin(4)^(-3/2)) -1 (right i), sign((pi-4)^(-1/4)) 1 (right exp(-i*pi/4)), sign((pi-4)^(3/4)) 1 (right exp(3*i*pi/4)), sign(1/sqrt(pi-4)) i (inv took the base's sign; right -i); and pow's 0^x, which asks sign(x), gave 0^(sin(4)^(-1/2)) = 0 (an exponent of real part 0: no value). Now sign(b^n) = sign(b)^n and sign(1/b) = 1/sign(b), written exp(n*z) for a sign exp(z) and exp(i*n*arg(s)) for an exact s with an i; an undecided sign(b) leaves sign unevaluated; a base with a free name keeps Giac's path (sign(x^(-1/2)) = 1). A sum with a numeric value took fastsign too: sign(sqrt(pi-4)+1) was 1 (right z/|z| = 0.7335+0.6796*i), sign(sqrt(pi-4)*sqrt(2-pi)+1/2) 1 (right -1). Now each term's sign is asked: a term whose sign has an i gives z/|z| from Giac's exact re(z) and im(z) (i*sign(im z) when re(z) is 0, sign(re z) when im(z) is 0); terms all of sign 1 (or all -1) give it; real signs of both kinds skip fastsign, so the float decides as for any real sum; an undecided term keeps Giac's path.
+# Changed by Pascaline contributors, 2026-12-12
+--- a/src/gen.cc
++++ b/src/gen.cc
+@@ -9359,10 +9359,91 @@
+     return res;
+   }
+ 
++  // N62 patch 0094 (G852): s^n for the sign s of a base with a numeric value, n an integer (-1 for inv): s itself for 1 and
++  // -1 (s^n), exp(n*z) for s = exp(z), exp(i*n*arg(s)) for an exact s with an i (|s| = 1, so 1/s is conj(s)); undef when s is
++  // undecided or 0
++  static gen sign_unit_power(const gen & s,int n,GIAC_CONTEXT){
++    if (is_one(s) || is_minus_one(s))
++      return pow(s,gen(n),contextptr);
++    if (s.is_symb_of_sommet(at_exp))
++      return exp(gen(n)*s._SYMBptr->feuille,contextptr);
++    if (has_i(s) && !s.is_symb_of_sommet(at_sign))
++      return exp(cst_i*gen(n)*arg(s,contextptr),contextptr);
++    return undef;
++  }
++
+   gen sign(const gen & a,GIAC_CONTEXT){
+     if (is_equal(a))
+       return apply_to_equal(a,sign,contextptr);
++    bool skipfast=false;
+     if (complex_mode(contextptr)==0 && !has_i(a)){
++      // N62 patch 0094 (G852): an integer power b^n and inv(b) of a base with a numeric value took the base's fastsign (sign of
++      // inv(b) the base's sign), which takes a root with an even denominator as positive: Giac holds (pi-4)^(-1/2) as
++      // (sqrt(pi-4))^-1, so its sign was 1 (right -i, exp(-i*pi/2)), sign(1/sqrt(pi-4)) was i (right -i), and
++      // (pi-4)^(3/4) = ((pi-4)^(1/4))^3 had sign 1 (right exp(3*i*pi/4)). sign(b^n) = sign(b)^n, the sign of 1/b is 1/sign(b);
++      // an undecided sign(b) leaves sign unevaluated
++      if (a.is_symb_of_sommet(at_inv) || (a.is_symb_of_sommet(at_pow) && a._SYMBptr->feuille.type==_VECT && a._SYMBptr->feuille._VECTptr->size()==2 && a._SYMBptr->feuille._VECTptr->back().type==_INT_)){
++	bool isinv=a.is_symb_of_sommet(at_inv);
++	gen b=isinv?a._SYMBptr->feuille:a._SYMBptr->feuille._VECTptr->front(),bf;
++	int n=isinv?-1:a._SYMBptr->feuille._VECTptr->back().val;
++	if (b.type!=_VECT && has_evalf(b,bf,1,contextptr)){
++	  gen s=sign(b,contextptr);
++	  if (!is_exactly_zero(s)){
++	    gen res=sign_unit_power(s,n,contextptr);
++	    if (is_undef(res))
++	      return new_ref_symbolic(symbolic(at_sign,a));
++	    return res;
++	  }
++	}
++      }
++      // N62 patch 0094 (G852): a sum with a numeric value took fastsign, which reads every root with an even denominator as
++      // positive: sign(sqrt(pi-4)+1) was 1 (right z/|z| = 0.7335+0.6796*i), sign(sqrt(pi-4)*sqrt(2-pi)+1/2) was 1 (right -1).
++      // Each term's sign is asked: one with an i gives z/|z| from Giac's exact re(z) and im(z) (i*sign(im) for re 0, sign(re)
++      // for im 0); all 1 or all -1 give it; real signs of both kinds skip fastsign (the float decides as for any real sum);
++      // an undecided term keeps Giac's path
++      if (a.is_symb_of_sommet(at_plus) && a._SYMBptr->feuille.type==_VECT){
++	gen af;
++	if ( (!lop(a,at_pow).empty() || !lop(a,at_exp).empty()) && has_evalf(a,af,1,contextptr)){
++	  const vecteur & v=*a._SYMBptr->feuille._VECTptr;
++	  int common=0;
++	  bool mixed=false,nonreal=false,undecided=false;
++	  for (size_t i=0;i<v.size();++i){
++	    gen s=sign(v[i],contextptr);
++	    if (is_one(s) || is_minus_one(s)){
++	      int si=is_one(s)?1:-1;
++	      if (!common)
++		common=si;
++	      else if (common!=si)
++		mixed=true;
++	      continue;
++	    }
++	    if (is_exactly_zero(s))
++	      continue;
++	    if (has_i(s) && !s.is_symb_of_sommet(at_sign))
++	      nonreal=true;
++	    else
++	      undecided=true;
++	  }
++	  if (nonreal){
++	    gen r=re(a,contextptr),m=im(a,contextptr);
++	    bool r0=is_exactly_zero(ratnormal(r,contextptr)),m0=is_exactly_zero(ratnormal(m,contextptr));
++	    if (r0 && !m0)
++	      return cst_i*sign(m,contextptr);
++	    if (m0 && !r0 && r!=a)
++	      return sign(r,contextptr);
++	    if (!r0 && !m0){
++	      gen z=r+cst_i*m;
++	      return z/abs(z,contextptr);
++	    }
++	  }
++	  else if (!undecided){
++	    if (common && !mixed)
++	      return common;
++	    if (mixed)
++	      skipfast=true;
++	  }
++	}
++      }
+       if (a.is_symb_of_sommet(at_exp)){
+ 	// N62 patch 0088 (G830f1): exp(z) was taken as positive for any z with no literal i, right for a real-assumed name
+ 	// (sign(exp(x)) = 1) but not for a constant with a non-real value: sign(exp(sqrt(sin(4)))) was 1 (sin 4 < 0, so
+@@ -9457,7 +9538,7 @@
+     case _FRAC:
+       return sign(a._FRACptr->num,contextptr)*sign(a._FRACptr->den,contextptr);
+     }
+-    int fs=fastsign(a,contextptr);
++    int fs=skipfast?0:fastsign(a,contextptr); // N62 patch 0094: skipfast, see above
+     if (fs)
+       return fs;
+     gen b=evalf_double(a,1,contextptr);

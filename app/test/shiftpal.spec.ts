@@ -5,7 +5,7 @@
 // Every cell is picked here by key or by tap and evaluated; the entry strings are what MathLive writes (the parser
 // cases of tests/golden/parser.yaml group "palettes" use them). Expected values derived by hand.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, flick, lastResult, open, sheet, sheetKey, tap } from "./helpers.ts";
+import { entryValue, flick, lastResult, open, sheet, sheetKey, tap, unitsKey } from "./helpers.ts";
 
 test.beforeEach(async ({ page }) => {
   await open(page, "");
@@ -208,8 +208,7 @@ test("Shift + 9 %: 5% is 0.05; 250 ± 0.4 % in the unit view with a kPa slot is 
   await sheetKey(page, ["enter"]); // Shift + 9 opens on the last pick, %
   await expect(sheet(page)).toBeHidden();
   expect(await entryValue(page)).toBe("250\\pm0.4\\%");
-  await flick(page, "tmpl", "up");
-  await page.waitForFunction(() => window.n62.unitView !== undefined && document.querySelector('[data-pad="unit"]') !== null);
+  await unitsKey(page);
   await tap(page, ["d4", "add"]); // k, Pa
   await flick(page, "enter", "up");
   const result = page.getByTestId("unit-result");

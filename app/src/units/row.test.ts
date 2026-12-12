@@ -121,9 +121,10 @@ describe.skipIf(!giacAvailable())("the unit row (R63, real Giac)", () => {
     expect(s.home).toHaveLength(1);
     s.flushHistory();
     const r = await session(kv);
-    const back = r.home[0] as HistoryItem;
+    expect(r.home).toEqual([]); // R1007: read back into Units' list
+    const back = r.units[0] as HistoryItem;
     expect(r.chipFor(back)).toEqual(quantityChip(q));
-    expect(r.lastChip("home")).toEqual(quantityChip(q)); // Ans after a unit result is the same chip
+    expect(r.lastChip("units")).toEqual(quantityChip(q)); // Ans after a unit result is the same chip
     expect(r.display(back)).toEqual({ text: "0.157079632679 m", latex: `0.157079632679${unitLatex("m")}` });
     expect(r.mark(back)?.mark).toBe("≈");
     expect(rowSlots(back)).toEqual({ u2: MM, end: M });
@@ -149,7 +150,7 @@ describe.skipIf(!giacAvailable())("the unit row (R63, real Giac)", () => {
     const s2 = await session(kv);
     putRow(s2, row);
     s2.flushHistory();
-    expect((await session(kv)).home[0]?.facts?.uncDigits).toBe(1);
+    expect((await session(kv)).units[0]?.facts?.uncDigits).toBe(1); // (R1007: read back into Units' list)
     expect(s.chipFor(it)).toMatchObject({ value: "4936/125", exact: false, unc: "sqrt(1548381)/1000" });
     expect(s.display(it).text).toBe("39.488 ± 1.2 m²");
     s.setDecimalMark("comma");
@@ -197,7 +198,7 @@ describe.skipIf(!giacAvailable())("the unit row (R63, real Giac)", () => {
     const s = await session(kv);
     putRow(s, row);
     s.flushHistory();
-    expect((await session(kv)).home[0]?.units?.unc).toEqual(unc);
+    expect((await session(kv)).units[0]?.units?.unc).toEqual(unc);
   });
 
   it("a row stored before G273 (σ's text and shown only) is still read", async () => {
@@ -208,7 +209,7 @@ describe.skipIf(!giacAvailable())("the unit row (R63, real Giac)", () => {
     const s = await session(kv);
     putRow(s, old);
     s.flushHistory();
-    const back = (await session(kv)).home[0] as HistoryItem;
+    const back = (await session(kv)).units[0] as HistoryItem;
     expect(back.units?.unc).toEqual({ text: "1.2", shown: "39.5 ± 1.2" });
     expect((await session(kv)).display(back).text).toBe("39.488 ± 1.2 m²");
   });
@@ -246,7 +247,7 @@ describe.skipIf(!giacAvailable())("the unit row (R63, real Giac)", () => {
     units["slots"] = { u2: { tokens: [{ unit: "m m" }] }, end: "m", x9: M };
     units["text"] = 5; // not a string: the text adds nothing, the drawn unit stays (R63f1)
     const r = await session(kv);
-    const back = r.home[0] as HistoryItem;
+    const back = r.units[0] as HistoryItem;
     expect(r.chipFor(back)).toBeUndefined();
     expect(rowSlots(back)).toBeUndefined();
     expect(r.display(back)).toEqual({ text: "0.157079632679", latex: `0.157079632679${unitLatex("m")}` });
@@ -269,7 +270,7 @@ describe.skipIf(!giacAvailable())("the unit row (R63, real Giac)", () => {
     expect(s.home[1]?.ans).toMatchObject({ value: "5", shown: "5", from: src.uid });
     expect(drawn(s.home[1] as HistoryItem)).toBe("\\ansv{5}\\times2\\,\\mathrm{m}");
     s.flushHistory();
-    const back = (await session(kv)).home[1] as HistoryItem;
+    const back = (await session(kv)).units[0] as HistoryItem; // (R1007: Units' list; Home keeps 5 and 7)
     expect(back.ans).toEqual(s.home[1]?.ans);
     expect(drawn(back)).toBe("\\ansv{5}\\times2\\,\\mathrm{m}");
     const rows = [s.home[0], back].map((r) => JSON.parse(sessionLine(r as HistoryItem, { t: new Date(0), app: "0.1.0" }) ?? "null") as PyRow);

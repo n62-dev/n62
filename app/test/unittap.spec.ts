@@ -2,10 +2,8 @@
 // R801 (owner, 2026-11-20, walk point B4): a tap on a unit slot makes it the active slot (refused as ◀ ▶ is when the active
 // slot cannot be left), and after any tap that opens no sheet the keys stay with the unit view (the focus is on its element).
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, flick, open, tap } from "./helpers.ts";
+import { entryValue, open, tap, inUnits, unitsKey } from "./helpers.ts";
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
 const activeId = (page: Page): Promise<string | undefined> => page.evaluate(() => window.n62.unitView?.view.activeId);
 const slot = (page: Page, id: string): Promise<string> =>
   page.evaluate((id) => {
@@ -45,8 +43,7 @@ for (const [w, h] of [[412, 915], [360, 740]] as const) {
       await open(page, "engine=fake");
       await tap(page, ["d5", "enter"]); // a Home row to tap later
       await tap(page, ["d1", "add", "d2"]);
-      await flick(page, "tmpl", "up");
-      await up(page);
+      await unitsKey(page);
     });
 
     test("a tap on the second slot's box makes it active, and the pad's k, m fill it", async ({ page }) => {
@@ -112,8 +109,7 @@ for (const [w, h] of [[412, 915], [360, 740]] as const) {
       await page.waitForFunction(() => window.n62.unitView === undefined);
       await page.evaluate(() => window.n62.entry.clear());
       await tap(page, ["d3", "div", "d4"]);
-      await flick(page, "tmpl", "up");
-      await up(page);
+      await unitsKey(page);
       expect(await page.evaluate(() => window.n62.unitView?.view.ids)).toEqual(["u1", "u2"]);
       expect(await activeId(page)).toBe("u1");
       await tapFromTop(page, 1); // the denominator
@@ -143,7 +139,7 @@ test.describe("R918: a tap on the history under the unit view", () => {
     await tap(page, ["d5", "enter"]);
     await expect(row(page)).toBeVisible();
     await tap(page, ["d7", "d2", "shift", "tmpl"]);
-    await up(page);
+    await inUnits(page);
     await tap(page, ["d4", "d9"]); // k m: the view reads 72 km
     expect(await slot(page, "u1")).toBe("k:m");
   });
@@ -222,7 +218,7 @@ test("R918: a tap on a row while the view's code loads leaves no pick under the 
   await expect(row).toBeVisible();
   await tap(page, ["d7", "d2", "shift", "tmpl"]);
   await row.tap();
-  await up(page);
+  await inUnits(page);
   await expect(page.locator('[data-selected="true"]')).toHaveCount(0);
   expect(await entryValue(page)).toBe("72");
 });

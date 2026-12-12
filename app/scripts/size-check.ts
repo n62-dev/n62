@@ -670,8 +670,15 @@ export const LAZY_PARTS = ["src/views/sheetKeys.ts", "src/views/tmplSheet.ts", "
  *  60,442 B + 0.05 kB, rounded up to 10 B.
  *  60,500 → 60,570 B (R991f1, c48: Android back before backLayer.ts is in closes the newest waiting layer at once, in order with
  *  the keys): its base (phase-1 7bb5c438d) measures 60,488 B (171,082 B raw), the branch 60,518 B (171,097 B raw): the front's
- *  list of waiting layers, its popstate closing the newest and putting the guard up again. 60,518 B + 0.05 kB, rounded up to 10 B. */
-export const START_PIN_GZIP = 60_570;
+ *  list of waiting layers, its popstate closing the newest and putting the guard up again. 60,518 B + 0.05 kB, rounded up to 10 B.
+ *  60,570 → 60,750 B (R781f1, Hand = Left keeps a run's order): its base (phase-1 465a25d9e) measures 60,527 B (171,264 B raw), the
+ *  branch 60,693 B (171,684 B raw): keyboard.yaml's `runs:` (six id lists), keyboard.ts handPlace and Keypad.svelte's --hand-col and
+ *  data-run per key (the CSS replaces R781's two ◀ ▶ rules). 60,693 B + 0.05 kB, rounded up to 10 B.
+ *  60,750 → 60,820 B (R1007, Units' own history list): phase-1 ab08f051a within the 60,750 B pin (not re-measured), the branch
+ *  60,766 B (171,843 B raw): Session.units, its write and read (the stored lists by one loop), the pending row's search over three
+ *  lists, the third Undo copy and lineView (Units' Enter runs as Home's, main.ts's kept line too); the move of old rows
+ *  (state/unitsMove.ts) rides in the stored rows' reader's lazy chunk. 60,766 B + 0.05 kB, rounded up to 10 B. */
+export const START_PIN_GZIP = 60_820;
 
 /** R103 (vr-4): the classic inline scripts of index.html run before the first paint, outside every chunk: the stored look
  *  (R50e) and the too-old WebView check. Their gzip sizes, each script alone and summed (as the start chunk sums its

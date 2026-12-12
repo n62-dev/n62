@@ -4,7 +4,7 @@
 // a full-screen window (R778) has none; a key's pop (a key, not a window) has none. The expected colour is the token's own value,
 // read from the page. At 412 × 915, the real engine for the uncertainty sheet.
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, openCopyAs, sheet, sheetKey, tap } from "./helpers.ts";
+import { flick, open, openCopyAs, sheet, sheetKey, tap, unitsKey } from "./helpers.ts";
 
 test.use({ viewport: { width: 412, height: 915 } });
 
@@ -60,8 +60,7 @@ test("the uncertainty sheet has a 2 px edge in --sheet-edge", async ({ page }) =
   // (12.34 ± 0.05) m × (3.2 ± 0.1) m in the unit view, then out of it (uncsheet.spec.ts t10)
   await tap(page, ["d1", "d2", "dot", "d3", "d4", "shift", "comma", "d0", "dot", "d0", "d5"]);
   await tap(page, ["mul", "d3", "dot", "d2", "shift", "comma", "d0", "dot", "d1"]);
-  await flick(page, "tmpl", "up");
-  await page.waitForFunction(() => window.n62.unitView !== undefined && document.querySelector('[data-pad="unit"]') !== null);
+  await unitsKey(page);
   await tap(page, ["d9", "enter", "d9"]);
   await flick(page, "enter", "up");
   await expect(page.getByTestId("unit-result").locator(".value")).toHaveText("39.5 ± 1.2");

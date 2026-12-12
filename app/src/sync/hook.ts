@@ -61,7 +61,7 @@ export function hookRows(session: Session, p: FeedPorts): () => Promise<void> {
   };
   const scan = (): void => {
     const now = new Date();
-    for (const row of [...session.home, ...session.cas]) {
+    for (const row of [...session.home, ...session.cas, ...session.units]) {
       if ((row.status !== "done" && row.status !== "error") || row.uid === undefined || row.at === undefined || row.at < pageStart) continue;
       const key = `${row.uid} ${row.at} ${row.status} ${row.text}`;
       if (handed.has(key)) continue;

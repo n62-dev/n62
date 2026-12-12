@@ -37,7 +37,7 @@ export { liveItem, nameLatex }; // (R508: they live in liveItem.ts, which Find's
  *  never holds it). It is dropped by the next Enter on the line, as Clear history's Undo is: an input newer than the copy's
  *  `seen` row. A module's, not Session's, so the start chunk holds none of it. */
 let copy = $state.raw<{ session: Session; rows: readonly LoggedDef[]; seen: number; replaced?: true } | null>(null);
-const newest = (s: Session): number => Math.max(0, ...[...s.home, ...s.cas].filter((i) => i.status !== "note").map((i) => i.id));
+const newest = (s: Session): number => Math.max(0, ...[...s.home, ...s.cas, ...s.units].filter((i) => i.status !== "note").map((i) => i.id));
 /** The Undo copy of `session` while it holds: nothing was entered since it was taken. */
 export function undoCopy(session: Session): readonly LoggedDef[] | null {
   return copy && copy.session === session && newest(session) <= copy.seen ? copy.rows : null;
@@ -61,7 +61,7 @@ async function replace(session: Session, n: UserName, latex: string): Promise<bo
   const seen = newest(session);
   if (rows.length) copy = { session, rows, seen, replaced: true };
   await job;
-  const row = [...session.home, ...session.cas].find((i) => i.id === seen);
+  const row = [...session.home, ...session.cas, ...session.units].find((i) => i.id === seen);
   if (row?.status !== "done" && copy?.seen === seen) copy = null;
   await session.refreshNames();
   return true;

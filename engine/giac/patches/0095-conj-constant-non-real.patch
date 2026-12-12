@@ -7,7 +7,7 @@
  	}
        }
 +      {
-+	// N62 patch 0093 (G850): conj of an analytic function was the function of conj of its argument, and a constant
++	// N62 patch 0095 (G850): conj of an analytic function was the function of conj of its argument, and a constant
 +	// with no literal i is its own conj, so a constant non-real only by its value was its own conjugate:
 +	// conj(sqrt(pi-4)) = sqrt(pi-4) (right -i*sqrt(4-pi)), conj(ln(pi-4)), and trn and dot through it. An argument with
 +	// a numeric value (no free name) is re(z)-i*im(z) from Giac's exact re and im, itself when im(z) is 0; parts that

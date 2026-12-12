@@ -3,15 +3,13 @@
 // then one filled segment `Units` where an app's views stand; a tap on it is Esc; the word is dropped under 400 px (the glyph
 // alone), the name stays for the screen reader. The bar's fit rule is statusfit.spec.ts's.
 import { expect, test, type Page } from "@playwright/test";
-import { hwOn, open, tap } from "./helpers.ts";
+import { hwOn, open, tap, inUnits } from "./helpers.ts";
 
 const SIZES = [[360, 740], [412, 839]] as const;
 const seg = (page: Page) => page.getByTestId("unit-place");
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
 const openView = async (page: Page): Promise<void> => {
   await tap(page, ["shift", "tmpl"]);
-  await up(page);
+  await inUnits(page);
 };
 const closed = async (page: Page): Promise<void> => {
   await page.waitForFunction(() => window.n62.unitView === undefined);

@@ -107,28 +107,28 @@ Digits:=40:; pc("g830f1-zero-pow-exp-i-sqrt-neg-sin4",'(0^(exp(i*sqrt(-sin(4))))
 // patch 0088-sign-exp-constant-non-real.patch
 // g830f1-zero-pow-1-plus-i (home.yaml, derived)
 Digits:=40:; pc("g830f1-zero-pow-1-plus-i",'(0^(1+i))',0,1/10^30);
-// patch 0093-conj-constant-non-real.patch
+// patch 0095-conj-constant-non-real.patch
 // g850-conj-sqrt-pi-minus-4 (home.yaml, oracle)
 Digits:=40:; pc("g850-conj-sqrt-pi-minus-4",'(conj(sqrt(pi-4)))',-(926502750352/10^12)*i,5/10^13);
-// patch 0093-conj-constant-non-real.patch
+// patch 0095-conj-constant-non-real.patch
 // g850-conj-pow-pi-minus-4-neg-half (home.yaml, oracle)
 Digits:=40:; pc("g850-conj-pow-pi-minus-4-neg-half",'(conj((pi-4)^(-1/2)))',(107932761087/10^11)*i,5/10^12);
-// patch 0093-conj-constant-non-real.patch
+// patch 0095-conj-constant-non-real.patch
 // g850-conj-ln-pi-minus-4 (home.yaml, oracle)
 Digits:=40:; pc("g850-conj-ln-pi-minus-4",'(conj(ln(pi-4)))',-(152676529442/10^12)-(314159265359/10^11)*i,5/10^13+5/10^12);
-// patch 0093-conj-constant-non-real.patch
+// patch 0095-conj-constant-non-real.patch
 // g850-conj-asin-pi (home.yaml, oracle)
 Digits:=40:; pc("g850-conj-asin-pi",'(conj(asin(pi)))',(157079632679/10^11)+(181152627246/10^11)*i,5/10^12+5/10^12);
-// patch 0093-conj-constant-non-real.patch
+// patch 0095-conj-constant-non-real.patch
 // g850-conj-sqrt-1-minus-sqrt2 (home.yaml, oracle)
 Digits:=40:; pc("g850-conj-sqrt-1-minus-sqrt2",'(conj(sqrt(1-sqrt(2))))',-(643594252906/10^12)*i,5/10^13);
-// patch 0093-conj-constant-non-real.patch
+// patch 0095-conj-constant-non-real.patch
 // g850-conj-exp-sqrt-sin4 (home.yaml, oracle)
 Digits:=40:; pc("g850-conj-exp-sqrt-sin4",'(conj(exp(sqrt(sin(4)))))',(644869378445/10^12)-(764292800401/10^12)*i,5/10^13+5/10^13);
-// patch 0093-conj-constant-non-real.patch
+// patch 0095-conj-constant-non-real.patch
 // g850-conj-times-self (home.yaml, oracle)
 Digits:=40:; pc("g850-conj-times-self",'(conj(sqrt(pi-4))*sqrt(pi-4))',(85840734641/10^11),5/10^13);
-// patch 0093-conj-constant-non-real.patch
+// patch 0095-conj-constant-non-real.patch
 // g850-dot-sqrt-pi-minus-4 (home.yaml, oracle)
 Digits:=40:; pc("g850-dot-sqrt-pi-minus-4",'(dot([sqrt(pi-4),1],[sqrt(pi-4),1]))',(185840734641/10^11),5/10^12);
 // patch 0075-pow-of-pow-complex-exponent.patch
@@ -590,6 +590,51 @@ Digits:=40:; pc("g603f1-product-k-1-5/2",'(product(k,k,1,5/2))',2,5/10^12);
 // patch 0086-product-number-bounds-whole-k.patch
 // g603f1-product-k-3/2-3 (home.yaml, derived)
 Digits:=40:; pc("g603f1-product-k-3/2-3",'(product(k,k,3/2,3))',6,5/10^12);
+// patch 0093-sqrt-inv-power-negative.patch
+// g851-sqrt-inv-times-sqrt-cubed (home.yaml, derived)
+Digits:=40:; pc("g851-sqrt-inv-times-sqrt-cubed",'(sqrt(1/(pi-4)^3)*sqrt((pi-4)^3))',-1,5/10^12);
+// patch 0093-sqrt-inv-power-negative.patch
+// g851-surd-inv-pi-minus-4-cubed-2 (home.yaml, oracle)
+Digits:=40:; pc("g851-surd-inv-pi-minus-4-cubed-2",'(surd(1/(pi-4)^3,2))',(125736064047/10^11)*i,5/10^12);
+// patch 0093-sqrt-inv-power-negative.patch
+// g851-sqrt-inv-pi-minus-4-seventh (home.yaml, oracle)
+Digits:=40:; pc("g851-sqrt-inv-pi-minus-4-seventh",'(sqrt(1/(pi-4)^7))',(170636922514/10^11)*i,5/10^12);
+// patch 0093-sqrt-inv-power-negative.patch
+// g851-sqrt-inv-e-minus-3-cubed (home.yaml, oracle)
+Digits:=40:; pc("g851-sqrt-inv-e-minus-3-cubed",'(sqrt(1/(e-3)^3))',(668771425073/10^11)*i,5/10^12);
+// patch 0094-sign-negative-exponent-root.patch
+// g852-sign-pi-minus-4-pow-neg-half (home.yaml, derived)
+Digits:=40:; pc("g852-sign-pi-minus-4-pow-neg-half",'(sign((pi-4)^(-1/2)))',-i,5/10^12);
+// patch 0094-sign-negative-exponent-root.patch
+// g852-sign-sin4-pow-neg-3-2 (home.yaml, derived)
+Digits:=40:; pc("g852-sign-sin4-pow-neg-3-2",'(sign(sin(4)^(-3/2)))',i,5/10^12);
+// patch 0094-sign-negative-exponent-root.patch
+// g852-sign-pi-minus-4-pow-neg-quarter (home.yaml, derived)
+Digits:=40:; pc("g852-sign-pi-minus-4-pow-neg-quarter",'(sign((pi-4)^(-1/4)))',(707106781187/10^12)-(707106781187/10^12)*i,5/10^13+5/10^13);
+// patch 0094-sign-negative-exponent-root.patch
+// g852-sign-two-neg-half-roots (home.yaml, derived)
+Digits:=40:; pc("g852-sign-two-neg-half-roots",'(sign((2-pi)^(-1/2)*(3-pi)^(-1/2)))',-1,5/10^12);
+// patch 0094-sign-negative-exponent-root.patch
+// g852-sign-inv-sqrt-pi-minus-4 (home.yaml, derived)
+Digits:=40:; pc("g852-sign-inv-sqrt-pi-minus-4",'(sign(1/sqrt(pi-4)))',-i,5/10^12);
+// patch 0094-sign-negative-exponent-root.patch
+// g852-sign-pi-minus-4-pow-3-4 (home.yaml, derived)
+Digits:=40:; pc("g852-sign-pi-minus-4-pow-3-4",'(sign((pi-4)^(3/4)))',-(707106781187/10^12)+(707106781187/10^12)*i,5/10^13+5/10^13);
+// patch 0094-sign-negative-exponent-root.patch
+// g852-sign-sqrt-pi-minus-4-plus-1 (home.yaml, oracle)
+Digits:=40:; pc("g852-sign-sqrt-pi-minus-4-plus-1",'(sign(sqrt(pi-4)+1))',(733549698967/10^12)+(679635813613/10^12)*i,5/10^13+5/10^13);
+// patch 0094-sign-negative-exponent-root.patch
+// g852-sign-root-product-plus-half (home.yaml, derived)
+Digits:=40:; pc("g852-sign-root-product-plus-half",'(sign(sqrt(pi-4)*sqrt(2-pi)+1/2))',-1,5/10^12);
+// patch 0094-sign-negative-exponent-root.patch
+// g852-sign-inv-exp-sqrt-sin4 (home.yaml, oracle)
+Digits:=40:; pc("g852-sign-inv-exp-sqrt-sin4",'(sign(1/exp(sqrt(sin(4)))))',(644869378445/10^12)-(764292800401/10^12)*i,5/10^13+5/10^13);
+// patch 0087-sign-even-root-constant-radicand.patch
+// g852-keep-sign-pi-minus-4-pow-3-2 (home.yaml, derived)
+Digits:=40:; pc("g852-keep-sign-pi-minus-4-pow-3-2",'(sign((pi-4)^(3/2)))',-i,5/10^12);
+// patch 0087-sign-even-root-constant-radicand.patch
+// g852-keep-sign-pi-minus-4-pow-quarter (home.yaml, derived)
+Digits:=40:; pc("g852-keep-sign-pi-minus-4-pow-quarter",'(sign((pi-4)^(1/4)))',(707106781187/10^12)+(707106781187/10^12)*i,5/10^13+5/10^13);
 // patch 0003-complex-tanh-mpfr.patch
 // prec-g50-tanh(i)-12 (precision.yaml, oracle)
 Digits:=40:; pc("prec-g50-tanh(i)-12",'(tanh(i))',(155740772465/10^11)*i,5/10^12);
@@ -1466,6 +1511,39 @@ Digits:=40:; pc("g783-subst-ln-inv-y-plus-1-neg3-30",'(subst(ln(1/(y+1)),y=-3))'
 // patch 0057-ln-sqrt-inv-negative-real.patch
 // g783-subst-ln-y-pow-neg1-neg2-30 (precision.yaml, oracle)
 Digits:=40:; pc("g783-subst-ln-y-pow-neg1-neg2-30",'(subst(ln(y^-1),y=-2))',-(693147180559945309417232121458/10^30)+(314159265358979323846264338328/10^29)*i,5/10^31+5/10^30);
+// patch 0093-sqrt-inv-power-negative.patch
+// g851-sqrt-inv-pi-minus-4-cubed-12 (precision.yaml, oracle)
+Digits:=40:; pc("g851-sqrt-inv-pi-minus-4-cubed-12",'(sqrt(1/(pi-4)^3))',(125736064047/10^11)*i,5/10^12);
+// patch 0093-sqrt-inv-power-negative.patch
+// g851-sqrt-inv-pi-minus-4-cubed-30 (precision.yaml, oracle)
+Digits:=40:; pc("g851-sqrt-inv-pi-minus-4-cubed-30",'(sqrt(1/(pi-4)^3))',(125736064047140587146768904259/10^29)*i,5/10^30);
+// patch 0093-sqrt-inv-power-negative.patch
+// g851-sqrt-inv-pi-minus-4-fifth-12 (precision.yaml, oracle)
+Digits:=40:; pc("g851-sqrt-inv-pi-minus-4-fifth-12",'(sqrt(1/(pi-4)^5))',(146475987855/10^11)*i,5/10^12);
+// patch 0093-sqrt-inv-power-negative.patch
+// g851-sqrt-inv-pi-minus-4-fifth-30 (precision.yaml, oracle)
+Digits:=40:; pc("g851-sqrt-inv-pi-minus-4-fifth-30",'(sqrt(1/(pi-4)^5))',(146475987854669578428700581625/10^29)*i,5/10^30);
+// patch 0093-sqrt-inv-power-negative.patch
+// g851-sqrt-inv-1-minus-sqrt2-cubed-12 (precision.yaml, oracle)
+Digits:=40:; pc("g851-sqrt-inv-1-minus-sqrt2-cubed-12",'(sqrt(1/(1-sqrt(2))^3))',(375114220097/10^11)*i,5/10^12);
+// patch 0093-sqrt-inv-power-negative.patch
+// g851-sqrt-inv-1-minus-sqrt2-cubed-30 (precision.yaml, oracle)
+Digits:=40:; pc("g851-sqrt-inv-1-minus-sqrt2-cubed-30",'(sqrt(1/(1-sqrt(2))^3))',(375114220096565723942376134354/10^29)*i,5/10^30);
+// patch 0093-sqrt-inv-power-negative.patch
+// g851-sqrt-inv-sin4-cubed-12 (precision.yaml, oracle)
+Digits:=40:; pc("g851-sqrt-inv-sin4-cubed-12",'(sqrt(1/sin(4)^3))',(151888945498/10^11)*i,5/10^12);
+// patch 0093-sqrt-inv-power-negative.patch
+// g851-sqrt-inv-sin4-cubed-30 (precision.yaml, oracle)
+Digits:=40:; pc("g851-sqrt-inv-sin4-cubed-30",'(sqrt(1/sin(4)^3))',(151888945498047330435320967265/10^29)*i,5/10^30);
+// patch 0093-sqrt-inv-power-negative.patch
+// g851-inv-sqrt-inv-pi-minus-4-cubed-12 (precision.yaml, oracle)
+Digits:=40:; pc("g851-inv-sqrt-inv-pi-minus-4-cubed-12",'(1/sqrt(1/(pi-4)^3))',-(795316767372/10^12)*i,5/10^13);
+// patch 0093-sqrt-inv-power-negative.patch
+// g851-inv-sqrt-inv-pi-minus-4-cubed-30 (precision.yaml, oracle)
+Digits:=40:; pc("g851-inv-sqrt-inv-pi-minus-4-cubed-30",'(1/sqrt(1/(pi-4)^3))',-(795316767371597544348395335057/10^30)*i,5/10^31);
+// patch 0093-sqrt-inv-power-negative.patch
+// g851-sqrt-inv-exp-3-acosh-neg2-12 (precision.yaml, derived)
+Digits:=40:; pc("g851-sqrt-inv-exp-3-acosh-neg2-12",'(sqrt(1/exp(3*acosh(-2))))',(138700708242/10^12)*i,5/10^13);
 // patch 0092-pow-of-pow-odd-root-free-base.patch
 // g837-int-cuberoot-cube-neg1-0 (precision.yaml, oracle)
 Digits:=40:; pc("g837-int-cuberoot-cube-neg1-0",'(int((x^3)^(1/3),x,-1,0))',(25/10^2)+(433012701892/10^12)*i,5/10^13+5/10^13);

@@ -6,7 +6,7 @@
 // The real engine (Giac's free test).
 import { expect, test, type Page } from "@playwright/test";
 import { finger } from "./core-lib.ts";
-import { flick, lastResult, open, tap } from "./helpers.ts";
+import { flick, lastResult, open, tap, unitsKey } from "./helpers.ts";
 
 const ready = (page: Page): Promise<unknown> => page.waitForFunction(() => window.n62?.session.engineState === "ready", undefined, { timeout: 30_000 });
 const find = (page: Page) => page.getByTestId("find");
@@ -75,8 +75,7 @@ test("T1 in the unit view: each of Giac's own names is refused with the reason, 
   for (const n of T1) {
     await page.evaluate((l) => window.n62.entry.set(l), `\\operatorname{${n}}\\cdot`);
     await tap(page, ["d3"]);
-    await flick(page, "tmpl", "up");
-    await page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
+    await unitsKey(page);
     await tap(page, ["d9"]);
     await flick(page, "enter", "up");
     await expect(page.getByTestId("unit-message")).toHaveText(`${n} is Giac's own name`);

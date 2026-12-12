@@ -171,6 +171,19 @@ describe("sigmaDrawn: the row's σ past 12 plain digits beside a nonzero value t
     expect(row("3.7", "120000000000", { format: "SCI", digits: 12 })).toBe("3.7E0 ± 120000000000");
     expect(row("5", "12345678901234", { format: "FIX", digits: 12, fixed: 0 })).toBe("5 ± 1.2E13");
   });
+  it.each(["5", "3.7"])("PFX: %s with no prefix takes σ's own prefix past 12 plain digits, the headline's σ the same text (R999)", (v) => {
+    const o: FormatOptions = { format: "PFX", digits: 12 };
+    expect(row(v, "12345678901234", o)).toBe(`${v} ± 12${ts}T`);
+    const h = sigmaDrawn(dec(v), dec("12345678901234"), o, null, true);
+    expect(toText(h!.sigma)).toBe(`12${ts}T`);
+  });
+  it("controls in PFX: a prefixed value and a σ of 12 digits plain stay as they were (R999)", () => {
+    const o: FormatOptions = { format: "PFX", digits: 12 };
+    expect(row("4700", "100", o)).toBe(`4.70${ts}k ± 0.10${ts}k`);
+    expect(row("9.81", "0.05", o)).toBe("9.810 ± 0.050");
+    expect(row("374849718764", "12345678901234", o)).toBe(`374.849718764${ts}G ± 12000${ts}G`);
+    expect(row("5", "120000000000", o)).toBe("5 ± 120000000000");
+  });
   it("SCI, ENG and PFX rows stay as they were", () => {
     expect(row("374849718764", "12345678901234", { format: "SCI", digits: 12 })).toBe("3.74849718764E11 ± 120E11");
     expect(row("374849718764", "12345678901234", { format: "ENG", digits: 12 })).toBe("374.849718764E9 ± 12000E9");

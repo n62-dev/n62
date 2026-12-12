@@ -4,7 +4,7 @@
 // keypad's own gesture code; a user cell emits its unit; the cells are drawn in the keys' faces and legends, and every
 // legend fits its key at 360 px.
 import { expect, test, type Page } from "@playwright/test";
-import { anyTap, entryValue, flick, open, tap } from "./helpers.ts";
+import { anyTap, entryValue, flick, inUnits, open, tap } from "./helpers.ts";
 
 type Emit = { do: string; [k: string]: unknown };
 interface Cell { key: string; kind: string; tap?: { emit: Emit }; up?: { emit: Emit }; down?: { emit: Emit } }
@@ -345,7 +345,7 @@ for (const [w, h] of [[360, 740], [412, 915]] as const)
     // the main view: no key has a slot line
     expect(await slotted(page), "the main view").toEqual([]);
     await tap(page, ["d5", "shift", "tmpl"]);
-    await page.waitForFunction(() => window.n62.unitView !== undefined && document.querySelector('[data-pad="prefix"]') !== null);
+    await inUnits(page);
     const ids = Object.keys(PREFIXES);
     for (const [brightness, contrast, keys] of SLOT_LOOKS) {
       const look = `N62 ${brightness}, ${contrast} contrast, ${keys} keys`;
@@ -400,7 +400,7 @@ test("the unit pad's spec no longer says the prefix and unit cells never look al
 test("the prefix legends end in a slot line too, scaled to the legend; no unit legend has one (R908)", async ({ page }) => {
   await open(page);
   await tap(page, ["d5", "shift", "tmpl"]);
-  await page.waitForFunction(() => window.n62.unitView !== undefined && document.querySelector('[data-pad="prefix"]') !== null);
+  await inUnits(page);
   const legs = await page.evaluate(() => {
     const out: Record<string, { text: string; content: string; h: number; w: number; font: number; fits: boolean }> = {};
     for (const k of document.querySelectorAll<HTMLElement>(".pad .key[data-pad]"))
@@ -449,7 +449,7 @@ for (const [w, h] of [[412, 915], [360, 740]] as const)
     expect(mathit).not.toBe("");
     await page.evaluate(() => window.n62.entry.clear());
     await tap(page, ["d5", "shift", "tmpl"]);
-    await page.waitForFunction(() => window.n62.unitView !== undefined && document.querySelector('[data-pad="op"]') !== null);
+    await inUnits(page);
     const want: Record<string, [string, string]> = { "pow/main": ["x", "³"], "pow/shiftlegend": ["x", "⁴"], "sq/main": ["x", "²"], "sq/shiftlegend": ["x", "√"], "div/shiftlegend": ["x", "⁻¹"] };
     for (const state of [[], ["shift"]]) {
       await tap(page, state);

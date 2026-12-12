@@ -364,9 +364,17 @@ const CANARIES: [string, string, RegExp, string][] = [
   // the integrator's own (a^b)^c = a^(b*c) step, and recursive_normal's extraction of a d-th power factor from the root
   ["0092-pow-of-pow-odd-root-free-base.patch", "giac-2.1.0/src/intg.cc", /if \( \(\(intmode & 4\)==0\) && u==at_pow && f\[0\]\.is_symb_of_sommet\(at_pow\)\)\{\s*e=symbolic\(at_pow,makesequence\(f\[0\]\._SYMBptr->feuille\[0\],f\[0\]\._SYMBptr->feuille\[1\]\*f\[1\]\)\);/, "gen integrate_id_rem(const gen & e_orig,const gen & gen_x,gen & remains_to_integrate,GIAC_CONTEXT,int intmode){"],
   ["0092-pow-of-pow-odd-root-free-base.patch", "giac-2.1.0/src/sym2poly.cc", /if \(mult%den\.val==0\)\{\s*if \(den\.val%2==0 && is_real\(v\[i\],contextptr\)\)/, "// extract from the root before pow"],
-  // G850, patch 0093: gen::conj maps conj into an analytic function (sqrt, ln, asin, pow, exp) right after the rootof case, with no
+  // G851, patch 0093: pow takes (1/f)^c as 1/f^c for f = b^n or exp(a) and any c, the conjugate where f is a negative real
+  // (sqrt(1/(pi-4)^3) = 1/sqrt((pi-4)^3), -1.257*i, right +1.257*i); the canary is that rule with no test on c or f
+  ["0093-sqrt-inv-power-negative.patch", "giac-2.1.0/src/gen.cc", /if \(u==at_inv && base\._SYMBptr->feuille\.type==_SYMB && \(base\._SYMBptr->feuille\._SYMBptr->sommet==at_exp \|\|base\._SYMBptr->feuille\._SYMBptr->sommet==at_pow\)\)\s*\n\s*return inv\(pow\(base\._SYMBptr->feuille,exponent,contextptr\),contextptr\);/, "if (u==at_inv && base._SYMBptr->feuille.type==_SYMB"],
+  // G852 (be-3), patch 0094: sign of inv(b) is sign(b) and of b^n the base's fastsign, which reads a root with an even denominator as
+  // positive (sign((pi-4)^(-1/2)) = sign((sqrt(pi-4))^-1) = 1, sign(1/sqrt(pi-4)) = i, sign(sqrt(pi-4)+1) = 1); the canaries are sign's
+  // inv line and fastsign's even-root return
+  ["0094-sign-negative-exponent-root.patch", "giac-2.1.0/src/gen.cc", /if \(a\.is_symb_of_sommet\(at_inv\)\)\s*return sign\(a\._SYMBptr->feuille,contextptr\);/, "gen sign(const gen & a,GIAC_CONTEXT){"],
+  ["0094-sign-negative-exponent-root.patch", "giac-2.1.0/src/gen.cc", /if \(ex\.type==_FRAC && ex\._FRACptr->den\.type==_INT_ && ex\._FRACptr->den\.val % 2 ==0 \)\s*return 1;/, "int fastsign(const gen & a,GIAC_CONTEXT){"],
+  // G850, patch 0095: gen::conj maps conj into an analytic function (sqrt, ln, asin, pow, exp) right after the rootof case, with no
   // test of a constant's value, and a constant with no literal i is its own conj (conj(sqrt(pi-4)) = sqrt(pi-4)); the canary is that map
-  ["0093-conj-constant-non-real.patch", "giac-2.1.0/src/gen.cc", /return c;\s*\}\s*\}\s*\}\s*\}\s*if \(equalposcomp\(plot_sommets,_SYMBptr->sommet\) \|\| equalposcomp\(analytic_sommets,_SYMBptr->sommet\)[^\n]*\s*return new_ref_symbolic\(symbolic\(_SYMBptr->sommet,_SYMBptr->feuille\.conj\(contextptr\)\)\);/, "gen gen::conj(GIAC_CONTEXT) const {"],
+  ["0095-conj-constant-non-real.patch", "giac-2.1.0/src/gen.cc", /return c;\s*\}\s*\}\s*\}\s*\}\s*if \(equalposcomp\(plot_sommets,_SYMBptr->sommet\) \|\| equalposcomp\(analytic_sommets,_SYMBptr->sommet\)[^\n]*\s*return new_ref_symbolic\(symbolic\(_SYMBptr->sommet,_SYMBptr->feuille\.conj\(contextptr\)\)\);/, "gen gen::conj(GIAC_CONTEXT) const {"],
 ];
 
 const tar = tarball(SOURCES.giac);

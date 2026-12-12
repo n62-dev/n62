@@ -6,7 +6,7 @@
 // form to change it (Delete asks once: a first tap arms it, a second removes). `furlong` is Find's, so the example's name
 // is myfurlong (G233 refuses the other). The real engine, for the unit view the new unit is found in (ownunits.spec.ts evaluates with it).
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, sheet, tap } from "./helpers.ts";
+import { open, sheet, tap, unitsKey } from "./helpers.ts";
 
 const title = (page: Page) => page.getByTestId("sheet-title");
 const row = (page: Page, id: string) => sheet(page).locator(`[role^="menuitem"][data-id="${id}"]`);
@@ -70,8 +70,7 @@ test("Your units: New makes myfurlong (201.168 m), a name Find has is refused wi
   await tap(page, ["esc", "esc", "esc", "esc"]);
   await expect(sheet(page)).toHaveCount(0);
   await tap(page, ["d5"]);
-  await flick(page, "tmpl", "up");
-  await page.waitForFunction(() => window.n62.unitView !== undefined && document.querySelector('[data-pad="unit"]') !== null);
+  await unitsKey(page);
   await tap(page, ["math"]);
   await expect(page.getByTestId("find")).toBeVisible();
   await page.keyboard.type("myfurlong");

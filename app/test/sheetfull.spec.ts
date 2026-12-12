@@ -6,7 +6,7 @@
 // values come from the rule: the box covers the viewport (0, 0, 360, 740); the button is a 44 px touch target whose centre and
 // drawn mark lie in the title row, left of ×. The fake engine, at 360 × 740.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, flick, open, tap } from "./helpers.ts";
+import { entryValue, open, tap, unitsKey } from "./helpers.ts";
 
 const W = 360;
 const H = 740;
@@ -399,8 +399,7 @@ test("R932: on, Vars, Chars, Find on units and a long menu open small", async ({
   await small(page);
   await page.keyboard.press("Escape");
   await expect(sheet(page)).toHaveCount(0);
-  await flick(page, "tmpl", "up"); // the units key: the unit view, where Math is Find on units
-  await page.waitForFunction(() => document.querySelector('[data-pad="unit"]') !== null);
+  await unitsKey(page); // the unit view, where Math is Find on units
   await tap(page, ["math"]);
   await expect(page.getByTestId("find")).toBeVisible();
   await expect(full(page)).toHaveAttribute("aria-pressed", "false");

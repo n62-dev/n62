@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Keys mode: one keyboard key per keypad key, by GRID POSITION (sandra, 2026-12-12, draft for NOTE.md section 2.3).
+# The owner's frame (2026-12-12): the keypad's grid laid on the keyboard's physical grid (KeyboardEvent.code, so QWERTY and
+# QWERTZ use the same physical keys); left side the function keys, right side the operators; hjkl the arrows; n m select;
+# the digits stay digits (number row and numpad); Shift + the key is its Shift layer. Checked by probes/check-places.py
+# against spec/keyboard.yaml at 9ec1bac4a. When built, `place:` joins each key's line in spec/keyboard.yaml `desktop.keys`
+# (one source), and the layout lock gets a `places:` section.
+#
+# The fit (NOTE.md 2.3): keypad row 3 → the Q row, row 4 → the A row, row 5 → the Z row (the function block, left hand);
+# the operator column (÷ × − +, with xʸ from row 4) → Y U I O P (right hand, the keypad's order left to right);
+# the left column of rows 6–9 → the keyboard's left edge (ᴇ on B, the last free left-hand letter); the digit block →
+# the digit keys; the round pad → h j k l; the upper cluster → Esc, the F row and today's chords.
+# `place`: a KeyboardEvent.code; `also`: the key keeps that second key too; `by`: a key that is pressed by a named key
+# (today's table, unchanged); `digit`: the number row's and the numpad's digit (Shift + the number-row key: its Shift layer).
+left:  [KeyQ, KeyW, KeyE, KeyR, KeyT, KeyA, KeyS, KeyD, KeyF, KeyG, KeyZ, KeyX, KeyC, KeyV, KeyB]
+right: [KeyY, KeyU, KeyI, KeyO, KeyP, KeyH, KeyJ, KeyK, KeyL, KeyN, KeyM]
+keys:
+  # rows 3–5: the function block, left hand, row for row
+  vars:  { place: KeyQ }           # Vars / Chars
+  math:  { place: KeyW }           # Find / Mem
+  tmpl:  { place: KeyE }           # Tmpl / Units
+  x:     { place: KeyR }           # x / y
+  frac:  { place: KeyT }           # a b/c
+  bksp:  { place: Backspace }      # ⌫ / Del (the keypad's ⌫ is the keyboard's)
+  sin:   { place: KeyA }           # sin / sin⁻¹
+  cos:   { place: KeyS }           # cos / cos⁻¹
+  tan:   { place: KeyD }           # tan / tan⁻¹
+  ln:    { place: KeyF }           # ln / eˣ
+  log:   { place: KeyG }           # log / 10ˣ
+  sq:    { place: KeyZ }           # x² / √
+  neg:   { place: KeyX }           # (−) / |x|
+  paren: { place: KeyC }           # ( ) / ∥
+  comma: { place: KeyV, also: Comma }  # , / ±
+  enter: { place: Enter }          # Enter / ≈
+  # the operator column and xʸ: right hand, unshifted, in the keypad's order
+  pow:   { place: KeyY }           # xʸ / ⁿ√ (the Z cap on QWERTZ)
+  div:   { place: KeyU }           # ÷ / x⁻¹
+  mul:   { place: KeyI }           # × / ∡
+  sub:   { place: KeyO }           # − / Base
+  add:   { place: KeyP }           # + / Ans
+  # the left column of rows 6–9
+  emark: { place: KeyB }           # ᴇ / Store
+  alpha: { place: Tab }            # type mode (the G2's Alpha: letters)
+  shift: { place: Shift }          # held: the Shift layer
+  fmt:   { place: Backquote }      # Fmt / Cycle (left of 1, as Fmt is left of 0)
+  # the digit block: the digits stay; Shift + the number-row key is the key's Shift layer
+  d7: { digit: 7 }                 # List
+  d8: { digit: 8 }                 # { }
+  d9: { digit: 9 }                 # α∞
+  d4: { digit: 4 }                 # Mat
+  d5: { digit: 5 }                 # [ ]
+  d6: { digit: 6 }                 # ≤≠
+  d1: { digit: 1 }                 # σ
+  d2: { digit: 2 }                 # i
+  d3: { digit: 3 }                 # π
+  d0: { digit: 0 }                 # %
+  dot:   { place: Period }         # . / =
+  space: { place: Space }          # ␣ / _
+  # the round pad
+  left:  { place: KeyH, also: ArrowLeft }    # Shift + h: ⇤ (line start)
+  down:  { place: KeyJ, also: ArrowDown }
+  up:    { place: KeyK, also: ArrowUp }      # on an empty line: picks the last row
+  right: { place: KeyL, also: ArrowRight }   # Shift + l: ⇥ (line end)
+  # the upper cluster
+  select:   { place: KeyN }        # Select / Copy
+  deselect: { place: KeyM }        # Deselect / Paste
+  esc:   { place: Escape }         # Esc / Clear (Shift + Esc in an app window; in a tab today's Alt+Shift+Backspace, Chrome keeps Shift+Esc on Windows)
+  help:  { by: [Alt+Shift+M, F1] } # ⚙ Settings / Help: today's keys (rare; F1 is Help)
+  undo:  { by: [Ctrl+Z, Home] }    # Undo / ⇤: today's keys
+  redo:  { by: [Ctrl+Y, End] }     # Redo / ⇥: today's keys
+  # the F row (owner, 2026-12-12): U1–U6 on F7–F12, Alt + 1 … 6 stay their fallback (a tab or system that keeps the F key; NOTE 2.6)
+  u1: { place: F7, by: [Alt+1] }
+  u2: { place: F8, by: [Alt+2] }
+  u3: { place: F9, by: [Alt+3] }
+  u4: { place: F10, by: [Alt+4] }
+  u5: { place: F11, by: [Alt+5] }
+  u6: { place: F12, by: [Alt+6] }
+# the bar's actions on the F row (F1 Help is help's Shift layer above; F2–F4 as today; F5 the Units app in slot 2,
+# fallback Alt + H, today's switch between the two tabs)
+actions: { symb: F2, plot: F3, num: F4, units: F5 }
+# kept free for a future tab (owner, 2026-12-12): the check fails if anything takes it
+free: [F6]
+# the numpad keeps its meaning (owner, 2026-12-12): its digits are the digit keys (above), these its signs
+numpad: { NumpadDivide: div, NumpadMultiply: mul, NumpadSubtract: sub, NumpadAdd: add, NumpadDecimal: dot, NumpadEnter: enter }
+# keys mode's own (no keypad key): Shift + h and Shift + l are ⇤ ⇥.
+# Not mapped: these keys type their character as today (R31, the type-mode path), so a habit keeps its meaning:
+unmapped: [Minus, Equal, BracketLeft, BracketRight, Backslash, Semicolon, Quote, Slash, IntlBackslash, CapsLock]

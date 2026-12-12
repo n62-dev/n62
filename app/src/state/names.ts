@@ -112,8 +112,8 @@ export function seedSources(parts: Readonly<Record<string, unknown>>): SeedSourc
   const texts: string[] = [];
   const history = parts["history"];
   if (isObject(history))
-    for (const view of ["home", "cas"]) {
-      const rows = history[view];
+    for (const view of ["home", "cas", "units"]) {
+      const rows = history[view]; // (R1007: Units' rows)
       if (!Array.isArray(rows)) continue;
       for (const row of rows) {
         if (!isObject(row)) continue;

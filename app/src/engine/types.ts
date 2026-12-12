@@ -32,7 +32,7 @@ export interface StoredRead {
 export interface StoredUse {
   name: string;
   preview: string;
-  view: "home" | "cas";
+  view: "home" | "cas" | "units"; // (R1007: Units' list, state/session.svelte.ts View)
 }
 
 /**
