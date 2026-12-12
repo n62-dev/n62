@@ -108,9 +108,8 @@ test("Store ▶ puts the result and the store arrow on the line, ready for the n
   await three(page);
   await tap(page, ["up"]);
   await tap(page, KEYSTORE);
-  const v = await entryValue(page);
-  expect(v).toContain("\\res");
-  expect(v.endsWith("\\blacktriangleright")).toBe(true);
+  // (polled: under a full run's load the chip and ▶ land on the line after the tap returns, run 2211)
+  await expect.poll(() => entryValue(page)).toMatch(/\\res.*\\blacktriangleright$/);
   await tap(page, ["alpha", "vars", "enter"]); // 1/4 ▶ A
   await done(page, 4);
   await tap(page, ["alpha", "vars", "enter"]);
