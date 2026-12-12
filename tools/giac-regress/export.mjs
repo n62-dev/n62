@@ -5,7 +5,7 @@
 //   node tools/giac-regress/export.mjs      writes n62-check.cas, n62-known.cas, n62-patched.cas, and prints the counts
 // The Giac text of a case is what Home evaluates for its input: the typed decimals as exact rationals
 // (toExactLiterals, app/src/engine/homeEval.ts), at Digits = valuePrecision(digits) = max(40, digits + 10), in radians.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { KNOWN_RULES, KNOWN_IDS, PATCHED_IDS, CANCELS_IDS, knownReason } from "./ids.mjs";
@@ -86,6 +86,17 @@ export function explicitPrecision(input) {
   return false;
 }
 
+// G865: the patch a golden case rests on, the link that keeps it out of the check file: its own `patch: "NNNN"` (the first patch in
+// name order with which the line passes) or its row in PATCHED_IDS (ids.mjs). A patch header names backlog ids, not cases, so a
+// control that stock gets right stays in the check file unless its row says otherwise.
+const PATCH_FILES = readdirSync(new URL("../../engine/giac/patches/", import.meta.url)).filter((f) => f.endsWith(".patch"));
+export function patchOf(c) {
+  if (c.patch === undefined) return PATCHED_IDS.get(c.id);
+  const file = PATCH_FILES.find((f) => f.startsWith(`${c.patch}-`));
+  if (!file) throw new Error(`${c.id}: patch "${c.patch}" is no file of engine/giac/patches`);
+  return file;
+}
+
 /** The check line of a golden case, `{ comment, line }`, or `{ leftOut: reason }` when the case depends on our layer. */
 export function caseLine(c, file) {
   if (c.source !== "oracle" && c.source !== "derived") return { leftOut: `source ${c.source} (only oracle and derived)` };
@@ -98,7 +109,7 @@ export function caseLine(c, file) {
   if (c.budgetMs !== undefined || /size guard|time guard/.test(c.note ?? "")) return { leftOut: "size or time guard (our layer)" };
   if (c.oracle === `F('${c.input}')`) return { leftOut: "rounding text (our layer)" }; // the oracle is the typed input: only our display rounding is tested
   if (explicitPrecision(c.input)) return { leftOut: "approx or evalf with an explicit precision (Home's rewrite, G91)" };
-  if (c.mark === "⚠" && /(?<![A-Za-z_0-9])int\(/.test(c.input) && !PATCHED_IDS.has(c.id)) return { leftOut: "shown value from Home's numeric integration (G90), not Giac's answer" };
+  if (c.mark === "⚠" && /(?<![A-Za-z_0-9])int\(/.test(c.input) && !patchOf(c)) return { leftOut: "shown value from Home's numeric integration (G90), not Giac's answer" };
   // G111: Home shows the double of a function with no MPFR path (igamma), which Giac keeps unevaluated at Digits 40 (G848's controls: past 2x <= a+1)
   if (/^g(111|848)-/.test(c.id) && c.mark === "⚠" && /no MPFR path/.test(c.note ?? "")) return { leftOut: "a double of a function with no MPFR path (Home's value, G111)" };
   if (CANCELS_IDS.has(c.id)) return { leftOut: "an exact answer whose evalf at Digits 40 cancels (a large k*pi: Home raises the precision, G122; G325f1)" };
@@ -192,8 +203,8 @@ export function build(cases) {
     const r = caseLine(c, file);
     if ("leftOut" in r) {
       leftOut[r.leftOut] = (leftOut[r.leftOut] ?? 0) + 1;
-    } else if (PATCHED_IDS.has(c.id)) {
-      patched.push(`// patch ${PATCHED_IDS.get(c.id)}`, r.comment, r.line);
+    } else if (patchOf(c)) {
+      patched.push(`// patch ${patchOf(c)}`, r.comment, r.line);
       nPatched++;
     } else if (knownReason(c.id)) {
       known.push(`${r.comment}: ${knownReason(c.id)}`, r.line);
@@ -211,16 +222,17 @@ export function build(cases) {
   // complex mode off a negative real base with s = 1 lies on the side where patch 0025's rule holds (im(s*ln(b)) = pi), so Giac's forms
   // stay (round 1 kept the powers as typed); Digits 40, the CAS view's precision, where the double of (-pi)^3 has a rounding imaginary
   // part. Raw Giac prints acosh(-2) as ln(-2+sqrt(-2+1)*sqrt(-2-1)), which the CAS view's regroup shows as ln(-sqrt(3)-2) (round 1:
-  // ln(-2+(-2+1)^(1/2)*(-2-1)^(1/2))). A check line, though stock Giac prints sqrt((-pi)^3) and sqrt(acosh(-1/2)^2) by patch 0018's
-  // cause and asinh(-10^300) by 0015's (-sqrt(-pi)*pi, abs(…), ln(-x+…)), so the line fails there.
+  // ln(-2+(-2+1)^(1/2)*(-2-1)^(1/2))). A patched line (G865): stock Giac prints sqrt((-pi)^3) and sqrt(acosh(-1/2)^2) by patch 0018's
+  // cause and asinh(-10^300) by 0015's (-sqrt(-pi)*pi, abs(…), ln(-x+…)), and these forms hold with patch 0025.
   // G149f1: s = 1 keeps the rule for any base (arg b lies in (-pi,pi]), so sqrt(acosh(-1/2)^2), (-1-i/10^20)^(1/2) and the root in
   // asinh(-10^300) stay sqrt (G149's fix round 2 printed them as ^(1/2)); Giac prints 10^300 in full.
   const E300 = `1${"0".repeat(300)}`;
-  check.push(
+  patched.push(
+    "// patch 0025-pow-root-extract-branch.patch",
     "// g149-cas-keep-forms (precision.yaml g149-cas-keep-acosh-neg2, g149-cas-keep-ln-neg-pi-pow-3/2, g149-cas-keep-sqrt-neg-pi-cubed, g149f1-cas-keep-*, derived)",
     `Digits:=40:; pc("g149-cas-keep-forms",'when(string(acosh(-2))=="ln(-2+sqrt(-2+1)*sqrt(-2-1))" and string(ln((-pi)^(3/2)))=="ln(-sqrt(-pi)*pi)" and string(sqrt((-pi)^3))=="sqrt((-pi)^3)" and string(sqrt(acosh(-1/2)^2))=="sqrt(ln(-1/2+sqrt(-1/2+1)*sqrt(-1/2-1))^2)" and string((-1-i/10^20)^(1/2))=="sqrt((-100000000000000000000-i)/100000000000000000000)" and string(asinh(-10^300))=="-ln(${E300}+sqrt((-${E300})^2+1))",1,0)',1,1/10^30);`,
   );
-  nCheck++;
+  nPatched++;
   // Patch 0006 (G96), tests/golden/bench.yaml g96-cas-im-2sqrt: im(2*sqrt(x)) with x free is 2*im(sqrt(x)); at x=-1 it is 2 (stock Giac: 0).
   patched.push("// patch 0006-reim-root-of-unknown-sign.patch", "// g96-cas-im-2sqrt (bench.yaml, derived)", 'Digits:=40:; pc("g96-cas-im-2sqrt",\'subst(im(2*sqrt(x)),x,-1)\',2,1/10^30);');
   nPatched++;
@@ -738,6 +750,13 @@ export function build(cases) {
     nPatched += 2;
   }
   patched.push("angle_radian:=1:;");
+  // G865, written known lines: Giac's double asinh and atanh of a small float are 0.0 (the ln form of 1+x cancels). Home and CAS do
+  // not take this path (patches 0026 and 0027 keep an exact argument unevaluated, and the app reads MPFR digits); a bug report all
+  // the same. Expected 1e-100: mpmath at 400 digits, asinh(1e-100) - 1e-100 = -1.7e-301 and atanh(1e-100) - 1e-100 = 3.3e-301.
+  for (const f of ["asinh", "atanh"]) {
+    known.push(`// g865-${f}-1e-100-double (oracle: mpmath): Giac's double ${f} gives 0.0, right 1e-100`, `Digits:=12:; pc("g865-${f}-1e-100-double",'evalf(${f}(1e-100))',1/10^100,1/10^110);`);
+    nKnown++;
+  }
   check.push('print("n62-check: "+pasfail+" of "+pasn+" failed");');
   known.push('print("n62-known: "+pasfail+" of "+pasn+" failed (all must fail)");');
   patched.push('print("n62-patched: "+pasfail+" of "+pasn+" failed (none may fail on our patched build)");');
