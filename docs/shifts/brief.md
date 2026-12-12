@@ -104,17 +104,17 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 ### Lane C queue (owner, 2026-12-02: a third lane from A286; ron's rows beside lane A's entry rows)
 
-To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner, 2026-12-07: spare usage); coord sets them back then. Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL=HA24BZ2Y`. Wave 1 (owner, 2026-12-02); wave 2 (owner, 2026-12-06): gorge's Sonnet rows.
+To Wed 12-16 07:00 every lane C step runs on Sonnet, a fix a pass queues for lane C too (owner, 2026-12-12: weekly usage 50% on Sat; the Opus passes stay Opus); coord sets the rows back then. Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL=HA24BZ2Y`. Wave 1 (owner, 2026-12-02); wave 2 (owner, 2026-12-06): gorge's Sonnet rows.
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
-| C43 | [G575](packages/G575.md) CAS shows ∫₋₁¹√(1−x²)dx as π/2, … | gorge, Opus | `p1/gorge-regroupconst` | – |
-| C47 | [R369](packages/R369.md) a Plot readout taken To Home leaves one Home … | ron, Opus | `p1/ron-plotrow` | R368 |
-| C48 | [R504](packages/R504.md) the Plot draws a slot that calls a user func … | ron, Opus | `p1/ron-plotuserfn` | G507, R370 |
-| C49 | [R579](packages/R579.md) Solve and Plot read out their numbers and me … | ron, Opus | `p1/ron-solvewords` | G505 |
-| C50 | [A207](packages/A207.md) a layer order for `app/src`, held by a ratch … | annabell, Opus | `p1/annabell-layers` | G407 |
-| C56 | [G863](packages/G863.md) the engine's files are asked for before the first frame (F172, A294) | gorge, Opus | `p1/gorge-earlyengine` | – |
+| C43 | [G575](packages/G575.md) CAS shows ∫₋₁¹√(1−x²)dx as π/2, … | gorge, Sonnet | `p1/gorge-regroupconst` | – |
+| C47 | [R369](packages/R369.md) a Plot readout taken To Home leaves one Home … | ron, Sonnet | `p1/ron-plotrow` | R368 |
+| C48 | [R504](packages/R504.md) the Plot draws a slot that calls a user func … | ron, Sonnet | `p1/ron-plotuserfn` | G507, R370 |
+| C49 | [R579](packages/R579.md) Solve and Plot read out their numbers and me … | ron, Sonnet | `p1/ron-solvewords` | G505 |
+| C50 | [A207](packages/A207.md) a layer order for `app/src`, held by a ratch … | annabell, Sonnet | `p1/annabell-layers` | G407 |
+| C56 | [G863](packages/G863.md) the engine's files are asked for before the first frame (F172, A294) | gorge, Sonnet | `p1/gorge-earlyengine` | – |
 | C57 | [A299](packages/A299.md) G863 measured on the Tab One | annabell, Sonnet | `p1/annabell-earlyenginetime` | G863 |
 | C58 | [A300](packages/A300.md) the tablet UI map: the roots it lacks, one edge per line | annabell, Sonnet | `p1/annabell-tabletmap` | – |
 
