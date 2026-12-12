@@ -623,14 +623,15 @@ export class UnitView {
       if (asked === this.#run) this.shown = { kind: "message", text: e instanceof Error ? e.message : String(e) };
       return;
     }
+    // R997 (bu-3): the new pairs are held in the registry before the request goes, as Home's Enter holds a row's (state/jobRun.ts
+    // runJob): their free test asks the same worker, so held after it the first result would draw and copy DeltaT, not ΔT
+    if (pairs.length) await holdPairs(pairs);
     if (asked !== this.#run) return; // (a slot changed while its names were allocated)
     this.#host.letters?.(this.#givenLetters()); // R351: each evaluation remembers its letters' units
     const run = ++this.#run;
     this.shown = { kind: "working" };
     try {
-      const sent = this.#host.evaluate(req);
-      if (pairs.length) void holdPairs(pairs); // R997: the new pairs join the registry once the request went (bu-3)
-      const got = await sent;
+      const got = await this.#host.evaluate(req);
       // G388: an equation's verdict is a line of words: no row of alternatives, no Home row
       if (isCheck(got)) {
         if (run === this.#run) [this.shown, this.#result] = [{ kind: "message", text: unitCheckText(got, this.#host.format()) }, undefined];

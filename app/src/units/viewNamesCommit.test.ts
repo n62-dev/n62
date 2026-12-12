@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R997 (bu-3, night review 2026-12-08): the unit view's Eval commits the line's new name pairs once its request went, as
+// R997 (bu-3, night review 2026-12-08): the unit view's Eval holds the line's new name pairs before its request goes, as
 // Home's Enter does (state/jobRun.ts runJob): ΔT is in the registry after it, so a later typed DeltaT on Home is another name.
 // The session's registry (state/nameStore.ts) is this file's own (vitest runs each file alone).
 import { describe, expect, it } from "vitest";
 import { slotCatalogue } from "./slot.ts";
-import type { UnitRequest } from "./types.ts";
+import type { FormulaResult, Quantity, UnitRequest } from "./types.ts";
 import { UnitView, type ViewHost } from "./view.ts";
 import { currentNames, type NamePair } from "../engine/nameRegistry.ts";
 import { names } from "../state/nameStore.ts";
@@ -57,5 +57,30 @@ describe("R997: the unit view's Eval commits its new name pairs", () => {
     expect(currentNames().pairs).toEqual([{ display: "ΔT", engine: "DeltaT" }]);
     const home = await namedEntry("\\operatorname{DeltaT}", "home", {}, { allocate });
     expect(home.giac).toBe("DeltaT_");
+  });
+
+  it("the Eval that allocates ΔT draws and copies its result with ΔT, not DeltaT (the pair held before the request goes)", async () => {
+    // one worker for the units request and the pair's free test (state/nameStore.ts freeTestOf): each call after the last
+    let worker: Promise<unknown> = Promise.resolve();
+    const queued = <T>(f: () => T): Promise<T> => {
+      const p = worker.then(() => new Promise((r) => setTimeout(r, 5))).then(f);
+      worker = p;
+      return p;
+    };
+    await names.start(memKv(), (ns) => queued(() => ns.map(() => true)));
+    const f: FormulaResult = { expression: "3*DeltaT", dimension: "", dimensionText: "1", unit: "", exact: true, free: ["DeltaT"], ms: 0 };
+    const results: (Quantity | FormulaResult)[] = [];
+    const h = host();
+    h.host.evaluate = (req) => (h.requests.push(req), queued(() => f));
+    h.host.result = (q) => void results.push(q);
+    const view = new UnitView(CAT, "\\operatorname{\\Delta T}\\cdot 3", {}, h.host);
+    await view.evaluate();
+    expect(results).toEqual([f]);
+    const shown = view.shown as { kind: string; latex: string; text: string };
+    expect(shown.kind).toBe("formula");
+    expect(shown.latex).toContain("\\operatorname{\\Delta T}");
+    expect(shown.latex).not.toContain("DeltaT");
+    expect(shown.text).toContain("ΔT");
+    expect(shown.text).not.toContain("DeltaT");
   });
 });
