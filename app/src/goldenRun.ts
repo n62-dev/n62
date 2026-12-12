@@ -73,6 +73,9 @@ export interface Case {
   /** precision.yaml (G303): the case stores a name later cases read free (a one-letter name), so it runs on its own engine;
    *  home.yaml and precision.yaml (G790): the case must not read a context an earlier case left (F478: epsilon at 1e-180). */
   own?: boolean;
+  /** home.yaml, precision.yaml (G865): the number of the Giac patch the case rests on ("0068"), the first in name order with which it
+   *  passes; the regression export (tools/giac-regress) files the case as patched, not as holding on stock Giac. */
+  patch?: string;
   /** home.yaml (G34): a sequence of lines, each in its own angle mode; the last one is checked against expect and mark. */
   steps?: Step[];
   /** home.yaml, units.yaml (G302): the same result as an RPN sequence: a number (LaTeX in Home, the `input` syntax in the unit view),
