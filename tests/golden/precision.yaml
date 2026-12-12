@@ -2335,6 +2335,18 @@ cases:
   - { id: "g830f1-cas-keep-sign-exp-1", kind: "cas", input: "sign(exp(1))", expect: "1", source: "derived", note: "G830f1 control: a real exponent" }
   - { id: "g830f1-cas-keep-sign-exp-sqrt2", kind: "cas", input: "sign(exp(sqrt(2)))", expect: "1", source: "derived", note: "G830f1 control: a real exponent" }
   - { id: "g830f1-cas-keep-zero-pow-exp-sqrt2", kind: "cas", input: "0^(exp(sqrt(2)))", expect: "0", source: "derived", note: "G830f1 control: a positive real exponent" }
+  # --- G850 (night review 2026-12-08, be-1): conj of a constant non-real only by its value, in the CAS view (patch 0095)
+  - { id: "g850-cas-conj-sqrt-pi-minus-4", kind: "cas", input: "conj(sqrt(pi-4))", expect: "-i*sqrt(-pi+4)", source: "derived", note: "G850: sqrt(pi-4) = i*sqrt(4-pi), so its conjugate is -i*sqrt(4-pi), Giac's -i*sqrt(-pi+4); CAS showed sqrt(pi-4) (gen::conj took the constant as real)" }
+  - { id: "g850-cas-evalf-conj-sqrt-pi-minus-4", kind: "cas", input: "evalf(conj(sqrt(pi-4)))", oracle: "conj(sqrt(pi-4))", expect: "-0.926502750352*i", mark: "≈", source: "oracle", note: "G850: the value of the row above; CAS showed +0.926502750352*i" }
+  - { id: "g850-cas-evalf-conj-sqrt-pi-minus-4-30", kind: "cas", input: "evalf(conj(sqrt(pi-4)))", settings: { digits: 30 }, oracle: "conj(sqrt(pi-4))", expect: "-0.926502750352208485842759667589*i", mark: "≈", source: "oracle", note: "G850 at 30 digits" }
+  - { id: "g850-cas-trn-sqrt-pi-minus-4", kind: "cas", input: "trn([[sqrt(pi-4),1]])", expect: "[[-i*sqrt(-pi+4)],[1]]", source: "derived", note: "G850: the conjugate transpose conjugates the entry; CAS showed [[sqrt(pi-4)],[1]]" }
+  - { id: "g850-cas-keep-conj-polar", kind: "cas", input: "conj(2*exp(i*pi/3))", expect: "2*(1/2+(-i)*sqrt(3)/2)", source: "derived", note: "G850f1: a product reaching exp keeps the analytic map, so a symbolic constant written with a literal i prints as on phase-1: the conjugate of 2*e^(i*pi/3) = 1+i*sqrt(3); its value is the next row" }
+  - { id: "g850-cas-keep-evalf-conj-polar", kind: "cas", input: "evalf(conj(2*exp(i*pi/3)))", oracle: "2*exp(-I*pi/3)", expect: "1-1.73205080757*i", mark: "≈", source: "oracle", note: "G850 audit: the value of the row above (g362-conj-polar in Home)" }
+  - { id: "g850-cas-keep-conj-sqrt2", kind: "cas", input: "conj(sqrt(2))", expect: "sqrt(2)", source: "derived", note: "G850 control: a real constant keeps its text (im is exactly 0), never re(…)-i*im(…)" }
+  - { id: "g850-cas-keep-conj-pi", kind: "cas", input: "conj(pi)", expect: "pi", source: "derived", note: "G850 control: pi keeps its text" }
+  - { id: "g850-cas-keep-conj-ln2", kind: "cas", input: "conj(ln(2))", expect: "ln(2)", source: "derived", note: "G850 control: a real constant keeps its text" }
+  - { id: "g850-cas-keep-conj-sqrt-x", kind: "cas", input: "conj(sqrt(x))", expect: "sqrt(x)", source: "derived", note: "G850 control: a free name keeps Giac's real-variable rule" }
+  - { id: "g850-cas-keep-conj-x", kind: "cas", input: "conj(x)", expect: "x", source: "derived", note: "G850 control: a free name is real-assumed" }
   # --- hunt of the arch review 2026-11-10 (G509) ---
   - { id: "hunt-4.1-b", input: "1/3+sqrt(2)", settings: { digits: 20 }, oracle: "mpf(1)/3+sqrt(2)", expect: "1.7475468957064283821", mark: "≈", source: "oracle" }
   - { id: "hunt-4.2-b", input: "exp(pi*sqrt(163))", settings: { digits: 20 }, oracle: "exp(pi*sqrt(163))", expect: "262537412640768744", mark: "≈", source: "oracle" }

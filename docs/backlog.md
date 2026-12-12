@@ -45,7 +45,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F526 (R982 ✓; S96).** A comma in a matrix cell (`[ ] 1 , 2`, hardware `[1,2]`, `[[1,2],[3,4]]`) is refused: "expected \end at ','". Rest: hardware `[[1,2],[3,4]]` still nests a matrix in each cell (R983 reads that text on Paste).
 - **Night review 2026-12-08, S1** (base `c68f690f4`; reruns from `app/`, absolute `GIAC_OUT`; P = `../tools/probes/review-1208`, E = `FACTS=1 node ../tools/probes/engine.ts`):
   - **nr1208-vg-2 ([G853](shifts/packages/G853.md)):** Extremum of `(x-1/3)^2+10^(-61)`: y = 0, 12 digits (1E-61). `npx tsx P/vg/extremum-tiny.mts`. Reach: tiny offsets.
-  - **nr1208-be-1 ([G850](shifts/packages/G850.md), G850f1 on its branch):** `conj(sqrt(pi-4))` ≈ +0.926502750352·i (right −). `E 'conj(sqrt(pi-4))'`. Reach: Home, CAS, dot, trn.
+  - **nr1208-be-1 (G850 ✓, patch 0095):** `conj(sqrt(pi-4))` ≈ +0.926502750352·i (right −). `E 'conj(sqrt(pi-4))'`. Reach: Home, CAS, dot, trn.
   - **nr1208-be-2 (G851) ✓, be-3 (G852) ✓.** Left: a free x's `(1/x^3)^(1/3)` (G851f1).
   - **F554 (G852's record row, pass 325):** `sqrt(pi-4)==sqrt(4-pi)*i` is false under ⚠ (true is right; `home.yaml` g852-record-eq-sqrt-pi-minus-4). Family 3. No package.
   - **F555 (patch 0094, pass 325):** Giac's `re` and `im` of an integer power of a non-real constant expand it binomially: `sign((sqrt(2)+sqrt(pi-4))^1500+1)` is Stopped in Home (before 0094 a false `= 1`), raw 22 s and 5 MB at n = 3000; G850f1 keeps conj off that path. Family 6.

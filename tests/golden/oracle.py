@@ -86,7 +86,7 @@ def namespace(digits=None):
     for n in ["sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh", "asinh", "acosh",
               "atanh", "exp", "ln", "log10", "sqrt", "cbrt", "gamma", "erf", "power", "nsum", "quad",
               "fabs", "fsum", "findroot", "lambertw", "polyroots", "erfc", "besselj", "airyai",
-              "floor", "ceil", "sign", "nint"]:
+              "floor", "ceil", "sign", "nint", "conj"]:  # conj: G850
         ns[n] = _wrap(n)
     deg = lambda x: M(x) * mp.pi / 180
     ns.update(sind=lambda x: mp.sin(deg(x)), cosd=lambda x: mp.cos(deg(x)), tand=lambda x: mp.tan(deg(x)),
