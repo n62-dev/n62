@@ -3,7 +3,7 @@
 // formula row included; an app's row stays in Home) is filed in `units`, a third list beside `home` and `cas`, stored with
 // them; a store or a backup from before, with its unit rows in `home`, reads back with them in `units` (order and uids
 // kept), its Clear/Delete copy too; the work report, the sync and the restore read the third list.
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { FakeCalc } from "../calc/fake.ts";
 import { workReport, type ReportLook } from "../clipboard/workReport.ts";
 import { dataText } from "../i18n/enData.ts";
@@ -12,11 +12,13 @@ import { hookRows, type Feed } from "../sync/hook.ts";
 import { removedHere, sawRows } from "../sync/backupSync.ts";
 import { partSummary } from "../views/restoreSheet.svelte.ts";
 import { checkBackup } from "./backup.ts";
+import { fakeIndexedDb } from "./fakeIdb.ts";
 import { fakeKv, type FakeKv } from "./fakeKv.ts";
+import { restoreParts } from "./restore.ts";
 import { putRow } from "./resultItem.ts";
 import { loadRemoved, Session, type HistoryItem } from "./session.svelte.ts";
 import { seedSources } from "./names.ts";
-import { DATA_VERSION } from "./storage.ts";
+import { DATA_VERSION, idbKv } from "./storage.ts";
 
 type Lists = { home?: HistoryItem[]; cas?: HistoryItem[]; units?: HistoryItem[]; undo?: unknown };
 
@@ -127,6 +129,7 @@ describe("Units' own list (R1007)", () => {
 });
 
 describe("the third list in the backup, the restore, the sync and the work report (R1007)", () => {
+  afterEach(() => vi.unstubAllGlobals());
   const file = (history: Lists): Uint8Array =>
     new TextEncoder().encode(JSON.stringify({ "n62-backup": 1, dataVersion: DATA_VERSION, made: "2026-12-12T10:00:00.000Z", parts: { history: { "@n62": DATA_VERSION, value: history } } }));
 
@@ -135,6 +138,18 @@ describe("the third list in the backup, the restore, the sync and the work repor
     expect(checkBackup(file({ home: [], cas: [], units: [unit("2", "u1")] })).ok).toBe(true);
     expect(checkBackup(file({ home: [], cas: [], units: [{ ...unit("2", "u1"), status: "pending" }] })).ok).toBe(false);
     expect(checkBackup(file({ home: [], cas: [], units: "x" as unknown as HistoryItem[] })).ok).toBe(false);
+  });
+
+  it("an old backup restored and read by the next start has its unit rows in Units, Home's numbers rows in Home", async () => {
+    const idb = fakeIndexedDb();
+    idb.stores.set("kv", new Map());
+    vi.stubGlobal("indexedDB", idb.factory);
+    const c = checkBackup(file({ home: [num("1", "n1"), unit("2", "u1"), num("3", "n2")], cas: [] }));
+    if (!c.ok) throw new Error(c.message);
+    await restoreParts({ history: c.parts["history"] }, 1);
+    const s = new Session(new FakeCalc(), idbKv);
+    await s.restoreHistory();
+    expect([uidsOf(s.home), uidsOf(s.units)]).toEqual([["n1", "n2"], ["u1"]]);
   });
 
   it("the restore sheet counts Units' rows, an old file's unit rows in Home among them", () => {
