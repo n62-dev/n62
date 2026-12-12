@@ -24,5 +24,5 @@ export default defineConfig(({ command }) => ({
   worker: { plugins: () => [yamlPlugin()] }, // golden.worker.ts reads the golden YAML files (A20)
   // spec/keyboard.yaml lives one level above app/
   server: { host: true, fs: { allow: [".."] } },
-  test: { include: ["src/**/*.test.ts", "scripts/**/*.test.ts"], environment: "node" },
+  test: { include: ["src/**/*.test.ts", "scripts/**/*.test.ts"], environment: "node", setupFiles: ["src/testSetup.ts"] },
 }));
