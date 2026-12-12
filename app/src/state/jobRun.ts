@@ -9,7 +9,7 @@ import type { ChipTable } from "../input/chips.ts";
 import { isOurName, OUR_OTHER_NAMES } from "../engine/ourNames.ts";
 import { homeResultToLatex } from "../render/home.ts";
 import { casItem, chipFactsOf, homeItem } from "./resultItem.ts";
-import type { HistoryItem, Session, View } from "./session.svelte.ts";
+import type { HistoryItem, Session } from "./session.svelte.ts";
 import { prefetchTidy, tidyOr } from "./tidyLoad.ts";
 import { readRefusal, startNames } from "./namesStart.ts"; // G394
 import { callsSlot } from "../apps/slotDefs.ts";
@@ -25,7 +25,7 @@ export const allocateName = (calc: Calc, display: string, earlier: readonly Name
  *  pending). `defines`: the function the line defines, noted for the next parse at once (R56; refreshNames then reads the log's).
  *  `pairs` (R356): the line's new name pairs, held in the registry before it runs (a CAS row draws σmax from it); a store or
  *  a definition keeps them after the row (R1001, nameStore.ts noteRow). */
-export async function runJob(session: Session, live: HistoryItem, view: View, giac: string, defines?: string, named?: ChipTable, consts?: ConstTable, pairs?: readonly NamePair[]): Promise<void> {
+export async function runJob(session: Session, live: HistoryItem, view: "home" | "cas", giac: string, defines?: string, named?: ChipTable, consts?: ConstTable, pairs?: readonly NamePair[]): Promise<void> {
   const st = session.settings;
   const s: CalcSettings = { digits: st.digits, angle: st.angle, format: st.format };
   // G394: a name the start's re-check found Giac's own now is refused on read, never read as Giac's value
