@@ -10,6 +10,8 @@ import { chipSlot } from "../input/chipUnit.ts";
 import { unitText } from "../i18n/enUnits.ts";
 import { unitCheckText } from "./messages.ts";
 import { END, constLabels, namedRequest, slotFormula, slotReading, unitRequest, type Namer, type NamesFound, type SlotFormula } from "../input/unitFormula.ts";
+import type { NamePair } from "../engine/nameRegistry.ts";
+import { holdPairs } from "../input/unitHold.ts";
 import type { Alternative } from "./alternatives.ts";
 import type { PadEmit } from "./pad.ts";
 import { shownOf, type Shown, type UnitFormat } from "./result.ts";
@@ -611,14 +613,19 @@ export class UnitView {
       }
     }
     let req: UnitRequest;
+    let pairs: readonly NamePair[] = [];
     const asked = this.#run;
     try {
       // R356: with the engine's allocation, the line's new name tokens get engine names (or one is refused) before it goes
-      req = this.#host.namer ? await namedRequest((f) => this.request(f), this.#host.namer) : this.request();
+      if (this.#host.namer) ({ req, pairs } = await namedRequest((f) => this.request(f), this.#host.namer));
+      else req = this.request();
     } catch (e) {
       if (asked === this.#run) this.shown = { kind: "message", text: e instanceof Error ? e.message : String(e) };
       return;
     }
+    // R997 (bu-3): the new pairs are held in the registry before the request goes, as Home's Enter holds a row's (state/jobRun.ts
+    // runJob): their free test asks the same worker, so held after it the first result would draw and copy DeltaT, not ΔT
+    if (pairs.length) await holdPairs(pairs);
     if (asked !== this.#run) return; // (a slot changed while its names were allocated)
     this.#host.letters?.(this.#givenLetters()); // R351: each evaluation remembers its letters' units
     const run = ++this.#run;

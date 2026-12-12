@@ -357,13 +357,14 @@ export interface Namer {
 }
 
 /** R356 (the unit view's Eval): `request` through the session's registry, its new displays allocated by `namer` (the
- *  engine's, with Giac's free test) or one refused with its words, then asked again. Here, in the parser's chunk, not the view's. */
-export async function namedRequest<R>(request: (found: NamesFound) => R, namer: Namer): Promise<R> {
-  const { r } = await withNames((registry) => {
+ *  engine's, with Giac's free test) or one refused with its words, then asked again; R997: `pairs`, the fresh ones, for the
+ *  view to commit once the request goes. Here, in the parser's chunk, not the view's. */
+export async function namedRequest<R>(request: (found: NamesFound) => R, namer: Namer): Promise<{ req: R; pairs: NamePair[] }> {
+  const { r, pairs } = await withNames((registry) => {
     const found: NamesFound = { registry };
     return { req: request(found), names: found.fresh };
   }, currentNames(), (d, earlier) => namer.allocate(d, earlier));
-  return r.req;
+  return { req: r.req, pairs };
 }
 
 /** G216f1: the request for Calc.units() from a formula and its slots, the pure part of units/view.ts request: the

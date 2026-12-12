@@ -12,6 +12,8 @@ import { parseDec } from "./decimal.ts";
 import { appRowItem, rowCount, rowParts, rowShown, rowText, type AppRow } from "./appRow.ts";
 import { sessionLine } from "../state/sessionLine.ts";
 import { pythonText } from "../clipboard/pyExport.ts";
+import { NameTable, setNames } from "../engine/nameRegistry.ts";
+import { homeResultToLatex } from "../render/home.ts";
 
 const solveItem = fixture.solve as unknown as HistoryItem;
 const readoutItem = fixture.readout as unknown as HistoryItem;
@@ -121,7 +123,7 @@ describe("R368: the row's drawing and its export text, from one place", () => {
     expect(validAppRow(r)).toEqual(r);
     expect(rowShown(r, false)).toEqual({ text: "X ≈ 0.6, Y ⚠ 4E-7", latex: "X\\approx 0.6,\\ Y\\mathrel{\\text{⚠}}4\\times10^{-7}" });
     expect(rowShown(r, true).text).toBe("X ≈ 0,6; Y ⚠ 4E-7");
-    expect(rowParts(r, true).request).toBe("X+Y=1;\\ X-Y=0.2\\quad\\mid\\quad α\\approx 1{,}5");
+    expect(rowParts(r, true).request).toBe("X+Y=1;\\ X-Y=0.2\\quad\\mid\\quad \\alpha\\approx 1{,}5"); // (R997: α as Home draws it)
     expect(rowText(r, true, (l) => l).input).toBe("X+Y=1; X-Y=0.2 | α ≈ 1,5");
     expect(appRowItem(r).approximate).toBe(true);
   });
@@ -177,5 +179,33 @@ describe("R368: an app's row in the session line and in Copy as Python", () => {
     const py = pythonText([item], "0.1.0", new Date(0));
     expect(py).toContain("# N62 NOT TRANSLATED (an app's row): X+Y=1, X-Y=0.2 | α ≈ 1.5\n# N62: X ≈ 0.6, Y ⚠ 4E-7");
     expect(py).not.toMatch(/^_1 = /m);
+  });
+});
+
+// R997 (ca-4, night review 2026-12-08): a name in an app's row is drawn as Home's rows draw it, through the registry
+describe("R997: an app's row draws its names as Home's rows do", () => {
+  const row = (names: string[]): Extract<AppRow, { kind: "solve" }> => ({
+    kind: "solve",
+    equations: ["x=1"],
+    knowns: names.map((name) => ({ name, value: "2", mark: "=" as const })),
+    answers: names.map((name) => ({ name, value: "3", mark: "=" as const, chip: { value: "3", exact: true } })),
+  });
+  it("a Solve row with ΔT and rate draws ΔT as \\operatorname{\\Delta T}, the LaTeX of Home's row for that name; rate upright as one atom", () => {
+    setNames(new NameTable([{ display: "ΔT", engine: "DeltaT" }, { display: "rate", engine: "rate" }]));
+    try {
+      const { request, answers } = rowParts(row(["DeltaT", "rate"]), false);
+      expect(homeResultToLatex("DeltaT")).toBe("\\operatorname{\\Delta T}");
+      expect(answers.map((a) => a.nameLatex)).toEqual([homeResultToLatex("DeltaT"), "\\operatorname{rate}"]);
+      expect(request).toBe("x=1\\quad\\mid\\quad \\operatorname{\\Delta T}=2,\\ \\operatorname{rate}=2");
+      expect(answers.map((a) => a.name)).toEqual(["ΔT", "rate"]);
+      expect(rowShown(row(["DeltaT"]), false).latex).toBe("\\operatorname{\\Delta T}=3");
+    } finally {
+      setNames(new NameTable());
+    }
+  });
+  it("controls: a Greek letter, e_, x_1 as Home draws them; a name outside the grammar (Deltax_) as stored", () => {
+    const { answers } = rowParts(row(["beta_", "theta", "e_", "x_1", "V", "Deltax_", "rate_1"]), false);
+    expect(answers.map((a) => a.nameLatex)).toEqual(["\\beta", "\\theta", "e", "x_{1}", "V", "\\operatorname{Deltax\\_}", "\\operatorname{rate}_{1}"]);
+    expect(answers.map((a) => a.name)).toEqual(["β", "θ", "e", "x_1", "V", "Deltax_", "rate_1"]);
   });
 });

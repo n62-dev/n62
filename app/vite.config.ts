@@ -10,7 +10,8 @@ import { yamlPlugin } from "./vite-plugin-yaml.ts";
 
 // G216: the unit view and Copy as Python both import input/unitFormula.ts, whose own import chipUnit.ts they share already:
 // the two in one chunk (their own imports stay where they were), so no chunk of its own adds its name to the start chunk's preload lists (the start pin, R91).
-const unitInput = { name: "chipUnit", test: /[\\/]src[\\/]input[\\/](?:chipUnit|unitFormula)\.ts$/, priority: 50, includeDependenciesRecursively: false };
+// R997: the view's pair commit (unitHold.ts) there too, off the view's chunk (its pin) and off the golden gate's import closure (A136).
+const unitInput = { name: "chipUnit", test: /[\\/]src[\\/]input[\\/](?:chipUnit|unitFormula|unitHold)\.ts$/, priority: 50, includeDependenciesRecursively: false };
 
 // The engine worker loads the engine by its hashed name in a production build (A49); the dev server and the tests use the plain one.
 export default defineConfig(({ command }) => ({

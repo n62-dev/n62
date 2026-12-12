@@ -59,7 +59,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N57 | [R997](packages/R997.md) names outside Home's Enter join the registry (before the Units chain: the same lines of open.ts) | ron, Opus | `p1/ron-namesdrawn` | – |
 | N57a | [R1012](packages/R1012.md) one helper opens the unit view in every e2e spec | ron, Sonnet | `p1/ron-unitshelper` | – |
 | N58 | [R1007](packages/R1007.md) Units' own history list; Home's unit rows moved into it | ron, Opus | `p1/ron-unitslist` | R997, R1012 |
 | N59 | [R1008](packages/R1008.md) Units is an app: picked in Apps it takes the second tab | ron, Opus | `p1/ron-unitsplace` | R1007 |
@@ -112,7 +111,6 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 |---|---|---|---|---|
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
 | C43 | [G575](packages/G575.md) CAS shows ∫₋₁¹√(1−x²)dx as π/2, … | gorge, Opus | `p1/gorge-regroupconst` | – |
-| C45 | [A206](packages/A206.md) the workaround register and its canaries are … | annabell, Opus | `p1/annabell-registercheck` | – |
 | C47 | [R369](packages/R369.md) a Plot readout taken To Home leaves one Home … | ron, Opus | `p1/ron-plotrow` | R368 |
 | C48 | [R504](packages/R504.md) the Plot draws a slot that calls a user func … | ron, Opus | `p1/ron-plotuserfn` | G507, R370 |
 | C49 | [R579](packages/R579.md) Solve and Plot read out their numbers and me … | ron, Opus | `p1/ron-solvewords` | G505 |
