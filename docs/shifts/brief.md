@@ -113,7 +113,6 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 |---|---|---|---|---|
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
 | C43 | [G575](packages/G575.md) CAS shows ∫₋₁¹√(1−x²)dx as π/2, … | gorge, Opus | `p1/gorge-regroupconst` | – |
-| C44 | [A200](packages/A200.md) the `--fetch-only` test's flake: the build s … | annabell, Opus | `p1/annabell-fetchflake` | – |
 | C45 | [A206](packages/A206.md) the workaround register and its canaries are … | annabell, Opus | `p1/annabell-registercheck` | – |
 | C47 | [R369](packages/R369.md) a Plot readout taken To Home leaves one Home … | ron, Opus | `p1/ron-plotrow` | R368 |
 | C48 | [R504](packages/R504.md) the Plot draws a slot that calls a user func … | ron, Opus | `p1/ron-plotuserfn` | G507, R370 |
