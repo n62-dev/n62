@@ -7,7 +7,7 @@
 // km/h and the empty slot's help at 360 × 740 are saved there for the report.
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, tap, unitsKey } from "./helpers.ts";
+import { backOnView, flick, open, tap, unitsKey } from "./helpers.ts";
 
 const HELP = ["shift", "help"];
 const sheet = (page: Page) => page.getByTestId("menu");
@@ -23,9 +23,6 @@ const slotOf = (page: Page, id: string): Promise<string> =>
   }, id);
 const activeId = (page: Page): Promise<string | undefined> => page.evaluate(() => window.n62.unitView?.view.activeId);
 const armed = (page: Page, id: string): Promise<string | undefined> => page.evaluate((id) => window.n62.unitView?.view.model(id)?.armed.prefix, id);
-/** The sheet is closed and the focus is on the unit view's element (the hardware keys reach it at once). */
-const backOnView = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.shell.sheet === null && window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element);
 async function shot(page: Page, name: string): Promise<void> {
   const dir = process.env["N62_SHOTS"];
   if (dir && page.viewportSize()?.width === 360) await page.screenshot({ path: join(dir, `${name}.png`) });

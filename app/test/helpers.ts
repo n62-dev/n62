@@ -106,6 +106,11 @@ export async function tap(page: Page, ids: string[], opts: TapOptions = {}): Pro
  *  that loads the view's chunk (default: Playwright's). */
 export const inUnits = (page: Page, timeout?: number): Promise<unknown> =>
   page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null, undefined, timeout === undefined ? {} : { timeout });
+/** R1012: a sheet over the unit view is closed and the view is back, the focus on it (the hardware keys reach it at once). */
+export async function backOnView(page: Page): Promise<void> {
+  await page.waitForFunction(() => window.n62.shell.sheet === null);
+  await inUnits(page);
+}
 /** R1012: the units key (a flick up on the template key), then wait for the unit view. The one place a spec opens the view with the key. */
 export async function unitsKey(page: Page, timeout?: number): Promise<void> {
   await flick(page, "tmpl", "up");

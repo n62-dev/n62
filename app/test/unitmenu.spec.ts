@@ -5,7 +5,7 @@
 // was (R838's close path). The real engine (the fake one has no unit results). Expected values: derived (72 km/h is the
 // line's number in the slots' unit; g₀'s chip is R92's).
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, flick, open, tap, inUnits, unitsKey } from "./helpers.ts";
+import { backOnView, entryValue, flick, open, tap, inUnits, unitsKey } from "./helpers.ts";
 
 const menu = (page: Page) => page.getByTestId("menu");
 const row = (page: Page, id: string) => menu(page).locator(`[role^="menuitem"][data-id="${id}"]`);
@@ -18,8 +18,6 @@ const slotText = (page: Page, id: string): Promise<string> =>
     const s = window.n62.unitView?.view.model(id)?.slot;
     return (s?.tokens ?? []).map((t, i) => `${i === s?.per ? "/ " : ""}${t.prefix ? `${t.prefix}:` : ""}${t.unit}${t.power ? `^${t.power}` : ""}`).join(" ");
   }, id);
-const backOnView = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.shell.sheet === null && window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element);
 const TOOLS = ["utool:end", "utool:si", "utool:alts", "utool:number", "utool:store"];
 const LABELS = ["Check against a unit", "The SI form", "The alternatives", "The number into Home", "Store in a name", "Constants"];
 
