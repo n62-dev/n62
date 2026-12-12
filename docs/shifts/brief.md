@@ -55,23 +55,26 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, `--lane B` and `--lane C` (the start command: coord.md), from the phase-1 worktree; lane A runs the entry rows, then ron's Opus rows, lane B gorge's rows, wrong answers first, lane C ron's Sonnet rows; an After may name another lane's row. Full steam to Sun 12-20 (owner, 2026-12-02; [release-0.1.0.md](../release-0.1.0.md)): no freeze, every open package, those marked for after the tag too; a package's "after the tag" start no longer holds, its other conditions do. Then testing on Pro; the tag has no date. On Max (owner, 2026-11-21) each row runs on the model its row names; `.coord/model-cap` holding `sonnet` caps every worker and pass to Sonnet again (A262); `--audit-model auto` as always.
 
 ### Lane A queue (ron's UI before the tag; owner, 2026-11-17 and 2026-11-21)
+
+To Wed 12-16 07:00 every lane A step runs on Sonnet, a fix a pass queues for lane A too (owner, 2026-12-12: weekly usage 62% on Sat evening; the Opus passes stay Opus); coord sets the rows back then (N59 R1008, N60, N61, N64, N65, N69, N56 were Opus).
+
 **Released before the tag (owner, 2026-11-21: all UI work first, no time pressure):** henri takes this table's rows in order; **entry first (owner, 2026-11-30, 2026-12-02; the plan: [docs/entry-sweep.md](../entry-sweep.md)): an entry-sweep failure of kind d (a silent wrong answer) goes in as a FIX ahead of the rest**; a row with an owner condition in its text or After column waits for it. Then N1 onwards (wave 1, owner, 2026-12-02).
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N59 | [R1008](packages/R1008.md) Units is an app: picked in Apps it takes the second tab | ron, Opus | `p1/ron-unitsplace` | R1007 |
-| N60 | [R1009](packages/R1009.md) way 1 in Units: Enter lays out the boxes, walks them, calculates | ron, Opus | `p1/ron-unitsway1` | R1008 |
-| N61 | [R1010](packages/R1010.md) the doors: units on this, Ans with its unit, Find, the number into Home | ron, Opus | `p1/ron-unitsdoors` | R1009 |
+| N59 | [R1008](packages/R1008.md) Units is an app: picked in Apps it takes the second tab | ron, Sonnet | `p1/ron-unitsplace` | R1007 |
+| N60 | [R1009](packages/R1009.md) way 1 in Units: Enter lays out the boxes, walks them, calculates | ron, Sonnet | `p1/ron-unitsway1` | R1008 |
+| N61 | [R1010](packages/R1010.md) the doors: units on this, Ans with its unit, Find, the number into Home | ron, Sonnet | `p1/ron-unitsdoors` | R1009 |
 | N62 | [R1011](packages/R1011.md) the first open of Units shows one tip card | ron, Sonnet | `p1/ron-unitshint` | R1009 |
 | N63 | [A302](packages/A302.md) the Units walk-throughs in the press replay and the tasks | annabell, Sonnet | `p1/annabell-unitspresses` | R1010 |
-| N64 | [S99](packages/S99.md) the Units docs as a whole; the design note archived | sandra, Opus | `p1/sandra-unitsdocs` | A302 |
-| N65 | [R1014](packages/R1014.md) keys mode: a keyboard key presses the keypad key at its place | ron, Opus | `p1/ron-keysmode` | R1013 |
+| N64 | [S99](packages/S99.md) the Units docs as a whole; the design note archived | sandra, Sonnet | `p1/sandra-unitsdocs` | A302 |
+| N65 | [R1014](packages/R1014.md) keys mode: a keyboard key presses the keypad key at its place | ron, Sonnet | `p1/ron-keysmode` | R1013 |
 | N66 | [R1015](packages/R1015.md) keys mode drawn: keyboard keys in the corners, the KEYS/TYPE panel | ron, Sonnet | `p1/ron-keysdraw` | R1014 |
 | N67 | [R1016](packages/R1016.md) the keyboard help panel over the app, shown first | ron, Sonnet | `p1/ron-keyshelp` | R1015 |
 | N68 | [R1017](packages/R1017.md) keys mode in Units: letters press the unit pad at their places | ron, Sonnet | `p1/ron-keysunits` | R1011, R1016 |
-| N69 | [S100](packages/S100.md) the desktop keys docs as a whole; the note archived | sandra, Opus | `p1/sandra-keysdocs` | R1017 |
+| N69 | [S100](packages/S100.md) the desktop keys docs as a whole; the note archived | sandra, Sonnet | `p1/sandra-keysdocs` | R1017 |
 | N55 | [R998](packages/R998.md) a sheet's refusal line clears on the next press | ron, Sonnet | `p1/ron-saidline` | – |
-| N56 | [R1000](packages/R1000.md) one plain-object guard and one LaTeX group-end scanner | ron, Opus | `p1/ron-dupguards` | – |
+| N56 | [R1000](packages/R1000.md) one plain-object guard and one LaTeX group-end scanner | ron, Sonnet | `p1/ron-dupguards` | – |
 
 ### Lane B queue (owner, 2026-11-22: gorge's maths fixes, wrong answers first; then G797–G800, the tag's bar)
 
@@ -115,7 +118,6 @@ To Wed 12-16 07:00 every lane C step runs on Sonnet, a fix a pass queues for lan
 |---|---|---|---|---|
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
 | C43 | [G575](packages/G575.md) CAS shows ∫₋₁¹√(1−x²)dx as π/2, … | gorge, Sonnet | `p1/gorge-regroupconst` | – |
-| C62 | [G865](packages/G865.md) n62-check.cas holds only what holds on stock Giac | gorge, Sonnet | `p1/gorge-checksplit` | – |
 | C63 | [G866](packages/G866.md) the patch records say what Parisse's 11 Dec tree holds | gorge, Sonnet | `p1/gorge-patchstatus` | – |
 | C64 | [G867](packages/G867.md) patch 0092's bound variable carries no name of ours | gorge, Sonnet | `p1/gorge-0092name` | – |
 | C65 | [R1013](packages/R1013.md) the desktop keys' place table, its clash and coverage test | ron, Sonnet | `p1/ron-placetable` | – |

@@ -8,7 +8,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { KNOWN_RULES, KNOWN_IDS, PATCHED_IDS, CANCELS_IDS, knownReason } from "./ids.mjs";
+import { KNOWN_RULES, KNOWN_IDS, KNOWN_LINES, PATCHED_IDS, CANCELS_IDS, knownReason, patchOf } from "./ids.mjs";
 
 const here = new URL(".", import.meta.url);
 const { toExactLiterals, ENGINE_DEFINITIONS, WORKER_DEFINITION_NAMES } = await import(new URL("../../app/src/engine/homeEval.ts", import.meta.url).href);
@@ -98,7 +98,7 @@ export function caseLine(c, file) {
   if (c.budgetMs !== undefined || /size guard|time guard/.test(c.note ?? "")) return { leftOut: "size or time guard (our layer)" };
   if (c.oracle === `F('${c.input}')`) return { leftOut: "rounding text (our layer)" }; // the oracle is the typed input: only our display rounding is tested
   if (explicitPrecision(c.input)) return { leftOut: "approx or evalf with an explicit precision (Home's rewrite, G91)" };
-  if (c.mark === "⚠" && /(?<![A-Za-z_0-9])int\(/.test(c.input) && !PATCHED_IDS.has(c.id)) return { leftOut: "shown value from Home's numeric integration (G90), not Giac's answer" };
+  if (c.mark === "⚠" && /(?<![A-Za-z_0-9])int\(/.test(c.input) && !patchOf(c)) return { leftOut: "shown value from Home's numeric integration (G90), not Giac's answer" };
   // G111: Home shows the double of a function with no MPFR path (igamma), which Giac keeps unevaluated at Digits 40 (G848's controls: past 2x <= a+1)
   if (/^g(111|848)-/.test(c.id) && c.mark === "⚠" && /no MPFR path/.test(c.note ?? "")) return { leftOut: "a double of a function with no MPFR path (Home's value, G111)" };
   if (CANCELS_IDS.has(c.id)) return { leftOut: "an exact answer whose evalf at Digits 40 cancels (a large k*pi: Home raises the precision, G122; G325f1)" };
@@ -121,7 +121,7 @@ const PREAMBLE = [
 ];
 
 // The id registers (G374: ids.mjs), re-exported for the tests and the scripts that import them from here.
-export { KNOWN_RULES, KNOWN_IDS, PATCHED_IDS, CANCELS_IDS, knownReason };
+export { KNOWN_RULES, KNOWN_IDS, PATCHED_IDS, CANCELS_IDS, knownReason, patchOf };
 
 function header(title) {
   return [
@@ -138,7 +138,7 @@ export function build(cases) {
   const known = [...header("N62 cases Giac gets wrong today: every line must fail (each is a bug report)."), ...PREAMBLE];
   const leftOut = {};
   let nCheck = 0;
-  let nKnown = 0;
+  let nKnown = KNOWN_LINES.length;
   let nPatched = 0;
   const patched = [...header("N62 cases that fail on stock giac_2.1.0-1 and pass with our patches: every line must pass on our build."), ...PREAMBLE];
   // Patch 0064 (G790, F475), written lines: a matrix product whose left factor holds only floats below 1e-12 (vecteur.cc mmult_atranb's
@@ -192,8 +192,8 @@ export function build(cases) {
     const r = caseLine(c, file);
     if ("leftOut" in r) {
       leftOut[r.leftOut] = (leftOut[r.leftOut] ?? 0) + 1;
-    } else if (PATCHED_IDS.has(c.id)) {
-      patched.push(`// patch ${PATCHED_IDS.get(c.id)}`, r.comment, r.line);
+    } else if (patchOf(c)) {
+      patched.push(`// patch ${patchOf(c)}`, r.comment, r.line);
       nPatched++;
     } else if (knownReason(c.id)) {
       known.push(`${r.comment}: ${knownReason(c.id)}`, r.line);
@@ -211,16 +211,16 @@ export function build(cases) {
   // complex mode off a negative real base with s = 1 lies on the side where patch 0025's rule holds (im(s*ln(b)) = pi), so Giac's forms
   // stay (round 1 kept the powers as typed); Digits 40, the CAS view's precision, where the double of (-pi)^3 has a rounding imaginary
   // part. Raw Giac prints acosh(-2) as ln(-2+sqrt(-2+1)*sqrt(-2-1)), which the CAS view's regroup shows as ln(-sqrt(3)-2) (round 1:
-  // ln(-2+(-2+1)^(1/2)*(-2-1)^(1/2))). A check line, though stock Giac prints sqrt((-pi)^3) and sqrt(acosh(-1/2)^2) by patch 0018's
-  // cause and asinh(-10^300) by 0015's (-sqrt(-pi)*pi, abs(…), ln(-x+…)), so the line fails there.
+  // ln(-2+(-2+1)^(1/2)*(-2-1)^(1/2))). A patched line (G865): stock fails it, and the forms first all hold with patch 0018.
   // G149f1: s = 1 keeps the rule for any base (arg b lies in (-pi,pi]), so sqrt(acosh(-1/2)^2), (-1-i/10^20)^(1/2) and the root in
   // asinh(-10^300) stay sqrt (G149's fix round 2 printed them as ^(1/2)); Giac prints 10^300 in full.
   const E300 = `1${"0".repeat(300)}`;
-  check.push(
+  patched.push(
+    "// patch 0018-pow-of-pow-branch.patch",
     "// g149-cas-keep-forms (precision.yaml g149-cas-keep-acosh-neg2, g149-cas-keep-ln-neg-pi-pow-3/2, g149-cas-keep-sqrt-neg-pi-cubed, g149f1-cas-keep-*, derived)",
     `Digits:=40:; pc("g149-cas-keep-forms",'when(string(acosh(-2))=="ln(-2+sqrt(-2+1)*sqrt(-2-1))" and string(ln((-pi)^(3/2)))=="ln(-sqrt(-pi)*pi)" and string(sqrt((-pi)^3))=="sqrt((-pi)^3)" and string(sqrt(acosh(-1/2)^2))=="sqrt(ln(-1/2+sqrt(-1/2+1)*sqrt(-1/2-1))^2)" and string((-1-i/10^20)^(1/2))=="sqrt((-100000000000000000000-i)/100000000000000000000)" and string(asinh(-10^300))=="-ln(${E300}+sqrt((-${E300})^2+1))",1,0)',1,1/10^30);`,
   );
-  nCheck++;
+  nPatched++;
   // Patch 0006 (G96), tests/golden/bench.yaml g96-cas-im-2sqrt: im(2*sqrt(x)) with x free is 2*im(sqrt(x)); at x=-1 it is 2 (stock Giac: 0).
   patched.push("// patch 0006-reim-root-of-unknown-sign.patch", "// g96-cas-im-2sqrt (bench.yaml, derived)", 'Digits:=40:; pc("g96-cas-im-2sqrt",\'subst(im(2*sqrt(x)),x,-1)\',2,1/10^30);');
   nPatched++;
@@ -739,7 +739,7 @@ export function build(cases) {
   }
   patched.push("angle_radian:=1:;");
   check.push('print("n62-check: "+pasfail+" of "+pasn+" failed");');
-  known.push('print("n62-known: "+pasfail+" of "+pasn+" failed (all must fail)");');
+  known.push(...KNOWN_LINES.flat(), 'print("n62-known: "+pasfail+" of "+pasn+" failed (all must fail)");');
   patched.push('print("n62-patched: "+pasfail+" of "+pasn+" failed (none may fail on our patched build)");');
   return { check: check.join("\n") + "\n", known: known.join("\n") + "\n", patched: patched.join("\n") + "\n", nCheck, nKnown, nPatched, leftOut };
 }

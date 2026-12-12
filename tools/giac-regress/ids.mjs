@@ -2,6 +2,7 @@
 // G374: the id registers of the regression export (export.mjs), apart so the exporter stays under 800 lines: which golden cases
 // Giac fails on the pin (KNOWN_RULES, KNOWN_IDS, knownReason), which pass only on our patched build (PATCHED_IDS) and which are
 // left out because their evalf at Digits 40 cancels (CANCELS_IDS). export.mjs imports and re-exports them.
+import { readdirSync } from "node:fs";
 
 // Cases Giac gets wrong today, found by running n62-check.cas on the pin (giac_2.1.0-1). The first rule that matches an
 // id gives the line in the known file its reason: the workaround register row (engine/giac/patches/README.md) and the
@@ -658,3 +659,25 @@ export const CANCELS_IDS = new Set([
   ...["4.8-a", "4.8-b", "4.8-c", "4.3-c", "4.4-c", "4.9-c"].map((k) => `hunt-${k}`), // G509: sqrt(10^30+1)-10^15, 1-cos(10^-8), (1+10^-16)^(10^16), tan(pi/2-10^-10) lose digits at Digits 40; each is within half a unit at 80 (Home climbs)
 ]);
 export const knownReason = (id) => (KNOWN_IDS.has(id) ? KNOWN_RULES.find(([re]) => re.test(id))?.[1] : undefined);
+
+// G865: the patch a golden case rests on, the link that keeps it out of the check file: its own `patch: "NNNN"` (the first patch in
+// name order with which the line passes, measured on builds of the patch prefixes) or its row in PATCHED_IDS. A patch header names
+// backlog ids, not cases, so a control that stock gets right stays in the check file unless its row says otherwise.
+const PATCH_FILES = readdirSync(new URL("../../engine/giac/patches/", import.meta.url)).filter((f) => f.endsWith(".patch"));
+export function patchOf(c) {
+  if (c.patch === undefined) return PATCHED_IDS.get(c.id);
+  const file = PATCH_FILES.find((f) => f.startsWith(`${c.patch}-`));
+  if (!file) throw new Error(`${c.id}: patch "${c.patch}" is no file of engine/giac/patches`);
+  return file;
+}
+
+// G865, written known lines: Giac's double asinh and atanh of a small float are 0.0 (the ln form of 1+x cancels). Home and CAS do
+// not take this path (patches 0026 and 0027 keep an exact argument unevaluated, and the app reads MPFR digits); a bug report all
+// the same. Expected 1e-100: mpmath at 400 digits, asinh(1e-100) - 1e-100 = -1.7e-301 and atanh(1e-100) - 1e-100 = 3.3e-301.
+// Digits:=12 is a line of its own: Giac reads the literal 1e-100 at the Digits in force when the line is read (40 from the line
+// before would make it an MPFR float, whose asinh is right).
+export const KNOWN_LINES = ["asinh", "atanh"].map((f) => [
+  `// g865-${f}-1e-100-double (oracle: mpmath): Giac's double ${f} gives 0.0, right 1e-100`,
+  "Digits:=12:;",
+  `pc("g865-${f}-1e-100-double",'evalf(${f}(1e-100))',1/10^100,1/10^110);`,
+]);
