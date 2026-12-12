@@ -678,11 +678,11 @@ export const LAZY_PARTS = ["src/views/sheetKeys.ts", "src/views/tmplSheet.ts", "
  *  60,766 B (171,843 B raw): Session.units, its write and read (the stored lists by one loop), the pending row's search over three
  *  lists, the third Undo copy and lineView (Units' Enter runs as Home's, main.ts's kept line too); the move of old rows
  *  (state/unitsMove.ts) rides in the stored rows' reader's lazy chunk. 60,766 B + 0.05 kB, rounded up to 10 B.
- *  60,820 → 60,900 B (R1008, Units the place): phase-1 689b2644e within the 60,820 B pin (not re-measured), the branch 60,843 B
- *  (171,934 B raw): main.ts's line swap across Units (the line set aside with its kept slots), Units in the registry's places
- *  (BarSlot, its glyph, isHomePlace), the bar's slot 2 and APP▾ on Units, route.ts's slot key and the stored view read back as
- *  Units; R707's segment hook (sheetChunk.units) and R902's note (takeLeft) went. 60,843 B + 0.05 kB, rounded up to 10 B. */
-export const START_PIN_GZIP = 60_900;
+ *  60,820 → 61,080 B (R1008, Units the place): phase-1 689b2644e within the 60,820 B pin (not re-measured), the branch 61.02 kB
+ *  (172.39 kB raw; fix round 1): main.ts's line swap across Units and both lines kept (entry/keep.ts's record), Units in the
+ *  registry's places (BarSlot, isHomePlace), the bar's slot 2 and APP▾ on Units, route.ts's slot key, the view read back as Units;
+ *  R707's segment hook (sheetChunk.units) and R902's note (takeLeft) went. 61.02 kB + 0.05 kB, rounded up to 10 B. */
+export const START_PIN_GZIP = 61_080;
 
 /** R103 (vr-4): the classic inline scripts of index.html run before the first paint, outside every chunk: the stored look
  *  (R50e) and the too-old WebView check. Their gzip sizes, each script alone and summed (as the start chunk sums its
