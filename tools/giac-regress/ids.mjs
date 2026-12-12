@@ -531,6 +531,9 @@ export const PATCHED_IDS = new Map([
   // G837: gen.cc pow_of_pow_branch folded (x^n)^(p/n), odd n, to x^p for a free x (the real root) before a value came; patch 0092
   // folds only a proven x >= 0; the g837-keep-* rows pass on stock and stay in the check file, the CAS forms are left out
   ...["int-cuberoot-cube-neg1-0", "limit-cuberoot-cube-at-neg1", "int-fifthroot-fifth-neg1-0", "subst-diff-cuberoot-cube-at-neg1", "subst-cube-two-thirds-neg-half", "int-cuberoot-cube-sin-neg1-0", "int-inv-cuberoot-cube-plus2-neg1-0"].map((k) => [`g837-${k}`, "0092-pow-of-pow-odd-root-free-base.patch"]),
+  // G851: gen.cc pow took (1/f)^c as 1/f^c for f = b^n or exp(a), the conjugate where f is a negative real; patch 0093 keeps the
+  // power there; the g851-keep-* rows pass on stock and stay in the check file, the CAS forms are left out
+  ...["sqrt-inv-pi-minus-4-cubed-12", "sqrt-inv-pi-minus-4-cubed-30", "sqrt-inv-pi-minus-4-fifth-12", "sqrt-inv-pi-minus-4-fifth-30", "sqrt-inv-1-minus-sqrt2-cubed-12", "sqrt-inv-1-minus-sqrt2-cubed-30", "sqrt-inv-sin4-cubed-12", "sqrt-inv-sin4-cubed-30", "inv-sqrt-inv-pi-minus-4-cubed-12", "inv-sqrt-inv-pi-minus-4-cubed-30", "sqrt-inv-exp-3-acosh-neg2-12", "sqrt-inv-times-sqrt-cubed", "surd-inv-pi-minus-4-cubed-2", "sqrt-inv-pi-minus-4-seventh", "sqrt-inv-e-minus-3-cubed"].map((k) => [`g851-${k}`, "0093-sqrt-inv-power-negative.patch"]),
   // G786: permu.cc ascsort read an MPFR element as 0, so median, quartile1, quartile3 and quantile of a float list above 14 digits
   // were 0; the g786-keep-* row (an exact list) passes on stock and stays in the check file
   ...["quartile3-approx-list", "quartile1-approx-list-30", "median-approx-list-30", "quantile-approx-list-30", "quartile1-approx-list-12", "median-approx-list-12", "quantile-approx-list-12", "median-approx-third-30", "quartiles-approx-list-30", "median-approx-matrix-30"].map((k) => [`g786-${k}`, "0058-ascsort-mpfr-elements.patch"]),

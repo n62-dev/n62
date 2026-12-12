@@ -74,6 +74,12 @@ describe("the drawing check (G800)", () => {
     expect(checks({ ...at, row: "24237932984 ± 1.1E12", head: "0 ± 1.1E12" })).toEqual([]);
   });
 
+  it("R999: a σ past 12 digits takes its own prefix beside a PFX value with none; a shorter σ keeps the value's form", () => {
+    const at = { value: dec("5"), sigma: dec("12345678901234"), unit: "" };
+    expect(checks({ ...at, row: `5 ± 12${ts}T`, head: `0${ts}T ± 12${ts}T` })).toEqual([]);
+    expect(checks({ value: dec("5"), sigma: dec("12000"), unit: "", row: `5 ± 12${ts}k`, head: `0${ts}k ± 12${ts}k` })).toContain("form");
+  });
+
   it("reads the forms the screen draws", () => {
     expect(readNumber(`4.70${ts}k`)).toEqual({ int: 470n, last: 1, form: "p:k", decimals: 2 });
     expect(readNumber("0.000090E14")).toEqual({ int: 90n, last: 8, form: "E14", decimals: 6 });
@@ -165,6 +171,8 @@ describe.skipIf(!giacAvailable() || !indexItems)("the unit sweep on the hunt's i
     // R976f1: and in SCI and ENG, where the value is written with exponent 0
     ["pasupm(3.7,12345678901234)*{m}", "sci"],
     ["pasupm(5,12345678901234)*{m}", "eng"],
+    // R999: and in PFX, where the value takes no prefix
+    ["pasupm(5,12345678901234)*{m}", "pfx"],
   ] as const)("R976: %s in %s: the row and the headline read the same σ, never plain past 12 digits", (input, format) => {
     expect(drawn(input, format)).toEqual([]);
   });

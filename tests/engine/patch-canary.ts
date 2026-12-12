@@ -364,6 +364,9 @@ const CANARIES: [string, string, RegExp, string][] = [
   // the integrator's own (a^b)^c = a^(b*c) step, and recursive_normal's extraction of a d-th power factor from the root
   ["0092-pow-of-pow-odd-root-free-base.patch", "giac-2.1.0/src/intg.cc", /if \( \(\(intmode & 4\)==0\) && u==at_pow && f\[0\]\.is_symb_of_sommet\(at_pow\)\)\{\s*e=symbolic\(at_pow,makesequence\(f\[0\]\._SYMBptr->feuille\[0\],f\[0\]\._SYMBptr->feuille\[1\]\*f\[1\]\)\);/, "gen integrate_id_rem(const gen & e_orig,const gen & gen_x,gen & remains_to_integrate,GIAC_CONTEXT,int intmode){"],
   ["0092-pow-of-pow-odd-root-free-base.patch", "giac-2.1.0/src/sym2poly.cc", /if \(mult%den\.val==0\)\{\s*if \(den\.val%2==0 && is_real\(v\[i\],contextptr\)\)/, "// extract from the root before pow"],
+  // G851, patch 0093: pow takes (1/f)^c as 1/f^c for f = b^n or exp(a) and any c, the conjugate where f is a negative real
+  // (sqrt(1/(pi-4)^3) = 1/sqrt((pi-4)^3), -1.257*i, right +1.257*i); the canary is that rule with no test on c or f
+  ["0093-sqrt-inv-power-negative.patch", "giac-2.1.0/src/gen.cc", /if \(u==at_inv && base\._SYMBptr->feuille\.type==_SYMB && \(base\._SYMBptr->feuille\._SYMBptr->sommet==at_exp \|\|base\._SYMBptr->feuille\._SYMBptr->sommet==at_pow\)\)\s*\n\s*return inv\(pow\(base\._SYMBptr->feuille,exponent,contextptr\),contextptr\);/, "if (u==at_inv && base._SYMBptr->feuille.type==_SYMB"],
 ];
 
 const tar = tarball(SOURCES.giac);
