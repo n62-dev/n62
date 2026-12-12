@@ -312,21 +312,25 @@ export function loadKeyboard(input: unknown): Keyboard {
 /** R781f1: `runs:`, lists of key ids side by side in one row, each key in at most one run; by key id. */
 function loadRuns(input: unknown, byId: ReadonlyMap<string, Key>): ReadonlyMap<string, readonly Key[]> {
   const out = new Map<string, readonly Key[]>();
-  if (input === undefined) return out;
-  if (SPEC && !Array.isArray(input)) throw new KeyboardSpecError("keyboard.yaml: 'runs' must be a list");
-  for (const ids of input as unknown[]) {
-    const where = `run ${JSON.stringify(ids)}`;
-    if (SPEC && (!Array.isArray(ids) || ids.length < 2)) throw new KeyboardSpecError(`${where}: a run is a list of two keys or more`);
-    const run = (ids as unknown[]).map((id) => byId.get(String(id)));
-    for (const [i, k] of run.entries()) {
-      if (!k) throw new KeyboardSpecError(`${where}: no key '${String((ids as unknown[])[i])}'`);
-      const prev = run[i - 1];
-      if (SPEC && prev && (k.row !== prev.row || k.col !== prev.col + prev.span)) throw new KeyboardSpecError(`${where}: '${k.id}' is not right of '${prev.id}' in its row`);
-      if (SPEC && out.has(k.id)) throw new KeyboardSpecError(`${where}: '${k.id}' is in two runs`);
-      out.set(k.id, run as Key[]);
-    }
+  if (SPEC && input !== undefined && !Array.isArray(input)) throw new KeyboardSpecError("keyboard.yaml: 'runs' must be a list");
+  for (const ids of (input ?? []) as string[][]) {
+    const run = ids.map((id) => byId.get(id)) as Key[];
+    if (SPEC) checkRun(ids, run, out);
+    for (const k of run) out.set(k.id, run);
   }
   return out;
+}
+
+/** A run's checks (tests and dev; the built app's copy is the checked spec). */
+function checkRun(ids: unknown, run: readonly (Key | undefined)[], seen: ReadonlyMap<string, unknown>): void {
+  const where = `run ${JSON.stringify(ids)}`;
+  if (!Array.isArray(ids) || run.length < 2) throw new KeyboardSpecError(`${where}: a run is a list of two keys or more`);
+  for (const [i, k] of run.entries()) {
+    const prev = run[i - 1];
+    if (!k) throw new KeyboardSpecError(`${where}: no key '${String(ids[i])}'`);
+    if (prev && (k.row !== prev.row || k.col !== prev.col + prev.span)) throw new KeyboardSpecError(`${where}: '${k.id}' is not right of '${prev.id}' in its row`);
+    if (seen.has(k.id) || run.indexOf(k) !== i) throw new KeyboardSpecError(`${where}: '${k.id}' is in two runs`);
+  }
 }
 
 /** A palette section (`templates:`, `relations:`, `symbols:`): a grid of cells, each the template of a key or its own
