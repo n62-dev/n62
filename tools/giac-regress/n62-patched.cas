@@ -107,6 +107,30 @@ Digits:=40:; pc("g830f1-zero-pow-exp-i-sqrt-neg-sin4",'(0^(exp(i*sqrt(-sin(4))))
 // patch 0088-sign-exp-constant-non-real.patch
 // g830f1-zero-pow-1-plus-i (home.yaml, derived)
 Digits:=40:; pc("g830f1-zero-pow-1-plus-i",'(0^(1+i))',0,1/10^30);
+// patch 0093-conj-constant-non-real.patch
+// g850-conj-sqrt-pi-minus-4 (home.yaml, oracle)
+Digits:=40:; pc("g850-conj-sqrt-pi-minus-4",'(conj(sqrt(pi-4)))',-(926502750352/10^12)*i,5/10^13);
+// patch 0093-conj-constant-non-real.patch
+// g850-conj-pow-pi-minus-4-neg-half (home.yaml, oracle)
+Digits:=40:; pc("g850-conj-pow-pi-minus-4-neg-half",'(conj((pi-4)^(-1/2)))',(107932761087/10^11)*i,5/10^12);
+// patch 0093-conj-constant-non-real.patch
+// g850-conj-ln-pi-minus-4 (home.yaml, oracle)
+Digits:=40:; pc("g850-conj-ln-pi-minus-4",'(conj(ln(pi-4)))',-(152676529442/10^12)-(314159265359/10^11)*i,5/10^13+5/10^12);
+// patch 0093-conj-constant-non-real.patch
+// g850-conj-asin-pi (home.yaml, oracle)
+Digits:=40:; pc("g850-conj-asin-pi",'(conj(asin(pi)))',(157079632679/10^11)+(181152627246/10^11)*i,5/10^12+5/10^12);
+// patch 0093-conj-constant-non-real.patch
+// g850-conj-sqrt-1-minus-sqrt2 (home.yaml, oracle)
+Digits:=40:; pc("g850-conj-sqrt-1-minus-sqrt2",'(conj(sqrt(1-sqrt(2))))',-(643594252906/10^12)*i,5/10^13);
+// patch 0093-conj-constant-non-real.patch
+// g850-conj-exp-sqrt-sin4 (home.yaml, oracle)
+Digits:=40:; pc("g850-conj-exp-sqrt-sin4",'(conj(exp(sqrt(sin(4)))))',(644869378445/10^12)-(764292800401/10^12)*i,5/10^13+5/10^13);
+// patch 0093-conj-constant-non-real.patch
+// g850-conj-times-self (home.yaml, oracle)
+Digits:=40:; pc("g850-conj-times-self",'(conj(sqrt(pi-4))*sqrt(pi-4))',(85840734641/10^11),5/10^13);
+// patch 0093-conj-constant-non-real.patch
+// g850-dot-sqrt-pi-minus-4 (home.yaml, oracle)
+Digits:=40:; pc("g850-dot-sqrt-pi-minus-4",'(dot([sqrt(pi-4),1],[sqrt(pi-4),1]))',(185840734641/10^11),5/10^12);
 // patch 0075-pow-of-pow-complex-exponent.patch
 // g817-pow-1904-asin-pi-11.4 (home.yaml, oracle)
 Digits:=40:; pc("g817-pow-1904-asin-pi-11.4",'((1904^asin(pi))^((114/10^1)))',(531554193071*10^47)-(697266177089*10^46)*i,5*10^46+5*10^45);
