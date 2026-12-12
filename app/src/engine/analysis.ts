@@ -10,6 +10,7 @@ import { IDENT, type AnalysisRequest, type AnalysisResult, type TableRequest } f
 import { refusalOf } from "./converge.ts";
 import { hasBoundUnknown, keepingAns, pasxAtHome } from "./rootAtHome.ts";
 import { enEngine } from "../i18n/enEngine.ts";
+import { zeroProved } from "./zeroProof.ts";
 import { PLAIN_FORM, type InputForm } from "./stores.ts";
 import { confirmedDigits, decimalFromString, decimalToString, isZero } from "./format.ts";
 
@@ -145,32 +146,19 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
           : numericResult(giac, `evalf(${at(`(${f})`, "pasxr")},${W})`, s.digits, W, 0, { expr: `evalf(${at(`(${f})`, "pasxr2")},${W2})`, work: W2 });
       // G838: f has no number at W (besselJ): y in doubles, with the digits on which f agrees across x's confirmed digits.
       if (!y.ok && x.ok && r.digitsCap !== undefined) y = yInDoubles(giac, `(${f})`, v, x.facts.reliableDigits ?? s.digits, s.digits, W) ?? y;
-      // G606: at an extremum or an intersection whose y is 0, f at pasxr (W) and at pasxr2 (W+20) are f′·(x − x*) or
-      // f″·(x − x*)²/2 for two different roundings of x: they agree on no digit (2E-62 ⚠ 0). When both are also within
-      // |f′(x)|·Δx + |f″(x)|·Δx² of 0, Δx = |pasxr − pasxr2| + |x|·10^(−W) (how far x may be from the point), that is
-      // the size of f(x) − f(x*) for an x that close: y* is 0 to every digit shown, so show 0 as a root's y. Any other y
-      // (digits agree, or a value past the bound) keeps the road above. The check evaluates f, f′, f″ at both x
-      // (each the exact fraction of its digits, G605) with Q = 2W+20 digits: at W or W2 the rounding of f itself
-      // (x^2-0.6*x+0.09 at an x that is 0.3 to all 50 digits: 1E-51) is above the bound (|x|·10^(−W) squared: 1E-61), and
-      // at Q too for an expanded polynomial at a triple root of f′ (expand((x-1/3)^4) 1.8E-21 from 1/3: 1E-81 against
-      // 2.8E-83); at the exact x a polynomial is exact and only the value is rounded to Q.
-      if (req.kind !== "root" && y.ok && y.facts.reliableDigits === 0) {
-        const Q = 2 * W + SECOND_POLISH;
+      // G606, G853: at an extremum or an intersection whose y is 0, f at pasxr (W) and at pasxr2 (W+20) is rounding
+      // noise: no digit agrees (2E-62 ⚠ 0), or both are a float 0. y is 0 only when proved (zeroProof.ts): an exact x*
+      // that x stands for, with f′(x*) (or (f − g)(x*)) and f(x*) both exactly 0. A float bound proves nothing (a
+      // minimum of 10^-61 is within every bound of 0): unproved, the digits that agree stay, or ⚠ with none.
+      const zeroY = y.ok && y.value !== undefined && isZero(y.value.re) && isZero(y.value.im);
+      if (req.kind !== "root" && y.ok && (zeroY || y.facts.reliableDigits === 0)) {
         ev(`Digits:=${W}`);
-        const xText = ev("pasxr");
+        const x1 = ev("pasxr");
         ev(`Digits:=${W2}`);
-        const xText2 = ev("pasxr2");
-        ev(`Digits:=${Q}`);
-        ev(`pasxq:=${asExact(xText)}`);
-        ev(`pasxq2:=${asExact(xText2)}`);
-        ev(`pasdx:=evalf(abs(pasxq-pasxq2)+abs(pasxq2)*10^(-${W}),${Q})`);
-        const d1 = at(`diff(${f},${v})`, "pasxq2");
-        const d2 = at(`diff(${f},${v},2)`, "pasxq2");
-        ev(`pasyb:=evalf(abs(${d1})*pasdx+abs(${d2})*pasdx^2,${Q})`);
-        const near = ev(`evalf(abs(${at(`(${f})`, "pasxq")}),${Q})<=pasyb and evalf(abs(${at(`(${f})`, "pasxq2")}),${Q})<=pasyb`) === "true";
-        ev("purge(pasxq,pasxq2,pasdx,pasyb)");
-        ev(`Digits:=${W}`);
-        if (near) y = numericResult(giac, "0", s.digits, W);
+        const x2 = ev("pasxr2");
+        const zeroOf = req.kind === "intersection" ? `(${f})-(${ex(req.g)})` : `diff(${f},${v})`;
+        if (zeroProved(giac, zeroOf, f, v, { x1, x2, W, W2 }, SOLVE_HARD_TIMEOUT_S)) y = numericResult(giac, "0", s.digits, W);
+        else if (zeroY) y = confirmAtMost(y, 0, s.digits);
       }
       let extremum: AnalysisResult["extremum"];
       let info = r.info;

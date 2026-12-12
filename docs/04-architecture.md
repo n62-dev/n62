@@ -88,7 +88,7 @@ Twenty-one paths (#1–#21) showed a wrong or unmarked number; each became a reg
 - **`⚠`** without a count when an input with σ (a constant with a CODATA uncertainty, a σ chip, a name stored with σ, 2.8) went in and σ cannot be carried: σ cannot be computed (no derivative at the point, `max(W,1)`; a time-out; no free name for one of ours), the result is not one real number (`W·[1,2]`, a complex value), or a σ name was reached only through a call (`f(2)` after `f(t):=W·t`). The why line names the inputs (`why.sigmaLost`: "σ of W not carried through this input"); a name stored from such a row is ⚠ when read. A σ is never dropped in silence (G550).
 - No mark for non-numbers (symbolic results), **unless they hold a float**: then `⚠` without a count, since nobody checked its digits (2.3 #17; principle 3: "flagged"). A per-float check that could earn `≈` waits until `⚠` proves noisy in use. A list or matrix of numbers gets one mark, the weakest of its elements.
 
-Num tables, Solve and analysis results show only `⚠` (a mark per cell would be clutter; the view header says "rounded to n digits").
+Num tables, Solve and analysis results show only `⚠` (a mark per cell would be clutter; the view header says "rounded to n digits"). Plot's Extremum and Intersection show a y = 0 with confirmed digits only when it is proved: f and f′ (or f − g) exactly 0 at an exact x* (`zeroProof.ts`, G853).
 
 **The agreement check** (engine, `homeEval.ts`, `solve.ts` `numericResult`, `analysis.ts`):
 1. An exact rational needs no check: BigInt is exact.
