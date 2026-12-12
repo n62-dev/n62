@@ -401,6 +401,7 @@ keys:
 #     `@`); else Option is read by the key's place (Option + S, ß, is Alt+S). Alt + Shift + a digit stays the chord (R131f1)
 #   - every other name is KeyboardEvent.key (Enter, Escape, Home, F1, ArrowUp)
 #   - `e` or `E` right after a number's digits is ᴇ too, and `)` and a second `|` leave their pair (hwkeys.ts)
+#   - the number pad's decimal key (code NumpadDecimal) is the . key, the decimal mark, whatever it sends (`,` on a German layout; R995)
 # app/src/keyboard/desktopKeys.test.ts checks that every key and layer of `keys:` has an entry here (a user key's three slots too), and that no
 # two share a key: a key or layer added later brings its desktop key in the same change. A missing layer (a reserved or a
 # closed cell, docs/06 3b) needs neither. `actions:` are the status line's controls and results mode, which no key holds.

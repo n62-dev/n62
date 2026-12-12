@@ -13,6 +13,7 @@ import { baseLiteral, chip, chipIndex, dms, eNumber, indexAfter, markThen, nameC
 import { bind, freeNames, inside, loneOf, planOf, type NameApp } from "./parseNameSlots.ts";
 import { APPROX, ARING, CARET, EMARK, LOGIC, MICRO, PERMILLE, promptId, tokenize, type Tok } from "./tokenize.ts";
 import { eLiteral, tenPowerAt } from "./tenPower.ts";
+import { refuseTopComma } from "./topComma.ts";
 import { assertLogArity } from "./logArity.ts";
 import { groupDisplay, nameToken, refuseOurs, storedValue, storeName, withSubscript, type NameParser } from "./parseNames.ts";
 import type { Names } from "../engine/nameRegistry.ts";
@@ -103,7 +104,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
       this.units.end = end;
       this.pos++;
     }
-    if (this.pos < this.toks.length) this.fail("parse.unexpectedToken");
+    if (this.pos < this.toks.length) { refuseTopComma(this.peek()); this.fail("parse.unexpectedToken"); } // R995: a comma says the rule
     return e;
   }
 
