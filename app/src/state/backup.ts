@@ -133,7 +133,8 @@ export const BACKUP_FORMAT = 1;
  *  `giac`, `ans` and one `reads` entry at FULL_LIMIT each, and 500 definitions at theirs: 4,531,699 B (history
  *  4,248,797, defs 281,772); 2 × 4,531,699 = 9,063,398 ≤ 9 MiB = 9,437,184. (r11 section 3.3's 1.98 MB knew no
  *  `giac`, `ans` or `reads`.) A row that reads many stored names (`reads`, up to 40) can pass it: not a row the cap
- *  is set on. */
+ *  is set on. R1007: Units' list, a third 200 rows at the same cap,
+ *  makes the worst case 4,248,797 × 1.5 + 281,772 = 6,654,968 B (derived, not measured): still under the cap, which is 1.4 times it, no longer twice (decisions.md, Needs the user). */
 export const MAX_BACKUP_BYTES = 9 * 1024 * 1024;
 /** A text's size in bytes as UTF-8, as a file holds it. */
 export const byteSize = (text: string): number => new TextEncoder().encode(text).length;
