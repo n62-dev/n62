@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // F100: a Copy then a Paste, started without waiting, act in that order even when the write is slower than the read.
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { EntryController } from "../entry/controller.ts";
 import type { AppShell } from "../apps/shell.svelte.ts";
-import type { Session } from "../state/session.svelte.ts";
+import { loadForms, type Session } from "../state/session.svelte.ts";
 import { ClipActions } from "./actions.svelte.ts";
 import type { ClipboardPort } from "./port.ts";
 import { decimalFromString, ZERO_VALUE } from "../engine/format.ts";
@@ -343,6 +343,11 @@ describe("ClipActions export of the work", () => {
     const shell = { app: null, showsEntry: true } as unknown as AppShell;
     return new ClipActions(session, shell, {} as EntryController, { insert() {} });
   };
+  // the press's other lazy imports, loaded cold here: under a full run they took over a test's 5 s (virtual:about reads
+  // the golden files), and the first test does not wait for them
+  beforeAll(async () => {
+    await Promise.all([import("virtual:about"), loadForms()]);
+  }, 30_000);
   afterEach(() => {
     vi.doUnmock("./workReport.ts");
   });
