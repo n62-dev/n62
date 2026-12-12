@@ -20,7 +20,7 @@ const KNOWN: readonly { case: string; f: string; by: string }[] = [];
 
 type Snap = {
   line: string;
-  /** Home's rows that are not the view's own (a unit row is the view's: Enter files it, a later result takes its place). */
+  /** The rows of every list (Home's, CAS's, Units') that are not the view's own (a unit row is the view's: Enter files it, a later result takes its place). */
   rows: string;
   view: boolean;
   sheet: string | null;
@@ -37,7 +37,7 @@ const snap = (page: Page): Promise<Snap> =>
     const a = document.activeElement;
     return {
       line: n.entry.value,
-      rows: n.session.home.filter((r) => r.units === undefined).map((r) => `${r.id}:${r.status}:${r.latex}=${r.text}`).join(" | "),
+      rows: [...n.session.home, ...n.session.cas, ...n.session.units].filter((r) => r.units === undefined).map((r) => `${r.id}:${r.status}:${r.latex}=${r.text}`).join(" | "),
       view: n.unitView !== undefined,
       sheet: sh ? (sh.id ?? "?") : null,
       prompt: n.shell.prompt !== null && n.shell.prompt !== undefined,
@@ -76,7 +76,8 @@ class Sweep {
     await act();
     let after = await settle(this.page);
     const why: string[] = [];
-    if (after.line !== before.line) why.push(`line ${before.line} → ${after.line}`);
+    // (R1008: a place change out of Units shows that place's line; the sweep checks Home's line itself)
+    if (after.line !== before.line && !(allow.leaves && after.place !== before.place)) why.push(`line ${before.line} → ${after.line}`);
     if (after.rows !== before.rows) why.push(`rows ${before.rows} → ${after.rows}`);
     if (after.prompt) why.push("a name prompt opened");
     if (after.pick && !before.pick) why.push("a row is picked");
@@ -150,7 +151,7 @@ const PICK_KEYS = ["up", "down", "left", "right", "bksp", "select", "deselect"] 
 
 /** The channels both tests fire at the view: every key of the keypad (Esc last), the bar's controls, the tabs and APP▾,
  *  Android back; last a history row, and the keys a pick takes after a tap on it. */
-async function sweep(s: Sweep, page: Page, taken: string, reopen: Reopen): Promise<void> {
+async function sweep(s: Sweep, page: Page, taken: string, reopen: Reopen, homeLine = taken): Promise<void> {
   // keys: every key of the keypad (the unit pad's cells in their place), one press each
   const ids = await page.locator("[data-key]").evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute("data-key") ?? ""))]);
   expect(ids.length).toBeGreaterThan(40);
@@ -168,13 +169,13 @@ async function sweep(s: Sweep, page: Page, taken: string, reopen: Reopen): Promi
   await s.fire("tap:unfold", () => page.getByTestId("fold-slice").tap());
   await expect(page.getByTestId("keys")).toHaveAttribute("data-folded", "false");
 
-  // the tabs and APP▾ change place: the view leaves first, Home's line is kept with its slots
+  // the tabs and APP▾ change place: the view leaves first, Units' line is kept with its slots and Home's is as it was (R1008)
   for (const [id, sel] of [["tab:home", "tab-home"], ["tab:slot", "tab-slot"], ["place", "place"]] as const) {
     if (!(await snap(page)).view) await reopen();
     await s.fire(id, () => page.getByTestId(sel).tap(), { leaves: true, sheet: SHEET_TAPS[id] });
     if ((await snap(page)).place !== "home") await page.getByTestId("tab-home").tap();
     const home = await settle(page);
-    if (home.line !== taken || home.view) s.bad.set(`${s.name} ${id}`, `${s.bad.get(`${s.name} ${id}`) ?? ""} Home's line ${taken} → ${home.line}`);
+    if (home.line !== homeLine || home.view) s.bad.set(`${s.name} ${id}`, `${s.bad.get(`${s.name} ${id}`) ?? ""} Home's line ${homeLine} → ${home.line}`);
   }
 
   // Android back is Esc for the view
@@ -224,9 +225,9 @@ test.describe("R916: every input channel against the unit view", () => {
       await inUnits(page);
     };
 
-    // the view's own list: k m, Enter files the view's row (72 km) and nothing else
+    // the view's own list: k m, Enter files the view's row (72 km) in Units' list (R1008) and nothing else
     await s.fire("enter", () => tap(page, ["d4", "d9", "enter"]));
-    await expect.poll(() => page.evaluate(() => window.n62.session.home.filter((r) => r.units !== undefined).length)).toBe(1);
+    await expect.poll(() => page.evaluate(() => window.n62.session.units.filter((r) => r.units !== undefined).length)).toBe(1);
     await s.fire("tap:angle", () => page.getByTestId("chip-angle").tap());
     await s.fire("tap:angle2", () => page.getByTestId("chip-angle").tap());
     await focusChannels(s, page);
@@ -248,8 +249,9 @@ test.describe("R916: every input channel against the unit view", () => {
     const taken = await snap(page);
     expect(taken.angle).toBe("rad");
     expect(taken.pick).toBe(false);
-    // the view opens again on the same row: picked by a tap (▲ would pick the view's own row once Enter filed it)
+    // the view opens again on the same row: picked by a tap in Home (R1008: the view leaves into Units, whose list holds only its row)
     const reopen = async (): Promise<void> => {
+      if ((await snap(page)).place !== "home") await page.getByTestId("tab-home").tap();
       await row(page, 1).tap();
       await expect.poll(async () => (await snap(page)).pick).toBe(true);
       await tap(page, ["shift", "tmpl"]);
@@ -264,7 +266,7 @@ test.describe("R916: every input channel against the unit view", () => {
     await s.fire("tap:angle2", () => page.getByTestId("chip-angle").tap());
     await expect(unitRow).toContainText("0.988");
     await focusChannels(s, page);
-    await sweep(s, page, taken.line, reopen);
+    await sweep(s, page, taken.line, reopen, ""); // (R1008: Home's line stays empty, the row's input went to Units' line)
     await s.leave("esc:pick", taken.line, () => tap(page, ["esc"]));
     s.check();
   });

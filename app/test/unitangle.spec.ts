@@ -64,15 +64,18 @@ test("the view's row of sin(30) in RAD carries the RAD tag in DEG, as a plain ro
   await sin30(page);
   await tap(page, ["esc"]);
   await page.waitForFunction(() => window.n62.unitView === undefined);
-  await expect(rows(page)).toHaveCount(2);
+  await expect(rows(page)).toHaveCount(1); // R1008: the view stands in Units, whose list holds its row; the plain row is Home's
   await page.evaluate(() => window.n62.session.setAngle("deg"));
   const tag = (i: number) => rows(page).nth(i).getByTestId("row-angle");
   await expect(tag(0)).toHaveText("RAD");
-  await expect(tag(1)).toHaveText("RAD");
+  await tap(page, ["@home"]);
+  await expect(rows(page)).toHaveCount(1);
+  await expect(tag(0)).toHaveText("RAD"); // the plain row, the control
+  await tap(page, ["@place", "d5"]); // back to Units (Apps' row 5)
   await page.waitForTimeout(800); // the store write is debounced (as solve.spec's reload)
   await page.reload();
   await page.waitForFunction(() => window.n62?.session?.engineState === "ready", undefined, { timeout: 20_000 });
-  // R1007: the stored history read moves the view's row to Units' list (R1008 draws it there), with the angle it ran in
+  // R1007: the row is in Units' list, with the angle it ran in; R1008: the relaunch comes back to Units, which draws it
   await expect(rows(page)).toHaveCount(1);
   await expect(tag(0)).toHaveText("RAD");
   expect(await page.evaluate(() => window.n62.session.units.map((r) => [r.angle, r.readsAngle]))).toEqual([["rad", true]]);
