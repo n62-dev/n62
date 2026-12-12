@@ -33,7 +33,7 @@ export const enData = {
   "restore.failed": "Could not restore the backup",
   "restore.undo": "Undo the restore ({time})",
   "restore.undoFailed": "Could not undo the restore",
-  "restore.rows": "Home {home} · CAS {cas} rows",
+  "restore.rows": "Home {home} · CAS {cas} · Units {units} rows",
   "restore.defs": "{n} definitions",
   "restore.keys": "{n} slots: {which}",
   "restore.digits": "{n} digits",

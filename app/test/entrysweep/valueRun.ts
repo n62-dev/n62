@@ -39,7 +39,7 @@ const lineNow = (page: Page): Promise<LineNow> =>
       loadEntry: () => Promise<{ giacOfEntry: (x: string, v: "home" | "cas", o: object) => { giac: string; defines?: string; named?: Record<string, { value: string }> } }>;
     };
     try {
-      const e = (await m.loadEntry()).giacOfEntry(latex, p.session.view, { chips: p.entry.chips, names: p.session.userNames });
+      const e = (await m.loadEntry()).giacOfEntry(latex, p.session.view === "cas" ? "cas" : "home", { chips: p.entry.chips, names: p.session.userNames });
       if (e.defines) return { latex, ascii, refused: "it defines a function" };
       const names = Object.fromEntries(Object.entries(e.named ?? {}).map(([k, c]) => [`pasr_${k}`, c.value])); // (keyed by the k of pasr_<k>, R65)
       return { latex, ascii, app: { giac: e.giac, names } };

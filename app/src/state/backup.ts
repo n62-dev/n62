@@ -20,6 +20,7 @@ import { HISTORY_LIMIT } from "./results.ts";
 import { HAPTIC_MS_RANGE, MAX_DIGITS } from "./session.svelte.ts";
 import { kvGetRaw, type RawRecord } from "./storageRaw.ts";
 import { NAMES_KEY, NAMES_SINCE, namesOk, namesRefusal } from "./namesRecord.ts";
+import { PLACES } from "./unitsMove.ts";
 
 /** The keys a backup holds (docs/04 6.2). A new key joins by being added here; the unit test fails until it is here or
  *  in LEFT_OUT. */
@@ -237,7 +238,7 @@ export type Validators = Readonly<Record<string, (value: unknown) => boolean>>;
  * The validators: for each key the check the app runs when it reads that key at start, made strict, so that a row or a
  * field the start would drop is a fault (a restore never loses data silently). Settings: `migrateSettings` keeps every
  * field the part holds. History: `restoreHistory`'s filter (finished rows with their LaTeX, an app's row whole, R368, at most
- * HISTORY_LIMIT per view), and no Undo copy (R98: never exported). Definitions: the log's load check (`validDefs`) keeps every entry. Your keys and the unit pad cells: known keys
+ * HISTORY_LIMIT per view, Units' too: R1007), and no Undo copy (R98: never exported). Definitions: the log's load check (`validDefs`) keeps every entry. Your keys and the unit pad cells: known keys
  * and layers, each slot null or a binding their reader keeps. The taps and the presets: their load check (presets:
  * state/presetRecord.ts; a held setting the app cannot read is left alone when the preset is applied, as there). Keys whose start reads field by
  * field with defaults (the apps, the place) and the units keys are checked by type.
@@ -250,8 +251,8 @@ export const VALIDATORS: Validators = {
   history: (v) =>
     isObject(v) &&
     !("undo" in v) && // R98: a backup never holds the Undo copy of Clear or Delete (makeBackup leaves it out)
-    (["home", "cas"] as const).every((view) => {
-      const xs = v[view];
+    PLACES.every((view) => {
+      const xs = v[view]; // (R1007: Units' list too; a file from before holds its unit rows in Home, the start moves them)
       return (
         xs === undefined ||
         (Array.isArray(xs) &&

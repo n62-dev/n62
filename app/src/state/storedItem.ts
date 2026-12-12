@@ -9,7 +9,8 @@ import { isFormStep, type ResultFacts } from "./fmtModes.ts";
 import { FULL_LIMIT, HISTORY_LIMIT, ITEMS_LIMIT, rowUid } from "./results.ts";
 import { validAppRow } from "./appRowCheck.ts";
 export { validAppRow }; // R368: the backup check and the apps' put path ask the reader's rule (state/appRowCheck.ts)
-import { MAX_DIGITS, type AnsSnapshot, type HistoryItem, type UsedValue } from "./session.svelte.ts";
+import { MAX_DIGITS, type AnsSnapshot, type HistoryItem, type UsedValue, type View } from "./session.svelte.ts";
+export { movedUnits } from "./unitsMove.ts"; // R1007: the session reads it with the rows' reader (this chunk)
 
 /** A stored `word` (G211) when whole: the rule of wordSetting.ts validWord, repeated so this chunk does not import that
  *  module (the shared import hoisted it into the start chunk, +40 B gzip); word.test.ts runs both on one table. */
@@ -22,7 +23,7 @@ function storedWord(x: unknown): HistoryItem["word"] {
 /** A stored `uses` read back from IndexedDB: the well-formed entries only. */
 function validUses(x: unknown): UsedValue[] | undefined {
   const ok = (Array.isArray(x) ? (x as Partial<UsedValue>[]) : []).filter(
-    (u): u is UsedValue => typeof u?.name === "string" && typeof u.preview === "string" && (u.view === "home" || u.view === "cas"),
+    (u): u is UsedValue => typeof u?.name === "string" && typeof u.preview === "string" && (u.view === "home" || u.view === "cas" || u.view === "units"),
   );
   return ok.length ? ok : undefined;
 }
@@ -119,9 +120,9 @@ export function restoredItem(i: HistoryItem, id: number): HistoryItem {
 
 /** The stored history's rows read back (Session.restoreHistory): per view the finished ones with their entry (R368: and an
  *  app's row only when whole, apps/appRow.ts validAppRow), the last
- *  HISTORY_LIMIT, each by restoredItem with the next id (`id`; Home's first). `gained`: a row had no uid and got one
+ *  HISTORY_LIMIT, each by restoredItem with the next id (`id`; Home's first, then CAS's and Units'). `gained`: a row had no uid and got one
  *  here (G211), so the session writes the history back and the row keeps it. Here, not in the session: the start chunk. */
-export function restoredLists(hist: { home?: HistoryItem[]; cas?: HistoryItem[] }, id: () => number): { home: HistoryItem[]; cas: HistoryItem[]; gained: boolean } {
+export function restoredLists(hist: { home?: HistoryItem[]; cas?: HistoryItem[]; units?: HistoryItem[] }, id: () => number): Record<View, HistoryItem[]> & { gained: boolean } {
   let gained = false;
   const keep = (xs: HistoryItem[] | undefined): HistoryItem[] =>
     (xs ?? [])
@@ -133,5 +134,6 @@ export function restoredLists(hist: { home?: HistoryItem[]; cas?: HistoryItem[] 
         return out;
       });
   const home = keep(hist.home);
-  return { home, cas: keep(hist.cas), gained };
+  const cas = keep(hist.cas);
+  return { home, cas, units: keep(hist.units), gained }; // (R1007: Units' list, after movedUnits)
 }
