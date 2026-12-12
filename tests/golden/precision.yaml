@@ -1881,7 +1881,7 @@ cases:
   - { id: "g783-cas-keep-fn-ln-inv-at-neg2", kind: "cas", input: "g783f(-2)", before: ["g783f(x):=ln(1/x)"], expect: "ln(-1/2)", source: "derived", note: "control: as f783, the body kept as typed; ln(-1/2) is the principal value" }
   # --- G851 (night review 2026-12-08, be-2): sqrt(1/b^n) of a negative constant b and an odd n >= 3 was 1/sqrt(b^n), the conjugate
   # of the principal value (gen.cc pow took (1/f)^c as 1/f^c for f = b^n or exp(a), any c). Patch 0093 keeps the power unless c is an
-  # integer, f has no numeric value, or Giac's sign proves f positive; the g851-*keep-* rows are right before and after.
+  # integer or Giac's sign proves f positive (G851f1: a free f no longer takes the rewrite); the g851-*keep-* rows are right before and after.
   - { id: "g851-sqrt-inv-pi-minus-4-cubed-12", input: "sqrt(1/(pi-4)^3)", oracle: "D200(lambda: mp.sqrt(1/(mp.pi-4)**3))", expect: "1.25736064047*i", mark: "≈", source: "oracle", note: "showed ≈ -1.25736064047*i (Giac 1/sqrt((pi-4)^3), the conjugate)" }
   - { id: "g851-sqrt-inv-pi-minus-4-cubed-30", input: "sqrt(1/(pi-4)^3)", settings: { digits: 30 }, oracle: "D200(lambda: mp.sqrt(1/(mp.pi-4)**3))", expect: "1.25736064047140587146768904259*i", mark: "≈", source: "oracle", note: "as at 12 digits" }
   - { id: "g851-sqrt-inv-pi-minus-4-fifth-12", input: "sqrt(1/(pi-4)^5)", oracle: "D200(lambda: mp.sqrt(1/(mp.pi-4)**5))", expect: "1.46475987855*i", mark: "≈", source: "oracle", note: "showed the negation (Giac 1/sqrt((pi-4)^5))" }
@@ -1901,7 +1901,12 @@ cases:
   - { id: "g851-keep-pi-minus-4-pow-neg-three-halves", input: "(pi-4)^(-3/2)", oracle: "D200(lambda: mp.power(mp.mpc(mp.pi-4),mpf(-3)/2))", expect: "1.25736064047*i", mark: "≈", source: "oracle", note: "guard: Giac's own power, right before and after G851" }
   - { id: "g851-keep-sqrt-inv-pi-minus-3-cubed", input: "sqrt(1/(pi-3)^3)", oracle: "D200(lambda: mp.sqrt(1/(mp.pi-3)**3))", expect: "18.7689042421", mark: "≈", source: "oracle", note: "guard: a positive base keeps the rewrite (CAS g851-cas-keep-sqrt-inv-pi-minus-3-cubed)" }
   - { id: "g851-cas-keep-sqrt-inv-pi-minus-3-cubed", kind: "cas", input: "sqrt(1/(pi-3)^3)", expect: "1/sqrt(pi-3)/(pi-3)", source: "derived", note: "guard: sign((pi-3)^3) is 1, the exact form as before G851" }
-  - { id: "g851-cas-keep-sqrt-inv-x-cubed", kind: "cas", input: "sqrt(1/x^3)", expect: "1/sqrt(x)/x", source: "derived", note: "guard: a free x keeps Giac's form (its value at a negative x is the principal one: 1/(x*sqrt(x)) = i*|x|^(-3/2))" }
+  - { id: "g851-cas-keep-sqrt-inv-x-cubed", kind: "cas", input: "sqrt(1/x^3)", expect: "sqrt(1/x^3)", source: "derived", note: "G783: a free x has no value yet, so the power stays (G851f1; G851 kept Giac's 1/sqrt(x)/x here, and the same rule gave (1/x^3)^(1/3) the conjugate at x = -1)" }
+  # --- G851f1 (G783's rule for every free name in pow's at_inv rule, decisions.md pass 325): an f with no numeric value no longer
+  # takes (1/f)^c = 1/f^c; (1/x^3)^(1/3) was 1/(x^3)^(1/3), whose value at x = -1 is the conjugate of (-1)^(1/3).
+  - { id: "g851f1-cas-cuberoot-inv-x-cubed", kind: "cas", input: "(1/x^3)^(1/3)", expect: "(1/x^3)^(1/3)", source: "derived", note: "showed 1/(x^3)^(1/3); the input kept, its value at x = -1 is g851f1-subst-cuberoot-inv-x-cubed-neg1-12's" }
+  - { id: "g851f1-subst-cuberoot-inv-x-cubed-neg1-12", input: "subst((1/x^3)^(1/3),x=-1)", oracle: "D200(lambda: mp.power(mpf(-1), mpf(1)/3))", expect: "0.5+0.866025403784*i", mark: "≈", source: "oracle", note: "1/(-1)^3 = -1, its principal cube root is (-1)^(1/3); showed ≈ 0.5-0.866025403784*i (Giac 1/(x^3)^(1/3) before x had a value)" }
+  - { id: "g851f1-subst-cuberoot-inv-x-cubed-neg1-30", input: "subst((1/x^3)^(1/3),x=-1)", settings: { digits: 30 }, oracle: "D200(lambda: mp.power(mpf(-1), mpf(1)/3))", expect: "0.5+0.866025403784438646763723170753*i", mark: "≈", source: "oracle", note: "as at 12 digits" }
   # --- G837 (hunt 2026-12-07, verified by sofia; owner 2026-12-07: G783's rule): (a^n)^(p/n) with an odd n was a^p for a free a, the
   # real root, while Home's value at a point is the principal one. Patch 0092 folds only where a >= 0 is proven; Function and
   # Solve take the real root through surd (R39), kept, as the ∛ template.
