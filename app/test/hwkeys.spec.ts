@@ -565,3 +565,46 @@ test.describe("R131: the desktop keys", () => {
     expect(await folds()).toBe(2);
   });
 });
+
+// ---- R995: the number pad's decimal key sends `,` on a continental layout (de, fr, it, es, Nordic) -------------------
+test.describe("R995: the number pad's decimal key", () => {
+  test.beforeEach(async ({ page }) => {
+    await open(page, "");
+    await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
+    await page.evaluate(() => window.n62.entry.focus());
+  });
+  /** Number pad keys as a German layout sends them (key, code, Windows key code), through Chrome's input (trusted events). */
+  const numpad = async (page: Page, keys: string): Promise<void> => {
+    const cdp = await page.context().newCDPSession(page);
+    for (const ch of keys) {
+      const [code, vk] = ch === "," ? ["NumpadDecimal", 110] : [`Numpad${ch}`, 96 + Number(ch)];
+      await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: ch, code, text: ch, unmodifiedText: ch, windowsVirtualKeyCode: vk, location: 3 });
+      await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: ch, code, windowsVirtualKeyCode: vk, location: 3 });
+    }
+    await cdp.detach();
+  };
+
+  test("Home: number pad 3 , 5 Enter is 3.5 (it was refused: unexpected token at ',')", async ({ page }) => {
+    await numpad(page, "3,5");
+    expect(await entryValue(page)).toBe("3.5");
+    await page.keyboard.press("Enter");
+    await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+    await expect(lastResult(page)).toHaveAttribute("data-text", "3.5");
+  });
+
+  test("in a matrix cell it types the mark and stays in the cell; the main row's , still moves on (R982)", async ({ page }) => {
+    await tap(page, ["shift", "d5"]);
+    await page.evaluate(() => window.n62.entry.focus());
+    await numpad(page, "3,5");
+    expect(await entryValue(page)).toBe("\\begin{pmatrix}3.5\\end{pmatrix}");
+    await page.keyboard.type(",2");
+    expect(await entryValue(page)).toBe("\\begin{pmatrix}3.5 & 2\\end{pmatrix}");
+  });
+
+  test("control: the main row's , under the point setting is the separator, so 3,5 typed says the rule (R995's message)", async ({ page }) => {
+    await page.keyboard.type("3,5");
+    expect(await entryValue(page)).toBe("3,5");
+    await page.keyboard.press("Enter");
+    await expect(page.locator('[data-status="error"]').last()).toContainText("a comma separates arguments; the decimal mark is the point");
+  });
+});

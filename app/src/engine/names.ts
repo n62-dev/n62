@@ -65,8 +65,19 @@ export function namePrint(giac: Giac, name: string): string {
   return out;
 }
 
+/** G847f1 (run 2138): the words of Giac's help (aide_cas) its parser refuses alone, beyond KEYWORDS and the aliases: a
+ *  bare `LQ` or `SVD` (their lexer token wants the call) is a parse error, which Home's strict eval made the whole
+ *  input's syntax error once icdfForms.ts asked every name of `LQ([[1,2],[3,4]])` before the run. Each is a built-in.
+ *  names.test.ts checks every entry against Giac. */
+export const PARSE_BARE: ReadonlySet<string> = new Set([
+  "ASINH", "ATANH", "COND", "COSH", "EXP", "EndDlog", "LQ", "LSQ", "REDIM", "REPLACE", "SCALE", "SCALEADD", "SCHUR", "SVD", "SVL",
+  "SWAPCOL", "SWAPROW", "WAIT", "alors", "begin", "by", "de", "end", "end_for", "end_if", "end_while", "faire", "ffaire", "ffonction",
+  "ffunction", "fi", "fonction", "fpour", "fsi", "ftantque", "function", "intersect", "jusqu_a", "jusqua", "jusque", "non", "od",
+  "option", "otherwise", "pas", "proc", "sinon", "stack", "union", "var",
+]);
+
 /** G394: a word Giac must never be asked alone (namePrint): it runs (RUNS_BARE), or Giac's parser refuses it bare. */
-export const askedBare = (name: string): boolean => RUNS_BARE.has(name) || KEYWORDS.has(name) || isAlias(name);
+export const askedBare = (name: string): boolean => RUNS_BARE.has(name) || KEYWORDS.has(name) || PARSE_BARE.has(name) || isAlias(name);
 
 /** A predicate for "`name` is not a Giac built-in" (a stored function, or a name Giac does not know): Giac prints a
  *  built-in quoted (`sin` → `'sin'`) and a stored function as its definition (`f` → `(x)->floor(x*10^12)`). */

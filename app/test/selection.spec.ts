@@ -192,10 +192,11 @@ for (const [id, layer, all, atom, none] of ROWS) {
 test("enter/shift: 1+2 selected → approx(1+2); the 2 of 4+2 → 4+approx(2); neither is entered", async ({ page }) => {
   await select(page, "1+2");
   await press(page, "enter", "shift");
-  expect(await entryValue(page)).toBe("\\operatorname{approx}\\left(1+2\\right)");
+  // (polled: under a full run's load ≈ lands on the line after the tap returns, run 2211)
+  await expect.poll(() => entryValue(page)).toBe("\\operatorname{approx}\\left(1+2\\right)");
   await select(page, "4+2", 2, 3);
   await press(page, "enter", "shift");
-  expect(await entryValue(page)).toBe("4+\\operatorname{approx}\\left(2\\right)");
+  await expect.poll(() => entryValue(page)).toBe("4+\\operatorname{approx}\\left(2\\right)");
   await expect(page.locator('[data-status="done"]')).toHaveCount(0);
 });
 

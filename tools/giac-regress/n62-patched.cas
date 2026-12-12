@@ -1700,6 +1700,12 @@ Digits:=40:; pc("g835-betad_icdf-2-3-1-1e-15-30",'(betad_icdf(2,3,1-10^-15))',(9
 // patch 0091-betad-icdf-bracket.patch
 // g835-betad_icdf-2-3-0.5-30 (precision.yaml, oracle)
 Digits:=40:; pc("g835-betad_icdf-2-3-0.5-30",'(betad_icdf(2,3,(5/10^1)))',(385727568132389548275502751157/10^30),5/10^31);
+// patch 0091-betad-icdf-bracket.patch
+// g847-icdf-betad-1e-15-12 (precision.yaml, oracle)
+Digits:=40:; pc("g847-icdf-betad-1e-15-12",'(icdf(betad(2,3),10^-15))',(129099445985/10^19),5/10^20);
+// patch 0091-betad-icdf-bracket.patch
+// g847-icdf-betad-1e-15-30 (precision.yaml, oracle)
+Digits:=40:; pc("g847-icdf-betad-1e-15-30",'(icdf(betad(2,3),10^-15))',(129099445984691692478581408248/10^37),5/10^38);
 // patch 0090-igamma-lower-tail.patch
 // g848-gammad-cdf-2-3-1e-13-12 (precision.yaml, oracle)
 Digits:=40:; pc("g848-gammad-cdf-2-3-1e-13-12",'(gammad_cdf(2,3,10^-13))',(45/10^27),5/10^38);

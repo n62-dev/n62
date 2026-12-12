@@ -75,7 +75,10 @@ check() { echo "$1  $2" | sha256sum -c --quiet - || { echo "SHA-256 mismatch: $2
 fetch_one() { # sha256 url
   local f="$DL/${2##*/}"
   mkdir -p "$DL"
-  if [[ ! -f "$f" ]]; then curl -fSL --retry 3 -o "$f.part" "$2"; mv -f "$f.part" "$f"; fi
+  if [[ ! -f "$f" ]]; then
+    curl -fSL --retry 3 -o "$f.part" "$2" || { local rc=$?; echo "could not fetch ${f##*/} from $2 (curl exit $rc)" >&2; exit "$rc"; }
+    mv -f "$f.part" "$f"
+  fi
   check "$1" "$f"
 }
 

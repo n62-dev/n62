@@ -59,8 +59,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N53 | [R995](packages/R995.md) the number pad's decimal key types the decimal mark on every layout | ron, Opus | `p1/ron-numpaddecimal` | – |
-| N57 | [R997](packages/R997.md) names outside Home's Enter join the registry (before the Units chain: the same lines of open.ts) | ron, Opus | `p1/ron-namesdrawn` | – |
 | N57a | [R1012](packages/R1012.md) one helper opens the unit view in every e2e spec | ron, Sonnet | `p1/ron-unitshelper` | – |
 | N58 | [R1007](packages/R1007.md) Units' own history list; Home's unit rows moved into it | ron, Opus | `p1/ron-unitslist` | R997, R1012 |
 | N59 | [R1008](packages/R1008.md) Units is an app: picked in Apps it takes the second tab | ron, Opus | `p1/ron-unitsplace` | R1007 |
@@ -77,7 +75,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B70o | [G843](packages/G843.md) Solve answers the root nearest the guess … | gorge, Opus | `p1/gorge-nearestroot` | G842 |
 | B70p | [G844](packages/G844.md) Solve's and the Plot's info lines say wh … | gorge, Opus | `p1/gorge-solvecorners` | G505, G838 |
 | B70q | [G850](packages/G850.md) conj of a constant non-real by its value | gorge, Opus | `p1/gorge-conjconst` | – |
 | B70r | [G851](packages/G851.md) √(1/bⁿ), b a negative constant, n odd ≥ 3 | gorge, Opus | `p1/gorge-sqrtinvpow` | – |
@@ -114,13 +111,10 @@ To Wed 12-09 07:00 the rows marked Opus here that were Sonnet run on Opus (owner
 |---|---|---|---|---|
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
 | C43 | [G575](packages/G575.md) CAS shows ∫₋₁¹√(1−x²)dx as π/2, … | gorge, Opus | `p1/gorge-regroupconst` | – |
-| C44 | [A200](packages/A200.md) the `--fetch-only` test's flake: the build s … | annabell, Opus | `p1/annabell-fetchflake` | – |
-| C45 | [A206](packages/A206.md) the workaround register and its canaries are … | annabell, Opus | `p1/annabell-registercheck` | – |
 | C47 | [R369](packages/R369.md) a Plot readout taken To Home leaves one Home … | ron, Opus | `p1/ron-plotrow` | R368 |
 | C48 | [R504](packages/R504.md) the Plot draws a slot that calls a user func … | ron, Opus | `p1/ron-plotuserfn` | G507, R370 |
 | C49 | [R579](packages/R579.md) Solve and Plot read out their numbers and me … | ron, Opus | `p1/ron-solvewords` | G505 |
 | C50 | [A207](packages/A207.md) a layer order for `app/src`, held by a ratch … | annabell, Opus | `p1/annabell-layers` | G407 |
-| C55 | [R781f1](packages/R781f1.md) Hand = Left keeps the reading order inside a run … | ron, Opus | `p1/ron-leftorder` | – |
 | C56 | [G863](packages/G863.md) the engine's files are asked for before the first frame (F172, A294) | gorge, Opus | `p1/gorge-earlyengine` | – |
 | C57 | [A299](packages/A299.md) G863 measured on the Tab One | annabell, Sonnet | `p1/annabell-earlyenginetime` | G863 |
 | C58 | [A300](packages/A300.md) the tablet UI map: the roots it lacks, one edge per line | annabell, Sonnet | `p1/annabell-tabletmap` | – |

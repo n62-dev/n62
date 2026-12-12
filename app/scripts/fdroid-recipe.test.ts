@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A60: the F-Droid recipe's own build proves find/factors.yaml (decisions.md P22).
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -54,8 +54,7 @@ describe("build-wasm.sh with EMSDK_DIR=system checks the compiler version (A96)"
     try {
       const bin = join(dir, "bin");
       spawnSync("mkdir", ["-p", bin]);
-      writeFileSync(join(bin, "emcc"), `#!/bin/sh\necho "emcc (Emscripten gcc/clang-like replacement) ${ver} (deadbeef)"\n`);
-      chmodSync(join(bin, "emcc"), 0o755);
+      writeFileSync(join(bin, "emcc"), `#!/bin/sh\necho "emcc (Emscripten gcc/clang-like replacement) ${ver} (deadbeef)"\n`, { mode: 0o755 });
       const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${bin}:${process.env.PATH ?? ""}`, EMSDK_DIR: "system", N62_DL_DIR: join(dir, "dl"), GIAC_BUILD_DIR: join(dir, "b"), GIAC_BUILD_OUT: join(dir, "o") };
       delete env.EMSCRIPTEN_PKG_VERSION;
       if (pkg !== undefined) env.EMSCRIPTEN_PKG_VERSION = pkg;
@@ -158,23 +157,21 @@ describe("F-Droid recipe builds outside prebuild (A97)", () => {
 });
 
 describe("--fetch-only compiles nothing (A97)", () => {
-  /** Runs a build script with fake curl/sha256sum (every download "succeeds") and fake compilers that log their calls. */
-  function run(script: string, args: string[], emsdkSystem: boolean) {
+  /** Runs a build script with fake curl/sha256sum (every download "succeeds", unless `fakes` replaces their bodies) and fake compilers that log their calls. */
+  function run(script: string, args: string[], emsdkSystem: boolean, fakes: Partial<Record<"curl" | "sha256sum", string>> = {}) {
     const dir = mkdtempSync(join(tmpdir(), "n62-a97-"));
     try {
       const bin = join(dir, "bin");
       spawnSync("mkdir", ["-p", bin]);
       const calls = join(dir, "calls.log");
-      const fake = (name: string, body: string): void => {
-        writeFileSync(join(bin, name), `#!/bin/bash\n${body}\n`);
-        chmodSync(join(bin, name), 0o755);
-      };
+      // each fake is written with its mode in one call, and all of them before the first spawn (A200)
+      const fake = (name: string, body: string): void => writeFileSync(join(bin, name), `#!/bin/bash\n${body}\n`, { mode: 0o755 });
       for (const t of ["make", "emcc", "em++", "emconfigure", "emmake", "gcc", "g++", "patch", "tar", "xz"]) fake(t, `echo "${t} $*" >> "${calls}"; echo "emcc 3.1.69"`);
       // reads its input as the real one does: a fake that exits first leaves the script's `echo … | sha256sum -c -` a
       // SIGPIPE (141), which pipefail turns into "SHA-256 mismatch" whenever echo runs late (a loaded machine, run 891)
-      fake("sha256sum", '[[ $# -eq 0 || " $* " == *" - "* ]] && cat >/dev/null; exit 0');
+      fake("sha256sum", fakes.sha256sum ?? '[[ $# -eq 0 || " $* " == *" - "* ]] && cat >/dev/null; exit 0');
       // the .dsc must name the pin; any other download is a dummy file
-      fake("curl", `out=""; url=""; while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift;; http*) url="$1";; esac; shift; done
+      fake("curl", fakes.curl ?? `out=""; url=""; while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift;; http*) url="$1";; esac; shift; done
 case "$url" in *.dsc) printf 'Checksums-Sha256:\\n cdec29897d6a55f9e53f82285ffd85cd82bcaba0bd90a494f710be002bd73f57 1 giac_2.1.0-1.tar.gz\\n' > "$out";; *) echo x > "$out";; esac
 echo "curl $url" >> "${calls}"`);
       const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${bin}:${process.env.PATH ?? ""}`, N62_DL_DIR: join(dir, "dl"), N62_QALC_DL_DIR: join(dir, "qdl"),
@@ -205,6 +202,34 @@ echo "curl $url" >> "${calls}"`);
     expect(r.log).toContain("curl ");
     expect(r.log).not.toMatch(compilers);
     expect(r.built).toEqual([]);
+  });
+
+  // A200: a download that is not usable says why (run 881 had only "no usable gmp-….tar.xz at <url>")
+  const gmpUrl = "https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz";
+  const drain = '[[ $# -eq 0 || " $* " == *" - "* ]] && cat >/dev/null';
+
+  it("giac: a curl that fails (22, as curl -f on a 404) is named with its exit code", () => {
+    const r = run("engine/giac/build-wasm.sh", ["--fetch-only"], false, { curl: "exit 22" });
+    expect(r.status).not.toBe(0);
+    expect(r.err).toContain(`no usable gmp-6.3.0.tar.xz at ${gmpUrl} (curl exit 22)`);
+  });
+
+  it("giac: a download whose hash differs says SHA-256 mismatch", () => {
+    const r = run("engine/giac/build-wasm.sh", ["--fetch-only"], false, { sha256sum: `${drain}; exit 1` });
+    expect(r.status).not.toBe(0);
+    expect(r.err).toContain(`no usable gmp-6.3.0.tar.xz at ${gmpUrl} (SHA-256 mismatch)`);
+  });
+
+  it("giac: the .dsc's curl failing is named with its exit code too", () => {
+    const r = run("engine/giac/build-wasm.sh", ["--fetch-only"], false, { curl: `case "$*" in *.dsc*) exit 6;; esac; out=""; while [ $# -gt 0 ]; do [ "$1" = -o ] && out="$2"; shift; done; echo x > "$out"` });
+    expect(r.status).not.toBe(0);
+    expect(r.err).toMatch(/no usable giac_2\.1\.0-1\.dsc at https:\S+ \(curl exit 6\)/);
+  });
+
+  it("qalc: a curl that fails names the file, the URL and the exit code before the script ends", () => {
+    const r = run("engine/qalc/build-wasm.sh", ["dev", "--fetch-only"], false, { curl: "exit 22" });
+    expect(r.status).not.toBe(0);
+    expect(r.err).toContain("could not fetch libxml2-2.15.1.tar.xz from https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.1.tar.xz (curl exit 22)");
   });
 
   it("control: without the option the same harness sees the compiler called", () => {

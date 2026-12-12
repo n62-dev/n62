@@ -10,11 +10,12 @@ import type { SettingsEnv } from "./yourKeys.ts";
 import { trustText } from "./trustText.ts";
 import { desktopHelpText } from "../keyboard/desktopHelp.ts";
 import type { DesktopMap } from "../keyboard/desktopKeys.ts";
+import { loadDesktopKeys } from "./desktopKeysLoad.ts";
 import { clearHints } from "../state/hints.ts";
 
 /** R131: the desktop key map, from hwkeys.ts's chunk (loaded with MathLive at start, so in by the time Settings opens). */
 let desktopMap: DesktopMap | undefined;
-const desktopLoad = (): Promise<void> => import("../entry/hwkeys.ts").then((m) => void (desktopMap = m.desktop));
+const desktopLoad = (): Promise<void> => loadDesktopKeys().then((m) => void (desktopMap = m));
 
 export const REPO_URL = "https://github.com/n62-dev/n62";
 const LICENCE = "GPL-3.0-or-later";

@@ -25,7 +25,7 @@ import {
   type PrecisionWarn,
 } from "./format.ts";
 import { decimalFromRational } from "./rational.ts";
-import { ICDF_DIGITS, ICDF_FAILED, erfValueText, icdfCalls, icdfPolished } from "./icdf.ts";
+import { ICDF_DIGITS, ICDF_FAILED, erfValueText, giacCutsOurs, icdfCalls, icdfPolished } from "./icdf.ts";
 import type { GiacValue } from "./bridge.ts";
 import { callsOf, functionsIn, isTimeout, splitList } from "./giacPrint.ts";
 import { complexReads, complexReplacedIn, complexSafe, forValue, nonReal, purgeReads } from "./complex.ts";
@@ -390,7 +390,9 @@ export function numericDisagrees(giac: Giac, floatText: (at: number) => string, 
 /**
  * Re-evaluates `expr` (the user's input, decimals exact, or null when it cannot be run twice) for a result that
  * Giac's numeric code returned as a float on the exact path (docs/04 section 2.4 rule 3). The value chosen is stored
- * in `name` (Ans). `digits` is the Home setting and the Digits Giac is left at.
+ * in `name` (Ans). `digits` is the Home setting and the Digits Giac is left at. G847 fix round 1: `cut`, a user function
+ * hides a polished call (icdfForms.ts): Giac's own cut value is the same at every precision, so its reads confirm no
+ * digit of it: ⚠ without a count, as giacCutsOurs below.
  */
 export function floatFacts(
   giac: Giac,
@@ -400,6 +402,7 @@ export function floatFacts(
   digits: number,
   restoreDigits: number,
   typed?: string,
+  cut = false,
 ): ElementFacts[] | null {
   // SB4: an element that is an exact rational in the stored result keeps its own facts (= or ≈), not the mark of the
   // weakest element. Read before the checks below, which store their values in `name`.
@@ -419,6 +422,7 @@ export function floatFacts(
     const complexFns = [...new Set([...complexReplacedIn(typed, "typed"), ...complexReads(giac, typed, false).hidden])];
     if (complexFns.length && nonReal(giac, name)) facts = facts.map((f) => ({ ...f, warn: "unaudited" as const, complexFns }));
   }
+  if (facts && cut) facts = integratedFacts(facts);
   return facts && exact && exact.length === facts.length ? facts.map((f, k) => exact[k] ?? f) : facts;
 }
 
@@ -558,6 +562,9 @@ function floatFactsOf(
       M ??= at(P, "pasm");
     }
     const fnWarn: PrecisionWarn = "unaudited";
+    // G847: Giac's gamma or beta inverse not polished here (a program, an unaudited function beside it) is cut the same
+    // at every precision (0 for gammad_icdf(2,3,10^-13)): the two reads confirm no digit of it, ⚠ without a count
+    const counted = (f: ElementFacts[]): ElementFacts[] => (run !== null && giacCutsOurs(run) ? integratedFacts(f) : f);
     if (D && M) {
       // G324: a part 0 in the double and not at P is read once more at P + 20; G60's noise is shown as 0 (rootofNoise.ts)
       const B = M.some((m, k) => zeroInDouble(D[k]!, m)) ? at(P + 20, "pasm2") : null;
@@ -565,15 +572,15 @@ function floatFactsOf(
       // G324f1: the name holds the value shown, each element without the part zeroed here (one call)
       const index = (k: number): string => (shape.kind === "scalar" ? "" : shape.kind === "list" ? `[${k}]` : `[${Math.floor(k / shape.cols)},${k % shape.cols}]`);
       giac.eval([`${name}:=pasm`, ...noiseFreeStores(name, M, V, index)].join(";"));
-      return facts(V, (k) => confirmedComplex(D[k]!, V[k]!, DOUBLE_DIGITS, P), fnWarn);
+      return counted(facts(V, (k) => confirmedComplex(D[k]!, V[k]!, DOUBLE_DIGITS, P), fnWarn));
     }
     if (D) {
       giac.eval(`${name}:=pasd`);
-      return facts(D, () => Math.min(digits, DOUBLE_DIGITS), fnWarn);
+      return counted(facts(D, () => Math.min(digits, DOUBLE_DIGITS), fnWarn));
     }
     if (M) {
       giac.eval(`${name}:=pasm`);
-      return facts(M, () => Math.min(digits, DOUBLE_DIGITS), fnWarn);
+      return counted(facts(M, () => Math.min(digits, DOUBLE_DIGITS), fnWarn));
     }
     return null;
   }

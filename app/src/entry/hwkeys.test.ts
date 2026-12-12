@@ -305,7 +305,43 @@ describe("R131: % and the desktop keys", () => {
       expect(r.stopped).toEqual([false, false, false, false, true, true]);
       expect(r.got).toEqual(["dead", "dead"]);
     });
-  });});
+  });
+
+  // R995: the number pad's decimal key sends `,` on a continental layout (de, fr, it, es, Nordic); by its code it is the
+  // decimal-mark key (the keypad's . key) whatever character it sends, on the line and in the unit view
+  describe("R995: the number pad's decimal key", () => {
+    const pad = (key: string, m: Mods = {}) => ev(key, "NumpadDecimal", m);
+    const lineUnder = (comma: boolean, ...evs: KeyboardEvent[]): { handled: boolean[]; got: string[] } => {
+      const { t, got } = target();
+      const s: HwTarget = { ...t, decimalComma: comma };
+      return { handled: evs.map((e) => hardwareKey(e, s)), got };
+    };
+    const viewUnder = (comma: boolean, ...evs: KeyboardEvent[]): string[] => {
+      const { t, got } = target();
+      const s: HwTarget = { ...t, decimalComma: comma };
+      for (const e of evs) unitViewKey({ ...(e as object), getModifierState: e.getModifierState, preventDefault: () => {}, stopPropagation: () => {} } as unknown as KeyboardEvent, s, false, () => {});
+      return got;
+    };
+    it("its `,` and its `.` press the . key (the decimal mark), under the point and under the comma setting", () => {
+      for (const comma of [false, true]) expect(lineUnder(comma, pad(","), pad("."))).toEqual({ handled: [true, true], got: ["dot:primary", "dot:primary"] });
+    });
+    it("in the unit view's field too (keypadKeyOf's path)", () => {
+      for (const comma of [false, true]) expect(viewUnder(comma, pad(","), pad("."))).toEqual(["dot:primary", "dot:primary"]);
+    });
+    it("controls: the main row's , is the comma key under the point setting; with the comma setting , and . type the mark (R57)", () => {
+      expect(lineUnder(false, ev(",", "Comma"), ev(".", "Period")).got).toEqual(["comma:primary", "dot:primary"]);
+      expect(lineUnder(true, ev(",", "Comma"), ev(".", "Period"), ev(";", "Semicolon", { shift: true })).got).toEqual(["dot:primary", "dot:primary", "add:alpha"]);
+      expect(viewUnder(false, ev(",", "Comma"))).toEqual(["comma:primary"]);
+    });
+    it("controls: with Num Lock off the key is Delete (Del) as before; a Ctrl or Meta chord on it stays the browser's", () => {
+      expect(lineUnder(false, pad("Delete")).got).toEqual(["bksp:shift"]);
+      expect(lineUnder(false, pad(",", { ctrl: true }), pad(".", { meta: true }), pad(",", { ctrl: true, shift: true }))).toEqual({ handled: [false, false, false], got: [] });
+    });
+    it("Alt alone on it types, as a Mac's Option punctuation does (R131f1): the decimal key is the mark there too", () => {
+      expect(lineUnder(false, pad(",", { alt: true })).got).toEqual(["dot:primary"]);
+    });
+  });
+});
 
 // R198: a function name typed on a hardware keyboard, then `(`, becomes the function (the owner, 2026-11-12; it reverses
 // R31's "letters stay letters" for this path only). The line before the cursor is a fake field of one-character atoms.

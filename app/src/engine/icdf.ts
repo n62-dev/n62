@@ -421,7 +421,13 @@ export function icdfAnswer(giac: Giac, expr: string, answer: () => GiacValue, ou
   let stored: string | undefined;
   if (noValueOf(v).kind === undefined) {
     if (out === null || !calls.some((f) => EXACT_CUT.includes(f) || (decides && f.endsWith("_icdf")))) return null;
-    if (v.kind === "string" || (shapeOfValue(v)?.kind === "scalar" && hasFloat(out))) return null;
+    if (v.kind === "string") return null;
+    if (shapeOfValue(v)?.kind === "scalar" && hasFloat(out)) {
+      // G847: an approx of an end the polish gives exactly keeps it (approx(gammad_icdf(2,3,1)) is Giac's 1.0, right +infinity)
+      if (once || !calls.some((f) => EXACT_CUT.includes(f))) return null;
+      const end = polishedAt(giac, expr, digits);
+      return !end.failed && end.leaves.length === 1 && end.leaves[0]!.kind === "infinity" ? { exact: end.print } : null;
+    }
     const trees = partsOf(v);
     if (!trees.length) return "unaudited";
     // a definition has no value

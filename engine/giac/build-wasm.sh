@@ -97,20 +97,28 @@ emsdk_env() {
 
 fetch_one() { # sha256 url... ; tries each url until one gives a file with the right hash
   local sha="$1"; shift
-  local f="$DL/${1##*/}" url
+  local f="$DL/${1##*/}" url rc why
   mkdir -p "$DL"
   if [[ -f "$f" ]]; then
     echo "$sha  $f" | sha256sum -c --quiet - && return 0
     echo "SHA-256 mismatch for cached $f" >&2
     exit 1
   fi
+  # A200: a URL that gives nothing usable is named with the reason: curl's exit code, or the check's (1: another hash; any
+  # other code, e.g. 141 for a SIGPIPE under pipefail or 126 for a sha256sum that could not run, is not a mismatch)
   for url in "$@"; do
-    if curl -fSL --retry 3 -o "$f.part.$$" "$url" && echo "$sha  $f.part.$$" | sha256sum -c --quiet - 2>/dev/null; then
-      mv "$f.part.$$" "$f"
-      echo "fetched ${f##*/} from $url"
-      return 0
+    rc=0; curl -fSL --retry 3 -o "$f.part.$$" "$url" || rc=$?
+    if (( rc )); then why="curl exit $rc"
+    else
+      echo "$sha  $f.part.$$" | sha256sum -c --quiet - 2>/dev/null || rc=$?
+      if (( rc == 0 )); then
+        mv "$f.part.$$" "$f"
+        echo "fetched ${f##*/} from $url"
+        return 0
+      fi
+      why="SHA-256 mismatch"; (( rc == 1 )) || why="SHA-256 check exit $rc"
     fi
-    echo "no usable ${f##*/} at $url" >&2
+    echo "no usable ${f##*/} at $url ($why)" >&2
     rm -f "$f.part.$$"
   done
   echo "could not fetch ${f##*/} with SHA-256 $sha" >&2
@@ -123,14 +131,17 @@ dsc_sha256() {
 }
 
 fetch_giac() { # the .dsc (no hash of its own: it must name the pin), then the tarball against the pin
-  local dsc="$DL/${GIAC_DSC_URLS[0]##*/}" url line
+  local dsc="$DL/${GIAC_DSC_URLS[0]##*/}" url line rc why
   mkdir -p "$DL"
   if [[ ! -f "$dsc" ]]; then
     for url in "${GIAC_DSC_URLS[@]}"; do
-      if curl -fsSL --retry 3 -o "$dsc.part.$$" "$url" && [[ "$(dsc_sha256 "$dsc.part.$$" "$GIAC_TARBALL")" == "$GIAC_SHA256" ]]; then
+      rc=0; curl -fsSL --retry 3 -o "$dsc.part.$$" "$url" || rc=$?
+      if (( rc )); then why="curl exit $rc"
+      elif [[ "$(dsc_sha256 "$dsc.part.$$" "$GIAC_TARBALL")" == "$GIAC_SHA256" ]]; then
         mv "$dsc.part.$$" "$dsc"; echo "fetched ${dsc##*/} from $url"; break
+      else why="it does not give $GIAC_TARBALL the pinned SHA-256"
       fi
-      echo "no usable ${dsc##*/} at $url" >&2
+      echo "no usable ${dsc##*/} at $url ($why)" >&2
       rm -f "$dsc.part.$$"
     done
   fi
