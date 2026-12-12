@@ -266,3 +266,7 @@ Moved here as they stood (links adjusted to this folder): decided entries of Opu
 
 ## Moved 2026-12-12 (Opus pass 324: settled more than two weeks, for S55's target; the rule in docs/05 3.8)
 - **A typing error keeps the line (owner, 2026-11-23, R899; G2 check 2026-12-02):** Enter on a line the parser refuses makes the error row and leaves the line; a second Enter on it unchanged makes no row. Rule: docs/05 3.8. Would change if: his phone.
+
+## Moved 2026-12-12 (Opus pass 325: settled two weeks, for S55's target; the rules in docs/05 and docs/06 3b)
+- **Pick and Paste as one term (owner, 2026-11-28, R937):** a picked input or result and a Paste on a line with text go in as one term, never glued (`5×5` + `6×6` is `5×5×(6×6)` = 900, not 1680); the G2 glues, we depart (principle 3). A Paste on the empty line too, unless it is one plain term, a number, i or a list (R988, owner 2026-12-07: Paste −3, x² is (−3)² = 9), and a Paste or a picked input alone in a box below the line (an exponent, a denominator, an argument) by the same test (R988f1: 5^□, Paste −3, x² is 5⁹); a recalled input on the empty line stays as typed.
+- **No buttons on a picked row (owner, 2026-11-28, R939, R940):** a pick only lights the row; its why line stays (R36). Store ▶ is Shift + ᴇ, Copy Shift + Select, Copy as › ☰ 5; the folded bar loses Store and Copy (lock `folded-bar:`, ☰ 8 to 6). Rule: docs/06 3b. Would change if: touch users cannot find the acts (R70's counters).
