@@ -96,3 +96,23 @@ describe.skipIf(!giacAvailable())("F80: int with a bound name stored by =>", () 
     giac.eval("purge(y)");
   });
 });
+
+// G867: patch 0092 writes (x^3)^(1/3) as K*x with a fresh constant K, named " n_odd_k0": the leading space, which no user
+// can type, keeps it apart from a user's own n_odd_k0. Values as the g837-cas-int-* golden rows (derived: K*x integrates to
+// K*x^2/2 = x*(x^3)^(1/3)/2, and x times it to x^2*(x^3)^(1/3)/3).
+describe.skipIf(!giacAvailable())("G867: patch 0092's fresh constant clashes with no name of the user's", () => {
+  const CASES: [string, string][] = [
+    ["int((x^3)^(1/3),x)", "x*(x^3)^(1/3)/2"],
+    ["int(x*(x^3)^(1/3),x)", "x^2*(x^3)^(1/3)/3"],
+  ];
+
+  it("gives the same answer twice in one session, and with the user's n_odd_k and n_odd_k0 defined", async () => {
+    const { giac } = await nodeHost();
+    for (const [input, want] of CASES) expect([giac.eval(input), giac.eval(input)]).toEqual([want, want]);
+    giac.eval("n_odd_k:=5");
+    giac.eval("n_odd_k0:=7");
+    for (const [input, want] of CASES) expect(giac.eval(input)).toBe(want);
+    expect([giac.eval("n_odd_k"), giac.eval("n_odd_k0")]).toEqual(["5", "7"]);
+    giac.eval("purge(n_odd_k,n_odd_k0)");
+  });
+});
