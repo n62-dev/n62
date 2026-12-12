@@ -4,7 +4,7 @@
 // below, the accessibility tree as Chrome builds it (CDP Accessibility.getFullAXTree, as the walk reads it): every button, menu
 // item, tab and switch has a name with a letter, and none is a bare abbreviation (two to four capitals) or a bare number.
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, tap } from "./helpers.ts";
+import { open, tap, unitsKey } from "./helpers.ts";
 
 const ROLES = new Set(["button", "menuitem", "menuitemradio", "menuitemcheckbox", "tab", "switch"]);
 
@@ -48,9 +48,6 @@ const faults = async (page: Page): Promise<string[]> =>
     return f === undefined ? [] : [`${c.role} "${c.name}": ${f}`];
   });
 
-/** The unit view is up: its pad on the keys and its field focused (unitpad.spec.ts). */
-const unitUp = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
 const named = (page: Page) => expect(page.locator('.pad [data-key="sin"]')).toHaveAttribute("aria-label", "sine");
 
 const STATES: [string, (p: Page) => Promise<void>][] = [
@@ -59,18 +56,15 @@ const STATES: [string, (p: Page) => Promise<void>][] = [
   ["Shift armed", (p) => tap(p, ["shift"])],
   ["Alpha armed", (p) => tap(p, ["alpha"])],
   ["the unit view", async (p) => {
-    await flick(p, "tmpl", "up");
-    await unitUp(p);
+    await unitsKey(p);
   }],
   // (the unit cells' flick legs are the label with Shift and Alpha armed: the walk heard "TR" there)
   ["the unit view, Shift armed", async (p) => {
-    await flick(p, "tmpl", "up");
-    await unitUp(p);
+    await unitsKey(p);
     await tap(p, ["shift"]);
   }],
   ["the unit view, Alpha armed", async (p) => {
-    await flick(p, "tmpl", "up");
-    await unitUp(p);
+    await unitsKey(p);
     await tap(p, ["alpha"]);
   }],
   ["Mode", (p) => tap(p, ["@mode"])],
@@ -114,8 +108,7 @@ test("the bar's format chip is named in words, in each format and digits; the an
 });
 
 test("the unit pad's operator and control keys take the main pad's names; ° is the degree sign", async ({ page }) => {
-  await flick(page, "tmpl", "up");
-  await unitUp(page);
+  await unitsKey(page);
   const key = (id: string) => page.locator(`.pad [data-key="${id}"]`);
   await expect(key("div")).toHaveAccessibleName("Divide");
   await expect(key("mul")).toHaveAccessibleName("Multiply");

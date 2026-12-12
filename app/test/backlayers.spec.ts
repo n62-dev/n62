@@ -3,7 +3,7 @@
 // a picked history row, the unit view, an armed or locked Shift or Alpha, each as Esc would, in the order they opened
 // (app/src/input/backLayer.ts). With nothing open back leaves. The fake engine, 412 × 839.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, flick, open, sheet, tap, touch } from "./helpers.ts";
+import { entryValue, flick, inUnits, open, sheet, tap, touch } from "./helpers.ts";
 
 test.use({ viewport: { width: 412, height: 839 } });
 
@@ -53,7 +53,7 @@ test("(a) a picked row: back drops the pick, the line is empty and focused; a se
 test("(b) the unit view: back closes it as Esc does, and the line is as it was", async ({ page }) => {
   await tap(page, ["d7"]);
   await tap(page, ["shift", "tmpl"]);
-  await page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element);
+  await inUnits(page);
   await tap(page, ["d5"]);
   await page.goBack();
   await page.waitForFunction(() => window.n62.unitView === undefined);

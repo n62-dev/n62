@@ -4,7 +4,7 @@
 // decimal comma the comma is never one (its button is off, a stored comma draws as the thin space).
 // Expected values are derived (1/3 to 12 digits; C(49,6) = 13983816; 123456789 and 1234567.5 as typed).
 import { expect, test, type Page } from "@playwright/test";
-import { COPY, entryValue, flick, lastResult, menuItem, open, tap, tapTwice } from "./helpers.ts";
+import { COPY, entryValue, flick, lastResult, menuItem, open, tap, tapTwice, unitsKey } from "./helpers.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 test.describe.configure({ mode: "serial" });
@@ -113,8 +113,7 @@ test("CAS draws the separator too, and the comma with the point", async ({ page 
 test("the unit view draws the separator (R120's path); its Copy text has none", async ({ page }) => {
   await page.evaluate(() => (window.n62.session.settings.groupSep = "apos"));
   await tap(page, ["d2", "mul", "shift", "d3", "mul", "d2", "d5"]);
-  await flick(page, "tmpl", "up");
-  await page.waitForFunction(() => window.n62.unitView !== undefined && document.querySelector('[data-pad="unit"]') !== null);
+  await unitsKey(page);
   await flick(page, "enter", "up");
   await expect(page.getByTestId("unit-result").locator(".value")).toHaveText("157.079632679");
   await expect(page.getByTestId("unit-result")).toHaveAttribute("data-text", "157.079632679");

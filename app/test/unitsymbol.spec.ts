@@ -3,14 +3,8 @@
 // Enter: the slot, the result and the history row read "ton", not s_ton; Shift + U3 is "l ton"; the pad's gallon legend is
 // gal with US lowered. Values stay right (907.18474 kg): the display changed, not the number.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, flick, open, tap } from "./helpers.ts";
+import { entryValue, flick, open, tap, unitsKey } from "./helpers.ts";
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
-const unitsKey = async (page: Page): Promise<void> => {
-  await flick(page, "tmpl", "up");
-  await up(page);
-};
 const prompt = (page: Page, id: string): Promise<string | undefined> => page.evaluate((id) => window.n62.unitView?.field.getPromptValue(id), id);
 const lastRow = (page: Page) => page.locator("article.item").last();
 

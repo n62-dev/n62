@@ -8,7 +8,7 @@ import { devices, expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
-import { flick, open, savePicker, tap } from "./helpers.ts";
+import { flick, open, savePicker, tap, unitsKey } from "./helpers.ts";
 
 const DEF = { name: "myfurlong", factor: "201.168", of: { tokens: [{ unit: "m" }] } };
 const REQ = { formula: "5*pasu1", slots: [{ tokens: [{ unit: "@myfurlong" }] }], end: { tokens: [{ unit: "m" }] } };
@@ -81,8 +81,7 @@ test("5 myfurlong → m in the unit view after a relaunch: picked through Find, 
   await ready(page);
   await page.evaluate(() => window.n62.entry.ready);
   await tap(page, ["d5"]);
-  await flick(page, "tmpl", "up"); // the unit view
-  await page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
+  await unitsKey(page); // the unit view
   await pickUnit(page, "myfurlong", "unit:@myfurlong");
   await page.getByTestId("unit-check").tap(); // R349: → Check brings the end slot
   await pickUnit(page, "m", "unit:m");
@@ -100,8 +99,7 @@ test("5 myfurlong → m in the unit view after a relaunch: picked through Find, 
   await page.evaluate(() => window.n62.entry.ready);
   expect(await five(page)).toEqual({ error: "own" });
   await tap(page, ["d5"]);
-  await flick(page, "tmpl", "up");
-  await page.waitForFunction(() => window.n62.unitView !== undefined && document.querySelector('[data-pad="unit"]') !== null);
+  await unitsKey(page);
   await tap(page, ["math"]);
   await expect(find(page)).toBeVisible();
   await typeFind(page, "myfurlong");

@@ -5,14 +5,8 @@
 // a name whose slot is left empty is a pure number with no note under the result (m·c·T, c in J/K, T in K: T·c·m J, derived);
 // a constant's σ keeps its note. The real engine; key sequences only.
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, tap } from "./helpers.ts";
+import { flick, open, tap, inUnits, unitsKey } from "./helpers.ts";
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
-const unitsKey = async (page: Page): Promise<void> => {
-  await flick(page, "tmpl", "up");
-  await up(page);
-};
 const leave = async (page: Page): Promise<void> => {
   await tap(page, ["esc"]);
   await page.waitForFunction(() => window.n62.unitView === undefined);
@@ -128,7 +122,7 @@ test.describe("a unit slot after each name (R346)", () => {
     for (const id of ["ucat:const", "uconst:Physics", "const:G"]) await row(page, id).tap();
     await expect(find(page)).toBeHidden();
     await page.waitForFunction(() => /\\const\{G\}/.test(window.n62.unitView?.view.line ?? ""));
-    await up(page);
+    await inUnits(page);
     await flick(page, "enter", "up"); // evaluate
     await expect(result(page)).toHaveAttribute("data-kind", "formula");
     await expect(page.getByTestId("unit-mark")).toHaveText("≈");

@@ -4,12 +4,10 @@
 // SlotModel.latex). The slot model's marks (`pas-armed`, `pas-rare`, `pas-empty`) are drawn in the field's shadow root, where no
 // stylesheet of the page reaches: an armed prefix is not in the plain text colour. Shots at 412 × 915 in N62 Dark and Light.
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, tap } from "./helpers.ts";
+import { flick, open, tap, unitsKey } from "./helpers.ts";
 
 test.use({ viewport: { width: 412, height: 915 }, permissions: ["clipboard-read", "clipboard-write"] });
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
 const setLook = (page: Page, brightness: string): Promise<void> =>
   page.evaluate(async (brightness) => {
     const url = "/src/theme/apply.ts";
@@ -24,8 +22,7 @@ test.beforeEach(async ({ page }) => {
   await open(page, "");
   await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
   await tap(page, ["d5", "add", "d6"]); // 5 + 6: two slots
-  await flick(page, "tmpl", "up");
-  await up(page);
+  await unitsKey(page);
 });
 
 test("with 5 km typed the active slot has one caret and the other none; Enter moves it; the row and Copy hold none", async ({ page }) => {

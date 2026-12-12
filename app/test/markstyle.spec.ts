@@ -6,7 +6,7 @@
 // a preset's Numbers group; the unit view's result follows it. The two ⚠ cases are why.spec.ts's (G39 differ, G50
 // normald_icdf unaudited) with their texts; the e2e of the backup is backup.spec.ts's.
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, tap } from "./helpers.ts";
+import { flick, open, tap, unitsKey } from "./helpers.ts";
 import type { MarkStyle } from "../src/state/session.svelte.ts";
 
 const DIFFER = "\\operatorname{int}\\left(\\operatorname{abs}\\left(x-\\sin\\left(10^{50}\\right)\\right),x,-1,1\\right)";
@@ -170,8 +170,7 @@ test("Settings › Numbers › Marks: three buttons, ⚠ + reason marked; a tap 
 
 test("the unit view's result follows the style: its σ why-line with the reason only, its marks muted with Muted", async ({ page }) => {
   const unitView = async (): Promise<void> => {
-    await flick(page, "tmpl", "up");
-    await page.waitForFunction(() => window.n62.unitView !== undefined && document.querySelector('[data-pad="unit"]') !== null);
+    await unitsKey(page);
     await flick(page, "enter", "up");
     await expect(page.getByTestId("unit-result")).toBeVisible();
   };

@@ -6,14 +6,8 @@
 // Home, CAS and Apps stay places: they close the view. Expected values: derived (2π·25 = 157.0796326794896…, from the
 // oracle value of tasks.yaml t04, 2π·0.025 = 0.1570796326794896…; at 6 significant digits 157.080).
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, recordVibrations, tap, vibrations } from "./helpers.ts";
+import { backOnView, flick, open, recordVibrations, tap, vibrations, unitsKey } from "./helpers.ts";
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
-const unitsKey = async (page: Page): Promise<void> => {
-  await flick(page, "tmpl", "up");
-  await up(page);
-};
 /** The view's slot as text: `k:m`, `h`, `` (empty). */
 const slotText = (page: Page, id: string): Promise<string> =>
   page.evaluate((id) => {
@@ -23,9 +17,6 @@ const slotText = (page: Page, id: string): Promise<string> =>
 const active = (page: Page): Promise<number | undefined> => page.evaluate(() => window.n62.unitView?.view.active);
 const viewOpen = (page: Page): Promise<boolean> => page.evaluate(() => window.n62.unitView !== undefined && document.querySelector('[data-testid="unit-field"]') !== null);
 const depth = (page: Page): Promise<number> => page.evaluate(() => window.n62.shell.sheet?.depth ?? 0);
-/** The sheet is closed and the focus is on the unit view's element (the hardware keys reach it at once). */
-const backOnView = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.shell.sheet === null && window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element);
 
 /** 3 ÷ 2 on the line, the unit view on it: u1 = km, u2 = h (the active slot). */
 async function kmPerH(page: Page): Promise<void> {

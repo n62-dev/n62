@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { parse } from "yaml";
-import { flick, noneHeld, open, tap } from "./helpers.ts";
+import { flick, noneHeld, open, tap, inUnits } from "./helpers.ts";
 
 export type CoreStep =
   | string
@@ -192,11 +192,6 @@ export async function engineReady(page: Page): Promise<void> {
   await page.evaluate(() => window.n62.entry.ready);
 }
 
-/** R170: the unit view is open and holds the focus, its pad drawn (what a key pressed next needs). */
-async function unitViewUp(page: Page): Promise<void> {
-  await page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
-}
-
 /** A fresh page at the app, engine ready, on Chromium's own clipboard (no stub here: the device run's WebView clipboard is
  *  the real risk, A281). */
 export async function start(page: Page): Promise<void> {
@@ -234,7 +229,7 @@ export async function replay(page: Page, steps: readonly CoreStep[], hooks: Repl
     } else if ("up" in s) {
       await flick(page, s.up, "up");
       // R170: the flick up on Tmpl opens the unit view; the next key lands there only once it has the focus
-      if (s.up === "tmpl") await unitViewUp(page);
+      if (s.up === "tmpl") await inUnits(page); // (helpers.ts: the view is open and holds the focus, its pad drawn)
     }
     else if ("down" in s) await flick(page, s.down, "down");
     else if ("tap" in s) {

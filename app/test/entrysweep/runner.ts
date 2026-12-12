@@ -4,7 +4,7 @@
 // `window.n62.entry` after each press and checked (checks.ts); after the last press ⇥ and ⌫ empty the line (b4). The first
 // failure ends the sequence; the shrinker then drops presses while the same check still fails (at most 50 runs).
 import type { Page } from "@playwright/test";
-import { anyTap, flick, tap } from "../helpers.ts";
+import { anyTap, tap, unitsKey } from "../helpers.ts";
 import {
   deadPress, drainLimit, drainProblem, enterProblem, g2Walk, gluedDigits, hasEmptyBox, lineProblem, nDigits, pasteGlued, separatorLeft, strayLeft,
   walkAsked, walkBack, walkLimit,
@@ -113,8 +113,7 @@ export async function reset(page: Page, seq: Pick<Sequence, "view" | "entry" | "
     p.entry.field?.focus();
   }, [line, seq.entry, seq.clip, seq.comma === true] as const);
   if (line === "unit") {
-    await flick(page, "tmpl", "up");
-    await page.waitForFunction(() => window.n62.unitView?.line !== undefined && document.querySelector('[data-pad="unit"]') !== null, undefined, { timeout: 30_000 }); // (the first open loads its chunk and Find's index)
+    await unitsKey(page, 30_000); // (the first open loads its chunk and Find's index)
   } else if (line === "matrix") return matrixCell(page).then(() => true, () => false);
   return true;
 }

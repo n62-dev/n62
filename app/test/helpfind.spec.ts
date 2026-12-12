@@ -7,7 +7,7 @@
 // `si`): 381/1250 m is 0.3048 m. N62_SHOTS=<dir>: the three cards at 360 × 740 are saved there for the report.
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { deadTap, flick, open, tap, tapCounts } from "./helpers.ts";
+import { deadTap, flick, open, tap, tapCounts, unitsKey } from "./helpers.ts";
 
 const find = (page: Page) => page.getByTestId("find");
 const title = (page: Page) => find(page).getByTestId("sheet-title");
@@ -123,8 +123,7 @@ for (const [width, height] of [[412, 915], [360, 740]] as const) {
 
     test("the unit view's Find: ft, Help: the same card; Esc goes back to that Find, the unit view under it", async ({ page }) => {
       await open(page);
-      await flick(page, "tmpl", "up");
-      await page.waitForFunction(() => window.n62.unitView !== undefined && document.querySelector('[data-pad="unit"]') !== null);
+      await unitsKey(page);
       await tap(page, ["math"]);
       await expect(find(page)).toBeVisible();
       await typeFind(page, "ft");

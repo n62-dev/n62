@@ -5,7 +5,7 @@
 // line's LaTeX after the pick and the value after Enter, on the real engine. Expected values are derived (the sum, the product).
 // The helper's own table is src/entry/pickTerm.test.ts. Phone-sized, as the probe tools/probes/pick-insert.spec.ts.
 import { expect, test, type Page } from "@playwright/test";
-import { COPY, PASTE, entryValue, flick, open, setClipboard, tap } from "./helpers.ts";
+import { COPY, PASTE, entryValue, flick, open, setClipboard, tap, unitsKey } from "./helpers.ts";
 
 test.use({ viewport: { width: 412, height: 915 }, permissions: ["clipboard-read", "clipboard-write"] });
 
@@ -109,8 +109,7 @@ for (const c of cases)
       const want = how === "paste" && c.paste !== undefined ? c.paste : c.entry;
       await expect.poll(async () => (await entryValue(page)).replace(/\\res\{\d+\}/g, "\\res{N}")).toBe(want);
       if (c.unitMessage !== undefined) {
-        await flick(page, "tmpl", "up");
-        await page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
+        await unitsKey(page);
         await flick(page, "enter", "up"); // evaluate at once
         await expect(page.getByTestId("unit-message")).toContainText(c.unitMessage);
         await expect(page.getByTestId("unit-result")).toHaveCount(0);
@@ -157,8 +156,7 @@ test("2 + result 72 km/h: a unit chip gets its ×, and Enter gives 144 km/h", as
     }
   };
   await plan("d7 d2");
-  await flick(page, "tmpl", "up");
-  await page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
+  await unitsKey(page);
   await plan("d4 d9 div ↑d3 ↑enter");
   await expect(page.getByTestId("unit-result")).toBeVisible();
   await tap(page, ["esc"]); // leaves the view: the row stays in Home

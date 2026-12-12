@@ -10,7 +10,7 @@
 // a line comes out with the package that removes it (red first: the case must then pass); a case that leaks and is not listed
 // fails, and so does a listed case that no longer leaks. Real engine (Enter must file a unit row), 412 × 915.
 import { expect, test, type Page } from "@playwright/test";
-import { anyTap, historyPoint, open, tap } from "./helpers.ts";
+import { anyTap, historyPoint, open, tap, inUnits } from "./helpers.ts";
 
 /** Today's failures: the case, its finding and the package that removes it. F368 (the angle word, R915) has no line: R915
  *  closed it, and the picked test checks it. F370 F371 (R917): a tap waits for the units load, Esc gives the lent line back
@@ -61,8 +61,6 @@ async function settle(page: Page): Promise<Snap> {
   return JSON.parse(last) as Snap;
 }
 
-const viewUp = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
 const ready = (page: Page): Promise<unknown> => page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
 const done = (page: Page, n: number): Promise<void> => expect(page.locator('article.item[data-status="done"]')).toHaveCount(n);
 const row = (page: Page, i: number) => page.locator("article.item").nth(i).locator(".result");
@@ -217,13 +215,13 @@ test.describe("R916: every input channel against the unit view", () => {
     await tap(page, ["d5", "enter"]);
     await done(page, 1);
     await tap(page, ["d7", "d2", "shift", "tmpl"]);
-    await viewUp(page);
+    await inUnits(page);
     const s = new Sweep(page, "typed");
     const taken = (await snap(page)).line;
     expect(taken).toBe("72");
     const reopen = async (): Promise<void> => {
       await tap(page, ["shift", "tmpl"]);
-      await viewUp(page);
+      await inUnits(page);
     };
 
     // the view's own list: k m, Enter files the view's row (72 km) and nothing else
@@ -245,7 +243,7 @@ test.describe("R916: every input channel against the unit view", () => {
     await tap(page, ["sin", "d3", "d0", "enter"]);
     await done(page, 2);
     await tap(page, ["up", "shift", "tmpl"]); // ▲ picks the last row; the units key opens the view on its input
-    await viewUp(page);
+    await inUnits(page);
     const s = new Sweep(page, "picked");
     const taken = await snap(page);
     expect(taken.angle).toBe("rad");
@@ -255,7 +253,7 @@ test.describe("R916: every input channel against the unit view", () => {
       await row(page, 1).tap();
       await expect.poll(async () => (await snap(page)).pick).toBe(true);
       await tap(page, ["shift", "tmpl"]);
-      await viewUp(page);
+      await inUnits(page);
     };
     await s.fire("key:enter", () => tap(page, ["enter"]));
     const unitRow = page.locator("article.item").last().locator(".result");
@@ -286,7 +284,7 @@ test.describe("R916: every input channel against the unit view", () => {
     await tap(page, ["shift", "tmpl"]);
     await row(page, 0).tap();
     await row(page, 0).tap();
-    await viewUp(page);
+    await inUnits(page);
     const after = await settle(page);
     if (after.line !== before.line) s.bad.set("window tap:row2", `line ${before.line} → ${after.line}`);
     await s.leave("esc", before.line, () => tap(page, ["esc"]));

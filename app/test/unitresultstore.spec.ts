@@ -5,14 +5,8 @@
 // No result yet, or a result whose chip lacks the unit or σ shown: dead, with the reason under the result. The real
 // engine. Expected values: derived (5 km × 2 = 10; (9.81 ± 0.01) × 2 = 19.62 ± 0.02, σ scales with the factor).
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, flick, lastResult, open, tap } from "./helpers.ts";
+import { entryValue, flick, lastResult, open, tap, unitsKey } from "./helpers.ts";
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
-const unitsKey = async (page: Page): Promise<void> => {
-  await flick(page, "tmpl", "up");
-  await up(page);
-};
 const result = (page: Page) => page.getByTestId("unit-result");
 const store = (page: Page) => page.getByTestId("store");
 const cell = (page: Page, letter: string) => store(page).locator(`[data-id="name:${letter}"]`);

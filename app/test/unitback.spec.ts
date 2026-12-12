@@ -7,15 +7,9 @@
 // chip's unit. Expected values: oracle (mpmath, tasks.yaml t04: 2π·0.025 = 0.1570796326794896619…, so 4π·0.025 =
 // 0.3141592653589793238…) and derived (t10: 12.34·3.2 = 39.488, σ² = 1.548381 by G41, decisions.md R61).
 import { expect, test, type Page } from "@playwright/test";
-import { COPY, PASTE, entryValue, flick, open, openCopyAs, savePicker, savedText, tap, tapCounts } from "./helpers.ts";
+import { COPY, PASTE, entryValue, flick, open, openCopyAs, savePicker, savedText, tap, tapCounts, unitsKey } from "./helpers.ts";
 import { DATA_VERSION } from "../src/state/storage.ts";
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
-const unitsKey = async (page: Page): Promise<void> => {
-  await flick(page, "tmpl", "up");
-  await up(page);
-};
 const result = (page: Page) => page.getByTestId("unit-result");
 /** R349: → Check / ✕ Check, and whether the end slot is on. */
 const check = (page: Page) => page.getByTestId("unit-check");

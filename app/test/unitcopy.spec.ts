@@ -5,16 +5,10 @@
 // is a dead press with no write. The panel takes no text selection (the phone's word selection never starts), and the Copy key
 // (Shift + Select) in the view copies what a hold on the result copies. Each test has its own clipboard (A281: `open`).
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { flick, open, setClipboard, tap } from "./helpers.ts";
+import { flick, open, setClipboard, tap, unitsKey } from "./helpers.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
-const unitsKey = async (page: Page): Promise<void> => {
-  await flick(page, "tmpl", "up");
-  await up(page);
-};
 const clipboard = (page: Page): Promise<string> => page.evaluate(() => navigator.clipboard.readText());
 const activeId = (page: Page): Promise<string | undefined> => page.evaluate(() => window.n62.unitView?.view.activeId);
 const notice = (page: Page) => page.getByTestId("notice");

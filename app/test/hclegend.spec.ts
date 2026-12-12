@@ -8,7 +8,7 @@
 // R906 (hunt 2026-11-23, h1 #5): a key that draws its own 1 px inset outline (a user key U1–U6, the unit view's U cells)
 // had the same crossing in normal contrast: the same ink test there, with that outline removed (--stroke-thin 0).
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open } from "./helpers.ts";
+import { open, unitsKey } from "./helpers.ts";
 
 const set = (page: Page, brightness: "dark" | "light", contrast: "normal" | "high"): Promise<void> =>
   page.evaluate(
@@ -153,8 +153,7 @@ for (const width of [412, 360]) {
       await open(page, "");
       await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
       await set(page, brightness, "normal");
-      await flick(page, "tmpl", "up");
-      await page.waitForFunction(() => window.n62.unitView !== undefined && document.querySelector('[data-pad="unit"]') !== null);
+      await unitsKey(page);
       for (const [id, text] of [["u3", "l ton"], ["u4", "eV"], ["u6", "St"]])
         await expect(page.locator(`.pad [data-key="${id}"][data-pad="user"] .shiftlegend`)).toHaveText(text!);
       await clear(page, 3);

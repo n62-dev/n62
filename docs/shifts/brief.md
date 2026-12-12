@@ -59,7 +59,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N57b | [R1012](packages/R1012.md) one helper opens the unit view: review-only (`--no-worker`; run 2212 APPROVED, its round-2 e2e red on fit.spec.ts:134 and tasks.spec.ts:187, neither in its diff; owner, 2026-12-12: first) | ron, Sonnet | `p1/ron-unitshelper` | – |
 | N58 | [R1007](packages/R1007.md) Units' own history list; Home's unit rows moved into it | ron, Opus | `p1/ron-unitslist` | R997, R1012 |
 | N59 | [R1008](packages/R1008.md) Units is an app: picked in Apps it takes the second tab | ron, Opus | `p1/ron-unitsplace` | R1007 |
 | N60 | [R1009](packages/R1009.md) way 1 in Units: Enter lays out the boxes, walks them, calculates | ron, Opus | `p1/ron-unitsway1` | R1008 |
