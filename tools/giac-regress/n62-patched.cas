@@ -578,6 +578,39 @@ Digits:=40:; pc("g851-sqrt-inv-pi-minus-4-seventh",'(sqrt(1/(pi-4)^7))',(1706369
 // patch 0093-sqrt-inv-power-negative.patch
 // g851-sqrt-inv-e-minus-3-cubed (home.yaml, oracle)
 Digits:=40:; pc("g851-sqrt-inv-e-minus-3-cubed",'(sqrt(1/(e-3)^3))',(668771425073/10^11)*i,5/10^12);
+// patch 0094-sign-negative-exponent-root.patch
+// g852-sign-pi-minus-4-pow-neg-half (home.yaml, derived)
+Digits:=40:; pc("g852-sign-pi-minus-4-pow-neg-half",'(sign((pi-4)^(-1/2)))',-i,5/10^12);
+// patch 0094-sign-negative-exponent-root.patch
+// g852-sign-sin4-pow-neg-3-2 (home.yaml, derived)
+Digits:=40:; pc("g852-sign-sin4-pow-neg-3-2",'(sign(sin(4)^(-3/2)))',i,5/10^12);
+// patch 0094-sign-negative-exponent-root.patch
+// g852-sign-pi-minus-4-pow-neg-quarter (home.yaml, derived)
+Digits:=40:; pc("g852-sign-pi-minus-4-pow-neg-quarter",'(sign((pi-4)^(-1/4)))',(707106781187/10^12)-(707106781187/10^12)*i,5/10^13+5/10^13);
+// patch 0094-sign-negative-exponent-root.patch
+// g852-sign-two-neg-half-roots (home.yaml, derived)
+Digits:=40:; pc("g852-sign-two-neg-half-roots",'(sign((2-pi)^(-1/2)*(3-pi)^(-1/2)))',-1,5/10^12);
+// patch 0094-sign-negative-exponent-root.patch
+// g852-sign-inv-sqrt-pi-minus-4 (home.yaml, derived)
+Digits:=40:; pc("g852-sign-inv-sqrt-pi-minus-4",'(sign(1/sqrt(pi-4)))',-i,5/10^12);
+// patch 0094-sign-negative-exponent-root.patch
+// g852-sign-pi-minus-4-pow-3-4 (home.yaml, derived)
+Digits:=40:; pc("g852-sign-pi-minus-4-pow-3-4",'(sign((pi-4)^(3/4)))',-(707106781187/10^12)+(707106781187/10^12)*i,5/10^13+5/10^13);
+// patch 0094-sign-negative-exponent-root.patch
+// g852-sign-sqrt-pi-minus-4-plus-1 (home.yaml, oracle)
+Digits:=40:; pc("g852-sign-sqrt-pi-minus-4-plus-1",'(sign(sqrt(pi-4)+1))',(733549698967/10^12)+(679635813613/10^12)*i,5/10^13+5/10^13);
+// patch 0094-sign-negative-exponent-root.patch
+// g852-sign-root-product-plus-half (home.yaml, derived)
+Digits:=40:; pc("g852-sign-root-product-plus-half",'(sign(sqrt(pi-4)*sqrt(2-pi)+1/2))',-1,5/10^12);
+// patch 0094-sign-negative-exponent-root.patch
+// g852-sign-inv-exp-sqrt-sin4 (home.yaml, oracle)
+Digits:=40:; pc("g852-sign-inv-exp-sqrt-sin4",'(sign(1/exp(sqrt(sin(4)))))',(644869378445/10^12)-(764292800401/10^12)*i,5/10^13+5/10^13);
+// patch 0087-sign-even-root-constant-radicand.patch
+// g852-keep-sign-pi-minus-4-pow-3-2 (home.yaml, derived)
+Digits:=40:; pc("g852-keep-sign-pi-minus-4-pow-3-2",'(sign((pi-4)^(3/2)))',-i,5/10^12);
+// patch 0087-sign-even-root-constant-radicand.patch
+// g852-keep-sign-pi-minus-4-pow-quarter (home.yaml, derived)
+Digits:=40:; pc("g852-keep-sign-pi-minus-4-pow-quarter",'(sign((pi-4)^(1/4)))',(707106781187/10^12)+(707106781187/10^12)*i,5/10^13+5/10^13);
 // patch 0003-complex-tanh-mpfr.patch
 // prec-g50-tanh(i)-12 (precision.yaml, oracle)
 Digits:=40:; pc("prec-g50-tanh(i)-12",'(tanh(i))',(155740772465/10^11)*i,5/10^12);

@@ -82,7 +82,6 @@ To Wed 12-16 07:00 every lane B step runs on Sonnet, a fix a pass queues for lan
 |---|---|---|---|---|
 | B70p | [G844](packages/G844.md) Solve's and the Plot's info lines say wh … | gorge, Sonnet | `p1/gorge-solvecorners` | G505, G838 |
 | B70q | [G850](packages/G850.md) conj of a constant non-real by its value | gorge, Sonnet | `p1/gorge-conjconst` | – |
-| B70s | [G852](packages/G852.md) sign of a negative-exponent root; 0^x | gorge, Sonnet | `p1/gorge-signnegexp` | – |
 | B70t | [G853](packages/G853.md) Extremum and Intersection: y = 0 only when proved | gorge, Sonnet | `p1/gorge-extremumzero` | – |
 | B70u | [G864](packages/G864.md) √(x³) stays unfolded unless x ≥ 0 is proven | gorge, Sonnet | `p1/gorge-oddpowroot` | – |
 | B70v | [G868](packages/G868.md) sin/cos/exp of an exact matrix with huge entries: right digits or no claim | gorge, Sonnet | `p1/gorge-matfnprec` | – |

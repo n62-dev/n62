@@ -100,6 +100,8 @@ const PATCHED = [
     [[40, "round((evalf(LambertW(-exp(-1)+10^-20),40)+1)*10^20)", "23316439814"], [40, "round((evalf(LambertW(-exp(-1)+10^-20,-1),40)+1)*10^20)", "-23316439818"]]],
   ["0093-sqrt-inv-power-negative.patch", "the square root of 1/b^3 for a negative constant b is the principal value, imaginary part > 0 (a build without the patch takes 1/sqrt(b^3), the conjugate: -1.257*i for b = pi-4; mpmath sqrt(1/(pi-4)^3) = +1.25736064047*i)",
     [[30, "sign(im(evalf(sqrt(1/(pi-4)^3),30)))", "1"]]],
+  ["0094-sign-negative-exponent-root.patch", "the sign of a negative-exponent root of a negative constant is that of the principal power (a build without the patch takes the base's fastsign: sign((sqrt(pi-4))^-1) = 1, sign(1/sqrt(pi-4)) = i; the principal value -i/sqrt(4-pi) has sign -i)",
+    [[12, "sign((sqrt(pi-4))^-1)", "-i"], [12, "sign(1/sqrt(pi-4))", "-i"]]],
 ];
 
 const { giac } = await loadNodeGiac();

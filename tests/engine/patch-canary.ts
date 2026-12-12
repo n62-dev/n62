@@ -367,6 +367,11 @@ const CANARIES: [string, string, RegExp, string][] = [
   // G851, patch 0093: pow takes (1/f)^c as 1/f^c for f = b^n or exp(a) and any c, the conjugate where f is a negative real
   // (sqrt(1/(pi-4)^3) = 1/sqrt((pi-4)^3), -1.257*i, right +1.257*i); the canary is that rule with no test on c or f
   ["0093-sqrt-inv-power-negative.patch", "giac-2.1.0/src/gen.cc", /if \(u==at_inv && base\._SYMBptr->feuille\.type==_SYMB && \(base\._SYMBptr->feuille\._SYMBptr->sommet==at_exp \|\|base\._SYMBptr->feuille\._SYMBptr->sommet==at_pow\)\)\s*\n\s*return inv\(pow\(base\._SYMBptr->feuille,exponent,contextptr\),contextptr\);/, "if (u==at_inv && base._SYMBptr->feuille.type==_SYMB"],
+  // G852 (be-3), patch 0094: sign of inv(b) is sign(b) and of b^n the base's fastsign, which reads a root with an even denominator as
+  // positive (sign((pi-4)^(-1/2)) = sign((sqrt(pi-4))^-1) = 1, sign(1/sqrt(pi-4)) = i, sign(sqrt(pi-4)+1) = 1); the canaries are sign's
+  // inv line and fastsign's even-root return
+  ["0094-sign-negative-exponent-root.patch", "giac-2.1.0/src/gen.cc", /if \(a\.is_symb_of_sommet\(at_inv\)\)\s*return sign\(a\._SYMBptr->feuille,contextptr\);/, "gen sign(const gen & a,GIAC_CONTEXT){"],
+  ["0094-sign-negative-exponent-root.patch", "giac-2.1.0/src/gen.cc", /if \(ex\.type==_FRAC && ex\._FRACptr->den\.type==_INT_ && ex\._FRACptr->den\.val % 2 ==0 \)\s*return 1;/, "int fastsign(const gen & a,GIAC_CONTEXT){"],
 ];
 
 const tar = tarball(SOURCES.giac);
