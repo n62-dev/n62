@@ -865,6 +865,20 @@ Digits:=40:; pc("hunt-10b.h13",'(iPart((799999999999/10^11)))',7,5/10^12);
 Digits:=40:; pc("hunt-10b.h14",'(floor((1/10^1)*3*10))',3,5/10^12);
 // g851-keep-sqrt-inv-pi-minus-4-squared (home.yaml, oracle)
 Digits:=40:; pc("g851-keep-sqrt-inv-pi-minus-4-squared",'(sqrt(1/(pi-4)^2))',(116494809158/10^11),5/10^12);
+// g852-keep-sign-x-pow-neg-half (home.yaml, derived)
+Digits:=40:; pc("g852-keep-sign-x-pow-neg-half",'(sign(x^(-1/2)))',1,5/10^12);
+// g852-keep-sign-sqrt-pi-minus-4-minus-1 (home.yaml, oracle)
+Digits:=40:; pc("g852-keep-sign-sqrt-pi-minus-4-minus-1",'(sign(sqrt(pi-4)-1))',-(733549698967/10^12)+(679635813613/10^12)*i,5/10^13+5/10^13);
+// g852-keep-abs-pi-minus-4-pow-neg-half (home.yaml, derived)
+Digits:=40:; pc("g852-keep-abs-pi-minus-4-pow-neg-half",'(abs((pi-4)^(-1/2)))',(107932761087/10^11),5/10^12);
+// g852-keep-re-pi-minus-4-pow-neg-half (home.yaml, derived)
+Digits:=40:; pc("g852-keep-re-pi-minus-4-pow-neg-half",'(re((pi-4)^(-1/2)))',0,1/10^30);
+// g852-keep-im-pi-minus-4-pow-neg-half (home.yaml, derived)
+Digits:=40:; pc("g852-keep-im-pi-minus-4-pow-neg-half",'(im((pi-4)^(-1/2)))',-(107932761087/10^11),5/10^12);
+// g852-keep-arg-pi-minus-4-pow-neg-half (home.yaml, derived)
+Digits:=40:; pc("g852-keep-arg-pi-minus-4-pow-neg-half",'(arg((pi-4)^(-1/2)))',-(157079632679/10^11),5/10^12);
+// g852-keep-sign-exp-ei1 (home.yaml, derived)
+Digits:=40:; pc("g852-keep-sign-exp-ei1",'(sign(exp(Ei(1))))',1,5/10^12);
 // prec-20-sqrt2 (precision.yaml, oracle)
 Digits:=40:; pc("prec-20-sqrt2",'(sqrt(2))',(14142135623730950488/10^19),5/10^20);
 // prec-20-third (precision.yaml, oracle)
