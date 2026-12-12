@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Giac calls per Enter (G52): the totals of the gate's `calls` stage. A set fails when its calls per input (total / inputs) are more than
 # 10 % above the baseline's (calls / inputs). Raise a value only with the reason in the package's report (the audit reads it).
-commit: G575f1  # bench 498/57 → 606/57. Measured 2026-12-12 on engine key 9c42eb31: phase-1 (no G575) 546, G575 round 1 586, G575f1 606; G575 owns the 60: rule 2 (regrouped.ts collected) reads the kind of each CAS answer that holds "*", no float and only audited functions through the bridge (giac.value at 12 digits, P20) inside its own step budget, so ckbudget, value, ckbudget for every such answer and normal's value and the store for a constant; round 1 read lname as text outside the budget (1 call). home unchanged. Earlier reasons are in git log of this file
-bench: 606
+commit: G575f1  # bench 498/57 → 610/57. Measured 2026-12-12 (fix round 2, after the merge of phase-1 1d7452274, engine key 1520e0a8): 610; round 1 measured phase-1 without G575 at 546 (engine key 9c42eb31). G575 owns the rise: rule 2 (regrouped.ts) looks at each CAS answer whose text holds no float, no huge integer and only audited functions (readable; angleTooBig evals the angles of a text that has one); for it, ckbudget sets NORMAL_STEPS, one giac.value reads the answer at 30 and 50 digits through the bridge (constantReads, P20), and for a constant one giac.value reads regroup's text when regroup merged or reduced (sameValue) and one reads normal's answer, each kept form is stored, then ckbudget puts the caller's budget back (budgetCommand). home unchanged. Earlier reasons are in git log of this file
+bench: 610
 benchInputs: 57
 home: 10260
 homeInputs: 996
