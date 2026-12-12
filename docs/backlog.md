@@ -44,7 +44,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F553 (pass 320, G527's report; no package).** Giac's evalf of a rootof with a wide root spread is wrong: `evalf(solve(x^3-10^22*x+1=0,x))` is ±6.57e29 at 12 digits, ±2.08e13 at 30, right at 60 (roots ±1e11, 1e-22); Home and CAS `approx` show ≈ {-1E11,0,1E11}, the root 1e-22 as 0. An item for the next Parisse email (P19). Families 5, 3.
 - **F526 (R982 ✓; S96).** A comma in a matrix cell (`[ ] 1 , 2`, hardware `[1,2]`, `[[1,2],[3,4]]`) is refused: "expected \end at ','". Rest: hardware `[[1,2],[3,4]]` still nests a matrix in each cell (R983 reads that text on Paste).
 - **Night review 2026-12-08, S1** (base `c68f690f4`; reruns from `app/`, absolute `GIAC_OUT`; P = `../tools/probes/review-1208`, E = `FACTS=1 node ../tools/probes/engine.ts`):
-  - **nr1208-vg-2 ([G853](shifts/packages/G853.md)):** Extremum of `(x-1/3)^2+10^(-61)`: y = 0, 12 digits (1E-61). `npx tsx P/vg/extremum-tiny.mts`. Reach: tiny offsets.
+  - **nr1208-vg-2 (G853 ✓).** Left: `(x-1/3)^2+10^(-40)` ∩ `0` reports a crossing (there is none).
   - **nr1208-be-1 (G850 ✓, patch 0095):** `conj(sqrt(pi-4))` ≈ +0.926502750352·i (right −). `E 'conj(sqrt(pi-4))'`. Reach: Home, CAS, dot, trn.
   - **nr1208-be-2 (G851, G851f1) ✓, be-3 (G852) ✓.** Left: `int` of `(x/x^4)^(1/3)`, `(-1/x^3)^(1/3)` (∞), `(1/x^y)^(1/2)` (error).
   - **F554 (G852's record row, pass 325):** `sqrt(pi-4)==sqrt(4-pi)*i` is false under ⚠ (true is right; `home.yaml` g852-record-eq-sqrt-pi-minus-4). Family 3. No package.
