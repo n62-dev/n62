@@ -1,0 +1,21 @@
+# Upstream: giac 2.1.0 gen.cc pow (G851). DRAFT
+# Changed by Pascaline contributors, 2026-12-12
+--- a/src/gen.cc
++++ b/src/gen.cc
+@@ -7322,7 +7322,15 @@
+ 	if (exponent.type!=_INT_ || !res.is_symb_of_sommet(at_exp))
+ 	  return res;
+       }
+-      if (u==at_inv && base._SYMBptr->feuille.type==_SYMB && (base._SYMBptr->feuille._SYMBptr->sommet==at_exp ||base._SYMBptr->feuille._SYMBptr->sommet==at_pow)) 
++      // N62 patch 0093 (G851): (1/f)^c = 1/f^c for f = exp(a) or b^n fails where f is a negative real and c is no
++      // integer (it gives the conjugate of the principal value): sqrt(1/(pi-4)^3) became 1/sqrt((pi-4)^3), -1.257*i
++      // (right +1.257*i), and sqrt(1/(pi-4)^3)*sqrt((pi-4)^3) was 1 (right -1). The rule now runs for an integer c,
++      // an f with no numeric value (a free name: Giac's real-variable form, sqrt(1/x^3) as before) or an f whose sign
++      // Giac proves 1 (as patch 0057 asks for sqrt(1/f) and ln(1/f)); elsewhere the power stays as typed and its
++      // evalf is the principal value.
++      gen invf;
++      if (u==at_inv && base._SYMBptr->feuille.type==_SYMB && (base._SYMBptr->feuille._SYMBptr->sommet==at_exp ||base._SYMBptr->feuille._SYMBptr->sommet==at_pow)
++          && (is_integer(exponent) || !has_evalf(base._SYMBptr->feuille,invf,1,contextptr) || is_one(sign(base._SYMBptr->feuille,contextptr))))
+ 	return inv(pow(base._SYMBptr->feuille,exponent,contextptr),contextptr);
+       int powpow=(u==at_pow && !has_i(base))?pow_of_pow_branch(base._SYMBptr->feuille[0],base._SYMBptr->feuille[1],exponent,contextptr):0;
+       if (powpow){ // Pascaline patch 0018 (G132): was u==at_pow && !has_i(base)
