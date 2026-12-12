@@ -375,6 +375,10 @@ const CANARIES: [string, string, RegExp, string][] = [
   // G850, patch 0095: gen::conj maps conj into an analytic function (sqrt, ln, asin, pow, exp) right after the rootof case, with no
   // test of a constant's value, and a constant with no literal i is its own conj (conj(sqrt(pi-4)) = sqrt(pi-4)); the canary is that map
   ["0095-conj-constant-non-real.patch", "giac-2.1.0/src/gen.cc", /return c;\s*\}\s*\}\s*\}\s*\}\s*if \(equalposcomp\(plot_sommets,_SYMBptr->sommet\) \|\| equalposcomp\(analytic_sommets,_SYMBptr->sommet\)[^\n]*\s*return new_ref_symbolic\(symbolic\(_SYMBptr->sommet,_SYMBptr->feuille\.conj\(contextptr\)\)\);/, "gen gen::conj(GIAC_CONTEXT) const {"],
+  // G864, patch 0096 (after 0092): a root whose index does not divide the power was folded too (sqrt(x^3) = x*sqrt(x), -i at
+  // x = -1, right i): by pow (0018's cause) and by in_normalize_sqrt, which takes a square factor of x^3 out of the root
+  ["0096-pow-of-pow-any-odd-root-free-base.patch", "giac-2.1.0/src/gen.cc", /return inv\(pow\(base\._SYMBptr->feuille,exponent,contextptr\),contextptr\);\s*if \(u==at_pow && !has_i\(base\)\)\{/, "if (u==at_inv && base._SYMBptr->feuille.type==_SYMB"],
+  ["0096-pow-of-pow-any-odd-root-free-base.patch", "giac-2.1.0/src/sym2poly.cc", /if \(is_one\(expnum\) && is_integer\(arg\[0\]\)\)\s*continue;\s*if \(is_one\(expnum\) && arg\[0\]\.type==_SYMB\)\{/, "static gen in_normalize_sqrt(const gen & e,vecteur & L,bool keep_abs,GIAC_CONTEXT){"],
 ];
 
 const tar = tarball(SOURCES.giac);
