@@ -13,11 +13,18 @@ const result = (page: Page) => page.getByTestId("unit-result");
 const line = (page: Page): Promise<string> => page.evaluate(() => window.n62.entry.value);
 const counts = (page: Page) => page.evaluate(() => ({ home: window.n62.session.home.length, cas: window.n62.session.cas.length, units: window.n62.session.units.length }));
 
-/** The bar's second tab holds Units and is the current place; Home's is not. */
-async function inPlace(page: Page): Promise<void> {
-  await expect(slot(page)).toHaveAttribute("data-place", "units");
-  await expect(slot(page)).toHaveAttribute("aria-selected", "true");
-  await expect(slot(page).locator(".tile")).toHaveText("m/s");
+/** Units is the current place: in the bar's second tab when it holds Units (picked in Apps), else (the units key, slot 2 as it
+ *  was) on APP▾ with its glyph, as an app not in slot 2; Home's tab is not current. */
+async function inPlace(page: Page, inSlot = true): Promise<void> {
+  if (inSlot) {
+    await expect(slot(page)).toHaveAttribute("data-place", "units");
+    await expect(slot(page)).toHaveAttribute("aria-selected", "true");
+    await expect(slot(page).locator(".tile")).toHaveText("m/s");
+  } else {
+    await expect(slot(page)).toHaveAttribute("aria-selected", "false");
+    await expect(page.getByTestId("place")).toHaveAttribute("data-cur", "true");
+    await expect(page.getByTestId("place")).toContainText("m/s");
+  }
   await expect(page.getByTestId("tab-home")).toHaveAttribute("aria-selected", "false");
   expect(await page.evaluate(() => window.n62.session.view)).toBe("units");
   expect(await page.evaluate(() => window.n62.shell.app)).toBeNull();
@@ -59,7 +66,7 @@ test.describe("Units, the place (R1008)", () => {
   test("Shift + Tmpl in Home opens Units on a copy of the line, the boxes up; the result is Units' row only; Home is untouched", async ({ page }) => {
     await tap(page, ["d7", "d2"]);
     await unitsKey(page);
-    await inPlace(page);
+    await inPlace(page, false);
     await tap(page, ["d4", "d9", "enter"]);
     await expect(result(page)).toHaveAttribute("data-text", "72");
     await expect(result(page)).toHaveAttribute("data-unit", "km");
@@ -68,14 +75,15 @@ test.describe("Units, the place (R1008)", () => {
     expect(await counts(page)).toEqual({ home: 0, cas: 0, units: 1 });
     await tap(page, ["esc"]);
     await closed(page);
-    await inPlace(page);
+    await inPlace(page, false);
     await expect(rows(page)).toHaveCount(1);
     await tap(page, ["@home"]);
     expect(await line(page), "Home's line unchanged").toBe("72");
     await expect(rows(page)).toHaveCount(0);
-    // a relaunch in Units comes back to Units, its row with it
-    await slot(page).tap();
+    // back through Apps (row 5, now in slot 2); a relaunch in Units comes back to Units, its row with it
+    await tap(page, ["@place", "d5"]);
     await inPlace(page);
+    await expect(rows(page)).toHaveCount(1);
     await page.reload();
     await page.waitForFunction(() => window.n62 !== undefined && window.n62.session.historyRead);
     await inPlace(page);
@@ -87,7 +95,7 @@ test.describe("Units, the place (R1008)", () => {
     await tap(page, ["@cas"]);
     await tap(page, ["d7", "d2"]);
     await unitsKey(page);
-    await inPlace(page);
+    await inPlace(page, false);
     await tap(page, ["d4", "d9", "enter"]);
     await expect(result(page)).toHaveAttribute("data-unit", "km");
     expect(await counts(page)).toEqual({ home: 0, cas: 0, units: 1 });

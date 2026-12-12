@@ -7,6 +7,7 @@ export const en = {
   "view.home": "Home",
   "view.cas": "CAS",
   "view.units": "Units",
+  "view.units.short": "Unit", // R1008: the bar's slot-2 pill (at most 4 letters, as an app's short)
   "key.shift": "shift",
   "key.alpha": "alpha",
   /** Help (R197): Shift + the ⚙ key, row 0, col 4 (R863). */

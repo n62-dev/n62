@@ -99,9 +99,10 @@ export async function escape(c: RouteCtx): Promise<void> {
 function slotKey(c: RouteCtx): void {
   const { shell, session } = c;
   const slot = session.settings.barSlot;
-  if (shell.slotOpen || (slot === "cas" ? shell.app === null && session.view === "cas" : shell.app === slot)) return shell.toggleApps(true);
+  const place = slot === "cas" || slot === "units"; // (R1008: Units is a place as CAS is, no app)
+  if (shell.slotOpen || (place ? shell.app === null && session.view === slot : shell.app === slot)) return shell.toggleApps(true);
   shell.closeSheet();
-  if (slot === "cas") c.goTo("cas");
+  if (slot === "cas" || slot === "units") c.goTo(slot);
   else void shell.open(slot);
 }
 

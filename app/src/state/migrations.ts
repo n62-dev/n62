@@ -32,6 +32,9 @@ export const MIGRATIONS: Migrations = {
   // 8 → 9 (R351): the new key `units.letters`, the last unit per letter (units/letters.ts); nothing stored is rewritten (an
   // older record has no such key, and none is a letter with no unit remembered); the stamp keeps it from builds that know no such key.
   8: {},
+  // 9 → 10 (R1008): settings schema 7 accepts `barSlot: "units"` (Units, the place); nothing to rewrite: the stamp keeps it from
+  // builds that would read it as CAS and write that back.
+  9: {},
 };
 
 /** Plain text (a library file, G33) written in `from`, brought up to DATA_VERSION by the same steps as the stored `defs`. */

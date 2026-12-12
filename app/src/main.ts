@@ -14,7 +14,8 @@ import { EntryController } from "./entry/controller.ts";
 import { lineKeeper, lineRecord, type KeptLine } from "./entry/keep.ts";
 import type { ChipTable } from "./input/chips.ts";
 import { renderStats } from "./render/mathlive.svelte.ts";
-import { lineView, loadForms, loadRemoved, loadTidy, Session } from "./state/session.svelte.ts";
+import { loadForms, loadRemoved, loadTidy, Session } from "./state/session.svelte.ts";
+import { keptSlots, leaveLine } from "./units/kept.ts";
 import { AppShell } from "./apps/shell.svelte.ts";
 import { idbKv } from "./state/storage.ts";
 import { UserKeys } from "./keyboard/userKeys.svelte.ts";
@@ -51,7 +52,17 @@ session.saveDelayMs = 400;
 // Settings › Appearance (R50e): the stored look goes on the page once the settings are read, and on every change; the
 // inline script of index.html has already shown it (lazy chunk, off the start).
 session.onLook = (look) => void import("./theme/lookApply.ts").then((m) => m.applyLook(look)).catch(() => {});
-session.onView = () => entry.freshUndo(); // R898: Home and CAS share the line, not its undo
+// R898: Home and CAS share the line, not its undo. R1008: Units' line is its own: a switch into or out of Units sets the line it
+// leaves aside (its kept unit slots too, R760) and puts the other back
+let otherLine: { latex: string; chips: ChipTable; slots?: ReturnType<typeof keptSlots> } = { latex: "", chips: {} };
+session.onView = (from, to) => {
+  entry.freshUndo();
+  if ((from === "units") === (to === "units")) return;
+  const was = { latex: entry.value, chips: entry.chips, slots: keptSlots(entry.value) };
+  entry.set(otherLine.latex, otherLine.chips);
+  if (otherLine.slots) leaveLine(otherLine.latex, otherLine.slots);
+  otherLine = was;
+};
 const shell = new AppShell(calc, idbKv, entry, () => session.settings, () => session.userNames);
 shell.session = session; // R361 an app's event, R367f1 Ans on its Num line, R368 its row in Home's history (apps/shellOpen.ts host)
 entry.shell = shell; // R747: an app's line holds no chip: a constant goes in as its value (entry/appValue.ts)
@@ -63,7 +74,7 @@ void userKeys.restore();
 // R34 (F30): the half-typed Home/CAS line survives a kill (an app's line belongs to the app, which keeps its slots).
 const keeper = lineKeeper(idbKv);
 // R270: while an app is open the kept line is Home's line set aside in the shell, and an app's clear leaves it.
-const record = (l: { latex: string; chips: ChipTable } | null): KeptLine | null => l && lineRecord(lineView(session.view), l.latex, l.chips);
+const record = (l: { latex: string; chips: ChipTable } | null): KeptLine | null => l && lineRecord(session.view, l.latex, l.chips); // (R1008: Units' own)
 // R302: a matrix cell's edit on Home's line set the user's line aside: a clear of the cell's line leaves it kept.
 entry.onClear = () => keeper.save(record(shell.app !== null ? shell.aside : shell.editAside));
 const flush = (): void => {

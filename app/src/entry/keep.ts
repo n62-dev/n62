@@ -10,7 +10,7 @@ import type { Kv } from "../state/storage.ts";
 export const LINE_KEY = "entry";
 
 export interface KeptLine {
-  view: "home" | "cas";
+  view: "home" | "cas" | "units"; // (R1008: Units' own line)
   latex: string;
   chips: ChipTable;
 }

@@ -176,15 +176,15 @@ describe("schema 5 → 6 (R966)", () => {
       else expect(FULL[k], k).not.toEqual(d);
     }
   });
-  it("a schema-5 record migrates to 6 with every field kept, and is written back as 6", async () => {
-    expect(SETTINGS_SCHEMA).toBe(6);
+  it("a schema-5 record migrates to 6 with every field kept, and is written back as the current schema (R1008: 7)", async () => {
+    expect(SETTINGS_SCHEMA).toBe(7);
     const old = { schema: 5, ...structuredClone(FULL) };
     expect(migrateSettings(old)).toEqual({ settings: FULL, migrated: true, newer: false });
     const kv = fakeKv([["settings", old]]);
     const s = new Session(new FakeCalc(), kv);
     await s.restoreSettings();
     expect(s.settings).toEqual(FULL);
-    expect(kv.data.get("settings")).toEqual({ schema: 6, ...FULL });
+    expect(kv.data.get("settings")).toEqual({ schema: SETTINGS_SCHEMA, ...FULL });
   });
 });
 

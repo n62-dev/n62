@@ -34,7 +34,7 @@ function withoutLostChips(latex: string, table: ChipTable): string {
 export function keptLine(x: unknown, want: string): KeptLine | undefined {
   if (!x || typeof x !== "object") return undefined;
   const { view, latex, chips } = x as Record<string, unknown>;
-  if ((view !== "home" && view !== "cas") || view !== want || typeof latex !== "string" || latex === "") return undefined;
+  if ((view !== "home" && view !== "cas" && view !== "units") || view !== want || typeof latex !== "string" || latex === "") return undefined;
   const table = validChips(chips) ?? {};
   return { view, latex: withoutLostChips(latex, table), chips: table };
 }
