@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
-  import { appEntry, placeGlyph } from "../apps/registry.ts";
+  import { appEntry, isHomePlace, placeGlyph } from "../apps/registry.ts";
   import type { AppId } from "../apps/types.ts";
   import type { AppShell } from "../apps/shell.svelte.ts";
   import { t } from "../i18n/index.ts";
@@ -37,7 +37,7 @@
   const HOME_KEY = barKey("tab-home", "home"), SLOT_KEY = barKey("tab-slot", "slot");
 
   /** A place's name: Home, CAS, Units (R1008) or an app's. */
-  const nameOf = (p: string): string => (p === "home" || p === "cas" || p === "units" ? t(`view.${p}`) : t(appEntry(p as AppId).name));
+  const nameOf = (p: string): string => (isHomePlace(p) ? t(`view.${p}`) : t(appEntry(p as AppId).name));
   /** Where you are (docs/05 3.2): Home, CAS, or an app and its view. */
   const place = $derived(nameOf(shell.app ?? session.view));
   const angle = $derived(session.settings.angle);

@@ -5,6 +5,7 @@
 // its action on the entry line, the app or the app shell. Plain functions over a context object (RouteCtx) that
 // App.svelte gives them; this module draws nothing and holds no state of its own.
 import type { AppShell } from "../apps/shell.svelte.ts";
+import { isHomePlace } from "../apps/registry.ts";
 import type { NavDir } from "../apps/types.ts";
 import type { ClipActions } from "../clipboard/actions.svelte.ts";
 import { startsWithAns } from "../entry/ans.ts";
@@ -99,10 +100,10 @@ export async function escape(c: RouteCtx): Promise<void> {
 function slotKey(c: RouteCtx): void {
   const { shell, session } = c;
   const slot = session.settings.barSlot;
-  const place = slot === "cas" || slot === "units"; // (R1008: Units is a place as CAS is, no app)
+  const place = isHomePlace(slot); // (R1008: Units is a place as CAS is, no app)
   if (shell.slotOpen || (place ? shell.app === null && session.view === slot : shell.app === slot)) return shell.toggleApps(true);
   shell.closeSheet();
-  if (slot === "cas" || slot === "units") c.goTo(slot);
+  if (isHomePlace(slot)) c.goTo(slot);
   else void shell.open(slot);
 }
 

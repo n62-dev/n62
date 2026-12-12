@@ -281,7 +281,7 @@ export const LAZY_VIEWS = ["src/views/Sheet.svelte"];
  *  item chunk), the field's set-up (entry/fieldUp.ts, with MathLive), the Apps and ☰ rows (apps/shellSheets.ts, with the sheet's
  *  model) and the port's pass of a result (calc/portKeys.ts, with the word store).
  *  G792: Fmt's cycle and FIX setters (state/modeSets.ts). R965: a number's drawing (state/displayMode.ts, sigmaDigits.ts, engine/format.ts). */
-export const LAZY_PARTS = ["src/views/sheetKeys.ts", "src/views/tmplSheet.ts", "src/render/tidy.ts", "src/keyboard/shiftPalettes.ts", "src/units/open.ts", "src/entry/field.ts", "src/state/handOver.ts", "src/views/UpdateNote.svelte", "src/views/tipsHost.ts", "src/state/migrations.ts", "src/keyboard/keyNames.ts", "src/views/sheet.svelte.ts", "src/input/click.ts", "src/state/resultItem.ts", "src/state/storedItem.ts", "src/engine/giacPrint.ts", "src/views/rowGesturesCode.ts", "src/apps/longpress.ts", "src/state/taps.svelte.ts", "src/state/pressCount.ts", "src/views/statSheet.ts", "src/views/helpSheet.ts", "src/views/matrixGrid.svelte.ts", "src/entry/cursorFn.ts", "src/engine/decimalLatex.ts", "src/apps/shellOpen.ts", "src/views/icons.ts", "src/input/backLayer.ts", "src/views/AppViews.svelte", "src/engine/defsCheck.ts", "src/engine/rational.ts", "src/engine/readFacts.ts", "src/render/longInsert.ts", "src/render/macros.ts", "src/entry/macroTable.ts", "src/state/jobRun.ts", "src/entry/fieldUp.ts", "src/apps/shellSheets.ts", "src/calc/portKeys.ts", "src/state/modeSets.ts", "src/views/UnitPlace.svelte", "src/state/displayMode.ts", "src/engine/format.ts", "src/state/sigmaDigits.ts"];
+export const LAZY_PARTS = ["src/views/sheetKeys.ts", "src/views/tmplSheet.ts", "src/render/tidy.ts", "src/keyboard/shiftPalettes.ts", "src/units/open.ts", "src/entry/field.ts", "src/state/handOver.ts", "src/views/UpdateNote.svelte", "src/views/tipsHost.ts", "src/state/migrations.ts", "src/keyboard/keyNames.ts", "src/views/sheet.svelte.ts", "src/input/click.ts", "src/state/resultItem.ts", "src/state/storedItem.ts", "src/engine/giacPrint.ts", "src/views/rowGesturesCode.ts", "src/apps/longpress.ts", "src/state/taps.svelte.ts", "src/state/pressCount.ts", "src/views/statSheet.ts", "src/views/helpSheet.ts", "src/views/matrixGrid.svelte.ts", "src/entry/cursorFn.ts", "src/engine/decimalLatex.ts", "src/apps/shellOpen.ts", "src/views/icons.ts", "src/input/backLayer.ts", "src/views/AppViews.svelte", "src/engine/defsCheck.ts", "src/engine/rational.ts", "src/engine/readFacts.ts", "src/render/longInsert.ts", "src/render/macros.ts", "src/entry/macroTable.ts", "src/state/jobRun.ts", "src/entry/fieldUp.ts", "src/apps/shellSheets.ts", "src/calc/portKeys.ts", "src/state/modeSets.ts", "src/state/displayMode.ts", "src/engine/format.ts", "src/state/sigmaDigits.ts"];
 
 /** R91's pin: the start chunk is at most this many bytes gzip, under the budget of 63 kB (the pin kept its value when the
  *  budget was raised from 61 kB, 2026-11-09). A package that needs more raises the pin with a reason, here and in docs/04 8.3.
@@ -677,8 +677,12 @@ export const LAZY_PARTS = ["src/views/sheetKeys.ts", "src/views/tmplSheet.ts", "
  *  60,750 → 60,820 B (R1007, Units' own history list): phase-1 ab08f051a within the 60,750 B pin (not re-measured), the branch
  *  60,766 B (171,843 B raw): Session.units, its write and read (the stored lists by one loop), the pending row's search over three
  *  lists, the third Undo copy and lineView (Units' Enter runs as Home's, main.ts's kept line too); the move of old rows
- *  (state/unitsMove.ts) rides in the stored rows' reader's lazy chunk. 60,766 B + 0.05 kB, rounded up to 10 B. */
-export const START_PIN_GZIP = 60_820;
+ *  (state/unitsMove.ts) rides in the stored rows' reader's lazy chunk. 60,766 B + 0.05 kB, rounded up to 10 B.
+ *  60,820 → 60,900 B (R1008, Units the place): phase-1 689b2644e within the 60,820 B pin (not re-measured), the branch 60,843 B
+ *  (171,934 B raw): main.ts's line swap across Units (the line set aside with its kept slots), Units in the registry's places
+ *  (BarSlot, its glyph, isHomePlace), the bar's slot 2 and APP▾ on Units, route.ts's slot key and the stored view read back as
+ *  Units; R707's segment hook (sheetChunk.units) and R902's note (takeLeft) went. 60,843 B + 0.05 kB, rounded up to 10 B. */
+export const START_PIN_GZIP = 60_900;
 
 /** R103 (vr-4): the classic inline scripts of index.html run before the first paint, outside every chunk: the stored look
  *  (R50e) and the too-old WebView check. Their gzip sizes, each script alone and summed (as the start chunk sums its
