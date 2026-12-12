@@ -91,6 +91,7 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: W, height: H });
   await open(page);
+  await expect(page.getByTestId("fold-chevron")).toBeVisible(); // the bar measured whole: ⌄ comes with the Fold chunk (R990)
 });
 
 test("R781: Appearance ends with Hand, Right at a first start; Left and back to Right are taps on its buttons (R877)", async ({ page }) => {
@@ -162,6 +163,8 @@ test("R781: Left survives a reload, the first frame already mirrored", async ({ 
   await page.waitForFunction(() => customElements.get("math-field") !== undefined && window.n62 !== undefined);
   await page.evaluate(() => window.n62.entry.ready);
   await page.waitForTimeout(150);
+  // ⌄ is drawn once the Fold chunk is in, fetched idle after the engine's start (R990, up to 1.5 s): measure the bar after it, as `right` was
+  await expect(page.getByTestId("fold-chevron")).toBeVisible();
   expect(await hand(page)).toBe("left");
   expect(mirrored(right, await boxes(page))).toEqual([]);
   expect(Object.keys(await boxes(page)).sort()).toEqual(Object.keys(left).sort());
