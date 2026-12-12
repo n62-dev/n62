@@ -129,7 +129,7 @@ test.describe("the way back from the unit view (R63)", () => {
     await t04(page);
     // one row for this visit of the view, holding its last result (the m alternative), its line, slots and summary
     const row = await page.evaluate(() => {
-      const r = window.n62.session.home.at(-1);
+      const r = window.n62.session.units.at(-1);
       return r && { latex: r.latex, status: r.status, unit: r.units?.unit, dim: r.units?.dim, slots: Object.keys(r.units?.slots ?? {}).sort() };
     });
     expect(row).toEqual({ latex: "2\\times\\pi\\times25", status: "done", unit: "m", dim: "m1", slots: ["end", "u2"] });
@@ -150,8 +150,8 @@ test.describe("the way back from the unit view (R63)", () => {
     await expect(lastRow(page).getByTestId("mark")).toHaveText("≈");
     await expect(lastRow(page).getByTestId("unit-dropped")).toHaveText("unit dropped: Home has no units");
     // Ans after a unit result is the same chip
-    await page.evaluate(() => window.n62.session.home.splice(-1, 1));
-    const ans = await page.evaluate(() => window.n62.session.lastChip("home"));
+    await page.evaluate(() => window.n62.session.units.splice(-1, 1));
+    const ans = await page.evaluate(() => window.n62.session.lastChip("units")); // (R1008: both rows are Units')
     expect(ans).toEqual({ value: "1/20*pi", exact: true, unit: { text: "m", dim: "m1", slot: { tokens: [{ unit: "m" }] } } });
   });
 
@@ -164,7 +164,7 @@ test.describe("the way back from the unit view (R63)", () => {
     await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "2");
     await expect(lastRow(page).getByTestId("unit-dropped")).toHaveCount(0);
     // the unit row is the last result again: × on an empty line starts with Ans (docs/04 2.8), which is its chip
-    await page.evaluate(() => window.n62.session.home.splice(-1, 1));
+    await page.evaluate(() => window.n62.session.units.splice(-1, 1));
     await tap(page, ["mul", "d2", "enter"]);
     await expect(page.locator('[data-status="done"]')).toHaveCount(2);
     await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "0.314159265359");
@@ -197,7 +197,7 @@ test.describe("the way back from the unit view (R63)", () => {
     await expect(lastRow(page).getByTestId("mark")).toHaveText("=");
     await expect(lastRow(page).getByTestId("unit-dropped")).toHaveCount(0);
     // the unit row is the last result again: × on an empty line starts with Ans, its chip, also the pure number
-    await page.evaluate(() => window.n62.session.home.splice(-1, 1));
+    await page.evaluate(() => window.n62.session.units.splice(-1, 1));
     await page.evaluate(() => window.n62.entry.clear());
     await tap(page, ["mul", "d1", "d0", "d0", "enter"]);
     await expect(page.locator('[data-status="done"]')).toHaveCount(2);
@@ -343,8 +343,8 @@ test.describe("the way back from the unit view (R63)", () => {
     await page.waitForTimeout(800); // the store write is debounced (400 ms) and asynchronous
     await page.reload();
     await page.waitForFunction(() => window.n62?.session.engineState === "ready", undefined, { timeout: 20_000 });
-    // R1007: the row is in Units' list now, its slots kept (R1008 draws it there and reopens it from there)
-    await expect(page.locator('[data-status="done"]')).toHaveCount(0);
+    // R1007: the row is in Units' list now, its slots kept; R1008: the relaunch comes back to Units, which draws it
+    await expect(page.locator('[data-status="done"]')).toHaveCount(1);
     const slots = await page.evaluate(() => window.n62.session.units.map((r) => JSON.stringify(r.units?.slots)));
     expect(slots).toHaveLength(1);
     expect(slots[0]).toMatch(/"end":.*"lb"/);
@@ -382,10 +382,10 @@ test.describe("the way back from the unit view (R63)", () => {
     await t10(page);
     await leaveView(page);
     await page.evaluate(() => {
-      const u = window.n62.session.home.at(-1)?.units;
+      const u = window.n62.session.units.at(-1)?.units;
       if (u) delete u.chip;
     });
-    expect(await page.evaluate(() => window.n62.session.chipFor(window.n62.session.home.at(-1)!))).toBeUndefined();
+    expect(await page.evaluate(() => window.n62.session.chipFor(window.n62.session.units.at(-1)!))).toBeUndefined();
     await page.evaluate(() => window.n62.entry.clear());
     await tap(page, ["up", "enter"]);
     await expect.poll(() => entryValue(page)).toBe("39.488");
@@ -407,7 +407,7 @@ test.describe("the way back from the unit view (R63)", () => {
     await expect(page.locator('[data-status="done"]')).toHaveCount(2);
     await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "78.976");
     await expect(lastRow(page).getByTestId("mark")).not.toHaveText("=");
-    const facts = await page.evaluate(() => window.n62.session.home.at(-1)?.facts);
+    const facts = await page.evaluate(() => window.n62.session.units.at(-1)?.facts);
     expect(facts?.exact).toBe(false);
     // σ = 2·1.244339583875… = 2.48867916775…, its first digit at 10⁰: one digit of 78.976 lies before it (constUnc.ts
     // uncDigitsOf, derived: exp 1 − exp 0)
@@ -451,12 +451,12 @@ test.describe("the way back from the unit view (R63)", () => {
   test("a relaunch keeps the row in Units' list (R1007), with its slots and its chip's facts", async ({ page }) => {
     await t04(page);
     await leaveView(page);
-    const before = await page.evaluate(() => window.n62.session.chipFor(window.n62.session.home.at(-1)!));
+    const before = await page.evaluate(() => window.n62.session.chipFor(window.n62.session.units.at(-1)!));
     await page.waitForTimeout(800); // the store write is debounced (400 ms) and asynchronous
     await page.reload();
     await page.waitForFunction(() => window.n62?.session.engineState === "ready", undefined, { timeout: 20_000 });
-    // R1007: Home holds no unit row; Units' list does, drawn and with its chip as before (R1008 shows it and reopens it there)
-    await expect(page.locator('[data-status="done"]')).toHaveCount(0);
+    // R1007: Home holds no unit row; Units' list does, with its chip as before; R1008: the relaunch comes back to Units, which draws it
+    await expect(page.locator('[data-status="done"]')).toHaveCount(1);
     const back = await page.evaluate(() => {
       const s = window.n62.session;
       const row = s.units.at(-1)!;
@@ -542,7 +542,7 @@ test.describe("a Home row that reads a name stored with a unit (G392)", () => {
     await page.waitForTimeout(800); // the store write is debounced (400 ms) and asynchronous
     await page.reload();
     await ready(page);
-    await expect(page.locator('[data-status="done"]')).toHaveCount(2); // (R1007: t10's row is in Units' list)
+    await expect(page.locator('[data-status="done"]')).toHaveCount(3); // (R1008: the relaunch comes back to Units, whose list holds all three)
     await expect(lastRow(page).getByTestId("unit-dropped")).toHaveText("unit dropped: Home has no units");
     await timesTwo(page, 3);
     await expect(lastRow(page).getByTestId("unit-dropped")).toHaveText("unit dropped: Home has no units");
@@ -625,7 +625,7 @@ test.describe("Copy as shown on a unit row (R63f1)", () => {
     await tap(page, ["enter"]);
     await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "39.488");
     await expect(lastRow(page).getByTestId("mark")).not.toHaveText("=");
-    const facts = await page.evaluate(() => window.n62.session.home.at(-1)?.facts);
+    const facts = await page.evaluate(() => window.n62.session.units.at(-1)?.facts);
     expect(facts?.exact).toBe(false);
     expect(Number(facts?.uncSigma)).toBe(1.2);
   });

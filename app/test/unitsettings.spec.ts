@@ -246,7 +246,7 @@ test.describe("a setting changed over the unit view redraws its result (R838)", 
     await expect.poll(plain).toMatch(/^157\.080?$/);
     await expect.poll(() => dataText(page)).toMatch(/^157\.080?$/);
     await expect(page.getByTestId("unit-unit")).toHaveText("mm");
-    expect(await page.evaluate(() => window.n62.session.home.at(-1)?.text)).toMatch(/^157\.080?$/); // the visit's Home row
+    expect(await page.evaluate(() => window.n62.session.units.at(-1)?.text)).toMatch(/^157\.080?$/); // the visit's Home row
     expect(await calls(page)).toBe(1);
   });
 

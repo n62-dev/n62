@@ -16,7 +16,7 @@ const shown = async (page: Page): Promise<string> => {
   return plain(await r.getByTestId("unit-mark").textContent()) + plain(await r.locator(".value").textContent());
 };
 /** The view's Home row (the last row): its result text. */
-const homeRow = (page: Page): Promise<string> => page.evaluate(() => window.n62.session.home.at(-1)?.text ?? "").then(plain);
+const homeRow = (page: Page): Promise<string> => page.evaluate(() => window.n62.session.units.at(-1)?.text ?? "").then(plain);
 const RAD = "≈-0.988031624093";
 const DEG = "=0.5";
 const angleWord = (page: Page) => page.getByTestId("chip-angle");
@@ -38,7 +38,7 @@ async function sin30(page: Page): Promise<void> {
 test("the bar's angle word over a shown result recomputes it, both ways: the view and its Home row (F368)", async ({ page }) => {
   await sin30(page);
   expect(await homeRow(page)).toBe("-0.988031624093");
-  const count = await page.evaluate(() => window.n62.session.home.length);
+  const count = await page.evaluate(() => window.n62.session.units.length);
   await angleWord(page).click();
   await expect(angleWord(page)).toHaveAttribute("data-angle", "deg");
   await expect.poll(() => shown(page)).toBe(DEG);
@@ -47,7 +47,7 @@ test("the bar's angle word over a shown result recomputes it, both ways: the vie
   await expect(angleWord(page)).toHaveAttribute("data-angle", "rad");
   await expect.poll(() => shown(page)).toBe(RAD);
   await expect.poll(() => homeRow(page)).toBe("-0.988031624093");
-  expect(await page.evaluate(() => window.n62.session.home.length)).toBe(count); // one row per visit (R63)
+  expect(await page.evaluate(() => window.n62.session.units.length)).toBe(count); // one row per visit (R63)
   expect(await page.evaluate(() => window.n62.unitView !== undefined)).toBe(true);
 });
 
