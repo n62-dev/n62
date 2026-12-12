@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // History persistence and the lazy-loaded entry line.
 import { expect, test } from "@playwright/test";
-import { entryValue, open, PASTE, setClipboard, sheet, sheetKey, tap, tapTwice, waitKeptLine } from "./helpers.ts";
+import { entryValue, inUnits, open, PASTE, setClipboard, sheet, sheetKey, tap, tapTwice, waitKeptLine } from "./helpers.ts";
 import { DATA_VERSION } from "../src/state/storage.ts";
 
 // Not helpers.lastResult: this one is the whole result row, not its `.result` part.
@@ -391,7 +391,7 @@ test("R255f1: 5 then the units key before the field: the unit view opens on the 
   const { next, release } = await heldStart(page, ["d7"]);
   await tap(next, ["d5", "shift", "tmpl"]);
   await fieldUp(next, release);
-  await next.waitForFunction(() => window.n62.unitView !== undefined && document.querySelector('[data-pad="unit"]') !== null, undefined, { timeout: 20_000 });
+  await inUnits(next, 20_000);
   expect(await next.evaluate(() => window.n62.unitView?.view.line)).toBe("5");
   expect(await entryValue(next)).toBe("5");
   expect(await results(next)).toEqual(["7"]);

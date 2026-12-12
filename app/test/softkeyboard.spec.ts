@@ -3,7 +3,7 @@
 // keyboard, so whatever element has focus after a switch must keep the system keyboard closed: inputmode=none
 // and no EditContext (Chrome's EditContext on Android ignores inputmode).
 import { expect, test, type Page } from "@playwright/test";
-import { drag, entryValue, open, tap } from "./helpers.ts";
+import { drag, entryValue, inUnits, open, tap } from "./helpers.ts";
 
 // The full Chromium headless (not the headless shell): only it moves the window's real focus between pages (F99's shade).
 test.use({ channel: "chromium" });
@@ -64,7 +64,7 @@ test("Find (R4a) has no <input>: open, typing and a pick never focus an element 
 test("the unit view (R24c): its prompts never summon the system keyboard", async ({ page }) => {
   await tap(page, ["d7", "d2", "shift", "tmpl"]);
   await expect(page.getByTestId("unit-view")).toBeVisible();
-  await page.waitForFunction(() => document.querySelector('[data-pad="unit"]') !== null);
+  await inUnits(page);
   await expectNoSystemKeyboard(page, "unit view open");
   await tap(page, ["d4", "d9", "enter"]);
   await expectNoSystemKeyboard(page, "a slot filled, the next one active");

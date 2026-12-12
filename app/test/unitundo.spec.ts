@@ -2,10 +2,8 @@
 // R896 (owner-style hunt 2026-11-23, h2 #7): Clear (Shift + Esc) and Undo / Redo work in the unit view, as on the entry line (P13). 72, units, k m ÷ s:
 // Clear empties the active slot, a second Clear every slot; ⌫ takes the s out, Undo brings it back, Redo takes it out again.
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, tap } from "./helpers.ts";
+import { open, tap, unitsKey } from "./helpers.ts";
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
 const reading = (page: Page) => page.getByTestId("unit-reading");
 const slot = (page: Page, id: string) => page.evaluate((i) => window.n62.unitView?.view.model(i)?.slot, id);
 const active = (page: Page) => page.evaluate(() => window.n62.unitView?.view.activeId);
@@ -14,8 +12,7 @@ const start = async (page: Page, line: string[]): Promise<void> => {
   await open(page, "");
   await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
   await tap(page, line);
-  await flick(page, "tmpl", "up");
-  await up(page);
+  await unitsKey(page);
 };
 
 test.describe("one slot: 72", () => {

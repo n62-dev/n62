@@ -9,7 +9,7 @@
 // 8.958ᴇ9 / 3.98589ᴇ14 = 0.002247 % → 0.0022 %.
 import { expect, test, type Page } from "@playwright/test";
 import type * as Finder from "../src/find/finder.ts";
-import { entryValue, flick, open, recordVibrations, sheet, tap, tapCounts, vibrations } from "./helpers.ts";
+import { entryValue, flick, open, recordVibrations, sheet, tap, tapCounts, vibrations, unitsKey } from "./helpers.ts";
 
 const key = (page: Page, id: string) => page.locator(`[data-key="${id}"]`);
 const shiftLegend = (page: Page, id: string) => key(page, id).evaluate((k) => k.querySelector(".shiftlegend")?.textContent?.trim() ?? "");
@@ -17,15 +17,12 @@ const head = (page: Page) => page.getByTestId("unc-head");
 const title = (page: Page) => sheet(page).getByTestId("sheet-title");
 const counts = (page: Page): Promise<Record<string, number>> => tapCounts(page).then((c) => c.keys);
 const done = (page: Page, n: number) => expect(page.locator('[data-status="done"]')).toHaveCount(n, { timeout: 20_000 });
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.querySelector('[data-pad="unit"]') !== null);
 
 /** (12.34 ± 0.05) m × (3.2 ± 0.1) m in the unit view (unitback.spec.ts t10): ≈ 39.5 ± 1.2 m². */
 async function t10(page: Page): Promise<void> {
   await tap(page, ["d1", "d2", "dot", "d3", "d4", "shift", "comma", "d0", "dot", "d0", "d5"]);
   await tap(page, ["mul", "d3", "dot", "d2", "shift", "comma", "d0", "dot", "d1"]);
-  await flick(page, "tmpl", "up");
-  await up(page);
+  await unitsKey(page);
   await tap(page, ["d9", "enter", "d9"]);
   await flick(page, "enter", "up");
   await expect(page.getByTestId("unit-result").locator(".value")).toHaveText("39.5 ± 1.2");
@@ -144,8 +141,7 @@ test("R505: t10, Shift + 1, the Copy row (4): the sheet as plain text on the cli
 
 test("R328: sin(0 ± 0.2) in the unit view, Shift + 1: 104.2 % with the stripe, second order −4.2 %, the over-100 line", async ({ page }) => {
   await tap(page, ["sin", "d0", "shift", "comma", "d0", "dot", "d2"]);
-  await flick(page, "tmpl", "up");
-  await up(page);
+  await unitsKey(page);
   await flick(page, "enter", "up");
   await page.getByTestId("unit-result").waitFor();
   await tap(page, ["shift", "d1"]);

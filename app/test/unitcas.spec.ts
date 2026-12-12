@@ -3,12 +3,8 @@
 // units key in CAS goes to Home first and opens the view there: the row is in sight under the view and after Esc. Expected
 // values derived: 72 typed with k m in the slot is 72 km.
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, tap } from "./helpers.ts";
+import { open, tap, unitsKey } from "./helpers.ts";
 
-const unitsKey = async (page: Page): Promise<void> => {
-  await flick(page, "tmpl", "up");
-  await page.waitForFunction(() => window.n62.unitView !== undefined && document.querySelector('[data-pad="unit"]') !== null);
-};
 const result = (page: Page) => page.getByTestId("unit-result");
 const view = (page: Page): Promise<string> => page.evaluate(() => window.n62.session.view);
 /** The place the bar shows as current is Home, and the history drawn holds the view's 72 km row. */

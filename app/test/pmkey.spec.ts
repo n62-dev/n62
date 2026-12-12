@@ -3,7 +3,7 @@
 // of Home and CAS, the line the unit view reads (units mode, R28); in an app, with the unit view open or in a sheet the
 // cell is dimmed and types nothing. The hardware keyboard is unchanged. Expected: G18, ± is pasupm(value, σ).
 import { expect, test, type Page } from "@playwright/test";
-import { deadTap, entryValue, flick, open, tap } from "./helpers.ts";
+import { deadTap, entryValue, flick, open, tap, unitsKey } from "./helpers.ts";
 
 const key = (page: Page, id: string) => page.locator(`[data-key="${id}"]`);
 
@@ -44,8 +44,7 @@ test.describe("± on Shift + ,", () => {
     expect(await entryValue(page)).toBe("");
     await page.evaluate(() => window.n62.shell.close());
     await tap(page, ["d2"]);
-    await flick(page, "tmpl", "up");
-    await page.waitForFunction(() => window.n62.unitView !== undefined && document.querySelector('[data-pad="unit"]') !== null);
+    await unitsKey(page);
     await flick(page, "comma", "up"); // no pad cell: dead in the unit view, the line is not touched
     await page.evaluate(() => window.n62.unitView?.close());
     expect(await entryValue(page)).toBe("2");
@@ -56,8 +55,7 @@ test.describe("± on Shift + ,", () => {
     await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
     await tap(page, ["d2", "dot", "d5", "shift", "comma", "d0", "dot", "d1"]);
     expect(await entryValue(page)).toBe("2.5\\pm0.1");
-    await flick(page, "tmpl", "up");
-    await page.waitForFunction(() => window.n62.unitView !== undefined && document.querySelector('[data-pad="unit"]') !== null);
+    await unitsKey(page);
     await tap(page, ["d9"]); // m
     await flick(page, "enter", "up");
     const result = page.getByTestId("unit-result");

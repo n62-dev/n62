@@ -2,7 +2,7 @@
 // R946: under Find a hardware `/`, `*` or `^` types itself into the query (kj/kg is no kjtkg), in the unit view's slot and
 // over the line alike; a touch tap on ÷ still types its Alpha letter t (docs/04 3.7). Real keydowns (page.keyboard).
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, tap } from "./helpers.ts";
+import { flick, open, tap, unitsKey } from "./helpers.ts";
 
 type Tok = { prefix?: string; unit: string; power?: string };
 const find = (page: Page) => page.getByTestId("find");
@@ -11,10 +11,6 @@ const query = (page: Page): Promise<string | undefined> => page.evaluate(() => w
 const slot = (page: Page): Promise<{ tokens: Tok[]; per?: number } | undefined> => page.evaluate(() => window.n62.unitView?.view.model("u1")?.slot);
 const tokens = async (page: Page): Promise<Tok[]> => (await slot(page))?.tokens ?? [];
 const named = (t: Tok[]): string => t.map((x) => `${x.prefix ?? ""}${x.unit}${x.power ? `^${x.power}` : ""}`).join(" ");
-const unitsUp = async (page: Page): Promise<void> => {
-  await flick(page, "tmpl", "up");
-  await page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
-};
 const openFind = async (page: Page): Promise<void> => {
   await tap(page, ["math"]);
   await expect(find(page)).toBeVisible();
@@ -27,7 +23,7 @@ test.beforeEach(async ({ page }) => {
 
 test.describe("in the unit view's slot", () => {
   test.beforeEach(async ({ page }) => {
-    await unitsUp(page);
+    await unitsKey(page);
     await openFind(page);
   });
 

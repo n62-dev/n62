@@ -6,7 +6,7 @@
 // fitted size and box, and the legends' boxes stay where they were on phase-1 60f5dc50, before the change. N62, Black & White
 // and Solarized, Light and Dark, High contrast and Plain keys on and off, at both phone sizes, in the main and the unit view.
 import { expect, test, type Page } from "@playwright/test";
-import { open, tap } from "./helpers.ts";
+import { inUnits, open, tap } from "./helpers.ts";
 
 type Look = { family: string; brightness: string; contrast: string; keys: string };
 const LOOKS: Look[] = ["n62", "bw", "solarized"].flatMap((family) =>
@@ -129,7 +129,7 @@ function check(s: Seen, where: string, width: number, unit: boolean, high: boole
 
 async function unitView(page: Page): Promise<void> {
   await tap(page, ["d5", "shift", "tmpl"]);
-  await page.waitForFunction(() => window.n62.unitView !== undefined && document.querySelector('.pad [data-key="math"][data-pad="keep"]') !== null);
+  await inUnits(page);
 }
 
 for (const [width, height] of [[412, 915], [360, 740]] as const)

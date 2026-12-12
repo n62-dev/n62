@@ -6,7 +6,7 @@
 // for its reading time (READ_MS), or at the next row; each is stored as seen in `tipsSeen` and never comes again. Settings ›
 // Help and about › Tips still shows all seven. `?tips=on` keeps the tips (every other spec runs with `tips=off`).
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, open, setFontScale, tap } from "./helpers.ts";
+import { entryValue, inUnits, open, setFontScale, tap } from "./helpers.ts";
 
 const ON = "engine=fake&tips=on";
 /** views/tipMoments.ts READ_MS: a key sooner than this after the note came leaves it up. */
@@ -149,7 +149,7 @@ test("(e) the first ≈ row brings the marks card; an = row does not", async ({ 
 test("(f) the first unit view brings the units card", async ({ page }) => {
   await start(page);
   await tap(page, ["d1", "shift", "tmpl"]);
-  await page.getByTestId("unit-field").waitFor();
+  await inUnits(page);
   await shows(page, "units");
 });
 
@@ -225,6 +225,6 @@ test("(i) reduced motion and font scale 2.0 at 360 px: every note lies inside th
   await fits("line");
   await page.waitForTimeout(READ_MS + 200);
   await tap(page, ["shift", "tmpl"]); // (the key takes the line's card away; the unit view brings the longest card)
-  await page.getByTestId("unit-field").waitFor();
+  await inUnits(page);
   await fits("units");
 });

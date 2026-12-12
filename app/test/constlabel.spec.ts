@@ -3,10 +3,8 @@
 // read-only, before any key (h J·s, k_B J/K; α none). The label is in the field's LaTeX only: never a slot (◀ ▶ and a tap
 // skip it), never in the line nor the request, so Enter's result is G801's. On the engine.
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, tap } from "./helpers.ts";
+import { open, tap, unitsKey } from "./helpers.ts";
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
 const activeId = (page: Page): Promise<string | undefined> => page.evaluate(() => window.n62.unitView?.view.activeId);
 /** The muted texts the field draws (unitLatex's `\htmlStyle{color:var(--muted)…}` spans), in order. */
 const labels = (page: Page): Promise<string[]> =>
@@ -17,8 +15,7 @@ const result = (page: Page) => page.getByTestId("unit-result");
 /** Home's line set to `latex`, then the units key. */
 async function unitsOn(page: Page, latex: string): Promise<void> {
   await page.evaluate((l) => window.n62.entry.set(l), latex);
-  await flick(page, "tmpl", "up"); // the units key
-  await up(page);
+  await unitsKey(page); // the units key
 }
 
 test.describe("R929: a constant's own unit after its chip in the unit view", () => {
