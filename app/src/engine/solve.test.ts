@@ -191,7 +191,7 @@ describe.skipIf(!giacAvailable())("Solve and analysis plumbing (real Giac)", () 
   it.each([
     ["tan(X/1000)=0", "1400", "0"], // derived: tan(0) = 0; the pole 1000·π/2 = 1570.79632679 was shown
     ["tan(X/100)=0", "140", "0"], // derived: tan(0) = 0; the pole 100·π/2 = 157.079632679 was shown
-    ["tan(1000*X)=0", "0.0014", "-0.0251327412287"], // oracle -8*mp.pi/1000 (solve.yaml g524-tan-mul); the pole π/400 was shown
+    ["tan(1000*X)=0", "0.0014", "0"], // derived: tan(0) = 0, nearer 0.0014 than π/1000 (G843; before: -8π/1000, a step of 0.01 past both); the pole π/400 was shown
   ])("G524: the pole of a scaled tan is no root: %s from %s gives %s", (eq, guess, root) => {
     const r = host.solve({ kind: "equations", equations: [eq], unknowns: ["X"], guesses: [guess] }, s);
     expect(r.error).toBeUndefined();
