@@ -158,6 +158,8 @@ export interface Keyboard {
   readonly symbols: Palette;
   /** Shift + Vars, Chars (R725); as `relations`. */
   readonly chars: Palette;
+  /** R781f1: the runs (`runs:`, keys read in order), their ids left to right; Hand = Left keeps that order (handPlace). */
+  readonly runs: readonly (readonly string[])[];
 }
 
 export class KeyboardSpecError extends Error {}
@@ -303,8 +305,29 @@ export function loadKeyboard(input: unknown): Keyboard {
   const rows = keys.reduce((m, k) => Math.max(m, k.row + 1), 0);
   const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
   const units = [columns, ...rowColumns.values()].reduce((a, b) => (a * b) / gcd(a, b), 1);
+  if (SPEC) checkRuns(doc["runs"], byId);
   const pal = (k: keyof typeof PALETTES): Palette => loadPalette(doc[PALETTES[k]], PALETTES[k], byId, shipped);
-  return { columns, rowColumns, units, rows, keys, byId, palette: pal("palette"), relations: pal("relations"), symbols: pal("symbols"), chars: pal("chars") };
+  return { columns, rowColumns, units, rows, keys, byId, palette: pal("palette"), relations: pal("relations"), symbols: pal("symbols"), chars: pal("chars"), runs: (doc["runs"] ?? []) as string[][] };
+}
+
+/** R781f1: `runs:`'s checks (tests and dev; the built app's copy is the checked spec): lists of two keys or more, side by side in
+ *  one row, each key in at most one run. */
+function checkRuns(input: unknown, byId: ReadonlyMap<string, Key>): void {
+  if (input !== undefined && !Array.isArray(input)) throw new KeyboardSpecError("keyboard.yaml: 'runs' must be a list");
+  const seen = new Set<string>();
+  for (const ids of (input ?? []) as unknown[]) {
+    const where = `run ${JSON.stringify(ids)}`;
+    if (!Array.isArray(ids) || ids.length < 2) throw new KeyboardSpecError(`${where}: a run is a list of two keys or more`);
+    let prev: Key | undefined;
+    for (const id of ids) {
+      const k = byId.get(String(id));
+      if (!k) throw new KeyboardSpecError(`${where}: no key '${String(id)}'`);
+      if (prev && (k.row !== prev.row || k.col !== prev.col + prev.span)) throw new KeyboardSpecError(`${where}: '${k.id}' is not right of '${prev.id}' in its row`);
+      if (seen.has(k.id)) throw new KeyboardSpecError(`${where}: '${k.id}' is in two runs`);
+      seen.add(k.id);
+      prev = k;
+    }
+  }
 }
 
 /** A palette section (`templates:`, `relations:`, `symbols:`): a grid of cells, each the template of a key or its own
@@ -369,6 +392,15 @@ export function cellsIn(kb: Keyboard, row: number): number {
 export function gridPlace(kb: Keyboard, key: Key): { start: number; span: number } {
   const unit = kb.units / cellsIn(kb, key.row);
   return { start: key.col * unit + 1, span: key.span * unit };
+}
+
+/** R781f1: a run key's grid place under Hand = Left, in the keypad's right-to-left grid (Keypad.svelte): its run takes the mirrored
+ *  cells and keeps its order inside them. Undefined for a key in no run, which the right-to-left grid mirrors by itself. */
+export function handPlace(kb: Keyboard, key: Key): { start: number; span: number } | undefined {
+  const run = kb.runs.find((r) => r.includes(key.id));
+  const [a, b] = [kb.byId.get(run?.[0] ?? ""), kb.byId.get(run?.[run.length - 1] ?? "")];
+  // counted from the right edge, the key's cell in its run is where its mirror stands counted from the left: a + b − col
+  return a && b ? gridPlace(kb, { ...key, col: a.col + b.col + b.span - key.col - key.span }) : undefined;
 }
 
 /** The shipped layout. */
