@@ -16,6 +16,13 @@ const sig = (t) => {
   return m ? (m[1] + m[2]).replace(/^0+/, "").length : 0;
 };
 const isError = (t) => t.startsWith("GIAC_ERROR");
+/** Significant digits of the printed float `t` that agree with `want` (its relative error); 0 when `t` is no number. */
+const rightDigits = (t, want) => {
+  const x = Number(t.trim());
+  return Number.isFinite(x) ? Math.max(0, -Math.log10(Math.abs(x - want) / Math.abs(want))) : 0;
+};
+/** The rows whose Giac behaviour is an error for some input; elsewhere an error (or an interrupt) is no proof. */
+const EXPECTS_ERROR = new Set(["irem-rational", "int-singularities-family", "cdf-double"]);
 
 // [canary, Giac's behaviour, Digits, inputs, the check on their outputs (true: Giac still does it)]
 const ROWS = [
@@ -36,6 +43,11 @@ const ROWS = [
   ["icdf-cut", "gammad_icdf cuts at 1E-13 to an exact 0 or +infinity (betad_icdf no longer cuts since patch 0091, G849, but is a double at any Digits), gives p itself at p = 1 (gamma's value is +infinity), and gamma's small start is not divided by the rate (mpmath 1.48851167297E-31)", 12,
     ["gammad_icdf(2,3,10^-13)", "gammad_icdf(2,3,1-10^-14)", "gammad_icdf(2,3,1)", "gammad_icdf(1/100,3,1/2)"],
     ([a, c, d, e]) => a === "0" && c === "+infinity" && d === "1" && /^4\.465535018\d*e-31$/.test(e)],
+  // student_cdf(5,-100): mpmath 9.48000711231181369427354143638e-10 (source: oracle, 30 digits); evalf(UTPN(20)): mpmath
+  // 2.75362411861E-89 (source: oracle); student_cdf(2.5,1): Giac refuses a nu that is no integer (ours computes it, G221)
+  ["cdf-double", "student_cdf is a double at any Digits (student_cdf(5,-100) at 30: Giac 9.4800256533745e-10, mpmath 9.48000711231181369427354143638e-10), evalf(UTPN(20)) cancels to 0 (mpmath 2.75362411861E-89), and student_cdf(2.5,1) is an error", 30,
+    ["student_cdf(5,-100)", "evalf(UTPN(20))", "student_cdf(2.5,1)"],
+    ([a, b, c]) => sig(a) > 0 && sig(a) <= 15 && rightDigits(a, 9.48000711231181369427354143638e-10) < 10 && /^0\.0*$/.test(b) && isError(c)],
   ["erfc-as-1-erf", "erfc(u) is 1-erf(u), which cancels: evalf(erfc(10)) at Digits 30 is 0 (mpmath 2.0884875837625e-45), UTPN(10) prints with 1-erf, normald_cdf(0,1,-20) with erf(u)+1 (G220)", 30,
     ["evalf(erfc(10))", "UTPN(10)", "normald_cdf(0,1,-20)"], ([a, b, c]) => /^0\.0*$/.test(a) && b.includes("1-erf(") && c === "(erf(-10*sqrt(2))+1)/2"],
   ["sign-at-digits", "a sign is decided at Digits without a warning: sign(sin(10^50)) is 1 at Digits 12 (mpmath sin(10^50) = -0.78967…)", 12,
@@ -93,8 +105,8 @@ const flipped = [];
 for (const [id, says, digits, inputs, holds] of ROWS) {
   giac.eval(`Digits:=${digits}`);
   const outs = inputs.map((s) => giac.eval(s).trim());
-  // An error (or an interrupt) is no proof that Giac still does it: only irem-rational expects one.
-  const errs = id !== "irem-rational" && id !== "int-singularities-family" && outs.some(isError);
+  // An error (or an interrupt) is no proof that Giac still does it, except in a row that expects one (its check reads it).
+  const errs = !EXPECTS_ERROR.has(id) && outs.some(isError);
   if (errs || !holds(outs)) {
     const probe = `MODE=raw node tools/probes/engine.ts 'Digits:=${digits}' ${inputs.map((s) => `'${s}'`).join(" ")}`;
     flipped.push(`${id}: ${says}\n      now: ${outs.join(" | ")}\n      probe: ${probe}`);
