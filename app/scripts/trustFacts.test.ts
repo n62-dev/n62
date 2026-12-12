@@ -211,7 +211,7 @@ describe("npm run trust:check and trust:refresh", () => {
     expect(trust("check").status).toBe(0);
   });
 
-  it("is red when the oracle counts do not add up to the computed rows", { timeout: 120_000 }, () => {
+  it("is red when the oracle counts do not add up to the computed rows", () => {
     const file = join(tmp, "tests/golden/oracle-counts.json");
     const g = goldenFacts(tmp);
     writeFileSync(file, JSON.stringify({ exact: g.exact, mpmath: g.mpmath + 1 }));

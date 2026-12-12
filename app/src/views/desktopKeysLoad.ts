@@ -7,7 +7,11 @@ let started: Promise<DesktopMap> | undefined;
 
 /** The desktop key map; the import starts on the first call and is shared after. */
 export function loadDesktopKeys(): Promise<DesktopMap> {
-  return (started ??= import("../entry/hwkeys.ts").then((m) => m.desktop));
+  if (started) return started;
+  // A failed load is not kept: the next call imports afresh, as before this module (offline, a flaky PWA update).
+  const p = import("../entry/hwkeys.ts").then((m) => m.desktop);
+  p.catch(() => { if (started === p) started = undefined; });
+  return (started = p);
 }
 
 /** Resolves when the load, if one was started, has finished (a failed load too); at once when none was started. */
