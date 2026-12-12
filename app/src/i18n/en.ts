@@ -6,6 +6,7 @@ export const en = {
   ...enEngineShown,
   "view.home": "Home",
   "view.cas": "CAS",
+  "view.units": "Units",
   "key.shift": "shift",
   "key.alpha": "alpha",
   /** Help (R197): Shift + the ⚙ key, row 0, col 4 (R863). */
@@ -72,6 +73,7 @@ export const en = {
   "history.recall": "Use this entry again",
   "history.usesHome": "stored in Home",
   "history.usesCas": "stored in CAS",
+  "history.usesUnits": "stored in Units",
   "history.settingReset": "An engine setting this changed was not kept",
   "history.unitDropped": "unit dropped: Home has no units",
   /** R265: a recall of a row typed in the other angle mode ran in this one. */

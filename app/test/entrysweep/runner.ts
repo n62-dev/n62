@@ -75,7 +75,7 @@ const badLine = async (page: Page, line: string): Promise<boolean> =>
     };
     const p = window.n62;
     try {
-      (await m.loadEntry()).giacOfEntry(l.replace(/\\ans(?![a-zA-Z])/g, "1"), p.session.view, { chips: p.entry.chips, names: p.session.userNames });
+      (await m.loadEntry()).giacOfEntry(l.replace(/\\ans(?![a-zA-Z])/g, "1"), p.session.view === "cas" ? "cas" : "home", { chips: p.entry.chips, names: p.session.userNames });
       return false;
     } catch {
       return true;

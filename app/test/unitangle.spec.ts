@@ -58,7 +58,7 @@ test("the digits changed with no sheet (session.setDigits) recompute the shown r
   await expect.poll(() => homeRow(page)).toBe("-0.988032");
 });
 
-test("the view's row of sin(30) in RAD carries the RAD tag in DEG, as a plain row does; after a reload too (F377)", async ({ page }) => {
+test("the view's row of sin(30) in RAD carries the RAD tag in DEG, as a plain row does; after a reload it keeps its angle in Units' list (F377, R1007)", async ({ page }) => {
   await tap(page, ["sin", "d3", "d0", "enter"]); // the plain row, the control
   await expect(page.locator('[data-status="done"]')).toHaveCount(1);
   await sin30(page);
@@ -72,11 +72,12 @@ test("the view's row of sin(30) in RAD carries the RAD tag in DEG, as a plain ro
   await page.waitForTimeout(800); // the store write is debounced (as solve.spec's reload)
   await page.reload();
   await page.waitForFunction(() => window.n62?.session?.engineState === "ready", undefined, { timeout: 20_000 });
-  await expect(rows(page)).toHaveCount(2);
+  // R1007: the stored history read moves the view's row to Units' list (R1008 draws it there), with the angle it ran in
+  await expect(rows(page)).toHaveCount(1);
   await expect(tag(0)).toHaveText("RAD");
-  await expect(tag(1)).toHaveText("RAD");
+  expect(await page.evaluate(() => window.n62.session.units.map((r) => [r.angle, r.readsAngle]))).toEqual([["rad", true]]);
   await page.evaluate(() => window.n62.session.setAngle("rad"));
-  await expect(tag(1)).toHaveCount(0); // its own mode: no tag
+  await expect(tag(0)).toHaveCount(0); // its own mode: no tag
 });
 
 test("the view's row swiped away, Store ▶ says the row is gone, not Eval first (F376)", async ({ page }) => {

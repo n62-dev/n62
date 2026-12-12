@@ -13,7 +13,7 @@ import type { MarkInfo } from "../engine/format.ts";
 import { t } from "../i18n/index.ts";
 import { typedName } from "../render/home.ts";
 import { commaResult, modeOf } from "../state/displayMode.ts";
-import type { HistoryItem, Settings } from "../state/session.svelte.ts";
+import type { HistoryItem, Settings, View } from "../state/session.svelte.ts";
 import { DEFAULT_WORD, type WordSetting } from "../state/wordSetting.ts";
 import { sameWord } from "../state/wordTag.ts";
 import type { SaveResult } from "./files.ts";
@@ -91,12 +91,15 @@ function notesOf(item: HistoryItem): string[] {
 }
 
 const field = (name: string, text: string): string => `- ${name}: ${text}`;
+/** Where a stored value a step read was stored (R1007: Units too). */
+const USES = { home: "history.usesHome", cas: "history.usesCas", units: "history.usesUnits" } as const;
+const VIEWS = { home: "view.home", cas: "view.cas", units: "view.units" } as const;
 
 /** The report's head: `word` is the word base forms are drawn in (wordStore; none set: 64 bits, unsigned). */
 export interface ReportHead {
   version: string;
   now: Date;
-  view: "home" | "cas";
+  view: View;
   word?: WordSetting;
 }
 
@@ -139,7 +142,7 @@ function step(item: HistoryItem, n: number, look: ReportLook, based: { any: bool
   if (item.uses?.length) {
     // the preview is Giac's text (a point): in the user's mark, as Session.display draws engine text
     const value = (v: string): string => (look.decimalComma ? commaResult(v, false) : v);
-    const used = item.uses.map((v) => `${code(`${typedName(v.name)} = ${value(v.preview)}`)} (${t(v.view === "home" ? "history.usesHome" : "history.usesCas")})`);
+    const used = item.uses.map((v) => `${code(`${typedName(v.name)} = ${value(v.preview)}`)} (${t(USES[v.view])})`);
     out.push(field(tc("report.uses"), used.join(", ")));
   }
   for (const note of notesOf(item)) out.push(field(tc("report.note"), line(note)));
@@ -165,7 +168,7 @@ export function workReport(items: readonly HistoryItem[], look: ReportLook, head
     "",
     `# ${tc("report.title")}, ${time}`,
     "",
-    field(tc("report.view"), t(head.view === "home" ? "view.home" : "view.cas")),
+    field(tc("report.view"), t(VIEWS[head.view])),
     field(tc("report.exportAngle"), angleName(s.angle)),
     field(tc("report.digits"), String(s.digits)),
     field(tc("report.format"), t(`format.${s.format}`)),

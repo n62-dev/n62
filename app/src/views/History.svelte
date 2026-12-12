@@ -148,7 +148,7 @@
   // F28: the stored values a CAS result read, in one muted line: at most three names, then "+n". When all come from
   // one view it is said once at the end; otherwise after each name. Each name as typed (R260: β, not beta_).
   const USES_SHOWN = 3;
-  const viewText = (v: UsedValue["view"]): string => t(v === "home" ? "history.usesHome" : "history.usesCas");
+  const viewText = (v: UsedValue["view"]): string => t(v === "home" ? "history.usesHome" : v === "units" ? "history.usesUnits" : "history.usesCas");
   function usesLine(uses: UsedValue[]): string {
     const once = uses.every((u) => u.view === uses[0]?.view);
     const names = uses.slice(0, USES_SHOWN).map((u) => `${typedName(u.name)} = ${u.preview}${once ? "" : ` (${viewText(u.view)})`}`).join(", ");

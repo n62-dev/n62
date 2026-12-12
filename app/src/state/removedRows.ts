@@ -49,15 +49,15 @@ export function putBack(list: HistoryItem[], rows: readonly { at: number; item: 
 }
 
 /** The copies with every place moved down by the rows the stored history's read put in front of the list each was
- *  taken from (`home`, `cas`: a Clear or Delete before the read, R98). */
-export function front(cs: Copies, home: number, cas: number): Copies {
+ *  taken from (`read`, per view: a Clear or Delete before the read, R98). */
+export function front(cs: Copies, read: Readonly<Record<View, readonly unknown[]>>): Copies {
   const by = (c: RemovedRows | null, n: number): RemovedRows | null => c && { ...c, rows: c.rows.map((r) => ({ ...r, at: r.at + n, storedAt: r.storedAt + n })) };
-  return { home: by(cs.home, home), cas: by(cs.cas, cas) };
+  return { home: by(cs.home, read.home.length), cas: by(cs.cas, read.cas.length), units: by(cs.units, read.units.length) };
 }
 
 /** The copies for the store (a snapshot; one per view, R119); undefined when none of their rows is stored. */
 export function storedCopies(cs: Copies): StoredRemoved[] | undefined {
-  const out = [cs.home, cs.cas].flatMap((c) => {
+  const out = [cs.home, cs.cas, cs.units].flatMap((c) => {
     const rows = (c?.rows ?? []).filter((r) => storable(r.item)).map((r) => ({ at: r.storedAt, item: r.item }));
     return c && rows.length ? [{ view: c.view, kind: c.kind, rows }] : [];
   });
@@ -79,7 +79,7 @@ export function withStored(cs: Copies, x: unknown, restore: (i: HistoryItem) => 
  *  as before); `restore` reads each row as the history's rows are read (storedItem.ts, with a fresh id). */
 function readCopy(x: unknown, restore: (i: HistoryItem) => HistoryItem, limit: number): RemovedRows | null {
   const c = x && typeof x === "object" ? (x as Partial<StoredRemoved>) : {};
-  if ((c.view !== "home" && c.view !== "cas") || (c.kind !== "clear" && c.kind !== "delete") || !Array.isArray(c.rows) || c.rows.length === 0 || c.rows.length > limit) return null;
+  if ((c.view !== "home" && c.view !== "cas" && c.view !== "units") || (c.kind !== "clear" && c.kind !== "delete") || !Array.isArray(c.rows) || c.rows.length === 0 || c.rows.length > limit) return null;
   const ok = c.rows.every(
     (r: unknown) => {
       const o = r as { at?: unknown; item?: Partial<HistoryItem> } | null;

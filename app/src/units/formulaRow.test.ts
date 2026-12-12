@@ -236,7 +236,7 @@ describe("a formula row and the angle mode (R347, finding 6)", () => {
     expect(s.display(s.home[0] as HistoryItem)).toEqual(drawn);
     s.flushHistory();
     const back = await session(kv);
-    expect(back.display(back.home[0] as HistoryItem)).toEqual(drawn);
+    expect(back.display(back.units[0] as HistoryItem)).toEqual(drawn); // (R1007: read back into Units' list)
   });
 
   it("made in RAD from sin(t): sin(t), its key says angles in rad, the same after a switch to DEG", async () => {

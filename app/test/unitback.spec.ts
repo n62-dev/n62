@@ -319,7 +319,7 @@ test.describe("the way back from the unit view (R63)", () => {
     await expect(page.getByTestId("unit-mark")).toHaveText("=");
   });
 
-  test("a row saved with an end slot (lb) opens with it on and filled, after a relaunch too; one without, off", async ({ page }) => {
+  test("a row saved with an end slot (lb) opens with it on and filled; a relaunch keeps it in Units' list; one without, off", async ({ page }) => {
     await tap(page, ["d5"]);
     await unitsKey(page);
     await tap(page, ["d4", "d6"]);
@@ -343,10 +343,12 @@ test.describe("the way back from the unit view (R63)", () => {
     await page.waitForTimeout(800); // the store write is debounced (400 ms) and asynchronous
     await page.reload();
     await page.waitForFunction(() => window.n62?.session.engineState === "ready", undefined, { timeout: 20_000 });
-    await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+    // R1007: the row is in Units' list now, its slots kept (R1008 draws it there and reopens it from there)
+    await expect(page.locator('[data-status="done"]')).toHaveCount(0);
+    const slots = await page.evaluate(() => window.n62.session.units.map((r) => JSON.stringify(r.units?.slots)));
+    expect(slots).toHaveLength(1);
+    expect(slots[0]).toMatch(/"end":.*"lb"/);
     await page.evaluate(() => window.n62.entry.ready);
-    await reopen();
-    await leaveView(page);
     // a row without one (7 kg, Enter) opens without it (a new line: "5" keeps its slots, lb too)
     await page.evaluate(() => window.n62.entry.clear());
     await tap(page, ["d7"]);
@@ -446,31 +448,21 @@ test.describe("the way back from the unit view (R63)", () => {
     expect(F?.facts?.uncDigits).toBe(1);
   });
 
-  test("a relaunch keeps the row, its slots and its chip's facts; the units key on the picked row shows its slots again", async ({ page }) => {
+  test("a relaunch keeps the row in Units' list (R1007), with its slots and its chip's facts", async ({ page }) => {
     await t04(page);
     await leaveView(page);
     const before = await page.evaluate(() => window.n62.session.chipFor(window.n62.session.home.at(-1)!));
     await page.waitForTimeout(800); // the store write is debounced (400 ms) and asynchronous
     await page.reload();
     await page.waitForFunction(() => window.n62?.session.engineState === "ready", undefined, { timeout: 20_000 });
-    await expect(page.locator('[data-status="done"]')).toHaveCount(1);
-    await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "0.157079632679 m");
-    expect(await lastRow(page).locator(".out .math").getAttribute("data-latex")).toContain("\\text{m}");
-    expect(await page.evaluate(() => window.n62.session.chipFor(window.n62.session.home.at(-1)!))).toEqual(before);
-    await page.evaluate(() => window.n62.entry.ready);
-    await page.evaluate(() => window.n62.entry.clear());
-    await tap(page, ["up"]);
-    await unitsKey(page);
-    expect(await slotText(page, "u1")).toBe("");
-    expect(await slotText(page, "u2")).toBe("m:m");
-    expect(await slotText(page, "end")).toBe("m");
-    expect(await page.evaluate(() => window.n62.unitView?.view.checking)).toBe(true); // R349: the row has an end slot
-    await flick(page, "enter", "up");
-    await expect(result(page)).toHaveAttribute("data-text", "0.157079632679");
-    await expect(page.getByTestId("unit-unit")).toHaveText("m");
-    await leaveView(page);
-    await pickLast(page);
-    expect(await lineChip(page)).toEqual(before);
+    // R1007: Home holds no unit row; Units' list does, drawn and with its chip as before (R1008 shows it and reopens it there)
+    await expect(page.locator('[data-status="done"]')).toHaveCount(0);
+    const back = await page.evaluate(() => {
+      const s = window.n62.session;
+      const row = s.units.at(-1)!;
+      return { n: s.units.length, text: s.display(row).text, chip: s.chipFor(row), slots: Object.keys(row.units?.slots ?? {}).sort() };
+    });
+    expect(back).toEqual({ n: 1, text: "0.157079632679 m", chip: before, slots: ["end", "u2"] });
   });
 
   // Fix round 1 (run 459): only the picked row seeds the slots. The same line typed again after a relaunch is a new
@@ -486,7 +478,7 @@ test.describe("the way back from the unit view (R63)", () => {
     await page.waitForTimeout(800); // the store write is debounced (400 ms) and asynchronous
     await page.reload();
     await page.waitForFunction(() => window.n62?.session.engineState === "ready", undefined, { timeout: 20_000 });
-    await expect(page.locator('[data-status="done"]')).toHaveCount(1); // the stored unit row is back before the key
+    await page.waitForFunction(() => window.n62.session.units.length === 1); // the stored unit row is back (in Units' list, R1007) before the key
     await page.evaluate(() => window.n62.entry.ready);
     await page.evaluate(() => window.n62.entry.clear());
     await tap(page, ["d7", "d2"]);
@@ -550,9 +542,9 @@ test.describe("a Home row that reads a name stored with a unit (G392)", () => {
     await page.waitForTimeout(800); // the store write is debounced (400 ms) and asynchronous
     await page.reload();
     await ready(page);
-    await expect(page.locator('[data-status="done"]')).toHaveCount(3);
+    await expect(page.locator('[data-status="done"]')).toHaveCount(2); // (R1007: t10's row is in Units' list)
     await expect(lastRow(page).getByTestId("unit-dropped")).toHaveText("unit dropped: Home has no units");
-    await timesTwo(page, 4);
+    await timesTwo(page, 3);
     await expect(lastRow(page).getByTestId("unit-dropped")).toHaveText("unit dropped: Home has no units");
   });
 
