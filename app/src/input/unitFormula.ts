@@ -351,12 +351,16 @@ export interface NamesFound {
   fresh?: Record<string, string>;
 }
 
-/** R356: the engine's allocation of a new display (the Calc port's, Giac's free test), the line's earlier fresh pairs taken.
- *  R997: `commit`, the line's new pairs into the session's registry once its request went (Home's commit, state/jobRun.ts). */
+/** R356: the engine's allocation of a new display (the Calc port's, Giac's free test), the line's earlier fresh pairs taken. */
 export interface Namer {
   allocate(display: string, earlier: readonly NamePair[]): Promise<Allocation>;
-  commit?(pairs: readonly NamePair[]): void;
 }
+
+/** R997 (bu-3): the unit view's new pairs held in the session's registry (state/nameStore.ts) once its request went, as Home's
+ *  Enter holds a row's (state/jobRun.ts runJob): the row draws ΔT, and a later typed DeltaT is another name. In the parser's
+ *  chunk, not the view's (its size pin). */
+export const holdPairs = (pairs: readonly NamePair[]): Promise<void> =>
+  import("../state/nameStore.ts").then((m) => m.names.settle().then(() => m.names.commit(pairs, true))).catch(() => undefined);
 
 /** R356 (the unit view's Eval): `request` through the session's registry, its new displays allocated by `namer` (the
  *  engine's, with Giac's free test) or one refused with its words, then asked again; R997: `pairs`, the fresh ones, for the

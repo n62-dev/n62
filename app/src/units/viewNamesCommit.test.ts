@@ -18,8 +18,8 @@ const memKv = (): Kv => {
 };
 const allFree = async (ns: readonly string[]): Promise<boolean[]> => ns.map(() => true);
 const allocate = (d: string, earlier: readonly NamePair[]) => names.allocate(d, [], () => false, earlier);
-/** A host as units/open.ts makes it: the session's allocation, and its pairs held once the request went. */
-function host(commits: (readonly NamePair[])[]): { host: ViewHost; requests: UnitRequest[] } {
+/** A host as units/open.ts makes it, with the session's allocation (the view holds the pairs, input/unitFormula.ts holdPairs). */
+function host(): { host: ViewHost; requests: UnitRequest[] } {
   const requests: UnitRequest[] = [];
   return {
     requests,
@@ -32,7 +32,7 @@ function host(commits: (readonly NamePair[])[]): { host: ViewHost; requests: Uni
       remember: () => Promise.resolve(),
       dead: () => {},
       changed: () => {},
-      namer: { allocate, commit: (pairs) => (commits.push(pairs), void names.commit(pairs, true)) },
+      namer: { allocate },
     },
   };
 }
@@ -40,23 +40,21 @@ function host(commits: (readonly NamePair[])[]): { host: ViewHost; requests: Uni
 describe("R997: the unit view's Eval commits its new name pairs", () => {
   it("controls: a formula with only single letters commits nothing", async () => {
     await names.start(memKv(), allFree);
-    const commits: (readonly NamePair[])[] = [];
-    const h = host(commits);
+    const h = host();
     void new UnitView(CAT, "2x\\cdot y", {}, h.host).evaluate();
     await expect.poll(() => h.requests.length).toBe(1);
-    expect(commits).toEqual([]);
+    await names.commit([]); // (after any commit the view queued)
     expect(currentNames().pairs).toEqual([]);
   });
 
   it("ΔT·3 with an empty registry commits ΔT ↔ DeltaT; a later Home \\operatorname{DeltaT} is allocated DeltaT_", async () => {
     await names.start(memKv(), allFree);
-    const commits: (readonly NamePair[])[] = [];
-    const h = host(commits);
+    const h = host();
     void new UnitView(CAT, "\\operatorname{\\Delta T}\\cdot 3", {}, h.host).evaluate();
     await expect.poll(() => h.requests.length).toBe(1);
     expect(h.requests[0]?.formula).toBe("DeltaT*3");
     await expect.poll(() => currentNames().byDisplay.get("ΔT")).toBe("DeltaT");
-    expect(commits).toEqual([[{ display: "ΔT", engine: "DeltaT" }]]);
+    expect(currentNames().pairs).toEqual([{ display: "ΔT", engine: "DeltaT" }]);
     const home = await namedEntry("\\operatorname{DeltaT}", "home", {}, { allocate });
     expect(home.giac).toBe("DeltaT_");
   });

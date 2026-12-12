@@ -9,7 +9,7 @@ import type { ChipTable } from "../input/chips.ts";
 import { chipSlot } from "../input/chipUnit.ts";
 import { unitText } from "../i18n/enUnits.ts";
 import { unitCheckText } from "./messages.ts";
-import { END, constLabels, namedRequest, slotFormula, slotReading, unitRequest, type Namer, type NamesFound, type SlotFormula } from "../input/unitFormula.ts";
+import { END, constLabels, holdPairs, namedRequest, slotFormula, slotReading, unitRequest, type Namer, type NamesFound, type SlotFormula } from "../input/unitFormula.ts";
 import type { NamePair } from "../engine/nameRegistry.ts";
 import type { Alternative } from "./alternatives.ts";
 import type { PadEmit } from "./pad.ts";
@@ -628,7 +628,7 @@ export class UnitView {
     this.shown = { kind: "working" };
     try {
       const sent = this.#host.evaluate(req);
-      if (pairs.length) this.#host.namer?.commit?.(pairs); // R997: the new pairs join the registry once the request went (bu-3)
+      if (pairs.length) void holdPairs(pairs); // R997: the new pairs join the registry once the request went (bu-3)
       const got = await sent;
       // G388: an equation's verdict is a line of words: no row of alternatives, no Home row
       if (isCheck(got)) {
