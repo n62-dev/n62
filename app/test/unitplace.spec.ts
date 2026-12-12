@@ -124,4 +124,24 @@ test.describe("Units, the place (R1008)", () => {
     await tap(page, ["@home"]);
     expect(await line(page), "Home's line untouched").toBe("72");
   });
+
+  test("☰ on a picked Units row: Home's row menu, then 6 The number into Home: Home, its line holding the result", async ({ page }) => {
+    await tap(page, ["d7", "d2"]);
+    await unitsKey(page);
+    await tap(page, ["d4", "d9", "enter"]);
+    await expect(result(page)).toHaveAttribute("data-unit", "km");
+    await tap(page, ["esc"]);
+    await closed(page);
+    await tap(page, ["esc"]); // Units' line cleared
+    await rows(page).last().locator(".result").tap();
+    await expect(page.locator('[data-selected="true"]')).toHaveCount(1);
+    await tap(page, ["@menu"]);
+    const items = page.getByTestId("menu").locator('[role^="menuitem"]');
+    await expect(items).toHaveCount(6);
+    await expect(items.nth(5)).toHaveAttribute("data-id", "tohome");
+    await tap(page, ["d6"]);
+    await expect(page.getByTestId("tab-home")).toHaveAttribute("aria-selected", "true");
+    await expect.poll(() => line(page), "the result put after Home's 72").not.toBe("72");
+    expect(await counts(page)).toEqual({ home: 0, cas: 0, units: 1 });
+  });
 });

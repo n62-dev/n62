@@ -235,7 +235,7 @@ Budgets: 8.3. Risks: alias quality (only the query test and real use show it); t
 
 ## 4. Units: the unit view (EN2, P3 as amended by P8, P11 and P15)
 
-There is no separate Units app (P11): units are added *after* the formula, in unit slots, in the unit view opened by the units key (decisions.md P11, S1). **P15 (4.1):** Giac does the unit arithmetic in the worker that is already loaded, with the Find index's exact factors.
+Units is a place of its own (decisions.md "Owner answers 2026-12-11", which supersedes P11's "no separate Units app"; R1008): picked in the Apps sheet (row 5) it takes the bar's second tab, with its own history (R1007) above its own line; units are added *after* the formula, in unit slots, in the unit view opened by the units key there, or from Home or CAS on a copy of the typed line (S1). **P15 (4.1):** Giac does the unit arithmetic in the worker that is already loaded, with the Find index's exact factors.
 
 ### 4.1 Evidence: units on Giac (G15)
 Exact, median 0.5 ms (`tools/probes/units-giac.mjs`): r12 section 2.
