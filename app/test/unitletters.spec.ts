@@ -4,14 +4,8 @@
 // slots win over the remembered ones, a name stored with a unit (R315) wins over both; a slot changed to kg and evaluated
 // remembers kg. The real engine; key sequences only (the line is cleared through the entry hook, as unitnameslots.spec.ts).
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, tap } from "./helpers.ts";
+import { flick, open, tap, unitsKey } from "./helpers.ts";
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
-const unitsKey = async (page: Page): Promise<void> => {
-  await flick(page, "tmpl", "up");
-  await up(page);
-};
 const leave = async (page: Page): Promise<void> => {
   await tap(page, ["esc"]);
   await page.waitForFunction(() => window.n62.unitView === undefined);

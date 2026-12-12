@@ -6,7 +6,7 @@
 // 9.81065219207 with σ ≈ 0.0527 → 9.811 ± 0.053 (R883's probe); G·5.972ᴇ24 = 3.98589196ᴇ14 with σ = 8.958ᴇ9 → σ 9.0ᴇ9,
 // its last digit at 10⁸ → 3.985892ᴇ14; 9.81 ± 0.02 stored in G → σ 0.020, last digit at 10⁻³ → 9.810.
 import { expect, test, type Page } from "@playwright/test";
-import { COPY, flick, lastResult, open, openCopyAs, tap } from "./helpers.ts";
+import { COPY, flick, lastResult, open, openCopyAs, tap, unitsKey } from "./helpers.ts";
 import type * as Finder from "../src/find/finder.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
@@ -17,8 +17,6 @@ const ready = (page: Page) => page.waitForFunction(() => window.n62.session.engi
 const lastMark = (page: Page) => page.getByTestId("mark").last();
 const muted = (page: Page) => lastResult(page).locator(".unc");
 const clipboard = (page: Page): Promise<string> => page.evaluate(() => navigator.clipboard.readText());
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
 
 /** Settings › Numbers › Uncertainty (row 4) stepped twice by its digit: Rounded to σ, σ on tap; the sheet closed. */
 async function setRounded(page: Page): Promise<void> {
@@ -68,8 +66,7 @@ test.describe("Rounded to σ, σ on tap (R884)", () => {
 
   test("the pendulum: ≈ 9.811 ± 0.053 m/s² in the unit view's lines and the Home row; Copy as shown takes it, Copy every digit", async ({ page }) => {
     await page.evaluate(() => window.n62.entry.insert("\\frac{4\\pi^2(1\\pm0.002)}{(2.006\\pm0.005)^2}"));
-    await flick(page, "tmpl", "up");
-    await up(page);
+    await unitsKey(page);
     await tap(page, M_S2);
     await flick(page, "enter", "up");
     await expect(page.getByTestId("unit-result").locator(".value")).toHaveText("9.811 ± 0.053");
@@ -110,8 +107,7 @@ test.describe("Rounded to σ, σ on tap (R884)", () => {
 
   test("a name stored from a unit row reads back rounded; the chip on the line keeps every digit", async ({ page }) => {
     await tap(page, NINE81);
-    await flick(page, "tmpl", "up");
-    await up(page);
+    await unitsKey(page);
     await tap(page, M_S2);
     await flick(page, "enter", "up");
     await expect(page.getByTestId("unit-result")).toBeVisible();

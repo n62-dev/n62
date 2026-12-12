@@ -7,7 +7,7 @@
 // km/h and the empty slot's help at 360 × 740 are saved there for the report.
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, tap } from "./helpers.ts";
+import { flick, open, tap, unitsKey } from "./helpers.ts";
 
 const HELP = ["shift", "help"];
 const sheet = (page: Page) => page.getByTestId("menu");
@@ -15,8 +15,6 @@ const title = (page: Page) => sheet(page).getByTestId("sheet-title");
 const row = (page: Page, id: string) => sheet(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 /** A row's label (the row's text starts with its pick number). */
 const label = (page: Page, id: string) => row(page, id).locator(".label");
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
 /** The view's slot as text: `k:m / h`, `` (empty). */
 const slotOf = (page: Page, id: string): Promise<string> =>
   page.evaluate((id) => {
@@ -37,8 +35,7 @@ async function shot(page: Page, name: string): Promise<void> {
 async function view72(page: Page): Promise<void> {
   await open(page);
   await tap(page, ["d7", "d2"]);
-  await flick(page, "tmpl", "up");
-  await up(page);
+  await unitsKey(page);
   expect(await activeId(page)).toBe("u1");
 }
 /** k m ÷ h in u1. */

@@ -6,7 +6,7 @@
 // row's bar keeps Store ▶ and Copy ›. Values are derived (2+3 = 5).
 import { expect, test, type Page } from "@playwright/test";
 import { finger, STILL_MS } from "./core-lib.ts";
-import { entryValue, flick, open, openCopyAs, pickedRow, setClipboard, tap, touch } from "./helpers.ts";
+import { entryValue, open, openCopyAs, pickedRow, setClipboard, tap, touch, unitsKey } from "./helpers.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 test.describe.configure({ mode: "serial" });
@@ -51,8 +51,7 @@ test("a hold on 6.02214076ᴇ23 names the 24 copied digits, not the drawn 6.022 
 test("a hold on a short result (72 km) names the copy whole", async ({ page }) => {
   await ready(page);
   await tap(page, ["d7", "d2"]);
-  await flick(page, "tmpl", "up"); // the units key
-  await page.waitForFunction(() => window.n62.unitView !== undefined && document.querySelector('[data-pad="unit"]') !== null);
+  await unitsKey(page); // the units key
   await tap(page, ["d4", "d9", "enter"]); // k m, Enter: the view's row 72 km in Home
   await expect(page.getByTestId("unit-result")).toHaveAttribute("data-unit", "km");
   await tap(page, ["esc"]);

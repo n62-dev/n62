@@ -4,12 +4,10 @@
 // "→ □" sat past the field's right edge). The view scrolls the least that brings the active prompt inside the field, by one
 // prompt width of margin (field.ts scrollLine, the one writer of that part). Pixel 7 (412 wide) and 360 wide.
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, tap } from "./helpers.ts";
+import { open, tap, unitsKey } from "./helpers.ts";
 
 const FORMULA = "4\\pi^{2}\\times\\left(2\\pm0.01\\right)\\div\\left(2.84\\pm0.02\\right)^{2}";
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
 const activeId = (page: Page): Promise<string | undefined> => page.evaluate(() => window.n62.unitView?.view.activeId);
 /** The slot's prompt box and the field's box (the content part's), as the viewport draws them. */
 const rects = (page: Page, id: string) =>
@@ -45,8 +43,7 @@ for (const [w, h] of [[412, 915], [360, 740]] as const) {
 
     test("the end slot is in the field after the last Enter, the first slot after ◀ back, and a tap on a visible slot keeps the line", async ({ page }) => {
       await page.evaluate((l) => window.n62.entry.set(l, {}), FORMULA);
-      await flick(page, "tmpl", "up");
-      await up(page);
+      await unitsKey(page);
       const ids = await page.evaluate(() => window.n62.unitView?.view.ids ?? []);
       expect(ids.length).toBeGreaterThanOrEqual(2);
       await tap(page, ["enter"]); // (the 4 has no unit here)
@@ -84,8 +81,7 @@ for (const [w, h] of [[412, 915], [360, 740]] as const) {
 
     test("control: `100 km/h → m/s` does not scroll, the end slot active or filled included", async ({ page }) => {
       await page.evaluate(() => window.n62.entry.set("100", {}));
-      await flick(page, "tmpl", "up");
-      await up(page);
+      await unitsKey(page);
       const step = async (label: string): Promise<void> => {
         await page.waitForTimeout(200);
         expect(await scroll(page), label).toBe(0);

@@ -7,16 +7,9 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { deadTap, flick, open, recordVibrations, tap, vibrations } from "./helpers.ts";
+import { deadTap, flick, open, recordVibrations, tap, vibrations, inUnits, unitsKey } from "./helpers.ts";
 
 type Tok = { prefix?: string; unit: string; power?: string };
-/** The view is up once its pad is on the keys and its field has the focus (it loads with its first open). */
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
-const unitsKey = async (page: Page): Promise<void> => {
-  await flick(page, "tmpl", "up");
-  await up(page);
-};
 const shown = (page: Page) => page.getByTestId("unit-view");
 const reading = (page: Page) => page.getByTestId("unit-reading");
 const activeId = (page: Page): Promise<string | undefined> => page.evaluate(() => window.n62.unitView?.view.activeId);
@@ -71,7 +64,7 @@ test.describe("the unit view from the keys", () => {
   test("◀ ▶ move between slots and stop at the ends; Esc leaves and the line keeps its slots", async ({ page }) => {
     await tap(page, ["d1", "add", "d2"]);
     await tap(page, ["shift", "tmpl"]); // the G2 way: Shift, then the key
-    await up(page);
+    await inUnits(page);
     await tap(page, ["d9"]);
     await tap(page, ["right"]);
     expect(await activeId(page)).toBe("u2");
@@ -150,7 +143,7 @@ test.describe("the unit view from the keys", () => {
     await tap(page, ["d7", "d2"]);
     await page.evaluate(() => window.n62.entry.focus());
     await page.keyboard.press("Alt+U"); // the units key (spec/keyboard.yaml desktop: tmpl shift)
-    await up(page);
+    await inUnits(page);
     await page.keyboard.press("Alt+F");
     const find = page.getByTestId("find");
     await expect(find).toBeVisible();

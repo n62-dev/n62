@@ -4,21 +4,18 @@
 // the unit view to change the number" and the view stays as it was. Controls: Copy (Shift + Select, R797) in the view still
 // copies (its own tests, unitcopy.spec.ts), and a dead Copy gives no paste notice.
 import { expect, test, type Page } from "@playwright/test";
-import { flick, KEYPASTE, open, setClipboard, tap } from "./helpers.ts";
+import { KEYPASTE, open, setClipboard, tap, unitsKey } from "./helpers.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
 const WORDS = "Paste: leave the unit view to change the number";
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
 const panelText = (page: Page): Promise<string> => page.evaluate(() => window.n62.unitView?.element.textContent ?? "");
 
 test.beforeEach(async ({ page }) => {
   await open(page, "engine=fake");
   await setClipboard(page, "5");
   await tap(page, ["d7", "d2"]);
-  await flick(page, "tmpl", "up");
-  await up(page);
+  await unitsKey(page);
 });
 
 test("the Paste key (Shift + Deselect) in the view gives the notice and changes nothing", async ({ page }) => {

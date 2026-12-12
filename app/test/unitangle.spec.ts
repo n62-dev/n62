@@ -5,14 +5,8 @@
 // Expected values: oracle (mpmath) sin(30 rad) = −0.988031624092862, at 12 digits −0.988031624093; derived sin(30°) = 1/2.
 import { expect, test, type Page } from "@playwright/test";
 import { finger, STILL_MS } from "./core-lib.ts";
-import { flick, open, tap } from "./helpers.ts";
+import { open, tap, unitsKey } from "./helpers.ts";
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
-const unitsKey = async (page: Page): Promise<void> => {
-  await flick(page, "tmpl", "up");
-  await up(page);
-};
 const rows = (page: Page) => page.locator("article.item[data-status]");
 const plain = (s: string | null): string => (s ?? "").replace(/\s/g, "").replace("−", "-");
 /** The view's result: its mark and its value, as one text ("≈-0.988031624093"). */
