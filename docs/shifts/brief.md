@@ -76,7 +76,6 @@ Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, 
 |---|---|---|---|---|
 | B70p | [G844](packages/G844.md) Solve's and the Plot's info lines say wh … | gorge, Opus | `p1/gorge-solvecorners` | G505, G838 |
 | B70q | [G850](packages/G850.md) conj of a constant non-real by its value | gorge, Opus | `p1/gorge-conjconst` | – |
-| B70r | [G851](packages/G851.md) √(1/bⁿ), b a negative constant, n odd ≥ 3 | gorge, Opus | `p1/gorge-sqrtinvpow` | – |
 | B70s | [G852](packages/G852.md) sign of a negative-exponent root; 0^x | gorge, Opus | `p1/gorge-signnegexp` | – |
 | B70t | [G853](packages/G853.md) Extremum and Intersection: y = 0 only when proved | gorge, Opus | `p1/gorge-extremumzero` | – |
 | B70u | [G864](packages/G864.md) √(x³) stays unfolded unless x ≥ 0 is proven | gorge, Opus | `p1/gorge-oddpowroot` | – |
