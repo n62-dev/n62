@@ -8,14 +8,25 @@ import { isError } from "./giacPrint.ts";
 import { angleTooBig } from "./hugeAngle.ts";
 import { hasFloat, isAudited, numbersAt, REGROUP_MAX, type Giac } from "./numericRead.ts";
 
+/** The tokens of a printed text (G575f1 fix round 2: its form, the text the user reads, never a value): names and numbers
+ *  whole, every other character alone. */
+function tokensOf(text: string): string[] {
+  return text.match(/[A-Za-z0-9_.]+|\S/g) ?? [];
+}
+
+/** The numeric literals of a printed text. */
+function literalsOf(text: string): string[] {
+  return tokensOf(text).filter((t) => t[0]! >= "0" && t[0]! <= "9");
+}
+
 /** The numeric literals of a printed text, sorted: the same for a pure reordering, other ones after a reduction. */
 function numbersOf(text: string): string {
-  return (text.match(/\d+(\.\d+)?/g) ?? []).sort().join(",");
+  return literalsOf(text).sort().join(",");
 }
 
 /** The digits of a printed text's numeric literals, all told: 4*pi/8 and 1/2*pi have 2, 16*pi/8 has 3 and 2*pi 1. */
 function digitsOf(text: string): number {
-  return (text.match(/\d/g) ?? []).length;
+  return literalsOf(text).join("").replaceAll(".", "").length;
 }
 
 /** Past the 15 digits a double holds, a literal is a long integer of the input, never a coefficient a reduction cancels. */
@@ -23,7 +34,7 @@ const LONG = 15;
 
 /** The literals of a printed text longer than LONG digits, sorted. */
 function longOf(text: string): string {
-  return (text.match(/\d+/g) ?? []).filter((d) => d.length > LONG).sort().join(",");
+  return literalsOf(text).filter((d) => d.length > LONG).sort().join(",");
 }
 
 /** G575f1 fix round 2: whether regroup's `out` is a reduction of `text`: other numbers, no more digits in all, its long
@@ -35,26 +46,23 @@ function isReduction(text: string, out: string): boolean {
   return longOf(out) === longOf(text) && (text.includes("*1/") || !out.includes("*1/"));
 }
 
-/** The imaginary unit as a name of its own (not the i of pi, sin or asinh). */
-const IMAG = /(?<![A-Za-z0-9_])i(?![A-Za-z0-9_])/;
-
-/** Whether a printed text divides by something holding i: the divisor after a "/" (a bracketed group, or a name or number
- *  with its call's brackets) names the imaginary unit. 3/(2-4*i) does, (3+6*i)/10 does not. */
+/** Whether a printed text divides by something holding i (the imaginary unit, a token of its own: not pi's or asinh's): the
+ *  divisor after a "/" is a name or number with its call's brackets, or a bracketed group. 3/(2-4*i) does, (3+6*i)/10 not. */
 function iBelow(text: string): boolean {
-  for (let k = text.indexOf("/"); k >= 0; k = text.indexOf("/", k + 1)) {
-    let j = k + 1;
-    while (j < text.length && /[A-Za-z0-9_.]/.test(text[j]!)) j++;
-    if (text[j] === "(") {
-      for (let depth = 0; j < text.length; j++) {
-        if (text[j] === "(") depth++;
-        else if (text[j] === ")" && --depth === 0) break;
-      }
-      j++;
-    }
-    if (IMAG.test(text.slice(k + 1, j))) return true;
-  }
-  return false;
+  const t = tokensOf(text);
+  return t.some((tok, k) => tok === "/" && divisorOf(t, k + 1).includes("i"));
 }
+
+/** The tokens of the divisor that starts at token `k` of `t` (iBelow). */
+function divisorOf(t: readonly string[], k: number): readonly string[] {
+  let j = t[k] === "(" ? k : k + 1;
+  if (t[j] !== "(") return t.slice(k, k + 1);
+  for (let depth = 0; j < t.length && (depth += BRACKET[t[j]!] ?? 0) > 0; ) j++;
+  return t.slice(k, j + 1);
+}
+
+/** A bracket's step of the depth. */
+const BRACKET: Readonly<Record<string, number>> = { "(": 1, ")": -1 };
 
 /** Whether normal's text `t` writes a form the shown text had not (G575: kept only when it reads better): a power of
  *  exp(1) (normal writes e^k as one, so exp(2)*exp(1) became exp(1)^3, drawn (e¹)³), or i in a divisor (G575f1 fix round
