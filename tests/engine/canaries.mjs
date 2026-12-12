@@ -86,6 +86,8 @@ const PATCHED = [
   ["0049-stddev-float-two-pass.patch", "variance, stddev and stddevp of a float list of equal values are exactly 0 (a build without the patch sums x^2 in one pass: variance([1.1,1.1,1.1]) = -7.1054273576e-15 at Digits 12, stddevp([0.7,0.7,0.7]) = 1.03238273118e-07)",
     [[12, "variance([1.1,1.1,1.1])", "0.0"], [12, "stddevp([0.7,0.7,0.7])", "0.0"]]],  ["0084-lambertw-branch-point.patch", "LambertW near -1/e keeps the digits of W+1 (a build without the patch gives -1 at every Digits: W+1 = 0; mpmath lambertw(-1/e+1e-20)+1 = 2.33164398141591e-10)",
     [[40, "round((evalf(LambertW(-exp(-1)+10^-20),40)+1)*10^20)", "23316439814"], [40, "round((evalf(LambertW(-exp(-1)+10^-20,-1),40)+1)*10^20)", "-23316439818"]]],
+  ["0093-conj-constant-non-real.patch", "conj of a constant non-real only by its value is its conjugate (a build without the patch gives conj(sqrt(pi-4)) = sqrt(pi-4), +0.9265*i; mpmath conj(sqrt(pi-4)) = -0.926502750352*i)",
+    [[12, "conj(sqrt(pi-4))", "-i*sqrt(-pi+4)"], [12, "round(im(evalf(conj(sqrt(pi-4))))*10^6)", "-926503"]]],
 ];
 
 const { giac } = await loadNodeGiac();

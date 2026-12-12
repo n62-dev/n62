@@ -1,0 +1,29 @@
+# Upstream: giac 2.1.0 gen.cc gen::conj, a symbolic constant (G850; N62 night review 2026-12-08, be-1): conj of a function in analytic_sommets (sqrt, ln, asin, pow, exp, ...) was that function of conj of its argument, and a constant with no literal i is its own conj, so a constant non-real only by its value was its own conjugate: conj(sqrt(pi-4)) = sqrt(pi-4) (right -i*sqrt(4-pi), -0.926502750352*i), conj(ln(pi-4)), conj((pi-4)^(-1/2)), conj(exp(sqrt(sin(4)))), conj(asin(pi)); trn (the conjugate transpose, _VECTconj) and dot (scalarproduct conjugates its first vector) through it: dot([sqrt(pi-4),1],[sqrt(pi-4),1]) = (pi-4)+1 (right 5-pi). An argument with a numeric value (has_evalf: no free name) is now re(z)-i*im(z) from Giac's exact re and im, and itself when im(z) is exactly 0 (conj(sqrt(2)) = sqrt(2), conj(ln(2)) = ln(2)); where re or im stay unevaluated (asin(pi), LambertW(1)) conj(z) stays unevaluated, whose evalf is the conjugate of the value. A free name keeps Giac's real-variable rule (conj(sqrt(x)) = sqrt(x)), and a constant inside an expression with one is conjugated by the analytic map (conj(x+sqrt(pi-4)) = x-i*sqrt(4-pi)).
+# Changed by Pascaline contributors, 2026-12-12
+--- a/src/gen.cc
++++ b/src/gen.cc
+@@ -3415,6 +3415,24 @@
+ 	  }
+ 	}
+       }
++      {
++	// N62 patch 0093 (G850): conj of an analytic function was the function of conj of its argument, and a constant
++	// with no literal i is its own conj, so a constant non-real only by its value was its own conjugate:
++	// conj(sqrt(pi-4)) = sqrt(pi-4) (right -i*sqrt(4-pi)), conj(ln(pi-4)), and trn and dot through it. An argument with
++	// a numeric value (no free name) is re(z)-i*im(z) from Giac's exact re and im, itself when im(z) is 0; parts that
++	// Giac leaves unevaluated keep conj(z) unevaluated (its evalf is the conjugate of the value). A free name keeps
++	// Giac's real-variable rule (conj(sqrt(x)) = sqrt(x))
++	gen zf;
++	if (has_evalf(*this,zf,1,contextptr)){
++	  gen zi=this->im(contextptr);
++	  if (is_exactly_zero(zi))
++	    return *this;
++	  gen zr=this->re(contextptr);
++	  if (lop(zr,at_re).empty() && lop(zr,at_im).empty() && lop(zi,at_re).empty() && lop(zi,at_im).empty())
++	    return zr-cst_i*zi;
++	  return new_ref_symbolic(symbolic(at_conj,*this));
++	}
++      }
+       if (equalposcomp(plot_sommets,_SYMBptr->sommet) || equalposcomp(analytic_sommets,_SYMBptr->sommet) || _SYMBptr->sommet==at_surd || _SYMBptr->sommet==at_erf || _SYMBptr->sommet==at_division)
+ 	return new_ref_symbolic(symbolic(_SYMBptr->sommet,_SYMBptr->feuille.conj(contextptr)));
+       else

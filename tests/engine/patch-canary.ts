@@ -364,6 +364,9 @@ const CANARIES: [string, string, RegExp, string][] = [
   // the integrator's own (a^b)^c = a^(b*c) step, and recursive_normal's extraction of a d-th power factor from the root
   ["0092-pow-of-pow-odd-root-free-base.patch", "giac-2.1.0/src/intg.cc", /if \( \(\(intmode & 4\)==0\) && u==at_pow && f\[0\]\.is_symb_of_sommet\(at_pow\)\)\{\s*e=symbolic\(at_pow,makesequence\(f\[0\]\._SYMBptr->feuille\[0\],f\[0\]\._SYMBptr->feuille\[1\]\*f\[1\]\)\);/, "gen integrate_id_rem(const gen & e_orig,const gen & gen_x,gen & remains_to_integrate,GIAC_CONTEXT,int intmode){"],
   ["0092-pow-of-pow-odd-root-free-base.patch", "giac-2.1.0/src/sym2poly.cc", /if \(mult%den\.val==0\)\{\s*if \(den\.val%2==0 && is_real\(v\[i\],contextptr\)\)/, "// extract from the root before pow"],
+  // G850, patch 0093: gen::conj maps conj into an analytic function (sqrt, ln, asin, pow, exp) right after the rootof case, with no
+  // test of a constant's value, and a constant with no literal i is its own conj (conj(sqrt(pi-4)) = sqrt(pi-4)); the canary is that map
+  ["0093-conj-constant-non-real.patch", "giac-2.1.0/src/gen.cc", /return c;\s*\}\s*\}\s*\}\s*\}\s*if \(equalposcomp\(plot_sommets,_SYMBptr->sommet\) \|\| equalposcomp\(analytic_sommets,_SYMBptr->sommet\)[^\n]*\s*return new_ref_symbolic\(symbolic\(_SYMBptr->sommet,_SYMBptr->feuille\.conj\(contextptr\)\)\);/, "gen gen::conj(GIAC_CONTEXT) const {"],
 ];
 
 const tar = tarball(SOURCES.giac);
