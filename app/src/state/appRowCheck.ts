@@ -8,10 +8,10 @@ import { FULL_LIMIT } from "./results.ts";
 import type { AppRow, ReadoutRow, SolveRow } from "../apps/appRow.ts";
 import { IDENT } from "../calc/port.ts";
 import { parseDec } from "../apps/decimal.ts";
+import { isObject } from "./guards.ts";
 
 const MARKS: readonly unknown[] = ["=", "≈", "⚠"];
 const MAX = 10; // E1…E9, E0
-const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 /** `x` has exactly the keys `keys` (an optional one may be absent). */
 const keysOnly = (x: Record<string, unknown>, keys: readonly string[]): boolean => Object.keys(x).every((k) => keys.includes(k));
 const text = (x: unknown, max = FULL_LIMIT): x is string => typeof x === "string" && x !== "" && x.length <= max;
@@ -20,13 +20,13 @@ const dec = (x: unknown): x is string => typeof x === "string" && x.length <= 64
 const name = (x: unknown): boolean => text(x, 64) && IDENT.test(x);
 /** The chip kept whole by the chips' check: the same keys, each with the same value. */
 function keptWhole(chip: Chip | undefined, x: unknown): boolean {
-  if (!chip || !isRecord(x)) return false;
+  if (!chip || !isObject(x)) return false;
   const k = Object.keys(x);
   return k.length === Object.keys(chip).length && k.every((key) => JSON.stringify((chip as unknown as Record<string, unknown>)[key]) === JSON.stringify(x[key]));
 }
 
 function rowValue(x: unknown, extra: readonly string[] = []): boolean {
-  if (!isRecord(x) || !keysOnly(x, ["value", "mark", "chip", ...extra])) return false;
+  if (!isObject(x) || !keysOnly(x, ["value", "mark", "chip", ...extra])) return false;
   const chip = validChips({ "res:0": x["chip"] })?.["res:0"];
   return dec(x["value"]) && MARKS.includes(x["mark"]) && keptWhole(chip, x["chip"]);
 }
@@ -34,13 +34,13 @@ function rowValue(x: unknown, extra: readonly string[] = []): boolean {
 /** A stored row when whole, else undefined: every field there with its shape, none other (the chip by the chips' own check,
  *  input/chips.ts validChips, which must keep it as it is). */
 export function validAppRow(x: unknown): AppRow | undefined {
-  if (!isRecord(x)) return undefined;
+  if (!isObject(x)) return undefined;
   if (x["kind"] === "solve") {
     const { equations: e, knowns: k, answers: a } = x;
     const ok =
       keysOnly(x, ["kind", "equations", "knowns", "answers"]) &&
       Array.isArray(e) && e.length >= 1 && e.length <= MAX && e.every((s) => text(s)) &&
-      Array.isArray(k) && k.length <= 64 && k.every((v) => isRecord(v) && keysOnly(v, ["name", "value", "mark"]) && name(v["name"]) && dec(v["value"]) && MARKS.includes(v["mark"])) &&
+      Array.isArray(k) && k.length <= 64 && k.every((v) => isObject(v) && keysOnly(v, ["name", "value", "mark"]) && name(v["name"]) && dec(v["value"]) && MARKS.includes(v["mark"])) &&
       Array.isArray(a) && a.length >= 1 && a.length <= MAX && a.every((v) => rowValue(v, ["name"]) && name((v as Record<string, unknown>)["name"]));
     return ok ? (x as unknown as SolveRow) : undefined;
   }

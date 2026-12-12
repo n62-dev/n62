@@ -36,9 +36,9 @@ In the brief (owner, 2026-12-09): lane A N36b, N36c (R1003, R992, after coord's 
 | B102 | [G860](../shifts/packages/G860.md) the engine's extra requests named on the port | gorge, Opus | `p1/gorge-porttyped` | G829, R993 |
 | B103 | [G862](../shifts/packages/G862.md) the exact discrete icdfs start their walk at the mode | gorge, Opus | `p1/gorge-icdfmode` | – |
 | C57 | [A297](../shifts/packages/A297.md) gc's merged list uses the pipeline's merge rule | annabell, Sonnet | `p1/annabell-gcmerged` | – |
-| C58 | [R998](../shifts/packages/R998.md) a sheet's refusal line clears on the next press | ron, Sonnet | `p1/ron-saidline` | – |
+| C58 | R998 a sheet's refusal line clears on the next press | ron, Sonnet | `p1/ron-saidline` | – |
 | C59 | R999 PFX draws σ past 12 digits in its own prefix | ron, Sonnet | `p1/ron-pfxsigma` | – |
-| C60 | [R1000](../shifts/packages/R1000.md) one plain-object guard, one group-end scanner | ron, Opus | `p1/ron-dupguards` | – |
+| C60 | R1000 one plain-object guard, one group-end scanner | ron, Opus | `p1/ron-dupguards` | – |
 | C61 | [G861](../shifts/packages/G861.md) a quantity's name puts its unit category first | gorge, Sonnet | `p1/gorge-quantitywords` | – |
 
 Amendments, written into the package files: G395 (lane B B83, now Opus) gains ca-1's worker-side name table; G406 the in-hunk "Pascaline patch" comments of 0075 and 0089 (vg-5).
