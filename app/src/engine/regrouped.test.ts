@@ -112,6 +112,46 @@ describe("G575f1: rule 2 through the bridge", () => {
     expect(reads).toEqual([]);
   });
 
+  // fix round 2, finding 1: normal took (0.1+0.2*i)*3's (3+6*i)/10 to 3/(2-4*i), the same value as a reciprocal
+  it("refuses normal's text that divides by i where the shown text did not", () => {
+    const T = "(3+6*i)/10";
+    const v: GiacValue = { kind: "symbolic", text: T, at: at("0.3", "0.3", "0.6", "0.6") };
+    const { giac, evals } = fake(v, { ...v, text: "3/(2-4*i)" }, T);
+    expect(regrouped(giac, "ans", T)).toBe(T);
+    expect(evals).not.toContain("ans:=normal(ans)");
+  });
+
+  // fix round 2, finding 2: a reduction has no more digits, its long literals as they were and no new *1/ factor
+  it("refuses regroup's rewrites that expand instead of reduce", () => {
+    const rows: [string, string, GiacValue["at"]][] = [
+      // the same digits, a *1/ factor the text lacked (DEG 3+exp(1.5e8)/asin(3) gained i*1/180*pi*…)
+      ["3*pi/(2*sqrt(5))", "6*1/4*pi/sqrt(5)", at("2.10744441931221791794691239296", "2.1074444193122179179469123929614684398399527561202")],
+      // fewer digits, a long literal halved (acos(sqrt(-2)-10^35): 2*sqrt(…)+199…94 → 2*(sqrt(…)+99…97))
+      ["(2*sqrt(5)+19999999999999999994)/(2/2)", "2*(sqrt(5)+9999999999999999997)", at("19999999999999999998.472135955", "19999999999999999998.472135954999579392818347337463")],
+      // more digits (asin(sqrt(-2)-10^35): 200…0*sqrt(2)/(2*sqrt(…)) → 400…0*sqrt(2)*1/2/sqrt(…))
+      ["200*sqrt(2)/(2*sqrt(3))", "400*sqrt(2)*1/2/sqrt(3)", at("81.6496580927726032732428024902", "81.649658092772603273242802490196379732198249355222")],
+    ];
+    for (const [T, OUT, values] of rows) {
+      const v: GiacValue = { kind: "symbolic", text: T, at: values };
+      const { giac, evals } = fake(v, { ...v, text: T }, OUT);
+      expect(regrouped(giac, "ans", T), OUT).toBe(T);
+      expect(evals, OUT).not.toContain("ans:=regroup(ans)");
+    }
+  });
+
+  it("keeps regroup's reductions of a constant (4*pi/8 → 1/2*pi, 16*pi/8 → 2*pi)", () => {
+    const half = at("1.57079632679489661923132169164", "1.5707963267948966192313216916397514420985846996876");
+    for (const [T, OUT, values] of [
+      ["4*pi/8", "1/2*pi", half],
+      ["sqrt(pi)/2*sqrt(pi)/2", "1/4*pi", at("0.78539816339744830961566084582", "0.78539816339744830961566084581987572104929234984378")],
+    ] as const) {
+      const v: GiacValue = { kind: "symbolic", text: T, at: values };
+      const { giac, evals } = fake(v, { ...v, text: T }, OUT);
+      expect(regrouped(giac, "ans", T), OUT).toBe(OUT);
+      expect(evals).toContain("ans:=regroup(ans)");
+    }
+  });
+
   it("puts back Home's budget as Home set it, and none in CAS", () => {
     for (const budgetSteps of [0, 0.5, 1234.9, defaultHomeSettings.budgetSteps]) {
       const set = homeSetupCommands({ ...defaultHomeSettings, budgetSteps }).find((c) => c.startsWith("ckbudget"));

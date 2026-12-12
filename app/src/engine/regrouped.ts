@@ -13,6 +13,56 @@ function numbersOf(text: string): string {
   return (text.match(/\d+(\.\d+)?/g) ?? []).sort().join(",");
 }
 
+/** The digits of a printed text's numeric literals, all told: 4*pi/8 and 1/2*pi have 2, 16*pi/8 has 3 and 2*pi 1. */
+function digitsOf(text: string): number {
+  return (text.match(/\d/g) ?? []).length;
+}
+
+/** Past the 15 digits a double holds, a literal is a long integer of the input, never a coefficient a reduction cancels. */
+const LONG = 15;
+
+/** The literals of a printed text longer than LONG digits, sorted. */
+function longOf(text: string): string {
+  return (text.match(/\d+/g) ?? []).filter((d) => d.length > LONG).sort().join(",");
+}
+
+/** G575f1 fix round 2: whether regroup's `out` is a reduction of `text`: other numbers, no more digits in all, its long
+ *  literals as they were and no `*1/` factor `text` lacked. regroup also expands: 200…0*sqrt(2)/(2*sqrt(…)) (36 digits,
+ *  asin(sqrt(-2)-10^35)) became 400…0*sqrt(2)*1/2/sqrt(…), acos(sqrt(-2)-10^35)'s 2*sqrt(…)+199…94 (68 digits) became
+ *  2*(sqrt(…)+99…97), and DEG 3+exp(1.5e8)/asin(3) gained i*1/180*pi*…; such a text stays. */
+function isReduction(text: string, out: string): boolean {
+  if (out.length > text.length || numbersOf(out) === numbersOf(text) || digitsOf(out) > digitsOf(text)) return false;
+  return longOf(out) === longOf(text) && (text.includes("*1/") || !out.includes("*1/"));
+}
+
+/** The imaginary unit as a name of its own (not the i of pi, sin or asinh). */
+const IMAG = /(?<![A-Za-z0-9_])i(?![A-Za-z0-9_])/;
+
+/** Whether a printed text divides by something holding i: the divisor after a "/" (a bracketed group, or a name or number
+ *  with its call's brackets) names the imaginary unit. 3/(2-4*i) does, (3+6*i)/10 does not. */
+function iBelow(text: string): boolean {
+  for (let k = text.indexOf("/"); k >= 0; k = text.indexOf("/", k + 1)) {
+    let j = k + 1;
+    while (j < text.length && /[A-Za-z0-9_.]/.test(text[j]!)) j++;
+    if (text[j] === "(") {
+      for (let depth = 0; j < text.length; j++) {
+        if (text[j] === "(") depth++;
+        else if (text[j] === ")" && --depth === 0) break;
+      }
+      j++;
+    }
+    if (IMAG.test(text.slice(k + 1, j))) return true;
+  }
+  return false;
+}
+
+/** Whether normal's text `t` writes a form the shown text had not (G575: kept only when it reads better): a power of
+ *  exp(1) (normal writes e^k as one, so exp(2)*exp(1) became exp(1)^3, drawn (e¹)³), or i in a divisor (G575f1 fix round
+ *  2: normal took (3+6*i)/10 to 3/(2-4*i), a reciprocal for a plain complex number). */
+function newForm(shown: string, t: string): boolean {
+  return (t.includes("exp(1)^") && !shown.includes("exp(1)^")) || (iBelow(t) && !iBelow(shown));
+}
+
 /** G575: the step budget (patch 0004) of the constant's reads and normal, a form only: normal of a nested radical in DEG,
  *  sqrt(sqrt(asin(12)/pasdeg)), did not return in a minute, and the CAS view's own clock is 600 s. The reductions the
  *  golden rows pin take under 20,000 (1/12*pi+sqrt(3)/8 with its integrate); Home's whole budget is 518,000 (≈300 ms). */
@@ -78,7 +128,8 @@ function readable(giac: Giac, texts: readonly string[]): boolean {
 
 /**
  * `regroup` on the stored answer `name` (x*x -> x^2), kept when it merges equal factors (fewer "*" than `text`), or when
- * it is no longer and its numbers differ, a reduction (G575: 4*pi/8 -> 1/2*pi, sqrt(pi)/2*sqrt(pi)/2 -> 1/4*pi).
+ * it is a reduction (isReduction: no longer, other numbers, no more digits, long ones kept; G575: 4*pi/8 -> 1/2*pi,
+ * sqrt(pi)/2*sqrt(pi)/2 -> 1/4*pi).
  * Otherwise regroup would just reorder (factor's (x-1)*(x+1) -> (x+1)*(x-1): the same numbers) or rewrite longer
  * (1/2/(1+(x/2)^2) -> 1/2/((1/2*x)^2+1)), and `text` and the stored answer stay as they were. Not on a text over
  * REGROUP_MAX (G58: regroup can run for ever).
@@ -87,8 +138,8 @@ function readable(giac: Giac, texts: readonly string[]): boolean {
  * (ln(-sqrt(3)-2)^3)^(1/3) to ln(-sqrt(3)-2), another cube root, and ln(sin(10^70*pasdeg)^2) to 2*ln(…), off by 2πi), then
  * `normal`'s text when that is strictly shorter (2*sqrt(3)+3*sqrt(3) → 5*sqrt(3)) and has the same value too; the stored
  * answer gets each kept form. Never for a longer rewrite (normal((sqrt(6)-sqrt(2))/4) is 2*sqrt(6)/8-2*sqrt(2)/8), a list
- * (normal can give undef), a ≠ test of constants (normal decides it: true), nor a form with a power of exp(1) the text
- * had not: normal writes e^k as one, so exp(2)*exp(1) became exp(1)^3, drawn (e¹)³. The reads and normal run under
+ * (normal can give undef), a ≠ test of constants (normal decides it: true), nor a form the text had not (newForm: a
+ * power of exp(1), i in a divisor). The reads and normal run under
  * NORMAL_STEPS; `budget` is the caller's step budget, put back after through budgetCommand (null in CAS, Home's
  * budgetSteps in Home). A text the constant path may not read (readable) or no constant keeps the merge rule alone.
  * A text holding `==` is an equality test the rule left as typed (input/emit.ts equalityTest): regroup evaluates it as
@@ -100,7 +151,7 @@ export function regrouped(giac: Giac, name: string, text: string, budget: number
   const out = giac.eval(`regroup(${name})`);
   const valid = !isError(out) && out !== "undef";
   const merged = valid && out.split("*").length < text.split("*").length;
-  const reduced = valid && out.length <= text.length && numbersOf(out) !== numbersOf(text);
+  const reduced = valid && isReduction(text, out);
   if (!readable(giac, valid ? [text, out] : [text])) return mergedOnly(giac, name, text, out, merged);
   let shown: string | null = null;
   giac.eval(`ckbudget ${NORMAL_STEPS}`);
@@ -123,7 +174,7 @@ function constant(giac: Giac, name: string, text: string, out: string, rewritten
   }
   const n = giac.value(`normal(${name})`, VALUE_DIGITS);
   const t = n.text;
-  if (n.cut || t.length >= shown.length || (t.includes("exp(1)^") && !shown.includes("exp(1)^")) || !sameValue(old, n)) return shown;
+  if (n.cut || t.length >= shown.length || newForm(shown, t) || !sameValue(old, n)) return shown;
   giac.eval(`${name}:=normal(${name})`);
   return t;
 }
