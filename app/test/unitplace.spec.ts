@@ -194,6 +194,41 @@ test.describe("Units, the place (R1008)", () => {
     expect(await line(home), "Units' line after a kill in Home").toBe("3");
   });
 
+  test("Undo stops at the switch into and out of Units: neither place gets the other's line (R1008f1)", async ({ page }) => {
+    const back = async (to: string, what: string): Promise<void> => {
+      for (let i = 0; i < 3; i++) await tap(page, ["undo"]);
+      expect(await line(page), what).toBe(to);
+    };
+    await tap(page, ["d1", "add", "d2"]);
+    // What each fresh start of Undo begins from. The Undo presses alone do not tell: MathLive merges a set into the set
+    // before it, so a fresh start taken before the swap looks the same until that changes.
+    await page.evaluate(() => {
+      const { entry } = window.n62;
+      const fresh = entry.freshUndo;
+      const starts: string[] = [];
+      entry.freshUndo = () => {
+        starts.push(entry.value);
+        fresh();
+      };
+      Object.assign(window, { starts });
+    });
+    const starts = () => page.evaluate(() => (window as unknown as { starts: string[] }).starts);
+    await tap(page, ["@place", "d5"]);
+    await inPlace(page);
+    await back("", "Units' line as it was opened");
+    await tap(page, ["d3"]);
+    await back("", "Units' typing taken back, never Home's line");
+    await tap(page, ["redo"]);
+    expect(await line(page)).toBe("3");
+    await tap(page, ["@home", "d4"]);
+    await back("1+2", "Home's typing taken back, never Units' line");
+    await slot(page).tap();
+    await inPlace(page);
+    await tap(page, ["d5"]);
+    await back("3", "Units' kept line, never Home's");
+    expect(await starts(), "Undo starts from the line of the place entered").toEqual(["", "1+2", "3"]);
+  });
+
   test("Android back in Units: an open layer first (the picked row, then the boxes), and the place stays Units", async ({ page }) => {
     await tap(page, ["@place", "d5", "d5", "enter"]);
     await expect(rows(page)).toHaveCount(1);

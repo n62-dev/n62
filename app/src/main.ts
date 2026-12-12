@@ -58,14 +58,14 @@ let otherLine: { latex: string; chips: ChipTable; slots?: ReturnType<typeof kept
 let homeView: "home" | "cas" = "home"; // the view Home/CAS's line was typed in, while it is set aside in Units (R34's record)
 let switched = false; // a switch before the kept lines are read: the line set aside is the user's, not the stored one
 session.onView = (from, to) => {
-  entry.freshUndo();
-  if ((from === "units") === (to === "units")) return;
+  if ((from === "units") === (to === "units")) return entry.freshUndo();
   switched = true;
   if (from !== "units") homeView = from;
   const was = { latex: entry.value, chips: entry.chips, slots: keptSlots(entry.value) };
   entry.set(otherLine.latex, otherLine.chips);
   if (otherLine.slots) leaveLine(otherLine.latex, otherLine.slots);
   otherLine = was;
+  entry.freshUndo(); // after the swap: the line of the place entered is Undo's only entry (R1008f1)
 };
 const shell = new AppShell(calc, idbKv, entry, () => session.settings, () => session.userNames);
 shell.session = session; // R361 an app's event, R367f1 Ans on its Num line, R368 its row in Home's history (apps/shellOpen.ts host)
