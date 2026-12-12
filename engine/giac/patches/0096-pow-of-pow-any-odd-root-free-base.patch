@@ -79,3 +79,43 @@
        return false;
      if (inverse)
        n=-n;
+@@ -2736,6 +2737,7 @@ namespace giac {
+     // with a fresh constant K_i, and K_i is P/a^(n*c) in the result: int((x^3)^(1/3),x) = (x^3)^(1/3)*x/2.
+     {
+       vecteur lp(lop(e,at_pow)),pin,pout,kin,kout;
++      bool roots=false;
+       for (size_t i=0;i<lp.size();++i){
+         const gen & pf=lp[i]._SYMBptr->feuille;
+         if (pf.type!=_VECT || pf._VECTptr->size()!=2 || is_constant_wrt(lp[i],gen_x,contextptr))
+@@ -2747,9 +2749,19 @@ namespace giac {
+         gen m=n*pf._VECTptr->back();
+         gen K=identificateur(" n62_g837_k"+print_INT_(int(kin.size())));
+         pin.push_back(lp[i]);
+-        pout.push_back(K*pow(a,m,contextptr));
+         kin.push_back(K);
+-        kout.push_back(lp[i]*symbolic(at_pow,makesequence(a,-m)));
++        // N62 patch 0096 (G864): a fractional m (sqrt(x^3): 3/2) is written a^q*a^(m-q), q=floor(m), the form the
++        // integrator's own results take (x^2*sqrt(x)), so normal cancels the root in K; a^(-m) stayed in the answer
++        if (is_integer(m)){
++          pout.push_back(K*pow(a,m,contextptr));
++          kout.push_back(lp[i]*symbolic(at_pow,makesequence(a,-m)));
++        }
++        else {
++          gen q=_floor(m,contextptr),A=pow(a,q,contextptr)*pow(a,m-q,contextptr);
++          pout.push_back(K*A);
++          kout.push_back(lp[i]*symbolic(at_inv,A));
++          roots=true;
++        }
+       }
+       if (!pin.empty()){
+         gen rem2,res2=integrate_id_rem(subst(e,pin,pout,false,contextptr),gen_x,rem2,contextptr,intmode);
+@@ -2760,7 +2772,8 @@ namespace giac {
+           return 0;
+         }
+         remains_to_integrate=subst(rem2,kin,kout,false,contextptr);
+-        return ratnormal(subst(res2,kin,kout,false,contextptr),contextptr);
++        res2=subst(res2,kin,kout,false,contextptr);
++        return roots?normal(res2,contextptr):ratnormal(res2,contextptr);
+       }
+     }
+     // Additional check: atan/asin in degree/grad
