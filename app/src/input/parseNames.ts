@@ -4,7 +4,7 @@
 // under its proposed engine name and listed in ParseInfo.names; withNames has the caller's allocation (Giac's free test)
 // give each one its engine name, or refuse it ("PI is Giac's own name", T1), before the Giac text is final.
 import { parseError } from "../i18n/enParser.ts";
-import { currentNames, displayOf, displayOfGroup, engineOf, isName, NameTable, spell, type Allocation, type NamePair, type Names } from "../engine/nameRegistry.ts";
+import { currentNames, displayOf, displayOfGroup, engineOf, isName, NameTable, spell, typedName, type Allocation, type NamePair, type Names } from "../engine/nameRegistry.ts";
 import type { Tok } from "./tokenize.ts";
 import { CAS_ANS, isOurName } from "../engine/ourNames.ts";
 import { refuseStore } from "./parseTables.ts";
@@ -88,6 +88,20 @@ export function nameToken(pr: NameParser, display: string | undefined): string |
   const known = knownEngine(d, reg, pr.values);
   if (known !== undefined) return known;
   return (pr.fresh[d] ??= proposed(d, reg, pr.values, pr.fresh));
+}
+
+/** R997 (decisions.md, R356: a Greek letter with a subscript is a name token): `own`, the parser's reading of Greek letter
+ *  `g` (its engine name, `beta_`) with a subscript (`omega_n`, `beta_2`), read through the registry as the display ω_n: its
+ *  pair's engine name; `own` where a plain pair or a stored value holds it (an ω_n stored before keeps its value, drawn as
+ *  stored); else a new display under its proposed name, as nameToken's. Without a registry: `own`, as before. */
+export function greekToken(pr: NameParser, own: string, g: string): string {
+  const reg = pr.registry;
+  const display = typedName(g) + own.slice(g.replace(/_$/, "").length);
+  if (!reg || !isName(display)) return own;
+  const known = reg.byDisplay.get(display);
+  if (known !== undefined) return known;
+  if (reg.byEngine.get(own) === own || pr.values?.has(own)) return own;
+  return (pr.fresh[display] ??= proposed(display, reg, pr.values, pr.fresh));
 }
 
 /** R281: after ▶, the store sheet types a name of more than one letter as `\operatorname{rate}` (MathLive writes it back

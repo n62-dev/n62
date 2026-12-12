@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R356: the unit view reads a name token through the registry: Eval allocates a new display (the engine's free test) before
 // the request goes, ΔT as DeltaT; Giac's own name is refused with its words and never sent (T1: PI would read as π).
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { slotCatalogue } from "./slot.ts";
 import type { UnitRequest } from "./types.ts";
 import { UnitView, type ViewHost } from "./view.ts";
 import { allocate, NameTable, type NamePair } from "../engine/nameRegistry.ts";
+import { names } from "../state/nameStore.ts";
+import type { Kv } from "../state/storage.ts";
 
 const CAT = slotCatalogue([]);
 /** The T1 names (sofia, re-check 3): Giac's free test as the probe found it takes them all. */
@@ -32,6 +34,10 @@ function host(): { host: ViewHost; requests: UnitRequest[] } {
 }
 
 describe("R356: Eval allocates the unit view's name tokens", () => {
+  // R997 fix round 2: the view holds a line's new pairs in the session's registry before its request goes, after the
+  // registry's start, as the app's allocation (state/nameStore.ts allocate) waits for it; this namer does not, so start it here (empty before each test)
+  beforeEach(() => names.start({ get: async () => [], set: async () => {} } as unknown as Kv, async (ns) => ns.map(() => true)));
+
   it("a new display is allocated before the request goes: ΔT is DeltaT", async () => {
     const h = host();
     void new UnitView(CAT, "2\\operatorname{\\Delta T}", {}, h.host).evaluate();

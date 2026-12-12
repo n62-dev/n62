@@ -15,7 +15,7 @@ import { APPROX, ARING, CARET, EMARK, LOGIC, MICRO, PERMILLE, promptId, tokenize
 import { eLiteral, tenPowerAt } from "./tenPower.ts";
 import { refuseTopComma } from "./topComma.ts";
 import { assertLogArity } from "./logArity.ts";
-import { groupDisplay, nameToken, refuseOurs, storedValue, storeName, withSubscript, type NameParser } from "./parseNames.ts";
+import { greekToken, groupDisplay, nameToken, refuseOurs, storedValue, storeName, withSubscript, type NameParser } from "./parseNames.ts";
 import type { Names } from "../engine/nameRegistry.ts";
 
 export { FUNCS, GREEK, INVERSE, LETTER_NAMES, type ParseInfo, type ParseOptions, type UnitsInfo } from "./parseTables.ts";
@@ -573,7 +573,9 @@ class Parser implements CalcParser, ValueParser, NameParser {
     if (name in GREEK) {
       this.pos++;
       const g = GREEK[name] as string;
-      const own = this.isCh("_") ? this.subscripted(g.replace(/_$/, "")) : g; // R356: ω_n is omega_n, as T_1 is T_1
+      const base = g.replace(/_$/, "");
+      // R356: ω_n is omega_n, as T_1 is T_1; R997: with the registry, the name token ω_n (its pair, or a new display)
+      const own = this.isCh("_") ? greekToken(this, this.subscripted(base), g) : g;
       return indexAfter(this, nameChip(this, own), this.arrays?.has(own) === true); // R630: a list in ω indexes, as in L
     }
     if (name in FUNCS) return this.func(name);

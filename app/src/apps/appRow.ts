@@ -8,6 +8,7 @@
 // the stored rows' reader, the clipboard chunk and the apps import it).
 import type { Chip } from "../input/chips.ts";
 import { typedName } from "../engine/nameRegistryStart.ts";
+import { nameLatex as homeNameLatex } from "../render/home.ts";
 import { commaResult } from "../state/fmtModes.ts";
 
 /** A value's mark as the app showed it when the row was written (docs/04 2.4); kept, never worked out again. */
@@ -49,11 +50,18 @@ export type AppRow = SolveRow | ReadoutRow;
 export const rowCount = (r: Pick<AppRow, "kind">): string => `${r.kind}-row`;
 
 // ---- the drawing and the export text
-/** A Giac name as LaTeX: the typed letter (β for beta), a longer name upright-free in \mathit, its index lowered. */
+/** R997 (ca-4): a Giac name as Home's rows draw it (render/home.ts nameLatex): a registry pair as its display's LaTeX
+ *  (`DeltaT` \operatorname{\Delta T}), a Greek letter as its command, `x_1` with its index lowered, `e_` e; any other name upright as
+ *  one atom, as the registry draws a display (`rate` \operatorname{rate}, `rate_1` its index lowered), and one outside the
+ *  grammar as stored (`Deltax_`, decisions.md: G394's seed). */
 function nameLatex(n: string): string {
-  const [base = "", sub] = typedName(n).split("_");
-  const b = [...base].length > 1 ? `\\mathit{${base}}` : base;
-  return sub ? `${b}_{${sub}}` : b;
+  const home = homeNameLatex({ name: n });
+  if (home !== null) return home.trimEnd();
+  if (typedName(n) !== n) return typedName(n); // (the letter stand-ins e_ and i_: e, i)
+  const atom = (s: string): string => ([...s].length > 1 ? `\\operatorname{${s}}` : s);
+  const [base = "", ...rest] = n.split("_");
+  if (rest.length === 0) return atom(n);
+  return rest.length === 1 && rest[0] !== "" ? `${atom(base)}_{${rest[0]}}` : `\\operatorname{${[base, ...rest].join("\\_")}}`;
 }
 const MARK_LATEX: Record<RowMark, string> = { "=": "=", "≈": "\\approx ", "⚠": "\\mathrel{\\text{⚠}}" };
 /** A plain decimal as LaTeX: `E-7` as ×10⁻⁷, with the decimal comma when that is the mark. */
