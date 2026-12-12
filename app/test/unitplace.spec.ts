@@ -84,6 +84,7 @@ test.describe("Units, the place (R1008)", () => {
     await tap(page, ["@place", "d5"]);
     await inPlace(page);
     await expect(rows(page)).toHaveCount(1);
+    await page.waitForTimeout(800); // the store write is debounced (400 ms) and asynchronous (as unitangle.spec's reload)
     await page.reload();
     await page.waitForFunction(() => window.n62 !== undefined && window.n62.session.historyRead);
     await inPlace(page);
@@ -143,5 +144,21 @@ test.describe("Units, the place (R1008)", () => {
     await expect(page.getByTestId("tab-home")).toHaveAttribute("aria-selected", "true");
     await expect.poll(() => line(page), "the result put after Home's 72").not.toBe("72");
     expect(await counts(page)).toEqual({ home: 0, cas: 0, units: 1 });
+  });
+
+  test("Android back in Units: an open layer first (the picked row, then the boxes), and the place stays Units", async ({ page }) => {
+    await tap(page, ["@place", "d5", "d5", "enter"]);
+    await expect(rows(page)).toHaveCount(1);
+    await rows(page).last().locator(".result").tap();
+    await expect(page.locator('[data-selected="true"]')).toHaveCount(1);
+    await page.goBack();
+    await expect(page.locator('[data-selected="true"]')).toHaveCount(0);
+    await inPlace(page);
+    await tap(page, ["d7", "d2"]);
+    await unitsKey(page);
+    await page.goBack();
+    await closed(page);
+    await inPlace(page);
+    expect(await line(page), "Units' line keeps what the boxes were laid on").toBe("72");
   });
 });
