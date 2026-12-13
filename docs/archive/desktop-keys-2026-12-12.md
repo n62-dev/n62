@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # Desktop keys: the keypad on the keyboard (sandra, 2026-12-12)
 
-**Status: decided, archived at once** (the packages carry the build; S100 writes docs/04 and docs/05) (owner, 2026-12-12: all three of 5.2 as recommended, plus a keyboard help panel; decisions.md "Owner answers 2026-12-12"). Packages: [R1013](../shifts/packages/R1013.md) to [R1017](../shifts/packages/R1017.md), [S100](../shifts/packages/S100.md). Mockup: [mockups/desktop-keys.html](../mockups/desktop-keys.html).
+**Status: decided, archived at once** (the packages carry the build; S100 writes docs/04 and docs/05) (owner, 2026-12-12: all three of 5.2 as recommended, plus a keyboard help panel; decisions.md "Owner answers 2026-12-12"). Packages: R1013 to [R1017](../shifts/packages/R1017.md), [S100](../shifts/packages/S100.md). Mockup: [mockups/desktop-keys.html](../mockups/desktop-keys.html).
 
 ## 1. Evidence
 
@@ -105,7 +105,7 @@ The keyboard has 26 letter keys in three rows of 10, 9 and 7. The digit block ne
   - **Shift + a number-row digit** presses that digit key's Shift layer, by code: Shift + 3 is π, Shift + 1 is σ, Shift + 4 is Mat. So `#`, `!` and `$` lose their US meaning in keys mode; type mode keeps it.
   - Shift + H and Shift + L are ⇤ and ⇥ (line start and line end).
   - Only one modifier is used. No Alt, no timeout.
-- **The check.** [probes/check-places.py](../../tools/probes/desktop-keys/check-places.py) ran on [places.yaml](../../tools/probes/desktop-keys/places.yaml) against `spec/keyboard.yaml` at 9ec1bac4a. Result: **OK** (exit 0).
+- **The check.** `check-places.py` ran on `places.yaml` against `spec/keyboard.yaml` at 9ec1bac4a. Result: **OK** (exit 0).
   - 53 keys placed;
   - 26 of 26 letters used;
   - no keyboard key holds two keypad keys;
@@ -140,7 +140,7 @@ The keyboard has 26 letter keys in three rows of 10, 9 and 7. The digit block ne
 - **desk-2.** Today, letters in a box are always typed symbols (R313). Keys mode would turn them into cell presses. Owner decision 3 (5.2).
 
 ### 2.4 The architecture: one source and its readers
-- **The source.** A `place:` field on each key's line in `spec/keyboard.yaml` `desktop.keys`, one more field beside `primary`, `shift` and `alpha`, plus `numpad:`, the F row's `actions:` (F2-F5) and `free: [F6]`. [places.yaml](../../tools/probes/desktop-keys/places.yaml) is that table written out. There is no second file.
+- **The source.** A `place:` field on each key's line in `spec/keyboard.yaml` `desktop.keys`, one more field beside `primary`, `shift` and `alpha`, plus `numpad:`, the F row's `actions:` (F2-F5) and `free: [F6]`. `places.yaml` is that table written out. There is no second file.
 - **The readers**, all in `desktopKeys.ts`'s lazy chunk (no start-chunk bytes):
   - the keys-mode dispatcher (`entry/keysMode.ts`, new, ≈ 120 lines: code → key and layer);
   - the Keypad's keyboard-key corner (the top line's right side, R729's free corner);
