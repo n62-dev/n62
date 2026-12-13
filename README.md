@@ -44,7 +44,7 @@ Reuse a result and you get its full value, not just the digits on screen. Copy o
 
 4,622 recorded answers, 11 of them open cases. 2,001 expected values are computed independently of Giac (1,802 by mpmath, 199 by exact arithmetic); 887 more are hand-derived or reference values cross-checked by machine; the other 1,734 are hand-derived expected results or behaviour guards.
 
-96 Giac patches. 58 sent to the author: he wrote that 57 should be integrated and applied 1 in his 11 Dec source, with differences being resolved; 0 more wait for his answer; 38 not sent.
+96 Giac patches. 93 sent to the author: he wrote that 56 should be integrated and applied 2 in his 11 Dec 2026 source, with differences being resolved; 35 more wait for his answer; 3 not sent.
 
 When the engine, the parser or the units change, the golden gate re-runs the answers; when a golden file changes, the oracle recomputes the expected values.
 

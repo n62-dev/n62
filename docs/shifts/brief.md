@@ -52,7 +52,7 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 `ANDROID_SERIAL=HA24BZ2Y`, from the phase-1 worktree. The Tab One stays plugged in and unlocked (`tools/stay-awake.sh HA24BZ2Y --restore`, STAY_ON=7). CORE DEVICE after each pass. A new Giac patch takes the next free number after phase-1 is merged into its branch; a clash is a fix round. In "After", "–" is merged; a step whose "After" is not merged is refused by the pipeline (`RESULT #<n> <ID>: WAITS for <ids>`, exit 2, no worker; A127): henri takes the next row and comes back once the After has merged, and a second WAITS of one command with no MERGED since is SKIPPED. Follow each Opus pass as written (rule 3).
 
 ### The queue (three lanes, A286; owner, 2026-11-22 and 2026-12-02)
-**To Wed 12-16 07:00 every step of lanes A, B and C runs on Sonnet,** a fix a pass queues too; the Opus passes stay Opus (owner, 2026-12-12: weekly usage); coord sets the rows back then (lane A's N59–N61, N64, N65, N69, N56 were Opus). Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, `--lane B` and `--lane C` (the start command: coord.md), from the phase-1 worktree; lane A runs the entry rows, then ron's Opus rows, lane B gorge's rows, wrong answers first, lane C ron's Sonnet rows; an After may name another lane's row. Full steam to Sun 12-20 (owner, 2026-12-02; [release-0.1.0.md](../release-0.1.0.md)): no freeze, every open package, those marked for after the tag too; a package's "after the tag" start no longer holds, its other conditions do. Then testing on Pro; the tag has no date. On Max (owner, 2026-11-21) each row runs on the model its row names; `.coord/model-cap` holding `sonnet` caps every worker and pass to Sonnet again (A262); `--audit-model auto` as always.
+**To Wed 12-16 07:00 every step of lanes A, B and C runs on Sonnet,** a fix a pass queues too; the Opus passes stay Opus (owner, 2026-12-12: weekly usage); coord sets the rows back then (lane A's N59–N61, N64, N69, N56 and lane C's C65a were Opus). Three lanes, A, B and C, each its own table below: `scripts/night.sh --lane A`, `--lane B` and `--lane C` (the start command: coord.md), from the phase-1 worktree; lane A runs the entry rows, then ron's Opus rows, lane B gorge's rows, wrong answers first, lane C ron's Sonnet rows; an After may name another lane's row. Full steam to Sun 12-20 (owner, 2026-12-02; [release-0.1.0.md](../release-0.1.0.md)): no freeze, every open package, those marked for after the tag too; a package's "after the tag" start no longer holds, its other conditions do. Then testing on Pro; the tag has no date. On Max (owner, 2026-11-21) each row runs on the model its row names; `.coord/model-cap` holding `sonnet` caps every worker and pass to Sonnet again (A262); `--audit-model auto` as always.
 
 ### Lane A queue (ron's UI before the tag; owner, 2026-11-17 and 2026-11-21)
 
@@ -61,18 +61,14 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N59 | [R1008](packages/R1008.md) Units is an app: picked in Apps it takes the second tab | ron, Sonnet | `p1/ron-unitsplace` | R1007 |
+| N59 | [R1008f1](packages/R1008f1.md) R1008's kept branch: Undo cleared after the Units line swap | ron, Sonnet | `p1/ron-unitsplace` | – |
 | N60 | [R1009](packages/R1009.md) way 1 in Units: Enter lays out the boxes, walks them, calculates | ron, Sonnet | `p1/ron-unitsway1` | R1008 |
 | N61 | [R1010](packages/R1010.md) the doors: units on this, Ans with its unit, Find, the number into Home | ron, Sonnet | `p1/ron-unitsdoors` | R1009 |
 | N62 | [R1011](packages/R1011.md) the first open of Units shows one tip card | ron, Sonnet | `p1/ron-unitshint` | R1009 |
 | N63 | [A302](packages/A302.md) the Units walk-throughs in the press replay and the tasks | annabell, Sonnet | `p1/annabell-unitspresses` | R1010 |
 | N64 | [S99](packages/S99.md) the Units docs as a whole; the design note archived | sandra, Sonnet | `p1/sandra-unitsdocs` | A302 |
-| N65 | [R1014](packages/R1014.md) keys mode: a keyboard key presses the keypad key at its place | ron, Sonnet | `p1/ron-keysmode` | R1013 |
-| N66 | [R1015](packages/R1015.md) keys mode drawn: keyboard keys in the corners, the KEYS/TYPE panel | ron, Sonnet | `p1/ron-keysdraw` | R1014 |
-| N67 | [R1016](packages/R1016.md) the keyboard help panel over the app, shown first | ron, Sonnet | `p1/ron-keyshelp` | R1015 |
 | N68 | [R1017](packages/R1017.md) keys mode in Units: letters press the unit pad at their places | ron, Sonnet | `p1/ron-keysunits` | R1011, R1016 |
 | N69 | [S100](packages/S100.md) the desktop keys docs as a whole; the note archived | sandra, Sonnet | `p1/sandra-keysdocs` | R1017 |
-| N56 | [R1000](packages/R1000.md) one plain-object guard and one LaTeX group-end scanner | ron, Sonnet | `p1/ron-dupguards` | – |
 | N70 | [R1019](packages/R1019.md) Select then a digit replaces only the box | ron, Sonnet | `p1/ron-selectreplace` | – |
 | N71 | [R1020](packages/R1020.md) line ⌫ after asin keeps the ^ | ron, Sonnet | `p1/ron-lineasinbksp` | – |
 | N72 | [R1024](packages/R1024.md) fit History flake: wait | ron, Sonnet | `p1/ron-fithistorywait` | – |
@@ -125,9 +121,11 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 |---|---|---|---|---|
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
 | C43 | [G575](packages/G575.md) CAS shows ∫₋₁¹√(1−x²)dx as π/2, … | gorge, Sonnet | `p1/gorge-regroupconst` | – |
-| C63 | [G866](packages/G866.md) the patch records say what Parisse's 11 Dec tree holds | gorge, Sonnet | `p1/gorge-patchstatus` | – |
 | C64 | [G867](packages/G867.md) patch 0092's bound variable carries no name of ours | gorge, Sonnet | `p1/gorge-0092name` | – |
 | C65 | [R1013](packages/R1013.md) the desktop keys' place table, its clash and coverage test | ron, Sonnet | `p1/ron-placetable` | – |
+| C65a | [R1014](packages/R1014.md) keys mode: a keyboard key presses the keypad key at its place | ron, Sonnet | `p1/ron-keysmode` | R1013 |
+| C65b | [R1015](packages/R1015.md) keys mode drawn: keyboard keys in the corners, the KEYS/TYPE panel | ron, Sonnet | `p1/ron-keysdraw` | R1014 |
+| C65c | [R1016](packages/R1016.md) the keyboard help panel over the app, shown first | ron, Sonnet | `p1/ron-keyshelp` | R1015 |
 | C66 | [A304](packages/A304.md) a calm README; the trust counts move to tests/golden/README.md | gorge, Sonnet | `p1/gorge-calmreadme` | – |
 | C67 | [R1018](packages/R1018.md) the in-app trust level becomes a calm Testing paragraph | ron, Sonnet | `p1/ron-calmtesting` | A304 |
 | C47 | [R369](packages/R369.md) a Plot readout taken To Home leaves one Home … | ron, Sonnet | `p1/ron-plotrow` | R368 |

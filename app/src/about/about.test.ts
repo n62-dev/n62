@@ -94,11 +94,12 @@ describe("About trust facts (A94)", () => {
     expect(about.trust.patches.total).toBeGreaterThan(5);
   });
 
-  it("counts the patches as Parisse's 11 Dec tarball has them (S97): 57 integrated, 0057 applied, 0059–0096 not sent", () => {
-    expect(about.trust.patches).toEqual({ total: 96, sent: 58, reported: 57, applied: 1, waiting: 0, notSent: 38, authorDate: "11 Dec" });
-    expect(p.rows.filter((r) => r.status === "applied, with differences").map((r) => r.patch.slice(0, 4))).toEqual(["0057"]);
-    expect(p.rows.filter((r) => r.status.startsWith("sent ")).map((r) => r.patch.slice(0, 4))).toEqual([]);
-    expect(p.rows.filter((r) => r.status === "not sent").map((r) => r.patch.slice(0, 4))).toEqual(["0059", "0060", "0061", "0062", "0063", "0064", "0065", "0066", "0067", "0068", "0069", "0070", "0071", "0072", "0073", "0074", "0075", "0076", "0077", "0078", "0079", "0080", "0081", "0082", "0083", "0084", "0085", "0086", "0087", "0088", "0089", "0090", "0091", "0092", "0093", "0094", "0095", "0096"]);
+  it("counts the patches as Parisse's 11 Dec 2026 tarball and email 9 have them (G866, G864): 56 integrated, 0050 and 0057 applied, 0059–0093 sent, 0094–0096 not", () => {
+    expect(about.trust.patches).toEqual({ total: 96, sent: 93, reported: 56, applied: 2, waiting: 35, notSent: 3, authorDate: "11 Dec 2026" });
+    expect(p.rows.filter((r) => r.status === "applied, with differences").map((r) => r.patch.slice(0, 4))).toEqual(["0050", "0057"]);
+    const sent = p.rows.filter((r) => r.status === "sent 2026-12-12").map((r) => r.patch.slice(0, 4));
+    expect(sent).toEqual(Array.from({ length: 35 }, (_, i) => String(59 + i).padStart(4, "0")));
+    expect(p.rows.filter((r) => r.status === "not sent").map((r) => r.patch.slice(0, 4))).toEqual(["0094", "0095", "0096"]);
   });
 
   it("carries the five traps with the input, expect and mark of their golden rows", () => {

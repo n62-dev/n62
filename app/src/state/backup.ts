@@ -13,6 +13,7 @@ import { lettersOk, UNIT_LETTERS } from "../units/letters.ts";
 import { recordOk, UNITS_OWN } from "../units/ownRecord.ts";
 import { CELL_KEYS } from "../units/userCells.svelte.ts";
 import { isFmtMode, normalizeCycle } from "./displayMode.ts";
+import { isObject } from "./guards.ts";
 import { migratePresetKeys, PRESETS_KEY, renamedLook, renamedLooks } from "./presetRecord.ts";
 import { DATA_VERSION, kvSet, unstamp, type Migrations } from "./storage.ts";
 import { MIGRATIONS } from "./migrations.ts";
@@ -157,7 +158,6 @@ const OLD_STAMP = "@pascaline";
 /** A part's stamp field: the new one, else the old one. */
 const stampField = (rec: Record<string, unknown>): string => (STAMP in rec ? STAMP : OLD_STAMP);
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 /** JSON with sorted keys: two values are the same data whatever order their fields were written in. */
 const canon = (v: unknown): string =>
   JSON.stringify(v, (_k, x: unknown) => (isObject(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
