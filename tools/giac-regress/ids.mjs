@@ -9,6 +9,7 @@ import { readdirSync } from "node:fs";
 // backlog package. A rule that matches a case Giac gets right is reported by the run (a known line that passes); a failing case no rule
 // matches stays in the check file, and the run reports it. Only the ids of KNOWN_IDS are known lines.
 export const KNOWN_RULES = [
+  [/^g870-solve-x5-1e40x\+1-middle-/, "realroot isolates to an absolute width, 10^-(Digits+3): a root of 10^-40 has 3 right digits at Digits 40 (the app shows it with ⚠0)"],
   [/^(g47-)?(prec-g44f?\d?-)?(prec-2-)?(normald|student|chisquare|fisher)_icdf|^prec-g44f?\d?-(normald|student|chisquare|fisher)_icdf|^g47-normald_icdf/, "register row icdf-double (G44): the inverse distribution functions return a double at any Digits (or +infinity far in a tail)"],
   [/^prec-g44f1-(evalf-)?erf-|^prec-g44f1-(evalf-)?erfc|^prec-3-UTPN/, "register row erfc-as-1-erf (G44f1): erfc is 1-erf and cancels, a small erf argument returns the argument"],
   [/^g220-normald?-cdf-/, "register row erfc-as-1-erf (G220): Giac prints normald_cdf as (erf(u)+1)/2, whose sum cancels in the lower tail at Digits 40"],
@@ -27,6 +28,8 @@ export const KNOWN_RULES = [
 ];
 // The ids Giac fails on the pin (run.mjs: every line of the known file fails).
 export const KNOWN_IDS = new Set([
+  "g870-solve-x5-1e40x+1-middle-12",
+  "g870-solve-x5-1e40x+1-middle-20",
   "g622-rank-approx-near-singular-1e-39",
   "g220-normald-cdf-neg20-12",
   "g220-normald-cdf-neg40-12",
