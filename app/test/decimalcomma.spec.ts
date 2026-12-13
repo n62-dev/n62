@@ -267,8 +267,9 @@ test("max(1,5) in point mode gives 5; after Settings › Numbers › Decimal mar
   await expect(row).toHaveAttribute("data-latex", /1,5/);
 });
 
-// R100 fix round 1: the units key on a picked row puts its input on the line as the row draws it, not as it was typed.
-test("the units key on the row max(1,5), typed in point mode, puts max(1;5) on the line in comma mode", async ({ page }) => {
+// R1010: the units key on a picked Home row carries its result to Units as a chip, not its input (R100's `;` rule for a
+// picked input holds in Units, where the key takes the input).
+test("the units key on the row max(1,5), typed in point mode, puts its result 5 on the line in comma mode", async ({ page }) => {
   await page.evaluate(() => window.n62.session.setDecimalMark("point"));
   await maxCall(page);
   await tap(page, ["d1", "comma", "d5", "enter"]);
@@ -277,7 +278,7 @@ test("the units key on the row max(1,5), typed in point mode, puts max(1;5) on t
   await tap(page, ["up", "shift", "tmpl"]);
   await expect(page.getByTestId("unit-view")).toBeVisible();
   await inUnits(page);
-  expect(await entryValue(page)).toMatch(/1;5/);
+  expect(await entryValue(page)).toMatch(/^\\res\{\d+\}\{5\}$/);
   await tap(page, ["esc"]);
   await expect(page.getByTestId("unit-view")).toBeHidden();
 });

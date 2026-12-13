@@ -100,7 +100,9 @@ class Sweep {
     const s = await settle(this.page);
     const why: string[] = [];
     if (s.view) why.push("the view stays");
-    if (s.line !== taken) why.push(`line ${taken} → ${s.line}`);
+    // R1010: a picked row is carried as its result chip, a new one (a new id) each time the view is opened again
+    const bare = (l: string): string => l.replace(/\\res\{\d+\}/g, "\\res{}");
+    if (bare(s.line) !== bare(taken)) why.push(`line ${taken} → ${s.line}`);
     if (s.pick) why.push("a row is still picked");
     if (s.focus !== "line") why.push(`focus on ${s.focus}`);
     if (why.length > 0) this.bad.set(`${this.name} ${id}`, why.join("; "));

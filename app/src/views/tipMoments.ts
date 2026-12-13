@@ -6,7 +6,8 @@
 //   marks  the first finished ≈ or ⚠ row;
 //   fold   a finished row when the history holds three or more (the third Enter of a fresh profile);
 //   line   the first time the line runs past its field (after a key);
-//   units  the first unit view (Shift + Units, or a unit picked in Find).
+//   units  the first unit view (Shift + Units, or a unit picked in Find); a view that opens with R1011's units.first card
+//          up or on its way brings none, the note comes at the next one (R1011f1).
 // One row brings one note, in that order (rows, marks, fold); one not shown stays due for a later row. The note is one card's
 // words in the history's note row style (R98), its last row, under the newest; no dim, no overlay. It takes no press (a key
 // or a tap under it does its job) and goes at the first key once it has been up for READ_MS, or at the next finished row.
@@ -14,6 +15,7 @@
 // a hint (views/hintHost.ts) or a sheet: it waits for its next moment.
 import "./tipMoments.css";
 import { tipsText } from "../i18n/enTips.ts";
+import { hintDue } from "../state/hints.ts";
 import { MOMENTS, markTipsSeen, tipDue, type TipId } from "../state/tipsSeen.ts";
 
 /** A key sooner than this after a note came leaves it up (it is read); test/tipsinplace.spec.ts reads the same number. */
@@ -29,6 +31,8 @@ let up: { el: HTMLElement; at: number; ro: ResizeObserver | undefined } | null =
 let armed = false;
 let lastRow: Element | undefined;
 let observer: MutationObserver | undefined;
+/** R1011f1: this unit view had the units.first card: its note waits for the next. */
+let held = false;
 const opts = { capture: true, passive: true } as const;
 
 const history = (): HTMLElement | null => document.querySelector<HTMLElement>("section.history");
@@ -94,7 +98,10 @@ function look(): void {
       if (next) show(next);
     }
   }
-  if (tipDue("units") && document.querySelector('[data-testid="unit-field"]')) show("units");
+  if (!document.querySelector('[data-testid="unit-field"]')) held = false;
+  // due: the card's chunk is still on its way (hintHost.ts marks it seen as it draws it)
+  else if (hintDue("units.first", true) || document.querySelector('.hint[data-hint="units.first"]')) held = true;
+  else if (!held && tipDue("units")) show("units");
 }
 
 /** Start watching for the moments (once; tipsHost.ts startTips, once the record is read). */

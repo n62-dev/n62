@@ -55,7 +55,8 @@ export function lineKeeper(kv: Kv): LineKeeper {
       const rec = keptRecord(line, units);
       if (!rec && !stored) return;
       stored = rec !== null;
-      void kv.set(LINE_KEY, rec);
+      // R1010: a chip taken from a row (a unit result's unit) is the session's proxy, which IndexedDB cannot copy
+      void kv.set(LINE_KEY, rec && (JSON.parse(JSON.stringify(rec)) as object));
     },
   };
 }

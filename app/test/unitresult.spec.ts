@@ -423,7 +423,8 @@ test.describe("the row at phone widths", () => {
 });
 
 // R259 (bu-7): × on an empty line starts with Ans (docs/04 2.8), and the unit view reads it: the view's last result (Home's
-// or CAS's, as Enter there reads it), once, when the view opens. Expected values derived: 7 × 2 = 14, 5 × 2 = 10.
+// or CAS's, as Enter there reads it), once, when the view opens: R1010: as its result chip on Units' line, so the chip takes
+// the first box. Expected values derived: 7 × 2 = 14, 5 × 2 = 10, 3 m × 2 m = 6 m².
 test.describe("Ans in the unit view (R259)", () => {
   test.beforeEach(async ({ page }) => {
     await open(page, "");
@@ -463,8 +464,8 @@ test.describe("Ans in the unit view (R259)", () => {
     await expect(result(page)).toHaveAttribute("data-unit", "m");
   });
 
-  // R963 (bu-3): the view's row keeps the Ans it read (the snapshot, as a Home row's, G642): a later result changes Ans, never
-  // the row's drawing. Derived: Ans was 7 (Home) and 5 (CAS).
+  // R963 (bu-3): the view's row keeps the Ans it read (R1010: as its chip): a later result changes Ans, never the row's
+  // drawing. Derived: Ans was 7 (Home) and 5 (CAS).
   const chipIn = (page: Page, k: number) => page.locator("article.item[data-status]").nth(k).locator('.in [style*="--chip-tint"]');
   const leaveAndEnter9 = async (page: Page, rows: number): Promise<void> => {
     await tap(page, ["esc"]);
@@ -478,8 +479,8 @@ test.describe("Ans in the unit view (R259)", () => {
     await ansTimes2InM(page);
     await expect(result(page)).toHaveAttribute("data-text", "14");
     await leaveAndEnter9(page, 2); // (R1008: in Units' list, the view's row and the 9's)
-    const kept = await page.evaluate(() => ({ ans: window.n62.session.units[0]?.ans, src: window.n62.session.home[0]?.uid }));
-    expect(kept.ans).toMatchObject({ value: "7", shown: "7", from: kept.src });
+    const kept = await page.evaluate(() => Object.values(window.n62.session.units[0]?.chips ?? {}).map((c) => c.value));
+    expect(kept).toEqual(["7"]);
     await expect(chipIn(page, 0)).toHaveText("7");
   });
 
@@ -492,8 +493,8 @@ test.describe("Ans in the unit view (R259)", () => {
     await ansTimes2InM(page);
     await expect(result(page)).toHaveAttribute("data-text", "10");
     await leaveAndEnter9(page, 2); // (R1008: in Units' list, the view's row and the 9's)
-    const kept = await page.evaluate(() => ({ ans: window.n62.session.units[0]?.ans, src: window.n62.session.cas[0]?.uid }));
-    expect(kept.ans).toMatchObject({ value: "5", shown: "5", from: kept.src });
+    const kept = await page.evaluate(() => Object.values(window.n62.session.units[0]?.chips ?? {}).map((c) => c.value));
+    expect(kept).toEqual(["5"]);
     await expect(chipIn(page, 0)).toHaveText("5");
   });
 
@@ -506,7 +507,7 @@ test.describe("Ans in the unit view (R259)", () => {
     await expect(result(page)).toHaveCount(0);
   });
 
-  test("a 3 m unit row as Ans: Ans × 2 in m is refused with its own line, no number", async ({ page }) => {
+  test("a 3 m unit row as Ans: Ans × 2 in m reads its unit, = 6 m² (R1010; refused before, R259)", async ({ page }) => {
     await tap(page, ["d3"]);
     await unitsKey(page);
     await plan(page, "d9 enter enter");
@@ -514,8 +515,11 @@ test.describe("Ans in the unit view (R259)", () => {
     await tap(page, ["esc"]);
     await page.waitForFunction(() => window.n62.unitView === undefined);
     await page.evaluate(() => window.n62.entry.clear());
-    await ansTimes2InM(page);
-    await expect(page.getByTestId("unit-message")).toHaveText("Ans has a unit here: use its row's chip");
-    await expect(result(page)).toHaveCount(0);
+    await tap(page, ["mul", "d2"]);
+    await expect.poll(() => line(page)).toMatch(/^\\ans\\times2$/);
+    await unitsKey(page);
+    await plan(page, "d9 enter"); // Ans's box holds m, the caret in the 2's: m, then Eval
+    await expect(result(page)).toHaveAttribute("data-text", "6");
+    await expect(result(page)).toHaveAttribute("data-unit", "m²");
   });
 });

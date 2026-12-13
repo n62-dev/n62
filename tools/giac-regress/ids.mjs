@@ -9,6 +9,8 @@ import { readdirSync } from "node:fs";
 // backlog package. A rule that matches a case Giac gets right is reported by the run (a known line that passes); a failing case no rule
 // matches stays in the check file, and the run reports it. Only the ids of KNOWN_IDS are known lines.
 export const KNOWN_RULES = [
+  [/^g870-keep-csolve-quintic-root[34]-40/, "proot gives the complex pair to about 37 digits at Digits 50, on stock too; the app shows 12 confirmed digits"],
+  [/^g870-solve-x5-1e40x\+1-middle-/, "realroot isolates to an absolute width, 10^-(Digits+3): a root of 10^-40 has 3 right digits at Digits 40 (the app shows it with ⚠0)"],
   [/^(g47-)?(prec-g44f?\d?-)?(prec-2-)?(normald|student|chisquare|fisher)_icdf|^prec-g44f?\d?-(normald|student|chisquare|fisher)_icdf|^g47-normald_icdf/, "register row icdf-double (G44): the inverse distribution functions return a double at any Digits (or +infinity far in a tail)"],
   [/^prec-g44f1-(evalf-)?erf-|^prec-g44f1-(evalf-)?erfc|^prec-3-UTPN/, "register row erfc-as-1-erf (G44f1): erfc is 1-erf and cancels, a small erf argument returns the argument"],
   [/^g220-normald?-cdf-/, "register row erfc-as-1-erf (G220): Giac prints normald_cdf as (erf(u)+1)/2, whose sum cancels in the lower tail at Digits 40"],
@@ -27,6 +29,10 @@ export const KNOWN_RULES = [
 ];
 // The ids Giac fails on the pin (run.mjs: every line of the known file fails).
 export const KNOWN_IDS = new Set([
+  "g870-keep-csolve-quintic-root3-40",
+  "g870-keep-csolve-quintic-root4-40",
+  "g870-solve-x5-1e40x+1-middle-12",
+  "g870-solve-x5-1e40x+1-middle-20",
   "g622-rank-approx-near-singular-1e-39",
   "g220-normald-cdf-neg20-12",
   "g220-normald-cdf-neg40-12",
@@ -569,6 +575,9 @@ export const PATCHED_IDS = new Map([
   // G405: solve kept one of two close real roots that realroot isolated (patch 0050; stock and Parisse's source give 2 or a
   // wrong count); the g405-keep-* rows pass on stock and stay in the check file
   ...["solve-cubic-x3-3x+2-1e-30-third-30", "size-solve-cubic-x3-3x+2-1e-30-12", "size-solve-quintic-x5-5x+4-1e-30-30", "size-solve-cubic-x3-5x2+7x-3+1e-60-30"].map((k) => [`g405-${k}`, "0050-proot-huge-coefficients.patch"]),
+  // G870: the quintic's real roots above 14 digits (patch 0050; stock isolates them to epsilon 1e-12, every digit past the
+  // 12th wrong); g870-keep-* passes on stock and stays in the check file
+  ...[20, 40].flatMap((d) => [0, 1, 2].map((k) => [`g870-solve-quintic-root${k}-${d}`, "0050-proot-huge-coefficients.patch"])),
   // G793, G793f1: usual.cc _lcm kept the sign of the product of integers and of fractions of integers (lcm(-4,6) = -12, lcm(1/2,-1/3) = -1); the
   // g793*-keep-* rows pass on stock and stay in the check file (the list results of the *-pairs-* rows and the *-cas-* rows are not exported)
   ...["lcm-neg4-6", "lcm-4-neg6", "lcm-list-neg4-6-10", "lcm-neg3-neg5-neg7", "lcm-neg2^70-3", "lcm-neg4-alone"].map((k) => [`g793-${k}`, "0065-lcm-integers-positive.patch"]),
