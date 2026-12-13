@@ -103,7 +103,7 @@
 +        if (!odd_root_of_free_power(B,pf._VECTptr->back(),contextptr))
 +          continue;
 +        gen a=B._SYMBptr->feuille._VECTptr->front(),m=B._SYMBptr->feuille._VECTptr->back()*pf._VECTptr->back();
-+        gen K=identificateur(" n62_g837_k"+print_INT_(int(kin.size())));
++        gen K=identificateur(" n_odd_k"+print_INT_(int(kin.size())));
 +        pin.push_back(lp[i]);
 +        pout.push_back(K*pow(a,m,contextptr));
 +        kin.push_back(K);
