@@ -156,7 +156,7 @@ export class EntryController {
     return pruneChips(this.table, this.value);
   }
   clear(): void {
-    clearLeft(); // R1009: the line's boxes go with it (Store ▶, Enter, Esc); Undo brings both back
+    clearLeft(this.mf?.value); // R1009: the line's boxes go with it (Store ▶, Enter, Esc); Undo brings both back
     this.recalledIn = null;
     this.queue = [];
     this.pendingValue = undefined;

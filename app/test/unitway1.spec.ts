@@ -197,6 +197,26 @@ test.describe("Units, way 1 (R1009)", () => {
     expect(await boxes(page)).toEqual(["", ""]);
   });
 
+  test("a line emptied with ⌫ drops its units: 5 × 3 typed then has empty boxes", async ({ page }) => {
+    await filled(page);
+    await tap(page, Array<string>(8).fill("bksp")); // 1200×2.5
+    expect(await line(page)).toBe("");
+    await tap(page, ["d5", "mul", "d3", "enter"]);
+    await settled(page);
+    expect(await boxes(page)).toEqual(["", ""]);
+  });
+
+  test("a formula edited, cleared with Esc and brought back with Undo keeps its boxes", async ({ page }) => {
+    await filled(page);
+    await tap(page, ["bksp", "d6", "esc"]); // 2.6
+    expect(await line(page)).toBe("");
+    await tap(page, ["undo"]);
+    expect(await line(page)).toBe("1200\\times2.6");
+    await tap(page, ["enter"]);
+    await settled(page);
+    expect(await boxes(page)).toEqual(["kg", "m / s^2"]);
+  });
+
   test("a tap on a box goes there, a tap on the formula goes back with the boxes kept", async ({ page }) => {
     await tap(page, [...FORCE, "enter"]);
     await settled(page);

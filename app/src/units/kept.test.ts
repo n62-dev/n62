@@ -9,10 +9,9 @@ const slots = { u1: { tokens: [{ unit: "m" }] } };
 describe("the boxes of the line the unit view left (R1009)", () => {
   beforeEach(dropLeft);
 
-  it("stay through edits, a delete to empty too; a whole other line drops them", () => {
+  it("stay through edits; a whole other line drops them", () => {
     leaveLine("9.81", slots);
     lineEdited("9.8", false);
-    lineEdited("", false);
     lineEdited("9", false);
     expect(keptBoxes()).toEqual({ latex: "9.81", slots });
     dropLeft();
@@ -38,6 +37,28 @@ describe("the boxes of the line the unit view left (R1009)", () => {
     lineEdited("9.81", false);
     lineEdited("9.81", true);
     expect(keptBoxes()).toBeUndefined();
+  });
+
+  it("go with a line an edit empties (⌫): the Undo back revives them, anything typed after starts a new line", () => {
+    leaveLine("9.81", slots);
+    lineEdited("9", false);
+    lineEdited("", false);
+    expect(keptBoxes()).toBeUndefined();
+    lineEdited("9.81", true);
+    expect(keptBoxes()?.slots).toBe(slots);
+    lineEdited("", false);
+    lineEdited("5", false);
+    lineEdited("9.81", true);
+    expect(keptBoxes()).toBeUndefined();
+  });
+
+  it("come back with the Undo of a clear of a line edited since the view left it", () => {
+    leaveLine("9.81", slots);
+    lineEdited("9.82", false);
+    clearLeft("9.82");
+    clearLeft(""); // (a second Esc, on the empty line)
+    lineEdited("9.82", true);
+    expect(keptBoxes()?.slots).toBe(slots);
   });
 
   it("are set aside with their line and put back (a place switch)", () => {

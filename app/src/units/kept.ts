@@ -13,6 +13,8 @@ export interface Boxes {
   slots: Readonly<Record<string, UnitSlot>>;
   /** The line was cleared: nothing reads them until an Undo brings the line back. */
   cleared?: boolean;
+  /** The line a clear took, when it was edited since `latex`: its Undo brings the boxes back too. */
+  gone?: string;
 }
 
 let left: Boxes | undefined;
@@ -21,14 +23,16 @@ let left: Boxes | undefined;
 export const leaveLine = (latex?: string, slots?: Boxes["slots"]): void => void (left = latex === undefined || !slots ? undefined : { latex, slots });
 /** A whole other line, or the line was sent: no boxes for what comes next. */
 export const dropLeft = (): void => leaveLine();
-/** Esc, Clear: the boxes go with the line. */
-export const clearLeft = (): void => void (left && (left.cleared = true));
-/** The line is now `line` after an edit, `undone` by Undo or Redo: after a clear, only the Undo that brings the line back
- *  revives them, and any other edit is a new line's; a Redo of that clear takes them again. */
+/** Esc, Clear: the boxes go with the line `gone`. */
+export const clearLeft = (gone?: string): void => void (left && !left.cleared && Object.assign(left, { cleared: true, gone }));
+/** The line is now `line` after an edit, `undone` by Undo or Redo. An edit that empties it (⌫) clears it as Esc does. After
+ *  a clear, only the Undo that brings the line back revives them, and any other edit is a new line's; a Redo of that clear
+ *  takes them again. */
 export function lineEdited(line: string | undefined, undone: boolean): void {
   if (!left) return;
-  if (undone) left.cleared = line !== left.latex && (left.cleared || line === "");
+  if (undone) left.cleared = line !== left.latex && line !== left.gone && (left.cleared || line === "");
   else if (left.cleared) left = undefined;
+  else if (line === "") Object.assign(left, { cleared: true, gone: undefined });
 }
 /** The boxes of the line, to map onto its text; none once it was cleared. */
 export const keptBoxes = (): Boxes | undefined => (left?.cleared ? undefined : left);
