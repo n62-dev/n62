@@ -7,7 +7,7 @@ export const enAbout = {
   "report.row": "Report a problem",
   "report.copied": "Copied. The form opens: paste the report into it",
   "report.openBy": "Copied. Open github.com/n62-dev/n62/issues/new and paste it",
-  "title": "About N62",
+  "title": "About n62",
   "aboutTitle": "About",
   "hint": "Version, source, GPL-3.0",
   "parts": "Parts we use and their licences",
@@ -37,7 +37,7 @@ export const enAbout = {
   "version": "Version",
   "licence": "Licence",
   "source": "Source code",
-  /** R285: the engine this browser runs and whether N62 was tested on it (state/browser.ts). */
+  /** R285: the engine this browser runs and whether n62 was tested on it (state/browser.ts). */
   "browser": "Browser",
   "engine.blink": "Blink (Chrome)",
   "engine.gecko": "Gecko (Firefox)",
@@ -46,12 +46,12 @@ export const enAbout = {
   "tested": "tested",
   "notTested": "not tested",
   "credits": "Credits",
-  "credits.text": "N62 is free software under the GNU General Public License, version 3 or later, with no warranty. It stands on the work of others: the Giac computer algebra system by Bernard Parisse and its authors, with GMP, MPFR and GSL under it; MathLive by Arno Gourdol for the entry line and the result display; libqalculate by Hanna Knutsson for the names and titles of units and constants and for their numbers (unit factors, constant values and uncertainties, checked in as find/factors.yaml); JSXGraph for the plots; Svelte, Vite and Capacitor for the app; the colour scheme Solarized. Every part, its licence and its full licence text are listed under Parts we use.",
-  /** R149: the credits sheet (N62, then Enter). The story is the owner's own words (2026-11-20). */
-  "credits.title": "N62",
-  "credits.story": "N62 stands for \"Number Six Two\": six is the first perfect number, and two is the first prime number.",
+  "credits.text": "n62 is free software under the GNU General Public License, version 3 or later, with no warranty. It stands on the work of others: the Giac computer algebra system by Bernard Parisse and its authors, with GMP, MPFR and GSL under it; MathLive by Arno Gourdol for the entry line and the result display; libqalculate by Hanna Knutsson for the names and titles of units and constants and for their numbers (unit factors, constant values and uncertainties, checked in as find/factors.yaml); JSXGraph for the plots; Svelte, Vite and Capacitor for the app; the colour scheme Solarized. Every part, its licence and its full licence text are listed under Parts we use.",
+  /** R149: the credits sheet (n62, then Enter). The story is the owner's own words (2026-11-20). */
+  "credits.title": "n62",
+  "credits.story": "n62 stands for \"Number Six Two\": six is the first perfect number, and two is the first prime number.",
   "credits.madeWith": "Made with",
-  "credits.licence": "N62 is free software under the GNU General Public License, version 3 or later, with no warranty.",
+  "credits.licence": "n62 is free software under the GNU General Public License, version 3 or later, with no warranty.",
   "noText": "No licence text in the app",
   "copyright": "No copyright line given",
 } as const;

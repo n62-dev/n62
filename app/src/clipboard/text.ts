@@ -393,7 +393,7 @@ export function sessionLatex(items: readonly CopySource[], o: TextOptions, ctx: 
     const reason = why ? `\\quad\\text{(${latexText(why.replace(/^⚠\s*/, "").replace(/ · /g, "; "))})}` : "";
     return `\\begin{align*}${exportLatex(`${input} &${rel} ${result}`)}${reason}\\end{align*}`;
   });
-  return lines.length ? [`% N62 ${version} · preview: the form of this file can change`, ...lines].join("\n") + "\n" : "";
+  return lines.length ? [`% n62 ${version} · preview: the form of this file can change`, ...lines].join("\n") + "\n" : "";
 }
 
 /** One CSV field: quoted when it holds the separator, a quote or a line break. */

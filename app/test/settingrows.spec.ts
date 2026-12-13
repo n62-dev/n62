@@ -2,7 +2,7 @@
 // R876 (docs/05 3.4, docs/mockups/settings-rows.html sections 1 to 3; the owner's yes of 2026-11-22): one kind per settings row. A
 // go-to row (Theme, Significant digits, Preset) shows its value and › with no ◀ ▶ buttons, and the whole row opens its list; the ◀ ▶
 // keys still step it in place. A choice row (Brightness, Decimal mark, Uncertainty) is a button per value; in Settings a tap sets
-// it and the sheet stays, in Mode a tap still closes it. By touch and by keys, 412 × 915 and 360 × 740, N62 Dark and Light.
+// it and the sheet stays, in Mode a tap still closes it. By touch and by keys, 412 × 915 and 360 × 740, n62 Dark and Light.
 import { expect, test, type Page } from "@playwright/test";
 import { open, sheet, sheetKey, tap } from "./helpers.ts";
 
@@ -31,7 +31,7 @@ async function nothingCut(page: Page, id: string): Promise<void> {
 
 for (const size of SIZES) {
   for (const scheme of SCHEMES) {
-    test.describe(`${size.width} × ${size.height}, N62 ${scheme}`, () => {
+    test.describe(`${size.width} × ${size.height}, n62 ${scheme}`, () => {
       test.beforeEach(async ({ page }) => {
         await page.setViewportSize(size);
         await page.emulateMedia({ reducedMotion: "reduce", colorScheme: scheme });
@@ -43,7 +43,7 @@ for (const size of SIZES) {
         await expect(title(page)).toHaveText("Settings › Appearance");
         await expect(row(page, "theme").getByTestId("step-down")).toHaveCount(0);
         await expect(row(page, "theme").getByTestId("step-up")).toHaveCount(0);
-        await expect(row(page, "theme").getByTestId("sheet-value")).toHaveText("N62");
+        await expect(row(page, "theme").getByTestId("sheet-value")).toHaveText("n62");
         await expect(row(page, "theme").locator(".more")).toHaveText("›");
         await expect(row(page, "theme").locator(".text .dots.under i")).toHaveCount(5);
         await nothingCut(page, "theme");

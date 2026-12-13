@@ -276,13 +276,13 @@ describe.skipIf(!giacAvailable())("the unit row (R63, real Giac)", () => {
     const rows = [s.home[0], back].map((r) => JSON.parse(sessionLine(r as HistoryItem, { t: new Date(0), app: "0.1.0" }) ?? "null") as PyRow);
     const py = translateRows(rows, { app: "0.1.0" });
     expect(py).not.toContain("NOT TRANSLATED");
-    expect(py).toContain("_2 = _1*(2*ureg.m)  # N62: = 10 m");
+    expect(py).toContain("_2 = _1*(2*ureg.m)  # n62: = 10 m");
     // control: Ans read from that unit row is its Quantity (R61's chip, with its unit) in the view; no number to write
     const unitAns = s.ansOf(back, s.chipFor(back)!);
     expect(unitAns.unit).toBeDefined();
     const again = unitRow({ line: "\\ans\\times2", chips: {}, q, slots: { u1: M }, input: "\\ans\\times2\\,\\mathrm{m}", digits: 12, ans: unitAns });
     const line = JSON.parse(sessionLine({ ...again, id: 9, uid: "r9" } as HistoryItem, { t: new Date(0), app: "0.1.0" }) ?? "null") as PyRow;
     expect(line.ans).toBeUndefined();
-    expect(translateRows([...rows, line], { app: "0.1.0" })).toContain("# N62 NOT TRANSLATED (Ans: this line does not keep its value)");
+    expect(translateRows([...rows, line], { app: "0.1.0" })).toContain("# n62 NOT TRANSLATED (Ans: this line does not keep its value)");
   });
 });

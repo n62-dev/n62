@@ -14,7 +14,7 @@ export const enEngineShown = {
   "error.underflow": "Underflow: the number is too small",
   "error.noValue": "No value found",
   "error.unknownFunction": "Unknown function",
-  "error.notHere": "Not available in N62",
+  "error.notHere": "Not available in n62",
   "error.notSquare": "The matrix is not square",
   "error.lengthsDiffer": "The sizes do not match",
   "error.vectorsOnly": "Dot and cross take two vectors",

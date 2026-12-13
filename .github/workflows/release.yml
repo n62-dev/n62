@@ -110,7 +110,7 @@ jobs:
           {
             cat "docs/release-notes/$v.md"
             echo
-            echo "N62 $TAG, built by the release workflow (run $GITHUB_RUN_ID) from commit $(git rev-parse HEAD)."
+            echo "n62 $TAG, built by the release workflow (run $GITHUB_RUN_ID) from commit $(git rev-parse HEAD)."
             echo
             echo "APK SHA-256 (\`sha256sum -c n62-$v.apk.sha256\`):"
             echo '```'; cat "$apk.sha256"; echo '```'
@@ -121,4 +121,4 @@ jobs:
             echo "libqalculate (engine/qalc/_out/release/SHA256SUMS):"
             echo '```'; cat engine/qalc/_out/release/SHA256SUMS; echo '```'
           } > "$notes"
-          gh release create "$TAG" "$apk" "$apk.sha256" --verify-tag --title "N62 $TAG" --notes-file "$notes" "${pre[@]}"
+          gh release create "$TAG" "$apk" "$apk.sha256" --verify-tag --title "n62 $TAG" --notes-file "$notes" "${pre[@]}"

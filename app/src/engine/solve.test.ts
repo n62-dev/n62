@@ -173,7 +173,7 @@ describe.skipIf(!giacAvailable())("Solve and analysis plumbing (real Giac)", () 
       const eq = mathJsonToGiac(parseLatex(latex, { userFunctions: DEFAULT_USER_FUNCTIONS }), { realOddRoots: true, userFunctions: DEFAULT_USER_FUNCTIONS });
       return h.solve({ kind: "equations", equations: [eq], unknowns: ["x"], guesses: ["1"] }, s);
     };
-    expect(() => solveTyped("\\operatorname{pasx}\\left(1\\right)+x=3")).toThrow(/pasx starts with pas, which N62 keeps for its own names/);
+    expect(() => solveTyped("\\operatorname{pasx}\\left(1\\right)+x=3")).toThrow(/pasx starts with pas, which n62 keeps for its own names/);
     expect(h.eval("pasx").output).toBe("pasx"); // solve1 never ran: its root is unset
     // the same path still solves (derived: 2+x = 3 at x = 1)
     expect(solveTyped("2+x=3").roots[0]!.result.display).toBe("1");

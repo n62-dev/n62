@@ -8,7 +8,7 @@ export const enTrust = {
   "trust.patches": "{total} Giac patches. {sent} sent to the author: he wrote that {reported} should be integrated and applied {applied} in his {authorDate} source, with differences being resolved; {waiting} more wait for his answer; {notSent} not sent.",
   "trust.gate": "When the engine, the parser or the units change, the golden gate re-runs the answers; when a golden file changes, the oracle recomputes the expected values.",
   "trust.traps": "Where a plain double goes wrong",
-  "trust.n62": "N62",
+  "trust.n62": "n62",
   "trust.refused": "refused",
   "trust.true": "True value",
   "trust.double": "A plain double",
