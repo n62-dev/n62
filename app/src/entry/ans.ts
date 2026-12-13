@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// docs/04 2.8: on an empty Home or CAS entry line, these operators start with Ans, as on the reference
+// docs/04 2.8: on an empty Home, CAS or Units entry line (R1010), these operators start with Ans, as on the reference
 // (spec/mapping/vc-2026-10-11/keys.yaml r9c5, r10c5, r5c1: "Ans+ on an empty line"); Store ▶ too (Shift + ᴇ; owner,
 // 2026-10-19, G2 item 58: decisions.md "R15c Store"). (−) stays negation.
 import type { Layer } from "../keyboard/keyboard.ts";

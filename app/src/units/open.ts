@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R24c: the units key (Shift + Tmpl, a flick up on Tmpl) opens the unit view in the entry line's place (docs/04 4.3,
-// docs/archive/r9-unit-pad.md 2.1): the line (or a picked row's input) read-only with its slots, the pad up on the
-// keys (R24b). R1008: the view is Units' (the place, a session View as CAS is): from Home or CAS the key goes to Units on a copy
-// of the typed line, and the line it came from stays as it was; results are Units' rows (R1007's list). Key owners while it is up (docs/04 5.5): an open sheet (Find on units), then the pad's cells
+// docs/archive/r9-unit-pad.md 2.1): the line read-only with its slots, the pad up on the keys (R24b). R1008: the view is
+// Units' (the place, a session View as CAS is): results are Units' rows (R1007's list). R1010: from Home or CAS the key is
+// "units on this": Units' line takes a picked row's result, else Ans on an empty line, else a copy of the typed line, and
+// the line it came from stays as it was; in Units a picked row's input. Ans is read as the boxes are laid out: its result
+// chip (value, σ and unit as they are then) takes the word's place on the line, so a later result never changes it. Key owners while it is up (docs/04 5.5): an open sheet (Find on units), then the pad's cells
 // (UnitPad.route), then this view for the keys that are no cell (◀ ▶ between slots, Esc leaves and the line keeps its
 // slots, a key that changes place leaves first, Settings and Mode open over the view and close back onto it, R838, Store ▶
 // stores the result with its unit, R353, ☰ opens its tools and Constants over it, R862, Help the active slot's units with their exact
@@ -23,7 +25,9 @@ import type { FindItem } from "../find/types.ts";
 import { isFormula } from "./types.ts";
 import { formulaRow } from "./formulaShown.ts";
 import { engineFormat } from "../calc/port.ts";
-import { ANS_KEY, chipKeysIn, type ChipTable } from "../input/chips.ts";
+import type { Chip, ChipTable } from "../input/chips.ts";
+import { commaResult, noDigit } from "../state/displayMode.ts";
+import { putBoxes, takeBoxes } from "./kept.ts";
 import { END, nameChips, rowIds } from "../input/unitFormula.ts";
 import { openLayer } from "../input/backLayer.ts";
 import { userValuesOf } from "../input/latex-to-giac.ts";
@@ -98,34 +102,67 @@ function lend(entry: RouteCtx["entry"], dead: () => void): () => void {
   };
 }
 
-/** Open the unit view on the line, or on a picked history row's input (it becomes the line). Dead in an app. `unit`: a unit
- *  picked from Find in Home or CAS (R893), put in the active slot as Find on units puts it, through the view's own apply.
+/** R1010: `item`'s result as a chip for the line, drawn as a tapped result is (the bare ⚠ with no confirmed digit; an app
+ *  row's first answer, R368); undefined: it has none to carry. */
+function resultOn({ session, entry }: RouteCtx, item: HistoryItem): string | undefined {
+  const a = item.app && (item.app.kind === "solve" ? item.app.answers[0] : item.app.answer);
+  const chip: Chip | undefined = a ? a.chip : item.status === "done" ? session.chipFor(item) : undefined;
+  if (!chip) return undefined;
+  let shown: string;
+  if (a) {
+    const latex = a.value.replace(/E\+?(-?\d+)$/, "\\times10^{$1}");
+    shown = a.chip.reliableDigits === 0 && !a.chip.warn ? "⚠" : session.decimalComma ? commaResult(latex, true) : latex;
+  } else shown = noDigit(session.mark(item)) ? "⚠" : session.display(item).latex;
+  return entry.chip(shown, chip);
+}
+
+const ANS = /\\ans(?![A-Za-z])/g;
+/** R1010: `latex` with each Ans as `chip`, in brackets beside a number or a chip: Ans multiplies what stands beside it
+ *  unwritten, a result chip does not (parse.ts besideResult). */
+const chipForAns = (latex: string, chip: string): string =>
+  latex.replace(ANS, (ans, at: number) =>
+    /[\d.}]$/.test(latex.slice(0, at).trimEnd()) || /^\s*(?:[\d.]|\\res(?![a-z])|\\ans(?![A-Za-z]))/.test(latex.slice(at + ans.length)) ? `\\left(${chip}\\right)` : chip);
+
+/** Open the unit view on Units' line, from Home or CAS with what the key points at carried to it (R1010), in Units with a
+ *  picked row's input. Dead in an app. `unit`: a unit picked from Find (R893), put in the active slot as Find on units puts
+ *  it, through the view's own apply; from Home or CAS on an empty line of Units (`1 ‹unit›`, R1010).
  *  `now`: calculate at once (R1009: Shift + Enter on Units' formula). */
 export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem, now?: boolean): Promise<void> {
   const session = c.session; // (read once: the chunk is at its size pin)
   const entryEl = document.querySelector<HTMLElement>(".entry");
   const fieldEl = entryEl?.querySelector<HTMLElement>(".field");
   if (visit || c.shell.app !== null || !entryEl || !fieldEl) return c.dead();
-  // R259: Ans is the place's last result where the key was pressed (Home's, CAS's or Units', as Enter there reads it,
-  // session.submit), read once here (R1010 changes it). Only the parse gets it (unread unless the line holds \ans); the row keeps
-  // the line's chips (Ans is never stored)
-  const ans = session.lastChip();
+  // Ans is the last result of the place where the key was pressed (Home's, CAS's or Units')
   const src = targetRow(session.items);
+  const inUnits = session.view === "units";
+  // What Units' line takes (undefined: it stays as it is). R100: a picked row's input in comma mode has its commas as `;`.
+  // From Home or CAS: a picked row's result, else Ans on an empty line, else a copy of the typed line (none of these: as left)
+  const typed = inUnits
+    ? row && session.input(row)
+    : unit
+      ? ""
+      : ((row && resultOn(c, row)) ?? (c.entry.empty ? src && resultOn(c, src) : c.entry.value));
+  const taken = inUnits ? row?.chips : c.entry.chips;
   // R1008: from Home or CAS the view goes to Units (the pick goes, it names that place's row; not App's goTo, whose shell.close is
-  // for apps): Units' own line takes a copy of the typed line, or the picked row's input, and the line left stays as it was (main.ts
-  // sets it aside). In Units a picked row's input replaces its line (Undo brings it back). R100: in comma mode its commas as `;`
-  const typed = row ? { latex: session.input(row), chips: row.chips } : session.view === "units" ? undefined : { latex: c.entry.value, chips: c.entry.chips };
-  if (session.view !== "units") {
+  // for apps): the line left stays as it was (main.ts sets it aside). The set is Undo's (in Units it brings the old line back)
+  if (!inUnits) {
     c.picked = null;
     session.setView("units");
   }
-  if (typed) c.entry.set(typed.latex, typed.chips);
+  // Each Ans on the line as the chip of its last result: a copied line's is Home's or CAS's, never Units'; Units' own line's is
+  // Units'. No result there: the word stays, and the parse says so
+  const before = typed ?? c.entry.value;
+  const last = typed === undefined ? targetRow(session.units) : src;
+  const ansChip = before.match(ANS) && last ? resultOn(c, last) : undefined;
+  const next = ansChip ? chipForAns(before, ansChip) : before;
+  // (Units' own line with its Ans read keeps its boxes; a whole other line has none)
+  const boxes = typed === undefined ? takeBoxes() : undefined;
+  if (typed !== undefined || next !== before) c.entry.set(next, taken ?? c.entry.chips);
+  if (boxes) putBoxes(boxes);
   const line = c.entry.value;
   const chips = c.entry.chips;
-  // R963 (bu-3): the row keeps that Ans as a Home row does (Session.ansOf: the drawing, Copy and Python read the value it had)
-  const ansSnap = ans && src && chipKeysIn(line).has(ANS_KEY) ? session.ansOf(src, ans) : undefined;
   // R315: and the stored names with a unit, each read as a result chip (input/unitFormula.ts nameChips)
-  const parseChips: ChipTable = { ...nameChips(session.userNames), ...chips, ...(ans && { [ANS_KEY]: ans }) };
+  const parseChips: ChipTable = { ...nameChips(session.userNames), ...chips };
   const me = {};
   visit = me;
   let made: UnitView | undefined;
@@ -177,7 +214,12 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
     if (!Field) return c.dead();
     // R63: a picked unit row shows its slots again. Only the picked row: a line typed again (after a relaunch too) is a
     // new request, so its slots start empty and the keys typed into them are the whole unit (72 km/h, not km/h km/h)
-    const seed = row && rowIds(row.units, line, parseChips); // R346: an R315 row's names' slots by today's ids
+    let seed = row && rowIds(row.units, before, parseChips); // R346: an R315 row's names' slots by today's ids
+    // R1010: an Ans read as a chip takes a box of its own: the row's units stay with their numbers (input/unitBoxes.ts)
+    if (seed && next !== before) {
+      putBoxes({ latex: before, slots: seed });
+      seed = undefined;
+    }
     /** The Units row of this visit's result (R63, R1008): a later result takes its place. */
     let rowId: number | undefined;
     /** R838: the angle unit and the digits as one text ("rad12"), those of the last request in `was` (the engine's facts, σ's
@@ -217,7 +259,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
       reset: (latex, ids) => lockedValue(mf, latex, ids),
       constUnit: (id) => constUnits({ formula: "", slots: [], consts: [id] }, table)[0]?.text, // R929
       result: (q, key) => {
-        const r = { line, chips, key, slots: view.filled(), input: view.drawn(), digits: session.settings.digits, job, ans: ansSnap };
+        const r = { line, chips, key, slots: view.filled(), input: view.drawn(), digits: session.settings.digits, job };
         rowId = putRow(session, isFormula(q) ? formulaRow(r, q) : unitRow({ ...r, q }), rowId, "units"); // R347: a formula's row (its chunk is in); R1008: in Units' list
       },
       angle: () => session.settings.angle, // R347: a formula's key says "angles in rad"

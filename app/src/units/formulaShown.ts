@@ -123,7 +123,7 @@ export function formulaRows(s: FormulaShown, p: PanelParts): HTMLElement[] {
  *  as Copy writes it; `units` keeps the unit and the key line after it, drawn and copied with it (state/displayMode.ts
  *  renderNumeric, Session.display: `m*v^2/25920 J (m in g, v in km/h)`). The drawing is Giac's text in radians (DEG's angles
  *  written out), so it reads the same in either angle mode and after a relaunch. */
-export function formulaRow({ line, chips, slots, input, job, ans, key = "" }: Omit<RowIn, "q">, f: FormulaResult): Omit<HistoryItem, "id"> {
+export function formulaRow({ line, chips, slots, input, job, key = "" }: Omit<RowIn, "q">, f: FormulaResult): Omit<HistoryItem, "id"> {
   const s = formulaShownOf(f, key);
   const tail = key ? `(${key})` : "";
   const units: UnitRow = {
@@ -148,7 +148,6 @@ export function formulaRow({ line, chips, slots, input, job, ans, key = "" }: Om
     approximate: !f.exact,
     ...(f.exact ? {} : { inexactInput: true }),
     ...(Object.keys(chips).length ? { chips } : {}),
-    ...(ans ? { ans } : {}),
     units,
     ...(job ? { angle: job.angle } : {}),
     ...(readsAngleOf(job?.formula) ? { readsAngle: true as const } : {}),
