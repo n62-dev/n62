@@ -65,7 +65,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 Its lines: [research/background-stream.md](research/background-stream.md) (one place, edited there).
 
 ### Next (packages and order: brief section 0)
-- **Units (milestone 5; docs/04 section 4):** the first unit result on the Tab One and the Fairphone 6 (< 1 s). Every name on the line has a unit slot (R346, done): `m·c·T` is checked and worked out as a formula. A letter's slot starts with the unit it last held (R351, done: `units.letters`, data version 9). Units' own list (R1007, done) and its place (R1008, done: Apps 5, slot 2). Gate: tasks 1–4 and 10; a unit in ≤ 4 presses at the median; `units.yaml`; the owner's hand timing.
+- **Units (milestone 5; docs/04 section 4):** the first unit result on the Tab One and the Fairphone 6 (< 1 s). Every name on the line has a unit slot (R346, done): `m·c·T` is checked and worked out as a formula. A letter's slot starts with the unit it last held (R351, done: `units.letters`, data version 9). Units' own list (R1007, done) and its place (R1008, done: Apps 5; R1029, done: a pick there leaves slot 2, the Slot 2 sheet sets it). Gate: tasks 1–4 and 10; a unit in ≤ 4 presses at the median; `units.yaml`; the owner's hand timing.
 
 ### Without a package yet
 - **R155f3 (A202, the Tab One):** before MathLive mounts the entry box is 63.35 px, mounted 66.74 px: `--field-h` is 3.4 px short, so the line moves at the mount (bar: 1 px; `checks.device.spec.ts`, marked known).
