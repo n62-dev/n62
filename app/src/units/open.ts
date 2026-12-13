@@ -29,7 +29,7 @@ import type { Chip, ChipTable } from "../input/chips.ts";
 import { noDigit } from "../state/displayMode.ts";
 import { dropLeft, putBoxes, takeBoxes } from "./kept.ts";
 import { END, nameChips, rowIds } from "../input/unitFormula.ts";
-import { appShown, chipForAns } from "../input/unitCarry.ts";
+import { appShown, chipForAns, hasAns } from "../input/unitCarry.ts";
 import { openLayer } from "../input/backLayer.ts";
 import { userValuesOf } from "../input/latex-to-giac.ts";
 import { unitText } from "../i18n/enUnits.ts";
@@ -136,12 +136,23 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
   const src = targetRow(session.items);
   const inUnits = session.view === "units";
   // What Units' line takes (undefined: it stays as it is). R100: a picked row's input in comma mode has its commas as `;`.
-  // From Home or CAS: a picked row's result, else Ans on an empty line, else a copy of the typed line (none of these: as left)
+  // From Home or CAS: a picked row's result, else with no row picked Ans on an empty line, else a copy of the typed line
+  // (none of these: as left)
   const typed = inUnits
     ? row && session.input(row)
     : unit
       ? ""
-      : ((row && resultOn(c, row)) ?? (c.entry.empty ? src && resultOn(c, src) : c.entry.value));
+      : row
+        ? resultOn(c, row)
+        : c.entry.empty
+          ? src && resultOn(c, src)
+          : c.entry.value;
+  // A picked row, or a copied line's Ans, with no value to carry (an error, a text too long for a chip, R44): dead, with the reason,
+  // never another value in its place
+  if (!inUnits && ((row && !typed) || (typed && hasAns(typed) && !(src && resultOn(c, src))))) {
+    c.withClip((x) => x.say(unitText("units.carry.none"), 1500));
+    return c.dead();
+  }
   const taken = inUnits ? row?.chips : c.entry.chips;
   // R1008: from Home or CAS the view goes to Units (the pick goes, it names that place's row; not App's goTo, whose shell.close is
   // for apps): the line left stays as it was (main.ts sets it aside). What Units' line takes is Undo's (it brings the old line back)

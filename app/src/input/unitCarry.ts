@@ -7,10 +7,12 @@ import type { Chip } from "./chips.ts";
 
 const ANS = /\\ans(?![A-Za-z])/g;
 
+export const hasAns = (latex: string): boolean => latex.search(ANS) >= 0;
+
 /** `latex` with each Ans as the result chip `make` gives (none, or no Ans: as it is), in brackets beside a number or a
  *  chip: Ans multiplies what stands beside it unwritten, a result chip does not (parse.ts besideResult). */
 export function chipForAns(latex: string, make: () => string | undefined): string {
-  const chip = latex.search(ANS) < 0 ? undefined : make();
+  const chip = hasAns(latex) ? make() : undefined;
   if (!chip) return latex;
   return latex.replace(ANS, (ans, at: number) => {
     const beside = /[\d.}]$/.test(latex.slice(0, at).trimEnd()) || /^\s*(?:[\d.]|\\res(?![a-z])|\\ans(?![A-Za-z]))/.test(latex.slice(at + ans.length));

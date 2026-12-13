@@ -87,6 +87,39 @@ test.describe("the doors into and out of Units (R1010)", () => {
     expect(await line(page)).toBe("");
   });
 
+  // a CAS text over 2 kB has no chip (R44): there is nothing to carry, and neither Ans (3) nor the typed line may go in
+  // its place
+  const long = async (page: Page): Promise<void> => {
+    await tap(page, ["@cas"]);
+    await page.evaluate(() => window.n62.session.submit("\\operatorname{expand}\\left(\\left(x+1\\right)^{90}\\right)"));
+    await done(page, 1);
+    expect(await page.evaluate(() => window.n62.session.chipFor(window.n62.session.cas[0]!) === undefined), "no chip").toBe(true);
+  };
+  // (a pick needs an empty line, and typing drops it: no typed line can stand beside a picked row)
+  test("a picked row with no value to carry: dead, with the reason", async ({ page }) => {
+    await long(page);
+    await tap(page, ["d3", "enter"]);
+    await done(page, 2);
+    await tap(page, ["up", "up"]);
+    await expect(page.locator('[data-selected="true"]')).toContainText("expand");
+    await flick(page, "tmpl", "up");
+    await expect(page.getByTestId("notice")).toHaveText("This result cannot go to Units");
+    expect(await place(page)).toBe("cas");
+    expect(await line(page)).toBe("");
+    expect(await viewLine(page)).toBeUndefined();
+    expect(await counts(page)).toEqual({ home: 0, cas: 2, units: 0 });
+  });
+
+  test("a copied Ans × 2 whose Ans has no value: dead, so Units' Ans never takes its place", async ({ page }) => {
+    await unitsRow(page); // Units' list holds 5
+    await long(page);
+    await tap(page, ["mul", "d2"]);
+    await flick(page, "tmpl", "up");
+    await expect(page.getByTestId("notice")).toHaveText("This result cannot go to Units");
+    expect(await place(page)).toBe("cas");
+    expect(await line(page)).toBe("\\ans\\times2");
+  });
+
   test("Home's empty line after a result, Shift + Tmpl: Ans as a chip, no row picked", async ({ page }) => {
     await tap(page, ["d7", "enter"]);
     await done(page, 1);
