@@ -41,7 +41,7 @@ for (const [w, h] of [[412, 915], [360, 740]] as const) {
     test.beforeEach(async ({ page }) => {
       await page.setViewportSize({ width: w, height: h });
       await open(page, "engine=fake");
-      await tap(page, ["d5", "enter"]); // a Home row to tap later
+      await tap(page, ["@place", "d5", "d5", "enter"]); // a Units row to tap later (R1008: the view stands in Units, over its list)
       await tap(page, ["d1", "add", "d2"]);
       await unitsKey(page);
     });
@@ -136,7 +136,7 @@ test.describe("R918: a tap on the history under the unit view", () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 412, height: 915 });
     await open(page, "engine=fake");
-    await tap(page, ["d5", "enter"]);
+    await tap(page, ["@place", "d5", "d5", "enter"]); // (R1008: a Units row, the list the view stands over)
     await expect(row(page)).toBeVisible();
     await tap(page, ["d7", "d2", "shift", "tmpl"]);
     await inUnits(page);
@@ -178,7 +178,7 @@ test.describe("R918: a tap on the history under the unit view", () => {
   });
 
   test("the undo note's tap still brings a deleted row back under the view", async ({ page }) => {
-    await page.evaluate(() => window.n62.session.removeItem(window.n62.session.home[0]!));
+    await page.evaluate(() => window.n62.session.removeItem(window.n62.session.units[0]!));
     await expect(page.locator("article.item")).toHaveCount(0);
     await page.getByTestId("undo-note").tap();
     await expect(page.locator("article.item")).toHaveCount(1);
@@ -213,7 +213,7 @@ test("R918: a tap on a row while the view's code loads leaves no pick under the 
     await r.continue();
   });
   await open(page, "engine=fake");
-  await tap(page, ["d5", "enter"]);
+  await tap(page, ["@place", "d5", "d5", "enter"]); // (R1008: a Units row)
   const row = page.locator("article.item").first().locator(".result");
   await expect(row).toBeVisible();
   await tap(page, ["d7", "d2", "shift", "tmpl"]);

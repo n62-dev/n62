@@ -321,14 +321,15 @@ test.describe("a unit picked from Find outside the view (R893)", () => {
     await expect(result(page)).toHaveAttribute("data-text", "3");
     await expect(result(page)).toHaveAttribute("data-unit", "km/h");
     await expect(errors(page)).toHaveCount(0);
-    expect(await page.evaluate(() => window.n62.session.view)).toBe("home");
+    expect(await page.evaluate(() => window.n62.session.view)).toBe("units"); // R1008: the view stands in Units
+    expect(await page.evaluate(() => [window.n62.session.home.length, window.n62.session.units.length])).toEqual([0, 1]);
   }
 
   test("Home, 3, Find, km/h, Enter: the unit view on 3 with km/h in the active slot; Enter: = 3 km/h", async ({ page }) => {
     await threeKmh(page);
   });
 
-  test("CAS, 3, Find, km/h, Enter: the same, the view in Home (R894); CAS gets no row", async ({ page }) => {
+  test("CAS, 3, Find, km/h, Enter: the same, the view in Units (R1008); CAS gets no row", async ({ page }) => {
     await page.evaluate(() => window.n62.session.setView("cas"));
     await expect(page.getByTestId("tab-slot")).toHaveAttribute("aria-selected", "true");
     await threeKmh(page);
@@ -356,14 +357,15 @@ test.describe("a unit picked from Find outside the view (R893)", () => {
     await expect(result(page)).toHaveAttribute("data-text", "3");
     await expect(result(page)).toHaveAttribute("data-unit", "km");
     await expect(errors(page)).toHaveCount(0);
-    expect(await page.evaluate(() => window.n62.session.view)).toBe("home");
+    expect(await page.evaluate(() => window.n62.session.view)).toBe("units"); // R1008: the view stands in Units
+    expect(await page.evaluate(() => [window.n62.session.home.length, window.n62.session.units.length])).toEqual([0, 1]);
   }
 
   test("Home, 3, Find, kilo, the k prefix, Enter: the unit view on 3 with k armed; m, Enter: = 3 km", async ({ page }) => {
     await threeKilo(page);
   });
 
-  test("CAS, 3, Find, the k prefix, Enter: the same, the view in Home (R894); CAS gets no row", async ({ page }) => {
+  test("CAS, 3, Find, the k prefix, Enter: the same, the view in Units (R1008); CAS gets no row", async ({ page }) => {
     await page.evaluate(() => window.n62.session.setView("cas"));
     await expect(page.getByTestId("tab-slot")).toHaveAttribute("aria-selected", "true");
     await threeKilo(page);

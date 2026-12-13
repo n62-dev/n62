@@ -337,6 +337,17 @@ describe("the Entry setting's third value (R253)", () => {
   });
 });
 
+describe("the view part (R1008)", () => {
+  const file = (v: unknown): Uint8Array =>
+    new TextEncoder().encode(JSON.stringify({ "n62-backup": 1, parts: { view: { "@n62": DATA_VERSION, value: v } } }));
+  it("a backup made while in Units (view \"units\") passes checkBackup; an unknown view is refused, naming the part", () => {
+    for (const v of ["home", "cas", "units"]) expect(checkBackup(file(v)).ok, v).toBe(true);
+    const r = checkBackup(file("function"));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.part).toBe("view");
+  });
+});
+
 describe("the userKeysAlpha part (R821)", () => {
   it("every backup part has a name of its own, never the raw key (R821 fix)", () => {
     for (const k of BACKUP_KEYS) expect(partName(k), k).not.toBe(k);

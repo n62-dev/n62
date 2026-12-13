@@ -272,4 +272,10 @@ describe("R305: a row drawn in a base", () => {
   it("says what the Word line means in its format paragraph", () => {
     expect(reportAbout()).toContain("Word: ");
   });
+
+  it("R1008f1: a dropped unit's note names Home in Home's report, not in Units'", () => {
+    const items = [row({ latex: "F\\times2", text: "78.976", unitDropped: true })];
+    expect(workReport(items, session(), head)).toContain("- Note: unit dropped: Home has no units");
+    expect(workReport(items, session(), { ...head, view: "units" })).toContain("- Note: unit dropped: computed without units");
+  });
 });

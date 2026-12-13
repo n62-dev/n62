@@ -16,7 +16,7 @@ import { defaultSettings, migrateSettings, Session, SETTING_CHOICES, SETTINGS_SC
 type Rule = readonly unknown[] | { whole: readonly [number, number] } | { each: readonly unknown[] } | { fields: Readonly<Record<string, Rule>> };
 const BOOL = [true, false] as const;
 
-/** Schema 6 (R966): schema 5's `barSlot` (R782) and the three fields that came after it without a bump: `look.findFull`
+/** Schema 7 (R1008): schema 6 with `barSlot: "units"` (Units, the place). Schema 6 (R966): schema 5's `barSlot` (R782) and the three fields that came after it without a bump: `look.findFull`
  *  (R932), `look.hand` (R781), `uncertainty: "round"` (R884). Add the next schema's shape here, never edit an old one. */
 const SHAPES: Readonly<Record<number, Readonly<Record<string, Rule>>>> = {
   6: {
@@ -44,6 +44,32 @@ const SHAPES: Readonly<Record<number, Readonly<Record<string, Rule>>>> = {
       },
     },
     barSlot: ["cas", "function", "solve"],
+  },
+  7: {
+    digits: { whole: [1, 30] },
+    angle: ["rad", "deg"],
+    format: ["std", "sci", "eng", "pfx"],
+    entry: ["textbook", "line", "rpn"],
+    decimalMark: ["point", "comma"],
+    fmtCycle: { each: ["std", "sci", "eng", "pfx", "fix"] },
+    fixDecimals: { whole: [0, 12] },
+    uncertainty: ["sigma", "muted", "round"],
+    marks: ["muted", "colour", "reason"],
+    groupSep: ["thin", "apos", "comma"],
+    haptics: { fields: { on: BOOL, strength: { whole: [0, 100] }, ms: { whole: [5, 100] }, click: BOOL } },
+    look: {
+      fields: {
+        family: ["n62", "bw", "solarized"],
+        brightness: ["system", "light", "dark"],
+        contrast: BOOL,
+        plain: BOOL,
+        shadow: BOOL,
+        pops: BOOL,
+        findFull: BOOL,
+        hand: ["right", "left"],
+      },
+    },
+    barSlot: ["cas", "function", "solve", "units"],
   },
 };
 const shape = (): Readonly<Record<string, Rule>> => {
@@ -112,7 +138,7 @@ describe("the settings' shape is pinned for the current schema (R966)", () => {
     expect(FAMILY_IDS).toEqual(look.fields["family"]);
     expect(BRIGHTNESS).toEqual(look.fields["brightness"]);
     expect(NOTATION_MODES).toEqual((sh["fmtCycle"] as { each: unknown[] }).each);
-    expect(["cas", ...APPS.map((a) => a.id)]).toEqual(sh["barSlot"]);
+    expect(["cas", ...APPS.map((a) => a.id), "units"]).toEqual(sh["barSlot"]);
   });
   it("a backup's settings check accepts the same values (state/backup.ts SETTING_RULES)", () => {
     for (const [k, r] of Object.entries(shape())) {
@@ -150,15 +176,15 @@ describe("schema 5 → 6 (R966)", () => {
       else expect(FULL[k], k).not.toEqual(d);
     }
   });
-  it("a schema-5 record migrates to 6 with every field kept, and is written back as 6", async () => {
-    expect(SETTINGS_SCHEMA).toBe(6);
+  it("a schema-5 record migrates to 6 with every field kept, and is written back as the current schema (R1008: 7)", async () => {
+    expect(SETTINGS_SCHEMA).toBe(7);
     const old = { schema: 5, ...structuredClone(FULL) };
     expect(migrateSettings(old)).toEqual({ settings: FULL, migrated: true, newer: false });
     const kv = fakeKv([["settings", old]]);
     const s = new Session(new FakeCalc(), kv);
     await s.restoreSettings();
     expect(s.settings).toEqual(FULL);
-    expect(kv.data.get("settings")).toEqual({ schema: 6, ...FULL });
+    expect(kv.data.get("settings")).toEqual({ schema: SETTINGS_SCHEMA, ...FULL });
   });
 });
 

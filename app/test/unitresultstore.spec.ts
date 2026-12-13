@@ -105,7 +105,7 @@ test.describe("Store ▶ in the unit view (R353)", () => {
     await tap(page, ["alpha", "sin", "mul", "d2", "enter"]); // G × 2
     await expect(done(page)).toHaveCount(3);
     await expect(lastResult(page)).toHaveAttribute("data-text", "19.62");
-    const facts = await page.evaluate(() => window.n62.session.home.at(-1)?.facts);
+    const facts = await page.evaluate(() => window.n62.session.units.at(-1)?.facts);
     expect(Number(facts?.uncSigma)).toBeCloseTo(0.02, 12);
   });
 
@@ -143,7 +143,7 @@ test.describe("Store ▶ in the unit view (R353)", () => {
     await fiveKm(page);
     // the result's row with a chip that lost its unit (as quantityChip gives for no shown slot or a unit text over 40)
     await page.evaluate(() => {
-      const u = window.n62.session.home.at(-1)?.units;
+      const u = window.n62.session.units.at(-1)?.units;
       if (u?.chip) delete u.chip.unit;
     });
     await tap(page, ["shift", "emark"]);

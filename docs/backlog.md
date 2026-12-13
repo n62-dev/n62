@@ -24,6 +24,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 23. **R706** (decisions.md): the first start's two cards and the five notes on the phone; shorter note words, one line each?
 24. **A stronger charger for the Tab One** (A294): on USB power its battery fell from 17 to 11 % in a run; device steps stop at 10 %.
 25. **G837's `sqrt(x^3)`** (decisions.md): the principal-root rule for an odd power under any root (a package; CAS forms change)?
+26. **R1008** (decisions.md): (1), (2)
 
 ### Upstream reports (owner; drafts in `../outreach/upstream-reports.md`)
 - **MathLive**, filed 2026-10-19: [#3122](https://github.com/arnog/mathlive/issues/3122) (⌫ at `\left…\right`), [#3123](https://github.com/arnog/mathlive/issues/3123) (touch caret), [#3124](https://github.com/arnog/mathlive/issues/3124) (focus restore); [#3125](https://github.com/arnog/mathlive/issues/3125) (Redo after ⌫, 2026-10-20); M5, M7 (`isImplicitArg` takes no matrix, F68, nor i or e, F184) drafted by R75, R334; M6 (no public sideways scroll) drafted by R277.
@@ -69,7 +70,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 Its lines: [research/background-stream.md](research/background-stream.md) (one place, edited there).
 
 ### Next (packages and order: brief section 0)
-- **Units (milestone 5; docs/04 section 4):** the first unit result on the Tab One and the Fairphone 6 (< 1 s). Every name on the line has a unit slot (R346, done): `m·c·T` is checked and worked out as a formula. A letter's slot starts with the unit it last held (R351, done: `units.letters`, data version 9). Units' own list (R1007, done; R1008 makes the place). Gate: tasks 1–4 and 10; a unit in ≤ 4 presses at the median; `units.yaml`; the owner's hand timing.
+- **Units (milestone 5; docs/04 section 4):** the first unit result on the Tab One and the Fairphone 6 (< 1 s). Every name on the line has a unit slot (R346, done): `m·c·T` is checked and worked out as a formula. A letter's slot starts with the unit it last held (R351, done: `units.letters`, data version 9). Units' own list (R1007, done) and its place (R1008, done: Apps 5, slot 2). Gate: tasks 1–4 and 10; a unit in ≤ 4 presses at the median; `units.yaml`; the owner's hand timing.
 - **Milestone 6, Structure:** built (the archive); EN7 built (G504: dB ↔ ratio as four Find templates, 10 and 20 log, both ways); EN4 built (R630: `L(2)`, `M(1,2)` from the keys index, from 1).
 
 ### Without a package yet

@@ -464,6 +464,7 @@
       {#if shell.app === null}
         <History
           items={session.items}
+          units={session.view === "units"}
           selected={picked}
           part={pickedPart}
           engineState={session.engineState}
