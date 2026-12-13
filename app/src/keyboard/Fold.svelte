@@ -15,7 +15,7 @@
 
 <script lang="ts">
   import { tick } from "svelte";
-  import { swipedFold } from "./foldHint.ts";
+  import { swipedFold, unitsHint } from "./foldHint.ts";
   import type { Key, Layer } from "./keyboard.ts";
   import type { EntryController } from "../entry/controller.ts";
   import type { RouteCtx } from "./route.ts";
@@ -108,6 +108,13 @@
   // a new fold starts clean
   $effect(() => {
     if (folded) dragged = false;
+  });
+
+  // R1011: the first open of Units, however it was reached (the Apps sheet, the units key, a launch there), shows its card;
+  // unitsHint waits, so the `line` target (the effect below) is marked by then
+  const inUnits = (): boolean => ctx.session.view === "units" && ctx.shell.app === null;
+  $effect(() => {
+    if (line && inUnits()) unitsHint(inUnits);
   });
 
   // The swipe on the entry line: down folds, up unfolds, both on the lift; folded, a finger's tap unfolds (R868); any other pointer is the line's

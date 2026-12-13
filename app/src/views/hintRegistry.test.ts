@@ -31,3 +31,13 @@ describe("the hint registry (R882)", () => {
     expect([...GESTURES].sort()).toEqual(["drag-x", "flick-up", "hold", "none", "swipe-down", "swipe-left", "swipe-up"]);
   });
 });
+
+describe("the first open of Units (R1011)", () => {
+  it("rings the line, no gesture, its two lines in the owner's words; a press ends it and is used up", () => {
+    expect(HINTS.find((h) => h.id === "units.first")).toMatchObject({ target: "line", gesture: "none", ms: 2000, then: "after" });
+    expect(enHints).toMatchObject({
+      "units.first": "Units: a calculator that keeps units. Type the formula, then Enter gives each number a unit box.",
+      "units.first.sub": "Store ▶ keeps a result; ☰ › Number into Home sends it home.",
+    });
+  });
+});

@@ -4,6 +4,8 @@
 export const enHints = {
   "fold.swipe": "Swipe down on the line to fold the keypad.",
   "fold.swipe.sub": "Swipe up, or tap ⌃, to bring the keys back.",
+  "units.first": "Units: a calculator that keeps units. Type the formula, then Enter gives each number a unit box.",
+  "units.first.sub": "Store ▶ keeps a result; ☰ › Number into Home sends it home.",
   "keys.help": "Your keyboard is the keypad",
   "keys.help.sub": "Any key or a click closes this.",
 } as const;
