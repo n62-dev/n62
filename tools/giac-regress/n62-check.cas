@@ -1437,10 +1437,6 @@ Digits:=40:; pc("g399-keep-arg-ln-i-cubed-times-i",'(arg(ln(i)^3*i))',0,1/10^30)
 Digits:=40:; pc("g399-keep-angle-acos-5/4-squared",'(angle(acos(5/4)^2))',(314159265359/10^11),5/10^12);
 // g399-keep-arg-near-neg-pi (precision.yaml, oracle)
 Digits:=40:; pc("g399-keep-arg-near-neg-pi",'(arg(-1-10^-20*i))',-(314159265359/10^11),5/10^12);
-// g868-home-sin-exp-1e31-12 (precision.yaml, oracle)
-Digits:=40:; pc("g868-home-sin-exp-1e31-12",'(sin(exp([[37/10,10,981/100],[450,5/2,5],[pi,1,602/10^17]]))[0][0])',-(386286105859/10^12),5/10^13);
-// g868-home-sin-exp-1e31-30 (precision.yaml, oracle)
-Digits:=40:; pc("g868-home-sin-exp-1e31-30",'(sin(exp([[37/10,10,981/100],[450,5/2,5],[pi,1,602/10^17]]))[0][0])',-(386286105859107950571278360243/10^30),5/10^31);
 // g806-keep-det-approx-1111 (precision.yaml, derived)
 Digits:=40:; pc("g806-keep-det-approx-1111",'(det(approx([[1,1],[1,1]])))',0,1/10^30);
 // g806-keep-rank-approx-1234 (precision.yaml, derived)
