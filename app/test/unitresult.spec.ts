@@ -469,7 +469,7 @@ test.describe("Ans in the unit view (R259)", () => {
   const leaveAndEnter9 = async (page: Page, rows: number): Promise<void> => {
     await tap(page, ["esc"]);
     await page.waitForFunction(() => window.n62.unitView === undefined);
-    await tap(page, ["d9", "enter"]);
+    await tap(page, ["d9", "enter", "enter"]); // (R1009: the box, then it calculates)
     await expect(page.locator('[data-status="done"]')).toHaveCount(rows);
   };
   test("R963: Home 7, then Ans × 2 in m (14 m), Esc, 9: the unit row still draws 7, not 9 nor the word Ans", async ({ page }) => {

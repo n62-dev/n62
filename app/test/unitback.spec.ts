@@ -185,7 +185,7 @@ test.describe("the way back from the unit view (R63)", () => {
     await leaveView(page);
     // the unit row is Units' last result: × on an empty line starts with Ans (docs/04 2.8), which is its chip
     await page.evaluate(() => window.n62.entry.clear());
-    await tap(page, ["mul", "d2", "enter"]);
+    await tap(page, ["mul", "d2", "enter", "enter"]); // (R1009: the 2's box, then Eval)
     await expect(page.locator('[data-status="done"]')).toHaveCount(2);
     await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "0.314159265359");
     await expect(lastRow(page).getByTestId("unit-dropped")).toHaveText(UNITS_NOTE);
@@ -221,7 +221,7 @@ test.describe("the way back from the unit view (R63)", () => {
     await leaveView(page);
     // in Units, × on an empty line starts with Ans, the row's chip, also the pure number
     await page.evaluate(() => window.n62.entry.clear());
-    await tap(page, ["mul", "d1", "d0", "d0", "enter"]);
+    await tap(page, ["mul", "d1", "d0", "d0", "enter", "enter"]);
     await expect(page.locator('[data-status="done"]')).toHaveCount(2);
     await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "0.42");
     await expect(lastRow(page).getByTestId("unit-dropped")).toHaveCount(0);
@@ -230,7 +230,7 @@ test.describe("the way back from the unit view (R63)", () => {
     // the chip shows 0.42 with % set apart, and keeps its unit (its value as shown, R61)
     expect(await entryValue(page)).toMatch(/^\\res\{\d+\}\{0\.42\\htmlStyle\{[^}]*\}\{\\,\\text\{\\%\}\}\}$/);
     expect(await lineChip(page)).toEqual({ value: "21/50", exact: true, unit: { text: "%", dim: "", slot: { tokens: [{ unit: "percent" }] } } });
-    await tap(page, ["mul", "d1", "d0", "d0", "enter"]);
+    await tap(page, ["mul", "d1", "d0", "d0", "enter", "enter"]);
     await expect.poll(() => page.evaluate(() => window.n62.session.home.length)).toBe(1);
     await expect(page.locator('[data-status="done"]')).toHaveCount(1);
     await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "0.42");

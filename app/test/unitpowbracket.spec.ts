@@ -40,7 +40,10 @@ test("2³ with m in the slot draws (2 m)³ = 8 m³; 2 with the slot's own m³ dr
 /** 42 Enter in Home, ▲ Enter (its result chip on the line), `line` keys, the units key, m in the chip's slot, `pad` keys, Enter, Esc. */
 async function chipRoute(page: Page, line: string[], pad: string[]): Promise<void> {
   await page.evaluate(() => window.n62.entry.clear());
-  await tap(page, ["d4", "d2", "enter"]);
+  await tap(page, ["d4", "d2", "enter", "enter"]); // (R1009: its box, then Eval)
+  await expect(result(page)).toBeVisible();
+  await tap(page, ["esc"]);
+  await page.waitForFunction(() => window.n62.unitView === undefined);
   await page.evaluate(() => window.n62.entry.clear());
   await tap(page, ["up", "enter"]); // the last row: 42's
   await expect.poll(() => entryValue(page)).toMatch(/^\\res\{\d+\}\{42\}$/);
