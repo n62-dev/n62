@@ -5,7 +5,7 @@
 // Replaces R707's segment (the bar names the place in slot 2 now) and R894's jump to Home (unitcas.spec.ts). Expected values
 // derived: 72 typed with k m in the slot is 72 km.
 import { expect, test, type Page } from "@playwright/test";
-import { open, tap, unitsKey } from "./helpers.ts";
+import { open, tap, unitsKey, unitsRow } from "./helpers.ts";
 
 const slot = (page: Page) => page.getByTestId("tab-slot");
 const rows = (page: Page) => page.locator('.history [data-status="done"]');
@@ -230,7 +230,7 @@ test.describe("Units, the place (R1008)", () => {
   });
 
   test("Android back in Units: an open layer first (the picked row, then the boxes), and the place stays Units", async ({ page }) => {
-    await tap(page, ["@place", "d5", "d5", "enter"]);
+    await unitsRow(page);
     await expect(rows(page)).toHaveCount(1);
     await rows(page).last().locator(".result").tap();
     await expect(page.locator('[data-selected="true"]')).toHaveCount(1);

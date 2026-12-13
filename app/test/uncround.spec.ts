@@ -115,10 +115,15 @@ test.describe("Rounded to σ, σ on tap (R884)", () => {
     await page.getByTestId("store").locator('[data-id="name:G"]').tap();
     await expect(page.getByTestId("store")).toBeHidden();
     await expect(done(page)).toHaveCount(2); // the unit row, then the store row
-    await tap(page, ["alpha", "sin", "enter"]); // G
+    await tap(page, ["alpha", "sin", "shift", "enter"]); // G, at once (R1009)
     await expect(done(page)).toHaveCount(3);
-    await expect(lastResult(page)).toHaveAttribute("data-text", "9.810");
+    await expect(lastResult(page)).toHaveAttribute("data-text", "9.810 ± 0.020 m/s²");
     await expect(muted(page)).toHaveCount(0);
+    // Esc: back to the formula (R1009), and again: the line cleared
+    await tap(page, ["esc"]);
+    await expect(page.getByTestId("unit-result")).toHaveCount(0);
+    await tap(page, ["esc"]);
+    await expect.poll(() => page.evaluate(() => window.n62.entry.value)).toBe("");
     // the row's chip: a tap picks the result, a second inserts it; its value keeps every digit (no muted span, no cut)
     const row = lastResult(page);
     await row.tap();

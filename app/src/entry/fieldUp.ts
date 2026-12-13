@@ -7,7 +7,7 @@ import type { EntryController } from "./controller.ts";
 import type { ChipTable } from "../input/chips.ts";
 import { showDesk } from "../keyboard/deskDraw.svelte.ts";
 import { makeField, putText } from "./field.ts";
-import { dropLeft } from "../units/kept.ts";
+import { lineEdited } from "../units/kept.ts";
 export { Grown, putText, runOnField, SelectChain } from "./field.ts";
 
 type Kept = { latex: string; chips: ChipTable } | undefined;
@@ -55,10 +55,10 @@ export async function fieldFor(c: EntryController, Field: typeof MathfieldElemen
   }
   keysFromPage(c, mf);
   c.freshUndo = () => freshUndo(mf);
-  mf.addEventListener("input", () => {
+  mf.addEventListener("input", (ev) => {
     c.touched = true;
     c.recalledIn = null;
-    dropLeft(); // R902: an edit: the unit view's left line is not on it any more
+    lineEdited(mf.value, (ev as InputEvent).inputType?.startsWith("history") ?? false); // R1009: the unit view's boxes
     c.onEdit();
   });
 }

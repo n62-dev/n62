@@ -97,6 +97,7 @@ test.describe("a stored name with a unit in the unit view (R315)", () => {
     await expect(result(page).locator(".value")).toHaveText("686.70 ± 0.70");
     await leave(page);
     // the control: Home reads F as G371 does, its number
+    await tap(page, ["@home"]);
     await page.evaluate(() => window.n62.entry.clear());
     await tap(page, [...F, "mul", "d2", "enter"]);
     await expect(lastResult(page)).toHaveAttribute("data-text", "1373.4");

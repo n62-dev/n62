@@ -39,13 +39,13 @@ for (const view of ["home", "cas"] as const) {
 // controls: they pass before and after the change
 test("control: on a fresh view Shift + Enter then 1 ÷ 3 Enter keeps working (the prefix order)", async ({ page }) => {
   await tap(page, ["shift", "enter"]);
-  expect(await entryValue(page)).toBe(`${APPROX}\\left(\\placeholder{}\\right)`);
+  await expect.poll(() => entryValue(page)).toBe(`${APPROX}\\left(\\placeholder{}\\right)`); // (the press inserts after an import(): wait for it)
   await tap(page, ["d1", "div", "d3", "enter"]);
   await resultIs(page, "0.333333333333", 1);
 });
 
 test("control: a selection is wrapped, not evaluated (Select twice on 2+3)", async ({ page }) => {
   await tap(page, ["d2", "add", "d3", "select", "select", "shift", "enter"]);
-  expect(await entryValue(page)).toBe("\\operatorname{approx}\\left(2+3\\right)"); // (MathLive writes the name plain around a selection)
+  await expect.poll(() => entryValue(page)).toBe("\\operatorname{approx}\\left(2+3\\right)"); // (MathLive writes the name plain around a selection)
   await expect(page.locator('[data-status="done"]')).toHaveCount(0);
 });

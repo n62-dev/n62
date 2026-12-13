@@ -54,9 +54,9 @@ async function storesX(page: Page): Promise<void> {
   await expect(store(page)).toBeHidden();
   await expect(done(page)).toHaveCount(2); // the unit row, then the store row
   await expect.poll(async () => (await stored(page, "X"))?.unit, { timeout: 5000 }).toEqual({ text: "km", dim: "m1", slot: { tokens: [{ prefix: "k", unit: "m" }] } });
-  await tap(page, ["alpha", "mul", "mul", "d2", "enter"]); // X × 2
+  await tap(page, ["alpha", "mul", "mul", "d2", "enter", "enter"]); // X × 2 (R1009: the boxes, X's with its km, then Eval)
   await expect(done(page)).toHaveCount(3);
-  await expect(lastResult(page)).toHaveAttribute("data-text", "10");
+  await expect(lastResult(page)).toHaveAttribute("data-text", "10 km");
 }
 
 test.describe("Store ▶ in the unit view (R353)", () => {
@@ -102,11 +102,9 @@ test.describe("Store ▶ in the unit view (R353)", () => {
     await expect(store(page)).toBeHidden();
     await expect.poll(async () => (await stored(page, "G"))?.facts?.uncSigma, { timeout: 5000 }).toBeDefined();
     expect(Number((await stored(page, "G"))?.facts?.uncSigma)).toBeCloseTo(0.01, 12);
-    await tap(page, ["alpha", "sin", "mul", "d2", "enter"]); // G × 2
+    await tap(page, ["alpha", "sin", "mul", "d2", "enter", "enter"]); // G × 2 (R1009: the 2's box, then Eval)
     await expect(done(page)).toHaveCount(3);
-    await expect(lastResult(page)).toHaveAttribute("data-text", "19.62");
-    const facts = await page.evaluate(() => window.n62.session.units.at(-1)?.facts);
-    expect(Number(facts?.uncSigma)).toBeCloseTo(0.02, 12);
+    await expect(lastResult(page)).toHaveAttribute("data-text", "19.620 ± 0.020 m/s²"); // (R1009: G's box holds its m/s²)
   });
 
   test("no result yet: Store ▶ is dead with Eval first; the view stays, nothing is stored", async ({ page }) => {
@@ -182,7 +180,7 @@ test.describe("Store ▶ in the unit view (R353)", () => {
     await expect(done(page)).toHaveCount(2); // the unit row, then the store row
     await expect.poll(async () => (await stored(page, "X")) !== undefined, { timeout: 5000 }).toBe(true);
     expect((await stored(page, "X"))?.unit).toBeUndefined();
-    await tap(page, ["alpha", "mul", "mul", "d2", "d0", "d0", "enter"]); // X × 200
+    await tap(page, ["alpha", "mul", "mul", "d2", "d0", "d0", "enter", "enter", "enter"]); // X × 200 (R1009: two boxes, then Eval)
     await expect(done(page)).toHaveCount(3);
     await expect(lastResult(page)).toHaveAttribute("data-text", "0.84");
   });

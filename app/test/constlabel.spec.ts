@@ -68,7 +68,7 @@ test.describe("R929: a constant's own unit after its chip in the unit view", () 
     }
   });
 
-  test("◀ ▶ and a tap skip the label: 2h·3 goes u1 → u2, a tap on J·s changes no slot", async ({ page }) => {
+  test("◀ ▶ skip the label: 2h·3 goes u1 → u2; a tap on J·s is a tap on the formula, back to the line (R1009)", async ({ page }) => {
     await unitsOn(page, "2\\const{planck}{h}\\times3");
     await expect.poll(() => labels(page)).toEqual(["J·s"]);
     expect(await page.evaluate(() => window.n62.unitView?.view.ids)).toEqual(["u1", "u2"]);
@@ -83,7 +83,6 @@ test.describe("R929: a constant's own unit after its chip in the unit view", () 
     });
     if (!box) throw new Error("no label box");
     await page.touchscreen.tap(box.x, box.y);
-    await page.waitForTimeout(200);
-    expect(await activeId(page)).toBe("u1");
+    await page.waitForFunction(() => window.n62.unitView === undefined);
   });
 });

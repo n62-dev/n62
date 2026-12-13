@@ -169,6 +169,7 @@
     refused = null;
     // R899: a line the parser refuses stays (its error row is made): told during submit when the entry step is in, else later, when the line is put back if still empty
     const refuse = (): void => void (entry.empty && (entry.set(sent), (edited = false)), (refused = sent));
+    if (!egg && route.layBoxes(ctx)) return; // R1009: in Units, Enter lays out the boxes
     if (!egg && !session.submit(sent, undefined, entry.chips, typedIn, refuse)) return;
     if (refused === null) entry.clear();
     edited = false; // an error outline (ringState) stays until the next key
@@ -526,6 +527,7 @@
       capsLock={session.capsLock}
       shiftLock={session.shiftLock}
       cas={casKeys} app={shell.app !== null}
+      units={shell.app === null && session.view === "units"}
       sheet={shell.sheet ? { kind: shell.sheet.id === "find" ? "find" : shell.sheet.id === "store" ? "store" : "other", filter: shell.sheet.level.filterable, numbered: shell.sheet.level.numbered, empty: shell.sheet.level.filter === "", of: shell.sheet } : undefined}
       pops={session.settings.look.pops}
       onpress={press}

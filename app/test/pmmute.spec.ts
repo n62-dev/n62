@@ -106,18 +106,19 @@ test.describe("a typed ± mutes the digits past σ (R883)", () => {
     await row.tap();
     await expect.poll(() => page.evaluate(() => window.n62.entry.value)).toMatch(/^\\res\{/);
     await expect(page.locator("math-field").locator(".unc")).toHaveCount(0);
-    await tap(page, ["enter"]);
+    await tap(page, ["shift", "enter"]); // R1009: at once; Enter alone lays out the boxes
     await expect(done(page)).toHaveCount(2);
-    await mutedIs(rowMuted(page), "1");
+    await mutedIs(rowMuted(page), "10"); // the unit view's row, its unit kept (R1009)
+    await leave(page, 2);
     // Store ▶ G from the unit row, then G read back
     await evalInUnits(page, NINE81, M_S2);
     await tap(page, ["shift", "emark"]);
     await store(page).locator('[data-id="name:G"]').tap();
     await expect(store(page)).toBeHidden();
     await expect(done(page)).toHaveCount(4); // the unit row, then the store row
-    await tap(page, ["alpha", "sin", "enter"]); // G
+    await tap(page, ["alpha", "sin", "shift", "enter"]); // G
     await expect(done(page)).toHaveCount(5);
-    await expect(lastResult(page)).toHaveAttribute("data-text", "9.81");
-    await mutedIs(rowMuted(page), "1");
+    await expect(lastResult(page)).toHaveAttribute("data-text", "9.810 ± 0.020 m/s²");
+    await mutedIs(rowMuted(page), "10");
   });
 });
