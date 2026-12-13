@@ -37,7 +37,8 @@ import { listRows, LIST_ROWS } from "../views/listSheet.ts";
 import { modeItems, settingsSections } from "../views/modeSheet.ts";
 import { loadKeyboard, keyboard } from "./keyboard.ts";
 import { UserKeys } from "./userKeys.svelte.ts";
-import { applyMoves, compareLayout, compareToRelease, decisionsText, layerPins, LIST_BUILDERS, listSlots, modifierPins, paletteSlots, parseLock, releaseLock, UNPINNED_LISTS, type Lock, type Pins } from "./layoutLock.ts";
+import { desktop, readDesktop } from "./desktopKeys.ts";
+import { applyMoves, compareLayout, compareToRelease, decisionsText, layerPins, LIST_BUILDERS, listSlots, modifierPins, paletteSlots, parseLock, placePins, releaseLock, UNPINNED_LISTS, type Lock, type Pins } from "./layoutLock.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const LOCK = "spec/layout-lock.yaml";
@@ -132,6 +133,7 @@ async function built(kb = keyboard, find: ReadonlyMap<string, FindItem> = findIt
     "folded-bar": listSlots(FOLDED_BAR_ITEMS),
     "folded-bar-app": listSlots(FOLDED_APP_BAR_ITEMS),
     modifiers: modifierPins(() => new Session(new FakeCalc(), fakeKv())),
+    places: placePins(desktop.places),
   };
 }
 
@@ -190,7 +192,7 @@ describe("every numbered list is in the lock (R299)", () => {
       .filter((f) => /\.(ts|svelte)$/.test(f) && !/\.test\.ts$/.test(f) && !f.includes("_gen"))
       .filter((f) => /\bshowMenu\(|^\s*menu\(view: ViewId\)/m.test(readFileSync(join(src, f), "utf8")))
       .sort();
-  const KEYPAD = new Set(["layers", "tmpl", "relations", "symbols", "chars", "modifiers"]);
+  const KEYPAD = new Set(["layers", "tmpl", "relations", "symbols", "chars", "modifiers", "places"]);
   it("every file that opens a numbered list is in the registry, or is listed with why its rows have no fixed digit", () => {
     const known = new Set([...Object.values(LIST_BUILDERS).flat(), ...Object.keys(UNPINNED_LISTS)]);
     expect(openers().filter((f) => !known.has(f))).toEqual([]);
@@ -284,6 +286,32 @@ describe("a pinned key layer cannot change unnoticed (altered copies of the spec
     );
     expect(p.join("\n")).toContain("layers/d5.shift: pinned");
     expect(p.join("\n")).toContain("layers/d5.alpha:");
+  });
+});
+
+describe("the desktop keys' places are in the lock (R1013)", () => {
+  type Desktop = { keys: Record<string, Record<string, unknown>>; actionPlaces: Record<string, string>; numpad: Record<string, string> };
+  const places = (edit: (d: Desktop) => void): Pins => {
+    const d = structuredClone((parse(read("spec/keyboard.yaml")) as { desktop: Desktop }).desktop);
+    edit(d);
+    return { ...actual, places: placePins(readDesktop(d).places) };
+  };
+  it("pins every key's place, the digits, the bar's actions and the numpad", () => {
+    expect(lock.pins["places"]?.["sin"]).toBe("KeyA");
+    expect(lock.pins["places"]?.["comma"]).toBe("KeyV also Comma");
+    expect(lock.pins["places"]?.["d7"]).toBe("digit 7");
+    expect(lock.pins["places"]?.["help"]).toBe("by Alt+Shift+M F1");
+    expect(lock.pins["places"]?.["action.units"]).toBe("F5");
+    expect(lock.pins["places"]?.["numpad.NumpadAdd"]).toBe("add");
+    expect(Object.keys(lock.pins["places"] ?? {}).length).toBeGreaterThan(keyboard.keys.length);
+  });
+  it("a changed place names its key", () => {
+    expect(problems(places((d) => (d.keys["sin"]!["place"] = "CapsLock")))).toEqual(['places/sin: pinned "KeyA", now "CapsLock"']);
+    expect(problems(places((d) => (d.actionPlaces["units"] = "F6")))).toEqual(['places/action.units: pinned "F5", now "F6"']);
+    expect(problems(places((d) => (d.numpad["NumpadAdd"] = "sub")))).toEqual(['places/numpad.NumpadAdd: pinned "add", now "sub"']);
+  });
+  it("a place taken away names its key", () => {
+    expect(problems(places((d) => delete d.keys["sin"]!["place"]))).toEqual(['places/sin: pinned "KeyA" is gone']);
   });
 });
 
