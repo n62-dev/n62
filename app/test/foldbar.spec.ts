@@ -211,13 +211,13 @@ const focused = (p: Page): Promise<string> =>
     const e = document.activeElement as HTMLElement | null;
     return e?.dataset["item"] ?? e?.dataset["testid"] ?? e?.tagName ?? "";
   });
-/** Tab from the line until ⌃ has the focus (at most 40 presses). */
+/** Shift + Tab from the line until ⌃ has the focus (at most 40 presses; R1014: Tab on the line switches the keyboard's mode). */
 async function tabToUnfold(p: Page): Promise<void> {
-  for (let i = 0; i < 40 && (await focused(p)) !== "unfold"; i++) await p.keyboard.press("Tab");
+  for (let i = 0; i < 40 && (await focused(p)) !== "unfold"; i++) await p.keyboard.press("Shift+Tab");
   expect(await focused(p)).toBe("unfold");
 }
 
-test("a drag up that unfolds leaves no stale drag: Alt+K folds, Tab to ⌃, Enter unfolds", async ({ page }) => {
+test("a drag up that unfolds leaves no stale drag: Alt+K folds, Shift + Tab to ⌃, Enter unfolds", async ({ page }) => {
   await rows(page);
   await fold(page);
   await results(page).last().tap();
