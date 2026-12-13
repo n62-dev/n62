@@ -110,11 +110,8 @@ test.describe("the unit view from the keys", () => {
     await expect(shown(page)).toBeVisible();
     expect(await page.evaluate(() => window.n62.unitView?.view.formula.latex)).toBe("1\\placeholder[u1]{}"); // R349: no end slot until → Check
     await tap(page, ["esc"]);
-    await tap(page, ["d5", "mul", "d3", "enter", "enter", "enter"]); // (R1009: the two boxes, then Eval)
+    await page.evaluate(() => window.n62.session.submit("5\\times3")); // (R1009: a row with no view: its input is the line)
     await expect(page.locator('[data-status="done"]')).toHaveCount(1);
-    await tap(page, ["esc"]);
-    await page.waitForFunction(() => window.n62.unitView === undefined);
-    await tap(page, ["esc"]);
     await tap(page, ["up"]); // picks the row
     await unitsKey(page);
     await expect(shown(page)).toBeVisible();

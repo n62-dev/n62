@@ -164,10 +164,13 @@ test("a picked row: the sheet is that row's, not the last one's; the σ line on 
     if (!it) throw new Error("no constant G in the index");
     f.putOnLine(window.n62.entry, it);
   });
-  await tap(page, ["mul", "d5", "dot", "d9", "d7", "d2", "emark", "d2", "d4", "enter", "enter"]); // (R1009: the box, then Eval)
+  await tap(page, ["mul", "d5", "dot", "d9", "d7", "d2", "emark", "d2", "d4"]);
+  // a row of the number alone, with no boxes (R1009: Enter on the line would lay them out and give G its unit)
+  await page.evaluate(async () => {
+    await window.n62.session.submit(window.n62.entry.value, undefined, window.n62.entry.chips);
+    window.n62.entry.clear();
+  });
   await done(page, 1);
-  await leaveView(page);
-  await page.evaluate(() => window.n62.entry.clear());
   await t10(page);
   await leaveView(page);
   await done(page, 2);

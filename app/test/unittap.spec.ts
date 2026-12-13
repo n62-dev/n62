@@ -144,7 +144,7 @@ test.describe("R918: a tap on the history under the unit view", () => {
     expect(await slot(page, "u1")).toBe("k:m");
   });
 
-  test("R888: two taps on the row change nothing; Esc, then Shift + Enter calculates 72 km", async ({ page }) => {
+  test("R888: two taps on the row change nothing; Esc, then Enter brings the boxes back", async ({ page }) => {
     const field = await viewField(page);
     expect(field).toMatch(/^72/);
     await row(page).tap();
@@ -158,10 +158,9 @@ test.describe("R918: a tap on the history under the unit view", () => {
     await tap(page, ["esc"]);
     await page.waitForFunction(() => window.n62.unitView === undefined);
     expect(await entryValue(page)).toBe("72");
-    await tap(page, ["shift", "enter"]); // (R1009: the boxes are kept, and it calculates at once)
-    await expect(page.locator("article.item")).toHaveCount(2);
-    await expect(page.locator("article.item").last().locator(".result")).toContainText("km");
-    expect(await entryValue(page)).toBe("72");
+    await tap(page, ["enter"]); // (R1009: the boxes come back with km)
+    await inUnits(page);
+    expect(await slot(page, "u1")).toBe("k:m");
   });
 
   test("one tap on a row: no pick, the line unchanged, the keys still the view's", async ({ page }) => {
@@ -170,11 +169,13 @@ test.describe("R918: a tap on the history under the unit view", () => {
     await expect(picks(page)).toHaveCount(0);
     expect(await entryValue(page)).toBe("72");
     expect(await focusOnView(page)).toBe(true);
-    // F367: no pick outlives the view: Esc, then Enter enters the line
+    // F367: no pick outlives the view: Esc, then Enter takes the line (R1009: its boxes), not a row
     await tap(page, ["esc"]);
     await page.waitForFunction(() => window.n62.unitView === undefined);
     await tap(page, ["enter"]);
-    await expect(page.locator("article.item").last().locator(".in")).toHaveText("72");
+    await inUnits(page);
+    expect(await viewField(page)).toMatch(/^72/);
+    await expect(picks(page)).toHaveCount(0);
   });
 
   test("the undo note's tap still brings a deleted row back under the view", async ({ page }) => {

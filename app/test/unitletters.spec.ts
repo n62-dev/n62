@@ -90,6 +90,7 @@ test.describe("a letter remembers its unit (R351)", () => {
     await tap(page, [...m, "mul", "d2"]);
     await unitsKey(page);
     expect(await filled(page)).toEqual({ u2: KG });
+    await go(page, "u2");
     await expect(reading(page)).toHaveText("m: kilogram (last used)");
   });
 
