@@ -28,6 +28,8 @@ export interface Hint {
 export const HINTS: readonly Hint[] = [
   // the first tap on ⌄ (R786): the swipe on the line that does the same, shown, then the fold the tap asked for
   { id: "fold.swipe", target: "line", gesture: "swipe-down", text: "fold.swipe", sub: "fold.swipe.sub", ms: 1700, then: "after" },
+  // the first open of Units (R1011): what it is, ringing its line (no box exists yet); the press that ends it is used up
+  { id: "units.first", target: "line", gesture: "none", text: "units.first", sub: "units.first.sub", ms: 2000, then: "after" },
   // the first keyboard key on a desktop (R1016): the whole keyboard over the app; the key is not pressed
   { id: "keys.help", target: "app", gesture: "none", text: "keys.help", sub: "keys.help.sub", ms: 0, then: "stays" },
 ];
