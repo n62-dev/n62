@@ -341,6 +341,7 @@ export function deadPress(c: RouteCtx, key: Key, mods: Mods = modsFor(c, undefin
   if (!action) return false;
   const app = shell.app !== null;
   const noLine = app && !shell.showsEntry; // Plot
+  if (action.kind === "special" && action.name === "approxLine" && !app && session.view === "units") return entry.empty; // R1009: Eval needs a formula
   if (action.kind === "special") return /^fmt/.test(action.name) ? app || (action.name === "fmt" && !session.formRow("cycleFormat", c.picked)) : noLine && NEEDS_LINE.test(action.name); // (the rest open a sheet or edit the line, and Plot has none)
   if (noLine) return action.kind !== "cmd" || NAV[action.name] === undefined;
   if (app) return action.kind === "insert" && ((action.latex === ANS_CHIP && shell.view !== "num") || action.units === true); // R367: Num's line takes Ans
