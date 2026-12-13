@@ -7,7 +7,7 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { deadTap, flick, open, recordVibrations, tap, vibrations, inUnits, unitsKey } from "./helpers.ts";
+import { deadTap, flick, open, recordVibrations, tap, tapCounts, vibrations, inUnits, unitsKey } from "./helpers.ts";
 
 type Tok = { prefix?: string; unit: string; power?: string };
 const shown = (page: Page) => page.getByTestId("unit-view");
@@ -382,6 +382,64 @@ test("the probe's 50 units replayed on the pad, each within the probe's count an
   }
   expect(wrong, "units that did not mean what the probe means within its count").toEqual([]);
   expect(replayed, "units of the probe's 50 on the pad and replayed").toBeGreaterThanOrEqual(44);
+});
+
+// A302: the walk-throughs of Units, way 1 (docs/research/units-place.md section 3), as the probe lists them
+// (--walks): each replayed on the engine, its result as listed, and the app's own press counter (R70) at the probe's count.
+type Walk = { id: string; name: string; setup?: string[]; after?: string; keys: string[]; count: number; expect: { text?: string; unit?: string; home?: string } };
+const WALKS = JSON.parse(
+  execFileSync(process.execPath, [fileURLToPath(new URL("../../tools/probes/unit-presses.mjs", import.meta.url)), "--walks"], { encoding: "utf8" }),
+) as Walk[];
+
+/** A walk's steps: a probe step, `{tap check}` / `{tap name:V}` (the screen) or `{boxes}` (no press: the boxes are up).
+ *  Every Enter waits until no row runs. */
+async function walk(page: Page, steps: readonly string[]): Promise<void> {
+  for (const s of steps) {
+    if (s === "{boxes}") {
+      await expect.poll(() => page.evaluate(() => window.n62.unitView !== undefined)).toBe(true);
+      await expect(page.locator(".ML__prompt").first()).toBeAttached();
+    } else if (s === "{tap check}") await page.getByTestId("unit-check").tap();
+    else if (s.startsWith("{tap name:")) await page.getByTestId("store").locator(`[data-id="${s.slice(5, -1)}"]`).tap();
+    else await step(page, s);
+    if (s === "enter") await page.waitForFunction(() => !window.n62.session.busy, undefined, { timeout: 15_000 });
+  }
+}
+
+/** The walk's result: the unit view's, or (d) the number on Home's line. */
+async function arrived(page: Page, w: Walk): Promise<void> {
+  if (w.expect.home !== undefined) {
+    await expect.poll(() => page.evaluate(() => window.n62.session.view)).toBe("home");
+    await expect.poll(() => page.evaluate(() => window.n62.entry.value)).toContain(w.expect.home);
+    return;
+  }
+  await expect(page.getByTestId("unit-result")).toHaveAttribute("data-text", w.expect.text ?? "");
+  await expect(page.getByTestId("unit-result")).toHaveAttribute("data-unit", w.expect.unit ?? "");
+}
+
+test.describe("the walk-throughs of Units, way 1, on the engine (A302)", () => {
+  test.beforeEach(async ({ page }) => {
+    await open(page, "");
+    await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
+  });
+
+  test("the probe lists the four walk-throughs and the chain", () => {
+    expect(WALKS.map((w) => w.id)).toEqual(["a", "b", "c", "d", "chain"]);
+  });
+
+  for (const w of WALKS) {
+    test(`${w.id}: ${w.name}, in the probe's ${w.count} presses`, async ({ page }) => {
+      const before = WALKS.find((x) => x.id === w.after);
+      if (before) {
+        await walk(page, [...(before.setup ?? []), ...before.keys]);
+        await arrived(page, before);
+      }
+      await walk(page, w.setup ?? []);
+      const at = (await tapCounts(page)).presses;
+      await walk(page, w.keys);
+      await arrived(page, w);
+      expect((await tapCounts(page)).presses - at, `${w.id}: presses the app counted`).toBe(w.count);
+    });
+  }
 });
 
 test.describe("on the engine (check 2026-10-19, Part 2 point 5)", () => {
