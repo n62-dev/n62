@@ -53,8 +53,25 @@
   line-height: 1.25;
   pointer-events: none;
 }
+/* the mode's chip and, at the other end, R1016's "Keys" link: the only target on the panel */
+.pad > .deskpanel .deskhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-15);
+}
+.pad > .deskpanel .deskhelp {
+  padding: 0 var(--sp-15);
+  border: var(--stroke-thin) solid var(--line);
+  border-radius: var(--stroke-thick);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  pointer-events: auto;
+}
 .pad > .deskpanel b {
-  align-self: flex-start;
   padding: 0 var(--sp-15);
   border: var(--stroke-thin) solid var(--line);
   border-radius: var(--stroke-thick);

@@ -56,7 +56,7 @@ export function showHint(id: string, after: () => void, asked = true): boolean {
   const h = hintOf(id);
   const target = h && document.querySelector<HTMLElement>(`[data-hint="${h.target}"]`);
   const r = target?.getBoundingClientRect();
-  if (!h || !r || r.width <= 0 || r.height <= 0 || live || document.querySelector('[role="menu"], .tips')) {
+  if (!h || h.then === "stays" || !r || r.width <= 0 || r.height <= 0 || live || document.querySelector('[role="menu"], .tips')) {
     after();
     return false;
   }

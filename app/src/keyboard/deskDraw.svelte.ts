@@ -11,19 +11,21 @@ import { hw } from "../input/hwSeen.svelte.ts";
 import CSS from "./deskDraw.css?inline";
 import { desktop } from "./desktopKeys.ts";
 import { fitLegends } from "./fit.ts";
+import { openKeysHelp, watchKeysHelp } from "./keysHelp.ts";
 
 /** The places whose key is not plain from the face: the digits, ⌫, Enter, the dot, space and Shift show none. */
 const CAPPED = /^(Key[A-Z]|F\d+|Tab|Escape|Backquote)$/;
-const NAMED: Readonly<Record<string, string>> = { Escape: "Esc", Backquote: "`" };
+const NAMED: Readonly<Record<string, string>> = { Escape: "Esc", Backquote: "`", Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]", Backslash: "\\", Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/", IntlBackslash: "<" };
 /** The places whose character the board's layout decides. */
-const TYPED = /^(Key[A-Z]|Backquote)$/;
+const TYPED = /^(Key[A-Z]|Backquote|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Comma|Period|Slash|IntlBackslash)$/;
 /** MathLive's caret as a block, inside the field's shadow root (the line's own bar is 0 wide with a right border). */
 const BLOCK = ":host([data-block-caret]) .ML__caret::after, :host([data-block-caret]) .ML__text-caret::after { width: 0.55em; margin-right: -0.55em; border-right: 0; border-radius: 1px; background: color-mix(in srgb, var(--_caret-color) 55%, transparent); }";
 
 /** What the board types at a place, as far as it is known. */
 let board = $state.raw<ReadonlyMap<string, string>>(new Map());
 
-function capOf(code: string): string {
+/** The cap of the board's key at `code`: what it types where known, else QWERTY's. */
+export function capOf(code: string): string {
   const typed = board.get(code);
   if (typed === undefined) return NAMED[code] ?? code.replace(/^Key/, "");
   const up = typed.toUpperCase();
@@ -64,6 +66,18 @@ function corners(pad: HTMLElement, on: boolean): void {
   }
 }
 
+/** R1016: "Keys", the keyboard help again. A pointer on it keeps the field's focus and reaches no pad arrow under it. */
+function helpLink(): HTMLButtonElement {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "deskhelp";
+  b.dataset["testid"] = "desk-help";
+  b.textContent = enDesk["desk.help"];
+  b.addEventListener("pointerdown", (e) => (e.preventDefault(), e.stopPropagation()));
+  b.addEventListener("click", () => openKeysHelp());
+  return b;
+}
+
 function panel(pad: HTMLElement, mode: DeskMode | undefined): void {
   let box = pad.querySelector<HTMLElement>(":scope > .deskpanel");
   const round = pad.querySelector<HTMLElement>(":scope > .trackpad");
@@ -85,7 +99,10 @@ function panel(pad: HTMLElement, mode: DeskMode | undefined): void {
   chip.dataset["testid"] = "desk-mode";
   const move = enDesk["desk.keys.move"].replace(/\{([hjkl])\}/g, (_, k: string) => capOf(`Key${k.toUpperCase()}`));
   const rows = mode === "keys" ? [enDesk["desk.keys.shift"], move, enDesk["desk.keys.tab"]] : [enDesk["desk.type.hint"], enDesk["desk.type.back"]];
-  box.replaceChildren(chip, ...rows.map((r) => line("span", r)));
+  const head = line("div", "");
+  head.className = "deskhead";
+  head.append(chip, helpLink());
+  box.replaceChildren(head, ...rows.map((r) => line("span", r)));
 }
 
 /** Draw keys mode on the keypad and the field from now on (once, with the field: entry/fieldUp.ts). */
@@ -97,6 +114,7 @@ export function showDesk(field: HTMLElement): void {
   window.addEventListener("keydown", (ev: KeyboardEvent) => {
     if (ev.isTrusted && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !ev.shiftKey && !ev.getModifierState?.("AltGraph")) learn([[ev.code, ev.key]]);
   }, true);
+  watchKeysHelp(); // R1016: after `learn`, so the key that opens the help has taught its cap
   const layout = (navigator as Navigator & { keyboard?: { getLayoutMap?: () => Promise<ReadonlyMap<string, string>> } }).keyboard;
   void layout?.getLayoutMap?.().then((m) => learn(m), () => {}); // (refused in an embedded page: QWERTY's)
   $effect.root(() => {

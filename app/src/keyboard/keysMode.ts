@@ -5,16 +5,18 @@
 // h j k l are the pad's arrows, and Shift + H and L are ⇤ and ⇥ (the arrows have no Shift layer). Named keys (Enter, Esc,
 // ⌫, Del, the arrows, the numpad with Num Lock off), the unmapped keys, every chord and AltGr's characters keep their own
 // path (entry/hwkeys.ts). A filtering sheet and a name prompt keep their letters as text. Tab switches the mode
-// (input/deskMode.svelte.ts); Shift + Tab leaves the line (WCAG 2.1.2). The F row's places work in both modes.
+// (input/deskMode.svelte.ts); Shift + Tab leaves the line (WCAG 2.1.2). The F row's places work in both modes. `?` in keys
+// mode opens the keyboard help (R1016, keysHelp.ts).
 // Loaded with hwkeys.ts and MathLive: nothing here is in the start chunk.
 import type { HwTarget } from "../entry/hwkeys.ts";
 import { desk } from "../input/deskMode.svelte.ts";
 import { desktop, type PlaceTarget } from "./desktopKeys.ts";
+import { openKeysHelp } from "./keysHelp.ts";
 import { keyboard, type ActionBody, type Key, type Layer } from "./keyboard.ts";
 import type { EscLast } from "./route.ts";
 
 /** Shift + h and l: ⇤ and ⇥ are Shift + Undo and Shift + Redo on the keypad (R146). */
-const LINE_ENDS: Readonly<Record<string, string>> = { left: "undo", right: "redo" };
+export const LINE_ENDS: Readonly<Record<string, string>> = { left: "undo", right: "redo" };
 /** The round pad's keys: h j k l press them in their own layer, whatever Shift or Alpha is armed, as the arrows do. */
 const PAD: ReadonlySet<string> = new Set(["up", "down", "left", "right"]);
 
@@ -61,6 +63,12 @@ function placed(ev: KeyboardEvent, id: string, letter: string | undefined): read
   return [letter === undefined ? key : Object.assign({ typed: letter }, key), layer];
 }
 
+/** A name prompt or a filtering sheet takes letters as text. */
+function typesText(tg: HwTarget): boolean {
+  const level = tg.shell?.sheet?.level;
+  return !!(tg.shell?.prompt || level?.filterable || level?.nameField);
+}
+
 /** A keydown that is no chord: what keys mode, the mode's two keys and the F row do with it. True: used here. */
 export function keysModeKey(ev: KeyboardEvent, tg: HwTarget): boolean {
   if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.getModifierState?.("AltGraph") || !tg.onDesk) return false;
@@ -77,12 +85,16 @@ export function keysModeKey(ev: KeyboardEvent, tg: HwTarget): boolean {
     if (esc) tg.onDesk("esc:hw", esc, "primary", ev.repeat);
     return !!esc || (ev.repeat && escInType); // (keys mode: the field's own Escape, the clear)
   }
+  if (ev.key === "?" && desk.mode === "keys" && !typesText(tg)) { // R1016: the keyboard help again
+    tg.onDesk(`hw:${ev.code}`, null, undefined, ev.repeat);
+    if (!ev.repeat) openKeysHelp();
+    return true;
+  }
   const place = desktop.places.byCode.get(ev.code);
   if (!place) return false;
   if (/^F\d/.test(ev.code)) return fKey(ev, place, tg);
   if (desk.mode !== "keys" || !("key" in place) || (ev.key.length !== 1 && ev.key !== "Dead")) return false;
-  const level = tg.shell?.sheet?.level;
-  if (tg.shell?.prompt || level?.filterable || level?.nameField) return false; // text is typed there
+  if (typesText(tg)) return false;
   const press = placed(ev, place.key, /^\p{L}$/u.test(ev.key) ? ev.key : undefined);
   if (press) tg.onDesk(`hw:${ev.code}`, press[0], press[1], ev.repeat);
   return !!press;

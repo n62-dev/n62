@@ -9,4 +9,13 @@ export const enDesk = {
   "desk.keys.tab": "Tab: type a name",
   "desk.type.hint": "Keys type as they are",
   "desk.type.back": "Esc or Tab: keys",
+  "desk.help": "Keys",
+  // R1016: the keyboard help panel (views/keysHelpView.ts); its title and closing line are the hint's (enHints.ts)
+  "desk.map.type": "type mode",
+  "desk.map.shift": "Shift layer",
+  "desk.map.free": "free",
+  "desk.map.lead": "Each key presses the keypad key at its place. Shift + a key: its Shift layer (top right).",
+  "desk.map.move": "{h} {j} {k} {l}: the arrows.",
+  "desk.map.modes": "Tab: type mode, for names. Esc or Tab: back to keys. ? shows this again.",
+  "desk.map.dashed": "Dashed keys type their character.",
 } as const;

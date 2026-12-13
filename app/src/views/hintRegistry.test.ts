@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R882: the one-time hints' registry. Every entry has its words in enHints.ts, a gesture the host draws, at most 2 s
-// (docs/05 rule 6's exception) and an id of its own.
+// (docs/05 rule 6's exception) and an id of its own. A `stays` entry (R1016's keyboard help) has no time: a key or a click
+// ends it.
 import { describe, expect, it } from "vitest";
 import { GESTURES, HINTS } from "./hintRegistry.ts";
 import { enHints } from "../i18n/enHints.ts";
@@ -9,15 +10,19 @@ describe("the hint registry (R882)", () => {
   it("holds the fold hint: the line, a swipe down, 1.7 s, the fold after it", () => {
     expect(HINTS.find((h) => h.id === "fold.swipe")).toMatchObject({ target: "line", gesture: "swipe-down", ms: 1700, then: "after" });
   });
+  it("holds the keyboard help (R1016): no gesture, no time, it stays", () => {
+    expect(HINTS.find((h) => h.id === "keys.help")).toMatchObject({ gesture: "none", ms: 0, then: "stays" });
+  });
   it("every entry has its text in enHints.ts, a known gesture and ms ≤ 2000; the ids are unique", () => {
     expect(HINTS.length).toBeGreaterThan(0);
     for (const h of HINTS) {
       expect(Object.keys(enHints), h.id).toContain(h.text);
       if (h.sub !== undefined) expect(Object.keys(enHints), h.id).toContain(h.sub);
       expect(GESTURES, h.id).toContain(h.gesture);
-      expect(h.ms, h.id).toBeGreaterThan(0);
+      if (h.then === "stays") expect(h.ms, h.id).toBe(0);
+      else expect(h.ms, h.id).toBeGreaterThan(0);
       expect(h.ms, h.id).toBeLessThanOrEqual(2000);
-      expect(["after", "beside"], h.id).toContain(h.then);
+      expect(["after", "beside", "stays"], h.id).toContain(h.then);
       expect(h.target, h.id).toMatch(/^[a-z][\w.-]*$/);
     }
     expect(new Set(HINTS.map((h) => h.id)).size).toBe(HINTS.length);

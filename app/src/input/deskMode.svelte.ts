@@ -6,6 +6,7 @@
 
 export type DeskMode = "keys" | "type";
 
-const start = (): DeskMode => (typeof matchMedia === "function" && !matchMedia("(any-pointer: coarse)").matches ? "keys" : "type");
+/** desk-1: keys mode is where a session starts: a device without a coarse pointer. */
+export const keysStart = (): boolean => typeof matchMedia === "function" && !matchMedia("(any-pointer: coarse)").matches;
 
-export const desk = $state<{ mode: DeskMode }>({ mode: start() });
+export const desk = $state<{ mode: DeskMode }>({ mode: keysStart() ? "keys" : "type" });

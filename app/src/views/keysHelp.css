@@ -1,0 +1,98 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* R1016: the keyboard help (views/keysHelpView.ts). One key unit, --u, sized so the board and its lines fit the window (15
+   units and their gaps wide, 6 rows high); everything scales with it. Over the first-start tips and the hints (50): it is
+   shown first. */
+.kh {
+  --u: min(84px, calc((100vw - 120px) / 15), calc((100vh - 240px) / 6.3));
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  overflow: auto;
+  background: rgba(0, 0, 0, 0.66);
+  -webkit-tap-highlight-color: transparent;
+}
+.kh-card {
+  margin: auto;
+  padding: var(--sp-3) var(--sp-4);
+  border: var(--stroke-thin) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  font-size: var(--fs-note);
+  cursor: default;
+}
+.kh-card h2 {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--fs-key);
+}
+.kh-card p {
+  max-width: calc(var(--u) * 15);
+  margin: var(--sp-1) 0;
+}
+.kh-card .kh-close {
+  color: var(--muted);
+}
+.kh-row {
+  display: flex;
+  gap: var(--sp-1);
+  margin-block: var(--sp-1);
+}
+.kh-key {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: calc(var(--u) * var(--w) + var(--sp-1) * (var(--w) - 1));
+  height: var(--u);
+  border: var(--stroke-thin) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--key-fn);
+  font-size: calc(var(--u) * 0.18);
+  line-height: 1.1;
+}
+.kh-num {
+  background: var(--key-num);
+}
+.kh-gap {
+  border: 0;
+  background: transparent;
+}
+.kh-none,
+.kh-free {
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+}
+.kh-cap,
+.kh-shift,
+.kh-face {
+  position: absolute;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.kh-cap {
+  top: var(--sp-05);
+  left: var(--sp-05);
+  max-width: 45%;
+  color: var(--key-muted);
+  font-family: ui-monospace, Menlo, monospace;
+}
+.kh-shift {
+  top: var(--sp-05);
+  right: var(--sp-05);
+  max-width: 55%;
+  color: var(--key-shift);
+}
+.kh-face {
+  right: var(--sp-05);
+  bottom: var(--sp-05);
+  left: var(--sp-05);
+  color: var(--key-text);
+  font-size: calc(var(--u) * 0.21);
+  font-weight: 600;
+  white-space: normal; /* "Units app", "Shift layer": on two lines */
+}
+.kh-free .kh-face {
+  color: var(--muted);
+  font-weight: 400;
+}
