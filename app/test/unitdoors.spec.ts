@@ -217,6 +217,34 @@ test.describe("the doors into and out of Units (R1010)", () => {
     await expect(rows(page).last().locator(".result")).toHaveAttribute("data-text", "8");
   });
 
+  test("the carried unit result is kept: Units' line with Ans's chip comes back after a kill", async ({ page }) => {
+    await threeKiloNewton(page);
+    await tap(page, ["div", "d0", "dot", "d5", "enter"]);
+    await expect.poll(() => viewLine(page)).toBeDefined();
+    await leave(page);
+    const before = await line(page);
+    expect(before).toContain("\\res{");
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { value: true, configurable: true });
+      Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    const kept = (): Promise<string> =>
+      page.evaluate(async () => {
+        const url = "/src/state/storage.ts";
+        const { kvGet } = (await import(/* @vite-ignore */ url)) as typeof import("../src/state/storage.ts");
+        const r = await kvGet<{ units?: { latex?: string } } | null>("entry");
+        return r.kind === "value" ? (r.value?.units?.latex ?? "") : "";
+      });
+    await expect.poll(kept, "the stored record").toBe(before);
+    await page.evaluate(() => window.n62.yieldWriter()); // a fresh start on the same store, as after a kill
+    const next = await page.context().newPage();
+    await open(next, "engine=fake");
+    await next.evaluate(() => window.n62.entry.ready);
+    await expect.poll(() => place(next)).toBe("units");
+    await expect.poll(() => line(next)).toBe(before);
+  });
+
   test("Ans in Units carries its σ too: 5 ± 0.1 m, then × 2 is 10 ± 0.2 m", async ({ page }) => {
     await tap(page, ["@place", "d5"]);
     await expect.poll(() => place(page)).toBe("units");
@@ -268,19 +296,18 @@ test.describe("the doors into and out of Units (R1010)", () => {
   });
 
   test("☰ › The number into Home: the number on Home's line, \"unit dropped\" on its row, and Home", async ({ page }) => {
-    await tap(page, ["d7", "d2"]);
-    await unitsKey(page);
+    await tap(page, ["d7", "d2", "enter"]);
+    await expect(rows(page)).toHaveCount(1);
+    await unitsKey(page); // the empty line: Ans is carried, Home's line stays empty
     await tap(page, ["d4", "d9", "enter"]);
-    await expect(result(page)).toHaveAttribute("data-unit", "km");
-    await leave(page);
-    await unitsKey(page);
-    await tap(page, ["enter"]);
     await expect(result(page)).toHaveAttribute("data-unit", "km");
     await tap(page, ["@menu"]);
     await tap(page, ["d4"]);
     await expect.poll(() => place(page)).toBe("home");
-    await expect.poll(() => line(page), "after Home's own 72").toMatch(/^72.*\\res\{\d+\}\{72/);
-    await tap(page, ["esc", "esc"]);
+    await expect.poll(() => line(page)).toMatch(/^\\res\{\d+\}\{72/);
+    await tap(page, ["enter"]);
+    await expect.poll(() => counts(page)).toMatchObject({ home: 2 });
+    await expect(page.locator('[data-status="done"]').last().getByTestId("unit-dropped")).toBeVisible();
   });
 
   test("Store ▶ in Units keeps the unit and σ and clears Units' formula", async ({ page }) => {

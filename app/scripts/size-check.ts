@@ -689,8 +689,11 @@ export const LAZY_PARTS = ["src/views/sheetKeys.ts", "src/views/tmplSheet.ts", "
  *  registry's places (BarSlot, isHomePlace), the bar's slot 2 and APP▾ on Units, route.ts's slot key, the view read back as Units;
  *  R707's segment hook (sheetChunk.units) and R902's note (takeLeft) went. 61.02 kB + 0.05 kB, rounded up to 10 B.
  *  61,080 → 61,390 B (R1009, way 1 in Units): phase-1 e3b17088a 61.08 kB, the branch 61.33 kB (173.37 kB raw): route.ts's
- *  Enter and Shift + Enter in Units, the Eval legend, the boxes kept through the line's edits and its Undo (units/kept.ts). */
-export const START_PIN_GZIP = 61_390;
+ *  Enter and Shift + Enter in Units, the Eval legend, the boxes kept through the line's edits and its Undo (units/kept.ts).
+ *  61,390 → 61,460 B (R1010): phase-1 f8f1208fa within the 61,390 B pin (not re-measured), the branch 61.41 kB (173.53 kB
+ *  raw): entry/keep.ts writes the kept line as plain data, or a line with a unit result's chip was not stored at all.
+ *  61.41 kB + 0.05 kB, rounded up to 10 B. */
+export const START_PIN_GZIP = 61_460;
 
 /** R103 (vr-4): the classic inline scripts of index.html run before the first paint, outside every chunk: the stored look
  *  (R50e) and the too-old WebView check. Their gzip sizes, each script alone and summed (as the start chunk sums its
