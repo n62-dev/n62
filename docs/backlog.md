@@ -38,7 +38,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F366–F377 (layers study 2026-11-23; `../drafts/2026-11-23-layers-study/`).** F369 open (⌄ folds the keys under the view; no package, nothing lost). Net: `layers.spec.ts`.
 - **F523–F524 (pass 303, nightly 300, R976):** F523, G875: R976's FIX rows (a result's own mode) are not in the unit sweep's FORMATS (12-12: no failure with FIX in them). F524: nightly 300's rest, in the background stream.
 - **F531 (pass 305, nightly 303).** No package: the rest, in the background stream.
-- **F537, F539, F540 (pass 310, G835's and G834's rest).** F537 ✓ (G847, G847f1, G847f2). F539's rest: gammad_icdf's cut stays (row icdf-cut; families 3, 5, 6). F540: [G862](shifts/packages/G862.md). F552: research/background-stream.md.
+- **F539, F540 (pass 310, G835's and G834's rest).** F539's rest: gammad_icdf's cut stays (row icdf-cut; families 3, 5, 6). F540: [G862](shifts/packages/G862.md). F552: research/background-stream.md.
 - **F541–F543 (pass 311, R989f1's entry sweep, seed 1796676366; R1019 F541, R1020 F542, A305 F543).** F541 [c4] "cas line: tmpl:sum select d2": a digit on a sum's selected lower limit `□=□` replaces the whole sum (`\sum_{□=□}^{□}(□)` becomes 2). F542 [b6g] "cas line comma: pow left shift+sin bksp": one ⌫ right after asin also deletes the `^` before it. Families 7, 10. F543: nightlies 305 and 307 logged "entrysweep: FAILED (engine:copy)"; the cause was the later ENTRYSWEEP FAILED line: the nightly summary names the wrong line.
 - **F544, R1021 (R997's rest, pass 324).** The start's seed (`state/names.ts` latexNames) reads no Greek letter with a subscript, so after a relaunch an old row's ω_n holds no pair until it is entered again. Family 9.
 - **F548–F551 (pass 316; no package).** F548, A298's seed 1796857300 (`.tasks/2148-a298/`): Home hangs on `asinh(tan(e^(10!)))`, `cos(e^([[10!,7!],[10,0]]))` and `(sin 12)^(e^(2ᴇ8))` (G814f2's guard misses them; family 6), and `sqrt(ln(tanh(7!)))`, `acos(tanh(6023.7))` show ⚠ 0 (right: tiny, nonzero; the ⚠ 0 family): background stream. F549, same seed: the sweep oracle's novalue for 0 to a complex power with real part > 0 (`0^asin(π)`; Home's 0 is right) is the oracle's: six rows; its `linsolve(e^(approx(10M)),b)` ⚠n row joins F533. F550, F551, nightly 314's entry sweep (seed 1796855984, [c4]): a digit on the selected body of the evaluate-at template replaces it with its subscript (F541's kind); 3 on a selected `sin(□)` before a fraction gives `3×frac`, an × not typed (R1019). Families 7, 10.
@@ -46,7 +46,6 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F526 (R982 ✓; S96).** A comma in a matrix cell (`[ ] 1 , 2`, hardware `[1,2]`, `[[1,2],[3,4]]`) is refused: "expected \end at ','". Rest: hardware `[[1,2],[3,4]]` still nests a matrix in each cell (R983 reads that text on Paste).
 - **Night review 2026-12-08, S1** (base `c68f690f4`; reruns from `app/`, absolute `GIAC_OUT`; P = `../tools/probes/review-1208`, E = `FACTS=1 node ../tools/probes/engine.ts`):
   - **nr1208-vg-2 (G853 ✓).** Left: `(x-1/3)^2+10^(-40)` ∩ `0` reports a crossing (there is none).
-  - **nr1208-be-1 (G850 ✓, patch 0095):** `conj(sqrt(pi-4))` ≈ +0.926502750352·i (right −). `E 'conj(sqrt(pi-4))'`. Reach: Home, CAS, dot, trn.
   - **nr1208-be-2 (G851, G851f1) ✓, be-3 (G852) ✓.** Left: `int` of `(x/x^4)^(1/3)`, `(-1/x^3)^(1/3)` (∞), `(1/x^y)^(1/2)` (error).
   - **F554 (G852's record row, pass 325):** `sqrt(pi-4)==sqrt(4-pi)*i` is false under ⚠ (true is right; `home.yaml` g852-record-eq-sqrt-pi-minus-4). Family 3. No package.
   - **F555 (patch 0094, pass 325):** Giac's `re` and `im` of an integer power of a non-real constant expand it binomially: `sign((sqrt(2)+sqrt(pi-4))^1500+1)` is Stopped in Home (before 0094 a false `= 1`), raw 22 s and 5 MB at n = 3000; G850f1 keeps conj off that path. Family 6.
@@ -71,7 +70,6 @@ Its lines: [research/background-stream.md](research/background-stream.md) (one p
 
 ### Next (packages and order: brief section 0)
 - **Units (milestone 5; docs/04 section 4):** the first unit result on the Tab One and the Fairphone 6 (< 1 s). Every name on the line has a unit slot (R346, done): `m·c·T` is checked and worked out as a formula. A letter's slot starts with the unit it last held (R351, done: `units.letters`, data version 9). Units' own list (R1007, done) and its place (R1008, done: Apps 5, slot 2). Gate: tasks 1–4 and 10; a unit in ≤ 4 presses at the median; `units.yaml`; the owner's hand timing.
-- **Milestone 6, Structure:** built (the archive); EN7 built (G504: dB ↔ ratio as four Find templates, 10 and 20 log, both ways); EN4 built (R630: `L(2)`, `M(1,2)` from the keys index, from 1).
 
 ### Without a package yet
 - **R155f3 (A202, the Tab One):** before MathLive mounts the entry box is 63.35 px, mounted 66.74 px: `--field-h` is 3.4 px short, so the line moves at the mount (bar: 1 px; `checks.device.spec.ts`, marked known).
@@ -86,6 +84,7 @@ Its lines: [research/background-stream.md](research/background-stream.md) (one p
 - **pydiff.test.ts without the Find index (R506f1, pass 302; G876):** its 3 cases fail on a tree without `npm run index`; skip them there unless FIND_INDEX=required, as queries.test.ts does.
 - **R970's rest (pass 304):** dead exports and copies in files that queued rows name (by file and row: R970's report, `cd6e89cac`); one package once those rows merge. `sync/queue.ts` keeps its own count: an import of `state/isCount.ts` makes it a chunk past the start pin.
 - **test:pwa outside the pipeline (A296, pass 314):** `npm run test:pwa` (the kill switch, the policy, the lazy chunk after a deploy) is in no pipeline check and no gate stage, so the kill-switch test was red unseen until A204 ran it by hand; add it to `npm run gate` and the pipeline's checks (A306).
+- **n62-check.cas on stock (G865, pass 326; A307):** no stage runs it on a stock build, so a keep row needing our patch can land there again; run `run.mjs n62-check.cas` on red-first's stock engine (A71) when the file changes.
 - **A240's map (pass 317, decisions.md):** the tablet map lacks about 50 of home's states and 8 roots; the phone map is from 11-16. `ui-map.json` is one 3.26 MB line: [A300](shifts/packages/A300.md) maps the rest, one root a run, and writes one edge per line, so a diff names the edges.
 - **C3. CI** (needs your OK);
 
