@@ -126,7 +126,7 @@ describe("Settings › Appearance (R50e)", () => {
     expect(s.level.items.map((x) => x.id)).toEqual(["theme", "brightness", "contrast", "plain", "shadow", "pops", "findFull", "hand"]);
     expect(s.level.items.length).toBeLessThanOrEqual(8); // seven rows a level, but Appearance's eighth, Hand (R781), which scrolls as Numbers does
     expect(byId(s, "theme")?.dots).toHaveLength(5);
-    expect(byId(s, "theme")?.value).toBe("N62");
+    expect(byId(s, "theme")?.value).toBe("n62");
     expect(s.level.items.filter((x) => x.hint).map((x) => x.id)).toEqual(["contrast", "plain", "shadow", "pops"]);
     expect(byId(s, "pops")).toMatchObject({ label: "Key pop-ups", hint: "A bubble over the key you press or flick", selected: true });
     expect(byId(s, "shadow")).toMatchObject({ label: "Key shadows", hint: "A dark line under each key", selected: true });
@@ -147,7 +147,7 @@ describe("Settings › Appearance (R50e)", () => {
     const s = settings(2);
     expect(s.enter()).toEqual({ kind: "stay" });
     expect(s.path).toBe("Settings › Appearance › Theme");
-    expect(s.level.items.map((x) => x.label)).toEqual(["N62", "Black & White", "Solarized"]);
+    expect(s.level.items.map((x) => x.label)).toEqual(["n62", "Black & White", "Solarized"]);
     expect(s.level.items.every((x) => x.dots?.length === 5)).toBe(true);
     expect(s.pickNumber(3)).toEqual({ kind: "stay" });
     expect(session.settings.look.family).toBe("solarized");
@@ -227,7 +227,7 @@ describe("Settings, a level of the sheet (R49)", () => {
     const s = settings();
     expect(s.level.items.map((x) => x.id)).toEqual(["mode", "appearance", "numbers", "vibration", "counters", "help"]);
     expect(s.level.items.every((x) => x.submenu)).toBe(true);
-    expect(s.level.items.map((x) => x.value)).toEqual(["STD 12 RAD", "N62 · System", "STD SCI ENG", "Off", "0 presses", undefined]); // R927: Mode's as the chips say it
+    expect(s.level.items.map((x) => x.value)).toEqual(["STD 12 RAD", "n62 · System", "STD SCI ENG", "Off", "0 presses", undefined]); // R927: Mode's as the chips say it
     expect(s.level.current?.id).toBe("mode");
     s.pickNumber(5);
     s.level.highlight = 2;
@@ -508,8 +508,8 @@ describe("Help and about (R87)", () => {
     }
     expect(text).not.toContain("`");
     expect(text.match(/^True value: /gm)).toHaveLength(5);
-    expect(text).toContain("1. Rump's expression at (77617, 33096)\nN62: ≈ -0.827396059947\nTrue value: -54767/66192");
-    expect(text).toContain('N62: refused: “The integral does not converge”');
+    expect(text).toContain("1. Rump's expression at (77617, 33096)\nn62: ≈ -0.827396059947\nTrue value: -54767/66192");
+    expect(text).toContain('n62: refused: “The integral does not converge”');
     expect(text).toContain("The lines headed A plain double are what an ordinary IEEE double returns.");
     expect(text).toContain("Trap 2 is in RAD.");
     expect(text).not.toContain("last column");

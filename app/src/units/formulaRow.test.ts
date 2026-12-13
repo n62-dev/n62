@@ -213,7 +213,7 @@ describe("the formula row in Home (R347)", () => {
     putRow(s, row());
     const line = JSON.parse(sessionLine(s.home[0] as HistoryItem, { t: new Date(0), app: "0.1.0" }) ?? "null") as PyRow;
     const py = translateRows([line], { app: "0.1.0" });
-    expect(py).toContain("# N62 NOT TRANSLATED (a formula with letters): ");
+    expect(py).toContain("# n62 NOT TRANSLATED (a formula with letters): ");
     expect(py).not.toMatch(/^_1\w* = /m);
   });
 });

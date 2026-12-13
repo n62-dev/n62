@@ -23,7 +23,7 @@ test("☰ 4 opens Export ›, and Work report saves the view's steps as n62-work
   const file = await savedText(page);
   expect(file?.name).toMatch(/^n62-work-\d{4}-\d{2}-\d{2}\.md$/);
   const lines = (file?.text ?? "").split("\n");
-  expect(lines[0]).toMatch(/^N62 \d+\.\d+\.\d+\S* · preview: the form of this file can change$/);
+  expect(lines[0]).toMatch(/^n62 \d+\.\d+\.\d+\S* · preview: the form of this file can change$/);
   expect(lines).toContain("- Angle mode at export: Radians");
   // R130f1: a row computed in the export's mode has no Angle line; until G211 fills a row's angle each step says it was
   // not recorded (workReport.test.ts pins the three cases)

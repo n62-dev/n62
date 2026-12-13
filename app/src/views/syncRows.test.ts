@@ -57,7 +57,7 @@ describe("Settings › Data › Sync folder (R128)", () => {
     expect((await readSync(kv)).mode).toBe("silent");
     expect(sub?.note?.()).toBe(`${dataText("sync.line")} ${dataText("sync.jupyter")}`);
     expect(dataText("sync.jupyter")).toBe("Jupyter opens the .py as a script; for a notebook view it needs jupytext.");
-    expect(dataText("sync.line")).toContain("the form of these files can change until N62 says otherwise");
+    expect(dataText("sync.line")).toContain("the form of these files can change until n62 says otherwise");
   });
   it("shows None with no folder; its rows hand their job to the sync code", async () => {
     const { row, jobs } = setup(true, null);

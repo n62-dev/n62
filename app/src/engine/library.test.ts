@@ -40,10 +40,10 @@ describe.skipIf(!giacAvailable())("parseLibrary (Giac's tree, no evaluation)", (
     ["bad-purge.txt", /changes the engine's state \(purge\)/],
     ["bad-read.txt", /changes the engine's state \(read\)/],
     ["bad-global.txt", /assigns a, which is not local/],
-    ["bad-ours.txt", /N62's own names/],
+    ["bad-ours.txt", /n62's own names/],
     ["bad-nodesc.txt", /needs its one-line description/],
     ["bad-header.txt", /first line must be/],
-    ["bad-newer.txt", /newer N62/],
+    ["bad-newer.txt", /newer n62/],
     ["bad-encoding.txt", /not UTF-8/],
   ];
   it("G105: a quote written \\\" inside a string ends nothing (text-9: Giac reads it as one string)", () => {
@@ -57,22 +57,22 @@ describe.skipIf(!giacAvailable())("parseLibrary (Giac's tree, no evaluation)", (
       expect(() => parseLibrary(file(name), parse, LIBRARY_FORMAT)).toThrow(LibError);
     });
   }
-  it("refuses G50's complex helper as N62's own name (derived: the audit's pastanh(z):=0 case; pastanh went with G75, pasasin, pasacos and pasacosh with G60)", () => {
+  it("refuses G50's complex helper as n62's own name (derived: the audit's pastanh(z):=0 case; pastanh went with G75, pasasin, pasacos and pasacosh with G60)", () => {
     for (const name of ["pasatan"]) {
-      expect(() => parseLibrary(`// n62 library 1\n// d\n${name}(z):=0\n`, parse, LIBRARY_FORMAT), name).toThrow(/pas\w+ starts with pas, which N62 keeps for its own names/);
+      expect(() => parseLibrary(`// n62 library 1\n// d\n${name}(z):=0\n`, parse, LIBRARY_FORMAT), name).toThrow(/pas\w+ starts with pas, which n62 keeps for its own names/);
     }
   });
-  it("refuses paspoly1, G106f1's helper, as N62's own name", () => {
-    expect(() => parseLibrary("// n62 library 1\n// d\npaspoly1(v):=5\n", parse, LIBRARY_FORMAT)).toThrow(/paspoly1 starts with pas, which N62 keeps for its own names/);
-    expect(() => parseLibrary("// n62 library 1\n// d\npaspoly1:=5\n", parse, LIBRARY_FORMAT)).toThrow(/paspoly1 starts with pas, which N62 keeps for its own names/);
+  it("refuses paspoly1, G106f1's helper, as n62's own name", () => {
+    expect(() => parseLibrary("// n62 library 1\n// d\npaspoly1(v):=5\n", parse, LIBRARY_FORMAT)).toThrow(/paspoly1 starts with pas, which n62 keeps for its own names/);
+    expect(() => parseLibrary("// n62 library 1\n// d\npaspoly1:=5\n", parse, LIBRARY_FORMAT)).toThrow(/paspoly1 starts with pas, which n62 keeps for its own names/);
   });
-  it("G139: refuses pasesb, eseries's helper, as N62's own name (a library pasesb loaded over ours gave eseries(6,4.6) = 0)", () => {
-    expect(() => parseLibrary("// n62 library 1\n// d\npasesb(n,x):=[0,0,1,0,-1]\n", parse, LIBRARY_FORMAT)).toThrow(/pasesb starts with pas, which N62 keeps for its own names/);
-    expect(() => parseLibrary("// n62 library 1\n// d\npasesb:=5\n", parse, LIBRARY_FORMAT)).toThrow(/pasesb starts with pas, which N62 keeps for its own names/);
+  it("G139: refuses pasesb, eseries's helper, as n62's own name (a library pasesb loaded over ours gave eseries(6,4.6) = 0)", () => {
+    expect(() => parseLibrary("// n62 library 1\n// d\npasesb(n,x):=[0,0,1,0,-1]\n", parse, LIBRARY_FORMAT)).toThrow(/pasesb starts with pas, which n62 keeps for its own names/);
+    expect(() => parseLibrary("// n62 library 1\n// d\npasesb:=5\n", parse, LIBRARY_FORMAT)).toThrow(/pasesb starts with pas, which n62 keeps for its own names/);
   });
   it("refuses pasdeg, the degree factor (R64), as a name and in a body", () => {
-    expect(() => parseLibrary("// n62 library 1\n// d\npasdeg:=5\n", parse, LIBRARY_FORMAT)).toThrow(/pasdeg starts with pas, which N62 keeps for its own names/);
-    expect(() => parseLibrary("// n62 library 1\n// d\nf(x):={local pasdeg; pasdeg:=2; return sin(x);}\n", parse, LIBRARY_FORMAT)).toThrow(/pasdeg starts with pas, which N62 keeps for its own names/);
+    expect(() => parseLibrary("// n62 library 1\n// d\npasdeg:=5\n", parse, LIBRARY_FORMAT)).toThrow(/pasdeg starts with pas, which n62 keeps for its own names/);
+    expect(() => parseLibrary("// n62 library 1\n// d\nf(x):={local pasdeg; pasdeg:=2; return sin(x);}\n", parse, LIBRARY_FORMAT)).toThrow(/pasdeg starts with pas, which n62 keeps for its own names/);
     // G341: pasdegree starts with pas too; Pasdeg is the user's
     expect(() => parseLibrary("// n62 library 1\n// d\nf(x):=x*pasdegree\n", parse, LIBRARY_FORMAT)).toThrow(/pasdegree starts with pas/);
     expect(() => parseLibrary("// n62 library 1\n// d\nf(x):=x*Pasdeg\n", parse, LIBRARY_FORMAT)).not.toThrow();
@@ -80,12 +80,12 @@ describe.skipIf(!giacAvailable())("parseLibrary (Giac's tree, no evaluation)", (
   it("G341 (F210): refuses a definition named pasx, pass or pasnew, with the parser's reason; pcasans too", () => {
     const lib = (d: string): string => `// n62 library 1\n// d\n${d}\n`;
     for (const n of ["pasx", "pass", "pasnew", "pascal", "pasr_7"]) {
-      const why = new RegExp(`line 3: ${n} starts with pas, which N62 keeps for its own names`);
+      const why = new RegExp(`line 3: ${n} starts with pas, which n62 keeps for its own names`);
       expect(() => parseLibrary(lib(`${n}:=5`), parse, LIBRARY_FORMAT), n).toThrow(why);
       expect(() => parseLibrary(lib(`${n}(x):=x+1`), parse, LIBRARY_FORMAT), n).toThrow(why);
       expect(() => parseLibrary(lib(`${n}:=x->x+1`), parse, LIBRARY_FORMAT), n).toThrow(why);
     }
-    expect(() => parseLibrary(lib("pcasans:=5"), parse, LIBRARY_FORMAT)).toThrow(/line 3: pcasans is one of N62's own names/);
+    expect(() => parseLibrary(lib("pcasans:=5"), parse, LIBRARY_FORMAT)).toThrow(/line 3: pcasans is one of n62's own names/);
     // the user's: another case, another place
     expect(parseLibrary(lib("Pass:=5"), parse, LIBRARY_FORMAT).defs[0]!.name).toBe("Pass");
     expect(parseLibrary(lib("spas(x):=x+1"), parse, LIBRARY_FORMAT).defs[0]!.name).toBe("spas");
@@ -93,7 +93,7 @@ describe.skipIf(!giacAvailable())("parseLibrary (Giac's tree, no evaluation)", (
   it("G341 (F210): refuses a body or a test line that names pasx, pass or pasnew (a free pasx read Solve's root)", () => {
     const lib = (d: string, t?: string): string => `// n62 library 1\n// d\n${d}\n${t !== undefined ? `// test: ${t}\n` : ""}`;
     for (const n of ["pasx", "pass", "pasnew"]) {
-      const why = (line: number) => new RegExp(`line ${line}: ${n} starts with pas, which N62 keeps for its own names`);
+      const why = (line: number) => new RegExp(`line ${line}: ${n} starts with pas, which n62 keeps for its own names`);
       expect(() => parseLibrary(lib(`f(x):=x+${n}`), parse, LIBRARY_FORMAT), n).toThrow(why(3));
       expect(() => parseLibrary(lib(`g:=2*${n}`), parse, LIBRARY_FORMAT), n).toThrow(why(3));
       expect(() => parseLibrary(lib(`f(x):={ local ${n}; ${n}:=x; return ${n}; }`), parse, LIBRARY_FORMAT), n).toThrow(why(3));
@@ -563,18 +563,18 @@ describe.skipIf(!giacAvailable())("the parser's letter stand-ins in library file
 
   it("a name that stays refused: pasc_x, pasdeg, x_ and foo_ (a trailing _ that is no stand-in)", () => {
     for (const n of ["pasc_x", "pasdeg", "x_", "foo_"]) {
-      const why = n.startsWith("pas") ? "starts with pas, which N62 keeps for its own names" : "is one of N62's own names"; // G341
+      const why = n.startsWith("pas") ? "starts with pas, which n62 keeps for its own names" : "is one of n62's own names"; // G341
       expect(() => parseLibrary(`// n62 library 1\n// d\n${n}:=1\n`, parse, LIBRARY_FORMAT), n).toThrow(new RegExp(`line 3: ${n} ${why}`));
     }
-    expect(() => parseLibrary("// n62 library 1\n// d\nfoo_(x):=x\n", parse, LIBRARY_FORMAT)).toThrow(/foo_ is one of N62's own names/);
+    expect(() => parseLibrary("// n62 library 1\n// d\nfoo_(x):=x\n", parse, LIBRARY_FORMAT)).toThrow(/foo_ is one of n62's own names/);
   });
 });
 
 describe("the format for your AI names the stand-ins (G311)", () => {
   it("its name rule lists exactly the nine stand-ins as the exception to the trailing `_` (views/aiFormat.md)", () => {
     const md = readFileSync(new URL("../views/aiFormat.md", import.meta.url), "utf8");
-    const rule = md.split("\n").find((l) => l.startsWith("- Not one of N62's own names:")) ?? "";
-    const listed = /\(except the letters N62 writes so: ([^)]*)\)/.exec(rule)?.[1]?.match(/`[^`]+`/g)?.map((t) => t.slice(1, -1)) ?? [];
+    const rule = md.split("\n").find((l) => l.startsWith("- Not one of n62's own names:")) ?? "";
+    const listed = /\(except the letters n62 writes so: ([^)]*)\)/.exec(rule)?.[1]?.match(/`[^`]+`/g)?.map((t) => t.slice(1, -1)) ?? [];
     const standIns = [...new Set([...Object.values(GREEK), ...Object.values(LETTER_NAMES)].filter((n) => n.endsWith("_")))];
     expect(listed.sort()).toEqual(standIns.sort());
   });
@@ -604,7 +604,7 @@ describe("the version an export writes (G342)", () => {
     const stamp = (n: number): string => `// n62 library ${n}\n`;
     expect(parseLibrary(stamp(3), parse, LIBRARY_FORMAT).version).toBe(3);
     expect(parseLibrary(stamp(DATA_VERSION), parse, LIBRARY_FORMAT).version).toBe(DATA_VERSION);
-    expect(() => parseLibrary(stamp(DATA_VERSION + 1), parse, LIBRARY_FORMAT)).toThrow(`line 1: made by a newer N62 (version ${DATA_VERSION + 1}; this one reads up to ${DATA_VERSION})`);
+    expect(() => parseLibrary(stamp(DATA_VERSION + 1), parse, LIBRARY_FORMAT)).toThrow(`line 1: made by a newer n62 (version ${DATA_VERSION + 1}; this one reads up to ${DATA_VERSION})`);
   });
   it("a version-2 file's text is migrated as before (pasexp goes)", () => {
     expect(LIBRARY_FORMAT.migrate("f(x):=pasexp(x)\n", 2)).toBe("f(x):=exp(x)\n");
@@ -624,7 +624,7 @@ describe("the version an export writes (G342)", () => {
 });
 
 // G377 (F239): a typed == or ≠ test is the parser's value test (input/emit.ts equalityTest), whose text names ours
-// (pasinexact, pasdiff, pasverdict, a_, b_, d_); the file N62 writes must load into N62 and give what it gave.
+// (pasinexact, pasdiff, pasverdict, a_, b_, d_); the file n62 writes must load into n62 and give what it gave.
 describe.skipIf(!giacAvailable())("a test in a body round-trips through the library (G377, real Giac)", () => {
   const deg = { ...defaultHomeSettings, angle: "deg" as const };
   const typed = (latex: string): string => latexToGiac(latex, { userFunctions: new Set(["f", "g", "h", "k"]) });

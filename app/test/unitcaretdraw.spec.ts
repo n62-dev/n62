@@ -2,7 +2,7 @@
 // R807 (the owner's walk, point C2): the unit view's active slot draws its caret, a thin bar (class `pas-caret`) before the factor at the
 // caret or after the last one; no other slot, the history row, Copy or Share holds it (it is drawn only by view.ts `#draw`, never in
 // SlotModel.latex). The slot model's marks (`pas-armed`, `pas-rare`, `pas-empty`) are drawn in the field's shadow root, where no
-// stylesheet of the page reaches: an armed prefix is not in the plain text colour. Shots at 412 × 915 in N62 Dark and Light.
+// stylesheet of the page reaches: an armed prefix is not in the plain text colour. Shots at 412 × 915 in n62 Dark and Light.
 import { expect, test, type Page } from "@playwright/test";
 import { flick, open, tap, unitsKey } from "./helpers.ts";
 

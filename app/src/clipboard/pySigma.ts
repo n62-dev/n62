@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// G217: Copy as Python, σ through uncertainties. N62's σ always includes the second-order term (GUM 5.1.2 with its note,
+// G217: Copy as Python, σ through uncertainties. n62's σ always includes the second-order term (GUM 5.1.2 with its note,
 // units/evaluate.ts); uncertainties propagates to first order. The two agree on a formula affine in its uncertain inputs,
-// and N62 sets `why` only when the second-order share of σ² passes 0.1, so a row with no `why` can still differ by
+// and n62 sets `why` only when the second-order share of σ² passes 0.1, so a row with no `why` can still differ by
 // about 5 %: the note goes on every row whose formula is not affine, read from the tree (never from `why`). Lazy: reached
 // only through clipboard/python.ts.
 import type { Json } from "../input/emit.ts";
 
 /** The note on a row whose formula is not affine in its uncertain inputs. */
-export const SIGMA_NOTE = "(N62's σ includes the second-order term; uncertainties is first-order)";
+export const SIGMA_NOTE = "(n62's σ includes the second-order term; uncertainties is first-order)";
 
 /** An uncertain input of a unit row's tree: the parser's `pasupm(value, σ[, key])` (G18, R115, R271). */
 export const isUncertain = (e: Json): boolean => Array.isArray(e) && e[0] === "Call" && e[1] === "pasupm";
@@ -45,12 +45,12 @@ export function affinity(e: Json): 0 | 1 | 2 {
   }
 }
 
-/** N62's ⚠ reasons for σ, as i18n/enUnits.ts writes them (units.why.jump, units.why.singular; pySigma.test.ts checks
+/** n62's ⚠ reasons for σ, as i18n/enUnits.ts writes them (units.why.jump, units.why.singular; pySigma.test.ts checks
  *  they are the same). Not imported: enUnits.ts in this chunk too splits it into a shared chunk, and the start chunk's
  *  preload list then names one more file (+30 B raw, measured 2026-11-15). */
 export const WHY_TEXT: Readonly<Record<string, string>> = { jump: "the interval reaches a jump", singular: "the interval reaches a singular point" };
 
-/** The text after N62's answer on a σ row: N62's ⚠ reason for a `why` of `jump` or `singular` (order2 is what the
+/** The text after n62's answer on a σ row: n62's ⚠ reason for a `why` of `jump` or `singular` (order2 is what the
  *  note says), then the note when the formula is not affine; "" when neither. */
 export function sigmaTail(why: string | null | undefined, affine: boolean): string {
   const reason = why === "jump" || why === "singular" ? WHY_TEXT[why] : undefined;

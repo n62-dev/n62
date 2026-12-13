@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R149: N62, then Enter, opens the credits sheet over the keypad (a sheet like any other); the line is cleared and nothing
-// is submitted. With a stored N (N62 reads as N times 62) it is a calculation. The text rolls, and not under reduced motion.
+// R149: n62, then Enter, opens the credits sheet over the keypad (a sheet like any other); the line is cleared and nothing
+// is submitted. With a stored N (n62 reads as N times 62) it is a calculation. The text rolls, and not under reduced motion.
 import { expect, test, type Page } from "@playwright/test";
 import { entryValue, lastResult, open, tap, historyPoint } from "./helpers.ts";
 
@@ -14,10 +14,10 @@ async function asked(page: Page, view: "home" | "cas"): Promise<void> {
   expect((await entryValue(page)).toLowerCase()).toBe("n62");
   await tap(page, ["enter"]);
   await expect(credits(page)).toBeVisible();
-  await expect(credits(page)).toContainText("N62 stands for \"Number Six Two\": six is the first perfect number, and two is the first prime number.");
+  await expect(credits(page)).toContainText("n62 stands for \"Number Six Two\": six is the first perfect number, and two is the first prime number.");
   await expect(credits(page)).toContainText("Giac");
   await expect(credits(page)).toContainText("MathLive");
-  await expect(page.getByTestId("sheet-title")).toHaveText("N62");
+  await expect(page.getByTestId("sheet-title")).toHaveText("n62");
   expect(await entryValue(page)).toBe("");
   expect(await page.evaluate(() => window.n62.session.items.length)).toBe(0);
 }
@@ -45,7 +45,7 @@ test.describe("fake engine", () => {
     await asked(page, "cas");
   });
 
-  test("N62+1 is a calculation: no sheet", async ({ page }) => {
+  test("n62+1 is a calculation: no sheet", async ({ page }) => {
     await tap(page, ["alpha", "paren", "d6", "d2", "add", "d1", "enter"]);
     await expect(rows(page)).toHaveCount(1);
     await expect(credits(page)).toHaveCount(0);
@@ -71,9 +71,9 @@ test.describe("fake engine", () => {
 });
 
 test.describe("real engine", () => {
-  // A name with a digit cannot be stored (Sto ▶ takes letters), so the guard is the stored letter: with 5 in N the line N62 is
+  // A name with a digit cannot be stored (Sto ▶ takes letters), so the guard is the stored letter: with 5 in N the line n62 is
   // N × 62 and Enter submits it (Opus pass 115).
-  test("with 5 stored in N, N62 then Enter gives 310 and no sheet opens", async ({ page }) => {
+  test("with 5 stored in N, n62 then Enter gives 310 and no sheet opens", async ({ page }) => {
     await page.setViewportSize({ width: 412, height: 915 });
     await open(page, "");
     await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });

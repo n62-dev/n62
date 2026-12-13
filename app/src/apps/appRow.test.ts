@@ -177,7 +177,7 @@ describe("R368: an app's row in the session line and in Copy as Python", () => {
   });
   it("Copy as Python leaves it untranslated and writes each answer with its mark, ⚠ kept", () => {
     const py = pythonText([item], "0.1.0", new Date(0));
-    expect(py).toContain("# N62 NOT TRANSLATED (an app's row): X+Y=1, X-Y=0.2 | α ≈ 1.5\n# N62: X ≈ 0.6, Y ⚠ 4E-7");
+    expect(py).toContain("# n62 NOT TRANSLATED (an app's row): X+Y=1, X-Y=0.2 | α ≈ 1.5\n# n62: X ≈ 0.6, Y ⚠ 4E-7");
     expect(py).not.toMatch(/^_1 = /m);
   });
 });

@@ -43,7 +43,7 @@ expression is one problem for that case, and the check goes on. `corpus.yaml` is
 A case with a mark and no `expect` is mark-only (the gate checks the mark, and that an answer came back: a number, or a
 non-number that holds a float, never the input echoed back).
 
-**Hunt rows.** The `hunt-<group>.<n>` rows of `home.yaml` and `precision.yaml` (G509) are the tasks of the architecture review's hunt (`docs/archive/arch-review-2026-11-10/hunt-tasks.yaml`), written by `node scripts/huntImport.ts home` from `app/`: `expect` from the oracle, never from what N62 showed; it skips what a golden file already holds.
+**Hunt rows.** The `hunt-<group>.<n>` rows of `home.yaml` and `precision.yaml` (G509) are the tasks of the architecture review's hunt (`docs/archive/arch-review-2026-11-10/hunt-tasks.yaml`), written by `node scripts/huntImport.ts home` from `app/`: `expect` from the oracle, never from what n62 showed; it skips what a golden file already holds.
 
 **Pending.** `status: "pending"` (precision.yaml) marks a regression case written before its fix. The gate runs
 it, lists it as still pending or `NOW PASSING`, and never fails on it. The package that fixes it removes the status.
@@ -53,7 +53,7 @@ default for cases without it. The oracle is evaluated at N+20 and N+50 digits an
 
 The gate also runs `tests/engine/interrupt-test.mjs` (16 forced interrupts, Giac patch 0002).
 
-The gate's `pydiff` stage (G215, `app/scripts/pydiff.ts`, rows in `app/scripts/pydiff-rows.yaml`) runs Copy as Python's script of each row set in this venv and compares every translated row with N62's value at 12 digits; sympy, pint and uncertainties (BSD-3-Clause, test-only, never in the APK) and pint's own dependencies are pinned in the line below, and the stage fails without them.
+The gate's `pydiff` stage (G215, `app/scripts/pydiff.ts`, rows in `app/scripts/pydiff-rows.yaml`) runs Copy as Python's script of each row set in this venv and compares every translated row with n62's value at 12 digits; sympy, pint and uncertainties (BSD-3-Clause, test-only, never in the APK) and pint's own dependencies are pinned in the line below, and the stage fails without them.
 
 ```bash
 python3 -m venv tests/golden/.venv && tests/golden/.venv/bin/pip install mpmath==1.3.0 pyyaml==6.0.2 sympy==1.14.0 pint==0.26.2 uncertainties==3.2.3 flexcache==0.3 flexparser==0.4 platformdirs==4.14.5 typing_extensions==4.16.0   # once (app/scripts/g2check.ts VENV_PINS)

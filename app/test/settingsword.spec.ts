@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R880 (owner, 2026-11-22, S6 point 21): the ⚙ in a ☰ menu's title row is the word "Settings ›" (a pill, no icon); the test id
 // `sheet-gear` stays. It shows at the root level only, 48 px tall, and the title gives way to it, never the other way round.
-// 412 × 915 and 360 × 740, N62 Dark and Light, and at font scale 1.5; the fake engine.
+// 412 × 915 and 360 × 740, n62 Dark and Light, and at font scale 1.5; the fake engine.
 import { expect, test, type Page } from "@playwright/test";
 import { open, setFontScale, sheet, tap } from "./helpers.ts";
 

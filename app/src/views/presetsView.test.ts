@@ -113,7 +113,7 @@ describe("Mode's Preset row", () => {
       ["save", true],
       ["edit", true],
     ]);
-    expect(rows[0]?.reason).toBe("Saved by a newer N62: kept as it is");
+    expect(rows[0]?.reason).toBe("Saved by a newer n62: kept as it is");
   });
   it("a record that could not be read (R123): no Save and no Edit, and the reason says so, not \"newer\"", async () => {
     const { session } = await setup("unreadable");

@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="logo/wordmark/n62_wordmark_light.svg">
-    <img alt="N62" src="logo/wordmark/n62_wordmark_dark.svg" width="320">
+    <img alt="n62" src="logo/wordmark/n62_wordmark_dark.svg" width="320">
   </picture>
 </p>
 
@@ -48,7 +48,7 @@ Reuse a result and you get its full value, not just the digits on screen. Copy o
 
 When the engine, the parser or the units change, the golden gate re-runs the answers; when a golden file changes, the oracle recomputes the expected values.
 
-| Trap | N62 | True value | Ordinary IEEE double |
+| Trap | n62 | True value | Ordinary IEEE double |
 |---|---|---|---|
 | Rump's expression at (77617, 33096) | ≈ -0.827396059947 | -54767/66192 | about ±1.18E21; the sign depends on evaluation order |
 | `1-cos(10⁻⁸)` (RAD) | ≈ 5E-17 | 4.99999999999999995833E-17 | 0 |
@@ -88,7 +88,7 @@ Bug reports and ideas are welcome: [open an issue](https://github.com/n62-dev/n6
 
 ## License
 
-Copyright © 2026 N62 contributors. [GPL-3.0-or-later](LICENSE); the licence texts of the parts it ships are in [LICENSES/](LICENSES/), their notices in [THIRD_PARTY.md](THIRD_PARTY.md). What the app stores and sends (nothing leaves the device): [PRIVACY.md](PRIVACY.md).
+Copyright © 2026 n62 contributors. [GPL-3.0-or-later](LICENSE); the licence texts of the parts it ships are in [LICENSES/](LICENSES/), their notices in [THIRD_PARTY.md](THIRD_PARTY.md). What the app stores and sends (nothing leaves the device): [PRIVACY.md](PRIVACY.md).
 
 ---
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R87 (docs/05 3.4, docs/archive/mockups/settings.html frame 7): Settings › Help and about holds About N62 (version, licence,
+// R87 (docs/05 3.4, docs/archive/mockups/settings.html frame 7): Settings › Help and about holds About n62 (version, licence,
 // source) and the parts we use with their licences, each licence's full text a level that scrolls. The data is a lazy
 // chunk: nothing is fetched at start. By keys and by touch. The fake engine.
 import { readFileSync } from "node:fs";
@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
 });
 
-test("start fetches no About data; opening Help and about does not either, About N62 does", async ({ page }) => {
+test("start fetches no About data; opening Help and about does not either, About n62 does", async ({ page }) => {
   const urls: string[] = [];
   page.on("request", (r) => urls.push(r.url()));
   await open(page);
@@ -36,9 +36,9 @@ test.describe("by keys", () => {
     await tap(page, ["help", "d8"]);
   });
 
-  test("Help and about: About N62, Parts we use and (R131) Desktop keys; digit 1 shows the name, the version, GPL-3.0-or-later and the source URL", async ({ page }) => {
+  test("Help and about: About n62, Parts we use and (R131) Desktop keys; digit 1 shows the name, the version, GPL-3.0-or-later and the source URL", async ({ page }) => {
     await expect(rows(page)).toHaveCount(6);
-    await expect(row(page, "about")).toContainText("About N62");
+    await expect(row(page, "about")).toContainText("About n62");
     await expect(row(page, "trust")).toContainText("Why trust it");
     await expect(row(page, "parts")).toContainText("Parts we use and their licences");
     await expect(row(page, "keys")).toContainText("Desktop keys");
@@ -156,7 +156,7 @@ test.describe("by touch", () => {
     await expect(title(page)).toHaveText("Settings › Help and about › Parts");
   });
 
-  test("About N62: Credits opens a text; × closes the sheet", async ({ page }) => {
+  test("About n62: Credits opens a text; × closes the sheet", async ({ page }) => {
     await row(page, "about").tap();
     await row(page, "credits").tap();
     await expect(text(page)).toContainText("Giac");

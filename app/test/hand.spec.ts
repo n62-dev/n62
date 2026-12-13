@@ -188,7 +188,7 @@ test("R781: folded, Left mirrors the folded bar: ⌃ at the right end, ☰ at th
 });
 
 // The shots (the package's Done when): both hands in the three themes, keys up, in test-results/ (not kept in the repo).
-test("R781: shots of both hands in N62, Black & White and Solarized", async ({ page }) => {
+test("R781: shots of both hands in n62, Black & White and Solarized", async ({ page }) => {
   for (const family of ["n62", "bw", "solarized"]) {
     for (const h of ["right", "left"]) {
       await page.evaluate(
