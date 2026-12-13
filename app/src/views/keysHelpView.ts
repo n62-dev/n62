@@ -1,15 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R1016: the keyboard help's drawing (docs/mockups/desktop-keys.html, section A): the whole keyboard over the app, each key
-// with its cap, what it presses and, at the top right, what Shift + it presses. A lazy chunk with its CSS; plain DOM, as
-// views/hintHost.ts. keyboard/keysHelp.ts opens and closes it.
-import "./keysHelp.css";
+// with its cap, what it presses and, at the top right, what Shift + it presses. Plain DOM, as views/hintHost.ts; its CSS
+// is put in the page at the first opening. keyboard/keysHelp.ts opens and closes it.
+import CSS from "./keysHelp.css?inline";
 import { enDesk } from "../i18n/enDesk.ts";
 import { hintsText } from "../i18n/enHints.ts";
-import { capOf } from "../keyboard/deskDraw.svelte.ts";
 import { desktop } from "../keyboard/desktopKeys.ts";
 import { keysModel, type HelpKey } from "../keyboard/keysHelpModel.ts";
-import { hintOf } from "./hintRegistry.ts";
-import { KEYS_HELP } from "../keyboard/keysHelp.ts";
 
 function el(tag: string, cls: string, parent: Node, text?: string): HTMLElement {
   const e = document.createElement(tag);
@@ -30,10 +27,13 @@ function drawKey(k: HelpKey, row: HTMLElement): void {
   if (k.face !== "") el("span", "kh-face", box, k.face);
 }
 
-/** Draw the panel over the app; returns what removes it. */
-export function drawKeysHelp(): () => void {
-  const hint = hintOf(KEYS_HELP);
-  const title = hint ? hintsText(hint.text) : "";
+let styled = false;
+
+/** Draw the panel over the app, with the board's caps `capOf`; returns what removes it. */
+export function drawKeysHelp(capOf: (code: string) => string): () => void {
+  if (!styled) document.head.append(Object.assign(document.createElement("style"), { textContent: CSS }));
+  styled = true;
+  const title = hintsText("keys.help");
   const root = el("div", "kh", document.body);
   root.dataset["testid"] = "keys-help";
   root.setAttribute("role", "dialog");
@@ -49,6 +49,6 @@ export function drawKeysHelp(): () => void {
   const at = (id: string): string => capOf(desktop.places.keys.get(id)?.code ?? "");
   const move = enDesk["desk.map.move"].replace("{h}", at("left")).replace("{j}", at("down")).replace("{k}", at("up")).replace("{l}", at("right"));
   el("p", "", card, `${move} ${enDesk["desk.map.modes"]}`);
-  el("p", "kh-close", card, `${enDesk["desk.map.dashed"]} ${hint?.sub ? hintsText(hint.sub) : ""}`);
+  el("p", "kh-close", card, `${enDesk["desk.map.dashed"]} ${hintsText("keys.help.sub")}`);
   return () => root.remove();
 }

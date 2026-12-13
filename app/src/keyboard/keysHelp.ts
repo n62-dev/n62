@@ -2,12 +2,14 @@
 // R1016 (owner, 2026-12-12): the keyboard help panel. On a device where keys mode starts (no coarse pointer) the first
 // keyboard key opens the whole keyboard over the app, once per device (`hintsSeen`, state/hints.ts), and is not pressed;
 // any key or a click closes it, and nothing under it is pressed. `?` (keysMode.ts), the KEYS/TYPE panel's link
-// (deskDraw.svelte.ts) and Settings › Help and about › Desktop keys (views/aboutItems.ts) open it again. A chord (Ctrl,
-// Cmd, Alt) closes it and stays the browser's or the app's. The drawing is a lazy chunk (views/keysHelpView.ts). The
-// listeners are on the window in the capture phase, put there with the field, before the tips' and the field's own.
+// (deskDraw.svelte.ts) and Settings › Help and about › Desktop keys (views/aboutItems.ts) open it again (`help.open`). A
+// chord (Ctrl, Cmd, Alt) closes it and stays the browser's or the app's. The drawing is views/keysHelpView.ts. All of it is
+// in the field's chunk, so the start and Unit view chunks gain no preload entry. The listeners are on the window in the
+// capture phase, put there with the field, before the tips' and the field's own.
 import { keysStart } from "../input/deskMode.svelte.ts";
 import { openLayer } from "../input/backLayer.ts";
-import { hintDue, loadHints, markHintSeen } from "../state/hints.ts";
+import { help, hintDue, loadHints, markHintSeen } from "../state/hints.ts";
+import { drawKeysHelp } from "../views/keysHelpView.ts";
 
 export const KEYS_HELP = "keys.help";
 
@@ -20,29 +22,21 @@ export function opensHelp(ev: KeyboardEvent, where: { readonly keysStart: boolea
   return where.keysStart && where.due && !ev.repeat && !ev.isComposing && !chord(ev) && !MODIFIERS.has(ev.key);
 }
 
-/** The open panel: its drawing's remover (none while its chunk loads) and its Back layer. */
-interface Panel {
-  remove?: () => void;
-  readonly release: () => void;
-}
-let shown: Panel | undefined;
+/** The open panel: what removes its drawing, and its Back layer. */
+let shown: { readonly remove: () => void; readonly release: () => void } | undefined;
+/** The caps of the board (deskDraw.svelte.ts). */
+let caps: (code: string) => string = (code) => code;
 
 export function closeKeysHelp(): void {
   const s = shown;
   if (!s) return;
   shown = undefined;
-  s.remove?.();
+  s.remove();
   s.release();
 }
 
 export function openKeysHelp(): void {
-  if (shown) return;
-  const mine: Panel = { release: openLayer(closeKeysHelp) };
-  shown = mine;
-  import("../views/keysHelpView.ts").then(
-    (m) => { if (shown === mine) mine.remove = m.drawKeysHelp(); },
-    () => { if (shown === mine) closeKeysHelp(); }, // (the chunk did not load: the next key is a press)
-  );
+  shown ??= { remove: drawKeysHelp(caps), release: openLayer(closeKeysHelp) };
 }
 
 function swallow(ev: Event): void {
@@ -53,9 +47,11 @@ function swallow(ev: Event): void {
 
 let watching = false;
 /** Listen for the app's life (once, with the field), and read which hints this device has seen. */
-export function watchKeysHelp(): void {
+export function watchKeysHelp(capOf: (code: string) => string): void {
   if (watching) return;
   watching = true;
+  caps = capOf;
+  help.open = openKeysHelp;
   void loadHints(location.search);
   /** The code of the key the panel took: its repeats, while it stays down, are no presses either. */
   let taken: string | undefined;

@@ -10,13 +10,11 @@
 // Loaded with hwkeys.ts and MathLive: nothing here is in the start chunk.
 import type { HwTarget } from "../entry/hwkeys.ts";
 import { desk } from "../input/deskMode.svelte.ts";
-import { desktop, type PlaceTarget } from "./desktopKeys.ts";
-import { openKeysHelp } from "./keysHelp.ts";
+import { help } from "../state/hints.ts";
+import { desktop, LINE_ENDS, type PlaceTarget } from "./desktopKeys.ts";
 import { keyboard, type ActionBody, type Key, type Layer } from "./keyboard.ts";
 import type { EscLast } from "./route.ts";
 
-/** Shift + h and l: ⇤ and ⇥ are Shift + Undo and Shift + Redo on the keypad (R146). */
-export const LINE_ENDS: Readonly<Record<string, string>> = { left: "undo", right: "redo" };
 /** The round pad's keys: h j k l press them in their own layer, whatever Shift or Alpha is armed, as the arrows do. */
 const PAD: ReadonlySet<string> = new Set(["up", "down", "left", "right"]);
 
@@ -87,7 +85,7 @@ export function keysModeKey(ev: KeyboardEvent, tg: HwTarget): boolean {
   }
   if (ev.key === "?" && desk.mode === "keys" && !typesText(tg)) { // R1016: the keyboard help again
     tg.onDesk(`hw:${ev.code}`, null, undefined, ev.repeat);
-    if (!ev.repeat) openKeysHelp();
+    if (!ev.repeat) help.open?.();
     return true;
   }
   const place = desktop.places.byCode.get(ev.code);

@@ -8,6 +8,9 @@ import { kvGet, kvSet, type KvRead } from "./storage.ts";
 
 export const HINTS_SEEN = "hintsSeen";
 
+/** R1016: opens the keyboard help, once the field's chunk has put it here (keyboard/keysHelp.ts): `?` and Settings ask it. */
+export const help: { open?: () => void } = {};
+
 /** The ids seen; null until read, and for good when hints are off or the read failed. */
 let seen: Set<string> | null = null;
 /** Ids marked seen before the list was read: merged in at the read. */

@@ -2,12 +2,10 @@
 // R1016: what the keyboard help draws, key by key, from R1013's place table (desktopKeys.ts) and the keypad's legends. The
 // board's rows are a US keyboard's physical codes (KeyboardEvent.code, a fact of the hardware); what each one presses, or
 // that it types its character, is the table's.
-import { aboutText, type AboutKey } from "../i18n/enAbout.ts";
 import { enDesk } from "../i18n/enDesk.ts";
 import { legend } from "../i18n/index.ts";
-import type { DesktopMap, PlaceTarget } from "./desktopKeys.ts";
+import { LINE_ENDS, type DesktopMap, type PlaceTarget } from "./desktopKeys.ts";
 import { keyboard, type Key, type Layer } from "./keyboard.ts";
-import { LINE_ENDS } from "./keysMode.ts";
 
 /** `[code, width in key units]`; "" is a gap. */
 type Cell = readonly [string, number];
@@ -38,6 +36,9 @@ export interface HelpKey {
   readonly kind: HelpKind;
 }
 
+/** The bar's actions on a place (the F row). */
+const ACTIONS: Readonly<Record<string, string>> = { symb: enDesk["desk.map.symb"], plot: enDesk["desk.map.plot"], num: enDesk["desk.map.num"], units: enDesk["desk.map.units"] };
+
 /** A keypad legend as plain text (without the backticks of a template's letter and the menu arrow). */
 const plain = (label: string | undefined): string => (label === undefined ? "" : legend(label).replaceAll("`", ""));
 
@@ -53,7 +54,7 @@ function keyText(key: Key, layer?: Layer): { face: string; shift: string } {
 
 function pressed(map: DesktopMap, code: string): { face: string; shift: string; kind: HelpKind } | undefined {
   const place: PlaceTarget | undefined = map.places.byCode.get(code.startsWith("Shift") ? "Shift" : code);
-  if (place && "action" in place) return { face: aboutText(`keys.action.${place.action}` as AboutKey), shift: "", kind: "fn" };
+  if (place && "action" in place) return { face: ACTIONS[place.action] ?? place.action, shift: "", kind: "fn" };
   // an F key with no place of its own may name a keypad key by its desktop keys (F1: Help)
   const named = !place && /^F\d+$/.test(code) ? map.byName.get(code) : undefined;
   const id = place ? place.key : named && "key" in named ? named.key : undefined;

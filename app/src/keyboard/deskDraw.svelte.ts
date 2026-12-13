@@ -24,8 +24,7 @@ const BLOCK = ":host([data-block-caret]) .ML__caret::after, :host([data-block-ca
 /** What the board types at a place, as far as it is known. */
 let board = $state.raw<ReadonlyMap<string, string>>(new Map());
 
-/** The cap of the board's key at `code`: what it types where known, else QWERTY's. */
-export function capOf(code: string): string {
+function capOf(code: string): string {
   const typed = board.get(code);
   if (typed === undefined) return NAMED[code] ?? code.replace(/^Key/, "");
   const up = typed.toUpperCase();
@@ -114,7 +113,7 @@ export function showDesk(field: HTMLElement): void {
   window.addEventListener("keydown", (ev: KeyboardEvent) => {
     if (ev.isTrusted && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !ev.shiftKey && !ev.getModifierState?.("AltGraph")) learn([[ev.code, ev.key]]);
   }, true);
-  watchKeysHelp(); // R1016: after `learn`, so the key that opens the help has taught its cap
+  watchKeysHelp(capOf); // R1016: after `learn`, so the key that opens the help has taught its cap
   const layout = (navigator as Navigator & { keyboard?: { getLayoutMap?: () => Promise<ReadonlyMap<string, string>> } }).keyboard;
   void layout?.getLayoutMap?.().then((m) => learn(m), () => {}); // (refused in an embedded page: QWERTY's)
   $effect.root(() => {
