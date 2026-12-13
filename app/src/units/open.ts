@@ -29,6 +29,7 @@ import type { Chip, ChipTable } from "../input/chips.ts";
 import { commaResult, noDigit } from "../state/displayMode.ts";
 import { dropLeft, putBoxes, takeBoxes } from "./kept.ts";
 import { END, nameChips, rowIds } from "../input/unitFormula.ts";
+import { appLatex, chipForAns } from "../input/unitCarry.ts";
 import { openLayer } from "../input/backLayer.ts";
 import { userValuesOf } from "../input/latex-to-giac.ts";
 import { unitText } from "../i18n/enUnits.ts";
@@ -110,7 +111,7 @@ function resultOn({ session, entry }: RouteCtx, item: HistoryItem): string | und
   if (!chip) return undefined;
   let shown: string;
   if (a) {
-    const latex = a.value.replace(/E\+?(-?\d+)$/, "\\times10^{$1}");
+    const latex = appLatex(a.value);
     shown = a.chip.reliableDigits === 0 && !a.chip.warn ? "⚠" : session.decimalComma ? commaResult(latex, true) : latex;
   } else shown = noDigit(session.mark(item)) ? "⚠" : session.display(item).latex;
   return entry.chip(shown, chip);
@@ -125,13 +126,6 @@ function replaceLine(entry: RouteCtx["entry"], latex: string, chips: ChipTable):
   else mf.executeCommand("deleteAll");
   dropLeft();
 }
-
-const ANS = /\\ans(?![A-Za-z])/g;
-/** R1010: `latex` with each Ans as `chip`, in brackets beside a number or a chip: Ans multiplies what stands beside it
- *  unwritten, a result chip does not (parse.ts besideResult). */
-const chipForAns = (latex: string, chip: string): string =>
-  latex.replace(ANS, (ans, at: number) =>
-    /[\d.}]$/.test(latex.slice(0, at).trimEnd()) || /^\s*(?:[\d.]|\\res(?![a-z])|\\ans(?![A-Za-z]))/.test(latex.slice(at + ans.length)) ? `\\left(${chip}\\right)` : chip);
 
 /** Open the unit view on Units' line, from Home or CAS with what the key points at carried to it (R1010), in Units with a
  *  picked row's input. Dead in an app. `unit`: a unit picked from Find (R893), put in the active slot as Find on units puts
@@ -163,8 +157,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
   // Units'. No result there: the word stays, and the parse says so
   const before = typed ?? c.entry.value;
   const last = typed === undefined ? targetRow(session.units) : src;
-  const ansChip = before.match(ANS) && last ? resultOn(c, last) : undefined;
-  const next = ansChip ? chipForAns(before, ansChip) : before;
+  const next = chipForAns(before, () => last && resultOn(c, last));
   // (Units' own line with its Ans read keeps its boxes; a whole other line has none)
   if (typed !== undefined) {
     if (next !== c.entry.value) replaceLine(c.entry, next, taken ?? c.entry.chips);
