@@ -115,6 +115,9 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 | C43 | [G877](packages/G877.md) G575's branch merges; the conj row follows rule 2 (pass 329) | gorge, Sonnet | `p1/gorge-regroupconst` | – |
 | C65e | [A308](packages/A308.md) known flaky e2e tests get the one rerun, also past a shared helper | annabell, Sonnet | `p1/annabell-knownflakes` | – |
 | C65f | [R1031](packages/R1031.md) keys mode: Shift + J Undo, Shift + K Redo | ron, Sonnet | `p1/ron-undokeys` | – |
+| C65g | [R1032](packages/R1032.md) a history row scrolls only when wider than the column; its ink never cut | ron, Sonnet | `p1/ron-rowink` | – |
+| C65h | [R1033](packages/R1033.md) every CSS font size from a type token | ron, Sonnet | `p1/ron-csstokens` | – |
+| C65i | [R1034](packages/R1034.md) the wide layout's type grows with the window (`--type-scale`) | ron, Sonnet | `p1/ron-typescale` | R1032, R1033 |
 | C66 | [A304](packages/A304.md) a calm README; the trust counts move to tests/golden/README.md | gorge, Sonnet | `p1/gorge-calmreadme` | – |
 | C67 | [R1018](packages/R1018.md) the in-app trust level becomes a calm Testing paragraph | ron, Sonnet | `p1/ron-calmtesting` | A304 |
 | C47 | [R369](packages/R369.md) a Plot readout taken To Home leaves one Home … | ron, Sonnet | `p1/ron-plotrow` | R368 |
