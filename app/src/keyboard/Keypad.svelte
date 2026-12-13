@@ -70,8 +70,7 @@
   // press does (CSS: lit when armed, the Shift or Alpha key ringed; filled when locked, R1006) and dims the rest; an empty corner is an empty layer.
   /** The keys as drawn and fired: the free keys with the user's slots. */
   /** The unit pad is up (R24b): a key that is one of its cells is the cell, in the same face and legends. */
-  const evalKey = (k: Key): Key => ({ ...k, label: { ...k.label, shift: "$key.eval" } });
-  const keys = $derived(keyboard.keys.map((k) => sheetChunk.pad?.key(k, sheet) ?? userKeys.resolve(units && k.id === "enter" ? evalKey(k) : k)));
+  const keys = $derived(keyboard.keys.map((k) => sheetChunk.pad?.key(k, sheet) ?? userKeys.resolve(units && k.id === "enter" ? { ...k, label: { ...k.label, shift: "$key.eval" } } : k)));
   /** R820: a key as the open sheet reads it (sheetKeys.ts sheetFace), in the keypad's own layer or, for a flick, the one it fires; none
    *  while no sheet is open or its code is not in yet (the faces stay as they are till then). */
   const sheetOf = (k: Key, layer?: Layer): { text?: string; dead: boolean } | undefined =>

@@ -22,15 +22,13 @@ export const leaveLine = (latex?: string, slots?: Boxes["slots"]): void => void 
 /** A whole other line, or the line was sent: no boxes for what comes next. */
 export const dropLeft = (): void => leaveLine();
 /** Esc, Clear: the boxes go with the line. */
-export const clearLeft = (): void => void (left &&= { ...left, cleared: true });
+export const clearLeft = (): void => void (left && (left.cleared = true));
 /** The line is now `line` after an edit, `undone` by Undo or Redo: after a clear, only the Undo that brings the line back
  *  revives them, and any other edit is a new line's; a Redo of that clear takes them again. */
 export function lineEdited(line: string | undefined, undone: boolean): void {
   if (!left) return;
-  if (!left.cleared) {
-    if (undone && line === "") clearLeft();
-  } else if (!undone) left = undefined;
-  else if (line === left.latex) left = { ...left, cleared: false };
+  if (undone) left.cleared = line !== left.latex && (left.cleared || line === "");
+  else if (left.cleared) left = undefined;
 }
 /** The boxes of the line, to map onto its text; none once it was cleared. */
 export const keptBoxes = (): Boxes | undefined => (left?.cleared ? undefined : left);

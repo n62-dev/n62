@@ -193,9 +193,8 @@ export function special(c: RouteCtx, name: Special): void {
       copyKey(c); // R723: Shift + Select with no pick, the last finished row
       break;
     case "approxLine":
-      if (c.session.view === "units" && c.shell.app === null) {
-        if (!layBoxes(c, true)) c.entry.empty ? c.dead() : c.enter(); // R1009: Eval in Units, no ≈
-      } else lazy(c, import("../entry/field.ts").then((m) => m.approxLine(c.entry, c.session.hasResult()) && c.enter())); // R576
+      if (c.session.view === "units" && c.shell.app === null) layBoxes(c, true) || (c.entry.empty ? c.dead() : c.enter()); // R1009: Eval in Units, no ≈
+      else lazy(c, import("../entry/field.ts").then((m) => m.approxLine(c.entry, c.session.hasResult()) && c.enter())); // R576
       break;
     case "selectGrow":
     case "selectShrink":
