@@ -2,16 +2,16 @@
 // R1016 (owner, 2026-12-12): the keyboard help panel. On a device where keys mode starts (no coarse pointer) the first
 // keyboard key opens the whole keyboard over the app, once per device (`hintsSeen`, state/hints.ts), and is not pressed;
 // any key or a click closes it, and nothing under it is pressed. `?` (keysMode.ts), the KEYS/TYPE panel's link
-// (deskDraw.svelte.ts) and Settings › Help and about › Desktop keys (views/aboutItems.ts) open it again (the last two by the window's `n62keys` event). A
-// chord (Ctrl, Cmd, Alt) closes it and stays the browser's or the app's. The drawing is views/keysHelpView.ts. All of it is
-// in the field's chunk, so the start and Unit view chunks gain no preload entry. The listeners are on the window in the
-// capture phase, put there with the field, before the tips' and the field's own.
+// (deskDraw.svelte.ts) and Settings › Help and about › Desktop keys (views/aboutItems.ts) open it again (`?` and Settings by
+// the window's `n62keys` event). A chord (Ctrl, Cmd, Alt) closes it and stays the browser's or the app's. The drawing is
+// views/keysHelpView.ts. All of it is in the field's chunk, so the start and Unit view chunks gain no preload entry. The
+// listeners are on the window in the capture phase, put there with the field, before the tips' and the field's own.
 import { keysStart } from "../input/deskMode.svelte.ts";
 import { openLayer } from "../input/backLayerFront.ts";
 import { hintDue, loadHints, markHintSeen } from "../state/hints.ts";
 import { drawKeysHelp } from "../views/keysHelpView.ts";
 
-export const KEYS_HELP = "keys.help";
+const KEYS_HELP = "keys.help";
 
 /** Keys that are no press of their own. */
 const MODIFIERS: ReadonlySet<string> = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock", "Fn"]);
@@ -27,7 +27,7 @@ let shown: { readonly remove: () => void; readonly release: () => void } | undef
 /** The caps of the board (deskDraw.svelte.ts). */
 let caps: (code: string) => string = (code) => code;
 
-export function closeKeysHelp(): void {
+function closeKeysHelp(): void {
   const s = shown;
   if (!s) return;
   shown = undefined;
