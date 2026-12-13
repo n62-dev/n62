@@ -32,7 +32,7 @@ describe("R84 glyphs in the apps list", () => {
     expect(seen).toEqual(["cas"]);
   });
 
-  it("R1008: Units (5) is the m/s place; picked it takes slot 2 and goes there, from the Apps sheet and the Slot 2 one", () => {
+  it("R1029: Units (5) is the m/s place; the Apps sheet goes there and leaves slot 2, the Slot 2 one puts it there too", () => {
     expect(placeGlyph("units")).toEqual({ text: "m/s" });
     for (const slot of [false, true]) {
       const s = new AppShell({} as Calc, kv, line, () => settings);
@@ -41,7 +41,7 @@ describe("R84 glyphs in the apps list", () => {
       s.setBarSlot = (p) => seen.push(`slot:${p}`);
       s.toggleApps(slot);
       expect(s.pick(5)).toBe(true);
-      expect(seen).toEqual(["slot:units", "units"]);
+      expect(seen).toEqual(slot ? ["slot:units", "units"] : ["units"]);
     }
   });
 
