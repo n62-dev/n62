@@ -18,4 +18,15 @@ describe("desktopHelpText", () => {
     expect(text.split("\n")[1]).toBe("");
     expect(text).toMatch(/Alt\+S\b.*sin/);
   });
+  it("R1013: a third column gives the key's place: the keyboard key at its spot on the grid, Shift with it", () => {
+    const lines = text.split("\n");
+    for (const line of ["Alt+S   sin   A", "Alt+Shift+S   sin⁻¹   Shift+A", "Alt+1   User key U1   F7", "{   { }   Shift+8", "x   x   R"]) expect(lines, line).toContain(line);
+    expect(intro).toMatch(/place/);
+  });
+  it("R1013: a place the line's keys already name is not repeated, and a place with no chord has its line", () => {
+    const lines = text.split("\n");
+    for (const line of ["Escape   Esc", "F2   Symb", "Backspace   ⌫", "–   Units app   F5"]) expect(lines, line).toContain(line);
+    expect(text).not.toMatch(/^7 {3}7/m);
+    expect(lines.some((l) => l.startsWith("–") && l.endsWith("Shift+`"))).toBe(true); // Shift + Fmt has no chord
+  });
 });
