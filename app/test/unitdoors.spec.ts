@@ -214,7 +214,7 @@ test.describe("the doors into and out of Units (R1010)", () => {
     await expect(result(page)).toHaveAttribute("data-unit", "kPa");
     await leave(page);
     await tap(page, ["@home", "add", "d1", "enter"]); // Home's Ans + 1
-    await expect(rows(page).last()).toHaveAttribute("data-text", "8");
+    await expect(rows(page).last().locator(".result")).toHaveAttribute("data-text", "8");
   });
 
   test("Ans in Units carries its σ too: 5 ± 0.1 m, then × 2 is 10 ± 0.2 m", async ({ page }) => {
