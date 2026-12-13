@@ -21,6 +21,7 @@ const clip = {
   "clip.paste": "Paste",
   "clip.share": "Share session",
   "clip.clear": "Clear history",
+  "clip.toHome": "The number into Home", // R1008: ☰ row 6 on a picked Units row (as the unit view's Tools row, units.tool.number)
   "clip.csv": "Copy table as CSV",
   "clip.copied": "Copied",
   "clip.copiedWhat": "Copied: {what}",

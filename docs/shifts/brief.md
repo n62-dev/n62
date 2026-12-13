@@ -61,7 +61,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N59 | [R1008f1](packages/R1008f1.md) R1008's kept branch: Undo cleared after the Units line swap | ron, Sonnet | `p1/ron-unitsplace` | – |
 | N60 | [R1009](packages/R1009.md) way 1 in Units: Enter lays out the boxes, walks them, calculates | ron, Sonnet | `p1/ron-unitsway1` | R1008 |
 | N61 | [R1010](packages/R1010.md) the doors: units on this, Ans with its unit, Find, the number into Home | ron, Sonnet | `p1/ron-unitsdoors` | R1009 |
 | N62 | [R1011](packages/R1011.md) the first open of Units shows one tip card | ron, Sonnet | `p1/ron-unitshint` | R1009 |

@@ -11,10 +11,11 @@ import type { Calc } from "./calc/port.ts";
 import { loadBackLayer } from "./input/backLayerFront.ts";
 import { loadSheetView } from "./views/sheetView.svelte.ts";
 import { EntryController } from "./entry/controller.ts";
-import { lineKeeper, lineRecord, type KeptLine } from "./entry/keep.ts";
+import { lineKeeper, lineRecord } from "./entry/keep.ts";
 import type { ChipTable } from "./input/chips.ts";
 import { renderStats } from "./render/mathlive.svelte.ts";
-import { lineView, loadForms, loadRemoved, loadTidy, Session } from "./state/session.svelte.ts";
+import { loadForms, loadRemoved, loadTidy, Session } from "./state/session.svelte.ts";
+import { keptSlots, leaveLine } from "./units/kept.ts";
 import { AppShell } from "./apps/shell.svelte.ts";
 import { idbKv } from "./state/storage.ts";
 import { UserKeys } from "./keyboard/userKeys.svelte.ts";
@@ -51,7 +52,21 @@ session.saveDelayMs = 400;
 // Settings › Appearance (R50e): the stored look goes on the page once the settings are read, and on every change; the
 // inline script of index.html has already shown it (lazy chunk, off the start).
 session.onLook = (look) => void import("./theme/lookApply.ts").then((m) => m.applyLook(look)).catch(() => {});
-session.onView = () => entry.freshUndo(); // R898: Home and CAS share the line, not its undo
+// R898: Home and CAS share the line, not its undo. R1008: Units' line is its own: a switch into or out of Units sets the line it
+// leaves aside (its kept unit slots too, R760) and puts the other back
+let otherLine: { latex: string; chips: ChipTable; slots?: ReturnType<typeof keptSlots> } = { latex: "", chips: {} };
+let homeView: "home" | "cas" = "home"; // the view Home/CAS's line was typed in, while it is set aside in Units (R34's record)
+let switched = false; // a switch before the kept lines are read: the line set aside is the user's, not the stored one
+session.onView = (from, to) => {
+  if ((from === "units") === (to === "units")) return entry.freshUndo();
+  switched = true;
+  if (from !== "units") homeView = from;
+  const was = { latex: entry.value, chips: entry.chips, slots: keptSlots(entry.value) };
+  entry.set(otherLine.latex, otherLine.chips);
+  if (otherLine.slots) leaveLine(otherLine.latex, otherLine.slots);
+  otherLine = was;
+  entry.freshUndo(); // after the swap: the line of the place entered is Undo's only entry (R1008f1)
+};
 const shell = new AppShell(calc, idbKv, entry, () => session.settings, () => session.userNames);
 shell.session = session; // R361 an app's event, R367f1 Ans on its Num line, R368 its row in Home's history (apps/shellOpen.ts host)
 entry.shell = shell; // R747: an app's line holds no chip: a constant goes in as its value (entry/appValue.ts)
@@ -60,18 +75,24 @@ const settingsRead = session.restoreSettings();
 // the free keys U1–U3 (R15b): their defaults are drawn first, the user's slots replace them when read
 const userKeys = new UserKeys(idbKv);
 void userKeys.restore();
-// R34 (F30): the half-typed Home/CAS line survives a kill (an app's line belongs to the app, which keeps its slots).
+// R34 (F30): the half-typed Home/CAS line survives a kill (an app's line belongs to the app, which keeps its slots). R1008:
+// Units' own line too, in the same record: the place's line and the one set aside (otherLine) are both written on every save.
 const keeper = lineKeeper(idbKv);
 // R270: while an app is open the kept line is Home's line set aside in the shell, and an app's clear leaves it.
-const record = (l: { latex: string; chips: ChipTable } | null): KeptLine | null => l && lineRecord(lineView(session.view), l.latex, l.chips);
+const keep = (l: { latex: string; chips: ChipTable } | null): void => {
+  const units = session.view === "units";
+  const here = l && lineRecord(units ? "units" : session.view, l.latex, l.chips);
+  const other = lineRecord(units ? homeView : "units", otherLine.latex, otherLine.chips);
+  keeper.save(units ? other : here, units ? here : other);
+};
 // R302: a matrix cell's edit on Home's line set the user's line aside: a clear of the cell's line leaves it kept.
-entry.onClear = () => keeper.save(record(shell.app !== null ? shell.aside : shell.editAside));
+entry.onClear = () => keep(shell.app !== null ? shell.aside : shell.editAside);
 const flush = (): void => {
   session.flushHistory();
   shell.flush();
   // before the kept line is on the field (or the line was typed or cleared) the stored line stays as it is; while a
   // name is typed on the line (R89), or a matrix cell (R302), the line it set aside is the one kept (R123)
-  if (entry.settled) keeper.save(record(shell.app !== null ? shell.aside : (shell.prompt?.aside ?? shell.editAside ?? { latex: entry.value, chips: entry.chips })));
+  if (entry.settled) keep(shell.app !== null ? shell.aside : (shell.prompt?.aside ?? shell.editAside ?? { latex: entry.value, chips: entry.chips }));
 };
 // Leaving the app (a swipe, the app switcher): drop the focus. Android restores focus to the focused element when
 // the app comes back and opens the system keyboard on it, inputmode=none or not (K0, user 2026-10-13). The next key
@@ -136,8 +157,16 @@ requestAnimationFrame(() =>
     // after it (an Ans on it is the restored last result) and only into the view it was typed in.
     const history = session.restoreHistory();
     // With an app open at the last exit the kept line is Home's, set aside in the shell (R270): the app opens on an empty line.
+    // R1008: the line of the place left aside (Home/CAS's in Units, Units' elsewhere) is read back with it.
     const kept = Promise.all([settingsRead, history, place]).then(async ([, , app]) => {
-      const l = await keeper.read(session.view);
+      const { line, units } = await keeper.read(session.view);
+      const inUnits = session.view === "units";
+      const other = inUnits ? line : units;
+      if (other && !switched) {
+        otherLine = { latex: other.latex, chips: other.chips };
+        if (inUnits && other.view !== "units") homeView = other.view;
+      }
+      const l = inUnits ? units : line;
       if (!app || !l) return l;
       shell.aside = l;
       return undefined;

@@ -246,9 +246,9 @@ export type Validators = Readonly<Record<string, (value: unknown) => boolean>>;
  */
 export const VALIDATORS: Validators = {
   settings: (v) => isObject(v) && Object.entries(SETTING_RULES).every(([k, ok]) => !(k in v) || ok(v[k])),
-  view: (v) => v === "home" || v === "cas",
+  view: (v) => v === "home" || v === "cas" || v === "units", // R1008: the app left in Units stores "units"
   place: isObject,
-  entry: (v) => v === null || (isObject(v) && (v["view"] === "home" || v["view"] === "cas") && typeof v["latex"] === "string"),
+  entry: (v) => v === null || (isObject(v) && (v["view"] === "home" || v["view"] === "cas") && typeof v["latex"] === "string" && (v["units"] === undefined || (isObject(v["units"]) && typeof v["units"]["latex"] === "string"))), // R1008: Units' line beside
   history: (v) =>
     isObject(v) &&
     !("undo" in v) && // R98: a backup never holds the Undo copy of Clear or Delete (makeBackup leaves it out)

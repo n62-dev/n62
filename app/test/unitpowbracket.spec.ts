@@ -55,6 +55,7 @@ async function chipRoute(page: Page, line: string[], pad: string[]): Promise<voi
 test("a result chip squared with m in its slot draws (42 m)² = 1764 m²; with the slot's own m² it draws 42 m² = 42 m² (R981f1)", async ({ page }) => {
   await open(page, "");
   await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
+  await tap(page, ["@place", "d5"]); // R1008: in Units, so the four rows are in one list
   await chipRoute(page, ["sq"], []);
   await chipRoute(page, [], ["sq"]);
   const rows = page.locator("article.item");

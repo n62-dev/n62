@@ -347,7 +347,14 @@ export async function check(page: Page, e: CoreExpect, id = ""): Promise<void> {
     const n = await all.count();
     const got: Required<RowCheck>[] = [];
     for (let i = 0; i < n; i++) got.push(await rowState(all.nth(i)));
-    const want = e.rows;
+    // R1008: a case that ends in Units lists Home's rows, then Units' (c69's `[]`: neither list has one, so a refused unit
+    // request filed as a Home row fails it); the screen shows Units' list, the tail of `rows`
+    const lists = await page.evaluate(() => ({ view: window.n62.session.view, home: window.n62.session.home.length, units: window.n62.session.units.length }));
+    const want = lists.view === "units" ? e.rows.slice(lists.home) : e.rows;
+    if (lists.view === "units") {
+      expect(lists.home + lists.units, `${id} rows in Home's and Units' lists`).toBe(e.rows.length);
+      expect(lists.units, `${id} Units' rows`).toBe(want.length);
+    }
     expect(got.length, "row count").toBe(want.length);
     want.forEach((w, i) => {
       if (w.result !== undefined) expect(got[i]?.result, `row ${i} result`).toBe(w.result);

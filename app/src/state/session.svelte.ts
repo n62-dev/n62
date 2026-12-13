@@ -37,14 +37,14 @@ export { loadTidy } from "./tidyLoad.ts";
 import type { Copies, RemovedKind, RemovedRows } from "./removedRows.ts";
 import type { UnitRow } from "../units/types.ts";
 import type { AppRow } from "../apps/appRow.ts";
-import { takeLeft } from "../units/kept.ts";
+import { dropLeft } from "../units/kept.ts";
 import { isFormulaRow } from "../units/formulaRow.ts";
 import type { WordSetting } from "./wordSetting.ts";
 import { clampDigits, defaultSettings, firstLook, hapticsOf, migrateSettings, SETTINGS_SCHEMA, type DecimalMark, type EntryMode, type HapticsSettings, type Settings } from "./settingsModel.ts";
 export { clamp, defaultSettings, HAPTIC_MS_RANGE, MAX_DIGITS, migrateSettings, SETTING_CHOICES, SETTINGS_SCHEMA } from "./settingsModel.ts";
 export type { DecimalMark, EntryMode, HapticsSettings, MarkStyle, Settings, UncertaintyView } from "./settingsModel.ts";
 
-export type View = "home" | "cas" | "units"; // R1007: Units' own list (state/unitsMove.ts; its place: R1008)
+export type View = "home" | "cas" | "units"; // R1007: Units' own list (state/unitsMove.ts); R1008: Units is a place as CAS is
 const PLACES: readonly View[] = ["home", "cas", "units"];
 /** R1007: the line a place's Enter runs as: Units' as Home's until its own (R1008, R1009). */
 export const lineView = (v: View): "home" | "cas" => (v === "cas" ? "cas" : "home");
@@ -113,7 +113,7 @@ export interface HistoryItem {
   /** R368: an app's row (apps/appRow.ts: a Solve answer, a Function readout): a muted note, never picked, never Ans; checked
    *  when read back (a row whose `app` fails the check is dropped). */
   app?: AppRow;
-  /** R63: a unit result's chip (Ans too) went into the input, or R902 the line kept unit slots (left with Esc); Home has no units: a line under the result says so (G782: not for a ratio unit's, entered as its pure number). */
+  /** R63: a unit result's chip (Ans too) went into the input; Home has no units: a line under the result says so (G782: not for a ratio unit's, entered as its pure number). */
   unitDropped?: true;
   /** G211: the row's identity across runs (never `id`, results.ts rowUid); its job's Giac text, angle, digits, word (R194); `at`: finished. */
   uid?: string;
@@ -197,8 +197,8 @@ export class Session {
   readonly kv: Kv;
   /** Put a look on the page (main.ts: theme/lookApply.ts); called when it changes and once the settings are read. */
   onLook: ((look: Look) => void) | undefined;
-  /** Home ↔ CAS, called before the switch (main.ts: the entry line's undo starts afresh, R898). */
-  onView: (() => void) | undefined;
+  /** A place switch, called before it (main.ts: the entry line's undo starts afresh, R898; R1008: across Units the lines swap). */
+  onView: ((from: View, to: View) => void) | undefined;
   /** 0 = write the history at once (tests); the app sets a delay so Enter does not wait for the store. */
   saveDelayMs = 0;
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -324,7 +324,7 @@ export class Session {
     this.setView(this.view === "home" ? "cas" : "home");
   }
   setView(v: View): void {
-    if (v !== this.view) this.onView?.(); // R898: the shared line's undo stops at the switch
+    if (v !== this.view) this.onView?.(this.view, v); // R898: the shared line's undo stops at the switch; R1008: Units' line is its own (main.ts)
     this.view = v;
     this.saveView();
   }
@@ -387,7 +387,7 @@ export class Session {
     const kept = pruneChips(chips, latex);
     const table: ChipTable = ans ? { ...kept, [ANS_KEY]: ans } : kept;
     const id = this.nextId++;
-    const dropped = takeLeft(latex) && view === "home"; // R902: the line the unit view left with slots, unchanged (units/kept.ts)
+    dropLeft(); // R760: the line's kept slots go with Enter (R1008: R902's Home note went: Home's line is never the unit view's)
     list.push({
       id,
       uid: rowUid(id), // G211
@@ -401,7 +401,6 @@ export class Session {
       ...(typedIn ? { typedIn } : {}), // R265 (the caller passes it only when it differs from the mode on show)
       // G213f1, G642: not in `chips` (a recall resolves Ans again); R963: ansOf's snapshot, `shown` in the fixed form
       ...(usesAns && ans && src ? { ans: this.ansOf(src, ans) } : {}),
-      ...(dropped ? { unitDropped: true as const } : {}), // R902
       startedAt: performance.now(),
     });
     // Read and write through the proxy in the list from here on.
@@ -643,7 +642,7 @@ export class Session {
     if (saved ? migrated : true) this.save();
     this.onLook?.($state.snapshot(this.settings.look));
     const view = await this.kv.get<View>("view");
-    if (view === "home" || view === "cas") this.view = view;
+    if (PLACES.includes(view as View)) this.view = view as View; // R1008: a relaunch in Units comes back to Units
   }
   /** Entry LaTeX, result LaTeX and the Home numeric value of finished entries; nothing that needs the engine. */
   saveHistory(): void {

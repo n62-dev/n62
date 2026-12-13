@@ -115,12 +115,13 @@ for (const width of [412, 360]) {
     });
 
     test("control: Home, CAS, Apps and the place switch still close the view", async ({ page }) => {
-      // Apps (Alt + A), CAS (slot 2) from Home, Home from CAS, Alt + H (the switch); the pills by a touch tap (R838f1)
-      const steps: [() => Promise<unknown>, "home" | "cas"][] = [
-        [() => page.keyboard.press("Alt+A"), "home"],
+      // Apps (Alt + A), CAS (slot 2) from Units, Home, Alt + H (the switch); the pills by a touch tap (R838f1). R1008: the view
+      // stands in Units, so Apps leaves it there and the switch from Units goes to Home
+      const steps: [() => Promise<unknown>, "home" | "cas" | "units"][] = [
+        [() => page.keyboard.press("Alt+A"), "units"],
         [() => page.getByTestId("tab-slot").tap(), "cas"],
         [() => page.getByTestId("tab-home").tap(), "home"],
-        [() => page.keyboard.press("Alt+H"), "cas"],
+        [() => page.keyboard.press("Alt+H"), "home"],
       ];
       for (const [go, to] of steps) {
         await page.evaluate(() => window.n62.entry.clear());
@@ -246,7 +247,7 @@ test.describe("a setting changed over the unit view redraws its result (R838)", 
     await expect.poll(plain).toMatch(/^157\.080?$/);
     await expect.poll(() => dataText(page)).toMatch(/^157\.080?$/);
     await expect(page.getByTestId("unit-unit")).toHaveText("mm");
-    expect(await page.evaluate(() => window.n62.session.home.at(-1)?.text)).toMatch(/^157\.080?$/); // the visit's Home row
+    expect(await page.evaluate(() => window.n62.session.units.at(-1)?.text)).toMatch(/^157\.080?$/); // the visit's Home row
     expect(await calls(page)).toBe(1);
   });
 

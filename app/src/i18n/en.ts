@@ -7,6 +7,7 @@ export const en = {
   "view.home": "Home",
   "view.cas": "CAS",
   "view.units": "Units",
+  "view.units.short": "Unit", // R1008: the bar's slot-2 pill (at most 4 letters, as an app's short)
   "key.shift": "shift",
   "key.alpha": "alpha",
   /** Help (R197): Shift + the ⚙ key, row 0, col 4 (R863). */
@@ -76,6 +77,7 @@ export const en = {
   "history.usesUnits": "stored in Units",
   "history.settingReset": "An engine setting this changed was not kept",
   "history.unitDropped": "unit dropped: Home has no units",
+  "history.unitDroppedUnits": "unit dropped: computed without units",
   /** R265: a recall of a row typed in the other angle mode ran in this one. */
   "history.angleNote": "Ran in {now}; typed in {was}",
   /** R836: a history row's input read aloud where it used Ans: the name and the value Ans had. */

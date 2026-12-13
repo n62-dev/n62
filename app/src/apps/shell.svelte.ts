@@ -241,7 +241,7 @@ export class AppShell {
     return this.sheet !== null && PALETTE_IDS.includes(this.sheet.id);
   }
   /** Home and CAS, the first two rows of the Apps sheet (S2 point 4, R15b): set by the app shell (App.svelte). */
-  goTo: ((view: "home" | "cas") => void) | undefined;
+  goTo: ((view: "home" | "cas" | "units") => void) | undefined;
   /** R991: the key routing's context (App.svelte): the e2e harness reads whether keys wait for a load (test/helpers.ts noneHeld). */
   declare route: RouteCtx | undefined;
   /** The bar's second place (R782): read from the settings and written to them by App.svelte. */

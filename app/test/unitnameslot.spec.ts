@@ -129,7 +129,7 @@ test.describe("a stored name with a unit in the unit view (R315)", () => {
     await flick(page, "enter", "up");
     await expect(result(page)).toHaveAttribute("data-text", "10");
     await leave(page);
-    expect(await page.evaluate(() => window.n62.session.home.at(-1)?.units?.slots)).toEqual({ u1: { tokens: [{ unit: "m" }] } });
+    expect(await page.evaluate(() => window.n62.session.units.at(-1)?.units?.slots)).toEqual({ u1: { tokens: [{ unit: "m" }] } });
     await page.evaluate(() => window.n62.entry.clear());
     const unit = await storeF(page, true);
     await page.evaluate(() => window.n62.entry.clear());
