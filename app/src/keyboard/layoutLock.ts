@@ -12,6 +12,7 @@ import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
+import type { DeskPlaces } from "./desktopKeys.ts";
 import type { ActionBody, Key, Keyboard, Layer, Palette } from "./keyboard.ts";
 import { isObject } from "../state/guards.ts";
 
@@ -49,6 +50,19 @@ export function layerPins(kb: Keyboard): Record<string, string> {
       out[`${k.id}.${layer}`] = actionLine(a);
     }
   }
+  return out;
+}
+
+/** The desktop keys' place table (R1013), `<key id>` → its code (`… also <code>`), `digit <n>` or `by <desktop keys>`;
+ *  `action.<name>` → the bar's action's code; `numpad.<code>` → the key a numpad sign presses. A key with a reason has no line. */
+export function placePins(places: DeskPlaces): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [id, p] of places.keys) {
+    const parts = [p.code, p.also && `also ${p.also}`, p.digit === undefined ? undefined : `digit ${p.digit}`, p.by && `by ${p.by.join(" ")}`].filter(Boolean);
+    if (parts.length > 0) out[id] = parts.join(" ");
+  }
+  for (const [action, code] of places.actions) out[`action.${action}`] = code;
+  for (const [code, t] of places.byCode) if (/^Numpad\D/.test(code) && "key" in t) out[`numpad.${code}`] = t.key;
   return out;
 }
 
@@ -97,7 +111,7 @@ export function modifierPins(fresh: () => ModifierSession): Record<string, strin
 
 /** The numbered-list builders: each pinned list section → the source files (under app/src) that build or open it. A list that
  *  is not here and not in UNPINNED_LISTS fails layoutLock.test.ts, so a new numbered list cannot ship outside the lock. The
- *  sections `layers`, `tmpl`, `relations`, `symbols` and `chars` are the keypad's, not lists of this kind. */
+ *  sections `layers`, `tmpl`, `relations`, `symbols`, `chars`, `modifiers` and `places` are the keypad's, not lists of this kind. */
 export const LIST_BUILDERS: Readonly<Record<string, readonly string[]>> = {
   "home-menu": ["clipboard/actions.svelte.ts"],
   "home-copy": ["clipboard/actions.svelte.ts"],

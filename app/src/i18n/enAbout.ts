@@ -16,7 +16,7 @@ export const enAbout = {
   /** R131: the desktop keys (keyboard/desktopHelp.ts builds the list from spec/keyboard.yaml `desktop:`). */
   "keys": "Desktop keys",
   "keys.hint": "A hardware keyboard's keys",
-  "keys.intro": "A character types its own key: digits, letters, . , + = _ # : ;. Ctrl is Cmd and Alt is Option on a Mac; an Option key that gives a sign such as [ or @ types it. The chords are for US and UK layouts; on other layouts some type their character instead. The other keys:",
+  "keys.intro": "A character types its own key: digits, letters, . , + = _ # : ;. Ctrl is Cmd and Alt is Option on a Mac; an Option key that gives a sign such as [ or @ types it. The chords are for US and UK layouts; on other layouts some type their character instead. A third entry is the key's place: the keyboard key at the same spot as on the keypad (US names), Shift with it for the Shift layer. The other keys:",
   "keys.user": "User key",
   "keys.shift": "Shift",
   "keys.or": "or",
@@ -27,6 +27,7 @@ export const enAbout = {
   "keys.action.symb": "Symb",
   "keys.action.plot": "Plot",
   "keys.action.num": "Num",
+  "keys.action.units": "Units app",
   "keys.action.fold": "Fold or unfold the keypad (results mode)",
   /** R174: Why trust it. The page's sentences, trap labels and values are in enTrust.ts (R372); the numbers come from virtual:about's `trust`. */
   "trust.row": "Why trust it",
