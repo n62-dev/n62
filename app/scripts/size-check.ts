@@ -203,8 +203,9 @@ export function extraStartFiles(manifest: Record<string, ManifestChunk>): string
  *  96.04 → 97.35 kB (R351): phase-1 912f6498 96,028 B, the branch 97,294 B (+1,266 B: the unit view chunk's +846 B, the row
  *  above, and units/letters.ts, a shared chunk of its own, which the backup's check reads too); + 0.05 kB, rounded up.
  *  97.35 → 99.46 kB (G388, an equation's verdict): phase-1 ba233812 97.33 kB, the branch 99,406 B (+2.08 kB, fix round 1's marks,
- *  names and refusals +156 B; the verdict's own chunk measured 99.59 kB); + 0.05 kB. */
-export const UNIT_VIEW_PIN_RAW = 99_460;
+ *  names and refusals +156 B; the verdict's own chunk measured 99.59 kB); + 0.05 kB.
+ *  99.46 → 100.74 kB (R1009): phase-1 e3b17088a 99.26 kB, the branch 100.68 kB (the row above); + 0.05 kB, rounded up. */
+export const UNIT_VIEW_PIN_RAW = 100_740;
 
 /** The budgets of docs/04 section 8.3 that apply to files of the build; the device bars are not here. */
 function subjects(manifest: Record<string, ManifestChunk>, all: string[], modules: Record<string, string[]> | null): { present: Subject[]; absent: string[]; missing: string[] } {
@@ -242,7 +243,9 @@ function subjects(manifest: Record<string, ManifestChunk>, all: string[], module
   // reading and the key line; the cut: filled() through the new filledSlot, −30 B); + 0.05 kB. 51.83 kB (R979, no unit code: 51,820 B to 51,821 B, open's build names); + 0.01 kB.
   // 52.64 kB (G388, an equation's verdict): phase-1 ba233812 51.82 kB, the branch 52,591 B (+0.77 kB, open, fix round 1 +120 B;
   // a chunk of its own measured 52.82 kB); + 0.05 kB.
-  add("Unit view chunk", dynamic("src/units/"), { rawMax: 52.64 * KB });
+  // 53.91 kB (R1009, way 1 in Units): phase-1 e3b17088a 52.43 kB, the branch 53.85 kB (+1.42 kB: input/unitBoxes.ts, the
+  // boxes mapped over an edited formula and walked as drawn; open's tap back to the line); + 0.05 kB.
+  add("Unit view chunk", dynamic("src/units/"), { rawMax: 53.91 * KB });
   // G163: Rollup hoists the units modules that two lazy chunks import (factors.ts with the builder, slot.ts, the cells'
   // store) into shared chunks, which the row above does not see (as finder.ts once was for Find). This row is the unit
   // view's whole code: its entries plus every shared chunk that holds a src/units/ module. Its bar is a pin at today's
@@ -681,8 +684,10 @@ export const LAZY_PARTS = ["src/views/sheetKeys.ts", "src/views/tmplSheet.ts", "
  *  60,820 → 61,080 B (R1008, Units the place): phase-1 689b2644e within the 60,820 B pin (not re-measured), the branch 61.02 kB
  *  (172.39 kB raw; fix round 1): main.ts's line swap across Units and both lines kept (entry/keep.ts's record), Units in the
  *  registry's places (BarSlot, isHomePlace), the bar's slot 2 and APP▾ on Units, route.ts's slot key, the view read back as Units;
- *  R707's segment hook (sheetChunk.units) and R902's note (takeLeft) went. 61.02 kB + 0.05 kB, rounded up to 10 B. */
-export const START_PIN_GZIP = 61_080;
+ *  R707's segment hook (sheetChunk.units) and R902's note (takeLeft) went. 61.02 kB + 0.05 kB, rounded up to 10 B.
+ *  61,080 → 61,390 B (R1009, way 1 in Units): phase-1 e3b17088a 61.08 kB, the branch 61.33 kB (173.37 kB raw): route.ts's
+ *  Enter and Shift + Enter in Units, the Eval legend, the boxes kept through the line's edits and its Undo (units/kept.ts). */
+export const START_PIN_GZIP = 61_390;
 
 /** R103 (vr-4): the classic inline scripts of index.html run before the first paint, outside every chunk: the stored look
  *  (R50e) and the too-old WebView check. Their gzip sizes, each script alone and summed (as the start chunk sums its
