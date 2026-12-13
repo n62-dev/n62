@@ -375,6 +375,11 @@ const CANARIES: [string, string, RegExp, string][] = [
   // G850, patch 0095: gen::conj maps conj into an analytic function (sqrt, ln, asin, pow, exp) right after the rootof case, with no
   // test of a constant's value, and a constant with no literal i is its own conj (conj(sqrt(pi-4)) = sqrt(pi-4)); the canary is that map
   ["0095-conj-constant-non-real.patch", "giac-2.1.0/src/gen.cc", /return c;\s*\}\s*\}\s*\}\s*\}\s*if \(equalposcomp\(plot_sommets,_SYMBptr->sommet\) \|\| equalposcomp\(analytic_sommets,_SYMBptr->sommet\)[^\n]*\s*return new_ref_symbolic\(symbolic\(_SYMBptr->sommet,_SYMBptr->feuille\.conj\(contextptr\)\)\);/, "gen gen::conj(GIAC_CONTEXT) const {"],
+  // G869, patch 0096: the same rule's f = exp(a): with patch 0093 keeping the power for a negative real exp(a), evalf of it
+  // takes the branch from exp(a)'s rounding noise; upstream's cause is the rule 0093 guards
+  ["0096-sqrt-inv-exp-negative-cut.patch", "giac-2.1.0/src/gen.cc", /if \(u==at_inv && base\._SYMBptr->feuille\.type==_SYMB && \(base\._SYMBptr->feuille\._SYMBptr->sommet==at_exp \|\|base\._SYMBptr->feuille\._SYMBptr->sommet==at_pow\)\)\s*\n\s*return inv\(pow\(base\._SYMBptr->feuille,exponent,contextptr\),contextptr\);/, "if (u==at_inv && base._SYMBptr->feuille.type==_SYMB"],
+  // G869f1: ln(k*exp(a)^n) stays as typed (ln's exp rule takes a real a only), so its evalf takes the side of the noise too
+  ["0096-sqrt-inv-exp-negative-cut.patch", "giac-2.1.0/src/usual.cc", /if \(e\._SYMBptr->sommet==at_exp\)\{ \s*if \(is_real\(e\._SYMBptr->feuille,contextptr\) \) \s*return e\._SYMBptr->feuille;\s*\}\s*\}/, "return cst_i*cst_pi+ln(-e,contextptr);"],
 ];
 
 const tar = tarball(SOURCES.giac);

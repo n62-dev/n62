@@ -21,6 +21,8 @@ const h = lower("cos");
 const G = { tokens: [{ unit: "g" }] };
 const KG = { tokens: [{ prefix: "k", unit: "g" }] };
 const newLine = (page: Page): Promise<void> => page.evaluate(() => window.n62.entry.clear());
+/** R1009: the caret starts in the first empty box; to the box `id`. */
+const go = (page: Page, id: string): Promise<void> => page.evaluate((i) => window.n62.unitView?.view.goTo(i), id);
 
 /** m·v²/2 on the line, the units key, g in m's slot, km/h in v's, Enter past the 2's empty slot (it evaluates). */
 async function kinetic(page: Page): Promise<void> {
@@ -41,8 +43,10 @@ async function seeded(page: Page): Promise<void> {
   await unitsKey(page);
   expect(await page.evaluate(() => window.n62.unitView?.view.ids)).toEqual(["u1", "u2", "u3"]);
   expect(await filled(page)).toEqual({ u1: G });
+  await expect(reading(page)).toHaveText("g: no unit"); // (R1009: the caret starts in the first empty box)
+  await tap(page, ["left"]);
   await expect(reading(page)).toHaveText("m: gram (last used)");
-  await tap(page, ["enter", "enter"]); // h's slot
+  await tap(page, ["right", "right"]); // h's slot
   await expect(reading(page)).toHaveText("h: no unit");
 }
 
@@ -86,6 +90,7 @@ test.describe("a letter remembers its unit (R351)", () => {
     await tap(page, [...m, "mul", "d2"]);
     await unitsKey(page);
     expect(await filled(page)).toEqual({ u2: KG });
+    await go(page, "u2");
     await expect(reading(page)).toHaveText("m: kilogram (last used)");
   });
 
@@ -95,6 +100,7 @@ test.describe("a letter remembers its unit (R351)", () => {
     await newLine(page);
     await tap(page, [...m, "mul", "d2"]);
     await unitsKey(page);
+    await go(page, "u2");
     await tap(page, ["shift", "esc"]); // (the remembered g goes)
     await tap(page, ["d4", "d6"]);
     await flick(page, "enter", "up");
@@ -111,6 +117,7 @@ test.describe("a letter remembers its unit (R351)", () => {
     await tap(page, ["up", "up"]); // the first row, m·v²/2
     await unitsKey(page);
     expect(await filled(page)).toMatchObject({ u2: G });
+    await go(page, "u2");
     await expect(reading(page)).toHaveText("m: gram"); // the row's own, not the remembered kg
     await leave(page);
     // F given g in F·2, then F stored as 3 N: F × 2's slot holds N
@@ -124,6 +131,7 @@ test.describe("a letter remembers its unit (R351)", () => {
     await newLine(page);
     await tap(page, ["alpha", "pow", "mul", "d3"]);
     await unitsKey(page);
+    await go(page, "u2");
     await expect(reading(page)).toHaveText("F: gram (last used)"); // (F's g is remembered)
     await leave(page);
     await newLine(page);
@@ -140,6 +148,7 @@ test.describe("a letter remembers its unit (R351)", () => {
     await tap(page, ["alpha", "pow", "mul", "d2"]);
     await unitsKey(page);
     expect(await filled(page)).toEqual({ u2: { tokens: [{ unit: "N" }] } });
+    await go(page, "u2");
     await expect(reading(page)).toHaveText("F: newton");
   });
 });

@@ -164,7 +164,12 @@ test("a picked row: the sheet is that row's, not the last one's; the σ line on 
     if (!it) throw new Error("no constant G in the index");
     f.putOnLine(window.n62.entry, it);
   });
-  await tap(page, ["mul", "d5", "dot", "d9", "d7", "d2", "emark", "d2", "d4", "enter"]);
+  await tap(page, ["mul", "d5", "dot", "d9", "d7", "d2", "emark", "d2", "d4"]);
+  // a row of the number alone, with no boxes (R1009: Enter on the line would lay them out and give G its unit)
+  await page.evaluate(async () => {
+    await window.n62.session.submit(window.n62.entry.value, undefined, window.n62.entry.chips);
+    window.n62.entry.clear();
+  });
   await done(page, 1);
   await t10(page);
   await leaveView(page);
@@ -281,8 +286,10 @@ test("2·π·50, Enter, Shift + 1: a dead press (the double pulse, counted under
   await page.evaluate(() => window.n62.entry.clear());
   await tap(page, ["d2", "mul"]);
   await flick(page, "d3", "up");
-  await tap(page, ["mul", "d5", "d0", "enter"]);
+  await tap(page, ["mul", "d5", "d0", "enter", "enter", "enter"]); // (R1009: the two boxes, then Eval)
   await done(page, 2);
+  await leaveView(page);
+  await page.evaluate(() => window.n62.entry.clear());
   await page.evaluate(() => window.n62.session.setHaptics({ on: true, ms: 10 }));
   const base = await counts(page);
   await tap(page, ["shift"]);

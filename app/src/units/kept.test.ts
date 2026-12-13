@@ -1,18 +1,71 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R760: the record of the line the unit view left (units/kept.ts): an edit, a clear or an Enter drops it, and with it the slots
-// the view reads only for that line. (The slots themselves, and the way back as a user sees it, are test/unitkeptslots.spec.ts.)
+// R1009 (R760 before): the boxes kept beside the line (units/kept.ts): they stay through edits, go with a cleared line until an
+// Undo brings it back, and are dropped by a whole other line. (What a user sees is test/unitway1.spec.ts and unitkeptslots.spec.ts.)
 import { beforeEach, describe, expect, it } from "vitest";
-import { dropLeft, keptSlots, leaveLine } from "./kept.ts";
+import { clearLeft, dropLeft, keptBoxes, leaveLine, lineEdited, putBoxes, takeBoxes } from "./kept.ts";
 
-const slots = { p0: { tokens: [] } } as unknown as Parameters<typeof leaveLine>[1];
+const slots = { u1: { tokens: [{ unit: "m" }] } };
 
-describe("the line the unit view left (R760)", () => {
+describe("the boxes of the line the unit view left (R1009)", () => {
   beforeEach(dropLeft);
-  it("keeps its slots while it stands; another line has none; an edit, clear or Enter drops them", () => {
+
+  it("stay through edits; a whole other line drops them", () => {
     leaveLine("9.81", slots);
-    expect(keptSlots("9.81")).toBe(slots);
-    expect(keptSlots("2")).toBeUndefined();
+    lineEdited("9.8", false);
+    lineEdited("9", false);
+    expect(keptBoxes()).toEqual({ latex: "9.81", slots });
     dropLeft();
-    expect(keptSlots("9.81")).toBeUndefined();
+    expect(keptBoxes()).toBeUndefined();
+  });
+
+  it("go with a cleared line; the Undo that brings it back revives them, a Redo of the clear takes them again", () => {
+    leaveLine("9.81", slots);
+    clearLeft();
+    expect(keptBoxes()).toBeUndefined();
+    lineEdited("9.81", true);
+    expect(keptBoxes()?.slots).toBe(slots);
+    lineEdited("", true);
+    expect(keptBoxes()).toBeUndefined();
+    lineEdited("9.81", true);
+    expect(keptBoxes()?.slots).toBe(slots);
+  });
+
+  it("after a clear, typing (the same text too) starts empty for good", () => {
+    leaveLine("9.81", slots);
+    clearLeft();
+    lineEdited("9", false);
+    lineEdited("9.81", false);
+    lineEdited("9.81", true);
+    expect(keptBoxes()).toBeUndefined();
+  });
+
+  it("go with a line an edit empties (⌫): the Undo back revives them, anything typed after starts a new line", () => {
+    leaveLine("9.81", slots);
+    lineEdited("9", false);
+    lineEdited("", false);
+    expect(keptBoxes()).toBeUndefined();
+    lineEdited("9.81", true);
+    expect(keptBoxes()?.slots).toBe(slots);
+    lineEdited("", false);
+    lineEdited("5", false);
+    lineEdited("9.81", true);
+    expect(keptBoxes()).toBeUndefined();
+  });
+
+  it("come back with the Undo of a clear of a line edited since the view left it", () => {
+    leaveLine("9.81", slots);
+    lineEdited("9.82", false);
+    clearLeft("9.82");
+    clearLeft(""); // (a second Esc, on the empty line)
+    lineEdited("9.82", true);
+    expect(keptBoxes()?.slots).toBe(slots);
+  });
+
+  it("are set aside with their line and put back (a place switch)", () => {
+    leaveLine("9.81", slots);
+    const aside = takeBoxes();
+    dropLeft();
+    putBoxes(aside);
+    expect(keptBoxes()?.slots).toBe(slots);
   });
 });

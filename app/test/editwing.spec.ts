@@ -87,7 +87,10 @@ test("Esc: stops a running job, goes back a sheet level, drops a pick, closes Se
   // otherwise it clears the line; a hardware Escape is the same key
   await tap(page, ["d7", "esc"]);
   expect(await entryValue(page)).toBe("");
+  // (R1014: a touch device with a keyboard starts in type mode, where its first Escape goes to keys mode and wipes nothing)
   await tap(page, ["d8"]);
+  await page.keyboard.press("Escape");
+  expect(await entryValue(page)).toBe("8");
   await page.keyboard.press("Escape");
   expect(await entryValue(page)).toBe("");
   await tap(page, ["d4", "add", "d4", "enter"]);

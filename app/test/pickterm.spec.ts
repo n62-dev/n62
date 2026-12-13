@@ -166,10 +166,10 @@ test("2 + result 72 km/h: a unit chip gets its ×, and Enter gives 144 km/h", as
   await rows(page).first().locator(".result").tap();
   await tap(page, ["enter"]);
   await expect.poll(() => entryValue(page)).toMatch(/^2\\times\\res\{\d+\}\{72/);
-  await tap(page, ["enter"]);
+  await tap(page, ["shift", "enter"]); // R1009: at once, the box after the 2 left empty
   await expect.poll(() => finished(page), { timeout: 20_000 }).toBe(2);
   const r = rows(page).last().locator(".result");
-  await expect(r).toHaveAttribute("data-text", "144");
+  await expect(r).toHaveAttribute("data-text", "144 km/h");
   await expect(rows(page).last()).toContainText("km/h");
 });
 

@@ -10,6 +10,7 @@ import { makeIndex } from "../find/testIndex.ts";
 import type { IndexItem } from "../find/types.ts";
 import { FUNCS } from "../input/parseTables.ts";
 import { keyboard, type ActionBody } from "../keyboard/keyboard.ts";
+import { desk } from "../input/deskMode.svelte.ts";
 import { controlKey, hardwareKey, keypadKeyOf, unitViewKey, type HwTarget } from "./hwkeys.ts";
 
 // R198: the Find index arrives when the test says so (the app fetches it, finder.ts loadIndex)
@@ -188,7 +189,13 @@ describe("R131: % and the desktop keys", () => {
     expect(run(ev("M", "KeyM", { alt: true, shift: true })).got).toEqual(["help:primary"]);
   });
   it("a plain Enter and Escape stay with the controller's own listener", () => {
+    desk.mode = "keys";
     expect(run(ev("Enter", "Enter"), ev("Escape", "Escape"))).toEqual({ handled: [false, false], got: [] });
+    desk.mode = "type";
+  });
+  it("R1014: in type mode (where nothing tells the pointer) Escape is taken: the Esc key, its last step keys mode", () => {
+    expect(run(ev("Escape", "Escape"))).toEqual({ handled: [true], got: ["esc:primary"] });
+    expect(countsOf(ev("Escape", "Escape"))).toEqual(["esc:hw"]);
   });
   it("{ and [ are the list braces and the matrix (Shift + 8, Shift + 5); the unit view's characters stay R24c's", () => {
     expect(run(ev("{"), ev("[")).got).toEqual(["d8:shift", "d5:shift"]);
@@ -201,7 +208,7 @@ describe("R131: % and the desktop keys", () => {
     expect(r.got).toEqual(["action apps", "action switch", "action symb", "action plot", "action num", "action fold"]);
   });
   it("Ctrl+C, Ctrl+V, Ctrl+A and an unmapped Alt chord stay with the field and the browser", () => {
-    expect(run(ev("c", "KeyC", { ctrl: true }), ev("v", "KeyV", { ctrl: true }), ev("a", "KeyA", { ctrl: true }), ev("z", "KeyZ", { alt: true }), ev("F5", "F5"))).toEqual({
+    expect(run(ev("c", "KeyC", { ctrl: true }), ev("v", "KeyV", { ctrl: true }), ev("a", "KeyA", { ctrl: true }), ev("z", "KeyZ", { alt: true }), ev("F6", "F6"))).toEqual({
       handled: [false, false, false, false, false],
       got: [],
     });
@@ -255,7 +262,7 @@ describe("R131: % and the desktop keys", () => {
       expect(under({}, ev("!"), ev("<"), ev(">"), ev("µ"), ev(")"), ev("}"), ev("]"))).toEqual({ handled: Array(7).fill(true), got: Array(7).fill("dead") });
     });
     it("Select all, cut and a word delete (Ctrl or Cmd) are dead presses; copy, paste (field.ts) and the browser's chords stay theirs", () => {
-      const r = under({}, ev("a", "KeyA", { ctrl: true }), ev("x", "KeyX", { meta: true }), ev("Backspace", "Backspace", { ctrl: true }), ev("c", "KeyC", { ctrl: true }), ev("v", "KeyV", { ctrl: true }), ev("r", "KeyR", { ctrl: true }), ev("F5", "F5"));
+      const r = under({}, ev("a", "KeyA", { ctrl: true }), ev("x", "KeyX", { meta: true }), ev("Backspace", "Backspace", { ctrl: true }), ev("c", "KeyC", { ctrl: true }), ev("v", "KeyV", { ctrl: true }), ev("r", "KeyR", { ctrl: true }), ev("F6", "F6"));
       expect(r).toEqual({ handled: [true, true, true, false, false, false, false], got: ["dead", "dead", "dead"] });
     });
     it("R357: a Greek letter (α, π) goes to the sheet as a letter (a name field takes or refuses it; any other sheet: dead), µ does not", () => {

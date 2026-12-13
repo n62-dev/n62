@@ -46,6 +46,7 @@ export const en = {
   "key.matrix": "Mat",
   "key.list": "List",
   "key.enter": "Enter",
+  "key.eval": "Eval",
   "entry.label": "Entry line",
   "app.function": "Function",
   "app.solve": "Solve",

@@ -6,6 +6,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { test } from "@playwright/test";
 import { entryValue, open } from "../test/helpers.ts";
 import { appShots, appTailShots } from "./apps.ts";
+import { deskShots } from "./desk.ts";
 import { homeLayerShots, homePaletteShots, homeStateShots, homeTailShots } from "./home.ts";
 import { ansShots, eiShots, entryShots, productShots, groupShots, ringShots, runShots, lookShots, markShots, menuMarkShots, legendShots, wrapShots, creditsShots, logoShots, zebraShots } from "./looks.ts";
 import { presetShots, settingsShots, tipsShots } from "./sheets.ts";
@@ -35,6 +36,7 @@ const shots: Shot[] = [
   ...appShots(),
   ...appTailShots(),
   ...homeTailShots(),
+  ...deskShots(), // R1015
 ];
 
 const done: { shot: Shot; files: Partial<Record<Theme, string>> }[] = [];

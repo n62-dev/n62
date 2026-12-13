@@ -117,6 +117,15 @@ export async function unitsKey(page: Page, timeout?: number): Promise<void> {
   await inUnits(page, timeout);
 }
 
+/** R1008, R1009: go to Units and make one row of 5 in its list, the line left empty. Sent through the session: Enter on
+ *  Units' line lays out its boxes (R1009), and the view's chunk must not be loaded by the set-up (unitopen.spec.ts holds it). */
+export async function unitsRow(page: Page): Promise<void> {
+  await tap(page, ["@place", "d5"]);
+  await page.waitForFunction(() => window.n62.session.view === "units");
+  await page.evaluate(() => window.n62.session.submit("5"));
+  await expect(page.locator('.history [data-status="done"]')).toHaveCount(1);
+}
+
 /** A press on a key that is drawn dead (R340: it is `aria-disabled`, which Playwright will not tap without `force`). */
 export async function deadTap(page: Page, id: string): Promise<void> {
   await page.locator(`[data-key="${id}"]`).tap({ timeout: 3000, force: true });

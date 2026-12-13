@@ -412,7 +412,7 @@ test("a layer closed under a sheet leaves no history entry: the slice or its swi
   await expect.poll(layer).toBeUndefined();
 });
 
-test("Tab reaches the slice, and Enter on it unfolds; a hardware letter types while folded and Esc brings the keys back", async ({ page }) => {
+test("Shift + Tab reaches the slice, and Enter on it unfolds; a hardware letter types while folded and Esc brings the keys back", async ({ page }) => {
   await page.evaluate(() => window.n62.entry.focus());
   await fold(page);
   await expect(page.locator(HANDLE)).toHaveCount(0);
@@ -420,11 +420,11 @@ test("Tab reaches the slice, and Enter on it unfolds; a hardware letter types wh
   await page.keyboard.press("x");
   await expect.poll(() => entryValue(page)).toContain("x");
   await isFolded(page, true);
-  // Tab from the line reaches ⌃ (the folded bar's first control, R724),
-  // Enter on it unfolds and typing goes on
+  // Shift + Tab leaves the line (R1014: Tab on it switches the keyboard's mode) and reaches ⌃ (the folded bar's first
+  // control, R724), Enter on it unfolds and typing goes on
   let at = "";
-  for (let i = 0; i < 14 && at !== "fold-slice"; i++) {
-    await page.keyboard.press("Tab");
+  for (let i = 0; i < 40 && at !== "fold-slice"; i++) {
+    await page.keyboard.press("Shift+Tab");
     at = await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset["testid"] ?? "");
   }
   expect(at).toBe("fold-slice");

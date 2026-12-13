@@ -25,7 +25,7 @@ import { factorTable } from "./factors.ts";
 import { slotText } from "./build.ts";
 import type { FormulaShown } from "./formulaShown.ts";
 import { loadDraw } from "../state/drawFront.ts";
-import { dropLeft, keptSlots } from "./kept.ts";
+import { dropLeft, keptBoxes } from "./kept.ts";
 import { putRow } from "./row.ts";
 import { formulaRow } from "./formulaShown.ts";
 import { isFormulaRow } from "./formulaRow.ts";
@@ -187,7 +187,7 @@ describe("the formula row in Home (R347)", () => {
     c.insertResult(it);
     expect(calls).toEqual(["set"]);
     expect(entry.value).toBe(LINE);
-    expect(keptSlots(LINE)).toEqual(SLOTS); // the units key opens on them (units/view.ts)
+    expect(keptBoxes()).toEqual({ latex: LINE, slots: SLOTS }); // the units key opens on them (units/view.ts)
     // R346 fix round 2: the row, read back, carries `letters`, so the units key on it keeps its ids (no R315 remap)
     expect(it.units?.letters).toBe(true);
     expect(rowIds(it.units, LINE, CHIPS)).toEqual(SLOTS);

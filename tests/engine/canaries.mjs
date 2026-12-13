@@ -104,6 +104,10 @@ const PATCHED = [
     [[12, "sign((sqrt(pi-4))^-1)", "-i"], [12, "sign(1/sqrt(pi-4))", "-i"]]],
   ["0095-conj-constant-non-real.patch", "conj of a constant non-real only by its value is its conjugate (a build without the patch gives conj(sqrt(pi-4)) = sqrt(pi-4), +0.9265*i; mpmath conj(sqrt(pi-4)) = -0.926502750352*i)",
     [[12, "conj(sqrt(pi-4))", "-i*sqrt(-pi+4)"], [12, "round(im(evalf(conj(sqrt(pi-4))))*10^6)", "-926503"]]],
+  ["0096-sqrt-inv-exp-negative-cut.patch", "the square root of 1/exp(a), and of k*exp(a) (k > 0), and the ln of k*exp(a), for a constant negative real exp(a) are the principal values at every Digits, imaginary part > 0 (a build without the patch evaluates the kept power or ln and takes the side of exp(a)'s rounding noise: -0.1387*i for sqrt(1/exp(a)), a = 3*acosh(-2), at Digits 12, -10.196*i for sqrt(2*exp(a)), -pi*i for ln(2*exp(a)); mpmath i*(2+sqrt(3))^(-3/2) = +0.138700708242*i, i*sqrt(2*(2+sqrt(3))^3) = +10.1961524227*i, ln(2*(2+sqrt(3))^3)+i*pi)",
+    [[12, "round(im(evalf(sqrt(1/exp(3*acosh(-2)))))*10^6)", "138701"], [30, "round(im(evalf(sqrt(1/exp(3*acosh(-2)))))*10^6)", "138701"], [12, "round(im(evalf(sqrt(1/exp(3*acosh(-2))^3)))*10^6)", "2668"],
+      [12, "round(im(evalf(sqrt(2*exp(3*acosh(-2)))))*10^6)", "10196152"], [30, "round(im(evalf(sqrt(2*exp(3*acosh(-2)))))*10^6)", "10196152"],
+      [12, "round(im(evalf(ln(2*exp(3*acosh(-2)))))*10^6)", "3141593"]]],
 ];
 
 const { giac } = await loadNodeGiac();

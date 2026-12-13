@@ -15,7 +15,7 @@ import { lineKeeper, lineRecord } from "./entry/keep.ts";
 import type { ChipTable } from "./input/chips.ts";
 import { renderStats } from "./render/mathlive.svelte.ts";
 import { loadForms, loadRemoved, loadTidy, Session } from "./state/session.svelte.ts";
-import { keptSlots, leaveLine } from "./units/kept.ts";
+import { putBoxes, takeBoxes, type Boxes } from "./units/kept.ts";
 import { AppShell } from "./apps/shell.svelte.ts";
 import { idbKv } from "./state/storage.ts";
 import { UserKeys } from "./keyboard/userKeys.svelte.ts";
@@ -53,17 +53,17 @@ session.saveDelayMs = 400;
 // inline script of index.html has already shown it (lazy chunk, off the start).
 session.onLook = (look) => void import("./theme/lookApply.ts").then((m) => m.applyLook(look)).catch(() => {});
 // R898: Home and CAS share the line, not its undo. R1008: Units' line is its own: a switch into or out of Units sets the line it
-// leaves aside (its kept unit slots too, R760) and puts the other back
-let otherLine: { latex: string; chips: ChipTable; slots?: ReturnType<typeof keptSlots> } = { latex: "", chips: {} };
+// leaves aside (its unit boxes too, R1009) and puts the other back
+let otherLine: { latex: string; chips: ChipTable; boxes?: Boxes | undefined } = { latex: "", chips: {} };
 let homeView: "home" | "cas" = "home"; // the view Home/CAS's line was typed in, while it is set aside in Units (R34's record)
 let switched = false; // a switch before the kept lines are read: the line set aside is the user's, not the stored one
 session.onView = (from, to) => {
   if ((from === "units") === (to === "units")) return entry.freshUndo();
   switched = true;
   if (from !== "units") homeView = from;
-  const was = { latex: entry.value, chips: entry.chips, slots: keptSlots(entry.value) };
+  const was = { latex: entry.value, chips: entry.chips, boxes: takeBoxes() };
   entry.set(otherLine.latex, otherLine.chips);
-  if (otherLine.slots) leaveLine(otherLine.latex, otherLine.slots);
+  putBoxes(otherLine.boxes);
   otherLine = was;
   entry.freshUndo(); // after the swap: the line of the place entered is Undo's only entry (R1008f1)
 };

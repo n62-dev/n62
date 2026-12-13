@@ -98,8 +98,9 @@ test.describe("a unit slot after each name (R346)", () => {
     await unitsKey(page);
     expect(await ids(page)).toEqual(["u2", "u1"]);
     expect(JSON.parse(await filled(page))).toEqual({ u2: { tokens: [{ unit: "N" }] } }); // R315's path: the chip's unit
+    await tap(page, ["left"]); // (R1009: the caret started in the 2's empty box)
     await expect(page.getByTestId("unit-reading")).toHaveText("F: newton"); // its slot's reading names it
-    await tap(page, ["enter", "d9"]); // the 2's slot: m
+    await tap(page, ["right", "d9"]); // the 2's slot: m
     await flick(page, "enter", "up");
     await expect(result(page)).toHaveAttribute("data-text", "6");
     await expect(page.getByTestId("unit-names")).toHaveCount(0);

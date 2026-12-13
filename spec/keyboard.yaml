@@ -276,6 +276,7 @@ keys:
     shift: { insert: "\\pm", units: true, sample: ["2.5\\pm0.1", "pasupm(2.5,0.1)"] }
     alpha: { type: O }
     source: virtual-calc  # r6c4 (shift Eval not ours; ± is ours, assumed)
+  # In Units (R1009) Enter on the formula lays out the unit boxes, and Shift + Enter calculates at once: its legend reads Eval
   - { id: enter, row: 5, col: 4, span: 2, cls: enter, label: { primary: "$key.enter", shift: "≈" },
       primary: { special: enter },
       shift: { special: approxLine },
