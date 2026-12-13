@@ -204,8 +204,9 @@ export function extraStartFiles(manifest: Record<string, ManifestChunk>): string
  *  above, and units/letters.ts, a shared chunk of its own, which the backup's check reads too); + 0.05 kB, rounded up.
  *  97.35 → 99.46 kB (G388, an equation's verdict): phase-1 ba233812 97.33 kB, the branch 99,406 B (+2.08 kB, fix round 1's marks,
  *  names and refusals +156 B; the verdict's own chunk measured 99.59 kB); + 0.05 kB.
- *  99.46 → 100.74 kB (R1009): phase-1 e3b17088a 99.26 kB, the branch 100.68 kB (the row above); + 0.05 kB, rounded up. */
-export const UNIT_VIEW_PIN_RAW = 100_740;
+ *  99.46 → 100.74 kB (R1009): phase-1 e3b17088a 99.26 kB, the branch 100.68 kB (the row above); + 0.05 kB, rounded up.
+ *  100.74 → 101.60 kB (R1010): phase-1 f8f1208fa 100.68 kB, the branch 101.55 kB (the row above); + 0.05 kB. */
+export const UNIT_VIEW_PIN_RAW = 101_600;
 
 /** The budgets of docs/04 section 8.3 that apply to files of the build; the device bars are not here. */
 function subjects(manifest: Record<string, ManifestChunk>, all: string[], modules: Record<string, string[]> | null): { present: Subject[]; absent: string[]; missing: string[] } {
@@ -245,7 +246,9 @@ function subjects(manifest: Record<string, ManifestChunk>, all: string[], module
   // a chunk of its own measured 52.82 kB); + 0.05 kB.
   // 53.91 kB (R1009, way 1 in Units): phase-1 e3b17088a 52.43 kB, the branch 53.85 kB (+1.42 kB: input/unitBoxes.ts, the
   // boxes mapped over an edited formula and walked as drawn; open's tap back to the line); + 0.05 kB.
-  add("Unit view chunk", dynamic("src/units/"), { rawMax: 53.91 * KB });
+  // 54.77 kB (R1010, the doors): phase-1 f8f1208fa 53.85 kB, the branch 54.72 kB (+0.87 kB, open: what the units key carries
+  // from Home or CAS, Ans as its chip, the line taken as an Undo step; none of it can load after the view); + 0.05 kB.
+  add("Unit view chunk", dynamic("src/units/"), { rawMax: 54.77 * KB });
   // G163: Rollup hoists the units modules that two lazy chunks import (factors.ts with the builder, slot.ts, the cells'
   // store) into shared chunks, which the row above does not see (as finder.ts once was for Find). This row is the unit
   // view's whole code: its entries plus every shared chunk that holds a src/units/ module. Its bar is a pin at today's
