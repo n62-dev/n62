@@ -274,6 +274,9 @@ export function sheetPress(c: RouteCtx, key: Key, layer: Layer | undefined, mods
   const sheet = shell.sheet;
   if (!sheet) return false;
   const level = sheet.level;
+  // R1014: a keys-mode press that waited for this sheet's code is the letter typed, where the level takes letters
+  const { typed } = key as Key & { readonly typed?: string };
+  if (typed !== undefined && (level.filterable || level.nameField)) return sheetLetter(c, typed);
   const was = sheet.armed; // R816: Memory's Paste asks once, then replaces: the row it armed, which this press disarms like any other
   if (key.id !== "enter") sheet.disarm(); // R281: any press but Enter (the armed item's second pick) disarms
   // R4b: while Your keys is open, a free key goes to its own slot's row (the cluster stays live above the sheet)

@@ -63,7 +63,7 @@ export class EntryController {
   onSymbol: (latex: string, repeat: boolean) => void = (latex) => this.run({ kind: "insert", latex });
   /** A desktop key the table adds (R131, hwkeys.ts onDesk): `as`, its count name; the key it presses (a keypad key, a
    *  status-line control as a key), or none for the fold. */
-  declare onDesk?: (as: string, key: Key | undefined, layer: Layer | undefined, repeat: boolean) => void;
+  declare onDesk?: (as: string, key: Key | null | undefined, layer: Layer | undefined, repeat: boolean) => void;
   /** A hardware key that does nothing (R31): the shell's dead-key feedback (a press all the same, R107). */
   onDead: (repeat: boolean) => void = () => {};
   /** A hardware `)` or `|` that leaves its pair (R107f1): the cursor moves, App.svelte counts the press. */

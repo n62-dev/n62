@@ -30,6 +30,8 @@
 // - Counting (R127, R131's removal test): a key the table adds (an Alt chord, Home, F1, Shift+Enter, `{`, `[`) goes to
 //   onDesk with its desktop name, counted `hw:<name>`; the keys R31, R45 and R119 had before it keep onKey (`<key id>:hw`).
 // Loaded with MathLive (EntryController.load), outside the start chunk; R198's names load on the first letter (askIndex).
+// R1014: in keys mode (a desktop's start mode; Tab switches) a key presses the keypad key at its place instead, and a physical
+// Esc's last step depends on the mode (keyboard/keysMode.ts): what this header says of typed characters is type mode.
 // R867: Ctrl+← → take the round pad's drag step (wordStep). The Ctrl, Alt and Meta combinations the table does not name stay with MathLive and the browser (copy, cut, select
 // all); a paste, Ctrl+V included, is field.ts's paste listener (R114). AltGr characters count as typed, and so do a Mac's Option characters that are ASCII punctuation
 // (Option + 5 is `[` on a German Mac; R131f1, optionChar).
@@ -44,6 +46,7 @@ import { depthAt } from "./boxes.ts";
 import { EMARK } from "./macros.ts";
 import { keyboard, type Key, type Layer, type Special } from "../keyboard/keyboard.ts";
 import { chordOf, desktop, type DeskTarget } from "../keyboard/desktopKeys.ts";
+import { keysModeKey } from "../keyboard/keysMode.ts";
 import type { FindItem } from "../find/types.ts";
 
 /** The desktop key map (R131), for the help text: it reaches it through this chunk, so the map stays in it and no
@@ -73,8 +76,9 @@ export interface HwTarget {
   /** R131: a desktop key the table adds, resolved here (this chunk), so the start chunk only presses it: `as`, its count
    *  name (`hw:<desktop name>`, apart from the keypad's taps); `key`, a keypad key pressed in `layer`, or a control no
    *  keypad key holds as a key (controlAsKey) (`desktop.actions`: the status line's Apps, the place switch, Symb, Plot,
-   *  Num); no key: results mode's fold, which the shell folds or unfolds. */
-  onDesk?(as: string, key: Key | undefined, layer: Layer | undefined, repeat: boolean): void;
+   *  Num); no key: results mode's fold, which the shell folds or unfolds; null: nothing to press, the count alone (R1014:
+   *  Tab, F5). */
+  onDesk?(as: string, key: Key | null | undefined, layer: Layer | undefined, repeat: boolean): void;
 }
 
 /** The keypad key that each character types, and its layer: the table's one-character names that are no letter
@@ -186,6 +190,8 @@ export function hardwareKey(ev: KeyboardEvent, tg: HwTarget): boolean {
   const sheet = !!tg.shell?.sheet; // R922: a sheet takes what follows the focus
   // R119, R131: a chord the table names presses its key (Ctrl+Z, Alt+S); every other one stays MathLive's (copy, select all)
   if (isChord(ev)) return wordStep(ev, tg) || pressChord(ev, tg) || (sheet && lineChord(ev, tg));
+  // R1014: keys mode's places, Tab, type mode's Escape and the F row (keyboard/keysMode.ts); the rest types as below
+  if (keysModeKey(ev, tg)) return true;
   if (ch.length !== 1) {
     // a plain Enter or Escape: the field's own listener presses the same keys (EntryController: onKey, R45)
     if ((ch === "Enter" || ch === "Escape") && !ev.shiftKey) return false;
