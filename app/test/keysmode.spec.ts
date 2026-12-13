@@ -285,6 +285,10 @@ test.describe("R1014: keys mode on a desktop", () => {
     expect(await prevented(page)).toBe(true);
     await page.waitForFunction(() => window.n62.session.view === "units");
     expect((await tapCounts(page)).keys["hw:F5"]).toBe(1);
+    for (const f of ["F2", "F3", "F4"]) {
+      await keys(page, f);
+      expect(await prevented(page), f).toBe(true);
+    }
   });
 
   test("the Alt chords stay, in both modes", async () => {
