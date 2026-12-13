@@ -1,5 +1,5 @@
 # Upstream: giac 2.1.0 gen.cc pow, the rule (1/f)^c for f = exp(a) (G869; follows patch 0093). For a constant f = exp(a) (or exp(a)^n, n an integer) that is a negative real, patch 0093 keeps sqrt(1/exp(a)) as typed, and evalf of that power takes the branch from the sign of the rounding noise in the imaginary part of exp(a): evalf(sqrt(1/exp(3*acosh(-2)))) was -0.138700708242*i at Digits 12-15, 17, 18, 20, 22, 25 and 30 (right +0.138700708242*i, mpmath: the principal root of 1/exp(3*acosh(-2)), acosh(-2) = ln(2+sqrt(3))+i*pi), right only where the noise happened to fall. The exp(a)^3 form too: evalf(sqrt(1/exp(3*acosh(-2))^3)) was -0.002668*i at Digits 12, 20, 30 (right +0.002668*i). Now, where sign(f) is -1, pow takes (1/f)^c = exp(-n*a)^c through patch 0033, which proves im(-n*a) on the cut with recursive_normal and returns exp(c*(-n*a-2*k*pi*i)); where it proves nothing, the power stays as typed. A positive or non-real f, an a with no numeric value, an integer c and b^n for another b are unchanged.
-# Changed by N62 contributors, 2026-12-13
+# Changed by Pascaline contributors, 2026-12-13
 --- a/src/gen.cc
 +++ b/src/gen.cc
 @@ -7407,6 +7407,32 @@
