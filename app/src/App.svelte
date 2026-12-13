@@ -126,8 +126,9 @@
     // the first start (R15c4): once the keypad is drawn and the browser is idle, so the tips never compete with the start
     // R706: the tips' chunk decides: the place and ☰ at the first start (if quiet), the other five at their moment
     void tipsDue(location.search).then((due) => due && idleAfterEngine(() => void tipsHost().then((m) => m.startTips(quiet), () => {}), 2000, 500));
-    const stopTaps = session.taps.listen(), stopHw = watchHw(); // R783: a hardware keyboard in use brings the ⇧ α badge back
-    return () => (stopTaps(), stopHw());
+    const stopTaps = session.taps.listen();
+    watchHw(); // R783: a hardware keyboard in use brings the ⇧ α badge back
+    return stopTaps;
   });
   /** R284: the failure note's words (views/EngineFailed.svelte), fetched once the engine has failed. The Reload button is
    *  not in it: the chunk goes over the network that may be the cause, and the way on must not depend on it. */

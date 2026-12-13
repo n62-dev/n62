@@ -104,6 +104,8 @@ const PATCHED = [
     [[12, "sign((sqrt(pi-4))^-1)", "-i"], [12, "sign(1/sqrt(pi-4))", "-i"]]],
   ["0095-conj-constant-non-real.patch", "conj of a constant non-real only by its value is its conjugate (a build without the patch gives conj(sqrt(pi-4)) = sqrt(pi-4), +0.9265*i; mpmath conj(sqrt(pi-4)) = -0.926502750352*i)",
     [[12, "conj(sqrt(pi-4))", "-i*sqrt(-pi+4)"], [12, "round(im(evalf(conj(sqrt(pi-4))))*10^6)", "-926503"]]],
+  ["0096-sqrt-inv-exp-negative-cut.patch", "the square root of 1/exp(a) for a constant negative real exp(a) is the principal value at every Digits, imaginary part > 0 (a build without the patch evaluates the kept power and takes the side of exp(a)'s rounding noise: -0.1387*i for a = 3*acosh(-2) at Digits 12; mpmath i*(2+sqrt(3))^(-3/2) = +0.138700708242*i)",
+    [[12, "round(im(evalf(sqrt(1/exp(3*acosh(-2)))))*10^6)", "138701"], [30, "round(im(evalf(sqrt(1/exp(3*acosh(-2)))))*10^6)", "138701"], [12, "round(im(evalf(sqrt(1/exp(3*acosh(-2))^3)))*10^6)", "2668"]]],
 ];
 
 const { giac } = await loadNodeGiac();
