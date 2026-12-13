@@ -444,7 +444,7 @@ test.describe("Ans in the unit view (R259)", () => {
     await ansTimes2InM(page);
     await expect(result(page)).toHaveAttribute("data-text", "14");
     await expect(result(page)).toHaveAttribute("data-unit", "m");
-    await expect(page.locator('[data-status="done"]')).toHaveCount(2); // the view's Home row, now the last result
+    await expect(page.locator('[data-status="done"]')).toHaveCount(1); // the view's row (R1008: in Units' list, drawn under the view), now the last result
     await page.evaluate(() => window.n62.unitView?.view.evaluate()); // what the second Enter in the last slot does, awaited
     await tap(page, ["enter"]);
     await expect(page.getByTestId("unit-message")).toHaveCount(0);
@@ -477,10 +477,10 @@ test.describe("Ans in the unit view (R259)", () => {
     await expect(page.locator('[data-status="done"]')).toHaveCount(1);
     await ansTimes2InM(page);
     await expect(result(page)).toHaveAttribute("data-text", "14");
-    await leaveAndEnter9(page, 3);
-    const kept = await page.evaluate(() => ({ ans: window.n62.session.home[1]?.ans, src: window.n62.session.home[0]?.uid }));
+    await leaveAndEnter9(page, 2); // (R1008: in Units' list, the view's row and the 9's)
+    const kept = await page.evaluate(() => ({ ans: window.n62.session.units[0]?.ans, src: window.n62.session.home[0]?.uid }));
     expect(kept.ans).toMatchObject({ value: "7", shown: "7", from: kept.src });
-    await expect(chipIn(page, 1)).toHaveText("7");
+    await expect(chipIn(page, 0)).toHaveText("7");
   });
 
   test("R963: from CAS (Home holds 7): CAS 5, then Ans × 2 in m: the row keeps CAS's Ans (5, from the CAS row)", async ({ page }) => {
@@ -491,10 +491,10 @@ test.describe("Ans in the unit view (R259)", () => {
     await expect.poll(() => page.evaluate(() => window.n62.session.cas.filter((i) => i.status === "done").length)).toBe(1);
     await ansTimes2InM(page);
     await expect(result(page)).toHaveAttribute("data-text", "10");
-    await leaveAndEnter9(page, 3);
-    const kept = await page.evaluate(() => ({ ans: window.n62.session.home[1]?.ans, src: window.n62.session.cas[0]?.uid }));
+    await leaveAndEnter9(page, 2); // (R1008: in Units' list, the view's row and the 9's)
+    const kept = await page.evaluate(() => ({ ans: window.n62.session.units[0]?.ans, src: window.n62.session.cas[0]?.uid }));
     expect(kept.ans).toMatchObject({ value: "5", shown: "5", from: kept.src });
-    await expect(chipIn(page, 1)).toHaveText("5");
+    await expect(chipIn(page, 0)).toHaveText("5");
   });
 
   test("control: with no result yet, Ans in the view still says there is none", async ({ page }) => {

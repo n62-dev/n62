@@ -6,28 +6,28 @@
 import { t } from "../i18n/index.ts";
 import { shellText } from "../i18n/enShell.ts";
 import type { Sheet } from "../views/sheet.svelte.ts";
-import { APPS, appEntry, placeGlyph, type BarSlot } from "./registry.ts";
+import { APPS, appEntry, isHomePlace, placeGlyph, type BarSlot } from "./registry.ts";
 import type { AppShell } from "./shell.svelte.ts";
 import type { MenuItem } from "./types.ts";
 
 /** R979: the sheet model's Sheet class, passed in by the model (views/sheet.svelte.ts appsSheet, menuSheet). */
 export type SheetClass = typeof Sheet;
 
-/** Apps key: the Apps sheet (1 Home, 2 CAS, then the apps). `slot` (R782, a second tap on the current slot-2 place): the same
+/** Apps key: the Apps sheet (1 Home, 2 CAS, then the apps, then Units at 5, R1008: picked from either sheet it takes slot 2 and opens). `slot` (R782, a second tap on the current slot-2 place): the same
  *  sheet titled "Slot 2", where a pick puts that place in slot 2 and opens it, Home's row is dead and the CAS row puts CAS back. `back` (R849,
  *  Settings › Your keys' slot 2 cell): the sheet it was opened from; a pick only sets the slot and returns to it. */
 export const appsSheet = (S: SheetClass, shell: AppShell, id: string, slot: boolean, back?: Sheet): Sheet => {
   const sheet = new S(id, shellText(slot ? "apps.slot" : "apps.title"), () =>
-    (["home", "cas", ...APPS.map((a) => a.id)] as const).map((p) => ({
+    (["home", "cas", ...APPS.map((a) => a.id), "units"] as const).map((p) => ({
       id: p,
-      label: t(p === "home" || p === "cas" ? `view.${p}` : appEntry(p).name),
+      label: t(isHomePlace(p) ? `view.${p}` : appEntry(p).name),
       glyph: placeGlyph(p),
       disabled: slot && p === "home",
       selected: slot ? shell.barSlot?.() === p : undefined,
       run: () => {
-        if (slot) shell.setBarSlot?.(p as BarSlot);
+        if (slot || p === "units") shell.setBarSlot?.(p as BarSlot); // R1008: Units takes slot 2 from the Apps sheet too
         if (back) shell.sheet = back; // R849: from Settings › Your keys: the pick sets the slot and Settings stays open
-        else if (p === "home" || p === "cas") shell.goTo?.(p);
+        else if (isHomePlace(p)) shell.goTo?.(p);
         else void shell.open(p);
       },
     })),

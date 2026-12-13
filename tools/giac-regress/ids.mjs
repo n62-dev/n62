@@ -2,6 +2,7 @@
 // G374: the id registers of the regression export (export.mjs), apart so the exporter stays under 800 lines: which golden cases
 // Giac fails on the pin (KNOWN_RULES, KNOWN_IDS, knownReason), which pass only on our patched build (PATCHED_IDS) and which are
 // left out because their evalf at Digits 40 cancels (CANCELS_IDS). export.mjs imports and re-exports them.
+import { readdirSync } from "node:fs";
 
 // Cases Giac gets wrong today, found by running n62-check.cas on the pin (giac_2.1.0-1). The first rule that matches an
 // id gives the line in the known file its reason: the workaround register row (engine/giac/patches/README.md) and the
@@ -534,6 +535,9 @@ export const PATCHED_IDS = new Map([
   // G851: gen.cc pow took (1/f)^c as 1/f^c for f = b^n or exp(a), the conjugate where f is a negative real; patch 0093 keeps the
   // power there; the g851-keep-* rows pass on stock and stay in the check file, the CAS forms are left out
   ...["sqrt-inv-pi-minus-4-cubed-12", "sqrt-inv-pi-minus-4-cubed-30", "sqrt-inv-pi-minus-4-fifth-12", "sqrt-inv-pi-minus-4-fifth-30", "sqrt-inv-1-minus-sqrt2-cubed-12", "sqrt-inv-1-minus-sqrt2-cubed-30", "sqrt-inv-sin4-cubed-12", "sqrt-inv-sin4-cubed-30", "inv-sqrt-inv-pi-minus-4-cubed-12", "inv-sqrt-inv-pi-minus-4-cubed-30", "sqrt-inv-exp-3-acosh-neg2-12", "sqrt-inv-times-sqrt-cubed", "surd-inv-pi-minus-4-cubed-2", "sqrt-inv-pi-minus-4-seventh", "sqrt-inv-e-minus-3-cubed"].map((k) => [`g851-${k}`, "0093-sqrt-inv-power-negative.patch"]),
+  // G851f1: the same rule for a free name, rewritten before a value came (subst((1/x^3)^(1/3),x=-1), the conjugate); 0093 now
+  // rewrites only an integer exponent or a proven positive argument
+  ...["subst-cuberoot-inv-x-cubed-neg1-12", "subst-cuberoot-inv-x-cubed-neg1-30", "int-cuberoot-inv-x-cubed-neg2-neg1-12", "int-cuberoot-two-inv-x-cubed-neg2-neg1-12", "int-fifthroot-inv-x-fifth-neg2-neg1-12", "int-sqrt-inv-x-fifth-neg2-neg1-12"].map((k) => [`g851f1-${k}`, "0093-sqrt-inv-power-negative.patch"]),
   // G852 (be-3): gen.cc sign took b^n and inv(b) by the base's fastsign (an even root read as positive) and a sum by its terms'
   // fastsigns; patch 0094 asks sign(b) and the terms' signs. The two keep rows of a positive exponent need 0087 (stock gives 1 and -1);
   // the other g852-keep-* rows pass on stock and stay in the check file, the 0^ rows, the 30-digit steps and the CAS rows are left out
@@ -621,6 +625,10 @@ export const PATCHED_IDS = new Map([
   ["g835-betad_icdf-2-3-0.5-30", "0091-betad-icdf-bracket.patch"],
   // G847: icdf(betad(a,b),p) is the same betad_icdf (stock: 0 at p = 10^-15)
   ...["12", "30"].map((k) => [`g847-icdf-betad-1e-15-${k}`, "0091-betad-icdf-bracket.patch"]),
+  // G850: gen.cc gen::conj took a constant non-real only by its value as its own conjugate (conj(sqrt(pi-4)) = sqrt(pi-4), and
+  // dot through it); the g850-keep-* rows pass on stock and stay in the check file
+  ...["conj-sqrt-pi-minus-4", "conj-pow-pi-minus-4-neg-half", "conj-ln-pi-minus-4", "conj-asin-pi", "conj-sqrt-1-minus-sqrt2", "conj-exp-sqrt-sin4", "conj-times-self", "dot-sqrt-pi-minus-4",
+    "conj-pow-50"].map((k) => [`g850-${k}`, "0095-conj-constant-non-real.patch"]),
 ]);
 // G122: Giac's exact answer is right (patch 0014), but pc()'s evalf of it at Digits 40 cancels the digits of a large k*pi
 // (asin(cos(30!)) = -pi/2+30!-k*pi with k of 32 digits keeps about 7, -pi/2+10^50-k*pi none); Home raises the precision
@@ -651,3 +659,25 @@ export const CANCELS_IDS = new Set([
   ...["4.8-a", "4.8-b", "4.8-c", "4.3-c", "4.4-c", "4.9-c"].map((k) => `hunt-${k}`), // G509: sqrt(10^30+1)-10^15, 1-cos(10^-8), (1+10^-16)^(10^16), tan(pi/2-10^-10) lose digits at Digits 40; each is within half a unit at 80 (Home climbs)
 ]);
 export const knownReason = (id) => (KNOWN_IDS.has(id) ? KNOWN_RULES.find(([re]) => re.test(id))?.[1] : undefined);
+
+// G865: the patch a golden case rests on, the link that keeps it out of the check file: its own `patch: "NNNN"` (the first patch in
+// name order with which the line passes, measured on builds of the patch prefixes) or its row in PATCHED_IDS. A patch header names
+// backlog ids, not cases, so a control that stock gets right stays in the check file unless its row says otherwise.
+const PATCH_FILES = readdirSync(new URL("../../engine/giac/patches/", import.meta.url)).filter((f) => f.endsWith(".patch"));
+export function patchOf(c) {
+  if (c.patch === undefined) return PATCHED_IDS.get(c.id);
+  const file = PATCH_FILES.find((f) => f.startsWith(`${c.patch}-`));
+  if (!file) throw new Error(`${c.id}: patch "${c.patch}" is no file of engine/giac/patches`);
+  return file;
+}
+
+// G865, written known lines: Giac's double asinh and atanh of a small float are 0.0 (the ln form of 1+x cancels). Home and CAS do
+// not take this path (patches 0026 and 0027 keep an exact argument unevaluated, and the app reads MPFR digits); a bug report all
+// the same. Expected 1e-100: mpmath at 400 digits, asinh(1e-100) - 1e-100 = -1.7e-301 and atanh(1e-100) - 1e-100 = 3.3e-301.
+// Digits:=12 is a line of its own: Giac reads the literal 1e-100 at the Digits in force when the line is read (40 from the line
+// before would make it an MPFR float, whose asinh is right).
+export const KNOWN_LINES = ["asinh", "atanh"].map((f) => [
+  `// g865-${f}-1e-100-double (oracle: mpmath): Giac's double ${f} gives 0.0, right 1e-100`,
+  "Digits:=12:;",
+  `pc("g865-${f}-1e-100-double",'evalf(${f}(1e-100))',1/10^100,1/10^110);`,
+]);

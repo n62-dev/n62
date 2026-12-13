@@ -8,10 +8,10 @@
 import { invalid, isName, MAX_SPELLED, type NamePair, displayOfGroup, type NameToken } from "../engine/nameRegistry.ts";
 import { functionsIn, namesIn } from "../engine/giacPrint.ts";
 import { tokenize, type Tok } from "../input/tokenize.ts";
+import { isObject } from "./guards.ts";
 
 export { NAMES_KEY, namesOk, namesRefusal, type NamesRecord } from "./namesRecord.ts";
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** The keys whose stored LaTeX or names the seed reads (docs/archive/name-rules.md section 4). */
 export const SEED_KEYS: readonly string[] = ["defs", "history", "entry", "app.function", "app.solve", "userKeys", "presets", "rpn"];
@@ -123,6 +123,7 @@ export function seedSources(parts: Readonly<Record<string, unknown>>): SeedSourc
     }
   const entry = parts["entry"];
   if (isObject(entry) && typeof entry["latex"] === "string") texts.push(entry["latex"]);
+  if (isObject(entry) && isObject(entry["units"]) && typeof entry["units"]["latex"] === "string") texts.push(entry["units"]["latex"]); // R1008
   for (const app of ["app.function", "app.solve"]) {
     const v = parts[app];
     if (isObject(v) && isObject(v["slots"])) texts.push(...strings(v["slots"]["latex"]));

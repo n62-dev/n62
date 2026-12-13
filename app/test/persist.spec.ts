@@ -394,7 +394,8 @@ test("R255f1: 5 then the units key before the field: the unit view opens on the 
   await inUnits(next, 20_000);
   expect(await next.evaluate(() => window.n62.unitView?.view.line)).toBe("5");
   expect(await entryValue(next)).toBe("5");
-  expect(await results(next)).toEqual(["7"]);
+  expect(await results(next), "R1008: the view stands in Units, whose list is empty").toEqual([]);
+  expect(await next.evaluate(() => window.n62.session.home.map((i) => i.text)), "Home keeps its 7").toEqual(["7"]);
 });
 
 // R298 (night review 2026-11-14, vr-1, vr-5): an insert made before the field is up (a paste, a result chip, the store

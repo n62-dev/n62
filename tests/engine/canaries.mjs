@@ -102,6 +102,8 @@ const PATCHED = [
     [[30, "sign(im(evalf(sqrt(1/(pi-4)^3),30)))", "1"]]],
   ["0094-sign-negative-exponent-root.patch", "the sign of a negative-exponent root of a negative constant is that of the principal power (a build without the patch takes the base's fastsign: sign((sqrt(pi-4))^-1) = 1, sign(1/sqrt(pi-4)) = i; the principal value -i/sqrt(4-pi) has sign -i)",
     [[12, "sign((sqrt(pi-4))^-1)", "-i"], [12, "sign(1/sqrt(pi-4))", "-i"]]],
+  ["0095-conj-constant-non-real.patch", "conj of a constant non-real only by its value is its conjugate (a build without the patch gives conj(sqrt(pi-4)) = sqrt(pi-4), +0.9265*i; mpmath conj(sqrt(pi-4)) = -0.926502750352*i)",
+    [[12, "conj(sqrt(pi-4))", "-i*sqrt(-pi+4)"], [12, "round(im(evalf(conj(sqrt(pi-4))))*10^6)", "-926503"]]],
 ];
 
 const { giac } = await loadNodeGiac();

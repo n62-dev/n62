@@ -27,6 +27,7 @@
     marks = "reason",
     angle = "rad",
     wordTag = () => null,
+    units = false,
     decimalComma = false,
     onrecall,
     oninsert,
@@ -68,6 +69,8 @@
     angle?: AngleUnit;
     /** R552: the tag ("8s", "64u") of a row whose word op ran in another word than the one in force, else null (Session.wordTag). */
     wordTag?: (item: HistoryItem) => string | null;
+    /** R1008f1: the rows are Units' own list, so a dropped unit's note does not name Home. */
+    units?: boolean;
     /** The decimal mark setting (R57): "Ans, 12345" reads a comma group in point mode (R836). */
     decimalComma?: boolean;
     /** A second tap on the picked row's entry puts it back on the line, with the values of its chips (R147). */
@@ -289,7 +292,7 @@
         [item.status === "done" && !!item.uses?.length && usesLine(item.uses!), "uses"],
         [item.settingReset && t("history.settingReset"), "setting-reset"],
         [item.status === "done" && typeof item.units?.names === "string" && item.units.names, "unit-names"],
-        [item.unitDropped && t("history.unitDropped"), "unit-dropped"],
+        [item.unitDropped && t(units ? "history.unitDroppedUnits" : "history.unitDropped"), "unit-dropped"],
         [item.typedIn && t("history.angleNote", { now: (item.angle ?? angle).toUpperCase(), was: item.typedIn.toUpperCase() }), "row-angle-note"],
       ] as [line, id] (id)}
         {#if line}<div class="uses" data-testid={id}>{line}</div>{/if}

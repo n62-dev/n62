@@ -121,6 +121,7 @@ One line per module: what it owns, who calls it. Groups as in docs/04 section 6.
 | `rootAtHome.ts` | G607: a root of an equation with the unknown in an integral's, sum's or product's bound substituted back on Home's road (every unknown and known put into the text first), one equation and systems; `keepingAns`; called by `solve.ts`, `analysis.ts` |
 | `solve.ts` | Solve app engine side: systems, polynomials, every candidate polished; called by `host.ts` |
 | `analysis.ts` | Function app: the Num table and the Plot analysis menu (root, extremum, intersection, slope, area); called by `host.ts` |
+| `zeroProof.ts` | G853: whether the y of an extremum or an intersection is 0 in truth (an exact x* with f′ or f − g and f exactly 0); called by `analysis.ts` |
 | `matrixRead.ts` | R188: the matrix sheet's reads through the bridge: which names hold a matrix, their sizes and elements with Home's facts; called by `host.ts` (posted by `calc/matrices.ts`) |
 | `plotValues.ts` | R361: the Plot's read of the stored names a Function definition uses (R361f1: the names from Giac's tree of its text, `host.ts` plotValues): each one's kind from the log and a variable's value from the bridge's parts, with its σ and unit (G371); called by `host.ts` (posted by `calc/plotValues.ts`) |
 | `decimalLatex.ts` | R189f1: a plain decimal as the entry line types it (its exponent after the mark ᴇ); called by `matrixRead.ts` and the Solve app |

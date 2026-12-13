@@ -67,7 +67,7 @@ test.describe("a typed ± mutes the digits past σ (R883)", () => {
     await leave(page, 1);
     await expect(lastResult(page)).toHaveAttribute("data-text", /^9\.81065219207/);
     await mutedIs(rowMuted(page), "1065219207");
-    expect(await page.evaluate(() => window.n62.session.home.at(-1)?.facts?.uncDigits)).toBe(2);
+    expect(await page.evaluate(() => window.n62.session.units.at(-1)?.facts?.uncDigits)).toBe(2); // (R1008: Units' row)
   });
 
   test("9.81 ± 0.02 m/s²: 9.8 plain, 1 muted; the same with Muted digits (no σ on tap)", async ({ page }) => {

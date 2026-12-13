@@ -12,6 +12,7 @@
 // What it reads as a function, by the LaTeX a key or Find puts on the line: FUNCS' commands, `\operatorname{…}`, and the
 // templates of find/where.yaml `links` (each slot checked by cursorFn.test.ts against that file and find/functions.yaml).
 import { CHIP_MACROS } from "./macroTable.ts";
+import { groupClose } from "../input/groupClose.ts";
 
 /** What the scan reads from the parser and the box model: FUNCS, INVERSE and GREEK (input/parseTables.ts) and
  *  isInfixWord (boxes.ts). R197: the caller gives them, so the Help key's chunk takes them from the chunks that hold them
@@ -54,19 +55,10 @@ function commandEnd(s: string, i: number): number {
   return j === i + 1 ? Math.min(i + 2, s.length) : j;
 }
 
-/** The end of the group that opens at `i` (`{` or `[`), after its closer; escaped braces do not count. -1: unclosed. */
+/** The end of the group that opens at `i` (`{` or `[`), after its closer. -1: unclosed. */
 function groupEnd(s: string, i: number): number {
-  const close = s[i] === "[" ? "]" : "}";
-  let depth = 0;
-  for (let j = i; j < s.length; j++) {
-    const c = s[j];
-    if (c === "\\") j++;
-    else if (c === "{") depth++;
-    else if (c === "}") {
-      if (--depth === 0 && close === "}") return j + 1;
-    } else if (c === "]" && close === "]" && depth === 0) return j + 1;
-  }
-  return -1;
+  const k = groupClose(s, i, s[i] === "[" ? "[" : "{");
+  return k < 0 ? -1 : k + 1;
 }
 
 /** The end of one argument at `i`: a group, a command (`\placeholder{}` with its group) or one character. */

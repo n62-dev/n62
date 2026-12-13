@@ -98,7 +98,7 @@ test("only exact constants (c): no muted digit; μ₀ × ε₀ × c² from chips
     await expect(lastResult(page)).toHaveAttribute("data-text", "1");
     await expect(lastMark(page)).toHaveAttribute("data-mark", "≈");
     await expect(muted(page)).toHaveCount(0);
-    expect(await page.evaluate(() => window.n62.session.home.at(-1)?.facts?.uncDigits)).toBeUndefined();
+    expect(await page.evaluate(() => window.n62.session.units.at(-1)?.facts?.uncDigits)).toBeUndefined();
   };
   await muEpsC2();
   // our leaf names are ours (family 9): a user's variable of the same name changes neither the value nor σ

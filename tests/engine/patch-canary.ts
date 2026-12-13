@@ -372,6 +372,9 @@ const CANARIES: [string, string, RegExp, string][] = [
   // inv line and fastsign's even-root return
   ["0094-sign-negative-exponent-root.patch", "giac-2.1.0/src/gen.cc", /if \(a\.is_symb_of_sommet\(at_inv\)\)\s*return sign\(a\._SYMBptr->feuille,contextptr\);/, "gen sign(const gen & a,GIAC_CONTEXT){"],
   ["0094-sign-negative-exponent-root.patch", "giac-2.1.0/src/gen.cc", /if \(ex\.type==_FRAC && ex\._FRACptr->den\.type==_INT_ && ex\._FRACptr->den\.val % 2 ==0 \)\s*return 1;/, "int fastsign(const gen & a,GIAC_CONTEXT){"],
+  // G850, patch 0095: gen::conj maps conj into an analytic function (sqrt, ln, asin, pow, exp) right after the rootof case, with no
+  // test of a constant's value, and a constant with no literal i is its own conj (conj(sqrt(pi-4)) = sqrt(pi-4)); the canary is that map
+  ["0095-conj-constant-non-real.patch", "giac-2.1.0/src/gen.cc", /return c;\s*\}\s*\}\s*\}\s*\}\s*if \(equalposcomp\(plot_sommets,_SYMBptr->sommet\) \|\| equalposcomp\(analytic_sommets,_SYMBptr->sommet\)[^\n]*\s*return new_ref_symbolic\(symbolic\(_SYMBptr->sommet,_SYMBptr->feuille\.conj\(contextptr\)\)\);/, "gen gen::conj(GIAC_CONTEXT) const {"],
 ];
 
 const tar = tarball(SOURCES.giac);

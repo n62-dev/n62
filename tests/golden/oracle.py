@@ -60,7 +60,7 @@ SOURCES = {"oracle", "derived", "device", "virtual-calc", "reference", "assumed"
 KEYS = ["id", "kind", "input", "define", "to", "tap", "target", "letters", "slotted", "lone", "latex", "eq", "var", "guess", "knowns", "f", "g", "x0", "lo", "hi", "a", "b", "xs", "settings", "budgetMs", "oracle",
         "options", "formula", "slots", "before", "beforeCas", "beforeHome", "relaunch", "own", "uses", "latexHas", "latexNo", "steps", "rpn", "consts", "code", "file", "home", "expect", "error", "chips",
         "deg", "mark", "exact", "expression", "expression_oracle", "dim", "unit", "dimtext", "si", "si_oracle", "unc", "unc_oracle", "uncDigits", "shown", "unc_why", "unc_terms", "notice", "message", "verdict", "source", "g2",
-        "status", "group", "cat", "note"]
+        "status", "patch", "group", "cat", "note"]
 CASE_LINE = re.compile(r"^\s*- (\{.*\})\s*$")
 
 
@@ -86,7 +86,7 @@ def namespace(digits=None):
     for n in ["sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh", "asinh", "acosh",
               "atanh", "exp", "ln", "log10", "sqrt", "cbrt", "gamma", "erf", "power", "nsum", "quad",
               "fabs", "fsum", "findroot", "lambertw", "polyroots", "erfc", "besselj", "airyai",
-              "floor", "ceil", "sign", "nint"]:
+              "floor", "ceil", "sign", "nint", "conj"]:  # conj: G850
         ns[n] = _wrap(n)
     deg = lambda x: M(x) * mp.pi / 180
     ns.update(sind=lambda x: mp.sin(deg(x)), cosd=lambda x: mp.cos(deg(x)), tand=lambda x: mp.tan(deg(x)),

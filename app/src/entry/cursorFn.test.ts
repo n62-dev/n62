@@ -64,6 +64,11 @@ describe("functionAt (R196)", () => {
     expect(at("\\sin\\left(1|\\right)")).toBe("fn:sin");
   });
 
+  it("R1000: a root's index with its own [ ] ends at the outer ]", () => {
+    expect(at("\\sqrt[[2]]{x|}")).toBe("fn:surd");
+    expect(at("\\sqrt[[2]]{x}|")).toBe(null);
+  });
+
   it("takes the innermost function", () => {
     expect(at("\\sin\\left(\\cos\\left(|\\right)\\right)")).toBe("fn:cos");
     expect(at("\\sin\\left(1+|\\cos\\left(2\\right)\\right)")).toBe("fn:sin");

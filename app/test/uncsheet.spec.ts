@@ -155,7 +155,8 @@ test("R328: sin(0 ± 0.2) in the unit view, Shift + 1: 104.2 % with the stripe, 
 });
 
 test("a picked row: the sheet is that row's, not the last one's; the σ line on a pick is unchanged", async ({ page }) => {
-  // G × 5.972ᴇ24 (a Home row whose σ comes from a constant), then t10's unit row last
+  // G × 5.972ᴇ24 (a row whose σ comes from a constant), then t10's unit row last, both in Units (R1008: one list)
+  await tap(page, ["@place", "d5"]);
   await page.evaluate(async () => {
     const url = "/src/find/finder.ts";
     const f = (await import(/* @vite-ignore */ url)) as typeof Finder;

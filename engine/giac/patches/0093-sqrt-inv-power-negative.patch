@@ -1,21 +1,78 @@
-# Upstream: giac 2.1.0 gen.cc pow (night review 2026-12-08, be-2; G851). pow took (1/f)^c as 1/f^c for f = exp(a) or b^n and any c (the `u==at_inv` rule); where f is a negative real and c is no integer that is the conjugate of the principal value, and sqrt reaches it (sqrt(inv(f)) falls to pow(inv(f),1/2) when patch 0057's sqrt rule does not run, its sign of f being -1): sqrt(1/(pi-4)^3) was 1/sqrt((pi-4)^3), -1.25736064047*i (right +1.25736064047*i, mpmath), sqrt(1/(pi-4)^3)*sqrt((pi-4)^3) was the exact 1 (right -1), also sqrt(1/(pi-4)^5), sqrt(1/(1-sqrt(2))^3), sqrt(1/sin(4)^3), surd(1/(pi-4)^3,2), simplify of it (-sqrt(pi-4)/(pi^2-8*pi+16), the input already rewritten), and the exp form sqrt(1/exp(3*acosh(-2))) (-0.1387*i, right +0.1387*i: exp(3*acosh(-2)) = -(2+sqrt(3))^3). Now the rule runs for an integer c, an f with no numeric value (a free name keeps Giac's form: sqrt(1/x^3) = 1/sqrt(x)/x, sqrt(1/exp(x))) or an f whose sign Giac proves 1 (sqrt(1/(pi-3)^3) = 1/sqrt(pi-3)/(pi-3)); elsewhere the power stays as typed (sqrt(1/(pi-4)^3)) and its evalf is the principal value.
+# Upstream: giac 2.1.0 gen.cc pow (night review 2026-12-08, be-2; G851). pow took (1/f)^c as 1/f^c for f = exp(a) or b^n and any c (the `u==at_inv` rule); where f is a negative real and c is no integer that is the conjugate of the principal value, and sqrt reaches it (sqrt(inv(f)) falls to pow(inv(f),1/2) when patch 0057's sqrt rule does not run, its sign of f being -1): sqrt(1/(pi-4)^3) was 1/sqrt((pi-4)^3), -1.25736064047*i (right +1.25736064047*i, mpmath), sqrt(1/(pi-4)^3)*sqrt((pi-4)^3) was the exact 1 (right -1), also sqrt(1/(pi-4)^5), sqrt(1/(1-sqrt(2))^3), sqrt(1/sin(4)^3), surd(1/(pi-4)^3,2), simplify of it (-sqrt(pi-4)/(pi^2-8*pi+16), the input already rewritten), and the exp form sqrt(1/exp(3*acosh(-2))) (-0.1387*i, right +0.1387*i: exp(3*acosh(-2)) = -(2+sqrt(3))^3). Now the rule runs for an integer c or an f whose sign Giac proves 1 (sqrt(1/(pi-3)^3) = 1/sqrt(pi-3)/(pi-3), sqrt(1/exp(x))); elsewhere the power stays as typed (sqrt(1/(pi-4)^3), and G851f1, G783's rule for a free name: sqrt(1/x^3), (1/x^3)^(1/3), which was 1/(x^3)^(1/3), the conjugate at x = -1) and its evalf is the principal value. intg.cc (G851f1): patch 0092's integrator step for a kept odd root of a free power also takes 1/a^n (the power -n of a); with the rule above gone for a free a, int((1/x^3)^(1/3),x) was infinity and int over [-2,-1] undef; now x*(1/x^3)^(1/3)*ln(abs(x)). sym2poly.cc: 0092's extension test for normal and simplify takes 1/a^n too (normal((1/x^3)^(1/3)) was 1/x, -0.5 at x = -2, right 0.25+0.433i).
 # Changed by Pascaline contributors, 2026-12-12
 --- a/src/gen.cc
 +++ b/src/gen.cc
-@@ -7322,7 +7322,15 @@
+@@ -7322,7 +7322,14 @@
  	if (exponent.type!=_INT_ || !res.is_symb_of_sommet(at_exp))
  	  return res;
        }
 -      if (u==at_inv && base._SYMBptr->feuille.type==_SYMB && (base._SYMBptr->feuille._SYMBptr->sommet==at_exp ||base._SYMBptr->feuille._SYMBptr->sommet==at_pow)) 
 +      // N62 patch 0093 (G851): (1/f)^c = 1/f^c for f = exp(a) or b^n fails where f is a negative real and c is no
 +      // integer (it gives the conjugate of the principal value): sqrt(1/(pi-4)^3) became 1/sqrt((pi-4)^3), -1.257*i
-+      // (right +1.257*i), and sqrt(1/(pi-4)^3)*sqrt((pi-4)^3) was 1 (right -1). The rule now runs for an integer c,
-+      // an f with no numeric value (a free name: Giac's real-variable form, sqrt(1/x^3) as before) or an f whose sign
-+      // Giac proves 1 (as patch 0057 asks for sqrt(1/f) and ln(1/f)); elsewhere the power stays as typed and its
-+      // evalf is the principal value.
-+      gen invf;
++      // (right +1.257*i), and sqrt(1/(pi-4)^3)*sqrt((pi-4)^3) was 1 (right -1). The rule now runs for an integer c or
++      // an f whose sign Giac proves 1 (as patch 0057 asks for sqrt(1/f) and ln(1/f)); elsewhere the power stays as
++      // typed and its evalf is the principal value. A free name has no value yet (G783, G851f1): (1/x^3)^(1/3) stays,
++      // it was 1/(x^3)^(1/3), the conjugate at x = -1.
 +      if (u==at_inv && base._SYMBptr->feuille.type==_SYMB && (base._SYMBptr->feuille._SYMBptr->sommet==at_exp ||base._SYMBptr->feuille._SYMBptr->sommet==at_pow)
-+          && (is_integer(exponent) || !has_evalf(base._SYMBptr->feuille,invf,1,contextptr) || is_one(sign(base._SYMBptr->feuille,contextptr))))
++          && (is_integer(exponent) || is_one(sign(base._SYMBptr->feuille,contextptr))))
  	return inv(pow(base._SYMBptr->feuille,exponent,contextptr),contextptr);
        int powpow=(u==at_pow && !has_i(base))?pow_of_pow_branch(base._SYMBptr->feuille[0],base._SYMBptr->feuille[1],exponent,contextptr):0;
        if (powpow){ // Pascaline patch 0018 (G132): was u==at_pow && !has_i(base)
+--- a/src/intg.cc
++++ b/src/intg.cc
+@@ -2675,15 +2675,23 @@
+   // bit 2 = 1 to avoid Risch call
+   // N62 patch 0092 (G837): B^c with B = a^n, an odd n (not 1 or -1) that c's denominator divides, an a with no numeric
+   // value and a >= 0 not proven (pow keeps it unfolded, patch 0092 in gen.cc)
+-  static bool odd_root_of_free_power(const gen & B,const gen & c,GIAC_CONTEXT){
+-    if (!B.is_symb_of_sommet(at_pow) || B._SYMBptr->feuille.type!=_VECT || B._SYMBptr->feuille._VECTptr->size()!=2)
++  // N62 patch 0093 (G851f1): B is also 1/a^n, the power -n of a: pow keeps (1/a^n)^c for a free a, and int of it
++  // was infinity (int((1/x^3)^(1/3),x)) or undef
++  static bool odd_root_of_free_power(const gen & B,const gen & c,gen & a,gen & n,GIAC_CONTEXT){
++    gen P(B);
++    bool inverse=P.is_symb_of_sommet(at_inv);
++    if (inverse)
++      P=B._SYMBptr->feuille;
++    if (!P.is_symb_of_sommet(at_pow) || P._SYMBptr->feuille.type!=_VECT || P._SYMBptr->feuille._VECTptr->size()!=2)
+       return false;
+-    const gen & a=B._SYMBptr->feuille._VECTptr->front();
+-    const gen & n=B._SYMBptr->feuille._VECTptr->back();
++    a=P._SYMBptr->feuille._VECTptr->front();
++    n=P._SYMBptr->feuille._VECTptr->back();
+     if (n.type!=_INT_ || n.val%2==0 || n.val==1 || n.val==-1)
+       return false;
+     if (c.type!=_FRAC || c._FRACptr->den.type!=_INT_ || c._FRACptr->den.val==0 || n.val%c._FRACptr->den.val)
+       return false;
++    if (inverse)
++      n=-n;
+     gen av=evalf_double(a,1,contextptr);
+     if (av.type==_DOUBLE_ || av.type==_CPLX)
+       return false;
+@@ -2733,9 +2741,10 @@
+         if (pf.type!=_VECT || pf._VECTptr->size()!=2 || is_constant_wrt(lp[i],gen_x,contextptr))
+           continue;
+         const gen & B=pf._VECTptr->front();
+-        if (!odd_root_of_free_power(B,pf._VECTptr->back(),contextptr))
++        gen a,n;
++        if (!odd_root_of_free_power(B,pf._VECTptr->back(),a,n,contextptr))
+           continue;
+-        gen a=B._SYMBptr->feuille._VECTptr->front(),m=B._SYMBptr->feuille._VECTptr->back()*pf._VECTptr->back();
++        gen m=n*pf._VECTptr->back();
+         gen K=identificateur(" n_odd_k"+print_INT_(int(kin.size())));
+         pin.push_back(lp[i]);
+         pout.push_back(K*pow(a,m,contextptr));
+--- a/src/sym2poly.cc
++++ b/src/sym2poly.cc
+@@ -180,8 +180,11 @@
+   // (pow keeps it unfolded, patch 0092 in gen.cc). As an extension, normal took the d-th root of a^n as a^(n/d), the
+   // real root ((x^3)^(1/3) = x), and the integrator, which normalizes first, gave x^2/2 for it; it is a plain variable.
+   static bool odd_root_of_free_power(const gen & e){
+-    const gen & B=e._SYMBptr->feuille._VECTptr->front();
++    gen B=e._SYMBptr->feuille._VECTptr->front();
+     const gen & c=e._SYMBptr->feuille._VECTptr->back();
++    // N62 patch 0093 (G851f1): B is also 1/a^n, which pow keeps for a free a (normal((1/x^3)^(1/3)) was 1/x)
++    if (B.is_symb_of_sommet(at_inv))
++      B=gen(B._SYMBptr->feuille);
+     if (!B.is_symb_of_sommet(at_pow) || B._SYMBptr->feuille.type!=_VECT || B._SYMBptr->feuille._VECTptr->size()!=2)
+       return false;
+     const gen & a=B._SYMBptr->feuille._VECTptr->front();

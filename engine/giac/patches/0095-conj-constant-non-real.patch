@@ -1,0 +1,94 @@
+# Upstream: giac 2.1.0 gen.cc gen::conj, a symbolic constant (G850; N62 night review 2026-12-08, be-1): conj of a function in analytic_sommets (sqrt, ln, asin, pow, exp, ...) was that function of conj of its argument, and a constant with no literal i is its own conj, so a constant non-real only by its value was its own conjugate: conj(sqrt(pi-4)) = sqrt(pi-4) (right -i*sqrt(4-pi), -0.926502750352*i), conj(ln(pi-4)), conj((pi-4)^(-1/2)), conj(exp(sqrt(sin(4)))), conj(asin(pi)); trn (the conjugate transpose, _VECTconj) and dot (scalarproduct conjugates its first vector) through it: dot([sqrt(pi-4),1],[sqrt(pi-4),1]) = (pi-4)+1 (right 5-pi). At a function with a branch cut (sqrt, surd, ln, asin, acos, atan, asinh, acosh, atanh, a non-integer power), an argument with a numeric value (has_evalf: no free name) is now re(z)-i*im(z) from Giac's exact re and im, and itself when im(z) is exactly 0 (conj(sqrt(2)) = sqrt(2), conj(ln(2)) = ln(2)); where re or im stay unevaluated (asin(pi), LambertW(1)) conj(z) stays unevaluated, whose evalf is the conjugate of the value. Everything else (sums, products, integer powers, exp, sin, cos, ...) keeps the analytic map, which reaches the cuts inside: re and im expand an integer power binomially (conj((sqrt(2)+sqrt(pi-4))^10000) took 47 s and 25 MB, G850f1), so under a cut a nested degree above 64 also leaves conj(z) unevaluated. A free name keeps Giac's real-variable rule (conj(sqrt(x)) = sqrt(x)), and a constant inside an expression with one is conjugated by the analytic map (conj(x+sqrt(pi-4)) = x-i*sqrt(4-pi)).
+# Changed by Pascaline contributors, 2026-12-12
+--- a/src/gen.cc
++++ b/src/gen.cc
+@@ -3369,6 +3369,52 @@
+     return r;
+   }
+ 
++  // N62 patch 0095 (G850f1): the degree of the binomial expansion that re and im of g would make. symb_re and symb_im
++  // expand (r+i*s)^n into n/2 terms (conj((sqrt(2)+sqrt(pi-4))^10000) took 47 s and 25 MB); nested powers multiply. A
++  // real or a pure imaginary base stays one power. Stops counting above conj_reim_max_degree.
++  static const double conj_reim_max_degree=64;
++  static double conj_reim_degree(const gen & g,GIAC_CONTEXT){
++    if (g.type==_VECT){
++      double d=1;
++      const_iterateur it=g._VECTptr->begin(),itend=g._VECTptr->end();
++      for (;it!=itend && d<=conj_reim_max_degree;++it)
++	d=std::max(d,conj_reim_degree(*it,contextptr));
++      return d;
++    }
++    if (g.type!=_SYMB)
++      return 1;
++    const gen & f=g._SYMBptr->feuille;
++    double d=conj_reim_degree(f,contextptr);
++    if (d>conj_reim_max_degree || g._SYMBptr->sommet!=at_pow || f.type!=_VECT || f._VECTptr->size()!=2)
++      return d;
++    gen expo=f._VECTptr->back();
++    if (expo.type==_FRAC)
++      expo=expo._FRACptr->num;
++    double n=1;
++    if (expo.type==_INT_)
++      n=std::max(1.0,std::abs(double(expo.val)));
++    else if (expo.type==_ZINT)
++      n=2*conj_reim_max_degree;
++    if (n*d<=conj_reim_max_degree)
++      return n*d;
++    const gen & base=f._VECTptr->front();
++    if (is_zero(base.im(contextptr),contextptr) || is_zero(base.re(contextptr),contextptr))
++      return d;
++    return n*d;
++  }
++
++  // true when g holds no free name (pi has a value)
++  static bool conj_is_constant(const gen & g,GIAC_CONTEXT){
++    vecteur names=lidnt(g);
++    const_iterateur it=names.begin(),itend=names.end();
++    gen tmp;
++    for (;it!=itend;++it){
++      if (!has_evalf(*it,tmp,1,contextptr))
++	return false;
++    }
++    return true;
++  }
++
+   gen gen::conj(GIAC_CONTEXT) const {
+     switch (type ) {
+     case _INT_: case _DOUBLE_: case _FLOAT_: case _ZINT: case _REAL: case _STRNG:
+@@ -3415,6 +3461,36 @@
+ 	  }
+ 	}
+       }
++      {
++	// N62 patch 0095 (G850): conj of an analytic function was the function of conj of its argument, and a constant
++	// with no literal i is its own conj, so a constant non-real only by its value was its own conjugate:
++	// conj(sqrt(pi-4)) = sqrt(pi-4) (right -i*sqrt(4-pi)), conj(ln(pi-4)), and trn and dot through it. That rule is wrong
++	// only at a function with a branch cut: there, an argument with a numeric value (no free name) is re(z)-i*im(z) from
++	// Giac's exact re and im, itself when im(z) is 0; parts that Giac leaves unevaluated, or that would expand a large
++	// integer power (G850f1), keep conj(z) unevaluated (its evalf is the conjugate of the value). Everything else (sums,
++	// products, integer powers, exp, sin, ...) keeps the analytic map below, which reaches the cuts inside. A free name
++	// keeps Giac's real-variable rule (conj(sqrt(x)) = sqrt(x))
++	const unary_function_ptr & u=_SYMBptr->sommet;
++	bool cut=u==at_sqrt || u==at_surd || u==at_ln || u==at_asin || u==at_acos || u==at_atan || u==at_asinh || u==at_acosh || u==at_atanh;
++	if (u==at_pow && _SYMBptr->feuille.type==_VECT && _SYMBptr->feuille._VECTptr->size()==2){
++	  const gen & expo=_SYMBptr->feuille._VECTptr->back();
++	  cut=expo.type!=_INT_ && expo.type!=_ZINT;
++	}
++	gen zf;
++	bool num=cut && has_evalf(*this,zf,1,contextptr);
++	// a constant beyond double range has no has_evalf value at 12 digits: the guard still holds for it
++	if (cut && conj_reim_degree(*this,contextptr)>conj_reim_max_degree && (num || conj_is_constant(*this,contextptr)))
++	  return new_ref_symbolic(symbolic(at_conj,*this));
++	if (num){
++	  gen zi=this->im(contextptr);
++	  if (is_exactly_zero(zi))
++	    return *this;
++	  gen zr=this->re(contextptr);
++	  if (lop(zr,at_re).empty() && lop(zr,at_im).empty() && lop(zi,at_re).empty() && lop(zi,at_im).empty())
++	    return zr-cst_i*zi;
++	  return new_ref_symbolic(symbolic(at_conj,*this));
++	}
++      }
+       if (equalposcomp(plot_sommets,_SYMBptr->sommet) || equalposcomp(analytic_sommets,_SYMBptr->sommet) || _SYMBptr->sommet==at_surd || _SYMBptr->sommet==at_erf || _SYMBptr->sommet==at_division)
+ 	return new_ref_symbolic(symbolic(_SYMBptr->sommet,_SYMBptr->feuille.conj(contextptr)));
+       else

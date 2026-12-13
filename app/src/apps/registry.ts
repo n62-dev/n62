@@ -15,9 +15,13 @@ export interface AppEntry {
   load(host: AppHost): Promise<LoadedApp>;
 }
 
-/** Home and CAS have no app entry; their glyphs stand beside the apps' so all places are in one table. Home's icon is the
- *  house (views/house.ts, R856), on the bar and in the Apps sheet. */
-export const HOME_GLYPHS: Readonly<Record<"home" | "cas", Glyph>> = { home: { icon: "home" }, cas: { text: "∫" } };
+/** Home, CAS and Units have no app entry; their glyphs stand beside the apps' so all places are in one table. Home's icon is the
+ *  house (views/house.ts, R856), on the bar and in the Apps sheet. R1008: Units is a place as CAS is (a View, not an AppId),
+ *  its glyph R707's `m/s`. */
+export const HOME_GLYPHS: Readonly<Record<"home" | "cas" | "units", Glyph>> = { home: { icon: "home" }, cas: { text: "∫" }, units: { text: "m/s" } };
+/** The places that are no app: Home, CAS and Units (R1008), each a session View. */
+export type HomePlace = keyof typeof HOME_GLYPHS;
+export const isHomePlace = (p: string): p is HomePlace => p === "home" || p === "cas" || p === "units";
 
 export const APPS: readonly AppEntry[] = [
   { id: "function", name: "app.function", short: "app.function.short", glyph: { text: "ƒ" }, load: async (h) => instantiate((await import("./function/index.ts")).default, h) },
@@ -25,9 +29,9 @@ export const APPS: readonly AppEntry[] = [
 ];
 
 export const isAppId = (v: unknown): v is AppId => APPS.some((a) => a.id === v);
-/** R782: what the bar's second place may hold: CAS, or an app of the registry. */
-export type BarSlot = "cas" | AppId;
-export const isBarSlot = (v: unknown): v is BarSlot => v === "cas" || isAppId(v);
+/** R782: what the bar's second place may hold: CAS, an app of the registry, or Units (R1008). */
+export type BarSlot = "cas" | AppId | "units";
+export const isBarSlot = (v: unknown): v is BarSlot => v === "cas" || v === "units" || isAppId(v);
 export const appEntry = (id: AppId): AppEntry => APPS.find((a) => a.id === id) as AppEntry;
-/** The glyph of a place: Home, CAS or an app. */
-export const placeGlyph = (place: AppId | "home" | "cas"): Glyph => (place === "home" || place === "cas" ? HOME_GLYPHS[place] : appEntry(place).glyph);
+/** The glyph of a place: Home, CAS, Units or an app. */
+export const placeGlyph = (place: AppId | HomePlace): Glyph => (isHomePlace(place) ? HOME_GLYPHS[place] : appEntry(place).glyph);

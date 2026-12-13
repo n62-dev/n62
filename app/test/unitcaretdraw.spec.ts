@@ -62,7 +62,7 @@ test("with 5 km typed the active slot has one caret and the other none; Enter mo
   await tap(page, ["d4", "d9"]); // km again
   await flick(page, "enter", "up"); // evaluate at once: 5 km + 6 km
   await expect(page.getByTestId("unit-result")).toBeVisible({ timeout: 30_000 });
-  const row = await page.evaluate(() => JSON.stringify(window.n62.session.home.at(-1) ?? null));
+  const row = await page.evaluate(() => JSON.stringify(window.n62.session.units.at(-1) ?? null));
   expect(row).not.toBe("null");
   expect(row).not.toContain("pas-caret");
   expect(row).not.toContain("border-left"); // (the caret's style)

@@ -11,6 +11,18 @@ import { restoreParts } from "./restore.ts";
 import { defaultSettings, migrateSettings, Session, SETTINGS_SCHEMA } from "./session.svelte.ts";
 import { DATA_VERSION, idbKv, SETTINGS_SINCE } from "./storage.ts";
 
+describe("Settings.barSlot holds Units (R1008)", () => {
+  it("is kept, checked in a backup, and came with schema 7 (data version 10)", () => {
+    expect(migrateSettings({ schema: SETTINGS_SCHEMA, barSlot: "units" }).settings.barSlot).toBe("units");
+    expect(SETTING_RULES["barSlot"]?.("units")).toBe(true);
+    expect(VALIDATORS["settings"]?.({ schema: SETTINGS_SCHEMA, ...migrateSettings({ barSlot: "units" }).settings })).toBe(true);
+    expect(SETTINGS_SCHEMA).toBe(7);
+    expect(SETTINGS_SINCE[7]).toBe(10);
+    expect(DATA_VERSION).toBeGreaterThanOrEqual(10);
+    expect(migrateSettings({ schema: 6, barSlot: "units" })).toMatchObject({ migrated: true, newer: false, settings: { barSlot: "units" } });
+  });
+});
+
 describe("Settings.barSlot (R782)", () => {
   it("defaults to CAS, and a stored app id is kept", () => {
     expect(defaultSettings.barSlot).toBe("cas");
@@ -21,7 +33,7 @@ describe("Settings.barSlot (R782)", () => {
     for (const bad of ["nosuchapp", "", "home", 5, null, true, {}]) expect(migrateSettings({ schema: SETTINGS_SCHEMA, barSlot: bad }).settings.barSlot, String(bad)).toBe("cas");
   });
   it("came with schema 5 (data version 6; R966's schema 6 has the next), and a record without it is migrated (written back)", () => {
-    expect(SETTINGS_SCHEMA).toBe(6);
+    expect(SETTINGS_SCHEMA).toBeGreaterThanOrEqual(6);
     expect(SETTINGS_SINCE[5]).toBe(6);
     expect(SETTINGS_SINCE[6]).toBe(7); // (R966's step; G394's 8 holds no settings schema)
     expect(DATA_VERSION).toBeGreaterThanOrEqual(7);

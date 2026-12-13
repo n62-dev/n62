@@ -634,7 +634,7 @@ export class ClipActions {
   /** The Home/CAS Menu (docs/05 3.3, S2 rule M2; R830, which cut R720's seven; R939 added row 5): five rows, the same numbers with or without a
    *  picked row, acting on that row, else on the last result: 1 "Delete the last row", or "Delete the picked row" with a pick (R879; what a swipe does, kept for TalkBack), 2 Share session,
    *  3 Clear history, 4 Export ›, whose submenu R130, R181 and R200 share, 5 Copy as › (`copyAsItem`). Store ▶ is Shift + ᴇ and Copy Shift + Select (R940: a
-   *  pick draws no buttons), Paste is Shift + Deselect; 6 to 9 and 0 are blank, and a new row takes the next digit (the layout lock). */
+   *  pick draws no buttons), Paste is Shift + Deselect; 6 to 9 and 0 are blank (R1008: 6 is The number into Home on a picked Units row), and a new row takes the next digit (the layout lock). */
   menu(row?: HistoryItem, lit: PickPart = "row"): MenuItem[] {
     const why = this.why();
     const empty = this.session.items.length === 0;
@@ -666,7 +666,14 @@ export class ClipActions {
         },
       },
       this.copyAsItem(row, lit),
+      // R1008: a picked Units row's number goes to Home (the place becomes Home, its result on Home's line), as the unit view's Tools row
+      ...(row && this.session.view === "units" ? [{ id: "tohome", label: tc("clip.toHome"), disabled: row.status !== "done", run: () => this.toHome(row) }] : []),
     ];
+  }
+  /** R1008: ☰ › The number into Home on a picked Units row: Home (the pick goes, Units' line is set aside), then the row's chip on Home's line. */
+  private toHome(row: HistoryItem): void {
+    this.shell.goTo?.("home");
+    this.insertResult(row);
   }
 
   /** R879: the title of Home's and CAS's ☰ (its rows act on the history). */

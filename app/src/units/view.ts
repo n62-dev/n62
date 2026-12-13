@@ -21,7 +21,7 @@ import { SlotModel, type PadAction, type Reading, type SlotCatalogue } from "./s
 import { isCheck, isFormula, type FormulaResult, type Quantity, type UnitCheck, type UnitError, type UnitRequest, type UnitSlot } from "./types.ts";
 import type { AltSource } from "./alternatives.ts";
 import type { AngleUnit } from "../calc/port.ts";
-import { keptSlots, leaveLine } from "./kept.ts"; // R902: the line left with slots, for Home's note; R760: and the slots, while it stands
+import { keptSlots, leaveLine } from "./kept.ts"; // R760: the line left with slots, and the slots, while it stands
 
 export { shownOf, type Shown } from "./result.ts";
 
@@ -726,7 +726,7 @@ export class UnitView {
   keep(): void {
     const slots = this.filled();
     const any = Object.keys(slots).length > 0;
-    leaveLine(any ? this.line : undefined, slots); // R902: the note on this line's Enter, while it stands unchanged; R760: the slots go with it
+    leaveLine(any ? this.line : undefined, slots); // R760: the slots go with the line, while it stands unchanged
   }
 
   /** The complete, filled slots and end slot by prompt id. */

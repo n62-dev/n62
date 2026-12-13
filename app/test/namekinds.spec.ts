@@ -42,7 +42,7 @@ async function storeFive(page: Page): Promise<void> {
   await run(page, "zc:=3+4*i", 3);
   await run(page, "f(x):=x^2", 4);
   await run(page, "a:=5", 5);
-  await unitX(page, 7); // the unit row, then the store row
+  await unitX(page, 2); // the unit row, then the store row (R1008: in Units, which the view leaves into)
 }
 
 test("Memory: each row carries its tag; a plain number has none; the value stays on the row at 360 × 740", async ({ page }) => {
@@ -82,7 +82,7 @@ test("Vars opens on the newest name: the line under the grid carries its tag (li
   await expect(preview).toHaveText("a = 5");
   await expect(preview).not.toHaveAttribute("data-tag", /.+/);
   await tap(page, ["esc"]);
-  await unitX(page, 5); // the unit row, then the store row
+  await unitX(page, 2); // the unit row, then the store row (R1008: in Units, which the view leaves into)
   await tap(page, ["vars"]);
   await expect(row(page, "var:X")).toHaveAttribute("data-active", "true");
   await expect(preview).toHaveAttribute("data-tag", "unit");

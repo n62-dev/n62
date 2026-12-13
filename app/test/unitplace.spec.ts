@@ -1,126 +1,247 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R707: the bar names the unit view while it is open (docs/05 3.2, rule 3 "the current place is always on screen"): Home's tab,
-// then one filled segment `Units` where an app's views stand; a tap on it is Esc; the word is dropped under 400 px (the glyph
-// alone), the name stays for the screen reader. The bar's fit rule is statusfit.spec.ts's.
+// R1008: Units is a place (decisions.md "Owner answers 2026-12-11", Units; docs/05 3.2): picked in Apps (row 5) it takes the bar's
+// second tab (`m/s`), and its stage is its own history above its own line. Home's line and history never change in Units or after;
+// a unit result is a row in Units only; Shift + Tmpl in Home or CAS opens Units with a copy of the typed line, the boxes laid out.
+// Replaces R707's segment (the bar names the place in slot 2 now) and R894's jump to Home (unitcas.spec.ts). Expected values
+// derived: 72 typed with k m in the slot is 72 km.
 import { expect, test, type Page } from "@playwright/test";
-import { hwOn, open, tap, inUnits } from "./helpers.ts";
+import { open, tap, unitsKey } from "./helpers.ts";
 
-const SIZES = [[360, 740], [412, 839]] as const;
-const seg = (page: Page) => page.getByTestId("unit-place");
-const openView = async (page: Page): Promise<void> => {
-  await tap(page, ["shift", "tmpl"]);
-  await inUnits(page);
-};
-const closed = async (page: Page): Promise<void> => {
-  await page.waitForFunction(() => window.n62.unitView === undefined);
-  await expect(seg(page)).toHaveCount(0);
-};
+const slot = (page: Page) => page.getByTestId("tab-slot");
+const rows = (page: Page) => page.locator('.history [data-status="done"]');
+const result = (page: Page) => page.getByTestId("unit-result");
+const line = (page: Page): Promise<string> => page.evaluate(() => window.n62.entry.value);
+const counts = (page: Page) => page.evaluate(() => ({ home: window.n62.session.home.length, cas: window.n62.session.cas.length, units: window.n62.session.units.length }));
 
-/** What is wrong with the segment's box in the bar ("" = nothing), and its fill. */
-const fit = (page: Page) =>
-  page.evaluate(() => {
-    const bar = document.querySelector('[data-testid="bar"]') as HTMLElement;
-    const hr = bar.getBoundingClientRect();
-    const s = document.querySelector('[data-testid="unit-place"]') as HTMLElement;
-    const r = s.getBoundingClientRect();
-    const face = s.querySelector(".pface") as HTMLElement;
-    const home = document.querySelector('[data-testid="tab-home"]')?.getBoundingClientRect();
-    const slot = document.querySelector('[data-testid="tab-slot"]')?.getBoundingClientRect();
-    const modes = document.querySelector('[data-testid="bar-modes"]')?.getBoundingClientRect();
-    const nm = s.querySelector(".nm") as HTMLElement;
-    return {
-      over: bar.scrollWidth - bar.clientWidth,
-      w: r.width, h: r.height, inside: r.left >= hr.left - 0.5 && r.right <= hr.right + 0.5 && r.top >= hr.top - 0.5 && r.bottom <= hr.bottom + 0.5,
-      after: r.left >= (slot?.right ?? 0) - 0.5,
-      clearOfModes: r.right <= (modes?.left ?? 0) + 0.5,
-      homeBox: home ? `${home.left.toFixed(1)},${home.width.toFixed(1)}` : "",
-      fill: getComputedStyle(face).backgroundColor,
-      word: nm.getBoundingClientRect().width > 0 ? nm.textContent : "",
-      bar: hr.height,
+/** Units is the current place: in the bar's second tab when it holds Units (picked in Apps), else (the units key, slot 2 as it
+ *  was) on APP▾ with its glyph, as an app not in slot 2; Home's tab is not current. */
+async function inPlace(page: Page, inSlot = true): Promise<void> {
+  if (inSlot) {
+    await expect(slot(page)).toHaveAttribute("data-place", "units");
+    await expect(slot(page)).toHaveAttribute("aria-selected", "true");
+    await expect(slot(page).locator(".tile")).toHaveText("m/s");
+  } else {
+    await expect(slot(page)).toHaveAttribute("aria-selected", "false");
+    await expect(page.getByTestId("place")).toHaveAttribute("data-cur", "true");
+    await expect(page.getByTestId("place")).toContainText("m/s");
+  }
+  await expect(page.getByTestId("tab-home")).toHaveAttribute("aria-selected", "false");
+  expect(await page.evaluate(() => window.n62.session.view)).toBe("units");
+  expect(await page.evaluate(() => window.n62.shell.app)).toBeNull();
+}
+const closed = (page: Page) => page.waitForFunction(() => window.n62.unitView === undefined);
+
+/** R34 in both places: a hide (the store's write; a kill fires no pagehide), then until the kept record holds Home's line and
+ *  Units' (entry/keep.ts: Units' beside Home's, R1008). */
+async function hide(page: Page, home: string, units: string): Promise<void> {
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { value: true, configurable: true });
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.waitForFunction(
+    async ([h, u]) => {
+      const url = "/src/state/storage.ts";
+      const { kvGet } = (await import(/* @vite-ignore */ url)) as typeof import("../src/state/storage.ts");
+      const r = await kvGet<{ latex?: string; units?: { latex?: string } } | null>("entry");
+      const v = r.kind === "value" ? r.value : null;
+      return (v?.latex ?? "") === h && (v?.units?.latex ?? "") === u;
+    },
+    [home, units] as const,
+    { timeout: 8000, polling: 100 },
+  );
+}
+/** A fresh start on the same store, as after a kill (persist.spec.ts relaunch: the old page lets go of the writer lock). */
+async function relaunch(page: Page): Promise<Page> {
+  await page.evaluate(() => window.n62.yieldWriter());
+  const next = await page.context().newPage();
+  await open(next, "engine=fake");
+  await next.evaluate(() => window.n62.entry.ready);
+  return next;
+}
+
+test.describe("Units, the place (R1008)", () => {
+  test.beforeEach(async ({ page }) => {
+    await open(page, "");
+    await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
+  });
+
+  test("Apps lists Units at 5; picked, it takes slot 2 with its own empty history and line; Home's stay as they were", async ({ page }) => {
+    await tap(page, ["d7", "d2", "enter", "d1", "d2"]);
+    await expect(rows(page)).toHaveCount(1);
+    await tap(page, ["@place"]);
+    const row = page.getByTestId("apps").locator('[role^="menuitem"][data-id="units"]');
+    await expect(row).toBeVisible();
+    await expect(row).toContainText("Units");
+    await expect(row).toContainText("5");
+    await tap(page, ["d5"]);
+    await inPlace(page);
+    await expect(rows(page)).toHaveCount(0);
+    expect(await line(page), "Units' own line").toBe("");
+    // the bar's modes as in Home: the format and digits, a divider, the angle
+    await expect(page.getByTestId("chip-format")).toBeVisible();
+    await expect(page.getByTestId("chip-angle")).toBeVisible();
+    await tap(page, ["d3"]);
+    await tap(page, ["@home"]);
+    await expect(page.getByTestId("tab-home")).toHaveAttribute("aria-selected", "true");
+    expect(await line(page), "Home's line as it was left").toBe("12");
+    await expect(rows(page)).toHaveCount(1);
+    await slot(page).tap();
+    await inPlace(page);
+    expect(await line(page), "Units' line as it was left").toBe("3");
+    await expect(rows(page)).toHaveCount(0);
+  });
+
+  test("Shift + Tmpl in Home opens Units on a copy of the line, the boxes up; the result is Units' row only; Home is untouched", async ({ page }) => {
+    await tap(page, ["d7", "d2"]);
+    await unitsKey(page);
+    await inPlace(page, false);
+    await tap(page, ["d4", "d9", "enter"]);
+    await expect(result(page)).toHaveAttribute("data-text", "72");
+    await expect(result(page)).toHaveAttribute("data-unit", "km");
+    await expect(rows(page)).toHaveCount(1);
+    await expect(rows(page).last()).toContainText("km");
+    expect(await counts(page)).toEqual({ home: 0, cas: 0, units: 1 });
+    await tap(page, ["esc"]);
+    await closed(page);
+    await inPlace(page, false);
+    await expect(rows(page)).toHaveCount(1);
+    await tap(page, ["@home"]);
+    expect(await line(page), "Home's line unchanged").toBe("72");
+    await expect(rows(page)).toHaveCount(0);
+    // back through Apps (row 5, now in slot 2); a relaunch in Units comes back to Units, its row with it
+    await tap(page, ["@place", "d5"]);
+    await inPlace(page);
+    await expect(rows(page)).toHaveCount(1);
+    await page.waitForTimeout(800); // the store write is debounced (400 ms) and asynchronous (as unitangle.spec's reload)
+    await page.reload();
+    await page.waitForFunction(() => window.n62 !== undefined && window.n62.session.historyRead);
+    await inPlace(page);
+    await expect(rows(page)).toHaveCount(1);
+    await expect(rows(page).last()).toContainText("km");
+  });
+
+  test("from CAS: Units opens on a copy of CAS's line; CAS gets no row and keeps its line", async ({ page }) => {
+    await tap(page, ["@cas"]);
+    await tap(page, ["d7", "d2"]);
+    await unitsKey(page);
+    await inPlace(page, false);
+    await tap(page, ["d4", "d9", "enter"]);
+    await expect(result(page)).toHaveAttribute("data-unit", "km");
+    expect(await counts(page)).toEqual({ home: 0, cas: 0, units: 1 });
+    await tap(page, ["esc"]);
+    await closed(page);
+    await tap(page, ["@cas"]);
+    expect(await page.evaluate(() => window.n62.session.view)).toBe("cas");
+    expect(await line(page), "CAS's line unchanged").toBe("72");
+  });
+
+  test("a tap on a Units row lights it and the next puts it on Units' line; while the boxes are up it is the dead press", async ({ page }) => {
+    await tap(page, ["d7", "d2"]);
+    await unitsKey(page);
+    await tap(page, ["d4", "d9", "enter"]);
+    await expect(result(page)).toHaveAttribute("data-unit", "km");
+    const row = rows(page).last();
+    await row.locator(".result").tap();
+    await expect(page.locator('[data-selected="true"]'), "no pick under the boxes").toHaveCount(0);
+    await tap(page, ["esc"]);
+    await closed(page);
+    await tap(page, ["esc"]); // the line left with its slots: Esc on the formula clears it
+    await row.locator(".result").tap();
+    await expect(page.locator('[data-selected="true"]')).toHaveCount(1);
+    await row.locator(".result").tap();
+    await expect.poll(() => line(page)).not.toBe("");
+    await tap(page, ["@home"]);
+    expect(await line(page), "Home's line untouched").toBe("72");
+  });
+
+  test("☰ on a picked Units row: Home's row menu, then 6 The number into Home: Home, its line holding the result", async ({ page }) => {
+    await tap(page, ["d7", "d2"]);
+    await unitsKey(page);
+    await tap(page, ["d4", "d9", "enter"]);
+    await expect(result(page)).toHaveAttribute("data-unit", "km");
+    await tap(page, ["esc"]);
+    await closed(page);
+    await tap(page, ["esc"]); // Units' line cleared
+    await rows(page).last().locator(".result").tap();
+    await expect(page.locator('[data-selected="true"]')).toHaveCount(1);
+    await tap(page, ["@menu"]);
+    const items = page.getByTestId("menu").locator('[role^="menuitem"]');
+    await expect(items).toHaveCount(6);
+    await expect(items.nth(5)).toHaveAttribute("data-id", "tohome");
+    await tap(page, ["d6"]);
+    await expect(page.getByTestId("tab-home")).toHaveAttribute("aria-selected", "true");
+    await expect.poll(() => line(page), "the result put after Home's 72").not.toBe("72");
+    expect(await counts(page)).toEqual({ home: 0, cas: 0, units: 1 });
+  });
+
+  test("a kill in Units or in Home keeps both lines (R34): each comes back in its own place", async ({ page }) => {
+    await tap(page, ["d1", "d2", "@place", "d5"]);
+    await inPlace(page);
+    await tap(page, ["d3"]);
+    await hide(page, "12", "3");
+    const units = await relaunch(page);
+    await inPlace(units);
+    expect(await line(units), "Units' line after a kill in Units").toBe("3");
+    await tap(units, ["@home"]);
+    expect(await line(units), "Home's line after a kill in Units").toBe("12");
+    await hide(units, "12", "3");
+    const home = await relaunch(units);
+    expect(await home.evaluate(() => window.n62.session.view)).toBe("home");
+    expect(await line(home), "Home's line after a kill in Home").toBe("12");
+    await slot(home).tap();
+    await inPlace(home);
+    expect(await line(home), "Units' line after a kill in Home").toBe("3");
+  });
+
+  test("Undo stops at the switch into and out of Units: neither place gets the other's line (R1008f1)", async ({ page }) => {
+    const back = async (to: string, what: string): Promise<void> => {
+      for (let i = 0; i < 3; i++) await tap(page, ["undo"]);
+      expect(await line(page), what).toBe(to);
     };
+    await tap(page, ["d1", "add", "d2"]);
+    // What each fresh start of Undo begins from. The Undo presses alone do not tell: MathLive merges a set into the set
+    // before it, so a fresh start taken before the swap looks the same until that changes.
+    await page.evaluate(() => {
+      const { entry } = window.n62;
+      const fresh = entry.freshUndo;
+      const starts: string[] = [];
+      entry.freshUndo = () => {
+        starts.push(entry.value);
+        fresh();
+      };
+      Object.assign(window, { starts });
+    });
+    const starts = () => page.evaluate(() => (window as unknown as { starts: string[] }).starts);
+    await tap(page, ["@place", "d5"]);
+    await inPlace(page);
+    await back("", "Units' line as it was opened");
+    await tap(page, ["d3"]);
+    await back("", "Units' typing taken back, never Home's line");
+    await tap(page, ["redo"]);
+    expect(await line(page)).toBe("3");
+    await tap(page, ["@home", "d4"]);
+    await back("1+2", "Home's typing taken back, never Units' line");
+    await slot(page).tap();
+    await inPlace(page);
+    await tap(page, ["d5"]);
+    await back("3", "Units' kept line, never Home's");
+    expect(await starts(), "Undo starts from the line of the place entered").toEqual(["", "1+2", "3"]);
   });
 
-for (const [width, height] of SIZES)
-  test.describe(`at ${width} × ${height}`, () => {
-    test.use({ viewport: { width, height } });
-    test.beforeEach(async ({ page }) => open(page, "engine=fake"));
-
-    test(`(a) Shift + Tmpl names the view: Home's tile, then a filled "Units" segment inside the 28 px bar`, async ({ page }) => {
-      await expect(seg(page)).toHaveCount(0);
-      const before = await page.evaluate(() => ["tab-home", "tab-slot", "chip-angle", "menu-button"].map((id) => { const r = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect(); return `${r?.left.toFixed(1)},${r?.width.toFixed(1)}`; }));
-      await openView(page);
-      await expect(page.getByTestId("tab-home")).toHaveAttribute("aria-selected", "true");
-      await expect(seg(page)).toBeVisible();
-      const m = await fit(page);
-      expect(m.bar).toBe(28);
-      expect(m.over, "the bar does not overflow").toBeLessThanOrEqual(0);
-      expect(m.inside).toBe(true);
-      expect(m.after, "after the tabs").toBe(true);
-      expect(m.clearOfModes, "clear of the modes").toBe(true);
-      expect(m.w).toBeGreaterThanOrEqual(28);
-      expect(m.h).toBeGreaterThanOrEqual(28);
-      expect(m.fill, "a filled segment").not.toBe("rgba(0, 0, 0, 0)");
-      expect(m.word, width < 400 ? "the glyph alone under 400 px" : "the word").toBe(width < 400 ? "" : "Units");
-      const after = await page.evaluate(() => ["tab-home", "tab-slot", "chip-angle", "menu-button"].map((id) => { const r = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect(); return `${r?.left.toFixed(1)},${r?.width.toFixed(1)}`; }));
-      expect(after, "the chips and tabs keep their places").toEqual(before);
-    });
-
-    test("(b) a tap on it closes the view as Esc does, and the bar is as before", async ({ page }) => {
-      await tap(page, ["d7", "d2"]);
-      await openView(page);
-      await seg(page).tap();
-      await closed(page);
-      await expect(page.getByTestId("unit-view")).toBeHidden();
-      expect(await page.evaluate(() => window.n62.entry.value)).toBe("72");
-      await expect(page.locator('[data-key="d9"][data-pad]')).toHaveCount(0);
-    });
-
-    test("(c) its accessible name is `Units view. Tap to close.`", async ({ page }) => {
-      await openView(page);
-      await expect(seg(page)).toHaveAccessibleName("Units view. Tap to close.");
-    });
-
-    test("(d) it is gone when the view closes by Enter on the last slot, or by Esc", async ({ page }) => {
-      await tap(page, ["d7", "d2"]);
-      await openView(page);
-      await tap(page, ["d9", "enter"]); // R349: the last slot, so Enter evaluates and the view stays
-      await expect(seg(page)).toBeVisible();
-      await tap(page, ["esc"]);
-      await closed(page);
-      await openView(page);
-      await expect(seg(page)).toBeVisible();
-      await tap(page, ["@home"]); // a key that changes place leaves first
-      await closed(page);
-    });
-
-    test("(e) from CAS the view stands in Home: Home's tile, then Units; a tap closes it", async ({ page }) => {
-      await tap(page, ["@cas"]);
-      await expect(page.getByTestId("tab-slot")).toHaveAttribute("aria-selected", "true");
-      await openView(page);
-      await expect(page.getByTestId("tab-home")).toHaveAttribute("aria-selected", "true");
-      await expect(seg(page)).toHaveAccessibleName("Units view. Tap to close.");
-      const m = await fit(page);
-      expect(m.inside && m.after && m.clearOfModes).toBe(true);
-      await seg(page).tap();
-      await closed(page);
-    });
-
-    test("with a hardware keyboard in use (the ⇧ α slot drawn) the segment still fits and nothing moves", async ({ page }) => {
-      await hwOn(page);
-      await openView(page);
-      await hwOn(page);
-      const m = await fit(page);
-      expect(m.over).toBeLessThanOrEqual(0);
-      expect(m.inside && m.after && m.clearOfModes).toBe(true);
-    });
-
-    test("the segment follows a ☰ or Settings sheet over the view and goes with the view", async ({ page }) => {
-      await openView(page);
-      await tap(page, ["@menu"]);
-      await expect(seg(page)).toBeVisible();
-      await tap(page, ["esc"]);
-      await expect(seg(page)).toBeVisible();
-      await tap(page, ["esc"]);
-      await closed(page);
-    });
+  test("Android back in Units: an open layer first (the picked row, then the boxes), and the place stays Units", async ({ page }) => {
+    await tap(page, ["@place", "d5", "d5", "enter"]);
+    await expect(rows(page)).toHaveCount(1);
+    await rows(page).last().locator(".result").tap();
+    await expect(page.locator('[data-selected="true"]')).toHaveCount(1);
+    await page.goBack();
+    await expect(page.locator('[data-selected="true"]')).toHaveCount(0);
+    await inPlace(page);
+    await tap(page, ["d7", "d2"]);
+    await unitsKey(page);
+    await page.goBack();
+    await closed(page);
+    await inPlace(page);
+    expect(await line(page), "Units' line keeps what the boxes were laid on").toBe("72");
   });
+});
