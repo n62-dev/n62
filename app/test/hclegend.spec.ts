@@ -4,7 +4,7 @@
 // outline (a style injected that removes it), and once more with the Shift legends transparent: no pixel of a legend's
 // ink may change with the outline. Ink, not the whole box: the box's top-left corner meets the outline's rounded corner,
 // which is the key's ground. Controls: no key face or Alpha legend moves with High contrast, a Shift legend moves only
-// down and its ink meets no face's ink. 412 and 360 px, N62 Dark and Light.
+// down and its ink meets no face's ink. 412 and 360 px, n62 Dark and Light.
 // R906 (hunt 2026-11-23, h1 #5): a key that draws its own 1 px inset outline (a user key U1–U6, the unit view's U cells)
 // had the same crossing in normal contrast: the same ink test there, with that outline removed (--stroke-thin 0).
 import { expect, test, type Page } from "@playwright/test";
@@ -90,7 +90,7 @@ async function both(page: Page, base: string, a: string, b: string, by: [number,
 
 for (const width of [412, 360]) {
   for (const brightness of ["dark", "light"] as const) {
-    test(`High contrast at ${width} px, N62 ${brightness}: no outline pixel on a Shift legend; faces and Alpha legends stay`, async ({ page }) => {
+    test(`High contrast at ${width} px, n62 ${brightness}: no outline pixel on a Shift legend; faces and Alpha legends stay`, async ({ page }) => {
       await page.setViewportSize({ width, height: width === 412 ? 915 : 800 });
       await open(page);
       await set(page, brightness, "normal");
@@ -132,7 +132,7 @@ async function clear(page: Page, n: number): Promise<void> {
 
 for (const width of [412, 360]) {
   for (const brightness of ["dark", "light"] as const) {
-    test(`R906 normal contrast at ${width} px, N62 ${brightness}: a user key's outline crosses no Shift legend`, async ({ page }) => {
+    test(`R906 normal contrast at ${width} px, n62 ${brightness}: a user key's outline crosses no Shift legend`, async ({ page }) => {
       await page.setViewportSize({ width, height: width === 412 ? 915 : 800 });
       await open(page);
       await set(page, brightness, "normal");
@@ -148,7 +148,7 @@ for (const width of [412, 360]) {
       await clear(page, 2);
     });
 
-    test(`R906 normal contrast at ${width} px, N62 ${brightness}: the unit view's U cells' outline crosses no Shift legend`, async ({ page }) => {
+    test(`R906 normal contrast at ${width} px, n62 ${brightness}: the unit view's U cells' outline crosses no Shift legend`, async ({ page }) => {
       await page.setViewportSize({ width, height: width === 412 ? 915 : 800 });
       await open(page, "");
       await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });

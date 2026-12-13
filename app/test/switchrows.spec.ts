@@ -213,7 +213,7 @@ for (const [W, H] of [[412, 915], [360, 740]] as const) {
     });
 
     // the switch's two states against the sheet's ground and the highlighted row's, in every family and mode (R12b's roles)
-    test("a switch's on and off states stand at least 3:1 from --panel and --pick, in N62, Black & White and Solarized, Dark and Light, High contrast on and off", async ({ page }) => {
+    test("a switch's on and off states stand at least 3:1 from --panel and --pick, in n62, Black & White and Solarized, Dark and Light, High contrast on and off", async ({ page }) => {
       test.setTimeout(120_000);
       await go(page, ["appearance"]);
       const off = '[data-id="plain"] [data-testid="row-switch"]';

@@ -14,7 +14,7 @@ The Cases column is written by `npm run trust:refresh` and checked by `npm run t
 | File | Cases | What |
 |---|---|---|
 | `home.yaml` | 1587 | exact-first Home, STD 12 digits (no `assumed` case: the G2's differing answers are `derived` with a note, items 8 and 43, G45; 1 `device`: G2 item 16); every number has a `mark:` (`⚠` for unaudited functions, a non-number that holds a float, G27, an undecided decision, or Giac's [exact, numeric] pair, G39; G47 pins the `round`/`trunc`/`normald_icdf` displays); a refusal (G39) expects its message; 21 are the accuracy cases of Find tier-0 functions, derived and checked by `oracle.py` |
-| `precision.yaml` | 2400 (11 `pending`) | docs/04 section 2.3 regression list (#2–#6, #9, #17) and the 20/30-digit `oracle` cases; `settings: { digits: N }`; `kind: cas` for the CAS view (`beforeHome:` runs inputs in Home first, `uses:` lists the stored names the result must report, G20); mark-only cases (no `expect`) for results whose true digits are out of reach |
+| `precision.yaml` | 2469 (11 `pending`) | docs/04 section 2.3 regression list (#2–#6, #9, #17) and the 20/30-digit `oracle` cases; `settings: { digits: N }`; `kind: cas` for the CAS view (`beforeHome:` runs inputs in Home first, `uses:` lists the stored names the result must report, G20); mark-only cases (no `expect`) for results whose true digits are out of reach |
 | `solve.yaml` | 132 | Solve: 1-D (nearest root to the guess), systems (`kind: system`), polynomials (`kind: poly`) |
 | `function.yaml` | 76 | Function app: Plot analysis (root, extremum, intersection, slope, area) and Num table rows |
 | `bench.yaml` | 57 | benchmark inputs (timing set; 14 `derived` values checked) |
@@ -30,7 +30,7 @@ The Cases column is written by `npm run trust:refresh` and checked by `npm run t
 | `findcensus-known.yaml` | — | G110: the census of Find's tier-1 functions (`app/scripts/findcensus.ts`): each function's classes in Home and CAS |
 | `giaccheck-known.yaml` | — | A19: the inputs of Giac's own check suite whose answer differs on our build (`tools/probes/giac-check.mjs`) |
 | `corpus.yaml` | 199 inputs, 6 sequences | G55: everyday engineering inputs with **no expected values** (rounding, statistics, distributions, trig, complex, physics formulas, stored names and functions, lists and run-once assignments), one per line under an area comment, plus short `sequences` run in order. Not a gate: `app/scripts/behaviour-diff.ts <treeA> <treeB>` runs it, with the single inputs of `home.yaml`, `precision.yaml` and `bench.yaml`, through two trees (Home and CAS, 12 and 30 digits, RAD and DEG) and prints every input whose display, mark, warn or why differs; "none" when equal; about 170 s |
-| `oracle-counts.json` | `{ "exact": 199, "mpmath": 1790 }` | G202: how many `source: oracle` rows have an oracle value that is an int or a Fraction (exact; a list element by element) and how many one that is not (mpmath: a float, or a Label such as "true" from a comparison). Written by `oracle.py --counts` (the whole tree), by hand at the release only; no check reads its age, so a row added in between is no PROBLEM. README.md's "Why trust it" prints the two numbers (A93) |
+| `oracle-counts.json` | `{ "exact": 199, "mpmath": 1830 }` | G202: how many `source: oracle` rows have an oracle value that is an int or a Fraction (exact; a list element by element) and how many one that is not (mpmath: a float, or a Label such as "true" from a comparison). Written by `oracle.py --counts` (the whole tree), by hand at the release only; no check reads its age, so a row added in between is no PROBLEM. README.md's "Why trust it" prints the two numbers (A93) |
 | `g2.yaml` | 79 items; the unanswered ones are backlog "Needs the user" 2 (G2-CHECKLIST.md is generated: `oracle.py --g2`) | G2 checklist questions and answers; `tests/golden/G2-CHECKLIST.md` is generated from it |
 
 **Marks (docs/04 section 2.4).** In `home.yaml` and `precision.yaml` every case whose `expect` is a number has `mark:`.
@@ -43,7 +43,7 @@ expression is one problem for that case, and the check goes on. `corpus.yaml` is
 A case with a mark and no `expect` is mark-only (the gate checks the mark, and that an answer came back: a number, or a
 non-number that holds a float, never the input echoed back).
 
-**Hunt rows.** The `hunt-<group>.<n>` rows of `home.yaml` and `precision.yaml` (G509) are the tasks of the architecture review's hunt (`docs/archive/arch-review-2026-11-10/hunt-tasks.yaml`), written by `node scripts/huntImport.ts home` from `app/`: `expect` from the oracle, never from what N62 showed; it skips what a golden file already holds.
+**Hunt rows.** The `hunt-<group>.<n>` rows of `home.yaml` and `precision.yaml` (G509) are the tasks of the architecture review's hunt (`docs/archive/arch-review-2026-11-10/hunt-tasks.yaml`), written by `node scripts/huntImport.ts home` from `app/`: `expect` from the oracle, never from what n62 showed; it skips what a golden file already holds.
 
 **Pending.** `status: "pending"` (precision.yaml) marks a regression case written before its fix. The gate runs
 it, lists it as still pending or `NOW PASSING`, and never fails on it. The package that fixes it removes the status.
@@ -53,7 +53,7 @@ default for cases without it. The oracle is evaluated at N+20 and N+50 digits an
 
 The gate also runs `tests/engine/interrupt-test.mjs` (16 forced interrupts, Giac patch 0002).
 
-The gate's `pydiff` stage (G215, `app/scripts/pydiff.ts`, rows in `app/scripts/pydiff-rows.yaml`) runs Copy as Python's script of each row set in this venv and compares every translated row with N62's value at 12 digits; sympy, pint and uncertainties (BSD-3-Clause, test-only, never in the APK) and pint's own dependencies are pinned in the line below, and the stage fails without them.
+The gate's `pydiff` stage (G215, `app/scripts/pydiff.ts`, rows in `app/scripts/pydiff-rows.yaml`) runs Copy as Python's script of each row set in this venv and compares every translated row with n62's value at 12 digits; sympy, pint and uncertainties (BSD-3-Clause, test-only, never in the APK) and pint's own dependencies are pinned in the line below, and the stage fails without them.
 
 ```bash
 python3 -m venv tests/golden/.venv && tests/golden/.venv/bin/pip install mpmath==1.3.0 pyyaml==6.0.2 sympy==1.14.0 pint==0.26.2 uncertainties==3.2.3 flexcache==0.3 flexparser==0.4 platformdirs==4.14.5 typing_extensions==4.16.0   # once (app/scripts/g2check.ts VENV_PINS)

@@ -10,18 +10,18 @@ import { themeOf } from "./lookApply.ts";
 import { FAMILIES, stepped } from "./lookView.ts";
 
 describe("look", () => {
-  it("R153: the families are N62, Black & White and Solarized, in this order in Appearance", () => {
+  it("R153: the families are n62, Black & White and Solarized, in this order in Appearance", () => {
     expect(FAMILY_IDS).toEqual(["n62", "bw", "solarized"]);
     expect(FAMILIES.map((f) => f.id)).toEqual(["n62", "bw", "solarized"]);
-    expect(FAMILIES.map((f) => f.name)).toEqual(["N62", "Black & White", "Solarized"]);
+    expect(FAMILIES.map((f) => f.name)).toEqual(["n62", "Black & White", "Solarized"]);
   });
-  it("R153: a stored look naming Teal reads as N62 and keeps its other three values; a stored bw stays bw", () => {
+  it("R153: a stored look naming Teal reads as n62 and keeps its other three values; a stored bw stays bw", () => {
     expect(validLook({ family: "teal", brightness: "light", contrast: true, plain: true }, { ...defaultLook(), family: "solarized" })).toEqual({ family: "n62", brightness: "light", contrast: true, plain: true, shadow: true, pops: true, findFull: false, hand: "right" });
     expect(renamedLook({ family: "teal", brightness: "dark", plain: true })).toEqual({ family: "n62", brightness: "dark", plain: true });
     expect(validLook({ family: "bw" }, defaultLook()).family).toBe("bw");
     expect(renamedLook({ family: "bw" })).toEqual({ family: "bw" });
   });
-  it("R150: a stored look naming Graphite, Gruvbox or Nord reads as N62 and keeps its brightness, High contrast and Plain keys", () => {
+  it("R150: a stored look naming Graphite, Gruvbox or Nord reads as n62 and keeps its brightness, High contrast and Plain keys", () => {
     for (const family of ["graphite", "gruvbox", "nord"])
       expect(validLook({ family, brightness: "light", contrast: true, plain: true }, { ...defaultLook(), family: "bw" })).toEqual({ family: "n62", brightness: "light", contrast: true, plain: true, shadow: true, pops: true, findFull: false, hand: "right" });
     expect(validLook({ family: "x", brightness: "light" }, { ...defaultLook(), family: "bw" }).family).toBe("bw"); // an unknown name still falls back
@@ -138,14 +138,14 @@ describe("the inline script of index.html", () => {
     expect(r.meta["content"]).toBeUndefined();
     const plainTeal = runInline({ stored: { family: "teal", brightness: "light", contrast: false, plain: false } });
     expect(plainTeal.attrs).toEqual({ "data-family": "n62", "data-brightness": "light", "data-shadow": "on" });
-    expect(plainTeal.written).toEqual([]); // N62's own look is in style.css
+    expect(plainTeal.written).toEqual([]); // n62's own look is in style.css
   });
-  it("N62 with no switch links nothing; a stored System follows the phone", () => {
+  it("n62 with no switch links nothing; a stored System follows the phone", () => {
     const r = runInline({ stored: { family: "n62", brightness: "system", contrast: false, plain: false }, light: true });
     expect(r.attrs).toEqual({ "data-family": "n62", "data-brightness": "light", "data-shadow": "on" });
     expect(r.written).toEqual([]);
   });
-  it("R138: a stored family pascaline (the name before N62) shows as n62 and links n62's file", () => {
+  it("R138: a stored family pascaline (the name before n62) shows as n62 and links n62's file", () => {
     const r = runInline({ stored: { family: "pascaline", brightness: "dark", contrast: false, plain: true } });
     expect(r.attrs).toEqual({ "data-family": "n62", "data-brightness": "dark", "data-keys": "plain", "data-shadow": "on" });
     expect(r.written.map((w) => w.match(/href="([^"]+)"/)?.[1])).toEqual(["http://x/a/p.css", "http://x/a/m.css"]);

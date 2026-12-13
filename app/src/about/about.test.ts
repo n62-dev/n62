@@ -94,12 +94,12 @@ describe("About trust facts (A94)", () => {
     expect(about.trust.patches.total).toBeGreaterThan(5);
   });
 
-  it("counts the patches as Parisse's 11 Dec 2026 tarball and email 9 have them (G866): 56 integrated, 0050 and 0057 applied, 0059–0093 sent, 0094 and 0095 not", () => {
-    expect(about.trust.patches).toEqual({ total: 95, sent: 93, reported: 56, applied: 2, waiting: 35, notSent: 2, authorDate: "11 Dec 2026" });
+  it("counts the patches as Parisse's 11 Dec 2026 tarball and email 9 have them (G866): 56 integrated, 0050 and 0057 applied, 0059–0093 sent, 0094–0096 not", () => {
+    expect(about.trust.patches).toEqual({ total: 96, sent: 93, reported: 56, applied: 2, waiting: 35, notSent: 3, authorDate: "11 Dec 2026" });
     expect(p.rows.filter((r) => r.status === "applied, with differences").map((r) => r.patch.slice(0, 4))).toEqual(["0050", "0057"]);
     const sent = p.rows.filter((r) => r.status === "sent 2026-12-12").map((r) => r.patch.slice(0, 4));
     expect(sent).toEqual(Array.from({ length: 35 }, (_, i) => String(59 + i).padStart(4, "0")));
-    expect(p.rows.filter((r) => r.status === "not sent").map((r) => r.patch.slice(0, 4))).toEqual(["0094", "0095"]);
+    expect(p.rows.filter((r) => r.status === "not sent").map((r) => r.patch.slice(0, 4))).toEqual(["0094", "0095", "0096"]);
   });
 
   it("carries the five traps with the input, expect and mark of their golden rows", () => {
@@ -140,16 +140,16 @@ describe("About trust facts (A94)", () => {
   });
 });
 
-/** The N62 cell of each row of README's trap table, and the N62 line of each trap on the page, in trap order. */
+/** The n62 cell of each row of README's trap table, and the n62 line of each trap on the page, in trap order. */
 function n62Cells(f: TrustFacts): { table: string[]; page: string[] } {
   const table = trapTable(f).split("\n").slice(2).map((l) => (l.split(/ \| /)[1] ?? "").trim());
-  const page = trustText(aboutTrust(f)).split("\n").filter((l) => l.startsWith("N62: ")).map((l) => l.slice(5));
+  const page = trustText(aboutTrust(f)).split("\n").filter((l) => l.startsWith("n62: ")).map((l) => l.slice(5));
   return { table, page };
 }
 /** The README's markdown quotes and the page's curly quotes are one style argument: compare without them. */
 const plainQuotes = (s: string): string => s.replace(/[“”"]/g, "'");
 
-describe("About trust page and README (R174f1): one rule for what N62 shows", () => {
+describe("About trust page and README (R174f1): one rule for what n62 shows", () => {
   const facts = trustFacts();
   /** The facts with every trap's golden mark set by `mark(id)`. */
   const withMarks = (mark: (id: string) => string): TrustFacts => ({
@@ -157,7 +157,7 @@ describe("About trust page and README (R174f1): one rule for what N62 shows", ()
     golden: { ...facts.golden, traps: Object.fromEntries(Object.entries(facts.golden.traps).map(([id, r]) => [id, { ...r, mark: mark(id) }])) },
   });
 
-  it("gives the README's N62 cell and the page's N62 line the same mark and value for the five traps", () => {
+  it("gives the README's n62 cell and the page's n62 line the same mark and value for the five traps", () => {
     const { table, page } = n62Cells(facts);
     expect(table).toHaveLength(5);
     expect(page.map(plainQuotes)).toEqual(table.map(plainQuotes));

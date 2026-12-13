@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R153 (owner, 2026-11-07, docs/archive/mockups/n62-teal-2026-11-07.html): N62 is the teal family, one colour family on the
-// logo's hue; the black-and-white family that was N62 stays as Black & White (`bw`); R150's Teal is gone.
+// R153 (owner, 2026-11-07, docs/archive/mockups/n62-teal-2026-11-07.html): n62 is the teal family, one colour family on the
+// logo's hue; the black-and-white family that was n62 stays as Black & White (`bw`); R150's Teal is gone.
 import { describe, expect, it } from "vitest";
 import { FAMILIES } from "./theme-families.ts";
 import { combos, KEYS, selector, theme } from "./theme-gen.ts";
@@ -25,12 +25,12 @@ const TABLE = {
   light: { bg: "#cae6e5", "key-num": "#eefaf9", "key-fn": "#d7efee", "key-enter": "#c26a00", text: "#062424", shift: "#a03f00", alpha: "#005b5a" },
 } as const;
 /** The generator's moves of the table's roles above (theme-gen.ts): R910 holds Alpha 0.12 from the key text (OKLab, the worst of normal vision
- *  and the three deficiencies; R140 holds Shift and Alpha 0.12 from each other). N62 Dark's Alpha #6ae5e2 stood 0.078 from #ebf6f6 and darkens
- *  to #26d8d3. N62 Light's Shift #a03f00 and Alpha #005b5a were 0.099 apart (R140 moved Shift to #5b2400, 0.2685 from its orange Enter and
+ *  and the three deficiencies; R140 holds Shift and Alpha 0.12 from each other). n62 Dark's Alpha #6ae5e2 stood 0.078 from #ebf6f6 and darkens
+ *  to #26d8d3. n62 Light's Shift #a03f00 and Alpha #005b5a were 0.099 apart (R140 moved Shift to #5b2400, 0.2685 from its orange Enter and
  *  0.079 from the text #062424: no orange is 0.12 from it and that far from Enter, so R910 leaves it). The family data keeps the table's value. */
 const MOVED: Record<"dark" | "light", Record<string, string>> = { dark: { alpha: "#26d8d3" }, light: { shift: "#5b2400" } };
 
-/** Phase-1's N62 start blocks (style.css before R153): Black & White must draw exactly these, but for Enter (R872: the one white key in Dark, black in Light). */
+/** Phase-1's n62 start blocks (style.css before R153): Black & White must draw exactly these, but for Enter (R872: the one white key in Dark, black in Light). */
 const OLD_N62 = {
   dark: { bg: "#000000", panel: "#0c1011", line: "#2a3536", "key-num": "#1b2122", "key-op": "#121718", "key-fn": "#121718", "key-ctl": "#121718", "key-nav": "#121718", "key-enter": "#e6ebeb", "on-enter": "#000000", text: "#eef2f2", "text-dead": "#6f7d7e", muted: "#a7b4b4", shift: "#ff9a33", alpha: "#529997", error: "#ff7b72", "chip-bg": "#163231", approx: "#539b99", warn: "#f2c94c", pick: "#1c2b2b", focus: "#529997", "key-on": "#529997", "on-key-on": "#000000", "key-text": "#eef2f2", "key-muted": "#a7b4b4", "key-text-dead": "#6f7d7e", "key-shift": "#ff9a33", "key-alpha": "#529997", "key-pfx": "#1e2829", "on-error": "#000000", "on-shift": "#000000", "on-alpha": "#000000", "on-key-shift": "#000000", "on-key-alpha": "#000000" },
   light: { bg: "#f4f6f6", panel: "#e8eded", line: "#b9c6c6", "key-num": "#ffffff", "key-op": "#e6ecec", "key-fn": "#e6ecec", "key-ctl": "#e6ecec", "key-nav": "#e6ecec", "key-enter": "#1b2122", "on-enter": "#ffffff", text: "#0b1213", "text-dead": "#687474", muted: "#44504f", shift: "#a14600", alpha: "#2e706e", error: "#aa241d", "chip-bg": "#d6e8e6", approx: "#286160", warn: "#725400", pick: "#b9d6d4", focus: "#2e706e", "key-on": "#2e706e", "on-key-on": "#ffffff", "key-text": "#0b1213", "key-muted": "#44504f", "key-text-dead": "#687474", "key-shift": "#a14600", "key-alpha": "#2e706e", "key-pfx": "#d9e9e8", "on-error": "#ffffff", "on-shift": "#ffffff", "on-alpha": "#ffffff", "on-key-shift": "#ffffff", "on-key-alpha": "#ffffff" },
@@ -45,13 +45,13 @@ const R933_MOVED: Record<"dark" | "light", Record<string, string>> = {
   light: { focus: "#1b2122", "key-on": "#1b2122", "key-op": "#d9dfdf", "key-fn": "#d9dfdf", "key-ctl": "#d9dfdf", "key-nav": "#d9dfdf", alpha: "#2c6b69", "key-alpha": "#2c6b69", shift: "#9c4400", "key-shift": "#9c4400", "key-pfx": "#cfe2e2" },
 };
 
-describe("R153: N62 in teal", () => {
-  it("the families are n62, bw, solarized, named N62, Black & White, Solarized", () => {
+describe("R153: n62 in teal", () => {
+  it("the families are n62, bw, solarized, named n62, Black & White, Solarized", () => {
     expect(FAMILIES.map((f) => f.id)).toEqual(["n62", "bw", "solarized"]);
-    expect(FAMILIES.map((f) => f.name)).toEqual(["N62", "Black & White", "Solarized"]);
+    expect(FAMILIES.map((f) => f.name)).toEqual(["n62", "Black & White", "Solarized"]);
   });
   for (const b of ["dark", "light"] as const)
-    it(`N62 ${b}: the plain block carries the table's bg, key-num, key-fn, key-enter, text, shift and alpha (the generator's moves named)`, () => {
+    it(`n62 ${b}: the plain block carries the table's bg, key-num, key-fn, key-enter, text, shift and alpha (the generator's moves named)`, () => {
       const { t } = theme({ family: "n62", brightness: b, high: false, plain: false });
       const want = { ...TABLE[b], ...MOVED[b] };
       expect(Object.fromEntries(Object.keys(want).map((r) => [r, t[r]]))).toEqual(want);
@@ -79,7 +79,7 @@ describe("R153: N62 in teal", () => {
       if (!c.high) for (const r of ["bg", "line", "key-fn"]) expect(oklch(t[r] as string)[0], r).toBeGreaterThanOrEqual(0.02);
     });
   for (const b of ["dark", "light"] as const)
-    it(`Black & White ${b} is phase-1's N62 ${b}, role for role (but R933's moves, named)`, () => {
+    it(`Black & White ${b} is phase-1's n62 ${b}, role for role (but R933's moves, named)`, () => {
       const { t } = theme({ family: "bw", brightness: b, high: false, plain: false });
       const { ring: _ring, "key-edge": _edge, "key-disc": _pad, "mark-faint": _mark, sel: _sel, "on-sel": _onSel, edge: _accent, "row-alt": _alt, "sheet-edge": _sheetEdge, ...old } = t; // R872's --edge (the teal the prefix cells keep beside a white or black Enter), R154's --ring, R156's --key-edge, R873's --key-disc, R157's --mark-faint, R274's --sel and --on-sel and R742's --row-alt and R840's --sheet-edge are new; every other role is phase-1's
       expect(old).toEqual({ ...OLD_N62[b], ...R933_MOVED[b] });
@@ -87,7 +87,7 @@ describe("R153: N62 in teal", () => {
 });
 
 // R795 (owner, 2026-11-20, K3): Plain keys drops only the colour coding of the legends; every key keeps its family's fill,
-// in N62 and Solarized, Dark and Light, normal and High contrast. The dark families' fills keep their colour (OKLCH chroma 0.03 at least).
+// in n62 and Solarized, Dark and Light, normal and High contrast. The dark families' fills keep their colour (OKLCH chroma 0.03 at least).
 describe("R795: Plain keys keeps each family's key colours", () => {
   for (const c of combos().filter((x) => x.plain && x.family !== "bw"))
     it(`${selector(c)}: every key fill is the one without Plain keys`, () => {

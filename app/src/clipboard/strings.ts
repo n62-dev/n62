@@ -39,7 +39,7 @@ const clip = {
   "clip.unavailable": "The clipboard is not available",
   "clip.shared": "Shared",
   "clip.sharedAsCopy": "This device cannot share: copied instead",
-  "clip.sessionTitle": "N62 session",
+  "clip.sessionTitle": "n62 session",
   // R130: ☰ › Export › (item 4, R830, shared with R181 and R200) and the work report it saves (workReport.ts)
   "clip.export": "Export",
   "export.work": "Work report",
@@ -84,7 +84,7 @@ const clip = {
   "report.note": "Note",
   "report.error": "Error",
   "report.about":
-    "About this file: Markdown that a person reads and a program can parse. The first line names the N62 version; the list under the title gives the settings that change a value. " +
+    "About this file: Markdown that a person reads and a program can parse. The first line names the n62 version; the list under the title gives the settings that change a value. " +
     "Angle mode at export: the mode when the file was written; a row keeps the value it was computed with when the mode changes. " +
     "Each step is one history row, under a heading `## Step n`, as a list of `Name: text` lines. Input: the entry as typed. " +
     "Angle: the angle mode the step was computed in, when it differs from the mode at export, or `not recorded`; a step without it was computed in the mode at export. " +

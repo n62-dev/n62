@@ -45,7 +45,7 @@ const FAMILIES: readonly { prefix: string; suffixes: readonly string[] | "any"; 
   { prefix: "angle.", suffixes: ["rad", "deg"], file: "views/modeSheet.ts" },
   { prefix: "status.angle.", suffixes: ["rad", "deg"], file: "views/StatusLine.svelte" }, // R783
   { prefix: "engine.", suffixes: ["blink", "gecko", "webkit", "other"], file: "views/aboutItems.ts" }, // R285
-  { prefix: "keys.action.", suffixes: ["apps", "menu", "mode", "switch", "symb", "plot", "num", "fold"], file: "keyboard/desktopHelp.ts" }, // R131
+  { prefix: "keys.action.", suffixes: ["apps", "menu", "mode", "switch", "symb", "plot", "num", "fold", "units"], file: "keyboard/desktopHelp.ts" }, // R131
   { prefix: "format.", suffixes: ["std", "sci", "eng", "pfx"], file: "views/StatusLine.svelte" },
   { prefix: "entry.", suffixes: ["textbook", "line"], file: "views/modeSheet.ts" },
   { prefix: "settings.fmt.", suffixes: ["std", "sci", "eng", "pfx", "fix"], file: "views/modeSheet.ts" },

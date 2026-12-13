@@ -60,12 +60,12 @@ describe.skipIf(!giacAvailable())("G213f1: the stored values an input read", () 
     const five = line("5\\blacktriangleright h", home("h:=5"));
     cas("h:=7");
     const out = translateRows([five, line("h+1", home("h+1"))], { app: "0.1.0" }).split("\n");
-    expect(out[1]).toBe("h = 5  # N62: = 5");
-    expect(out[2]).toBe("# N62 NOT TRANSLATED (h held another value when this line ran): h+1");
-    expect(out[3]).toBe("# N62: = 8");
+    expect(out[1]).toBe("h = 5  # n62: = 5");
+    expect(out[2]).toBe("# n62 NOT TRANSLATED (h held another value when this line ran): h+1");
+    expect(out[3]).toBe("# n62: = 8");
     const again = line("5\\blacktriangleright k", home("k:=5"));
     const ok = translateRows([again, line("k+1", home("k+1"))], { app: "0.1.0" }).split("\n");
-    expect(ok[2]).toBe("_2 = k + 1  # N62: = 6");
+    expect(ok[2]).toBe("_2 = k + 1  # n62: = 6");
   });
 
   it("an error row keeps none", () => {

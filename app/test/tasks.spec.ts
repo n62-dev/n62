@@ -10,12 +10,16 @@ import { countPresses, keyIds, loadTasks, validate, withinBudget, type Baseline,
 const tasks = loadTasks();
 const rows: string[] = [];
 
-/** Press the steps in order and return the text of the last Home result (in the unit view: its result, then " " and
- *  its unit when `want` names one). Steps that need a later feature throw. */
+/** R1025: wait until no row runs; it presses nothing. */
+const rowDone = (page: Page): Promise<unknown> => page.waitForFunction(() => !window.n62.session.busy, undefined, { timeout: 15_000 });
+
+/** Press the steps in order; after an `enter`, wait for its row: the app refuses Enter while a row runs (R991), and one
+ *  `tap` call per step never reaches the helper's own wait (R934). Steps that need a later feature throw. */
 async function play(page: Page, steps: readonly Step[]): Promise<void> {
   for (const s of steps) {
     if (typeof s === "string") {
       await tap(page, [s]); // a key id, or `@place`, `@symb`, `@num`, `@menu` (the status line's controls, helpers.ts)
+      if (s === "enter") await rowDone(page);
     } else if ("up" in s || "down" in s) {
       await ("up" in s ? flick(page, s.up, "up") : flick(page, s.down, "down"));
     } else if ("tap" in s && s.tap === "result:last") {
@@ -99,7 +103,7 @@ async function readState(page: Page, key: keyof UiState): Promise<string | numbe
 async function replayUi(page: Page, t: Task): Promise<number> {
   await play(page, t.setup ?? []);
   await page.waitForFunction(noneHeld, undefined, { timeout: 15_000 });
-  await page.waitForFunction(() => !window.n62.session.busy, undefined, { timeout: 15_000 });
+  await rowDone(page);
   const before = await pressed(page);
   await play(page, t.keys ?? []);
   const n = (await pressed(page)) - before;

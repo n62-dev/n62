@@ -2,7 +2,7 @@
 // R821 (docs/05 3.4 "Your keys", decisions.md "User keys: two layers, a switch for the third"): U1–U6 have a tap and a Shift
 // layer; Alpha, their third (a flick down, its legend bottom left), is a switch in Settings › Your keys, off at first. Off: no
 // letter line, a flick down and Alpha + the key are the tap. On: the letter line, the slot fires, the key's height unchanged, its
-// face and legends still read (at least 11 px, inside the key, contrast 4.5:1) at 412 × 915 and 360 × 740 in the N62 looks and
+// face and legends still read (at least 11 px, inside the key, contrast 4.5:1) at 412 × 915 and 360 × 740 in the n62 looks and
 // High contrast. A slot set after the first draw is fitted at once (no layer press needed).
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { entryValue, flick, open, tap } from "./helpers.ts";

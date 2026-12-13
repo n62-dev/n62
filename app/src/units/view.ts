@@ -21,7 +21,8 @@ import { SlotModel, type PadAction, type Reading, type SlotCatalogue } from "./s
 import { isCheck, isFormula, type FormulaResult, type Quantity, type UnitCheck, type UnitError, type UnitRequest, type UnitSlot } from "./types.ts";
 import type { AltSource } from "./alternatives.ts";
 import type { AngleUnit } from "../calc/port.ts";
-import { keptSlots, leaveLine } from "./kept.ts"; // R760: the line left with slots, and the slots, while it stands
+import { keptBoxes, leaveLine } from "./kept.ts"; // R1009: the units of the line's boxes, kept through its edits
+import { drawnOrder, mapBoxes } from "../input/unitBoxes.ts";
 
 export { shownOf, type Shown } from "./result.ts";
 
@@ -81,14 +82,6 @@ const CARET = "\\class{pas-caret}{\\vphantom{m}}";
 
 /** R896: Undo and Redo keep this many edits. */
 const UNDO_DEPTH = 50;
-
-
-/** R92: the slots a chip put on the line from the units menu carries to the line's new text, for the view that opens on it at once
- *  (the field's own input event for the edit comes after and drops the kept ones, R760): `slots` are the view's `filled()`. */
-let carried: [string, Readonly<Record<string, UnitSlot>>] | undefined;
-export const carry = (line: string, slots: Readonly<Record<string, UnitSlot>>): void => void (carried = [line, slots]);
-/** The view that opens on the carried text has taken them (or did not open). */
-export const uncarry = (): void => void (carried = undefined);
 
 export class UnitView {
   readonly line: string;
@@ -174,11 +167,12 @@ export class UnitView {
     this.line = line;
     const on = slotFormula(line, true, chips); // R315: a stored name with a unit has a slot too
     this.#forms = [slotFormula(line, false, chips), on];
-    this.#ids = [on.slots, [...on.slots, END]];
+    const order = drawnOrder(on); // R1009: ◀ ▶ and Enter walk the boxes left to right, as drawn
+    this.#ids = [order, [...order, END]];
     this.#cat = catalogue;
     this.#chips = chips;
     this.#host = host;
-    const from = seed ?? keptSlots(line) ?? (carried?.[0] === line ? carried[1] : undefined);
+    const from = seed ?? mapBoxes(keptBoxes(), line, on, chips);
     // R349: on for a row or a line kept with an end slot (every row saved before R349 restores as a check), and for a
     // formula with no number (no slot to evaluate in but the end slot)
     this.#checking = from?.[END] !== undefined || !this.canCheck;
@@ -198,6 +192,8 @@ export class UnitView {
       }
       this.#models.set(id, m);
     }
+    // R1009: the caret starts in the first empty box; with none empty, in the first
+    this.#active = Math.max(0, this.ids.findIndex((id) => this.#models.get(id)?.empty));
   }
 
   /** The formula as the field shows it: with the end slot's prompt while it is on. */
@@ -726,7 +722,7 @@ export class UnitView {
   keep(): void {
     const slots = this.filled();
     const any = Object.keys(slots).length > 0;
-    leaveLine(any ? this.line : undefined, slots); // R760: the slots go with the line, while it stands unchanged
+    leaveLine(any ? this.line : undefined, slots); // R1009: the units go with the line, through its edits
   }
 
   /** The complete, filled slots and end slot by prompt id. */

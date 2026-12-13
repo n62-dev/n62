@@ -465,7 +465,7 @@ describe("ClipActions copyPython and savePython", () => {
     const c = actions([third]);
     expect(await c.copyPython()).toBe(true);
     expect(clip).toContain("Rational(1, 3)");
-    expect(clip.split("\n")[0]).toMatch(/^# N62 .*Copy as Python/);
+    expect(clip.split("\n")[0]).toMatch(/^# n62 .*Copy as Python/);
     expect(c.notice).toBe("Copied");
   });
   it("copyPython of a picked row copies that row, not the last", async () => {

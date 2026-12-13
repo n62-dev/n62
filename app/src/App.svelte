@@ -86,8 +86,8 @@
       if (key) press(userKeys.resolve(key), layer);
     });
     // R131: a desktop key the table adds (hwkeys.ts resolves it): its key, else the fold (a dead press in an app or a sheet)
-    entry.onDesk = counted((...[as]: [string, Key?, Layer?]) => session.taps.press(as), (_: string, key?: Key, layer?: Layer) =>
-      key ? press(userKeys.resolve(key), layer) : unfold() || (canFold && !shell.sheet ? fold("fold.hw") : dead()));
+    entry.onDesk = counted((...[as]: [string, (Key | null)?, Layer?]) => session.taps.press(as), (_: string, key?: Key | null, layer?: Layer) =>
+      key ? press(userKeys.resolve(key), layer) : key === null || unfold() || (canFold && !shell.sheet ? fold("fold.hw") : dead()));
     entry.onLetter = counted(hwOther("letter"), typeLetter);
     shell.onSheet = session.taps.sheet; // A241: the mis-tap counters (state/mistaps.ts) read a sheet's open and close
     shell.goTo = goTo; // the Apps sheet's Home and CAS rows
@@ -126,8 +126,9 @@
     // the first start (R15c4): once the keypad is drawn and the browser is idle, so the tips never compete with the start
     // R706: the tips' chunk decides: the place and ☰ at the first start (if quiet), the other five at their moment
     void tipsDue(location.search).then((due) => due && idleAfterEngine(() => void tipsHost().then((m) => m.startTips(quiet), () => {}), 2000, 500));
-    const stopTaps = session.taps.listen(), stopHw = watchHw(); // R783: a hardware keyboard in use brings the ⇧ α badge back
-    return () => (stopTaps(), stopHw());
+    const stopTaps = session.taps.listen();
+    watchHw(); // R783: a hardware keyboard in use brings the ⇧ α badge back
+    return stopTaps;
   });
   /** R284: the failure note's words (views/EngineFailed.svelte), fetched once the engine has failed. The Reload button is
    *  not in it: the chunk goes over the network that may be the cause, and the way on must not depend on it. */
@@ -168,6 +169,7 @@
     refused = null;
     // R899: a line the parser refuses stays (its error row is made): told during submit when the entry step is in, else later, when the line is put back if still empty
     const refuse = (): void => void (entry.empty && (entry.set(sent), (edited = false)), (refused = sent));
+    if (!egg && route.layBoxes(ctx)) return; // R1009: in Units, Enter lays out the boxes
     if (!egg && !session.submit(sent, undefined, entry.chips, typedIn, refuse)) return;
     if (refused === null) entry.clear();
     edited = false; // an error outline (ringState) stays until the next key
@@ -525,6 +527,7 @@
       capsLock={session.capsLock}
       shiftLock={session.shiftLock}
       cas={casKeys} app={shell.app !== null}
+      units={shell.app === null && session.view === "units"}
       sheet={shell.sheet ? { kind: shell.sheet.id === "find" ? "find" : shell.sheet.id === "store" ? "store" : "other", filter: shell.sheet.level.filterable, numbered: shell.sheet.level.numbered, empty: shell.sheet.level.filter === "", of: shell.sheet } : undefined}
       pops={session.settings.look.pops}
       onpress={press}

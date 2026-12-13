@@ -10,7 +10,7 @@ export const webviewDebug = process.env.N62_WEBVIEW_DEBUG === '1';
 
 const config: CapacitorConfig = {
   appId: 'dev.n62.calc',
-  appName: 'N62',
+  appName: 'n62',
   webDir: 'dist',
   loggingBehavior: measure ? 'production' : 'none',
   // A72: the WebView's first frame, before the page paints, is the Dark --bg (app/src/style.css), not the default white

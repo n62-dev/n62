@@ -1411,6 +1411,50 @@ Digits:=40:; pc("g851-keep-sqrt-pi-minus-4-pow-neg3",'(sqrt((pi-4)^-3))',(125736
 Digits:=40:; pc("g851-keep-pi-minus-4-pow-neg-three-halves",'((pi-4)^(-3/2))',(125736064047/10^11)*i,5/10^12);
 // g851-keep-sqrt-inv-pi-minus-3-cubed (precision.yaml, oracle)
 Digits:=40:; pc("g851-keep-sqrt-inv-pi-minus-3-cubed",'(sqrt(1/(pi-3)^3))',(187689042421/10^10),5/10^11);
+// g869-sqrt-inv-exp-3-acosh-neg2-12 (precision.yaml, derived)
+Digits:=40:; pc("g869-sqrt-inv-exp-3-acosh-neg2-12",'(sqrt(1/exp(3*acosh(-2))))',(138700708242/10^12)*i,5/10^13);
+// g869-sqrt-inv-exp-3-acosh-neg2-15 (precision.yaml, derived)
+Digits:=40:; pc("g869-sqrt-inv-exp-3-acosh-neg2-15",'(sqrt(1/exp(3*acosh(-2))))',(13870070824203/10^14)*i,5/10^16);
+// g869-sqrt-inv-exp-3-acosh-neg2-17 (precision.yaml, derived)
+Digits:=40:; pc("g869-sqrt-inv-exp-3-acosh-neg2-17",'(sqrt(1/exp(3*acosh(-2))))',(13870070824202953/10^17)*i,5/10^18);
+// g869-sqrt-inv-exp-3-acosh-neg2-20 (precision.yaml, derived)
+Digits:=40:; pc("g869-sqrt-inv-exp-3-acosh-neg2-20",'(sqrt(1/exp(3*acosh(-2))))',(13870070824202952529/10^20)*i,5/10^21);
+// g869-sqrt-inv-exp-3-acosh-neg2-25 (precision.yaml, derived)
+Digits:=40:; pc("g869-sqrt-inv-exp-3-acosh-neg2-25",'(sqrt(1/exp(3*acosh(-2))))',(1387007082420295252917043/10^25)*i,5/10^26);
+// g869-sqrt-inv-exp-3-acosh-neg2-30 (precision.yaml, derived)
+Digits:=40:; pc("g869-sqrt-inv-exp-3-acosh-neg2-30",'(sqrt(1/exp(3*acosh(-2))))',(138700708242029525291704301535/10^30)*i,5/10^31);
+// g869-sqrt-inv-exp-3-acosh-neg2-40 (precision.yaml, derived)
+Digits:=50:; pc("g869-sqrt-inv-exp-3-acosh-neg2-40",'(sqrt(1/exp(3*acosh(-2))))',(1387007082420295252917043015345918915247/10^40)*i,5/10^41);
+// g869-sqrt-inv-exp-3-acosh-neg2-100 (precision.yaml, derived)
+Digits:=110:; pc("g869-sqrt-inv-exp-3-acosh-neg2-100",'(sqrt(1/exp(3*acosh(-2))))',(1387007082420295252917043015345918915247415325426350097073395058996093700307049426838203138378564204/10^100)*i,5/10^101);
+// g869-sqrt-inv-exp-3-acosh-neg2-cubed-12 (precision.yaml, derived)
+Digits:=40:; pc("g869-sqrt-inv-exp-3-acosh-neg2-cubed-12",'(sqrt(1/exp(3*acosh(-2))^3))',(266830847803/10^14)*i,5/10^15);
+// g869-sqrt-inv-exp-3-acosh-neg2-cubed-30 (precision.yaml, derived)
+Digits:=40:; pc("g869-sqrt-inv-exp-3-acosh-neg2-cubed-30",'(sqrt(1/exp(3*acosh(-2))^3))',(26683084780305458684757572157/10^31)*i,5/10^33);
+// g869f1-ln-inv-exp-3-acosh-neg2-12 (precision.yaml, oracle)
+Digits:=40:; pc("g869f1-ln-inv-exp-3-acosh-neg2-12",'(ln(1/exp(3*acosh(-2))))',-(395087369077/10^11)+(314159265359/10^11)*i,5/10^12+5/10^12);
+// g869f1-keep-sqrt-exp-3-acosh-neg2-12 (precision.yaml, oracle)
+Digits:=40:; pc("g869f1-keep-sqrt-exp-3-acosh-neg2-12",'(sqrt(exp(3*acosh(-2))))',(720976852011/10^11)*i,5/10^12);
+// g869f1-keep-sqrt-neg2-exp-3-ln-12 (precision.yaml, oracle)
+Digits:=40:; pc("g869f1-keep-sqrt-neg2-exp-3-ln-12",'(sqrt(-2*exp(3*ln(2+sqrt(3)))))',(101961524227/10^10)*i,5/10^11);
+// g869f1-keep-sqrt-neg2-exp-3-acosh-neg2-12 (precision.yaml, oracle)
+Digits:=40:; pc("g869f1-keep-sqrt-neg2-exp-3-acosh-neg2-12",'(sqrt(-2*exp(3*acosh(-2))))',(101961524227/10^10),5/10^11);
+// g869f1-keep-sqrt-2-exp-2-acosh-neg2-12 (precision.yaml, oracle)
+Digits:=40:; pc("g869f1-keep-sqrt-2-exp-2-acosh-neg2-12",'(sqrt(2*exp(2*acosh(-2))))',(527791686753/10^11),5/10^12);
+// g869f1-keep-sqrt-2-inv-exp-3-acosh-neg2-12 (precision.yaml, oracle)
+Digits:=40:; pc("g869f1-keep-sqrt-2-inv-exp-3-acosh-neg2-12",'(sqrt(2/exp(3*acosh(-2))))',(196152422707/10^12)*i,5/10^13);
+// g869f1-ln-inv-exp-3-acosh-neg2-30 (precision.yaml, oracle)
+Digits:=40:; pc("g869f1-ln-inv-exp-3-acosh-neg2-30",'(ln(1/exp(3*acosh(-2))))',-(395087369077445012587513904192/10^29)+(314159265358979323846264338328/10^29)*i,5/10^30+5/10^30);
+// g869f1-keep-sqrt-exp-3-acosh-neg2-30 (precision.yaml, oracle)
+Digits:=40:; pc("g869f1-keep-sqrt-exp-3-acosh-neg2-30",'(sqrt(exp(3*acosh(-2))))',(720976852010750476930014792258/10^29)*i,5/10^30);
+// g869f1-keep-sqrt-neg2-exp-3-ln-30 (precision.yaml, oracle)
+Digits:=40:; pc("g869f1-keep-sqrt-neg2-exp-3-ln-30",'(sqrt(-2*exp(3*ln(2+sqrt(3)))))',(101961524227066318805823390245/10^28)*i,5/10^29);
+// g869f1-keep-sqrt-neg2-exp-3-acosh-neg2-30 (precision.yaml, oracle)
+Digits:=40:; pc("g869f1-keep-sqrt-neg2-exp-3-acosh-neg2-30",'(sqrt(-2*exp(3*acosh(-2))))',(101961524227066318805823390245/10^28),5/10^29);
+// g869f1-keep-sqrt-2-exp-2-acosh-neg2-30 (precision.yaml, oracle)
+Digits:=40:; pc("g869f1-keep-sqrt-2-exp-2-acosh-neg2-30",'(sqrt(2*exp(2*acosh(-2))))',(527791686752936819580066152313/10^29),5/10^30);
+// g869f1-keep-sqrt-2-inv-exp-3-acosh-neg2-30 (precision.yaml, oracle)
+Digits:=40:; pc("g869f1-keep-sqrt-2-inv-exp-3-acosh-neg2-30",'(sqrt(2/exp(3*acosh(-2))))',(196152422706631880582339024518/10^30)*i,5/10^31);
 // g837-keep-point-cube-cuberoot-neg-half (precision.yaml, oracle)
 Digits:=40:; pc("g837-keep-point-cube-cuberoot-neg-half",'(((-(5/10^1))^3)^(1/3))',(25/10^2)+(433012701892/10^12)*i,5/10^13+5/10^13);
 // g786-keep-median-exact-list (precision.yaml, derived)

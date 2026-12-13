@@ -82,3 +82,13 @@
 - **F533–F535 (pass 307, nightly 305).** F533, after G832f1: the sweep's `(e^(M/100))^2` [1,1] shows ≈ with 30 digits, right to 9; the view sweep's DEG `inv(cos(M/10^14))` is ≈ 12 digits in Home, ⚠ 5 in CAS (G832's family; rerun seeds 1796678431 and 20794 once it merges, a rest gets a package). F534, F535: background stream (pass 313).
 - **F545–F547 (pass 313; no package).** F545 (G832's rest, family 4): the float-timeout path reads only a literal's floats at each precision; a matrix made by a call or a stored name beside a float outside a literal (`inv(sin(M+0.1))`, M stored) still shares Giac's doubles. F546 (G846's rest, family 3): a decision over a forward cdf (`floor(10^20*student_cdf(…))`) is Giac's double, not icdfDecide.ts's check. F547 (G848's report): CAS's ⚠ count of an unaudited evalf compares MPFR with Giac's 12-digit print: `evalf(gammad_cdf(1/2,1,10^-20))` at 30 is ⚠12, right to 30 (Home ≈).
 - **F552 (pass 318, G847f1's report).** A `<` or `>` test over a user function that hides a polished inverse call (recursive, a string in its body, or storing a global: `g847pr(10^-13,2)>0`) shows Giac's cut verdict, false, under ⚠ (right true); `==` and `≠` there are refused by G847f1. Refusing it as G846's tie is a package of its own. Families 3, 5.
+
+## Lines without a package moved by Opus pass 328 (word for word, for the backlog's budget)
+- **F553 (pass 320, G527's report; no package).** Giac's evalf of a rootof with a wide root spread is wrong: `evalf(solve(x^3-10^22*x+1=0,x))` is ±6.57e29 at 12 digits, ±2.08e13 at 30, right at 60 (roots ±1e11, 1e-22); Home and CAS `approx` show ≈ {-1E11,0,1E11}, the root 1e-22 as 0. An item for the next Parisse email (P19). Families 5, 3.
+- **F221 (G322; pass 141).** An inequality's bound shows as Giac's rootof: `solve(x^3-x-1<0,x)` is `{x<(-rootof(…)/54)}`, not x<1.32471795724. After the tag.
+- **F196, G301 built.** CAS DEG reduces a constant's `pi/180` quotient; a free name or Home keeps it, 5+ `sqrt` are slow (open).
+- **nr1116-vg.** Left: a tiny value in a name, or one the double cannot size (S20).
+- **F531 (pass 305, nightly 303).** No package: the rest, in the background stream.
+- **F73 (lists, strings: G172).** A list or matrix element only a double values shows its number with ⚠ (longer than 32 elements: Giac's text). Left: `hasFloat` reads `1..3` as a float. Families 5, 6.
+- **F493 (G550).** The unit view refuses `W!` and `factorial(G·1ᴇ11)` ("could not evaluate") where Home carries σ; a true/false of a σ input (`W>700`) gets no ⚠. Families 8, 1.
+- **F400–F414, F425–F442 (T6's hunts, 2026-11-16; evidence in each package and `../drafts/2026-11-16-ultra/t6a/`, `t6b/`).** unpackaged: F409, F410, F413, F430, F439; F438 G873, F442 G872; F440 stays Giac's (owner).

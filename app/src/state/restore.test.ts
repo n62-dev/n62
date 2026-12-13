@@ -139,7 +139,7 @@ describe("checkBackup (r11 section 3.4)", () => {
     for (const n of ["1", 0, 1.5, -1, null]) expect(refused({ ...good(), "n62-backup": n }).message, String(n)).toBe(dataText("refuse.format"));
   });
   it("2. a newer format", () => {
-    expect(refused({ ...good(), "n62-backup": 2 }).message).toBe("Made by a newer N62 (backup format 2; this one reads up to 1)");
+    expect(refused({ ...good(), "n62-backup": 2 }).message).toBe("Made by a newer n62 (backup format 2; this one reads up to 1)");
   });
   it("3. parts missing or not an object", () => {
     for (const p of [undefined, [], "x", null]) expect(refused({ ...good(), parts: p }).message).toBe(dataText("refuse.parts"));
@@ -162,7 +162,7 @@ describe("checkBackup (r11 section 3.4)", () => {
   it("4. a part newer than DATA_VERSION, with its message and name, even when another part is also broken", () => {
     const f = withPart("defs", at([], DATA_VERSION + 1));
     (f["parts"] as Record<string, unknown>)["history"] = at({ home: [row("1", "pending")] });
-    expect(refused(f)).toEqual({ ok: false, part: "defs", message: `Definitions: made by a newer N62 (version ${DATA_VERSION + 1}; this one reads up to ${DATA_VERSION})` });
+    expect(refused(f)).toEqual({ ok: false, part: "defs", message: `Definitions: made by a newer n62 (version ${DATA_VERSION + 1}; this one reads up to ${DATA_VERSION})` });
   });
   it("2 before 3: a newer format with an unknown part is refused for its format", () => {
     expect(refused({ ...withPart("defsStarts", at(0)), "n62-backup": 2 }).message).toContain("backup format 2");

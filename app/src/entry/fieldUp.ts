@@ -5,8 +5,9 @@
 import type { MathfieldElement } from "mathlive";
 import type { EntryController } from "./controller.ts";
 import type { ChipTable } from "../input/chips.ts";
+import { showDesk } from "../keyboard/deskDraw.svelte.ts";
 import { makeField, putText } from "./field.ts";
-import { dropLeft } from "../units/kept.ts";
+import { lineEdited } from "../units/kept.ts";
 export { Grown, putText, runOnField, SelectChain } from "./field.ts";
 
 type Kept = { latex: string; chips: ChipTable } | undefined;
@@ -41,6 +42,7 @@ export async function fieldFor(c: EntryController, Field: typeof MathfieldElemen
     hold: (latex) => c.onHold?.(latex), // R903
   });
   c.mf = mf;
+  showDesk(mf); // R1015: the keyboard's keys on the keypad while one is in use
   void import("./namemarks.ts").then((n) => (c.marks = new n.NameMarks(mf)).setNames(c.stored));
   void import("./productmarks.ts").then((p) => new p.ProductMarks(mf)); // R355: a product of names drawn with its dot
   if (c.pendingValue !== undefined) mf.value = c.pendingValue;
@@ -51,12 +53,32 @@ export async function fieldFor(c: EntryController, Field: typeof MathfieldElemen
     if (a.kind === "put") putText(c, a.latex, a.term, a.consts);
     else c.run(a);
   }
+  keysFromPage(c, mf);
   c.freshUndo = () => freshUndo(mf);
-  mf.addEventListener("input", () => {
+  mf.addEventListener("input", (ev) => {
     c.touched = true;
     c.recalledIn = null;
-    dropLeft(); // R902: an edit: the unit view's left line is not on it any more
+    lineEdited(mf.value, (ev as InputEvent).inputType?.startsWith("history") ?? false); // R1009: the unit view's boxes
     c.onEdit();
+  });
+}
+
+/** R1014: a click on the history leaves the focus on the page, where no key did anything: a key the line would take
+ *  there still reaches it, and the focus comes back with it. Ctrl and Cmd chords stay the page's (Ctrl+C copies the text
+ *  selected there), Tab the browser's; under the unit pad nothing changes (its view takes its keys itself). */
+function keysFromPage(c: EntryController, mf: MathfieldElement): void {
+  globalThis.window?.addEventListener("keydown", (ev) => { // (none in the node tests)
+    if (ev.target !== document.body || ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.key === "Tab") return;
+    if (document.querySelector('[data-pad="unit"]')) return;
+    let used = c.hwKey?.(ev, c) ?? false;
+    // (a plain Enter or Escape is the field's own listener's: here its keys, EntryController.onKey)
+    if (!used && !ev.shiftKey && (ev.key === "Enter" || ev.key === "Escape")) {
+      c.onKey(ev.key === "Enter" ? "enter" : "esc", "primary", ev.repeat);
+      used = true;
+    }
+    if (!used) return;
+    ev.preventDefault();
+    mf.focus();
   });
 }
 

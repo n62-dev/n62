@@ -276,6 +276,7 @@ keys:
     shift: { insert: "\\pm", units: true, sample: ["2.5\\pm0.1", "pasupm(2.5,0.1)"] }
     alpha: { type: O }
     source: virtual-calc  # r6c4 (shift Eval not ours; ± is ours, assumed)
+  # In Units (R1009) Enter on the formula lays out the unit boxes, and Shift + Enter calculates at once: its legend reads Eval
   - { id: enter, row: 5, col: 4, span: 2, cls: enter, label: { primary: "$key.enter", shift: "≈" },
       primary: { special: enter },
       shift: { special: approxLine },
@@ -417,61 +418,69 @@ runs:
 # app/src/keyboard/desktopKeys.test.ts checks that every key and layer of `keys:` has an entry here (a user key's three slots too), and that no
 # two share a key: a key or layer added later brings its desktop key in the same change. A missing layer (a reserved or a
 # closed cell, docs/06 3b) needs neither. `actions:` are the status line's controls and results mode, which no key holds.
+# The place table (R1013; docs/archive/desktop-keys-2026-12-12.md 2.1): keys mode presses a keypad key at its grid place on
+# the keyboard, by KeyboardEvent.code (QWERTY and QWERTZ use the same physical keys). `place:` is that code on the key's line
+# (`also:` a second one; `{ why: … }` when it has none); Shift held with it is the key's Shift layer. `Shift` is either Shift
+# key held, `Tab` is type mode (the G2's Alpha). `digit:` stands for the number row's and the numpad's digit. `by:` names the
+# desktop keys above that press a key which has no place. Function keys sit under the left hand, operators under the right,
+# h j k l are the arrows (Shift + h and Shift + l are keys mode's own ⇤ ⇥). `actionPlaces:`, `numpad:`, `free:` and
+# `unmapped:` are below. app/src/keyboard/desktopPlaces.test.ts keeps the table whole, and spec/layout-lock.yaml `places:`
+# pins it: a place that works does not move.
 desktop:
   keys:
-    u1: { primary: Alt+1, shift: Alt+Shift+1, alpha: { why: "the slot's own text: type it" } }
-    u2: { primary: Alt+2, shift: Alt+Shift+2, alpha: { why: "the slot's own text: type it" } }
-    u3: { primary: Alt+3, shift: Alt+Shift+3, alpha: { why: "the slot's own text: type it" } }
-    u4: { primary: Alt+4, shift: Alt+Shift+4, alpha: { why: "the slot's own text: type it" } }
-    u5: { primary: Alt+5, shift: Alt+Shift+5, alpha: { why: "the slot's own text: type it" } }
-    u6: { primary: Alt+6, shift: Alt+Shift+6, alpha: { why: "the slot's own text: type it" } }
-    up: { primary: ArrowUp }
-    down: { primary: ArrowDown }
-    left: { primary: ArrowLeft }
-    right: { primary: ArrowRight }
-    help: { primary: Alt+Shift+M, shift: F1 }  # Settings keeps the chord it had on the ☰ key; F1 stays Help (R863)
-    esc: { primary: Escape, shift: Alt+Shift+Backspace }  # Shift+Escape is the browser's task manager on Windows
-    undo: { primary: Ctrl+Z, shift: Home }
-    redo: { primary: [Ctrl+Y, Ctrl+Shift+Z], shift: End }
-    select: { primary: Alt+ArrowUp, shift: Alt+Shift+Y }  # Copy (R723; Alt+Shift+C is cos.shift, acos)
-    deselect: { primary: Alt+ArrowDown, shift: Alt+Shift+V }  # Paste: the chord it had on Vars (R329)
-    vars: { primary: Alt+V, shift: Alt+Shift+H, alpha: A }
-    math: { primary: Alt+F, shift: Alt+Shift+F, alpha: B }
-    tmpl: { primary: Alt+Shift+U, shift: Alt+U, alpha: C }  # Alt+U, the shorter, for the units key
-    x: { primary: x, shift: y, alpha: D }
-    frac: { primary: Alt+D, alpha: E }
-    bksp: { primary: Backspace, shift: Delete }
-    pow: { primary: "^", shift: Alt+R, alpha: F }
-    sin: { primary: Alt+S, shift: Alt+Shift+S, alpha: G }
-    cos: { primary: Alt+C, shift: Alt+Shift+C, alpha: H }
-    tan: { primary: Alt+T, shift: Alt+Shift+T, alpha: I }
-    ln: { primary: Alt+L, shift: Alt+Shift+L, alpha: J }
-    log: { primary: Alt+G, shift: Alt+Shift+G, alpha: K }
-    sq: { primary: Alt+Q, shift: Alt+Shift+Q, alpha: L }
-    neg: { primary: Alt+N, shift: "|", alpha: M }
-    paren: { primary: "(", shift: Alt+Shift+9, alpha: N }  # by place: Shift + 9 is `(` on a US layout
-    comma: { primary: ",", shift: Alt+Shift+N, alpha: O }
-    enter: { primary: Enter, shift: Shift+Enter }
-    emark: { primary: Alt+E, shift: Alt+Shift+E, alpha: P }
-    d7: { primary: "7", shift: Alt+Shift+7, alpha: Q }  # R330: no letter of its own is free
-    d8: { primary: "8", shift: "{", alpha: R }
-    d9: { primary: "9", shift: Alt+Y, alpha: S }
-    div: { primary: /, shift: Alt+X, alpha: T }
-    alpha: { primary: { why: "letters are typed: Shift + a letter is its capital" } }
-    d4: { primary: "4", shift: Alt+J, alpha: U }
-    d5: { primary: "5", shift: "[", alpha: V }
-    d6: { primary: "6", shift: Alt+W, alpha: W }
-    mul: { primary: "*", shift: Alt+Shift+P, alpha: X }
-    shift: { primary: { why: "a chord names the Shift layer itself (Alt + Shift + its letter)" } }
-    d1: { primary: "1", shift: Alt+Shift+K, alpha: Y }  # R327: no letter of its own is free (Alt+K folds the keypad)
-    d2: { primary: "2", shift: Alt+I, alpha: Z }
-    d3: { primary: "3", shift: Alt+P, alpha: "#" }
-    sub: { primary: "-", shift: Alt+B, alpha: ":" }
-    fmt: { primary: Alt+O, shift: { why: "Alt + Shift + O is Mode (docs/05 3.4); Shift + Fmt's page has no chord" } }  # R871
-    d0: { primary: "0", shift: "%", alpha: { why: "dead: Alpha + 0 types nothing (docs/06 section 3 point 7)" } }
-    dot: { primary: ".", shift: "=" }
-    space: { primary: Space, shift: _ }
-    add: { primary: "+", shift: Alt+Shift+A, alpha: ";" }
+    u1: { place: F7, primary: Alt+1, shift: Alt+Shift+1, alpha: { why: "the slot's own text: type it" } }
+    u2: { place: F8, primary: Alt+2, shift: Alt+Shift+2, alpha: { why: "the slot's own text: type it" } }
+    u3: { place: F9, primary: Alt+3, shift: Alt+Shift+3, alpha: { why: "the slot's own text: type it" } }
+    u4: { place: F10, primary: Alt+4, shift: Alt+Shift+4, alpha: { why: "the slot's own text: type it" } }
+    u5: { place: F11, primary: Alt+5, shift: Alt+Shift+5, alpha: { why: "the slot's own text: type it" } }
+    u6: { place: F12, primary: Alt+6, shift: Alt+Shift+6, alpha: { why: "the slot's own text: type it" } }
+    up: { place: KeyK, also: ArrowUp, primary: ArrowUp }
+    down: { place: KeyJ, also: ArrowDown, primary: ArrowDown }
+    left: { place: KeyH, also: ArrowLeft, primary: ArrowLeft }
+    right: { place: KeyL, also: ArrowRight, primary: ArrowRight }
+    help: { by: [Alt+Shift+M, F1], primary: Alt+Shift+M, shift: F1 }  # Settings keeps the chord it had on the ☰ key; F1 stays Help (R863)
+    esc: { place: Escape, primary: Escape, shift: Alt+Shift+Backspace }  # Shift+Escape is the browser's task manager on Windows
+    undo: { by: [Ctrl+Z, Home], primary: Ctrl+Z, shift: Home }
+    redo: { by: [Ctrl+Y, End], primary: [Ctrl+Y, Ctrl+Shift+Z], shift: End }
+    select: { place: KeyN, primary: Alt+ArrowUp, shift: Alt+Shift+Y }  # Copy (R723; Alt+Shift+C is cos.shift, acos)
+    deselect: { place: KeyM, primary: Alt+ArrowDown, shift: Alt+Shift+V }  # Paste: the chord it had on Vars (R329)
+    vars: { place: KeyQ, primary: Alt+V, shift: Alt+Shift+H, alpha: A }
+    math: { place: KeyW, primary: Alt+F, shift: Alt+Shift+F, alpha: B }
+    tmpl: { place: KeyE, primary: Alt+Shift+U, shift: Alt+U, alpha: C }  # Alt+U, the shorter, for the units key
+    x: { place: KeyR, primary: x, shift: y, alpha: D }
+    frac: { place: KeyT, primary: Alt+D, alpha: E }
+    bksp: { place: Backspace, primary: Backspace, shift: Delete }
+    pow: { place: KeyY, primary: "^", shift: Alt+R, alpha: F }
+    sin: { place: KeyA, primary: Alt+S, shift: Alt+Shift+S, alpha: G }
+    cos: { place: KeyS, primary: Alt+C, shift: Alt+Shift+C, alpha: H }
+    tan: { place: KeyD, primary: Alt+T, shift: Alt+Shift+T, alpha: I }
+    ln: { place: KeyF, primary: Alt+L, shift: Alt+Shift+L, alpha: J }
+    log: { place: KeyG, primary: Alt+G, shift: Alt+Shift+G, alpha: K }
+    sq: { place: KeyZ, primary: Alt+Q, shift: Alt+Shift+Q, alpha: L }
+    neg: { place: KeyX, primary: Alt+N, shift: "|", alpha: M }
+    paren: { place: KeyC, primary: "(", shift: Alt+Shift+9, alpha: N }  # by place: Shift + 9 is `(` on a US layout
+    comma: { place: KeyV, also: Comma, primary: ",", shift: Alt+Shift+N, alpha: O }
+    enter: { place: Enter, primary: Enter, shift: Shift+Enter }
+    emark: { place: KeyB, primary: Alt+E, shift: Alt+Shift+E, alpha: P }
+    d7: { digit: 7, primary: "7", shift: Alt+Shift+7, alpha: Q }  # R330: no letter of its own is free
+    d8: { digit: 8, primary: "8", shift: "{", alpha: R }
+    d9: { digit: 9, primary: "9", shift: Alt+Y, alpha: S }
+    div: { place: KeyU, primary: /, shift: Alt+X, alpha: T }
+    alpha: { place: Tab, primary: { why: "letters are typed: Shift + a letter is its capital" } }
+    d4: { digit: 4, primary: "4", shift: Alt+J, alpha: U }
+    d5: { digit: 5, primary: "5", shift: "[", alpha: V }
+    d6: { digit: 6, primary: "6", shift: Alt+W, alpha: W }
+    mul: { place: KeyI, primary: "*", shift: Alt+Shift+P, alpha: X }
+    shift: { place: Shift, primary: { why: "a chord names the Shift layer itself (Alt + Shift + its letter)" } }
+    d1: { digit: 1, primary: "1", shift: Alt+Shift+K, alpha: Y }  # R327: no letter of its own is free (Alt+K folds the keypad)
+    d2: { digit: 2, primary: "2", shift: Alt+I, alpha: Z }
+    d3: { digit: 3, primary: "3", shift: Alt+P, alpha: "#" }
+    sub: { place: KeyO, primary: "-", shift: Alt+B, alpha: ":" }
+    fmt: { place: Backquote, primary: Alt+O, shift: { why: "Alt + Shift + O is Mode (docs/05 3.4); Shift + Fmt's page has no chord" } }  # R871
+    d0: { digit: 0, primary: "0", shift: "%", alpha: { why: "dead: Alpha + 0 types nothing (docs/06 section 3 point 7)" } }
+    dot: { place: Period, primary: ".", shift: "=" }
+    space: { place: Space, primary: Space, shift: _ }
+    add: { place: KeyP, primary: "+", shift: Alt+Shift+A, alpha: ";" }
   actions:
     apps: Alt+A
     menu: Alt+M  # the bar's ☰ (R723: no key holds it)
@@ -481,6 +490,14 @@ desktop:
     plot: F3
     num: F4
     fold: Alt+K
+  # R1013: the places of the bar's actions (F5, the Units app, has no desktop key of its own yet)
+  actionPlaces: { symb: F2, plot: F3, num: F4, units: F5 }
+  # the numpad keeps its meaning: its digits are the digit keys' (`digit:`), these its signs
+  numpad: { NumpadDivide: div, NumpadMultiply: mul, NumpadSubtract: sub, NumpadAdd: add, NumpadDecimal: dot, NumpadEnter: enter }
+  # kept free for a later key: the test fails if anything takes it
+  free: [F6]
+  # no place: these keys type their character (R31), so a habit keeps its meaning
+  unmapped: [Minus, Equal, BracketLeft, BracketRight, Backslash, Semicolon, Quote, Slash, IntlBackslash, CapsLock]
 
 # ---- Template palette (the Tmpl key, r4c3; R10). A 6 x 3 grid in the order the reference shows it (seen on a G2,
 # 2026-10-13: its Function app, Tmpl menu open, the first cell selected), listed row by row. keyboard.ts reads this

@@ -243,9 +243,9 @@ describe.skipIf(!giacAvailable())("G174: names stored through an argument, Giac'
     const host = await nodeHost();
     host.home("f(x):=x+1", defaultHomeSettings);
     const h = host.home("debug(f(2))", defaultHomeSettings).result;
-    expect([h.ok, h.error, h.display]).toEqual([false, "notHere", "Not available in N62"]);
+    expect([h.ok, h.error, h.display]).toEqual([false, "notHere", "Not available in n62"]);
     const c = host.cas("debug(f(2))", defaultCasSettings).result;
-    expect([c.ok, c.error, c.text]).toEqual([false, "notHere", "Not available in N62"]);
+    expect([c.ok, c.error, c.text]).toEqual([false, "notHere", "Not available in n62"]);
     expect(host.home("f(3)", defaultHomeSettings).result.display).toBe("4");
     expect(casText(host, "f(3)")).toBe("4");
   });
