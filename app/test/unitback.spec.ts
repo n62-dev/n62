@@ -161,11 +161,10 @@ test.describe("the way back from the unit view (R63)", () => {
     expect(line).toMatch(/^\\res\{\d+\}\{0\.157079632679\\htmlStyle\{color:var\(--muted\);font-size:smaller\}\{\\,\\text\{m\}\}\}$/);
     // its value: R61's quantityChip, the exact number in the unit shown with its unit as label and slot
     expect(await lineChip(page)).toEqual({ value: "1/20*pi", exact: true, unit: { text: "m", dim: "m1", slot: { tokens: [{ unit: "m" }] } } });
-    await tap(page, ["mul", "d2", "enter"]);
+    await tap(page, ["mul", "d2", "enter", "enter"]); // R1009: the boxes (the chip's holds its m), then on the last it calculates
     await expect(page.locator('[data-status="done"]')).toHaveCount(2);
-    await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "0.314159265359");
+    await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "0.314159265359 m");
     await expect(lastRow(page).getByTestId("mark")).toHaveText("≈");
-    await expect(lastRow(page).getByTestId("unit-dropped")).toHaveText(UNITS_NOTE); // (a row in Units' list: not Home's words)
     // Ans after a unit result is the same chip
     await page.evaluate(() => window.n62.session.units.splice(-1, 1));
     const ans = await page.evaluate(() => window.n62.session.lastChip("units")); // (R1008: both rows are Units')

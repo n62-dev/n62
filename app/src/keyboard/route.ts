@@ -193,7 +193,9 @@ export function special(c: RouteCtx, name: Special): void {
       copyKey(c); // R723: Shift + Select with no pick, the last finished row
       break;
     case "approxLine":
-      lazy(c, import("../entry/field.ts").then((m) => m.approxLine(c.entry, c.session.hasResult()) && c.enter())); // R576
+      if (c.session.view === "units" && c.shell.app === null) {
+        if (!layBoxes(c, true)) c.entry.empty ? c.dead() : c.enter(); // R1009: Eval in Units, no ≈
+      } else lazy(c, import("../entry/field.ts").then((m) => m.approxLine(c.entry, c.session.hasResult()) && c.enter())); // R576
       break;
     case "selectGrow":
     case "selectShrink":
@@ -219,7 +221,16 @@ export function special(c: RouteCtx, name: Special): void {
 
 /** The units key (R24c): the unit view (a lazy chunk) on the line or `row`; keys pressed while it loads wait (R8). It
  *  reads the line, so before the field is up press holds it as it holds Enter (R255f1). */
-const units = (c: RouteCtx, row?: HistoryItem): void => lazy(c, import("../units/open.ts").then((m) => m.openUnits(c, row)));
+const units = (c: RouteCtx, row?: HistoryItem, now?: boolean): void => lazy(c, import("../units/open.ts").then((m) => m.openUnits(c, row, undefined, now)));
+
+/** R1009: in Units, Enter on the formula lays out its boxes (the view opens on the line, the caret in the first empty one) and
+ *  `now` (Shift + Enter) calculates at once. A line that stores (▶, :=) is sent as ever, an empty one has no boxes. True: taken. */
+export function layBoxes(c: RouteCtx, now?: boolean): boolean {
+  const line = c.entry.value.trim();
+  if (c.session.view !== "units" || c.shell.app !== null || !line || /\\blacktriangleright|▶|:=|\\coloneq/.test(line)) return false;
+  units(c, undefined, now);
+  return true;
+}
 
 /** A key's job in a chunk of its own: the keys pressed meanwhile wait for it (R8); a chunk that does not load is a dead press. */
 export function lazy(c: RouteCtx, job: Promise<unknown>): void {

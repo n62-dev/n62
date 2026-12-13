@@ -21,6 +21,7 @@
     capsLock,
     shiftLock,
     cas,
+    units,
     app,
     sheet,
     pops,
@@ -39,6 +40,8 @@
     shiftLock: boolean;
     /** The CAS view is under the keys: the letter layer's case is swapped (R58). */
     cas: boolean;
+    /** Units is the view under the keys (R1009): Enter's Shift legend reads Eval. */
+    units: boolean;
     /** An app is under the keys (R71): ±, which only the unit view's line reads, is dimmed. */
     app: boolean;
     /** A sheet is open (docs/05 3.1): keys are read by sheetKeys.ts (R820 sheetFace): a key that types a character there shows it, the
@@ -67,7 +70,8 @@
   // press does (CSS: lit when armed, the Shift or Alpha key ringed; filled when locked, R1006) and dims the rest; an empty corner is an empty layer.
   /** The keys as drawn and fired: the free keys with the user's slots. */
   /** The unit pad is up (R24b): a key that is one of its cells is the cell, in the same face and legends. */
-  const keys = $derived(keyboard.keys.map((k) => sheetChunk.pad?.key(k, sheet) ?? userKeys.resolve(k)));
+  const evalKey = (k: Key): Key => ({ ...k, label: { ...k.label, shift: "$key.eval" } });
+  const keys = $derived(keyboard.keys.map((k) => sheetChunk.pad?.key(k, sheet) ?? userKeys.resolve(units && k.id === "enter" ? evalKey(k) : k)));
   /** R820: a key as the open sheet reads it (sheetKeys.ts sheetFace), in the keypad's own layer or, for a flick, the one it fires; none
    *  while no sheet is open or its code is not in yet (the faces stay as they are till then). */
   const sheetOf = (k: Key, layer?: Layer): { text?: string; dead: boolean } | undefined =>
@@ -131,6 +135,7 @@
   $effect(() => {
     // R729: the texts no longer change with Shift or Alpha: re-fit per view (the letters' case) and when the pad's width changes
     void cas;
+    void units;
     // R820: and when a sheet opens or closes, its code comes in, its query empties or fills, or (a sheet open) the layer changes (Find's `sin`: g, Shift sin); R821: when a free key's slot is set or the Alpha switch turns (its letter line comes or goes)
     void [sheet?.kind, sheet?.empty, sheet?.filter, sheetChunk.keys, sheet && shift, sheet && alpha, keys];
     if (!padEl) return;

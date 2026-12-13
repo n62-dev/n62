@@ -49,7 +49,7 @@ import type { ConstPick } from "./menu.ts";
 import { unitTools, type UnitTool } from "./tools.ts";
 import { HwTyping } from "./typed.ts";
 import { layerAction, unitJob, type UnitJob } from "./layer.ts";
-import { SLOT_MARKS, UnitView, carry, uncarry, type Shown, type ViewHost } from "./view.ts";
+import { SLOT_MARKS, UnitView, type Shown, type ViewHost } from "./view.ts";
 import { unitLineOf, type UnitLineHook } from "./lineHook.ts";
 
 /** The open unit view (window.n62.unitView in the e2e). */
@@ -99,8 +99,9 @@ function lend(entry: RouteCtx["entry"], dead: () => void): () => void {
 }
 
 /** Open the unit view on the line, or on a picked history row's input (it becomes the line). Dead in an app. `unit`: a unit
- *  picked from Find in Home or CAS (R893), put in the active slot as Find on units puts it, through the view's own apply. */
-export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem): Promise<void> {
+ *  picked from Find in Home or CAS (R893), put in the active slot as Find on units puts it, through the view's own apply.
+ *  `now`: calculate at once (R1009: Shift + Enter on Units' formula). */
+export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem, now?: boolean): Promise<void> {
   const session = c.session; // (read once: the chunk is at its size pin)
   const entryEl = document.querySelector<HTMLElement>(".entry");
   const fieldEl = entryEl?.querySelector<HTMLElement>(".field");
@@ -224,15 +225,13 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
       letters: (slots) => void writeLetters(idbKv, slots).catch(() => undefined), // R351
     };
     /** R92: a constant from the units menu goes on Units' line at its cursor (Find's own pick path); the view leaves
-     *  keeping its slots, they go with the new line text, and the view opens again on it. */
+     *  keeping its boxes, which follow the new line text (R1009), and the view opens again on it. */
     const constant = (k: ConstPick): void => {
       if (current?.view !== view) return;
       close();
-      const slots = view.filled(); // (the edit below drops the line's kept slots, R760)
       if ("item" in k) finder.putOnLine(c.entry, k.item);
       else c.entry.run({ kind: "insert", latex: k.latex });
-      carry(c.entry.value, slots);
-      lazy(c, openUnits(c).finally(uncarry)); // (the keys pressed while it opens wait for it, R8)
+      lazy(c, openUnits(c)); // (the keys pressed while it opens wait for it, R8)
     };
     /** R92: Tools › the number into Home: the view leaves, the place becomes Home (R1008: Units' line is set aside as it is) and
      *  the result goes on Home's line as its chip (the way back). */
@@ -321,6 +320,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
     lockedValue(mf, view.fieldLatex, view.ids);
     view.start();
     if (unit && pf) for (const a of pf.pickActions(cat, unit)) view.apply(a);
+    if (now) void view.evaluate();
 
     /** R700: Android back is Esc for the view (docs/05 3.7): out of the alternatives row, else it leaves; each back takes a new entry for what is left. */
     const layer = (): void => {
@@ -336,13 +336,14 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
     // every press keeps the focus on the view (as the entry line's keys keep it on the line), for the hardware keys
     const keep = (): void => element.focus({ preventScroll: true });
     /** R801: a tap on the screen while the view is up (no sheet over it): on a slot's box it makes that slot the active one
-     *  (refused as ◀ ▶ is, view.goTo); wherever it lands the focus comes back to the view, so the next hardware key goes
-     *  to the view. A hold copies (R797, `copy`) and makes no slot active. R918: outside the view's box (the entry's) a tap is the dead
+     *  (refused as ◀ ▶ is, view.goTo); on the formula off every box it goes back to the line, the boxes kept (R1009);
+     *  wherever else it lands the focus comes back to the view, so the next hardware key goes to the view. A hold copies (R797, `copy`) and makes no slot active. R918: outside the view's box (the entry's) a tap is the dead
      *  press (input/tapGuard.ts, shared with a name prompt, R921f1): no pick, no row bar, nothing on the hidden line (R1008: Units'). */
     const unguard = guardTaps(entryEl, () => c.dead(), () => current?.view === view && c.shell.sheet === null, (ev, refused, wasHeld) => {
       if (!refused && !wasHeld && ev.composedPath().includes(mf)) {
         const id = slotAt(mf, view.ids, ev.clientX, ev.clientY);
-        if (id !== undefined) view.goTo(id);
+        if (id === undefined) return close();
+        view.goTo(id);
       }
       keep();
       setTimeout(() => current?.view === view && c.shell.sheet === null && keep(), 0); // (MathLive moves the focus on its own pointer events)
@@ -416,14 +417,19 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
   }
 }
 
-/** R801: the slot whose box holds the point, or none. The box is found by geometry (MathLive draws one `.ML__prompt` box per
+/** A tap this near a box is the box's (R1009: farther off, on the formula, goes back to the line). */
+const NEAR_PX = 12;
+
+/** R801: the slot whose box holds the point (or is nearest within NEAR_PX), or none. The box is found by geometry (MathLive draws one `.ML__prompt` box per
  *  prompt) but its slot by the model, never by the order of the boxes in the shadow DOM: a stacked layout (a fraction)
  *  draws its boxes bottom to top. The offset MathLive gives at the box's centre lies in the prompt's range or just after
  *  its atom (probe, R801: [start, end + 1]); the slot whose window is nearest to it is the box's. */
 function slotAt(mf: MathfieldElement, ids: readonly string[], x: number, y: number): string | undefined {
+  const off = (r: DOMRect): number => Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
   const box = [...(mf.shadowRoot?.querySelectorAll(".ML__prompt") ?? [])]
     .map((b) => b.getBoundingClientRect())
-    .find((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom);
+    .filter((r) => off(r) <= NEAR_PX)
+    .sort((a, b) => off(a) - off(b))[0];
   const at = box ? mf.getOffsetFromPoint(box.left + box.width / 2, box.top + box.height / 2) : -1;
   const gap = (id: string): number => {
     const r = mf.getPromptRange(id);

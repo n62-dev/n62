@@ -88,10 +88,10 @@ test.describe("the unit view from the keys", () => {
     expect(meant(await tokens(page, "u2"))).toBe("s");
     await tap(page, ["esc"]);
     await expect(shown(page)).toBeHidden();
-    await tap(page, ["d3", "bksp"]); // R760: an edit, even one back to the same text, drops the kept slots
+    await tap(page, ["d3", "bksp"]); // R1009: an edit keeps the units with their numbers
     expect(await page.evaluate(() => window.n62.entry.value)).toBe("1+2");
     await unitsKey(page);
-    expect(meant(await tokens(page, "u1"))).toBe("");
+    expect(meant(await tokens(page, "u1"))).toBe("m");
   });
 
   test("a refused press shows its message and leaves the slot; a prefix alone cannot be left", async ({ page }) => {

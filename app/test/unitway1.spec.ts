@@ -12,13 +12,16 @@ const view = (page: Page): Promise<boolean> => page.evaluate(() => window.n62.un
 const activeId = (page: Page): Promise<string | undefined> => page.evaluate(() => window.n62.unitView?.view.activeId);
 const line = (page: Page): Promise<string> => page.evaluate(() => window.n62.entry.value);
 const rows = (page: Page) => page.locator('.history [data-status="done"]');
-/** Every slot's unit, left to right as drawn (the walk order), "" for an empty box. */
+/** Every slot's unit, left to right as drawn (the walk order), "" for an empty box; a denominator's units after "/". */
 const boxes = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
     const v = window.n62.unitView?.view;
-    return (v?.ids ?? []).map((id) =>
-      (v?.model(id)?.slot.tokens ?? []).map((t) => `${t.prefix ?? ""}${t.unit}${t.power === undefined || t.power === 1 ? "" : `^${t.power}`}${t.per ? "/" : ""}`).join(" "),
-    );
+    return (v?.ids ?? []).map((id) => {
+      const s = v?.model(id)?.slot;
+      const all = (s?.tokens ?? []).map((t) => `${t.prefix ?? ""}${t.unit}${t.power === undefined || t.power === "1" ? "" : `^${t.power}`}`);
+      if (s?.per !== undefined) all.splice(s.per, 0, "/");
+      return all.join(" ");
+    });
   });
 const up = (page: Page): Promise<void> => expect.poll(() => view(page)).toBe(true);
 const down = (page: Page): Promise<void> => expect.poll(() => view(page)).toBe(false);
@@ -108,14 +111,14 @@ test.describe("Units, way 1 (R1009)", () => {
     expect(await line(page)).toBe("1200\\times2.5");
     await tap(page, ["enter"]);
     await settled(page);
-    expect(await boxes(page)).toEqual(["kg", "m s^2/"]);
+    expect(await boxes(page)).toEqual(["kg", "m / s^2"]);
   });
 
   test("edit 2.5 to 2.6 and Enter: both boxes still filled", async ({ page }) => {
     await filled(page);
     await tap(page, ["bksp", "d6", "enter"]);
     await settled(page);
-    expect(await boxes(page)).toEqual(["kg", "m s^2/"]);
+    expect(await boxes(page)).toEqual(["kg", "m / s^2"]);
     await flick(page, "enter", "up");
     await expect(result(page)).toHaveAttribute("data-text", "3120");
   });
@@ -124,7 +127,7 @@ test.describe("Units, way 1 (R1009)", () => {
     await filled(page);
     await tap(page, ["mul", "d3", "enter"]);
     await settled(page);
-    expect(await boxes(page)).toEqual(["kg", "m s^2/", ""]);
+    expect(await boxes(page)).toEqual(["kg", "m / s^2", ""]);
     expect(await activeId(page)).toBe("u3");
   });
 
@@ -133,7 +136,7 @@ test.describe("Units, way 1 (R1009)", () => {
     await caretAt(page, 0);
     await tap(page, ["d3", "mul", "enter"]);
     await settled(page);
-    expect(await boxes(page)).toEqual(["", "kg", "m s^2/"]);
+    expect(await boxes(page)).toEqual(["", "kg", "m / s^2"]);
     expect(await activeId(page)).toBe("u1");
   });
 
@@ -154,7 +157,7 @@ test.describe("Units, way 1 (R1009)", () => {
     await caretAt(page, 2);
     await tap(page, ["bksp", "d3", "enter"]);
     await settled(page);
-    expect(await boxes(page)).toEqual(["kg", "m s^2/"]);
+    expect(await boxes(page)).toEqual(["kg", "m / s^2"]);
     await flick(page, "enter", "up");
     await expect(result(page)).toHaveAttribute("data-text", "3250");
   });
@@ -183,7 +186,7 @@ test.describe("Units, way 1 (R1009)", () => {
     expect(await line(page)).toBe("1200\\times2.5");
     await tap(page, ["enter"]);
     await settled(page);
-    expect(await boxes(page)).toEqual(["kg", "m s^2/"]);
+    expect(await boxes(page)).toEqual(["kg", "m / s^2"]);
   });
 
   test("Esc on the formula clears it: the same formula typed again has empty boxes", async ({ page }) => {

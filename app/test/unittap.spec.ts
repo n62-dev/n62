@@ -2,7 +2,7 @@
 // R801 (owner, 2026-11-20, walk point B4): a tap on a unit slot makes it the active slot (refused as ◀ ▶ is when the active
 // slot cannot be left), and after any tap that opens no sheet the keys stay with the unit view (the focus is on its element).
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, open, tap, inUnits, unitsKey } from "./helpers.ts";
+import { entryValue, open, tap, inUnits, unitsKey, unitsRow } from "./helpers.ts";
 
 const activeId = (page: Page): Promise<string | undefined> => page.evaluate(() => window.n62.unitView?.view.activeId);
 const slot = (page: Page, id: string): Promise<string> =>
@@ -41,7 +41,7 @@ for (const [w, h] of [[412, 915], [360, 740]] as const) {
     test.beforeEach(async ({ page }) => {
       await page.setViewportSize({ width: w, height: h });
       await open(page, "engine=fake");
-      await tap(page, ["@place", "d5", "d5", "enter"]); // a Units row to tap later (R1008: the view stands in Units, over its list)
+      await unitsRow(page); // a Units row to tap later (R1008: the view stands in Units, over its list)
       await tap(page, ["d1", "add", "d2"]);
       await unitsKey(page);
     });
@@ -136,7 +136,7 @@ test.describe("R918: a tap on the history under the unit view", () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 412, height: 915 });
     await open(page, "engine=fake");
-    await tap(page, ["@place", "d5", "d5", "enter"]); // (R1008: a Units row, the list the view stands over)
+    await unitsRow(page); // (R1008: a Units row, the list the view stands over)
     await expect(row(page)).toBeVisible();
     await tap(page, ["d7", "d2", "shift", "tmpl"]);
     await inUnits(page);
@@ -144,7 +144,7 @@ test.describe("R918: a tap on the history under the unit view", () => {
     expect(await slot(page, "u1")).toBe("k:m");
   });
 
-  test("R888: two taps on the row change nothing; Esc, then Enter enters 72", async ({ page }) => {
+  test("R888: two taps on the row change nothing; Esc, then Shift + Enter calculates 72 km", async ({ page }) => {
     const field = await viewField(page);
     expect(field).toMatch(/^72/);
     await row(page).tap();
@@ -158,10 +158,10 @@ test.describe("R918: a tap on the history under the unit view", () => {
     await tap(page, ["esc"]);
     await page.waitForFunction(() => window.n62.unitView === undefined);
     expect(await entryValue(page)).toBe("72");
-    await tap(page, ["enter"]);
+    await tap(page, ["shift", "enter"]); // (R1009: the boxes are kept, and it calculates at once)
     await expect(page.locator("article.item")).toHaveCount(2);
-    await expect(page.locator("article.item").last().locator(".in")).toHaveText("72");
-    expect(await entryValue(page)).toBe("");
+    await expect(page.locator("article.item").last().locator(".result")).toContainText("km");
+    expect(await entryValue(page)).toBe("72");
   });
 
   test("one tap on a row: no pick, the line unchanged, the keys still the view's", async ({ page }) => {
@@ -213,7 +213,7 @@ test("R918: a tap on a row while the view's code loads leaves no pick under the 
     await r.continue();
   });
   await open(page, "engine=fake");
-  await tap(page, ["@place", "d5", "d5", "enter"]); // (R1008: a Units row)
+  await unitsRow(page); // (R1008: a Units row)
   const row = page.locator("article.item").first().locator(".result");
   await expect(row).toBeVisible();
   await tap(page, ["d7", "d2", "shift", "tmpl"]);

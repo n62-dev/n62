@@ -1,19 +1,39 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R760: the line the unit view last left with kept slots (units/view.ts keep, which holds the slots), while it stands
-// unchanged: the units key on the unchanged line shows the slots again (docs/04 4.3 "The way back"). Any edit, clear or submit of
-// the line drops the record (entry/controller.ts, entry/fieldUp.ts; Session.submit drops it; the view opens only on a field that
-// is up), and with it the slots, which the view reads only for the line left: a new line with the same text starts empty. R347: a
-// formula row put back on the line (clipboard/actions.svelte.ts insertResult) leaves it the same way, with the row's slots. R1008:
-// Units' line is its own (main.ts sets it aside with its slots on a switch), so R902's Home note went. Its own module, with no
-// imports but a type, in the start chunk.
+// R1009 (R760 before): the boxes of Units' formula, kept beside its line: the text the unit view last left and its units by
+// prompt id (units/view.ts keep). They stay through edits of the line: the view that opens next maps them to the new text by
+// its numbers and names (units/boxMap.ts). They go with the line when it is cleared (Esc, Shift + Esc, Store ▶), and Undo
+// brings both back; a whole other line (a recall, a picked row, a place switch: entry.set) or an Enter that sends it
+// (Session.submit) drops them. R347: a formula row put back on the line (clipboard/actions.svelte.ts insertResult) leaves
+// them the same way, with the row's slots. R1008: Units' line is its own (main.ts sets it aside with its boxes on a
+// switch). Its own module, with no imports but a type, in the start chunk.
 import type { UnitSlot } from "./types.ts";
 
-let left: string | undefined;
-let slots: Readonly<Record<string, UnitSlot>> | undefined;
+export interface Boxes {
+  latex: string;
+  slots: Readonly<Record<string, UnitSlot>>;
+  /** The line was cleared: nothing reads them until an Undo brings the line back. */
+  cleared?: boolean;
+}
 
-/** The unit view left `latex` with `kept` slots (undefined: with none, or the line changed). */
-export const leaveLine = (latex?: string, kept?: Readonly<Record<string, UnitSlot>>): void => void ((left = latex), (slots = latex === undefined ? undefined : kept));
-/** R760: the slots the line `latex` was left with, while it stands unchanged; undefined for any other line. */
-export const keptSlots = (latex: string): Readonly<Record<string, UnitSlot>> | undefined => (left === latex ? slots : undefined);
-/** The line changed: no note, and no slots, for what comes next. */
+let left: Boxes | undefined;
+
+/** The unit view left `latex` with these units in its boxes (undefined: with none). */
+export const leaveLine = (latex?: string, slots?: Boxes["slots"]): void => void (left = latex === undefined || !slots ? undefined : { latex, slots });
+/** A whole other line, or the line was sent: no boxes for what comes next. */
 export const dropLeft = (): void => leaveLine();
+/** Esc, Clear: the boxes go with the line. */
+export const clearLeft = (): void => void (left &&= { ...left, cleared: true });
+/** The line is now `line` after an edit, `undone` by Undo or Redo: after a clear, only the Undo that brings the line back
+ *  revives them, and any other edit is a new line's; a Redo of that clear takes them again. */
+export function lineEdited(line: string | undefined, undone: boolean): void {
+  if (!left) return;
+  if (!left.cleared) {
+    if (undone && line === "") clearLeft();
+  } else if (!undone) left = undefined;
+  else if (line === left.latex) left = { ...left, cleared: false };
+}
+/** The boxes of the line, to map onto its text; none once it was cleared. */
+export const keptBoxes = (): Boxes | undefined => (left?.cleared ? undefined : left);
+/** The record as it is, for the line that is set aside (R1008), and back. */
+export const takeBoxes = (): Boxes | undefined => left;
+export const putBoxes = (b: Boxes | undefined): void => void (left = b);

@@ -41,8 +41,10 @@ async function seeded(page: Page): Promise<void> {
   await unitsKey(page);
   expect(await page.evaluate(() => window.n62.unitView?.view.ids)).toEqual(["u1", "u2", "u3"]);
   expect(await filled(page)).toEqual({ u1: G });
+  await expect(reading(page)).toHaveText("g: no unit"); // (R1009: the caret starts in the first empty box)
+  await tap(page, ["left"]);
   await expect(reading(page)).toHaveText("m: gram (last used)");
-  await tap(page, ["enter", "enter"]); // h's slot
+  await tap(page, ["right", "right"]); // h's slot
   await expect(reading(page)).toHaveText("h: no unit");
 }
 
