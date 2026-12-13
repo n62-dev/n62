@@ -121,6 +121,21 @@ describe("G575f1: rule 2 through the bridge", () => {
     expect(evals).not.toContain("ans:=normal(ans)");
   });
 
+  // G575f2: the divisor is read with giacPrint.ts's readers: a call with its brackets or a bare name; i after the divisor
+  // (i/pi, 1/pi*i) or inside pi is not below
+  it.each([
+    ["3/sqrt(i)", false],
+    ["3/i", false],
+    ["i/pi", true],
+    ["1/pi*i", true],
+  ])("reads the divisor of normal's %s (kept: %s)", (t, kept) => {
+    const T = "(3+6*i)/10";
+    const v: GiacValue = { kind: "symbolic", text: T, at: at("0.3", "0.3", "0.6", "0.6") };
+    const { giac, evals } = fake(v, { ...v, text: t }, T);
+    expect(regrouped(giac, "ans", T)).toBe(kept ? t : T);
+    expect(evals.includes("ans:=normal(ans)")).toBe(kept);
+  });
+
   // fix round 2, finding 2: a reduction has no more digits, its long literals as they were and no new *1/ factor
   it("refuses regroup's rewrites that expand instead of reduce", () => {
     const rows: [string, string, GiacValue["at"]][] = [

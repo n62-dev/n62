@@ -4,19 +4,14 @@
 // homeEval.ts (G575), which re-exports it. Synchronous, UI-free; runs next to the engine. Only erasable TypeScript syntax.
 import type { GiacValue } from "./bridge.ts";
 import { confirmedDigits, isZero, type ComplexValue } from "./format.ts";
-import { isError } from "./giacPrint.ts";
+import { closing, isError, names, namesIn, numbers, walk } from "./giacPrint.ts";
 import { angleTooBig } from "./hugeAngle.ts";
 import { hasFloat, isAudited, numbersAt, REGROUP_MAX, type Giac } from "./numericRead.ts";
 
-/** The tokens of a printed text (G575f1 fix round 2: its form, the text the user reads, never a value): names and numbers
- *  whole, every other character alone. */
-function tokensOf(text: string): string[] {
-  return text.match(/[A-Za-z0-9_.]+|\S/g) ?? [];
-}
-
-/** The numeric literals of a printed text. */
+/** The numeric literals of a printed text (G575f1 fix round 2: its form, the text the user reads, never a value), each
+ *  whole as written (`1.5e8`), read by giacPrint.ts's number reader; strings skipped. */
 function literalsOf(text: string): string[] {
-  return tokensOf(text).filter((t) => t[0]! >= "0" && t[0]! <= "9");
+  return [...numbers(text, "printed")].map((n) => text.slice(n.at, n.end));
 }
 
 /** The numeric literals of a printed text, sorted: the same for a pure reordering, other ones after a reduction. */
@@ -46,23 +41,27 @@ function isReduction(text: string, out: string): boolean {
   return longOf(out) === longOf(text) && (text.includes("*1/") || !out.includes("*1/"));
 }
 
-/** Whether a printed text divides by something holding i (the imaginary unit, a token of its own: not pi's or asinh's): the
- *  divisor after a "/" is a name or number with its call's brackets, or a bracketed group. 3/(2-4*i) does, (3+6*i)/10 not. */
+/** Whether a printed text divides by something holding i (the imaginary unit, a name of its own: not pi's or asinh's): the
+ *  divisor after a "/" (outside strings) is a bracketed group, or a name with its call's brackets. 3/(2-4*i) does,
+ *  (3+6*i)/10 not. Read with giacPrint.ts's walk, names and closing (P20). */
 function iBelow(text: string): boolean {
-  const t = tokensOf(text);
-  return t.some((tok, k) => tok === "/" && divisorOf(t, k + 1).includes("i"));
+  return walk(text, 0, (k, _d, ch) => ch === "/" && namesIn(divisorOf(text.slice(k + 1).trimStart()), "printed").includes("i"), "printed") >= 0;
 }
 
-/** The tokens of the divisor that starts at token `k` of `t` (iBelow). */
-function divisorOf(t: readonly string[], k: number): readonly string[] {
-  let j = t[k] === "(" ? k : k + 1;
-  if (t[j] !== "(") return t.slice(k, k + 1);
-  for (let depth = 0; j < t.length && (depth += BRACKET[t[j]!] ?? 0) > 0; ) j++;
-  return t.slice(k, j + 1);
+/** The divisor `rest` (the text after a "/") starts with: its bracketed group, or its name with that call's brackets;
+ *  "" when it starts with neither (a number). */
+function divisorOf(rest: string): string {
+  if (rest.startsWith("(")) return group(rest, 0);
+  const n = names(rest, "printed").next().value;
+  if (n === undefined || n.at !== 0) return "";
+  return n.call ? group(rest, n.open) : n.name;
 }
 
-/** A bracket's step of the depth. */
-const BRACKET: Readonly<Record<string, number>> = { "(": 1, ")": -1 };
+/** `rest` up to the bracket that closes the one at `open` (all of it when that bracket does not close). */
+function group(rest: string, open: number): string {
+  const close = closing(rest, open, "printed");
+  return close < 0 ? rest : rest.slice(0, close + 1);
+}
 
 /** Whether normal's text `t` writes a form the shown text had not (G575: kept only when it reads better): a power of
  *  exp(1) (normal writes e^k as one, so exp(2)*exp(1) became exp(1)^3, drawn (e¹)³), or i in a divisor (G575f1 fix round
