@@ -2,11 +2,12 @@
 // R1009: the units of a formula's boxes carried over to the formula as it is now (docs/05 3.7). The two formulas are read as
 // tokens, each box as one token with its quantity (a number with its digits, a chip, a name), and aligned as a text diff: a
 // number that stayed keeps its unit wherever it moved, a changed one keeps it, a new one gets an empty box and a removed one
-// takes its unit with it. Never by position alone. Loaded with the unit view.
-import type { ChipTable } from "../input/chips.ts";
-import { END, slotFormula, type SlotFormula } from "../input/unitFormula.ts";
-import type { Boxes } from "./kept.ts";
-import type { UnitSlot } from "./types.ts";
+// takes its unit with it. Never by position alone. Loaded with the unit view; the entry's LaTeX, so it lives beside
+// unitFormula.ts (P20: no text reading under units/).
+import type { ChipTable } from "./chips.ts";
+import { END, slotFormula, type SlotFormula } from "./unitFormula.ts";
+import type { Boxes } from "../units/kept.ts";
+import type { UnitSlot } from "../units/types.ts";
 
 /** The slots' ids left to right as the formula draws them (a name's box in its place, not after the numbers'). */
 export const drawnOrder = (f: SlotFormula): string[] => {

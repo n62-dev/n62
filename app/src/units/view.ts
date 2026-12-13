@@ -22,7 +22,7 @@ import { isCheck, isFormula, type FormulaResult, type Quantity, type UnitCheck, 
 import type { AltSource } from "./alternatives.ts";
 import type { AngleUnit } from "../calc/port.ts";
 import { keptBoxes, leaveLine } from "./kept.ts"; // R1009: the units of the line's boxes, kept through its edits
-import { drawnOrder, mapBoxes } from "./boxMap.ts";
+import { drawnOrder, mapBoxes } from "../input/unitBoxes.ts";
 
 export { shownOf, type Shown } from "./result.ts";
 

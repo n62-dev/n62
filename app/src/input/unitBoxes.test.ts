@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R1009: the kept units mapped onto an edited formula by its numbers and names (units/boxMap.ts), never by position alone.
+// R1009: the kept units mapped onto an edited formula by its numbers and names (input/unitBoxes.ts), never by position alone.
 import { describe, expect, it } from "vitest";
-import { slotFormula } from "../input/unitFormula.ts";
-import { drawnOrder, mapBoxes } from "./boxMap.ts";
+import { drawnOrder, mapBoxes } from "./unitBoxes.ts";
+import { slotFormula } from "./unitFormula.ts";
 
 const [A, B, C] = [{ tokens: [{ unit: "kg" }] }, { tokens: [{ unit: "m" }] }, { tokens: [{ unit: "s" }] }];
 /** The units of `to`'s boxes left to right ("-": empty), kept from `from` with `units` left to right. */

@@ -37,7 +37,7 @@ vi.mock("./field.ts", () => ({
 }));
 vi.mock("./hwkeys.ts", () => ({ hardwareKey: () => false }));
 vi.mock("./namemarks.ts", () => ({ NameMarks: class { setNames(): void {} } }));
-vi.mock("../units/kept.ts", () => ({ dropLeft: () => {} }));
+vi.mock("../units/kept.ts", () => ({ dropLeft: () => {}, clearLeft: () => {}, lineEdited: () => {} }));
 
 const { EntryController } = await import("./controller.ts");
 const route = await import("../keyboard/route.ts");
