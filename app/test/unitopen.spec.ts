@@ -4,7 +4,7 @@
 // (a) the units chunk's request held back (page.route), a fault thrown once the field is hidden, and a key pressed in the same
 // task as the constant pick that reopens the view. After Esc the line is the one the view took and the focus is on its field.
 import { expect, test, type Page } from "@playwright/test";
-import { open, tap, inUnits } from "./helpers.ts";
+import { open, tap, inUnits, unitsRow } from "./helpers.ts";
 
 const ready = (page: Page): Promise<unknown> => page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
 const row = (page: Page, i: number) => page.locator("article.item").nth(i).locator(".result");
@@ -18,7 +18,7 @@ const panels = (page: Page): Promise<number> => page.locator('[data-testid="unit
 /** In Units (R1008: the list the view stands over), 5 Enter, then 7 2 on the line: the row the taps reach and the line the view takes. */
 async function start(page: Page): Promise<void> {
   await ready(page);
-  await tap(page, ["@place", "d5", "d5", "enter"]);
+  await unitsRow(page);
   await expect(page.locator('article.item[data-status="done"]')).toHaveCount(1);
   await tap(page, ["d7", "d2"]);
   expect(await line(page)).toBe("72");

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R760: the slots a line keeps (docs/04 4.3 "The way back": the units key on the unchanged line shows them again) belong to
-// that line while it stands. A cleared line (Esc, Shift + Esc) or an entered one (Enter on Home) forgets them, so the same
-// number typed again opens the view with an empty slot, not the old m (S57's probe: 9.81 m² from a typed 9.81). Control: Esc
-// from the view, then the units key on the unchanged line, shows m. The real engine. Expected: 9.81 m is 9.81 in m.
+// R760, R1009: the units of a line's boxes (docs/04 4.3 "The way back": the units key on the line shows them again) stay with
+// it through edits and go with it when it is cleared (Esc, Shift + Esc), so the same number typed again opens the view with an
+// empty box, not the old m (S57's probe: 9.81 m² from a typed 9.81). Control: Esc from the view, then the units key on the
+// unchanged line, shows m. The real engine. Expected: 9.81 m is 9.81 in m.
 import { expect, test, type Page } from "@playwright/test";
 import { flick, open, tap, unitsKey } from "./helpers.ts";
 
@@ -24,14 +24,14 @@ async function visit(page: Page): Promise<void> {
   await page.waitForFunction(() => window.n62.unitView === undefined);
 }
 
-test.describe("the kept slots belong to the line the view left (R760)", () => {
+test.describe("the kept units belong to the line the view left (R760, R1009)", () => {
   test("control: Esc from the view, then the units key on the unchanged line: m is still there", async ({ page }) => {
     await visit(page);
     await unitsKey(page);
     expect(await slot(page, "u1")).toEqual(M);
   });
 
-  for (const [how, keys] of [["Esc on the line", ["esc"]], ["Shift + Esc (Clear)", ["shift", "esc"]], ["Enter on Home", ["enter"]]] as const)
+  for (const [how, keys] of [["Esc on the line", ["esc"]], ["Shift + Esc (Clear)", ["shift", "esc"]]] as const)
     test(`the same number again after ${how}: an empty slot; m then gives 9.81 m`, async ({ page }) => {
       await visit(page);
       await tap(page, [...keys]);
@@ -45,11 +45,11 @@ test.describe("the kept slots belong to the line the view left (R760)", () => {
       await expect(page.getByTestId("unit-unit")).toHaveText("m");
     });
 
-  test("an edit of the line (a digit typed and taken back) forgets them too", async ({ page }) => {
+  test("an edit of the line (a digit typed and taken back) keeps them", async ({ page }) => {
     await visit(page);
     await tap(page, ["d2", "bksp"]);
     expect(await page.evaluate(() => window.n62.entry.value)).toBe("9.81");
     await unitsKey(page);
-    expect(await slot(page, "u1")).toEqual({ tokens: [] });
+    expect(await slot(page, "u1")).toEqual(M);
   });
 });

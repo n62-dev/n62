@@ -26,7 +26,7 @@ async function refused(page: Page, before: string, after: string): Promise<void>
   await tap(page, ["esc"]);
   await page.waitForFunction(() => window.n62.unitView === undefined);
   await page.evaluate(() => window.n62.entry.clear());
-  await tap(page, ["x", "enter"]);
+  await tap(page, ["x", "enter", "enter"]); // (R1009: x's box, left empty, then Eval)
   await expect(lastResult(page)).toHaveAttribute("data-text", "x");
 }
 
