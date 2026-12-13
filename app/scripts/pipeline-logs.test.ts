@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The failing-file logic of scripts/pipeline.sh, on a real coloured vitest log of run 15 (2026-10-18).
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
+import { parse } from "yaml";
 import { invariantsLine } from "./golden/invariants.ts";
-import { countMismatch, E2E_TIMING, E2E_TIMING_GREP, failedItems, FLAKE_CAP, failNames, flakeLines, isTiming, NAMES_CHARS, NAMES_MAX, onlyTiming, rerunnable, testImports } from "./pipeline-logs.ts";
+import { countMismatch, E2E_TIMING, E2E_TIMING_GREP, failedItems, FLAKE_CAP, failNames, flakeLines, isTiming, knownFlakes, NAMES_CHARS, NAMES_MAX, onlyTiming, rerunnable, testImports } from "./pipeline-logs.ts";
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), "../../tests/fixtures/pipeline");
 const colour = readFileSync(join(dir, "vitest-find-timing.log"), "utf8");
@@ -408,5 +409,121 @@ describe("rerunnable: a changed test module and the failing spec's imports (A284
     };
     expect(run("unitfind.spec.ts", "app/test/entrysweep/checks.ts\n")).toBe(0);
     expect(run("bksp-grid.spec.ts", "app/test/entrysweep/checks.ts\n")).toBe(1);
+  });
+});
+
+// A308: a run's e2e red that is only known flaky tests gets the rerun also when the branch changed a shared helper (R1009, run 2247,
+// lost a round to approxline.spec.ts). The list: app/test/known-flakes.txt, one "<spec> › <full title>" per line, as flakeLines prints it.
+describe("rerunnable: known flaky tests (A308)", () => {
+  const fail = (i: number, spec: string, title: string) => `  ${i}) [chromium-phone] › test/${spec}:12:1 › ${title} ────────────\n`;
+  const log = (...items: [string, string][]) => `${items.map(([s, t], i) => fail(i + 1, s, t)).join("")}\n  ${items.length} failed\n  300 passed\n`;
+  const known = ["a.spec.ts › the view › one", "b.spec.ts › two"];
+  const a: [string, string] = ["a.spec.ts", "the view › one"];
+  const b: [string, string] = ["b.spec.ts", "two"];
+  const helpers = ["app/test/helpers.ts", "app/src/x.ts"];
+  const imports = (f: string): string[] => ["app/test/helpers.ts", `app/test/${f}`];
+
+  it("every failure in the list and a changed helper the failing specs import: rerunnable", () => {
+    expect(rerunnable("e2e", log(a), helpers, imports)).toBe(false); // no list: as before
+    expect(rerunnable("e2e", log(a), helpers, imports, known)).toBe(true);
+    expect(rerunnable("e2e", log(a, b), helpers, imports, known)).toBe(true);
+    expect(rerunnable("e2e", log(a), helpers, undefined, known)).toBe(true);
+  });
+  it("one failure not in the list, matched whole: no rerun", () => {
+    expect(rerunnable("e2e", log(a, ["c.spec.ts", "three"]), helpers, imports, known)).toBe(false);
+    expect(rerunnable("e2e", log(["a.spec.ts", "the view › one more"]), helpers, imports, known)).toBe(false);
+    expect(rerunnable("e2e", log(a), helpers, imports, ["a.spec.ts › the view"])).toBe(false); // a prefix is not the title
+    expect(rerunnable("e2e", log(["b.spec.ts", "one"]), helpers, imports, known)).toBe(false); // the title of another spec
+  });
+  it("a title over 200 characters is matched as flakeLines cuts it", () => {
+    const l = log(["a.spec.ts", "x".repeat(300)]);
+    expect(rerunnable("e2e", l, helpers, imports, flakeLines("e2e", l))).toBe(true);
+    // a cut that ends in a space: the list line has none (knownFlakes and editors strip it)
+    const s = log(["a.spec.ts", `${"x".repeat(187)} yz`]);
+    expect(flakeLines("e2e", s)[0]!.endsWith(" ")).toBe(true);
+    expect(rerunnable("e2e", s, helpers, imports, [flakeLines("e2e", s)[0]!.trimEnd()])).toBe(true);
+  });
+  it("the failing test's own spec changed, or a file that always blocks: no rerun", () => {
+    expect(rerunnable("e2e", log(a), ["app/test/a.spec.ts"], imports, known)).toBe(false);
+    expect(rerunnable("e2e", log(a, b), [...helpers, "app/test/b.spec.ts"], imports, known)).toBe(false);
+    for (const p of ["app/test/known-flakes.txt", "app/test/core-reporter.ts", "app/test/gallery/index.html", "app/playwright.config.ts"]) {
+      expect(rerunnable("e2e", log(a), [p], imports, known), p).toBe(false);
+    }
+  });
+  it("the cap, a count mismatch and an interrupted run still block", () => {
+    const six = Array.from({ length: FLAKE_CAP + 1 }, (_, i): [string, string] => [`s${i}.spec.ts`, "t"]);
+    expect(rerunnable("e2e", log(...six), helpers, imports, six.map(([s, t]) => `${s} › ${t}`))).toBe(false);
+    expect(rerunnable("e2e", `${log(a)}  3 failed\n`.replace("  1 failed\n", ""), helpers, imports, known)).toBe(false);
+    expect(rerunnable("e2e", `${log(a)}  4 interrupted\n`, helpers, imports, known)).toBe(false);
+  });
+  it("the CLI reads the worktree's list, skipping # lines; a missing file is an empty list", () => {
+    const dir = mkdtempSync(join(tmpdir(), "a308-"));
+    const put = (rel: string, text: string): void => {
+      mkdirSync(dirname(join(dir, rel)), { recursive: true });
+      writeFileSync(join(dir, rel), text);
+    };
+    put("app/test/helpers.ts", "export {};\n");
+    put("app/test/a.spec.ts", 'import "./helpers.ts";\n');
+    put("e2e.log", log(a));
+    const run = (): number => spawnSync("node", [join(dirname(fileURLToPath(import.meta.url)), "pipeline-logs.ts"), "rerunnable", "e2e", join(dir, "e2e.log"), dir], { input: "app/test/helpers.ts\n", encoding: "utf8" }).status ?? -1;
+    expect(run()).toBe(1);
+    put("app/test/known-flakes.txt", "# a comment\n# R1023\na.spec.ts › the view › one\n\n");
+    expect(run()).toBe(0);
+    put("app/test/known-flakes.txt", "# a.spec.ts › the view › one\n");
+    expect(run()).toBe(1);
+    rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe("app/test/known-flakes.txt (A308)", () => {
+  const repo = join(dirname(fileURLToPath(import.meta.url)), "../..");
+  /** The `id` and `title` pairs of the data files a spec builds its titles from, named in its text (tests/tasks, tests/core). */
+  const dataTitles = (spec: string): { id: string; title: string }[] => {
+    const out: { id: string; title: string }[] = [];
+    const walk = (v: unknown): void => {
+      if (typeof v !== "object" || v === null) return;
+      const o = v as Record<string, unknown>;
+      if (typeof o["id"] === "string" && typeof o["title"] === "string") out.push({ id: o["id"], title: o["title"] });
+      Object.values(o).forEach(walk);
+    };
+    for (const f of new Set(spec.match(/tests\/(?:tasks|core)\/[\w-]+\.yaml/g) ?? [])) walk(parse(readFileSync(join(repo, f), "utf8")));
+    return out;
+  };
+  /** Whether `title` is one a `test(\`...\`)` template of `spec` gives: each `${...}` any text, the rest literal. */
+  const fromTemplate = (spec: string, title: string): boolean => [...spec.matchAll(/\btest\(`((?:[^`\\]|\\.)*)`/g)].some((m) => {
+    const parts = m[1]!.split(/\$\{[^}]*\}/).map((p) => p.replace(/[.*+?^$()|[\]\\{}]/g, "\\$&"));
+    return parts.join("").length >= 20 && new RegExp(`^${parts.join(".+?")}$`).test(title);
+  });
+  /** The lines that name no test: the spec is not under app/test/, or the title's last " › " segment is not literally in it. A title
+   *  built at run time: a spec that names data files (tasks, benchmark, the core list) needs "<id> ...<title>" of one of them,
+   *  any other spec a `test(` template that gives it (a size, a sheet's name). */
+  const stale = (lines: string[]): string[] => lines.filter((line) => {
+    const m = /^(\S+\.spec\.ts) › (.+)$/.exec(line);
+    if (!m || !existsSync(join(repo, "app/test", m[1]!))) return true;
+    const spec = readFileSync(join(repo, "app/test", m[1]!), "utf8");
+    const last = m[2]!.split(" › ").pop()!;
+    if (spec.includes(last)) return false;
+    const data = dataTitles(spec);
+    return data.length > 0 ? !data.some((d) => last.startsWith(`${d.id} `) && last.includes(d.title)) : !fromTemplate(spec, last);
+  });
+
+  it("every line names a test of its spec, once, none a timing test", () => {
+    const lines = knownFlakes(repo);
+    expect(lines.length).toBeGreaterThan(20);
+    expect(stale(lines)).toEqual([]);
+    expect(new Set(lines).size).toBe(lines.length);
+    expect(lines.filter((l) => isTiming("e2e", { file: l.split(" › ")[0]!, title: l.slice(l.indexOf(" › ") + 3) }))).toEqual([]);
+  });
+  it("the list check fails on a stale line", () => {
+    const bad = [
+      "linetouch.spec.ts › a test nobody wrote",
+      "gone.spec.ts › a tap puts the caret at the touched term, on a scrolled line too",
+      "tasks.spec.ts › ui tasks › u03 (active, ui) A title that is not in tasks.yaml: state and budget",
+      "core.spec.ts › core list › c48 A title that is not in core.yaml",
+      "settings.spec.ts › fit at 360 × 740: a title that no template gives",
+      "linetouch.spec.ts",
+    ];
+    expect(stale(bad)).toEqual(bad);
+    expect(stale(["linetouch.spec.ts › a tap puts the caret at the touched term, on a scrolled line too"])).toEqual([]);
   });
 });
