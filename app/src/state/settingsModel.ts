@@ -43,9 +43,9 @@ export interface Settings extends CalcSettings {
   barSlot: BarSlot;
 }
 /** The stored settings' version (docs/04 6.2): 1 = no field (digits ≤ 15, formats std/sci/eng), 2 = digits ≤ 30, pfx, 3 = `look`
- *  (R50e), 4 = the decimal mark (R57), 5 = `barSlot` (R782), 6 = `look.findFull`, `look.hand`, `uncertainty: "round"` (R966). An
+ *  (R50e), 4 = the decimal mark (R57), 5 = `barSlot` (R782), 6 = `look.findFull`, `look.hand`, `uncertainty: "round"` (R966), 7 = `barSlot: "units"` (R1008). An
  *  added field or accepted value raises it (settingsShape.test.ts), and DATA_VERSION with it (storage.ts SETTINGS_SINCE, R94). */
-export const SETTINGS_SCHEMA = 6;
+export const SETTINGS_SCHEMA = 7;
 /** Most significant digits the setting allows (docs/04 2.5). */
 export const MAX_DIGITS = 30;
 export const defaultSettings: Settings = {

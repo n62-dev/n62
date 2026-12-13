@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
-  import { appEntry, placeGlyph } from "../apps/registry.ts";
+  import { appEntry, isHomePlace, placeGlyph } from "../apps/registry.ts";
   import type { AppId } from "../apps/types.ts";
   import type { AppShell } from "../apps/shell.svelte.ts";
   import { t } from "../i18n/index.ts";
@@ -8,7 +8,6 @@
   import type { Session } from "../state/session.svelte.ts";
   import { pressFlag } from "../input/pressFlag.ts";
   import { HOUSE } from "./house.ts";
-  import { sheetChunk } from "./sheetView.svelte.ts";
 
   // R97, R722: the bar on the keypad's top edge, out of App.svelte. Props in, events out; no store of its own.
   let { session, shell, busy, cas, onpress, onmode, onfold, hw = false, folded = false }: {
@@ -37,20 +36,20 @@
   const PLACE_KEY = barKey("place", "apps"), MENU_KEY = barKey("menu-status", "menu");
   const HOME_KEY = barKey("tab-home", "home"), SLOT_KEY = barKey("tab-slot", "slot");
 
-  /** A place's name: Home, CAS or an app's. */
-  const nameOf = (p: string): string => (p === "home" || p === "cas" ? t(`view.${p}`) : t(appEntry(p as AppId).name));
+  /** A place's name: Home, CAS, Units (R1008) or an app's. */
+  const nameOf = (p: string): string => (isHomePlace(p) ? t(`view.${p}`) : t(appEntry(p as AppId).name));
   /** Where you are (docs/05 3.2): Home, CAS, or an app and its view. */
   const place = $derived(nameOf(shell.app ?? session.view));
   const angle = $derived(session.settings.angle);
-  /** R782: slot 2 holds CAS or an app (Settings.barSlot); Home is fixed. Each pill is its glyph and a short name, one width everywhere. */
+  /** R782: slot 2 holds CAS, an app or Units (R1008; Settings.barSlot); Home is fixed. Each pill is its glyph and a short name, one width everywhere. */
   const barSlot = $derived(session.settings.barSlot);
-  const slotCur = $derived(shell.app === null ? barSlot === "cas" && session.view === "cas" : shell.app === barSlot);
-  /** APP▾ shows a place's glyph, highlighted and with the ring, when that place is current and not in a pill: an app that is not in slot 2, or CAS once slot 2 holds an app. */
-  const appCur = $derived(shell.app !== null ? shell.app !== barSlot : session.view === "cas" && barSlot !== "cas");
-  const glyph = $derived(appCur ? placeGlyph(shell.app ?? "cas") : null);
+  const slotCur = $derived(shell.app === null ? session.view !== "home" && barSlot === session.view : shell.app === barSlot);
+  /** APP▾ shows a place's glyph, highlighted and with the ring, when that place is current and not in a pill: an app that is not in slot 2, or CAS (Units) once slot 2 holds another place. */
+  const appCur = $derived(shell.app !== null ? shell.app !== barSlot : session.view !== "home" && barSlot !== session.view);
+  const glyph = $derived(appCur ? placeGlyph(shell.app ?? session.view) : null);
   const PILLS = $derived([
     { id: "home", key: HOME_KEY, cur: shell.app === null && session.view === "home", place: "home", name: t("view.home"), label: t("view.home") },
-    { id: "slot", key: SLOT_KEY, cur: slotCur, place: barSlot, name: barSlot === "cas" ? t("view.cas") : t(appEntry(barSlot).short), label: t("status.slot", { place: nameOf(barSlot) }) },
+    { id: "slot", key: SLOT_KEY, cur: slotCur, place: barSlot, name: barSlot === "cas" ? t("view.cas") : barSlot === "units" ? t("view.units.short") : t(appEntry(barSlot).short), label: t("status.slot", { place: nameOf(barSlot) }) },
   ] as const);
   /** The current tile's ring: a job running, or the engine starting (R82f2: the ⟳ went). */
   const ring = $derived(busy || session.engineState === "starting");
@@ -152,9 +151,6 @@
       {/each}
     </span>
     <span class="sep" aria-hidden="true"></span>
-    <!-- R707: while the unit view is open (units/open.ts; it stands in Home, from CAS too) its segment names it in the views' place;
-         its code is the units chunk's, not the start chunk's; not in the folded bar -->
-    {#if sheetChunk.units && !folded}<sheetChunk.units {onpress} />{/if}
     <!-- the bay's view icons in an app (R362, R782): a part of the shell's app-opening chunk, drawn once it is in -->
     {#if shell.app !== null && shell.code}<shell.code.AppViews {shell} {onpress} />{/if}
     {#if folded || hw}

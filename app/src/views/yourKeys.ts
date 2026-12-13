@@ -120,7 +120,7 @@ function keyCell(u: UserKeys, pick: KeyPick, id: string, n: number): MenuItem {
 function slotCell(env: SettingsEnv): MenuItem {
   const place = (): string => {
     const p = env.shell?.barSlot?.() ?? "cas";
-    return ui(p === "cas" ? "view.cas" : appEntry(p).name);
+    return ui(p === "cas" || p === "units" ? `view.${p}` : appEntry(p).name);
   };
   return {
     id: "slot2",

@@ -163,9 +163,9 @@ test("Home ↔ CAS: the place name and its sheet, by touch and by keys (the shee
   await expect(appsSheet(page)).toBeVisible();
   await tap(page, ["esc"]);
   await expect(appsSheet(page)).toHaveCount(0);
-  // the Apps sheet lists Home and CAS first (S2 point 4)
+  // the Apps sheet lists Home and CAS first (S2 point 4), Units last (R1008)
   await place(page).tap();
-  await expect(appsSheet(page).locator('[role^="menuitem"]')).toHaveText([/^1\s*Home$/, /^2\s*∫\s*CAS$/, /^3\s*ƒ\s*Function$/, /^4\s*x=\?\s*Solve$/]);
+  await expect(appsSheet(page).locator('[role^="menuitem"]')).toHaveText([/^1\s*Home$/, /^2\s*∫\s*CAS$/, /^3\s*ƒ\s*Function$/, /^4\s*x=\?\s*Solve$/, /^5\s*m\/s\s*Units$/]);
   await tap(page, ["d2"]);
   expect(await view(page)).toBe("cas");
   await tap(page, ["@place", "d1"]);
@@ -174,13 +174,13 @@ test("Home ↔ CAS: the place name and its sheet, by touch and by keys (the shee
 
 test("R877: the Apps sheet's rows are plain menu items; the Slot 2 sheet's are radios, the current place checked", async ({ page }) => {
   await place(page).tap();
-  await expect(appsSheet(page).getByRole("menuitem")).toHaveCount(4); // (no ✓ in this list: not a radio)
+  await expect(appsSheet(page).getByRole("menuitem")).toHaveCount(5); // (no ✓ in this list: not a radio; R1008: Units at 5)
   await expect(appsSheet(page).getByRole("menuitemradio")).toHaveCount(0);
   await tap(page, ["esc", "@cas"]);
   await page.getByTestId("tab-slot").tap(); // a second tap on slot 2 while it is the place
   await expect(page.getByTestId("sheet-title")).toHaveText("Slot 2");
   const radios = appsSheet(page).getByRole("menuitemradio");
-  await expect(radios).toHaveCount(4);
+  await expect(radios).toHaveCount(5);
   await expect(radios.nth(1)).toHaveAttribute("aria-checked", "true"); // CAS
   await expect(radios.nth(2)).toHaveAttribute("aria-checked", "false");
 });

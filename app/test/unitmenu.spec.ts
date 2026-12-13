@@ -77,14 +77,14 @@ for (const [w, h] of [[412, 915], [360, 740]] as const) {
       await expect(row(page, "utool:store")).toHaveAttribute("aria-disabled", "true");
       await expect(menu(page)).toContainText("needs a result first");
       // a digit on a disabled row runs nothing and the sheet stays, as in every sheet (Sheet.activate; docs/05 3.1, 3.3)
-      const rows = await page.evaluate(() => window.n62.session.home.length);
+      const rows = await page.evaluate(() => window.n62.session.units.length);
       await tap(page, ["d4"]);
       await tap(page, ["d5"]);
       await page.waitForTimeout(300);
       await expect(menu(page)).toBeVisible();
       await expect(menu(page).getByTestId("sheet-title")).toHaveText("Units");
       expect(await viewOpen(page)).toBe(true);
-      expect(await page.evaluate(() => window.n62.session.home.length)).toBe(rows);
+      expect(await page.evaluate(() => window.n62.session.units.length)).toBe(rows);
       expect(await entryValue(page)).not.toMatch(/\\res\{/);
       await tap(page, ["esc"]); // Esc closes the sheet onto the view
       await backOnView(page);

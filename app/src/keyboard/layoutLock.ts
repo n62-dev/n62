@@ -101,6 +101,7 @@ export function modifierPins(fresh: () => ModifierSession): Record<string, strin
 export const LIST_BUILDERS: Readonly<Record<string, readonly string[]>> = {
   "home-menu": ["clipboard/actions.svelte.ts"],
   "home-copy": ["clipboard/actions.svelte.ts"],
+  "units-row-menu": ["clipboard/actions.svelte.ts"], // R1008: ☰ on a picked Units row (Home's rows, then 6 The number into Home)
   mode: ["views/modeSheet.ts", "App.svelte"],
   settings: ["views/modeSheet.ts"],
   apps: ["apps/shell.svelte.ts"],

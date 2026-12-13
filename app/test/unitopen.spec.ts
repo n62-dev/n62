@@ -15,10 +15,10 @@ const onField = (page: Page): Promise<boolean> => page.evaluate(() => document.a
 const fieldShown = (page: Page): Promise<boolean> => page.evaluate(() => (document.querySelector<HTMLElement>(".entry .field")?.style.display ?? "none") !== "none");
 const panels = (page: Page): Promise<number> => page.locator('[data-testid="unit-view"]').count();
 
-/** 5 Enter, then 7 2 on the line: the row the taps reach and the line the view takes. */
+/** In Units (R1008: the list the view stands over), 5 Enter, then 7 2 on the line: the row the taps reach and the line the view takes. */
 async function start(page: Page): Promise<void> {
   await ready(page);
-  await tap(page, ["d5", "enter"]);
+  await tap(page, ["@place", "d5", "d5", "enter"]);
   await expect(page.locator('article.item[data-status="done"]')).toHaveCount(1);
   await tap(page, ["d7", "d2"]);
   expect(await line(page)).toBe("72");

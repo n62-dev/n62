@@ -8,21 +8,21 @@
  
 +  // N62 patch 0095 (G850f1): the degree of the binomial expansion that re and im of g would make. symb_re and symb_im
 +  // expand (r+i*s)^n into n/2 terms (conj((sqrt(2)+sqrt(pi-4))^10000) took 47 s and 25 MB); nested powers multiply. A
-+  // real or a pure imaginary base stays one power. Stops counting above n62_reim_max_degree.
-+  static const double n62_reim_max_degree=64;
-+  static double n62_reim_degree(const gen & g,GIAC_CONTEXT){
++  // real or a pure imaginary base stays one power. Stops counting above conj_reim_max_degree.
++  static const double conj_reim_max_degree=64;
++  static double conj_reim_degree(const gen & g,GIAC_CONTEXT){
 +    if (g.type==_VECT){
 +      double d=1;
 +      const_iterateur it=g._VECTptr->begin(),itend=g._VECTptr->end();
-+      for (;it!=itend && d<=n62_reim_max_degree;++it)
-+	d=std::max(d,n62_reim_degree(*it,contextptr));
++      for (;it!=itend && d<=conj_reim_max_degree;++it)
++	d=std::max(d,conj_reim_degree(*it,contextptr));
 +      return d;
 +    }
 +    if (g.type!=_SYMB)
 +      return 1;
 +    const gen & f=g._SYMBptr->feuille;
-+    double d=n62_reim_degree(f,contextptr);
-+    if (d>n62_reim_max_degree || g._SYMBptr->sommet!=at_pow || f.type!=_VECT || f._VECTptr->size()!=2)
++    double d=conj_reim_degree(f,contextptr);
++    if (d>conj_reim_max_degree || g._SYMBptr->sommet!=at_pow || f.type!=_VECT || f._VECTptr->size()!=2)
 +      return d;
 +    gen expo=f._VECTptr->back();
 +    if (expo.type==_FRAC)
@@ -31,8 +31,8 @@
 +    if (expo.type==_INT_)
 +      n=std::max(1.0,std::abs(double(expo.val)));
 +    else if (expo.type==_ZINT)
-+      n=2*n62_reim_max_degree;
-+    if (n*d<=n62_reim_max_degree)
++      n=2*conj_reim_max_degree;
++    if (n*d<=conj_reim_max_degree)
 +      return n*d;
 +    const gen & base=f._VECTptr->front();
 +    if (is_zero(base.im(contextptr),contextptr) || is_zero(base.re(contextptr),contextptr))
@@ -41,7 +41,7 @@
 +  }
 +
 +  // true when g holds no free name (pi has a value)
-+  static bool n62_constant(const gen & g,GIAC_CONTEXT){
++  static bool conj_is_constant(const gen & g,GIAC_CONTEXT){
 +    vecteur names=lidnt(g);
 +    const_iterateur it=names.begin(),itend=names.end();
 +    gen tmp;
@@ -77,7 +77,7 @@
 +	gen zf;
 +	bool num=cut && has_evalf(*this,zf,1,contextptr);
 +	// a constant beyond double range has no has_evalf value at 12 digits: the guard still holds for it
-+	if (cut && n62_reim_degree(*this,contextptr)>n62_reim_max_degree && (num || n62_constant(*this,contextptr)))
++	if (cut && conj_reim_degree(*this,contextptr)>conj_reim_max_degree && (num || conj_is_constant(*this,contextptr)))
 +	  return new_ref_symbolic(symbolic(at_conj,*this));
 +	if (num){
 +	  gen zi=this->im(contextptr);

@@ -87,6 +87,9 @@ async function built(kb = keyboard, find: ReadonlyMap<string, FindItem> = findIt
   const clip = new ClipActions({ items: [] } as unknown as Session, { showsEntry: true } as unknown as AppShell, {} as EntryController, { insert() {} });
   const menu = clip.menu();
   const copy = clip.copyItem({ status: "done" } as HistoryItem); // R830: Copy › is the picked row's Copy (R940: no button; Copy as › is ☰ 5)
+  // R1008: ☰ on a picked Units row: Home's rows, then The number into Home
+  const unitRow = { id: 1, status: "done" } as HistoryItem;
+  const unitsClip = new ClipActions({ items: [unitRow], view: "units" } as unknown as Session, { showsEntry: true } as unknown as AppShell, {} as EntryController, { insert() {} });
   const shell = new AppShell({} as Calc, fakeKv(), { value: "", set() {}, clear() {} }, () => session.settings);
   shell.toggleApps();
   await shell.sheetPending;
@@ -107,6 +110,7 @@ async function built(kb = keyboard, find: ReadonlyMap<string, FindItem> = findIt
     chars: paletteSlots(kb.chars),
     "home-menu": ids(menu),
     "home-copy": ids(copy.submenu?.items ?? []),
+    "units-row-menu": ids(unitsClip.menu(unitRow)),
     mode: ids(modeItems(session, env)),
     settings: ids(settingsSections(session, env)),
     apps: ids(shell.sheet?.level.items ?? []),

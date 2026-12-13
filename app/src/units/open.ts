@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R24c: the units key (Shift + Tmpl, a flick up on Tmpl) opens the unit view in the entry line's place (docs/04 4.3,
 // docs/archive/r9-unit-pad.md 2.1): the line (or a picked row's input) read-only with its slots, the pad up on the
-// keys (R24b). Key owners while it is up (docs/04 5.5): an open sheet (Find on units), then the pad's cells
+// keys (R24b). R1008: the view is Units' (the place, a session View as CAS is): from Home or CAS the key goes to Units on a copy
+// of the typed line, and the line it came from stays as it was; results are Units' rows (R1007's list). Key owners while it is up (docs/04 5.5): an open sheet (Find on units), then the pad's cells
 // (UnitPad.route), then this view for the keys that are no cell (◀ ▶ between slots, Esc leaves and the line keeps its
 // slots, a key that changes place leaves first, Settings and Mode open over the view and close back onto it, R838, Store ▶
 // stores the result with its unit, R353, ☰ opens its tools and Constants over it, R862, Help the active slot's units with their exact
@@ -28,7 +29,7 @@ import { openLayer } from "../input/backLayer.ts";
 import { userValuesOf } from "../input/latex-to-giac.ts";
 import { unitText } from "../i18n/enUnits.ts";
 import { idbKv } from "../state/storage.ts";
-import { loadSheetView, sheetChunk } from "../views/sheetView.svelte.ts";
+import { loadSheetView } from "../views/sheetView.svelte.ts";
 import { guardTaps } from "../input/tapGuard.ts";
 import { alternatives, readTargets, writeTarget } from "./alternatives.ts";
 import { readLetters, writeLetters } from "./letters.ts";
@@ -86,7 +87,7 @@ const unitFind = lazyOnce((): Promise<typeof import("./find.ts")> => Promise.all
  *  or its drawn text). */
 const ROW_WRITES = ["set", "insert", "insertRecalled", "insertResult"] as const;
 
-/** R918: the line is lent to the view: a row put on it while the view is up is the dead press. A tap made while the view's code
+/** R918: the line (R1008: Units' own) is the view's while it is up, hidden under it (sofia's A4): a row put on it then is the dead press. A tap made while the view's code
  *  loaded waits for the load (R917), so it comes after the view is up as no click the view could refuse. Shadows the writes on
  *  the instance (the start chunk's EntryController stays as it is); the returned function gives them back. */
 function lend(entry: RouteCtx["entry"], dead: () => void): () => void {
@@ -104,24 +105,26 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
   const entryEl = document.querySelector<HTMLElement>(".entry");
   const fieldEl = entryEl?.querySelector<HTMLElement>(".field");
   if (visit || c.shell.app !== null || !entryEl || !fieldEl) return c.dead();
-  if (row) c.entry.set(session.input(row), row.chips); // R100: in comma mode its argument commas as `;`
+  // R259: Ans is the place's last result where the key was pressed (Home's, CAS's or Units', as Enter there reads it,
+  // session.submit), read once here (R1010 changes it). Only the parse gets it (unread unless the line holds \ans); the row keeps
+  // the line's chips (Ans is never stored)
+  const ans = session.lastChip();
+  const src = targetRow(session.items);
+  // R1008: from Home or CAS the view goes to Units (the pick goes, it names that place's row; not App's goTo, whose shell.close is
+  // for apps): Units' own line takes a copy of the typed line, or the picked row's input, and the line left stays as it was (main.ts
+  // sets it aside). In Units a picked row's input replaces its line (Undo brings it back). R100: in comma mode its commas as `;`
+  const typed = row ? { latex: session.input(row), chips: row.chips } : session.view === "units" ? undefined : { latex: c.entry.value, chips: c.entry.chips };
+  if (session.view !== "units") {
+    c.picked = null;
+    session.setView("units");
+  }
+  if (typed) c.entry.set(typed.latex, typed.chips);
   const line = c.entry.value;
   const chips = c.entry.chips;
-  // R259: Ans is the view's last result (Home's or CAS's, as Enter there reads it, session.submit), read once here: the
-  // view's own rows never feed it. Only the parse gets it (unread unless the line holds \ans); the Home row keeps the
-  // line's chips (Ans is never stored)
-  const ans = session.lastChip();
   // R963 (bu-3): the row keeps that Ans as a Home row does (Session.ansOf: the drawing, Copy and Python read the value it had)
-  const ansSnap = ans && chipKeysIn(line).has(ANS_KEY) ? session.ansOf(targetRow(session.items)!, ans) : undefined;
+  const ansSnap = ans && src && chipKeysIn(line).has(ANS_KEY) ? session.ansOf(src, ans) : undefined;
   // R315: and the stored names with a unit, each read as a result chip (input/unitFormula.ts nameChips)
   const parseChips: ChipTable = { ...nameChips(session.userNames), ...chips, ...(ans && { [ANS_KEY]: ans }) };
-  // R894: the result is one Home row (docs/04 4.3), so from CAS the view opens in Home, where the row shows under it and
-  // after Esc. As the place key does outside an app (route.ts "switch"): the pick goes (it names a CAS row), then
-  // session.setView; not App's goTo, whose shell.close clears a line not typed (a picked row's input) and is for apps
-  if (session.view !== "home") {
-    c.picked = null;
-    session.setView("home");
-  }
   const me = {};
   visit = me;
   let made: UnitView | undefined;
@@ -129,8 +132,8 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
   let unlayer = (): void => {};
   let untap = (): void => {};
   let unwatch = (): void => {};
-  /** Leave: the one place a visit ends (R917), whether the view came up or not. The line is lent: one that changed under the
-   *  view (F370: a tap while it opened) is given back as it was taken, with a warning, and the focus goes to it. */
+  /** Leave: the one place a visit ends (R917), whether the view came up or not. Units' line is the view's while it is up: one
+   *  that changed under the view (F370: a tap while it opened) is given back as it was, with a warning, and the focus goes to it. */
   const close = (): void => {
     if (visit !== me) return;
     visit = null;
@@ -145,7 +148,6 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
     shown?.remove();
     fieldEl.style.display = "";
     window.n62.unitView = undefined;
-    sheetChunk.units = null;
     if (c.entry.value !== line) {
       console.warn("R917: the line given back", c.entry.value);
       c.entry.set(line, chips);
@@ -161,14 +163,13 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
     void unitFind().catch(() => undefined);
     // MathLive comes with the entry line (its field is up once `ready`): the class is taken from the element registry
     // G234: your units are Find's items in the slot too (the store is read first: the list is as it was left)
-    const [, { finder, index }, hw, , , pf, place, letters] = await Promise.all([
+    const [, { finder, index }, hw, , , pf, letters] = await Promise.all([
       c.entry.ready,
       Promise.all([import("../find/finder.ts"), ownUnits.restore()]).then(async ([m]) => ({ finder: m, index: m.withOwnUnits(await m.loadIndex(true), ownUnits.list()) })),
       import("../entry/hwkeys.ts"),
       unitCells.restore(),
       hooks()?.hold?.(),
       unit && unitFind(),
-      import("../views/UnitPlace.svelte").then((m) => m.default), // R707: the bar's segment, a chunk of its own
       readLetters(idbKv), // R351: each letter's last unit
     ]);
     const Field = customElements.get("math-field") as typeof MathfieldElement | undefined;
@@ -176,7 +177,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
     // R63: a picked unit row shows its slots again. Only the picked row: a line typed again (after a relaunch too) is a
     // new request, so its slots start empty and the keys typed into them are the whole unit (72 km/h, not km/h km/h)
     const seed = row && rowIds(row.units, line, parseChips); // R346: an R315 row's names' slots by today's ids
-    /** The Home row of this visit's result (R63): a later result takes its place. */
+    /** The Units row of this visit's result (R63, R1008): a later result takes its place. */
     let rowId: number | undefined;
     /** R838: the angle unit and the digits as one text ("rad12"), those of the last request in `was` (the engine's facts, σ's
      *  text and the Home row take the digits, units/evaluate.ts): a change of either asks again. R915: `job` is that request's
@@ -216,13 +217,13 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
       constUnit: (id) => constUnits({ formula: "", slots: [], consts: [id] }, table)[0]?.text, // R929
       result: (q, key) => {
         const r = { line, chips, key, slots: view.filled(), input: view.drawn(), digits: session.settings.digits, job, ans: ansSnap };
-        rowId = putRow(session, isFormula(q) ? formulaRow(r, q) : unitRow({ ...r, q }), rowId); // R347: a formula's row (its chunk is in)
+        rowId = putRow(session, isFormula(q) ? formulaRow(r, q) : unitRow({ ...r, q }), rowId, "units"); // R347: a formula's row (its chunk is in); R1008: in Units' list
       },
       angle: () => session.settings.angle, // R347: a formula's key says "angles in rad"
       slotText: (slot) => slotText(slot, table), // R347: and each letter's unit
       letters: (slots) => void writeLetters(idbKv, slots).catch(() => undefined), // R351
     };
-    /** R92: a constant from the units menu goes on Home's line at its cursor (Find's own pick path); the view leaves
+    /** R92: a constant from the units menu goes on Units' line at its cursor (Find's own pick path); the view leaves
      *  keeping its slots, they go with the new line text, and the view opens again on it. */
     const constant = (k: ConstPick): void => {
       if (current?.view !== view) return;
@@ -233,29 +234,32 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
       carry(c.entry.value, slots);
       lazy(c, openUnits(c).finally(uncarry)); // (the keys pressed while it opens wait for it, R8)
     };
-    /** R92: Tools › the number into Home: the view leaves, the result goes on the line as Home's chip (the way back). */
+    /** R92: Tools › the number into Home: the view leaves, the place becomes Home (R1008: Units' line is set aside as it is) and
+     *  the result goes on Home's line as its chip (the way back). */
     const home = (): void => {
-      const item = rowId === undefined ? undefined : session.home.find((r) => r.id === rowId);
+      const item = rowId === undefined ? undefined : session.units.find((r) => r.id === rowId);
       if (!item || current?.view !== view) return c.dead();
       close();
+      c.picked = null;
+      session.setView("home");
       c.insertResult(item);
     };
     /** R92: the Tools rows as the view stands, for Find on units and ☰ (R862). */
     const tools = (): UnitTool[] => unitTools(view.shown, { end: () => view.toEnd(), alt: (a) => void view.pickAlt(a), alts: () => view.down(), home, store, storeRefused });
     /** R353: the result's row (this visit's, while a result is shown) and the reason a store of it is refused. */
     const resultRow = (): HistoryItem | undefined =>
-      rowId === undefined || (view.shown.kind !== "result" && view.shown.kind !== "formula") ? undefined : session.home.find((r) => r.id === rowId && r.status === "done");
+      rowId === undefined || (view.shown.kind !== "result" && view.shown.kind !== "formula") ? undefined : session.units.find((r) => r.id === rowId && r.status === "done");
     const storeRefused = (): string | undefined => {
       if (view.shown.kind === "formula") return unitText("units.tool.needsNumber"); // R347: a formula has no value to store
       const item = resultRow();
-      // R915 (F376): a result is shown but its Home row was deleted (a swipe, Delete): say so, not "Eval first"
+      // R915 (F376): a result is shown but its row was deleted (a swipe, Delete): say so, not "Eval first"
       if (!item) return unitText(rowId !== undefined && view.shown.kind === "result" ? "units.store.rowGone" : "units.store.first");
       return storeChip(session.chipFor(item), item.units?.unit ?? "", item.units?.unc) ? undefined : unitText("units.store.noUnit");
     };
     /** R353: the refusal of the last Store ▶, shown while what it was pressed on stands. */
     let said: { on: Shown; text: string } | undefined;
     /** R353: Store ▶ (Shift + ᴇ, the button beside the result, Tools › Store in a name): the view leaves, the result's chip
-     *  goes on Home's line alone (the line was the request, which the row keeps) and "Store in" opens on its row, the row
+     *  goes on Units' line alone (the line was the request, which the row keeps) and "Store in" opens on its row, the row
      *  bar's Store ▶ path (clipboard/actions.svelte.ts storeRow, App openStore): the one store path, which keeps the unit
      *  and σ in the name (G371). No result, or a chip without the unit or σ shown: dead, with the reason. */
     const store = (): void => {
@@ -329,13 +333,12 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
     current = { view, field: mf, element, close };
     layer();
     window.n62.unitView = import.meta.env.DEV ? { ...current, line: unitLineOf(view) } : current; // R959: no byte in a build
-    sheetChunk.units = place; // R707: the bar names the view
     // every press keeps the focus on the view (as the entry line's keys keep it on the line), for the hardware keys
     const keep = (): void => element.focus({ preventScroll: true });
     /** R801: a tap on the screen while the view is up (no sheet over it): on a slot's box it makes that slot the active one
      *  (refused as ◀ ▶ is, view.goTo); wherever it lands the focus comes back to the view, so the next hardware key goes
      *  to the view. A hold copies (R797, `copy`) and makes no slot active. R918: outside the view's box (the entry's) a tap is the dead
-     *  press (input/tapGuard.ts, shared with a name prompt, R921f1): no pick, no row bar, nothing on the lent line. */
+     *  press (input/tapGuard.ts, shared with a name prompt, R921f1): no pick, no row bar, nothing on the hidden line (R1008: Units'). */
     const unguard = guardTaps(entryEl, () => c.dead(), () => current?.view === view && c.shell.sheet === null, (ev, refused, wasHeld) => {
       if (!refused && !wasHeld && ev.composedPath().includes(mf)) {
         const id = slotAt(mf, view.ids, ev.clientX, ev.clientY);
@@ -396,7 +399,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem)
           }));
         },
         uncertainty: () => {
-          const row = rowId === undefined ? undefined : c2.session.home.find((r) => r.id === rowId); // R327: the result's row
+          const row = rowId === undefined ? undefined : c2.session.units.find((r) => r.id === rowId); // R327: the result's row (R1008: Units')
           lazy(c2, import("../views/uncSheet.ts").then((m) => m.showUncertainty(c2, row)));
         },
         dead: () => c2.dead(),

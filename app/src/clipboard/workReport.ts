@@ -81,12 +81,12 @@ function sigmaOf(item: HistoryItem, look: ReportLook): string | null {
 }
 
 /** The notes the history draws under a row (History.svelte), as words. */
-function notesOf(item: HistoryItem): string[] {
+function notesOf(item: HistoryItem, view: ReportHead["view"]): string[] {
   const out: string[] = [];
   if (item.settingReset) out.push(t("history.settingReset"));
   const names = (item.units as { names?: unknown } | undefined)?.names;
   if (typeof names === "string" && names !== "") out.push(names);
-  if (item.unitDropped) out.push(t("history.unitDropped"));
+  if (item.unitDropped) out.push(t(view === "units" ? "history.unitDroppedUnits" : "history.unitDropped")); // R1008f1: Units' own list says so in its own words
   return out;
 }
 
@@ -116,7 +116,7 @@ function valueOf(item: HistoryItem, look: ReportLook, based: { any: boolean; rea
 const angleName = (a: AngleUnit): string => tc(a === "deg" ? "report.deg" : "report.rad");
 
 /** The block of one step; null for a row that is no step (running, cancelled, a note). */
-function step(item: HistoryItem, n: number, look: ReportLook, based: { any: boolean; reads: boolean }, word: WordSetting): string[] | null {
+function step(item: HistoryItem, n: number, look: ReportLook, based: { any: boolean; reads: boolean }, word: WordSetting, view: ReportHead["view"]): string[] | null {
   if (item.status !== "done" && item.status !== "error") return null;
   const out = [`## ${tc("report.step")} ${n}`, "", field(tc("report.input"), code(line(inputOf(item, look))))];
   // R130f1: rows are not re-evaluated when the mode changes, so a step computed in another mode says which (principle 3)
@@ -145,7 +145,7 @@ function step(item: HistoryItem, n: number, look: ReportLook, based: { any: bool
     const used = item.uses.map((v) => `${code(`${typedName(v.name)} = ${value(v.preview)}`)} (${t(USES[v.view])})`);
     out.push(field(tc("report.uses"), used.join(", ")));
   }
-  for (const note of notesOf(item)) out.push(field(tc("report.note"), line(note)));
+  for (const note of notesOf(item, view)) out.push(field(tc("report.note"), line(note)));
   return out;
 }
 
@@ -157,7 +157,7 @@ export function workReport(items: readonly HistoryItem[], look: ReportLook, head
   const based = { any: false, reads: false };
   const word = head.word ?? DEFAULT_WORD;
   for (const item of items) {
-    const b = step(item, blocks.length + 1, look, based, word);
+    const b = step(item, blocks.length + 1, look, based, word, head.view);
     if (b) blocks.push(b);
   }
   if (blocks.length === 0) return "";

@@ -3,7 +3,7 @@
 // that writes it (only when something changed) and clears it.
 import { describe, expect, it } from "vitest";
 import { latexToGiac } from "../input/latex-to-giac.ts";
-import { LINE_KEY, lineKeeper, lineRecord } from "./keep.ts";
+import { keptRecord, LINE_KEY, lineKeeper, lineRecord } from "./keep.ts";
 import { keptLine } from "./kept.ts";
 import { fakeKv } from "../state/fakeKv.ts";
 
@@ -46,24 +46,44 @@ describe("lineKeeper", () => {
   it("stores a line, clears it, and writes nothing when there is nothing to clear", async () => {
     const kv = fakeKv();
     const keeper = lineKeeper(kv);
-    expect(await keeper.read("home")).toBeUndefined();
-    keeper.save(null); // an empty line at the first hide: no write
-    keeper.save(null);
+    expect(await keeper.read("home")).toEqual({});
+    keeper.save(null, null); // an empty line at the first hide: no write
+    keeper.save(null, null);
     expect(kv.writes.length).toBe(0);
-    keeper.save(lineRecord("home", "1+", {}));
-    expect(await lineKeeper(kv).read("home")).toEqual({ view: "home", latex: "1+", chips: {} });
-    keeper.save(null); // Enter
+    keeper.save(lineRecord("home", "1+", {}), null);
+    expect((await lineKeeper(kv).read("home")).line).toEqual({ view: "home", latex: "1+", chips: {} });
+    keeper.save(null, null); // Enter
     expect(kv.data.get(LINE_KEY)).toBeNull();
-    keeper.save(null);
+    keeper.save(null, null);
     expect(kv.writes.length).toBe(2);
   });
   it("clears a line read at start once the line is empty", async () => {
     const kv = fakeKv();
     kv.data.set(LINE_KEY, lineRecord("cas", "x", {}));
     const keeper = lineKeeper(kv);
-    expect(await keeper.read("home")).toBeUndefined(); // a CAS line, not for Home
-    expect((await keeper.read("cas"))?.latex).toBe("x");
-    keeper.save(null);
+    expect((await keeper.read("home")).line).toBeUndefined(); // a CAS line, not for Home
+    expect((await keeper.read("cas")).line?.latex).toBe("x");
+    keeper.save(null, null);
     expect(kv.data.get(LINE_KEY)).toBeNull();
+  });
+  it("R1008: keeps Units' line beside Home's, and reads both back from either place", async () => {
+    const kv = fakeKv();
+    const keeper = lineKeeper(kv);
+    const home = lineRecord("cas", "12", {});
+    const units = lineRecord("units", "\\res{3}{3}", { "res:3": half });
+    keeper.save(home, units);
+    expect(kv.data.get(LINE_KEY)).toEqual({ view: "cas", latex: "12", chips: {}, units: { latex: "\\res{3}{3}", chips: { "res:3": half } } });
+    expect(await lineKeeper(kv).read("cas")).toEqual({ line: home, units });
+    // in Units, Home/CAS's line is the one set aside, whichever of the two it was typed in
+    expect(await lineKeeper(kv).read("units")).toEqual({ line: home, units });
+    // in Home, the CAS line stays out; Units' line is still read
+    expect(await lineKeeper(kv).read("home")).toEqual({ line: undefined, units });
+    keeper.save(null, units); // Home's line emptied: Units' stays
+    expect(await lineKeeper(kv).read("units")).toEqual({ line: undefined, units });
+    keeper.save(null, null);
+    expect(kv.data.get(LINE_KEY)).toBeNull();
+  });
+  it("R1008: a record with Units' line alone has an empty Home line", () => {
+    expect(keptRecord(null, lineRecord("units", "3", {}))).toEqual({ view: "home", latex: "", chips: {}, units: { latex: "3", chips: {} } });
   });
 });

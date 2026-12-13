@@ -121,7 +121,7 @@ test.describe("a value with σ is drawn by one rule (R885)", () => {
     // the same row holding Giac's 12-digit value (12 reliable digits): drawn to those digits, never padded with zeros
     // for digits it does not have (it read 314159265359000000000.0 ± 3.0 m)
     await page.evaluate(() => {
-      const it = window.n62.session.home.at(-1) as unknown as { value: { re: object }; facts: { reliableDigits: number | null } };
+      const it = window.n62.session.units.at(-1) as unknown as { value: { re: object }; facts: { reliableDigits: number | null } };
       it.value.re = { neg: false, digits: "314159265359", exp: 20, sticky: false };
       it.facts.reliableDigits = 12;
     });
