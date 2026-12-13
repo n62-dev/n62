@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R710 (F385): Plot draws its axes, tick numbers and trace dot in the theme's colours. Before: FunctionPlot.svelte gave
 // JSXGraph's canvas renderer "var(--muted)", "var(--line)" and "var(--text)"; a canvas cannot resolve a custom property,
-// so those strokes came out black (1.3:1 on N62 Dark's ground). Read from the canvas's own pixels, in every look, and
+// so those strokes came out black (1.3:1 on n62 Dark's ground). Read from the canvas's own pixels, in every look, and
 // once more after a look change with Plot open. The curves keep curveColors() (control).
 import { expect, test, type Page } from "@playwright/test";
 import { open, tap } from "./helpers.ts";

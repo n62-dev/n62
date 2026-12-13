@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # Privacy
 
-N62 is a calculator. It has **no analytics, no accounts, no advertising and no tracking**, and it sends nothing about you or your calculations anywhere.
+n62 is a calculator. It has **no analytics, no accounts, no advertising and no tracking**, and it sends nothing about you or your calculations anywhere.
 
 ## What it stores
 
@@ -12,7 +12,7 @@ Everything lives on your device, in the browser's or the WebView's **IndexedDB**
 - the variables, functions and library text you defined,
 - the state of each app.
 
-Nothing leaves the device. You can delete it all by clearing the app's data (Android: Settings › Apps › N62 › Storage › Clear data; browser: clear the site's data). Uninstalling the app removes it too. The Android app switches Android's cloud backup off (`allowBackup="false"`), so Android does not copy this data to Google either.
+Nothing leaves the device. You can delete it all by clearing the app's data (Android: Settings › Apps › n62 › Storage › Clear data; browser: clear the site's data). Uninstalling the app removes it too. The Android app switches Android's cloud backup off (`allowBackup="false"`), so Android does not copy this data to Google either.
 
 The web version also keeps its own program files in the browser's cache (a service worker), so that it works offline. That cache holds the app, not your data.
 

@@ -116,7 +116,7 @@ for (const viewport of [
   test.describe(`${viewport.width} × ${viewport.height}`, () => {
     test.use({ viewport, deviceScaleFactor: 4 });
     for (const brightness of ["dark", "light"])
-      test(`the pad's four arrows: on its axes, one distance from its centre, one size (N62 ${brightness})`, async ({ page }) => {
+      test(`the pad's four arrows: on its axes, one distance from its centre, one size (n62 ${brightness})`, async ({ page }) => {
         await open(page);
         await set(page, brightness);
         const { d, ink } = await arrows(page);

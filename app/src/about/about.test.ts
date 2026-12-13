@@ -140,16 +140,16 @@ describe("About trust facts (A94)", () => {
   });
 });
 
-/** The N62 cell of each row of README's trap table, and the N62 line of each trap on the page, in trap order. */
+/** The n62 cell of each row of README's trap table, and the n62 line of each trap on the page, in trap order. */
 function n62Cells(f: TrustFacts): { table: string[]; page: string[] } {
   const table = trapTable(f).split("\n").slice(2).map((l) => (l.split(/ \| /)[1] ?? "").trim());
-  const page = trustText(aboutTrust(f)).split("\n").filter((l) => l.startsWith("N62: ")).map((l) => l.slice(5));
+  const page = trustText(aboutTrust(f)).split("\n").filter((l) => l.startsWith("n62: ")).map((l) => l.slice(5));
   return { table, page };
 }
 /** The README's markdown quotes and the page's curly quotes are one style argument: compare without them. */
 const plainQuotes = (s: string): string => s.replace(/[“”"]/g, "'");
 
-describe("About trust page and README (R174f1): one rule for what N62 shows", () => {
+describe("About trust page and README (R174f1): one rule for what n62 shows", () => {
   const facts = trustFacts();
   /** The facts with every trap's golden mark set by `mark(id)`. */
   const withMarks = (mark: (id: string) => string): TrustFacts => ({
@@ -157,7 +157,7 @@ describe("About trust page and README (R174f1): one rule for what N62 shows", ()
     golden: { ...facts.golden, traps: Object.fromEntries(Object.entries(facts.golden.traps).map(([id, r]) => [id, { ...r, mark: mark(id) }])) },
   });
 
-  it("gives the README's N62 cell and the page's N62 line the same mark and value for the five traps", () => {
+  it("gives the README's n62 cell and the page's n62 line the same mark and value for the five traps", () => {
     const { table, page } = n62Cells(facts);
     expect(table).toHaveLength(5);
     expect(page.map(plainQuotes)).toEqual(table.map(plainQuotes));

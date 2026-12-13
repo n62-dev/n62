@@ -46,7 +46,7 @@ test.describe("the level", () => {
     await expect(title(page)).toHaveText("Settings › Appearance");
     await expect(sheet(page).locator('[role^="menuitem"]')).toHaveCount(8); // (R781: Hand last)
     await expect(row(page, "theme").getByTestId("row-dots").locator("i")).toHaveCount(5);
-    await expect(row(page, "theme").getByTestId("sheet-value")).toHaveText("N62");
+    await expect(row(page, "theme").getByTestId("sheet-value")).toHaveText("n62");
     await expect(row(page, "brightness").locator("[data-option]")).toHaveText(["System", "Light", "Dark"]); // R876: a choice row
     await expect(row(page, "brightness").locator('[data-option="system"]')).toHaveAttribute("aria-pressed", "true");
     await expect(row(page, "contrast").getByTestId("row-hint")).toHaveText("Text at 7:1, outlined keys");
@@ -111,11 +111,11 @@ test.describe("the level", () => {
   });
 });
 
-test.describe("R153: N62 in teal, Black & White, Solarized", () => {
+test.describe("R153: n62 in teal, Black & White, Solarized", () => {
   /** The first frame of a start with `mirror` as the stored look (index.html's localStorage mirror), main.ts held. */
   async function firstFrame(page: Page, mirror: Record<string, unknown>): Promise<{ attrs: (string | null)[]; bg: string; started: boolean }> {
     // An init script, not a setItem on the open page: the app's start-up applyLook writes the mirror after applyTheme and
-    // can land after a setItem, so the reload read N62 with no switch (2 of 3 runs). This is the last write before index.html's inline script.
+    // can land after a setItem, so the reload read n62 with no switch (2 of 3 runs). This is the last write before index.html's inline script.
     await page.addInitScript((m) => localStorage.setItem("n62.look", JSON.stringify(m)), mirror);
     let release: () => void = () => {};
     const held = new Promise<void>((res) => (release = res));
@@ -133,16 +133,16 @@ test.describe("R153: N62 in teal, Black & White, Solarized", () => {
     release();
     return out;
   }
-  test("Appearance lists N62, Black & White, Solarized in that order; N62 Dark is the deep teal", async ({ page }) => {
+  test("Appearance lists n62, Black & White, Solarized in that order; n62 Dark is the deep teal", async ({ page }) => {
     await tap(page, ["help", "d2", "enter"]);
     await expect(title(page)).toHaveText("Settings › Appearance › Theme");
     await expect(sheet(page).locator('[role^="menuitem"]')).toHaveCount(3);
-    await expect(sheet(page).locator('[role^="menuitem"]').locator(".label")).toHaveText(["N62", "Black & White", "Solarized"]);
+    await expect(sheet(page).locator('[role^="menuitem"]').locator(".label")).toHaveText(["n62", "Black & White", "Solarized"]);
     expect(await sheet(page).locator('[role^="menuitem"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-id")))).toEqual(["n62", "bw", "solarized"]);
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--bg").trim())).toBe("#092726");
   });
   // Plain keys on, so the first frame links n62.css (in the dev server style.css comes with main.ts, which is held here)
-  test("a stored teal (the mirror) paints N62 in the first frame", async ({ page }) => {
+  test("a stored teal (the mirror) paints n62 in the first frame", async ({ page }) => {
     const f = await firstFrame(page, { family: "teal", brightness: "dark", contrast: false, plain: true, bg: "#529997" });
     expect(f).toEqual({ attrs: ["n62", "dark", null, "plain"], bg: "#092726", started: false });
     expect(await page.evaluate(() => document.querySelector('meta[name="theme-color"]')?.getAttribute("content"))).toBe("#092726"); // not Teal's old screen
