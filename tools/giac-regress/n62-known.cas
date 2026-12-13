@@ -253,6 +253,14 @@ Digits:=40:; pc("g847-icdf-normald-1e-20-30",'(icdf(normald(0,1),10^-20))',-(926
 Digits:=40:; pc("g848-keep-chisquare-cdf-4-1e-12-12",'(chisquare_cdf(4,10^-12))',(125/10^27),5/10^37);
 // g848-keep-chisquare-cdf-4-1e-12-30 (precision.yaml, oracle): register row cdf-double (G221): the forward student_cdf and chisquare_cdf are a double at any Digits, a far tail wrong from the 6th digit; a degree of freedom that is no integer is refused
 Digits:=40:; pc("g848-keep-chisquare-cdf-4-1e-12-30",'(chisquare_cdf(4,10^-12))',(124999999999958333333333341146/10^54),5/10^55);
+// g870-solve-x5-1e40x+1-middle-12 (precision.yaml, oracle): realroot isolates to an absolute width, 10^-(Digits+3): a root of 10^-40 has 3 right digits at Digits 40 (the app shows it with ⚠0)
+Digits:=40:; pc("g870-solve-x5-1e40x+1-middle-12",'(solve(x^5-10^40*x+1=0,x)[1])',(1/10^40),5/10^52);
+// g870-solve-x5-1e40x+1-middle-20 (precision.yaml, oracle): realroot isolates to an absolute width, 10^-(Digits+3): a root of 10^-40 has 3 right digits at Digits 40 (the app shows it with ⚠0)
+Digits:=40:; pc("g870-solve-x5-1e40x+1-middle-20",'(solve(x^5-10^40*x+1=0,x)[1])',(1/10^40),5/10^60);
+// g870-keep-csolve-quintic-root3-40 (precision.yaml, oracle): proot gives the complex pair to about 37 digits at Digits 50, on stock too; the app shows 12 confirmed digits
+Digits:=50:; pc("g870-keep-csolve-quintic-root3-40",'(csolve(x^5-5*x+4-10^-30=0,x)[3])',-(1746854042803058905595995162868668503294/10^40)+(1546868887231396277142806234523709565788/10^39)*i,5/10^41+5/10^40);
+// g870-keep-csolve-quintic-root4-40 (precision.yaml, oracle): proot gives the complex pair to about 37 digits at Digits 50, on stock too; the app shows 12 confirmed digits
+Digits:=50:; pc("g870-keep-csolve-quintic-root4-40",'(csolve(x^5-5*x+4-10^-30=0,x)[4])',-(1746854042803058905595995162868668503294/10^40)-(1546868887231396277142806234523709565788/10^39)*i,5/10^41+5/10^40);
 // g865-asinh-1e-100-double (oracle: mpmath): Giac's double asinh gives 0.0, right 1e-100
 Digits:=12:;
 pc("g865-asinh-1e-100-double",'evalf(asinh(1e-100))',1/10^100,1/10^110);
