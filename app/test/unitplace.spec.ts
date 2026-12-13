@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R1008: Units is a place (decisions.md "Owner answers 2026-12-11", Units; docs/05 3.2): picked in Apps (row 5) it takes the bar's
-// second tab (`m/s`), and its stage is its own history above its own line. Home's line and history never change in Units or after;
+// R1008: Units is a place (decisions.md "Owner answers 2026-12-11", Units; docs/05 3.2): Apps' row 5 opens it, slot 2 as it was
+// (R1029, owner 2026-12-13); the Slot 2 sheet puts it in the bar's second tab (`m/s`). Its stage is its own history above its own line. Home's line and history never change in Units or after;
 // a unit result is a row in Units only; Shift + Tmpl in Home or CAS opens Units with a copy of the typed line, the boxes laid out.
 // Replaces R707's segment (the bar names the place in slot 2 now) and R894's jump to Home (unitcas.spec.ts). Expected values
 // derived: 72 typed with k m in the slot is 72 km.
@@ -13,9 +13,9 @@ const result = (page: Page) => page.getByTestId("unit-result");
 const line = (page: Page): Promise<string> => page.evaluate(() => window.n62.entry.value);
 const counts = (page: Page) => page.evaluate(() => ({ home: window.n62.session.home.length, cas: window.n62.session.cas.length, units: window.n62.session.units.length }));
 
-/** Units is the current place: in the bar's second tab when it holds Units (picked in Apps), else (the units key, slot 2 as it
- *  was) on APP▾ with its glyph, as an app not in slot 2; Home's tab is not current. */
-async function inPlace(page: Page, inSlot = true): Promise<void> {
+/** Units is the current place: in the bar's second tab when it holds Units (the Slot 2 sheet), else (Apps or the units key, slot 2
+ *  as it was) on APP▾ with its glyph, as an app not in slot 2; Home's tab is not current. */
+async function inPlace(page: Page, inSlot = false): Promise<void> {
   if (inSlot) {
     await expect(slot(page)).toHaveAttribute("data-place", "units");
     await expect(slot(page)).toHaveAttribute("aria-selected", "true");
@@ -28,6 +28,14 @@ async function inPlace(page: Page, inSlot = true): Promise<void> {
   await expect(page.getByTestId("tab-home")).toHaveAttribute("aria-selected", "false");
   expect(await page.evaluate(() => window.n62.session.view)).toBe("units");
   expect(await page.evaluate(() => window.n62.shell.app)).toBeNull();
+}
+/** R1029: Units into slot 2, the only door but Your keys: CAS, then a second tap on slot 2 and row 5 of the "Slot 2" sheet. */
+async function unitsInSlot(page: Page): Promise<void> {
+  await tap(page, ["@cas"]);
+  await slot(page).tap();
+  await expect(page.getByTestId("sheet-title")).toHaveText("Slot 2");
+  await tap(page, ["d5"]);
+  await inPlace(page, true);
 }
 const closed = (page: Page) => page.waitForFunction(() => window.n62.unitView === undefined);
 
@@ -66,7 +74,26 @@ test.describe("Units, the place (R1008)", () => {
     await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
   });
 
-  test("Apps lists Units at 5; picked, it takes slot 2 with its own empty history and line; Home's stay as they were", async ({ page }) => {
+  test("R1029: Apps opens Units as an app: slot 2 stays CAS; the Slot 2 sheet puts Units in it, and its CAS row puts CAS back", async ({ page }) => {
+    await expect(slot(page)).toHaveAttribute("data-place", "cas");
+    await tap(page, ["@place", "d5"]);
+    await inPlace(page);
+    await expect(slot(page)).toHaveAttribute("data-place", "cas");
+    await tap(page, ["@home"]);
+    await expect(slot(page)).toHaveAttribute("data-place", "cas");
+    await unitsInSlot(page);
+    await tap(page, ["@home"]);
+    await expect(slot(page)).toHaveAttribute("data-place", "units");
+    await slot(page).tap();
+    await inPlace(page, true);
+    await slot(page).tap(); // a second tap on slot 2 while it is the place: its sheet again, the CAS row puts CAS back
+    await expect(page.getByTestId("sheet-title")).toHaveText("Slot 2");
+    await tap(page, ["d2"]);
+    await expect(slot(page)).toHaveAttribute("data-place", "cas");
+    await expect(slot(page)).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("Apps lists Units at 5; picked, it has its own empty history and line; Home's stay as they were", async ({ page }) => {
     await tap(page, ["d7", "d2", "enter", "d1", "d2"]);
     await expect(rows(page)).toHaveCount(1);
     await tap(page, ["@place"]);
@@ -86,7 +113,7 @@ test.describe("Units, the place (R1008)", () => {
     await expect(page.getByTestId("tab-home")).toHaveAttribute("aria-selected", "true");
     expect(await line(page), "Home's line as it was left").toBe("12");
     await expect(rows(page)).toHaveCount(1);
-    await slot(page).tap();
+    await tap(page, ["@place", "d5"]);
     await inPlace(page);
     expect(await line(page), "Units' line as it was left").toBe("3");
     await expect(rows(page)).toHaveCount(0);
@@ -109,7 +136,7 @@ test.describe("Units, the place (R1008)", () => {
     await tap(page, ["@home"]);
     expect(await line(page), "Home's line unchanged").toBe("72");
     await expect(rows(page)).toHaveCount(0);
-    // back through Apps (row 5, now in slot 2); a relaunch in Units comes back to Units, its row with it
+    // back through Apps (row 5); a relaunch in Units comes back to Units, its row with it
     await tap(page, ["@place", "d5"]);
     await inPlace(page);
     await expect(rows(page)).toHaveCount(1);
@@ -189,7 +216,7 @@ test.describe("Units, the place (R1008)", () => {
     const home = await relaunch(units);
     expect(await home.evaluate(() => window.n62.session.view)).toBe("home");
     expect(await line(home), "Home's line after a kill in Home").toBe("12");
-    await slot(home).tap();
+    await tap(home, ["@place", "d5"]);
     await inPlace(home);
     expect(await line(home), "Units' line after a kill in Home").toBe("3");
   });
@@ -222,7 +249,7 @@ test.describe("Units, the place (R1008)", () => {
     expect(await line(page)).toBe("3");
     await tap(page, ["@home", "d4"]);
     await back("1+2", "Home's typing taken back, never Units' line");
-    await slot(page).tap();
+    await tap(page, ["@place", "d5"]);
     await inPlace(page);
     await tap(page, ["d5"]);
     await back("3", "Units' kept line, never Home's");
