@@ -85,7 +85,7 @@ function readStored(v: unknown): Stored {
  *  own (`{"v":0,"gap":n}`, which the reader reads as a line with no result); a comment line before a .py's text. */
 function withGap(file: string, text: string, n: number): string {
   if (n <= 0) return text;
-  if (file.endsWith(".py")) return `# N62: gap: ${n} earlier cells were dropped\n${text}`;
+  if (file.endsWith(".py")) return `# n62: gap: ${n} earlier cells were dropped\n${text}`;
   const end = text.indexOf("\n");
   const first = end < 0 ? text : text.slice(0, end);
   if (/^\{.+\}$/.test(first) && first !== "{}") return `${first.slice(0, -1)},"gap":${n}}${text.slice(first.length)}`;

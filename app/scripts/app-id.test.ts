@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// A77: the Android identity is N62, application id dev.n62.calc (decisions.md "The name N62"); after v0.1.0 it never changes.
+// A77: the Android identity is n62, application id dev.n62.calc (decisions.md "The name n62"); after v0.1.0 it never changes.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -20,13 +20,13 @@ describe("the application id dev.n62.calc (A77)", () => {
   it("Capacitor's appId and appName", () => {
     const cap = read("app/capacitor.config.ts");
     expect(cap).toContain(`appId: '${ID}'`);
-    expect(cap).toContain("appName: 'N62'");
+    expect(cap).toContain("appName: 'n62'");
   });
 
-  it("strings.xml: the launcher says N62", () => {
+  it("strings.xml: the launcher says n62", () => {
     const s = read("android/app/src/main/res/values/strings.xml");
-    expect(s).toContain('<string name="app_name">N62</string>');
-    expect(s).toContain('<string name="title_activity_main">N62</string>');
+    expect(s).toContain('<string name="app_name">n62</string>');
+    expect(s).toContain('<string name="title_activity_main">n62</string>');
     expect(s).toContain(`<string name="package_name">${ID}</string>`);
     expect(s).toContain(`<string name="custom_url_scheme">${ID}</string>`);
   });
@@ -39,11 +39,11 @@ describe("the application id dev.n62.calc (A77)", () => {
     expect(existsSync(join(repo, "android/app/src/main/java/io"))).toBe(false);
   });
 
-  it("the F-Droid draft is fdroid/dev.n62.calc.yml with the N62 names", () => {
+  it("the F-Droid draft is fdroid/dev.n62.calc.yml with the n62 names", () => {
     const r = read("fdroid/dev.n62.calc.yml");
     expect(r).toContain("metadata/dev.n62.calc.yml");
-    expect(r).toMatch(/^AutoName: N62$/m);
-    expect(r).toMatch(/^AuthorName: N62 contributors$/m);
+    expect(r).toMatch(/^AutoName: n62$/m);
+    expect(r).toMatch(/^AuthorName: n62 contributors$/m);
     expect(r).toMatch(/^WebSite: https:\/\/n62\.dev\/$/m);
     expect(r).toMatch(/^SourceCode: https:\/\/github\.com\/n62-dev\/n62$/m);
     expect(r).toMatch(/^IssueTracker: https:\/\/github\.com\/n62-dev\/n62\/issues$/m);

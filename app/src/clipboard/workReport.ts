@@ -164,7 +164,7 @@ export function workReport(items: readonly HistoryItem[], look: ReportLook, head
   const s = look.settings;
   const time = `${day(head.now)} ${pad(head.now.getHours())}:${pad(head.now.getMinutes())}`;
   const header = [
-    `N62 ${head.version} · ${tc("report.preview")}`,
+    `n62 ${head.version} · ${tc("report.preview")}`,
     "",
     `# ${tc("report.title")}, ${time}`,
     "",

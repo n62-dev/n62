@@ -3,9 +3,9 @@
      `{version}` becomes DATA_VERSION, `{libraryVersion}` the version a library file is stamped with
      (LIBRARY_FORMAT.written, G342), and these comment lines are left out. views/aiFormat.test.ts imports the worked
      example on the real engine, so the copied text never lies. Rules: engine/library.ts, docs/archive/r10-connector.md 1. -->
-# N62 file formats (text 1: a library file is stamped {libraryVersion}, a backup's records {version})
+# n62 file formats (text 1: a library file is stamped {libraryVersion}, a backup's records {version})
 
-You are writing a file for N62, a calculator app for engineers whose engine is Giac (the CAS of Xcas). Write only what this text allows. The app checks the whole file before it changes anything, and refuses all of it at the first problem, with the line number.
+You are writing a file for n62, a calculator app for engineers whose engine is Giac (the CAS of Xcas). Write only what this text allows. The app checks the whole file before it changes anything, and refuses all of it at the first problem, with the line number.
 
 ## Part 1: a library of functions and values
 
@@ -19,7 +19,7 @@ You are writing a file for N62, a calculator app for engineers whose engine is G
 ### Names
 - ASCII letters, digits and `_`, starting with a letter; each name once per file.
 - Not a Giac built-in (`sq`, `Beta`, `median`, …): the app refuses it and says which.
-- Not one of N62's own names: a name that starts with `pas` (lower case), a name that ends in `_` (except the letters N62 writes so: `beta_`, `gamma_`, `epsilon_`, `Gamma_`, `Phi_`, `Pi_`, `Psi_`, `e_`, `i_`), and its helpers such as `sigfig` and `pcasans`.
+- Not one of n62's own names: a name that starts with `pas` (lower case), a name that ends in `_` (except the letters n62 writes so: `beta_`, `gamma_`, `epsilon_`, `Gamma_`, `Phi_`, `Pi_`, `Psi_`, `e_`, `i_`), and its helpers such as `sigfig` and `pcasans`.
 - A name the user already defined differently is listed, and replaced only once the user agrees.
 
 ### The description
@@ -28,12 +28,12 @@ You are writing a file for N62, a calculator app for engineers whose engine is G
 ### Test lines
 - `// test: <expression>` after a definition, as many as you like. After the whole file is defined, each must give `true` (or 1), or the file is refused.
 - One expression per test. A test must not assign a name or change a setting.
-- Tests run on plain Giac: in radians, without N62's exact-first evaluation. Write exact values (`2+2+8/3`, `5/2`) and a tolerance where a float is involved (`abs(f(2)-1.234) < 1e-9`). A test is a guard, not a proof.
+- Tests run on plain Giac: in radians, without n62's exact-first evaluation. Write exact values (`2+2+8/3`, `5/2`) and a tolerance where a float is involved (`abs(f(2)-1.234) < 1e-9`). A test is a guard, not a proof.
 - Giac's `==` between symbolic expressions compares their form: write `simplify(a - b) == 0`, not `a == b`.
 
 ### Bodies and values
 - Raw Giac in radians: `sin(x)` takes radians; the app follows the user's angle mode when the function is called.
-- `==` and `!=` in a body that is not a program are N62's value test, as typed on the keys (`f(x):=x==1/2`); a `// test:` line and a program (braces, `;`) keep Giac's `==`.
+- `==` and `!=` in a body that is not a program are n62's value test, as typed on the keys (`f(x):=x==1/2`); a `// test:` line and a program (braces, `;`) keep Giac's `==`.
 - A decimal such as `9.81` is a Giac float. Write an exact constant as a fraction: `980665/100000`.
 - A body assigns only its parameters and names declared with `local`. A value assigns nothing.
 - Nothing may change the engine's state: no setting (`Digits`, `angle_radian`, …), no `purge`, `restart`, `assume`, `read`, `write`, `sto`, `=>`, and no string that Giac evaluates (`expr("…")`).
@@ -44,7 +44,7 @@ You are writing a file for N62, a calculator app for engineers whose engine is G
 - A line at column 0 that is not a comment, a blank line or a definition (`assume(x>0)`, `1+1`).
 - A second statement after `;`; a bracket never closed; an indented line outside a definition; a test line before any definition.
 - A body or value that changes the engine's state or assigns a name that is not local.
-- A built-in name, one of N62's own names, the same name twice.
+- A built-in name, one of n62's own names, the same name twice.
 - A definition without its description, or a description over 120 characters.
 - A test that does not give `true`.
 
@@ -172,4 +172,4 @@ The backup is one JSON file. It holds the app's own stored records, so you write
 
 ## Part 3: the work report (☰ › Export › Work report; a preview, its form can change)
 
-N62 writes this file; it never reads it. About this file: Markdown that a person reads and a program can parse. The first line names the N62 version; the list under the title gives the settings that change a value. Angle mode at export: the mode when the file was written; a row keeps the value it was computed with when the mode changes. Each step is one history row, under a heading `## Step n`, as a list of `Name: text` lines. Input: the entry as typed. Angle: the angle mode the step was computed in, when it differs from the mode at export, or `not recorded`; a step without it was computed in the mode at export. Mark: `= exact` (the value shown is exact), `≈` (rounded; every digit shown is confirmed) or `⚠` (not every digit shown is confirmed, or not checked), each followed by its reason. Word: the word size and sign a value shown in a base (`0x`, `0b`, `0o`) is drawn in, in the list under the title; only when a step is, or a step is a word operation (shl, shr, rotl, rotr, bnot). A step of a word operation run in another word than the one under the title has its own Word line. Value: the result as shown, in the decimal mark the header names and without digit groups, with its unit; a result of the unit view holds `± σ` before the unit. A negative number in a signed word is shown in two's complement, followed by its decimal: `0xFF` (decimal `-1`). Uncertainty: `± σ` of every value that has one (a constant's too), the standard uncertainty (σ, one standard deviation). Uses: the stored values the input read. Note: a line the history showed under the row. Error: the message of an entry that failed. A step without a Mark line has no number to mark.
+n62 writes this file; it never reads it. About this file: Markdown that a person reads and a program can parse. The first line names the n62 version; the list under the title gives the settings that change a value. Angle mode at export: the mode when the file was written; a row keeps the value it was computed with when the mode changes. Each step is one history row, under a heading `## Step n`, as a list of `Name: text` lines. Input: the entry as typed. Angle: the angle mode the step was computed in, when it differs from the mode at export, or `not recorded`; a step without it was computed in the mode at export. Mark: `= exact` (the value shown is exact), `≈` (rounded; every digit shown is confirmed) or `⚠` (not every digit shown is confirmed, or not checked), each followed by its reason. Word: the word size and sign a value shown in a base (`0x`, `0b`, `0o`) is drawn in, in the list under the title; only when a step is, or a step is a word operation (shl, shr, rotl, rotr, bnot). A step of a word operation run in another word than the one under the title has its own Word line. Value: the result as shown, in the decimal mark the header names and without digit groups, with its unit; a result of the unit view holds `± σ` before the unit. A negative number in a signed word is shown in two's complement, followed by its decimal: `0xFF` (decimal `-1`). Uncertainty: `± σ` of every value that has one (a constant's too), the standard uncertainty (σ, one standard deviation). Uses: the stored values the input read. Note: a line the history showed under the row. Error: the message of an entry that failed. A step without a Mark line has no number to mark.

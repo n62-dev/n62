@@ -214,10 +214,10 @@ describe("summarizePyDiff (G215)", () => {
     expect(summarizePyDiff(ok, 0)).toEqual({ ok: true, detail: "75 of 78 rows agree at 12 digits, 3 not translated, 3.9 s" });
   });
   it("names the line of a problem", () => {
-    const out = "  pydiff degrees: line 3: _1 = cos(rad(30))  # N62: = 1/2: Python 0.866025403784, N62 0.5 (12 digits)\nPYDIFF FAILED: 1 problem; 7 groups, 78 rows: 75 compared at 12 digits, 3 not translated; sympy 1.14.0; total 3.9 s";
+    const out = "  pydiff degrees: line 3: _1 = cos(rad(30))  # n62: = 1/2: Python 0.866025403784, n62 0.5 (12 digits)\nPYDIFF FAILED: 1 problem; 7 groups, 78 rows: 75 compared at 12 digits, 3 not translated; sympy 1.14.0; total 3.9 s";
     const s = summarizePyDiff(out, 1);
     expect(s.ok).toBe(false);
-    expect(s.detail).toBe("degrees: line 3: _1 = cos(rad(30))  # N62: = 1/2: Python 0.866025403784, N62 0.5 (12 digits); PYDIFF FAILED: 1 problem");
+    expect(s.detail).toBe("degrees: line 3: _1 = cos(rad(30))  # n62: = 1/2: Python 0.866025403784, n62 0.5 (12 digits); PYDIFF FAILED: 1 problem");
   });
   it("a venv without the packages is a failure with the install line", () => {
     const s = summarizePyDiff("PYDIFF FAILED: sympy, pint and uncertainties are not all in x; install them: pip install sympy==1.14.0", 1);

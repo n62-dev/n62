@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R138: the app is N62 (decisions.md "The name N62"). The stored names, the stamps and the file names change once; the
+// R138: the app is n62 (decisions.md "The name n62"). The stored names, the stamps and the file names change once; the
 // readers also take the old marker and stamps (an old backup file, an old library file), the writers write the new ones.
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -124,7 +124,7 @@ describe("the backup (R138)", () => {
   });
 });
 
-describe("R153: a look naming Teal (taken out) restores as N62", () => {
+describe("R153: a look naming Teal (taken out) restores as n62", () => {
   it("from a backup's settings and a preset in it", () => {
     const f = fixture();
     const settings = f.parts["settings"]!["value"] as { look: Record<string, unknown> };
@@ -141,11 +141,11 @@ describe("R153: a look naming Teal (taken out) restores as N62", () => {
 });
 
 describe("the house look (R138)", () => {
-  it("is n62, named N62", () => {
+  it("is n62, named n62", () => {
     expect(FAMILY_IDS[0]).toBe("n62");
     expect(FAMILY_IDS).not.toContain("pascaline");
     expect(defaultLook().family).toBe("n62");
-    expect(familyOf("n62").name).toBe("N62");
+    expect(familyOf("n62").name).toBe("n62");
   });
   it("a stored preset holding the look pascaline reads as n62", () => {
     const { record } = readPresets({ presets: [{ id: 1, name: "A", groups: { look: { family: "pascaline" }, mode: { angle: "deg" } } }], active: null, next: 2 });

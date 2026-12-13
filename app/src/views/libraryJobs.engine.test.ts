@@ -71,7 +71,7 @@ const beams = readFileSync(new URL("../../../tools/probes/library/beams.txt", im
 describe.skipIf(!giacAvailable())("the library through the Calc port (real Giac)", () => {
   it("the format for your AI: its worked example imports, its five tests pass, and it names this version (derived)", { timeout: 30_000 }, async () => {
     const format = aiFormat();
-    expect(format.split("\n")[0]).toBe(`# N62 file formats (text 1: a library file is stamped ${LIBRARY_FORMAT.written}, a backup's records ${DATA_VERSION})`);
+    expect(format.split("\n")[0]).toBe(`# n62 file formats (text 1: a library file is stamped ${LIBRARY_FORMAT.written}, a backup's records ${DATA_VERSION})`);
     expect(format).not.toMatch(/SPDX|<!--|\{version\}/);
     const example = formatExample(format);
     expect(example.split("\n")[0]).toBe(`// n62 library ${LIBRARY_FORMAT.written}`);

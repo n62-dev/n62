@@ -129,7 +129,7 @@ test("a file with a part from a newer version is refused with its message, and n
   const before = await state(page);
 
   await pick(page, { name: "newer.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(b)) });
-  await expect(page.getByTestId("notice")).toHaveText(`Definitions: made by a newer N62 (version ${v + 1}; this one reads up to ${v})`);
+  await expect(page.getByTestId("notice")).toHaveText(`Definitions: made by a newer n62 (version ${v + 1}; this one reads up to ${v})`);
   await expect(page.getByTestId("sheet-title")).toHaveCount(0); // no restore sheet
   expect(await state(page)).toEqual(before);
   expect(await page.evaluate(() => window.n62.session.settings.digits)).toBe(8);

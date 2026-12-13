@@ -160,7 +160,7 @@ test("Menu: Copy as › Python gives the row as a sympy script (R181)", async ({
   await done(page, 1);
   await pickCopyAs(page, "Python");
   await expect.poll(() => clipboard(page)).toContain("Rational(1, 3)");
-  expect((await clipboard(page)).split("\n")[0]).toMatch(/^# N62 .*Copy as Python/);
+  expect((await clipboard(page)).split("\n")[0]).toMatch(/^# n62 .*Copy as Python/);
 });
 
 test("☰ 4 Export › Python saves the session as n62-<date>.py (R181)", async ({ page }) => {
@@ -351,11 +351,11 @@ test("G784 controls: 2+3·i with Shift + 2 (the constant) and e² from the eˣ k
 });
 
 // G784f1: Paste reads one number, so a copied name cannot come back as its row (docs/04 2.6; whether Paste reads names: decisions.md,
-// Needs the user). A text N62 copied from a row with a name (a stand-in turned into its letter) is refused, named, not read as
+// Needs the user). A text n62 copied from a row with a name (a stand-in turned into its letter) is refused, named, not read as
 // another value: `2*i` from the name i would paste as the constant i (principle 3). The copy is remembered across a reload.
 const NAME_NOTICE = "Paste: the copy holds a name, not a number";
 
-test("G784f1: Paste of 2i (hardware i) copied by N62 is refused, the line stays empty; after a reload too", async ({ page }) => {
+test("G784f1: Paste of 2i (hardware i) copied by n62 is refused, the line stays empty; after a reload too", async ({ page }) => {
   await typed(page, "2i", 1);
   await tap(page, KEYCOPY);
   await expect.poll(() => clipboard(page)).toBe("2*i");

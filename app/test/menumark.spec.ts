@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R143 (owner, 2026-11-06): every keytop legend whose layer opens a sheet instead of typing carries the mark ▾ (drawn in CSS on
-// `data-opens`, in the legend's own colour); no typing legend does; a user key set to Menu shows it. N62 Dark and Light, Plain
+// `data-opens`, in the legend's own colour); no typing legend does; a user key set to Menu shows it. n62 Dark and Light, Plain
 // keys on and off, High contrast on and off; the keys' text is not shrunk for it at 360 px.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -51,7 +51,7 @@ const legends = (page: Page): Promise<Seen[]> =>
 
 const LOOKS: [string, string, string][] = [["dark", "normal", "colour"], ["light", "normal", "colour"], ["dark", "normal", "plain"], ["light", "normal", "plain"], ["dark", "high", "plain"], ["light", "high", "colour"]];
 for (const [brightness, contrast, keys] of LOOKS)
-  test(`the legends that open a sheet carry ▾, no typing legend does: N62 ${brightness}, ${keys} keys, ${contrast} contrast`, async ({ page }) => {
+  test(`the legends that open a sheet carry ▾, no typing legend does: n62 ${brightness}, ${keys} keys, ${contrast} contrast`, async ({ page }) => {
     await open(page);
     await look(page, brightness, contrast, keys);
     // (R728: the CAS view too, where the letter line draws lower case; no letter carries the mark there either)
@@ -148,7 +148,7 @@ test("at 360 px the mark never shrinks Vars, Math, Tmpl or α∞ by more than 5 
 // R861 (the owner's bug list 2026-11-22, point 12): in the unit view (Shift + Tmpl) the pad's Math cell still opens a sheet (Find on
 // units), so its face "Find" keeps its ▾; σ (Shift + 1's uncertainty sheet, passed through over the prefix cell d1, R327) keeps its
 // own, and so does Store (Shift + ᴇ's "Store in", passed through over the mol cell emark, R353, R912); no other cell (units, prefixes, ops, ⌫, Enter and Eval, the user cells) carries one, and the keys that are no cell keep the
-// main view's rule. N62 Dark and Light, Plain keys off and on, at both phone widths.
+// main view's rule. n62 Dark and Light, Plain keys off and on, at both phone widths.
 for (const [w, h] of [[412, 915], [360, 740]] as const)
   test(`in the unit view the legends that open a sheet carry ▾: ${w} × ${h}`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });

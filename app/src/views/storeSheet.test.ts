@@ -173,9 +173,9 @@ describe("letters typed in the store sheet (R804)", () => {
     if (p.kind === "run") p.item.run?.();
     expect(stored).toEqual(["Q"]);
   });
-  it("R804f1: a name N62 refuses reads the parser's reason, never \"is free\"; Q stays free; mean (Giac's) is refused at Enter only (G354)", () => {
+  it("R804f1: a name n62 refuses reads the parser's reason, never \"is free\"; Q stays free; mean (Giac's) is refused at Enter only (G354)", () => {
     const refusal: Record<string, string> = {
-      sigfig: "sigfig is one of N62's own names",
+      sigfig: "sigfig is one of n62's own names",
       sin: "sin is a built-in name: store into another name",
       pi: "pi is a built-in name: store into another name",
     };

@@ -64,7 +64,7 @@ function session(comma = false): Session {
 }
 
 const header = (mark: string): string[] => [
-  "N62 0.1.0 · preview: the form of this file can change",
+  "n62 0.1.0 · preview: the form of this file can change",
   "",
   "# Work report, 2026-11-14 09:05",
   "",

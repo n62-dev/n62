@@ -96,8 +96,8 @@ describe("allocation (pure, Giac's free test injected)", () => {
   it("skips our tables and pas…; a stored plain name is its own; a known display keeps its name", () => {
     expect(engine(allocate("Δx", { ...taken(), ours: (n) => n === "Deltax" }, isGiacFree))).toBe("Deltax_");
     expect(engine(allocate("rate", taken([], ["rate"]), isGiacFree))).toBe("rate");
-    expect(engine(allocate("sigfig", taken(), isGiacFree))).toBe("refused: sigfig is one of N62's own names");
-    expect(engine(allocate("pasα", taken(), isGiacFree))).toBe("refused: pasα starts with pas, which N62 keeps for its own names");
+    expect(engine(allocate("sigfig", taken(), isGiacFree))).toBe("refused: sigfig is one of n62's own names");
+    expect(engine(allocate("pasα", taken(), isGiacFree))).toBe("refused: pasα starts with pas, which n62 keeps for its own names");
     expect(allocate("ΔT", taken([{ display: "ΔT", engine: "DeltaT_" }]), isGiacFree)).toEqual({ pair: { display: "ΔT", engine: "DeltaT_" }, fresh: false });
     expect(allocate("θ", taken(), isGiacFree)).toEqual({ pair: { display: "θ", engine: "theta" }, fresh: false });
     expect(allocate("e", taken(), isGiacFree)).toEqual({ pair: { display: "e", engine: "e_" }, fresh: false });
@@ -166,8 +166,8 @@ describe("the bijection and its cap", () => {
   });
   it("at the cap a new display is refused with the cap's words, never aliased, renamed or given a used engine name", () => {
     const full = taken(spelled(MAX_SPELLED));
-    expect(engine(allocate("σmax", full, isGiacFree))).toBe("refused: N62 keeps at most 1,000 names spelled differently from their letters");
-    expect(engine(allocate("DeltaT0", full, isGiacFree))).toBe("refused: N62 keeps at most 1,000 names spelled differently from their letters");
+    expect(engine(allocate("σmax", full, isGiacFree))).toBe("refused: n62 keeps at most 1,000 names spelled differently from their letters");
+    expect(engine(allocate("DeltaT0", full, isGiacFree))).toBe("refused: n62 keeps at most 1,000 names spelled differently from their letters");
     expect(engine(allocate("rate", full, isGiacFree))).toBe("rate"); // plain: no new spelling
     expect(engine(allocate("ΔT7", full, isGiacFree))).toBe("DeltaT7"); // already a pair
   });

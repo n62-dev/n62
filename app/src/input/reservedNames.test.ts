@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// G341 (F210): a name that starts with `pas` is N62's, wherever the user types it. Our Giac text keeps its helpers and
+// G341 (F210): a name that starts with `pas` is n62's, wherever the user types it. Our Giac text keeps its helpers and
 // stores under such names (Solve's root is `pasx`, engine/solve1.ts), so a typed one read or replaced ours. Letters typed
 // one by one multiply (p·a·s·x); a name of several letters is typed as `\operatorname{…}` (a call, a function's name,
 // a stored value Vars inserts: R258), which is where the parser reads it. No engine.
@@ -23,7 +23,7 @@ const solveEquation = (latex: string): string =>
 
 describe("G341: a typed name that starts with pas is refused with the reason", () => {
   for (const n of OURS) {
-    const why = new RegExp(`^${n} starts with pas, which N62 keeps for its own names`);
+    const why = new RegExp(`^${n} starts with pas, which n62 keeps for its own names`);
     it(`${n}: as a value, a call, the target after ▶, a function's name and its parameter, in Solve's equation`, () => {
       expect(() => latexToGiac(op(n), holding(n)), "value").toThrow(why);
       expect(() => latexToGiac(call(n)), "call").toThrow(why);
@@ -47,8 +47,8 @@ describe("G341: a typed name that starts with pas is refused with the reason", (
   });
 
   it("pcasans, CAS's answer slot, is refused too (a typed call read CAS's last answer: step 1)", () => {
-    expect(() => latexToGiac(call("pcasans"))).toThrow(/^pcasans is one of N62's own names/);
-    expect(() => latexToGiac(op("pcasans"), holding("pcasans"))).toThrow(/^pcasans is one of N62's own names/);
+    expect(() => latexToGiac(call("pcasans"))).toThrow(/^pcasans is one of n62's own names/);
+    expect(() => latexToGiac(op("pcasans"), holding("pcasans"))).toThrow(/^pcasans is one of n62's own names/);
   });
 
   it("the store line refuses `7 ▶ pasx` and stores nothing (the line's one store path, the store sheet's too)", () => {

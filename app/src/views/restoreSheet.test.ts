@@ -79,7 +79,7 @@ describe("the restore sheet", () => {
     const showMenu = vi.fn();
     const bad = { ...file, parts: { ...file.parts, defs: { "@n62": DATA_VERSION + 1, value: [] } } };
     await offerRestore(new File([JSON.stringify(bad)], "b.json"), { showMenu } as unknown as AppShell, (m) => said.push(m));
-    expect(said).toEqual([`Definitions: made by a newer N62 (version ${DATA_VERSION + 1}; this one reads up to ${DATA_VERSION})`]);
+    expect(said).toEqual([`Definitions: made by a newer n62 (version ${DATA_VERSION + 1}; this one reads up to ${DATA_VERSION})`]);
     expect(showMenu).not.toHaveBeenCalled();
     await offerRestore(new File([JSON.stringify(file)], "b.json"), { showMenu } as unknown as AppShell, (m) => said.push(m));
     expect(showMenu).toHaveBeenCalledWith(dataText("restore.title"), expect.any(Array), { remember: false });

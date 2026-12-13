@@ -29,7 +29,7 @@ const STALE_GOLDEN_README = `# Golden cases
 | \`oracle-counts.json\` | \`{ "exact": 1, "mpmath": 1 }\` | x |
 | \`g2.yaml\` | 71 items | x |
 `;
-const FRESH_README = `# N62\n\n## What it does\n\n- x\n\n## Why trust it\n\n${MARK_BEGIN}\n\nold\n\n${MARK_END}\n\n## Coming next\n`;
+const FRESH_README = `# n62\n\n## What it does\n\n- x\n\n## Why trust it\n\n${MARK_BEGIN}\n\nold\n\n${MARK_END}\n\n## Coming next\n`;
 
 beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), "n62-trust-"));
@@ -172,7 +172,7 @@ describe("the sentences and the trap table", () => {
 
   it("reads the traps from the golden rows", () => {
     const t = trapTable(trustFacts(tmp)).split("\n");
-    expect(t[0]).toBe("| Trap | N62 | True value | Ordinary IEEE double |");
+    expect(t[0]).toBe("| Trap | n62 | True value | Ordinary IEEE double |");
     expect(t).toContain("| Rump's expression at (77617, 33096) | ≈ -0.827396059947 | -54767/66192 | about ±1.18E21; the sign depends on evaluation order |");
     expect(t).toContain("| `1-cos(10⁻⁸)` (RAD) | ≈ 5E-17 | 4.99999999999999995833E-17 | 0 |");
     expect(t).toContain("| `(1+10⁻¹⁶)^(10¹⁶)` | ≈ 2.71828182846 | 2.71828182845904509945 | 1 |");

@@ -200,9 +200,9 @@ function trapTruth(t: (typeof TRAPS)[number], note: string): string {
   return truth;
 }
 
-/** The trap table (markdown): N62's shown value and the true value come from the golden rows. */
+/** The trap table (markdown): n62's shown value and the true value come from the golden rows. */
 export function trapTable(f: TrustFacts): string {
-  const out = ["| Trap | N62 | True value | Ordinary IEEE double |", "|---|---|---|---|"];
+  const out = ["| Trap | n62 | True value | Ordinary IEEE double |", "|---|---|---|---|"];
   for (const t of TRAPS) {
     const row = f.golden.traps[t.id];
     if (!row) throw new Error(`trust: no golden row ${t.id}`);
