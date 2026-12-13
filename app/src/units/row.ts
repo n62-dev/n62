@@ -11,7 +11,7 @@ import { homeItem, readsAngleOf } from "../state/resultItem.ts";
 import { uncDigitsOf } from "../engine/constUnc.ts";
 import { decimalToString } from "../engine/format.ts";
 import type { AngleUnit } from "../calc/port.ts";
-import type { AnsSnapshot, HistoryItem } from "../state/session.svelte.ts";
+import type { HistoryItem } from "../state/session.svelte.ts";
 import { quantityChip } from "./chip.ts";
 import { unitNamesText, unitWhyText } from "./messages.ts";
 import type { FormulaResult, Quantity, UnitRow, UnitSlot } from "./types.ts";
@@ -34,13 +34,10 @@ export interface RowIn {
    *  other mode, R265) by the line's rule (state/resultItem.ts readsAngleOf); R315f1: the stored names with a unit that took a
    *  slot (UnitRequest.names), which the row keeps (UnitRow.slotNames); R346: `letters`, a name slot on the line (UnitRow.letters). */
   job?: { angle: AngleUnit; formula: string; names?: string[] | undefined; letters?: true | undefined };
-  /** R963 (bu-3): the Ans the line read, when it holds `\ans` (Session.ansOf, at the view's opening): the row draws, copies
-   *  and translates the value Ans had, as a Home row does (G642). */
-  ans?: AnsSnapshot | undefined;
 }
 
 /** The row of a unit result (no id yet: putRow gives it one). */
-export function unitRow({ line, chips, q, slots, input, digits, job, ans }: RowIn & { q: Quantity }): Omit<HistoryItem, "id"> {
+export function unitRow({ line, chips, q, slots, input, digits, job }: RowIn & { q: Quantity }): Omit<HistoryItem, "id"> {
   // a σ (an uncertain input or a constant with one) or a value flagged inexact went in: never "=" (as quantityChip)
   const inexact = q.unc !== undefined || q.value.facts.inexact === true;
   const chip = quantityChip(q);
@@ -81,7 +78,6 @@ export function unitRow({ line, chips, q, slots, input, digits, job, ans }: RowI
     ...home,
     ...(inexact ? { inexactInput: true } : {}),
     ...(Object.keys(chips).length ? { chips } : {}),
-    ...(ans ? { ans } : {}),
     units,
     ...(job ? { angle: job.angle } : {}),
     ...(readsAngleOf(job?.formula) ? { readsAngle: true as const } : {}),

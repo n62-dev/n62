@@ -63,9 +63,6 @@ async function t10(page: Page): Promise<void> {
 
 /** The note of a dropped unit on a Home row (R1008f1). */
 const HOME_NOTE = "unit dropped: Home has no units";
-/** The unit view's refusal of an Ans with a unit (R1009: Units' Enter goes through the view; R1010 gives Ans its unit). */
-const ANS_UNIT = "Ans has a unit here: use its row's chip";
-
 /** R1008f1: from Units, the last row's number into Home (▲ picks it, ☰ › 6), onto an empty line: Home's still holds the
  *  formula typed there before the units key (R1008), so it is cleared first. */
 async function toHome(page: Page): Promise<void> {
@@ -181,14 +178,15 @@ test.describe("the way back from the unit view (R63)", () => {
     await expect(lastRow(page).getByTestId("unit-dropped")).toHaveText(HOME_NOTE);
   });
 
-  test("after a unit result, 1 + 1 in Home gets no unit-dropped note, nor does Home's own Ans × 2; in Units, Ans × 2 is refused (R1009)", async ({ page }) => {
+  test("after a unit result, 1 + 1 in Home gets no unit-dropped note, nor does Home's own Ans × 2; in Units, Ans × 2 keeps the m (R1010)", async ({ page }) => {
     await t04(page);
     await leaveView(page);
     // the unit row is Units' last result: × on an empty line starts with Ans (docs/04 2.8), which is its chip
     await page.evaluate(() => window.n62.entry.clear());
-    await tap(page, ["mul", "d2", "enter", "enter"]); // (R1009: the 2's box, then Eval, which reads Ans's unit)
-    await expect(page.getByTestId("unit-message")).toHaveText(ANS_UNIT);
-    await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+    await tap(page, ["mul", "d2", "enter", "enter"]); // (R1009: the 2's box, then Eval; R1010: Ans's box holds its m)
+    await expect(result(page)).toHaveAttribute("data-unit", "m");
+    await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "0.314159265359 m");
+    await expect(page.locator('[data-status="done"]')).toHaveCount(2);
     await tap(page, ["@home"]);
     await page.waitForFunction(() => window.n62.session.view === "home");
     await page.evaluate(() => window.n62.entry.clear());
@@ -204,7 +202,7 @@ test.describe("the way back from the unit view (R63)", () => {
   });
 
   // G782 (G369): a chip in one ratio unit is its pure number in Home (derived: 0.0042 = 0.42 %, 0.42 % × 100 = 0.42)
-  test("0.0042 ▶ % is 0.42 %; its chip × 100 in Home is 0.42 with no unit-dropped note; Ans × 100 in Units is refused (R1009)", async ({ page }) => {
+  test("0.0042 ▶ % is 0.42 %; its chip × 100 in Home is 0.42 with no unit-dropped note; Ans × 100 in Units is 42 % (R1010)", async ({ page }) => {
     const find = page.getByTestId("find");
     await tap(page, ["d0", "dot", "d0", "d0", "d4", "d2"]);
     await unitsKey(page);
@@ -219,11 +217,14 @@ test.describe("the way back from the unit view (R63)", () => {
     await expect(result(page)).toHaveAttribute("data-text", "0.42");
     await expect(result(page)).toHaveAttribute("data-unit", "%");
     await leaveView(page);
-    // in Units, × on an empty line starts with Ans, the row's chip, whose % the boxes' Eval refuses as any unit
+    // in Units, × on an empty line starts with Ans, the row's chip, its % in its box (R1010): 0.42 % × 100 = 42 %
     await page.evaluate(() => window.n62.entry.clear());
     await tap(page, ["mul", "d1", "d0", "d0", "enter", "enter"]);
-    await expect(page.getByTestId("unit-message")).toHaveText(ANS_UNIT);
-    await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+    await expect(result(page)).toHaveAttribute("data-text", "42");
+    await expect(result(page)).toHaveAttribute("data-unit", "%");
+    await expect(page.locator('[data-status="done"]')).toHaveCount(2);
+    await leaveView(page);
+    await page.evaluate(() => window.n62.session.units.splice(-1, 1)); // (the % row is the one the number into Home takes)
     await toHome(page);
     // the chip shows 0.42 with % set apart, and keeps its unit (its value as shown, R61)
     expect(await entryValue(page)).toMatch(/^\\res\{\d+\}\{0\.42\\htmlStyle\{[^}]*\}\{\\,\\text\{\\%\}\}\}$/);
