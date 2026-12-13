@@ -40,6 +40,7 @@ The owner's other open items are in [backlog.md](backlog.md), "Needs the user". 
 The defaults that bind code and tests, one line each. A default changes when its "would change if" happens or the owner says so.
 
 **Entry and keys**
+- **R1009's boxes:** none empty: first; ⌫ keeps them unless the line is emptied.
 - **R1014 (run 2246):** F5, F7–F12 act in type mode too; a name prompt keeps its typing.
 - **R781f1's runs (run 2211):** Hand = Left keeps the order of the runs in `spec/keyboard.yaml` `runs:`: 7 8 9, 4 5 6, 1 2 3, Undo | Redo (⇤ | ⇥), the round pad's ◀ ▶, and 0 . ␣ too (else 0 stands under 3 and `0.` reads `. 0`); Select | Deselect (Copy | Paste) and ⚙ | Esc (Help | Clear) mirror, as the package says of the other keys. Would change if: the owner reads Select | Deselect as a run (one yaml line).
 - **R910, N62 Light's Shift (owner, 2026-12-02: merged):** Shift #5b2400 stays 0.079 (worst colour-blind eye) from the key text #062424, under the 0.12 of the other layers, so Enter keeps R843's 0.2685 from Shift; the picked row's edge and the current tab are near-white teal #eff5f5 (Dark) and near-black #001616 (Light). Would change if: the owner's look after 12-20 (Shift #9d3e00: 0.195, 0.126).

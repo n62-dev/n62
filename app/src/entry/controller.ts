@@ -9,7 +9,7 @@ import type { AngleUnit } from "../calc/port.ts";
 import { mathlive } from "../render/mathlive.svelte.ts";
 import type { Where } from "./appValue.ts";
 import { ANS_CHIP, constChip, resChip } from "./macros.ts";
-import { dropLeft } from "../units/kept.ts"; // R902: an edit or clear drops the unit view's left line
+import { clearLeft, dropLeft, lineEdited } from "../units/kept.ts"; // R1009: the unit view's boxes follow the line
 
 /** How an insert goes on the field (R746): as given (false), a result as drawn (true), or an exact result's chip (entry/oneTerm.ts resultOnLine). */
 type Term = boolean | Chip | "pick" | "paste";
@@ -156,7 +156,7 @@ export class EntryController {
     return pruneChips(this.table, this.value);
   }
   clear(): void {
-    dropLeft(); // R902: the unit view's left line is gone (Store ▶, Enter, Esc)
+    clearLeft(this.mf?.value); // R1009: the line's boxes go with it (Store ▶, Enter, Esc); Undo brings both back
     this.recalledIn = null;
     this.queue = [];
     this.pendingValue = undefined;
@@ -209,7 +209,7 @@ export class EntryController {
   insert(latex: string, term: Term = false, consts?: ChipTable): void {
     this.touched = true;
     this.recalledIn = null;
-    dropLeft(); // R902
+    lineEdited(undefined, false); // R1009: an edit: the boxes stay with the line
     this.onEdit();
     if (!this.mf) return void this.queue.push({ kind: "put", latex, term, ...(consts ? { consts } : {}) }); // R298: in its place among the queued keys
     this.put(latex, term, consts);
@@ -261,7 +261,7 @@ export class EntryController {
     }
     const before = this.mf.value;
     this.onField?.(this.mf, a, this.grown, this.decimalComma, this.shell);
-    if (this.mf.value !== before) (this.recalledIn = null), dropLeft(); // (a cursor key leaves the recall, and R902's left line, as they were)
+    if (this.mf.value !== before) (this.recalledIn = null), lineEdited(this.mf.value, a.kind === "cmd" && (a.name === "undo" || a.name === "redo")); // (a cursor key leaves the recall as it was)
   }
 
   /** R279: Select (`grow`) or Deselect on the line (entry/grow.ts); false where the key does nothing. */

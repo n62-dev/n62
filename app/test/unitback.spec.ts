@@ -61,9 +61,10 @@ async function t10(page: Page): Promise<void> {
   await expect(result(page).locator(".value")).toHaveText("39.5 ± 1.2");
 }
 
-/** The two notes of a dropped unit (R1008f1): a Home row's, and a row's in Units' own list. */
+/** The note of a dropped unit on a Home row (R1008f1). */
 const HOME_NOTE = "unit dropped: Home has no units";
-const UNITS_NOTE = "unit dropped: computed without units";
+/** The unit view's refusal of an Ans with a unit (R1009: Units' Enter goes through the view; R1010 gives Ans its unit). */
+const ANS_UNIT = "Ans has a unit here: use its row's chip";
 
 /** R1008f1: from Units, the last row's number into Home (▲ picks it, ☰ › 6), onto an empty line: Home's still holds the
  *  formula typed there before the units key (R1008), so it is cleared first. */
@@ -161,11 +162,10 @@ test.describe("the way back from the unit view (R63)", () => {
     expect(line).toMatch(/^\\res\{\d+\}\{0\.157079632679\\htmlStyle\{color:var\(--muted\);font-size:smaller\}\{\\,\\text\{m\}\}\}$/);
     // its value: R61's quantityChip, the exact number in the unit shown with its unit as label and slot
     expect(await lineChip(page)).toEqual({ value: "1/20*pi", exact: true, unit: { text: "m", dim: "m1", slot: { tokens: [{ unit: "m" }] } } });
-    await tap(page, ["mul", "d2", "enter"]);
+    await tap(page, ["mul", "d2", "enter", "enter"]); // R1009: the boxes (the chip's holds its m), then on the last it calculates
     await expect(page.locator('[data-status="done"]')).toHaveCount(2);
-    await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "0.314159265359");
+    await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "0.314159265359 m");
     await expect(lastRow(page).getByTestId("mark")).toHaveText("≈");
-    await expect(lastRow(page).getByTestId("unit-dropped")).toHaveText(UNITS_NOTE); // (a row in Units' list: not Home's words)
     // Ans after a unit result is the same chip
     await page.evaluate(() => window.n62.session.units.splice(-1, 1));
     const ans = await page.evaluate(() => window.n62.session.lastChip("units")); // (R1008: both rows are Units')
@@ -181,15 +181,14 @@ test.describe("the way back from the unit view (R63)", () => {
     await expect(lastRow(page).getByTestId("unit-dropped")).toHaveText(HOME_NOTE);
   });
 
-  test("after a unit result, 1 + 1 in Home gets no unit-dropped note, nor does Home's own Ans × 2; in Units, Ans × 2 gets Units' note", async ({ page }) => {
+  test("after a unit result, 1 + 1 in Home gets no unit-dropped note, nor does Home's own Ans × 2; in Units, Ans × 2 is refused (R1009)", async ({ page }) => {
     await t04(page);
     await leaveView(page);
     // the unit row is Units' last result: × on an empty line starts with Ans (docs/04 2.8), which is its chip
     await page.evaluate(() => window.n62.entry.clear());
-    await tap(page, ["mul", "d2", "enter"]);
-    await expect(page.locator('[data-status="done"]')).toHaveCount(2);
-    await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "0.314159265359");
-    await expect(lastRow(page).getByTestId("unit-dropped")).toHaveText(UNITS_NOTE);
+    await tap(page, ["mul", "d2", "enter", "enter"]); // (R1009: the 2's box, then Eval, which reads Ans's unit)
+    await expect(page.getByTestId("unit-message")).toHaveText(ANS_UNIT);
+    await expect(page.locator('[data-status="done"]')).toHaveCount(1);
     await tap(page, ["@home"]);
     await page.waitForFunction(() => window.n62.session.view === "home");
     await page.evaluate(() => window.n62.entry.clear());
@@ -205,7 +204,7 @@ test.describe("the way back from the unit view (R63)", () => {
   });
 
   // G782 (G369): a chip in one ratio unit is its pure number in Home (derived: 0.0042 = 0.42 %, 0.42 % × 100 = 0.42)
-  test("0.0042 ▶ % is 0.42 %; its chip × 100 in Home is 0.42 with no unit-dropped note, and Ans × 100 in Units too", async ({ page }) => {
+  test("0.0042 ▶ % is 0.42 %; its chip × 100 in Home is 0.42 with no unit-dropped note; Ans × 100 in Units is refused (R1009)", async ({ page }) => {
     const find = page.getByTestId("find");
     await tap(page, ["d0", "dot", "d0", "d0", "d4", "d2"]);
     await unitsKey(page);
@@ -220,13 +219,11 @@ test.describe("the way back from the unit view (R63)", () => {
     await expect(result(page)).toHaveAttribute("data-text", "0.42");
     await expect(result(page)).toHaveAttribute("data-unit", "%");
     await leaveView(page);
-    // in Units, × on an empty line starts with Ans, the row's chip, also the pure number
+    // in Units, × on an empty line starts with Ans, the row's chip, whose % the boxes' Eval refuses as any unit
     await page.evaluate(() => window.n62.entry.clear());
-    await tap(page, ["mul", "d1", "d0", "d0", "enter"]);
-    await expect(page.locator('[data-status="done"]')).toHaveCount(2);
-    await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "0.42");
-    await expect(lastRow(page).getByTestId("unit-dropped")).toHaveCount(0);
-    await page.evaluate(() => window.n62.session.units.splice(-1, 1));
+    await tap(page, ["mul", "d1", "d0", "d0", "enter", "enter"]);
+    await expect(page.getByTestId("unit-message")).toHaveText(ANS_UNIT);
+    await expect(page.locator('[data-status="done"]')).toHaveCount(1);
     await toHome(page);
     // the chip shows 0.42 with % set apart, and keeps its unit (its value as shown, R61)
     expect(await entryValue(page)).toMatch(/^\\res\{\d+\}\{0\.42\\htmlStyle\{[^}]*\}\{\\,\\text\{\\%\}\}\}$/);
@@ -437,11 +434,13 @@ test.describe("the way back from the unit view (R63)", () => {
       unc: "sqrt(1548381)/1000",
       unit: { text: "m²", dim: "m2", slot: { tokens: [{ unit: "m", power: "2" }] } },
     });
+    await page.evaluate(() => window.n62.entry.clear());
+    await toHome(page); // (R1009: Units' Enter keeps the unit; Home computes the number)
     await tap(page, ["mul", "d2", "enter"]);
-    await expect(page.locator('[data-status="done"]')).toHaveCount(2);
+    await expect(page.locator('[data-status="done"]')).toHaveCount(1);
     await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "78.976");
     await expect(lastRow(page).getByTestId("mark")).not.toHaveText("=");
-    const facts = await page.evaluate(() => window.n62.session.units.at(-1)?.facts);
+    const facts = await page.evaluate(() => window.n62.session.home.at(-1)?.facts);
     expect(facts?.exact).toBe(false);
     // σ = 2·1.244339583875… = 2.48867916775…, its first digit at 10⁰: one digit of 78.976 lies before it (constUnc.ts
     // uncDigitsOf, derived: exp 1 − exp 0)
@@ -655,13 +654,15 @@ test.describe("Copy as shown on a unit row (R63f1)", () => {
     await expect(result(page).locator(".value")).toHaveText("395 000 ± 12 000");
     await leaveView(page);
     // Enter on the pasted chip alone (Home: the unit dropped): 39.488, never =, with the chip's σ 1.2
+    await tap(page, ["@home"]);
+    await page.waitForFunction(() => window.n62.session.view === "home");
     await page.evaluate(() => window.n62.entry.clear());
     await tap(page, PASTE);
     await expect.poll(() => lineChip(page)).toBeDefined();
     await tap(page, ["enter"]);
     await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "39.488");
     await expect(lastRow(page).getByTestId("mark")).not.toHaveText("=");
-    const facts = await page.evaluate(() => window.n62.session.units.at(-1)?.facts);
+    const facts = await page.evaluate(() => window.n62.session.home.at(-1)?.facts);
     expect(facts?.exact).toBe(false);
     expect(Number(facts?.uncSigma)).toBe(1.2);
   });
