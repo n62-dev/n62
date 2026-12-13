@@ -1,0 +1,58 @@
+# Upstream: giac 2.1.0 sym2poly.cc is_algebraic_EXTension and algnum_convert (G871; backlog F460). sym2rxroot takes a d-th root of a negative algebraic number as i*(the root of -a), right for d = 2 only: normal((i*sqrt(-2))^(1/3)) was i*2^(1/6) (right 2^(1/6)*exp(i*pi/3)), and with a free name normal(x*(1-sqrt(2))^(1/3)) was x*i*(sqrt(2)-1)^(1/3). Now, for d >= 3 and a radicand a whose value is a negative real (an integer or a fraction keeps the old integer branch), the power stays a plain variable, and evalf gives the principal value.
+# Changed by Pascaline contributors, 2026-12-13
+--- a/src/sym2poly.cc
++++ b/src/sym2poly.cc
+@@ -199,6 +199,28 @@
+     return !is_greater(a,0,context0);
+   }
+ 
++  // N62 patch 0097 (G871): a d-th root, d >= 3, of a number that is a negative real is a plain variable: sym2rxroot
++  // takes the root r of -a and writes i*r, a root of X^d = a for d = 2 only (normal((i*sqrt(-2))^(1/3)) was i*2^(1/6),
++  // right 2^(1/6)*exp(i*pi/3)). The power stays as typed, and its evalf is the principal value. An integer or a
++  // fraction a keeps sym2rxroot's integer branch.
++  static bool root_of_negative(const gen & e){
++    if (e.type!=_SYMB || e._SYMBptr->sommet!=at_pow || e._SYMBptr->feuille.type!=_VECT || e._SYMBptr->feuille._VECTptr->size()!=2)
++      return false;
++    const gen & a=e._SYMBptr->feuille._VECTptr->front();
++    const gen & c=e._SYMBptr->feuille._VECTptr->back();
++    if (c.type!=_FRAC || c._FRACptr->den.type!=_INT_ || absint(c._FRACptr->den.val)<=2)
++      return false;
++    if (a.type==_INT_ || a.type==_ZINT || a.type==_FRAC)
++      return false;
++    gen av=evalf_double(a,1,context0);
++    if (av.type==_DOUBLE_)
++      return av._DOUBLE_val<0;
++    if (av.type!=_CPLX || av._CPLXptr->type!=_DOUBLE_ || (av._CPLXptr+1)->type!=_DOUBLE_)
++      return false;
++    double r=av._CPLXptr->_DOUBLE_val,i=(av._CPLXptr+1)->_DOUBLE_val;
++    return r<0 && std::abs(i)<=1e-10*-r; // an imaginary part that is rounding
++  }
++
+   static bool is_algebraic_EXTension(const gen & e){
+     if (e.type==_EXT)
+       return true;
+@@ -206,7 +228,7 @@
+       return false;
+     if ( (e._SYMBptr->sommet==at_sqrt) || (e._SYMBptr->sommet==at_rootof) )
+       return true;
+-    if ( (e._SYMBptr->sommet==at_pow) && odd_root_of_free_power(e) )
++    if ( (e._SYMBptr->sommet==at_pow) && (odd_root_of_free_power(e) || root_of_negative(e)) )
+       return false;
+     if ( (e._SYMBptr->sommet==at_pow) && (e._SYMBptr->feuille._VECTptr->back().type==_FRAC) && (e._SYMBptr->feuille._VECTptr->back()._FRACptr->den.type==_INT_) &&(absint(e._SYMBptr->feuille._VECTptr->back()._FRACptr->den.val)<=MAX_ALG_EXT_ORDER_SIZE)  )
+       return true;
+@@ -4698,8 +4720,14 @@
+       return 0;
+     v.clear();
+     alg_lvar(e,v);
+-    if (v.size()!=1 || v.front().type!=_VECT || !v.front()._VECTptr->empty())
++    if (v.size()!=1 || v.front().type!=_VECT)
+       return 0;
++    // N62 patch 0097 (G871): the powers alg_lvar keeps as variables for sym2rxroot are numbers; this path takes them
++    const vecteur & kept=*v.front()._VECTptr;
++    for (int i=0;i<kept.size();++i){
++      if (!root_of_negative(kept[i]))
++        return 0;
++    }
+     v=lvar(e);
+     vecteur vr,wr;
+     // rewrite rootofs inside e
