@@ -202,6 +202,25 @@ function allThemeBlocks(): [string, Record<string, string>, boolean][] {
     ),
   );
 }
+// R1015: the corner legend and the panel of keys mode drawn (keyboard/deskDraw.css), on every theme combination: lit in
+// keys mode, muted on each key colour a capped key can have in type mode, the panel's words on --panel.
+describe("the keyboard's corner on the keys and the panel (R1015)", () => {
+  const css = readFileSync(new URL("./keyboard/deskDraw.css", import.meta.url), "utf8");
+  const colourOf = (selector: string, prop: "color" | "background"): string => {
+    const at = css.indexOf(`${selector} {`);
+    expect(at, selector).toBeGreaterThanOrEqual(0);
+    return new RegExp(`(?<![-a-z])${prop}: var\\(--([a-z-]+)\\)`).exec(css.slice(at, css.indexOf("}", at)))?.[1] ?? "";
+  };
+  for (const [sel, t] of allThemeBlocks())
+    it(`${sel}: the corner is at least 4.5:1 in both modes, the panel's text too`, () => {
+      const pair = (fg: string, bg: string): void => expect(contrast(t[fg] as string, t[bg] as string), `--${fg} on --${bg}`).toBeGreaterThanOrEqual(4.5);
+      const muted = colourOf(".pad .key > .deskcap::before", "color");
+      for (const bg of ["key-num", "key-op", "key-fn", "key-ctl", "key-nav", "key-pfx"]) pair(muted, bg);
+      pair(colourOf('.pad[data-desk="keys"] .key > .deskcap::before', "color"), colourOf('.pad[data-desk="keys"] .key > .deskcap::before', "background"));
+      pair(colourOf(".pad > .deskpanel", "color"), colourOf(".pad > .deskpanel", "background"));
+      pair(colourOf(".pad > .deskpanel b", "color"), colourOf(".pad > .deskpanel", "background"));
+    });
+});
 /** HSL hue (degrees) and saturation of a colour. */
 function hueSat(hex: string): [number, number] {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];

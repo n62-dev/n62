@@ -1,0 +1,68 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* R1015: keys mode drawn (keyboard/deskDraw.svelte.ts puts this in the page). Each key's keyboard key sits in the top
+   line's right corner, out of the flow: nothing moves (docs/03 rule 8). In keys mode it is lit (--on-key-on on --key-on),
+   in type mode muted. The Shift legend keeps clear of it (--kcap: the cap's letters; fit.ts counts the padding). */
+.pad .key > .deskcap {
+  position: absolute;
+  top: var(--stroke-thin);
+  right: var(--sp-05);
+  pointer-events: none;
+}
+.pad .key > .deskcap::before {
+  content: attr(data-cap);
+  display: block;
+  padding: 0 var(--sp-05);
+  border: var(--stroke-thin) solid var(--line);
+  border-radius: var(--stroke-thick);
+  color: var(--key-muted);
+  font: 400 var(--fs-legend) / 1 ui-monospace, Menlo, monospace;
+  white-space: nowrap;
+}
+.pad[data-desk="keys"] .key > .deskcap::before {
+  border-color: var(--key-on);
+  background: var(--key-on);
+  color: var(--on-key-on);
+}
+.pad .key[data-kcap] {
+  --kcap-room: calc(var(--kcap) * 0.62 * var(--fs-legend) + var(--sp-2));
+}
+.pad .key[data-kcap] .shiftlegend {
+  padding-right: calc(var(--kcap-room) - var(--key-pad));
+}
+/* the Find key's lens (R865) moves in beside its corner */
+.pad .key[data-key="math"][data-kcap]::before {
+  right: calc(var(--kcap-room) + var(--sp-05));
+}
+/* the panel over the round pad's cells: out of the grid's flow, so it sizes no row, and no target: a touch or a click
+   reaches the pad's arrows under it */
+.pad > .deskpanel {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--sp-05);
+  padding: var(--sp-05) var(--sp-15);
+  overflow: hidden;
+  border: var(--stroke-thin) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--muted);
+  font-size: var(--fs-legend);
+  line-height: 1.25;
+  pointer-events: none;
+}
+.pad > .deskpanel b {
+  align-self: flex-start;
+  padding: 0 var(--sp-15);
+  border: var(--stroke-thin) solid var(--line);
+  border-radius: var(--stroke-thick);
+  color: var(--text);
+  font-family: ui-monospace, Menlo, monospace;
+}
+.pad > .deskpanel[data-mode="keys"] b {
+  border-color: var(--key-on);
+  background: var(--key-on);
+  color: var(--on-key-on);
+}

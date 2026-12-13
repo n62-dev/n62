@@ -5,6 +5,7 @@
 import type { MathfieldElement } from "mathlive";
 import type { EntryController } from "./controller.ts";
 import type { ChipTable } from "../input/chips.ts";
+import { showDesk } from "../keyboard/deskDraw.svelte.ts";
 import { makeField, putText } from "./field.ts";
 import { dropLeft } from "../units/kept.ts";
 export { Grown, putText, runOnField, SelectChain } from "./field.ts";
@@ -41,6 +42,7 @@ export async function fieldFor(c: EntryController, Field: typeof MathfieldElemen
     hold: (latex) => c.onHold?.(latex), // R903
   });
   c.mf = mf;
+  showDesk(mf); // R1015: the keyboard's keys on the keypad while one is in use
   void import("./namemarks.ts").then((n) => (c.marks = new n.NameMarks(mf)).setNames(c.stored));
   void import("./productmarks.ts").then((p) => new p.ProductMarks(mf)); // R355: a product of names drawn with its dot
   if (c.pendingValue !== undefined) mf.value = c.pendingValue;
