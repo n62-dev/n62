@@ -10,7 +10,6 @@
 // Loaded with hwkeys.ts and MathLive: nothing here is in the start chunk.
 import type { HwTarget } from "../entry/hwkeys.ts";
 import { desk } from "../input/deskMode.svelte.ts";
-import { help } from "../state/hints.ts";
 import { desktop, LINE_ENDS, type PlaceTarget } from "./desktopKeys.ts";
 import { keyboard, type ActionBody, type Key, type Layer } from "./keyboard.ts";
 import type { EscLast } from "./route.ts";
@@ -85,7 +84,7 @@ export function keysModeKey(ev: KeyboardEvent, tg: HwTarget): boolean {
   }
   if (ev.key === "?" && desk.mode === "keys" && !typesText(tg)) { // R1016: the keyboard help again
     tg.onDesk(`hw:${ev.code}`, null, undefined, ev.repeat);
-    if (!ev.repeat) help.open?.();
+    if (!ev.repeat) globalThis.window?.dispatchEvent(new Event("n62keys")); // (keysHelp.ts listens: no import, no bytes in the unit view's graph)
     return true;
   }
   const place = desktop.places.byCode.get(ev.code);

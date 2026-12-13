@@ -2,13 +2,13 @@
 // R1016 (owner, 2026-12-12): the keyboard help panel. On a device where keys mode starts (no coarse pointer) the first
 // keyboard key opens the whole keyboard over the app, once per device (`hintsSeen`, state/hints.ts), and is not pressed;
 // any key or a click closes it, and nothing under it is pressed. `?` (keysMode.ts), the KEYS/TYPE panel's link
-// (deskDraw.svelte.ts) and Settings › Help and about › Desktop keys (views/aboutItems.ts) open it again (`help.open`). A
+// (deskDraw.svelte.ts) and Settings › Help and about › Desktop keys (views/aboutItems.ts) open it again (the last two by the window's `n62keys` event). A
 // chord (Ctrl, Cmd, Alt) closes it and stays the browser's or the app's. The drawing is views/keysHelpView.ts. All of it is
 // in the field's chunk, so the start and Unit view chunks gain no preload entry. The listeners are on the window in the
 // capture phase, put there with the field, before the tips' and the field's own.
 import { keysStart } from "../input/deskMode.svelte.ts";
 import { openLayer } from "../input/backLayerFront.ts";
-import { help, hintDue, loadHints, markHintSeen } from "../state/hints.ts";
+import { hintDue, loadHints, markHintSeen } from "../state/hints.ts";
 import { drawKeysHelp } from "../views/keysHelpView.ts";
 
 export const KEYS_HELP = "keys.help";
@@ -52,7 +52,7 @@ export function watchKeysHelp(capOf: (code: string) => string): void {
   if (watching) return;
   watching = true;
   caps = capOf;
-  help.open = openKeysHelp;
+  window.addEventListener("n62keys", openKeysHelp);
   void loadHints(location.search);
   /** The code of the key the panel took: its repeats, while it stays down, are no presses either. */
   let taken: string | undefined;

@@ -11,7 +11,7 @@ import { trustText } from "./trustText.ts";
 import { desktopHelpText } from "../keyboard/desktopHelp.ts";
 import type { DesktopMap } from "../keyboard/desktopKeys.ts";
 import { loadDesktopKeys } from "./desktopKeysLoad.ts";
-import { clearHints, help } from "../state/hints.ts";
+import { clearHints } from "../state/hints.ts";
 import { hw } from "../input/hwSeen.svelte.ts";
 
 /** R131: the desktop key map, from hwkeys.ts's chunk (loaded with MathLive at start, so in by the time Settings opens). */
@@ -104,7 +104,7 @@ export function helpItems(env: SettingsEnv = {}): MenuItem[] {
       hint: t("keys.hint"),
       get submenu() {
         // R1016: where a keyboard is (hw.keys: keys mode's start, or a key pressed), the drawing opens over the list too
-        const onOpen = (): void => void (hw.keys && help.open?.());
+        const onOpen = (): void => void (hw.keys && window.dispatchEvent(new Event("n62keys")));
         return { ...textLevel(t("keys"), desktopMap ? desktopHelpText(desktopMap) : t("loading")), loading: () => (desktopMap ? null : desktopLoad()), onOpen };
       },
     },
