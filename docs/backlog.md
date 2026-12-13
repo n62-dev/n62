@@ -45,7 +45,6 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F526 (R982 ✓; S96).** A comma in a matrix cell (`[ ] 1 , 2`, hardware `[1,2]`, `[[1,2],[3,4]]`) is refused: "expected \end at ','". Rest: hardware `[[1,2],[3,4]]` still nests a matrix in each cell (R983 reads that text on Paste).
 - **Night review 2026-12-08, S1** (base `c68f690f4`; reruns from `app/`, absolute `GIAC_OUT`; P = `../tools/probes/review-1208`, E = `FACTS=1 node ../tools/probes/engine.ts`):
   - **nr1208-vg-2 (G853 ✓).** Left: `(x-1/3)^2+10^(-40)` ∩ `0` reports a crossing (there is none).
-  - **nr1208-be-1 (G850 ✓, patch 0095):** `conj(sqrt(pi-4))` ≈ +0.926502750352·i (right −). `E 'conj(sqrt(pi-4))'`. Reach: Home, CAS, dot, trn.
   - **nr1208-be-2 (G851, G851f1) ✓, be-3 (G852) ✓.** Left: `int` of `(x/x^4)^(1/3)`, `(-1/x^3)^(1/3)` (∞), `(1/x^y)^(1/2)` (error).
   - **F554 (G852's record row, pass 325):** `sqrt(pi-4)==sqrt(4-pi)*i` is false under ⚠ (true is right; `home.yaml` g852-record-eq-sqrt-pi-minus-4). Family 3. No package.
   - **F555 (patch 0094, pass 325):** Giac's `re` and `im` of an integer power of a non-real constant expand it binomially: `sign((sqrt(2)+sqrt(pi-4))^1500+1)` is Stopped in Home (before 0094 a false `= 1`), raw 22 s and 5 MB at n = 3000; G850f1 keeps conj off that path. Family 6.
@@ -85,6 +84,7 @@ Its lines: [research/background-stream.md](research/background-stream.md) (one p
 - **pydiff.test.ts without the Find index (R506f1, pass 302; G876):** its 3 cases fail on a tree without `npm run index`; skip them there unless FIND_INDEX=required, as queries.test.ts does.
 - **R970's rest (pass 304):** dead exports and copies in files that queued rows name (by file and row: R970's report, `cd6e89cac`); one package once those rows merge. `sync/queue.ts` keeps its own count: an import of `state/isCount.ts` makes it a chunk past the start pin.
 - **test:pwa outside the pipeline (A296, pass 314):** `npm run test:pwa` (the kill switch, the policy, the lazy chunk after a deploy) is in no pipeline check and no gate stage, so the kill-switch test was red unseen until A204 ran it by hand; add it to `npm run gate` and the pipeline's checks (A306).
+- **n62-check.cas on stock (G865, pass 326; A307):** no stage runs it on a stock build, so a keep row needing our patch can land there again; run `run.mjs n62-check.cas` on red-first's stock engine (A71) when the file changes.
 - **A240's map (pass 317, decisions.md):** the tablet map lacks about 50 of home's states and 8 roots; the phone map is from 11-16. `ui-map.json` is one 3.26 MB line: [A300](shifts/packages/A300.md) maps the rest, one root a run, and writes one edge per line, so a diff names the edges.
 - **C3. CI** (needs your OK);
 
