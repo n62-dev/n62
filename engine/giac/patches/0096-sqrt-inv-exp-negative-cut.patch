@@ -1,0 +1,24 @@
+# Upstream: giac 2.1.0 gen.cc pow, the rule (1/f)^c for f = exp(a) (G869; follows patch 0093). For a constant exp(a) that is a negative real, patch 0093 keeps sqrt(1/exp(a)) as typed, and evalf of that power takes the branch from the sign of the rounding noise in the imaginary part of exp(a): evalf(sqrt(1/exp(3*acosh(-2)))) was -0.138700708242*i at Digits 12-15, 17, 18, 20, 22, 25 and 30 (right +0.138700708242*i, mpmath: the principal root of 1/exp(3*acosh(-2)), acosh(-2) = ln(2+sqrt(3))+i*pi), right only where the noise happened to fall. Now, where sign(exp(a)) is -1, pow takes (1/exp(a))^c = (exp(-a))^c through patch 0033, which proves im(-a) on the cut with recursive_normal and returns exp(c*(-a-2*k*pi*i)); where it proves nothing, the power stays as typed. A positive or non-real exp(a), an a with no numeric value, an integer c and b^n are unchanged.
+# Changed by N62 contributors, 2026-12-13
+--- a/src/gen.cc
++++ b/src/gen.cc
+@@ -7407,6 +7407,19 @@
+       if (u==at_inv && base._SYMBptr->feuille.type==_SYMB && (base._SYMBptr->feuille._SYMBptr->sommet==at_exp ||base._SYMBptr->feuille._SYMBptr->sommet==at_pow)
+           && (is_integer(exponent) || is_one(sign(base._SYMBptr->feuille,contextptr))))
+ 	return inv(pow(base._SYMBptr->feuille,exponent,contextptr),contextptr);
++      // N62 patch 0096 (G869): 1/exp(a) = exp(-a) exactly. For a constant exp(a) that Giac's sign reads as a negative
++      // real, the kept sqrt(1/exp(a)) sits on the cut, where its evalf takes the side of exp(a)'s rounding noise in the
++      // imaginary part: sqrt(1/exp(3*acosh(-2))) was -0.1387*i at Digits 12 to 15, right +0.1387*i. Patch 0033 proves
++      // the branch of exp(-a) exactly (pow_of_exp_branch 2); where it cannot, the power stays as typed.
++      if (u==at_inv && base._SYMBptr->feuille.is_symb_of_sommet(at_exp)){
++	const gen & ea=base._SYMBptr->feuille._SYMBptr->feuille;
++	gen av=evalf_double(ea,1,contextptr);
++	if ((av.type==_DOUBLE_ || av.type==_CPLX) && is_minus_one(sign(base._SYMBptr->feuille,contextptr))){
++	  gen na=-ea,k;
++	  if (pow_of_exp_branch(na,exponent,k,contextptr)==2)
++	    return exp((is_exactly_zero(k)?na:na-2*k*cst_pi*cst_i)*exponent,contextptr);
++	}
++      }
+       int powpow=(u==at_pow && !has_i(base))?pow_of_pow_branch(base._SYMBptr->feuille[0],base._SYMBptr->feuille[1],exponent,contextptr):0;
+       if (powpow){ // Pascaline patch 0018 (G132): was u==at_pow && !has_i(base)
+ 	vecteur & v=*base._SYMBptr->feuille._VECTptr;
