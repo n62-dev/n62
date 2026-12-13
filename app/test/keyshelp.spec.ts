@@ -93,6 +93,15 @@ test.describe("R1016: the keyboard help panel on a desktop", () => {
     expect(await entryValue(page)).toBe("");
   });
 
+  test("the platform's Back closes it", async () => {
+    await start(page);
+    await page.keyboard.press("Digit1");
+    await expect(help(page)).toBeVisible();
+    await expect.poll(() => page.evaluate(() => history.state !== null)).toBe(true); // (the panel's Back entry is in)
+    await page.goBack();
+    await expect(help(page)).toHaveCount(0);
+  });
+
   test("? in keys mode and the panel's Keys link open it again; in type mode ? types", async () => {
     await start(page);
     await seen(page);

@@ -7,7 +7,7 @@
 // in the field's chunk, so the start and Unit view chunks gain no preload entry. The listeners are on the window in the
 // capture phase, put there with the field, before the tips' and the field's own.
 import { keysStart } from "../input/deskMode.svelte.ts";
-import { openLayer } from "../input/backLayer.ts";
+import { openLayer } from "../input/backLayerFront.ts";
 import { help, hintDue, loadHints, markHintSeen } from "../state/hints.ts";
 import { drawKeysHelp } from "../views/keysHelpView.ts";
 
@@ -36,6 +36,7 @@ export function closeKeysHelp(): void {
 }
 
 export function openKeysHelp(): void {
+  // (the Back layer through its front: the layer's code is one of the loads that wait for the engine, R990)
   shown ??= { remove: drawKeysHelp(caps), release: openLayer(closeKeysHelp) };
 }
 
