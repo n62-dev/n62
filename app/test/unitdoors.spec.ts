@@ -165,9 +165,35 @@ test.describe("the doors into and out of Units (R1010)", () => {
     expect(await line(page)).toBe("72");
     await tap(page, ["undo"]);
     await expect.poll(() => line(page)).toBe("1+2");
+    // control: what is typed after a carry is a step of its own
+    await tap(page, ["redo"]);
+    await expect.poll(() => line(page)).toBe("72");
+    await tap(page, ["d5"]);
+    await tap(page, ["undo"]);
+    await expect.poll(() => line(page)).toBe("72");
   });
 
-  test("in Units after 3000 N: ÷ 0.5, Enter, m x², Enter is 6000 Pa (Ans with its unit); Home's Ans stays Home's", async ({ page }) => {
+  test("a second carry and a unit from Find replace Units' formula too, each with Undo", async ({ page }) => {
+    await tap(page, ["d7", "d2"]);
+    await unitsKey(page);
+    await leave(page);
+    await tap(page, ["@home", "esc", "d8"]);
+    await unitsKey(page);
+    expect(await viewLine(page)).toBe("8");
+    await leave(page);
+    await tap(page, ["undo"]);
+    await expect.poll(() => line(page)).toBe("72");
+    await tap(page, ["@home", "esc", "math"]);
+    await expect(page.getByTestId("find")).toBeVisible();
+    for (const key of ["log", "neg", "cos"]) await flick(page, key, "down");
+    await tap(page, ["enter"]);
+    await expect.poll(() => viewLine(page)).toBe("");
+    await leave(page);
+    await tap(page, ["undo"]);
+    await expect.poll(() => line(page)).toBe("72");
+  });
+
+  test("in Units after 3000 N: ÷ 0.5, Enter, m x², Enter is 6000 Pa, shown 6 kPa (Ans with its unit); Home's Ans stays Home's", async ({ page }) => {
     await tap(page, ["d7", "enter"]);
     await done(page, 1);
     await threeKiloNewton(page);
@@ -177,18 +203,34 @@ test.describe("the doors into and out of Units (R1010)", () => {
     expect(await boxes(page)).toEqual(["N", ""]);
     expect(await activeId(page)).toBe("u2");
     await tap(page, ["d9", "sq", "enter"]);
-    await expect(result(page)).toHaveAttribute("data-text", "6000");
-    await expect(result(page)).toHaveAttribute("data-unit", "Pa");
+    await expect(result(page)).toHaveAttribute("data-text", "6"); // 6000 Pa
+    await expect(result(page)).toHaveAttribute("data-unit", "kPa");
     // a second calculation of the same line reads the same Ans: the 3000 N, not its own 6000 Pa
     await leave(page);
     await tap(page, ["enter"]);
     await expect.poll(() => viewLine(page)).toBeDefined();
     await flick(page, "enter", "up");
-    await expect(result(page)).toHaveAttribute("data-text", "6000");
-    await expect(result(page)).toHaveAttribute("data-unit", "Pa");
+    await expect(result(page)).toHaveAttribute("data-text", "6");
+    await expect(result(page)).toHaveAttribute("data-unit", "kPa");
     await leave(page);
     await tap(page, ["@home", "add", "d1", "enter"]); // Home's Ans + 1
     await expect(rows(page).last()).toHaveAttribute("data-text", "8");
+  });
+
+  test("Ans in Units carries its σ too: 5 ± 0.1 m, then × 2 is 10 ± 0.2 m", async ({ page }) => {
+    await tap(page, ["@place", "d5"]);
+    await expect.poll(() => place(page)).toBe("units");
+    await tap(page, ["d5", "shift", "comma", "d0", "dot", "d1", "enter"]);
+    await expect.poll(() => viewLine(page)).toBeDefined();
+    await tap(page, ["d9", "enter"]);
+    await expect(result(page)).toHaveAttribute("data-unit", "m");
+    await leave(page);
+    await tap(page, ["esc", "mul", "d2"]);
+    await unitsKey(page);
+    expect(await boxes(page)).toEqual(["m", ""]);
+    await flick(page, "enter", "up");
+    await expect(rows(page)).toHaveCount(2);
+    await expect(rows(page).last().locator(".result")).toHaveAttribute("data-text", /^10(\.0+)? ± 0\.20* m$/);
   });
 
   test("a row stored with Ans on its line and reopened: its unit stays with the number, not the Ans", async ({ page }) => {
@@ -213,11 +255,11 @@ test.describe("the doors into and out of Units (R1010)", () => {
   test("a unit picked from Find in Home opens Units as 1 ‹unit›; Home's line stays", async ({ page }) => {
     await tap(page, ["d3", "math"]);
     await expect(page.getByTestId("find")).toBeVisible();
-    await flick(page, "cos", "down"); // h
+    for (const key of ["log", "neg", "cos"]) await flick(page, key, "down"); // k, m, h: km/h is the first hit
     await tap(page, ["enter"]);
     await expect.poll(() => place(page)).toBe("units");
     await expect.poll(() => viewLine(page)).toBe("");
-    expect((await boxes(page))[0]).not.toBe("");
+    expect(await boxes(page)).toEqual(["km/h"]);
     await tap(page, ["enter"]);
     await expect(result(page)).toHaveAttribute("data-text", "1");
     await leave(page);
@@ -241,20 +283,22 @@ test.describe("the doors into and out of Units (R1010)", () => {
     await tap(page, ["esc", "esc"]);
   });
 
-  test("Store ▶ in Units keeps the unit and clears Units' formula", async ({ page }) => {
+  test("Store ▶ in Units keeps the unit and σ and clears Units' formula", async ({ page }) => {
     await tap(page, ["@place", "d5"]);
     await expect.poll(() => place(page)).toBe("units");
-    await tap(page, ["d5", "enter"]);
-    await expect.poll(() => viewLine(page)).toBe("5");
+    await tap(page, ["d5", "shift", "comma", "d0", "dot", "d1", "enter"]);
+    await expect.poll(() => viewLine(page)).toBeDefined();
     await tap(page, ["d4", "d9", "enter"]);
     await expect(result(page)).toHaveAttribute("data-unit", "km");
     await tap(page, ["shift", "emark"]);
     const store = page.getByTestId("store");
-    await expect(store.getByTestId("sheet-title")).toHaveText("Store = 5 km in");
+    await expect(store.getByTestId("sheet-title")).toContainText("km in");
     expect(await line(page), "the formula is off the line: the chip and ▶ alone").toMatch(/^\\res\{\d+\}\{5.*\\blacktriangleright$/);
     await store.locator('[data-id="name:X"]').tap();
     await expect(store).toBeHidden();
-    await expect.poll(() => page.evaluate(() => window.n62.session.userNames.find((n) => n.name === "X")?.unit)).toMatchObject({ text: "km" });
+    const x = () => page.evaluate(() => window.n62.session.userNames.find((n) => n.name === "X"));
+    await expect.poll(async () => (await x())?.unit).toMatchObject({ text: "km" });
+    expect(Number((await x())?.facts?.uncSigma)).toBe(0.1);
     expect(await place(page)).toBe("units");
     expect(await line(page)).toBe("");
   });

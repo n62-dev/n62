@@ -27,7 +27,7 @@ import { formulaRow } from "./formulaShown.ts";
 import { engineFormat } from "../calc/port.ts";
 import type { Chip, ChipTable } from "../input/chips.ts";
 import { commaResult, noDigit } from "../state/displayMode.ts";
-import { putBoxes, takeBoxes } from "./kept.ts";
+import { dropLeft, putBoxes, takeBoxes } from "./kept.ts";
 import { END, nameChips, rowIds } from "../input/unitFormula.ts";
 import { openLayer } from "../input/backLayer.ts";
 import { userValuesOf } from "../input/latex-to-giac.ts";
@@ -116,6 +116,16 @@ function resultOn({ session, entry }: RouteCtx, item: HistoryItem): string | und
   return entry.chip(shown, chip);
 }
 
+/** R1010: Units' line replaced, as one step of its own for Undo: MathLive folds a set of the line into the set before it
+ *  (the place switch's fresh start, entry/fieldUp.ts), and the line replaced would be lost. The boxes of that line go. */
+function replaceLine(entry: RouteCtx["entry"], latex: string, chips: ChipTable): void {
+  const text = entry.adopt(latex, chips);
+  const mf = entry.field as MathfieldElement; // (up: the units key is held until it is, R255f1)
+  if (text) mf.insert(text, { insertionMode: "replaceAll", selectionMode: "after" });
+  else mf.executeCommand("deleteAll");
+  dropLeft();
+}
+
 const ANS = /\\ans(?![A-Za-z])/g;
 /** R1010: `latex` with each Ans as `chip`, in brackets beside a number or a chip: Ans multiplies what stands beside it
  *  unwritten, a result chip does not (parse.ts besideResult). */
@@ -144,7 +154,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
       : ((row && resultOn(c, row)) ?? (c.entry.empty ? src && resultOn(c, src) : c.entry.value));
   const taken = inUnits ? row?.chips : c.entry.chips;
   // R1008: from Home or CAS the view goes to Units (the pick goes, it names that place's row; not App's goTo, whose shell.close is
-  // for apps): the line left stays as it was (main.ts sets it aside). The set is Undo's (in Units it brings the old line back)
+  // for apps): the line left stays as it was (main.ts sets it aside). What Units' line takes is Undo's (it brings the old line back)
   if (!inUnits) {
     c.picked = null;
     session.setView("units");
@@ -156,9 +166,14 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
   const ansChip = before.match(ANS) && last ? resultOn(c, last) : undefined;
   const next = ansChip ? chipForAns(before, ansChip) : before;
   // (Units' own line with its Ans read keeps its boxes; a whole other line has none)
-  const boxes = typed === undefined ? takeBoxes() : undefined;
-  if (typed !== undefined || next !== before) c.entry.set(next, taken ?? c.entry.chips);
-  if (boxes) putBoxes(boxes);
+  if (typed !== undefined) {
+    if (next !== c.entry.value) replaceLine(c.entry, next, taken ?? c.entry.chips);
+    else dropLeft();
+  } else if (next !== before) {
+    const boxes = takeBoxes();
+    replaceLine(c.entry, next, c.entry.chips);
+    putBoxes(boxes);
+  }
   const line = c.entry.value;
   const chips = c.entry.chips;
   // R315: and the stored names with a unit, each read as a result chip (input/unitFormula.ts nameChips)
