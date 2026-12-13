@@ -121,7 +121,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 |---|---|---|---|---|
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
 | C43 | [G575](packages/G575.md) CAS shows ∫₋₁¹√(1−x²)dx as π/2, … | gorge, Sonnet | `p1/gorge-regroupconst` | – |
-| C64 | [G867](packages/G867.md) patch 0092's bound variable carries no name of ours | gorge, Sonnet | `p1/gorge-0092name` | – |
 | C65 | [R1013](packages/R1013.md) the desktop keys' place table, its clash and coverage test | ron, Sonnet | `p1/ron-placetable` | – |
 | C65a | [R1014](packages/R1014.md) keys mode: a keyboard key presses the keypad key at its place | ron, Sonnet | `p1/ron-keysmode` | R1013 |
 | C65b | [R1015](packages/R1015.md) keys mode drawn: keyboard keys in the corners, the KEYS/TYPE panel | ron, Sonnet | `p1/ron-keysdraw` | R1014 |

@@ -64,3 +64,18 @@ describe("build-wasm.sh's patch step (G787)", () => {
     expect(failed).toEqual([]);
   });
 });
+
+// G867: our patches go to Giac's author, and his archive normalizer changes comments only: no code line a patch adds carries a
+// name of ours (0092's fresh constant was " n62_g837_k0", 0095's helpers n62_reim_degree and n62_constant).
+describe("a patch's code carries no name of ours (G867)", () => {
+  it("no added or kept line holds n62_", () => {
+    const hits: string[] = [];
+    for (const f of readdirSync(PATCHES).filter((f) => f.endsWith(".patch")).sort()) {
+      const lines = readFileSync(join(PATCHES, f), "utf8").split("\n");
+      lines.forEach((l, i) => {
+        if (/^[+ ]/.test(l) && /n62_/i.test(l)) hits.push(`${f}:${i + 1}: ${l.slice(1).trim()}`);
+      });
+    }
+    expect(hits).toEqual([]);
+  });
+});
