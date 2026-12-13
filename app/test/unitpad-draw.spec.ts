@@ -248,10 +248,10 @@ test("the Find cell carries ▾ and fits at 360 px at the main keypad's size", a
 });
 
 // R866 (the owner's list of 2026-11-22, point 9): a prefix cell's face ends in a slot line (G_), drawn by CSS (a pseudo-element
-// of the face), because the colour step alone differs by 1.03 to 1.41:1 from the unit cells (N62 Dark: 1.11:1). The line is a
+// of the face), because the colour step alone differs by 1.03 to 1.41:1 from the unit cells (n62 Dark: 1.11:1). The line is a
 // box at least 2 px high and 0.3 em wide, starts within 0.15 em after the letter and sits on the text's baseline (read off the
 // pixels drawn); no other cell or key has one; the text and the spoken names stay the letter; face and line fit the key and are
-// centred in it together. In the unit view (5, then Shift + Tmpl), N62 Dark and Light, Plain keys off and on, High contrast.
+// centred in it together. In the unit view (5, then Shift + Tmpl), n62 Dark and Light, Plain keys off and on, High contrast.
 const PREFIXES: Record<string, string> = { d7: "G", d8: "M", d4: "k", d5: "c", d1: "m", d2: "µ", d0: "n", dot: "p" };
 /** R908: the prefix legends (T tera on G's Shift line, h hecto and f femto on k's and p's Alpha line) carry the slot too. */
 const PREFIX_LEGENDS = ["d7/shiftlegend::after", "d4/alphalegend::after", "dot/alphalegend::after"];
@@ -348,7 +348,7 @@ for (const [w, h] of [[360, 740], [412, 915]] as const)
     await inUnits(page);
     const ids = Object.keys(PREFIXES);
     for (const [brightness, contrast, keys] of SLOT_LOOKS) {
-      const look = `N62 ${brightness}, ${contrast} contrast, ${keys} keys`;
+      const look = `n62 ${brightness}, ${contrast} contrast, ${keys} keys`;
       await setLook(page, brightness, contrast, keys);
       await page.waitForTimeout(150);
       // only the prefix faces and the prefix legends have one (R908): no unit, op, keep or user cell, no unit legend

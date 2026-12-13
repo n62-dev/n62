@@ -176,7 +176,7 @@ test.describe("the doors into and out of Units (R1010)", () => {
     await tap(page, ["@menu", "d4"]); // Units' Export: its own rows
     await page.getByRole("menuitem", { name: /^\d Python$/ }).click();
     await expect(page.getByTestId("notice")).toHaveText("Python saved");
-    expect((await savedText(page))?.text).toContain("_1 = 5*(2*ureg.m)  # an earlier result  # N62: = 10 m");
+    expect((await savedText(page))?.text).toContain("_1 = 5*(2*ureg.m)  # an earlier result  # n62: = 10 m");
   });
 
   test("a copied 2Ans stays a product: the chip goes in brackets beside the number", async ({ page }) => {

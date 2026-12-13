@@ -351,7 +351,7 @@ describe("R992: sessionText marks a row without a value as the screen does", () 
       `input,value,mark,unit,sigma\r\nevalf(x+sqrt(2)),x+1.41421356237,⚠,,\r\n"evalf([1/3,2/3])","[${third39},${twoThirds39}]",≈,,\r\nx^2,x^2,=,,\r\n`,
     );
     expect(sessionLatex(rows, {}, CTX, "v")).toBe(
-      "% N62 v · preview: the form of this file can change\n" +
+      "% n62 v · preview: the form of this file can change\n" +
         "\\begin{align*}\\operatorname{evalf}\\left(x+\\sqrt{2}\\right) &\\mathrel{\\triangle} x+1.41421356237\\quad\\text{(evaluated once, nothing to compare)}\\end{align*}\n" +
         "\\begin{align*}\\operatorname{evalf}\\left(\\left[\\frac13,\\frac23\\right]\\right) &\\approx [0.333333333333,0.666666666667]\\end{align*}\n" +
         "\\begin{align*}x^{2} &= x^{2}\\end{align*}\n",
@@ -551,7 +551,7 @@ describe("sessionCsv / sessionLatex (G232)", () => {
   it("LaTeX: the preview comment first, then one align* line per row with the mark as a relation", () => {
     const lines = sessionLatex(rows, {}, CTX, "0.1.0").split("\n");
     expect(lines).toEqual([
-      "% N62 0.1.0 · preview: the form of this file can change",
+      "% n62 0.1.0 · preview: the form of this file can change",
       "\\begin{align*}\\frac12 &= 0.5\\end{align*}",
       "\\begin{align*}\\frac{1}{3} &\\approx 0.333333333333\\end{align*}",
       "\\begin{align*}\\sqrt{2} &\\mathrel{\\triangle} 1.4142\\quad\\text{(5 of 12 digits confirmed)}\\end{align*}",
@@ -641,7 +641,7 @@ describe("sessionCsv / sessionLatex (G232)", () => {
     for (const x of [l, kl, ml, rl]) expect(x).not.toMatch(bare);
     expect(sessionLatex([...rows, k, m, rare], {}, { ...pfx, mute: muter }, "0.1.0")).not.toMatch(bare);
   });
-  it("LaTeX: N62's own macros are written as the symbols they draw, in the done line and the error line", () => {
+  it("LaTeX: n62's own macros are written as the symbols they draw, in the done line and the error line", () => {
     const g = done({ latex: "\\const{G}{G}\\times\\ans", text: "2", full: "2", fullExact: true, value: re("2"), facts: exact, rational: { n: "2", d: "1" } });
     const ei = done({ latex: "\\exponentialE^{\\imaginaryI\\pi}+\\res{3}{0.5}+\\unit{m}{\\mathrm{m}}", text: "2", full: "2", fullExact: true, value: re("2"), facts: exact });
     const st = done({ latex: "5\\blacktriangleright\\const{k_B}{k_{B}}", text: "2", full: "2", fullExact: true, value: re("2"), facts: exact });

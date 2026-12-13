@@ -34,28 +34,28 @@ vi.mock("../engine/angles.ts", async (orig) => {
 });
 
 const { translateRows } = await import("./python.ts");
-const HEAD = "# N62 0.1.0 · Copy as Python · preview: the form of this file can change";
+const HEAD = "# n62 0.1.0 · Copy as Python · preview: the form of this file can change";
 const one = (input: string, angle = "rad"): string => translateRows([{ view: "home", input, ok: true, mark: "=", exact: "v", angle }], { app: "0.1.0" });
 
 describe("translateRows reads emit.ts's own tables", () => {
   it("a head goes to the function FN gives", () => {
-    expect(one("\\sin(30)")).toBe(`${HEAD}\nfrom sympy import cos\n_1 = cos(30)  # N62: = v\n`);
+    expect(one("\\sin(30)")).toBe(`${HEAD}\nfrom sympy import cos\n_1 = cos(30)  # n62: = v\n`);
   });
   it("a head whose FN name is not in PY_FUNCTIONS stays not translated", () => {
-    expect(one("\\cosh(1)")).toBe(`${HEAD}\n# N62 NOT TRANSLATED (Cosh is not translated): \\cosh(1)\n# N62: = v\n`);
+    expect(one("\\cosh(1)")).toBe(`${HEAD}\n# n62 NOT TRANSLATED (Cosh is not translated): \\cosh(1)\n# n62: = v\n`);
   });
   it("the root follows oddIndex", () => {
-    expect(one("\\sqrt[3]{-8}")).toBe(`${HEAD}\nfrom sympy import root\n_1 = root(-8, 3)  # N62: = v\n`);
-    expect(one("\\sqrt[4]{-16}")).toBe(`${HEAD}\nfrom sympy import real_root\n_1 = real_root(-16, 4)  # N62: = v\n`);
+    expect(one("\\sqrt[3]{-8}")).toBe(`${HEAD}\nfrom sympy import root\n_1 = root(-8, 3)  # n62: = v\n`);
+    expect(one("\\sqrt[4]{-16}")).toBe(`${HEAD}\nfrom sympy import real_root\n_1 = real_root(-16, 4)  # n62: = v\n`);
   });
   it("the angle tags follow angles.ts", () => {
     // ANGLE_OUT without atan: no deg(...) around it in DEG; asin keeps its own
-    expect(one("\\arctan(1)", "deg")).toBe(`${HEAD}\nfrom sympy import atan\n_1 = atan(1)  # N62: = v\n`);
-    expect(one("\\arcsin(1)", "deg")).toBe(`${HEAD}\nfrom sympy import asin, deg\n_1 = deg(asin(1))  # N62: = v\n`);
+    expect(one("\\arctan(1)", "deg")).toBe(`${HEAD}\nfrom sympy import atan\n_1 = atan(1)  # n62: = v\n`);
+    expect(one("\\arcsin(1)", "deg")).toBe(`${HEAD}\nfrom sympy import asin, deg\n_1 = deg(asin(1))  # n62: = v\n`);
     // ANGLE_IN without tan: no rad(...); sin keeps its own
-    expect(one("\\tan(30)", "deg")).toBe(`${HEAD}\nfrom sympy import tan\n_1 = tan(30)  # N62: = v\n`);
-    expect(one("\\sin(30)", "deg")).toBe(`${HEAD}\nfrom sympy import cos, rad\n_1 = cos(rad(30))  # N62: = v\n`);
+    expect(one("\\tan(30)", "deg")).toBe(`${HEAD}\nfrom sympy import tan\n_1 = tan(30)  # n62: = v\n`);
+    expect(one("\\sin(30)", "deg")).toBe(`${HEAD}\nfrom sympy import cos, rad\n_1 = cos(rad(30))  # n62: = v\n`);
     // an angle argument in another form than [0, 1] is refused
-    expect(one("\\sinh(1)", "deg")).toBe(`${HEAD}\n# N62 NOT TRANSLATED (sinh takes its angle in a form that is not translated): \\sinh(1)\n# N62: = v\n`);
+    expect(one("\\sinh(1)", "deg")).toBe(`${HEAD}\n# n62 NOT TRANSLATED (sinh takes its angle in a form that is not translated): \\sinh(1)\n# n62: = v\n`);
   });
 });

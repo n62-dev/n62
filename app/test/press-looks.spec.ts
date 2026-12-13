@@ -89,7 +89,7 @@ test("an arrow pressed before the key names are in draws no dot (none on the hub
   expect(dot).toBe("hidden");
 });
 
-test("a locked Shift's ring lies within its key and the screen, in N62 High contrast", async ({ page }) => {
+test("a locked Shift's ring lies within its key and the screen, in n62 High contrast", async ({ page }) => {
   await open(page);
   await page.evaluate(async () => {
     const url = "/src/theme/apply.ts";

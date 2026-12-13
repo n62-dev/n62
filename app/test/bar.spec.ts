@@ -391,7 +391,7 @@ const texts = (page: Page): Promise<{ sel: string; text: string }[]> =>
   });
 
 for (const brightness of ["dark", "light"] as const)
-  test(`contrast in N62 ${brightness === "dark" ? "Dark" : "Light"}: the current place's and the current view's fill ≥ 3:1 on the bar, every text ≥ 4.5:1 (R856)`, async ({ page }) => {
+  test(`contrast in n62 ${brightness === "dark" ? "Dark" : "Light"}: the current place's and the current view's fill ≥ 3:1 on the bar, every text ≥ 4.5:1 (R856)`, async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
     await open(page);
     await look(page, brightness);

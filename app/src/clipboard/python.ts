@@ -2,8 +2,8 @@
 // G213: Copy as Python, the core (docs/04 2.6). Rows of the session format (G210, state/sessionLine.ts) become a sympy
 // script: each row is parsed by our own parser (the tree emit.ts reads, so this sees what the app sends, never
 // MathLive's text) and written through a closed allow-list, head → template. Anything not listed is not translated,
-// by construction: the row becomes `# N62 NOT TRANSLATED (<reason>): <input>` and binds nothing, and a later row that
-// reads what it would have bound is comment-only too (owner, 2026-11-12). Every row ends with N62's own answer as a
+// by construction: the row becomes `# n62 NOT TRANSLATED (<reason>): <input>` and binds nothing, and a later row that
+// reads what it would have bound is comment-only too (owner, 2026-11-12). Every row ends with n62's own answer as a
 // comment. G214: the tier-0 Find functions with a one-to-one sympy form (FUNCTIONS), each in the row's own angle mode;
 // a row that does not keep its angle mode refuses trig rather than assume radians. G216: a unit row (its slots kept by
 // the session line) through pint, by pyUnits.ts's table: numbers, + − × ÷, whole powers, its slots and constants, and
@@ -206,7 +206,7 @@ class Row {
         return { s: `[${rows.map(row).join(", ")}]`, p: 5, k: "matrix" };
       }
       case "Index": {
-        // R630: N62 counts from 1, Python from 0 (`L(2)` is `L[2-1]`, `M(1,2)` `M[1-1][2-1]`, `M(2)` a row)
+        // R630: n62 counts from 1, Python from 0 (`L(2)` is `L[2-1]`, `M(1,2)` `M[1-1][2-1]`, `M(2)` a row)
         const [target, ...at] = args;
         const t = this.ser(target as Json, true);
         if ((t.k !== "list" && t.k !== "matrix") || at.length < 1 || at.length > (t.k === "matrix" ? 2 : 1)) return no("an index is not translated");
@@ -287,7 +287,7 @@ class Row {
     return { s: returnsAngle(name) && this.angle() === "deg" ? `${this.use("deg")}(${call})` : call, p: 5, k: "sym" };
   }
 
-  /** An n-th root as N62 takes it (emit.ts Root): an odd whole index is the real root (sympy's real_root; its plain
+  /** An n-th root as n62 takes it (emit.ts Root): an odd whole index is the real root (sympy's real_root; its plain
    *  root where the radicand is a number literal not below 0, the same value); any other index the principal root,
    *  x^(1/n). surd is the real root and nothing else. */
   private root(x: Json, n: Json, surd: boolean): Out {
@@ -402,7 +402,7 @@ class Row {
     return this.earlierValue(c);
   }
 
-  /** A value N62 put in as it was (`# an earlier result`): a fraction or a decimal literal; any other text refuses. */
+  /** A value n62 put in as it was (`# an earlier result`): a fraction or a decimal literal; any other text refuses. */
   private earlierValue(c: PyChip): Out {
     this.earlier = true;
     return (this.u ? this.uValueOut(c.value) : this.valueOut(c.value)) ?? no(`an earlier result ${c.value.trim()} is not translated`);
@@ -425,11 +425,11 @@ class Row {
     const o = this.valueOut(kept.value);
     if (!o) return undefined;
     const exact = kept.exact === true;
-    this.defs.set(n, { code: `${py} = ${o.s}  # N62: stored, ${exact ? "=" : "≈"} ${oneLine(kept.value)}`, k: o.k, value: { value: kept.value, exact } });
+    this.defs.set(n, { code: `${py} = ${o.s}  # n62: stored, ${exact ? "=" : "≈"} ${oneLine(kept.value)}`, k: o.k, value: { value: kept.value, exact } });
     return { s: py, p: 5, k: o.k };
   }
 
-  /** A value N62 gave as text: a fraction or a decimal literal; undefined for any other text. */
+  /** A value n62 gave as text: a fraction or a decimal literal; undefined for any other text. */
   private valueOut(text: string): Out | undefined {
     const v = text.trim();
     const q = /^(-?)(\d+)\/(\d+)$/.exec(v);
@@ -441,7 +441,7 @@ class Row {
   }
 
   /** G216, a unit row: an absolute temperature alone (`20 °C`, `-5 °C`) carries its offset, `Q_(20, 'degC')` (docs/04
-   *  4.3); any other formula goes through uSer, where °C and °F are refused as N62 refuses them in arithmetic. */
+   *  4.3); any other formula goes through uSer, where °C and °F are refused as n62 refuses them in arithmetic. */
   unitTop(e: Json): Out {
     const neg = isHead(e, "Negate") && e.length === 2;
     const m = neg ? (e[1] as Json) : e;
@@ -554,7 +554,7 @@ class Row {
     return { s: `${wrap(b, 5)}**${n < 0 ? `(${n})` : n}`, p: 4, k };
   }
 
-  /** A constant of a unit row: N62's value (the row's chip) as a literal with its SI unit, never pint's (G216). */
+  /** A constant of a unit row: n62's value (the row's chip) as a literal with its SI unit, never pint's (G216). */
   private constant(id: string): Out {
     const dim = PY_CONSTS.get(id) ?? no(`constant ${id}`);
     const c = this.t.rows[this.i]?.chips?.[`const:${id}`];
@@ -590,7 +590,7 @@ class Translator {
     return this.rows[i]?.view ?? "";
   }
 
-  /** The Python name of an N62 name; a Python word or a sympy name is refused. */
+  /** The Python name of an n62 name; a Python word or a sympy name is refused. */
   pyName(n: string): string {
     if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(n)) return no(`the name ${n} is not translated`);
     if (KEYWORDS.has(n) || SYMPY.has(n) || PINT.has(n)) return no(`${n} is a Python word`);
@@ -657,18 +657,18 @@ class Translator {
     walk(tree);
   }
 
-  /** One row: its code line, or its NOT TRANSLATED comment; then N62's answer. */
+  /** One row: its code line, or its NOT TRANSLATED comment; then n62's answer. */
   row(i: number, uses: Set<string>): string {
     const r = this.rows[i] as PyRow;
     const line = i + 1;
     if ((r.gap ?? 0) > 0) this.cut = line;
-    // N62's answer as the row shows it: the value, ± σ when it has one (never dropped, principle 3), then the unit
+    // n62's answer as the row shows it: the value, ± σ when it has one (never dropped, principle 3), then the unit
     const sigma = typeof r.sigma === "string" && r.sigma !== "" ? ` ± ${r.sigma}` : "";
     const unit = r.ok && typeof r.unit === "string" && r.unit !== "" ? ` ${r.unit}` : "";
     // R368: an app's row gives each answer with its own mark (`X ≈ 0.6, Y ⚠ 4E-7`)
     const answer = oneLine(Array.isArray(r.answers) ? r.answers.map((a) => `${a.name} ${a.mark} ${a.value}`).join(", ") : r.ok ? `${r.mark ? `${r.mark} ` : ""}${(r.mark === "=" ? (r.exact ?? r.value) : (r.value ?? r.exact)) ?? ""}${sigma}${unit}` : (r.error ?? "no result"));
     try {
-      if (!r.ok) no("N62 gave no result");
+      if (!r.ok) no("n62 gave no result");
       if (r.row != null) no("an app's row"); // R368: its input is the request as text (the equations and the knowns), no entry
       // G216: a unit row (any of its fields; the session line writes them only for one) reads its slots back
       const isUnit = r.unit != null || r.dim != null || r.slots != null;
@@ -700,17 +700,17 @@ class Translator {
       const end = u?.info.end !== undefined ? u.slots[u.info.end] : undefined;
       if (end) o = t.toEnd(o, end);
       for (const u of t.uses) uses.add(u);
-      // a ufloat is no number Home reads: Home's Ans and chips take N62's value of the row (unit dropped, as a Quantity)
+      // a ufloat is no number Home reads: Home's Ans and chips take n62's value of the row (unit dropped, as a Quantity)
       this.lines[i] = { name, k: unc > 0 ? "unit" : o.k };
       for (const [n, d] of t.defs) this.names.set(n, { line, view: this.view(i), k: d.k, def: d.value });
       if (!name.startsWith("_")) this.names.set(name, { line, view: this.view(i), k: o.k });
       const tail = unc > 0 ? sigmaTail(r.sigmaWhy, unc === 1) : "";
       const before = [...[...t.defs.values()].map((d) => d.code), ...t.uncLines].map((l) => `${l}\n`).join("");
-      return `${before}${name} = ${o.s}${t.earlier ? "  # an earlier result" : ""}  # N62: ${answer}${tail}`;
+      return `${before}${name} = ${o.s}${t.earlier ? "  # an earlier result" : ""}  # n62: ${answer}${tail}`;
     } catch (err) {
       if (!(err instanceof NotTranslated)) throw err;
       if (r.row == null) this.forget(r, line); // R368: an app's row stores nothing (its input is text, no entry)
-      return `# N62 NOT TRANSLATED (${oneLine(err.reason)}): ${oneLine(r.input)}\n# N62: ${answer}`;
+      return `# n62 NOT TRANSLATED (${oneLine(err.reason)}): ${oneLine(r.input)}\n# n62: ${answer}`;
     }
   }
 }
@@ -731,7 +731,7 @@ function markers(r: PyRow, unit = false): { table: ChipTable; keys: string[] } {
 const oneLine = (s: string): string => s.replace(/\s*[\r\n]+\s*/g, " ");
 
 /** G213's first line of a file, with the app's version. */
-export const pyHead = (app: string): string => `# N62 ${oneLine(app)} · Copy as Python · preview: the form of this file can change`;
+export const pyHead = (app: string): string => `# n62 ${oneLine(app)} · Copy as Python · preview: the form of this file can change`;
 
 /** One row's code (or its NOT TRANSLATED comment) and the sympy names it uses. */
 export interface PyCell {
@@ -767,7 +767,7 @@ export function pyImports(needs: Iterable<string>, had: ReadonlySet<string> = ne
   ];
 }
 
-/** The rows (a view's history in order, or one row) as a sympy script: the N62 line, the imports it needs, one line per row. */
+/** The rows (a view's history in order, or one row) as a sympy script: the n62 line, the imports it needs, one line per row. */
 export function translateRows(rows: readonly PyRow[], o: PyOptions): string {
   const cells = translateCells(rows);
   const imports = pyImports(cells.flatMap((c) => c.uses));

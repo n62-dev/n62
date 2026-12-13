@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R875 (owner, 2026-11-22, S6 point 6): in a sheet's title path every earlier crumb is a button back to its level; the last one is
 // text. A tap pops to that level (Sheet.backTo: the levels below come back on the row they were opened from), as ◀ would, n times.
-// 412 × 915 and 360 × 740, N62 Dark and Light, the fake engine.
+// 412 × 915 and 360 × 740, n62 Dark and Light, the fake engine.
 import { expect, test, type Page } from "@playwright/test";
 import { open, setFontScale, sheet, tap } from "./helpers.ts";
 

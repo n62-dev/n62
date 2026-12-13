@@ -3,7 +3,7 @@
 // G2's Math place, the same key id in the unit view) wears a lens in its free top-right corner (its ::before, CSS gradients, no
 // mask) and a 4 px bar along its foot (an inset shadow above the key shadow), both in --ring (Plain keys: --key-text; drawn dead,
 // as over a sheet that does not use it: --key-text-dead). No other key has either; Enter stays the only key filled with --key-enter; the face "Find", its
-// fitted size and box, and the legends' boxes stay where they were on phase-1 60f5dc50, before the change. N62, Black & White
+// fitted size and box, and the legends' boxes stay where they were on phase-1 60f5dc50, before the change. n62, Black & White
 // and Solarized, Light and Dark, High contrast and Plain keys on and off, at both phone sizes, in the main and the unit view.
 import { expect, test, type Page } from "@playwright/test";
 import { inUnits, open, tap } from "./helpers.ts";

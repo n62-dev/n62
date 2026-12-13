@@ -276,9 +276,9 @@ describe.skipIf(!giacAvailable())("the unit row (R63, real Giac)", () => {
     const written = (r: HistoryItem): PyRow => JSON.parse(sessionLine(r, { t: new Date(0), app: "0.1.0" }) ?? "null") as PyRow;
     const py = translateRows([s.home[0] as HistoryItem, back].map(written), { app: "0.1.0" });
     expect(py).not.toContain("NOT TRANSLATED");
-    expect(py).toContain("_2 = _1*(2*ureg.m)  # N62: = 10 m");
+    expect(py).toContain("_2 = _1*(2*ureg.m)  # n62: = 10 m");
     // without the Home line in the file: the value the chip holds
-    expect(translateRows([written(back)], { app: "0.1.0" })).toContain("_1 = 5*(2*ureg.m)  # an earlier result  # N62: = 10 m");
+    expect(translateRows([written(back)], { app: "0.1.0" })).toContain("_1 = 5*(2*ureg.m)  # an earlier result  # n62: = 10 m");
     // a decimal the file does not hold is a Fraction there, never a sympy number (pint takes none)
     const half = { ...written(back), chips: { "res:1": { value: "0.5", exact: true } } };
     expect(translateRows([half], { app: "0.1.0" })).toContain("_1 = Fraction('0.5')*(2*ureg.m)  # an earlier result");
