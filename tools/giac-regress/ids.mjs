@@ -629,9 +629,9 @@ export const PATCHED_IDS = new Map([
   // dot through it); the g850-keep-* rows pass on stock and stay in the check file
   ...["conj-sqrt-pi-minus-4", "conj-pow-pi-minus-4-neg-half", "conj-ln-pi-minus-4", "conj-asin-pi", "conj-sqrt-1-minus-sqrt2", "conj-exp-sqrt-sin4", "conj-times-self", "dot-sqrt-pi-minus-4",
     "conj-pow-50"].map((k) => [`g850-${k}`, "0095-conj-constant-non-real.patch"]),
-  // G869, patch 0096: evalf of the kept sqrt(1/exp(3*acosh(-2))) takes the side of the rounding noise without it
-  ...["3-acosh-neg2-32", "3-acosh-neg2-100", "5-acosh-neg2-12", "5-acosh-neg2-30", "5-acosh-neg2-50", "3-acosh-neg2-cubed-12", "3-acosh-neg2-cubed-30"].map((k) => [`g869-sqrt-inv-exp-${k}`, "0096-sqrt-inv-exp-negative-cut.patch"]),
-  ...["sqrt-inv-exp-3-acosh-neg2-15", "sqrt-inv-exp-3-acosh-neg2-17", "sqrt-inv-exp-3-acosh-neg2-20", "sqrt-inv-exp-3-acosh-neg2-25", "sqrt-inv-exp-3-acosh-neg2-30", "sqrt-inv-exp-3-acosh-neg2-40"].map((k) => [`g869-${k}`, "0096-sqrt-inv-exp-negative-cut.patch"]),
+  // G869, patch 0096: evalf of the kept sqrt(1/exp(n*acosh(-2))) takes the side of the rounding noise without it. Only the lines whose
+  // pc() Digits shows that on a build without 0096 (each run alone); the other g869-* lines pass there and stay in the check file.
+  ...["3-acosh-neg2-32", "5-acosh-neg2-12", "5-acosh-neg2-30", "5-acosh-neg2-50"].map((k) => [`g869-sqrt-inv-exp-${k}`, "0096-sqrt-inv-exp-negative-cut.patch"]),
 ]);
 // G122: Giac's exact answer is right (patch 0014), but pc()'s evalf of it at Digits 40 cancels the digits of a large k*pi
 // (asin(cos(30!)) = -pi/2+30!-k*pi with k of 32 digits keeps about 7, -pi/2+10^50-k*pi none); Home raises the precision
