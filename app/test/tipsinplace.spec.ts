@@ -6,7 +6,7 @@
 // for its reading time (READ_MS), or at the next row; each is stored as seen in `tipsSeen` and never comes again. Settings ›
 // Help and about › Tips still shows all seven. `?tips=on` keeps the tips (every other spec runs with `tips=off`).
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, inUnits, open, setFontScale, tap } from "./helpers.ts";
+import { entryValue, inUnits, open, setFontScale, tap, unitsKey } from "./helpers.ts";
 
 const ON = "engine=fake&tips=on";
 /** views/tipMoments.ts READ_MS: a key sooner than this after the note came leaves it up. */
@@ -16,12 +16,13 @@ const TEXT = {
   fold: "Tap ⌄ on the bar or swipe down on the line to fold the keypad",
   line: "On the line, drag to scroll and hold to select a term. Select and Deselect grow and shrink it",
   marks: "= exact. ≈ rounded, every digit shown is right. ⚠ could not be checked.",
-  units: "Units: type the numbers, then Shift + Units (Tmpl). A unit after each number; → Check checks the result against a unit",
+  units: "Units: Enter boxes each number, walks them, calculates on the last. → Check against a unit",
 } as const;
 
 const tips = (p: Page) => p.getByTestId("tips");
 const note = (p: Page) => p.getByTestId("tip-note");
 const rows = (p: Page) => p.locator("article.item[data-status]");
+const unitsFirst = (p: Page) => p.locator('[data-testid="hint"][data-hint="units.first"]');
 
 /** The stored record, read from IndexedDB as the app wrote it (the value inside the store's version wrapper). */
 const stored = (page: Page) =>
@@ -146,9 +147,38 @@ test("(e) the first ≈ row brings the marks card; an = row does not", async ({ 
   await shows(page, "marks"); // (the fold card waits for a later row: the marks belong to this one)
 });
 
-test("(f) the first unit view brings the units card", async ({ page }) => {
+test("(f) R1011f1: the first open of Units shows only its own card; the units card comes at the next unit view, in two lines at 360 px", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
   await start(page);
-  await tap(page, ["d1", "shift", "tmpl"]);
+  await expect(page.getByTestId("keys")).toHaveAttribute("data-fold-ready", "true");
+  await tap(page, ["d1"]);
+  await unitsKey(page);
+  await expect(unitsFirst(page)).toBeVisible();
+  await expect(note(page)).toHaveCount(0);
+  await expect(unitsFirst(page)).toHaveCount(0, { timeout: 4000 });
+  await tap(page, ["d4"]); // the same open, its card gone: the screen changes, no note
+  await page.waitForTimeout(400);
+  await expect(note(page)).toHaveCount(0);
+  await expect.poll(() => stored(page)).toEqual(["place", "menu"]); // still due
+  await tap(page, ["@home"]);
+  await expect(page.getByTestId("unit-field")).toHaveCount(0);
+  await unitsKey(page);
+  await shows(page, "units");
+  const lines = await note(page).evaluate((e) => {
+    const s = getComputedStyle(e);
+    return (e.getBoundingClientRect().height - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom)) / parseFloat(s.lineHeight);
+  });
+  expect(lines).toBeLessThanOrEqual(2.1);
+});
+
+test("(f2) after Apps › Units showed its card, the first unit view brings the units card", async ({ page }) => {
+  await start(page);
+  await expect(page.getByTestId("keys")).toHaveAttribute("data-fold-ready", "true");
+  await tap(page, ["@place", "d5"]);
+  await expect(unitsFirst(page)).toBeVisible();
+  await expect(unitsFirst(page)).toHaveCount(0, { timeout: 4000 });
+  await expect(note(page)).toHaveCount(0); // no unit view yet
+  await tap(page, ["d7", "enter"]);
   await inUnits(page);
   await shows(page, "units");
 });
@@ -224,7 +254,10 @@ test("(i) reduced motion and font scale 2.0 at 360 px: every note lies inside th
   await tap(page, Array.from({ length: 40 }, (_, i) => `d${(i % 9) + 1}`));
   await fits("line");
   await page.waitForTimeout(READ_MS + 200);
-  await tap(page, ["shift", "tmpl"]); // (the key takes the line's card away; the unit view brings the longest card)
-  await inUnits(page);
+  await unitsKey(page); // (the key takes the line's card away; this first open shows Units' own card, R1011f1)
+  await expect(unitsFirst(page)).toBeVisible();
+  await expect(unitsFirst(page)).toHaveCount(0, { timeout: 4000 });
+  await tap(page, ["@home"]);
+  await unitsKey(page); // the next unit view brings the longest card
   await fits("units");
 });

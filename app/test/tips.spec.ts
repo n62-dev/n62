@@ -159,7 +159,7 @@ test("Settings › Help and about: its first row shows the tips again, after the
   await expect(tips(page)).toContainText("Tap ⌄ on the bar or swipe down on the line to fold the keypad");
   await expect(tips(page)).toContainText("On the line, drag to scroll and hold to select a term. Select and Deselect grow and shrink it");
   await expect(tips(page)).toContainText("= exact. ≈ rounded, every digit shown is right. ⚠ could not be checked.");
-  await expect(tips(page)).toContainText("Units: type the numbers, then Shift + Units (Tmpl). A unit after each number; → Check checks the result against a unit");
+  await expect(tips(page)).toContainText("Units: Enter boxes each number, walks them, calculates on the last. → Check against a unit");
   await page.keyboard.press("Escape");
   await expect(tips(page)).toHaveCount(0);
   expect(await entryValue(page)).toBe("");
