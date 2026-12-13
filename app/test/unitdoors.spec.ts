@@ -5,7 +5,7 @@
 // as `1 ‹unit›`; the number goes home by ☰ › The number into Home. Expected values derived: 72 typed with k m is 72 km;
 // 5 × 2 = 10; 1200 kg × 2.5 m/s² = 3000 N; 3000 N ÷ 0.5 m² = 6000 Pa; 3 m × 3 = 9 m.
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, tap, unitsKey, unitsRow } from "./helpers.ts";
+import { flick, open, savedText, savePicker, tap, unitsKey, unitsRow } from "./helpers.ts";
 
 const result = (page: Page) => page.getByTestId("unit-result");
 const rows = (page: Page) => page.locator('.history [data-status="done"]');
@@ -125,6 +125,25 @@ test.describe("the doors into and out of Units (R1010)", () => {
     await leave(page);
     await tap(page, ["@home"]);
     expect(await line(page), "Home's line unchanged").toBe("\\ans\\times2");
+  });
+
+  // R963, through the units key's own path: the chip on Units' line reads in Copy as Python as the value it held
+  test("Ans × 2 carried to Units with m: ☰ › Export › Python writes the row, derived: 5 × 2 m = 10 m", async ({ page }) => {
+    await savePicker(page, "fake");
+    await open(page, "");
+    await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
+    await tap(page, ["d5", "enter"]);
+    await done(page, 1);
+    await tap(page, ["mul", "d2"]);
+    await unitsKey(page);
+    await expect.poll(() => viewLine(page)).toMatch(/^\\res\{\d+\}\{5\}\\times2$/);
+    await tap(page, ["enter", "d9", "enter"]); // the first box stays empty, m in the second
+    await expect(result(page)).toHaveAttribute("data-unit", "m");
+    await leave(page);
+    await tap(page, ["@menu", "d4"]); // Units' Export: its own rows
+    await page.getByRole("menuitem", { name: /^\d Python$/ }).click();
+    await expect(page.getByTestId("notice")).toHaveText("Python saved");
+    expect((await savedText(page))?.text).toContain("_1 = 5*(2*ureg.m)  # an earlier result  # N62: = 10 m");
   });
 
   test("a copied 2Ans stays a product: the chip goes in brackets beside the number", async ({ page }) => {

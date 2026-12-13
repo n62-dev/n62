@@ -26,10 +26,10 @@ import { isFormula } from "./types.ts";
 import { formulaRow } from "./formulaShown.ts";
 import { engineFormat } from "../calc/port.ts";
 import type { Chip, ChipTable } from "../input/chips.ts";
-import { commaResult, noDigit } from "../state/displayMode.ts";
+import { noDigit } from "../state/displayMode.ts";
 import { dropLeft, putBoxes, takeBoxes } from "./kept.ts";
 import { END, nameChips, rowIds } from "../input/unitFormula.ts";
-import { appLatex, chipForAns } from "../input/unitCarry.ts";
+import { appShown, chipForAns } from "../input/unitCarry.ts";
 import { openLayer } from "../input/backLayer.ts";
 import { userValuesOf } from "../input/latex-to-giac.ts";
 import { unitText } from "../i18n/enUnits.ts";
@@ -109,11 +109,7 @@ function resultOn({ session, entry }: RouteCtx, item: HistoryItem): string | und
   const a = item.app && (item.app.kind === "solve" ? item.app.answers[0] : item.app.answer);
   const chip: Chip | undefined = a ? a.chip : item.status === "done" ? session.chipFor(item) : undefined;
   if (!chip) return undefined;
-  let shown: string;
-  if (a) {
-    const latex = appLatex(a.value);
-    shown = a.chip.reliableDigits === 0 && !a.chip.warn ? "⚠" : session.decimalComma ? commaResult(latex, true) : latex;
-  } else shown = noDigit(session.mark(item)) ? "⚠" : session.display(item).latex;
+  const shown = a ? appShown(a, session.decimalComma) : noDigit(session.mark(item)) ? "⚠" : session.display(item).latex;
   return entry.chip(shown, chip);
 }
 

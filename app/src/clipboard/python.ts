@@ -405,7 +405,15 @@ class Row {
   /** A value N62 put in as it was (`# an earlier result`): a fraction or a decimal literal; any other text refuses. */
   private earlierValue(c: PyChip): Out {
     this.earlier = true;
-    return this.valueOut(c.value) ?? no(`an earlier result ${c.value.trim()} is not translated`);
+    return (this.u ? this.uValueOut(c.value) : this.valueOut(c.value)) ?? no(`an earlier result ${c.value.trim()} is not translated`);
+  }
+
+  /** valueOut in a unit row, by uLit's rule (pint takes no sympy number): an int, or a Fraction. */
+  private uValueOut(text: string): Out | undefined {
+    const v = text.trim();
+    const q = /^(-?)(\d+)\/(\d+)$/.exec(v);
+    if (q) return { s: `${q[1]}${this.use("Fraction")}(${q[2]}, ${q[3]})`, p: q[1] ? 3 : 5, k: "sym" };
+    return /^-?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(v) ? this.uLit(v) : undefined;
   }
 
   /** G218: stored name n bound to the value this row read, when that value is a number the file can write. */
@@ -526,8 +534,17 @@ class Row {
         if (isUncertain(e)) return this.uncertain(args.slice(1));
       default: // R315f1: a stored name with a unit, a chip with its slot as the view reads it, says so; R963: Ans, a number (sessionLine.ts)
         if (head !== "Chip") return no(`${head} in a unit row is not translated`);
-        return this.keyOf(args[0] as Json) === ANS_KEY ? this.ans() : no(this.keyOf(args[0] as Json)?.startsWith("name:") ? "a stored name with a unit is not translated" : "Chip in a unit row is not translated");
+        return this.uChip(args[0] as Json);
     }
+  }
+
+  /** A chip of a unit row: its number alone, the unit is its slot's (R63). R963: Ans; R1010: a result chip, which is also how
+   *  the units key carries Ans to Units' line. */
+  private uChip(a: Json): Out {
+    const key = this.keyOf(a);
+    if (key === ANS_KEY) return this.ans();
+    if (key?.startsWith("res:")) return this.result(key);
+    return no(key?.startsWith("name:") ? "a stored name with a unit is not translated" : "Chip in a unit row is not translated");
   }
 
   private uPow(args: Json[], n: number): Out {
