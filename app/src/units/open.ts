@@ -147,9 +147,9 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
         : c.entry.empty
           ? src && resultOn(c, src)
           : c.entry.value;
-  // A picked row, or a copied line's Ans, with no value to carry (an error, a text too long for a chip, R44): dead, with the reason,
-  // never another value in its place
-  if (!inUnits && ((row && !typed) || (typed && hasAns(typed) && !(src && resultOn(c, src))))) {
+  // A picked row, or a copied line's Ans, with a result that cannot be carried (an error row, a text too long for a chip, R44): dead,
+  // with the reason, never another value in its place. No result at all: the word Ans stays and the view says there is none (R259)
+  if (!inUnits && ((row && !typed) || (typed && hasAns(typed) && src && !resultOn(c, src)))) {
     c.withClip((x) => x.say(unitText("units.carry.none"), 1500));
     return c.dead();
   }

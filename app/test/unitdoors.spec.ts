@@ -120,6 +120,18 @@ test.describe("the doors into and out of Units (R1010)", () => {
     expect(await line(page)).toBe("\\ans\\times2");
   });
 
+  test("a copied Ans × 2 with no result at all: the view says there is none, never Units' Ans", async ({ page }) => {
+    await unitsRow(page); // Units' list holds 5
+    await tap(page, ["@cas"]);
+    await page.evaluate(() => window.n62.entry.run({ kind: "insert", latex: "\\ans\\times2" })); // (CAS has no result: × starts no Ans)
+    await expect.poll(() => line(page)).toBe("\\ans\\times2");
+    await unitsKey(page);
+    expect(await place(page)).toBe("units");
+    await tap(page, ["d9", "enter", "enter"]);
+    await expect(page.getByTestId("unit-message")).toHaveText("Ans: no result to use in this view yet");
+    await expect(result(page)).toHaveCount(0);
+  });
+
   test("Home's empty line after a result, Shift + Tmpl: Ans as a chip, no row picked", async ({ page }) => {
     await tap(page, ["d7", "enter"]);
     await done(page, 1);
