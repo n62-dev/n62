@@ -62,7 +62,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | N61 | [R1010f1](packages/R1010f1.md) R1010's kept branch: the dead press only with nothing to carry; run 2250's reds | ron, Sonnet | `p1/ron-unitsdoors` | – |
-| N62 | [R1011](packages/R1011.md) the first open of Units shows one tip card | ron, Sonnet | `p1/ron-unitshint` | R1009 |
 | N62a | [R1029](packages/R1029.md) Units from APP▾ leaves slot 2; the Slot 2 sheet puts it there | ron, Sonnet | `p1/ron-unitsslot` | R1010 |
 | N63 | [A302](packages/A302.md) the Units walk-throughs in the press replay and the tasks | annabell, Sonnet | `p1/annabell-unitspresses` | R1010 |
 | N64 | [S99](packages/S99.md) the Units docs as a whole; the design note archived | sandra, Sonnet | `p1/sandra-unitsdocs` | A302 |
