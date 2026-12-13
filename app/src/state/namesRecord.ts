@@ -2,6 +2,7 @@
 // G394: the stored name registry's key and its check (state/names.ts holds the seed): split so the backup's check (state/backup.ts)
 // reads it without the seed's tokenizer and Giac-print modules, whose chunks every lazy import of the backup would list.
 import { invalid, type Invalid, type NamePair } from "../engine/nameRegistry.ts";
+import { isObject } from "./guards.ts";
 
 /** The stored key (backup.ts BACKUP_KEYS, docs/04 6.2). */
 export const NAMES_KEY = "names";
@@ -13,7 +14,6 @@ export const NAMES_SINCE = 8;
 /** What the key holds: the pairs, or null until they are seeded. */
 export type NamesRecord = NamePair[] | null;
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** Why a stored `names` value is refused (the backup's check, one reason per refusal), or undefined: a list of
  *  `{display, engine}` (an alias `alias: true`, nothing else) that nameRegistry.ts validate takes; null is "seed me". */

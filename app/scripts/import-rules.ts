@@ -11,6 +11,7 @@
 //     views see `Calc`; 8.1: format.ts is pure).
 //  4. R979: no cycle of static value imports in src/ (a strongly connected set of two files or more; type-only imports are
 //     erased, import() is lazy): the probes of review-1109/1114 found the last one, apps/shellSheets.ts <-> views/sheet.svelte.ts.
+//  5. R1000: the plain-object guard is written once, src/state/guards.ts's isObject (R267; six copies had come back).
 // Imports are read from the source text (import/export ... from, and bare `import "x"`); `import()` is lazy and not
 // counted for rule 1. Tests (*.test.ts) are not checked.
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -167,13 +168,35 @@ export function valueCycles(sources: Sources): string[][] {
   return out.sort((a, b) => a[0]!.localeCompare(b[0]!));
 }
 
+/** Rule 5: the one file that may hold the plain-object guard. */
+const GUARD_HOME = "src/state/guards.ts";
+const CONJUNCT = String.raw`(?:typeof \w+ === "object"|\w+ !== null|!Array\.isArray\(\w+\))`;
+/** A function body that is the guard: its three tests and nothing else (a longer test or a ?: written inline is no copy). */
+const GUARD_BODY = new RegExp(String.raw`(?:=>|\breturn)\s*(${CONJUNCT}(?:\s*&&\s*${CONJUNCT}){2})\s*(?=[;,)}])`, "g");
+
+/** Rule 5: "file:line" of every copy of the guard outside GUARD_HOME: the three tests, in any order, of one name. */
+export function guardCopies(sources: Sources): string[] {
+  const out: string[] = [];
+  for (const f of Object.keys(sources).sort()) {
+    if (f === GUARD_HOME || isTest(f)) continue;
+    const s = sources[f]!;
+    for (const m of s.matchAll(GUARD_BODY)) {
+      const tests = m[1]!.split("&&").map((x) => x.trim());
+      const names = new Set(tests.map((x) => x.match(/^typeof (\w+)|^(\w+) !==|\((\w+)\)$/)!.slice(1).find(Boolean)));
+      const kinds = new Set(tests.map((x) => x[0] === "t" ? "typeof" : x[0] === "!" ? "array" : "null"));
+      if (names.size === 1 && kinds.size === 3) out.push(`${f}:${s.slice(0, m.index).split("\n").length}`);
+    }
+  }
+  return out;
+}
+
 export interface Verdict {
   ok: boolean;
   detail: string;
   failures: string[];
 }
 
-/** The four rules over `sources`. */
+/** The five rules over `sources`. */
 export function checkDirection(sources: Sources, entry = "src/main.ts"): Verdict {
   const failures: string[] = [];
   const used = new Set<string>();
@@ -203,6 +226,7 @@ export function checkDirection(sources: Sources, entry = "src/main.ts"): Verdict
     for (const chain of workerChains(sources, f)) failures.push(`${f}:${chain.line}: ${chain.path.join(" -> ")}: reaches ${chain.path.at(-1)}, the worker's evaluator, by value imports (the main thread loads none of it; move what is needed into a pure module such as src/engine/format.ts or exactLiterals.ts)`);
   }
   for (const set of valueCycles(sources)) failures.push(`${set.join(" <-> ")}: a cycle of static value imports (R979): break it with a type-only import, an import(), or a function passed in`);
+  for (const at of guardCopies(sources)) failures.push(`${at}: a copy of the plain-object guard (R1000): import isObject from ${GUARD_HOME}`);
   for (const key of Object.keys(ENGINE_EXCEPTIONS)) if (!used.has(key)) failures.push(`ENGINE_EXCEPTIONS lists "${key}", which nothing uses any more: remove it (import-rules.ts)`);
   const note = `${reach.size} files reached from start, ${Object.keys(ENGINE_EXCEPTIONS).length} named exceptions`;
   return failures.length > 0 ? { ok: false, detail: `${failures.length} failed: ${failures.slice(0, 3).join("; ")}`, failures } : { ok: true, detail: `import direction holds (${note})`, failures };

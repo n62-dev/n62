@@ -13,6 +13,7 @@ import type { ActionBody } from "../keyboard/keyboard.ts";
 import { t } from "../i18n/index.ts";
 import { lookText, type LookKey } from "../i18n/enLook.ts";
 import { presetText as pt, type PresetKey } from "../i18n/enPresets.ts";
+import { isObject } from "../state/guards.ts";
 import type { UserKeys } from "../keyboard/userKeys.svelte.ts";
 import { PRESET_GROUPS, PresetError, presetsFor, type GroupValues, type Preset, type PresetGroup, type Presets } from "../state/presets.svelte.ts";
 import type { Session } from "../state/session.svelte.ts";
@@ -59,7 +60,6 @@ export function setPresetsModel(m: Presets | null): void {
 
 const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
 const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** How many free-key slots a held Your keys group sets (an emptied slot is not counted). */
 export function keysSet(keys: GroupValues | undefined): number {
