@@ -64,6 +64,7 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | N60 | [R1009](packages/R1009.md) way 1 in Units: Enter lays out the boxes, walks them, calculates | ron, Sonnet | `p1/ron-unitsway1` | R1008 |
 | N61 | [R1010](packages/R1010.md) the doors: units on this, Ans with its unit, Find, the number into Home | ron, Sonnet | `p1/ron-unitsdoors` | R1009 |
 | N62 | [R1011](packages/R1011.md) the first open of Units shows one tip card | ron, Sonnet | `p1/ron-unitshint` | R1009 |
+| N62a | [R1029](packages/R1029.md) Units from APP▾ leaves slot 2; the Slot 2 sheet puts it there | ron, Sonnet | `p1/ron-unitsslot` | R1010 |
 | N63 | [A302](packages/A302.md) the Units walk-throughs in the press replay and the tasks | annabell, Sonnet | `p1/annabell-unitspresses` | R1010 |
 | N64 | [S99](packages/S99.md) the Units docs as a whole; the design note archived | sandra, Sonnet | `p1/sandra-unitsdocs` | A302 |
 | N68 | [R1017](packages/R1017.md) keys mode in Units: letters press the unit pad at their places | ron, Sonnet | `p1/ron-keysunits` | R1011, R1016 |
@@ -121,6 +122,7 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 | C43 | [G575](packages/G575.md) CAS shows ∫₋₁¹√(1−x²)dx as π/2, … | gorge, Sonnet | `p1/gorge-regroupconst` | – |
 | C65b | [R1015](packages/R1015.md) keys mode drawn: keyboard keys in the corners, the KEYS/TYPE panel | ron, Sonnet | `p1/ron-keysdraw` | R1014 |
 | C65c | [R1016](packages/R1016.md) the keyboard help panel over the app, shown first | ron, Sonnet | `p1/ron-keyshelp` | R1015 |
+| C65d | [R1030](packages/R1030.md) the name is written n62 in all the app, the stores and the repo show | ron, Sonnet | `p1/ron-n62name` | R1016 |
 | C66 | [A304](packages/A304.md) a calm README; the trust counts move to tests/golden/README.md | gorge, Sonnet | `p1/gorge-calmreadme` | – |
 | C67 | [R1018](packages/R1018.md) the in-app trust level becomes a calm Testing paragraph | ron, Sonnet | `p1/ron-calmtesting` | A304 |
 | C47 | [R369](packages/R369.md) a Plot readout taken To Home leaves one Home … | ron, Sonnet | `p1/ron-plotrow` | R368 |
