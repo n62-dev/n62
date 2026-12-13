@@ -11,6 +11,10 @@ export const enDesk = {
   "desk.type.back": "Esc or Tab: keys",
   "desk.help": "Keys",
   // R1016: the keyboard help panel (views/keysHelpView.ts); its title and closing line are the hint's (enHints.ts)
+  "desk.cap.tab": "Tab",
+  "desk.cap.caps": "Caps",
+  "desk.cap.enter": "Enter",
+  "desk.cap.shift": "Shift",
   "desk.map.type": "type mode",
   "desk.map.shift": "Shift layer",
   "desk.map.free": "free",

@@ -141,9 +141,14 @@ test.describe("R1016: the keyboard help panel on a desktop", () => {
   });
 
   test("the board's caps with the layout map; QWERTY's without", async ({ browser }) => {
+    await ctx.addInitScript(() => {
+      Object.defineProperty(navigator, "keyboard", { value: undefined });
+    });
     await start(page);
     await page.keyboard.press("Digit1");
     await expect(key(page, "KeyZ").locator(".kh-cap")).toHaveText("Z");
+    await expect(key(page, "Semicolon").locator(".kh-cap")).toHaveText(";");
+    await expect(key(page, "Minus").locator(".kh-cap")).toHaveText("-");
     await ctx.close();
     ctx = await browser.newContext({ ...DESKTOP, baseURL: base() });
     await ctx.addInitScript(() => {

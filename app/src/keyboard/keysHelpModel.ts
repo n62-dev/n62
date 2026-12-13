@@ -21,7 +21,10 @@ const ROWS: readonly (readonly Cell[])[] = [
 ];
 
 /** The caps no layout changes. */
-const FIXED: Readonly<Record<string, string>> = { Backspace: "⌫", Tab: "Tab", CapsLock: "Caps", Enter: "Enter", ShiftLeft: "Shift", ShiftRight: "Shift", Space: "" };
+const FIXED: Readonly<Record<string, string>> = {
+  Backspace: "⌫", Tab: enDesk["desk.cap.tab"], CapsLock: enDesk["desk.cap.caps"], Enter: enDesk["desk.cap.enter"],
+  ShiftLeft: enDesk["desk.cap.shift"], ShiftRight: enDesk["desk.cap.shift"], Space: "",
+};
 
 /** `fn`: a keypad key or an action; `num`: a digit block key; `free`: kept for a later key; `none`: types its character;
  *  `gap`: no key. */
