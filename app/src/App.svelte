@@ -86,8 +86,8 @@
       if (key) press(userKeys.resolve(key), layer);
     });
     // R131: a desktop key the table adds (hwkeys.ts resolves it): its key, else the fold (a dead press in an app or a sheet)
-    entry.onDesk = counted((...[as]: [string, Key?, Layer?]) => session.taps.press(as), (_: string, key?: Key, layer?: Layer) =>
-      key ? press(userKeys.resolve(key), layer) : unfold() || (canFold && !shell.sheet ? fold("fold.hw") : dead()));
+    entry.onDesk = counted((...[as]: [string, (Key | null)?, Layer?]) => session.taps.press(as), (_: string, key?: Key | null, layer?: Layer) =>
+      key ? press(userKeys.resolve(key), layer) : key === null || unfold() || (canFold && !shell.sheet ? fold("fold.hw") : dead()));
     entry.onLetter = counted(hwOther("letter"), typeLetter);
     shell.onSheet = session.taps.sheet; // A241: the mis-tap counters (state/mistaps.ts) read a sheet's open and close
     shell.goTo = goTo; // the Apps sheet's Home and CAS rows

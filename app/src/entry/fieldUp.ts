@@ -51,12 +51,32 @@ export async function fieldFor(c: EntryController, Field: typeof MathfieldElemen
     if (a.kind === "put") putText(c, a.latex, a.term, a.consts);
     else c.run(a);
   }
+  keysFromPage(c, mf);
   c.freshUndo = () => freshUndo(mf);
   mf.addEventListener("input", (ev) => {
     c.touched = true;
     c.recalledIn = null;
     lineEdited(mf.value, (ev as InputEvent).inputType?.startsWith("history") ?? false); // R1009: the unit view's boxes
     c.onEdit();
+  });
+}
+
+/** R1014: a click on the history leaves the focus on the page, where no key did anything: a key the line would take
+ *  there still reaches it, and the focus comes back with it. Ctrl and Cmd chords stay the page's (Ctrl+C copies the text
+ *  selected there), Tab the browser's; under the unit pad nothing changes (its view takes its keys itself). */
+function keysFromPage(c: EntryController, mf: MathfieldElement): void {
+  globalThis.window?.addEventListener("keydown", (ev) => { // (none in the node tests)
+    if (ev.target !== document.body || ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.key === "Tab") return;
+    if (document.querySelector('[data-pad="unit"]')) return;
+    let used = c.hwKey?.(ev, c) ?? false;
+    // (a plain Enter or Escape is the field's own listener's: here its keys, EntryController.onKey)
+    if (!used && !ev.shiftKey && (ev.key === "Enter" || ev.key === "Escape")) {
+      c.onKey(ev.key === "Enter" ? "enter" : "esc", "primary", ev.repeat);
+      used = true;
+    }
+    if (!used) return;
+    ev.preventDefault();
+    mf.focus();
   });
 }
 

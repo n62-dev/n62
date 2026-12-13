@@ -84,13 +84,18 @@ const NAV: Record<string, NavDir> = {
   moveToNextChar: "right",
 };
 
+/** R1014: an Escape key that brings its own last step (keyboard/keysMode.ts: a physical Escape in type mode). True: the
+ *  press ends there, and nothing is cleared. */
+export type EscLast = (shell: AppShell) => boolean;
+
 /** Esc (R15c point 3), once an open sheet or pick has had it: a running job stops, else the folded keypad comes back
  *  (R53), else the line clears; in an app view it goes back to what the app put there (R261: a slot's stored text).
- *  Also a working row's own Cancel button. */
-export async function escape(c: RouteCtx): Promise<void> {
+ *  Also a working row's own Cancel button. `last`: see EscLast. */
+export async function escape(c: RouteCtx, last?: EscLast): Promise<void> {
   if (await c.shell.cancel()) return;
   if (await c.session.cancel()) return;
   if (c.unfold()) return;
+  if (last?.(c.shell)) return;
   if (c.shell.app !== null && c.shell.restoreEntry()) return;
   c.entry.clear();
 }
@@ -107,13 +112,13 @@ function slotKey(c: RouteCtx): void {
   else void shell.open(slot);
 }
 
-export function special(c: RouteCtx, name: Special): void {
+export function special(c: RouteCtx, name: Special, last?: EscLast): void {
   switch (name) {
     case "enter":
       c.enter();
       break;
     case "esc":
-      void escape(c);
+      void escape(c, last);
       break;
     case "clear":
       c.clearKey();
@@ -545,7 +550,7 @@ export function run(c: RouteCtx, key: Key, mods: Mods): void {
   }
   // R901: Fmt, and a look at Settings or Mode (⚙, the format chip, a user key, Shift + Fmt R871), keep the pick: Fmt and Copy act on it after Esc
   if (shell.app === null && !cell && !abc && !(action.kind === "special" && /^(fmt|settings|mode)/.test(action.name)) && historyKey(c, action)) return;
-  if (action.kind === "special") return special(c, action.name);
+  if (action.kind === "special") return special(c, action.name, (action as { last?: EscLast }).last);
   if (shell.app !== null) {
     const dir = action.kind === "cmd" ? NAV[action.name] : undefined;
     if (dir && shell.nav(dir)) return;
