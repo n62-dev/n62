@@ -1,37 +1,108 @@
-# Upstream: giac 2.1.0 gen.cc pow, the rule (1/f)^c for f = exp(a) (G869; follows patch 0093). For a constant f = exp(a) (or exp(a)^n, n an integer) that is a negative real, patch 0093 keeps sqrt(1/exp(a)) as typed, and evalf of that power takes the branch from the sign of the rounding noise in the imaginary part of exp(a): evalf(sqrt(1/exp(3*acosh(-2)))) was -0.138700708242*i at Digits 12-15, 17, 18, 20, 22, 25 and 30 (right +0.138700708242*i, mpmath: the principal root of 1/exp(3*acosh(-2)), acosh(-2) = ln(2+sqrt(3))+i*pi), right only where the noise happened to fall. The exp(a)^3 form too: evalf(sqrt(1/exp(3*acosh(-2))^3)) was -0.002668*i at Digits 12, 20, 30 (right +0.002668*i). Now, where sign(f) is -1, pow takes (1/f)^c = exp(-n*a)^c through patch 0033, which proves im(-n*a) on the cut with recursive_normal and returns exp(c*(-n*a-2*k*pi*i)); where it proves nothing, the power stays as typed. A positive or non-real f, an a with no numeric value, an integer c and b^n for another b are unchanged.
+# Upstream: giac 2.1.0 gen.cc pow and usual.cc ln, a power or ln of k*exp(a)^n on the cut (G869, G869f1; follows patch 0093). For a constant f = k*exp(a)^n (k a product of constants Giac proves positive, k = 1 when there is none; n an integer; or 1/exp(a)^n) that is a negative real, pow keeps f^c as typed for a non-integer c (0093 keeps sqrt(1/exp(a)); a product or exp(a)^n under a root stays too), and so does ln(f); evalf of the kept form takes the side of the cut that the rounding noise in exp(a)'s imaginary part falls on: evalf(sqrt(1/exp(3*acosh(-2)))) was -0.138700708242*i at Digits 12-15, 17, 18, 20, 22, 25 and 30 (right +0.138700708242*i, acosh(-2) = ln(2+sqrt(3))+i*pi), right only where the noise happened to fall; sqrt(2*exp(3*acosh(-2))) was -10.1961524227*i at 12 and 30 digits (right +10.1961524227*i = i*sqrt(2)*(2+sqrt(3))^(3/2)), ln(2*exp(3*acosh(-2))) 4.64402087133-3.14159265359*i (right +3.14159265359*i), (2*exp(3*acosh(-2)))^(1/4) 2.25789198399-2.25789198399*i (right +2.25789198399*i), and ln(exp(3*acosh(-2))), sqrt(exp(3*acosh(-2))^3) and sqrt(pi*exp(3*acosh(-2))) the negation too. Now, where Giac's sign of f is -1, exp_on_cut_form writes f = k*exp(ea) (ea = n*a, or -n*a under 1/), and patch 0033's pow_of_exp_branch proves im(ea) on the cut with recursive_normal; then w = ea-2*m*pi*i has im(w) = pi, pow returns k^c*exp(c*w) and ln returns ln(k)+w; where it proves nothing, the power or the ln stays as typed. A positive or non-real f, a k Giac does not prove positive, an a with no numeric value, two exp factors, an integer c and b^n for another b are unchanged.
 # Changed by Pascaline contributors, 2026-12-13
 --- a/src/gen.cc
 +++ b/src/gen.cc
-@@ -7407,6 +7407,32 @@
+@@ -7134,6 +7134,63 @@
+     return 0;
+   }
+ 
++  // N62 patch 0096 (G869, G869f1): f = k*E, k a product of constants whose sign Giac proves 1 (k = 1 when there is
++  // none) and E one factor exp(a), exp(a)^n (n an integer) or 1/(one of those), so f = k*exp(ea), ea = n*a or -n*a
++  // exactly. Where Giac's sign of f is -1 the constant f sits on the cut, and evalf of a power or ln of f takes the
++  // side of the rounding noise in exp(a)'s imaginary part: sqrt(2*exp(3*acosh(-2))) was -10.196*i at 12 and 30
++  // digits (right +10.196*i), ln(2*exp(3*acosh(-2))) had -pi*i (right +pi*i). Patch 0033 proves im(ea) on the cut
++  // with recursive_normal (pow_of_exp_branch 2); then w = ea-2*m*pi*i has im(w) = pi and ln(k)+w is the principal
++  // ln of f, exactly. False where any of this is not proved: the caller keeps the power or the ln as typed.
++  bool exp_on_cut_form(const gen & f,gen & k,gen & w,GIAC_CONTEXT){
++    vecteur v;
++    if (f.is_symb_of_sommet(at_prod) && f._SYMBptr->feuille.type==_VECT)
++      v=*f._SYMBptr->feuille._VECTptr;
++    else
++      v=vecteur(1,f);
++    gen ea;
++    int nexp=0;
++    k=1;
++    for (size_t i=0;i<v.size();++i){
++      gen g=v[i];
++      bool isinv=g.is_symb_of_sommet(at_inv);
++      if (isinv)
++        g=g._SYMBptr->feuille;
++      gen a;
++      bool isexp=g.is_symb_of_sommet(at_exp);
++      if (isexp)
++        a=g._SYMBptr->feuille;
++      else if (g.is_symb_of_sommet(at_pow) && g._SYMBptr->feuille.type==_VECT && g._SYMBptr->feuille._VECTptr->size()==2){
++        const vecteur & gv=*g._SYMBptr->feuille._VECTptr;
++        isexp=gv.front().is_symb_of_sommet(at_exp) && gv.back().type==_INT_;
++        if (isexp)
++          a=gv.back()*gv.front()._SYMBptr->feuille;
++      }
++      if (isexp){
++        ++nexp;
++        ea=isinv?-a:a;
++      }
++      else
++        k=k*v[i];
++    }
++    if (nexp!=1)
++      return false;
++    gen av=evalf_double(ea,1,contextptr);
++    if (av.type!=_DOUBLE_ && av.type!=_CPLX)
++      return false;
++    if (!is_one(k)){
++      gen kv=evalf_double(k,1,contextptr);
++      if (kv.type!=_DOUBLE_ || !(kv._DOUBLE_val>0) || !is_one(sign(k,contextptr)))
++        return false;
++    }
++    if (!is_minus_one(sign(f,contextptr)))
++      return false;
++    gen m;
++    if (pow_of_exp_branch(ea,plus_one_half,m,contextptr)!=2)
++      return false;
++    w=is_exactly_zero(m)?ea:ea-2*m*cst_pi*cst_i;
++    return true;
++  }
++
+   // Pascaline patch 0025 (G149, G160): b^(n*s/d) (n an integer, d an integer denominator) is ((b^s)^(1/d))^r*(b^s)^q
+   // with n = q*d+r only when (b^s)^(1/d) is b^(s/d), that is when im(s*ln(b)) lies in (-pi,pi] (for a negative b in
+   // complex mode Giac takes (-b)^s and exp(i*pi*s/d), so im(s*ln(-b))); the rule took any b and s, so 2^sqrt(-1-10^-3),
+@@ -7407,6 +7464,14 @@
        if (u==at_inv && base._SYMBptr->feuille.type==_SYMB && (base._SYMBptr->feuille._SYMBptr->sommet==at_exp ||base._SYMBptr->feuille._SYMBptr->sommet==at_pow)
            && (is_integer(exponent) || is_one(sign(base._SYMBptr->feuille,contextptr))))
  	return inv(pow(base._SYMBptr->feuille,exponent,contextptr),contextptr);
-+      // N62 patch 0096 (G869): for f = exp(a), or exp(a)^n with an integer n, 1/f = exp(-n*a) exactly. Where Giac's sign
-+      // reads a constant f as a negative real, the kept sqrt(1/f) sits on the cut, and its evalf takes the side of f's
-+      // rounding noise in the imaginary part: sqrt(1/exp(3*acosh(-2))) was -0.1387*i at Digits 12 to 15, right
-+      // +0.1387*i. Patch 0033 proves the branch of exp(-n*a) exactly (pow_of_exp_branch 2); where it cannot, the
-+      // power stays as typed.
-+      if (u==at_inv){
-+        const gen & f=base._SYMBptr->feuille;
-+        gen ea;
-+        bool isexp=f.is_symb_of_sommet(at_exp);
-+        if (isexp)
-+          ea=f._SYMBptr->feuille;
-+        else if (f.is_symb_of_sommet(at_pow) && f._SYMBptr->feuille.type==_VECT && f._SYMBptr->feuille._VECTptr->size()==2){
-+          const vecteur & fv=*f._SYMBptr->feuille._VECTptr;
-+          isexp=fv.front().is_symb_of_sommet(at_exp) && fv.back().type==_INT_;
-+          if (isexp)
-+            ea=fv.back()*fv.front()._SYMBptr->feuille;
-+        }
-+        if (isexp){
-+          gen av=evalf_double(ea,1,contextptr);
-+          if ((av.type==_DOUBLE_ || av.type==_CPLX) && is_minus_one(sign(f,contextptr))){
-+            gen na=-ea,k;
-+            if (pow_of_exp_branch(na,exponent,k,contextptr)==2)
-+              return exp((is_exactly_zero(k)?na:na-2*k*cst_pi*cst_i)*exponent,contextptr);
-+          }
-+        }
++      // N62 patch 0096 (G869, G869f1): (k*exp(a)^n)^c for a constant that Giac's sign reads as a negative real kept the
++      // power as typed (0093 for 1/exp(a); a product or exp(a)^n stays too), and its evalf took the side of the noise in
++      // exp(a)'s imaginary part. Where exp_on_cut_form proves the branch, the principal value is k^c*exp(c*w).
++      if ((u==at_inv || u==at_prod || u==at_pow) && !is_integer(exponent)){
++        gen k,w;
++        if (exp_on_cut_form(base,k,w,contextptr))
++          return pow(k,exponent,contextptr)*exp(w*exponent,contextptr);
 +      }
        int powpow=(u==at_pow && !has_i(base))?pow_of_pow_branch(base._SYMBptr->feuille[0],base._SYMBptr->feuille[1],exponent,contextptr):0;
        if (powpow){ // Pascaline patch 0018 (G132): was u==at_pow && !has_i(base)
  	vecteur & v=*base._SYMBptr->feuille._VECTptr;
+--- a/src/usual.cc
++++ b/src/usual.cc
+@@ -387,6 +387,7 @@
+     return is_one(sign(f,contextptr));
+   }
+ 
++  bool exp_on_cut_form(const gen & f,gen & k,gen & w,GIAC_CONTEXT); // N62 patch 0096 (G869f1), gen.cc
+   gen ln(const gen & e,GIAC_CONTEXT){
+     // if (abs_calc_mode(contextptr)==38 && do_lnabs(contextptr) && !complex_mode(contextptr) && (e.type<=_POLY || e.type==_FLOAT_) && !is_positive(e,contextptr)) return gensizeerr(contextptr);
+     if (!escape_real(contextptr) && !complex_mode(contextptr) && (e.type<=_POLY || e.type==_FLOAT_) && !is_positive(e,contextptr)) return gensizeerr(contextptr);
+@@ -488,6 +489,14 @@
+ 	if (is_real(e._SYMBptr->feuille,contextptr) ) 
+ 	  return e._SYMBptr->feuille;
+       }
++      // N62 patch 0096 (G869f1): ln(k*exp(a)^n) for a constant that Giac's sign reads as a negative real stayed as typed,
++      // and its evalf took the side of the noise in exp(a)'s imaginary part: ln(2*exp(3*acosh(-2))) had -pi*i (right
++      // +pi*i). Where exp_on_cut_form proves the branch, ln(k)+w is the principal value.
++      {
++        gen k,w;
++        if (exp_on_cut_form(e,k,w,contextptr))
++          return ln(k,contextptr)+w;
++      }
+     }
+     if (e.type==_FRAC && e._FRACptr->num==1 && inv_of_proven_positive(e._FRACptr->den,contextptr))
+       return -ln(e._FRACptr->den,contextptr);
