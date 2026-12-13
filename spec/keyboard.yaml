@@ -54,8 +54,9 @@
 # here; the Alpha slot is the user's own text, exempt from the letter-case rule below, and has no letter line in the cluster.
 # Missing layer: the key does nothing in that layer, except that alpha falls back to primary: such a key keeps the
 # tap's colour under Alpha, and its flick-down bubble the key pop's (R728).
-# Empty line (docs/04 2.8, app/src/entry/ans.ts): in Home and CAS, + − × ÷ xʸ x², x⁻¹ and Store ▶ (Shift + ᴇ) on an empty
-# entry line insert Ans (the \ans chip) first, as on the reference; (−) stays negation. Only when the view has a result.
+# Empty line (docs/04 2.8, app/src/entry/ans.ts): in Home, CAS and Units, + − × ÷ xʸ x², x⁻¹ and Store ▶ (Shift + ᴇ) on an
+# empty entry line insert Ans (the \ans chip) first, as on the reference; (−) stays negation. Only when the view has a
+# result. Ans is that place's last result; Units' has its unit and σ (R1010, docs/05 3.7).
 # Letters: Alpha types the capital in the alpha layer, Shift + Alpha its lower case (as on the reference); in the CAS
 # view the case is swapped (R58): Alpha alone is lower case, Shift + Alpha the capital. The letter line (bottom left)
 # draws the letter in the case Alpha and a flick down type in the view: lower case in CAS (R728). A run of letters under

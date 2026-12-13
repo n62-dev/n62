@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// R1010: the text of what the units key carries to Units' line (units/open.ts; docs/05 3.7). The entry's LaTeX, so it
+// lives here (P20: no text reading under units/). Loaded with the unit view. `appShown` is also the row bar's insert
+// (clipboard/actions.svelte.ts), so an app row's answer goes on either line drawn the same.
+import { commaResult } from "../state/displayMode.ts";
+import type { Chip } from "./chips.ts";
+
+const ANS = /\\ans(?![A-Za-z])/g;
+
+export const hasAns = (latex: string): boolean => latex.search(ANS) >= 0;
+
+/** `latex` with each Ans as the result chip `make` gives (none, or no Ans: as it is), in brackets beside a number or a
+ *  chip: Ans multiplies what stands beside it unwritten, a result chip does not (parse.ts besideResult). */
+export function chipForAns(latex: string, make: () => string | undefined): string {
+  const chip = hasAns(latex) ? make() : undefined;
+  if (!chip) return latex;
+  return latex.replace(ANS, (ans, at: number) => {
+    const beside = /[\d.}]$/.test(latex.slice(0, at).trimEnd()) || /^\s*(?:[\d.]|\\res(?![a-z])|\\ans(?![A-Za-z]))/.test(latex.slice(at + ans.length));
+    return beside ? `\\left(${chip}\\right)` : chip;
+  });
+}
+
+/** R368: what an app row's (first) answer is drawn as on a line, as the app's To Home draws it (apps/toHome.ts
+ *  answerShown): `E-7` as ×10⁻⁷, in the decimal mark, or the bare ⚠ when no digit is confirmed. Read from the row's own
+ *  parts, not through apps/appRow.ts, so no chunk joins the start's preload list. */
+export function appShown(a: { value: string; chip: Chip }, decimalComma: boolean): string {
+  if (a.chip.reliableDigits === 0 && !a.chip.warn) return "⚠";
+  const latex = a.value.replace(/E\+?(-?\d+)$/, "\\times10^{$1}");
+  return decimalComma ? commaResult(latex, true) : latex;
+}

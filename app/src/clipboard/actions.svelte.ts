@@ -24,6 +24,7 @@ import type { CopySource, NameSeen, TextOptions } from "./text.ts";
 import type { LibrarySource } from "../views/libraryJobs.ts";
 import { isFormulaRow } from "../units/formulaRow.ts";
 import { leaveLine } from "../units/kept.ts";
+import { appShown } from "../input/unitCarry.ts";
 import { validSlots } from "../input/chipUnit.ts";
 /** The picked row's why line (R36), so it comes in this chunk, not the start chunk (R147). */
 export { default as RowBar } from "../views/RowBar.svelte";
@@ -542,14 +543,11 @@ export class ClipActions {
     else if (tooLongToInsert(shown, false)) this.say(tooLongToInsertNote()); // R135f2: too long to draw, so to insert
     else entry.insert(shown, true); // too long for a chip: as drawn (render/insertable.ts), one term
   }
-  /** R368: an app's row puts its (first) answer on the line as the app's To Home does: its stored chip, drawn as its value
-   *  (`E-7` as ×10⁻⁷, in the decimal mark), or the bare ⚠ when no digit is confirmed (apps/toHome.ts answerShown). Read here,
-   *  not through apps/appRow.ts, so this chunk adds no chunk to the start's preload list. */
+  /** R368: an app's row puts its (first) answer on the line as the app's To Home does: its stored chip, drawn by
+   *  input/unitCarry.ts appShown (the units key's rule too). */
   private insertApp(r: AppRow): void {
     const a = r.kind === "solve" ? r.answers[0] : r.answer;
-    if (!a) return;
-    const latex = a.value.replace(/E\+?(-?\d+)$/, "\\times10^{$1}");
-    this.entry.insertResult(a.chip.reliableDigits === 0 && !a.chip.warn ? "⚠" : this.session.decimalComma ? commaResult(latex, true) : latex, a.chip);
+    if (a) this.entry.insertResult(appShown(a, this.session.decimalComma), a.chip);
   }
   /** R347: a formula row's way back (docs/04 4.3): its request goes on the line, never the formula alone (its letters are
    *  the numbers in their slots' units: on Home's line they would be read in SI). An empty line takes the recall with its
