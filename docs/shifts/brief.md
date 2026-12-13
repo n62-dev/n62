@@ -117,6 +117,7 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 | C66 | [A304](packages/A304.md) a calm README; the trust counts move to tests/golden/README.md | gorge, Sonnet | `p1/gorge-calmreadme` | – |
 | C67 | [R1018](packages/R1018.md) the in-app trust level becomes a calm Testing paragraph | ron, Sonnet | `p1/ron-calmtesting` | A304 |
 | C67a | [A308](packages/A308.md) known flaky e2e tests get the one rerun, also past a shared helper | annabell, Sonnet | `p1/annabell-knownflakes` | – |
+| C67b | [R1031](packages/R1031.md) keys mode: Shift + J Undo, Shift + K Redo | ron, Sonnet | `p1/ron-undokeys` | – |
 | C47 | [R369](packages/R369.md) a Plot readout taken To Home leaves one Home … | ron, Sonnet | `p1/ron-plotrow` | R368 |
 | C48 | [R504](packages/R504.md) the Plot draws a slot that calls a user func … | ron, Sonnet | `p1/ron-plotuserfn` | G507, R370 |
 | C49 | [R579](packages/R579.md) Solve and Plot read out their numbers and me … | ron, Sonnet | `p1/ron-solvewords` | G505 |
