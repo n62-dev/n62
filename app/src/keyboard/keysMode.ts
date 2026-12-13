@@ -6,7 +6,7 @@
 // ⌫, Del, the arrows, the numpad with Num Lock off), the unmapped keys, every chord and AltGr's characters keep their own
 // path (entry/hwkeys.ts). A filtering sheet and a name prompt keep their letters as text. Tab switches the mode
 // (input/deskMode.svelte.ts); Shift + Tab leaves the line (WCAG 2.1.2). The F row's places work in both modes. `?` in keys
-// mode opens the keyboard help (R1016, keysHelp.ts).
+// mode, on a code with no place, opens the keyboard help (R1016, keysHelp.ts).
 // Loaded with hwkeys.ts and MathLive: nothing here is in the start chunk.
 import type { HwTarget } from "../entry/hwkeys.ts";
 import { desk } from "../input/deskMode.svelte.ts";
@@ -82,7 +82,8 @@ export function keysModeKey(ev: KeyboardEvent, tg: HwTarget): boolean {
     if (esc) tg.onDesk("esc:hw", esc, "primary", ev.repeat);
     return !!esc || (ev.repeat && escInType); // (keys mode: the field's own Escape, the clear)
   }
-  if (ev.key === "?" && desk.mode === "keys" && !typesText(tg)) { // R1016: the keyboard help again
+  // R1016: the keyboard help again; on a code with a place, `?` leaves the key there (AZERTY: Shift + KeyM is Paste)
+  if (ev.key === "?" && !desktop.places.byCode.has(ev.code) && desk.mode === "keys" && !typesText(tg)) {
     tg.onDesk(`hw:${ev.code}`, null, undefined, ev.repeat);
     if (!ev.repeat) globalThis.window?.dispatchEvent(new Event("n62keys")); // (keysHelp.ts listens: no import, no bytes in the unit view's graph)
     return true;
