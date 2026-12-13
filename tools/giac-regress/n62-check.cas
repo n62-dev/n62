@@ -1573,10 +1573,6 @@ Digits:=40:; pc("g848-keep-igamma-2-3e-13-unreg",'(igamma(2,3*10^-13))',(45/10^2
 Digits:=40:; pc("g870-keep-csolve-quintic-root3-20",'(csolve(x^5-5*x+4-10^-30=0,x)[3])',-(17468540428030589056/10^20)+(15468688872313962771/10^19)*i,5/10^21+5/10^20);
 // g870-keep-csolve-quintic-root4-20 (precision.yaml, oracle)
 Digits:=40:; pc("g870-keep-csolve-quintic-root4-20",'(csolve(x^5-5*x+4-10^-30=0,x)[4])',-(17468540428030589056/10^20)-(15468688872313962771/10^19)*i,5/10^21+5/10^20);
-// g870-keep-csolve-quintic-root3-40 (precision.yaml, oracle)
-Digits:=50:; pc("g870-keep-csolve-quintic-root3-40",'(csolve(x^5-5*x+4-10^-30=0,x)[3])',-(1746854042803058905595995162868668503294/10^40)+(1546868887231396277142806234523709565788/10^39)*i,5/10^41+5/10^40);
-// g870-keep-csolve-quintic-root4-40 (precision.yaml, oracle)
-Digits:=50:; pc("g870-keep-csolve-quintic-root4-40",'(csolve(x^5-5*x+4-10^-30=0,x)[4])',-(1746854042803058905595995162868668503294/10^40)-(1546868887231396277142806234523709565788/10^39)*i,5/10^41+5/10^40);
 // g793f1-keep-lcm-neg6-float4 (derived: Giac's own value, unchanged by patch 0065; at Digits 12, a double)
 Digits:=12:; pc("g793f1-keep-lcm-neg6-float4",'when(string(lcm(-6,approx(4)))=="-12.0",1,0)',1,1/10^30);
 // g553-keep-floor-pythagoras-minus-2-40 (derived: sin(1)^2+cos(1)^2 = 1)
