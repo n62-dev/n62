@@ -10,6 +10,8 @@ import raw from "../../../spec/keyboard.yaml?desktop";
 import type { Layer } from "./keyboard.ts";
 import { isObject } from "../state/guards.ts";
 
+/** Shift + h and l: ⇤ and ⇥ are Shift + Undo and Shift + Redo on the keypad (R146). */
+export const LINE_ENDS: Readonly<Record<string, string>> = { left: "undo", right: "redo" };
 export const LAYERS = ["primary", "shift", "alpha"] as const satisfies readonly Layer[];
 /** What a desktop key presses: a keypad key in a layer, or an action no key holds. */
 export type DeskTarget = { readonly key: string; readonly layer: Layer } | { readonly action: string };

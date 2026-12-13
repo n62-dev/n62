@@ -82,7 +82,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 |---|---|---|---|---|
 | B70p | [G844](packages/G844.md) Solve's and the Plot's info lines say wh … | gorge, Sonnet | `p1/gorge-solvecorners` | G505, G838 |
 | B70u | [G864](packages/G864.md) √(x³) stays unfolded unless x ≥ 0 is proven | gorge, Sonnet | `p1/gorge-oddpowroot` | – |
-| B70v | [G868](packages/G868.md) sin/cos/exp of an exact matrix with huge entries: right digits or no claim | gorge, Sonnet | `p1/gorge-matfnprec` | – |
 | B70x | [G870](packages/G870.md) the quintic x⁵−5x+4−10⁻³⁰ at Digits 40: right roots or a mark | gorge, Sonnet | `p1/gorge-quinticnear` | – |
 | B70y | [G871](packages/G871.md) normal's cube root of i·√−2 | gorge, Sonnet | `p1/gorge-rootofpick` | – |
 | B70z | [G872](packages/G872.md) tsimplify keeps √'s branch | gorge, Sonnet | `p1/gorge-tsimplifybranch` | – |
@@ -118,7 +117,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 |---|---|---|---|---|
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
 | C43 | [G575](packages/G575.md) CAS shows ∫₋₁¹√(1−x²)dx as π/2, … | gorge, Sonnet | `p1/gorge-regroupconst` | – |
-| C65c | [R1016](packages/R1016.md) the keyboard help panel over the app, shown first | ron, Sonnet | `p1/ron-keyshelp` | R1015 |
 | C65d | [R1030](packages/R1030.md) the name is written n62 in all the app, the stores and the repo show | ron, Sonnet | `p1/ron-n62name` | R1016 |
 | C66 | [A304](packages/A304.md) a calm README; the trust counts move to tests/golden/README.md | gorge, Sonnet | `p1/gorge-calmreadme` | – |
 | C67 | [R1018](packages/R1018.md) the in-app trust level becomes a calm Testing paragraph | ron, Sonnet | `p1/ron-calmtesting` | A304 |

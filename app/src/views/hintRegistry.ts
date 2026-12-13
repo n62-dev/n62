@@ -8,7 +8,8 @@
 //   text, sub the card's two lines (i18n/enHints.ts);
 //   ms        the motion's length;
 //   then      `after`: the press that asked for the hint runs when it ends (the hint's end is the action's start);
-//             `beside`: a note beside the action, which takes no press (R706's tips, later).
+//             `beside`: a note beside the action, which takes no press (R706's tips, later);
+//             `stays`: not the host's: it stays until a key or a click (R1016's keyboard help, keyboard/keysHelp.ts), no `ms`.
 import type { HintKey } from "../i18n/enHints.ts";
 
 export const GESTURES = ["swipe-down", "swipe-up", "swipe-left", "drag-x", "hold", "flick-up", "none"] as const;
@@ -21,12 +22,14 @@ export interface Hint {
   readonly text: HintKey;
   readonly sub?: HintKey;
   readonly ms: number;
-  readonly then: "after" | "beside";
+  readonly then: "after" | "beside" | "stays";
 }
 
 export const HINTS: readonly Hint[] = [
   // the first tap on ⌄ (R786): the swipe on the line that does the same, shown, then the fold the tap asked for
   { id: "fold.swipe", target: "line", gesture: "swipe-down", text: "fold.swipe", sub: "fold.swipe.sub", ms: 1700, then: "after" },
+  // the first keyboard key on a desktop (R1016): the whole keyboard over the app; the key is not pressed
+  { id: "keys.help", target: "app", gesture: "none", text: "keys.help", sub: "keys.help.sub", ms: 0, then: "stays" },
 ];
 
 export const hintOf = (id: string): Hint | undefined => HINTS.find((h) => h.id === id);

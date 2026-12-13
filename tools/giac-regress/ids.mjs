@@ -632,6 +632,10 @@ export const PATCHED_IDS = new Map([
   // G869, patch 0096: evalf of the kept sqrt(1/exp(n*acosh(-2))) takes the side of the rounding noise without it. Only the lines whose
   // pc() Digits shows that on a build without 0096 (each run alone); the other g869-* lines pass there and stay in the check file.
   ...["3-acosh-neg2-32", "5-acosh-neg2-12", "5-acosh-neg2-30", "5-acosh-neg2-50"].map((k) => [`g869-sqrt-inv-exp-${k}`, "0096-sqrt-inv-exp-negative-cut.patch"]),
+  // G869f1: the same for k*exp(a)^n (k > 0) under sqrt, a fourth root and ln, without the patch's n62_exp_cut_form; the ln(1/exp(a))
+  // and g869f1-keep-* lines pass on a build without it and stay in the check file.
+  ...["sqrt-2-exp-3-acosh-neg2", "ln-2-exp-3-acosh-neg2", "pow-quarter-2-exp-3-acosh-neg2", "ln-exp-3-acosh-neg2", "sqrt-exp-3-acosh-neg2-cubed", "sqrt-pi-exp-3-acosh-neg2",
+    "ln-2-exp-3-acosh-neg2-cubed"].flatMap((k) => [`g869f1-${k}-12`, `g869f1-${k}-30`]).map((id) => [id, "0096-sqrt-inv-exp-negative-cut.patch"]),
 ]);
 // G122: Giac's exact answer is right (patch 0014), but pc()'s evalf of it at Digits 40 cancels the digits of a large k*pi
 // (asin(cos(30!)) = -pi/2+30!-k*pi with k of 32 digits keeps about 7, -pi/2+10^50-k*pi none); Home raises the precision
@@ -660,6 +664,7 @@ export const CANCELS_IDS = new Set([
   ...["ASIN-sqrt-neg2-1e-330-minus-2", "ACOS-sqrt-neg2-1e-330-minus-2", "evalf-ACOSH-sqrt-neg2-1e-330-minus-2", "evalf-arccosh-sqrt-neg2-1e-330-minus-2"].map((k) => `g360-${k}`), // G360: as G325f1's, spelt ASIN, ACOS, ACOSH, arccosh
   "g821-w0-1e-40-30", "g821-wm1-1e-40-30", // G821: the 10^-40 beside -1/e is rounded away at Digits 40 (pc() gives -0.99999999999999999997971, Home climbs to 60)
   ...["4.8-a", "4.8-b", "4.8-c", "4.3-c", "4.4-c", "4.9-c"].map((k) => `hunt-${k}`), // G509: sqrt(10^30+1)-10^15, 1-cos(10^-8), (1+10^-16)^(10^16), tan(pi/2-10^-10) lose digits at Digits 40; each is within half a unit at 80 (Home climbs)
+  "g868-home-sin-exp-1e31-12", "g868-home-sin-exp-1e31-30", // G868: exp(M) up to 2.1E31, so sin of it at Digits 40 keeps 9 digits (Home climbs)
 ]);
 export const knownReason = (id) => (KNOWN_IDS.has(id) ? KNOWN_RULES.find(([re]) => re.test(id))?.[1] : undefined);
 

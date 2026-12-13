@@ -33,6 +33,18 @@ describe("keys mode's dispatch (R1014)", () => {
     expect(pressed).toEqual([]);
   });
 
+  it("opens the help on `?` only from a code with no place: AZERTY's Shift + KeyM stays Paste (R1016)", () => {
+    const dispatchEvent = vi.fn();
+    vi.stubGlobal("window", { dispatchEvent });
+    const { tg, pressed } = target();
+    expect(keysModeKey(ev("?", "KeyM", { shift: true }), tg)).toBe(true);
+    expect(pressed).toEqual([["hw:KeyM", "deselect", "shift"]]);
+    expect(dispatchEvent).not.toHaveBeenCalled();
+    expect(keysModeKey(ev("?", "Slash", { shift: true }), tg)).toBe(true);
+    expect(dispatchEvent.mock.calls.map(([e]) => (e as Event).type)).toEqual(["n62keys"]);
+    vi.unstubAllGlobals();
+  });
+
   it("types into a filtering sheet and a name prompt, not into a short sheet", () => {
     expect(keysModeKey(ev("a", "KeyA"), target({ app: null, view: "home", sheet: { level: { filterable: true } } }).tg)).toBe(false);
     expect(keysModeKey(ev("7", "Digit7"), target({ app: null, view: "home", sheet: { level: { filterable: false, nameField: {} } } }).tg)).toBe(false);
