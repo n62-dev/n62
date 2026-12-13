@@ -77,6 +77,7 @@ export const en = {
   "history.usesUnits": "stored in Units",
   "history.settingReset": "An engine setting this changed was not kept",
   "history.unitDropped": "unit dropped: Home has no units",
+  "history.unitDroppedUnits": "unit dropped: computed without units",
   /** R265: a recall of a row typed in the other angle mode ran in this one. */
   "history.angleNote": "Ran in {now}; typed in {was}",
   /** R836: a history row's input read aloud where it used Ans: the name and the value Ans had. */
