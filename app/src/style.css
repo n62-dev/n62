@@ -51,6 +51,7 @@
   --fs-input: 22px;
   --fs-result: 26px;
   --fs-entry: 28px;
+  --fs-card-max: 17px; /* R1033: the cap of a tip or hint card against the font scale (tips.css, hints.css, tipMoments.css) */
   --fs-value: 0.94em;
   --group-gap: 0.1667em; /* R125: a digit group's thin space in an app's readout (\, = 3 mu, as MathLive draws Home's) */
   --lh-small: 16px;

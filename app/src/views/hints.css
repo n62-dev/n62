@@ -31,7 +31,7 @@
   color: var(--text);
   border: 1px solid var(--line);
   border-radius: 10px;
-  font-size: min(var(--fs-body), 17px); /* the font scale reaches it, up to 17 px (as the tips' cards) */
+  font-size: min(var(--fs-body), var(--fs-card-max)); /* the font scale reaches it, up to 17 px (as the tips' cards) */
   line-height: 1.35;
 }
 .hint .card b {
@@ -42,7 +42,7 @@
   display: block;
   margin-top: 4px;
   color: var(--muted);
-  font-size: 0.85em;
+  font-size: 0.85em; /* of the card's token size (R1033) */
 }
 /* the gesture's box is the target's centre: the hand's fingertip (22, 4 of 60 × 80) sits on it */
 .hint .gesture {
