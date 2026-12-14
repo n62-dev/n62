@@ -10,6 +10,7 @@
 //
 // 1. Links: every relative Markdown link in every Markdown file of the repo resolves to a file or directory
 //    (anchors are not checked), and every `docs/….md` path a live doc or a tracked source file (G145) names exists.
+//    Headings (S99f1): a package file's first line (not a sofia one) has the form scripts/pipeline.test.sh reads: agent, ID, branch.
 // 2. Budgets: the whole brief (40 kB; owner, 2026-10-19, raised 2026-11-10), backlog.md, decisions.md, docs/04 and every package file in docs/shifts/packages/ stay within their size.
 // 3. Ids (A22): no two package files share the id of their heading, no two backlog bug lines (`- **F<n>.**`) share one.
 // 4. Live research notes (A22): docs/research/*.md (not the archive) hold at most 150 kB together, and each opens with a
@@ -116,7 +117,14 @@ for (const n of pkgFiles) {
 }
 sizes.push(`${pkgFiles.length} package files ≤ ${(largest / kB).toFixed(1)}/${PACKAGE_LIMIT / kB} kB`);
 
-// 3. Ids.
+// 3. Headings (S99f1) and ids. HEADING is pipeline.test.sh's `re` (its test reads the phase-1 worktree only, so a branch's
+// heading is checked here); docs-check.test.mjs holds the two equal.
+const HEADING = /^### (ron|gorge|annabell|sandra), ([A-Z][0-9]+[a-z0-9]*)( \([^)]*\))?:.*branch `([^`]+)`/;
+for (const n of pkgFiles) {
+  const first = read(`${PACKAGES}/${n}`).split("\n")[0];
+  if (!first.startsWith("### sofia, ") && !HEADING.test(first))
+    failures.push(`heading: ${PACKAGES}/${n}: not "### <agent>, <ID>: … branch \`<name>\`": ${first}`);
+}
 const seen = new Map();
 const dupe = (kind, id, where) => {
   const key = `${kind}:${id}`;
