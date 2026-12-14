@@ -452,14 +452,15 @@
     touch-action: pan-y;
   }
   /* R1032: only a line wider than its room scrolls (data-scroll, edgeFade.ts); one that fits is not clipped. The scroller's
-     padding holds its ink (rowInk.ts), the negative margin keeps every line where it was */
+     padding holds its ink (rowInk.ts), the negative margin keeps every line where it was; 0% (a zero the calc takes as a
+     length) until the gesture chunk has measured it */
   .in:global([data-scroll]),
   .out:global([data-scroll]) {
     box-sizing: border-box;
     overflow-x: auto;
     overflow-y: hidden;
-    padding-block: var(--ink-up, 0px) var(--ink-down, 0px);
-    margin-block: calc(-1 * var(--ink-up, 0px)) calc(-1 * var(--ink-down, 0px));
+    padding-block: var(--ink-up, 0%) var(--ink-down, 0%);
+    margin-block: calc(-1 * var(--ink-up, 0%)) calc(-1 * var(--ink-down, 0%));
   }
   .in:global([data-scroll][data-bar]),
   .out:global([data-scroll][data-bar]) {
