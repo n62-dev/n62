@@ -112,6 +112,8 @@ const PATCHED = [
     [[12, "normal((i*sqrt(-2))^(1/3))", "(-sqrt(2))^(1/3)"], [12, "round(re(evalf(subst(normal(x*(1-sqrt(2))^(1/3)),x=1)))*10^6)", "372716"]]],
   ["0098-tsimplify-root-branch.patch", "tsimplify keeps a square root's branch (a build without the patch writes sqrt(sin(x)-2) as sqrt(...)/(2*exp(i/2*x)): -1.076350*i at x = 1; mpmath sqrt(sin(1)-2) = +1.076349857245*i)",
     [[12, "tsimplify(sqrt(sin(x)-2))", "sqrt(sin(x)-2)"], [12, "round(im(evalf(subst(tsimplify(sqrt(sin(x)-2)),x=1)))*10^6)", "1076350"], [12, "round(im(evalf(subst(tsimplify(sqrt(cos(x)-2)),x=1)))*10^6)", "1208179"]]],
+  ["0098-tsimplify-root-branch.patch", "tsimplify keeps a ln of such an argument (a build without G872f1 takes exp(i*x) out of it: ln(sin(x)-2) at x = 1 was 0.147151-3.141593*i; mpmath ln(sin(1)-2) = 0.147151110060+3.141592653590*i)",
+    [[12, "tsimplify(ln(sin(x)-2))", "ln(sin(x)-2)"], [12, "round(im(evalf(subst(tsimplify(ln(sin(x)-2)),x=1)))*10^6)", "3141593"], [12, "round(im(evalf(subst(tsimplify(log10(sin(x)-2)),x=1)))*10^6)", "1364376"]]],
 ];
 
 const { giac } = await loadNodeGiac();

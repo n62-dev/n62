@@ -388,6 +388,8 @@ const CANARIES: [string, string, RegExp, string][] = [
   // G872, patch 0098: tsimplify turns a radicand's trig into exponentials and lets simplifylnarg and normal write them
   // outside the root, the other root for a non-real exp (sqrt(sin(x)-2) at x=1)
   ["0098-tsimplify-root-branch.patch", "giac-2.1.0/src/subst.cc", /gen tsimplify\(const gen & e,GIAC_CONTEXT\)\{\s*\/\/[^\n]*\n\s*gen g=trig2exp\(e,contextptr\);/, "gen tsimplify(const gen & e,GIAC_CONTEXT){"],
+  // G872f1, the same patch: a ln of such an argument goes the same way, simplifylnarg takes exp(a) out of it as a
+  ["0098-tsimplify-root-branch.patch", "giac-2.1.0/src/subst.cc", /res=res\+v\*it->_SYMBptr->feuille;\s*\}\s*res=res\+ln\(r2sym\(n,l,contextptr\)\/r2sym\(d,l,contextptr\),contextptr\);/, "static gen simplifylnarg(const gen & g,GIAC_CONTEXT){"],
   // G864, patch 0099 (after 0092): a root whose index does not divide the power was folded too (sqrt(x^3) = x*sqrt(x), -i at
   // x = -1, right i): by pow (0018's cause) and by in_normalize_sqrt, which takes a square factor of x^3 out of the root
   ["0099-pow-of-pow-any-odd-root-free-base.patch", "giac-2.1.0/src/gen.cc", /return inv\(pow\(base\._SYMBptr->feuille,exponent,contextptr\),contextptr\);\s*if \(u==at_pow && !has_i\(base\)\)\{/, "if (u==at_inv && base._SYMBptr->feuille.type==_SYMB"],
