@@ -7,6 +7,7 @@
 // path (entry/hwkeys.ts). A filtering sheet and a name prompt keep their letters as text. Tab switches the mode
 // (input/deskMode.svelte.ts); Shift + Tab leaves the line (WCAG 2.1.2). The F row's places work in both modes. `?` in keys
 // mode, on a code with no place, opens the keyboard help (R1016, keysHelp.ts).
+// R1017: in a unit box the same places press the unit pad's cells (hwkeys.ts unitViewKey: the keypad follows the caret).
 // Loaded with hwkeys.ts and MathLive: nothing here is in the start chunk.
 import type { HwTarget } from "../entry/hwkeys.ts";
 import { desk } from "../input/deskMode.svelte.ts";

@@ -6,7 +6,7 @@
 // type mode on a touch device with a keyboard (desk-1). Key sequences; expected values are derived (what the keys type),
 // the walk-through's by the oracle (mpmath, 30 digits: 2*sin(pi/6)+sqrt(2) = 2.41421356237309504880168872421).
 import { devices, expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { entryValue, lastResult, open, tapCounts } from "./helpers.ts";
+import { backOnView, entryValue, inUnits, lastResult, open, tapCounts } from "./helpers.ts";
 
 const DESKTOP = { viewport: { width: 1280, height: 800 }, hasTouch: false, isMobile: false };
 const base = (): string => `http://localhost:${Number(process.env["PW_PORT"] ?? 5181)}`;
@@ -76,7 +76,7 @@ test.describe("R1014: keys mode on a desktop", () => {
     expect(after.keys["hw:KeyL"]).toBe(1); // Shift + L, the line's end
   });
 
-  test("walk-through 2, up to its first box: 1200×2.5, Shift + E, Enter, 4 6 is kg (the rest is R1017's)", async () => {
+  test("walk-through 2, up to its first box: 1200×2.5, Shift + E, Enter, 4 6 is kg (all of it: R1017 below)", async () => {
     await start();
     const before = await tapCounts(page);
     await keys(page, "Digit1", "Digit2", "Digit0", "Digit0", "KeyI", "Digit2", "Period", "Digit5");
@@ -306,6 +306,113 @@ test.describe("R1014: keys mode on a desktop", () => {
     await line(page, "");
     await page.keyboard.type("a");
     await line(page, "a");
+  });
+});
+
+// R1017: in a unit box, keys mode presses the unit pad's cell at the key's place (the keypad follows the caret); the
+// cells and their legs are spec/unit-pad.yaml's, the walk-through the design note's (archive/desktop-keys-2026-12-12.md 3).
+test.describe("R1017: keys mode in a unit box", () => {
+  let ctx: BrowserContext;
+  let page: Page;
+  test.beforeEach(async ({ browser }) => {
+    ctx = await browser.newContext({ ...DESKTOP, baseURL: base() });
+    page = await ctx.newPage();
+  });
+  test.afterEach(async () => {
+    await ctx.close();
+  });
+  const reading = () => page.getByTestId("unit-reading");
+  /** `typed` on the line, then "units on this" (Shift + E) and Enter: the boxes, the caret in the first. */
+  async function boxes(typed: string[] = ["Digit7", "Digit2"], query?: string): Promise<void> {
+    await open(page, query);
+    if (query === "") await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
+    await focus(page);
+    await keys(page, ...typed, "Shift+KeyE");
+    await page.waitForFunction(() => window.n62.session.view === "units");
+    await focus(page);
+    await keys(page, "Enter");
+    await inUnits(page);
+  }
+
+  // The note's path (Shift + E from Home) is 17 presses: "units on this" lays the boxes out itself (R1010), so its Enter
+  // after Shift + E would go on to the second box. Its 18 are the same formula typed on Units' own line (F5; R1009).
+  for (const [way, open18, lay, presses] of [
+    ["from Home, units on this", [], ["Shift+KeyE"], 17],
+    ["on Units' line", ["F5"], ["Enter"], 18],
+  ] as const) {
+    test(`walk-through 2, ${way}: 1200 kg × 2.5 m/s² is 3000 N in ${presses} presses`, async () => {
+      await open(page, "");
+      await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
+      await focus(page);
+      const before = await tapCounts(page);
+      await keys(page, ...open18, "Digit1", "Digit2", "Digit0", "Digit0", "KeyI", "Digit2", "Period", "Digit5");
+      await line(page, "1200\\times2.5");
+      await keys(page, ...lay);
+      await inUnits(page);
+      await keys(page, "Digit4", "Digit6"); // k, g
+      await expect(reading()).toHaveText("kilogram");
+      await keys(page, "Enter", "Digit9", "KeyU", "Digit3", "KeyZ"); // the next box: m ÷ s x²
+      await expect(reading()).toHaveText("meter per second squared"); // the active box's
+      const slots = await page.evaluate(() => ["u1", "u2"].map((id) => window.n62.unitView?.view.model(id)?.slot.tokens.map((t) => t.unit)));
+      expect(slots).toEqual([["g"], ["m", "s"]]);
+      await keys(page, "Enter");
+      await done(page, 1);
+      await expect(lastResult(page)).toContainText("3000");
+      await expect(lastResult(page)).toContainText("N");
+      expect((await tapCounts(page)).presses - before.presses).toBe(presses);
+    });
+  }
+
+  test("the prefixes and the pad's Shift layer by Shift; the letters are the cells at their places", async () => {
+    await boxes();
+    await keys(page, "Shift+Digit7", "Digit9"); // T (the G key's Shift), m
+    await expect(reading()).toHaveText("terameter");
+    await keys(page, "KeyI", "Digit6", "KeyU", "Shift+Digit3"); // × g ÷ h (the s key's Shift)
+    await expect(reading()).toHaveText("terameter gram per hour");
+    await keys(page, "Backspace", "Backspace", "Backspace"); // h, the ÷, g
+    await keys(page, "Digit4", "KeyX", "Shift+Digit9"); // k J (the (−) key), ft (the m key's Shift)
+    await expect(reading()).toHaveText("terameter kilojoule foot");
+  });
+
+  test("Shift + Enter is the Enter cell's Shift layer: it calculates from the first box", async () => {
+    await boxes(["Digit7", "KeyI", "Digit2"], "");
+    await keys(page, "Digit9", "Shift+Enter"); // m in the first box, the second still empty
+    await done(page, 1);
+    await expect(lastResult(page)).toContainText("14");
+  });
+
+  test("Tab to type mode in a box: k g types kg; Tab again and the keys are cells", async () => {
+    await boxes();
+    await keys(page, "Tab");
+    await page.keyboard.type("kg");
+    await expect(reading()).toHaveText("kilogram");
+    await keys(page, "Tab", "KeyU", "Digit3"); // ÷ s
+    await expect(reading()).toHaveText("kilogram per second");
+    expect(await page.evaluate(() => document.activeElement === window.n62.unitView?.element)).toBe(true);
+  });
+
+  test("W is Find on units, which takes letters into its query", async () => {
+    await boxes();
+    await keys(page, "KeyW");
+    await expect(page.getByTestId("find")).toBeVisible();
+    await page.keyboard.type("km");
+    await expect.poll(() => page.evaluate(() => window.n62.shell.sheet?.level.filter)).toBe("km");
+    await keys(page, "Enter");
+    await backOnView(page);
+    await expect(reading()).toHaveText("kilometer");
+  });
+
+  test("F5 opens Units; in a box the F row's user keys are the user unit cells, and F5 stays in the box", async () => {
+    await open(page);
+    await focus(page);
+    await keys(page, "F5");
+    await page.waitForFunction(() => window.n62.session.view === "units");
+    await boxes();
+    await keys(page, "F7"); // U1: dB
+    await expect(reading()).toHaveText("decibel");
+    await keys(page, "F5");
+    await expect(reading()).toHaveText("decibel");
+    expect(await page.evaluate(() => window.n62.entry.value)).toBe("72");
   });
 });
 
