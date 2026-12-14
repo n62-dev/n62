@@ -12,7 +12,9 @@ import { modeRow } from "../modeRow.ts";
 import { tc } from "../../clipboard/strings.ts";
 import { commaResult } from "../../state/displayMode.ts";
 import { drawnGroups } from "../grouped.ts";
-import { addMul, decText, decToNumber, nearestK, niceStep, parseDec, plainNumber, showDecimal, type Dec } from "../decimal.ts";
+import { addMul, decText, decToNumber, nearestK, niceStep, parseDec, plainNumber, sameDecimal, showDecimal, type Dec } from "../decimal.ts";
+import type { RowMark } from "../appRow.ts";
+import { validChips } from "../../input/chips.ts";
 import { lineDec } from "../numLine.ts";
 import { userFunctionsOf } from "../../input/latex-to-giac.ts";
 import { slotNames, SlotsState, type SlotsJson } from "../slots.svelte.ts";
@@ -195,7 +197,7 @@ export class FunctionApp implements AppInstance {
         { id: "shown", label: tc("clip.asShown"), disabled: !this.copyLine(), reason: tc("clip.noResult"), run: () => void this.copyReadout(this.copyLine(), true) },
         // R785 and pass 222 replace R262's rule of a ninth row only with an answer: To Home is always the ninth row, off with its reason
         // (the one Copy and As shown say, so said once) while there is no answer, so Mode keeps its tenth place (docs/06 3b)
-        { id: "tohome", count: "tohome", label: numText("app.toHome"), disabled: !this.copyLine(), reason: tc("clip.noResult"), run: () => void this.toHome(this.copyLine()) },
+        { id: "tohome", count: "plot-tohome", label: numText("app.toHome"), disabled: !this.copyLine(), reason: tc("clip.noResult"), run: () => void this.toHome(this.copyLine()) },
         modeRow(this.host), // R785: last, the tenth row in both states
       ];
     }
@@ -262,10 +264,24 @@ export class FunctionApp implements AppInstance {
   async toHome(l: Readout["lines"][number] | undefined): Promise<void> {
     const c = l?.cell;
     if (!c?.ok || !c.value) return; // (a NaN or a value the engine did not give: nothing to take)
+    const of = this.readout?.row;
     const { copyFull } = await import("../../clipboard/impl.ts");
     const full = copyFull(numberSource(c.display, c), { kept: true }); // every confirmed digit, as c.facts claims (G796)
     if (full === undefined) return;
-    this.host.toHome(answerShown(this.fmtPoint(c), c.facts, this.host.settings.decimalMark === "comma"), answerChip(full, c.facts));
+    const chip = answerChip(full, c.facts);
+    this.host.toHome(answerShown(this.fmtPoint(c), c.facts, this.host.settings.decimalMark === "comma"), chip);
+    // R369: and one Home history row per visit (apps/appRow.ts), its chip the one the line got
+    const kept = validChips({ "res:0": chip })?.["res:0"];
+    if (!of || !kept) return;
+    const value = this.rowDecimal(c);
+    const mark: RowMark = l?.warn || kept.warn ? "⚠" : kept.exact && sameDecimal(full, value) ? "=" : "≈";
+    this.host.appRow?.({ kind: "readout", ...of, answer: { value, mark, chip: kept } });
+  }
+  /** R369: a cell as the row keeps it, the shown value as a plain decimal (a PFX prefix is none: then as STD shows it). */
+  private rowDecimal(c: Cell | undefined): string {
+    const shown = this.fmtPoint(c);
+    const plain = parseDec(shown) || !c?.ok ? shown : (confirmedText(c, { ...this.host.settings, format: "std" }) ?? c.display);
+    return plain.toUpperCase();
   }
   /** R897: a Num cell (long press): a value cell in full as numCsv reads it, an x cell (no column) its x. */
   async copyNumCell(row: number, col?: number): Promise<void> {
@@ -628,6 +644,7 @@ export class FunctionApp implements AppInstance {
     const f = this.compiled[this.trace.slot]?.giac ?? "";
     if (!f) return;
     const x0 = this.trace.x;
+    const of = this.rowOf();
     let req: AnalysisRequest;
     if (kind === "intersection") {
       if (other === undefined || other === this.trace.slot || !this.active.includes(other)) return;
@@ -642,7 +659,11 @@ export class FunctionApp implements AppInstance {
       this.readout = undefined;
       return;
     }
-    this.showAnalysis(kind, r, other);
+    this.showAnalysis(kind, of, r, other);
+  }
+  /** R369: the traced function now, for the row of the analysis that is asked (the trace may move before its answer). */
+  private rowOf(): { fn: string; slot: string } {
+    return { fn: this.slots.latex[this.trace.slot] ?? "", slot: this.slots.names[this.trace.slot] ?? "" };
   }
 
   startArea(): void {
@@ -655,6 +676,7 @@ export class FunctionApp implements AppInstance {
     this.areaStart = undefined;
     if (a === undefined || !f) return;
     const b = this.trace.x;
+    const of = this.rowOf();
     this.readout = { lines: [], info: t("history.working"), warn: false };
     const angle = this.angle;
     const r = await this.queue.fresh("analysis", () => this.fc.analyze({ kind: "area", f, a, b }, this.host.settings));
@@ -662,10 +684,10 @@ export class FunctionApp implements AppInstance {
       this.readout = undefined;
       return;
     }
-    this.showAnalysis("area", r, undefined, a, b);
+    this.showAnalysis("area", of, r, undefined, a, b);
   }
 
-  private showAnalysis(kind: string, r: AnalysisOutcome, other?: number, a?: string, b?: string): void {
+  private showAnalysis(kind: AnalysisRequest["kind"], of: { fn: string; slot: string }, r: AnalysisOutcome, other?: number, a?: string, b?: string): void {
     if (!r.ok) {
       // e.g. a sign change at a pole: not a root. The engine's line says what it found.
       const msg = numText(r.error === "no-root" && kind !== "area" ? "fcn.noResult" : "fcn.failed");
@@ -686,7 +708,11 @@ export class FunctionApp implements AppInstance {
       if (kind === "slope") lines.push({ label: numText("fcn.slope"), value: this.fmt(r.value), warn: w(r.value), cell: r.value, primary: true });
       if (kind === "extremum" && r.extremum) lines.push({ label: numText("fcn.kind"), value: numText(`fcn.${r.extremum}`) });
     }
-    this.readout = { lines, info: r.info, warn: r.warn };
+    // R369: the row's name and x; the signed area has no field for its start, so its range is in the name
+    const digits = (v: string): string => showDecimal(v, this.host.settings.digits).toUpperCase();
+    const name = numText(kind === "area" ? "fcn.area" : `fcn.${kind}`);
+    const row = kind === "area" ? { ...of, name: `${name} ${digits(a ?? "")} … ${digits(b ?? "")}`, x: digits(b ?? "") } : { ...of, name, x: this.rowDecimal(r.x) };
+    this.readout = { lines, info: r.info, warn: r.warn, row };
     if (xn !== undefined && yn !== undefined && Number.isFinite(xn) && Number.isFinite(yn)) {
       this.marks = [...this.marks.slice(-7), { x: xn, y: yn, slot: other ?? this.trace.slot }];
       // the trace moves to the result, with the engine's x
