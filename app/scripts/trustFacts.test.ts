@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A93: the facts library (tools/trust/facts.mts) reads the golden files and the patch table; `npm run trust:check` / `trust:refresh`
-// keep README.md's "Why trust it" section and tests/golden/README.md's table equal to them. Everything runs on a temp copy of
-// the data with fresh READMEs: no test reads the live READMEs of the top level or of tests/golden.
+// keep the table and the generated block ("## The counts", A304) of tests/golden/README.md equal to them; README.md is neither
+// read nor written. Everything runs on a temp copy of the data with fresh READMEs: no test reads the live READMEs of the top
+// level or of tests/golden.
 import { spawnSync } from "node:child_process";
 import { appendFileSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -28,8 +29,17 @@ const STALE_GOLDEN_README = `# Golden cases
 | \`parser.yaml\` | 1 | x |
 | \`oracle-counts.json\` | \`{ "exact": 1, "mpmath": 1 }\` | x |
 | \`g2.yaml\` | 71 items | x |
+
+## The counts
+
+${MARK_BEGIN}
+
+old
+
+${MARK_END}
 `;
-const FRESH_README = `# n62\n\n## What it does\n\n- x\n\n## Why trust it\n\n${MARK_BEGIN}\n\nold\n\n${MARK_END}\n\n## Coming next\n`;
+/** A top-level README with no trust markers: the tool leaves it alone. */
+const FRESH_README = `# n62\n\n## What it does\n\n- x\n\n## Coming next\n`;
 
 beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), "n62-trust-"));
@@ -189,9 +199,11 @@ describe("npm run trust:check and trust:refresh", () => {
     expect(first.status).toBe(0);
     expect(trust("check").status).toBe(0);
 
-    const readme = readFileSync(join(tmp, "README.md"), "utf8");
-    expect(readme).toContain(trustSentences(trustFacts(tmp)));
-    expect(readme).toContain(trapTable(trustFacts(tmp)));
+    const golden = join(tmp, "tests/golden/README.md");
+    const block = readFileSync(golden, "utf8").split(MARK_BEGIN)[1]?.split(MARK_END)[0] ?? "";
+    expect(block).toContain(trustSentences(trustFacts(tmp)));
+    expect(block).toContain(trapTable(trustFacts(tmp)));
+    expect(readFileSync(join(tmp, "README.md"), "utf8")).toBe(FRESH_README);
     // the Cases cell is the count, with "(n `pending`)" after it when the file holds pending cases (home.yaml since G302)
     const home = goldenFacts(tmp).files["home.yaml"];
     expect(readFileSync(join(tmp, "tests/golden/README.md"), "utf8")).toContain(`| \`home.yaml\` | ${home?.rows}${home?.pending ? ` (${home.pending} \`pending\`)` : ""} |`);
@@ -210,6 +222,20 @@ describe("npm run trust:check and trust:refresh", () => {
     writeFileSync(table, rows.join("\n"));
     expect(trust("refresh").status).toBe(0);
     expect(trust("check").status).toBe(0);
+  });
+
+  it("reports a stale count in the block of tests/golden/README.md, and a refresh mends it", { timeout: 120_000 }, () => {
+    expect(trust("refresh").status).toBe(0);
+    const golden = join(tmp, "tests/golden/README.md");
+    const fresh = readFileSync(golden, "utf8");
+    const answers = `${trustSentences(trustFacts(tmp)).split(" recorded answers")[0] ?? ""} recorded answers`;
+    writeFileSync(golden, fresh.replace(answers, "1 recorded answers"));
+    const r = trust("check");
+    expect(r.status).toBe(1);
+    expect(r.err).toContain("tests/golden/README.md");
+    expect(r.err).not.toMatch(/(?<!golden\/)README\.md: the/);
+    expect(trust("refresh").status).toBe(0);
+    expect(readFileSync(golden, "utf8")).toBe(fresh);
   });
 
   it("is red when the oracle counts do not add up to the computed rows", () => {

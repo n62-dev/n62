@@ -7,7 +7,7 @@ Application id `dev.n62.calc`; the recipe is `fdroid/dev.n62.calc.yml` (draft, n
 1. Fork fdroiddata (public); keep its `master` untouched; make a branch `n62-add` (not protected). One app per MR.
 2. Copy `fdroid/dev.n62.calc.yml` to `metadata/dev.n62.calc.yml`. The template wants **the full commit hash** in `commit:`, not the tag: put `git rev-parse v0.1.0^{commit}` there. Add nothing else (descriptions, screenshots and the icon come from `fastlane/` in our repo).
 3. Run `fdroid readmeta`, `fdroid rewritemeta dev.n62.calc`, `fdroid checkupdates dev.n62.calc`, `fdroid lint dev.n62.calc` (fdroidserver from pip in a venv). **`rewritemeta` is required before the push**: the CI job of that name fails on any difference, and it strips our comments and rewraps the `apt-get` line, so the copy in fdroiddata differs from `fdroid/dev.n62.calc.yml` (the field order already matches, A97f1). All four ran on the draft once (README, 2026-10-11); `lint` only complained that the category is unknown in a scratch repo. `fdroid build -v -l` needs the build-server VM, which does not exist here: the CI is the first build. `UpdateCheckMode` keeps its pattern (`Tags ^v[0-9]+\.[0-9]+\.[0-9]+$`): `checkupdates` looks at the 5 newest tags only, so other tags (`deps-giac-*`) could hide a release (A253; `tools/check-version.sh` checks the line).
-4. Title `New app: n62`, the "App inclusion" template filled in: summary, why n62 (units, uncertainty, honest precision), screenshots, the licence GPL-3.0-or-later. Optionally file an RFP issue first (gitlab.com/fdroid/rfp) and link it. The Reproducible Builds box: unticked (owner, 2026-11-15; below).
+4. Title `New app: n62`, the "App inclusion" template filled in: summary, why n62 (units, uncertainty, exact or rounded marks), screenshots, the licence GPL-3.0-or-later. Optionally file an RFP issue first (gitlab.com/fdroid/rfp) and link it. The Reproducible Builds box: unticked (owner, 2026-11-15; below).
 5. Wait for the pipeline; fix what its jobs report in the same branch (squash is on). F-Droid's runners are free; if GitLab asks for a phone number or card, give nothing and say so in the MR.
 
 **What the CI will be the first to test** (jobs of `.gitlab-ci.yml`, image `registry.gitlab.com/fdroid/fdroidserver:buildserver-trixie`):
@@ -20,7 +20,7 @@ Policy (izzyondroid.org/docs/general/AppInclusionPolicy/): free licence; source 
 
 Issue text (title `[AppRequest] n62`; fill the repo's template if it shows one):
 ```
-App: n62, a graphing CAS calculator for engineers (units, uncertainty, honest precision)
+App: n62, a graphing CAS calculator for engineers (units, uncertainty, exact or rounded marks)
 Package: dev.n62.calc
 Source: https://github.com/n62-dev/n62 (GPL-3.0-or-later)
 Release: https://github.com/n62-dev/n62/releases/tag/v0.1.0 (n62-0.1.0.apk + .sha256, signed with the release key; certificate SHA-256 in android/release-cert.sha256)
