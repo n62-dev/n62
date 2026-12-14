@@ -20,10 +20,9 @@ const SLACK = 3;
 /** The width the node may take: its row's content width, less what the ✕ takes of it (History.svelte's `.rowx + .in`). */
 function room(node: HTMLElement): number {
   const row = node.parentElement!;
-  const style = getComputedStyle(row);
-  const end = parseFloat(style.paddingRight);
-  const x = node.previousElementSibling as HTMLElement | null;
-  return row.clientWidth - parseFloat(style.paddingLeft) - end - (x?.classList.contains("rowx") ? x.offsetWidth - end : 0);
+  const pad = parseFloat(getComputedStyle(row).paddingRight); // (both sides the same; the ✕ lies over the right one)
+  const x = node.previousElementSibling;
+  return row.clientWidth - pad - (x?.matches(".rowx") ? (x as HTMLElement).offsetWidth : pad);
 }
 
 /** `what` is anything that changes with the content (the text drawn): a change measures the node again. */
