@@ -59,7 +59,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F460 (G557's report; G871).** `normal((i*sqrt(-2))^(1/3))` is a rootof worth 1.12246204831·i, stock too (right 0.561231024155+0.972080648620·i). Family 5.
 - **F461 (pass 213, code read; G874).** A CAS row that reads a name stored with a unit (G371) has no unit-dropped note; G392's is Home's. Family 12.
 - **F494 (G403f2, run 1690).** Flaky vitest: rainbow.test.ts bw light "every key face against its texts", 5094 ms of 5000 under load: bar its growth.
-- **F350–F365 (T4's sessions, 2026-11-16; evidence in each package).** F350 G575, F358 R579.
+- **F350–F365 (T4's sessions, 2026-11-16; evidence in each package).** F350 G575 ✓ (12-11) G575f1 ✓ (12-12) G575f2 ✓ (12-13) G877 ✓ (12-13), F358 R579.
 
 ### Background stream (extreme inputs; at night, by reach)
 Its lines: [research/background-stream.md](research/background-stream.md) (one place, edited there).
