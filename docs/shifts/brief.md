@@ -78,7 +78,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 |---|---|---|---|---|
 | B70p | [G844](packages/G844.md) Solve's and the Plot's info lines say wh … | gorge, Sonnet | `p1/gorge-solvecorners` | G505, G838 |
 | B70u | [G864](packages/G864.md) √(x³) stays unfolded unless x ≥ 0 is proven | gorge, Sonnet | `p1/gorge-oddpowroot` | – |
-| B70y | [G871](packages/G871.md) normal's cube root of i·√−2 | gorge, Sonnet | `p1/gorge-rootofpick` | – |
 | B70z | [G872](packages/G872.md) tsimplify keeps √'s branch | gorge, Sonnet | `p1/gorge-tsimplifybranch` | – |
 | B70za | [G873](packages/G873.md) trig solve: each root once | gorge, Sonnet | `p1/gorge-trigsolveset` | – |
 | B70zb | [G874](packages/G874.md) CAS unit-dropped note | gorge, Sonnet | `p1/gorge-casunitnote` | – |
