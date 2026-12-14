@@ -739,6 +739,18 @@ export function build(cases) {
     patched.push("// patch 0100-stop-flags-and-cut-proof.patch", `// ${id} (derived: exp(3*acosh(-2)) = -(2+sqrt(3))^3, principal values)`, `Digits:=40:; try { int("a",x) } catch (err) { 0 }:; pc("${id}",'${expr}',${value},1/10^35);`);
     nPatched++;
   }
+  // Patch 0101 (G873), written lines (the golden rows are lists): solve of a two-term trig equation listed one root twice mod
+  // the period and missed others; in Giac's DEG its sum to product added pi radians to degrees. n is angle_radian.
+  for (const [id, n, how, eq, roots] of [
+    ["g873-solve-sin-cos2x", 1, "derived: sin x = -1 or 1/2", "sin(x)=cos(2*x)", "[-pi/2,pi/6,5*pi/6]"],
+    ["g873-solve-cos-sin2x", 1, "derived: cos x*(1-2 sin x) = 0", "cos(x)=sin(2*x)", "[-pi/2,pi/6,pi/2,5*pi/6]"],
+    ["g873-solve-sin2x-sin", 1, "derived: sin x*(2 cos x-1) = 0", "sin(2*x)=sin(x)", "[-pi/3,0,pi/3,pi]"],
+    ["g873-solve-sin-cos2x-deg", 0, "DEG, derived: sin x = -1 or 1/2", "sin(x)=cos(2*x)", "[-90,30,150]"],
+    ["g873-solve-sin2x-sin-deg", 0, "DEG, derived: sin x*(2 cos x-1) = 0", "sin(2*x)=sin(x)", "[-60,0,60,180]"],
+  ]) {
+    patched.push("// patch 0101-solve-trig-one-period.patch", `// ${id} (${how})`, `angle_radian:=${n}:; Digits:=40:; pc("${id}",'(sum(abs(solve(${eq},x)-${roots})))',0,1/10^30);`);
+    nPatched++;
+  }
   for (const [mode, n, tag, value] of [
     ["DEG", 0, "deg", "90+(3147292373094538001977241539068588825237/10^38)*i"],
     ["GRAD", 2, "grad", "100+(3496991525660597779974712821187320916930/10^38)*i"],

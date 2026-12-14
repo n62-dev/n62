@@ -21,15 +21,16 @@
  	// cos(a)+cos(b)=0 equivalent to cos((a+b)/2)*cos((a-b)/2)=0
  	expr=cos((a+b)/2,contextptr)*cos((a-b)/2,contextptr);
  	return true;
-@@ -3147,6 +3147,109 @@
+@@ -3147,6 +3147,133 @@
      return vres;
    }    
  
 +  // N62 patch 0101 (G873): without all_trig_solutions every factor of a rewritten trig equation gave the principal
 +  // values of its own argument: sin(x)=cos(2*x) listed -pi/2 again as -5*pi/2 and missed 5*pi/6. For an equation in two
 +  // or more trig functions of x, take all solutions and list each one once in (-T/2,T/2], T the common period (at
-+  // least one turn). Anything not provable here leaves res as it was.
-+  static void n62_one_period(const gen & e,const gen & x,int isolate_mode,vecteur & res,GIAC_CONTEXT){
++  // least one turn of x; with every coefficient a multiple of pi/180 a turn is 360). Anything not provable here
++  // leaves res as it was.
++  static void solve_one_period(const gen & e,const gen & x,int isolate_mode,vecteur & res,GIAC_CONTEXT){
 +    const gen f=e.type==_VECT && e._VECTptr->size()==1?e._VECTptr->front():e; // solve([eq],x) too
 +    if ((isolate_mode & 2) || x.type!=_IDNT || f.type!=_SYMB || has_i(f) || is_undef(res))
 +      return;
@@ -37,11 +38,15 @@
 +    if (lv.size()<2)
 +      return;
 +    int turns=1;
++    gen unit=1; // the x-coefficient of one turn: 1, or pi/180 for sin(x*pi/180), degrees typed in radian mode
 +    for (unsigned i=0;i<lv.size();++i){
 +      gen a,b;
 +      if (lv[i].type!=_SYMB || (lv[i]._SYMBptr->sommet!=at_sin && lv[i]._SYMBptr->sommet!=at_cos && lv[i]._SYMBptr->sommet!=at_tan) || !is_linear_wrt(lv[i]._SYMBptr->feuille,x,a,b,contextptr))
 +        return;
 +      a=ratnormal(a,contextptr);
++      if (i==0 && a.type!=_INT_ && a.type!=_FRAC)
++        unit=cst_pi/180;
++      a=ratnormal(a/unit,contextptr);
 +      if ((a.type!=_INT_ && a.type!=_FRAC) || is_zero(a,contextptr))
 +        return;
 +      // the period of this term in turns; turns is the lcm of the numerators
@@ -51,6 +56,9 @@
 +      gen num=per.type==_FRAC?per._FRACptr->num:per;
 +      if (num.type!=_INT_ || num.val<=0 || num.val>64)
 +        return;
++      // sin(pi*x) is no degree form (its turn would be 360 for a period of 2)
++      if (unit!=1 && is_strictly_greater(abs(a,contextptr),100,contextptr))
++        return;
 +      turns=turns/gcd(turns,num.val)*num.val;
 +      if (turns>64)
 +        return;
@@ -58,7 +66,7 @@
 +    vecteur range;
 +    if (!find_excluded(x,contextptr).empty() || find_range(x,range,contextptr)!=1 || range!=vecteur(1,gen(makevecteur(minus_inf,plus_inf),_LINE__VECT)))
 +      return;
-+    gen period=gen(turns)*one_tour(contextptr),half=gen(turns)*one_half_tour(contextptr);
++    gen period=ratnormal(gen(turns)*one_tour(contextptr)/unit,contextptr),half=ratnormal(gen(turns)*one_half_tour(contextptr)/unit,contextptr);
 +    vecteur all=solve(f,x,isolate_mode|2,contextptr),vals;
 +    vector<double> approx;
 +    for (unsigned i=0;i<all.size();++i){
@@ -125,17 +133,33 @@
 +      if (l==approx.size())
 +        return;
 +    }
++    // Giac's usual form: the earlier solution of the same value, else r*pi
++    for (unsigned l=0;l<vals.size();++l){
++      unsigned i=0;
++      for (;i<res.size();++i){
++        gen d=evalf_double(res[i],1,contextptr);
++        if (d.type==_DOUBLE_ && std::abs(d._DOUBLE_val-approx[l])<1e-6 && is_zero(ratnormal(vals[l]-res[i],contextptr),contextptr))
++          break;
++      }
++      if (i<res.size())
++        vals[l]=res[i];
++      else {
++        gen r=ratnormal(vals[l]/cst_pi,contextptr);
++        if (r.type==_INT_ || r.type==_FRAC)
++          vals[l]=r*cst_pi;
++      }
++    }
 +    res=vals;
 +  }
 +
    gen _solve_uncompressed(const gen & args,bool postprocess,GIAC_CONTEXT){
      if (args.type==_VECT && args.subtype==0 && ckmatrix(args))
        return _solve_uncompressed(change_subtype(args,_SEQ__VECT),postprocess,contextptr);
-@@ -3426,6 +3529,7 @@
+@@ -3426,6 +3553,7 @@
        return gensizeerr(contextptr);
      arg1=subst(arg1,undef,identificateur("undef_"),true,contextptr);
      vecteur _res=solve(arg1,v.back(),isolate_mode,contextptr);
-+    n62_one_period(arg1,v.back(),isolate_mode,_res,contextptr); // N62 patch 0101 (G873)
++    solve_one_period(arg1,v.back(),isolate_mode,_res,contextptr); // N62 patch 0101 (G873)
      if (_res.empty() || _res.front().type==_STRNG || is_undef(_res) || _res.back().type==_STRNG)
        return _res;
      // quick check if back substitution returns undef
