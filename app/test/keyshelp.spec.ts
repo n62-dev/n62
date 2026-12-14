@@ -60,6 +60,8 @@ test.describe("R1016: the keyboard help panel on a desktop", () => {
     await page.keyboard.press("Digit7");
     await expect(help(page)).toBeVisible();
     await expect(key(page, "KeyA")).toContainText("sin");
+    await expect(key(page, "KeyJ").locator(".kh-shift")).toHaveText("Undo"); // R1031
+    await expect(key(page, "KeyK").locator(".kh-shift")).toHaveText("Redo");
     await expect(key(page, "F7")).toContainText("U1");
     await expect(key(page, "Tab")).toContainText("type mode");
     await expect(key(page, "Escape").locator(".kh-face")).toHaveText("Esc"); // (a cap that says what the face says is drawn once)

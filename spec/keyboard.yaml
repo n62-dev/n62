@@ -424,7 +424,7 @@ runs:
 # (`also:` a second one; `{ why: … }` when it has none); Shift held with it is the key's Shift layer. `Shift` is either Shift
 # key held, `Tab` is type mode (the G2's Alpha). `digit:` stands for the number row's and the numpad's digit. `by:` names the
 # desktop keys above that press a key which has no place. Function keys sit under the left hand, operators under the right,
-# h j k l are the arrows (Shift + h and Shift + l are keys mode's own ⇤ ⇥). `actionPlaces:`, `numpad:`, `free:` and
+# h j k l are the arrows (Shift + h and Shift + l are keys mode's own ⇤ ⇥; Shift + j and k are Undo and Redo). `actionPlaces:`, `numpad:`, `free:` and
 # `unmapped:` are below. app/src/keyboard/desktopPlaces.test.ts keeps the table whole, and spec/layout-lock.yaml `places:`
 # pins it: a place that works does not move.
 desktop:

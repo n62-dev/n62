@@ -21,9 +21,9 @@ describe("keys mode's dispatch (R1014)", () => {
 
   it("presses the key at the code's place, whatever the layout sends; Shift the Shift layer", () => {
     const { tg, pressed } = target();
-    for (const e of [ev("q", "KeyA"), ev("&", "Digit1"), ev("Dead", "Backquote"), ev("#", "Digit3", { shift: true }), ev("h", "KeyH"), ev("L", "KeyL", { shift: true })])
+    for (const e of [ev("q", "KeyA"), ev("&", "Digit1"), ev("Dead", "Backquote"), ev("#", "Digit3", { shift: true }), ev("h", "KeyH"), ev("L", "KeyL", { shift: true }), ev("J", "KeyJ", { shift: true }), ev("K", "KeyK", { shift: true })])
       expect(keysModeKey(e, tg)).toBe(true);
-    expect(pressed).toEqual([["hw:KeyA", "sin", undefined], ["hw:Digit1", "d1", undefined], ["hw:Backquote", "fmt", undefined], ["hw:Digit3", "d3", "shift"], ["hw:KeyH", "left", "primary"], ["hw:KeyL", "redo", "shift"]]);
+    expect(pressed).toEqual([["hw:KeyA", "sin", undefined], ["hw:Digit1", "d1", undefined], ["hw:Backquote", "fmt", undefined], ["hw:Digit3", "d3", "shift"], ["hw:KeyH", "left", "primary"], ["hw:KeyL", "redo", "shift"], ["hw:KeyJ", "undo", "primary"], ["hw:KeyK", "redo", "primary"]]);
   });
 
   it("leaves chords, AltGr, unmapped codes, named keys and F6 to their own path", () => {
