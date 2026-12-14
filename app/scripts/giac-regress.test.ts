@@ -90,7 +90,8 @@ describe("giac-regress exporter", () => {
     // G849: patch 0091's seven written g849-betad_icdf-* lines (an answer within 2 s, Digits 40 inside [0, 1], a float t,
     // the ln B of a parameter of 1000, the symmetry at a = b = 1000, the 1-z side of (1/10,1000,7/10), the root 10^-200)
     // G878: patch 0100's two written g878-caught-integral-* lines
-    expect([r.nCheck, r.nPatched]).toEqual([5, 222]);
+    // G873: patch 0101's five written g873-solve-* lines
+    expect([r.nCheck, r.nPatched]).toEqual([5, 227]);
     expect(r.patched.match(/\/\/ patch 0100-stop-flags-and-cut-proof\.patch\n/g)).toHaveLength(2);
     expect(r.check).toContain(`pc("g848f1-igamma-huge-a-time-30",'when(time(evalf(igamma(10^(10^6),1/10,1),30))<2,1,0)',1,1/10^30);`);
     expect(r.patched.match(/\/\/ patch 0081-int-mobius-substitution-remainder-factor\.patch\n/g)).toHaveLength(3);
@@ -147,7 +148,7 @@ describe("giac-regress exporter", () => {
     // G135: the DEG and GRAD lines set Giac's angle mode, so they run last and a plain line sets radians again after them
     const lines = r.patched.split("\n");
     const angled = lines.flatMap((l, k) => (/^angle_radian:=[02]:;/.test(l) ? [k] : []));
-    expect(angled.map((k) => /pc\("([^"]*)"/.exec(lines[k]!)?.[1])).toEqual(["g135-deg-atan-2i", "g135-deg-cos-atan-2i", "g135-grad-atan-2i", "g135-grad-cos-atan-2i"]);
+    expect(angled.map((k) => /pc\("([^"]*)"/.exec(lines[k]!)?.[1])).toEqual(["g135-deg-atan-2i", "g135-deg-cos-atan-2i", "g135-grad-atan-2i", "g135-grad-cos-atan-2i", "g873-solve-sin-cos2x-deg", "g873-solve-sin2x-sin-deg"]);
     expect(lines.indexOf("angle_radian:=1:;")).toBe(angled.at(-1)! + 1);
     expect(lines.slice(angled.at(-1)! + 1).some((l) => l.includes('pc("'))).toBe(false);
   });
