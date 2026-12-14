@@ -2,7 +2,11 @@
 // A32: the core list (tests/core/core.yaml) on a device's WebView, attached over adb. The same replay and check as
 // test/core.spec.ts (R74); only the page differs. Needs the test build (build.sh --test: WebView debugging on) installed;
 // tools/core-device.sh holds the device lock and keeps the screen awake around it.
-import { _android as android, test, type AndroidDevice, type Page } from "@playwright/test";
+import { _android as android, expect, test, type AndroidDevice, type Page } from "@playwright/test";
+import { HINTS_SEEN } from "../src/state/hints.ts";
+import { stamp } from "../src/state/storage.ts";
+import { TIPS_SEEN } from "../src/state/tips.ts";
+import { HINTS } from "../src/views/hintRegistry.ts";
 import { check, engineReady, loadCore, replay } from "../test/core-lib.ts";
 import { NATIVE_PLUGINS, backProblem, pluginProblem, planDevice } from "./core-plan.ts";
 import { installTouchTap } from "./touch-tap.ts";
@@ -33,15 +37,24 @@ async function launch(): Promise<Page> {
 /**
  * A fresh state: our app's data cleared (pm clear stops the app too), then a cold start. A fresh profile has not seen the
  * first-start tips (R15c4), so the overlay is due and takes the case's first key or tap; close it with "Got it" first.
- * Only here: a relaunch calls launch() alone, the flag is stored by then.
+ * It has not seen the one-time hints either (R882): a hint's card takes the press that ends it (units.first, at the first
+ * open of Units), so every HINTS id is stored as seen and the app started again, which reads that record (R1011f2).
+ * Only here: a relaunch calls launch() alone, the flags are stored by then.
  */
 async function fresh(): Promise<Page> {
   await device.shell(`pm clear ${PKG}`);
-  const page = await launch();
+  let page = await launch();
   const tips = page.getByTestId("tips");
   await tips.waitFor({ state: "visible", timeout: 15_000 });
   await page.getByTestId("tips-got-it").tap();
   await tips.waitFor({ state: "detached", timeout: 10_000 });
+  // the app's own write of the tips' flag must be in before the stop below, or the tips come back
+  await expect.poll(() => storedValue(page, TIPS_SEEN)).toBeDefined();
+  const ids = HINTS.map((h) => h.id);
+  await store(page, HINTS_SEEN, stamp(ids));
+  await device.shell(`am force-stop ${PKG}`);
+  page = await launch();
+  expect(await storedValue(page, HINTS_SEEN)).toEqual(expect.objectContaining({ value: expect.arrayContaining(ids) }));
   return page;
 }
 
@@ -58,23 +71,47 @@ test.afterAll(async () => {
   await device?.close().catch(() => undefined);
 });
 
-/** The stored `defs` record as one line (cut to 400 characters), read from IndexedDB; "(no entry)" or "(page gone)". */
+/** The record under `key` in the app's store (IndexedDB n62, store kv), stamp and all; undefined: nothing stored. */
+async function storedValue(page: Page, key: string): Promise<unknown> {
+  return page.evaluate(
+    (key) =>
+      new Promise<unknown>((resolve, reject) => {
+        const open = indexedDB.open("n62");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          if (!db.objectStoreNames.contains("kv")) return resolve(undefined);
+          const r = db.transaction("kv").objectStore("kv").get(key);
+          r.onsuccess = () => resolve(r.result);
+          r.onerror = () => reject(r.error);
+        };
+      }),
+    key,
+  );
+}
+
+/** Put `record` under `key` in the app's store, as its kv writer does; done once the transaction committed. */
+async function store(page: Page, key: string, record: unknown): Promise<void> {
+  await page.evaluate(
+    ([key, record]) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open("n62");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction("kv", "readwrite");
+          tx.objectStore("kv").put(record, key as string);
+          tx.oncomplete = () => resolve();
+          tx.onerror = tx.onabort = () => reject(tx.error);
+        };
+      }),
+    [key, record] as const,
+  );
+}
+
+/** The stored `defs` record as one line (cut to 400 characters); "(no entry)" or "(page gone)". */
 async function storedDefs(page: Page): Promise<string> {
-  return page
-    .evaluate(
-      () =>
-        new Promise<string>((resolve, reject) => {
-          const open = indexedDB.open("n62");
-          open.onerror = () => reject(open.error);
-          open.onsuccess = () => {
-            const db = open.result;
-            if (!db.objectStoreNames.contains("kv")) return resolve("(no entry)");
-            const r = db.transaction("kv").objectStore("kv").get("defs");
-            r.onsuccess = () => resolve(r.result === undefined ? "(no entry)" : JSON.stringify(r.result).slice(0, 400));
-            r.onerror = () => reject(r.error);
-          };
-        }),
-    )
+  return storedValue(page, "defs")
+    .then((v) => (v === undefined ? "(no entry)" : JSON.stringify(v).slice(0, 400)))
     .catch(() => "(page gone)");
 }
 

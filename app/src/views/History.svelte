@@ -110,12 +110,20 @@
     if (item.app) return oninsert(item); // R368: an app's row is never picked: a tap puts its answer on the line, as To Home does
     // R859: the parts are the row's lines, full width: the input's line (its box's height) is the input, the result's line or lines
     // (the mark included) the result; the padding between and around the lines, the extra lines and an error's message are the row
-    // (a keyboard click on a button, with no point, is that button's part)
+    // (a keyboard click on a button, with no point, is that button's part). R1032: a line is its content box, as a scroller's
+    // padding for its ink reaches over the next line (a tap there is not that line's)
+    const row = e.currentTarget as Element;
+    const key = e.detail === 0;
+    const box = row.getBoundingClientRect();
+    if (!key && (e.clientY < box.top || e.clientY > box.bottom)) return;
     const onLine = (sel: string): boolean => {
-      const r = (e.currentTarget as Element).querySelector(sel)?.getBoundingClientRect();
-      return !!r && e.clientY >= r.top && e.clientY <= r.bottom;
+      const el = row.querySelector(sel);
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      const s = getComputedStyle(el);
+      return e.clientY >= r.top + parseFloat(s.paddingTop) && e.clientY <= r.bottom - parseFloat(s.paddingBottom);
     };
-    const tapped: PickPart = target.closest(".in") || onLine(".in") ? "input" : target.closest(".result") || onLine(".out:has(.result)") ? "result" : "row";
+    const tapped: PickPart = (key && target.closest(".in")) || onLine(".in") ? "input" : target.closest(".result") || onLine(".out:has(.result)") ? "result" : "row";
     const next = rowTap(selected, part, at, tapped);
     if (next === "pick") {
       if (at !== selected) sigmaOpen = sigma(item) ? item.id : null; // R40: the picking tap shows the σ line (a move of the light keeps it as it is)
@@ -439,8 +447,7 @@
     color: var(--muted);
     align-self: flex-start;
     max-width: 100%;
-    overflow-x: auto;
-    touch-action: pan-y; /* (a scroller: its sideways scroll by touch is the swipe's, rowSwipe.ts) */
+    touch-action: pan-y; /* (as a scroller, its sideways scroll by touch is the swipe's, rowSwipe.ts) */
   }
   .out {
     align-self: flex-end;
@@ -449,8 +456,23 @@
     gap: var(--sp-25);
     align-items: baseline;
     max-width: 100%;
-    overflow-x: auto;
     touch-action: pan-y;
+  }
+  /* R1032: only a line wider than its room scrolls (data-scroll, edgeFade.ts); one that fits is not clipped. The scroller's
+     padding holds its ink (rowInk.ts); the negative margin takes back at most the row's own padding, so the line never
+     owns a part of the row above, and the rest of the ink grows the row; 0% (a zero min() takes as a length) until the
+     gesture chunk has measured it */
+  .in:global([data-scroll]),
+  .out:global([data-scroll]) {
+    box-sizing: border-box;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-block: var(--ink-up, 0%) var(--ink-down, 0%);
+    margin-block: calc(-1 * min(var(--ink-up, 0%), var(--row-pad))) calc(-1 * min(var(--ink-down, 0%), var(--row-pad)));
+  }
+  .in:global([data-scroll][data-bar]),
+  .out:global([data-scroll][data-bar]) {
+    margin-bottom: 0;
   }
   /* a long input or result scrolls sideways; the edge with more behind it fades (edgeFade.ts), never cut without a sign */
   .in:global([data-cut="end"]),

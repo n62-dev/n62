@@ -292,8 +292,10 @@ export function straysOf(line: string): string[] {
   if (BESIDE_BASE.test(line)) out.push("a □ base beside a filled one");
   return out;
 }
-/** b7 (R958): a ⌫ or Del never leaves a stray (straysOf) that the line before it did not have. */
-export function strayLeft(prev: Snap, now: Snap): string | undefined {
+/** b7 (R958): a ⌫ or Del never leaves a stray (straysOf) that the line before it did not have. R1020: nor is one counted where the
+ *  ⌫ brought back the line as it stood before the key (`beforeKey`): a ^ alone, typed before asin took it as its own. */
+export function strayLeft(prev: Snap, now: Snap, beforeKey?: Snap): string | undefined {
+  if (beforeKey && walkBack(beforeKey, now)) return undefined;
   const had = straysOf(prev.value);
   const s = straysOf(now.value).find((o) => !had.includes(o));
   return s === undefined ? undefined : `the press left ${s}: ${now.value || "(empty)"}`;

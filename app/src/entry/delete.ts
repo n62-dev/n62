@@ -390,8 +390,9 @@ function baselessScript(mf: Field, c: number): boolean {
 
 // ---- R973f1, R989: ⌫ right after a key that went into a box of another node takes the key back ---------------------------
 
-/** What ⌫ takes back right after a key (keyDone): DMS on a pair, a template in a power's □ base from `base`, a sign typed before it at `sign`. */
-export type KeyBack = { dms: true } | { base: number } | { sign: number };
+/** What ⌫ takes back right after a key (keyDone): DMS on a pair, a template in a power's □ base from `base`, a sign typed before it
+ *  at `sign`, an empty template from `before` put before a one-line caret. */
+export type KeyBack = { dms: true } | { base: number } | { sign: number } | { before: number };
 /** The line and its selection right after a key ⌫ can take back, with what ⌫ then does, by field; any other key forgets it. */
 const afterKey = new WeakMap<object, { state: string; back: KeyBack }>();
 const stateOf = (mf: Field): string => `${mf.getValue()}\n${JSON.stringify(mf.selection.ranges)}`;
@@ -402,9 +403,19 @@ const stateOf = (mf: Field): string => `${mf.getValue()}\n${JSON.stringify(mf.se
  * there selected the whole power, the ² typed before the key), or a sign typed before that base (signBeforeBase). Every other key
  * forgets the mark. Tied to the key: `tmpl:dms paren` makes the same line as `paren right tmpl:dms`, and there ⌫ takes back the
  * ( ), the key typed last (b6g).
+ * R1020 (F542): and an empty template the key put right before a one-line caret that stood there (xʸ, ◀, then asin): rule 3 took
+ * that `^` as the template's own (F502: the line `(□)^` that xʸ makes of an empty box), so ⌫ right after takes the key only.
  */
 export function keyDone(mf: Field, key?: KeyBack): void {
-  const ok = key !== undefined && ("dms" in key ? dmsPair(mf) !== undefined : "base" in key ? baseTemplate(mf, key.base) !== undefined : signAt(mf, key.sign));
+  const ok =
+    key !== undefined &&
+    ("dms" in key
+      ? dmsPair(mf) !== undefined
+      : "base" in key
+        ? baseTemplate(mf, key.base) !== undefined
+        : "sign" in key
+          ? signAt(mf, key.sign)
+          : beforeCaret(mf, key.before) !== undefined);
   if (ok) afterKey.set(mf, { state: stateOf(mf), back: key });
   else afterKey.delete(mf);
 }
@@ -465,6 +476,14 @@ function keyBack(mf: Field): boolean {
   afterKey.delete(mf);
   if (!k || k.state !== stateOf(mf)) return false;
   if ("dms" in k.back) return dmsBack(mf);
+  if ("before" in k.back) {
+    // (R1020: the template's own atoms go, the ^ after them stays, the caret before it)
+    const n = beforeCaret(mf, k.back.before);
+    if (!n) return false;
+    mf.selection = { ranges: [[n.start, n.reach]] };
+    mf.executeCommand("deleteBackward");
+    return true;
+  }
   if ("sign" in k.back) {
     // (R989: the sign goes, the base's □ stays selected)
     const o = k.back.sign;
@@ -479,6 +498,16 @@ function keyBack(mf: Field): boolean {
   mf.selection = { ranges: [[p.start, p.base]] };
   mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
   return true;
+}
+
+/** R1020: the node from `s`, no value in any of its boxes, that stands right before a one-line caret on its level, or undefined. */
+function beforeCaret(mf: Field, s: number): BoxNode | undefined {
+  const d = depthAt(mf, s);
+  let q = s + 1;
+  while (q <= mf.lastOffset && (depthAt(mf, q) > d || (depthAt(mf, q) === d && !LINE_CARET.test(latexAt(mf, q))))) q++;
+  if (q > mf.lastOffset || depthAt(mf, q) !== d) return undefined;
+  const n = nodeAt(mf, q - 1);
+  return n && n.start === s && n.reach === q - 1 && n.boxes.every((b) => !holdsValue(mf, b)) ? n : undefined;
 }
 
 /** R973f1: ⌫ right after DMS on a pair, the line as the key left it: the DMS goes, the pair stays, its □ selected. True: handled. */
