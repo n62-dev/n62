@@ -739,6 +739,15 @@ export function build(cases) {
     patched.push("// patch 0100-stop-flags-and-cut-proof.patch", `// ${id} (derived: exp(3*acosh(-2)) = -(2+sqrt(3))^3, principal values)`, `Digits:=40:; try { int("a",x) } catch (err) { 0 }:; pc("${id}",'${expr}',${value},1/10^35);`);
     nPatched++;
   }
+  // Patch 0101 (G873), written lines (the golden rows are lists): solve of a two-term trig equation listed one root twice mod
+  // the period and missed others; in Giac's DEG its sum to product added pi radians to degrees. The DEG lines run at the end.
+  const trig = (id, how, mode, eq, roots) => {
+    patched.push("// patch 0101-solve-trig-one-period.patch", `// ${id} (${how})`, `${mode}Digits:=40:; pc("${id}",'(sum(abs(solve(${eq},x)-${roots})))',0,1/10^30);`);
+    nPatched++;
+  };
+  trig("g873-solve-sin-cos2x", "derived: sin x = -1 or 1/2", "", "sin(x)=cos(2*x)", "[-pi/2,pi/6,5*pi/6]");
+  trig("g873-solve-cos-sin2x", "derived: cos x*(1-2 sin x) = 0", "", "cos(x)=sin(2*x)", "[-pi/2,pi/6,pi/2,5*pi/6]");
+  trig("g873-solve-sin2x-sin", "derived: sin x*(2 cos x-1) = 0", "", "sin(2*x)=sin(x)", "[-pi/3,0,pi/3,pi]");
   for (const [mode, n, tag, value] of [
     ["DEG", 0, "deg", "90+(3147292373094538001977241539068588825237/10^38)*i"],
     ["GRAD", 2, "grad", "100+(3496991525660597779974712821187320916930/10^38)*i"],
@@ -747,6 +756,8 @@ export function build(cases) {
     patched.push("// patch 0019-atan-exact-cut.patch", `// g135-${tag}-cos-atan-2i (${mode}, derived: -i/sqrt(3))`, `angle_radian:=${n}:; Digits:=40:; pc("g135-${tag}-cos-atan-2i",'cos(atan(2*i))',${negInvSqrt3},1/10^12);`);
     nPatched += 2;
   }
+  trig("g873-solve-sin-cos2x-deg", "DEG, derived: sin x = -1 or 1/2", "angle_radian:=0:; ", "sin(x)=cos(2*x)", "[-90,30,150]");
+  trig("g873-solve-sin2x-sin-deg", "DEG, derived: sin x*(2 cos x-1) = 0", "angle_radian:=0:; ", "sin(2*x)=sin(x)", "[-60,0,60,180]");
   patched.push("angle_radian:=1:;");
   check.push('print("n62-check: "+pasfail+" of "+pasn+" failed");');
   known.push(...KNOWN_LINES.flat(), 'print("n62-known: "+pasfail+" of "+pasn+" failed (all must fail)");');
