@@ -129,3 +129,63 @@ describe("SelectChain: Deselect walks the chain back", () => {
     expect(c.shrink([0, 1])).toEqual([1, 1]);
   });
 });
+
+// R1019: the caret in an empty box is its □ selected (MathLive); the lines a palette key leaves, the □ named H.
+const H = "\\placeholder{}";
+// \sum_{□=□}^{□}(□): 1 (lower), 2 □, 3 `=`, 4 □, 5 (upper), 6 □, 7 the sum, 8 (body), 9 □, 10 the pair
+const SIGMA: Atom[] = [["", 0], ["", 1], [H, 1], ["=", 1], [H, 1], ["", 1], [H, 1], ["\\sum_{}^{}", 0], ["", 1], [H, 1], ["\\left(\\right)", 0]];
+// \lim_{□\to□}(□)
+const LIM: Atom[] = [["", 0], ["", 1], [H, 1], ["\\to", 1], [H, 1], ["\\lim_{}", 0], ["", 1], [H, 1], ["\\left(\\right)", 0]];
+// \left.□\right|_{□=□}: 1 (body), 2 □, 3 the pair, 4 (subscript), 5 □, 6 `=`, 7 □, 8 the subscript
+const EVAL: Atom[] = [["", 0], ["", 1], [H, 1], ["\\left.\\right|", 0], ["", 1], [H, 1], ["=", 1], [H, 1], ["_{}", 0]];
+// sin(□): 1 `\sin`, 2 (body), 3 □, 4 the pair
+const SINE: Atom[] = [["", 0], ["\\sin", 0], ["", 1], [H, 1], ["\\left(\\right)", 0]];
+// \operatorname{par}(□,□): 1 the name, 2 (body), 3 □, 4 `,`, 5 □, 6 the pair
+const PAR: Atom[] = [["", 0], ["\\operatorname{par}", 0], ["", 1], [H, 1], [",", 1], [H, 1], ["\\left(\\right)", 0]];
+// \int_□^□ □ d□: 1 (lower), 2 □, 3 (upper), 4 □, 5 the ∫, 6 □, 7 `\,`, 8 d, 9 □
+const INTEGRAL: Atom[] = [["", 0], ["", 1], [H, 1], ["", 1], [H, 1], ["\\int_{}^{}", 0], [H, 0], ["\\,", 0], ["\\mathrm{d}", 0], [H, 0]];
+// \frac{□}{□}
+const HOLES: Atom[] = [["", 0], ["", 1], [H, 1], ["", 1], [H, 1], ["\\frac{}{}", 0]];
+
+/** The first Select from the caret in the empty box whose □ is at offset `p`, then the next one. */
+function two(atoms: Atom[], p: number): (Range | undefined)[] {
+  const f = field(atoms);
+  const c = new SelectChain();
+  const first = c.grow(f, [p - 1, p]);
+  return [first, first && c.grow(f, first)];
+}
+
+describe("R1019: the first Select on an empty box takes that box, never its owner", () => {
+  test("Σ's lower limit: □=□ (both of its boxes), then the sum", () => {
+    expect(two(SIGMA, 2)).toEqual([[1, 4], [0, 10]]);
+    expect(two(SIGMA, 4)).toEqual([[1, 4], [0, 10]]);
+  });
+  test("lim's lower box: □→□, then the limit", () => {
+    expect(two(LIM, 2)).toEqual([[1, 4], [0, 8]]);
+  });
+  test("Σ's upper limit and body: the □, then the sum", () => {
+    expect(two(SIGMA, 6)).toEqual([[5, 6], [0, 10]]);
+    expect(two(SIGMA, 9)).toEqual([[8, 9], [0, 10]]);
+  });
+  test("evaluate-at: the body's □, the value's □=□, then the whole template", () => {
+    expect(two(EVAL, 2)[0]).toEqual([1, 2]);
+    expect(two(EVAL, 5)[0]).toEqual([4, 7]);
+  });
+  test("sin(□): the □, then the call", () => {
+    expect(two(SINE, 3)).toEqual([[2, 3], [0, 4]]);
+  });
+  test("par(□,□): its first box, its second box", () => {
+    expect(growRange(field(PAR), [2, 3], true)).toEqual([2, 3]);
+    expect(growRange(field(PAR), [4, 5], true)).toEqual([4, 5]);
+  });
+  test("∫: the limits, the integrand and the variable", () => {
+    for (const p of [2, 4, 6, 9]) expect(growRange(field(INTEGRAL), [p - 1, p], true)).toEqual([p - 1, p]);
+  });
+  test("a fraction's boxes, and a lone □ line", () => {
+    for (const p of [2, 4]) expect(two(HOLES, p)).toEqual([[p - 1, p], [0, 5]]);
+    expect(two([["", 0], [H, 0]], 1)).toEqual([[0, 1], undefined]);
+  });
+  test("a □ beside other content is no box of its own: 2+□ grows to the line", () => {
+    expect(growRange(field([["", 0], ["2", 0], ["+", 0], [H, 0]]), [2, 3], true)).toEqual([0, 3]);
+  });
+});
