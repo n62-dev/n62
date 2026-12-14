@@ -21,12 +21,12 @@ Not planned (decided): Python on the device (P11), direct Wi-Fi link or cloud sy
 - **Release notes** [part]. A90 (`47b5fe22`); A91 after the freeze.
 - **First-run tips** [have]. R171 (`72e872c6`).
 - **Report a problem** [have]. A92, R172, R173, A95.
-- **Why trust it** [have]. G200, G201, G202, A93, A94, R174.
+- **Testing** (Settings › Help and about; R1018: one paragraph of the counts) [have]. G200, G201, G202, A93, A94, R174, R1018.
 - **Showcase video** [part]. The v6 cut opens on d/dx; units are blocks 12–16. Owner's act on the release candidate (Mon 11-23, or after the tag); no package. Decision 4.
 - **F-Droid and IzzyOnDroid** [part]. The recipe is built by A96, A97, A98; then the owner's acts after the tag: the fdroiddata merge request and the IzzyOnDroid request. Acceptance takes weeks.
 - **APK and site** [not yet; the list's "have" is early]. Releases hold only `deps-giac-2.1.0-1d9536e0`; Pages has one test deployment from 11-05. The tag produces both. Owner's act, no package. Do not publicise n62.dev before the tag.
 
-**The figures "Why trust it" prints** (counted at de659c02; A93 reads them from the files):
+**The figures A93 counted** (at de659c02, read from the files; now under "The counts" in tests/golden/README.md, A304):
 - Golden: 1,966 recorded answers, 5 of them open cases. 892 expected values are computed independently of Giac (790 by mpmath, 102 by exact arithmetic); 422 more are hand-derived or reference values cross-checked by machine; the other 652 are hand-derived expected results or behaviour guards. Parser (648) and bench (57) rows are not answers.
 - Patches: 52 Giac patches. 51 sent to the author: 36 by 8 Nov, when he wrote that his updated source archive "should be synchronized" with them (his statement, not compared here), and 0037–0051 on 2026-11-15; 0052 not sent.
 - Traps: Rump ≈ -0.827396059947 (ordinary IEEE double: about ±1.18E21, the sign depends on evaluation order); `1-cos(10⁻⁸)` RAD ≈ 5E-17 (double 0); `(1+10⁻¹⁶)^(10¹⁶)` ≈ 2.71828182846 (double 1); `e^(π√163)` at 30 digits ≈ 262537412640768743.999999999999 (double 2.6253741264076826E17); `∫1/x` from -1 to 1 refused (Giac alone gives 0).

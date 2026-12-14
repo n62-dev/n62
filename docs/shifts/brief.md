@@ -104,7 +104,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
-| C67 | [R1018](packages/R1018.md) the in-app trust level becomes a calm Testing paragraph | ron, Sonnet | `p1/ron-calmtesting` | A304 |
 | C47 | [R369](packages/R369.md) a Plot readout taken To Home leaves one Home … | ron, Sonnet | `p1/ron-plotrow` | R368 |
 | C48 | [R504](packages/R504.md) the Plot draws a slot that calls a user func … | ron, Sonnet | `p1/ron-plotuserfn` | G507, R370 |
 | C49 | [R579](packages/R579.md) Solve and Plot read out their numbers and me … | ron, Sonnet | `p1/ron-solvewords` | G505 |

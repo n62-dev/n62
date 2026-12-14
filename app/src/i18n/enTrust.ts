@@ -1,18 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R372: the words of Settings › Help and about › Why trust it, and of tests/golden/README.md's generated block (tools/trust/wording.mts
-// reads this table too, so the two say the same). No node import: the page loads it with its own chunk (views/trustText.ts).
-// {name} is a count the generated facts fill in (tools/trust/facts.mts); no number is written here. A label in backticks is
-// markdown for that block; the page drops the backticks. English only so far.
+// R372: the words of Settings › Help and about › Testing ("trust.page", R1018: one paragraph), and of tests/golden/README.md's
+// generated block (the other keys; tools/trust/wording.mts reads this table). No node import: the page loads it with its own chunk
+// (views/trustText.ts). {name} is a count the generated facts fill in (tools/trust/facts.mts); no number is written here. A label in
+// backticks is markdown for that block. English only so far.
 export const enTrust = {
+  "trust.page": "Each change to the engine, the parser or the units re-runs {answers} recorded answers; {computed} of their expected values are computed independently of Giac, and {open} cases are still open. Fixes we find in Giac go to its author. The details are in the source code, in tests/golden/README.md.",
   "trust.golden": "{answers} recorded answers, {open} of them open cases. {computed} expected values are computed independently of Giac ({mpmath} by mpmath, {exact} by exact arithmetic); {crossChecked} more are hand-derived or reference values cross-checked by machine; the other {handOrGuard} are hand-derived expected results or behaviour guards.",
   "trust.patches": "{total} Giac patches. {sent} sent to the author: he wrote that {reported} should be integrated and applied {applied} in his {authorDate} source, with differences being resolved; {waiting} more wait for his answer; {notSent} not sent.",
   "trust.gate": "When the engine, the parser or the units change, the golden gate re-runs the answers; when a golden file changes, the oracle recomputes the expected values.",
-  "trust.traps": "Where a plain double goes wrong",
-  "trust.n62": "n62",
-  "trust.refused": "refused",
-  "trust.true": "True value",
-  "trust.double": "A plain double",
-  "trust.note": "The lines headed A plain double are what an ordinary IEEE double returns. For trap 1 its sign depends on the order the expression is evaluated in. Trap 2 is in RAD.",
   "trap.trust-rump-12.label": "Rump's expression at (77617, 33096)",
   "trap.trust-rump-12.double": "about ±1.18E21; the sign depends on evaluation order",
   "trap.trust-cos-12.label": "`1-cos(10⁻⁸)` (RAD)",

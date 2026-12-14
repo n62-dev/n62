@@ -479,7 +479,7 @@ describe("Help and about (R87)", () => {
     expect(text).not.toMatch(/^7 {3}7$/m); // a character that types its own legend is not listed
   });
 
-  it("is the fourth section; it holds Report a problem (R173), About, Why trust it (R174), Parts and Desktop keys (R131); those four open a level", () => {
+  it("is the fourth section; it holds Report a problem (R173), About, Testing (R174, R1018), Parts and Desktop keys (R131); those four open a level", () => {
     const s = settings(6);
     expect(s.path).toBe("Settings › Help and about");
     expect(s.level.items.map((x) => x.id)).toEqual(["report", "about", "trust", "parts", "keys"]);
@@ -487,33 +487,26 @@ describe("Help and about (R87)", () => {
     expect(s.level.items.filter((x) => x.id !== "report").every((x) => x.submenu)).toBe(true);
   });
 
-  it("Why trust it (R174): a text level with A93's three sentences built from the facts virtual:about carries, the five traps without markdown, and the caption", async () => {
+  it("Testing (R174, R1018): a text level with one paragraph, its counts from the facts virtual:about carries and the source link; no trap, no table", async () => {
     const { trustFacts } = await import("../../../tools/trust/facts.mts");
-    const { trustSentences } = await import("../../../tools/trust/wording.mts");
-    const f = trustFacts();
+    const { group } = await import("../../../tools/trust/wording.mts");
+    const g = trustFacts().golden;
     const s = settings(6);
     expect(s.level.items.map((x) => x.id)).toContain("trust");
-    expect(byId(s, "trust")?.label).toBe("Why trust it");
+    expect(byId(s, "trust")?.label).toBe("Testing");
     s.pickNumber(at(s, "trust") + 1);
-    expect(s.path).toBe("Settings › Help and about › Why trust it");
+    expect(s.path).toBe("Settings › Help and about › Testing");
     await vi.waitFor(() => expect(s.level.text).not.toBe("Loading…"));
     const text = s.level.text ?? "";
     expect(s.level.items).toEqual([]);
-    expect(text).toContain(trustSentences(f)); // the same words and numbers, word for word, as tests/golden/README.md's block
+    expect(text).not.toContain("\n"); // one paragraph
+    expect(text).toContain(`re-runs ${group(g.answers)} recorded answers; ${group(g.computed)} of their expected values are computed independently of Giac, and ${group(g.open)} cases are still open.`);
+    expect(text).toContain("tests/golden/README.md");
     for (const t of (await import("virtual:about")).default.trust.traps) {
       const label = enTrust[`trap.${t.id}.label` as keyof typeof enTrust].replace(/`/g, "");
-      expect(label.length).toBeGreaterThan(0);
-      expect(text, t.id).toContain(label);
-      expect(text, t.id).toContain(t.truth || enTrust[`trap.${t.id}.truth` as keyof typeof enTrust]);
+      expect(text, t.id).not.toContain(label);
     }
-    expect(text).not.toContain("`");
-    expect(text.match(/^True value: /gm)).toHaveLength(5);
-    expect(text).toContain("1. Rump's expression at (77617, 33096)\nn62: ≈ -0.827396059947\nTrue value: -54767/66192");
-    expect(text).toContain('n62: refused: “The integral does not converge”');
-    expect(text).toContain("The lines headed A plain double are what an ordinary IEEE double returns.");
-    expect(text).toContain("Trap 2 is in RAD.");
-    expect(text).not.toContain("last column");
-    expect(text).not.toMatch(/proven|proof/i);
+    expect(text).not.toMatch(/Why trust|True value|plain double|\||proven|proof/i);
   });
 
   it("Report a problem runs the clipboard code's reportProblem through the app's data hook (R173)", () => {

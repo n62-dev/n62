@@ -82,7 +82,7 @@ function aboutRows(d: AboutData): MenuItem[] {
 }
 
 /** The rows of the Help and about section: "Show tips and hints again" (R15c4: the cards; R882: every one-time hint once more; only where the app gives it) above About and
- *  Parts; Why trust it (R174) after About; then the desktop keys (R131), a text built from the spec. */
+ *  Parts; Testing (R174, R1018) after About; then the desktop keys (R131), a text built from the spec. */
 export function helpItems(env: SettingsEnv = {}): MenuItem[] {
   const tips = env.tips;
   if (!desktopMap) void desktopLoad();
