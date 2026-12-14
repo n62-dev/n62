@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R1007: Units' own history list (research/units-place.md 2.3 A). A unit row is one units/row.ts unitRow (or formulaRow,
+// R1007: Units' own history list (docs/archive/units-place.md 2.3 A). A unit row is one units/row.ts unitRow (or formulaRow,
 // R347) made: `units` set; a row with `app` (R368) is an app's and stays in Home. Before R1007 every unit row was a Home
 // row: a history record read back (the store's at the start, a backup's in the restore's check, the sync's compare) has
 // Home's unit rows moved to the end of `units`, order and rows kept, and a Clear/Delete copy of Home's split so each row's

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R1007: Units' own history list (research/units-place.md 2.3 A). A unit result (units/row.ts unitRow: `units` set, a
+// R1007: Units' own history list (docs/archive/units-place.md 2.3 A). A unit result (units/row.ts unitRow: `units` set, a
 // formula row included; an app's row stays in Home) is filed in `units`, a third list beside `home` and `cas`, stored with
 // them; a store or a backup from before, with its unit rows in `home`, reads back with them in `units` (order and uids
 // kept), its Clear/Delete copy too; the work report, the sync and the restore read the third list.

@@ -384,7 +384,7 @@ test("the probe's 50 units replayed on the pad, each within the probe's count an
   expect(replayed, "units of the probe's 50 on the pad and replayed").toBeGreaterThanOrEqual(44);
 });
 
-// A302: the walk-throughs of Units, way 1 (docs/research/units-place.md section 3), as the probe lists them
+// A302: the walk-throughs of Units, way 1 (docs/archive/units-place.md section 3), as the probe lists them
 // (--walks): each replayed on the engine, its result as listed, and the app's own press counter (R70) at the probe's count.
 type Walk = { id: string; name: string; setup?: string[]; after?: string; keys: string[]; count: number; expect: { text?: string; unit?: string; home?: string } };
 const WALKS = JSON.parse(

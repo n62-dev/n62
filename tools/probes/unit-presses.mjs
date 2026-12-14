@@ -197,7 +197,7 @@ if (args.has('--json')) {
   console.log(JSON.stringify(rows.map(({ u, presses, meant, missing }) => ({ u, presses, count: presses.length, meant, missing }))));
   process.exit(0);
 }
-// ---- The walk-throughs of Units, way 1 (A302; docs/research/units-place.md section 3): the formula is typed with the maths
+// ---- The walk-throughs of Units, way 1 (A302; docs/archive/units-place.md section 3): the formula is typed with the maths
 // keys, Enter lays out the boxes, Enter walks them and on the last calculates. `keys` are the presses counted; `setup` is
 // not counted; `after` starts where that walk ends. `{boxes}` and `{result}` are no press: the replay waits there for the
 // boxes, or for the result (Store ▶ before it is a dead press). `{tap x}` is a tap on the screen (check: → Check; name:V: the store sheet's cell). --walks prints them as JSON, and nothing else
@@ -274,7 +274,7 @@ const missing = new Set([...rows, ...extra].flatMap((r) => r.missing));
 console.log(`\n${PAD ? 'not on the pad (Math: Find on units)' : 'symbols the layout cannot type'}: ${missing.size ? [...missing].join(' ') : 'none'}`);
 if (rows.some((r) => r.missing.length)) console.log('  (some are in the 50: their counts above are too low)');
 
-console.log('\nwalk-throughs in Units, way 1 (A302; docs/research/units-place.md section 3)');
+console.log('\nwalk-throughs in Units, way 1 (A302; docs/archive/units-place.md section 3)');
 for (const w of WALKS) console.log(`  ${String(walkPresses(w).length).padStart(2)}  ${w.name.padEnd(62)} ${walkPresses(w).join(' ')}`);
 
 // ---- Whole tasks (cursor and slot moves counted). The units key is Shift + Tmpl, or one flick up on Tmpl.

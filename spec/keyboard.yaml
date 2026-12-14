@@ -143,12 +143,12 @@ keys:
       primary: { special: selectShrink }, shift: { special: paste }, source: assumed }  # shift Paste is ours too
 
   # ---- row 3 (r4). P8, docs/04 section 5.1: Vars = Find on variables (R4b), Math = Find (R4a), shift Math = Memory (R4b);
-  # shift Tmpl = the unit view (R24c). The Alpha letters stay. Tmpl opens the template palette (R10, `templates:` below).
+  # shift Tmpl = the units key (R24c, R1010). The Alpha letters stay. Tmpl opens the template palette (R10, `templates:` below).
   # Shift + Vars is Chars (R725, owner 2026-11-17; docs/06 section 3b; R723 had reserved it when Paste moved to Shift + Deselect): the
   # Greek letters and an engineer's symbols on a grid sheet over the view (`chars:` below).
   - { id: vars, row: 3, col: 0, cls: fn, label: { primary: "$key.vars", shift: "$key.chars", alpha: A }, primary: { special: vars }, shift: { special: chars }, alpha: { type: A }, source: virtual-calc }  # r4c1; Find on the user's variables and functions (R4b, docs/04 5.1)
   - { id: math, row: 3, col: 1, cls: fn, label: { primary: "$key.math", shift: "$key.memory", alpha: B }, primary: { special: find }, shift: { special: memory }, alpha: { type: B }, source: virtual-calc }  # r4c2; Find, everything (R4a); Shift = Memory, the reference's Mem (R4b, docs/04 5.1)
-  - { id: tmpl, row: 3, col: 2, cls: fn, label: { primary: "$key.tmpl", shift: "$key.units", alpha: C }, primary: { special: tmpl }, shift: { special: units }, alpha: { type: C }, source: virtual-calc }  # r4c3 (the palette: seen on a G2, 2026-10-13); shift: the units key (R24c, G2 item 30)
+  - { id: tmpl, row: 3, col: 2, cls: fn, label: { primary: "$key.tmpl", shift: "$key.units", alpha: C }, primary: { special: tmpl }, shift: { special: units }, alpha: { type: C }, source: virtual-calc }  # r4c3 (the palette: seen on a G2, 2026-10-13); shift: the units key (R24c, G2 item 30; in Units the unit view, from Home or CAS "units on this", R1010)
   # The variable key types x (the reference types the current app's variable, X in its Function app); shift y is
   # ours (the reference's shift is a Define dialog).
   - { id: x, row: 3, col: 3, cls: fn, label: { primary: x, shift: y, alpha: D }, primary: { type: x }, shift: { type: y }, alpha: { type: D }, source: virtual-calc }  # r4c4; shift y assumed
@@ -267,7 +267,7 @@ keys:
     alpha: { type: N }
     source: virtual-calc  # r6c3 (a matched pair; shift tick marks not ours: ∥ is ours, assumed)
   # Shift + , is ± (R71, decisions.md "M4-2" point 5; the reference's Eval is omitted). `units: true`: only the unit view's
-  # formula (parser units mode, R28) reads \pm, so an app dims the key; on the Home and CAS line it types, for the units key to read.
+  # formula (parser units mode, R28) reads \pm, so an app dims the key; on the Home, CAS and Units lines it types, for the unit view to read.
   - id: comma
     row: 5
     col: 3
@@ -491,7 +491,7 @@ desktop:
     plot: F3
     num: F4
     fold: Alt+K
-  # R1013: the places of the bar's actions (F5, the Units app, has no desktop key of its own yet)
+  # R1013: the places of the bar's actions. `units` has its place only, F5, no chord (R1014; keysMode.ts fKey)
   actionPlaces: { symb: F2, plot: F3, num: F4, units: F5 }
   # the numpad keeps its meaning: its digits are the digit keys' (`digit:`), these its signs
   numpad: { NumpadDivide: div, NumpadMultiply: mul, NumpadSubtract: sub, NumpadAdd: add, NumpadDecimal: dot, NumpadEnter: enter }
