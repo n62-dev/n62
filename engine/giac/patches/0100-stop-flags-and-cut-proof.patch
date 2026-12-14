@@ -1,0 +1,76 @@
+# Upstream: giac 2.1.0 gen.cc caseval and pow, intg.cc integrate0, usual.cc ln (G878; after patches 0033 and 0096). (1) integrate0 sets keep_acosh_asinh and restores it on a normal return only; a stopped or failed integral threw past it, and the flag stayed set for every later input: acosh(-2) stayed as typed, patches 0033 and 0096 could not prove the cut, and Home showed sqrt(exp(3*acosh(-2))) as -7.20976852011*i (right +7.20976852011*i), sqrt(1/exp(5*acosh(-2))) as -0.0371647427631*i (right +0.0371647427631*i), after Home int((cosh(x))^tanh(x),x,0,1) stopped. Now the flag is restored on a throw too, and caseval starts every evaluation with keep_acosh_asinh, atan_tan_no_floor and do_lnabs at their defaults and no quoted global variable (all set for a scope only, no user command sets them). (2) A cut proof of 0033 or 0096 cut short by an interrupt read as not proved, and pow and ln kept the input as typed with no error (raw ln(2*exp(3*acosh(-2))) under ckbudget 1229-1236), whose evalf takes the side of the noise; now it is an interruption. A proof that finishes and proves nothing keeps the input as before.
+# Changed by Pascaline contributors, 2026-12-14
+--- a/src/gen.cc
++++ b/src/gen.cc
+@@ -7444,6 +7444,10 @@
+       }
+       gen expk; // Pascaline patch 0033 (G175): was u==at_exp, for any a
+       int expb=u==at_exp?pow_of_exp_branch(base._SYMBptr->feuille,exponent,expk,contextptr):0;
++      // N62 patch 0100 (G878): a proof cut short by an interrupt says nothing: stop, never keep the power as typed
++      // (its evalf takes the side of the rounding noise)
++      if (u==at_exp && (ctrl_c || interrupted))
++        return gen_oom();
+       if (expb){
+ 	// (e^a)^b=e^(a*b)
+ 	// but we keep (e^a)^b if b is integer and e^(a*b) is not simplified
+@@ -7469,6 +7473,8 @@
+         gen k,w;
+         if (exp_on_cut_form(base,k,w,contextptr))
+           return pow(k,exponent,contextptr)*exp(w*exponent,contextptr);
++        if (ctrl_c || interrupted) // N62 patch 0100 (G878): as above
++          return gen_oom();
+       }
+       int powpow=(u==at_pow && !has_i(base))?pow_of_pow_branch(base._SYMBptr->feuille[0],base._SYMBptr->feuille[1],exponent,contextptr):0;
+       if (powpow){ // Pascaline patch 0018 (G132): was u==at_pow && !has_i(base)
+@@ -17633,6 +17639,14 @@
+     }
+     ctrl_c=false;
+     interrupted=false;
++    // N62 patch 0100 (G878): an evaluation that was stopped or threw skips the restore of a flag or name set for its
++    // duration (integrate0 left keep_acosh_asinh set, so every later acosh(-2) stayed as typed, its cut unproved and
++    // sqrt(exp(3*acosh(-2))) evalf'd to the conjugate). No user command sets these: start each evaluation at their defaults.
++    keep_acosh_asinh(false,contextptr);
++    atan_tan_no_floor(false,contextptr);
++    do_lnabs(true,contextptr);
++    if (contextptr->quoted_global_vars)
++      contextptr->quoted_global_vars->clear();
+     caseval_begin=time(0);    
+     caseval_steps=caseval_stepmark=0;
+ #if defined(EMCC) || defined(EMCC2)
+--- a/src/intg.cc
++++ b/src/intg.cc
+@@ -3747,12 +3747,18 @@
+     return res;
+   }
+ 
++  // N62 patch 0100 (G878): keep_acosh_asinh set for a scope and restored on a throw too: integrate0_ may throw, caught
++  // further up, and acosh stayed unevaluated for the rest of that evaluation
++  struct keep_acosh_asinh_scope {
++    const context * c;
++    bool was;
++    keep_acosh_asinh_scope(const context * c_):c(c_),was(keep_acosh_asinh(c_)){ keep_acosh_asinh(true,c); }
++    ~keep_acosh_asinh_scope(){ keep_acosh_asinh(was,c); }
++  };
++
+   static gen integrate0(const gen & e,const identificateur & x,gen & remains_to_integrate,GIAC_CONTEXT){
+-    bool b_acosh=keep_acosh_asinh(contextptr);
+-    keep_acosh_asinh(true,contextptr);
+-    gen res=integrate0_(e,x,remains_to_integrate,contextptr);
+-    keep_acosh_asinh(b_acosh,contextptr);
+-    return res;
++    keep_acosh_asinh_scope scope(contextptr);
++    return integrate0_(e,x,remains_to_integrate,contextptr);
+   }
+ 
+   gen integrate_gen(const gen & e,const gen & f,GIAC_CONTEXT){
+--- a/src/usual.cc
++++ b/src/usual.cc
+@@ -496,6 +496,8 @@
+         gen k,w;
+         if (exp_on_cut_form(e,k,w,contextptr))
+           return ln(k,contextptr)+w;
++        if (ctrl_c || interrupted) // N62 patch 0100 (G878): a proof cut short stops, never keeps ln(f) as typed
++          return gen_oom();
+       }
+     }
+     if (e.type==_FRAC && e._FRACptr->num==1 && inv_of_proven_positive(e._FRACptr->den,contextptr))

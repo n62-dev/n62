@@ -307,6 +307,15 @@ describe("R131: % and the desktop keys", () => {
       for (const sheet of [false, true])
         expect(view(sheet, ev("4"), ev("Backspace"), ev("ArrowLeft"), ev("Enter"), ev("Escape")).got).toEqual(["d4:primary", "bksp:primary", "left:primary", "enter:primary", "esc:primary"]);
     });
+    it("R1017f1: F1 presses Help, the view's own (R870), as on the line; F2 to F5 are dead, and F1 under a sheet", () => {
+      for (const mode of ["keys", "type"] as const) {
+        desk.mode = mode;
+        expect(view(false, ev("F1", "F1"))).toEqual({ got: ["help:shift"], stopped: [true] });
+        expect(view(false, ev("F2", "F2"), ev("F3", "F3"), ev("F4", "F4"), ev("F5", "F5")).got).toEqual(["dead", "dead", "dead", "dead"]);
+        expect(view(true, ev("F1", "F1")).got).toEqual(["dead"]);
+      }
+      desk.mode = "type";
+    });
     it("Ctrl+C, Ctrl+A, Shift+Tab and a bare modifier are left alone; a typed { or | is dead (the entry line's only)", () => {
       const r = view(false, ev("c", "KeyC", { ctrl: true }), ev("a", "KeyA", { ctrl: true }), ev("Tab", "Tab", { shift: true }), ev("Shift"), ev("{"), ev("|"));
       expect(r.stopped).toEqual([false, false, false, false, true, true]);

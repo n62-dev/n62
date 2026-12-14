@@ -169,8 +169,8 @@ function pressChord(ev: KeyboardEvent, tg: HwTarget, only?: (t: DeskTarget) => b
  *  modifiers and Shift + Tab the browser's.
  *  R1017: first keys mode (keyboard/keysMode.ts), as on the line: a letter or a digit presses the pad's cell at its place
  *  (Shift: the cell's Shift layer), F7 to F12 the user cells, Tab switches the mode; Esc keeps the view's own step, and F5 has
- *  no tab to open from here. `typed`: the view's typing (R313), which looks next, with no sheet open. Shift + Enter is the
- *  table's, as on the line: the Enter cell's Shift layer. */
+ *  no tab to open from here. `typed`: the view's typing (R313), which looks next, with no sheet open. Shift + Enter and F1 are
+ *  the table's, as on the line: the Enter cell's Shift layer, and Help's, the view's own (R870); F2 to F4 are dead. */
 export function unitViewKey(ev: KeyboardEvent, tg: HwTarget, sheet: boolean, paste: () => void, typed?: { key(ev: KeyboardEvent): boolean }): void {
   if (ev.isComposing) return;
   if ((ev.key !== "Escape" && ev.code !== "F5" && keysModeKey(ev, tg)) || (!sheet && typed?.key(ev))) {
@@ -186,7 +186,8 @@ export function unitViewKey(ev: KeyboardEvent, tg: HwTarget, sheet: boolean, pas
   if (mod && !sheet && ev.key.toLowerCase() === "v") return paste(); // R895: a paste, refused with its notice (no paste event follows a stopped keydown)
   if (mod) return void (pressChord(ev, tg, (t) => !("action" in t && t.action === "fold")) || tg.onDead(ev.repeat));
   if (sheet && /^[A-Za-z]$/.test(ev.key)) return tg.onLetter(ev.key, ev.repeat);
-  if (!sheet && ev.key === "Enter" && ev.shiftKey && pressChord(ev, tg)) return; // R1017: the Enter cell's Shift layer, evaluate now
+  // the table's two that the view takes, as on the line: Shift + Enter, the Enter cell's Shift layer (evaluate now), and F1, Help (R870)
+  if (!sheet && (ev.key === "F1" || (ev.key === "Enter" && ev.shiftKey)) && pressChord(ev, tg)) return;
   const ch = typedChar(ev);
   const k = controlKey(ev) ?? (ch.length === 1 ? keypadKeyOf(ch, tg.decimalComma) : undefined);
   if (k) tg.onKey(k[0], k[1], ev.repeat);

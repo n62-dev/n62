@@ -157,7 +157,7 @@ export function rowSwipe(node: HTMLElement, options: SwipeOptions): { update(o: 
     y0 = e.clientY;
     offset = 0;
     scrolled = false;
-    const box = (e.target as Element).closest(".in, .out");
+    const box = (e.target as Element).closest("[data-scroll]"); // (R1032: a line that fits is no scroller, its overhang is not one)
     scroller = box instanceof HTMLElement && node.contains(box) ? box : null;
     moves = [{ t: e.timeStamp, x: e.clientX }];
   };
