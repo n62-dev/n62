@@ -54,7 +54,12 @@ export function edgeFade(node: HTMLElement, what?: unknown): { update: (what?: u
   };
   watch();
   return {
-    update: watch,
+    // a change of `what` (a row turns done) is measured at once, so the row's first layout is its last (docs/03 rule 8);
+    // a mount is left to the observer: a page of rows would each force a layout
+    update: () => {
+      measure();
+      watch();
+    },
     destroy: () => {
       node.removeEventListener("scroll", fade);
       ro?.disconnect();
