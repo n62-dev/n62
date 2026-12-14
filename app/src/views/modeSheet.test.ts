@@ -499,7 +499,7 @@ describe("Help and about (R87)", () => {
     await vi.waitFor(() => expect(s.level.text).not.toBe("Loading…"));
     const text = s.level.text ?? "";
     expect(s.level.items).toEqual([]);
-    expect(text).toContain(trustSentences(f)); // the same words and numbers, word for word, as README.md's section
+    expect(text).toContain(trustSentences(f)); // the same words and numbers, word for word, as tests/golden/README.md's block
     for (const t of (await import("virtual:about")).default.trust.traps) {
       const label = enTrust[`trap.${t.id}.label` as keyof typeof enTrust].replace(/`/g, "");
       expect(label.length).toBeGreaterThan(0);
