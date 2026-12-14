@@ -23,9 +23,6 @@
   /* R12b (docs/05 3.10): every size a component draws. No colour or size is written in a .svelte file
      (src/tokens.test.ts); colours are the theme roles above and in src/theme/. The values are the ones the screens had,
      so no height changed (owner, 2026-11-02). */
-  /* type scale: entry 28, result 26, input 22, UI 15, legend 11, and the steps between */
-  --fs-cell: 10px;
-  --fs-legend: 11px;
   /* the menu mark ▾ after a legend that opens a sheet (R143): its size, the gap before it, and the face's shift left to centre text and mark together */
   --mark-size: 0.78em;
   --mark-gap: 0.1em;
@@ -40,21 +37,8 @@
   /* a template's raised letter (R864: ʸ ˣ ⁿ, drawn as y x n in the variable face, which has no italic of them): its size and lift */
   --raise-size: 0.75em;
   --raise-lift: 0.4em;
-  --fs-caption: 12px;
-  --fs-small: 13px;
-  --fs-note: 14px;
-  --fs-ui: 15px;
-  --fs-body: 16px;
-  --fs-key-fn: 17px;
-  --fs-glyph: 18px;
-  --fs-key: 20px;
-  --fs-input: 22px;
-  --fs-result: 26px;
-  --fs-entry: 28px;
-  --fs-card-max: 17px; /* R1033: the cap of a tip or hint card against the font scale (tips.css, hints.css, tipMoments.css) */
   --fs-value: 0.94em;
   --group-gap: 0.1667em; /* R125: a digit group's thin space in an app's readout (\, = 3 mu, as MathLive draws Home's) */
-  --lh-small: 16px;
   /* spacing on a 4 px grid (--sp-N is N × 4 px); the half steps keep the heights the screens already had */
   --sp-05: 2px;
   --sp-1: 4px;
@@ -156,6 +140,52 @@
   --meter-h: 3px;
   /* R157: the faint mark on an empty history; its colour is the generated role --mark-faint */
   --mark-h: 128px;
+}
+/* R12b, R1034 (docs/05 3.9, 3.10): the type scale: entry 28, result 26, input 22, UI 15, legend 11, and the steps between, each its
+   base size times --type-scale, which the wide layout raises with the window's width. On .bar too, at a scale of 1: the bar keeps its
+   sizes (a var() in a custom property resolves where it is declared). Not scaled: the body's 16 px (keyboard/fit.ts), the spacing
+   grid, strokes, radii, --touch, --key-h, --line-h. */
+:root,
+.bar {
+  --fs-cell: calc(10px * var(--type-scale));
+  --fs-legend: calc(11px * var(--type-scale));
+  --fs-caption: calc(12px * var(--type-scale));
+  --fs-small: calc(13px * var(--type-scale));
+  --fs-note: calc(14px * var(--type-scale));
+  --fs-ui: calc(15px * var(--type-scale));
+  --fs-body: calc(16px * var(--type-scale));
+  --fs-key-fn: calc(17px * var(--type-scale));
+  --fs-glyph: calc(18px * var(--type-scale));
+  --fs-key: calc(20px * var(--type-scale));
+  --fs-input: calc(22px * var(--type-scale));
+  --fs-result: calc(26px * var(--type-scale));
+  --fs-entry: calc(28px * var(--type-scale));
+  --fs-card-max: calc(17px * var(--type-scale)); /* R1033: the cap of a tip or hint card against the font scale (tips.css, hints.css, tipMoments.css) */
+  --lh-small: calc(16px * var(--type-scale));
+}
+:root {
+  --type-scale: 1;
+}
+.bar {
+  --type-scale: 1;
+}
+/* R224's wide layout: the condition of views/wide.ts WIDE_QUERY and App.svelte's @media block: change all three. */
+@media (min-width: 1000px) and (min-height: 600px) and (orientation: landscape) {
+  @media (min-width: 1280px) {
+    :root {
+      --type-scale: 1.1;
+    }
+  }
+  @media (min-width: 1600px) {
+    :root {
+      --type-scale: 1.2;
+    }
+  }
+  @media (min-width: 1920px) {
+    :root {
+      --type-scale: 1.25;
+    }
+  }
 }
 :root[data-family="n62"][data-brightness="dark"] {
   --bg: #092726;
