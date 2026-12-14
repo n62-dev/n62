@@ -81,11 +81,11 @@ const EVALPH = `\\left.${PH}\\right|_{${PH}=${PH}}`;
 const PAR = `\\operatorname{par}\\left(8,\\left(${PH}\\right)^{-1}\\right)`;
 const LINES: [string, string, string, string][] = [
   ["⌫ on a Select that stopped on evaluate-at's bar selects all of it", "home textbook: tmpl:evalat d2 select select bksp", EVAL2, EVAL2],
-  ["(its body empty)", "cas textbook: tmpl:evalat select bksp", EVALPH, EVALPH],
+  ["(its body empty: the first Select takes the body's □, R1019)", "cas textbook: tmpl:evalat select select bksp", EVALPH, EVALPH],
   ["the next ⌫ deletes it", "home textbook: tmpl:evalat d2 select select bksp bksp", "", ""],
-  ["a key on par's whole body takes all of par", "home textbook: d8 shift+paren shift+div select select pow", `\\left(\\operatorname{\\mathrm{par}}\\left(8,\\left(${PH}\\right)^{-1}\\right)\\right)^{${PH}}`, PH],
-  ["⌫ on par's whole body selects all of par", "home textbook: d8 shift+paren shift+div select select bksp", PAR, PAR],
-  ["the next ⌫ deletes it", "home textbook: d8 shift+paren shift+div select select bksp bksp", "", ""],
+  ["a key on par's whole body takes all of par", "home textbook: d8 shift+paren shift+div select select select pow", `\\left(\\operatorname{\\mathrm{par}}\\left(8,\\left(${PH}\\right)^{-1}\\right)\\right)^{${PH}}`, PH],
+  ["⌫ on par's whole body selects all of par", "home textbook: d8 shift+paren shift+div select select select bksp", PAR, PAR],
+  ["the next ⌫ deletes it", "home textbook: d8 shift+paren shift+div select select select bksp bksp", "", ""],
   ["a mixed number that took { } before it puts the caret in its numerator: ⌫ takes the key back", "home line comma: d7 left shift+d8 right tmpl:mixed bksp", `\\left\\{${PH}\\right\\}7`, ""],
   ["DMS on a pair takes it as its degrees: ⌫ right after takes the key back to the empty pair, the caret inside", "home textbook: paren right tmpl:dms bksp", `\\left(${PH}\\right)`, PH],
   ["(line entry)", "home line: paren right tmpl:dms bksp", `\\left(${PH}\\right)`, PH],
@@ -102,7 +102,7 @@ const LINES: [string, string, string, string][] = [
   ["⌫ on an empty ∫ typed between 0 and 4 leaves the 04 the user typed", "cas line: d4 left d0 tmpl:integral bksp", "04", ""],
   ["⌫ in a vector typed after Solve's = leaves the typed =", "solve textbook comma: shift+d2 d5 tmpl:mixed d1 bksp d0 shift+dot shift+d5 bksp", `\\imaginaryI5\\tfrac{0=}{${PH}}`, ""],
   // R989 (night 303): a selection that holds ∂'s mark takes all of ∂; ⌫ right after a template key on a power's □ base takes the key back
-  ["a key on ∂'s numerator selected with its mark takes all of ∂", "home line: tmpl:deriv shift+d3 bksp select shift+ln", `\\exponentialE^{\\frac{\\partial${PH}}{\\partial${PH}}}`, PH],
+  ["a key on ∂'s numerator selected with its mark takes all of ∂", "home line: tmpl:deriv shift+d3 bksp select select shift+ln", `\\exponentialE^{\\frac{\\partial${PH}}{\\partial${PH}}}`, PH],
   ["x² then the matrix key: ⌫ takes back the matrix, the base's □ selected", "cas textbook comma: sq shift+d5 bksp", `${PH}^2`, PH],
   ["(a palette template the same way)", "home textbook: sq tmpl:deriv bksp", `${PH}^2`, PH],
   ["a sign typed on x⁻¹'s □ base goes into it, bracketed, the caret after it (R1002)", "home textbook: shift+div neg", "\\left(-\\right)^{-1}", ""],

@@ -14,8 +14,8 @@
 import { appendFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { open, tap } from "./helpers.ts";
-import { CARET_PER_LINE, CARET_SEED, CHUNKS, GATE_COUNT, GATE_SEED, VALUE_CHUNKS, VALUE_COUNT, VALUE_SEED } from "./entrysweep/gate.ts";
-import { GATE_LINES, generate, generateLines, pressOf } from "./entrysweep/gen.ts";
+import { CARET_PER_LINE, CARET_SEED, CHUNKS, GATE_COUNT, GATE_FIXED, GATE_SEED, VALUE_CHUNKS, VALUE_COUNT, VALUE_SEED } from "./entrysweep/gate.ts";
+import { GATE_LINES, generate, generateLines, pressOf, type Line } from "./entrysweep/gen.ts";
 import { askedLines, compare, idOf, loadKnown, pressOn, reset, runnerOf, runSequence, sweep, type Failure } from "./entrysweep/runner.ts";
 import { giacOfAscii } from "./entrysweep/independent.ts";
 import { Values } from "./entrysweep/value.ts";
@@ -124,6 +124,17 @@ test("R959: the unit line's hook reads the view's caret: the units key on an emp
   expect(await runSequence(r, { id: "hand:2", view: "unit", entry: "textbook", clip: "36", presses: ["d9", "bksp"].map(pressOf) })).toBeNull();
   expect(await runSequence(r, { id: "hand:3", view: "unit", entry: "textbook", clip: "36", presses: ["d9"].map(pressOf) })).toBeNull();
   expect(askedLines(r).join("\n")).toMatch(/^unit: 2 runs; .*; v1 1 read, 1 not read \(1 a unit on the line\)$/);
+});
+
+test("R1019: a digit after Select on an empty box replaces only what Select took (GATE_FIXED)", async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page);
+  const r = runnerOf(page);
+  for (const [i, line] of GATE_FIXED.entries()) {
+    const [view, presses] = line.split(": ") as [Line, string];
+    const hit = await runSequence(r, { id: `fixed:${i}`, view, entry: "textbook", clip: "7", presses: presses.split(" ").map(pressOf) });
+    expect(hit === null ? "" : `${line} [${hit.check}] press ${hit.index}: ${hit.detail}`).toBe("");
+  }
 });
 
 for (let c = 0; c < CHUNKS; c++) {

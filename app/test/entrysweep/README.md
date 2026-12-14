@@ -133,6 +133,7 @@ and a fresh open from an empty line has one slot.
   sequences of `CARET_SEED` on each of `GATE_LINES` (Home, CAS, Function, Solve; the fake engine), one test a line, about 40 s each;
   their known rows carry `caret`, the sequence's index on its line (the id's first word), and print `entry caret <line>: N runs; c1 …`.
   R959 adds the unit line to `GATE_LINES` (last, so the other lines' sequences stay as they were), 20 sequences in one test.
+  R1019 adds `GATE_FIXED`, sequences the seeds do not meet (a digit on what Select took), each with every check, in one test.
 - `app/scripts/entrysweep.ts --nightly`: its own dev server (the engine from `GIAC_OUT`), the real engine, Chromium through
   Playwright's library; as many sequences as fit in 600 s; prints `FINDING` lines, `entrysweep: N runs, K known, M new (seed S)`
   and the `ENTRYSWEEP NIGHTLY:` line `scripts/pipeline.sh nightly` reads (`NIGHTLY_TOOLS`). Repeat a night: `--seed S`. R954: then

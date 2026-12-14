@@ -12,3 +12,14 @@ export const VALUE_CHUNKS = 3;
 // the fake one. Their known rows carry `caret`: the sequence's index on its line.
 export const CARET_SEED = 20261203;
 export const CARET_PER_LINE = 20;
+// R1019: sequences the gate's seeds do not meet, run with every check after every press: a digit on what Select took from the
+// caret in an empty box (the sweep's c4, a replace; nightlies 314 and 327). `<view>: <presses>`, textbook entry.
+export const GATE_FIXED = [
+  "cas: tmpl:sum select d2",
+  "home: tmpl:evalat select d3",
+  "home: sin select d3",
+  "home: d1 div d2 left left left sin select d3",
+  "cas: tmpl:integral select d2",
+  "home: tmpl:limit select d2",
+  "function: tmpl:deriv select d2",
+] as const;
