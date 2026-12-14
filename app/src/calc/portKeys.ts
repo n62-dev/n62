@@ -48,6 +48,7 @@ export const CAS_KEYS = {
   error: "pass",
   uses: "pass",
   reads: "pass",
+  unitNames: "pass",
   programs: "pass",
   numeric: "pass",
   approximate: "pass",
