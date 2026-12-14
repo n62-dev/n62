@@ -110,6 +110,8 @@ const PATCHED = [
       [12, "round(im(evalf(ln(2*exp(3*acosh(-2)))))*10^6)", "3141593"]]],
   ["0097-normal-root-of-negative.patch", "normal keeps a cube root of a negative algebraic radicand, whose evalf is the principal value (a build without the patch writes i times the real root of its negation: a rootof worth 1.122462*i for normal((i*sqrt(-2))^(1/3)), mpmath 0.561231024155+0.972080648620*i)",
     [[12, "normal((i*sqrt(-2))^(1/3))", "(-sqrt(2))^(1/3)"], [12, "round(re(evalf(subst(normal(x*(1-sqrt(2))^(1/3)),x=1)))*10^6)", "372716"]]],
+  ["0098-tsimplify-root-branch.patch", "tsimplify keeps a square root's branch (a build without the patch writes sqrt(sin(x)-2) as sqrt(...)/(2*exp(i/2*x)): -1.076350*i at x = 1; mpmath sqrt(sin(1)-2) = +1.076349857245*i)",
+    [[12, "tsimplify(sqrt(sin(x)-2))", "sqrt(sin(x)-2)"], [12, "round(im(evalf(subst(tsimplify(sqrt(sin(x)-2)),x=1)))*10^6)", "1076350"], [12, "round(im(evalf(subst(tsimplify(sqrt(cos(x)-2)),x=1)))*10^6)", "1208179"]]],
 ];
 
 const { giac } = await loadNodeGiac();

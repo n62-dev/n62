@@ -385,6 +385,9 @@ const CANARIES: [string, string, RegExp, string][] = [
   // G871, patch 0097: sym2rxroot takes a root of a negative radicand as i times the root of its negation for any order, right for
   // a square root only (normal((i*sqrt(-2))^(1/3)) = i*2^(1/6)); the canary is that multiplication
   ["0097-normal-root-of-negative.patch", "giac-2.1.0/src/sym2poly.cc", /sym2rxrootnum\(v,vecteur\(l\.begin\(\)\+embeddings,l\.end\(\)\),num,tmpden,contextptr\);\s*if \(neg\)\s*num=cst_i\*num;/, "bool neg=false;"],
+  // G872, patch 0098: tsimplify turns a radicand's trig into exponentials and lets simplifylnarg and normal write them
+  // outside the root, the other root for a non-real exp (sqrt(sin(x)-2) at x=1)
+  ["0098-tsimplify-root-branch.patch", "giac-2.1.0/src/subst.cc", /gen tsimplify\(const gen & e,GIAC_CONTEXT\)\{\s*\/\/[^\n]*\n\s*gen g=trig2exp\(e,contextptr\);/, "gen tsimplify(const gen & e,GIAC_CONTEXT){"],
 ];
 
 const tar = tarball(SOURCES.giac);

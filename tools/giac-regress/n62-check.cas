@@ -865,6 +865,14 @@ Digits:=40:; pc("g852-keep-im-pi-minus-4-pow-neg-half",'(im((pi-4)^(-1/2)))',-(1
 Digits:=40:; pc("g852-keep-arg-pi-minus-4-pow-neg-half",'(arg((pi-4)^(-1/2)))',-(157079632679/10^11),5/10^12);
 // g852-keep-sign-exp-ei1 (home.yaml, derived)
 Digits:=40:; pc("g852-keep-sign-exp-ei1",'(sign(exp(Ei(1))))',1,5/10^12);
+// g872-keep-subst-tsimplify-sqrt-sin-minus-2-neg1 (home.yaml, oracle)
+Digits:=40:; pc("g872-keep-subst-tsimplify-sqrt-sin-minus-2-neg1",'(subst(tsimplify(sqrt(sin(x)-2)),x=-1))',(168566633258/10^11)*i,5/10^12);
+// g872-keep-subst-tsimplify-sqrt-cos-minus-2-neg1 (home.yaml, oracle)
+Digits:=40:; pc("g872-keep-subst-tsimplify-sqrt-cos-minus-2-neg1",'(subst(tsimplify(sqrt(cos(x)-2)),x=-1))',(120817949582/10^11)*i,5/10^12);
+// g872-keep-tsimplify-pythagoras (home.yaml, derived)
+Digits:=40:; pc("g872-keep-tsimplify-pythagoras",'(tsimplify(sin(x)^2+cos(x)^2))',1,5/10^12);
+// g872-keep-tsimplify-sqrt-pythagoras (home.yaml, derived)
+Digits:=40:; pc("g872-keep-tsimplify-sqrt-pythagoras",'(tsimplify(sqrt(sin(x)^2+cos(x)^2)))',1,5/10^12);
 // prec-20-sqrt2 (precision.yaml, oracle)
 Digits:=40:; pc("prec-20-sqrt2",'(sqrt(2))',(14142135623730950488/10^19),5/10^20);
 // prec-20-third (precision.yaml, oracle)

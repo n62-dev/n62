@@ -677,6 +677,33 @@ Digits:=40:; pc("g852-keep-sign-pi-minus-4-pow-3-2",'(sign((pi-4)^(3/2)))',-i,5/
 // patch 0087-sign-even-root-constant-radicand.patch
 // g852-keep-sign-pi-minus-4-pow-quarter (home.yaml, derived)
 Digits:=40:; pc("g852-keep-sign-pi-minus-4-pow-quarter",'(sign((pi-4)^(1/4)))',(707106781187/10^12)+(707106781187/10^12)*i,5/10^13+5/10^13);
+// patch 0098-tsimplify-root-branch.patch
+// g872-subst-tsimplify-sqrt-sin-minus-2-1 (home.yaml, oracle)
+Digits:=40:; pc("g872-subst-tsimplify-sqrt-sin-minus-2-1",'(subst(tsimplify(sqrt(sin(x)-2)),x=1))',(107634985725/10^11)*i,5/10^12);
+// patch 0098-tsimplify-root-branch.patch
+// g872-subst-tsimplify-sqrt-sin-minus-2-2 (home.yaml, oracle)
+Digits:=40:; pc("g872-subst-tsimplify-sqrt-sin-minus-2-2",'(subst(tsimplify(sqrt(sin(x)-2)),x=2))',(104436706822/10^11)*i,5/10^12);
+// patch 0098-tsimplify-root-branch.patch
+// g872-subst-tsimplify-sqrt-cos-minus-2-1 (home.yaml, oracle)
+Digits:=40:; pc("g872-subst-tsimplify-sqrt-cos-minus-2-1",'(subst(tsimplify(sqrt(cos(x)-2)),x=1))',(120817949582/10^11)*i,5/10^12);
+// patch 0098-tsimplify-root-branch.patch
+// g872-subst-tsimplify-sqrt-cos-minus-2-2 (home.yaml, oracle)
+Digits:=40:; pc("g872-subst-tsimplify-sqrt-cos-minus-2-2",'(subst(tsimplify(sqrt(cos(x)-2)),x=2))',(155439597161/10^11)*i,5/10^12);
+// patch 0098-tsimplify-root-branch.patch
+// g872-subst-tsimplify-sqrt-sin-plus-2-4 (home.yaml, oracle)
+Digits:=40:; pc("g872-subst-tsimplify-sqrt-sin-plus-2-4",'(subst(tsimplify(sqrt(sin(x)+2)),x=4))',(11149876702/10^10),5/10^12);
+// patch 0098-tsimplify-root-branch.patch
+// g872-subst-tsimplify-sqrt-1-minus-sin-sq-2 (home.yaml, oracle)
+Digits:=40:; pc("g872-subst-tsimplify-sqrt-1-minus-sin-sq-2",'(subst(tsimplify(sqrt(1-sin(x)^2)),x=2))',(416146836547/10^12),5/10^13);
+// patch 0098-tsimplify-root-branch.patch
+// g872-subst-tsimplify-sqrt-1-plus-tan-sq-2 (home.yaml, oracle)
+Digits:=40:; pc("g872-subst-tsimplify-sqrt-1-plus-tan-sq-2",'(subst(tsimplify(sqrt(1+tan(x)^2)),x=2))',(240299796172/10^11),5/10^12);
+// patch 0098-tsimplify-root-branch.patch
+// g872-subst-tsimplify-sqrt-neg2-pow-x-2 (home.yaml, oracle)
+Digits:=40:; pc("g872-subst-tsimplify-sqrt-neg2-pow-x-2",'(subst(tsimplify(sqrt((-2)^x)),x=2))',2,5/10^12);
+// patch 0098-tsimplify-root-branch.patch
+// g872-subst-tsimplify-sqrt-pi-exp-4i-1 (home.yaml, oracle)
+Digits:=40:; pc("g872-subst-tsimplify-sqrt-pi-exp-4i-1",'(subst(tsimplify(sqrt(pi*exp(4*i))),x=1))',(73760106298/10^11)-(16116877258/10^10)*i,5/10^13+5/10^12);
 // patch 0003-complex-tanh-mpfr.patch
 // prec-g50-tanh(i)-12 (precision.yaml, oracle)
 Digits:=40:; pc("prec-g50-tanh(i)-12",'(tanh(i))',(155740772465/10^11)*i,5/10^12);
@@ -2009,6 +2036,12 @@ Digits:=40:; pc("g871-normal-cube-of-cbrt-12",'(normal((i*sqrt(-2))^(1/3)*(i*sqr
 // patch 0097-normal-root-of-negative.patch
 // g871-evalf-normal-free-x-cbrt-12 (precision.yaml, oracle)
 Digits:=40:; pc("g871-evalf-normal-free-x-cbrt-12",'(evalf(subst(normal(x*(1-sqrt(2))^(1/3)),x=1)))',(372716062324/10^12)+(645563156742/10^12)*i,5/10^13+5/10^13);
+// patch 0098-tsimplify-root-branch.patch
+// g872-subst-tsimplify-sqrt-sin-minus-2-1-30 (precision.yaml, oracle)
+Digits:=40:; pc("g872-subst-tsimplify-sqrt-sin-minus-2-1-30",'(subst(tsimplify(sqrt(sin(x)-2)),x=1))',(10763498572453584403120782475/10^28)*i,5/10^30);
+// patch 0098-tsimplify-root-branch.patch
+// g872-subst-tsimplify-sqrt-cos-minus-2-1-30 (precision.yaml, oracle)
+Digits:=40:; pc("g872-subst-tsimplify-sqrt-cos-minus-2-1-30",'(subst(tsimplify(sqrt(cos(x)-2)),x=1))',(120817949582496237734878146915/10^29)*i,5/10^30);
 // patch 0018-pow-of-pow-branch.patch
 // g149-cas-keep-forms (precision.yaml g149-cas-keep-acosh-neg2, g149-cas-keep-ln-neg-pi-pow-3/2, g149-cas-keep-sqrt-neg-pi-cubed, g149f1-cas-keep-*, derived)
 Digits:=40:; pc("g149-cas-keep-forms",'when(string(acosh(-2))=="ln(-2+sqrt(-2+1)*sqrt(-2-1))" and string(ln((-pi)^(3/2)))=="ln(-sqrt(-pi)*pi)" and string(sqrt((-pi)^3))=="sqrt((-pi)^3)" and string(sqrt(acosh(-1/2)^2))=="sqrt(ln(-1/2+sqrt(-1/2+1)*sqrt(-1/2-1))^2)" and string((-1-i/10^20)^(1/2))=="sqrt((-100000000000000000000-i)/100000000000000000000)" and string(asinh(-10^300))=="-ln(1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000+sqrt((-1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000)^2+1))",1,0)',1,1/10^30);
