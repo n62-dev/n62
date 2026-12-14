@@ -56,7 +56,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F172:** engine ready 1669 ms Home, 1703 CAS on the Tab One (A294, 12-10), over the 1.5 s bar; `4cb8e068` (11-08) 1305 / 1452. Cause (A294): the engine's file requests wait 250–300 ms for the UI thread, held behind the first frame's draw. [G863](shifts/packages/G863.md) asks for them before that frame, then [A299](shifts/packages/A299.md) measures (lane C).
 - **F252:** [G537](shifts/packages/G537.md) holds the evidence (S20; pass 302 folded it).
 - **F312's and F435's rests (from 12-04):** [the 12-08 note](research/night-review-2026-12-08.md) section 5.
-- **F460 (G557's report; G871).** `normal((i*sqrt(-2))^(1/3))` is a rootof worth 1.12246204831·i, stock too (right 0.561231024155+0.972080648620·i). Family 5.
+- **F560 (G871).** Raw Giac at Digits 12: the rootof of `normal((i*sqrt(2))^(1/3))` evaluates to 0.972080648623+0.56123102416·i (right 0.972080648620+0.561231024155·i), digits lost in doubles; the app confirms 10 of 12 digits. `tools/giac-regress` `g871-evalf-normal-cbrt-i-sqrt2-double`, golden `g871-normal-cbrt-i-sqrt2-12` (pending). Family 5.
 - **F461 (pass 213, code read; G874).** A CAS row that reads a name stored with a unit (G371) has no unit-dropped note; G392's is Home's. Family 12.
 - **F494 (G403f2, run 1690).** Flaky vitest: rainbow.test.ts bw light "every key face against its texts", 5094 ms of 5000 under load: bar its growth.
 - **F350–F365 (T4's sessions, 2026-11-16; evidence in each package).** F350 G575 ✓ (12-11) G575f1 ✓ (12-12) G575f2 ✓ (12-13) G877 ✓ (12-13), F358 R579.
