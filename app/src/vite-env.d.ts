@@ -27,7 +27,7 @@ declare module "virtual:about" {
     /** The licence ids the Licence column names ("A OR B": two). */
     readonly ids: readonly string[];
   }
-  /** One of the five traps of the "Why trust it" page (A94): the golden row's input (LaTeX where the row has no `input`), the value N62 shows
+  /** One of the five traps of tests/golden/README.md's table (A94; the Testing page shows none, R1018): the golden row's input (LaTeX where the row has no `input`), the value N62 shows
    *  and its mark, the true value from its note ("" where the true value is a word of enTrust). Its label and its double are words of enTrust.ts (R372). */
   interface AboutTrap {
     readonly id: string;

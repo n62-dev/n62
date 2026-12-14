@@ -24,6 +24,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 23. **R706** (decisions.md): the first start's two cards and the five notes on the phone; shorter note words, one line each?
 24. **A stronger charger for the Tab One** (A294): on USB power its battery fell from 17 to 11 % in a run; device steps stop at 10 %.
 26. **R1011's Units card** (decisions.md): keep it up until a key or tap, not 2 s?
+27. **G873** (decisions.md): one-term trig `solve` (`sin(2*x)=0`) still lists part of a period; a follow-up package (recommended)?
 
 ### Upstream reports (owner; drafts in `../outreach/upstream-reports.md`)
 - **MathLive**, filed 2026-10-19: [#3122](https://github.com/arnog/mathlive/issues/3122) (⌫ at `\left…\right`), [#3123](https://github.com/arnog/mathlive/issues/3123) (touch caret), [#3124](https://github.com/arnog/mathlive/issues/3124) (focus restore); [#3125](https://github.com/arnog/mathlive/issues/3125) (Redo after ⌫, 2026-10-20); M5, M7 (`isImplicitArg` takes no matrix, F68, nor i or e, F184) drafted by R75, R334; M6 (no public sideways scroll) drafted by R277.

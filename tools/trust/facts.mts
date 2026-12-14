@@ -160,7 +160,7 @@ export function trustFacts(root: string = REPO_ROOT): TrustFacts {
   return { golden: goldenFacts(root), patches: patchFacts(root) };
 }
 
-/** What the in-app "Why trust it" page reads (virtual:about, A94): the counts, and each trap's golden input, shown value and mark with
+/** What the in-app Testing page reads (virtual:about, A94): the counts, and each trap's golden input, shown value and mark with
  *  its true value (from the golden note; "" for a trap whose true value is a word of enTrust). The label and the double are words of
  *  the i18n table (R372), found by the trap's id. Keys sorted at every level, so two builds of one commit give the same bytes. */
 export function aboutTrust(f: TrustFacts = trustFacts()): {

@@ -399,6 +399,11 @@ const CANARIES: [string, string, RegExp, string][] = [
   ["0100-stop-flags-and-cut-proof.patch", "giac-2.1.0/src/intg.cc", /keep_acosh_asinh\(true,contextptr\);\s*gen res=integrate0_\(e,x,remains_to_integrate,contextptr\);\s*keep_acosh_asinh\(b_acosh,contextptr\);/, "static gen integrate0(const gen & e,const identificateur & x,gen & remains_to_integrate,GIAC_CONTEXT){"],
   // the same patch: caseval resets the interrupt flags only, none of the flags set for a scope
   ["0100-stop-flags-and-cut-proof.patch", "giac-2.1.0/src/gen.cc", /ctrl_c=false;\s*interrupted=false;\s*caseval_begin=time\(0\);/, "if (args.substr(0,8)==\"ckevery \"){"],
+  // G873, patch 0101: solve keeps the principal values of each factor's argument, with no shift into one period of x
+  // (sin(x)=cos(2*x) lists -pi/2 twice and misses 5*pi/6); the canary is its bare call of solve on the equation
+  ["0101-solve-trig-one-period.patch", "giac-2.1.0/src/solve.cc", /vecteur _res=solve\(arg1,v\.back\(\),isolate_mode,contextptr\);\s*if \(_res\.empty\(\)/, "arg1=subst(arg1,undef,identificateur(\"undef_\"),true,contextptr);"],
+  // the same patch: the sum to product shifts by pi radians in degree mode too (sin(x)=cos(2*x) had no root in DEG)
+  ["0101-solve-trig-one-period.patch", "giac-2.1.0/src/solve.cc", /b=b\._SYMBptr->feuille\+cst_pi;\s*else\s*b=b\._SYMBptr->feuille;\s*if \(sina\)\s*a=a-cst_pi\/2;/, "bool cosa=a.type==_SYMB && a._SYMBptr->sommet==at_cos;"],
 ];
 
 const tar = tarball(SOURCES.giac);
