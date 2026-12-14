@@ -67,7 +67,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
-      - name: Golden gate on the release engine (GOLDEN GATE PASSED before the key is decoded); the README's "Why trust it" is fresh (A93)
+      - name: Golden gate on the release engine (GOLDEN GATE PASSED before the key is decoded); the counts in tests/golden/README.md are fresh (A93)
         working-directory: app
         run: |
           npm ci --no-audit --no-fund

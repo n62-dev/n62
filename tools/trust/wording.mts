@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R174: the rules of A93's "Why trust it" section, with no node import, so README.md's generator (facts.mts) and the in-app page
+// R174: the rules of A93's "Why trust it" words, with no node import, so the generator of tests/golden/README.md (facts.mts) and the in-app page
 // (app/src/views/trustText.ts, from `virtual:about`'s `trust`) build the same sentences from the same counts. R372: the words are
-// in app/src/i18n/enTrust.ts (a table with {name} placeholders for the counts); the README says them in English.
+// in app/src/i18n/enTrust.ts (a table with {name} placeholders for the counts); tests/golden/README.md says them in English.
 import { enTrust } from "../../app/src/i18n/enTrust.ts";
 
 /** A table of words: enTrust, or another language's. */
@@ -69,7 +69,7 @@ export function trustSentences(f: TrustCounts, authorDate: string = AUTHOR_SOURC
 
 export const TRAP_CAPTION = "*The sign of the first double depends on the order the expression is evaluated in; the other doubles are what a plain IEEE double returns.*";
 
-/** How a refusal is written: the word and the quote marks. README's table uses markdown's, the page the level's own. */
+/** How a refusal is written: the word and the quote marks. The markdown table uses its own, the page the level's. */
 export interface ShownStyle {
   readonly refused: string;
   readonly open: string;
@@ -78,7 +78,7 @@ export interface ShownStyle {
 export const MARKDOWN_STYLE: ShownStyle = { refused: "refused", open: '"', close: '"' };
 
 /** What N62 shows for a trap (R174f1): the golden row's mark and value; a row with no mark is a refusal and says so. One rule for
- *  README's table and the page, so a changed golden mark changes both. */
+ *  the markdown table and the page, so a changed golden mark changes both. */
 export function trapShown(mark: string, expect: string, style: ShownStyle = MARKDOWN_STYLE): string {
   return mark ? `${mark} ${expect}` : `${style.refused}: ${style.open}${expect}${style.close}`;
 }
