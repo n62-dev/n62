@@ -138,6 +138,11 @@ describe("b7: no stray left by a ⌫ (R958)", () => {
     expect(strayLeft(at(`\\sin\\left(\\left(${PH}\\right)\\char"5E \\right)`, 4), at(`\\sin\\left(\\char"5E \\right)`, 2))).toMatch(/caret/);
     expect(strayLeft(at(`8${PH}^{-1}`, 2), at(`8${PH}^{-1}`, 1))).toBeUndefined();
     expect(strayLeft(at("8D^{-1}", 2), at("8^{-1}", 1))).toBeUndefined();
+    // (R1020: ⌫ right after asin brings back the lone ^ that stood before it; a ^ that line had not alone still counts)
+    const asin = at(`\\arcsin\\left(${PH}\\right)\\char"5E `, 1);
+    expect(strayLeft(asin, at('\\char"5E ', 0), at('\\char"5E ', 0))).toBeUndefined();
+    expect(strayLeft(asin, at('\\char"5E ', 0), at("", 0))).toMatch(/caret/);
+    expect(strayLeft(asin, at('\\char"5E ', 0))).toMatch(/caret/);
   });
   // R973: nights 296 and 298 read a typed = and the unit day as a template's mark (`\tfrac{0=}{□}`, the unit line's `1\mathrm{d}`)
   it("fails a template's = or → without its box, passes a typed = at a box's edge (R973)", () => {

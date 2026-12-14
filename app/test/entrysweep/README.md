@@ -34,7 +34,7 @@ same rules on every template through ten fixed scenarios; the sweep runs them on
 | b4 | after the sequence, ⇥ then ⌫ reach the empty line in at most the line's last offset + 1 presses | the grid's (d), with the caret places as its count |
 | b5 | a ⌫ or Del never leaves a separator (`,` `;`) outside its node: the separators outside `par( )` never grow | the grid's (e); rule 4 |
 | b6g | after a key that inserts, repeated ⌫ brings the line back to before the key (the bracket a power key put round its base may stay, A4) within the key's atoms (its last offset's growth) + 2 presses, never through an orphan the key's line did not have (lineProblems, a one-line caret ^ with no base, an exponent on an emptied base) and never deleting what stood before the key (its digits, letters, operators, scripts); not when the key took a selection. A walk the sequence leaves open goes on with ⌫ to its end before b4 | the owner, 2026-12-02, the G2 way (R957; it replaced b6, "one ⌫ per key press"); decisions.md "⌫ and Del follow one model", A1 to A5 |
-| b7 | a ⌫ or Del never leaves a stray the line before it did not have: a half template, a ^ or _ without its base (a one-line caret ^ too), a □ base beside a filled one (`8□^{-1}`); a box lost next to = or → only in a subscript (a typed `0=` is the user's), ∫'s d only after its `\,` (the unit line's `1\mathrm{d}` is a day; R973) | R958 (F502, F503, F506): a ^ never stands without its base; the base box closes on its remaining atoms |
+| b7 | a ⌫ or Del never leaves a stray the line before it did not have: a half template, a ^ or _ without its base (a one-line caret ^ too), a □ base beside a filled one (`8□^{-1}`); a box lost next to = or → only in a subscript (a typed `0=` is the user's), ∫'s d only after its `\,` (the unit line's `1\mathrm{d}` is a day; R973); none counts where the ⌫ brought back the line as before the key (R1020) | R958 (F502, F503, F506): a ^ never stands without its base; the base box closes on its remaining atoms |
 
 The first failure ends the sequence. The shrinker then tries the shortest tail of the presses that still fails the same check,
 then drops one press at a time, at most 50 runs and none once the run's time is up (the night's 600 s: what is shrunk by then
@@ -133,6 +133,7 @@ and a fresh open from an empty line has one slot.
   sequences of `CARET_SEED` on each of `GATE_LINES` (Home, CAS, Function, Solve; the fake engine), one test a line, about 40 s each;
   their known rows carry `caret`, the sequence's index on its line (the id's first word), and print `entry caret <line>: N runs; c1 …`.
   R959 adds the unit line to `GATE_LINES` (last, so the other lines' sequences stay as they were), 20 sequences in one test.
+  R1019 adds `GATE_FIXED`, sequences the seeds do not meet (a digit on what Select took), each with every check, in one test.
 - `app/scripts/entrysweep.ts --nightly`: its own dev server (the engine from `GIAC_OUT`), the real engine, Chromium through
   Playwright's library; as many sequences as fit in 600 s; prints `FINDING` lines, `entrysweep: N runs, K known, M new (seed S)`
   and the `ENTRYSWEEP NIGHTLY:` line `scripts/pipeline.sh nightly` reads (`NIGHTLY_TOOLS`). Repeat a night: `--seed S`. R954: then

@@ -52,6 +52,7 @@ const ROWS: [string, string][] = [
   ["b3, an emptied vector between digits", "home line comma: tmpl:cases bksp bksp d5 bksp d3 d6 bksp left d3 tmpl:colvec bksp"],
   ["b3, an emptied matrix between digits", "cas textbook: d4 touch:49l d6 tmpl:matrix22 bksp"],
   ["b3, a comma", "solve line, clip {1,16}: shift+deselect touch:35r bksp"],
+  ["b6g, a function key before a one-line ^ (R1020)", "cas line comma: pow left shift+sin bksp"],
   ["b6g, x² then the matrix key", "cas textbook comma: sq shift+d5 bksp"],
   ["c1, a matrix's last cell", "function line comma: shift+d5 shift+tan d6 walk"],
   ["b6g, a sign on x⁻¹'s □ base (the gate's seed, met through the matrix key's take-back)", "home textbook: shift+div neg d5 bksp"],
@@ -81,11 +82,11 @@ const EVALPH = `\\left.${PH}\\right|_{${PH}=${PH}}`;
 const PAR = `\\operatorname{par}\\left(8,\\left(${PH}\\right)^{-1}\\right)`;
 const LINES: [string, string, string, string][] = [
   ["⌫ on a Select that stopped on evaluate-at's bar selects all of it", "home textbook: tmpl:evalat d2 select select bksp", EVAL2, EVAL2],
-  ["(its body empty)", "cas textbook: tmpl:evalat select bksp", EVALPH, EVALPH],
+  ["(its body empty: the first Select takes the body's □, R1019)", "cas textbook: tmpl:evalat select select bksp", EVALPH, EVALPH],
   ["the next ⌫ deletes it", "home textbook: tmpl:evalat d2 select select bksp bksp", "", ""],
-  ["a key on par's whole body takes all of par", "home textbook: d8 shift+paren shift+div select select pow", `\\left(\\operatorname{\\mathrm{par}}\\left(8,\\left(${PH}\\right)^{-1}\\right)\\right)^{${PH}}`, PH],
-  ["⌫ on par's whole body selects all of par", "home textbook: d8 shift+paren shift+div select select bksp", PAR, PAR],
-  ["the next ⌫ deletes it", "home textbook: d8 shift+paren shift+div select select bksp bksp", "", ""],
+  ["a key on par's whole body takes all of par", "home textbook: d8 shift+paren shift+div select select select pow", `\\left(\\operatorname{\\mathrm{par}}\\left(8,\\left(${PH}\\right)^{-1}\\right)\\right)^{${PH}}`, PH],
+  ["⌫ on par's whole body selects all of par", "home textbook: d8 shift+paren shift+div select select select bksp", PAR, PAR],
+  ["the next ⌫ deletes it", "home textbook: d8 shift+paren shift+div select select select bksp bksp", "", ""],
   ["a mixed number that took { } before it puts the caret in its numerator: ⌫ takes the key back", "home line comma: d7 left shift+d8 right tmpl:mixed bksp", `\\left\\{${PH}\\right\\}7`, ""],
   ["DMS on a pair takes it as its degrees: ⌫ right after takes the key back to the empty pair, the caret inside", "home textbook: paren right tmpl:dms bksp", `\\left(${PH}\\right)`, PH],
   ["(line entry)", "home line: paren right tmpl:dms bksp", `\\left(${PH}\\right)`, PH],
@@ -102,7 +103,7 @@ const LINES: [string, string, string, string][] = [
   ["⌫ on an empty ∫ typed between 0 and 4 leaves the 04 the user typed", "cas line: d4 left d0 tmpl:integral bksp", "04", ""],
   ["⌫ in a vector typed after Solve's = leaves the typed =", "solve textbook comma: shift+d2 d5 tmpl:mixed d1 bksp d0 shift+dot shift+d5 bksp", `\\imaginaryI5\\tfrac{0=}{${PH}}`, ""],
   // R989 (night 303): a selection that holds ∂'s mark takes all of ∂; ⌫ right after a template key on a power's □ base takes the key back
-  ["a key on ∂'s numerator selected with its mark takes all of ∂", "home line: tmpl:deriv shift+d3 bksp select shift+ln", `\\exponentialE^{\\frac{\\partial${PH}}{\\partial${PH}}}`, PH],
+  ["a key on ∂'s numerator selected with its mark takes all of ∂", "home line: tmpl:deriv shift+d3 bksp select select shift+ln", `\\exponentialE^{\\frac{\\partial${PH}}{\\partial${PH}}}`, PH],
   ["x² then the matrix key: ⌫ takes back the matrix, the base's □ selected", "cas textbook comma: sq shift+d5 bksp", `${PH}^2`, PH],
   ["(a palette template the same way)", "home textbook: sq tmpl:deriv bksp", `${PH}^2`, PH],
   ["a sign typed on x⁻¹'s □ base goes into it, bracketed, the caret after it (R1002)", "home textbook: shift+div neg", "\\left(-\\right)^{-1}", ""],
@@ -111,6 +112,40 @@ const LINES: [string, string, string, string][] = [
 ];
 for (const [rule, id, line, sel] of LINES) {
   test(`R973 ${rule}: ${id} leaves ${line || "(empty)"}`, async ({ page }) => {
+    expect((await lines(page, id)).at(-1)).toEqual([line, sel]);
+  });
+}
+
+// ---- R1020 (F542, seed 1796676366): in line entry, ⌫ right after a function key put before a ^ takes the function only -----------
+const CARET_LINE = '\\char"5E ';
+/** What stands before the ^, the presses that put a key before it, then ⌫; the line the last press must leave. */
+const BEFORE_CARET: [string, string, string][] = [
+  ["asin", "pow left shift+sin bksp", CARET_LINE],
+  ["sin", "pow left sin bksp", CARET_LINE],
+  ["ln", "pow left ln bksp", CARET_LINE],
+  ["√", "pow left shift+sq bksp", CARET_LINE],
+  ["asin after a letter", "alpha+vars pow left shift+sin bksp", `a${CARET_LINE}`],
+  ["asin, the ^ with an exponent", "sq left left shift+sin bksp", `${CARET_LINE}2`],
+];
+for (const view of ["home", "cas"]) {
+  for (const comma of ["", " comma"]) {
+    for (const [what, presses, typed] of BEFORE_CARET) {
+      const line = view === "home" ? typed.replace(/^a/, "A") : typed; // (alpha+vars types A in Home, a in CAS)
+      const id = `${view} line${comma}: ${presses}`;
+      test(`R1020 ${what}: ${id} leaves ${line}`, async ({ page }) => {
+        expect((await lines(page, id)).at(-1)).toEqual([line, ""]);
+        // (the caret is before the ^, where the key found it)
+        expect(await page.evaluate((src) => ((0, eval)(src) as { position: number }).position, FIELD_SRC)).toBe(/^a/i.test(line) ? 1 : 0);
+      });
+    }
+  }
+}
+// (controls, as on phase-1: textbook entry, and b6g's walk of sin ⌫ on an empty line)
+for (const [what, id, line, sel] of [
+  ["textbook xʸ ◀ asin ⌫", "cas textbook: pow left shift+sin bksp", "", ""],
+  ["sin ⌫ on an empty line", "cas line: sin bksp", "", ""],
+] as [string, string, string, string][]) {
+  test(`R1020 control, ${what}: ${id}`, async ({ page }) => {
     expect((await lines(page, id)).at(-1)).toEqual([line, sel]);
   });
 }

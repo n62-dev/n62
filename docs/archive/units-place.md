@@ -85,7 +85,7 @@ The same in each option. Values are derived (exact SI factors). Presses are coun
   - (a) costs 2 presses more than today (1 once in Units): the price of a line of its own.
   - A gains where today's path fails the owner: (b) needs no ▲ trick and gets the *result*, not the input.
   - Chaining works: (a), then on the empty line ÷ (1, Ans first: `spec/keyboard.yaml:57-58`), 0.5 (3), ▶ into its slot (1), m x² (2), Enter (1) is 6000 Pa in 8 presses, no Store; B cannot do that for the result before last.
-- **(To verify):** these counts in the replay. When package 4 lands, annabell adds the four walk-throughs to `tools/probes/unit-presses.mjs`'s list.
+- **Replayed (A302), way 1:** (a) 17 from Units' empty line, (b) 10, (c) 9, (d) 2, the chain 8 from an empty line and 10 straight after (a) (Esc Esc clears the kept formula first). `unit-presses.mjs --walks`.
 
 ## 4. The way there: packages, in order (outlines; one concern each, tests first, no ids minted)
 

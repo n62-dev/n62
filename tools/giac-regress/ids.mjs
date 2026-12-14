@@ -538,6 +538,9 @@ export const PATCHED_IDS = new Map([
   // G837: gen.cc pow_of_pow_branch folded (x^n)^(p/n), odd n, to x^p for a free x (the real root) before a value came; patch 0092
   // folds only a proven x >= 0; the g837-keep-* rows pass on stock and stay in the check file, the CAS forms are left out
   ...["int-cuberoot-cube-neg1-0", "limit-cuberoot-cube-at-neg1", "int-fifthroot-fifth-neg1-0", "subst-diff-cuberoot-cube-at-neg1", "subst-cube-two-thirds-neg-half", "int-cuberoot-cube-sin-neg1-0", "int-inv-cuberoot-cube-plus2-neg1-0"].map((k) => [`g837-${k}`, "0092-pow-of-pow-odd-root-free-base.patch"]),
+  // G864: pow, normal and the integrator folded a root whose index does not divide the power (sqrt(x^3) = x*sqrt(x), the
+  // other root at x < 0); patch 0099 keeps it; g864-keep-* passes on stock and stays in the check file, the CAS forms are left out
+  ...["subst-sqrt-x-cubed-neg1", "subst-x-cubed-three-halves-neg1", "subst-x-fifth-third-neg-half", "subst-simplify-sqrt-x-pow-neg5-neg-half", "subst-normal-sqrt-x-plus1-cubed-neg3", "limit-sqrt-x-cubed-at-neg1", "int-sqrt-x-cubed-neg1-0", "int-sqrt-x-cubed-neg1-1", "int-sqrt-x-minus1-cubed-0-2", "int-sqrt-x-cubed-over-x-plus2", "int-x-fifth-third-neg1-1", "int-sqrt-one-minus-x-sq-cubed-neg2-2"].map((k) => [`g864-${k}`, "0099-pow-of-pow-any-odd-root-free-base.patch"]),
   // G851: gen.cc pow took (1/f)^c as 1/f^c for f = b^n or exp(a), the conjugate where f is a negative real; patch 0093 keeps the
   // power there; the g851-keep-* rows pass on stock and stay in the check file, the CAS forms are left out
   ...["sqrt-inv-pi-minus-4-cubed-12", "sqrt-inv-pi-minus-4-cubed-30", "sqrt-inv-pi-minus-4-fifth-12", "sqrt-inv-pi-minus-4-fifth-30", "sqrt-inv-1-minus-sqrt2-cubed-12", "sqrt-inv-1-minus-sqrt2-cubed-30", "sqrt-inv-sin4-cubed-12", "sqrt-inv-sin4-cubed-30", "inv-sqrt-inv-pi-minus-4-cubed-12", "inv-sqrt-inv-pi-minus-4-cubed-30", "sqrt-inv-exp-3-acosh-neg2-12", "sqrt-inv-times-sqrt-cubed", "surd-inv-pi-minus-4-cubed-2", "sqrt-inv-pi-minus-4-seventh", "sqrt-inv-e-minus-3-cubed"].map((k) => [`g851-${k}`, "0093-sqrt-inv-power-negative.patch"]),
@@ -653,6 +656,9 @@ export const PATCHED_IDS = new Map([
   ...["sin-minus-2-1", "sin-minus-2-2", "cos-minus-2-1", "cos-minus-2-2"].map((k) => `g872-subst-tsimplify-sqrt-${k}`)
     .concat(["sin-minus-2-1-30", "cos-minus-2-1-30", "sin-plus-2-4", "1-minus-sin-sq-2", "1-plus-tan-sq-2", "neg2-pow-x-2", "pi-exp-4i-1"].map((k) => `g872-subst-tsimplify-sqrt-${k}`))
     .map((id) => [id, "0098-tsimplify-root-branch.patch"]),
+  // G872f1: the same for a ln, log10 or logb of such an argument (ln(sin(x)-2) was its conjugate); g872f1-keep-* pass on stock
+  ...["ln-sin-minus-2-1", "ln-sin-minus-2-2", "ln-cos-minus-2-1", "ln-sin-minus-2-1-30", "ln-cos-minus-2-1-30", "log10-sin-minus-2-1", "logb-sin-minus-2-3-1",
+    "exp-half-ln-sin-minus-2-1", "ln-x-three-halves-neg1"].map((k) => [`g872f1-subst-tsimplify-${k}`, "0098-tsimplify-root-branch.patch"]),
 ]);
 // G122: Giac's exact answer is right (patch 0014), but pc()'s evalf of it at Digits 40 cancels the digits of a large k*pi
 // (asin(cos(30!)) = -pi/2+30!-k*pi with k of 32 digits keeps about 7, -pi/2+10^50-k*pi none); Home raises the precision

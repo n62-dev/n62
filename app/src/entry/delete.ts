@@ -50,6 +50,7 @@ import {
   isOperator,
 } from "./boxes.ts";
 import { eNumberStart, numberRunStart } from "./numberRun.ts";
+import { level } from "./term.ts";
 import { fracTimes } from "./oneTerm.ts";
 
 type Field = Pick<
@@ -264,18 +265,32 @@ const CUT_ATOM = /^\\(?:int|sum|prod|lim)(?![A-Za-z])|^\\left\.[\s\S]*\\right\|$
  * R973: so does one that ends on evaluate-at's bar (⌫ on `\left.2\right|` left `_{□=□}`), and one that holds a mark between two
  * boxes of a template on its own level (par's or EQ's comma: xʸ on par's whole body left `par((8,(□)))`, the comma in a bracket).
  * ⌫ and Del stop at the grown selection: a filled template goes only after a press that showed it selected. True: it grew.
+ * R1019: a digit or a letter (`typed`) on all of one box (Σ's `□=□`, a call's `a,b`) replaces just that, never the template;
+ * where the box opens with the template's mark (∂, piecewise's `if`) the selection starts after it, so the mark stays.
  */
-export function wholeOp(mf: Pick<Field, "selection" | "position" | "getElementInfo" | "lastOffset">): boolean {
+export function wholeOp(mf: Pick<Field, "selection" | "position" | "getElementInfo" | "lastOffset">, typed = false): boolean {
   const [a, b] = mf.selection.ranges[0] ?? [mf.position, mf.position];
   const [lo, hi] = [Math.min(a, b), Math.max(a, b)];
   if (lo === hi) return false;
   const op = CUT_ATOM.test(latexAt(mf, hi));
+  if (typed && !op && allOfBox(mf, lo, hi)) {
+    const s = ownerOf(mf, lo)?.boxes.find((x) => x.from === lo)?.s ?? lo;
+    if (s === lo) return false;
+    mf.selection = { ranges: [[s, hi]] };
+    return true;
+  }
   const t = op ? boxTemplate(mf, hi) : cutTemplate(mf, lo, hi);
   if (!t || (op && t.start < lo)) return false;
   const [from, to] = [Math.min(lo, t.start), Math.max(hi, t.end)];
   if (from === lo && to === hi) return false;
   mf.selection = { ranges: [[from, to]] };
   return true;
+}
+
+/** R1019: the selection `lo`‥`hi` is all that one box below the line holds. */
+function allOfBox(mf: Pick<Field, "getElementInfo" | "lastOffset">, lo: number, hi: number): boolean {
+  const d = depthAt(mf, hi);
+  return d > 0 && latexAt(mf, lo) === "" && depthAt(mf, lo) === d && level(mf, hi).at(-1) === hi;
 }
 
 /**
@@ -375,8 +390,9 @@ function baselessScript(mf: Field, c: number): boolean {
 
 // ---- R973f1, R989: ⌫ right after a key that went into a box of another node takes the key back ---------------------------
 
-/** What ⌫ takes back right after a key (keyDone): DMS on a pair, a template in a power's □ base from `base`, a sign typed before it at `sign`. */
-export type KeyBack = { dms: true } | { base: number } | { sign: number };
+/** What ⌫ takes back right after a key (keyDone): DMS on a pair, a template in a power's □ base from `base`, a sign typed before it
+ *  at `sign`, an empty template from `before` put before a one-line caret. */
+export type KeyBack = { dms: true } | { base: number } | { sign: number } | { before: number };
 /** The line and its selection right after a key ⌫ can take back, with what ⌫ then does, by field; any other key forgets it. */
 const afterKey = new WeakMap<object, { state: string; back: KeyBack }>();
 const stateOf = (mf: Field): string => `${mf.getValue()}\n${JSON.stringify(mf.selection.ranges)}`;
@@ -387,9 +403,19 @@ const stateOf = (mf: Field): string => `${mf.getValue()}\n${JSON.stringify(mf.se
  * there selected the whole power, the ² typed before the key), or a sign typed before that base (signBeforeBase). Every other key
  * forgets the mark. Tied to the key: `tmpl:dms paren` makes the same line as `paren right tmpl:dms`, and there ⌫ takes back the
  * ( ), the key typed last (b6g).
+ * R1020 (F542): and an empty template the key put right before a one-line caret that stood there (xʸ, ◀, then asin): rule 3 took
+ * that `^` as the template's own (F502: the line `(□)^` that xʸ makes of an empty box), so ⌫ right after takes the key only.
  */
 export function keyDone(mf: Field, key?: KeyBack): void {
-  const ok = key !== undefined && ("dms" in key ? dmsPair(mf) !== undefined : "base" in key ? baseTemplate(mf, key.base) !== undefined : signAt(mf, key.sign));
+  const ok =
+    key !== undefined &&
+    ("dms" in key
+      ? dmsPair(mf) !== undefined
+      : "base" in key
+        ? baseTemplate(mf, key.base) !== undefined
+        : "sign" in key
+          ? signAt(mf, key.sign)
+          : beforeCaret(mf, key.before) !== undefined);
   if (ok) afterKey.set(mf, { state: stateOf(mf), back: key });
   else afterKey.delete(mf);
 }
@@ -450,6 +476,14 @@ function keyBack(mf: Field): boolean {
   afterKey.delete(mf);
   if (!k || k.state !== stateOf(mf)) return false;
   if ("dms" in k.back) return dmsBack(mf);
+  if ("before" in k.back) {
+    // (R1020: the template's own atoms go, the ^ after them stays, the caret before it)
+    const n = beforeCaret(mf, k.back.before);
+    if (!n) return false;
+    mf.selection = { ranges: [[n.start, n.reach]] };
+    mf.executeCommand("deleteBackward");
+    return true;
+  }
   if ("sign" in k.back) {
     // (R989: the sign goes, the base's □ stays selected)
     const o = k.back.sign;
@@ -464,6 +498,16 @@ function keyBack(mf: Field): boolean {
   mf.selection = { ranges: [[p.start, p.base]] };
   mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
   return true;
+}
+
+/** R1020: the node from `s`, no value in any of its boxes, that stands right before a one-line caret on its level, or undefined. */
+function beforeCaret(mf: Field, s: number): BoxNode | undefined {
+  const d = depthAt(mf, s);
+  let q = s + 1;
+  while (q <= mf.lastOffset && (depthAt(mf, q) > d || (depthAt(mf, q) === d && !LINE_CARET.test(latexAt(mf, q))))) q++;
+  if (q > mf.lastOffset || depthAt(mf, q) !== d) return undefined;
+  const n = nodeAt(mf, q - 1);
+  return n && n.start === s && n.reach === q - 1 && n.boxes.every((b) => !holdsValue(mf, b)) ? n : undefined;
 }
 
 /** R973f1: ⌫ right after DMS on a pair, the line as the key left it: the DMS goes, the pair stays, its □ selected. True: handled. */

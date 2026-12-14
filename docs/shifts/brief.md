@@ -61,12 +61,12 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N70 | [R1019](packages/R1019.md) Select then a digit replaces only the box | ron, Sonnet | `p1/ron-selectreplace` | – |
-| N71 | [R1020](packages/R1020.md) line ⌫ after asin keeps the ^ | ron, Sonnet | `p1/ron-lineasinbksp` | – |
 | N72 | [R1024](packages/R1024.md) fit History flake: wait | ron, Sonnet | `p1/ron-fithistorywait` | – |
 | N73 | [R1023](packages/R1023.md) approxline flake: poll | ron, Sonnet | `p1/ron-approxwait` | – |
 | N74 | [R1026](packages/R1026.md) presets, persist flakes: store waits | ron, Sonnet | `p1/ron-keptlinewait` | – |
 | N76 | [R1027](packages/R1027.md) namefield flake: waits | ron, Sonnet | `p1/ron-namefieldwait` | R1026 |
+| N77 | [R1035](packages/R1035.md) Units boxes kept through an app (F561) | ron, Sonnet | `p1/ron-unitsboxesapp` | – |
+| N78 | [R1036](packages/R1036.md) back right after Tmpl stays in the app (F566, c48) | ron, Sonnet | `p1/ron-tmplbackrace` | – |
 
 ### Lane B queue (owner, 2026-11-22: gorge's maths fixes, wrong answers first; then G797–G800, the tag's bar)
 
@@ -74,8 +74,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | B70p | [G844](packages/G844.md) Solve's and the Plot's info lines say wh … | gorge, Sonnet | `p1/gorge-solvecorners` | G505, G838 |
-| B70u | [G864](packages/G864.md) √(x³) stays unfolded unless x ≥ 0 is proven | gorge, Sonnet | `p1/gorge-oddpowroot2` | – |
-| B70w | [G878](packages/G878.md) a cut proof cut short by a stop stops the input, never the noise side | gorge, Sonnet | `p1/gorge-cutproofstop` | – |
 | B70za | [G873](packages/G873.md) trig solve: each root once | gorge, Sonnet | `p1/gorge-trigsolveset` | – |
 | B70zb | [G874](packages/G874.md) CAS unit-dropped note | gorge, Sonnet | `p1/gorge-casunitnote` | – |
 | B72 | [G533](packages/G533.md) the hunt's golden rows, part 2: HUNT-2's rows with an oracle, in Home and CAS at 12 and 30 … | gorge, Sonnet | `p1/gorge-huntdecisions` | G509 |
@@ -108,7 +106,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 |---|---|---|---|---|
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
 | C65g | [R1032](packages/R1032.md) a history row scrolls only when wider than the column; its ink never cut | ron, Sonnet | `p1/ron-rowink` | – |
-| C65h | [R1033](packages/R1033.md) every CSS font size from a type token | ron, Sonnet | `p1/ron-csstokens` | – |
 | C65i | [R1034](packages/R1034.md) the wide layout's type grows with the window (`--type-scale`) | ron, Sonnet | `p1/ron-typescale` | R1032, R1033 |
 | C66 | [A304](packages/A304.md) a calm README; the trust counts move to tests/golden/README.md | gorge, Sonnet | `p1/gorge-calmreadme` | – |
 | C67 | [R1018](packages/R1018.md) the in-app trust level becomes a calm Testing paragraph | ron, Sonnet | `p1/ron-calmtesting` | A304 |
@@ -120,7 +117,7 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 | C57 | [A299](packages/A299.md) G863 measured on the Tab One | annabell, Sonnet | `p1/annabell-earlyenginetime` | G863 |
 | C58 | [A300](packages/A300.md) the tablet UI map: the roots it lacks, one edge per line | annabell, Sonnet | `p1/annabell-tabletmap` | – |
 
-**Not queue rows** (henri never starts them; a session moves a row in when its condition is met). Held for S98 (owner, 2026-12-11: they build on the unit view's entry that S98 redesigns): [R348](packages/R348.md), [R521](packages/R521.md), [R503](packages/R503.md), [R502](packages/R502.md) (were N39–N41, C46): the owner picked on 2026-12-11 (decisions.md; way 1, no inline slots): R348 back after R1009, its tests on Units' line (Shift + Tmpl or Apps › Units) and Enter; R502 and R503 rewritten by S99 (the formula-then-boxes step over Solve's own line), R521 after R502. [R519](packages/R519.md) (pass 298; branch `p1/ron-worstrow` kept at 5fa775fff, the sheet's row done): after G518 merges (G518 waits for G508 and G520, none queued); its rerun: R519.md's last line. Night review 2026-12-04: [A288](packages/A288.md) then [A290](packages/A290.md) with no lane running; [A293](packages/A293.md) (pass 305) the same way; [A309](packages/A309.md) (after A308) the same way, on the lanes-off day; the owner calls one stop this week for A293, then A288 (2026-12-09; they change the scripts the lanes run); [G825](packages/G825.md) on the weekly extreme night after the tag. [A271](packages/A271.md) (pass 240; branch `p1/annabell-backtwice` kept, code done): its device check on the night's device or by day, the Tab One or the Fairphone, whichever is plugged in first; the rerun drops its "Needs the user" line and its report gives the docs/05 text. Waiting for the owner: R225 (the iPhone check), R223 (the measurements), A61 (the Fairphone), A82 (the release candidate on the Fairphone); after the tag S90 and S95 (after A230), then A231. By day A91, then G406 (no lane running); R292 on the release candidate. With no lane running (a stop the owner calls): S33. When Parisse publishes a numbered giac_2.1.0-<n> (a session checks his Debian folder): G788, the re-pin. After the tag: R254 then R343 (RPN's keys and stack view; owner, 2026-11-16), A76, A133 to A135, A141 to A143, A154 to A156. Top-up 2026-12-12 (sandra), then night review 2026-12-08, rows when merges free room: R1021, R1022, R1028 (lane A), G875, G876, A305, A306 (lane C); G854 to G862 and A297 (row texts: [its note](../research/night-review-2026-12-08.md) section 2); R518 (decisions.md) after the tag.
+**Not queue rows** (henri never starts them; a session moves a row in when its condition is met). Held (they build on Units' entry, way 1, now built): [R348](packages/R348.md) (its tests on Units' line, Shift + Tmpl or Apps › Units, and Enter), [R502](packages/R502.md) (after G500), [R521](packages/R521.md) (after R502 and G522), [R503](packages/R503.md) (after R521). [R519](packages/R519.md) (pass 298; branch `p1/ron-worstrow` kept at 5fa775fff, the sheet's row done): after G518 merges (G518 waits for G508 and G520, none queued); its rerun: R519.md's last line. Night review 2026-12-04: [A288](packages/A288.md) then [A290](packages/A290.md) with no lane running; [A293](packages/A293.md) (pass 305) the same way; [A309](packages/A309.md) (after A308) the same way, on the lanes-off day; the owner calls one stop this week for A293, then A288 (2026-12-09; they change the scripts the lanes run); [G825](packages/G825.md) on the weekly extreme night after the tag. [A271](packages/A271.md) (pass 240; branch `p1/annabell-backtwice` kept, code done): its device check on the night's device or by day, the Tab One or the Fairphone, whichever is plugged in first; the rerun drops its "Needs the user" line and its report gives the docs/05 text. Waiting for the owner: R225 (the iPhone check), R223 (the measurements), A61 (the Fairphone), A82 (the release candidate on the Fairphone); after the tag S90 and S95 (after A230), then A231. By day A91, then G406 (no lane running); R292 on the release candidate. With no lane running (a stop the owner calls): S33. When Parisse publishes a numbered giac_2.1.0-<n> (a session checks his Debian folder): G788, the re-pin. After the tag: R254 then R343 (RPN's keys and stack view; owner, 2026-11-16), A76, A133 to A135, A141 to A143, A154 to A156. Top-up 2026-12-12 (sandra), then night review 2026-12-08, rows when merges free room: R1021, R1022, R1028 (lane A), G875, G876, A305, A306 (lane C); G854 to G862 and A297 (row texts: [its note](../research/night-review-2026-12-08.md) section 2); R518 (decisions.md) after the tag.
 
 ### The commands henri replies with (one per decision; `scripts/night.sh` runs it)
 - `scripts/pipeline.sh <agent> "<ID>" --model <sonnet|opus|fable> --audit-model auto` (the row's model; a Fable row adds `--audit-model opus`): the next queue step not done (the queue's skip rule above); `--audit-model opus` where its row says "audit Opus".
