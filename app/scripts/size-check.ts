@@ -693,10 +693,10 @@ export const LAZY_PARTS = ["src/views/sheetKeys.ts", "src/views/tmplSheet.ts", "
  *  61,390 → 61,460 B (R1010): phase-1 f8f1208fa within the 61,390 B pin (not re-measured), the branch 61.41 kB (173.53 kB
  *  raw): entry/keep.ts writes the kept line as plain data, or a line with a unit result's chip was not stored at all.
  *  61.41 kB + 0.05 kB, rounded up to 10 B.
- *  61,460 → 61,580 B (R1032, a history line scrolls only when wider than its row): phase-1 981bd6192 holds 61,420 B
- *  (173,530 B raw), the branch 61,576 B (173,898 B raw): edgeFade.ts's room and data-scroll, the tap's order in
- *  History.svelte; the ink's measure rides in the gesture chunk (views/rowInk.ts). 61.58 kB + 0.05 kB, up to 10 B. */
-export const START_PIN_GZIP = 61_630;
+ *  61,460 → 61,700 B (R1032, a history line scrolls only when wider than its row): phase-1 981bd6192 holds 61,420 B
+ *  (173,530 B raw), the branch 61,644 B (174,082 B raw): edgeFade.ts's room and data-scroll, the tap's content boxes in
+ *  History.svelte (fix round 2); the ink's measure rides in the gesture chunk (views/rowInk.ts). 61.64 kB + 0.05 kB, up to 10 B. */
+export const START_PIN_GZIP = 61_700;
 
 /** R103 (vr-4): the classic inline scripts of index.html run before the first paint, outside every chunk: the stored look
  *  (R50e) and the too-old WebView check. Their gzip sizes, each script alone and summed (as the start chunk sums its

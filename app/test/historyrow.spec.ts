@@ -177,6 +177,33 @@ test.describe("phone (Pixel 7)", () => {
     await expect(el).toHaveAttribute("data-cut", "start");
   });
 
+  // R859: a scroller's padding for its ink reaches over the next line and the row above, and is no part of its line
+  for (const [name, on] of [["on the mark, near its top,", "mark"], ["left of the result, at its line's top,", "left"], ["at the foot of the row above", "above"]] as const) {
+    test(`a tap ${name} under a scrolling tall input does not light the input`, async ({ page }) => {
+      await start(page);
+      await row(page, OWNER);
+      await fontsIn(page);
+      // (a rational result, so it is a number with a mark; the owner's expression stays symbolic, with none)
+      await row(page, String.raw`\left(\frac{\frac{\frac12}{\frac34}}{\frac{\frac56}{\frac78}}\right)+${Array.from({ length: 40 }, (_, k) => `${k + 1}`).join("+")}`);
+      const article = page.locator(".history article").last();
+      await expect(article.locator(".in")).toHaveAttribute("data-scroll", "");
+      await expect.poll(async () => (await box(page, ".in")).out.up, { message: "ink up" }).toBeLessThanOrEqual(0.5);
+      const g = await article.evaluate((a) => {
+        const at = (sel: string) => a.querySelector(sel)!.getBoundingClientRect();
+        const out = a.querySelector(".out")!;
+        const mark = at(".mark");
+        return { row: a.getBoundingClientRect(), in: at(".in"), line: out.getBoundingClientRect().top + parseFloat(getComputedStyle(out).paddingTop), mark: { x: mark.x + mark.width / 2 }, out: at(".out").left };
+      });
+      const p = on === "above" ? { x: g.in.left + 20, y: g.row.top - 2 } : { x: on === "mark" ? g.mark.x : g.out / 2, y: g.line + 1.5 };
+      // the point is one the input's padding covers
+      expect(p.y).toBeGreaterThan(g.in.top);
+      expect(p.y).toBeLessThan(g.in.bottom);
+      await page.touchscreen.tap(p.x, p.y);
+      if (on === "above") await expect(page.locator('.history article[data-part="input"]')).toHaveCount(0);
+      else await expect(article).toHaveAttribute("data-part", "result");
+    });
+  }
+
   test("a row that scrolls stops when the column widens, and starts again when it narrows", async ({ page }) => {
     await start(page);
     await page.setViewportSize({ width: 360, height: 800 });
