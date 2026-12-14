@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # Desktop keys: the keypad on the keyboard (sandra, 2026-12-12)
 
-**Status: decided, archived at once** (the packages carry the build; S100 writes docs/04 and docs/05) (owner, 2026-12-12: all three of 5.2 as recommended, plus a keyboard help panel; decisions.md "Owner answers 2026-12-12"). Packages: R1013 to [R1017](../shifts/packages/R1017.md), [S100](../shifts/packages/S100.md). Mockup: [mockups/desktop-keys.html](../mockups/desktop-keys.html).
+**Status: decided, archived at once** (the packages carry the build; S100 writes docs/04 and docs/05) (owner, 2026-12-12: all three of 5.2 as recommended, plus a keyboard help panel; decisions.md "Owner answers 2026-12-12"). Packages: R1013 to R1017, [S100](../shifts/packages/S100.md). Mockup: [mockups/desktop-keys.html](../mockups/desktop-keys.html).
 
 ## 1. Evidence
 
