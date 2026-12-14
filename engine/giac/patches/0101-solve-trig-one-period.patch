@@ -145,8 +145,8 @@
 +        vals[l]=res[i];
 +      else {
 +        gen r=ratnormal(vals[l]/cst_pi,contextptr);
-+        if (r.type==_INT_ || r.type==_FRAC)
-+          vals[l]=r*cst_pi;
++        if (r.type==_INT_ || r.type==_FRAC) // -(3/4*pi), not (-3)/4*pi in LaTeX
++          vals[l]=is_strictly_positive(-r,contextptr)?-((-r)*cst_pi):r*cst_pi;
 +      }
 +    }
 +    res=vals;
