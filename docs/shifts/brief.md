@@ -105,7 +105,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
-| C65g | [R1032](packages/R1032.md) a history row scrolls only when wider than the column; its ink never cut | ron, Sonnet | `p1/ron-rowink` | – |
 | C65i | [R1034](packages/R1034.md) the wide layout's type grows with the window (`--type-scale`) | ron, Sonnet | `p1/ron-typescale` | R1032, R1033 |
 | C66 | [A304](packages/A304.md) a calm README; the trust counts move to tests/golden/README.md | gorge, Sonnet | `p1/gorge-calmreadme` | – |
 | C67 | [R1018](packages/R1018.md) the in-app trust level becomes a calm Testing paragraph | ron, Sonnet | `p1/ron-calmtesting` | A304 |
