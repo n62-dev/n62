@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// A line that scrolls sideways (a long history input or result, docs/05 3.5) is never cut without a sign: this action
-// sets `data-cut` to "start", "end" or "both" on the node while content lies past that edge, and the component's CSS
-// fades the edge (a mask). The node is measured when its size changes (ResizeObserver: after layout, no forced reflow)
-// and when it scrolls.
+// A history input or result (docs/05 3.5) is a sideways scroller only when it is wider than its room: this action sets
+// `data-scroll` on the node then, and `data-cut` to "start", "end" or "both" while content lies past that edge (the
+// component's CSS scrolls and fades by them). Without `data-scroll` nothing clips it, so a formula's tall parts and a
+// glyph's overhang of a px or two draw no bar and no fade. The node is measured when its size changes (ResizeObserver:
+// after layout) and when it scrolls; a scroller's ink gets its room from the gesture chunk (rowInk.ts).
+import { inkRoom } from "./rowGestures.ts";
 
 /** Which edges of a box hide content: `scrollLeft` from the start edge, a pixel of rounding allowed. */
 export function cutEdges(scrollLeft: number, clientWidth: number, scrollWidth: number): "start" | "end" | "both" | undefined {
@@ -11,16 +13,35 @@ export function cutEdges(scrollLeft: number, clientWidth: number, scrollWidth: n
   return start && end ? "both" : start ? "start" : end ? "end" : undefined;
 }
 
+/** How far past its room a line may reach and still not scroll (px): MathLive's empty 2 px spacer beside a tall
+ *  delimiter, and rounding. It lies in the row's side padding, so nothing is cut. */
+const SLACK = 3;
+
+/** The width the node may take: its row's content width, less what the ✕ takes of it (History.svelte's `.rowx + .in`). */
+function room(node: HTMLElement): number {
+  const row = node.parentElement!;
+  const style = getComputedStyle(row);
+  const end = parseFloat(style.paddingRight);
+  const x = node.previousElementSibling as HTMLElement | null;
+  return row.clientWidth - parseFloat(style.paddingLeft) - end - (x?.classList.contains("rowx") ? x.offsetWidth - end : 0);
+}
+
 /** `what` is anything that changes with the content (the text drawn): a change measures the node again. */
 export function edgeFade(node: HTMLElement, what?: unknown): { update: (what?: unknown) => void; destroy: () => void } {
   void what;
-  const update = (): void => {
-    const cut = cutEdges(node.scrollLeft, node.clientWidth, node.scrollWidth);
+  const fade = (): void => {
+    const cut = node.dataset["scroll"] === undefined ? undefined : cutEdges(node.scrollLeft, node.clientWidth, node.scrollWidth);
     if (cut === undefined) delete node.dataset["cut"];
     else if (node.dataset["cut"] !== cut) node.dataset["cut"] = cut;
   };
-  node.addEventListener("scroll", update, { passive: true });
-  const ro = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(update);
+  const measure = (): void => {
+    const wide = node.scrollWidth > room(node) + SLACK;
+    node.toggleAttribute("data-scroll", wide);
+    fade();
+    if (wide) inkRoom(node);
+  };
+  node.addEventListener("scroll", fade, { passive: true });
+  const ro = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);
   // the content may grow inside a box of the same size (MathLive's markup arrives after the row): watch the children too.
   // Observing again after a disconnect gives a first notification after the next layout, so a change is measured once.
   const watch = (): void => {
@@ -33,7 +54,7 @@ export function edgeFade(node: HTMLElement, what?: unknown): { update: (what?: u
   return {
     update: watch,
     destroy: () => {
-      node.removeEventListener("scroll", update);
+      node.removeEventListener("scroll", fade);
       ro?.disconnect();
     },
   };

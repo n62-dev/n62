@@ -35,6 +35,12 @@ function lazy<P>(pick: (m: Code) => (node: HTMLElement, p: P) => Action<P>) {
   };
 }
 
+/** R1032: a scrolling line's room for its ink (rowInk.ts), at once or when the chunk is in. */
+export function inkRoom(node: HTMLElement): void {
+  if (code) code.inkRoom(node);
+  else void load().then((m) => m?.inkRoom(node));
+}
+
 /** The swipe that deletes (rowSwipe.ts). */
 export const rowSwipe = lazy((m) => m.rowSwipe);
 /** The hold that copies (apps/longpress.ts). */
