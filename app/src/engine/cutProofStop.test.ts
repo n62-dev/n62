@@ -46,18 +46,36 @@ describe.skipIf(!giacAvailable())("G878: a branch-cut proof after a stopped inpu
     });
   });
 
-  // Under 20,000 steps the exact integral is stopped inside and Home still shows its numeric value.
+  /** The stopper cut short by a step budget, and the proof that it was: unevaluated, the budget used up. Home's own
+   *  result under a budget does not show a stop (it falls to the numeric value). */
+  const stopBySteps = (): void => {
+    raw("ckbudget 20000");
+    expect(raw(STOPPER)).toBe("integrate(cosh(x)^(tanh(x)),x,0,1)");
+    expect(Number(raw("ckcount"))).toBeGreaterThan(20000);
+    raw("ckbudget 0");
+  };
+
   it("after an input the step budget stopped", () => {
-    home(STOPPER, { budgetSteps: 20000 });
+    stopBySteps();
     for (const { input, right } of CUTS) expect(home(input).display, input).toBe(right);
   });
 
   it("leaves acosh evaluating after a stopped integral", () => {
     const clean = raw("acosh(-2)");
-    raw("ckbudget 20000");
-    raw(STOPPER);
-    raw("ckbudget 0");
+    stopBySteps();
     expect(raw("acosh(-2)")).toBe(clean);
+  });
+
+  // One input, so caseval's reset at its start cannot help: int("a",x) throws inside integrate0_ and the input catches it.
+  it("leaves acosh evaluating after an integral that threw and was caught in the same input", () => {
+    raw("Digits:=40");
+    const inputs = ["acosh(-2)", "evalf(sqrt(exp(3*acosh(-2))))", "evalf(ln(2*exp(3*acosh(-2))))"];
+    // every clean value before the first throw: without the patch the flag it leaves would spoil them too
+    const clean = inputs.map(raw);
+    for (const [k, input] of inputs.entries()) {
+      expect(raw(`try { int("a",x) } catch (err) { 0 }:; ${input}`), input).toBe(`"Done",${clean[k]}`);
+    }
+    expect(raw('int("a",x)')).toMatch(/^GIAC_ERROR/);
   });
 
   // A proof cut short at every step of the evaluation: the value or Giac's interrupt, never the input kept as typed.
