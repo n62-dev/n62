@@ -2,7 +2,7 @@
 // R1014: keys mode. A key of the keyboard presses the keypad key at its grid place (KeyboardEvent.code, R1013's place
 // table), Shift + it the key's Shift layer, through the tap's path (HwTarget.onDesk, counted `hw:<code>`), so the line, a
 // picked row, an app's list and a short sheet take it as a tap. The digits and the numpad's digits stay digits by code;
-// h j k l are the pad's arrows, and Shift + H and L are ⇤ and ⇥ (the arrows have no Shift layer). Named keys (Enter, Esc,
+// h j k l are the pad's arrows, and Shift + them (the arrows have no Shift layer) ⇤, Undo, Redo and ⇥. Named keys (Enter, Esc,
 // ⌫, Del, the arrows, the numpad with Num Lock off), the unmapped keys, every chord and AltGr's characters keep their own
 // path (entry/hwkeys.ts). A filtering sheet and a name prompt keep their letters as text. Tab switches the mode
 // (input/deskMode.svelte.ts); Shift + Tab leaves the line (WCAG 2.1.2). The F row's places work in both modes. `?` in keys
@@ -11,7 +11,7 @@
 // Loaded with hwkeys.ts and MathLive: nothing here is in the start chunk.
 import type { HwTarget } from "../entry/hwkeys.ts";
 import { desk } from "../input/deskMode.svelte.ts";
-import { desktop, LINE_ENDS, type PlaceTarget } from "./desktopKeys.ts";
+import { desktop, LINE_ENDS, LINE_STEPS, type PlaceTarget } from "./desktopKeys.ts";
 import { keyboard, type ActionBody, type Key, type Layer } from "./keyboard.ts";
 import type { EscLast } from "./route.ts";
 
@@ -55,9 +55,10 @@ function fKey(ev: KeyboardEvent, place: PlaceTarget, tg: HwTarget): boolean {
  *  applies). `letter`: the letter the key types, which a sheet that takes letters reads instead (views/sheetKeys.ts): a
  *  key pressed while its code loads waits for it (R8) and is then still the letter. */
 function placed(ev: KeyboardEvent, id: string, letter: string | undefined): readonly [Key, Layer | undefined] | undefined {
-  const key = keyboard.byId.get((ev.shiftKey && LINE_ENDS[id]) || id);
+  const step = ev.shiftKey ? LINE_STEPS[id] : undefined; // (R1031: J and K with Shift)
+  const key = keyboard.byId.get(step || (ev.shiftKey && LINE_ENDS[id]) || id);
   if (!key) return undefined;
-  const layer = ev.shiftKey ? "shift" : PAD.has(id) ? "primary" : undefined;
+  const layer = step ? "primary" : ev.shiftKey ? "shift" : PAD.has(id) ? "primary" : undefined;
   return [letter === undefined ? key : Object.assign({ typed: letter }, key), layer];
 }
 

@@ -77,7 +77,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 |---|---|---|---|---|
 | B70p | [G844](packages/G844.md) Solve's and the Plot's info lines say wh … | gorge, Sonnet | `p1/gorge-solvecorners` | G505, G838 |
 | B70u | [G864](packages/G864.md) √(x³) stays unfolded unless x ≥ 0 is proven | gorge, Sonnet | `p1/gorge-oddpowroot` | – |
-| B70z | [G872](packages/G872.md) tsimplify keeps √'s branch | gorge, Sonnet | `p1/gorge-tsimplifybranch` | – |
 | B70za | [G873](packages/G873.md) trig solve: each root once | gorge, Sonnet | `p1/gorge-trigsolveset` | – |
 | B70zb | [G874](packages/G874.md) CAS unit-dropped note | gorge, Sonnet | `p1/gorge-casunitnote` | – |
 | B72 | [G533](packages/G533.md) the hunt's golden rows, part 2: HUNT-2's rows with an oracle, in Home and CAS at 12 and 30 … | gorge, Sonnet | `p1/gorge-huntdecisions` | G509 |
@@ -109,7 +108,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
-| C65f | [R1031](packages/R1031.md) keys mode: Shift + J Undo, Shift + K Redo | ron, Sonnet | `p1/ron-undokeys` | – |
 | C65g | [R1032](packages/R1032.md) a history row scrolls only when wider than the column; its ink never cut | ron, Sonnet | `p1/ron-rowink` | – |
 | C65h | [R1033](packages/R1033.md) every CSS font size from a type token | ron, Sonnet | `p1/ron-csstokens` | – |
 | C65i | [R1034](packages/R1034.md) the wide layout's type grows with the window (`--type-scale`) | ron, Sonnet | `p1/ron-typescale` | R1032, R1033 |

@@ -21,7 +21,8 @@
 # R862: Tools' rows, then Constants), bar (the bar's controls left to
 # right, R722), folded-bar (the folded bar's, R724; R940: no Store or Copy) and folded-bar-app (Plot's, R928): `digit` = the row's id. Rows of stored content (names, matrices) are not pinned.
 # places (R1013): the desktop keys' place table (spec/keyboard.yaml `desktop:`; layoutLock.ts placePins): `<key id>` = its
-# KeyboardEvent.code, `digit <n>` or `by <desktop keys>`; `action.<name>`, `numpad.<code>`. Places are muscle memory too.
+# KeyboardEvent.code, `digit <n>` or `by <desktop keys>`; `action.<name>`, `numpad.<code>`; `shift.<arrow>` = the key
+# that Shift + that arrow's place presses (R1031: Shift + J and K). Places are muscle memory too.
 # modifiers (R726): `<key>.<gesture>` = the state it leaves (off, arm, lock, capsLock, lowerLock, lower), built by running a Session.
 # app/src/keyboard/layoutLock.ts LIST_BUILDERS names the files that build each list; a file that opens a new one must be there.
 # Hand (R781; owner's yes 2026-11-20; docs/06 section 3b): Settings › Appearance › Hand = Left draws this layout mirrored, every key's
@@ -204,6 +205,8 @@ places:
   "action.plot": "F3"
   "action.num": "F4"
   "action.units": "F5"
+  "shift.down": "undo"
+  "shift.up": "redo"
   "numpad.NumpadDivide": "div"
   "numpad.NumpadMultiply": "mul"
   "numpad.NumpadSubtract": "sub"
