@@ -87,6 +87,7 @@ Its lines: [research/background-stream.md](research/background-stream.md) (one p
 - **test:pwa outside the pipeline (A296, pass 314):** `npm run test:pwa` (the kill switch, the policy, the lazy chunk after a deploy) is in no pipeline check and no gate stage, so the kill-switch test was red unseen until A204 ran it by hand; add it to `npm run gate` and the pipeline's checks (A306).
 - **n62-check.cas on stock (G865, pass 326; A307):** no stage runs it on a stock build, so a keep row needing our patch can land there again; run `run.mjs n62-check.cas` on red-first's stock engine (A71) when the file changes.
 - **A240's map (pass 317, decisions.md):** the tablet map lacks about 50 of home's states and 8 roots; the phone map is from 11-16. `ui-map.json` is one 3.26 MB line: [A300](shifts/packages/A300.md) maps the rest, one root a run, and writes one edge per line, so a diff names the edges.
+- **The UI walk's fresh start (R1011f2's open question, pass 334):** `app/test-device/uiwalk.ts` clears the app's data and closes only the tips, so an edge that opens Units first meets R1011's units.first card; give it core.device.spec.ts's hints-seen step (one shared helper) before the weekly walk resumes after the tag.
 - **C3. CI** (needs your OK);
 
 ### MVP release (docs/02 section 8)
