@@ -562,7 +562,7 @@
     max-width: var(--app-max);
     margin: 0 auto;
   }
-  /* R224 (docs/05 3.9): the wide layout, on a landscape screen at least 1000 × 600 (views/wide.ts too; change both): the
+  /* R224 (docs/05 3.9): the wide layout, on a landscape screen at least 1000 × 600 (views/wide.ts and style.css too; change all three): the
      stage with the entry line on the left at full height, the keypad in its own column on the right, the bar at its head
      (R722), its rows (the phone's grid, docs/03 rule 8) sharing the rest. No results mode (canFold): it covers no history. */
   @media (min-width: 1000px) and (min-height: 600px) and (orientation: landscape) {
