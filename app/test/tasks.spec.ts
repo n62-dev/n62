@@ -268,6 +268,9 @@ test.describe("replay", () => {
         // R980: a list result (t09) is Home's last rows, a store's row before them
         if (Array.isArray(text)) expect(await replayMany(page, { keys: steps, text })).toEqual(text);
         else expect(await replay(page, steps, unit, text)).toBe(unit === undefined ? text : `${text} ${unit}`);
+        // A302: a task with a unit starts in Home and goes to Units through the units key: the result is Units' row only
+        if (unit !== undefined)
+          expect(await page.evaluate(() => [window.n62.session.view, window.n62.session.home.length]), `${t.id}: from Home into Units`).toEqual(["units", 0]);
         // R63: a task with σ shows it as the value line does (t10: 39.5 ± 1.2)
         if (typeof t.expect.shown === "string") await expect(page.getByTestId("unit-result").locator(".value")).toHaveText(t.expect.shown);
         const n = countPresses(steps);
