@@ -648,6 +648,11 @@ export const PATCHED_IDS = new Map([
   // G871, patch 0097: normal's root of a negative radicand; the g871-keep-* lines pass on stock and stay in the check file
   ...["normal-cbrt-i-sqrt-neg2-12", "normal-cbrt-i-sqrt-neg2-30", "normal-4th-root-i-sqrt-neg2-12", "normal-cube-of-cbrt-12", "evalf-normal-free-x-cbrt-12"]
     .map((k) => [`g871-${k}`, "0097-normal-root-of-negative.patch"]),
+  // G872, patch 0098: tsimplify keeps a square root whole (sqrt(sin(x)-2) was the other root at x=1); the g872-keep-* rows
+  // pass on stock and stay in the check file
+  ...["sin-minus-2-1", "sin-minus-2-2", "cos-minus-2-1", "cos-minus-2-2"].map((k) => `g872-subst-tsimplify-sqrt-${k}`)
+    .concat(["sin-minus-2-1-30", "cos-minus-2-1-30", "sin-plus-2-4", "1-minus-sin-sq-2", "1-plus-tan-sq-2", "neg2-pow-x-2", "pi-exp-4i-1"].map((k) => `g872-subst-tsimplify-sqrt-${k}`))
+    .map((id) => [id, "0098-tsimplify-root-branch.patch"]),
 ]);
 // G122: Giac's exact answer is right (patch 0014), but pc()'s evalf of it at Digits 40 cancels the digits of a large k*pi
 // (asin(cos(30!)) = -pi/2+30!-k*pi with k of 32 digits keeps about 7, -pi/2+10^50-k*pi none); Home raises the precision
