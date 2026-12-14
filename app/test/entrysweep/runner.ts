@@ -236,7 +236,7 @@ export async function runSequence(r: Runner, seq: Sequence, stopAt?: string): Pr
         ["b1", deadPress(prev, now, kind === "bksp" ? "deleteBackward" : "deleteForward")],
         ["b2", sweepDigitsDropped(prev, now)],
         ["b5", separatorLeft(prev, now)],
-        ["b7", strayLeft(prev, now)],
+        ["b7", strayLeft(prev, now, walk?.before ?? (lastKind === "template" || lastKind === "type" ? beforeLast : undefined))],
       ] as [string, string | undefined][]) : []),
       ["s3", kind === "paste" ? pasteGlued(prev.value, now.value, clip) : undefined],
       ["b3", kind !== "enter" && nDigits(now.value) <= nDigits(prev.value) ? gluedDigits(prev.value, now.value) : undefined],
