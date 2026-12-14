@@ -7,11 +7,11 @@
 // it stays. Deselect walks the same chain back (SelectChain). A pure function of the line (offsets, latex and depth, as
 // boxes.ts reads them) and a range: unit-tested without MathLive. Loaded with MathLive (field.ts), outside the start chunk.
 import type { MathfieldElement } from "mathlive";
-import { DIFF, THIN, atomAfter, atomStart, depthAt, isInfixWord, latexAt } from "./boxes.ts";
+import { DIFF, MARK, PLACEHOLDER, THIN, atomAfter, atomStart, boxEmpty, depthAt, isInfixWord, latexAt, locate, powerAfter } from "./boxes.ts";
 import { inNumber } from "./numberRun.ts";
 import { level, parentOf, termRange } from "./term.ts";
 
-type Field = Pick<MathfieldElement, "getElementInfo" | "lastOffset">;
+type Field = Pick<MathfieldElement, "getElementInfo" | "lastOffset" | "getValue">;
 type LiveField = Field & Pick<MathfieldElement, "selection" | "position" | "focus">;
 /** A selection range as MathLive keeps it: the position before its first atom, the offset of its last atom. */
 export type Range = [number, number];
@@ -93,13 +93,29 @@ function stepsOnLevel(mf: Field, o: number, r: Range): Range[] {
 }
 
 /**
- * The next step of Select from the range `r` (collapsed: the cursor), or undefined where there is none: an empty line,
- * or the whole line already selected.
+ * R1019: the range is one □ (MathLive's caret in an empty box) that is all of its box, a power's empty base included (x²'s
+ * □, whose level holds the exponent too). Not a □ of Σ's, Π's, lim's or
+ * evaluate-at's two-box bound: there the box is MathLive's `□=□` (`□→□`), which the level's steps give.
  */
-export function growRange(mf: Field, r: Range): Range | undefined {
+function loneBox(mf: Field, lo: number, hi: number): boolean {
+  if (hi - lo !== 1 || latexAt(mf, hi) !== PLACEHOLDER) return false;
+  if (level(mf, hi).length === 1 || powerAfter(mf, hi)?.baseKind === "empty") return true;
+  // a box on the line's own level (∫'s integrand and variable, a mixed number's whole part, DMS's degrees)
+  const at = locate(mf, hi, false);
+  const box = at?.t.boxes[at.k];
+  return !!box && boxEmpty(mf, box) && !MARK.test(latexAt(mf, box.from)) && !MARK.test(latexAt(mf, box.e + 1));
+}
+
+/**
+ * The next step of Select from the range `r` (collapsed: the cursor), or undefined where there is none: an empty line,
+ * or the whole line already selected. `first`: no Select has taken a step yet, so a lone □ that is all of its box is
+ * itself the first step, never its owner (R1019); the next press takes the owner.
+ */
+export function growRange(mf: Field, r: Range, first = false): Range | undefined {
   const lo = Math.min(r[0], r[1]);
   const hi = Math.max(r[0], r[1]);
   if (mf.lastOffset < 1) return undefined;
+  if (first && loneBox(mf, lo, hi)) return [lo, hi];
   if (lo === hi) {
     // nothing selected: the term before the cursor, else the term after it, else the box the cursor is in
     const t = termRange(mf, lo) ?? termRange(mf, atomAfter(mf, lo));
@@ -132,7 +148,7 @@ export class SelectChain {
   /** Select: the range to select, or undefined where it stays (nothing to select, or the whole line). */
   grow(mf: Field, now: Range): Range | undefined {
     this.check(now);
-    const next = growRange(mf, now);
+    const next = growRange(mf, now, this.steps.length === 0);
     if (!next) return undefined;
     this.origin ??= now;
     this.steps.push(next);

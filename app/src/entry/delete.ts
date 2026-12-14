@@ -50,6 +50,7 @@ import {
   isOperator,
 } from "./boxes.ts";
 import { eNumberStart, numberRunStart } from "./numberRun.ts";
+import { level } from "./term.ts";
 import { fracTimes } from "./oneTerm.ts";
 
 type Field = Pick<
@@ -264,18 +265,32 @@ const CUT_ATOM = /^\\(?:int|sum|prod|lim)(?![A-Za-z])|^\\left\.[\s\S]*\\right\|$
  * R973: so does one that ends on evaluate-at's bar (⌫ on `\left.2\right|` left `_{□=□}`), and one that holds a mark between two
  * boxes of a template on its own level (par's or EQ's comma: xʸ on par's whole body left `par((8,(□)))`, the comma in a bracket).
  * ⌫ and Del stop at the grown selection: a filled template goes only after a press that showed it selected. True: it grew.
+ * R1019: a digit or a letter (`typed`) on all of one box (Σ's `□=□`, a call's `a,b`) replaces just that, never the template;
+ * where the box opens with the template's mark (∂, piecewise's `if`) the selection starts after it, so the mark stays.
  */
-export function wholeOp(mf: Pick<Field, "selection" | "position" | "getElementInfo" | "lastOffset">): boolean {
+export function wholeOp(mf: Pick<Field, "selection" | "position" | "getElementInfo" | "lastOffset">, typed = false): boolean {
   const [a, b] = mf.selection.ranges[0] ?? [mf.position, mf.position];
   const [lo, hi] = [Math.min(a, b), Math.max(a, b)];
   if (lo === hi) return false;
   const op = CUT_ATOM.test(latexAt(mf, hi));
+  if (typed && !op && allOfBox(mf, lo, hi)) {
+    const s = ownerOf(mf, lo)?.boxes.find((x) => x.from === lo)?.s ?? lo;
+    if (s === lo) return false;
+    mf.selection = { ranges: [[s, hi]] };
+    return true;
+  }
   const t = op ? boxTemplate(mf, hi) : cutTemplate(mf, lo, hi);
   if (!t || (op && t.start < lo)) return false;
   const [from, to] = [Math.min(lo, t.start), Math.max(hi, t.end)];
   if (from === lo && to === hi) return false;
   mf.selection = { ranges: [[from, to]] };
   return true;
+}
+
+/** R1019: the selection `lo`‥`hi` is all that one box below the line holds. */
+function allOfBox(mf: Pick<Field, "getElementInfo" | "lastOffset">, lo: number, hi: number): boolean {
+  const d = depthAt(mf, hi);
+  return d > 0 && latexAt(mf, lo) === "" && depthAt(mf, lo) === d && level(mf, hi).at(-1) === hi;
 }
 
 /**

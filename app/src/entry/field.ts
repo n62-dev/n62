@@ -383,7 +383,7 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
     }
   }
   if (a.kind === "type" && word !== undefined && joinWord(mf, a.text, word)) return void mf.focus(); // R358: the next letter of the word
-  if (a.kind === "insert" || a.kind === "type") wholeOp(mf);
+  if (a.kind === "insert" || a.kind === "type") wholeOp(mf, a.kind === "type" && /^[\p{L}\d]$/u.test(a.text));
   if (a.kind === "insert" && a.call) {
     typedCall(mf, a.latex, a.call);
     mf.focus();
