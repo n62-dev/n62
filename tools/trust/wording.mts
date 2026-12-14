@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R174: the rules of A93's "Why trust it" words, with no node import, so the generator of tests/golden/README.md (facts.mts) and the in-app page
-// (app/src/views/trustText.ts, from `virtual:about`'s `trust`) build the same sentences from the same counts. R372: the words are
-// in app/src/i18n/enTrust.ts (a table with {name} placeholders for the counts); tests/golden/README.md says them in English.
+// R174: the rules of A93's trust words, with no node import: the generator of tests/golden/README.md (facts.mts) builds its sentences
+// with them, and the in-app page (app/src/views/trustText.ts, R1018: its own paragraph) fills its counts the same way. R372: the words
+// are in app/src/i18n/enTrust.ts (a table with {name} placeholders for the counts).
 import { enTrust } from "../../app/src/i18n/enTrust.ts";
 
 /** A table of words: enTrust, or another language's. */
@@ -23,7 +23,7 @@ export function trapWord(table: TrustTable, id: string, part: "label" | "double"
 }
 
 /** The template with each {name} replaced by its value. */
-function fill(template: string, values: Readonly<Record<string, string>>): string {
+export function fill(template: string, values: Readonly<Record<string, string>>): string {
   return template.replace(/\{(\w+)\}/g, (_, k: string) => values[k] ?? `{${k}}`);
 }
 
@@ -69,16 +69,7 @@ export function trustSentences(f: TrustCounts, authorDate: string = AUTHOR_SOURC
 
 export const TRAP_CAPTION = "*The sign of the first double depends on the order the expression is evaluated in; the other doubles are what a plain IEEE double returns.*";
 
-/** How a refusal is written: the word and the quote marks. The markdown table uses its own, the page the level's. */
-export interface ShownStyle {
-  readonly refused: string;
-  readonly open: string;
-  readonly close: string;
-}
-export const MARKDOWN_STYLE: ShownStyle = { refused: "refused", open: '"', close: '"' };
-
-/** What N62 shows for a trap (R174f1): the golden row's mark and value; a row with no mark is a refusal and says so. One rule for
- *  the markdown table and the page, so a changed golden mark changes both. */
-export function trapShown(mark: string, expect: string, style: ShownStyle = MARKDOWN_STYLE): string {
-  return mark ? `${mark} ${expect}` : `${style.refused}: ${style.open}${expect}${style.close}`;
+/** What N62 shows for a trap (R174f1): the golden row's mark and value; a row with no mark is a refusal and says so. */
+export function trapShown(mark: string, expect: string): string {
+  return mark ? `${mark} ${expect}` : `refused: "${expect}"`;
 }
