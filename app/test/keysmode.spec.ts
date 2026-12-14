@@ -390,6 +390,33 @@ test.describe("R1017: keys mode in a unit box", () => {
     await expect(reading()).toHaveText("terameter kilojoule foot");
   });
 
+  test("R1017f1: F1 is the box's Help (R870), in keys and type mode; F2 to F5 are dead", async () => {
+    await boxes();
+    await keys(page, "Digit4", "Digit6"); // k, g
+    await expect(reading()).toHaveText("kilogram");
+    const state = () =>
+      page.evaluate(() => ({
+        view: window.n62.session.view,
+        sheet: window.n62.shell.sheet !== null,
+        box: window.n62.unitView?.view.activeId,
+        units: window.n62.unitView?.view.model("u1")?.slot.tokens.map((t) => `${t.prefix ?? ""}${t.unit}`),
+      }));
+    const kg = { view: "units", sheet: false, box: "u1", units: ["kg"] };
+    expect(await state()).toEqual(kg);
+    for (const mode of ["keys", "type"]) {
+      await keys(page, "F1");
+      await expect(page.getByTestId("sheet-title"), mode).toHaveText("Help: kg");
+      await keys(page, "Escape");
+      await backOnView(page);
+      expect(await state(), mode).toEqual(kg);
+      for (const f of ["F2", "F3", "F4", "F5"]) {
+        await keys(page, f);
+        expect(await state(), `${mode} ${f}`).toEqual(kg);
+      }
+      await keys(page, "Tab");
+    }
+  });
+
   test("Shift + Enter is the Enter cell's Shift layer: it calculates from the first box", async () => {
     await boxes(["Digit7", "KeyI", "Digit2"], "");
     await keys(page, "Digit9", "Shift+Enter"); // m in the first box, the second still empty
