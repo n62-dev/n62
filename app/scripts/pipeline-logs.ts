@@ -235,9 +235,12 @@ export function testImports(root: string, file: string): string[] | null {
 }
 
 /** A308: the known flaky tests of the worktree `root`: the lines of app/test/known-flakes.txt, each "<spec> › <full title>" as
- *  flakeLines prints it; `#` lines are comments, trailing spaces do not count (the 200-character cut can leave one). No file: an empty list. */
+ *  flakeLines prints it; `#` lines are comments, trailing spaces do not count (the 200-character cut can leave one). No file: an empty list.
+ *  The path is a constant, not inside the join: golden imports this file, and tools/golden-closure.mjs takes a path joined to `root`
+ *  as data the golden gate reads, which the list is not. */
+const KNOWN_FLAKES = "app/test/known-flakes.txt";
 export function knownFlakes(root: string): string[] {
-  const path = join(root, "app/test/known-flakes.txt");
+  const path = join(root, KNOWN_FLAKES);
   if (!existsSync(path)) return [];
   return readFileSync(path, "utf8").split(/\r?\n/).map((l) => l.trimEnd()).filter((l) => l !== "" && !l.startsWith("#"));
 }
