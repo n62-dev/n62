@@ -2680,6 +2680,12 @@ Digits:=40:; pc("g849-betad_icdf-tenth-1000-7-10-40",'betad_icdf(1/10,1000,7/10)
 // patch 0091-betad-icdf-bracket.patch
 // g849-betad_icdf-tenth-1-1e-20-40 (derived: x^(1/10) = 10^-20)
 Digits:=40:; pc("g849-betad_icdf-tenth-1-1e-20-40",'betad_icdf(1/10,1,10^-20)',1/10^200,1/10^212);
+// patch 0100-stop-flags-and-cut-proof.patch
+// g878-caught-integral-sqrt-exp-3acosh-neg2 (derived: exp(3*acosh(-2)) = -(2+sqrt(3))^3, principal values)
+Digits:=40:; try { int("a",x) } catch (err) { 0 }:; pc("g878-caught-integral-sqrt-exp-3acosh-neg2",'sqrt(exp(3*acosh(-2)))',i*(2+sqrt(3))^(3/2),1/10^35);
+// patch 0100-stop-flags-and-cut-proof.patch
+// g878-caught-integral-ln-2exp-3acosh-neg2 (derived: exp(3*acosh(-2)) = -(2+sqrt(3))^3, principal values)
+Digits:=40:; try { int("a",x) } catch (err) { 0 }:; pc("g878-caught-integral-ln-2exp-3acosh-neg2",'ln(2*exp(3*acosh(-2)))',ln(2)+3*ln(2+sqrt(3))+pi*i,1/10^35);
 // patch 0019-atan-exact-cut.patch
 // g135-deg-atan-2i (DEG, oracle)
 angle_radian:=0:; Digits:=40:; pc("g135-deg-atan-2i",'atan(2*i)',90+(3147292373094538001977241539068588825237/10^38)*i,1/10^35);
