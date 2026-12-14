@@ -64,6 +64,16 @@ describe("the desktop keys' place table (R1013)", () => {
   it("every keypad key has a place, a digit, a named key or a reason, and the hands and the F row hold", () => {
     expect(problems(desktop)).toEqual([]);
   });
+  it("R1017: every cell of the unit pad lies on a key with a place", () => {
+    const pad = parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../../spec/unit-pad.yaml"), "utf8")) as Record<string, { key: string }[]>;
+    const cells = ["keep", "ops", "prefixes", "units", "user"].flatMap((s) => pad[s] ?? []).map((c) => c.key);
+    const placed = (id: string): boolean => {
+      const p = desktop.places.keys.get(id);
+      return p?.code !== undefined || p?.digit !== undefined || p?.by !== undefined;
+    };
+    expect(cells.length).toBeGreaterThan(40);
+    expect(cells.filter((id) => !placed(id))).toEqual([]);
+  });
   it("is the table of the design note 2.1", () => {
     const at = (id: string) => desktop.places.keys.get(id);
     const row = (...ids: string[]) => ids.map((id) => at(id)?.code ?? at(id)?.digit);
