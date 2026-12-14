@@ -25,7 +25,7 @@ describe("the panel's keys (keysModel)", () => {
   it("draws the keyboard's rows with the F row, and each placed key with the keypad key it presses", () => {
     expect(keysModel(desktop, qwerty)).toHaveLength(6);
     for (const [code, face, shift] of [
-      ["KeyA", "sin", "sin⁻¹"], ["KeyQ", "Vars", "Chars"], ["KeyZ", "x²", "√"], ["KeyP", "+", "Ans"], ["KeyH", "◀", "⇤"], ["KeyL", "▶", "⇥"], ["KeyJ", "▼", ""], ["KeyK", "▲", ""],
+      ["KeyA", "sin", "sin⁻¹"], ["KeyQ", "Vars", "Chars"], ["KeyZ", "x²", "√"], ["KeyP", "+", "Ans"], ["KeyH", "◀", "⇤"], ["KeyL", "▶", "⇥"], ["KeyJ", "▼", "Undo"], ["KeyK", "▲", "Redo"],
       ["Digit3", "3", "π"], ["Enter", "Enter", "≈"], ["Backspace", "⌫", "Del"], ["F2", "Symb", ""], ["F5", "Units app", ""], ["F7", "U1", ""], ["F12", "U6", ""], ["F1", "Help", ""],
     ] as const) {
       expect(at(code).face, code).toBe(face);

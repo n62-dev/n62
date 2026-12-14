@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # Units as its own place (S98)
 
-**Status: open.** The owner picks two things (decisions.md "Needs the user", S98): Units keeps its own history (recommended) or none, and the bar takes a third tab. The mockup to look at on the phone: [mockups/units-place.html](../mockups/units-place.html). The frame is the owner's (2026-12-11), not reopened: Home stays Home with no units (P8); Units is a place of its own, sharing with Home two doors only: a name stored with its unit and σ, and the number into Home.
+**Status: decided** (owner, 2026-12-11, decisions.md; built by R1007 to R1012, R1029 and A302). Taken: a place with its own history (2.3 A), "units on this" on Shift + Tmpl (2.1) and the two doors (2.4), with way 1 for the entry (boxes after Enter); not taken: the third tab (2.1) and the inline slots (2.2). Below is the note as the owner read it; the built behaviour is docs/05 3.2 and 3.7. Its mockup: [mockups/units-place.html](mockups/units-place.html).
 
 ## 1. Evidence
 

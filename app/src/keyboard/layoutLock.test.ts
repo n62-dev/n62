@@ -302,6 +302,7 @@ describe("the desktop keys' places are in the lock (R1013)", () => {
     expect(lock.pins["places"]?.["d7"]).toBe("digit 7");
     expect(lock.pins["places"]?.["help"]).toBe("by Alt+Shift+M F1");
     expect(lock.pins["places"]?.["action.units"]).toBe("F5");
+    expect([lock.pins["places"]?.["shift.down"], lock.pins["places"]?.["shift.up"]]).toEqual(["undo", "redo"]); // R1031
     expect(lock.pins["places"]?.["numpad.NumpadAdd"]).toBe("add");
     expect(Object.keys(lock.pins["places"] ?? {}).length).toBeGreaterThan(keyboard.keys.length);
   });

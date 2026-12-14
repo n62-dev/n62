@@ -117,6 +117,24 @@ test.describe("R1014: keys mode on a desktop", () => {
     await line(page, "9120345");
   });
 
+  test("R1031: Shift + J and Shift + K are Undo and Redo, as a tap on the keypad's keys; in type mode J and K", async () => {
+    await start();
+    await keys(page, "Digit1", "KeyP", "Digit2");
+    await line(page, "1+2");
+    await page.locator('[data-key="undo"]').click(); // what the keypad's Undo gives here
+    await expect.poll(() => entryValue(page)).not.toBe("1+2");
+    const undone = await entryValue(page);
+    await page.locator('[data-key="redo"]').click();
+    await line(page, "1+2");
+    await focus(page);
+    await keys(page, "Shift+KeyJ");
+    await line(page, undone);
+    await keys(page, "Shift+KeyK");
+    await line(page, "1+2");
+    await keys(page, "Escape", "Tab", "Shift+KeyJ", "Shift+KeyK");
+    await line(page, "JK");
+  });
+
   test("Tab to type mode and back", async () => {
     await start();
     await keys(page, "Tab");

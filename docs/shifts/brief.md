@@ -61,7 +61,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N64 | [S99](packages/S99.md) the Units docs as a whole; the design note archived | sandra, Sonnet | `p1/sandra-unitsdocs` | A302 |
 | N68 | [R1017](packages/R1017.md) keys mode in Units: letters press the unit pad at their places | ron, Sonnet | `p1/ron-keysunits` | R1011, R1016 |
 | N69 | [S100](packages/S100.md) the desktop keys docs as a whole; the note archived | sandra, Sonnet | `p1/sandra-keysdocs` | R1017 |
 | N70 | [R1019](packages/R1019.md) Select then a digit replaces only the box | ron, Sonnet | `p1/ron-selectreplace` | – |
@@ -110,8 +109,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
-| C65e | [A308](packages/A308.md) known flaky e2e tests get the one rerun, also past a shared helper | annabell, Sonnet | `p1/annabell-knownflakes` | – |
-| C65f | [R1031](packages/R1031.md) keys mode: Shift + J Undo, Shift + K Redo | ron, Sonnet | `p1/ron-undokeys` | – |
 | C65g | [R1032](packages/R1032.md) a history row scrolls only when wider than the column; its ink never cut | ron, Sonnet | `p1/ron-rowink` | – |
 | C65h | [R1033](packages/R1033.md) every CSS font size from a type token | ron, Sonnet | `p1/ron-csstokens` | – |
 | C65i | [R1034](packages/R1034.md) the wide layout's type grows with the window (`--type-scale`) | ron, Sonnet | `p1/ron-typescale` | R1032, R1033 |

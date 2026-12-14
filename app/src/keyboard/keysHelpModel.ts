@@ -4,7 +4,7 @@
 // that it types its character, is the table's.
 import { enDesk } from "../i18n/enDesk.ts";
 import { legend } from "../i18n/index.ts";
-import { LINE_ENDS, type DesktopMap, type PlaceTarget } from "./desktopKeys.ts";
+import { LINE_ENDS, LINE_STEPS, type DesktopMap, type PlaceTarget } from "./desktopKeys.ts";
 import { keyboard, type Key, type Layer } from "./keyboard.ts";
 
 /** `[code, width in key units]`; "" is a gap. */
@@ -52,7 +52,8 @@ function keyText(key: Key, layer?: Layer): { face: string; shift: string } {
   if (key.id === "alpha") return { face: enDesk["desk.map.type"], shift: "" };
   if (key.id === "shift") return { face: enDesk["desk.map.shift"], shift: "" };
   const end = keyboard.byId.get(LINE_ENDS[key.id] ?? ""); // (◀ ▶ with Shift: ⇤ ⇥)
-  return { face: plain(key.label.primary), shift: plain((end ?? key).label.shift) };
+  const step = keyboard.byId.get(LINE_STEPS[key.id] ?? ""); // (▼ ▲ with Shift: Undo, Redo)
+  return { face: plain(key.label.primary), shift: plain(step ? step.label.primary : (end ?? key).label.shift) };
 }
 
 function pressed(map: DesktopMap, code: string): { face: string; shift: string; kind: HelpKind } | undefined {
