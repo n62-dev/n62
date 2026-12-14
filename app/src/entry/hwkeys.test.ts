@@ -307,10 +307,16 @@ describe("R131: % and the desktop keys", () => {
       for (const sheet of [false, true])
         expect(view(sheet, ev("4"), ev("Backspace"), ev("ArrowLeft"), ev("Enter"), ev("Escape")).got).toEqual(["d4:primary", "bksp:primary", "left:primary", "enter:primary", "esc:primary"]);
     });
-    it("Ctrl+C, Ctrl+A, Tab and a bare modifier are left alone; a typed { or | is dead (the entry line's only)", () => {
-      const r = view(false, ev("c", "KeyC", { ctrl: true }), ev("a", "KeyA", { ctrl: true }), ev("Tab"), ev("Shift"), ev("{"), ev("|"));
+    it("Ctrl+C, Ctrl+A, Shift+Tab and a bare modifier are left alone; a typed { or | is dead (the entry line's only)", () => {
+      const r = view(false, ev("c", "KeyC", { ctrl: true }), ev("a", "KeyA", { ctrl: true }), ev("Tab", "Tab", { shift: true }), ev("Shift"), ev("{"), ev("|"));
       expect(r.stopped).toEqual([false, false, false, false, true, true]);
       expect(r.got).toEqual(["dead", "dead"]);
+    });
+    it("R1017: Tab switches the mode as on the line; in keys mode a place presses its cell, Esc keeps the view's step, F5 is dead", () => {
+      const r = view(false, ev("Tab", "Tab"), ev("u", "KeyU"), ev("Escape", "Escape"), ev("F5", "F5"), ev("Tab", "Tab"));
+      expect(r.stopped).toEqual([true, true, true, true, true]);
+      expect(r.got).toEqual(["action fold", "div:undefined", "esc:primary", "dead", "action fold"]); // (Tab: onDesk with no key)
+      expect(desk.mode).toBe("type");
     });
   });
 

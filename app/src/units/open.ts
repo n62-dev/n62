@@ -507,8 +507,8 @@ const refusePaste = (c: RouteCtx): void => c.withClip((x) => x.refusePaste());
 
 /** The field: read-only, never MathLive's keyboard nor the system keyboard (inputmode none, as the entry line), with
  *  the entry line's macros (chips, ᴇ). The view's element holds the focus (tabindex -1, nothing editable in it, so no system
- *  keyboard) and its capture keydown gives a hardware key to the view's typing (R313, units/typed.ts: letters into the
- *  slot) and else down the keypad's path (entry/hwkeys.ts unitViewKey), from the field too; a paste (with the notice why, R895), a drop,
+ *  keyboard) and its capture keydown gives a hardware key to entry/hwkeys.ts unitViewKey, from the field too: keys mode's
+ *  places (R1017), then the view's typing (R313, units/typed.ts: letters into the slot), then the keypad's path; a paste (with the notice why, R895), a drop,
  *  a cut and the browser's own text input (an IME) are stopped. MathLive's own beforeinput for setPromptValue is not
  *  trusted and goes through (cancelling it would cancel the write). */
 function setUp(mf: MathfieldElement, element: HTMLElement, c: RouteCtx, hw: Hw, typing: HwTyping): void {
@@ -525,13 +525,7 @@ function setUp(mf: MathfieldElement, element: HTMLElement, c: RouteCtx, hw: Hw, 
   };
   enforce();
   mf.addEventListener("focusin", enforce);
-  element.addEventListener("keydown", (ev) => {
-    // R313: with no sheet open the view's own typing looks first (letters into the slot, `^2`), then the keypad's path
-    if (c.shell.sheet === null && typing.key(ev)) {
-      ev.preventDefault();
-      ev.stopPropagation();
-    } else hw.unitViewKey(ev, c.entry, c.shell.sheet !== null, () => refusePaste(c)); // (R303: in hwkeys.ts)
-  }, { capture: true });
+  element.addEventListener("keydown", (ev) => hw.unitViewKey(ev, c.entry, c.shell.sheet !== null, () => refusePaste(c), typing), { capture: true });
   const stop = (ev: Event): void => {
     if (ev.type === "beforeinput" && !ev.isTrusted) return;
     if (ev.type === "paste") refusePaste(c); // R895: stopped with its reason

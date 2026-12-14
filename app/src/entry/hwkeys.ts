@@ -165,9 +165,19 @@ function pressChord(ev: KeyboardEvent, tg: HwTarget, only?: (t: DeskTarget) => b
  *  lives on the keys), and with a sheet open over the view (`sheet`: Find) a letter types into its query (`onLetter`,
  *  route.ts typeLetter); with none a letter does nothing here, as does anything else (`dead`): R313, the view's typing
  *  (units/typed.ts) takes letters into the slot as a unit's symbol before this runs. R512: a dead press is `tg.onDead`, counted as on the line.
- *  A paste (Ctrl+V, no sheet) is `paste()`: the view gives it a notice (R895). Copy and select all stay MathLive's; Tab and the bare modifiers the browser's. */
-export function unitViewKey(ev: KeyboardEvent, tg: HwTarget, sheet: boolean, paste: () => void): void {
+ *  A paste (Ctrl+V, no sheet) is `paste()`: the view gives it a notice (R895). Copy and select all stay MathLive's; the bare
+ *  modifiers and Shift + Tab the browser's.
+ *  R1017: first keys mode (keyboard/keysMode.ts), as on the line: a letter or a digit presses the pad's cell at its place
+ *  (Shift: the cell's Shift layer), F7 to F12 the user cells, Tab switches the mode; Esc keeps the view's own step, and F5 has
+ *  no tab to open from here. `typed`: the view's typing (R313), which looks next, with no sheet open. Shift + Enter is the
+ *  table's, as on the line: the Enter cell's Shift layer. */
+export function unitViewKey(ev: KeyboardEvent, tg: HwTarget, sheet: boolean, paste: () => void, typed?: { key(ev: KeyboardEvent): boolean }): void {
   if (ev.isComposing) return;
+  if ((ev.key !== "Escape" && ev.code !== "F5" && keysModeKey(ev, tg)) || (!sheet && typed?.key(ev))) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    return;
+  }
   const mod = isChord(ev);
   if (mod && (ev.key === "c" || ev.key === "a")) return;
   if (["Tab", "Shift", "Control", "Alt", "Meta"].includes(ev.key)) return;
@@ -176,6 +186,7 @@ export function unitViewKey(ev: KeyboardEvent, tg: HwTarget, sheet: boolean, pas
   if (mod && !sheet && ev.key.toLowerCase() === "v") return paste(); // R895: a paste, refused with its notice (no paste event follows a stopped keydown)
   if (mod) return void (pressChord(ev, tg, (t) => !("action" in t && t.action === "fold")) || tg.onDead(ev.repeat));
   if (sheet && /^[A-Za-z]$/.test(ev.key)) return tg.onLetter(ev.key, ev.repeat);
+  if (!sheet && ev.key === "Enter" && ev.shiftKey && pressChord(ev, tg)) return; // R1017: the Enter cell's Shift layer, evaluate now
   const ch = typedChar(ev);
   const k = controlKey(ev) ?? (ch.length === 1 ? keypadKeyOf(ch, tg.decimalComma) : undefined);
   if (k) tg.onKey(k[0], k[1], ev.repeat);
