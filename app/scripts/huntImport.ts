@@ -4,9 +4,12 @@
 // whose expect differs from the hunt's oracle_value is listed, not written. A task a golden file already holds (its id, or
 // its lines at its settings) is skipped, so a second run adds nothing. A find is written as `status: "pending"` in
 // precision.yaml (home.yaml has no pending); once the golden stage lists it NOW PASSING, the status is removed.
-//   node scripts/huntImport.ts home      # from app/; the Home tasks (the other kinds: G533, G534)
+// G533: HUNT-2's tasks ("raw, home and cas") that have an oracle give one row per view (Home, CAS) and digits pair; their
+// `raw` and `shown` fields are Giac's and N62's answers, not a source.
+//   node scripts/huntImport.ts home      # from app/; the Home tasks
+//   node scripts/huntImport.ts raw       # HUNT-2's tasks with an oracle (the other kinds: G534)
 import { spawnSync } from "node:child_process";
-import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -20,7 +23,11 @@ export interface HuntTask {
   kind?: string;
   input?: string;
   steps?: { input?: string; shown?: string; settings?: { angle?: Angle; digits?: number } }[];
-  settings?: { angle?: Angle; digits?: number; decimalComma?: boolean };
+  /** A list in the raw tasks: each input ran at every digits of it. */
+  settings?: { angle?: Angle; digits?: number | number[]; decimalComma?: boolean };
+  /** N62's answer by view and digits ("cas12"): never a source, read only to see whether a CAS answer is a number. */
+  shown?: Record<string, string>;
+  note?: string;
   /** The digits the result was first entered with, before it was redrawn at `settings.digits`. */
   entered?: { digits: number };
   oracle?: string;
@@ -33,13 +40,14 @@ export interface HuntTask {
 
 export interface GoldenRow {
   id: string;
+  kind?: "cas";
   input?: string;
   steps?: { input: string; angle?: Angle }[];
   before?: string[];
   own?: boolean;
   consts?: Record<string, { value: string; unc: string }>;
   settings?: { angle?: Angle; digits?: number };
-  oracle: string;
+  oracle?: string;
   expect?: string;
   mark?: string;
   source: string;
@@ -62,6 +70,8 @@ export interface Converted {
 
 const HUNT = "docs/archive/arch-review-2026-11-10/hunt-tasks.yaml";
 export const HEADER = "  # --- hunt of the arch review 2026-11-10 (G509) ---";
+/** The task kind of HUNT-2's decision list. */
+export const RAW = "raw, home and cas";
 /** oracle_value is printed with 25 digits: two guard digits are left out of the comparison. */
 const VALUE_DIGITS = 23;
 
@@ -96,6 +106,17 @@ const RESPELLED: Record<string, string> = { "hunt-4.8-a": CANCELS, "hunt-4.8-b":
 /** The package that fixes each of HUNT.md's finds with a Home task and an oracle_value (G355: the g355-* rows; G322: patch 0043). */
 const FIND_FIX: Record<string, string> = { H1: "G355", H2: "G322" };
 
+const UNDECIDED = "G533: refused as undecided (Giac's floor flips with Digits), the value is 1; no package yet";
+const LAST_DIGIT = "G533: shows 16.34628202041 under ⚠, the 13th digit wrong (16.34628202039860...); no package yet";
+
+/** HUNT-2's rows still failing, by row id: written as pending. Its H2-class finds pass since G322. */
+const RAW_PENDING: Record<string, string> = {
+  "hunt2-floorceil-124-home12": UNDECIDED,
+  "hunt2-floorceil-124-home30": UNDECIDED,
+  "hunt2-int-67-home30": LAST_DIGIT,
+  "hunt2-int-67-cas30": LAST_DIGIT,
+};
+
 /** The constants a hunt line holds by name (pasc_<id>): Find's value and standard uncertainty, as home.yaml writes them. */
 const CONSTS: Record<string, { value: string; unc: string }> = { G: { value: "6.67430E-11", unc: "0.00015E-11" } };
 
@@ -114,7 +135,7 @@ function rewriteCall(text: string, name: string, to: (arg: string) => string): s
 
 /** The hunt's oracle expression in the names of oracle.py's namespace. */
 export function goldenSpelling(oracle: string): string {
-  let t = oracle.replace(/^.* if False else /, "").replace(/\blog\(/g, "ln(");
+  let t = oracle.replace(/^.* if False else /, "").replace(/\blog\(/g, "ln(").replace(/(?<![\w.])psi\(/g, "mp.psi(");
   t = rewriteCall(t, "todeg", (a) => `((${a})*180/pi)`);
   return rewriteCall(t, "deg", (a) => `(${/^'.*'$/.test(a) ? `mpf(${a})` : a}*pi/180)`);
 }
@@ -174,12 +195,12 @@ export function agrees(expect: string, value: string, digits: number): boolean {
 const norm = (line: string): string => line.replace(/\s+/g, "").replace(/(\d)E([+-]?\d)/g, "$1e$2");
 
 /** The lines a case runs, each with its angle, and the digits: two cases with one key compute the same thing. */
-function runKey(c: { input?: string; latex?: string; before?: string[]; steps?: { input?: string; latex?: string; angle?: Angle }[]; settings?: { angle?: Angle; digits?: number } }): string {
+function runKey(c: { kind?: string; input?: string; latex?: string; before?: string[]; steps?: { input?: string; latex?: string; angle?: Angle }[]; settings?: { angle?: Angle; digits?: number } }): string {
   const angle = c.settings?.angle ?? "rad";
   const lines = c.steps
     ? c.steps.map((s) => [norm(s.input ?? s.latex ?? ""), s.angle ?? "rad"])
     : [...(c.before ?? []), c.input ?? c.latex ?? ""].map((l) => [norm(l), angle]);
-  return JSON.stringify([lines, c.settings?.digits ?? 12]);
+  return JSON.stringify([...(c.kind === "cas" ? ["cas"] : []), lines, c.settings?.digits ?? 12]);
 }
 
 export function readHeld(repo: string): Held {
@@ -188,8 +209,8 @@ export function readHeld(repo: string): Held {
     const doc = parse(readFileSync(join(repo, "tests/golden", file), "utf8")) as { cases: (Parameters<typeof runKey>[0] & { id: string; kind?: string; beforeCas?: string[]; beforeHome?: string[]; relaunch?: boolean })[] };
     for (const c of doc.cases) {
       held.ids.set(c.id, file);
-      // only a plain Home run can be the same task as a Home task of the hunt
-      if ((file !== "home.yaml" && file !== "precision.yaml") || c.kind || c.beforeCas || c.beforeHome || c.relaunch) continue;
+      // only a plain Home or CAS run can be the same task as one of the hunt
+      if ((file !== "home.yaml" && file !== "precision.yaml") || (c.kind && c.kind !== "cas") || c.beforeCas || c.beforeHome || c.relaunch) continue;
       held.runs.set(runKey(c), `${file}:${c.id}`);
     }
   }
@@ -211,7 +232,7 @@ function candidate(t: HuntTask): { file: GoldenFile; row: GoldenRow } | { why: s
   if (!t.steps && /\bpasr_\d/.test(t.input!)) return { why: "a chip of a CAS result (the gate makes chips of Home steps only)" };
 
   const angle = t.settings?.angle ?? "rad";
-  const digits = t.settings?.digits ?? 12;
+  const digits = (t.settings?.digits as number | undefined) ?? 12;
   const lines: { input: string; angle: Angle }[] = [
     ...(SESSION[t.id] ?? []).map((s) => ({ input: s.input, angle: s.angle ?? ("rad" as Angle) })),
     ...(t.steps ? t.steps.map((s) => ({ input: s.input!, angle: s.settings?.angle ?? angle })) : [{ input: t.input!, angle }]),
@@ -243,6 +264,76 @@ function candidate(t: HuntTask): { file: GoldenFile; row: GoldenRow } | { why: s
   return { file: "home.yaml", row: { id: t.id, ...(consts ? { consts } : {}), steps, ...rest } };
 }
 
+const HOME_DIGITS = [12, 30] as const;
+
+/** A CAS answer that is one number (a list, a symbolic form or a refusal is not). */
+const NUMBER = /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/;
+
+/** The elements of a `{a,b}` list's oracle_value. */
+const count = (value: string): number => value.split(",").length;
+
+interface Candidate {
+  file: GoldenFile;
+  row: GoldenRow;
+}
+
+/** The rows of a HUNT-2 task before the oracle ran (Home, then CAS, each at 12 and 30 digits), or why there is none. */
+function rawCandidates(t: HuntTask, held: Held): { rows: Candidate[]; why: { id: string; why: string }[] } {
+  const none = (why: string): { rows: Candidate[]; why: { id: string; why: string }[] } => ({ rows: [], why: [{ id: t.id, why }] });
+  const find = /^find (H\d+)/.exec(t.result)?.[1];
+  if (!find && !t.result.startsWith("pass") && !t.result.startsWith("refused")) return none(t.result);
+  if (!t.oracle || t.oracle_value === undefined) return none("no oracle");
+  const angle = t.settings?.angle ?? "rad";
+  const input = t.input!;
+  const settings = (digits: number): Pick<GoldenRow, "settings"> => {
+    const s = { ...(angle === "deg" ? { angle } : {}), ...(digits !== 12 ? { digits } : {}) };
+    return Object.keys(s).length ? { settings: s } : {};
+  };
+  const finding = find ? `HUNT-2 ${find} class; ${FIND_FIX[find] ?? noPackage(find)}` : undefined;
+  // a right value N62 shows under ⚠ keeps that mark: oracle.py never derives it
+  const warn = /under ⚠/.test(t.note ?? "");
+  const note = finding ?? (warn ? `${t.id}: the right value under ⚠, as designed` : undefined);
+  const mark = warn ? "⚠" : t.mark;
+  const state = (id: string, held: string | undefined): Pick<GoldenRow, "status" | "note"> => {
+    const pending = RAW_PENDING[id];
+    return pending ? { status: "pending", note: pending } : held ? { note: held } : {};
+  };
+  const tail = (id: string, digits: number): Omit<GoldenRow, "id" | "input"> => {
+    const { status, note: said } = state(id, note);
+    return {
+      ...settings(digits),
+      oracle: goldenSpelling(t.oracle!),
+      ...(mark ? { mark } : {}),
+      source: "oracle",
+      ...(status ? { status } : {}),
+      ...(said ? { note: said } : {}),
+    };
+  };
+  const rows: Candidate[] = HOME_DIGITS.map((digits) => {
+    const id = `${t.id}-home${digits}`;
+    // home.yaml runs a plain row at 12 digits and has no pending
+    return { file: digits === 12 && !RAW_PENDING[id] ? "home.yaml" : "precision.yaml", row: { id, input, ...tail(id, digits) } };
+  });
+  // a task a golden row holds as typed (G322's rows) has its CAS rows there as well
+  const inHome = HOME_DIGITS.map((digits) => held.runs.get(runKey({ input, ...settings(digits) }))).find((h) => h !== undefined);
+  const why: { id: string; why: string }[] = [];
+  const solve = /^solve\(/.test(input);
+  if (inHome) why.push({ id: `${t.id}-cas`, why: `input held by ${inHome}` });
+  else
+    for (const digits of HOME_DIGITS) {
+      const id = `${t.id}-cas${digits}`;
+      if (solve) {
+        // rule C (HUNT-2.md): the solutions shown are the distinct real roots, which the oracle's list holds
+        const roots = count(t.oracle_value);
+        const said = `rule C: ${roots} distinct real root(s), as the oracle lists them${note ? `; ${note}` : ""}`;
+        const row: GoldenRow = { id, kind: "cas", input: `size(${input})`, ...settings(digits), expect: String(roots), mark: "=", source: "derived", ...state(id, said) };
+        rows.push({ file: "precision.yaml", row });
+      } else if (NUMBER.test(t.shown?.["cas12"] ?? "")) rows.push({ file: "precision.yaml", row: { id, kind: "cas", input, ...tail(id, digits) } });
+      else why.push({ id, why: "the CAS answer is no number" });
+    }
+  return { rows, why };
+}
+
 function missing(name: string): never {
   throw new Error(`huntImport: no value for the constant pasc_${name}`);
 }
@@ -253,12 +344,18 @@ function noPackage(find: string): never {
 
 const CASE_LINE = /^\s*- (\{.*\})\s*$/;
 
+/** A row as the golden files write it (oracle.py rewrites only the rows it fills). */
+const flow = (value: unknown): string =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+    ? `{ ${Object.entries(value).map(([k, v]) => `${k}: ${flow(v)}`).join(", ")} }`
+    : JSON.stringify(value);
+
 /** oracle.py --write on a scratch file of these rows: each row's line with its expect and mark, and its PROBLEM lines. */
 function runOracle(repo: string, py: string, file: GoldenFile, rows: GoldenRow[]): { line: string; row: GoldenRow; problems: string[] }[] {
   const dir = mkdtempSync(join(tmpdir(), "huntImport-"));
   try {
     const path = join(dir, file); // oracle.py derives marks by the file's name
-    writeFileSync(path, `cases:\n${rows.map((r) => `  - ${JSON.stringify(r)}`).join("\n")}\n`);
+    writeFileSync(path, `cases:\n${rows.map((r) => `  - ${flow(r)}`).join("\n")}\n`);
     const run = spawnSync(py, [join(repo, "tests/golden/oracle.py"), "--write", path], { encoding: "utf8" });
     if (run.status !== 0 && run.status !== 1) throw new Error(`huntImport: oracle.py failed: ${run.stderr}`);
     const lines = readFileSync(path, "utf8").split("\n").filter((l) => CASE_LINE.test(l));
@@ -273,24 +370,42 @@ function runOracle(repo: string, py: string, file: GoldenFile, rows: GoldenRow[]
   }
 }
 
+/** The file's text with `lines` at the end of the block under HEADER (which is added at the end when it is missing). */
+export function underHeader(text: string, lines: string[]): string {
+  const all = text.replace(/\n$/, "").split("\n");
+  let at = all.indexOf(HEADER);
+  if (at < 0) at = all.push(HEADER) - 1;
+  const next = all.findIndex((l, i) => i > at && l.startsWith("  # --- "));
+  all.splice(next < 0 ? all.length : next, 0, ...lines);
+  return `${all.join("\n")}\n`;
+}
+
 export function convert(tasks: HuntTask[], held: Held, repo: string, py: string): Converted {
   const runs = new Map(held.runs);
   const listed: Converted["listed"] = [];
   const wanted: { task: HuntTask; file: GoldenFile; row: GoldenRow }[] = [];
   for (const task of tasks) {
-    const c = candidate(task);
-    if ("why" in c) {
-      listed.push({ id: task.id, why: c.why });
-      continue;
+    let candidates: Candidate[] = [];
+    if (task.kind === RAW) {
+      const r = rawCandidates(task, held);
+      candidates = r.rows;
+      listed.push(...r.why);
+    } else {
+      const c = candidate(task);
+      if ("why" in c) listed.push({ id: task.id, why: c.why });
+      else candidates = [c];
     }
-    const heldIn = held.ids.get(c.row.id);
-    const key = runKey(c.row);
-    const same = runs.get(key);
-    if (heldIn) listed.push({ id: task.id, why: `id held by ${heldIn}` });
-    else if (same) listed.push({ id: task.id, why: `input and settings held by ${same}` });
-    else {
-      runs.set(key, `${c.file}:${c.row.id}`);
-      wanted.push({ task, ...c });
+    for (const c of candidates) {
+      const id = task.kind === RAW ? c.row.id : task.id;
+      const heldIn = held.ids.get(c.row.id);
+      const key = runKey(c.row);
+      const same = runs.get(key);
+      if (heldIn) listed.push({ id, why: `id held by ${heldIn}` });
+      else if (same) listed.push({ id, why: `input and settings held by ${same}` });
+      else {
+        runs.set(key, `${c.file}:${c.row.id}`);
+        wanted.push({ task, ...c });
+      }
     }
   }
   const rows: Converted["rows"] = [];
@@ -302,6 +417,8 @@ export function convert(tasks: HuntTask[], held: Held, repo: string, py: string)
       const digits = row.settings?.digits ?? 12;
       const expect = out.row.expect;
       if (out.problems.length) listed.push({ id: row.id, why: `oracle.py: ${out.problems.join("; ")}` });
+      // a count of roots has no oracle expression: expect is the row's own
+      else if (row.oracle === undefined) rows.push({ file, row: out.row, line: out.line });
       else if (typeof expect !== "string" || !agrees(expect, task.oracle_value!, digits)) listed.push({ id: row.id, why: `oracle.py gives ${String(expect)}, oracle_value is ${task.oracle_value}` });
       else if (row.mark && out.row.mark !== row.mark) listed.push({ id: row.id, why: `oracle.py marks ${out.row.mark}, the hunt ${row.mark}` });
       else {
@@ -317,21 +434,22 @@ export function convert(tasks: HuntTask[], held: Held, repo: string, py: string)
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const kinds = process.argv.slice(2);
-  if (kinds.join(" ") !== "home") {
-    console.error("usage: node scripts/huntImport.ts home   (the other kinds of the hunt: G533, G534)");
+  const kind = kinds.join(" ");
+  if (kind !== "home" && kind !== "raw") {
+    console.error("usage: node scripts/huntImport.ts home|raw   (the other kinds of the hunt: G534)");
     process.exit(2);
   }
   const repo = resolve(fileURLToPath(new URL("../../", import.meta.url)));
   const common = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: repo, encoding: "utf8" }).stdout.trim();
   const py = oracleVenvPython(repo, common ? resolve(common, "..") : repo);
   if (py === null) throw new Error(`huntImport: no oracle venv; set it up: ${setupLine}`);
-  const { rows, listed } = convert(readHunt(repo).filter((t) => t.kind === undefined), readHeld(repo), repo, py);
+  const tasks = readHunt(repo).filter((t) => t.kind === (kind === "raw" ? RAW : undefined));
+  const { rows, listed } = convert(tasks, readHeld(repo), repo, py);
   for (const file of ["home.yaml", "precision.yaml"] as const) {
     const lines = rows.filter((r) => r.file === file).map((r) => r.line);
     if (!lines.length) continue;
     const path = join(repo, "tests/golden", file);
-    const header = readFileSync(path, "utf8").includes(HEADER) ? "" : `${HEADER}\n`;
-    appendFileSync(path, `${header}${lines.join("\n")}\n`);
+    writeFileSync(path, underHeader(readFileSync(path, "utf8"), lines));
     console.log(`${file}: ${lines.length} rows added`);
   }
   for (const l of listed) console.log(`not written: ${l.id}: ${l.why}`);
