@@ -40,8 +40,8 @@
 # before, √x on the unit after (R803: drawn as on the main keypad, the x is the unit's place);
 # ⌫ removes the factor left of the caret (R808: ◀ ▶ ▲ ▼ move the caret, units and powers act at it; a power key again takes the power off). The slot fills as you press and its reading in words shows
 # under the formula (S1 guard 2: it still catches a slip from M to m). Enter goes to the next slot (an empty slot
-# means no unit); after the last unit slot comes the end slot "→ should be", where Enter evaluates; a flick up on
-# Enter (Shift + Enter) evaluates from any slot. Math opens Find on units, for everything not on the pad; with an
+# means no unit) and evaluates in the last (the end slot while → Check is on, R349); Shift + Enter evaluates from any
+# slot. Math opens Find on units, for everything not on the pad; with an
 # empty query it shows the units menu (spec/units-menu.yaml), so the G2's way (Units, category, unit) is still there.
 #
 # Ids: Find's unit ids (`unit:<id>` in the index) and prefix ids (`pfx:<id>`; u = µ, oC = °C, deg = °, ohm = Ω).
