@@ -129,21 +129,6 @@ test.describe("at 412 × 915", () => {
     await lastRowReachable(page);
   });
 
-  // R830, R939: five rows, Export › as 4: key 4 opens Export › at both phone sizes (R770: the rows scroll in the viewport, none below the floor)
-  for (const [width, height] of [[412, 915], [360, 740]] as const)
-    test(`the History's five rows keep their floor at ${width} × ${height}, key 4 opens Export › (R830)`, async ({ page }) => {
-      await page.setViewportSize({ width, height });
-      await open(page);
-      await tap(page, ["d1", "add", "d2", "enter"]); // a result, so Export › is on
-      await expect(page.locator('[data-testid="result"]')).toHaveCount(1);
-      await openSheet(page, "home menu");
-      const rows = await sheet(page).locator('[role^="menuitem"]').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
-      expect(rows).toHaveLength(5);
-      for (const r of rows) expect(r.height).toBeGreaterThanOrEqual(36);
-      await tap(page, ["d4"]);
-      await expect(page.getByTestId("sheet-title")).toHaveText(/› Export$/);
-    });
-
   test("a list row never goes below the floor of 36 px, and a step row's ◀ ▶ buttons are at least 44 × 44 px (R876: Mode has none, Digits and Preset open a list; Key vibration's Strength and Length have them)", async ({ page }) => {
     await openSheet(page, "mode digits");
     for (const b of await sheet(page).locator('[role^="menuitem"]').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height)))
@@ -216,6 +201,24 @@ test.describe("at 412 × 915", () => {
     const [s, pad] = await Promise.all([boxOf(page, '[role="menu"]'), boxOf(page, ".pad")]);
     expect(s.y + s.height).toBeLessThanOrEqual(pad.y + 1);
   });
+});
+
+// R830, R939: five rows, Export › as 4: key 4 opens Export › at both phone sizes (R770: the rows scroll in the viewport, none below the floor)
+test.describe("the History's ☰", () => {
+  for (const [width, height] of [[412, 915], [360, 740]] as const)
+    test(`the History's five rows keep their floor at ${width} × ${height}, key 4 opens Export › (R830)`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await open(page);
+      await tap(page, ["d1", "add", "d2", "enter"]);
+      // R1024: a finished row, not only a drawn one: ☰ takes its rows when it opens, and Export › is off while the row is pending
+      await expect(page.locator('.history [data-status="done"]')).toHaveCount(1);
+      await openSheet(page, "home menu");
+      const items = sheet(page).locator('[role^="menuitem"]');
+      await expect(items).toHaveCount(5);
+      for (const r of await items.evaluateAll((els) => els.map((e) => e.getBoundingClientRect()))) expect(r.height).toBeGreaterThanOrEqual(36);
+      await tap(page, ["d4"]);
+      await expect(page.getByTestId("sheet-title")).toHaveText(/› Export$/);
+    });
 });
 
 // R194f1: Numbers has seven rows (the Word row is the last), two of them with a button per value; at 360 × 740 they need
