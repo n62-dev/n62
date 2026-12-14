@@ -5,7 +5,7 @@
 //   node app/scripts/pipeline-logs.ts files <vitest|e2e|golden> <log>   # the failing files, sorted, unique
 //   node app/scripts/pipeline-logs.ts timing <vitest|e2e|golden> <log>  # exit 0 when every failing item is a timing test
 //   node app/scripts/pipeline-logs.ts mismatch <vitest|e2e> <log>      # prints the message, exit 0, when the parsed count differs from the runner's own
-//   <changed files, one per line on stdin> | node app/scripts/pipeline-logs.ts rerunnable e2e <log> [<worktree>]   # A129: exit 0 when the failures may be flakes (A284: the worktree's specs say which changed test modules they import)
+//   <changed files, one per line on stdin> | node app/scripts/pipeline-logs.ts rerunnable e2e <log> [<worktree>]   # A129: exit 0 when the failures may be flakes (A284: the worktree's specs say which changed test modules they import; A308: its app/test/known-flakes.txt)
 //   node app/scripts/pipeline-logs.ts flakelines e2e <log>             # A129: one "<spec> › <title>" per failing test, cut to 200 characters
 //   node app/scripts/pipeline-logs.ts names <vitest|e2e|golden> <log>  # A130: line 1 the log line's text, line 2 every failing test; exit 1, no output, when none is parsed
 // Only erasable TypeScript syntax (Node runs this file).
@@ -234,13 +234,25 @@ export function testImports(root: string, file: string): string[] | null {
   return [...seen];
 }
 
+/** A308: the known flaky tests of the worktree `root`: the lines of app/test/known-flakes.txt, each "<spec> › <full title>" as
+ *  flakeLines prints it; `#` lines are comments, trailing spaces do not count (the 200-character cut can leave one). No file: an empty list.
+ *  The path is a constant, not inside the join: golden imports this file, and tools/golden-closure.mjs takes a path joined to `root`
+ *  as data the golden gate reads, which the list is not. */
+const KNOWN_FLAKES = "app/test/known-flakes.txt";
+export function knownFlakes(root: string): string[] {
+  const path = join(root, KNOWN_FLAKES);
+  if (!existsSync(path)) return [];
+  return readFileSync(path, "utf8").split(/\r?\n/).map((l) => l.trimEnd()).filter((l) => l !== "" && !l.startsWith("#"));
+}
+
 /** A129: an e2e failure the branch cannot have written, worth one rerun before a fix round: 1 to FLAKE_CAP parsed failing
  *  tests that agree with Playwright's own count, nothing interrupted or left unrun, no failing test's spec in `changed`
  *  (the branch's diff against phase-1, repo paths), and not the Playwright config in it. A284: a changed file under app/test/
  *  that is not a spec blocks the rerun only when a failing spec imports it (`imports`: testImports on the worktree, one call per
  *  failing spec file); a changed file that is not a .ts module (a fixture, a page), the config's reporter, a spec whose imports
- *  `imports` cannot tell, or no `imports` at all: it blocks as before. */
-export function rerunnable(check: Check, log: string, changed: string[], imports?: (file: string) => string[] | null): boolean {
+ *  `imports` cannot tell, or no `imports` at all: it blocks as before. A308: when every failing test is in `known` (knownFlakes,
+ *  matched whole as flakeLines prints it), what a failing spec imports does not block; everything else still does. */
+export function rerunnable(check: Check, log: string, changed: string[], imports?: (file: string) => string[] | null, known: string[] = []): boolean {
   if (check !== "e2e") return false;
   const items = failedItems(check, log);
   if (items.length < 1 || items.length > FLAKE_CAP || countMismatch(check, log) !== null) return false;
@@ -248,7 +260,7 @@ export function rerunnable(check: Check, log: string, changed: string[], imports
   if (changed.includes("app/playwright.config.ts")) return false;
   const shared = changed.filter((p) => p.startsWith("app/test/") && !p.endsWith(".spec.ts"));
   if (shared.some((p) => !p.endsWith(".ts") || TEST_ALWAYS.has(p))) return false;
-  if (shared.length > 0) {
+  if (shared.length > 0 && !flakeLines(check, log).every((l) => known.includes(l.trimEnd()))) {
     if (!imports) return false;
     for (const f of new Set(items.map((i) => i.file))) {
       const reach = imports(f);
@@ -304,7 +316,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
   }
   const log = readFileSync(path, "utf8");
   const c = check as Check;
-  if (cmd === "rerunnable") process.exit(rerunnable(c, log, readFileSync(0, "utf8").split(/\r?\n/).filter(Boolean), root ? (f) => testImports(root, f) : undefined) ? 0 : 1);
+  if (cmd === "rerunnable") process.exit(rerunnable(c, log, readFileSync(0, "utf8").split(/\r?\n/).filter(Boolean), root ? (f) => testImports(root, f) : undefined, root ? knownFlakes(root) : []) ? 0 : 1);
   if (cmd === "names") { const r = failNames(c, log); if (r) console.log(`${r.head}\n${r.list}`); process.exit(r ? 0 : 1); }
   if (cmd === "flakelines") { for (const l of flakeLines(c, log)) console.log(l); process.exit(0); }
   if (cmd === "mismatch") { const m = countMismatch(c, log); if (m !== null) console.log(m); process.exit(m !== null ? 0 : 1); }

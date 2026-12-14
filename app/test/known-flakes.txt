@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# A308: known flaky e2e tests. A run's e2e red made only of these gets the one rerun also when the branch changed a shared test helper
+# (app/scripts/pipeline-logs.ts, rerunnable). One "<spec> › <full title>" per line, as the log's FLAKE lines print it (cut to 200
+# characters), matched whole. Each entry's comment names the package that fixes it, if any; a package that fixes a flake deletes its
+# line and comment. Wall-clock tests are not listed here: they are in E2E_TIMING (pipeline-logs.ts).
+# R1023
+approxline.spec.ts › control: on a fresh view Shift + Enter then 1 ÷ 3 Enter keeps working (the prefix order)
+# R1023
+approxline.spec.ts › control: a selection is wrapped, not evaluated (Select twice on 2+3)
+# no fixing row
+benchmark.spec.ts › replay › t07 0xFF AND 0x3C, shown in binary
+# no fixing row
+copyselection.spec.ts › Function, Symb line: x^2 selected, Shift + Select copies x^2; with nothing selected it is a dead press
+# no fixing row
+core.spec.ts › core list › c48 Android back closes the Tmpl sheet, and the next keys work
+# no fixing row
+enginefail.spec.ts › the wasm does not load: the note says so, with Reload, and a tap on it starts the engine again
+# no fixing row
+findrows.spec.ts › a Find key builds only the rows in view plus a margin, and a hit that stays keeps its row
+# R1024
+fit.spec.ts › at 412 × 915 › the History's five rows keep their floor at 360 × 740, key 4 opens Export › (R830)
+# R1024
+fit.spec.ts › at 412 × 915 › the History's five rows keep their floor at 412 × 915, key 4 opens Export › (R830)
+# no fixing row
+fold.spec.ts › R740: unfolded, Store ▶ on a pick has no New name… row (the keys are there)
+# no fixing row
+fold.spec.ts › R740: folded, the sheet's last row is New name…: it brings the keys up, the sheet stays, letters type the name
+# no fixing row
+fold.spec.ts › folded: a tap picks, the second inserts and unfolds; a hold copies and a swipe deletes with the keys down, a recall unfolds and Store ▶ keeps the keys down; a letter types; ☰ rises over
+# no fixing row
+fold.spec.ts › a layer closed under a sheet leaves no history entry: the slice or its swipe with ☰ open, Android back, Shift + ᴇ's Store ▶
+# no fixing row
+foldbar.spec.ts › unfolding from the folded bar: ⌃ and a 30 px drag up from ☰ that opens nothing, on the lift; a tap on the free stretch does nothing (R773)
+# no fixing row
+linetouch.spec.ts › a tap puts the caret at the touched term, on a scrolled line too
+# no fixing row
+matrixedit.spec.ts › a tall matrix keeps the line in sight: its grid scrolls, and the edited cell in row 10 is written
+# no fixing row
+matrixsize.spec.ts › 2 adds a column of zeros at the end (Enter on the highlighted menu row)
+# no fixing row
+matrixsize.spec.ts › 3 and 4 delete the row and the column under the highlight (a tap on the menu row picks it)
+# no fixing row
+matrixsize.spec.ts › a 1 × 1 matrix keeps its cell: Delete row and Delete column say so and change nothing
+# R1027
+namefield.spec.ts › the round trip by keys: ΔT stored, Vars, its input copies ΔT, a relaunch: Vars shows ΔT = 5 each time
+# no fixing row
+namestore.spec.ts › ΔT, a backup, Memory's Clear all, the restore on the same page: Vars shows ΔT = 5, the stored pair DeltaT as ΔT (G394f1)
+# no fixing row
+nodigit.spec.ts › tapping a no-digit row puts no digit on the line (oracle: sin(10^2000) = +0.2678…, not the shown double)
+# R1026
+persist.spec.ts › a kept line the store hands over after the 1 s cap is kept for the next start
+# R1026
+persist.spec.ts › a kept line whose chip entry is missing comes back without that chip, still parseable
+# R1026
+presets.spec.ts › a hide while a preset is being named keeps the half-typed line, not the name (R123)
+# R1026
+presets.spec.ts › C while naming clears the name only: the line comes back after the prompt and its kept copy stays (R123)
+# no fixing row
+settings.spec.ts › fit at 360 × 740: every Settings level reaches all its rows, the keys uncovered
+# no fixing row
+sheetsview.spec.ts › 360 × 740 › (a) Copy ›: the sheet lies in the history area and clear of the keypad
+# no fixing row
+sheetsview.spec.ts › 412 × 915 › (a) Copy ›: the sheet lies in the history area and clear of the keypad
+# no fixing row
+sheetsview.spec.ts › 412 × 915 › (a) the stats sheet: the sheet lies in the history area and clear of the keypad
+# no fixing row
+solve.spec.ts › Solve: E1 p(x)=4 after p(x):=x² in Home gives x = 2, p stays the function, also after a reload (R56b)
+# no fixing row
+store.spec.ts › Shift + ᴇ (Store ▶) opens it for the picked row; Esc leaves value ▶ on the line
+# no fixing row
+tasks.spec.ts › ui tasks, the clipboard › u02 (active, ui) Copy the last result: state and budget
+# no fixing row
+tasks.spec.ts › ui tasks › u03 (active, ui) Reuse the result before last: state and budget
+# no fixing row
+tips.spec.ts › a key press only closes the tips; so does a tap on the keypad, and Android back
+# no fixing row
+unittap.spec.ts › R801: a tap on a unit slot, 412 × 915 › a tap on a history row, then the hardware key m, still types into the slot
+# no fixing row
+unittap.spec.ts › R801: a tap on a unit slot, 360 × 740 › a tap on a history row, then the hardware key m, still types into the slot
