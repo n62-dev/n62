@@ -295,7 +295,7 @@ Positions use our rows and columns (`spec/keyboard.yaml`); the reference's id is
 | Rows 0–2 | R3: U1–U6 in columns 0–1; the round pad in columns 2–3; Help \| Esc, Undo \| Redo, Select \| Deselect in columns 4–5, Shift as docs/06 3b; the bar and results mode: [archive](archive/04-built-2026-11.md) section 60 | P12, S2, R15c, R146, R723 |
 | Shift + 6, Shift + 9 | the G2's palettes: relations and logic; symbols and Greek with `!` and ∞ | P12 |
 | Help (row 0, col 4, id `help`) [the G2's Help on this cell] | the syntax and example of the function at the cursor, else Find (R197; Insert replaces the call, R324); Shift = Settings (R146). The ☰ key (id `menu`, R278) retired with R723: ☰ is on the bar | R197, R723; docs/06 3b |
-| Esc (row 0, col 5), Undo \| Redo (row 1, cols 4–5) | Esc stops a running job, closes Settings, goes back one sheet level, drops a picked row, else clears the line (also the hardware Escape); Undo and Redo are dead without an entry line; Shift cells: docs/06 3b; [archive](archive/04-built-2026-11.md) section 5 | R15c, R15c2, R146 |
+| Esc (row 0, col 5), Undo \| Redo (row 1, cols 4–5) | Esc stops a running job, closes Settings, goes back one sheet level, drops a picked row, else clears the line (hardware: 5.6); Undo and Redo are dead without an entry line; Shift cells: docs/06 3b; [archive](archive/04-built-2026-11.md) section 5 | R15c, R15c2, R146 |
 | Select \| Deselect (row 2, cols 4–5, ids `select`, `deselect`) | Select grows the entry line's selection by the box model, Deselect walks it back; Shift + Select = Copy (the line's selection, else what a hold on the picked row's result copies, else the last finished row's; a dead press with none or in an app with nothing selected); Shift + Deselect = Paste (Paste's own path, `paste.ts`). Copy is also ☰ 5 and a hold on a row's input or result; Paste is any system paste | R279, R723, R727 |
 | ☰ on the bar (the G2's Menu key [r3c4]) | app menus; Home/CAS: one numbered list of five (Delete, Share, Clear, Export ›, Copy as ›) on the picked row, else the last result (decisions.md S2); Store ▶ is Shift + ᴇ, Copy Shift + Select, no buttons (R940) | P8, S2, S9 |
 | User keys | U1–U6, all empty, with tap and Shift, Alpha behind a switch (off; on once for a stored Alpha slot; else the tap); set in Settings › Your keys: a slot opens Find with Places; a tap on an empty slot (the tap or Shift; Alpha + an empty key is the tap) opens that key's own sheet of slots, no dead press | R15b, R15c, R705, R821, R848 |
@@ -345,6 +345,9 @@ Every press counts 1: a key (Shift, Alpha and Enter too), each letter typed in F
 **A product of names is drawn with a dot (R354, R355; owner, 2026-11-16):** names entered apart are a product (`ab`), one name only when entered as one (R358: a free word is a name before what follows it, `\operatorname{RATE}x` is drawn RATE·x); rows, Symb, Copy, `.tex` and the entry line (drawing only) show a dot; the stored LaTeX never holds it. In full: [archive](archive/04-built-2026-11.md) sections 56 and 58.
 
 **Names: one registry, `engine/nameRegistry.ts` (G393; owner, 2026-11-16):** a defined name is a display paired with an ASCII Giac name, a bijection all readers use (a reader that allocates none, a Num line, Copy as Python, the budget's rows, refuses a new display: `input/parseNames.ts` storedNames, R1003). In full: [archive](archive/04-built-2026-11.md) section 58.
+
+### 5.6 Keys mode
+A hardware key presses the keypad key at its place; one table, `spec/keyboard.yaml` `desktop:` ([05](05-ui-plan.md) 3.9).
 
 ---
 
