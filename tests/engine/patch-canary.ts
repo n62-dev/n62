@@ -394,6 +394,11 @@ const CANARIES: [string, string, RegExp, string][] = [
   // x = -1, right i): by pow (0018's cause) and by in_normalize_sqrt, which takes a square factor of x^3 out of the root
   ["0099-pow-of-pow-any-odd-root-free-base.patch", "giac-2.1.0/src/gen.cc", /return inv\(pow\(base\._SYMBptr->feuille,exponent,contextptr\),contextptr\);\s*if \(u==at_pow && !has_i\(base\)\)\{/, "if (u==at_inv && base._SYMBptr->feuille.type==_SYMB"],
   ["0099-pow-of-pow-any-odd-root-free-base.patch", "giac-2.1.0/src/sym2poly.cc", /if \(is_one\(expnum\) && is_integer\(arg\[0\]\)\)\s*continue;\s*if \(is_one\(expnum\) && arg\[0\]\.type==_SYMB\)\{/, "static gen in_normalize_sqrt(const gen & e,vecteur & L,bool keep_abs,GIAC_CONTEXT){"],
+  // G878, patch 0100: integrate0 restores keep_acosh_asinh after a normal return only, so a stopped or failed integral leaves
+  // acosh unevaluated for every later input
+  ["0100-stop-flags-and-cut-proof.patch", "giac-2.1.0/src/intg.cc", /keep_acosh_asinh\(true,contextptr\);\s*gen res=integrate0_\(e,x,remains_to_integrate,contextptr\);\s*keep_acosh_asinh\(b_acosh,contextptr\);/, "static gen integrate0(const gen & e,const identificateur & x,gen & remains_to_integrate,GIAC_CONTEXT){"],
+  // the same patch: caseval resets the interrupt flags only, none of the flags set for a scope
+  ["0100-stop-flags-and-cut-proof.patch", "giac-2.1.0/src/gen.cc", /ctrl_c=false;\s*interrupted=false;\s*caseval_begin=time\(0\);/, "if (args.substr(0,8)==\"ckevery \"){"],
 ];
 
 const tar = tarball(SOURCES.giac);
