@@ -439,6 +439,7 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   const from = a.kind === "insert" && a.latex.startsWith("#@") && mf.selectionIsCollapsed ? mf.position : undefined;
   const last = mf.lastOffset;
   const base = a.kind === "insert" ? emptyBase(mf) : undefined; // R989: a key into a power's empty base, which ⌫ takes back
+  const at = a.kind === "insert" && mf.selectionIsCollapsed ? mf.position : undefined; // R1020: where the key inserts
   if (a.kind === "insert" && a.latex.includes("#@")) selectENumber(mf);
   if (a.kind === "insert" && (isPower(a) || isDms(a)) && !mf.selectionIsCollapsed) {
     // R17: a selection is the base of a power key, in brackets unless it is one plain term (#@^{2} alone would raise
@@ -469,6 +470,7 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   if (a.kind === "type" && word !== undefined) started(mf, a.text, word); // R358: a word's first letter
   if (isDms(a)) keyDone(mf, { dms: true });
   else if (base !== undefined) keyDone(mf, { base });
+  else if (at !== undefined) keyDone(mf, { before: at });
   if (a.kind === "insert" && a.latex === GROW_MATRIX) grown?.add(mf); // R185: this matrix grows
   if (a.kind === "cmd") settle(mf, a.name); // R27b (F23): ◀ ▶ ▲ ▼ and the trackpad stop only at a box
   if (a.kind === "cmd" && "drag" in a) crossRun(mf, a.name); // R867: a drag step goes over a whole number or name
