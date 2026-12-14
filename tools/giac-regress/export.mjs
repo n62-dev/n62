@@ -729,6 +729,16 @@ export function build(cases) {
   // paid for an MPFR lngamma at millions of bits for the same unevaluated answer (58 s on phase-1's engine, 0.03 s now).
   check.push("// g848f1-igamma-huge-a-time-30 (derived: Giac's time() of the evaluation, in seconds, under 2)", `Digits:=40:; pc("g848f1-igamma-huge-a-time-30",'when(time(evalf(igamma(10^(10^6),1/10,1),30))<2,1,0)',1,1/10^30);`);
   nCheck++;
+  // Patch 0100 (G878), written lines: int("a",x) throws inside integrate0_ and is caught; integrate0 restored keep_acosh_asinh
+  // after a normal return only, so for the rest of that input acosh(-2) stayed as typed, the cut was not proved and evalf at
+  // Digits 40 took the conjugate. One line is one evaluation, so caseval's reset at the start of the next cannot hide it.
+  for (const [id, expr, value] of [
+    ["g878-caught-integral-sqrt-exp-3acosh-neg2", "sqrt(exp(3*acosh(-2)))", "i*(2+sqrt(3))^(3/2)"],
+    ["g878-caught-integral-ln-2exp-3acosh-neg2", "ln(2*exp(3*acosh(-2)))", "ln(2)+3*ln(2+sqrt(3))+pi*i"],
+  ]) {
+    patched.push("// patch 0100-stop-flags-and-cut-proof.patch", `// ${id} (derived: exp(3*acosh(-2)) = -(2+sqrt(3))^3, principal values)`, `Digits:=40:; try { int("a",x) } catch (err) { 0 }:; pc("${id}",'${expr}',${value},1/10^35);`);
+    nPatched++;
+  }
   for (const [mode, n, tag, value] of [
     ["DEG", 0, "deg", "90+(3147292373094538001977241539068588825237/10^38)*i"],
     ["GRAD", 2, "grad", "100+(3496991525660597779974712821187320916930/10^38)*i"],

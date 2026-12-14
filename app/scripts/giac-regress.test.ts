@@ -89,7 +89,9 @@ describe("giac-regress exporter", () => {
     // G848f1: one written check line, g848f1-igamma-huge-a-time-30 (igamma of a huge a evaluated in under 2 s; stock is as fast)
     // G849: patch 0091's seven written g849-betad_icdf-* lines (an answer within 2 s, Digits 40 inside [0, 1], a float t,
     // the ln B of a parameter of 1000, the symmetry at a = b = 1000, the 1-z side of (1/10,1000,7/10), the root 10^-200)
-    expect([r.nCheck, r.nPatched]).toEqual([5, 220]);
+    // G878: patch 0100's two written g878-caught-integral-* lines
+    expect([r.nCheck, r.nPatched]).toEqual([5, 222]);
+    expect(r.patched.match(/\/\/ patch 0100-stop-flags-and-cut-proof\.patch\n/g)).toHaveLength(2);
     expect(r.check).toContain(`pc("g848f1-igamma-huge-a-time-30",'when(time(evalf(igamma(10^(10^6),1/10,1),30))<2,1,0)',1,1/10^30);`);
     expect(r.patched.match(/\/\/ patch 0081-int-mobius-substitution-remainder-factor\.patch\n/g)).toHaveLength(3);
     expect(r.patched.match(/\/\/ patch 0082-sum-residue-assumed-index\.patch\n/g)).toHaveLength(5);

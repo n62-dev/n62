@@ -72,6 +72,11 @@ std::string jnum(double d) {
 // timeout and the step budget count from here and `ctrl_c` from a previous interrupt is cleared.
 void startClock() {
   giac::ctrl_c = giac::interrupted = false;
+  // G878 (as patch 0100 in caseval): flags and names Giac sets for a scope only, left set by a stopped or failed evaluation
+  giac::keep_acosh_asinh(false, ctx());
+  giac::atan_tan_no_floor(false, ctx());
+  giac::do_lnabs(true, ctx());
+  if (ctx()->quoted_global_vars) ctx()->quoted_global_vars->clear();
 #ifdef TIMEOUT
   giac::caseval_begin = time(0);
 #ifndef N62_STOCK_GIAC  // A71: the stock build (GIAC_PATCHES=none) lacks the members patches 0002 and 0004 add: a whole-second timeout, no step budget
