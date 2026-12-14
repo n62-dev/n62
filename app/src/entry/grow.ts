@@ -7,11 +7,11 @@
 // it stays. Deselect walks the same chain back (SelectChain). A pure function of the line (offsets, latex and depth, as
 // boxes.ts reads them) and a range: unit-tested without MathLive. Loaded with MathLive (field.ts), outside the start chunk.
 import type { MathfieldElement } from "mathlive";
-import { DIFF, MARK, PLACEHOLDER, THIN, atomAfter, atomStart, boxEmpty, depthAt, isInfixWord, latexAt, locate } from "./boxes.ts";
+import { DIFF, MARK, PLACEHOLDER, THIN, atomAfter, atomStart, boxEmpty, depthAt, isInfixWord, latexAt, locate, powerAfter } from "./boxes.ts";
 import { inNumber } from "./numberRun.ts";
 import { level, parentOf, termRange } from "./term.ts";
 
-type Field = Pick<MathfieldElement, "getElementInfo" | "lastOffset">;
+type Field = Pick<MathfieldElement, "getElementInfo" | "lastOffset" | "getValue">;
 type LiveField = Field & Pick<MathfieldElement, "selection" | "position" | "focus">;
 /** A selection range as MathLive keeps it: the position before its first atom, the offset of its last atom. */
 export type Range = [number, number];
@@ -93,12 +93,13 @@ function stepsOnLevel(mf: Field, o: number, r: Range): Range[] {
 }
 
 /**
- * R1019: the range is one □ (MathLive's caret in an empty box) that is all of its box. Not a □ of Σ's, Π's, lim's or
+ * R1019: the range is one □ (MathLive's caret in an empty box) that is all of its box, a power's empty base included (x²'s
+ * □, whose level holds the exponent too). Not a □ of Σ's, Π's, lim's or
  * evaluate-at's two-box bound: there the box is MathLive's `□=□` (`□→□`), which the level's steps give.
  */
 function loneBox(mf: Field, lo: number, hi: number): boolean {
   if (hi - lo !== 1 || latexAt(mf, hi) !== PLACEHOLDER) return false;
-  if (level(mf, hi).length === 1) return true;
+  if (level(mf, hi).length === 1 || powerAfter(mf, hi)?.baseKind === "empty") return true;
   // a box on the line's own level (∫'s integrand and variable, a mixed number's whole part, DMS's degrees)
   const at = locate(mf, hi, false);
   const box = at?.t.boxes[at.k];

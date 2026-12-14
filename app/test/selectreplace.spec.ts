@@ -29,11 +29,13 @@ const SUM = `\\sum_{${PH}=${PH}}^{${PH}}\\left(${PH}\\right)`;
 // (Select stops on evaluate-at's bar; a key then takes the whole template, R973)
 const EVAL = `\\left.${PH}\\right|`;
 
-/** The presses, the selection after the first Select, and the line after the digit that follows it. */
-const CASES: { name: string; presses: string; box: string; line: string }[] = [
+/** The presses, the selection after the first Select, and the line after the digit that follows it; `textbook`: that entry only. */
+const CASES: { name: string; presses: string; box: string; line: string; textbook?: true }[] = [
   { name: "Σ's lower limit", presses: "tmpl:sum select d2", box: `${PH}=${PH}`, line: `\\sum_2^{${PH}}\\left(${PH}\\right)` },
   { name: "evaluate-at's body", presses: "tmpl:evalat select d3", box: PH, line: `\\left.3\\right|_{${PH}=${PH}}` },
   { name: "sin's argument", presses: "sin select d3", box: PH, line: "\\sin\\left(3\\right)" },
+  // (line entry's x² on an empty line is `^2`: no base box to select)
+  { name: "x²'s empty base", presses: "sq select d3", box: PH, line: "3^2", textbook: true },
   { name: "sin before a fraction", presses: "d1 div d2 left left left sin select d3", box: PH, line: "1\\sin\\left(3\\right)" },
 ];
 
@@ -43,7 +45,7 @@ test.beforeEach(async ({ page }) => {
 
 for (const view of ["home", "cas"] as const)
   for (const entry of ["textbook", "line"] as const)
-    for (const c of CASES) {
+    for (const c of CASES.filter((c) => entry === "textbook" || !c.textbook)) {
       test(`R1019 ${view} ${entry}, ${c.name}: Select takes the box, the digit replaces only it`, async ({ page }) => {
         const got = await lines(page, view, entry, c.presses);
         const [, selected] = got.at(-2) as [string, string];
@@ -55,6 +57,24 @@ for (const view of ["home", "cas"] as const)
         } else expect(line).toBe(c.line);
       });
     }
+
+// (the box's opening mark is the template's: all of the box selected, a digit replaces what follows the mark)
+for (const view of ["home", "cas"] as const)
+  for (const entry of ["textbook", "line"] as const)
+    test(`R1019 ${view} ${entry}: a digit on ∂'s whole numerator keeps the ∂`, async ({ page }) => {
+      const got = await lines(page, view, entry, "tmpl:deriv select select d3");
+      expect((got.at(-1) as [string, string])[0]).toBe(`\\frac{\\partial3}{\\partial${PH}}`);
+    });
+
+test("R1019 piecewise: a digit on a whole condition cell keeps its if", async ({ page }) => {
+  // (▶ goes from the first value's □ to its condition's □)
+  const got = await lines(page, "home", "textbook", "tmpl:cases right select select d3");
+  const [before] = got.at(-2) as [string, string];
+  const [line] = got.at(-1) as [string, string];
+  expect((got.at(-2) as [string, string])[1]).toContain("\\text{if");
+  expect(line).toContain("\\text{if");
+  expect(line).toBe(before.replace(new RegExp(`(\\\\text\\{if[ ~]*\\})\\\\placeholder\\{\\}`), "$13"));
+});
 
 test("R1019 Σ, evaluate-at and sin: a second Select takes the whole template", async ({ page }) => {
   for (const [key, whole] of [["tmpl:sum", SUM], ["tmpl:evalat", EVAL], ["sin", `\\sin\\left(${PH}\\right)`]] as const) {

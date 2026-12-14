@@ -2,6 +2,7 @@
 // R279: Select's chain on lines as MathLive 0.111.1 numbers them (offsets, latex, depth; the fixtures follow term.test.ts,
 // and selectgrow.spec.ts checks the same steps on the real field). A range is [position before, last atom].
 import { describe, expect, test } from "vitest";
+import { wholeOp } from "./delete.ts";
 import { SelectChain, growRange, type Range } from "./grow.ts";
 
 type Atom = [latex: string, depth: number];
@@ -185,7 +186,32 @@ describe("R1019: the first Select on an empty box takes that box, never its owne
     for (const p of [2, 4]) expect(two(HOLES, p)).toEqual([[p - 1, p], [0, 5]]);
     expect(two([["", 0], [H, 0]], 1)).toEqual([[0, 1], undefined]);
   });
+  test("a power's empty base: the □, then the power", () => {
+    // x² on an empty line, □^2: 1 □, 2 (exponent), 3 `2`, 4 the power
+    expect(two([["", 0], [H, 0], ["", 1], ["2", 1], ["^2", 0]], 1)).toEqual([[0, 1], [0, 4]]);
+  });
   test("a □ beside other content is no box of its own: 2+□ grows to the line", () => {
     expect(growRange(field([["", 0], ["2", 0], ["+", 0], [H, 0]]), [2, 3], true)).toEqual([0, 3]);
+  });
+});
+
+describe("R1019: a digit on all of a box that opens with its template's mark keeps the mark", () => {
+  /** wholeOp for a typed digit on `r`: whether it moved the selection, and the selection it left. */
+  function typed(atoms: Atom[], r: Range): [boolean, Range] {
+    const mf = { ...field(atoms), position: r[1], selection: { ranges: [r] } };
+    const moved = wholeOp(mf, true);
+    return [moved, mf.selection.ranges[0] as Range];
+  }
+  test("∂'s numerator ∂□ and a filled denominator ∂x: from after the ∂", () => {
+    // \frac{\partial□}{\partial x}: 1 (numerator), 2 ∂, 3 □, 4 (denominator), 5 ∂, 6 x, 7 the fraction
+    const DERIV: Atom[] = [["", 0], ["", 1], ["\\partial", 1], [H, 1], ["", 1], ["\\partial", 1], ["x", 1], ["\\frac{}{}", 0]];
+    expect(typed(DERIV, [1, 3])).toEqual([true, [2, 3]]);
+    expect(typed(DERIV, [4, 6])).toEqual([true, [5, 6]]);
+  });
+  test("a piecewise condition cell: from after its `if`", () => {
+    // \begin{cases}□ & \text{if }□\end{cases}: 1 (value), 2 □, 3 (condition), 4-6 `if `, 7 □, 8 the table
+    const PIECES: Atom[] = [["", 0], ["", 1], [H, 1], ["", 1], ["\\text{i}", 1], ["\\text{f}", 1], ["\\text{ }", 1], [H, 1], ["\\begin{cases}\\end{cases}", 0]];
+    expect(typed(PIECES, [3, 7])).toEqual([true, [6, 7]]);
+    expect(typed(PIECES, [1, 2])).toEqual([false, [1, 2]]);
   });
 });
