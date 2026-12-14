@@ -110,7 +110,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
-| C65e | [A308](packages/A308.md) known flaky e2e tests get the one rerun, also past a shared helper | annabell, Sonnet | `p1/annabell-knownflakes` | – |
 | C65f | [R1031](packages/R1031.md) keys mode: Shift + J Undo, Shift + K Redo | ron, Sonnet | `p1/ron-undokeys` | – |
 | C65g | [R1032](packages/R1032.md) a history row scrolls only when wider than the column; its ink never cut | ron, Sonnet | `p1/ron-rowink` | – |
 | C65h | [R1033](packages/R1033.md) every CSS font size from a type token | ron, Sonnet | `p1/ron-csstokens` | – |
