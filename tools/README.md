@@ -50,7 +50,7 @@ Desktop probes (no device): `tools/probes/` checks what the engine, the parser a
 
 `N62_ORACLE_MEM_MB` (default 4096; 0: none) caps the address space of the sweep's and the Find census' Python oracle (A298): a case past it is the skip `oracle memory cap (<n> MB)`, not an out-of-memory kill of the lane.
 
-Trust facts (no device; from `app/`): `npm run trust:check` compares README.md's "Why trust it" and `tests/golden/README.md`'s counts with the files; `npm run trust:refresh` runs `oracle.py --counts` and rewrites both (A93; A91 runs it at the tag). `TRUST_SKIP_ORACLE=1` skips the Python step; `ORACLE_PYTHON` picks the interpreter.
+Trust facts (no device; from `app/`): `npm run trust:check` compares the table and "The counts" of `tests/golden/README.md` with the files; `npm run trust:refresh` runs `oracle.py --counts` and rewrites both (A93; A91 runs it at the tag). `TRUST_SKIP_ORACLE=1` skips the Python step; `ORACLE_PYTHON` picks the interpreter.
 
 Docs check (no device): `node tools/docs-check.mjs` checks every Markdown link and the docs' size budgets; `npm run gate` runs it (S7). `docs-check.test.mjs` tests it on fixture repos (the pipeline's `docs` check runs both). `line-baseline.yaml` lists the source files over 800 lines at their allowed size (A22; the docs check reads it).
 
