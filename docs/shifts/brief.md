@@ -61,7 +61,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N71 | [R1020](packages/R1020.md) line ⌫ after asin keeps the ^ | ron, Sonnet | `p1/ron-lineasinbksp` | – |
 | N72 | [R1024](packages/R1024.md) fit History flake: wait | ron, Sonnet | `p1/ron-fithistorywait` | – |
 | N73 | [R1023](packages/R1023.md) approxline flake: poll | ron, Sonnet | `p1/ron-approxwait` | – |
 | N74 | [R1026](packages/R1026.md) presets, persist flakes: store waits | ron, Sonnet | `p1/ron-keptlinewait` | – |
