@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R372: the words of Settings › Help and about › Why trust it, and of README.md's generated section (tools/trust/wording.mts
+// R372: the words of Settings › Help and about › Why trust it, and of tests/golden/README.md's generated block (tools/trust/wording.mts
 // reads this table too, so the two say the same). No node import: the page loads it with its own chunk (views/trustText.ts).
 // {name} is a count the generated facts fill in (tools/trust/facts.mts); no number is written here. A label in backticks is
-// markdown for the README; the page drops the backticks. English only so far.
+// markdown for that block; the page drops the backticks. English only so far.
 export const enTrust = {
   "trust.golden": "{answers} recorded answers, {open} of them open cases. {computed} expected values are computed independently of Giac ({mpmath} by mpmath, {exact} by exact arithmetic); {crossChecked} more are hand-derived or reference values cross-checked by machine; the other {handOrGuard} are hand-derived expected results or behaviour guards.",
   "trust.patches": "{total} Giac patches. {sent} sent to the author: he wrote that {reported} should be integrated and applied {applied} in his {authorDate} source, with differences being resolved; {waiting} more wait for his answer; {notSent} not sent.",

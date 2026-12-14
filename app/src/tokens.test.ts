@@ -102,3 +102,23 @@ describe("design tokens (R12b)", () => {
     expect(hits, `${hits.length} raw font sizes:\n${hits.join("\n")}`).toEqual([]);
   });
 });
+
+// R1034 (docs/05 3.9, 3.10): the type scale is its base sizes times --type-scale, which the wide layout raises with the window's
+// width. --fs-value is not in it: an em, of a text that already scales.
+const TYPE_BASE: Record<string, number> = {
+  "--fs-cell": 10, "--fs-legend": 11, "--fs-caption": 12, "--fs-small": 13, "--fs-note": 14, "--fs-ui": 15, "--fs-body": 16, "--fs-key-fn": 17,
+  "--fs-glyph": 18, "--fs-key": 20, "--fs-input": 22, "--fs-result": 26, "--fs-entry": 28, "--fs-card-max": 17, "--lh-small": 16,
+};
+
+describe("the type scale (R1034)", () => {
+  const css = stripComments(readFileSync(join(SRC, "style.css"), "utf8"));
+  it("every --fs-* token and --lh-small is its base size times --type-scale", () => {
+    const got = [...css.matchAll(/(--fs-[\w-]+|--lh-small)\s*:\s*([^;}]+)/g)].map((m) => `${m[1]}: ${(m[2] as string).trim()}`).filter((d) => !d.startsWith("--fs-value:"));
+    const want = Object.entries(TYPE_BASE).map(([name, px]) => `${name}: calc(${px}px * var(--type-scale))`);
+    expect(got.sort()).toEqual(want.sort());
+  });
+  it("the bar declares the tokens too, at a scale of 1: it keeps its sizes (docs/03 rule 9)", () => {
+    expect(css).toMatch(/:root,\s*\.bar\s*\{[^}]*--fs-note\s*:/);
+    expect(css).toMatch(/(?<![\w,]\s*)\.bar\s*\{\s*--type-scale:\s*1;\s*\}/);
+  });
+});

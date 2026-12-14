@@ -282,6 +282,9 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: var(--legend-h) 1fr;
     min-height: var(--key-h);
+    /* R1034: a key's row is sized by its min-height alone, never by what it draws: the wide layout's larger faces would share the
+       rows unevenly, and differently in the unit view (docs/03 rule 8). fit.ts fits the text into the key */
+    contain: size;
     min-width: 0;
     padding: 0 var(--key-pad) var(--sp-05);
     border: 0;

@@ -89,7 +89,7 @@ describe(".github/workflows/release.yml", () => {
     expect(steps[golden]?.run).toMatch(/grep -qx 'GOLDEN GATE PASSED'/);
   });
 
-  it("the README's Why trust it is checked in the golden step, after npm ci and before the gate (A93)", () => {
+  it("the trust counts of tests/golden/README.md are checked in the golden step, after npm ci and before the gate (A93)", () => {
     const run = steps[at(/npm run golden/)]?.run ?? "";
     expect(run.indexOf("npm ci")).toBeGreaterThan(-1);
     expect(run.indexOf("npm run trust:check")).toBeGreaterThan(run.indexOf("npm ci"));

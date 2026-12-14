@@ -684,9 +684,10 @@ BUILD_RE='^(app/|spec/|find/|tests/(golden|tasks)/|tools/(trust|third-party|find
 e2e_selected() { grep -qE "$E2E_RE"; }
 build_selected() { grep -qE "$BUILD_RE"; }
 # A279: what `npm run trust:check` reads (tools/trust/facts.mts, cli.mts): the golden files and oracle-counts.json (tests/golden/, the
-# trust table of tests/golden/README.md among them), README.md's trust block, the Giac patch list and the files and the tool itself
+# table and counts of tests/golden/README.md among them), the Giac patch list and the files and the tool itself
 # (tools/trust/). A changed file of these plans the trust check, after docs and before typecheck; a golden row without
-# `npm run trust:refresh` from app/ cost G804 a whole round on stale counts.
+# `npm run trust:refresh` from app/ cost G804 a whole round on stale counts. README.md is no longer read (A304); its pattern stays:
+# a needless check is harmless.
 TRUST_RE='^(tests/golden/|README\.md$|engine/giac/patches/|tools/trust/)'
 trust_selected() { grep -qE "$TRUST_RE"; }
 

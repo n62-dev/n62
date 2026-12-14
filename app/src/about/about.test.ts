@@ -140,13 +140,13 @@ describe("About trust facts (A94)", () => {
   });
 });
 
-/** The n62 cell of each row of README's trap table, and the n62 line of each trap on the page, in trap order. */
+/** The n62 cell of each row of tests/golden/README.md's trap table, and the n62 line of each trap on the page, in trap order. */
 function n62Cells(f: TrustFacts): { table: string[]; page: string[] } {
   const table = trapTable(f).split("\n").slice(2).map((l) => (l.split(/ \| /)[1] ?? "").trim());
   const page = trustText(aboutTrust(f)).split("\n").filter((l) => l.startsWith("n62: ")).map((l) => l.slice(5));
   return { table, page };
 }
-/** The README's markdown quotes and the page's curly quotes are one style argument: compare without them. */
+/** The table's markdown quotes and the page's curly quotes are one style argument: compare without them. */
 const plainQuotes = (s: string): string => s.replace(/[“”"]/g, "'");
 
 describe("About trust page and README (R174f1): one rule for what n62 shows", () => {

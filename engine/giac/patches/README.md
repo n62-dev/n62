@@ -4,7 +4,7 @@
 `build-wasm.sh` applies every `*.patch` here (in name order, `patch -p1 --forward -F0` in the Giac source root: no fuzz, so a patch whose context moved or that upstream already has stops the build, G787) after unpacking.
 Keep this list short; each patch should also be reported upstream (Giac forum / B. Parisse).
 Each patch header carries `# Changed by Pascaline contributors, <date>` (GPL-3.0 section 5a); a new patch gets the line with the date of its first commit (tests: `app/scripts/legal.test.ts`).
-**Status** is one of `author says integrated`, `applied, with differences` (in his source, differences being resolved), `sent <YYYY-MM-DD>` (his answer awaited) and `not sent`; `npm run trust:check` reads it for README.md's "Why trust it" (A93), so a new patch's row needs one of these.
+**Status** is one of `author says integrated`, `applied, with differences` (in his source, differences being resolved), `sent <YYYY-MM-DD>` (his answer awaited) and `not sent`; `npm run trust:check` reads it for the counts in tests/golden/README.md (A93), so a new patch's row needs one of these.
 
 | Patch | Why | Status | Package and upstream |
 |---|---|---|---|

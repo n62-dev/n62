@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// A93: the facts behind README.md's "Why trust it" section and tests/golden/README.md's table, read from the files so no
+// A93: the facts behind tests/golden/README.md's table and its "The counts" block (A304), read from the files so no
 // number is typed by hand: the golden cases (rows, sources, `status: pending`), oracle-counts.json (G202), the Giac patch
 // files and the Status column of engine/giac/patches/README.md, and the trap rows `trust-*` / `g39-int-1/x-pv`.
 // Pure reading: no clock, no host. `node tools/trust/cli.mts check|refresh` (npm run trust:check / trust:refresh, from app/).
@@ -213,7 +213,7 @@ export function trapTable(f: TrustFacts): string {
   return out.join("\n");
 }
 
-/** The whole generated block of README.md (between its trust markers). */
+/** The whole generated block of tests/golden/README.md (between its trust markers). */
 export function trustBlock(f: TrustFacts): string {
   return `${trustSentences(f)}\n\n${trapTable(f)}\n\n${TRAP_CAPTION}`;
 }
@@ -257,18 +257,18 @@ export function goldenReadmeProblems(text: string, g: GoldenFacts): string[] {
   return out;
 }
 
-/** README.md with the block between the trust markers replaced. */
+/** tests/golden/README.md with the block between the trust markers replaced. */
 export function rewriteReadme(text: string, f: TrustFacts): string {
   const a = text.indexOf(MARK_BEGIN), b = text.indexOf(MARK_END);
-  if (a < 0 || b < a) throw new Error("README.md: the trust markers are missing");
+  if (a < 0 || b < a) throw new Error("tests/golden/README.md: the trust markers are missing");
   return `${text.slice(0, a + MARK_BEGIN.length)}\n\n${trustBlock(f)}\n\n${text.slice(b)}`;
 }
 
-/** Where README.md disagrees with the facts: the sentences word for word, the trap table. */
+/** Where the block of tests/golden/README.md disagrees with the facts: the sentences word for word, the trap table. */
 export function readmeProblems(text: string, f: TrustFacts): string[] {
   const out: string[] = [];
-  if (!text.includes(trustSentences(f))) out.push("README.md: the Why trust it sentences differ from the files' facts");
-  if (!text.includes(trapTable(f))) out.push("README.md: the trap table differs from the golden rows");
+  if (!text.includes(trustSentences(f))) out.push("tests/golden/README.md: the sentences under The counts differ from the files' facts");
+  if (!text.includes(trapTable(f))) out.push("tests/golden/README.md: the trap table differs from the golden rows");
   return out;
 }
 
@@ -278,8 +278,8 @@ export function trustProblems(root: string = REPO_ROOT): string[] {
   const g = f.golden;
   const out = [...f.patches.problems];
   if (g.mpmath + g.exact !== g.computed) out.push(`oracle-counts.json: mpmath ${g.mpmath} + exact ${g.exact} is not the ${g.computed} computed rows (run trust:refresh)`);
-  out.push(...goldenReadmeProblems(readFileSync(join(root, "tests", "golden", "README.md"), "utf8"), g));
-  out.push(...readmeProblems(readFileSync(join(root, "README.md"), "utf8"), f));
+  const readme = readFileSync(join(root, "tests", "golden", "README.md"), "utf8");
+  out.push(...goldenReadmeProblems(readme, g), ...readmeProblems(readme, f));
   return out;
 }
 

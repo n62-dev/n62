@@ -24,11 +24,12 @@ const setLook = (page: Page, l: Look): Promise<void> =>
   }, l);
 
 /** The Find key's face and legends on phase-1, before the change: [x, y, width, height] from the key's top left (CSS px). The
- *  legends of the unit view's Find cell are empty (their padding only); High contrast drops the Shift legend by --legend-drop. */
+ *  legends of the unit view's Find cell are empty (their padding only); High contrast drops the Shift legend by --legend-drop.
+ *  R1034: the face at 1280 wide is 1.1 times its size (--type-scale); the legends, held by their 10 px line, did not move. */
 const BASE: Record<number, { face: number[]; shift: number[]; alpha: number[] }> = {
   412: { face: [10.66, 12, 34.17, 17], shift: [2, 0, 30.47, 10], alpha: [2, 31, 12, 10] },
   360: { face: [6.33, 12, 34.17, 17], shift: [2, 0, 30.47, 10], alpha: [2, 31, 12, 10] },
-  1280: { face: [21.13, 28.39, 34.17, 17], shift: [2, 0, 30.47, 10], alpha: [2, 63.8, 12, 10] },
+  1280: { face: [19.01, 27.54, 37.56, 18.7], shift: [2, 0, 30.47, 10], alpha: [2, 63.8, 12, 10] },
 };
 const LEGEND_DROP = 2.5;
 const EMPTY_LEGEND_W = 4;
@@ -114,7 +115,7 @@ function check(s: Seen, where: string, width: number, unit: boolean, high: boole
   // nothing moves
   const base = BASE[width] as { face: number[]; shift: number[]; alpha: number[] };
   expect(s.face.text, `${where}: the face`).toBe("Find");
-  expect(s.face.px, `${where}: the face's fitted size`).toBe("17px");
+  expect(s.face.px, `${where}: the face's fitted size`).toBe(width >= 1280 ? "18.7px" : "17px"); // R1034: --fs-key-fn × 1.1 at 1280 wide
   const near = (got: number[], want: number[], what: string): void => {
     expect(got.length, `${where}: ${what} is there`).toBe(4);
     got.forEach((v, i) => expect(Math.abs(v - (want[i] as number)), `${where}: ${what} [${got.map((n) => n.toFixed(2))}] against [${want}]`).toBeLessThanOrEqual(0.5));
