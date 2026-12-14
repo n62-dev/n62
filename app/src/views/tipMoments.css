@@ -7,7 +7,7 @@
   margin: 0;
   padding: var(--sp-15) var(--sp-3);
   color: var(--muted);
-  font-size: min(var(--fs-note), 17px); /* the font scale reaches it up to 17 px, as the tips' cards (tips.css): scale 2.0 at 360 px stays a few lines */
+  font-size: min(var(--fs-note), var(--fs-card-max)); /* the font scale reaches it up to 17 px, as the tips' cards (tips.css): scale 2.0 at 360 px stays a few lines */
   line-height: 1.3;
   text-align: center;
   overflow-wrap: anywhere;
