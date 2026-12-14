@@ -2,7 +2,7 @@
 // What a key does while a sheet is open (docs/05 3.1 with section 7). Shift and Alpha are ignored for picking: a key
 // is read by what it is, never by the layer, so no key goes through the sheet into the entry line (rule 4).
 import { actionFor, type Key, type Layer } from "../keyboard/keyboard.ts";
-import { deadPress, holdKeys, isSelect, layerOf, lazy, modsFor, special, type Mods, type RouteCtx } from "../keyboard/route.ts";
+import { deadPress, holdKeys, isSelect, layerOf, lazyOverSheet, modsFor, special, type Mods, type RouteCtx } from "../keyboard/route.ts";
 import type { MenuItem } from "../apps/types.ts";
 import { sheetChunk } from "./sheetView.svelte.ts";
 import type { Level, Sheet } from "./sheet.svelte.ts";
@@ -366,8 +366,8 @@ export function sheetAct(c: RouteCtx, key: Key, layer: Layer | undefined, mods?:
     }
     case "palette":
       // R357: Shift + 9's palette over the name field (its code and the palettes load first; the keys pressed meanwhile wait for them,
-      // however long the load takes: R1024, holdKeys' cap is the clipboard's)
-      if (sheetChunk.palette) lazy(c, sheetChunk.palette.openNamePalette(c, sheet, level));
+      // on the sheet too and however long the load takes, R1024)
+      if (sheetChunk.palette) lazyOverSheet(c, sheetChunk.palette.openNamePalette(c, sheet, level));
       else c.dead();
       return true;
     case "backspace":

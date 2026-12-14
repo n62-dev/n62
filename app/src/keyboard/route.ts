@@ -244,6 +244,13 @@ export function lazy(c: RouteCtx, job: Promise<unknown>): void {
   c.sheetLoad ??= load;
 }
 
+/** R1024: the load an open sheet's own keys wait for too (press gives a key to an open sheet before it looks at sheetLoad). */
+let sheetHold: Promise<void> | null = null;
+export function lazyOverSheet(c: RouteCtx, job: Promise<unknown>): void {
+  lazy(c, job);
+  sheetHold = c.sheetLoad;
+}
+
 /** Shift + Select (R723): Copy, the line's selection (R727), else the picked `row`, else the last finished row (clipboard/actions.svelte.ts keyCopy); none, or
  *  an app, is a dead press with no clipboard write. */
 const copyKey = (c: RouteCtx, row?: HistoryItem): void => {
@@ -456,9 +463,10 @@ function sheetUndrawn(c: RouteCtx): boolean {
 }
 
 /** The open level's rows are still loading (R87: About 1 2 typed fast, the 2 reached the Loading… row and was lost):
- *  hold the keys until they are in (R8); Esc and the place keys act at once. No key: a hardware letter (R300). */
+ *  hold the keys until they are in (R8); Esc and the place keys act at once. No key: a hardware letter (R300). So too while
+ *  its palette loads (lazyOverSheet, R1024). */
 function rowsLoading(c: RouteCtx, key?: Key): boolean {
-  const load = c.shell.sheet?.level.loading();
+  const load = c.shell.sheet && (c.shell.sheet.level.loading() ?? (c.sheetLoad === sheetHold ? sheetHold : null));
   const p = key?.actions.primary;
   if (!load || (p?.kind === "special" && AT_ONCE.includes(p.name))) return false;
   void holdKeys(c, load);
