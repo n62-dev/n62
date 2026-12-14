@@ -97,7 +97,7 @@ for (const [width, height] of [[412, 915], [360, 740]] as const) {
       await view72(page);
       await tap(page, HELP);
       await expect(title(page)).toHaveText("Help: unit slot");
-      await expect(sheet(page).getByTestId("sheet-text")).toContainText("Units: type the numbers, then Shift + Units (Tmpl)");
+      await expect(sheet(page).getByTestId("sheet-text")).toContainText("Units: Enter boxes each number, walks them, calculates on the last");
       await shot(page, "unithelp-empty");
       await tap(page, ["esc"]);
       await backOnView(page);

@@ -29,7 +29,7 @@ import { backInDegrees, needsDegrees } from "./degrees.ts";
 import { floatBasePowers, principalPowers } from "./powers.ts";
 import { dropAngleFactor, hasAngleFactor } from "./angles.ts";
 import { decimalFromString, formatConfirmed, isZero, ZERO_VALUE, type PrecisionFacts, type PrecisionWarn, type PrecisionWhy } from "./format.ts";
-import { askedDigits, DOUBLE_DIGITS, exactFacts, floatFacts, floatPathFacts, integratedFacts, hasFloat, isAudited, doubleFormsIn, unauditedIn, numericDisagrees, floatsShown, heavySplit, REGROUP_MAX, shapeOfValue, valuePrecision, whyOf, withDigits, type ElementFacts, type Giac, type Shape } from "./numeric.ts";
+import { askedDigits, DOUBLE_DIGITS, exactFacts, floatFacts, floatPathFacts, integratedFacts, hasFloat, isAudited, doubleFormsIn, unauditedIn, numericDisagrees, floatsShown, heavySplit, shapeOfValue, valuePrecision, whyOf, withDigits, type ElementFacts, type Giac, type Shape } from "./numeric.ts";
 import { notBuiltin } from "./names.ts";
 import { bracesOf, functionsIn, holdsMatrixType, isError, isTimeout, LIST_TYPE, replaceLiteral, tooLargeToPrint, unquote, whenCalls, wordsOf } from "./giacPrint.ts";
 import { exactRational, rewriteDecimals, toExactLiterals } from "./exactLiterals.ts";
@@ -48,6 +48,7 @@ import { countFacts } from "./counts.ts";
 import { solveLostRoots } from "./rootCount.ts";
 import { decidesOnHugeAngle, hugeAnswer, NO_DIGIT, reachesHugeAngle, withoutHugeFloats } from "./hugeAngle.ts";
 import { assumeAnswer } from "./assumeWords.ts";
+import { budgetCommand, regrouped } from "./regrouped.ts";
 import { zeroIntegral } from "./zeroIntegral.ts";
 import { build, provedByNormal, provedRational, undecidedResult, type Built, type HomePath, type HomeResult } from "./homeResult.ts";
 
@@ -236,7 +237,7 @@ export function homeSetupCommands(s: HomeSettings): string[] {
     // How often control_c() looks at the clock: every 10th check (engine/giac/patches/README.md, patch 0002).
     "ckevery 10",
     // G82: the budget that decides, in checks (patch 0004).
-    `ckbudget ${Math.max(1, Math.trunc(s.budgetSteps))}`,
+    budgetCommand(s.budgetSteps),
   ];
 }
 
@@ -306,21 +307,8 @@ export function confirmedFloat(r: HomeResult, P: number): { text: string; float:
 /** Longest exact text kept as `full` (docs/04 section 2.8: ≤ 2 kB). */
 export const FULL_EXACT_MAX = 2048;
 
-/**
- * `regroup` on the stored answer `name` (x*x -> x^2), kept only when it merges equal factors, i.e. has
- * fewer "*" than `text`. Otherwise regroup would just reorder (factor's (x-1)*(x+1) -> (x+1)*(x-1))
- * and `text` and the stored answer stay as they were. Not on a text over REGROUP_MAX (G58: regroup can run for ever).
- * A text holding `==` is an equality test the rule left as typed (input/emit.ts equalityTest): regroup evaluates it as
- * Giac's structural `==`, so `cos(pi/7)-cos(2*pi/7)+cos(3*pi/7)==1/2` (true) became 0 and `x*x==x^2` became 1 (F35,
- * R18f3). It is left alone. (`<>` comes back from regroup untouched, probe 2026-10-15.)
- */
-export function regrouped(giac: Giac, name: string, text: string): string {
-  if (text.includes("==") || text.length > REGROUP_MAX) return text;
-  const out = giac.eval(`regroup(${name})`);
-  if (isError(out) || out === "undef" || out.split("*").length >= text.split("*").length) return text;
-  giac.eval(`${name}:=regroup(${name})`);
-  return out;
-}
+// G575: regrouped() (regroup, and normal for a constant) lives in regrouped.ts; its importers read it here.
+export { regrouped };
 
 /** `form` (G100, stores.ts): how the input stores, from Giac's tree, which the host reads; an input that stores nothing
  *  by default (the Num table's cells, tests). `undefStands` (G168f1, the Num table alone): Giac's undef is no lost answer, a cell shows NaN (G2 items 19, 22). */
@@ -522,7 +510,7 @@ export function homeEval(
     const atN = hasFloat(exactOut) ? floatsShown(giac, exactOut, s.digits, "pasfl") : null;
     const slot = atN === null ? ans : "pasfl";
     const base = atN ?? exactOut;
-    const shown = base.includes("*") ? regrouped(giac, slot, base) : base;
+    const shown = base.includes("*") ? regrouped(giac, slot, base, s.budgetSteps) : base;
     // An open test shows its decimals as typed, not as the exact rationals the engine read (G14).
     const text = /==|<>/.test(shown) ? restoreLiterals(shown, body) : shown;
     store();

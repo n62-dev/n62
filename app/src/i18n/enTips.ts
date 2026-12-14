@@ -9,7 +9,7 @@ export const enTips = {
   "tips.fold": "Tap ⌄ on the bar or swipe down on the line to fold the keypad",
   "tips.line": "On the line, drag to scroll and hold to select a term. Select and Deselect grow and shrink it",
   "tips.marks": "= exact. ≈ rounded, every digit shown is right. ⚠ could not be checked.",
-  "tips.units": "Units: type the numbers, then Shift + Units (Tmpl). A unit after each number; → Check checks the result against a unit",
+  "tips.units": "Units: Enter boxes each number, walks them, calculates on the last. → Check against a unit",
   "tips.gotIt": "Got it",
 } as const;
 

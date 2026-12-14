@@ -37,6 +37,17 @@ describe.skipIf(!giacAvailable())("CAS products of letters (real Giac)", () => {
     expect(host.cas("factor(x^2-1)", defaultCasSettings).result.text).toBe("(x-1)*(x+1)");
   });
 
+  // G575 (F350): regroup's 4*pi/8 → 1/2*pi has as many "*" but other numbers (a reduction); the area of a half unit disc is π/2
+  it("CAS reduces integrate(sqrt(1-x^2),x,-1,1) to 1/2*pi", () => {
+    const r = host.cas("integrate(sqrt(1-x^2),x,-1,1)", defaultCasSettings).result;
+    expect(r.text).toBe("1/2*pi");
+    expect(r.latex).not.toContain("\\frac{4");
+  });
+
+  it("CAS keeps factor() order with a square (the same numbers: a reordering)", () => {
+    expect(host.cas("factor(x^3-x^2-x+1)", defaultCasSettings).result.text).toBe("(x-1)^2*(x+1)");
+  });
+
   it.each([["x*x", "x^2"], ["a*b*a", "a^2*b"], ["2*x*y", "2*x*y"], ["x*y^2*x", "x^2*y^2"]])("Home %s", (input, want) => {
     expect(host.home(input, defaultHomeSettings).result.display).toBe(want);
   });
