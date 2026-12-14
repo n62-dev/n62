@@ -108,6 +108,8 @@ export interface CasOutcome {
   uses?: StoredUse[];
   /** G213f1: as HomeOutcome's. */
   reads?: StoredRead[];
+  /** G874: as HomeOutcome's. */
+  unitNames?: string[];
   /** R552f1: as HomeOutcome's. */
   programs?: string[];
   /** G67: the input changed one of the engine's settings, which was put back: the result line says it was not kept. */

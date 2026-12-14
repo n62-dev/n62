@@ -807,12 +807,14 @@ export class EngineHost implements FactsHost {
     const input = askedLiterals(this.giac, typed, () => this.useCasMode(s));
     const used = this.usesOf(input);
     const reads = this.valuesOf(used); // G213f1
+    const unitNames = this.unitNamesOf(input); // G874: before the run, as home()
     const programs = this.programsOf(input); // R552f1
     this.post = null;
     const cleared = this.clearing(input, () => this.useCasMode(s));
     const out = this.casRun(cleared?.answer ?? input, s);
     if (used.length && out.result.ok) out.result.uses = used;
     if (out.result.ok) out.result.reads = reads;
+    if (unitNames.length && out.result.ok) out.result.unitNames = unitNames;
     if (programs && out.result.ok) out.result.programs = programs;
     // G67, G65: the call after the input, if the run did not make it (an error or a refusal)
     const post = cleared?.post ?? this.post ?? this.after(input, false, out.result.error !== "syntax" && this.formFor(input).stores);

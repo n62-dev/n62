@@ -122,6 +122,8 @@ export interface CasResult {
   uses?: StoredUse[];
   /** G213f1: as HomeResult's. */
   reads?: StoredRead[];
+  /** G874: as HomeResult's. */
+  unitNames?: string[];
   /** R552f1: as HomeResult's. */
   programs?: string[];
   /** The result as a number, when it is one with a float in it (docs/04 section 2.9): the value the mark, the copy and

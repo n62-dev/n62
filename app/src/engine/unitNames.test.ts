@@ -6,6 +6,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { EngineHost } from "./host.ts";
 import { defaultHomeSettings } from "./homeEval.ts";
+import { defaultCasSettings } from "./types.ts";
 import { applyDefChanges, type DefEntry } from "./defs.ts";
 import { giacAvailable, loadNodeGiac } from "./nodeGiac.ts";
 import { chipFactsOf } from "../state/resultItem.ts";
@@ -20,6 +21,11 @@ describe.skipIf(!giacAvailable())("a Home row that reads a name stored with a un
   const km = { text: "km", dim: "m1", slot: { tokens: [{ prefix: "k", unit: "m" }] } };
   const home = (i: string, chips?: Parameters<typeof chipFactsOf>[0]) => {
     const out = host.home(i, defaultHomeSettings, undefined, chips && chipFactsOf(chips));
+    log = applyDefChanges(log, out.defs);
+    return out.result;
+  };
+  const cas = (i: string) => {
+    const out = host.cas(i, defaultCasSettings);
     log = applyDefChanges(log, out.defs);
     return out.result;
   };
@@ -55,5 +61,28 @@ describe.skipIf(!giacAvailable())("a Home row that reads a name stored with a un
     expect(r.display).toBe("8");
     expect(r.unitNames).toBeUndefined();
     expect(home("1+1").unitNames).toBeUndefined();
+  });
+
+  // G874: the same note on a CAS row. L stored from a 5 m chip is 5 to Giac, so L*2 is 10 (derived).
+  it("CAS: L stored from a 5 m chip, L*2 is 10 and names L; so does a function reaching it (G874)", () => {
+    const m = { text: "m", dim: "m1", slot: { tokens: [{ unit: "m" }] } };
+    home("L:=pasr_1", { "1": { value: "5", exact: true, unit: m } });
+    expect(log.find((e) => e.name === "L")?.unit).toEqual(m);
+    const r = cas("L*2");
+    expect(r.text).toBe("10");
+    expect(r.unitNames).toEqual(["L"]);
+    expect(cas("g(t):=t*L").ok).toBe(true);
+    expect(cas("g(2)").unitNames).toEqual(["L"]);
+  });
+
+  it("CAS controls: a name stored without a unit, and L after a CAS L:=5, name nothing (G874)", () => {
+    home("A:=5");
+    const a = cas("A+3");
+    expect(a.text).toBe("8");
+    expect(a.unitNames).toBeUndefined();
+    expect(cas("L:=5").ok).toBe(true);
+    const r = cas("L*2");
+    expect(r.text).toBe("10");
+    expect(r.unitNames).toBeUndefined();
   });
 });
