@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R174: the text of Settings › Help and about › Why trust it. Every number and every trap comes from `virtual:about`'s `trust`
 // (tools/trust/facts.mts reads the golden files and the patch table at build time); the three sentences are A93's, word for
-// word, from tools/trust/wording.mts, the same function README.md's section is generated with. No number is written here.
+// word, from tools/trust/wording.mts, the same function tests/golden/README.md's block is generated with. No number is written here.
 import { trapShown, trapWord, trustSentences, word, type ShownStyle, type TrustTable } from "../../../tools/trust/wording.mts";
 import { enTrust } from "../i18n/enTrust.ts";
 import type { AboutData } from "./aboutData.svelte.ts";
 
 type Trust = AboutData["trust"];
 
-/** The three sentences as the page shows them: the README's, with the patch sentence's date from the data. */
+/** The three sentences as the page shows them: tests/golden/README.md's, with the patch sentence's date from the data. */
 function trustParagraphs(trust: Trust, table: TrustTable = enTrust): string {
   return trustSentences(trust, trust.patches.authorDate, table);
 }
 
-/** What N62 shows for a trap: tools/trust/wording.mts's rule, the one README's table uses, with the level's curly quotes. */
+/** What N62 shows for a trap: tools/trust/wording.mts's rule, the one the markdown table uses, with the level's curly quotes. */
 function shown(trap: Trust["traps"][number], table: TrustTable): string {
   const style: ShownStyle = { refused: word(table, "trust.refused"), open: "“", close: "”" };
   return trapShown(trap.mark, trap.expect, style);
