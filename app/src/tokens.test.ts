@@ -5,6 +5,8 @@
 // pt, ms, s), a #hex, rgb() or hsl() colour, or a named colour in a style. Allowed: 0, unitless numbers (line-height,
 // flex, opacity), percentages, fr and ch, a value built from tokens, and a media or container query's condition (CSS cannot
 // read a custom property there).
+// R1033: every src/**/*.css too, for font sizes only (`font-size` and the `font` shorthand): a px, pt, rem or em literal
+// does not follow the --fs-* tokens. An em with a comment on its line saying why (relative to a token-sized parent) passes.
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,9 +14,9 @@ import { describe, expect, it } from "vitest";
 
 const SRC = fileURLToPath(new URL(".", import.meta.url));
 
-function svelteFiles(dir: string): string[] {
+function filesOf(dir: string, ext: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? svelteFiles(join(dir, e.name)) : e.name.endsWith(".svelte") ? [join(dir, e.name)] : [],
+    e.isDirectory() ? filesOf(join(dir, e.name), ext) : e.name.endsWith(ext) ? [join(dir, e.name)] : [],
   );
 }
 
@@ -44,6 +46,27 @@ export function hardCoded(file: string, source: string): string[] {
   return out;
 }
 
+const FONT = /(?<![\w-])font(?:-size)?\s*:\s*([^;{}]*)/g;
+const FONT_LITERAL = /(?<![\w.#]|\w-)-?\d*\.?\d+(?:px|pt|r?em)\b/g;
+// the body's 16 px is no token: keyboard/fit.ts textZoom divides by it to read Android's text zoom (R703), so it must not scale
+const BODY_FONT = "style.css: 16px/1.3 system-ui, sans-serif";
+
+/** Every literal font size in a style sheet: `file:line: literal`. */
+export function rawFontSizes(file: string, source: string): string[] {
+  const raw = source.split("\n");
+  return stripComments(source).split("\n").flatMap((line, i) =>
+    [...line.matchAll(FONT)].flatMap((decl) => {
+      const value = (decl[1] as string).trim();
+      if (`${file}: ${value}` === BODY_FONT) return [];
+      const reason = (raw[i] as string).includes("/*");
+      return [...value.matchAll(FONT_LITERAL)]
+        .map((m) => m[0])
+        .filter((l) => !(reason && /[\d.]em$/.test(l)))
+        .map((l) => `${file}:${i + 1}: ${l}`);
+    }),
+  );
+}
+
 describe("design tokens (R12b)", () => {
   it("the scanner finds what it should and nothing else", () => {
     const sample = [
@@ -59,7 +82,23 @@ describe("design tokens (R12b)", () => {
     ]);
   });
   it("no colour or size is written directly in any .svelte file", () => {
-    const hits = svelteFiles(SRC).flatMap((f) => hardCoded(f.slice(SRC.length), readFileSync(f, "utf8")));
+    const hits = filesOf(SRC, ".svelte").flatMap((f) => hardCoded(f.slice(SRC.length), readFileSync(f, "utf8")));
     expect(hits, `${hits.length} hard-coded values:\n${hits.join("\n")}`).toEqual([]);
+  });
+  it("the font scanner finds what it should and nothing else (R1033)", () => {
+    const sample = [
+      "/* font-size: 99px in a comment */",
+      ".a { font-size: 14px; padding: 2px; --font-size: 3px; }",
+      ".b { font: 700 12px/1 system-ui; } .c { font-size: min(var(--fs-body), 17px); }",
+      ".d { font-size: 1.2rem; } .e { font-size: 9pt; }",
+      ".f { font-size: 0.85em; }",
+      ".g { font-size: .7em; } /* of the token-sized parent */",
+      ".h { font-size: var(--fs-ui); } .i { font: inherit; } .j { font-size: 90%; } .k { font: 400 var(--fs-legend) / 1 monospace; }",
+    ].join("\n");
+    expect(rawFontSizes("x.css", sample)).toEqual(["x.css:2: 14px", "x.css:3: 12px", "x.css:3: 17px", "x.css:4: 1.2rem", "x.css:4: 9pt", "x.css:5: 0.85em"]);
+  });
+  it("every font size in every .css file comes from a type token (R1033)", () => {
+    const hits = filesOf(SRC, ".css").flatMap((f) => rawFontSizes(f.slice(SRC.length), readFileSync(f, "utf8")));
+    expect(hits, `${hits.length} raw font sizes:\n${hits.join("\n")}`).toEqual([]);
   });
 });

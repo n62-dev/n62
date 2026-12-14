@@ -23,7 +23,6 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 19. **R834's ✕** (decisions.md): on your phone tap it (deletes, Undo note), tap just left of it (pick or delete?) and swipe from it; keep its ~38 px reach?
 23. **R706** (decisions.md): the first start's two cards and the five notes on the phone; shorter note words, one line each?
 24. **A stronger charger for the Tab One** (A294): on USB power its battery fell from 17 to 11 % in a run; device steps stop at 10 %.
-25. **G837's `sqrt(x^3)`** (decisions.md): the principal-root rule for an odd power under any root (a package; CAS forms change)?
 26. **R1011's Units card** (decisions.md): keep it up until a key or tap, not 2 s?
 
 ### Upstream reports (owner; drafts in `../outreach/upstream-reports.md`)
