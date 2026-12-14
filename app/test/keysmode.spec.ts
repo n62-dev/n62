@@ -322,16 +322,14 @@ test.describe("R1017: keys mode in a unit box", () => {
     await ctx.close();
   });
   const reading = () => page.getByTestId("unit-reading");
-  /** `typed` on the line, then "units on this" (Shift + E) and Enter: the boxes, the caret in the first. */
+  /** `typed` on the line, then "units on this" (Shift + E): the view with its boxes, the caret in the first. */
   async function boxes(typed: string[] = ["Digit7", "Digit2"], query?: string): Promise<void> {
     await open(page, query);
     if (query === "") await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
     await focus(page);
     await keys(page, ...typed, "Shift+KeyE");
-    await page.waitForFunction(() => window.n62.session.view === "units");
-    await focus(page);
-    await keys(page, "Enter");
     await inUnits(page);
+    expect(await page.evaluate(() => window.n62.unitView?.view.activeId)).toBe("u1");
   }
 
   // The note's path (Shift + E from Home) is 17 presses: "units on this" lays the boxes out itself (R1010), so its Enter
@@ -379,6 +377,7 @@ test.describe("R1017: keys mode in a unit box", () => {
     await keys(page, "Digit9", "Shift+Enter"); // m in the first box, the second still empty
     await done(page, 1);
     await expect(lastResult(page)).toContainText("14");
+    await expect(lastResult(page)).toContainText("m");
   });
 
   test("Tab to type mode in a box: k g types kg; Tab again and the keys are cells", async () => {
