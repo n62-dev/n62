@@ -1,0 +1,168 @@
+# Upstream: giac 2.1.0 gen.cc pow, sym2poly.cc in_normalize_sqrt and normal, intg.cc integrate (after patches 0092 to 0098; owner 2026-12-11; G864, G864f1). Patch 0092 kept (a^n)^(p/n) for a free a and an odd n, but Giac still folded a power whose root index does not divide n: (x^3)^(1/2) = sqrt(x^3) = x*sqrt(x), (x^3)^(3/2) = x^4*sqrt(x), (x^5)^(1/3) = x*(x^(1/3))^2. That is the other root for a negative real x: sqrt((-1)^3) is i, x*sqrt(x) is -i, so Home showed subst(sqrt(x^3),x=-1) = -i, and limit(sqrt(x^3),x,-1) was -i. Now an odd integer b (not 1 or -1) with any numeric non-integer c takes a^(b*c) only where a >= 0 is proven (is_greater(a,0): assume(x>=0), x^2+1); elsewhere the power stays as typed and its evalf is the principal value. normal and simplify follow the same rule (the power is a plain variable, and in_normalize_sqrt takes no square factor out of it), and the integrator takes it as K*a^(n*c), K piecewise constant (int(sqrt(x^3),x) = 2*x*sqrt(x^3)/5); at a rational bound of a definite integral the square root of a fraction left there goes through sqrt (int(sqrt(1/x^5),x,-2,-1) had sqrt(-1/32), now i*sqrt(2)/8). An even b ((x^2)^(1/2) = abs(x)), a numeric a (0018 decides on its double) and an exponent with no numeric value keep their form.
+# With the earlier patches: 0092 and 0093 made (a^n)^c and (1/a^n)^c stay for an odd free a^n where the root index divides n, and this patch drops that last test in gen.cc pow_of_pow_branch, sym2poly.cc odd_root_of_free_power and intg.cc; 0096 (sqrt(1/exp(a)) on the cut, gen.cc pow and usual.cc ln) is for constants, this one for a free base, no line shared; 0097's root_of_negative (a root of order 3 up of a negative number) stands between this patch's two sym2poly.cc hunks and takes no free name, so each power is kept by one of the two rules; 0098 (subst.cc tsimplify) is apart.
+# Changed by Pascaline contributors, 2026-12-14
+--- a/src/gen.cc
++++ b/src/gen.cc
+@@ -7045,13 +7045,11 @@ namespace giac {
+       // N62 patch 0092 (G837): (a^n)^(p/n) with an odd n and an a with no numeric value is a^p only where a >= 0 is
+       // proven (an assumed x>=0, x^2+1, exp(x)): for a negative real a the principal value is |a|^p*e^(i*p*pi/n), so
+       // (x^3)^(1/3) = x claimed the real root ((-1/8)^(1/3) is 0.25+0.433*i, not -0.5). Elsewhere the power stays.
+-      if (b.type==_INT_ && b.val%2!=0 && b.val!=1 && b.val!=-1){
+-        gen bc=b*c;
+-        if (bc.type>_IDNT)
+-          bc=normal(bc,contextptr);
+-        if (is_integer(bc))
+-          return is_greater(a,0,contextptr)?1:0;
+-      }
++      // N62 patch 0099 (G864): also where b*c is no integer (the root index does not divide the power): for a
++      // negative real a, sqrt(a^3) is +i*|a|^(3/2) and a^(3/2) its negative, so sqrt(x^3) = x*sqrt(x) took the
++      // other root (at x = -1: -i, right i). c is a number and no integer here (the tests above).
++      if (b.type==_INT_ && b.val%2!=0 && b.val!=1 && b.val!=-1)
++        return is_greater(a,0,contextptr)?1:0;
+       return 1;
+     }
+     if (im==0 && bi==0 && (re>=0 || (bd==std::floor(bd) && std::fmod(bd,2.0)==0)))
+--- a/src/sym2poly.cc
++++ b/src/sym2poly.cc
+@@ -179,9 +179,9 @@ namespace giac {
+   // N62 patch 0092 (G837): (a^n)^(p/d) with an odd n that d divides, an a with no numeric value and a >= 0 not proven
+   // (pow keeps it unfolded, patch 0092 in gen.cc). As an extension, normal took the d-th root of a^n as a^(n/d), the
+   // real root ((x^3)^(1/3) = x), and the integrator, which normalizes first, gave x^2/2 for it; it is a plain variable.
+-  static bool odd_root_of_free_power(const gen & e){
+-    gen B=e._SYMBptr->feuille._VECTptr->front();
+-    const gen & c=e._SYMBptr->feuille._VECTptr->back();
++  // N62 patch 0099 (G864): the base test on its own, for in_normalize_sqrt
++  static bool odd_free_power(const gen & base,GIAC_CONTEXT){
++    gen B(base);
+     // N62 patch 0093 (G851f1): B is also 1/a^n, which pow keeps for a free a (normal((1/x^3)^(1/3)) was 1/x)
+     if (B.is_symb_of_sommet(at_inv))
+       B=gen(B._SYMBptr->feuille);
+@@ -191,12 +191,15 @@ namespace giac {
+     const gen & n=B._SYMBptr->feuille._VECTptr->back();
+     if (n.type!=_INT_ || n.val%2==0 || n.val==1 || n.val==-1)
+       return false;
+-    if (c.type!=_FRAC || c._FRACptr->den.type!=_INT_ || c._FRACptr->den.val==0 || n.val%c._FRACptr->den.val)
+-      return false;
+-    gen av=evalf_double(a,1,context0);
++    gen av=evalf_double(a,1,contextptr);
+     if (av.type==_DOUBLE_ || av.type==_CPLX)
+       return false;
+-    return !is_greater(a,0,context0);
++    return !is_greater(a,0,contextptr);
++  }
++
++  // N62 patch 0099 (G864): any root, also one whose index does not divide n (sqrt(x^3) as an extension was x*sqrt(x))
++  static bool odd_root_of_free_power(const gen & e){
++    return e._SYMBptr->feuille._VECTptr->back().type==_FRAC && odd_free_power(e._SYMBptr->feuille._VECTptr->front(),context0);
+   }
+ 
+   // N62 patch 0097 (G871): a d-th root, d >= 3, of a number that is a negative real is a plain variable: sym2rxroot
+@@ -3028,6 +3031,10 @@ namespace giac {
+ 	continue;
+       if (is_one(expnum) && is_integer(arg[0]))
+ 	continue;
++      // N62 patch 0099 (G864): no square factor leaves the root of an odd free power that pow keeps: sqrt(x^3) was
++      // x*sqrt(x) in normal and simplify, -i at x = -1 (right i)
++      if (odd_free_power(arg[0],contextptr))
++	continue;
+       if (is_one(expnum) && arg[0].type==_SYMB){
+ 	gen tmp=sqrt(arg[0],contextptr); // detect e.g. (1+sin(x))^(1/2)
+ 	if (tmp!=*it){
+--- a/src/intg.cc
++++ b/src/intg.cc
+@@ -2688,7 +2688,8 @@ namespace giac {
+     n=P._SYMBptr->feuille._VECTptr->back();
+     if (n.type!=_INT_ || n.val%2==0 || n.val==1 || n.val==-1)
+       return false;
+-    if (c.type!=_FRAC || c._FRACptr->den.type!=_INT_ || c._FRACptr->den.val==0 || n.val%c._FRACptr->den.val)
++    // N62 patch 0099 (G864): any root, also one whose index does not divide n (sqrt(x^3))
++    if (c.type!=_FRAC)
+       return false;
+     if (inverse)
+       n=-n;
+@@ -2724,6 +2725,37 @@ namespace giac {
+     return false;
+   }
+ 
++  // N62 patch 0099 (G864): the antiderivative of a kept odd root holds it, and a rational bound leaves a square root of a
++  // fraction there (int(sqrt(1/x^5),x,-2,-1) had sqrt(-1/32)), which pow keeps and sqrt reduces (i*sqrt(2)/8)
++  static gen reduce_bound_roots(const gen & res,const gen & primitive,GIAC_CONTEXT){
++    vecteur lp(lop(primitive,at_pow));
++    bool kept=false;
++    for (size_t i=0;i<lp.size() && !kept;++i){
++      const gen & pf=lp[i]._SYMBptr->feuille;
++      gen a,n;
++      kept=pf.type==_VECT && pf._VECTptr->size()==2 && odd_root_of_free_power(pf._VECTptr->front(),pf._VECTptr->back(),a,n,contextptr);
++    }
++    if (!kept)
++      return res;
++    vecteur roots(lop(res,at_pow)),pin,pout;
++    for (size_t i=0;i<roots.size();++i){
++      const gen & pf=roots[i]._SYMBptr->feuille;
++      if (pf.type!=_VECT || pf._VECTptr->size()!=2)
++        continue;
++      const gen & c=pf._VECTptr->back();
++      if (c.type!=_FRAC || c._FRACptr->den.type!=_INT_ || c._FRACptr->den.val!=2)
++        continue;
++      gen b=ratnormal(pf._VECTptr->front(),contextptr);
++      if (b.type!=_FRAC || !is_integer(b._FRACptr->num) || !is_integer(b._FRACptr->den))
++        continue;
++      pin.push_back(roots[i]);
++      pout.push_back(pow(sqrt(b,contextptr),c._FRACptr->num,contextptr));
++    }
++    if (pin.empty())
++      return res;
++    return ratnormal(subst(res,pin,pout,false,contextptr),contextptr);
++  }
++
+   gen integrate_id_rem(const gen & e_orig,const gen & gen_x,gen & remains_to_integrate,GIAC_CONTEXT,int intmode){
+ #ifdef LOGINT
+     *logptr(contextptr) << gettext("integrate id_rem ") << e_orig << '\n';
+@@ -2736,6 +2768,7 @@ namespace giac {
+     // with a fresh constant K_i, and K_i is P/a^(n*c) in the result: int((x^3)^(1/3),x) = (x^3)^(1/3)*x/2.
+     {
+       vecteur lp(lop(e,at_pow)),pin,pout,kin,kout;
++      bool roots=false;
+       for (size_t i=0;i<lp.size();++i){
+         const gen & pf=lp[i]._SYMBptr->feuille;
+         if (pf.type!=_VECT || pf._VECTptr->size()!=2 || is_constant_wrt(lp[i],gen_x,contextptr))
+@@ -2747,9 +2780,19 @@ namespace giac {
+         gen m=n*pf._VECTptr->back();
+         gen K=identificateur(" n_odd_k"+print_INT_(int(kin.size())));
+         pin.push_back(lp[i]);
+-        pout.push_back(K*pow(a,m,contextptr));
+         kin.push_back(K);
+-        kout.push_back(lp[i]*symbolic(at_pow,makesequence(a,-m)));
++        // N62 patch 0099 (G864): a fractional m (sqrt(x^3): 3/2) is written a^q*a^(m-q), q=floor(m), the form the
++        // integrator's own results take (x^2*sqrt(x)), so normal cancels the root in K; a^(-m) stayed in the answer
++        if (is_integer(m)){
++          pout.push_back(K*pow(a,m,contextptr));
++          kout.push_back(lp[i]*symbolic(at_pow,makesequence(a,-m)));
++        }
++        else {
++          gen q=_floor(m,contextptr),A=pow(a,q,contextptr)*pow(a,m-q,contextptr);
++          pout.push_back(K*A);
++          kout.push_back(lp[i]*symbolic(at_inv,A));
++          roots=true;
++        }
+       }
+       if (!pin.empty()){
+         gen rem2,res2=integrate_id_rem(subst(e,pin,pout,false,contextptr),gen_x,rem2,contextptr,intmode);
+@@ -2760,7 +2803,8 @@ namespace giac {
+           return 0;
+         }
+         remains_to_integrate=subst(rem2,kin,kout,false,contextptr);
+-        return ratnormal(subst(res2,kin,kout,false,contextptr),contextptr);
++        res2=subst(res2,kin,kout,false,contextptr);
++        return roots?normal(res2,contextptr):ratnormal(res2,contextptr);
+       }
+     }
+     // Additional check: atan/asin in degree/grad
+@@ -4802,6 +4846,7 @@ namespace giac {
+ 	   )
+ 	res += limit(primitive,*x._IDNTptr,sp[i],-1,contextptr)-limit(primitive,*x._IDNTptr,sp[i],1,contextptr);
+     }
++    res=reduce_bound_roots(res,primitive,contextptr); // N62 patch 0099 (G864)
+     if (!is_zero(rem)){
+       if (is_inf(res))
+ 	return symbolic(at_integrate,gen(makevecteur(v[0],x,v[2],v[3]),_SEQ__VECT));
