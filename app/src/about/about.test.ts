@@ -140,16 +140,12 @@ describe("About trust facts (A94)", () => {
   });
 });
 
-/** The n62 cell of each row of tests/golden/README.md's trap table, and the n62 line of each trap on the page, in trap order. */
-function n62Cells(f: TrustFacts): { table: string[]; page: string[] } {
-  const table = trapTable(f).split("\n").slice(2).map((l) => (l.split(/ \| /)[1] ?? "").trim());
-  const page = trustText(aboutTrust(f)).split("\n").filter((l) => l.startsWith("n62: ")).map((l) => l.slice(5));
-  return { table, page };
+/** The n62 cell of each row of tests/golden/README.md's trap table, in trap order. */
+function n62Cells(f: TrustFacts): string[] {
+  return trapTable(f).split("\n").slice(2).map((l) => (l.split(/ \| /)[1] ?? "").trim());
 }
-/** The table's markdown quotes and the page's curly quotes are one style argument: compare without them. */
-const plainQuotes = (s: string): string => s.replace(/[“”"]/g, "'");
 
-describe("About trust page and README (R174f1): one rule for what n62 shows", () => {
+describe("tests/golden/README.md's trap table (R174f1)", () => {
   const facts = trustFacts();
   /** The facts with every trap's golden mark set by `mark(id)`. */
   const withMarks = (mark: (id: string) => string): TrustFacts => ({
@@ -157,40 +153,29 @@ describe("About trust page and README (R174f1): one rule for what n62 shows", ()
     golden: { ...facts.golden, traps: Object.fromEntries(Object.entries(facts.golden.traps).map(([id, r]) => [id, { ...r, mark: mark(id) }])) },
   });
 
-  it("gives the README's n62 cell and the page's n62 line the same mark and value for the five traps", () => {
-    const { table, page } = n62Cells(facts);
+  it("follows the golden mark: a mark shows mark and value, no mark is a refusal, whatever the trap", () => {
+    const table = n62Cells(withMarks((id) => (id === "g39-int-1/x-pv" ? "≈" : "")));
     expect(table).toHaveLength(5);
-    expect(page.map(plainQuotes)).toEqual(table.map(plainQuotes));
-  });
-
-  it("follows the golden mark in both: a mark shows mark and value, no mark is a refusal, whatever the trap", () => {
-    for (const mark of [(id: string) => (id === "g39-int-1/x-pv" ? "≈" : ""), (id: string) => (id === "trust-cos-12" ? "=" : id === "trust-rump-12" ? "" : "≈")]) {
-      const { table, page } = n62Cells(withMarks(mark));
-      expect(page.map(plainQuotes)).toEqual(table.map(plainQuotes));
-    }
-    const { table } = n62Cells(withMarks((id) => (id === "g39-int-1/x-pv" ? "≈" : "")));
     expect(table[4]).toMatch(/^≈ /);
     expect(table[0]).toMatch(/^refused: /);
   });
 });
 
-describe("About trust page in a second language (R372)", () => {
-  // a stub language: every enTrust value prefixed; the page must show no word of its own
-  const stub = Object.fromEntries(Object.entries(enTrust).map(([k, v]) => [k, `§${v}`]));
-  const page = trustText(aboutTrust(trustFacts()), stub);
-  const lines = page.split("\n").filter((l) => l !== "").map((l) => l.replace(/^\d+\. /, ""));
+describe("About Testing page (R1018)", () => {
+  const trust = aboutTrust(trustFacts());
+  // counts no golden file has, so the page can only get them from the data it is given
+  const data = { ...trust, golden: { ...trust.golden, answers: 1234567, computed: 7654, open: 9 } };
+  const words =
+    "Each change to the engine, the parser or the units re-runs 1,234,567 recorded answers; 7,654 of their expected values are computed " +
+    "independently of Giac, and 9 cases are still open. Fixes we find in Giac go to its author. The details are in the source code, in tests/golden/README.md.";
 
-  it("prefixes every sentence, heading, label and value line", () => {
-    expect(lines.length).toBeGreaterThan(15);
-    expect(lines.filter((l) => !l.startsWith("§"))).toEqual([]);
+  it("is one paragraph with the data's counts and the source link: no trap, no table line", () => {
+    expect(trustText(data)).toBe(words);
   });
 
-  it("shows none of the English words: no 'n/a', no 'refused', no trap label", () => {
-    for (const w of ["n/a", "refused", "Rump", "diverges", "True value"]) expect(page, w).not.toMatch(new RegExp(`(?<!§)${w.replace("/", "\\/")}`));
-    expect(page).toContain("§True value: -54767/66192");
-    expect(page).toContain("§refused: “");
-    expect(page).toContain("§True value: §diverges");
-    expect(page).toContain("§A plain double: §n/a");
+  it("takes its words from the table it is given (R372)", () => {
+    const stub = Object.fromEntries(Object.entries(enTrust).map(([k, v]) => [k, `§${v}`]));
+    expect(trustText(data, stub)).toBe(`§${words}`);
   });
 });
 

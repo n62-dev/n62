@@ -29,9 +29,9 @@ export const enAbout = {
   "keys.action.num": "Num",
   "keys.action.units": "Units app",
   "keys.action.fold": "Fold or unfold the keypad (results mode)",
-  /** R174: Why trust it. The page's sentences, trap labels and values are in enTrust.ts (R372); the numbers come from virtual:about's `trust`. */
-  "trust.row": "Why trust it",
-  "trust.title": "Why trust it",
+  /** R174, R1018: Testing. The page's paragraph is in enTrust.ts (R372); its numbers come from virtual:about's `trust`. */
+  "trust.row": "Testing",
+  "trust.title": "Testing",
   "trust.hint": "What the answers are checked against",
   "loading": "Loading…",
   "version": "Version",
