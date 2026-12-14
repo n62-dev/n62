@@ -23,7 +23,13 @@ for (const scale of [1.5, 2.0])
       await open(page);
       if (view === "cas") await tap(page, ["@cas"]);
       await setFontScale(page, scale);
-      const faceSize = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--fs-key")));
+      const faceSize = await page.evaluate(() => {
+        const probe = document.body.appendChild(document.createElement("span")); // R1034: the token's text is not a px number
+        probe.style.fontSize = "var(--fs-key)";
+        const px = parseFloat(getComputedStyle(probe).fontSize);
+        probe.remove();
+        return px;
+      });
       expect(faceSize).toBeGreaterThan(20 * scale - 0.5); // the scale is on
       for (const [layer, keys] of LAYERS) {
         await page.evaluate(() => window.n62.session.clearModifiers());

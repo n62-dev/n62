@@ -611,11 +611,14 @@ export const savedText = (page: Page): Promise<{ name: string; text: string } | 
  */
 export async function setFontScale(page: Page, scale: number): Promise<void> {
   await page.evaluate((s) => {
-    const root = document.documentElement;
-    const cs = getComputedStyle(root);
-    for (const name of ["--fs-cell", "--fs-legend", "--fs-caption", "--fs-small", "--fs-note", "--fs-ui", "--fs-body", "--fs-key-fn", "--fs-glyph", "--fs-key", "--fs-input", "--fs-result", "--fs-entry"]) {
-      const px = parseFloat(cs.getPropertyValue(name));
-      if (px > 0) root.style.setProperty(name, `${px * s}px`);
+    const names = ["--fs-cell", "--fs-legend", "--fs-caption", "--fs-small", "--fs-note", "--fs-ui", "--fs-body", "--fs-key-fn", "--fs-glyph", "--fs-key", "--fs-input", "--fs-result", "--fs-entry"];
+    // R1034: a token is a calc() (parseFloat of its text is NaN): its px is read off a probe's resolved font size. The bar declares
+    // the tokens itself (style.css), so it is scaled apart from the root
+    for (const host of [document.documentElement, ...document.querySelectorAll<HTMLElement>(".bar")]) {
+      const probe = host.appendChild(document.createElement("span"));
+      const sizes = names.map((name) => ((probe.style.fontSize = `var(${name})`), parseFloat(getComputedStyle(probe).fontSize)));
+      probe.remove();
+      names.forEach((name, i) => host.style.setProperty(name, `${sizes[i]! * s}px`));
     }
   }, scale);
   // the keypad re-fits on a change of its width (R729: no longer on a change of layer): one pixel narrower and back

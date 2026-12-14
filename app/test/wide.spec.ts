@@ -94,6 +94,24 @@ for (const [width, height] of [[412, 915], [800, 1340]] as const)
     near(await box(page, ".keys"), want.keys);
   });
 
+// R1034: the type grows with the window from 1280 px wide (style.css --type-scale); a phone, a tablet upright and a wide window
+// under 1280 keep it; the bar keeps its sizes at every width. The line's height is --entry-h, of the scaled --fs-entry.
+for (const [width, height, scale] of [[412, 915, 1], [800, 1340, 1], [1000, 700, 1], [1280, 800, 1.1], [1600, 900, 1.2], [1920, 1080, 1.25]] as const)
+  test(`at ${width} × ${height} the type is ${scale} times its base, the line's height with it, the bar's not`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    await tap(page, ["d1", "enter"]);
+    await expect(page.locator('.history [data-status="done"]')).toHaveCount(1);
+    const fontSize = (sel: string): Promise<number> => page.evaluate((s) => parseFloat(getComputedStyle(document.querySelector(s)!).fontSize), sel);
+    expect(await fontSize(".history .in")).toBeCloseTo(22 * scale, 1);
+    expect(await fontSize('[data-testid="entry"] math-field')).toBeCloseTo(28 * scale, 1);
+    // the line is --entry-h: --field-h (1.62 × the scaled --fs-entry, its padding and border) and its own padding
+    const line = await box(page, LINE);
+    expect(Math.abs(line[3] - (28 * scale * 1.62 + 34)), `the line is ${line[3]} px high`).toBeLessThanOrEqual(0.5);
+    expect(await fontSize('[data-testid="bar"]')).toBe(14);
+    expect(await fontSize('[data-testid="chip-format"]')).toBe(12);
+  });
+
 test("a rotation from 800 × 1340 to 1340 × 800 keeps the history and the engine, with no reload", async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 1340 });
   await open(page);
