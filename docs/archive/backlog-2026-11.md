@@ -21,7 +21,7 @@ Moved here as they stood, each in full and once (links adjusted to this folder):
 
 ## 3. "Open bugs", the T6 line (G524, R601 and G618 merged; the rest stays)
 
-- **F400–F414, F425–F442 (T6's hunts, 2026-11-16; evidence in each package and `../drafts/2026-11-16-ultra/t6a/`, `t6b/`).** T6a: G524 (F403, DEG; merged), R601 (merged), G600–G608, R600; T6b: G613–G624 (G618 merged); unpackaged: F409, F410, F413, F430, F438, F439, F442; F440 stays Giac's (owner).
+- **F400–F414, F425–F442 (T6's hunts, 2026-11-16; evidence in each package and `../drafts/2026-11-16-ultra/t6a/`, `t6b/`).** T6a: G524 (F403, DEG; merged), R601 (merged), G600–G608, R600; T6b: G613–G624 (G618 merged); unpackaged: F409, F410, F413, F430, F438, F439; F440 stays Giac's (owner).
 
 ## 4. "Open bugs", the T4 line (R585 merged; the rest stays)
 
