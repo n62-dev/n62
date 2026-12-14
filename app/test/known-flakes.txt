@@ -77,3 +77,5 @@ tips.spec.ts › a key press only closes the tips; so does a tap on the keypad, 
 unittap.spec.ts › R801: a tap on a unit slot, 412 × 915 › a tap on a history row, then the hardware key m, still types into the slot
 # no fixing row
 unittap.spec.ts › R801: a tap on a unit slot, 360 × 740 › a tap on a history row, then the hardware key m, still types into the slot
+# no fixing row (pass 331: the ÷ key still drawn dead 3 s after the Δ pick, under parallel load; 3 of 3 serial)
+namestore.spec.ts › ΔT stored by key text: Vars shows ΔT = 5, after a relaunch, and after a backup restored into an empty store
