@@ -391,17 +391,18 @@ const WALKS = JSON.parse(
   execFileSync(process.execPath, [fileURLToPath(new URL("../../tools/probes/unit-presses.mjs", import.meta.url)), "--walks"], { encoding: "utf8" }),
 ) as Walk[];
 
-/** A walk's steps: a probe step, `{tap check}` / `{tap name:V}` (the screen) or `{boxes}` (no press: the boxes are up).
- *  Every Enter waits until no row runs. */
+/** A walk's steps: a probe step, `{tap check}` / `{tap name:V}` (the screen), `{boxes}` or `{result}` (no press: the boxes
+ *  are up, the result is shown). Every Enter and every stored name waits until no row runs. */
 async function walk(page: Page, steps: readonly string[]): Promise<void> {
   for (const s of steps) {
     if (s === "{boxes}") {
       await expect.poll(() => page.evaluate(() => window.n62.unitView !== undefined)).toBe(true);
       await expect(page.locator(".ML__prompt").first()).toBeAttached();
-    } else if (s === "{tap check}") await page.getByTestId("unit-check").tap();
+    } else if (s === "{result}") await expect(page.getByTestId("unit-result")).toHaveAttribute("data-unit", /./);
+    else if (s === "{tap check}") await page.getByTestId("unit-check").tap();
     else if (s.startsWith("{tap name:")) await page.getByTestId("store").locator(`[data-id="${s.slice(5, -1)}"]`).tap();
     else await step(page, s);
-    if (s === "enter") await page.waitForFunction(() => !window.n62.session.busy, undefined, { timeout: 15_000 });
+    if (s === "enter" || s.startsWith("{tap name:")) await page.waitForFunction(() => !window.n62.session.busy, undefined, { timeout: 15_000 });
   }
 }
 

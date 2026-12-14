@@ -199,8 +199,8 @@ if (args.has('--json')) {
 }
 // ---- The walk-throughs of Units, way 1 (A302; docs/research/units-place.md section 3): the formula is typed with the maths
 // keys, Enter lays out the boxes, Enter walks them and on the last calculates. `keys` are the presses counted; `setup` is
-// not counted; `after` starts where that walk ends. `{boxes}` is no press: the replay waits there for the boxes. `{tap x}`
-// is a tap on the screen (check: → Check; name:V: the store sheet's cell). --walks prints them as JSON, and nothing else
+// not counted; `after` starts where that walk ends. `{boxes}` and `{result}` are no press: the replay waits there for the
+// boxes, or for the result (Store ▶ before it is a dead press). `{tap x}` is a tap on the screen (check: → Check; name:V: the store sheet's cell). --walks prints them as JSON, and nothing else
 // (app/test/unitpad.spec.ts replays them on the engine).
 const unitsKey = FLICKS ? ['↑tmpl'] : ['shift', 'tmpl']; // Shift + Tmpl, or one flick up on Tmpl
 const byU = new Map([...UNITS, ...EXTRA].map((x) => [x.u, x]));
@@ -213,13 +213,13 @@ const WALKS = [
   { id: 'b', name: 'Home shows 72: 72 km/h in m/s → 20 m/s', setup: [...num('72'), 'enter'],
     keys: [...unitsKey, '{boxes}', ...P('km/h'), '{tap check}', ...P('m/s'), 'enter'], expect: { text: '20', unit: 'm/s' } },
   { id: 'c', name: 'stored v = 30 km/h: v × 2.5 h → 75 km',
-    setup: [...toUnits, ...num('30'), 'enter', '{boxes}', ...P('km/h'), 'enter', 'shift', 'emark', '{tap name:V}'],
+    setup: [...toUnits, ...num('30'), 'enter', '{boxes}', ...P('km/h'), 'enter', '{result}', 'shift', 'emark', '{tap name:V}'],
     keys: ['vars', 'enter', 'mul', ...num('2.5'), 'enter', '{boxes}', ...P('h'), 'enter'], expect: { text: '75', unit: 'km' } },
   { id: 'd', name: 'the 3000 N result into Home (after a)', after: 'a', keys: ['@menu', 'd4'], expect: { home: '3000' } },
   { id: 'chain', name: 'after a: clear (Esc Esc), ÷ Ans 0.5 m² → 6000 Pa (shown 6 kPa)', after: 'a',
     keys: ['esc', 'esc', 'div', ...num('0.5'), 'enter', '{boxes}', ...P('m²'), 'enter'], expect: { text: '6', unit: 'kPa' } },
 ];
-const walkPresses = (w) => w.keys.filter((k) => k !== '{boxes}');
+const walkPresses = (w) => w.keys.filter((k) => k !== '{boxes}' && k !== '{result}');
 if (args.has('--walks')) {
   console.log(JSON.stringify(WALKS.map((w) => ({ ...w, count: walkPresses(w).length }))));
   process.exit(0);
