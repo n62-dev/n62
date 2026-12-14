@@ -33,6 +33,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 ## Tasks
 
 ### Open bugs (everyday reach; order: brief section 0; family n: [bug-patterns.md](research/bug-patterns.md) section 3; each line names its package, which holds the evidence)
+- **F561 (S99, `97d83db6b`; no package).** Units' filled unit boxes are lost by a visit to Function or Solve (Home keeps them): the app's line goes on by `entry.set`, which drops them. Rerun: `tools/probes/units-boxes-app.spec.ts`.
 - **E9 of `../drafts/2026-11-28-owner-bugs5/bksp-model.md`** (F495, F496 ✓): R1022.
 - **F378, F379 (`../drafts/2026-11-23-owner-bugs4/`).** A271's double back next (the rest ✓). Hardware Esc cannot unfold Plot (its line is hidden; pass 247).
 - **F366–F377 (layers study 2026-11-23; `../drafts/2026-11-23-layers-study/`).** F369 open (⌄ folds the keys under the view; no package, nothing lost). Net: `layers.spec.ts`.
