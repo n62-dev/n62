@@ -1589,6 +1589,8 @@ Digits:=40:; pc("g871-keep-normal-cbrt-sqrt2-12",'(normal(sqrt(2)^(1/3)))',(1122
 Digits:=40:; pc("g871-keep-normal-sqrt-i-sqrt-neg2-12",'(normal((i*sqrt(-2))^(1/2)))',(1189207115/10^9)*i,5/10^12);
 // g871-keep-normal-cbrt-neg2-12 (precision.yaml, oracle)
 Digits:=40:; pc("g871-keep-normal-cbrt-neg2-12",'(normal((-2)^(1/3)))',(629960524947/10^12)+(109112363597/10^11)*i,5/10^13+5/10^12);
+// g864-keep-int-sqrt-x-cubed-0-1 (precision.yaml, oracle)
+Digits:=40:; pc("g864-keep-int-sqrt-x-cubed-0-1",'(int(sqrt(x^3),x,0,1))',(4/10^1),5/10^13);
 // g793f1-keep-lcm-neg6-float4 (derived: Giac's own value, unchanged by patch 0065; at Digits 12, a double)
 Digits:=12:; pc("g793f1-keep-lcm-neg6-float4",'when(string(lcm(-6,approx(4)))=="-12.0",1,0)',1,1/10^30);
 // g553-keep-floor-pythagoras-minus-2-40 (derived: sin(1)^2+cos(1)^2 = 1)
