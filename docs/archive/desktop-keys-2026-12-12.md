@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # Desktop keys: the keypad on the keyboard (sandra, 2026-12-12)
 
-**Status: decided, archived at once** (the packages carry the build; S100 writes docs/04 and docs/05) (owner, 2026-12-12: all three of 5.2 as recommended, plus a keyboard help panel; decisions.md "Owner answers 2026-12-12"). Packages: R1013 to R1017, [S100](../shifts/packages/S100.md). Mockup: [mockups/desktop-keys.html](../mockups/desktop-keys.html).
+**Status: decided and built** (R1013–R1017, R1031; the facts as built are in docs/05 3.7 and 3.9 (docs/04 5.6 points there), not here; 2.5's browser sources are cited from there) (owner, 2026-12-12: all three of 5.2 as recommended, plus a keyboard help panel; decisions.md "Owner answers 2026-12-12"). Packages: R1013 to R1017, S100. Mockup: [mockups/desktop-keys.html](../mockups/desktop-keys.html).
 
 ## 1. Evidence
 
@@ -9,7 +9,7 @@
 Sources are their own pages or source code. Nothing comes from HP's manual (clean room).
 - **vim.** A normal mode where every letter is a command, and an insert mode for text. The mode is shown on screen (`'showmode'`, vim 9.1 `options.txt:7295`). Esc goes back to normal mode. The known stumble is not knowing which mode you are in.
 - **Vimium** ([README](https://github.com/philc/vimium)). A keys mode for web pages. `i` enters insert mode and Esc leaves it. Its search box takes letters as the query.
-- **Windows Calculator** (MIT source, `src/Calculator/Resources/en-US/Resources.resw`, main, read 2026-12-12; [probes/wincalc-keys.py](../../tools/probes/desktop-keys/wincalc-keys.py)).
+- **Windows Calculator** (MIT source, `src/Calculator/Resources/en-US/Resources.resw`, main, read 2026-12-12; `../tools/probes/desktop-keys/wincalc-keys.py` at `12559de44`).
   - Unshifted single letters press function keys: S sin, O cos, T tan, N ln, L log, Q x², R 1/x, P π.
   - **Shift + the letter gives the inverse** (Shift + S is asin). Ctrl + S gives sinh.
   - It can do this because it has no letters to type. Our keys mode is the same idea, with positions instead of initials.
@@ -185,7 +185,7 @@ F1 Help, F2 Symb, F3 Plot, F4 Num as today; **F5 the Units app** (slot 2); **F6 
 | Condition | `wide` (`App.svelte:343`) | `hw.keys` (`hwSeen.svelte.ts:6`), already wired (`App.svelte:513`) |
 | Code beyond the common work | ≈ 6 lines: a gate in hwkeys, the Esc hook and the controller | ≈ 4 lines: the Keypad prop, the flag's first value from `(any-pointer: coarse)`, `pointer-events: none` on the panel |
 | Existing e2e changed | 0 (they run as a Pixel 7, narrow) | 3 tests in 2 files, which expect a physical Escape to clear the line: `escmathmode.spec.ts` (two) and `editwing.spec.ts:91`. The e2e start in type mode (desk-1), where Esc now goes to keys mode instead |
-| Existing e2e kept by desk-1 | — | 92 letter-typing calls in 21 files, 7 Alt/Shift + letter presses, and 39 Escape presses in 13 files ([probes/letter-tests.mjs](../../tools/probes/desktop-keys/letter-tests.mjs)). A Pixel 7 has a coarse pointer, so these tests start in type mode and mean what they mean today. (To verify: ron's first e2e checks `(any-pointer: coarse)` under Playwright's Pixel 7.) |
+| Existing e2e kept by desk-1 | — | 92 letter-typing calls in 21 files, 7 Alt/Shift + letter presses, and 39 Escape presses in 13 files (`../tools/probes/desktop-keys/letter-tests.mjs` at `12559de44`). A Pixel 7 has a coarse pointer, so these tests start in type mode and mean what they mean today. (To verify: ron's first e2e checks `(any-pointer: coarse)` under Playwright's Pixel 7.) |
 | New e2e | narrow + keyboard keeps today's keys (1) | a key shows the panel; a touch on the pad area turns it back (2) |
 | Risk | a laptop window under 1000 px gets no keys mode | 28 of 291 e2e files press keys and then tap the round pad; the panel must let the tap through (to verify in package 3's full e2e) |
 
