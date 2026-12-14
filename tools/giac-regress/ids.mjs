@@ -645,6 +645,9 @@ export const PATCHED_IDS = new Map([
   // and g869f1-keep-* lines pass on a build without it and stay in the check file.
   ...["sqrt-2-exp-3-acosh-neg2", "ln-2-exp-3-acosh-neg2", "pow-quarter-2-exp-3-acosh-neg2", "ln-exp-3-acosh-neg2", "sqrt-exp-3-acosh-neg2-cubed", "sqrt-pi-exp-3-acosh-neg2",
     "ln-2-exp-3-acosh-neg2-cubed"].flatMap((k) => [`g869f1-${k}-12`, `g869f1-${k}-30`]).map((id) => [id, "0096-sqrt-inv-exp-negative-cut.patch"]),
+  // G871, patch 0097: normal's root of a negative radicand; the g871-keep-* lines pass on stock and stay in the check file
+  ...["normal-cbrt-i-sqrt-neg2-12", "normal-cbrt-i-sqrt-neg2-30", "normal-4th-root-i-sqrt-neg2-12", "normal-cube-of-cbrt-12", "evalf-normal-free-x-cbrt-12"]
+    .map((k) => [`g871-${k}`, "0097-normal-root-of-negative.patch"]),
 ]);
 // G122: Giac's exact answer is right (patch 0014), but pc()'s evalf of it at Digits 40 cancels the digits of a large k*pi
 // (asin(cos(30!)) = -pi/2+30!-k*pi with k of 32 digits keeps about 7, -pi/2+10^50-k*pi none); Home raises the precision
@@ -697,4 +700,8 @@ export const KNOWN_LINES = ["asinh", "atanh"].map((f) => [
   `// g865-${f}-1e-100-double (oracle: mpmath): Giac's double ${f} gives 0.0, right 1e-100`,
   "Digits:=12:;",
   `pc("g865-${f}-1e-100-double",'evalf(${f}(1e-100))',1/10^100,1/10^110);`,
-]);
+]).concat([[
+  "// g871-evalf-normal-cbrt-i-sqrt2-double (oracle: mpmath 2^(1/6)*(cos(pi/6)+i*sin(pi/6))): the raw rootof of normal((i*sqrt(2))^(1/3)) loses digits in doubles (F560)",
+  "Digits:=12:;",
+  `pc("g871-evalf-normal-cbrt-i-sqrt2-double",'evalf(normal((i*sqrt(2))^(1/3)))',9720806486198328/10^16+(5612310241546865/10^16)*i,2/10^12);`,
+]]);
