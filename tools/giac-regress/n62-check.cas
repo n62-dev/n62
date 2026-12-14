@@ -873,6 +873,12 @@ Digits:=40:; pc("g872-keep-subst-tsimplify-sqrt-cos-minus-2-neg1",'(subst(tsimpl
 Digits:=40:; pc("g872-keep-tsimplify-pythagoras",'(tsimplify(sin(x)^2+cos(x)^2))',1,5/10^12);
 // g872-keep-tsimplify-sqrt-pythagoras (home.yaml, derived)
 Digits:=40:; pc("g872-keep-tsimplify-sqrt-pythagoras",'(tsimplify(sqrt(sin(x)^2+cos(x)^2)))',1,5/10^12);
+// g872f1-keep-subst-tsimplify-ln-sin-minus-2-neg1 (home.yaml, oracle)
+Digits:=40:; pc("g872f1-keep-subst-tsimplify-ln-sin-minus-2-neg1",'(subst(tsimplify(ln(sin(x)-2)),x=-1))',(104432187048/10^11)+(314159265359/10^11)*i,5/10^12+5/10^12);
+// g872f1-keep-subst-tsimplify-ln-cos-minus-2-neg1 (home.yaml, oracle)
+Digits:=40:; pc("g872f1-keep-subst-tsimplify-ln-cos-minus-2-neg1",'(subst(tsimplify(ln(cos(x)-2)),x=-1))',(378229355467/10^12)+(314159265359/10^11)*i,5/10^13+5/10^12);
+// g872f1-keep-tsimplify-ln-pythagoras (home.yaml, derived)
+Digits:=40:; pc("g872f1-keep-tsimplify-ln-pythagoras",'(tsimplify(ln(sin(x)^2+cos(x)^2)))',0,1/10^30);
 // prec-20-sqrt2 (precision.yaml, oracle)
 Digits:=40:; pc("prec-20-sqrt2",'(sqrt(2))',(14142135623730950488/10^19),5/10^20);
 // prec-20-third (precision.yaml, oracle)
