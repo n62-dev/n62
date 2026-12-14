@@ -111,7 +111,7 @@
     // R859: the parts are the row's lines, full width: the input's line (its box's height) is the input, the result's line or lines
     // (the mark included) the result; the padding between and around the lines, the extra lines and an error's message are the row
     // (a keyboard click on a button, with no point, is that button's part). R1032: a line is its content box, as a scroller's
-    // padding for its ink reaches over the next line and the row above (a tap there is not this row's)
+    // padding for its ink reaches over the next line (a tap there is not that line's)
     const row = e.currentTarget as Element;
     const key = e.detail === 0;
     const box = row.getBoundingClientRect();
@@ -459,15 +459,16 @@
     touch-action: pan-y;
   }
   /* R1032: only a line wider than its room scrolls (data-scroll, edgeFade.ts); one that fits is not clipped. The scroller's
-     padding holds its ink (rowInk.ts), the negative margin keeps every line where it was; 0% (a zero the calc takes as a
-     length) until the gesture chunk has measured it */
+     padding holds its ink (rowInk.ts); the negative margin takes back at most the row's own padding, so the line never
+     owns a part of the row above, and the rest of the ink grows the row; 0% (a zero min() takes as a length) until the
+     gesture chunk has measured it */
   .in:global([data-scroll]),
   .out:global([data-scroll]) {
     box-sizing: border-box;
     overflow-x: auto;
     overflow-y: hidden;
     padding-block: var(--ink-up, 0%) var(--ink-down, 0%);
-    margin-block: calc(-1 * var(--ink-up, 0%)) calc(-1 * var(--ink-down, 0%));
+    margin-block: calc(-1 * min(var(--ink-up, 0%), var(--row-pad))) calc(-1 * min(var(--ink-down, 0%), var(--row-pad)));
   }
   .in:global([data-scroll][data-bar]),
   .out:global([data-scroll][data-bar]) {

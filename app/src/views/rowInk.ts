@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R1032: a history line that scrolls sideways clips above and below (overflow-y hidden), and a formula's ink (text, svg
 // and rule boxes) reaches past its line box, so the line gets that overhang as padding (History.svelte reads --ink-up and
-// --ink-down), cancelled by an equal negative margin: nothing moves. In the gesture chunk, not the start chunk.
+// --ink-down), and takes back up to the row's own padding of it by a negative margin. In the gesture chunk, not the start
+// chunk.
 
-/** Set the room of `node`'s ink from where it is drawn now. */
-export function inkRoom(node: HTMLElement): void {
+/** Set the room of `node`'s ink from where it is drawn now. `end`: the history, when it was at its bottom before the row
+ *  grew (by the scrollbar or by this room), to be scrolled there again. */
+export function inkRoom(node: HTMLElement, end: Element | null): void {
   const style = getComputedStyle(node);
   const top = node.getBoundingClientRect().top + parseFloat(style.paddingTop);
   const bottom = top + node.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
@@ -33,4 +35,5 @@ export function inkRoom(node: HTMLElement): void {
   node.style.setProperty("--ink-down", `${Math.ceil(down)}px`);
   // a desktop's classic scrollbar lies below the padding: pulling the next line up by it would put the bar over that line
   node.toggleAttribute("data-bar", node.offsetHeight > node.clientHeight);
+  if (end) end.scrollTop = end.scrollHeight;
 }

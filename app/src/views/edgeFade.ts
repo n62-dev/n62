@@ -35,9 +35,12 @@ export function edgeFade(node: HTMLElement, what?: unknown): { update: (what?: u
   };
   const measure = (): void => {
     const wide = node.scrollWidth > room(node) + SLACK;
+    // a scrollbar and the ink's room grow the row: a history that is at its bottom now is put back there (rowInk.ts)
+    const list = node.parentElement!.parentElement!;
+    const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 2;
     node.toggleAttribute("data-scroll", wide);
     fade();
-    if (wide) inkRoom(node);
+    if (wide) inkRoom(node, atEnd ? list : null);
   };
   node.addEventListener("scroll", fade, { passive: true });
   const ro = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);

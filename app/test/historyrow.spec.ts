@@ -3,6 +3,7 @@
 // with no scrollbars and no false fade (docs/05 3.5). MathLive's ink reaches past the line box, so a box that clips or
 // scrolls (overflow-x: auto computes overflow-y to auto) cut the tall parts and drew bars on a row that fits.
 import { expect, test, type Page } from "@playwright/test";
+import { STILL_MS } from "./core-lib.ts";
 import { open } from "./helpers.ts";
 
 // classic scrollbars as a desktop Chromium draws them (headless hides them); file-level, as launchOptions must be
@@ -11,6 +12,8 @@ test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 const OWNER = String.raw`\sin(5)-\cos(5)+\left(\frac{2\times\frac{4}{6}\pi}{\tan\left(-\sqrt{\frac{i}{5}}\right)}\right)`;
 const NESTED = String.raw`\frac{\frac12}{\frac3{\frac45}}`;
 const CASSUM = String.raw`\frac{2}{15}+\frac{\sqrt6}{6}`;
+/** A tall input that scrolls, its result a rational number (so it has a mark; the owner's expression stays symbolic). */
+const TALL = String.raw`\left(\frac{\frac{\frac12}{\frac34}}{\frac{\frac56}{\frac78}}\right)+${Array.from({ length: 40 }, (_, k) => `${k + 1}`).join("+")}`;
 
 interface Box {
   cut: string | undefined;
@@ -111,6 +114,21 @@ async function start(page: Page): Promise<void> {
   await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 30_000 });
 }
 
+/** A slow swipe left by 60 % of the width, from the point itself, lifted at rest. */
+async function swipeLeftFrom(page: Page, p: { x: number; y: number }): Promise<void> {
+  const by = 0.6 * page.viewportSize()!.width;
+  const at = (dx: number) => [{ x: Math.round(p.x + by - dx), y: Math.round(p.y), id: 1 }];
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0) });
+  for (let i = 1; i <= 12; i++) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at((by * i) / 12) });
+    await page.waitForTimeout(16);
+  }
+  await page.waitForTimeout(STILL_MS);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await cdp.detach();
+}
+
 const CASES: [name: string, latex: string, view: "home" | "cas", parts: (".in" | ".out")[]][] = [
   ["the owner's row", OWNER, "home", [".in", ".out"]],
   ["a nested fraction", NESTED, "home", [".in", ".out"]],
@@ -166,25 +184,29 @@ test.describe("phone (Pixel 7)", () => {
     expect(b.scrollWidth).toBeGreaterThan(b.clientWidth + 1);
     expect(b.out.up, "ink up").toBeLessThanOrEqual(0.5);
     expect(b.out.down, "ink down").toBeLessThanOrEqual(0.5);
-    // the ink's room takes none of the layout: the result stands where it did, its own 2 px under the input's line box
-    const gap = await page.locator(".history article").last().evaluate((a) => {
+    // the ink's room up to the row's own padding takes none of the layout: the result stands its own 2 px under the input's
+    // line box, plus only the ink that reaches further than that padding (R1032f1)
+    const over = await page.locator(".history article").last().evaluate((a) => {
       const [i, o] = [a.querySelector<HTMLElement>(".in")!, a.querySelector<HTMLElement>(".out")!];
-      return o.getBoundingClientRect().top + parseFloat(getComputedStyle(o).paddingTop) - (i.getBoundingClientRect().bottom - parseFloat(getComputedStyle(i).paddingBottom));
+      const pad = parseFloat(getComputedStyle(a).paddingTop);
+      const room = (e: HTMLElement, side: "paddingTop" | "paddingBottom") => parseFloat(getComputedStyle(e)[side]);
+      const gap = o.getBoundingClientRect().top + room(o, "paddingTop") - (i.getBoundingClientRect().bottom - room(i, "paddingBottom"));
+      return gap - Math.max(0, room(i, "paddingBottom") - pad) - Math.max(0, room(o, "paddingTop") - pad);
     });
-    expect(Math.abs(gap - 2)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(over - 2)).toBeLessThanOrEqual(0.5);
     // scrolled to its end, the fade moves to the start
     await el.evaluate((e) => (e.scrollLeft = e.scrollWidth));
     await expect(el).toHaveAttribute("data-cut", "start");
   });
 
-  // R859: a scroller's padding for its ink reaches over the next line and the row above, and is no part of its line
-  for (const [name, on] of [["on the mark, near its top,", "mark"], ["left of the result, at its line's top,", "left"], ["at the foot of the row above", "above"]] as const) {
+  // R859: a scroller's padding for its ink reaches over the next line, and is no part of its line
+  for (const [name, on] of [["on the mark, near its top,", "mark"], ["left of the result, at its line's top,", "left"]] as const) {
     test(`a tap ${name} under a scrolling tall input does not light the input`, async ({ page }) => {
       await start(page);
       await row(page, OWNER);
       await fontsIn(page);
       // (a rational result, so it is a number with a mark; the owner's expression stays symbolic, with none)
-      await row(page, String.raw`\left(\frac{\frac{\frac12}{\frac34}}{\frac{\frac56}{\frac78}}\right)+${Array.from({ length: 40 }, (_, k) => `${k + 1}`).join("+")}`);
+      await row(page, TALL);
       const article = page.locator(".history article").last();
       await expect(article.locator(".in")).toHaveAttribute("data-scroll", "");
       await expect.poll(async () => (await box(page, ".in")).out.up, { message: "ink up" }).toBeLessThanOrEqual(0.5);
@@ -192,17 +214,39 @@ test.describe("phone (Pixel 7)", () => {
         const at = (sel: string) => a.querySelector(sel)!.getBoundingClientRect();
         const out = a.querySelector(".out")!;
         const mark = at(".mark");
-        return { row: a.getBoundingClientRect(), in: at(".in"), line: out.getBoundingClientRect().top + parseFloat(getComputedStyle(out).paddingTop), mark: { x: mark.x + mark.width / 2 }, out: at(".out").left };
+        return { in: at(".in"), line: out.getBoundingClientRect().top + parseFloat(getComputedStyle(out).paddingTop), mark: { x: mark.x + mark.width / 2 }, out: at(".out").left };
       });
-      const p = on === "above" ? { x: g.in.left + 20, y: g.row.top - 2 } : { x: on === "mark" ? g.mark.x : g.out / 2, y: g.line + 1.5 };
+      const p = { x: on === "mark" ? g.mark.x : g.out / 2, y: g.line + 1.5 };
       // the point is one the input's padding covers
       expect(p.y).toBeGreaterThan(g.in.top);
       expect(p.y).toBeLessThan(g.in.bottom);
       await page.touchscreen.tap(p.x, p.y);
-      if (on === "above") await expect(page.locator('.history article[data-part="input"]')).toHaveCount(0);
-      else await expect(article).toHaveAttribute("data-part", "result");
+      await expect(article).toHaveAttribute("data-part", "result");
     });
   }
+
+  // R1032f1: a scroller's ink pulls back at most its row's own padding, so it never owns a part of the row above
+  test("just above a scrolling tall input's row is the row above: a tap lights nothing below, a swipe deletes the upper row", async ({ page }) => {
+    await start(page);
+    await row(page, OWNER);
+    await fontsIn(page);
+    await row(page, "1+2");
+    await row(page, TALL);
+    const rows = page.locator(".history article");
+    const lower = rows.last();
+    await expect(lower.locator(".in")).toHaveAttribute("data-scroll", "");
+    await expect.poll(async () => (await box(page, ".in")).out.up, { message: "ink up" }).toBeLessThanOrEqual(0.5);
+    await expect(rows.nth(1)).toHaveAttribute("data-gestures", "", { timeout: 15_000 });
+    const p = await lower.evaluate((a) => ({ x: a.getBoundingClientRect().left + 40, y: a.getBoundingClientRect().top - 2 }));
+    const hit = await page.evaluate(({ x, y }) => [...document.querySelectorAll(".history article")].indexOf(document.elementFromPoint(x, y)!.closest("article")!), p);
+    expect(hit, "the article under the point").toBe(1);
+    await page.touchscreen.tap(p.x, p.y);
+    await expect(lower).not.toHaveAttribute("data-part", /.*/);
+    await swipeLeftFrom(page, p);
+    await expect(rows).toHaveCount(2);
+    await expect(page.locator('.history .result[data-text="3"]')).toHaveCount(0);
+    await expect(rows.last().locator(".in")).toHaveAttribute("data-scroll", "");
+  });
 
   test("a row that scrolls stops when the column widens, and starts again when it narrows", async ({ page }) => {
     await start(page);
@@ -234,6 +278,18 @@ test.describe("desktop 1280 x 800, classic scrollbars", () => {
     expect(b.barX, "horizontal bar").toBeGreaterThan(0);
     const over = await page.locator(".history article").last().evaluate((a) => a.querySelector(".in")!.getBoundingClientRect().bottom - a.querySelector(".out")!.getBoundingClientRect().top);
     expect(over).toBeLessThanOrEqual(0);
+  });
+  // R1032f1: the newest result's bar comes after the history has scrolled to its bottom, and grows its row
+  test("an overflowing history stays at its bottom when the newest row's bar comes", async ({ page }) => {
+    await start(page);
+    const history = page.locator(".history");
+    for (let i = 0; i < 12 && !(await history.evaluate((h) => h.scrollHeight > h.clientHeight + 100)); i++) await row(page, NESTED, "cas");
+    expect(await history.evaluate((h) => h.scrollHeight - h.clientHeight)).toBeGreaterThan(100);
+    await row(page, Array.from({ length: 60 }, (_, k) => `x^{${k + 1}}`).join("+"), "cas");
+    const newest = page.locator(".history article").last();
+    await expect(newest.locator(".out")).toHaveAttribute("data-bar", "");
+    const past = () => newest.evaluate((a) => a.getBoundingClientRect().bottom - a.parentElement!.getBoundingClientRect().bottom);
+    await expect.poll(past, { message: "the row's bottom past the history's" }).toBeLessThanOrEqual(0.5);
   });
   for (const [name, latex, view, parts] of CASES) {
     test(`${name} fits: no scrollbars`, async ({ page }) => {
