@@ -12,7 +12,7 @@ import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
-import type { DeskPlaces } from "./desktopKeys.ts";
+import { LINE_STEPS, type DeskPlaces } from "./desktopKeys.ts";
 import type { ActionBody, Key, Keyboard, Layer, Palette } from "./keyboard.ts";
 import { isObject } from "../state/guards.ts";
 
@@ -62,6 +62,7 @@ export function placePins(places: DeskPlaces): Record<string, string> {
     if (parts.length > 0) out[id] = parts.join(" ");
   }
   for (const [action, code] of places.actions) out[`action.${action}`] = code;
+  for (const [arrow, key] of Object.entries(LINE_STEPS)) out[`shift.${arrow}`] = key; // R1031: Shift + J and K
   for (const [code, t] of places.byCode) if (/^Numpad\D/.test(code) && "key" in t) out[`numpad.${code}`] = t.key;
   return out;
 }

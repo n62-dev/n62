@@ -12,6 +12,8 @@ import { isObject } from "../state/guards.ts";
 
 /** Shift + h and l: ⇤ and ⇥ are Shift + Undo and Shift + Redo on the keypad (R146). */
 export const LINE_ENDS: Readonly<Record<string, string>> = { left: "undo", right: "redo" };
+/** R1031: Shift + j and k are Undo and Redo, those keys' own primary layer. */
+export const LINE_STEPS: Readonly<Record<string, string>> = { down: "undo", up: "redo" };
 export const LAYERS = ["primary", "shift", "alpha"] as const satisfies readonly Layer[];
 /** What a desktop key presses: a keypad key in a layer, or an action no key holds. */
 export type DeskTarget = { readonly key: string; readonly layer: Layer } | { readonly action: string };
