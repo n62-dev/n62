@@ -50,7 +50,10 @@ async function statusTap(page: Page, id: string): Promise<void> {
 
 /** R1039: Settings › Mode › Digits as their own button, switched on (the bar's chip is two buttons, R977); off is the default, one button. */
 export async function splitOn(page: Page): Promise<void> {
-  await page.evaluate(() => window.n62.session.setChipSplit(true));
+  await page.evaluate(() => {
+    window.n62.session.settings.chipSplit = true;
+    window.n62.session.save();
+  });
   await expect(page.getByTestId("chip-digits")).toHaveCount(1);
 }
 

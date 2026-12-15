@@ -123,7 +123,7 @@ export function modeItems(session: Session, env: SettingsEnv = {}): MenuItem[] {
       get selected() {
         return s.chipSplit;
       },
-      run: () => session.setChipSplit(!s.chipSplit),
+      run: () => ((s.chipSplit = !s.chipSplit), session.save()),
     },
   ];
 }
