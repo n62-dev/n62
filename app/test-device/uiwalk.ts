@@ -13,11 +13,16 @@
 //       `WALK <profile>: <as mapped>/<edges> edges as mapped, back <bad>, names <bad>, targets <new>` (tools/uiwalk-device.sh reads it).
 //       --results FILE: where the results go (default: walk-<profile>.json beside the map); --fails DIR: a screenshot of each failed edge;
 //       --roots a,b: only these roots; --part k/n: the k-th of n equal runs of each root's edges (a root too long for one 10-minute slice).
+// map, A300: --append adds the roots run now to the profile's map; --depth N: how deep the sheets are expanded below the root (0: the root's
+//       own state only); --part k/n: the k-th of n equal slices of the root's own actions (part 1 starts the root, the others add to it);
+//       --unexpanded: expand the root's states that were only recorded as destinations (path at most --depth long), k/n of them, and nothing
+//       below them (the next run's slice takes what they opened). Both end with `MAP <profile>: <states> states, <edges> edges`.
 import { _android as android, type AndroidDevice, type CDPSession, type Page } from "@playwright/test";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { audit, inventory, locate, readSig, type Audit, type Sig, type Target } from "./uiwalk-page.ts";
 import { nameProblem, newErrors, smallKind } from "./uiwalk-checks.ts";
+import { readMap, readMapIfAny, writeMap } from "./uiwalk-mapfile.ts";
 
 const PKG = "dev.n62.calc";
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
@@ -36,6 +41,7 @@ const FAILS = arg("fails", "");
 const partArg = /^([1-9][0-9]*)\/([1-9][0-9]*)$/.exec(arg("part", "1/1"));
 if (!partArg || Number(partArg[1]) > Number(partArg[2])) throw new Error("--part takes k/n with 1 <= k <= n");
 const [PART_K, PART_N] = [Number(partArg[1]), Number(partArg[2])];
+const UNEXPANDED = process.argv.includes("--unexpanded");
 const SHOTS = join(OUT, "shots", PROFILE);
 mkdirSync(SHOTS, { recursive: true });
 
@@ -493,20 +499,30 @@ async function actionsAt(st: State, root: Root, depth: number): Promise<Action[]
 }
 
 const isOpen = (s: State): boolean => s.sig.sheets.length > 0 || s.sig.ov.some((o) => !["fold-slice"].includes(o));
-async function explore(root: Root): Promise<void> {
-  console.log(`== root ${root.name}`);
+/** The states of a root a map run found but did not expand: open, no action of theirs in the map (--unexpanded). */
+function unexpandedOf(root: Root): State[] {
+  const from = new Set(edges.map((e) => e.from));
+  return [...states.values()].filter((x) => x.root === root.name && x.path.length > 0 && x.path.length <= MAX_DEPTH && !x.foreign && !x.variant && isOpen(x) && !from.has(x.id) && !(x.sig.layer !== "" && x.sig.sheets.length > 0))
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
+const slice = <T>(all: T[]): T[] => all.slice(Math.floor((all.length * (PART_K - 1)) / PART_N), Math.floor((all.length * PART_K) / PART_N));
+async function explore(root: Root, kept: Set<string>): Promise<void> {
+  console.log(`== root ${root.name}${UNEXPANDED ? " (unexpanded states)" : ""}`);
   await hardReset(root);
   const s0 = await settle();
   const r = await record(s0.s, s0.fgName, root.name, []);
   rootKey.set(root.name, r.key);
-  const queue: { st: State; depth: number }[] = [{ st: r, depth: 0 }];
-  const done = new Set<string>();
+  const queue: { st: State; depth: number }[] = UNEXPANDED ? slice(unexpandedOf(root)).map((st) => ({ st, depth: st.path.length })) : [{ st: r, depth: 0 }];
+  if (UNEXPANDED) console.log(` ${queue.length} of ${unexpandedOf(root).length} unexpanded states in this slice`);
+  // states another part of this root expanded are not expanded again (the root's own state is, for its slice of actions)
+  const done = new Set<string>([...kept].filter((id) => id !== r.id));
   while (queue.length && edges.length < MAX_EDGES) {
     const { st, depth } = queue.shift() as { st: State; depth: number };
     if (done.has(st.id) || st.foreign || st.variant) continue;
     done.add(st.id);
     if (!(await goTo(st, root))) continue;
-    const acts = await actionsAt(st, root, depth).catch(() => [] as Action[]);
+    let acts = await actionsAt(st, root, depth).catch(() => [] as Action[]);
+    if (st.path.length === 0 && !UNEXPANDED) acts = slice(acts);
     console.log(` expand ${st.id} (${acts.length} actions) ${st.label}`);
     for (const a of acts) {
       if (!(await goTo(st, root))) break;
@@ -524,7 +540,7 @@ async function explore(root: Root): Promise<void> {
         const au = to.foreign ? null : await page.evaluate(audit).catch(() => null);
         const e: Edge = { from: st.id, action: a, to: to.id, ms: res.ms, errors: [...errors], line: au?.line || undefined, notice: au?.notice || res.notice || undefined, rows: au?.rows, undo: au?.undo || undefined };
         edges.push(e);
-        if (to.id !== st.id && !to.foreign && !to.variant && (st.path.length + 1 <= MAX_DEPTH) && isOpen(to) && !done.has(to.id) && to.root === root.name && (root.name === "home" || !SHARED.test(to.sig.sheets[0] ?? "")) && !(to.sig.layer !== "" && to.sig.sheets.length > 0)) queue.push({ st: to, depth: depth + 1 });
+        if (to.id !== st.id && !UNEXPANDED && !to.foreign && !to.variant && (st.path.length + 1 <= MAX_DEPTH) && isOpen(to) && !done.has(to.id) && to.root === root.name && (root.name === "home" || !SHARED.test(to.sig.sheets[0] ?? "")) && !(to.sig.layer !== "" && to.sig.sheets.length > 0)) queue.push({ st: to, depth: depth + 1 });
         // Back and close: from a new place, does Back (and the sheet's ×) lead to where we came from?
         // only where the action opened something (a sheet, a level, an overlay, a layer): an edge that closed one has nothing to go back from
         const opened = to.sig.sheets.length > st.sig.sheets.length || to.sig.ov.length > st.sig.ov.length || (to.sig.layer !== "" && st.sig.layer === "") || (to.sig.unit && !st.sig.unit) || (to.sig.sheets.length > 0 && to.sig.sheets.length === st.sig.sheets.length && to.sig.sheets.join() !== st.sig.sheets.join());
@@ -569,17 +585,16 @@ async function explore(root: Root): Promise<void> {
 function save(): void {
   // one file for every profile (ui-map.json); this run replaces its own profile's part only
   const file = join(OUT, "ui-map.json");
-  const all = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { profiles: Record<string, unknown> }) : { profiles: {} };
+  const all = readMapIfAny(file);
   const any = [...states.values()].find((s) => s.audit)?.audit;
   all.profiles[PROFILE] = { made: new Date().toISOString(), viewport: any ? { w: any.w, h: any.h } : null, states: [...states.values()], edges };
-  writeFileSync(file, JSON.stringify(all));
+  writeMap(file, all);
 }
 
 // ---- the walk: replay every edge of a map ---------------------------------------------------------------------------
 async function walk(): Promise<void> {
   const file = join(OUT, "ui-map.json");
-  const all = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { profiles: Record<string, { states: State[]; edges: Edge[] } | undefined> }) : { profiles: {} };
-  const map = all.profiles[PROFILE];
+  const map = readMapIfAny(file).profiles[PROFILE] as { states: State[]; edges: Edge[] } | undefined;
   if (!map) throw new Error(`no ${PROFILE} map in ${file}: run --mode map first`);
   for (const s of map.states) {
     states.set(s.key, s);
@@ -666,19 +681,21 @@ await device.shell("settings put system screen_off_timeout 1800000; svc power st
 try {
   if (MODE === "walk") await walk();
   else {
-    // --append: keep this profile's states and edges and add the roots run now (a root that stopped, run again)
+    // --append: keep this profile's states and edges and add the roots run now (a root that stopped, run again); the root a
+    // run adds to (--unexpanded, --part 2/n and on) keeps its own states and edges too
+    const only = arg("roots", "").split(",");
+    const keepRoots = UNEXPANDED || PART_K > 1;
+    const kept = new Set<string>();
     if (process.argv.includes("--append") && existsSync(join(OUT, "ui-map.json"))) {
-      const old = (JSON.parse(readFileSync(join(OUT, "ui-map.json"), "utf8")) as { profiles: Record<string, { states: State[]; edges: Edge[] } | undefined> }).profiles[PROFILE];
-      const only = arg("roots", "").split(",");
-      for (const st of old?.states ?? []) if (!only.includes(st.root)) states.set(st.key, st);
-      const kept = new Set([...states.values()].map((x) => x.id));
-      for (const e of old?.edges ?? []) if (kept.has(e.from)) edges.push(e);
+      const old = readMap(join(OUT, "ui-map.json")).profiles[PROFILE] as { states: State[]; edges: Edge[] } | undefined;
+      for (const st of old?.states ?? []) if (keepRoots || !only.includes(st.root)) states.set(st.key, st);
+      const have = new Set([...states.values()].map((x) => x.id));
+      for (const e of old?.edges ?? []) if (have.has(e.from)) { edges.push(e); kept.add(e.from); }
       nState = Math.max(0, ...(old?.states ?? []).map((x) => Number(x.id.slice(1))));
     }
-    const only = arg("roots", "");
     for (const root of ROOTS) {
-      if (only && !only.split(",").includes(root.name)) continue;
-      try { await explore(root); } catch (e) { console.log(`root ${root.name} stopped: ${String(e).slice(0, 300)}`); }
+      if (only[0] && !only.includes(root.name)) continue;
+      try { await explore(root, kept); } catch (e) { console.log(`root ${root.name} stopped: ${String(e).slice(0, 300)}`); }
       save();
     }
     save();
