@@ -72,8 +72,8 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
+| B70zb | [G879](packages/G879.md) a root of a power of a non-real constant stays as typed unless its branch is proven … | gorge, Sonnet | `p1/gorge-constrootfold` | – |
 | B70p | [G844](packages/G844.md) Solve's and the Plot's info lines say wh … | gorge, Sonnet | `p1/gorge-solvecorners` | G505, G838 |
-| B72 | [G533](packages/G533.md) the hunt's golden rows, part 2: HUNT-2's rows with an oracle, in Home and CAS at 12 and 30 … | gorge, Sonnet | `p1/gorge-huntdecisions` | G509 |
 | B73 | [G534](packages/G534.md) the hunt's golden rows, part 3: CAS, units, Solve and the Function views … | gorge, Sonnet | `p1/gorge-huntviews` | G509 |
 | B74 | [A161](packages/A161.md) `size-check.ts` keeps the rule and the newest raise; the raise history stays in git … | annabell, Sonnet | `p1/annabell-pinlog` | – |
 | B75 | [G407](packages/G407.md) the gate's text and import rules cover every folder of `app/src`, not a named list … | gorge, Sonnet | `p1/gorge-gatefolders` | – |
@@ -102,11 +102,9 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
-| C47 | [R369](packages/R369.md) a Plot readout taken To Home leaves one Home … | ron, Sonnet | `p1/ron-plotrow` | R368 |
 | C48 | [R504](packages/R504.md) the Plot draws a slot that calls a user func … | ron, Sonnet | `p1/ron-plotuserfn` | G507, R370 |
 | C49 | [R579](packages/R579.md) Solve and Plot read out their numbers and me … | ron, Sonnet | `p1/ron-solvewords` | G505 |
 | C50 | [A207](packages/A207.md) a layer order for `app/src`, held by a ratch … | annabell, Sonnet | `p1/annabell-layers` | G407 |
-| C56 | [G863](packages/G863.md) the engine's files are asked for before the first frame (F172, A294) | gorge, Sonnet | `p1/gorge-earlyengine` | – |
 | C57 | [A299](packages/A299.md) G863 measured on the Tab One | annabell, Sonnet | `p1/annabell-earlyenginetime` | G863 |
 | C58 | [A300](packages/A300.md) the tablet UI map: the roots it lacks, one edge per line | annabell, Sonnet | `p1/annabell-tabletmap` | – |
 

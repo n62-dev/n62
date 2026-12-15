@@ -35,6 +35,8 @@ export interface Readout {
   lines: { label: string; value: string; /** ⚠: the value behind the line is warned (M4-10) */ warn?: boolean; /** The engine number behind the line, for Copy. */ cell?: Cell; /** The line ☰ → Copy copies. */ primary?: boolean }[];
   info: string;
   warn: boolean;
+  /** R369: what To Home writes on the answer's Home row: the function, its slot, the readout's name and x (plain decimals). */
+  row?: { fn: string; slot: string; name: string; x: string };
 }
 
 export interface Stored {
