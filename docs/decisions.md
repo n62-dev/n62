@@ -7,6 +7,9 @@ Phase 0 (D1–D9, P1, P2): [the archive](archive/phase-0-decisions.md). This fil
 
 The owner's other open items are in [backlog.md](backlog.md), "Needs the user". Once decided, an entry moves to "Decided proposals".
 
+- **G533, HUNT-2's 254 rows without an oracle:** not converted (N62's own answers are no expected values). Recommended: their inputs as an agreement list for the invariants stage's 12-against-30 check (about 16 s more gate time, estimated); it catches answers that change with Digits, not ones wrong at both. The other way is an mpmath oracle per row.
+- **G533's two finds, golden `pending`, no package:** `int(abs(x^3-2*x-5),x,0,3)` at 30 digits shows ⚠ 16.34628202041, the value is 16.346282020398604…, so the 13th digit is wrong; `floor(asin(1)*2/pi)` is refused as undecided, the value is 1. Recommended: one package each.
+
 - **R1011, the Units card's time:** it ends after 2 s (R882's cap), too short for its three sentences. Recommended: this card stays until a key or tap (docs/05 "Hints" gets the exception).
 
 - **R834, the ✕'s reach (phone check):** Chrome's touch adjustment sends a tap within ~ 10 px left of the ✕'s 28 px box to the ✕ (measured: a tap 8 px left of it deleted the row, 22 px left picked it), so the row's right edge is a delete zone ~ 38 px wide, which sandra warned of. Recommended: keep it and read `row.x` against Undo; if mis-taps show, shrink the box to 24 px or move the ✕ to the row's top edge. Owner: look at it on the phone.
