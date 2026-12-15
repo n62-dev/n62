@@ -129,7 +129,7 @@ describe("R368: the row's drawing and its export text, from one place", () => {
   });
   it("the readout row (R369 writes it): the function, its slot, the readout's name, x and the value with its mark", () => {
     expect(rowParts(readout, false).request).toBe("F1(x)=\\sin(x)\\quad\\text{Extremum}");
-    expect(rowShown(readout, false)).toEqual({ text: "F1(1.5707963268) ≈ 1", latex: "F1(1.5707963268)\\approx 1" });
+    expect(rowShown(readout, false)).toEqual({ text: "x ≈ 1.57079632679", latex: "x\\approx 1.57079632679" });
     const item = appRowItem(readout);
     expect([item.text, item.resultLatex]).toEqual([readoutItem.text, readoutItem.resultLatex]);
   });
@@ -142,7 +142,7 @@ describe("R368: the row's drawing and its export text, from one place", () => {
   });
   it("the count names: screen:<it> for a tap, event:<it> for a row written", () => {
     expect(rowCount(solve)).toBe("solve-row");
-    expect(rowCount(readout)).toBe("readout-row");
+    expect(rowCount(readout)).toBe("plot-row");
   });
 });
 
@@ -207,5 +207,24 @@ describe("R997: an app's row draws its names as Home's rows do", () => {
     const { answers } = rowParts(row(["beta_", "theta", "e_", "x_1", "V", "Deltax_", "rate_1"]), false);
     expect(answers.map((a) => a.nameLatex)).toEqual(["\\beta", "\\theta", "e", "x_{1}", "V", "\\operatorname{Deltax\\_}", "\\operatorname{rate}_{1}"]);
     expect(answers.map((a) => a.name)).toEqual(["β", "θ", "e", "x_1", "V", "Deltax_", "rate_1"]);
+  });
+});
+
+// R369: the number To Home took is named for what it is, never F1(x) when it is not F1's value there
+describe("R369: the Plot's readout row names its answer", () => {
+  const row = (name: string, x: string, value: string): AppRow => ({ kind: "readout", fn: "x^2", slot: "F1", name, x, answer: { value, mark: "≈", chip: { value, exact: false, reliableDigits: 12 } } });
+  it("a root, an extremum and an intersection answer x; a slope F1′(x); a signed area the area, its range in the name", () => {
+    for (const n of ["Root", "Extremum", "Intersection"]) expect(rowShown(row(n, "1.5", "1.5"), false)).toEqual({ text: "x ≈ 1.5", latex: "x\\approx 1.5" });
+    // a slope equal to its x textually is still a slope
+    expect(rowShown(row("Slope", "1", "1"), false)).toEqual({ text: "F1′(1) ≈ 1", latex: "F1^{\\prime}(1)\\approx 1" });
+    expect(rowShown(row("Signed area 0.5 … 1", "1", "0.291666666667"), true).text).toBe("Signed area ≈ 0,291666666667");
+  });
+  // To Home formats the number later than the analysis formatted x (digits or STD/SCI/FIX changed in between)
+  it("a root answers x also when the stored x and the value are rounded differently", () => {
+    for (const x of ["1.41421", "1.41E+0"]) expect(rowShown(row("Root", x, "1.41421356237"), false).text).toBe("x ≈ 1.41421356237");
+  });
+  it("the export text: x after the readout's name, the area's range in the decimal mark and no x", () => {
+    expect(rowText(row("Root", "1.5", "1.5"), false, (l) => l).input).toBe("F1(x) = x^2 | Root, x = 1.5");
+    expect(rowText(row("Signed area 0.5 … 1", "1", "0.29"), true, (l) => l).input).toBe("F1(x) = x^2 | Signed area 0,5 … 1");
   });
 });

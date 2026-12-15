@@ -382,7 +382,7 @@ test("Function: a Root readout, Menu › To Home: one chip on Home's line; ×2 g
   await tap(page, ["@menu", "d1"]); // Root
   await expect(page.getByTestId("readout-x")).toHaveText("1.41421356237");
   await tap(page, ["@menu"]);
-  await expect(menuRow(page, "tohome")).toHaveAttribute("data-count", "tohome");
+  await expect(menuRow(page, "tohome")).toHaveAttribute("data-count", "plot-tohome");
   await menuRow(page, "tohome").click();
   await expect(page.locator('[data-app="function"]')).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => Object.keys(window.n62.entry.chips).length)).toBe(1);
@@ -390,7 +390,7 @@ test("Function: a Root readout, Menu › To Home: one chip on Home's line; ×2 g
   expect(chip?.exact).toBe(false);
   expect(chip?.value.startsWith("1.41421356237309504880")).toBe(true);
   await tap(page, ["mul", "d2", "enter"]);
-  await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+  await expect(page.locator('[data-status="done"]:not([data-count])')).toHaveCount(1); // (R369: the readout's row beside it)
   // 2·√2 = 2.828427124746190… (oracle, mpmath)
   await expect(page.locator('[data-status="done"]').last().locator(".result")).toHaveAttribute("data-text", "2.82842712475");
   await expect(page.getByTestId("mark").last()).toHaveAttribute("data-mark", "≈");

@@ -25,8 +25,8 @@
     "view": "home",
     "latex": "F1(x)=\\sin(x)\\quad\\text{Extremum}",
     "status": "done",
-    "resultLatex": "F1(1.5707963268)\\approx 1",
-    "text": "F1(1.5707963268) ≈ 1",
+    "resultLatex": "x\\approx 1.57079632679",
+    "text": "x ≈ 1.57079632679",
     "approximate": true,
     "app": {
       "kind": "readout",
@@ -34,7 +34,7 @@
       "slot": "F1",
       "name": "Extremum",
       "x": "1.5707963268",
-      "answer": { "value": "1", "mark": "≈", "chip": { "value": "1", "exact": false, "reliableDigits": 12 } }
+      "answer": { "value": "1.57079632679", "mark": "≈", "chip": { "value": "1.57079632679", "exact": false, "reliableDigits": 12 } }
     },
     "angle": "rad",
     "digits": 12,

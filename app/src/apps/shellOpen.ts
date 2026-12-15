@@ -49,6 +49,7 @@ export function host(s: AppShell): AppHost {
       const home = s.session;
       const visit = visits;
       if (!home) return;
+      if (r.kind === "readout") toPlot = true;
       mine = Promise.all([mine, import("./appRowPut.ts")]).then(
         ([was, m]) => {
           const put = m.putAppRow(home, r, was?.visit === visit ? was.id : undefined);
@@ -64,6 +65,8 @@ export function host(s: AppShell): AppHost {
 const countEvent = (s: AppShell, name: string): void => void s.session?.taps.load().then((c) => c?.event(name));
 /** R368: the visits of the apps, a new one each time an app view is shown from Home (showView, its line set aside). */
 let visits = 0;
+/** R369: the Plot's readout row came with To Home, which leaves the app: Plot shown next is the same visit still. */
+let toPlot = false;
 
 /** Load (once) and restore an app. */
 export function load(s: AppShell, id: AppId): Promise<LoadedApp> {
@@ -102,7 +105,11 @@ export async function open(s: AppShell, id: AppId, view?: ViewId): Promise<void>
 }
 
 export function showView(s: AppShell, a: AppInstance, v: ViewId): void {
-  if (s.homeLine) (setAside(s), visits++);
+  if (s.homeLine) {
+    setAside(s);
+    if (!(toPlot && v === "plot")) visits++;
+    toPlot = false;
+  }
   if (s.view !== v || s.entryBase !== "" || s.entry.value !== "") {
     s.entryBase = "";
     s.entry.clear();
