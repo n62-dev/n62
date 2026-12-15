@@ -100,11 +100,11 @@ export interface LoadedGiac {
   giac: GiacApi;
   /** G85's structured bridge (bridge.ts); the loader fails with NO_BRIDGE on an engine without it (G99). */
   bridge: GiacBridge;
-  /** Fetch + compile + instantiate, measured by the loader. */
+  /** Instantiate (and fetch + compile without the page's module, G863), measured by the loader. */
   instantiateMs: number;
 }
 
-export type GiacLoader = (baseUrl: string) => Promise<LoadedGiac>;
+export type GiacLoader = (baseUrl: string, module?: WebAssembly.Module) => Promise<LoadedGiac>;
 
 /** Read by Giac's EMCC hooks (gen.cc, maple.cc): no "=decimal" suffix on fractions, no WebGL 3D.
  *  Must be set before the module is instantiated. */
@@ -1032,7 +1032,7 @@ export function createRequestHandler(load: GiacLoader, post: (r: Response) => vo
     try {
       if (req.type === "init") {
         starting = (async () => {
-          const loaded = await load(req.baseUrl);
+          const loaded = await load(req.baseUrl, req.module);
           const t1 = performance.now();
           loaded.giac.eval("0");
           const host = new EngineHost(loaded.giac, loaded.bridge);
