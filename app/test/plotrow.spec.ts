@@ -118,6 +118,27 @@ test("a Plot visit ends when the app is left by a key: the next To Home adds a r
   await expect(rows(page)).toHaveCount(2);
 });
 
+// R369f1: the visit goes on only while the row is Home's last: after Home rows were entered, a new readout adds a row
+test("a readout row is replaced only while it is Home's last row; after Home rows, a new row (R369f1)", async ({ page }) => {
+  await plotted(page);
+  await tap(page, ["@menu", "d4"]); // Slope at x = 1: 2
+  await expect(page.getByTestId("readout-Slope")).toHaveText("2");
+  await toHome(page);
+  await tap(page, ["enter"]); // Home: 2
+  await tap(page, ["mul", "d3", "enter"]); // 2 × 3
+  await backToPlot(page);
+  await tap(page, Array<string>(10).fill("left")); // x = 0
+  await expect(page.getByTestId("trace-x")).toHaveText("0");
+  await tap(page, ["@menu", "d5"]); // Signed area 0 … 1 = −5/3
+  await tap(page, Array<string>(10).fill("right"));
+  await tap(page, ["enter"]);
+  await expect(page.getByTestId("readout-Signed area")).toHaveText("-1.66666666667");
+  await toHome(page);
+  await expect(rows(page)).toHaveCount(2); // the Slope row stays, the area has its own
+  await expect(rows(page).first().locator(".result")).toHaveAttribute("data-text", "F1′(1) = 2");
+  await expect(rows(page).last().locator(".result")).toHaveAttribute("data-text", "Signed area ≈ -1.66666666667");
+});
+
 // the row's check takes a name of 64 characters: the range in it keeps at most 12 digits of each end
 test("Signed area between two irrational roots at 30 digits still leaves its row (R369)", async ({ page }) => {
   await page.evaluate(() => (window.n62.session.settings.digits = 30));
