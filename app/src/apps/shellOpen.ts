@@ -11,6 +11,7 @@ import { t } from "../i18n/index.ts";
 import { shellText } from "../i18n/enShell.ts";
 import type { AppShell } from "./shell.svelte.ts";
 import { appEntry } from "./registry.ts";
+import { dropLeft, takeBoxes } from "../units/kept.ts";
 import type { AppHost, AppId, AppInstance, LoadedApp, MenuItem, ViewId } from "./types.ts";
 
 export { ICONS } from "../views/icons.ts";
@@ -124,6 +125,8 @@ export function showView(s: AppShell, a: AppInstance, v: ViewId): void {
 function setAside(s: AppShell): void {
   s.homeLine = false;
   s.prompt?.cancel();
+  s.asideBoxes = { boxes: takeBoxes() }; // F561: the unit boxes go aside with Units' line; the app's line starts with none
+  dropLeft();
   const latex = s.entry.value;
   if (latex !== "") s.aside = { latex, chips: s.entry.chips ?? {} };
 }
