@@ -91,7 +91,8 @@ describe("giac-regress exporter", () => {
     // the ln B of a parameter of 1000, the symmetry at a = b = 1000, the 1-z side of (1/10,1000,7/10), the root 10^-200)
     // G878: patch 0100's two written g878-caught-integral-* lines
     // G873: patch 0101's five written g873-solve-* lines
-    expect([r.nCheck, r.nPatched]).toEqual([5, 227]);
+    // G873f1: its six written g873f1-solve-* lines (a condition, the where form and an assumption on x)
+    expect([r.nCheck, r.nPatched]).toEqual([5, 233]);
     expect(r.patched.match(/\/\/ patch 0100-stop-flags-and-cut-proof\.patch\n/g)).toHaveLength(2);
     expect(r.check).toContain(`pc("g848f1-igamma-huge-a-time-30",'when(time(evalf(igamma(10^(10^6),1/10,1),30))<2,1,0)',1,1/10^30);`);
     expect(r.patched.match(/\/\/ patch 0081-int-mobius-substitution-remainder-factor\.patch\n/g)).toHaveLength(3);
