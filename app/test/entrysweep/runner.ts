@@ -4,7 +4,7 @@
 // `window.n62.entry` after each press and checked (checks.ts); after the last press ⇥ and ⌫ empty the line (b4). The first
 // failure ends the sequence; the shrinker then drops presses while the same check still fails (at most 50 runs).
 import type { Page } from "@playwright/test";
-import { anyTap, tap, unitsKey } from "../helpers.ts";
+import { anyTap, noneHeld, tap, unitsKey } from "../helpers.ts";
 import {
   deadPress, drainLimit, drainProblem, enterProblem, g2Walk, gluedDigits, hasEmptyBox, lineProblem, nDigits, pasteGlued, separatorLeft, strayLeft,
   walkAsked, walkBack, walkLimit,
@@ -133,6 +133,9 @@ async function matrixCell(page: Page): Promise<void> {
 /** Press `p`: its taps (helpers.ts anyTap: a key drawn dead, R340, is pressed all the same, a press the line must ignore); a Tmpl palette cell (gen.ts PALETTE) is Tmpl, then a tap on the cell (the palette closes). */
 export async function pressOn(page: Page, p: Press): Promise<void> {
   for (const id of tapsOf(p)) await anyTap(page, id);
+  // R1036: a key's lazy job (Shift + Enter's approx(, a sheet's code) is done before the line is read: the tap itself no longer waits for it
+  // (it used to, by the history traversal of the layer it released, which Playwright waits for; a layer now gives its entry over, backLayer.ts)
+  await page.waitForFunction(noneHeld, undefined, { timeout: 3000, polling: 20 }).catch(() => {});
   if (!p.key.startsWith(PALETTE)) return;
   const menu = page.getByTestId("menu");
   const cell = menu.locator(`[data-id="${p.key.slice(PALETTE.length)}"]`);
