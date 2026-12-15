@@ -94,7 +94,7 @@
   const ownFace = (s: string, k: Key): (string | HTMLElement)[] | undefined => {
     const b = k.user ? USER_LAYERS.map((l) => userKeys.slots(k.id)[l]).find((x) => x?.label === s) : undefined;
     const runs = faceCode && b ? faceCode.keyFace(b) : undefined;
-    return runs && faceCode?.faceText(runs) !== s ? faceCode?.faceNodes(runs) : undefined;
+    return runs && (runs.length !== 1 || runs[0]?.t !== s) ? faceCode?.faceNodes(runs) : undefined; // (the word itself: drawn as every legend is)
   };
   const face = (k: Key): string => typed(k) ?? legend(k.label.primary || "");
   /** K4 (owner, 2026-11-20): Shift's flick up is its lock (⇧), Alpha's up and down the two letter locks in the case each types here. */
@@ -148,7 +148,7 @@
     void cas;
     void units;
     // R820: and when a sheet opens or closes, its code comes in, its query empties or fills, or (a sheet open) the layer changes (Find's `sin`: g, Shift sin); R821: when a free key's slot is set or the Alpha switch turns (its letter line comes or goes)
-    void [sheet?.kind, sheet?.empty, sheet?.filter, sheetChunk.keys, sheet && shift, sheet && alpha, keys];
+    void [sheet?.kind, sheet?.empty, sheet?.filter, sheetChunk.keys, sheet && shift, sheet && alpha, keys, faceCode];
     if (!padEl) return;
     const pad = padEl;
     fitLegends(pad);

@@ -46,9 +46,14 @@ describe("R1037: the face of a free key's binding", () => {
   });
 
   it("faceText is the runs as one string, a lowered digit as its subscript", () => {
-    expect(faceText([{ t: "μ" }, { t: "0", sub: true }])).toBe("μ₀");
-    expect(faceText([{ t: "σ" }])).toBe("σ");
-    expect(faceText([{ t: "m" }, { t: "e", sub: true }])).toBe("me");
+    expect(faceText([{ t: "μ" }, { t: "0", sub: true }], "mu_0")).toBe("μ₀");
+    expect(faceText([{ t: "σ" }], "sigma")).toBe("σ");
+    expect(faceText([{ t: "m" }, { t: "e", sub: true }], "m_e")).toBe("mₑ");
+  });
+
+  it("faceText gives the stored word when a lowered character has no subscript (N_A is not NA, k_B not kB)", () => {
+    expect(faceText([{ t: "N" }, { t: "A", sub: true }], "N_A")).toBe("N_A");
+    expect(faceText([{ t: "k" }, { t: "B", sub: true }], "k_B")).toBe("k_B");
   });
 });
 
@@ -66,7 +71,7 @@ describe.skipIf(!hasIndex)("R1037: every constant, unit and prefix of the Find i
       if (it.kind !== "const" && it.kind !== "unit" && it.kind !== "pfx") continue;
       n++;
       const b = bindingOf(it);
-      const face = faceText(keyFace(b));
+      const face = faceText(keyFace(b), b.label);
       if (/[\\{}]/.test(face) || face === "") bad.push(`${it.id}: ${JSON.stringify(face)}`);
       const sym = constInsert(it.insert)?.symbol ?? chipSymbol(it.insert); // (a face that is the word because the symbol is the word is no fallback)
       if (face === b.label && sym !== b.label) word.push(`${it.id} (${sym ?? "no symbol"})`);

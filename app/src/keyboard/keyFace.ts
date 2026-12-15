@@ -2,7 +2,7 @@
 // R1037 (owner, 2026-12-15): what a free key set from Find draws. A constant or a unit its symbol (σ, Ω, k, μ₀: the symbol
 // of its insert, find/insertSymbol.ts), a function or template its name; a symbol that is LaTeX (Wh, `W\cdot\,h`) its word, as the
 // factor table's symbolOf rules. Only the drawing: the stored label stays the word, so the spoken names (keyNames.ts), `labelOf`
-// and the slot rows keep it, and a key stored before this reads the same (no migration). Pure, in the start chunk (Keypad.svelte).
+// and the slot rows keep it, and a key stored before this reads the same (no migration). Pure; a chunk of its own, loaded once a free key holds a slot (Keypad.svelte), the word shows until then.
 import { chipSymbol, constInsert, GREEK } from "../find/insertSymbol.ts";
 import { unitRuns, type SymbolRun } from "../units/symbol.ts";
 
@@ -68,9 +68,22 @@ export function keyFace(b: Bound): SymbolRun[] {
   return sym === undefined || holds(sym, ["\\", "{", "}"]) ? word : unitRuns(sym);
 }
 
-const SUBSCRIPT = "₀₁₂₃₄₅₆₇₈₉";
-/** The runs as one text (the Your keys cell, which draws text): a lowered digit as its subscript digit, any other lowered text as it is. */
-export const faceText = (runs: readonly SymbolRun[]): string => runs.map((r) => (r.sub ? [...r.t].map((c) => SUBSCRIPT[Number(c)] ?? c).join("") : r.t)).join("");
+/** The characters Unicode has a subscript for (the Your keys cell draws text, not `<sub>`): the digits and the lower-case letters from ₐ to ₓ. */
+const SUBSCRIPT: Readonly<Record<string, string>> = {
+  ...Object.fromEntries([..."₀₁₂₃₄₅₆₇₈₉"].map((c, i) => [String(i), c])),
+  a: "ₐ", e: "ₑ", h: "ₕ", i: "ᵢ", j: "ⱼ", k: "ₖ", l: "ₗ", m: "ₘ", n: "ₙ", o: "ₒ", p: "ₚ", r: "ᵣ", s: "ₛ", t: "ₜ", u: "ᵤ", v: "ᵥ", x: "ₓ",
+};
+/** The runs as one text (the Your keys cell, which draws text): a lowered run as subscript characters when every character of it has
+ *  one (μ₀, mₑ); else `word`, the stored word, never a flat join (N_A is not "NA", k_B not "kB"). */
+export const faceText = (runs: readonly SymbolRun[], word: string): string => {
+  let out = "";
+  for (const r of runs) {
+    if (!r.sub) out += r.t;
+    else if ([...r.t].every((c) => SUBSCRIPT[c] !== undefined)) out += [...r.t].map((c) => SUBSCRIPT[c]).join("");
+    else return word;
+  }
+  return out;
+};
 
 /** The runs as the nodes a face is drawn with: text, and a lowered run as `<sub>` (the unit pad's legends draw theirs the same way). */
 export const faceNodes = (runs: readonly SymbolRun[]): (string | HTMLElement)[] =>

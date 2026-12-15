@@ -103,7 +103,7 @@ function keyCell(u: UserKeys, pick: KeyPick, id: string, n: number): MenuItem {
   const drawn = (l: Layer): string | undefined => {
     const b = u.slots(id)[l];
     const v = text(l);
-    return b && v !== undefined ? faceText(keyFace(b)) : v;
+    return b && v !== undefined ? faceText(keyFace(b), v) : v;
   };
   return {
     id: `key:${id}`,

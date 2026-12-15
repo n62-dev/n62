@@ -51,6 +51,35 @@ for (const [w, h] of [[412, 915], [360, 740]] as const)
       await expect(cell(page, "u3").getByTestId("cell-face")).toHaveText("stddev");
     });
 
+    test("a constant whose lowered letter has no subscript (N_A, k_B): the key draws N with a lowered A, the cell the word", async ({ page }) => {
+      await setTap(page, 1, "cat:const", "const:N_A");
+      await expect(face(page, "u1")).toHaveText("NA");
+      await expect(face(page, "u1").locator("sub")).toHaveText("A");
+      await expect(cell(page, "u1").getByTestId("cell-face")).toHaveText("N_A"); // (never "NA": that reads as "not available")
+      await expect(page.locator('[data-key="u1"]')).toHaveAttribute("aria-label", "N_A");
+      await setTap(page, 2, "cat:const", "const:k_B");
+      await expect(face(page, "u2").locator("sub")).toHaveText("B");
+      await expect(cell(page, "u2").getByTestId("cell-face")).toHaveText("k_B");
+    });
+
+    test("after a reload a key whose word is wider than its symbol is fitted as its symbol (the font size of a symbol typed directly)", async ({ page }) => {
+      await page.evaluate(() => {
+        const u = window.n62.userKeys;
+        u.set("u4", "primary", { label: "fahrenheit_degrees_word", action: { insert: "\\unit{degF}{\\mathrm{°F}}" } });
+        u.set("u5", "primary", { label: "°F", action: { insert: "\\unit{degF}{\\mathrm{°F}}" } });
+      });
+      await page.waitForTimeout(800); // the store write is asynchronous
+      await page.reload();
+      await page.waitForFunction(() => window.n62 !== undefined);
+      // (read in the frame the symbol replaces the word: fit.ts must have run again for it; a later refit, a resize, would hide the bug)
+      const at = await page.waitForFunction(() => {
+        const e = document.querySelector('[data-key="u4"] .main') as HTMLElement | null;
+        return e?.textContent === "°F" ? parseFloat(getComputedStyle(e).fontSize) : false;
+      }, undefined, { polling: "raf" });
+      const direct = await face(page, "u5").evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+      expect(Math.abs(((await at.jsonValue()) as number) - direct)).toBeLessThan(0.05);
+    });
+
     test("a slot stored before the change (label sigma, its insert) draws σ after a reload", async ({ page }) => {
       await page.evaluate(() => window.n62.userKeys.set("u4", "primary", { label: "sigma", action: { insert: "\\const{sigma}{\\sigma}" } }));
       await page.waitForTimeout(800); // the store write is asynchronous
