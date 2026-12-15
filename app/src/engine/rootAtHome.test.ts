@@ -12,6 +12,7 @@ import { atValues, difference, hasBoundUnknown } from "./rootAtHome.ts";
 import { EngineHost } from "./host.ts";
 import { defaultHomeSettings } from "./homeEval.ts";
 import { engineGiac, giacAvailable, loadNodeGiac } from "./nodeGiac.ts";
+import { infoText } from "../i18n/enInfo.ts";
 
 describe("G607: the equation's text with the root put in", () => {
   it.each([
@@ -68,10 +69,10 @@ describe.skipIf(!giacAvailable())("G607: a root is checked on Home's road", () =
     const o = one("integrate(1/t^2,t,-1,x)=-2", "0.5");
     expect(o.ok).toBe(false);
     expect(o.error).toBe("no-root");
-    expect(o.info).toContain("refused as typed");
+    expect(infoText(o.info)).toContain("refused as typed");
     // Home's message from the i18n table, never its internal code (fix round 1)
-    expect(o.info).toContain("The integral does not converge");
-    expect(o.info).not.toContain("integralDiverges");
+    expect(infoText(o.info)).toContain("The integral does not converge");
+    expect(infoText(o.info)).not.toContain("integralDiverges");
   });
 
   it("with the bound a known: still no root", () => {
@@ -102,8 +103,8 @@ describe.skipIf(!giacAvailable())("G607: a root is checked on Home's road", () =
     const o = sys(["integrate(1/t^2,t,-1,x)=y", "y=-2"], ["0.5", "0"]);
     expect(o.ok).toBe(false);
     expect(o.error).toBe("no-root");
-    expect(o.info).toContain("no solution found");
-    expect(o.info).toContain("The integral does not converge");
+    expect(infoText(o.info)).toContain("no solution found");
+    expect(infoText(o.info)).toContain("The integral does not converge");
   });
 
   it("a system with the bound a known: still no solution", () => {

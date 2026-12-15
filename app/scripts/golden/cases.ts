@@ -5,6 +5,7 @@ import { type Case, type Expect } from "../../src/goldenRun.ts";
 import { precisionFacts, type HomeResult } from "../../src/engine/homeEval.ts";
 import { markOf } from "../../src/engine/format.ts";
 import { defaultSolveSettings, solve1, type SolveResult } from "../../src/engine/solve1.ts";
+import { infoText } from "../../src/i18n/enInfo.ts";
 import { root, ROUNDS, cases, freshEngine, report, str, list, expectAt, caseSettings, same } from "./lib.ts";
 
 /** What a case produced: the shown text(s), and whether ⚠ was raised. `n`: per shown value, the confirmed digits when
@@ -40,7 +41,7 @@ export function solveCase(host: EngineHost, _g: GiacApi, c: Case): Got {
   const s = caseSettings(c);
   if (!c.kind) {
     const r: SolveResult = solve1(host.giac, str(c.eq), str(c.var), str(c.guess), defaultSolveSettings);
-    return { shown: r.display, warn: r.warn };
+    return { shown: r.ok || !r.why ? r.display : infoText([r.why]), warn: r.warn };
   }
   // R367: the knowns as the app sends them; `before`: Home's stores first (purged after, so the next case starts clean)
   const knowns = Object.entries(c.knowns ?? {}).map(([name, value]) => ({ name, value }));
@@ -59,7 +60,7 @@ export function solveCase(host: EngineHost, _g: GiacApi, c: Case): Got {
     // One equation (kind one): a single root, shown as a string like the solve1 cases.
     return { shown: c.kind === "one" ? o.shown[0]! : o.shown, n: o.n, warn: r.warn || o.warn };
   }
-  return { shown: r.error === "bad-input" && c.kind === "poly" ? "not a polynomial" : r.error === "no-root" ? "no root found" : r.info, warn: r.warn };
+  return { shown: r.error === "bad-input" && c.kind === "poly" ? "not a polynomial" : r.error === "no-root" ? "no root found" : infoText(r.info), warn: r.warn };
 }
 
 export function functionCase(host: EngineHost, c: Case): Got {
@@ -78,7 +79,7 @@ export function functionCase(host: EngineHost, c: Case): Got {
         : c.kind === "intersection"
           ? host.analyze({ kind: "intersection", f, g: c.g!, x0: c.x0!, lo: c.lo, hi: c.hi, variable }, s)
           : host.analyze({ kind: c.kind === "extremum" ? "extremum" : "root", f, x0: c.x0!, lo: c.lo, hi: c.hi, variable }, s);
-  if (!r.ok) return { shown: r.error === "no-root" ? (c.kind === "area" ? "no area" : "no root found") : r.info, warn: r.warn };
+  if (!r.ok) return { shown: r.error === "no-root" ? (c.kind === "area" ? "no area" : "no root found") : infoText(r.info), warn: r.warn };
   if (c.kind === "slope" || c.kind === "area") {
     const o = shownOf([r.value!], s.digits);
     return { shown: o.shown[0]!, n: o.n, warn: r.warn || o.warn };

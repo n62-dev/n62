@@ -13,6 +13,7 @@ import { analyze } from "./analysis.ts";
 import { mathJsonToGiac } from "../input/emit.ts";
 import { parseLatex } from "../input/parse.ts";
 import { DEFAULT_USER_FUNCTIONS } from "../input/latex-to-giac.ts";
+import { infoText } from "../i18n/enInfo.ts";
 
 describe.skipIf(!giacAvailable())("Solve and analysis plumbing (real Giac)", () => {
   let host: EngineHost;
@@ -24,7 +25,7 @@ describe.skipIf(!giacAvailable())("Solve and analysis plumbing (real Giac)", () 
   it("info line shows search points without binary noise (regression: 1.6400000000000001)", () => {
     const r = host.solve({ kind: "equations", equations: ["x*exp(x)=5"], unknowns: ["x"], guesses: ["1"] }, s);
     expect(r.roots[0]!.result.display).toBe("1.32672466524"); // oracle lambertw(5): solve.yaml lambert-xexp
-    expect(r.info).toBe("sign change in [1.32, 1.64]"); // derived: guess 1, steps 0.01·2^k on both sides
+    expect(infoText(r.info)).toBe("sign change in [1.32, 1.64]"); // derived: guess 1, steps 0.01·2^k on both sides
   });
 
   it("a root's full value carries the digits a second polish at W+20 confirms (decisions M4-8)", () => {
@@ -182,7 +183,7 @@ describe.skipIf(!giacAvailable())("Solve and analysis plumbing (real Giac)", () 
   it("the pole of 1/X is not a root: no root found, with the reason in the info line", () => {
     const r = host.solve({ kind: "equations", equations: ["1/X=0"], unknowns: ["X"], guesses: ["1"] }, s);
     expect(r).toMatchObject({ ok: false, error: "no-root" });
-    expect(r.info).toMatch(/sign change/);
+    expect(infoText(r.info)).toMatch(/sign change/);
   });
 
   // G524: a pole of a scaled tan passed SB1's noise test (the rounding of X/1000 at W digits is as large as the
@@ -202,7 +203,7 @@ describe.skipIf(!giacAvailable())("Solve and analysis plumbing (real Giac)", () 
     // derived: 1/cos never reaches 0; before G524 the pole 1000·π/2 = 1570.79632679 was the root
     const r = host.solve({ kind: "equations", equations: ["1/cos(X/1000)=0"], unknowns: ["X"], guesses: ["1400"] }, s);
     expect(r).toMatchObject({ ok: false, error: "no-root" });
-    expect(r.info).toMatch(/sign change\(s\) without a root \(pole, jump or underflow\)/);
+    expect(infoText(r.info)).toMatch(/sign change\(s\) without a root \(pole, jump or underflow\)/);
   });
 
   // G823: sin(x)/x-1 is exactly 0 at 30 digits for |x| < 1e-15 and looked like a double root there (Newton: -8E-34, ok);
@@ -213,7 +214,7 @@ describe.skipIf(!giacAvailable())("Solve and analysis plumbing (real Giac)", () 
   ])("G823: a removable singularity is no root, and the info says so: %s from %s", (eq, guess) => {
     const r = host.solve({ kind: "equations", equations: [eq], unknowns: ["X"], guesses: [guess] }, s);
     expect(r).toMatchObject({ ok: false, error: "no-root" });
-    expect(r.info).toMatch(/^no root \(removable singularity at 0\)/);
+    expect(infoText(r.info)).toMatch(/^no root \(removable singularity at 0\)/);
   });
 
   it("G823: Plot's Root reads the hole of sin(x)/x-1 as no root", () => {

@@ -652,7 +652,7 @@ export class FunctionApp implements AppInstance {
       req = { kind, f, g: this.compiled[other]?.giac ?? "", x0, ...this.windowBounds() };
     } else if (kind === "slope") req = { kind, f, x0 };
     else req = { kind, f, x0, ...this.windowBounds() };
-    this.readout = { lines: [], info: t("history.working"), warn: false };
+    this.readout = { lines: [], info: [], lead: t("history.working"), warn: false };
     const angle = this.angle;
     const r = await this.queue.fresh("analysis", () => this.fc.analyze(req, this.host.settings));
     // R257: an answer for the old angle unit is not shown
@@ -669,7 +669,7 @@ export class FunctionApp implements AppInstance {
 
   startArea(): void {
     this.areaStart = this.trace.x;
-    this.readout = { lines: [{ label: numText("fcn.areaFrom"), value: this.fmtX(this.trace.x) }], info: numText("fcn.areaHint"), warn: false };
+    this.readout = { lines: [{ label: numText("fcn.areaFrom"), value: this.fmtX(this.trace.x) }], info: [], lead: numText("fcn.areaHint"), warn: false };
   }
   async finishArea(): Promise<void> {
     const a = this.areaStart;
@@ -678,7 +678,7 @@ export class FunctionApp implements AppInstance {
     if (a === undefined || !f) return;
     const b = this.trace.x;
     const of = this.rowOf();
-    this.readout = { lines: [], info: t("history.working"), warn: false };
+    this.readout = { lines: [], info: [], lead: t("history.working"), warn: false };
     const angle = this.angle;
     const r = await this.queue.fresh("analysis", () => this.fc.analyze({ kind: "area", f, a, b }, this.host.settings));
     if (!r || this.angle !== angle) {
@@ -692,7 +692,7 @@ export class FunctionApp implements AppInstance {
     if (!r.ok) {
       // e.g. a sign change at a pole: not a root. The engine's line says what it found.
       const msg = numText(r.error === "no-root" && kind !== "area" ? "fcn.noResult" : "fcn.failed");
-      this.readout = { lines: [], info: r.info ? `${msg} ${r.info}` : msg, warn: true };
+      this.readout = { lines: [], info: r.info, lead: msg, warn: true };
       return;
     }
     const lines: Readout["lines"] = [];

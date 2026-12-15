@@ -24,7 +24,7 @@ const root = (name: string, display: string, facts: ValueFacts = { exact: true, 
   name,
   result: { ok: true, display, value: { re: decimalFromString(display) ?? ZERO_VALUE, im: ZERO_VALUE }, full: display, facts, approximate: !facts.exact } as unknown as SolveOutcome["roots"][number]["result"],
 });
-const outcome = (roots: SolveOutcome["roots"], ok = true): SolveOutcome => ({ ok, roots, method: "solve" as SolveOutcome["method"], info: "", warn: false, ms: 1 });
+const outcome = (roots: SolveOutcome["roots"], ok = true): SolveOutcome => ({ ok, roots, method: "solve" as SolveOutcome["method"], info: [], warn: false, ms: 1 });
 
 /** Solve as the e2e: E1 V=I·R, I = 2, R = 4700, V selected; `next` the engine's answer. */
 function solveApp(next: () => SolveOutcome): { app: SolveApp; rows: AppRow[] } {

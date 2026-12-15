@@ -97,7 +97,7 @@ async function built(kb = keyboard, find: ReadonlyMap<string, FindItem> = findIt
   const item = { status: "done", value: { re: { sign: 1, digits: "255", exp: 0 }, im: { sign: 1, digits: "0", exp: 0 } }, rational: { n: "255", d: "1" } } as unknown as HistoryItem;
   // the apps' ☰ as fixed instances: Plot with an answer (its ninth row, To Home, is there), Solve with an unknown selected (Paste is there)
   const fn = new FunctionApp(appHost());
-  fn.readout = { lines: [{ label: "x", value: "1", primary: true, cell: { ok: true } as Cell }], info: "", warn: false };
+  fn.readout = { lines: [{ label: "x", value: "1", primary: true, cell: { ok: true } as Cell }], info: [], warn: false };
   const solve = new SolveApp(appHost());
   solve.selected = "x";
   const draw = (el: HistoryItem) => session.display(el);

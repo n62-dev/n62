@@ -6,6 +6,7 @@ import type { ConstEntry, ConstTable } from "./constUnc.ts";
 import type { ChipEntry, ChipFactsTable } from "./chipFacts.ts";
 import type { PrecisionWarn, PrecisionWhy } from "./format.ts";
 import type { Refusal } from "./converge.ts";
+import type { Info } from "./infoCodes.ts";
 import type { StoreRefusal } from "./stores.ts";
 import type { FormulaResult, Quantity, UnitCheck, UnitError, UnitJob } from "../units/types.ts";
 
@@ -197,8 +198,8 @@ export interface SolveOutcome {
   /** kind "equations": one per unknown, in request order. kind "poly": every root (reals first, ascending). */
   roots: SolveRoot[];
   method: SolveMethod;
-  /** The info line: which method found the root and what happened on the way. */
-  info: string;
+  /** The info line: which method found the root and what happened on the way, as codes the views word (G505, infoCodes.ts). */
+  info: Info;
   /** Largest relative residual after substituting back (work precision). */
   residualRel?: number;
   /** The residual check failed: show ⚠. */
@@ -225,7 +226,8 @@ export interface AnalysisResult {
   value?: HomeResult;
   extremum?: "min" | "max" | "flat";
   warn: boolean;
-  info: string;
+  /** As SolveOutcome's (G505). */
+  info: Info;
   method: string;
   error?: "syntax" | "engine" | "no-root" | "bad-input";
   ms: number;

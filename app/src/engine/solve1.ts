@@ -19,6 +19,7 @@ import { confirmedDigits, decimalFromString, formatReal, roundSignificant, toTex
 import { splitList } from "./giacPrint.ts";
 import { DOUBLE_DIGITS } from "./numericRead.ts";
 import type { HomeCheck } from "./rootAtHome.ts";
+import { info as part, only, type Info, type InfoPart } from "./infoCodes.ts";
 
 export interface SolveSettings {
   digits: number;
@@ -53,11 +54,13 @@ export type SolveMethod = "exact-zero" | "brent" | "newton" | "none";
 
 export interface SolveResult {
   ok: boolean;
-  /** Root rounded to `digits` significant digits (STD, format.ts), or a reason when !ok. */
+  /** Root rounded to `digits` significant digits (STD, format.ts); "" when !ok. */
   display: string;
+  /** G505: why !ok, as a code (a message: `giacError` holds Giac's own text; `guessNotReal`, `noRootFound`). */
+  why?: InfoPart;
   method: SolveMethod;
-  /** Info line, like a calculator's "sign reversal" note: what happened. */
-  info: string;
+  /** Info line, like a calculator's "sign reversal" note: what happened, as codes the views word (G505). */
+  info: Info;
   bracket?: [number, number];
   /** Relative residual at workDigits (see above). */
   residualRel?: number;
@@ -179,7 +182,7 @@ export function solve1(
   ev(`pasq:=(${toExactLiterals(equation)})`);
   ev(hasEq ? "paslft:=left(pasq);pasrgt:=right(pasq)" : "paslft:=pasq;pasrgt:=0");
   const fdef = ev(`pasf:=paslft-pasrgt`);
-  if (fdef.startsWith("GIAC_ERROR")) return done({ ok: false, display: fdef, method: "none", info: "bad equation", warn: false });
+  if (fdef.startsWith("GIAC_ERROR")) return done({ ok: false, display: "", why: part("giacError", { text: fdef }), method: "none", info: only("badEquation"), warn: false });
   ev(`pasfa:=diff(pasf,${v})`);
   ev(`pasfb:=diff(pasfa,${v})`);
   ev(`Digits:=${s.digits}`);
@@ -417,14 +420,14 @@ export function solve1(
   };
 
   /** `alone` (G838): the root of a bracket narrowed on f alone; its second value replaces the second polish. */
-  const finish = (method: SolveMethod, info: string, rr: number, bracket?: [number, number], alone?: { second: string; cap?: number }): SolveResult => {
+  const finish = (method: SolveMethod, info: Info, rr: number, bracket?: [number, number], alone?: { second: string; cap?: number }): SolveResult => {
     const exact = snap();
     if (alone && !exact) {
       ev(`Digits:=${s.workDigits + 20}`);
       ev(`pasx2:=evalf(${asExact(alone.second)},${s.workDigits + 20})`);
     } else polishAgain();
     const digitsCap = alone && !exact ? alone.cap : undefined;
-    return done({ ok: true, display: show(), method, info: exact ? `${info}; exact root (checked by CAS)` : info, bracket, residualRel: rr, warn: rr > s.warnRel, digitsCap });
+    return done({ ok: true, display: show(), method, info: exact ? [...info, part("exactRoot")] : info, bracket, residualRel: rr, warn: rr > s.warnRel, digitsCap });
   };
 
   /** Bisection on [a, b] with the sign tests of f (workDigits); returns the midpoint of the last interval. */
@@ -639,7 +642,7 @@ export function solve1(
 
   // 2. bracket search
   const x0 = num(ev(`evalf(${guess})`));
-  if (x0 === undefined) return done({ ok: false, display: "guess is not a real number", method: "none", info: "", warn: false });
+  if (x0 === undefined) return done({ ok: false, display: "", why: part("guessNotReal"), method: "none", info: [], warn: false });
   const f0 = f(x0);
   // G843: the first step is at most f's own scale |f′/f″| at the guess (a period's share for sin(x) at 10^15, where
   // |x0|·1e-2 = 1E13 jumps over 3E12 roots), not below a double's resolution at x0; the extra steps keep the reach.
@@ -677,7 +680,7 @@ export function solve1(
     }
     // Both sides grow symmetrically, so brackets found in the same round can be equally far away:
     // solve each and keep the root nearest the guess.
-    let best: { root: string; dist: number; br: (typeof found)[number]; rr: number; alone?: { second: string; cap?: number }; why: string } | null = null;
+    let best: { root: string; dist: number; br: (typeof found)[number]; rr: number; alone?: { second: string; cap?: number }; why: "double" | "noDerivative" | undefined } | null = null;
     for (const br of found) {
       const h0 = holes.length;
       if (br.zero) {
@@ -716,10 +719,10 @@ export function solve1(
       }
       // G838: refused because f′ or f″ has no number at W, or f is a double: the bracket decides on f alone.
       let alone: ReturnType<typeof bracketed>;
-      let why = "";
+      let why: "double" | "noDerivative" | undefined;
       if (!br.zero && !a.ok && holes.length === h0 && (dbl || !derivatives())) {
         // the reason that applied, for the info line (derivatives() is not asked when f is a double)
-        why = dbl ? "f is a double" : "f′ or f″ has no number there";
+        why = dbl ? "double" : "noDerivative";
         alone = bracketed(br.a, br.b);
         if (alone === "no-number") undecided++;
         else if (alone) a = { ok: true, rr: alone.rr };
@@ -738,19 +741,21 @@ export function solve1(
       const { br, rr, alone, why } = best;
       ev(`Digits:=${s.workDigits}`);
       ev(`pasx:=${best.root}`);
-      const info = br.zero ? `f(${pt(br.a)})=0` : `sign change in [${pt(br.a)}, ${pt(br.b)}]${alone ? `, narrowed on the signs of f (${why})` : ""}`;
+      const info: Info = br.zero
+        ? only("exactZero", { at: pt(br.a) })
+        : [part("signChange", { a: pt(br.a), b: pt(br.b) }), ...(alone ? [part(why === "double" ? "narrowedDouble" : "narrowedNoDerivative")] : [])];
       return finish(br.zero ? "exact-zero" : "brent", info, rr, br.zero ? undefined : [br.a, br.b], alone);
     }
   }
 
   /** Why no root: removable singularities first (G823), then the other rejected sign changes. */
-  const noRootInfo = (): string => {
+  const noRootInfo = (): Info => {
     const other = rejected - holeRejected - undecided;
-    const parts = [...new Set(holes)].map((c) => `no root (removable singularity at ${c})`);
-    if (undecided > 0) parts.push(`${undecided} sign change(s) not decided (f has no number inside, or no time left)`);
-    if (other > 0) parts.push(`${other} sign change(s) without a root (pole, jump or underflow)`);
-    if (refused.length) parts.push(`root(s) of Giac's closed form refused as typed (${[...new Set(refused)].join("; ")})`);
-    return parts.length ? parts.join("; ") : "no sign change, Newton did not converge";
+    const parts: InfoPart[] = [...new Set(holes)].map((at) => part("removableSingularity", { at }));
+    if (undecided > 0) parts.push(part("signChangesUndecided", { n: undecided }));
+    if (other > 0) parts.push(part("signChangesNoRoot", { n: other }));
+    if (refused.length) parts.push(part("closedFormRootsRefused", { why: [...new Set(refused)] }));
+    return parts.length ? parts : only("noSignChange");
   };
 
   // 3b. no usable bracket: damped Newton from the guess, then the same polish
@@ -782,7 +787,7 @@ export function solve1(
   const a = accept();
   const xn = num(ev("pasx"));
   if (!a.ok || xn === undefined || xn < lo || xn > hi || !checked()) {
-    return done({ ok: false, display: "no root found", method: "none", info: noRootInfo(), warn: false });
+    return done({ ok: false, display: "", why: part("noRootFound"), method: "none", info: noRootInfo(), warn: false });
   }
-  return finish("newton", "no sign change: Newton + polish (even-multiplicity root or touch)", a.rr);
+  return finish("newton", only("newtonRoot"), a.rr);
 }
