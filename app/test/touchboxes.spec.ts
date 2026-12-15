@@ -4,7 +4,7 @@
 // elementFromPoint along the row, so a control's box is the run of points that land on it (a neighbour that wins an overlap
 // takes its share, a gap that no control takes shows as a run of nothing).
 import { expect, test, type Page } from "@playwright/test";
-import { open } from "./helpers.ts";
+import { open, splitOn } from "./helpers.ts";
 
 interface Run {
   id: string;
@@ -51,7 +51,7 @@ const FLOOR: Record<string, { narrow: [number, number]; wide: [number, number] }
   place: { narrow: [43, 43], wide: [46, 46] },
   "tab-home": { narrow: [48, 48], wide: [48, 48] },
   "tab-slot": { narrow: [48, 48], wide: [48, 48] },
-  "chip-format": { narrow: [44, 0], wide: [44, 0] }, // R977: the word, over 12 px of the free stretch
+  "chip-format": { narrow: [44, 0], wide: [44, 0] }, // R977: the word (R1039: by default the whole chip), over 12 px of the free stretch
   "chip-digits": { narrow: [28, 0], wide: [28, 0] }, // R977: the number between the word and the angle word's box
   "chip-angle": { narrow: [34, 42], wide: [38, 48] }, // (R977: in Home 4 px of the number's end margin, not 8)
   "menu-button": { narrow: [35, 35], wide: [46, 46] },
@@ -61,9 +61,10 @@ const FLOOR: Record<string, { narrow: [number, number]; wide: [number, number] }
 };
 
 for (const [w, h] of VIEWPORTS)
-  for (const place of ["home", "function:symb"] as const)
-    test(`the bar's controls take touches in boxes of their floor width and the bar's height, with no gap between them, at ${w} × ${h} in ${place} (R708)`, async ({ page }) => {
+  for (const [place, split] of [["home", false], ["home", true], ["function:symb", false]] as const)
+    test(`the bar's controls take touches in boxes of their floor width and the bar's height, with no gap between them, at ${w} × ${h} in ${place}${split ? " with the chip split" : ""} (R708, R1039)`, async ({ page }) => {
       await ready(page, w, h);
+      if (split) await splitOn(page);
       await goTo(page, place);
       const m = await page.evaluate(() => {
         const bar = document.querySelector('[data-testid="bar"]')!.getBoundingClientRect();
@@ -114,8 +115,26 @@ for (const [w, h] of [[360, 740], [412, 839]] as const)
     expect(await at(left - 10)).toBe("chip-angle");
   });
 
-test("in Home the format chip's halves and the angle word share their edges: a touch on each side of each picks the nearer (R708, R977)", async ({ page }) => {
+test("in Home the one format chip and the angle word share their edges: a touch over the whole chip is the chip's, then the angle word's (R708, R1039)", async ({ page }) => {
   await ready(page, 412, 839);
+  await expect(page.getByTestId("chip-digits")).toHaveCount(0);
+  const m = await page.evaluate(() => {
+    const f = document.querySelector('[data-testid="chip-format"]')!.getBoundingClientRect();
+    const a = document.querySelector('[data-testid="chip-angle"]')!.getBoundingClientRect();
+    const bar = document.querySelector('[data-testid="bar"]')!.getBoundingClientRect();
+    return { fl: f.left, fr: f.right, ar: a.right, y: bar.top + 14 };
+  });
+  const at = (x: number) => page.evaluate(([xx, yy]) => (document.elementFromPoint(xx as number, yy as number)?.closest("button") as HTMLElement | null)?.dataset["testid"], [x, m.y] as const);
+  expect(await at(m.fl - 10)).toBe("chip-format"); // its box over the free stretch
+  expect(await at(m.fl + 4)).toBe("chip-format");
+  expect(await at(m.fr - 4)).toBe("chip-format");
+  expect(await at(m.fr + 4)).toBe("chip-angle");
+  expect(await at(m.ar + 12)).toBe("menu-button");
+});
+
+test("in Home with the chip split the format chip's halves and the angle word share their edges: a touch on each side of each picks the nearer (R708, R977)", async ({ page }) => {
+  await ready(page, 412, 839);
+  await splitOn(page);
   const m = await page.evaluate(() => {
     const f = document.querySelector('[data-testid="chip-format"]')!.getBoundingClientRect();
     const d = document.querySelector('[data-testid="chip-digits"]')!.getBoundingClientRect();

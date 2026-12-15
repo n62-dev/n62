@@ -48,8 +48,17 @@ async function statusTap(page: Page, id: string): Promise<void> {
   await page.getByTestId(`tab-${view}`).tap();
 }
 
-/** R977: the bar's format chip read as one text (`STD 12 ▾`): its word (chip-format) and its number with ▾ (chip-digits). */
+/** R1039: Settings › Mode › Digits as their own button, switched on (the bar's chip is two buttons, R977); off is the default, one button. */
+export async function splitOn(page: Page): Promise<void> {
+  await page.evaluate(() => window.n62.session.setChipSplit(true));
+  await expect(page.getByTestId("chip-digits")).toHaveCount(1);
+}
+
+/** The bar's format chip read as one text (`STD 12 ▾`): by default the one button (chip-format, R1039); with the split on (R977) its word
+ *  (chip-format) and its number with ▾ (chip-digits). */
 export async function expectChip(page: Page, text: string): Promise<void> {
+  await expect(page.getByTestId("chip-format")).toBeVisible();
+  if ((await page.getByTestId("chip-digits").count()) === 0) return expect(page.getByTestId("chip-format")).toHaveText(text);
   const [word, ...rest] = text.split(" ");
   await expect(page.getByTestId("chip-format")).toHaveText(word as string);
   await expect(page.getByTestId("chip-digits")).toHaveText(rest.join(" "));

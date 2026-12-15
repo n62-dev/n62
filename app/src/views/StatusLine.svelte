@@ -166,15 +166,20 @@
         {/if}
       </span>
     {/if}
-    <!-- R856: the modes, one outlined group before ☰: `STD 12 ▾` (Home and CAS; the word opens Mode on Format, R785, the number the digits list, R977), a divider, and the
+    <!-- R856: the modes, one outlined group before ☰: `STD 12 ▾` (Home and CAS; one button that opens Mode on Format, R785; with Settings › Mode › Digits as their own button on, the word does and the number opens the digits list, R977), a divider, and the
          angle as a word, RAD or DEG, last, so it stands at the same x in every place and folded; a tap on it switches. Never filled. -->
     <span class="modes" data-testid="bar-modes">
       {#if shell.app === null}
-        <!-- R977: two targets, the word (Mode on Format) and the number with ▾ (the digits list itself, R86's rule for each half) -->
-        <span class="fmt">
-          <button type="button" class="mode" use:pressFlag data-testid="chip-format" data-item="mode" aria-label={t("status.format", { format: t(`format.${session.settings.format}`) })} onclick={() => onmode("format")}><span>{session.settings.format.toUpperCase()}</span></button>
-          <button type="button" class="digits" use:pressFlag data-testid="chip-digits" data-item="digits" aria-label={t("status.digits", { digits: String(session.settings.digits) })} onclick={() => onmode("digits", true)}><span>{session.settings.digits}</span> <span class="cv" aria-hidden="true">▾</span></button>
-        </span>
+        {#if session.settings.chipSplit}
+          <!-- R977, R1039 (Settings › Mode › Digits as their own button, on): two targets, the word (Mode on Format) and the number with ▾ (the digits list itself, R86's rule for each half) -->
+          <span class="fmt">
+            <button type="button" class="mode" use:pressFlag data-testid="chip-format" data-item="mode" aria-label={t("status.format", { format: t(`format.${session.settings.format}`) })} onclick={() => onmode("format")}><span>{session.settings.format.toUpperCase()}</span></button>
+            <button type="button" class="digits" use:pressFlag data-testid="chip-digits" data-item="digits" aria-label={t("status.digits", { digits: String(session.settings.digits) })} onclick={() => onmode("digits", true)}><span>{session.settings.digits}</span> <span class="cv" aria-hidden="true">▾</span></button>
+          </span>
+        {:else}
+          <!-- R1039: the default, one target for the whole `STD 12 ▾`: Mode on Format (R785) -->
+          <button type="button" class="mode one" use:pressFlag data-testid="chip-format" data-item="mode" aria-label={t("status.chip", { format: t(`format.${session.settings.format}`), digits: String(session.settings.digits) })} onclick={() => onmode("format")}><span>{session.settings.format.toUpperCase()}</span> <span>{session.settings.digits}</span> <span class="cv" aria-hidden="true">▾</span></button>
+        {/if}
       {/if}
       <button type="button" class="angle" use:pressFlag data-testid="chip-angle" data-item="angle" data-angle={angle} aria-label={t(`status.angle.${angle}`)} onclick={switchAngle}>{angle.toUpperCase()}</button>
     </span>
@@ -570,12 +575,18 @@
   .mode {
     padding: 0 var(--sp-05) 0 var(--sp-2);
   }
+  /* R1039: the one button (the default): the whole chip, the word, the number and ▾, with the divider after it */
+  .mode.one {
+    gap: var(--sp-1);
+    padding: 0 var(--sp-2);
+  }
   .digits {
     gap: var(--sp-1);
     padding: 0 var(--sp-2) 0 var(--sp-05);
   }
   /* the divider between the chip and the angle word, inside the outline's height */
-  .digits::after {
+  .digits::after,
+  .one::after {
     content: "";
     position: absolute;
     right: 0;
@@ -584,7 +595,8 @@
     width: var(--stroke-thin);
     background: var(--line);
   }
-  .digits .cv {
+  .digits .cv,
+  .one .cv {
     color: var(--muted);
     font-size: var(--fs-cell);
   }

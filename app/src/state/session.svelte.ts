@@ -346,6 +346,11 @@ export class Session {
     this.settings.entry = m;
     this.save();
   }
+  /** R1039: the bar's `STD 12 ▾` as two buttons (true) or one (false, the default). */
+  setChipSplit(on: boolean): void {
+    this.settings.chipSplit = on;
+    this.save();
+  }
   setDecimalMark(m: DecimalMark): void {
     this.settings.decimalMark = m;
     this.save();

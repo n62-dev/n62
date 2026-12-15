@@ -120,9 +120,9 @@ describe("the jobs", () => {
     const f = aiFormat();
     expect(f).toContain("- Line 1 is exactly `// n62 library 3`.");
     expect(formatExample(f).split("\n")[0]).toBe("// n62 library 3");
-    expect(f).toContain("or a version newer than 10."); // R1008: DATA_VERSION 10
-    expect(f).toContain('"dataVersion": 10,');
-    expect(f.match(/"@n62": 10/g)).toHaveLength(4);
+    expect(f).toContain("or a version newer than 11."); // R1039: DATA_VERSION 11
+    expect(f).toContain('"dataVersion": 11,');
+    expect(f.match(/"@n62": 11/g)).toHaveLength(4);
     expect(f).not.toMatch(/\{libraryVersion\}|\{version\}/);
     expect(f).not.toContain("// n62 library 7"); // G371, R782, R966: the store at 7, the library text still 3
     expect(aiFormat("a {version} b {libraryVersion}\n", 9, 2)).toBe("a 9 b 2\n");

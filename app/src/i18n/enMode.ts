@@ -9,6 +9,8 @@ export const enMode = {
   "mode.digits": "Significant digits",
   "mode.decimals": "Decimals in Fixed",
   "mode.entry": "Entry",
+  /** R1039: on = the bar's `STD 12 ▾` is two buttons (the word: Mode on Format; the number: the digits list); off = one button that opens Mode. */
+  "mode.chipSplit": "Digits as their own button",
   "settings.vibration": "Key vibration",
   "settings.appearance": "Appearance",
   "entry.textbook": "Textbook",
