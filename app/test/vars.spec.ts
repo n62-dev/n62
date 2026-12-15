@@ -5,7 +5,7 @@
 // names come from its definitions log.
 import { expect, test, type Page } from "@playwright/test";
 import { finger, STILL_MS } from "./core-lib.ts";
-import { entryValue, flick, lastResult, open, tap } from "./helpers.ts";
+import { entryValue, flick, lastResult, open, tap, touch } from "./helpers.ts";
 
 const find = (page: Page) => page.getByTestId("find");
 const menu = (page: Page) => page.getByTestId("menu");
@@ -224,6 +224,24 @@ test.describe("Memory", () => {
     await row(page, "clearall").tap();
     await expect(nrows(page)).toHaveCount(0);
     await expect.poll(() => names(page)).toEqual([]);
+  });
+  test("R1044: a slow drag to 70 % of a name's row stands at most a third out, and the lift deletes it", async ({ page }) => {
+    await start(page);
+    await store(page, "d5", "vars", 1);
+    await store(page, "d7", "math", 2);
+    await tap(page, ["shift", "math"]);
+    const css = '[data-testid="find"] [role^="menuitem"][data-id="var:A"]';
+    const width = (await row(page, "var:A").boundingBox())?.width ?? 0;
+    await expect(row(page, "var:A").locator('[data-testid="swipe-del"]')).toHaveCount(1, { timeout: 15_000 });
+    const f = await touch(page, page.locator(css));
+    await f.move(-0.7 * width, 0, 14);
+    await page.waitForTimeout(600); // at rest: no fling at the lift; the offset is read with the finger still down
+    const x = await page.locator(css).evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m41);
+    expect(x).toBeLessThan(-width * 0.25); // it followed the finger
+    expect(x).toBeGreaterThan(-width / 3 - 1); // and stands at most a third out
+    await f.end();
+    await expect(row(page, "var:A")).toHaveCount(0);
+    await expect.poll(() => names(page)).toEqual(["B"]);
   });
   test("R314: a delete has a one-level Undo row; Undo brings the name back, the next Enter drops it", async ({ page }) => {
     await start(page);
