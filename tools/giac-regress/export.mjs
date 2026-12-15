@@ -748,6 +748,15 @@ export function build(cases) {
   trig("g873-solve-sin-cos2x", "derived: sin x = -1 or 1/2", "", "sin(x)=cos(2*x)", "[-pi/2,pi/6,5*pi/6]");
   trig("g873-solve-cos-sin2x", "derived: cos x*(1-2 sin x) = 0", "", "cos(x)=sin(2*x)", "[-pi/2,pi/6,pi/2,5*pi/6]");
   trig("g873-solve-sin2x-sin", "derived: sin x*(2 cos x-1) = 0", "", "sin(2*x)=sin(x)", "[-pi/3,0,pi/3,pi]");
+  // G873f1, the same patch: with a condition or an assumption on x the principal values stood (sin(x)=cos(2*x) && x>0 gave [pi/6])
+  trig("g873f1-solve-and-pos", "derived: -pi/2, pi/6, 5pi/6 filtered by x>0", "", "sin(x)=cos(2*x) && x>0", "[pi/6,5*pi/6]");
+  trig("g873f1-solve-and-sin2x", "derived: 0, pi, +-pi/3 filtered by x>0", "", "sin(2*x)=sin(x) && x>0", "[pi/3,pi]");
+  trig("g873f1-solve-and-above-minus1", "derived: 0, pi, +-pi/3 filtered by x>-1", "", "sin(2*x)=sin(x) && x>-1", "[0,pi/3,pi]");
+  trig("g873f1-solve-and-below", "derived: -pi/2, pi/6, 5pi/6 filtered by x<1", "", "sin(x)=cos(2*x) && x<1", "[-pi/2,pi/6]");
+  patched.push("// patch 0101-solve-trig-one-period.patch", "// g873f1-solve-where (derived: as g873f1-solve-and-pos)", `Digits:=40:; pc("g873f1-solve-where",'(sum(abs((solve(sin(x)=cos(2*x),x)|x>0)-[pi/6,5*pi/6])))',0,1/10^30);`);
+  // a name of its own: its assumption stays
+  patched.push("// patch 0101-solve-trig-one-period.patch", "// g873f1-solve-assume (derived: as g873f1-solve-and-pos)", `assume(g873y>0):; Digits:=40:; pc("g873f1-solve-assume",'(sum(abs(solve(sin(g873y)=cos(2*g873y),g873y)-[pi/6,5*pi/6])))',0,1/10^30);`);
+  nPatched += 2;
   for (const [mode, n, tag, value] of [
     ["DEG", 0, "deg", "90+(3147292373094538001977241539068588825237/10^38)*i"],
     ["GRAD", 2, "grad", "100+(3496991525660597779974712821187320916930/10^38)*i"],
