@@ -3,12 +3,10 @@
 # (app/scripts/pipeline-logs.ts, rerunnable). One "<spec> › <full title>" per line, as the log's FLAKE lines print it (cut to 200
 # characters), matched whole. Each entry's comment names the package that fixes it, if any; a package that fixes a flake deletes its
 # line and comment. Wall-clock tests are not listed here: they are in E2E_TIMING (pipeline-logs.ts).
-# R1023
-approxline.spec.ts › control: on a fresh view Shift + Enter then 1 ÷ 3 Enter keeps working (the prefix order)
-# R1023
-approxline.spec.ts › control: a selection is wrapped, not evaluated (Select twice on 2+3)
 # no fixing row
 benchmark.spec.ts › replay › t07 0xFF AND 0x3C, shown in binary
+# no fixing row (pass 336: red in runs 2091 and 2294, FLAKE in 2097; a lead: Paste holds the keys behind it 2 s at most, route.ts holdKeys)
+bksp-sweeplines.spec.ts › R973 b3, a comma: the sweep finds nothing on solve line, clip {1,16}: shift+deselect touch:35r bksp
 # no fixing row
 copyselection.spec.ts › Function, Symb line: x^2 selected, Shift + Select copies x^2; with nothing selected it is a dead press
 # no fixing row
@@ -37,18 +35,8 @@ matrixsize.spec.ts › 2 adds a column of zeros at the end (Enter on the highlig
 matrixsize.spec.ts › 3 and 4 delete the row and the column under the highlight (a tap on the menu row picks it)
 # no fixing row
 matrixsize.spec.ts › a 1 × 1 matrix keeps its cell: Delete row and Delete column say so and change nothing
-# R1027
-namefield.spec.ts › the round trip by keys: ΔT stored, Vars, its input copies ΔT, a relaunch: Vars shows ΔT = 5 each time
 # no fixing row
 nodigit.spec.ts › tapping a no-digit row puts no digit on the line (oracle: sin(10^2000) = +0.2678…, not the shown double)
-# R1026
-persist.spec.ts › a kept line the store hands over after the 1 s cap is kept for the next start
-# R1026
-persist.spec.ts › a kept line whose chip entry is missing comes back without that chip, still parseable
-# R1026
-presets.spec.ts › a hide while a preset is being named keeps the half-typed line, not the name (R123)
-# R1026
-presets.spec.ts › C while naming clears the name only: the line comes back after the prompt and its kept copy stays (R123)
 # no fixing row
 settings.spec.ts › fit at 360 × 740: every Settings level reaches all its rows, the keys uncovered
 # no fixing row
@@ -71,3 +59,5 @@ tips.spec.ts › a key press only closes the tips; so does a tap on the keypad, 
 unittap.spec.ts › R801: a tap on a unit slot, 412 × 915 › a tap on a history row, then the hardware key m, still types into the slot
 # no fixing row
 unittap.spec.ts › R801: a tap on a unit slot, 360 × 740 › a tap on a history row, then the hardware key m, still types into the slot
+# no fixing row (pass 335: 3 FLAKE lines since the census)
+unitplace.spec.ts › Units, the place (R1008) › a kill in Units or in Home keeps both lines (R34): each comes back in its own place

@@ -2,7 +2,7 @@
 // R368: an app's row in Home's history (docs/04 4.3 "The way back"), beside the unit view's (units/row.ts): HistoryItem.app.
 // Two cases: `solve` (a Solve answer: the equations that were on, the knowns with their values, the answers with their marks)
 // and `readout` (a Function readout taken To Home: the function, its slot, the readout's name, x, the value with its mark;
-// written by R369). The row is a muted note: never picked, never Ans; one tap puts its (first) answer on the line as To Home
+// written by the Plot's To Home, R369). The row is a muted note: never picked, never Ans; one tap puts its (first) answer on the line as To Home
 // does (the stored chip). Its drawing and its export text come from here (rowParts); its check is the stored rows' reader's
 // (state/appRowCheck.ts validAppRow: the start's reader drops a row that fails it, the backup check refuses one). Pure, no runes; never in the start chunk (the draw chunk,
 // the stored rows' reader, the clipboard chunk and the apps import it).
@@ -10,6 +10,7 @@ import type { Chip } from "../input/chips.ts";
 import { typedName } from "../engine/nameRegistryStart.ts";
 import { nameLatex as homeNameLatex } from "../render/home.ts";
 import { commaResult } from "../state/fmtModes.ts";
+import { numText } from "../i18n/enNum.ts";
 
 /** A value's mark as the app showed it when the row was written (docs/04 2.4); kept, never worked out again. */
 export type RowMark = "=" | "≈" | "⚠";
@@ -39,7 +40,8 @@ export interface ReadoutRow {
   slot: string;
   /** The readout's name as the app shows it (Root, Extremum, …). */
   name: string;
-  /** x as shown (a plain decimal), and the value there. */
+  /** x as shown (a plain decimal), and the number To Home took with its mark: x itself (a root, an extremum, an
+   *  intersection), the slope at x, the signed area ending at x (its `name` holds the range), else the value at x. */
   x: string;
   answer: RowValue;
 }
@@ -47,7 +49,7 @@ export interface ReadoutRow {
 export type AppRow = SolveRow | ReadoutRow;
 
 /** The count name of a row (`screen:<it>` for a tap on it, `event:<it>` for a row written: R368's removal test). */
-export const rowCount = (r: Pick<AppRow, "kind">): string => `${r.kind}-row`;
+export const rowCount = (r: Pick<AppRow, "kind">): string => (r.kind === "readout" ? "plot-row" : "solve-row");
 
 // ---- the drawing and the export text
 /** R997 (ca-4): a Giac name as Home's rows draw it (render/home.ts nameLatex): a registry pair as its display's LaTeX
@@ -89,6 +91,20 @@ export interface RowAnswer {
   chip: Chip;
 }
 
+/** The readouts To Home takes x itself from: told by the readout, never by comparing x with the answer (To Home formats the number
+ *  later than the analysis formatted x, with the digits and format of then). */
+const X_READOUTS = ["fcn.root", "fcn.extremum", "fcn.intersection"] as const;
+const isArea = (r: ReadoutRow): boolean => r.name.startsWith(numText("fcn.area"));
+/** R369: what a readout's answer is, as LaTeX and as text: never `F1(x)` for a number that is not F1's value at x. */
+function readoutName(r: ReadoutRow, comma: boolean): [string, string] {
+  const x = valueLatex(r.x, comma);
+  const xt = valueText(r.x, comma);
+  if (r.name === numText("fcn.slope")) return [`${r.slot}^{\\prime}(${x})`, `${r.slot}′(${xt})`];
+  if (isArea(r)) return [`\\text{${latexText(numText("fcn.area"))}}`, numText("fcn.area")];
+  if (X_READOUTS.some((k) => r.name === numText(k))) return ["x", "x"];
+  return [`${r.slot}(${x})`, `${r.slot}(${xt})`];
+}
+
 /** The row's parts: `request` the LaTeX of what was asked (the equations and the knowns; the function, the readout and x),
  *  `answers` what came back. The one source of the drawing (rowShown, appRowItem) and of every export (rowText). */
 export function rowParts(r: AppRow, comma: boolean): { request: string; answers: RowAnswer[] } {
@@ -103,10 +119,9 @@ export function rowParts(r: AppRow, comma: boolean): { request: string; answers:
     chip: v.chip,
   });
   if (r.kind === "readout") {
-    const x = valueLatex(r.x, comma);
     return {
-      request: `${r.slot}(x)=${r.fn}\\quad\\text{${latexText(r.name)}}`,
-      answers: [answer(`${r.slot}(${x})`, `${r.slot}(${valueText(r.x, comma)})`, r.answer)],
+      request: `${r.slot}(x)=${r.fn}\\quad\\text{${latexText(valueText(r.name, comma))}}`, // (an area's range in the name)
+      answers: [answer(...readoutName(r, comma), r.answer)],
     };
   }
   const knowns = r.knowns.map((k) => `${nameLatex(k.name)}${MARK_LATEX[k.mark]}${valueLatex(k.value, comma)}`).join(sep);
@@ -140,7 +155,7 @@ export function rowText(r: AppRow, comma: boolean, plain: (latex: string) => str
   const sep = comma ? "; " : ", ";
   const input =
     r.kind === "readout"
-      ? `${r.slot}(x) = ${plain(r.fn)} | ${r.name}, x = ${valueText(r.x, comma)}`
+      ? `${r.slot}(x) = ${plain(r.fn)} | ${valueText(r.name, comma)}${isArea(r) ? "" : `, x = ${valueText(r.x, comma)}`}`
       : r.equations.map(plain).join(sep) + (r.knowns.length ? ` | ${r.knowns.map((k) => `${typedName(k.name)} ${k.mark} ${valueText(k.value, comma)}`).join(sep)}` : "");
   return { input, answers, result: answersText(answers, comma) };
 }

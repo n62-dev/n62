@@ -62,9 +62,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | N72 | [R1024](packages/R1024.md) fit History flake: wait | ron, Sonnet | `p1/ron-fithistorywait` | – |
-| N73 | [R1023](packages/R1023.md) approxline flake: poll | ron, Sonnet | `p1/ron-approxwait` | – |
-| N74 | [R1026](packages/R1026.md) presets, persist flakes: store waits | ron, Sonnet | `p1/ron-keptlinewait` | – |
-| N76 | [R1027](packages/R1027.md) namefield flake: waits | ron, Sonnet | `p1/ron-namefieldwait` | R1026 |
 | N77 | [R1035](packages/R1035.md) Units boxes kept through an app (F561) | ron, Sonnet | `p1/ron-unitsboxesapp` | – |
 | N78 | [R1036](packages/R1036.md) back right after Tmpl stays in the app (F566, c48) | ron, Sonnet | `p1/ron-tmplbackrace` | – |
 
@@ -73,9 +70,8 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
+| B70zb | [G879](packages/G879.md) a root of a power of a non-real constant stays as typed unless its branch is proven … | gorge, Sonnet | `p1/gorge-constrootfold` | – |
 | B70p | [G844](packages/G844.md) Solve's and the Plot's info lines say wh … | gorge, Sonnet | `p1/gorge-solvecorners` | G505, G838 |
-| B70zb | [G874](packages/G874.md) CAS unit-dropped note | gorge, Sonnet | `p1/gorge-casunitnote` | – |
-| B72 | [G533](packages/G533.md) the hunt's golden rows, part 2: HUNT-2's rows with an oracle, in Home and CAS at 12 and 30 … | gorge, Sonnet | `p1/gorge-huntdecisions` | G509 |
 | B73 | [G534](packages/G534.md) the hunt's golden rows, part 3: CAS, units, Solve and the Function views … | gorge, Sonnet | `p1/gorge-huntviews` | G509 |
 | B74 | [A161](packages/A161.md) `size-check.ts` keeps the rule and the newest raise; the raise history stays in git … | annabell, Sonnet | `p1/annabell-pinlog` | – |
 | B75 | [G407](packages/G407.md) the gate's text and import rules cover every folder of `app/src`, not a named list … | gorge, Sonnet | `p1/gorge-gatefolders` | – |
@@ -104,13 +100,9 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
-| C47 | [R369](packages/R369.md) a Plot readout taken To Home leaves one Home … | ron, Sonnet | `p1/ron-plotrow` | R368 |
 | C48 | [R504](packages/R504.md) the Plot draws a slot that calls a user func … | ron, Sonnet | `p1/ron-plotuserfn` | G507, R370 |
 | C49 | [R579](packages/R579.md) Solve and Plot read out their numbers and me … | ron, Sonnet | `p1/ron-solvewords` | G505 |
 | C50 | [A207](packages/A207.md) a layer order for `app/src`, held by a ratch … | annabell, Sonnet | `p1/annabell-layers` | G407 |
-| C56 | [G863](packages/G863.md) the engine's files are asked for before the first frame (F172, A294) | gorge, Sonnet | `p1/gorge-earlyengine` | – |
-| C57 | [A299](packages/A299.md) G863 measured on the Tab One | annabell, Sonnet | `p1/annabell-earlyenginetime` | G863 |
-| C58 | [A300](packages/A300.md) the tablet UI map: the roots it lacks, one edge per line | annabell, Sonnet | `p1/annabell-tabletmap` | – |
 
 **Not queue rows** (henri never starts them; a session moves a row in when its condition is met). Held (they build on Units' entry, way 1, now built): [R348](packages/R348.md) (its tests on Units' line, Shift + Tmpl or Apps › Units, and Enter), [R502](packages/R502.md) (after G500), [R521](packages/R521.md) (after R502 and G522), [R503](packages/R503.md) (after R521). [R519](packages/R519.md) (pass 298; branch `p1/ron-worstrow` kept at 5fa775fff, the sheet's row done): after G518 merges (G518 waits for G508 and G520, none queued); its rerun: R519.md's last line. Night review 2026-12-04: [A288](packages/A288.md) then [A290](packages/A290.md) with no lane running; [A293](packages/A293.md) (pass 305) the same way; [A309](packages/A309.md) (after A308) the same way, on the lanes-off day; the owner calls one stop this week for A293, then A288 (2026-12-09; they change the scripts the lanes run); [G825](packages/G825.md) on the weekly extreme night after the tag. [A271](packages/A271.md) (pass 240; branch `p1/annabell-backtwice` kept, code done): its device check on the night's device or by day, the Tab One or the Fairphone, whichever is plugged in first; the rerun drops its "Needs the user" line and its report gives the docs/05 text. Waiting for the owner: R225 (the iPhone check), R223 (the measurements), A61 (the Fairphone), A82 (the release candidate on the Fairphone); after the tag S90 and S95 (after A230), then A231. By day A91, then G406 (no lane running); R292 on the release candidate. With no lane running (a stop the owner calls): S33. When Parisse publishes a numbered giac_2.1.0-<n> (a session checks his Debian folder): G788, the re-pin. After the tag: R254 then R343 (RPN's keys and stack view; owner, 2026-11-16), A76, A133 to A135, A141 to A143, A154 to A156. Top-up 2026-12-12 (sandra), then night review 2026-12-08, rows when merges free room: R1021, R1022, R1028 (lane A), G875, G876, A305, A306 (lane C); G854 to G862 and A297 (row texts: [its note](../research/night-review-2026-12-08.md) section 2); R518 (decisions.md) after the tag.
 

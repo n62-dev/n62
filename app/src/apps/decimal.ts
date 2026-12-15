@@ -26,6 +26,13 @@ export function parseDec(s: string): Dec | undefined {
   return { m: r[1] === "-" ? -m : m, scale };
 }
 
+/** True when the two plain decimals are the same number (R368: a `=` only for the value itself). */
+export function sameDecimal(a: string, b: string): boolean {
+  const x = parseDec(a);
+  const y = parseDec(b);
+  return !!x && !!y && x.m * 10n ** BigInt(y.scale) === y.m * 10n ** BigInt(x.scale);
+}
+
 /** The entry line as a plain decimal: "-0.5", "1.5\\emark3" (1.5ᴇ3), "1.5\\times10^{3}" → "1.5e3"; undefined if it is not one.
  *  MathLive's decimal comma "{,}" is the decimal mark in either mode, as for the parser (R57f1, R99): "2{,}5" → "2.5"; a bare
  *  comma is never a number. */

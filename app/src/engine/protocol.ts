@@ -10,7 +10,8 @@ import type { MatrixRead } from "./matrixRead.ts";
 import type { PlotValue } from "./plotValues.ts";
 
 export type Request =
-  | { id: number; type: "init"; baseUrl: string; replay: DefEntry[] }
+  /** `module`: the wasm the page compiled (G863); absent when that failed, the worker then fetches its own. */
+  | { id: number; type: "init"; baseUrl: string; replay: DefEntry[]; module?: WebAssembly.Module }
   /** The stored definitions, read after the worker was started (first launch): replayed before any other request. */
   | { id: number; type: "define"; defs: DefEntry[] }
   | { id: number; type: "eval"; input: string }

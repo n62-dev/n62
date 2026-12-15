@@ -21,7 +21,7 @@ import { drawnGroups } from "../grouped.ts";
 import { t } from "../../i18n/index.ts";
 import { numText } from "../../i18n/enNum.ts";
 import { modeRow } from "../modeRow.ts";
-import { parseDec, plainNumber, showDecimal } from "../decimal.ts";
+import { parseDec, plainNumber, showDecimal, sameDecimal } from "../decimal.ts";
 import { lineValue, storedValue, valueText, type LineValue } from "../numLine.ts";
 import { decimalFromString, ZERO_VALUE } from "../../engine/format.ts";
 import type { TextOptions } from "../../clipboard/text.ts";
@@ -101,12 +101,6 @@ function enteredKnown(name: string, e: Entered): KnownValue {
 const rowDecimal = (v: string): string => v.toUpperCase(); // digits, a point, a sign and the exponent's e
 
 /** R368f1: two texts are the same plain decimal (parseDec; `2.50` is `2.5`); an expression (`2*pi*50`) is none. */
-function sameDecimal(a: string, b: string): boolean {
-  const x = parseDec(a);
-  const y = parseDec(b);
-  return !!x && !!y && x.m * 10n ** BigInt(y.scale) === y.m * 10n ** BigInt(x.scale);
-}
-
 /** Significant digits a plain decimal shows (trailing zeros dropped, so never more than are confirmed). */
 const shownDigits = (v: string): number => decimalFromString(v.replace("E", "e"))?.digits.length ?? 0;
 

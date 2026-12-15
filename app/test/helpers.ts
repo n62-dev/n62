@@ -378,6 +378,42 @@ export async function waitKeptLine(page: Page, latex: string): Promise<void> {
   }
 }
 
+/** A store write is asynchronous (and slow on a loaded host): wait, at most 8 s, until `pick` of the value the page's
+ *  store holds under `key` equals `want` (`pick` is not called while nothing is stored there). */
+export async function waitStored<T>(page: Page, key: string, pick: (value: T) => unknown, want: unknown): Promise<void> {
+  const read = async (): Promise<unknown> => {
+    const value = await page.evaluate(async (key) => {
+      const url = "/src/state/storage.ts";
+      const { kvGet } = (await import(/* @vite-ignore */ url)) as typeof import("../src/state/storage.ts");
+      const r = await kvGet<unknown>(key);
+      return r.kind === "value" ? r.value : null;
+    }, key);
+    return value === null ? null : pick(value as T);
+  };
+  await expect.poll(read, { message: `store key ${key}`, timeout: 8000 }).toEqual(want);
+}
+
+/** From `page`'s next load on, its field waits for the kept line's read as long as the app ever does (R339: 5 s, as while
+ *  a key waits for the field, EntryController's `keyWaits`), not 1 s: a read that misses the 1 s cap (a loaded host) leaves
+ *  the line off that start's field for good. For a test of what the store holds; a test of the cap itself does not use it. */
+export async function patientStart(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    let n62: Window["n62"] | undefined;
+    // main.ts sets window.n62 before the field's wait starts
+    Object.defineProperty(window, "n62", { configurable: true, get: () => n62, set: (v: Window["n62"]) => ((v.entry.keyWaits = true), (n62 = v)) });
+  });
+}
+
+/** A fresh start of the app on the same IndexedDB, as after a kill (patientStart). A killed page also lets go of the
+ *  store's writer lock (R95): the old page does that here, without a flush, so the new one is the writer. */
+export async function relaunch(page: Page, query: string): Promise<Page> {
+  await page.evaluate(() => window.n62.yieldWriter());
+  const next = await page.context().newPage();
+  await patientStart(next);
+  await open(next, query);
+  return next;
+}
+
 /** Record navigator.vibrate calls (call before `open`); read them with `vibrations`. */
 export async function recordVibrations(page: Page): Promise<void> {
   await page.addInitScript(() => {

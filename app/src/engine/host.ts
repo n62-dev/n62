@@ -100,11 +100,11 @@ export interface LoadedGiac {
   giac: GiacApi;
   /** G85's structured bridge (bridge.ts); the loader fails with NO_BRIDGE on an engine without it (G99). */
   bridge: GiacBridge;
-  /** Fetch + compile + instantiate, measured by the loader. */
+  /** Instantiate (and fetch + compile without the page's module, G863), measured by the loader. */
   instantiateMs: number;
 }
 
-export type GiacLoader = (baseUrl: string) => Promise<LoadedGiac>;
+export type GiacLoader = (baseUrl: string, module?: WebAssembly.Module) => Promise<LoadedGiac>;
 
 /** Read by Giac's EMCC hooks (gen.cc, maple.cc): no "=decimal" suffix on fractions, no WebGL 3D.
  *  Must be set before the module is instantiated. */
@@ -807,12 +807,14 @@ export class EngineHost implements FactsHost {
     const input = askedLiterals(this.giac, typed, () => this.useCasMode(s));
     const used = this.usesOf(input);
     const reads = this.valuesOf(used); // G213f1
+    const unitNames = this.unitNamesOf(input); // G874: before the run, as home()
     const programs = this.programsOf(input); // R552f1
     this.post = null;
     const cleared = this.clearing(input, () => this.useCasMode(s));
     const out = this.casRun(cleared?.answer ?? input, s);
     if (used.length && out.result.ok) out.result.uses = used;
     if (out.result.ok) out.result.reads = reads;
+    if (unitNames.length && out.result.ok) out.result.unitNames = unitNames;
     if (programs && out.result.ok) out.result.programs = programs;
     // G67, G65: the call after the input, if the run did not make it (an error or a refusal)
     const post = cleared?.post ?? this.post ?? this.after(input, false, out.result.error !== "syntax" && this.formFor(input).stores);
@@ -1030,7 +1032,7 @@ export function createRequestHandler(load: GiacLoader, post: (r: Response) => vo
     try {
       if (req.type === "init") {
         starting = (async () => {
-          const loaded = await load(req.baseUrl);
+          const loaded = await load(req.baseUrl, req.module);
           const t1 = performance.now();
           loaded.giac.eval("0");
           const host = new EngineHost(loaded.giac, loaded.bridge);

@@ -6,7 +6,7 @@
 // its own name (G393); Giac's own words stay refused (R356). The controls: the Latin path, Shift + 9 on the line, Esc. The real engine.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { finger } from "./core-lib.ts";
-import { deadTap, entryValue, KEYSTORE, lastResult, open, tap } from "./helpers.ts";
+import { deadTap, entryValue, KEYSTORE, lastResult, open, tap, waitStored } from "./helpers.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
@@ -230,8 +230,13 @@ test("Shift + 9's palette in the store sheet: Esc goes back to the name, a secon
 
 test("the round trip by keys: ΔT stored, Vars, its input copies ΔT, a relaunch: Vars shows ΔT = 5 each time", async ({ page }) => {
   test.setTimeout(90_000);
-  await tap(page, ["d5", ...KEYSTORE, "shift", "d9", "down", "d4", "div", "enter"]);
-  await expect(done(page)).toHaveCount(1);
+  await expect(page.locator('[data-key="d5"]')).toBeEnabled();
+  await tap(page, ["d5", ...KEYSTORE, "shift", "d9"]);
+  await expect(store(page).locator('[data-grid="store"]')).toBeVisible(); // a key sent before the palette is up is not the palette's
+  await tap(page, ["down", "d4"]);
+  await expect(store(page).getByTestId("sheet-filter")).toHaveText("Δ");
+  await tap(page, ["div", "enter"]);
+  await expect(lastResult(page)).toHaveAttribute("data-text", "5");
   await varsShows(page, "DeltaT", "ΔT", "5");
   await tap(page, ["vars"]);
   await find(page).locator('[role="menuitem"][data-id="var:DeltaT"]').tap();
@@ -239,7 +244,8 @@ test("the round trip by keys: ΔT stored, Vars, its input copies ΔT, a relaunch
   await expect(lastResult(page)).toHaveAttribute("data-text", "5");
   await finger(page, "input:last", { ms: 700 }); // a hold on the input copies it as text
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("ΔT");
-  await page.waitForTimeout(900); // the history write is debounced
+  // the history write is debounced: both rows are in the store before the reload
+  await waitStored<{ home: { status: string }[] }>(page, "history", (h) => h.home.map((r) => r.status), ["done", "done"]);
   await page.reload();
   await ready(page);
   await varsShows(page, "DeltaT", "ΔT", "5");

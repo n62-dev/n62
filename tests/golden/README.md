@@ -13,8 +13,8 @@ The Cases column and the block under "The counts" are written by `npm run trust:
 
 | File | Cases | What |
 |---|---|---|
-| `home.yaml` | 1613 | exact-first Home, STD 12 digits (no `assumed` case: the G2's differing answers are `derived` with a note, items 8 and 43, G45; 1 `device`: G2 item 16); every number has a `mark:` (`⚠` for unaudited functions, a non-number that holds a float, G27, an undecided decision, or Giac's [exact, numeric] pair, G39; G47 pins the `round`/`trunc`/`normald_icdf` displays); a refusal (G39) expects its message; 21 are the accuracy cases of Find tier-0 functions, derived and checked by `oracle.py` |
-| `precision.yaml` | 2569 (12 `pending`) | docs/04 section 2.3 regression list (#2–#6, #9, #17) and the 20/30-digit `oracle` cases; `settings: { digits: N }`; `kind: cas` for the CAS view (`beforeHome:` runs inputs in Home first, `uses:` lists the stored names the result must report, G20); mark-only cases (no `expect`) for results whose true digits are out of reach |
+| `home.yaml` | 1628 | exact-first Home, STD 12 digits (no `assumed` case: the G2's differing answers are `derived` with a note, items 8 and 43, G45; 1 `device`: G2 item 16); every number has a `mark:` (`⚠` for unaudited functions, a non-number that holds a float, G27, an undecided decision, or Giac's [exact, numeric] pair, G39; G47 pins the `round`/`trunc`/`normald_icdf` displays); a refusal (G39) expects its message; 21 are the accuracy cases of Find tier-0 functions, derived and checked by `oracle.py` |
+| `precision.yaml` | 2607 (16 `pending`) | docs/04 section 2.3 regression list (#2–#6, #9, #17) and the 20/30-digit `oracle` cases; `settings: { digits: N }`; `kind: cas` for the CAS view (`beforeHome:` runs inputs in Home first, `uses:` lists the stored names the result must report, G20); mark-only cases (no `expect`) for results whose true digits are out of reach |
 | `solve.yaml` | 132 | Solve: 1-D (nearest root to the guess), systems (`kind: system`), polynomials (`kind: poly`) |
 | `function.yaml` | 76 | Function app: Plot analysis (root, extremum, intersection, slope, area) and Num table rows |
 | `bench.yaml` | 57 | benchmark inputs (timing set; 14 `derived` values checked) |
@@ -30,7 +30,7 @@ The Cases column and the block under "The counts" are written by `npm run trust:
 | `findcensus-known.yaml` | — | G110: the census of Find's tier-1 functions (`app/scripts/findcensus.ts`): each function's classes in Home and CAS |
 | `giaccheck-known.yaml` | — | A19: the inputs of Giac's own check suite whose answer differs on our build (`tools/probes/giac-check.mjs`) |
 | `corpus.yaml` | 199 inputs, 6 sequences | G55: everyday engineering inputs with **no expected values** (rounding, statistics, distributions, trig, complex, physics formulas, stored names and functions, lists and run-once assignments), one per line under an area comment, plus short `sequences` run in order. Not a gate: `app/scripts/behaviour-diff.ts <treeA> <treeB>` runs it, with the single inputs of `home.yaml`, `precision.yaml` and `bench.yaml`, through two trees (Home and CAS, 12 and 30 digits, RAD and DEG) and prints every input whose display, mark, warn or why differs; "none" when equal; about 170 s |
-| `oracle-counts.json` | `{ "exact": 200, "mpmath": 1913 }` | G202: how many `source: oracle` rows have an oracle value that is an int or a Fraction (exact; a list element by element) and how many one that is not (mpmath: a float, or a Label such as "true" from a comparison). Written by `oracle.py --counts` (the whole tree), by hand at the release only; no check reads its age, so a row added in between is no PROBLEM. "The counts" below prints the two numbers (A93) |
+| `oracle-counts.json` | `{ "exact": 200, "mpmath": 1925 }` | G202: how many `source: oracle` rows have an oracle value that is an int or a Fraction (exact; a list element by element) and how many one that is not (mpmath: a float, or a Label such as "true" from a comparison). Written by `oracle.py --counts` (the whole tree), by hand at the release only; no check reads its age, so a row added in between is no PROBLEM. "The counts" below prints the two numbers (A93) |
 | `g2.yaml` | 79 items; the unanswered ones are backlog "Needs the user" 2 (G2-CHECKLIST.md is generated: `oracle.py --g2`) | G2 checklist questions and answers; `tests/golden/G2-CHECKLIST.md` is generated from it |
 
 **Marks (docs/04 section 2.4).** In `home.yaml` and `precision.yaml` every case whose `expect` is a number has `mark:`.
@@ -43,7 +43,7 @@ expression is one problem for that case, and the check goes on. `corpus.yaml` is
 A case with a mark and no `expect` is mark-only (the gate checks the mark, and that an answer came back: a number, or a
 non-number that holds a float, never the input echoed back).
 
-**Hunt rows.** The `hunt-<group>.<n>` rows of `home.yaml` and `precision.yaml` (G509) are the tasks of the architecture review's hunt (`docs/archive/arch-review-2026-11-10/hunt-tasks.yaml`), written by `node scripts/huntImport.ts home` from `app/`: `expect` from the oracle, never from what n62 showed; it skips what a golden file already holds.
+**Hunt rows.** The `hunt-<group>.<n>` rows of `home.yaml` and `precision.yaml` (G509) are the tasks of the architecture review's hunt (`docs/archive/arch-review-2026-11-10/hunt-tasks.yaml`), written by `node scripts/huntImport.ts home` from `app/`: `expect` from the oracle, never from what n62 showed; it skips what a golden file already holds. `node scripts/huntImport.ts raw` adds HUNT-2's rows with an oracle (G533): `<task>-home12`, `-home30`, `-cas12`, `-cas30`; a row still failing is `pending`.
 
 **Pending.** `status: "pending"` (precision.yaml) marks a regression case written before its fix. The gate runs
 it, lists it as still pending or `NOW PASSING`, and never fails on it. The package that fixes it removes the status.
@@ -73,7 +73,7 @@ linked `assumed` cases (change `expect` if needed), then run `oracle.py --g2`. N
 
 <!-- trust:begin (generated by npm run trust:refresh; do not edit by hand) -->
 
-4,818 recorded answers, 12 of them open cases. 2,113 expected values are computed independently of Giac (1,913 by mpmath, 200 by exact arithmetic); 912 more are hand-derived or reference values cross-checked by machine; the other 1,793 are hand-derived expected results or behaviour guards.
+4,871 recorded answers, 16 of them open cases. 2,125 expected values are computed independently of Giac (1,925 by mpmath, 200 by exact arithmetic); 930 more are hand-derived or reference values cross-checked by machine; the other 1,816 are hand-derived expected results or behaviour guards.
 
 101 Giac patches. 93 sent to the author: he wrote that 56 should be integrated and applied 2 in his 11 Dec 2026 source, with differences being resolved; 35 more wait for his answer; 8 not sent.
 

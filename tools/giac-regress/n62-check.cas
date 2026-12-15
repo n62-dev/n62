@@ -849,6 +849,16 @@ Digits:=40:; pc("hunt-10b.h12",'(floor(1/3*3))',1,5/10^12);
 Digits:=40:; pc("hunt-10b.h13",'(iPart((799999999999/10^11)))',7,5/10^12);
 // hunt-10b.h14 (home.yaml, derived)
 Digits:=40:; pc("hunt-10b.h14",'(floor((1/10^1)*3*10))',3,5/10^12);
+// hunt2-floorceil-120-home12 (home.yaml, derived)
+Digits:=40:; pc("hunt2-floorceil-120-home12",'(floor(1000000*sqrt(2)*sqrt(2)))',2000000,5/10^6);
+// hunt2-sign-148-home12 (home.yaml, derived)
+Digits:=40:; pc("hunt2-sign-148-home12",'(sign(1-(9/10^1)-(1/10^1)))',0,1/10^30);
+// hunt2-sign-154-home12 (home.yaml, derived)
+Digits:=40:; pc("hunt2-sign-154-home12",'(sign(ln(2)-(6931471805599453/10^16)))',1,5/10^12);
+// hunt2-sign-155-home12 (home.yaml, derived)
+Digits:=40:; pc("hunt2-sign-155-home12",'(sign(exp(1)-(2718281828459045/10^15)))',1,5/10^12);
+// hunt2-other-232-home12 (home.yaml, oracle)
+Digits:=40:; pc("hunt2-other-232-home12",'(Psi((25/10^1)))',(703156640645/10^12),5/10^13);
 // g851-keep-sqrt-inv-pi-minus-4-squared (home.yaml, oracle)
 Digits:=40:; pc("g851-keep-sqrt-inv-pi-minus-4-squared",'(sqrt(1/(pi-4)^2))',(116494809158/10^11),5/10^12);
 // g852-keep-sign-x-pow-neg-half (home.yaml, derived)
@@ -1555,6 +1565,16 @@ Digits:=40:; pc("hunt-4.6-c",'(sin((10^22)))',-(852200849767188801772705893753/1
 Digits:=40:; pc("hunt-4.7-c",'((1/10^1)+(2/10^1)-(3/10^1))',0,1/10^30);
 // hunt-4.10-c (precision.yaml, derived)
 Digits:=40:; pc("hunt-4.10-c",'(factorial(100)/factorial(98))',9900,5/10^27);
+// hunt2-floorceil-120-home30 (precision.yaml, derived)
+Digits:=40:; pc("hunt2-floorceil-120-home30",'(floor(1000000*sqrt(2)*sqrt(2)))',2000000,5/10^24);
+// hunt2-sign-148-home30 (precision.yaml, derived)
+Digits:=40:; pc("hunt2-sign-148-home30",'(sign(1-(9/10^1)-(1/10^1)))',0,1/10^30);
+// hunt2-sign-154-home30 (precision.yaml, derived)
+Digits:=40:; pc("hunt2-sign-154-home30",'(sign(ln(2)-(6931471805599453/10^16)))',1,5/10^30);
+// hunt2-sign-155-home30 (precision.yaml, derived)
+Digits:=40:; pc("hunt2-sign-155-home30",'(sign(exp(1)-(2718281828459045/10^15)))',1,5/10^30);
+// hunt2-other-232-home30 (precision.yaml, oracle)
+Digits:=40:; pc("hunt2-other-232-home30",'(Psi((25/10^1)))',(703156640645243187225690333668/10^30),5/10^31);
 // g834-keep-binomial-1000-0.5-1 (precision.yaml, oracle)
 Digits:=40:; pc("g834-keep-binomial-1000-0.5-1",'(binomial_icdf(1000,(5/10^1),1))',1000,5/10^9);
 // g834-keep-binomial-1000-0.5-0.3 (precision.yaml, oracle)
