@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync } from "node:
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { bridgeOf, GIAC_KINDS, NO_BRIDGE, type BridgeModule } from "./bridge.ts";
 import { giacAvailable, giacMjsPath, loadNodeGiac } from "./nodeGiac.ts";
 import type { Request, Response } from "./protocol.ts";
@@ -58,11 +58,13 @@ describe("GiacKind", () => {
 
 describe.skipIf(!giacAvailable())("the engine loaders with the wrappers", () => {
   it("the worker starts on this engine and evaluates 1+1", async () => {
-    // giac.worker.ts imports <baseUrl>engine/giac.mjs relative to self.location: give it that layout.
+    // giac.worker.ts holds the loader as virtual:giac-loader (G863; here the engine under test) and fetches
+    // <baseUrl>engine/giac.wasm relative to self.location: give it that layout.
     const dir = mkdtempSync(join(tmpdir(), "g85-worker-"));
     try {
       mkdirSync(join(dir, "engine"));
-      for (const f of ["giac.mjs", "giac.wasm"]) symlinkSync(join(dirname(giacMjsPath()), f), join(dir, "engine", f));
+      symlinkSync(join(dirname(giacMjsPath()), "giac.wasm"), join(dir, "engine", "giac.wasm"));
+      vi.doMock("virtual:giac-loader", () => import(/* @vite-ignore */ pathToFileURL(giacMjsPath()).href));
       const posted: Response[] = [];
       const g = globalThis as unknown as { self?: unknown };
       const before = g.self;

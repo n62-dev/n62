@@ -56,7 +56,7 @@ describe("pwa-lite build plugin", () => {
     const e = engineFiles(join(out, "engine"));
     expect(() => hashEngine(out)).toThrow(/no built script names/);
     const { out: out2 } = engineOut();
-    writeFileSync(join(out2, "assets/w.js"), `import("./engine/${e?.mjs}")`);
+    writeFileSync(join(out2, "assets/w.js"), `fetch("./engine/${e?.wasm}")`);
     hashEngine(out2);
     expect(readFileSync(join(out2, "engine", e?.mjs ?? ""), "utf8")).toBe(e?.mjsText);
     expect(() => readFileSync(join(out2, "engine/giac.wasm"))).toThrow();
@@ -66,7 +66,7 @@ describe("pwa-lite build plugin", () => {
     const { root, out } = engineOut();
     expect(() => writeServiceWorker(root, out)).toThrow(/content hash/);
     const e = engineFiles(join(out, "engine"));
-    writeFileSync(join(out, "assets/w.js"), e?.mjs ?? "");
+    writeFileSync(join(out, "assets/w.js"), e?.wasm ?? "");
     hashEngine(out);
     writeServiceWorker(root, out);
     expect(readFileSync(join(out, "sw.js"), "utf8")).toContain(`"engine/${e?.wasm}"`);

@@ -69,3 +69,14 @@ declare module "virtual:about" {
 }
 /** The engine's file name under engine/: `giac.mjs` in dev and tests, `giac.<hash>.mjs` in a production build (vite.config.ts, A49). */
 declare const __GIAC_MJS__: string;
+/** The wasm's name under engine/, likewise (`giac.wasm` or `giac.<hash>.wasm`). */
+declare const __GIAC_WASM__: string;
+
+/** G863: the engine's loader, part of the worker's script (vite-plugin-giac-loader.ts). */
+declare module "virtual:giac-loader" {
+  const createGiacModule: (opts: object) => Promise<{
+    cwrap(name: string, ret: "string", args: string[]): (...a: string[]) => string;
+    cwrap(name: string, ret: "number", args: "number"[]): (...a: number[]) => number;
+  }>;
+  export default createGiacModule;
+}
