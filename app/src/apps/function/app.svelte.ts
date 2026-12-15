@@ -268,7 +268,8 @@ export class FunctionApp implements AppInstance {
     const { copyFull } = await import("../../clipboard/impl.ts");
     const full = copyFull(numberSource(c.display, c), { kept: true }); // every confirmed digit, as c.facts claims (G796)
     if (full === undefined) return;
-    const chip = answerChip(full, c.facts);
+    // R369f1: a line the analysis marked (its outcome's warn, the cell's facts with none) gives the chip the line's ⚠
+    const chip = answerChip(full, l?.warn && !c.facts.warn ? { ...c.facts, warn: "unchecked" } : c.facts);
     this.host.toHome(answerShown(this.fmtPoint(c), c.facts, this.host.settings.decimalMark === "comma"), chip);
     // R369: and one Home history row per visit (apps/appRow.ts), its chip the one the line got
     const kept = validChips({ "res:0": chip })?.["res:0"];
