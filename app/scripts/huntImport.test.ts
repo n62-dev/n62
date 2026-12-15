@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// G509: the converter that makes golden rows of the hunt's tasks (scripts/huntImport.ts). `expect` and `mark` come from
+// G509, G533: the converter that makes golden rows of the hunt's tasks (scripts/huntImport.ts). `expect` and `mark` come from
 // tests/golden/oracle.py, so these tests need the oracle venv, as oraclecheck.test.ts does.
 import { spawnSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { oracleVenvPython, setupLine } from "./g2check.ts";
-import { agrees, convert, goldenSpelling, readHeld, readHunt, type Held, type HuntTask } from "./huntImport.ts";
+import { agrees, convert, goldenSpelling, HEADER, readHeld, readHunt, underHeader, type Held, type HuntTask } from "./huntImport.ts";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const common = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: repo, encoding: "utf8" }).stdout.trim();
@@ -180,5 +180,55 @@ describe("huntImport: helpers (G509)", () => {
     // printed with 20 digits, shown at 30
     expect(agrees("{2.09455148154232659148238654058}", "2.0945514815423265915", 30)).toBe(true);
     expect(agrees("{2.09455148154232659248238654058}", "2.0945514815423265915", 30)).toBe(false);
+  });
+});
+
+describe("huntImport: raw rows of HUNT-2 (G533)", () => {
+  const shown = (r: ReturnType<typeof convert>): string[] => r.rows.map((x) => `${x.file} ${x.row.id}`).sort();
+
+  it("writes one row per view and digits pair, expect from the oracle, without Giac's raw and N62's shown", () => {
+    const r = run(task("hunt2-sign-148"));
+    expect(r.listed).toEqual([]);
+    expect(shown(r)).toEqual(["home.yaml hunt2-sign-148-home12", "precision.yaml hunt2-sign-148-cas12", "precision.yaml hunt2-sign-148-cas30", "precision.yaml hunt2-sign-148-home30"]);
+    const row = (id: string): unknown => r.rows.find((x) => x.row.id === id)!.row;
+    expect(row("hunt2-sign-148-home12")).toEqual({ id: "hunt2-sign-148-home12", input: "sign(1-0.9-0.1)", oracle: "F(0)", expect: "0", mark: "=", source: "derived" });
+    expect(row("hunt2-sign-148-cas30")).toEqual({ id: "hunt2-sign-148-cas30", kind: "cas", input: "sign(1-0.9-0.1)", settings: { digits: 30 }, oracle: "F(0)", expect: "0", mark: "=", source: "derived" });
+  }, SPAWN_MS);
+
+  it("gives a solve input's CAS rows the count of its real roots", () => {
+    const r = run(task("hunt2-solve-42"));
+    expect(r.rows.find((x) => x.row.id === "hunt2-solve-42-cas30")!.row).toMatchObject({ kind: "cas", input: "size(solve(x^3-x=1,x))", settings: { digits: 30 }, expect: "1", mark: "=", source: "derived" });
+    expect(r.rows.find((x) => x.row.id === "hunt2-solve-42-home30")!.row).toMatchObject({ expect: "{1.32471795724474602596090885448}", note: "HUNT-2 H2 class; G322" });
+  }, SPAWN_MS);
+
+  it("writes Home rows only where the CAS answer is no number", () => {
+    const r = run(task("hunt2-other-232"));
+    expect(shown(r)).toEqual(["home.yaml hunt2-other-232-home12", "precision.yaml hunt2-other-232-home30"]);
+    expect(r.listed.map((l) => [l.id, l.why])).toEqual([["hunt2-other-232-cas12", "the CAS answer is no number"], ["hunt2-other-232-cas30", "the CAS answer is no number"]]);
+  }, SPAWN_MS);
+
+  it("writes a row still failing as pending in precision.yaml, with why in its note", () => {
+    const r = run(task("hunt2-floorceil-124"));
+    expect(shown(r)).toEqual(["precision.yaml hunt2-floorceil-124-home12", "precision.yaml hunt2-floorceil-124-home30"]);
+    for (const { row } of r.rows) expect(row).toMatchObject({ status: "pending", expect: "1", note: expect.stringContaining("G533") });
+  }, SPAWN_MS);
+
+  it("lists a task with no oracle and writes none of its rows", () => {
+    const r = run(task("hunt2-solve-6"));
+    expect(r.rows).toEqual([]);
+    expect(r.listed).toEqual([{ id: "hunt2-solve-6", why: "no oracle" }]);
+  });
+
+  // solve-1's lines are G322's rows; sign-148's are the rows this converter wrote, so a second run adds nothing
+  it("skips what a golden file holds, the CAS rows of a held input included", () => {
+    const r = run([...task("hunt2-solve-1"), ...task("hunt2-sign-148")], readHeld(repo));
+    expect(r.rows).toEqual([]);
+    expect(r.listed.map((l) => l.id)).toEqual(["hunt2-solve-1-cas", "hunt2-solve-1-home12", "hunt2-solve-1-home30", "hunt2-sign-148-cas", "hunt2-sign-148-home12", "hunt2-sign-148-home30"]);
+  });
+
+  it("adds rows at the end of the hunt's block, not of the file", () => {
+    const text = ["cases:", HEADER, "  - { a }", "  # --- G851 ---", "  - { b }", ""].join("\n");
+    expect(underHeader(text, ["  - { n }"])).toBe(["cases:", HEADER, "  - { a }", "  - { n }", "  # --- G851 ---", "  - { b }", ""].join("\n"));
+    expect(underHeader("cases:\n", ["  - { n }"])).toBe(["cases:", HEADER, "  - { n }", ""].join("\n"));
   });
 });
