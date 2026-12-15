@@ -136,6 +136,26 @@ test.describe("Vars", () => {
     });
   }
 
+  // R1041 (owner, 2026-12-15): a free letter has no line under the grid, but the line keeps its height: nothing under the finger moves.
+  for (const [w, h] of [[412, 915], [360, 740]] as const)
+    test(`R1041: a picked free letter says nothing under the grid, and cell A and the list stay put (${w} × ${h})`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      await start(page);
+      await store(page, "d5", "vars", 1);
+      await tap(page, ["vars"]);
+      const preview = find(page).getByTestId("find-preview");
+      const box = async () => ({ a: (await row(page, "var:A").boundingBox())?.y, list: await find(page).locator(".list").first().boundingBox(), sheet: await find(page).locator('[role="menu"]').boundingBox() });
+      await tap(page, ["right", "left"]); // A picked (the newest name is the highlight when it opens)
+      await expect(active(page)).toHaveAttribute("data-id", "var:A");
+      await expect(preview).toHaveText("A = 5");
+      const withA = await box();
+      await tap(page, ["right"]);
+      await expect(active(page)).toHaveAttribute("data-id", "name:B");
+      await expect(preview).toHaveText("");
+      await expect(find(page)).not.toContainText("is free");
+      expect(await box()).toEqual(withA);
+    });
+
   test("by touch: a tap on a row inserts the name", async ({ page }) => {
     await start(page);
     await store(page, "d5", "vars", 1);

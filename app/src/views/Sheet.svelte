@@ -301,7 +301,8 @@
       </div>
       {/if}
       <!-- Find (R4a): the highlighted item's details (docs/04 3.6) -->
-      {#if note}<div class="preview" class:long={level.longPreview} data-testid="find-preview" data-tag={tag}>{note}</div>{/if}
+      <!-- R1041: Vars' letter grid keeps the line's height when the picked cell has no details (a free letter), so the grid does not move -->
+      {#if note}<div class="preview" class:long={level.longPreview} data-testid="find-preview" data-tag={tag}>{note}</div>{:else if level.cells !== undefined && level.nameField !== undefined && !level.searching}<div class="preview blank" data-testid="find-preview"></div>{/if}
       {#if level.current?.put}<button type="button" class="put" use:pressFlag data-testid="find-put" onclick={() => level.current?.put?.run()}>{level.current.put.label} ▶</button>{/if}
     {/if}
   </div>
@@ -462,6 +463,10 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* R1041: no text, the height of one line of it */
+  .preview.blank::before {
+    content: "\00a0";
   }
   /* Find in a unit slot (R24d): the row's second job, a button under the preview */
   .put {

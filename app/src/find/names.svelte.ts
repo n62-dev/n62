@@ -281,12 +281,12 @@ export function showNames(shell: { sheet: Sheet | null }, entry: EntryController
       },
     };
   };
-  /** Vars' grid (R282): a free letter is not a name, but a tap on it puts the letter on the line, as typing it would. */
+  /** Vars' grid (R282): a free letter is not a name, but a tap on it puts the letter on the line, as typing it would. It has no line
+   *  under the grid (owner, 2026-12-15, R1041): Sheet.svelte keeps the line's height empty, so nothing under the finger moves. */
   const free = (letter: string): MenuItem => ({
     id: `name:${letter}`,
     label: letter,
     cell: true,
-    preview: t("vars.free", { name: letter }),
     run: () => entry.run({ kind: "insert", latex: letter }),
   });
   /** Vars: the grid of letters with their values, then the other names; Memory: every name newest first, then Clear all, then Undo (R314). */
