@@ -62,7 +62,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | N72 | [R1024](packages/R1024.md) fit History flake: wait | ron, Sonnet | `p1/ron-fithistorywait` | – |
-| N73 | [R1023](packages/R1023.md) approxline flake: poll | ron, Sonnet | `p1/ron-approxwait` | – |
 | N74 | [R1026](packages/R1026.md) presets, persist flakes: store waits | ron, Sonnet | `p1/ron-keptlinewait` | – |
 | N76 | [R1027](packages/R1027.md) namefield flake: waits | ron, Sonnet | `p1/ron-namefieldwait` | R1026 |
 | N77 | [R1035](packages/R1035.md) Units boxes kept through an app (F561) | ron, Sonnet | `p1/ron-unitsboxesapp` | – |
@@ -103,7 +102,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | D7 | [A219](packages/A219.md) interval check cost | annabell, Sonnet | `p1/annabell-intervaltime` | G520 |
-| C47 | [R369](packages/R369.md) a Plot readout taken To Home leaves one Home … | ron, Sonnet | `p1/ron-plotrow` | R368 |
 | C48 | [R504](packages/R504.md) the Plot draws a slot that calls a user func … | ron, Sonnet | `p1/ron-plotuserfn` | G507, R370 |
 | C49 | [R579](packages/R579.md) Solve and Plot read out their numbers and me … | ron, Sonnet | `p1/ron-solvewords` | G505 |
 | C50 | [A207](packages/A207.md) a layer order for `app/src`, held by a ratch … | annabell, Sonnet | `p1/annabell-layers` | G407 |

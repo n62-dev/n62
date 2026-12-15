@@ -4,7 +4,7 @@
 // Shift + ⌫ (Del) right before a closing bracket is the mirror (decisions.md "⌫ at a bracket"). MathLive alone sets
 // the opening bracket to `\left.` and is stuck there (backlog F10). By keys; expected lines derived from the rule.
 import { expect, test, type Page } from "@playwright/test";
-import { bksp, entryValue, open, tap } from "./helpers.ts";
+import { bksp, entryValue, noneHeld, open, tap } from "./helpers.ts";
 
 test.beforeEach(async ({ page }) => {
   await open(page);
@@ -277,6 +277,7 @@ const PH = "\\placeholder{}";
 for (const [keys, open, close] of PAIRS) {
   test(`${keys.join(" ")} 2 ▶ ⌫ deletes the 2 (□ shows, selected); a 7 fills it; ▶ ⌫ ⌫ then empties the line`, async ({ page }) => {
     await tap(page, [...keys, "d2", "right"]);
+    await page.waitForFunction(noneHeld); // (Shift + Enter inserts after an import(): the keys behind it wait, R8)
     expect(await entryValue(page)).toBe(`${open}2${close}`);
     expect(await bksp(page)).toBe(`${open}${PH}${close}`);
     expect(await selected(page)).toBe(PH);
@@ -292,6 +293,7 @@ for (const [keys, open, close] of PAIRS) {
 
   test(`${keys.join(" ")} 2 7 ▶ ⌫ takes the 7 only, the cursor after the 2; ⌫ ⌫ then empties the line`, async ({ page }) => {
     await tap(page, [...keys, "d2"]);
+    await page.waitForFunction(noneHeld);
     const afterTwo = await position(page);
     await tap(page, ["d7", "right"]);
     expect(await bksp(page)).toBe(`${open}2${close}`);

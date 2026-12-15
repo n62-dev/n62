@@ -252,7 +252,7 @@
     {@const r = reason(item)}
     {@const at = k + items.length - shown.length}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (R40: the σ line is a touch extra; a picked row's why-line, R36, serves the keys) -->
-    <article class="item" data-status={item.status} data-count={item.app && `${item.app.kind}-row`}
+    <article class="item" data-status={item.status} data-count={item.app && (item.app.kind === "solve" ? "solve-row" : "plot-row")}
       use:rowSwipe={{ enabled: onswipe !== undefined && item.status !== "pending", onswipe: () => onswipe?.(item) ?? false }}
       onclick={(e) => tapRowBody(e, item, at)}
       oncontextmenu={(e) => e.preventDefault()}
