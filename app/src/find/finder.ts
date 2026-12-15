@@ -17,6 +17,7 @@ import { showStore, storedText } from "../views/storeSheet.svelte.ts";
 import type { UserBinding, UserKeys } from "../keyboard/userKeys.svelte.ts";
 import { placeHits, placeRows, slotName } from "./slotPlaces.ts";
 import { CATEGORIES, categoryItems } from "./categories.ts";
+import { constInsert } from "./insertSymbol.ts";
 import { liveItem } from "./liveItem.ts";
 import { FIRST_KEYS, prepare, search, warmSearch, type PreparedIndex } from "./rank.ts";
 import type { FindItem, IndexItem } from "./types.ts";
@@ -157,15 +158,15 @@ export function findMenu(index: FindIndex, pick: (it: FindItem) => void, copy?: 
 /** The chip a constant goes on the line with (docs/04 3.6): its exact value text, its uncertainty, `exact` false then;
  *  G81: an inexact constant's basis and leaves (G80) with it. */
 export function constChipOf(it: FindItem): { id: string; symbol: string; chip: Chip } | undefined {
-  const m = /^\\const\{([^{}]*)\}\{(.*)\}$/.exec(it.insert);
+  const m = constInsert(it.insert);
   if (it.kind !== "const" || !m || it.value === undefined) return undefined;
   const { value, unc, basis, basisLeaves } = it;
   const chip: Chip = unc === undefined ? { value, exact: true } : basis && basisLeaves ? { value, exact: false, unc, basis, basisLeaves } : { value, exact: false, unc };
-  return { id: m[1] as string, symbol: m[2] as string, chip };
+  return { id: m.id, symbol: m.symbol, chip };
 }
 
-/** A Find item as a free key's slot (R4b, Settings › Your keys): the item's name as the legend, its insert as the
- *  action; a constant carries its chip, so the key puts the value and uncertainty on the line as Find does. */
+/** A Find item as a free key's slot (R4b, Settings › Your keys): the item's name as the label (the spoken word and the slot's
+ *  row; the key draws a constant's or unit's symbol instead, R1037, keyboard/keyFace.ts), its insert as the action; a constant carries its chip, so the key puts the value and uncertainty on the line as Find does. */
 export function bindingOf(it: FindItem): UserBinding {
   const c = constChipOf(it);
   const label = it.names[0] ?? it.id.slice(it.id.indexOf(":") + 1);
