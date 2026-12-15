@@ -2695,6 +2695,24 @@ Digits:=40:; pc("g873-solve-cos-sin2x",'(sum(abs(solve(cos(x)=sin(2*x),x)-[-pi/2
 // patch 0101-solve-trig-one-period.patch
 // g873-solve-sin2x-sin (derived: sin x*(2 cos x-1) = 0)
 Digits:=40:; pc("g873-solve-sin2x-sin",'(sum(abs(solve(sin(2*x)=sin(x),x)-[-pi/3,0,pi/3,pi])))',0,1/10^30);
+// patch 0101-solve-trig-one-period.patch
+// g873f1-solve-and-pos (derived: -pi/2, pi/6, 5pi/6 filtered by x>0)
+Digits:=40:; pc("g873f1-solve-and-pos",'(sum(abs(solve(sin(x)=cos(2*x) && x>0,x)-[pi/6,5*pi/6])))',0,1/10^30);
+// patch 0101-solve-trig-one-period.patch
+// g873f1-solve-and-sin2x (derived: 0, pi, +-pi/3 filtered by x>0)
+Digits:=40:; pc("g873f1-solve-and-sin2x",'(sum(abs(solve(sin(2*x)=sin(x) && x>0,x)-[pi/3,pi])))',0,1/10^30);
+// patch 0101-solve-trig-one-period.patch
+// g873f1-solve-and-above-minus1 (derived: 0, pi, +-pi/3 filtered by x>-1)
+Digits:=40:; pc("g873f1-solve-and-above-minus1",'(sum(abs(solve(sin(2*x)=sin(x) && x>-1,x)-[0,pi/3,pi])))',0,1/10^30);
+// patch 0101-solve-trig-one-period.patch
+// g873f1-solve-and-below (derived: -pi/2, pi/6, 5pi/6 filtered by x<1)
+Digits:=40:; pc("g873f1-solve-and-below",'(sum(abs(solve(sin(x)=cos(2*x) && x<1,x)-[-pi/2,pi/6])))',0,1/10^30);
+// patch 0101-solve-trig-one-period.patch
+// g873f1-solve-where (derived: as g873f1-solve-and-pos)
+Digits:=40:; pc("g873f1-solve-where",'(sum(abs((solve(sin(x)=cos(2*x),x)|x>0)-[pi/6,5*pi/6])))',0,1/10^30);
+// patch 0101-solve-trig-one-period.patch
+// g873f1-solve-assume (derived: as g873f1-solve-and-pos)
+assume(g873y>0):; Digits:=40:; pc("g873f1-solve-assume",'(sum(abs(solve(sin(g873y)=cos(2*g873y),g873y)-[pi/6,5*pi/6])))',0,1/10^30);
 // patch 0019-atan-exact-cut.patch
 // g135-deg-atan-2i (DEG, oracle)
 angle_radian:=0:; Digits:=40:; pc("g135-deg-atan-2i",'atan(2*i)',90+(3147292373094538001977241539068588825237/10^38)*i,1/10^35);
@@ -2714,22 +2732,4 @@ angle_radian:=0:; Digits:=40:; pc("g873-solve-sin-cos2x-deg",'(sum(abs(solve(sin
 // g873-solve-sin2x-sin-deg (DEG, derived: sin x*(2 cos x-1) = 0)
 angle_radian:=0:; Digits:=40:; pc("g873-solve-sin2x-sin-deg",'(sum(abs(solve(sin(2*x)=sin(x),x)-[-60,0,60,180])))',0,1/10^30);
 angle_radian:=1:;
-// patch 0101-solve-trig-one-period.patch
-// g873f1-solve-and-pos (derived: -pi/2, pi/6, 5pi/6 filtered by x>0)
-Digits:=40:; pc("g873f1-solve-and-pos",'(sum(abs(solve(sin(x)=cos(2*x) && x>0,x)-[pi/6,5*pi/6])))',0,1/10^30);
-// patch 0101-solve-trig-one-period.patch
-// g873f1-solve-and-sin2x (derived: 0, pi, +-pi/3 filtered by x>0)
-Digits:=40:; pc("g873f1-solve-and-sin2x",'(sum(abs(solve(sin(2*x)=sin(x) && x>0,x)-[pi/3,pi])))',0,1/10^30);
-// patch 0101-solve-trig-one-period.patch
-// g873f1-solve-and-above-minus1 (derived: 0, pi, +-pi/3 filtered by x>-1)
-Digits:=40:; pc("g873f1-solve-and-above-minus1",'(sum(abs(solve(sin(2*x)=sin(x) && x>-1,x)-[0,pi/3,pi])))',0,1/10^30);
-// patch 0101-solve-trig-one-period.patch
-// g873f1-solve-and-below (derived: -pi/2, pi/6, 5pi/6 filtered by x<1)
-Digits:=40:; pc("g873f1-solve-and-below",'(sum(abs(solve(sin(x)=cos(2*x) && x<1,x)-[-pi/2,pi/6])))',0,1/10^30);
-// patch 0101-solve-trig-one-period.patch
-// g873f1-solve-where (derived: as g873f1-solve-and-pos)
-Digits:=40:; pc("g873f1-solve-where",'(sum(abs((solve(sin(x)=cos(2*x),x)|x>0)-[pi/6,5*pi/6])))',0,1/10^30);
-// patch 0101-solve-trig-one-period.patch
-// g873f1-solve-assume (derived: as g873f1-solve-and-pos)
-assume(g873y>0):; Digits:=40:; pc("g873f1-solve-assume",'(sum(abs(solve(sin(g873y)=cos(2*g873y),g873y)-[pi/6,5*pi/6])))',0,1/10^30);
 print("n62-patched: "+pasfail+" of "+pasn+" failed (none may fail on our patched build)");
