@@ -7,7 +7,6 @@ Phase 0 (D1–D9, P1, P2): [the archive](archive/phase-0-decisions.md). This fil
 
 The owner's other open items are in [backlog.md](backlog.md), "Needs the user". Once decided, an entry moves to "Decided proposals".
 
-- **A271, double back, device check left:** 3-button back (adb KEYCODE_BACK, Tab One, Android 15) shows the notice once and leaves on the second; still to do by hand: gesture back, TalkBack, predictive back on Android 16.
 - **G873f1, a condition past the period:** `solve(sin(x)=cos(2*x) && x>3,x)` is `[]`, unmarked, as before, though 3π/2 is a root: the rule filters G873's period set (−π, π] by the condition. Recommended: for a half-line that no root of the set reaches, a later package takes the set one period further (a condition bounded on both sides already lists every root).
 - **R1011, the Units card's time:** it ends after 2 s (R882's cap), too short for its three sentences. Recommended: this card stays until a key or tap (docs/05 "Hints" gets the exception).
 

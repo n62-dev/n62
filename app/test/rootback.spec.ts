@@ -48,6 +48,55 @@ test("(c) a layer opening and closing starts the window again", async ({ page })
   expect(await ask(page)).toBe("leave");
 });
 
+/** Ask once ("stay"), open a layer, close it with the shell's back, check the app is still here and the window has started
+ *  again: "stay", then "leave". A layer that skipped openLayer, its release or the popstate would answer "leave" at once. */
+async function resets(page: Page, open: () => Promise<void>, closed: () => Promise<unknown>): Promise<void> {
+  expect(await ask(page)).toBe("stay");
+  await open();
+  await page.goBack();
+  await closed();
+  expect(page.url()).toContain("engine=fake");
+  expect(await ask(page)).toBe("stay");
+  expect(await ask(page)).toBe("leave");
+}
+
+test("(c2) a sheet (☰) closed by back starts the window again", async ({ page }) => {
+  const sheet = page.getByTestId("menu");
+  await resets(
+    page,
+    async () => {
+      await tap(page, ["@menu"]);
+      await expect(sheet).toBeVisible();
+    },
+    () => expect(sheet).toHaveCount(0),
+  );
+});
+
+test("(c3) a picked row dropped by back starts the window again", async ({ page }) => {
+  const picked = page.locator('[data-selected="true"]');
+  await tap(page, ["d2", "add", "d3", "enter"]);
+  await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+  await resets(
+    page,
+    async () => {
+      await tap(page, ["up"]);
+      await expect(picked).toHaveCount(1);
+    },
+    () => expect(picked).toHaveCount(0),
+  );
+});
+
+test("(c4) an app (Function) closed by back starts the window again", async ({ page }) => {
+  await resets(
+    page,
+    async () => {
+      await tap(page, ["@symb"]);
+      await page.waitForFunction(() => window.n62.shell.app === "function" && window.n62.shell.loading === null);
+    },
+    () => expect.poll(() => page.evaluate(() => window.n62.shell.app)).toBeNull(),
+  );
+});
+
 test("(d) the app going to the background starts the window again", async ({ page }) => {
   expect(await ask(page)).toBe("stay");
   await page.evaluate(() => {
