@@ -48,7 +48,7 @@ test("shift . is =, and the ≈ key (shift Enter) wraps approx()", async ({ page
   await tap(page, ["d1", "shift", "dot"]);
   expect(await entryValue(page)).toBe("1=");
   await tap(page, ["esc", "shift", "enter", "d1", "frac", "d3"]);
-  expect(await entryValue(page)).toBe("\\operatorname{\\mathrm{approx}}\\left(\\frac13\\right)");
+  await expect.poll(() => entryValue(page)).toBe("\\operatorname{\\mathrm{approx}}\\left(\\frac13\\right)");
   await tap(page, ["enter"]);
   await resultIs(page, "0.333333333333", 1);
 });

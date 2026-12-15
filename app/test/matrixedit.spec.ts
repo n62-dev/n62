@@ -281,7 +281,7 @@ test("with no edit Undo, Redo, ⇤ and ⇥ change nothing; during an edit ≈ ty
   expect(await rows(page)).toBe(before);
   await tap(page, ["d2", "shift", "enter"]);
   await expect(cell(page, "2,1")).toHaveAttribute("data-editing", "true");
-  expect(await entryValue(page)).toContain("approx");
+  await expect.poll(() => entryValue(page)).toContain("approx"); // (≈ inserts after an import())
   expect(await texts(page)).toEqual(["1", "2", "3", "4"]);
   await tap(page, ["shift", "esc"]);
   await expect(cell(page, "2,1")).toHaveAttribute("data-editing", "true");
