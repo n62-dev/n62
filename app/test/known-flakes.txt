@@ -43,14 +43,6 @@ namefield.spec.ts › the round trip by keys: ΔT stored, Vars, its input copies
 namestore.spec.ts › ΔT, a backup, Memory's Clear all, the restore on the same page: Vars shows ΔT = 5, the stored pair DeltaT as ΔT (G394f1)
 # no fixing row
 nodigit.spec.ts › tapping a no-digit row puts no digit on the line (oracle: sin(10^2000) = +0.2678…, not the shown double)
-# R1026
-persist.spec.ts › a kept line the store hands over after the 1 s cap is kept for the next start
-# R1026
-persist.spec.ts › a kept line whose chip entry is missing comes back without that chip, still parseable
-# R1026
-presets.spec.ts › a hide while a preset is being named keeps the half-typed line, not the name (R123)
-# R1026
-presets.spec.ts › C while naming clears the name only: the line comes back after the prompt and its kept copy stays (R123)
 # no fixing row
 settings.spec.ts › fit at 360 × 740: every Settings level reaches all its rows, the keys uncovered
 # no fixing row
