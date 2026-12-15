@@ -1,4 +1,4 @@
-# Upstream: giac 2.1.0 sym2poly.cc recursive_normal (the root of a power), in_normalize_sqrt and is_algebraic_EXTension (after patches 0092, 0097 and 0099; G879, backlog F563). recursive_normal took the d-th root of f^m as f^(m/d) for every constant factor f with a numeric value, a rule for a real f >= 0 or where m*arg(f) stays in (-pi, pi]: normal((acos(pi)^3)^(1/3)) was acos(pi) (1.81152627246*i, right 1.56882777157-0.90576313623*i), (acosh(-2)^3)^(1/3) was acosh(-2), (acosh(-2)^6)^(1/3) was acosh(-2)^2, sqrt(acosh(-2)^2-6*acosh(-2)+9) was acosh(-2)-3 (right 3-acosh(-2)), and a negative real one such as sin(4) too ((sin(4)^3)^(1/3) was sin(4), right 0.378+0.655*i). A constant factor f with a double (evalf_double) now folds only where m*arg(f) is in (-pi, pi] by that double (with 1e-9 of room at the cut; a real f >= 0 as before, a negative real f for an even m); otherwise the factor stays in the root. The product of the factors' roots is also compared with the principal value of the whole base when the base has a double, and the root stays as typed where they differ ((i*acosh(-2)^3)^(1/3) was i^(1/3)*acosh(-2)). The kept power (v^n)^(p/d) is a plain variable for is_algebraic_EXTension (it was an algebraic extension, which simplify left as Giac's internal text %%%{...}%%%} and normal folded again), and in_normalize_sqrt takes no square factor out of sqrt(v^n) (patch 0099's rule for a free base, now for a constant one). odd_free_power (0099) also looks through a product or an opposite, so ((pi/180*q)^3)^(1/3) with a free q, the form the app's degree display gives (acos(pi) as pi/180*q), and (8*x^3)^(1/3) stay as typed (they were q*pi/180 and 2*x: the real root, -2 at x = -1 where the principal root is 1+i*sqrt(3)). The angle mode does not change the rule: the double is read in the current mode, and arg of it is the same in both.
+# Upstream: giac 2.1.0 sym2poly.cc recursive_normal (the root of a power), in_normalize_sqrt and is_algebraic_EXTension (after patches 0092, 0097 and 0099; G879, backlog F563). recursive_normal took the d-th root of f^m as f^(m/d) for every constant factor f with a numeric value, a rule for a real f >= 0 or where m*arg(f) stays in (-pi, pi]: normal((acos(pi)^3)^(1/3)) was acos(pi) (1.81152627246*i, right 1.56882777157-0.90576313623*i), (acosh(-2)^3)^(1/3) was acosh(-2), (acosh(-2)^6)^(1/3) was acosh(-2)^2, sqrt(acosh(-2)^2-6*acosh(-2)+9) was acosh(-2)-3 (right 3-acosh(-2)), and a negative real one such as sin(4) too ((sin(4)^3)^(1/3) was sin(4), right 0.378+0.655*i). A constant factor f with a double (evalf_double) now folds only where m*arg(f) is in (-pi, pi] by that double (with 1e-9 of room at the cut; a real f >= 0 as before, a negative real f for an even m); otherwise the factor stays in the root. The product of the factors' roots is also compared with the principal value of the whole base when the base has a double, and the root stays as typed where they differ ((i*acosh(-2)^3)^(1/3) was i^(1/3)*acosh(-2)). The kept power (v^n)^(p/d) is a plain variable for is_algebraic_EXTension (it was an algebraic extension, which simplify left as Giac's internal text %%%{...}%%%} and normal folded again), and in_normalize_sqrt takes no square factor out of sqrt(v^n) (patch 0099's rule for a free base, now for a constant one), both only where the power is unproven: v has a double that is not real, v^n is not a real number >= 0 by its double, and Giac does not reduce v to an exact multiple of i or to a real number (recursive_normal of re(v) or of im(v) is 0). The rest keeps what Giac gave: sqrt(acosh(-1/2)^3) is the exact root of an exact number, (2-2*i)*pi*sqrt(3*pi)/9 (acosh(-1/2) is 2*i*pi/3), sqrt(acosh(-1/2)^4) is abs(..)^2 (v^4 > 0), sqrt(1/(pi-4)^3)*sqrt((pi-4)^3) is -1 (a real v: abs(v)*sqrt(v)). odd_free_power (0099) also looks through a product or an opposite, so ((pi/180*q)^3)^(1/3) with a free q, the form the app's degree display gives (acos(pi) as pi/180*q), and (8*x^3)^(1/3) stay as typed (they were q*pi/180 and 2*x: the real root, -2 at x = -1 where the principal root is 1+i*sqrt(3)). The angle mode does not change the rule: the double is read in the current mode, and arg of it is the same in both.
 # Changed by Pascaline contributors, 2026-12-15
 --- a/src/sym2poly.cc
 +++ b/src/sym2poly.cc
@@ -22,7 +22,7 @@
      if (!B.is_symb_of_sommet(at_pow) || B._SYMBptr->feuille.type!=_VECT || B._SYMBptr->feuille._VECTptr->size()!=2)
        return false;
      const gen & a=B._SYMBptr->feuille._VECTptr->front();
-@@ -235,6 +248,64 @@
+@@ -235,6 +248,83 @@
      return e.type==_SYMB && (root_of_negative(e) || holds_root_of_negative(e._SYMBptr->feuille));
    }
  
@@ -30,17 +30,23 @@
 +  // where the power's argument stays in (-pi, pi], m*arg(v) there (a real v >= 0 as before; a negative real one for an even
 +  // m only: (v^2)^(1/2) is |v|, (v^3)^(1/3) is not v). On the cut, or where the double cannot tell, it stays as typed.
 +  // normal took (acos(pi)^3)^(1/3) as acos(pi), (acosh(-2)^3)^(1/3) as acosh(-2) and sqrt(v^2) as v for Re v < 0.
-+  static bool constant_root_folds(const gen & fv,int m){
-+    double x,y;
++  static bool const_double_parts(const gen & fv,double & x,double & y){
 +    if (fv.type==_DOUBLE_){
 +      x=fv._DOUBLE_val;
 +      y=0;
++      return true;
 +    }
-+    else if (fv.type==_CPLX && fv._CPLXptr->type==_DOUBLE_ && (fv._CPLXptr+1)->type==_DOUBLE_){
++    if (fv.type==_CPLX && fv._CPLXptr->type==_DOUBLE_ && (fv._CPLXptr+1)->type==_DOUBLE_){
 +      x=fv._CPLXptr->_DOUBLE_val;
 +      y=(fv._CPLXptr+1)->_DOUBLE_val;
++      return true;
 +    }
-+    else
++    return false;
++  }
++
++  static bool constant_root_folds(const gen & fv,int m){
++    double x,y;
++    if (!const_double_parts(fv,x,y))
 +      return true; // no numeric value: the free-base rules of patch 0092
 +    if (x!=x || y!=y)
 +      return false;
@@ -77,7 +83,20 @@
 +    if (n.type!=_INT_ || n.val==1 || n.val==-1 || n.val==0 || a.type==_INT_ || a.type==_ZINT || a.type==_FRAC)
 +      return false;
 +    gen av=evalf_double(a,1,contextptr);
-+    return (av.type==_DOUBLE_ || av.type==_CPLX) && !constant_root_folds(av,absint(n.val));
++    if ((av.type!=_DOUBLE_ && av.type!=_CPLX) || constant_root_folds(av,absint(n.val)))
++      return false;
++    // the root of a power Giac decides on its own stays where it is right: a real a (abs(a) leaves sqrt(a^3)), a power v^n that is
++    // real >= 0 (sqrt(v^4) is v^2), and an a that Giac reduces to an exact multiple of i or to a real number (acosh(-1/2) is
++    // 2*i*pi/3: sqrt(a^3) is then the exact root of an exact number)
++    double x,y;
++    if (!const_double_parts(av,x,y) || std::abs(y)<=1e-10*std::abs(x))
++      return false;
++    gen pv=evalf_double(base,1,contextptr);
++    if (const_double_parts(pv,x,y) && x>=0 && std::abs(y)<=1e-10*std::abs(x))
++      return false;
++    if (is_exactly_zero(recursive_normal(re(a,contextptr),contextptr)) || is_exactly_zero(recursive_normal(im(a,contextptr),contextptr)))
++      return false;
++    return true;
 +  }
 +
 +  static bool unproven_constant_root(const gen & e){
@@ -87,7 +106,7 @@
    static bool is_algebraic_EXTension(const gen & e){
      if (e.type==_EXT)
        return true;
-@@ -242,7 +313,7 @@
+@@ -242,7 +332,7 @@
        return false;
      if ( (e._SYMBptr->sommet==at_sqrt) || (e._SYMBptr->sommet==at_rootof) )
        return true;
@@ -96,7 +115,7 @@
        return false;
      if ( (e._SYMBptr->sommet==at_pow) && (e._SYMBptr->feuille._VECTptr->back().type==_FRAC) && (e._SYMBptr->feuille._VECTptr->back()._FRACptr->den.type==_INT_) &&(absint(e._SYMBptr->feuille._VECTptr->back()._FRACptr->den.val)<=MAX_ALG_EXT_ORDER_SIZE)  )
        return true;
-@@ -3033,7 +3104,7 @@
+@@ -3033,7 +3123,7 @@
  	continue;
        // N62 patch 0099 (G864): no square factor leaves the root of an odd free power that pow keeps: sqrt(x^3) was
        // x*sqrt(x) in normal and simplify, -i at x = -1 (right i)
@@ -105,7 +124,7 @@
  	continue;
        if (is_one(expnum) && arg[0].type==_SYMB){
  	gen tmp=sqrt(arg[0],contextptr); // detect e.g. (1+sin(x))^(1/2)
-@@ -5655,6 +5726,7 @@
+@@ -5655,6 +5745,7 @@
        }
        if (it->_SYMBptr->feuille._VECTptr->front().type==_INT_ && it->_SYMBptr->feuille._VECTptr->back()==plus_one_half)
  	continue;
@@ -113,7 +132,7 @@
        vecteur l=lvar(it->_SYMBptr->feuille._VECTptr->back());
        int l_size;
        if (!l.empty() && l.front().type==_VECT)
-@@ -5698,7 +5770,8 @@
+@@ -5698,7 +5789,8 @@
                  gen fv=evalf_double(v[i],1,contextptr);
                  // N62 patch 0097 (G871): nor does the root of f^mult leave a factor that holds a kept root of a negative
                  // number: sqrt((K-3)^2) with K=(-sqrt(2))^(1/3) is 3-K, not K-3
@@ -123,7 +142,7 @@
                    base2=base2*pow(v[i],mult,contextptr);
                  else if (mult%den.val==0){
                    if (den.val%2==0 && is_real(v[i],contextptr))
-@@ -5713,6 +5786,17 @@
+@@ -5713,6 +5805,17 @@
                base2=base;
            }
            *it= base1*pow(base2,num.val/den.val,contextptr)*pow(base2,rdiv(num.val%den.val,den),contextptr);
