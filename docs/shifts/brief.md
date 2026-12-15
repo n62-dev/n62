@@ -78,7 +78,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 |---|---|---|---|---|
 | B70zb | [G879](packages/G879.md) a root of a power of a non-real constant stays as typed unless its branch is proven … | gorge, Sonnet | `p1/gorge-constrootfold` | – |
 | B84 | [G505](packages/G505.md) Solve's and Function's info lines come from … | gorge, Sonnet | `p1/gorge-infocodes` | R367 |
-| B82 | [G507](packages/G507.md) a user function keeps the line that defined … | gorge, Sonnet | `p1/gorge-fnsource` | G394 |
 | B70p | [G844](packages/G844.md) Solve's and the Plot's info lines say wh … | gorge, Sonnet | `p1/gorge-solvecorners` | G505, G838 |
 | B73 | [G534](packages/G534.md) the hunt's golden rows, part 3: CAS, units, Solve and the Function views … | gorge, Sonnet | `p1/gorge-huntviews` | G509 |
 | B74 | [A161](packages/A161.md) `size-check.ts` keeps the rule and the newest raise; the raise history stays in git … | annabell, Sonnet | `p1/annabell-pinlog` | – |

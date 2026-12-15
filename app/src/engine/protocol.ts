@@ -15,8 +15,8 @@ export type Request =
   /** The stored definitions, read after the worker was started (first launch): replayed before any other request. */
   | { id: number; type: "define"; defs: DefEntry[] }
   | { id: number; type: "eval"; input: string }
-  | { id: number; type: "home"; input: string; settings: HomeSettings; consts?: ConstTable; chips?: ChipFactsTable; valueOnly?: boolean }
-  | { id: number; type: "cas"; input: string; settings: CasSettings }
+  | { id: number; type: "home"; input: string; settings: HomeSettings; consts?: ConstTable; chips?: ChipFactsTable; valueOnly?: boolean; src?: string }
+  | { id: number; type: "cas"; input: string; settings: CasSettings; src?: string }
   | { id: number; type: "solve"; req: SolveRequest; settings: HomeSettings }
   | { id: number; type: "unknowns"; equations: string[] }
   | { id: number; type: "analyze"; req: AnalysisRequest; settings: HomeSettings }
