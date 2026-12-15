@@ -43,7 +43,7 @@ test.beforeEach(async ({ page }) => {
 test.describe("by keys", () => {
   test("Mode's rows: Preset is 1, no Settings row (R927); 1 lists the presets; Save names one in the entry line with Alpha letters, Enter saves, the line comes back", async ({ page }) => {
     await tap(page, ["d1", "d2", "@mode"]);
-    expect(await rowIds(page)).toEqual(["preset", "angle", "format", "digits", "entry"]);
+    expect(await rowIds(page)).toEqual(["preset", "angle", "format", "digits", "entry", "chipSplit"]);
     await expect(row(page, "preset").getByTestId("sheet-value")).toHaveText("None");
     await tap(page, ["d1"]);
     await expect(title(page)).toHaveText("Settings › Mode › Presets");
@@ -267,7 +267,7 @@ for (const [w, h] of [[360, 740], [372, 767]] as const)
     });
     await saveAs(page, "Lab bench: strain-gauge calibration");
     await tap(page, ["@mode"]);
-    expect(await rowIds(page)).toEqual(["preset", "angle", "format", "digits", "entry"]);
+    expect(await rowIds(page)).toEqual(["preset", "angle", "format", "digits", "entry", "chipSplit"]);
     // R770: the sheet is in the viewport (about 250 px): the five rows scroll inside its box, the last scrolls into view
     const last = sheet(page).locator('[role^="menuitem"]').last();
     await last.scrollIntoViewIfNeeded();

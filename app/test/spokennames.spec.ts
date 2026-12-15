@@ -4,7 +4,7 @@
 // below, the accessibility tree as Chrome builds it (CDP Accessibility.getFullAXTree, as the walk reads it): every button, menu
 // item, tab and switch has a name with a letter, and none is a bare abbreviation (two to four capitals) or a bare number.
 import { expect, test, type Page } from "@playwright/test";
-import { open, tap, unitsKey } from "./helpers.ts";
+import { open, splitOn, tap, unitsKey } from "./helpers.ts";
 
 const ROLES = new Set(["button", "menuitem", "menuitemradio", "menuitemcheckbox", "tab", "switch"]);
 
@@ -94,6 +94,19 @@ for (const [state, go] of STATES)
   });
 
 test("the bar's format chip is named in words, in each format and digits; the angle chip as before", async ({ page }) => {
+  const chip = page.getByTestId("chip-format");
+  await expect(page.getByTestId("chip-digits")).toHaveCount(0); // R1039: by default the one button says both
+  await expect(chip).toHaveAccessibleName("Number format: Standard. Significant digits: 12. Tap to choose.");
+  await page.evaluate(() => {
+    window.n62.session.setFormat("eng");
+    window.n62.session.setDigits(5);
+  });
+  await expect(chip).toHaveAccessibleName("Number format: Engineering. Significant digits: 5. Tap to choose.");
+  await expect(page.getByTestId("chip-angle")).toHaveAccessibleName("Angle: radians");
+});
+
+test("the chip split into two buttons (Settings › Mode, R977, R1039): each half is named in words", async ({ page }) => {
+  await splitOn(page);
   const chip = page.getByTestId("chip-format");
   const digits = page.getByTestId("chip-digits"); // R977: the number is a button of its own
   await expect(chip).toHaveAccessibleName("Number format: Standard. Tap to choose.");

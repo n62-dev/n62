@@ -166,14 +166,16 @@
         {/if}
       </span>
     {/if}
-    <!-- R856: the modes, one outlined group before ☰: `STD 12 ▾` (Home and CAS; the word opens Mode on Format, R785, the number the digits list, R977), a divider, and the
+    <!-- R856: the modes, one outlined group before ☰: `STD 12 ▾` (Home and CAS; one button that opens Mode on Format, R785; with Settings › Mode › Digits as their own button on, the word does and the number opens the digits list, R977), a divider, and the
          angle as a word, RAD or DEG, last, so it stands at the same x in every place and folded; a tap on it switches. Never filled. -->
     <span class="modes" data-testid="bar-modes">
       {#if shell.app === null}
-        <!-- R977: two targets, the word (Mode on Format) and the number with ▾ (the digits list itself, R86's rule for each half) -->
+        <!-- R1039: by default one target for the whole `STD 12 ▾`: Mode on Format (R785). R977 (Settings › Mode › Digits as their own button, on): two targets, the word (Mode on Format) and the number with ▾ (the digits list itself, R86's rule for each half) -->
+        {@const split = session.settings.chipSplit}
+        {@const format = session.settings.format}
         <span class="fmt">
-          <button type="button" class="mode" use:pressFlag data-testid="chip-format" data-item="mode" aria-label={t("status.format", { format: t(`format.${session.settings.format}`) })} onclick={() => onmode("format")}><span>{session.settings.format.toUpperCase()}</span></button>
-          <button type="button" class="digits" use:pressFlag data-testid="chip-digits" data-item="digits" aria-label={t("status.digits", { digits: String(session.settings.digits) })} onclick={() => onmode("digits", true)}><span>{session.settings.digits}</span> <span class="cv" aria-hidden="true">▾</span></button>
+          <button type="button" class="mode" class:one={!split} use:pressFlag data-testid="chip-format" data-item="mode" aria-label={t(split ? "status.format" : "status.chip", { format: t(`format.${format}`), digits: String(session.settings.digits) })} onclick={() => onmode("format")}><span>{format.toUpperCase()}</span>{#if !split}{" "}<span>{session.settings.digits}</span> <span class="cv" aria-hidden="true">▾</span>{/if}</button>
+          {#if split}<button type="button" class="digits" use:pressFlag data-testid="chip-digits" data-item="digits" aria-label={t("status.digits", { digits: String(session.settings.digits) })} onclick={() => onmode("digits", true)}><span>{session.settings.digits}</span> <span class="cv" aria-hidden="true">▾</span></button>{/if}
         </span>
       {/if}
       <button type="button" class="angle" use:pressFlag data-testid="chip-angle" data-item="angle" data-angle={angle} aria-label={t(`status.angle.${angle}`)} onclick={switchAngle}>{angle.toUpperCase()}</button>
@@ -267,7 +269,7 @@
      control, into the room the faces leave (an empty cell, the gap, the free stretch, a neighbour's blank margin); a later
      control wins an overlap (--rz lifts an earlier one over the track's padding). No box covers another control's face (the tabs', ☰'s edges 2 px in stay theirs: statusfit.spec.ts).
      Hand = Left swaps the sides. Not in the folded bar (Fold's own row). */
-  .bar:not(.folded) :is(.place, .ptab, .mode, .angle, .menubtn)::after {
+  .bar:not(.folded) :is(.place, .ptab, .mode:not(.one), .angle, .menubtn)::after {
     content: "";
     position: absolute;
     inset-block: 0;
@@ -314,7 +316,7 @@
   .bar.bar:not(.folded).inapp:has(.mod) .angle {
     --ra: 0;
   }
-  :global(:root[data-hand="left"]) .bar:not(.folded) :is(.place, .ptab, .mode, .angle, .menubtn)::after {
+  :global(:root[data-hand="left"]) .bar:not(.folded) :is(.place, .ptab, .mode:not(.one), .angle, .menubtn)::after {
     left: calc(-1 * var(--rb));
     right: calc(-1 * var(--ra));
   }
@@ -570,12 +572,18 @@
   .mode {
     padding: 0 var(--sp-05) 0 var(--sp-2);
   }
+  /* R1039: the one button (the default): the whole chip, the word, the number and ▾, with the divider after it */
+  .mode.one {
+    gap: var(--sp-1);
+    padding: 0 var(--sp-2);
+  }
   .digits {
     gap: var(--sp-1);
     padding: 0 var(--sp-2) 0 var(--sp-05);
   }
   /* the divider between the chip and the angle word, inside the outline's height */
-  .digits::after {
+  .digits::after,
+  .one::after {
     content: "";
     position: absolute;
     right: 0;
@@ -584,7 +592,8 @@
     width: var(--stroke-thin);
     background: var(--line);
   }
-  .digits .cv {
+  .digits .cv,
+  .one .cv {
     color: var(--muted);
     font-size: var(--fs-cell);
   }
