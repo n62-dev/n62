@@ -5,6 +5,8 @@
 # line and comment. Wall-clock tests are not listed here: they are in E2E_TIMING (pipeline-logs.ts).
 # no fixing row
 benchmark.spec.ts › replay › t07 0xFF AND 0x3C, shown in binary
+# no fixing row (pass 336: red in runs 2091 and 2294, FLAKE in 2097; a lead: Paste holds the keys behind it 2 s at most, route.ts holdKeys)
+bksp-sweeplines.spec.ts › R973 b3, a comma: the sweep finds nothing on solve line, clip {1,16}: shift+deselect touch:35r bksp
 # no fixing row
 copyselection.spec.ts › Function, Symb line: x^2 selected, Shift + Select copies x^2; with nothing selected it is a dead press
 # no fixing row
