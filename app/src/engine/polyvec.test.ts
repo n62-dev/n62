@@ -134,4 +134,16 @@ describe.skipIf(!giacAvailable())("G106 on the real engine", () => {
     home("[1,4]+1");
     expect(calls).toBeLessThanOrEqual(5 + 1);
   });
+  // G879: simplify of a root of a power of a sum with i leaves Giac's internal text of an algebraic extension
+  const EXTENSION_MESSAGE = "Giac answered in an internal form: use evalf for a value";
+  it("refuses Giac's internal text of an extension, in Home and CAS", () => {
+    expect(home("simplify((ln(-2)^3)^(1/3))")).toMatchObject({ ok: false, error: "unaskedExtension", display: EXTENSION_MESSAGE });
+    expect(cas("simplify((ln(-2)^3)^(1/3))")).toMatchObject({ ok: false, error: "unaskedExtension", text: EXTENSION_MESSAGE });
+  });
+
+  it("keeps an extension the input asked for, and a root of a power as typed", () => {
+    expect(home("normal(rootof([1,0,-3],[1,0,0,-2])*2)")).toMatchObject({ ok: true });
+    expect(home("(acos(pi)^3)^(1/3)")).toMatchObject({ ok: true, display: "1.56882777157-0.90576313623*i" });
+    expect(home("simplify((acos(pi)^3)^(1/3))")).toMatchObject({ ok: true, display: "1.56882777157-0.90576313623*i" });
+  });
 });
