@@ -118,6 +118,7 @@ One line per module: what it owns, who calls it. Groups as in docs/04 section 6.
 | File | Role |
 |---|---|
 | `solve1.ts` | Solve-app strategy for one equation in one unknown; called by `solve.ts`, `analysis.ts` |
+| `infoCodes.ts` | G505: the info line of Solve and of the Function analysis as codes (`{ code, args }`, a closed union and its builders; no English); wording is `i18n/enInfo.ts`; called by `solve.ts`, `solve1.ts`, `analysis.ts` |
 | `rootAtHome.ts` | G607: a root of an equation with the unknown in an integral's, sum's or product's bound substituted back on Home's road (every unknown and known put into the text first), one equation and systems; `keepingAns`; called by `solve.ts`, `analysis.ts` |
 | `solve.ts` | Solve app engine side: systems, polynomials, every candidate polished; called by `host.ts` |
 | `analysis.ts` | Function app: the Num table and the Plot analysis menu (root, extremum, intersection, slope, area); called by `host.ts` |

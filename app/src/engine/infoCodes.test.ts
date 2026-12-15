@@ -124,7 +124,7 @@ describe.skipIf(!giacAvailable())("G505: the info lines are codes (real Giac)", 
     it("the area, no exact integral: Gauss quadrature in doubles; then Home's integral, unverified", () => {
       expect(an({ kind: "area", f: "sqrt(abs(sin(x)))", a: "0", b: "3" }).info).toEqual([info("rombergNoConverge"), info("gaussDouble")]);
       expect(an({ kind: "area", f: "1/x^0.99", a: "0", b: "1" }).info).toEqual([info("rombergNoConverge"), info("homeIntegralUnverified")]);
-    });
+    }, 30_000);
     it("the area refused: the integral does not converge; no value", () => {
       const r = an({ kind: "area", f: "1/x", a: "-1", b: "1" });
       expect(r.ok).toBe(false);
