@@ -72,7 +72,7 @@ export interface DefEntry {
    *  a restored program's are read again from its commands, so a stored log cannot claim a body stores nothing. */
   stores?: ProgramStores;
   /** G507: a `fn` entry: the LaTeX of the line that defined it, for the Plot (plotValues.ts), whose parser reads it into the
-   *  tree it draws from; at most SRC_MAX characters. Absent for a function the engine was given as text (a library's, the
+   *  tree it draws from; at most 2,000 characters. Absent for a function the engine was given as text (a library's, the
    *  raw path) and in a log stored before G507: a missing `src` claims nothing. Never on another kind. */
   src?: string;
 }
@@ -85,8 +85,6 @@ export const MAX_DEFS = 500;
 export const PREVIEW_MAX = 200;
 /** Longest description kept. */
 export const DESC_MAX = 120;
-/** G507: longest defining line kept on a function (DefEntry.src). */
-export const SRC_MAX = 2000;
 
 /** Entries with the same key replace each other: the name, or the command itself for kind "other". */
 export function keyOf(e: DefEntry): string {

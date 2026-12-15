@@ -23,9 +23,11 @@ export const allocateName = (calc: Calc, display: string, earlier: readonly Name
 
 /** The parsed line `giac` to the engine, its answer on the pending row `live`; a Cancel meanwhile stands (the row is no longer
  *  pending). `defines`: the function the line defines, noted for the next parse at once (R56; refreshNames then reads the log's).
- *  `src` (G507): the line's LaTeX, when `giac` is parsed from it alone (no chip, no Ans, no given text); a function it defines keeps it. `pairs` (R356): the line's new name pairs, held in the registry before it runs (a CAS row draws σmax from it); a store or
+ *  `line` (G507): the line's LaTeX when `giac` was parsed from it (not a given text): `src` of a function it defines. `pairs` (R356): the line's new name pairs, held in the registry before it runs (a CAS row draws σmax from it); a store or
  *  a definition keeps them after the row (R1001, nameStore.ts noteRow). */
-export async function runJob(session: Session, live: HistoryItem, view: "home" | "cas", giac: string, defines?: string, named?: ChipTable, consts?: ConstTable, pairs?: readonly NamePair[], src?: string): Promise<void> {
+export async function runJob(session: Session, live: HistoryItem, view: "home" | "cas", giac: string, defines?: string, named?: ChipTable, consts?: ConstTable, pairs?: readonly NamePair[], line?: string): Promise<void> {
+  // G507: the line itself (src), for a function it defines; none when a chip or Ans is in it (not the text its definition stored)
+  const src = live.chips === undefined && live.ans === undefined ? line : undefined;
   const st = session.settings;
   const s: CalcSettings = { digits: st.digits, angle: st.angle, format: st.format };
   // G394: a name the start's re-check found Giac's own now is refused on read, never read as Giac's value

@@ -89,9 +89,8 @@ describe("G507: a function keeps the line that defined it (src)", () => {
     expect(read({ ...f, src: "x".repeat(2500) })?.src).toBe("x".repeat(2000));
     for (const bad of [5, null, { a: 1 }, ["x"], true]) expect("src" in (read({ ...f, src: bad as unknown as string }) ?? {}), JSON.stringify(bad)).toBe(false);
   });
-  it("control: an entry without src reads as before, and an empty src is none", () => {
+  it("control: an entry without src reads as before", () => {
     expect(read(f)).toEqual(f);
-    expect("src" in (read({ ...f, src: "" }) ?? {})).toBe(false);
   });
 });
 

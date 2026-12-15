@@ -33,7 +33,7 @@ import { assignmentIn, clearingCall, formIn, formOf, functionTarget, mayStore, N
 import { fnFacts, inherited, nameFacts, readsFacts, storeFacts, type FactsHost } from "./facts.ts";
 import { changedPart, changesOf, isOurs, namesOf, readsFrom, statePart, tableOf, type InputReads, type StoredName } from "./stateRead.ts";
 import { holdHugeDecisions } from "./hugeAngle.ts";
-import { PREVIEW_MAX, SRC_MAX, type DefChange, type DefEntry, type NameFacts, type StoredMark } from "./defs.ts";
+import { PREVIEW_MAX, type DefChange, type DefEntry, type NameFacts, type StoredMark } from "./defs.ts";
 import { resultFacts, sideShown, storedMark } from "./storedMark.ts";
 import { SOLVE_HARD_TIMEOUT_S, solveRequest, unknownsOf } from "./solve.ts";
 import { analyze, table } from "./analysis.ts";
@@ -79,6 +79,9 @@ export interface AfterInput {
 const AMBIGUOUS_POWER = /\^ is ambiguous on non square matrices/;
 /** G806: patch 0071's warning (rank or det decided a pivot of a float matrix within the rounding of its entries). */
 const ROUNDED_PIVOT = /pivot of this float matrix was decided within the rounding/;
+
+/** G507: the longest defining line a function keeps (DefEntry.src; defsCheck.ts cuts a stored one at the same 2000). */
+const SRC_MAX = 2000;
 
 const NO_READS: InputReads = { names: [], targets: [], fn: false };
 
