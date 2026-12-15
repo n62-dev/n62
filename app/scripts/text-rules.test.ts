@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from "vitest";
-import { dirname, resolve } from "node:path";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { countAll, evalLines, evalOutside, isTestFile, judge, readBaseline, TEXT_DIRS, textLines, totals } from "./text-rules.ts";
+import { countAll, evalLines, evalOutside, isTestFile, judge, readBaseline, TEXT_EXEMPT_DIRS, textLines, totals } from "./text-rules.ts";
 
 describe("textLines (G88)", () => {
   it.each([
@@ -71,7 +73,6 @@ describe("the baseline holds (G88f1)", () => {
 describe("the main thread's apps are counted (G365)", () => {
   const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
   it("src/apps is a counted directory, with its files in the baseline", () => {
-    expect(TEXT_DIRS).toContain("src/apps");
     const { counts } = countAll(app);
     const apps = Object.keys(counts).filter((f) => f.startsWith("src/apps/"));
     expect(apps.length).toBeGreaterThan(0);
@@ -88,4 +89,34 @@ describe("the main thread's apps are counted (G365)", () => {
     expect(evalOutside(app).every((e) => !e.startsWith("src/engine/") && !e.startsWith("src/units/"))).toBe(true);
     expect(judge({}, {}, {}, ["src/apps/x.ts:1: g.eval(a)"]).ok).toBe(false);
   });
+});
+
+describe("every folder of src/ is counted (G407)", () => {
+  const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+  it("a file in a new folder that reads Giac's print with a pattern is counted, and a new file with a match fails", () => {
+    const tmp = mkdtempSync(join(tmpdir(), "g407-"));
+    try {
+      mkdirSync(join(tmp, "src/zz"), { recursive: true });
+      mkdirSync(join(tmp, "src/engine"), { recursive: true });
+      writeFileSync(join(tmp, "src/zz/a.ts"), 'export const v = (giac: string) => giac.match(/^-?\\d+$/);\nconst x = 1;\n');
+      writeFileSync(join(tmp, "src/zz/a.test.ts"), "const t = s.match(/a/);\n");
+      writeFileSync(join(tmp, "src/top.ts"), 'if (s.indexOf("(") > 0) {}\n');
+      const { counts, hits } = countAll(tmp);
+      expect(counts).toEqual({ "src/zz/a.ts": 1, "src/top.ts": 1 });
+      const v = judge(counts, {}, hits, []);
+      expect(v.ok).toBe(false);
+      expect(v.failures.some((f) => f.startsWith("src/zz/a.ts: 1 text lines, baseline 0"))).toBe(true);
+      expect(totals(counts)).toEqual({ "src/zz": 1, src: 1 });
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+  it("the baseline holds the main thread's folders, clipboard/python.ts's two reads of a chip's value included", () => {
+    const baseline = readBaseline(app);
+    const t = totals(baseline);
+    for (const d of ["src/clipboard", "src/entry", "src/input", "src/budget", "src/sets", "src/sync", "src/render", "src/views"]) expect(t[d], d).toBeGreaterThan(0);
+    expect(baseline["src/clipboard/python.ts"]).toBeGreaterThan(0);
+    expect(baseline["src/clipboard/pySigma.ts"]).toBeGreaterThan(0);
+  });
+  it("no folder is exempt", () => expect(TEXT_EXEMPT_DIRS).toEqual({}));
 });
