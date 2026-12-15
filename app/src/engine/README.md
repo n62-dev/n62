@@ -36,7 +36,7 @@ One line per module: what it owns, who calls it. Groups as in docs/04 section 6.
 
 | File | Role |
 |---|---|
-| `giac.worker.ts` | the Web Worker: loads `engine/giac.mjs` (copied to `app/public/engine/` by `npm run engine:copy`) and runs `host.ts`; started by `workerEngine.ts` |
+| `giac.worker.ts` | the Web Worker: its loader is `giac.mjs` (copied to `app/public/engine/` by `npm run engine:copy`), bundled into its script; it instantiates the wasm `workerEngine.ts` compiled on the page (G863), or fetches its own, and runs `host.ts` |
 | `host.ts` | engine side, synchronous, UI-free: Home/CAS modes (D3), syntax-error detection, replay log; also runs in Node (golden runner, tests) |
 | `defsReplay.ts` | G314: the definitions replay over `EngineHost`'s state: our definitions on first use (`needOurs`), the user's functions that wait until an input names them (G83, `need`), the log's entries in batches of `REPLAY_BATCH` (G29, `replay`); called by `host.ts` (`need`, `restore`) |
 | `defsLog.ts` | G827: this engine's copy of the definitions log over `EngineHost`'s state: `byName`, what an input that may store changed (`defsAfter`, a variable's value as its command in `snapshot`), the entries `restore` migrates (G46, G67, F58; `takeMigrated`) and the purges of names a command cleared (G93, `followLost`); called by `host.ts` |

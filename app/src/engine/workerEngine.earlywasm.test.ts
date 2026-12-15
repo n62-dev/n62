@@ -65,7 +65,7 @@ describe("WorkerEngine: the wasm is compiled by the page as the app starts (G863
     const { fetched } = stubPage();
     const engine = new WorkerEngine({ baseUrl: "http://app.test/" });
     // a call made before the module is there
-    const answer = engine.home("1+1", defaultHomeSettings());
+    const answer = engine.home("1+1", defaultHomeSettings);
     await expect(answer).resolves.toMatchObject({ display: "2" });
     await engine.ready();
     expect(workers[0]!.posted.map((m) => m.type)).toEqual(["init", "home"]);
@@ -83,7 +83,7 @@ describe("WorkerEngine: the wasm is compiled by the page as the app starts (G863
     let give: (r: globalThis.Response) => void = () => {};
     stubPage(() => new Promise((resolve) => (give = resolve)));
     const engine = new WorkerEngine({ baseUrl: "http://app.test/" });
-    const lost = engine.home("1+1", defaultHomeSettings());
+    const lost = engine.home("1+1", defaultHomeSettings);
     const ready = engine.cancel();
     await expect(lost).rejects.toThrow(/cancel/i);
     give(new globalThis.Response(EMPTY, { headers: { "content-type": "application/wasm" } }));
