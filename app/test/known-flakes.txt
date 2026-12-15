@@ -10,8 +10,6 @@ bksp-sweeplines.spec.ts › R973 b3, a comma: the sweep finds nothing on solve l
 # no fixing row
 copyselection.spec.ts › Function, Symb line: x^2 selected, Shift + Select copies x^2; with nothing selected it is a dead press
 # no fixing row
-core.spec.ts › core list › c48 Android back closes the Tmpl sheet, and the next keys work
-# no fixing row
 enginefail.spec.ts › the wasm does not load: the note says so, with Reload, and a tap on it starts the engine again
 # no fixing row
 findrows.spec.ts › a Find key builds only the rows in view plus a margin, and a hit that stays keeps its row

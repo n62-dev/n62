@@ -9,6 +9,7 @@
 // and Settings (App.svelte), the fold, a picked history row and an armed or locked Shift or Alpha (App.svelte), the
 // unit view (units/open.ts: its alternatives row first), the first-start tips (views/tipsHost.ts), a one-time hint (views/hintHost.ts, R882), a name prompt (askName in
 // views/presetsView.svelte.ts, over the Alpha lock it starts, so one back ends both; R919). The last opened closes first.
+// A layer closed gives its entry back a task later, and a layer opened meanwhile takes it over (R1036): see `later`.
 // No dependency.
 
 interface Layer {
@@ -43,12 +44,32 @@ let due = false;
 function atTaskEnd(): void {
   if (due) return;
   due = true;
-  queueMicrotask(settle);
+  queueMicrotask(() => settle(false));
+}
+/** A layer released: its entry goes back a task later, not at once (R1036). A layer opened meanwhile takes the entry over
+ *  (`reuse`), so a layer that is given up and taken up again between two loads (App.svelte `held`: Tmpl's view, then its model)
+ *  never makes a traversal of ours, and a back of the user's cannot land behind one and go on past the app's first entry. */
+let givingBack = false;
+function later(): void {
+  if (givingBack) return;
+  givingBack = true;
+  setTimeout(() => ((givingBack = false), settle()));
 }
 
-function settle(): void {
+/** The layers that open take the entries of the released layers on top of the stack: same place, same state, no traversal. */
+function reuse(): void {
+  while (opening.length > 0 && stack.at(-1)?.released) {
+    stack.pop();
+    const l = opening.shift() as Layer;
+    stack.push(l);
+  }
+}
+
+/** `final` (the default): the released layers on top that no layer took over go back now; a task's end (`atTaskEnd`) only hands entries over. */
+function settle(final = true): void {
   due = false;
-  takeBack();
+  reuse();
+  if (final) takeBack();
   if (popping) return;
   if (opening.length === 0 && guard) {
     guard = false; // every layer that waited was released: the guard goes back
@@ -92,7 +113,7 @@ function onPop(): void {
     return;
   }
   const top = stack.pop();
-  top?.close(); // the user's back: the layer closes; its release() finds it gone and does nothing
+  if (!top?.released) top?.close(); // the user's back: the layer closes; its release() finds it gone and does nothing (a released one is closed: its entry only goes)
   takeBack(); // a released layer it lay over goes too
 }
 
@@ -117,6 +138,6 @@ export function openLayer(close: () => void): () => void {
     }
     if (!stack.includes(layer)) return; // popped by back already
     layer.released = true;
-    atTaskEnd(); // (two layers closed in one update: one traversal, whatever order they are seen in)
+    later(); // (two layers closed in one update: one traversal, whatever order they are seen in)
   };
 }

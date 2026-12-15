@@ -276,7 +276,7 @@
   // back takes a new history entry for the level now on top. R991: a load the keys wait for (a sheet's view after Tmpl,
   // APP▾ or ☰) holds the layer too: back waits with them and closes the sheet once it is open (route.back), never the page.
   let backs = $state(0);
-  const held = $derived(sheetOpen || sheetLoad !== null);
+  const held = $derived(sheetOpen || sheetLoad !== null || shell.sheetPending !== null); // (R1036: a sheet waiting for its model is as much to come as one waiting for its view: no gap between the loads)
   $effect(() => {
     void backs;
     // (a back queued behind a load re-arms the layer at once, so a second back before the load ends waits too and never leaves the page)

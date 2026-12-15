@@ -81,7 +81,7 @@ export class AppShell {
   #sheet = $state.raw<Sheet | null>(null);
   /** R151: a sheet asked for before its model (sheet.svelte.ts, a lazy chunk) is in: settles when it is open (or
    *  dropped). Keys pressed meanwhile wait for it (route.ts), as for a sheet whose view is not in yet (F42). */
-  sheetPending: Promise<void> | null = null;
+  sheetPending = $state.raw<Promise<void> | null>(null); // (reactive: App.svelte's back layer is held while it is set, R1036)
   /** Set while an app's code is loading (the view shows a short note). */
   loading = $state<AppId | null>(null);
   /** R270: Home's unentered line while an app is open (the shared Home/CAS line): put back on the line by `close`, stored by
