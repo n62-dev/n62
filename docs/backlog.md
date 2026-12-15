@@ -32,7 +32,6 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 ## Tasks
 
 ### Open bugs (everyday reach; order: brief section 0; family n: [bug-patterns.md](research/bug-patterns.md) section 3; each line names its package, which holds the evidence)
-- **F561 (S99, `97d83db6b`; [R1035](shifts/packages/R1035.md)).** Units' filled unit boxes are lost by a visit to Function or Solve (Home keeps them): the app's line goes on by `entry.set`, which drops them. Rerun: `tools/probes/units-boxes-app.spec.ts`.
 - **F566 (A302's run 2269, pass 332; [R1036](shifts/packages/R1036.md)):** Back right after the Tmpl key, before its sheet is up, can leave the page (about:blank): core c48 fails now and then under load (2 of 40 repeats, 6 of 200 on phase-1's src; `history.state` {n62Layer:0}, no menu). A302's guess, not proven: a layer's own `history.go(-1)` still in flight (App.svelte `held`, input/backLayer.ts).
 - **E9 of `../drafts/2026-11-28-owner-bugs5/bksp-model.md`** (F495, F496 ✓): R1022.
 - **F378, F379 (`../drafts/2026-11-23-owner-bugs4/`).** A271's double back next (the rest ✓). Hardware Esc cannot unfold Plot (its line is hidden; pass 247).
