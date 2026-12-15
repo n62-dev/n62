@@ -143,9 +143,10 @@ export interface Calc {
   ready(): Promise<{ safeStart?: { skipped: number } } | void>;
   /** `chips`: the result chips the input holds by name (`pasr_<k>`), with their values and facts (G49, R65). `consts`
    *  (R40): the constants it holds by name (`pasc_<id>`), with value, σ and basis; a result from them carries `uncDigits`.
-   *  `valueOnly` (R367f1, an app's value line): an input that stores, by the engine's own form, is refused before it runs. */
-  home(giac: string, settings: CalcSettings, chips?: ChipFactsTable, consts?: ConstTable, valueOnly?: boolean): Promise<HomeOutcome>;
-  cas(giac: string, settings: CalcSettings): Promise<CasOutcome>;
+   *  `valueOnly` (R367f1, an app's value line): an input that stores, by the engine's own form, is refused before it runs.
+   *  `src` (G507, Home and CAS): the LaTeX of the line `giac` was parsed from; a function it defines keeps it for the Plot. */
+  home(giac: string, settings: CalcSettings, chips?: ChipFactsTable, consts?: ConstTable, valueOnly?: boolean, src?: string): Promise<HomeOutcome>;
+  cas(giac: string, settings: CalcSettings, src?: string): Promise<CasOutcome>;
   /** Solve app: equations from guesses (1-D or a system), or all roots of a polynomial. */
   solve(req: SolveRequest, settings: CalcSettings): Promise<SolveOutcome>;
   /** The variables in the equations, constants excluded, in order of appearance. */

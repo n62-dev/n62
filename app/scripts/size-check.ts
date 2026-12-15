@@ -699,8 +699,9 @@ export const LAZY_PARTS = ["src/views/sheetKeys.ts", "src/views/tmplSheet.ts", "
  *  61,700 → 61,950 B (G863): the branch 61,896 B (174,692 B raw, +217 B over R1032f1's measure): the page fetches and
  *  compiles the engine's wasm before the first frame and holds `init` for it (workerEngine.ts); the loader is in the
  *  worker's chunk. 61,896 B + 0.05 kB, up to 10 B.
- *  61,950 → 62,110 B (R1039): branch 62,097 B (+201 B): `STD 12 ▾` one button by default, the split behind `chipSplit` (StatusLine, settingsModel). +13 B. */
-export const START_PIN_GZIP = 62_110;
+ *  61,950 → 62,110 B (R1039): branch 62,097 B (+201 B): `STD 12 ▾` one button by default, the split behind `chipSplit` (StatusLine, settingsModel). +13 B.
+ *  62,110 → 62,120 B (G507): branch 62,113 B (+3 B on the pin): a function keeps its defining line (`src`): the stored entry's check (validDefs), the line through the Calc port and WorkerEngine's two requests, the session's `line`. Up to 10 B. */
+export const START_PIN_GZIP = 62_120;
 
 /** R103 (vr-4): the classic inline scripts of index.html run before the first paint, outside every chunk: the stored look
  *  (R50e) and the too-old WebView check. Their gzip sizes, each script alone and summed (as the start chunk sums its
