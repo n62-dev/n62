@@ -584,6 +584,18 @@ test.describe("a Home row that reads a name stored with a unit (G392)", () => {
     await expect(lastRow(page).getByTestId("unit-dropped")).toHaveText(HOME_NOTE);
   });
 
+  test("a CAS row that reads F (G874): F × 2 is 78.976 with the note", async ({ page }) => {
+    await storeF(page);
+    await tap(page, ["@cas"]);
+    await page.waitForFunction(() => window.n62.session.view === "cas");
+    await page.evaluate(() => window.n62.entry.clear());
+    await tap(page, ["shift", "alpha", "pow", "mul", "d2", "enter"]);
+    await expect.poll(() => page.evaluate(() => window.n62.session.cas.length)).toBe(1);
+    await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+    await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "78.976");
+    await expect(lastRow(page).getByTestId("unit-dropped")).toHaveText(HOME_NOTE);
+  });
+
   test("control: a name stored from a plain number (A:=5), A + 3 is 8 with no note", async ({ page }) => {
     await tap(page, ["d5", "shift", "emark", "alpha", "vars", "enter"]);
     await expect(page.locator('[data-status="done"]')).toHaveCount(1);

@@ -60,6 +60,7 @@ export async function runJob(session: Session, live: HistoryItem, view: "home" |
       if (r.settingReset) live.settingReset = true;
       if (r.ok) live.resultLatex = latex;
       if (r.ok && r.uses?.length) live.uses = r.uses;
+      if (r.ok && r.unitNames?.length) live.unitDropped = true; // G874: as Home's
       Object.assign(live, casItem(r, live.inexactInput === true, giac, s));
     }
     // R370: a line that calls a Function slot (F1(2.5) by Vars), the removal test's count
