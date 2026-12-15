@@ -400,7 +400,8 @@ const CANARIES: [string, string, RegExp, string][] = [
   // the same patch: caseval resets the interrupt flags only, none of the flags set for a scope
   ["0100-stop-flags-and-cut-proof.patch", "giac-2.1.0/src/gen.cc", /ctrl_c=false;\s*interrupted=false;\s*caseval_begin=time\(0\);/, "if (args.substr(0,8)==\"ckevery \"){"],
   // G873, patch 0101: solve keeps the principal values of each factor's argument, with no shift into one period of x
-  // (sin(x)=cos(2*x) lists -pi/2 twice and misses 5*pi/6); the canary is its bare call of solve on the equation
+  // (sin(x)=cos(2*x) lists -pi/2 twice and misses 5*pi/6); the canary is its bare call of solve on the equation, which
+  // keeps those values under a condition or an assumption on x too (G873f1)
   ["0101-solve-trig-one-period.patch", "giac-2.1.0/src/solve.cc", /vecteur _res=solve\(arg1,v\.back\(\),isolate_mode,contextptr\);\s*if \(_res\.empty\(\)/, "arg1=subst(arg1,undef,identificateur(\"undef_\"),true,contextptr);"],
   // the same patch: the sum to product shifts by pi radians in degree mode too (sin(x)=cos(2*x) had no root in DEG)
   ["0101-solve-trig-one-period.patch", "giac-2.1.0/src/solve.cc", /b=b\._SYMBptr->feuille\+cst_pi;\s*else\s*b=b\._SYMBptr->feuille;\s*if \(sina\)\s*a=a-cst_pi\/2;/, "bool cosa=a.type==_SYMB && a._SYMBptr->sommet==at_cos;"],
