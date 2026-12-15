@@ -708,8 +708,9 @@ export class FunctionApp implements AppInstance {
       if (kind === "slope") lines.push({ label: numText("fcn.slope"), value: this.fmt(r.value), warn: w(r.value), cell: r.value, primary: true });
       if (kind === "extremum" && r.extremum) lines.push({ label: numText("fcn.kind"), value: numText(`fcn.${r.extremum}`) });
     }
-    // R369: the row's name and x; the signed area has no field for its start, so its range is in the name
-    const digits = (v: string): string => showDecimal(v, this.host.settings.digits).toUpperCase();
+    // R369: the row's name and x; the signed area has no field for its start, so its range is in the name, each end at most 12
+    // digits: the row's check takes a name of 64 characters (state/appRowCheck.ts)
+    const digits = (v: string): string => showDecimal(v, Math.min(this.host.settings.digits, 12)).toUpperCase();
     const name = numText(kind === "area" ? "fcn.area" : `fcn.${kind}`);
     const row = kind === "area" ? { ...of, name: `${name} ${digits(a ?? "")} … ${digits(b ?? "")}`, x: digits(b ?? "") } : { ...of, name, x: this.rowDecimal(r.x) };
     this.readout = { lines, info: r.info, warn: r.warn, row };

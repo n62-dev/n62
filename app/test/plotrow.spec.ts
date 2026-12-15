@@ -117,3 +117,20 @@ test("a Plot visit ends when the app is left by a key: the next To Home adds a r
   await toHome(page);
   await expect(rows(page)).toHaveCount(2);
 });
+
+// the row's check takes a name of 64 characters: the range in it keeps at most 12 digits of each end
+test("Signed area between two irrational roots at 30 digits still leaves its row (R369)", async ({ page }) => {
+  await page.evaluate(() => (window.n62.session.settings.digits = 30));
+  await plotted(page);
+  await tap(page, ["@menu", "d1"]); // Root near 1: √2
+  await expect(page.getByTestId("readout-x")).toContainText("1.414213562373095");
+  await tap(page, ["@menu", "d5"]); // Signed area from √2
+  await tap(page, Array<string>(25).fill("left"));
+  await tap(page, ["@menu", "d1"]); // Root: −√2
+  await expect(page.getByTestId("readout-x")).toContainText("-1.414213562373095");
+  await tap(page, ["enter"]);
+  await expect(page.getByTestId("readout-Signed area")).toBeVisible();
+  await toHome(page);
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page).locator(".in .math")).toHaveAttribute("data-latex", "F1(x)=x^2-2\\quad\\text{Signed area 1.41421356237 … -1.41421356237}");
+});

@@ -91,6 +91,9 @@ export interface RowAnswer {
   chip: Chip;
 }
 
+/** The readouts To Home takes x itself from: told by the readout, never by comparing x with the answer (To Home formats the number
+ *  later than the analysis formatted x, with the digits and format of then). */
+const X_READOUTS = ["fcn.root", "fcn.extremum", "fcn.intersection"] as const;
 const isArea = (r: ReadoutRow): boolean => r.name.startsWith(numText("fcn.area"));
 /** R369: what a readout's answer is, as LaTeX and as text: never `F1(x)` for a number that is not F1's value at x. */
 function readoutName(r: ReadoutRow, comma: boolean): [string, string] {
@@ -98,7 +101,7 @@ function readoutName(r: ReadoutRow, comma: boolean): [string, string] {
   const xt = valueText(r.x, comma);
   if (r.name === numText("fcn.slope")) return [`${r.slot}^{\\prime}(${x})`, `${r.slot}′(${xt})`];
   if (isArea(r)) return [`\\text{${latexText(numText("fcn.area"))}}`, numText("fcn.area")];
-  if (r.answer.value === r.x) return ["x", "x"];
+  if (X_READOUTS.some((k) => r.name === numText(k))) return ["x", "x"];
   return [`${r.slot}(${x})`, `${r.slot}(${xt})`];
 }
 
