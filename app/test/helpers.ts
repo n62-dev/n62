@@ -393,29 +393,25 @@ export async function waitStored<T>(page: Page, key: string, pick: (value: T) =>
   await expect.poll(read, { message: `store key ${key}`, timeout: 8000 }).toEqual(want);
 }
 
-/** The starts `keptStart` tries before it gives up. */
-const KEPT_STARTS = 8;
-/** The field waits 1 s for the kept line (R34): a start whose read came later (a loaded host) comes up without it, for
- *  good, and leaves it stored (`entry.settled` false). Take `start` again until one read it in time (or found nothing). */
-export async function keptStart(start: () => Promise<Page>): Promise<Page> {
-  for (let i = 0; i < KEPT_STARTS; i++) {
-    const page = await start();
-    if (await page.evaluate(() => window.n62.entry.settled)) return page;
-  }
-  throw new Error(`none of ${KEPT_STARTS} starts read the kept line within its 1 s cap`);
+/** From `page`'s next load on, its field waits for the kept line's read as long as the app ever does (R339: 5 s, as while
+ *  a key waits for the field, EntryController's `keyWaits`), not 1 s: a read that misses the 1 s cap (a loaded host) leaves
+ *  the line off that start's field for good. For a test of what the store holds; a test of the cap itself does not use it. */
+export async function patientStart(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    let n62: Window["n62"] | undefined;
+    // main.ts sets window.n62 before the field's wait starts
+    Object.defineProperty(window, "n62", { configurable: true, get: () => n62, set: (v: Window["n62"]) => ((v.entry.keyWaits = true), (n62 = v)) });
+  });
 }
 
-/** A fresh start of the app on the same IndexedDB, as after a kill (keptStart). A killed page also lets go of the
+/** A fresh start of the app on the same IndexedDB, as after a kill (patientStart). A killed page also lets go of the
  *  store's writer lock (R95): the old page does that here, without a flush, so the new one is the writer. */
 export async function relaunch(page: Page, query: string): Promise<Page> {
-  let last = page;
-  return keptStart(async () => {
-    await last.evaluate(() => window.n62.yieldWriter());
-    if (last !== page) await last.close(); // a start that missed the cap
-    last = await page.context().newPage();
-    await open(last, query);
-    return last;
-  });
+  await page.evaluate(() => window.n62.yieldWriter());
+  const next = await page.context().newPage();
+  await patientStart(next);
+  await open(next, query);
+  return next;
 }
 
 /** Record navigator.vibrate calls (call before `open`); read them with `vibrations`. */

@@ -4,7 +4,7 @@
 // imports that module from the dev server (the app's own instance) and gives it window.n62's session and keys, so
 // the start chunk carries no hook for it.
 import { expect, test } from "@playwright/test";
-import { entryValue, keptStart, open, relaunch, tap, tapCounts, waitKeptLine, waitStored } from "./helpers.ts";
+import { entryValue, open, patientStart, relaunch, tap, tapCounts, waitKeptLine, waitStored } from "./helpers.ts";
 
 /** The Mode sheet's module on the dev server: its presetsFor gives the page's model (one per page). */
 const MODE_SHEET = "/src/views/modeSheet.ts";
@@ -97,12 +97,10 @@ test("a hide while a preset is being named keeps the half-typed line, not the na
   await hidden(page, true, "2+3");
   const next = await relaunch(page, "engine=fake");
   await expect.poll(() => entryValue(next)).toBe("2+3");
-  await keptStart(async () => {
-    await page.reload(); // a reload's pagehide flush keeps the same line
-    await page.waitForFunction(() => window.n62 !== undefined);
-    await page.evaluate(() => window.n62.entry.ready);
-    return page;
-  });
+  await patientStart(page);
+  await page.reload(); // a reload's pagehide flush keeps the same line
+  await page.waitForFunction(() => window.n62 !== undefined);
+  await page.evaluate(() => window.n62.entry.ready);
   await expect.poll(() => entryValue(page)).toBe("2+3");
 });
 

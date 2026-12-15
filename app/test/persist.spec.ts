@@ -508,7 +508,8 @@ test.describe("R302: a cell edit keeps the user's line through a kill", () => {
   async function after(p: Page): Promise<[string, string]> {
     const next = await relaunch(p, "");
     await engineReady(next);
-    const line = await entryValue(next); // (no poll: relaunch gave a start that read the store in time)
+    await expect.poll(() => next.evaluate(() => window.n62.entry.settled)).toBe(true); // the kept line's read has answered
+    const line = await entryValue(next);
     return [line, await run(next, "M")];
   }
 
