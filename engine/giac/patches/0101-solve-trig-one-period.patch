@@ -21,7 +21,7 @@
  	// cos(a)+cos(b)=0 equivalent to cos((a+b)/2)*cos((a-b)/2)=0
  	expr=cos((a+b)/2,contextptr)*cos((a-b)/2,contextptr);
  	return true;
-@@ -3147,6 +3147,226 @@
+@@ -3147,6 +3147,230 @@
      return vres;
    }    
  
@@ -39,6 +39,10 @@
 +      return 2;
 +    if (std::abs(d._DOUBLE_val)>1e-8*(1+std::abs(s._DOUBLE_val)))
 +      return d._DOUBLE_val>0?1:-1;
++    if (s._DOUBLE_val==0 && val==0)
++      return 0;
++    if (has_num_coeff(c)) // a float bound this close: is_zero would call a small difference equal
++      return 2;
 +    return is_zero(simplify(val-c,contextptr),contextptr)?0:2;
 +  }
 +
@@ -248,7 +252,7 @@
    gen _solve_uncompressed(const gen & args,bool postprocess,GIAC_CONTEXT){
      if (args.type==_VECT && args.subtype==0 && ckmatrix(args))
        return _solve_uncompressed(change_subtype(args,_SEQ__VECT),postprocess,contextptr);
-@@ -3426,6 +3646,7 @@
+@@ -3426,6 +3650,7 @@
        return gensizeerr(contextptr);
      arg1=subst(arg1,undef,identificateur("undef_"),true,contextptr);
      vecteur _res=solve(arg1,v.back(),isolate_mode,contextptr);
