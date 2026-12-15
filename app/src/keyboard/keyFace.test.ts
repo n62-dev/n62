@@ -36,6 +36,15 @@ describe("R1037: the face of a free key's binding", () => {
     expect(keyFace({ label: "Home", action: { special: "home" } })).toEqual([{ t: "Home" }]);
   });
 
+  it("the insert readers: a constant's id and symbol, a chip's symbol, nothing for anything else", () => {
+    expect(constInsert("\\const{mu_0}{\\mu_{0}}")).toEqual({ id: "mu_0", symbol: "\\mu_{0}" });
+    expect(constInsert("\\const{a{b}{c}")).toBeUndefined();
+    expect(constInsert("\\unit{m}{\\mathrm{m}}")).toBeUndefined();
+    expect(chipSymbol("\\unit{pc}{\\mathrm{\\%}}")).toBe("%");
+    expect(chipSymbol("\\unit{Wh}{W\\cdot\\,h}")).toBeUndefined();
+    expect(chipSymbol("\\unit{x}{\\mathrm{deg^{2}}}")).toBeUndefined();
+  });
+
   it("faceText is the runs as one string, a lowered digit as its subscript", () => {
     expect(faceText([{ t: "μ" }, { t: "0", sub: true }])).toBe("μ₀");
     expect(faceText([{ t: "σ" }])).toBe("σ");

@@ -12,20 +12,47 @@ interface Bound {
   readonly action: Readonly<Record<string, unknown>>;
 }
 
+const MATHRM = "\\mathrm{";
+const CLOSE = "}";
+const isLetter = (c: string): boolean => (c >= "a" && c <= "z") || (c >= "A" && c <= "Z");
+/** Does the text hold any of these marks? */
+const holds = (s: string, marks: readonly string[]): boolean => marks.some((m) => s.includes(m));
+
 /** `\mathrm{X}`, a Greek command and plain characters as text; undefined when a brace, a backslash or a script is left. */
 function plain(s: string): string | undefined {
-  const t = s.replace(/\\mathrm\{([^{}]*)\}/g, "$1").replace(/\\([A-Za-z]+)\s*/g, (m, n: string) => GREEK[n] ?? m);
-  return t === "" || /[\\{}^_]/.test(t) ? undefined : t;
+  let out = "";
+  let i = 0;
+  while (i < s.length) {
+    const c = s[i] as string;
+    if (s.startsWith(MATHRM, i)) {
+      const end = s.indexOf(CLOSE, i);
+      if (end < 0) return undefined;
+      out += s.slice(i + MATHRM.length, end);
+      i = end + 1;
+    } else if (c === "\\") {
+      let j = i + 1;
+      while (j < s.length && isLetter(s[j] as string)) j++;
+      const g = GREEK[s.slice(i + 1, j)];
+      if (g === undefined) return undefined;
+      out += g;
+      while (s[j] === " ") j++;
+      i = j;
+    } else {
+      out += c;
+      i++;
+    }
+  }
+  return out === "" || holds(out, ["\\", "{", "}", "^", "_"]) ? undefined : out;
 }
 
 /** A constant's symbol (`\sigma`, `\mu_{0}`, `m_{\mathrm{e}}`) as runs, its subscript a `sub` run; undefined when it is more than that. */
 function constRuns(symbol: string): SymbolRun[] | undefined {
-  const at = symbol.indexOf("_");
-  const base = plain(at < 0 ? symbol : symbol.slice(0, at));
+  const [head, ...tail] = symbol.split("_");
+  const base = plain(head as string);
   if (base === undefined) return undefined;
-  if (at < 0) return [{ t: base }];
-  const rest = symbol.slice(at + 1);
-  const sub = plain(/^\{(.*)\}$/s.exec(rest)?.[1] ?? rest);
+  if (tail.length === 0) return [{ t: base }];
+  const rest = tail.join("_");
+  const sub = plain(rest.startsWith("{") && rest.endsWith("}") ? rest.slice(1, -1) : rest);
   return sub === undefined ? undefined : [{ t: base }, { t: sub, sub: true }];
 }
 
@@ -36,9 +63,9 @@ export function keyFace(b: Bound): SymbolRun[] {
   if (typeof insert !== "string") return word;
   const c = constInsert(insert);
   if (c) return constRuns(c.symbol) ?? word;
-  if (!/^\\(?:unit|pfx)\{/.test(insert)) return word;
+  if (!insert.startsWith("\\unit{") && !insert.startsWith("\\pfx{")) return word;
   const sym = chipSymbol(insert)?.replaceAll("\\_", "_");
-  return sym === undefined || /[\\{}]/.test(sym) ? word : unitRuns(sym);
+  return sym === undefined || holds(sym, ["\\", "{", "}"]) ? word : unitRuns(sym);
 }
 
 const SUBSCRIPT = "₀₁₂₃₄₅₆₇₈₉";

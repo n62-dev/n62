@@ -10,15 +10,24 @@ export const GREEK: Readonly<Record<string, string>> = {
   Sigma: "Σ", Upsilon: "Υ", Phi: "Φ", Psi: "Ψ", Omega: "Ω", hbar: "ħ",
 };
 
-/** A constant's insert `\const{id}{symbol}`: its id and its symbol as LaTeX; undefined for any other insert. */
+const CONST_HEAD = "\\const{";
+const MRM = "{\\mathrm{";
+
+/** A constant's insert `\const{id}{symbol}`: its id (no brace in it) and its symbol as LaTeX; undefined for any other insert. */
 export function constInsert(insert: string): { id: string; symbol: string } | undefined {
-  const m = /^\\const\{([^{}]*)\}\{(.*)\}$/.exec(insert);
-  return m ? { id: m[1] as string, symbol: m[2] as string } : undefined;
+  if (!insert.startsWith(CONST_HEAD) || !insert.endsWith("}")) return undefined;
+  const body = insert.slice(CONST_HEAD.length, -1); // `id}{symbol`
+  const id = body.split("}")[0] as string;
+  if (id.includes("{") || !body.startsWith("}{", id.length)) return undefined;
+  return { id, symbol: body.slice(id.length + 2) };
 }
 
 /** The symbol a unit's or prefix's chip shows, the inside of its closing `\mathrm{…}` (`\unit{oC}{\mathrm{°C}}` → °C; `\%` is `%`);
  *  undefined when the insert has none (a chip with LaTeX in it: Wh is `W\cdot\,h`). The result may still hold a backslash. */
 export function chipSymbol(insert: string): string | undefined {
-  const m = /\{\\mathrm\{([^{}]+)\}\}$/.exec(insert);
-  return m ? (m[1] as string).replaceAll("\\%", "%") : undefined;
+  if (!insert.endsWith("}}")) return undefined;
+  const body = insert.slice(0, -2);
+  const at = body.lastIndexOf(MRM);
+  const sym = at < 0 ? "" : body.slice(at + MRM.length);
+  return sym === "" || sym.includes("{") || sym.includes("}") ? undefined : sym.replaceAll("\\%", "%");
 }
