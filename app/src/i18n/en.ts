@@ -113,6 +113,8 @@ export const en = {
   /** R709: the `STD 12 ▾` chip, read in words (the walk heard "STD" and "12"); a tap opens Mode on Format. */
   "status.format": "Number format: {format}. Tap to choose.",
   "status.digits": "Significant digits: {digits}. Tap to choose.",
+  /** R1039: the one button (Digits as their own button off, the default): the whole chip in words; a tap opens Mode on Format. */
+  "status.chip": "Number format: {format}. Significant digits: {digits}. Tap to choose.",
   "status.modOff": "{mod} on. Double-tap to turn it off",
   "status.busy": "Working",
 } as const;

@@ -3,7 +3,7 @@
 // on the keys; the short key rows a notch taller (43 / 33 px under 1000 px tall). The fake engine.
 import { expect, test, type Page } from "@playwright/test";
 import { BAR_ITEMS } from "../src/views/barItems.ts";
-import { expectChip, hwOn, open, sheet, tap, touch } from "./helpers.ts";
+import { expectChip, hwOn, open, sheet, splitOn, tap, touch } from "./helpers.ts";
 
 const box = (page: Page, sel: string) =>
   page.evaluate((s) => {
@@ -53,10 +53,14 @@ test("Home shows the Home tab selected and the CAS tab; one tap switches; Home f
 test("the bar's controls stand in the lock's order, left to right (spec/layout-lock.yaml bar:, R722, R786: ⌄ first)", async ({ page }) => {
   await open(page);
   await expect(page.getByTestId("keys")).toHaveAttribute("data-fold-ready", "true"); // ⌄ comes with the fold's chunk
-  const items = await page.evaluate(() =>
+  const read = () => page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>('[data-testid="bar"] [data-item]')].map((e) => ({ n: e.dataset["item"], x: e.getBoundingClientRect().left })),
   );
-  expect(items.map((i) => i.n)).toEqual([...BAR_ITEMS]);
+  let items = await read();
+  expect(items.map((i) => i.n)).toEqual(BAR_ITEMS.filter((i) => i !== "digits")); // R1039: by default `mode` is the whole chip, `digits` is not drawn
+  await splitOn(page);
+  items = await read();
+  expect(items.map((i) => i.n)).toEqual([...BAR_ITEMS]); // with the split on, the lock's whole list
   expect(items.every((it, i) => i === 0 || it.x > (items[i - 1]?.x ?? 0))).toBe(true);
 });
 
@@ -74,10 +78,10 @@ test("the place opens Apps; in Function it shows the app's glyph and, after the 
   expect(place.right <= home.left + 0.5 && home.right <= symb.left + 0.5).toBe(true); // glyph ▾, the tabs, the hairline, then the views (the bay)
 });
 
-test("STD 12 ▾ is two targets, the word opens Mode on Format (R722, R785, R856, R977)", async ({ page }) => {
+test("STD 12 ▾ is one target that opens Mode on Format (R722, R785, R856, R1039)", async ({ page }) => {
   await open(page);
   await expect(page.getByTestId("chip-format").locator("button")).toHaveCount(0);
-  await expectChip(page, "STD 12 ▾"); // R977: the word, then the number with its ▾
+  await expectChip(page, "STD 12 ▾"); // R1039: one button, no chip-digits
   await page.getByTestId("chip-format").tap();
   await expect(sheet(page).locator('[role^="menuitem"][data-active="true"]')).toHaveAttribute("data-id", "format");
   await tap(page, ["esc", "esc"]); // (R927: up to Settings, then closed)
@@ -299,23 +303,25 @@ const under = (page: Page, sel: string): Promise<string> =>
     return getComputedStyle(document.body).backgroundColor;
   }, sel);
 
-test("the modes are one outlined group: STD 12 ▾, a divider, the word RAD or DEG; neither half ever filled; in an app the word alone, nothing between it and ☰ (R856)", async ({ page }) => {
+for (const split of [false, true])
+test(`the modes are one outlined group: STD 12 ▾${split ? " (two buttons)" : ""}, a divider, the word RAD or DEG; neither half ever filled; in an app the word alone, nothing between it and ☰ (R856, R1039)`, async ({ page }) => {
   await open(page);
+  if (split) await splitOn(page);
   const fmt = page.getByTestId("chip-format");
-  const digits = page.getByTestId("chip-digits"); // R977: the number, the chip's second target
+  const digits = split ? page.getByTestId("chip-digits") : fmt; // R977: the number, the chip's second target; R1039: by default the one button, whose end the divider stands at
   const word = page.getByTestId("chip-angle");
   const group = page.getByTestId("bar-modes");
   for (const p of ["home", "cas"] as const) {
     await goTo(page, p);
     await expect(group.getByTestId("chip-format")).toHaveCount(1);
     await expect(group.getByTestId("chip-angle")).toHaveCount(1);
-    expect((await group.locator(".fmt").innerText()).replace(/\s+/g, " ").trim()).toBe("STD 12 ▾");
+    expect((await group.locator(split ? ".fmt" : '[data-testid="chip-format"]').innerText()).replace(/\s+/g, " ").trim()).toBe("STD 12 ▾");
     await expect(word).toHaveText("RAD");
     await expect(word.locator("svg")).toHaveCount(0); // a word, not an icon
     const f = (await fmt.boundingBox())!;
     const d = (await digits.boundingBox())!;
     const w = (await word.boundingBox())!;
-    expect(f.x + f.width).toBeLessThanOrEqual(d.x + 0.5); // the format's word, its number
+    if (split) expect(f.x + f.width).toBeLessThanOrEqual(d.x + 0.5); // the format's word, its number
     expect(d.x + d.width).toBeLessThanOrEqual(w.x + 0.5); // the word last
     // the divider (drawn inside the outline's height, so the targets keep the bar's 28 px) and the outline
     expect(await digits.evaluate((e) => { const a = getComputedStyle(e, "::after"); return a.content !== "none" ? a.width : "none"; })).toBe("1px");
@@ -326,7 +332,7 @@ test("the modes are one outlined group: STD 12 ▾, a divider, the word RAD or D
     if ((await angle(page)) !== a) await word.tap();
     await expect(word).toHaveText(a.toUpperCase());
     await expect(page.locator('[data-testid="bar"] [data-down]')).toHaveCount(0); // the press's own fill is over
-    for (const sel of ['[data-testid="chip-angle"]', '[data-testid="chip-format"]', '[data-testid="chip-digits"]']) expect(await under(page, sel), `${sel} in ${a}`).toBe(barBg);
+    for (const sel of ['[data-testid="chip-angle"]', '[data-testid="chip-format"]', ...(split ? ['[data-testid="chip-digits"]'] : [])]) expect(await under(page, sel), `${sel} in ${a}`).toBe(barBg);
   }
   await word.tap(); // back to RAD
   await goTo(page, "function:symb");

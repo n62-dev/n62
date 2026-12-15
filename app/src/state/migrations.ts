@@ -35,6 +35,9 @@ export const MIGRATIONS: Migrations = {
   // 9 → 10 (R1008): settings schema 7 accepts `barSlot: "units"` (Units, the place); nothing to rewrite: the stamp keeps it from
   // builds that would read it as CAS and write that back.
   9: {},
+  // 10 → 11 (R1039): settings schema 8 holds `chipSplit` (the bar's chip as two buttons, off by default); nothing to rewrite (a missing one is false): the stamp
+  // keeps the field from builds that would drop it.
+  10: {},
 };
 
 /** Plain text (a library file, G33) written in `from`, brought up to DATA_VERSION by the same steps as the stored `defs`. */

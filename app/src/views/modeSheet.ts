@@ -114,6 +114,17 @@ export function modeItems(session: Session, env: SettingsEnv = {}): MenuItem[] {
       },
       adjust: (by) => session.setEntry(cycle(ENTRIES, s.entry, by)),
     },
+    {
+      // R1039: the bar's chip as two buttons (the word: Mode on Format; the number: the digits list, R977); off, one button that opens Mode on Format. A tap toggles it and the sheet stays (R876)
+      id: "chipSplit",
+      label: modeText("mode.chipSplit"),
+      keep: true,
+      kind: "switch",
+      get selected() {
+        return s.chipSplit;
+      },
+      run: () => ((s.chipSplit = !s.chipSplit), session.save()),
+    },
   ];
 }
 

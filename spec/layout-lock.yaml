@@ -545,3 +545,5 @@ moves:
   - { entry: folded-bar/5, from: "angle", to: "digits", version: v0.1.1, decision: "Owner answers 2026-12-07" }
   - { entry: folded-bar/6, from: "menu", to: "angle", version: v0.1.1, decision: "Owner answers 2026-12-07" }
   - { entry: folded-bar/7, from: "reserved", to: "menu", version: v0.1.1, decision: "Owner answers 2026-12-07" }
+  # R1039 (owner, 2026-12-15): Mode's switch "Digits as their own button" (the chip's split, off by default) fills the cell Settings left; `digits` stays in the bar lists (drawn with the switch on)
+  - { entry: mode/6, from: "reserved", to: "chipSplit", version: v0.1.1, decision: "One chip, the split a Mode switch" }
