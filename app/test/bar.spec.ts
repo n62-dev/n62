@@ -53,10 +53,14 @@ test("Home shows the Home tab selected and the CAS tab; one tap switches; Home f
 test("the bar's controls stand in the lock's order, left to right (spec/layout-lock.yaml bar:, R722, R786: ⌄ first)", async ({ page }) => {
   await open(page);
   await expect(page.getByTestId("keys")).toHaveAttribute("data-fold-ready", "true"); // ⌄ comes with the fold's chunk
-  const items = await page.evaluate(() =>
+  const read = () => page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>('[data-testid="bar"] [data-item]')].map((e) => ({ n: e.dataset["item"], x: e.getBoundingClientRect().left })),
   );
-  expect(items.map((i) => i.n)).toEqual([...BAR_ITEMS]);
+  let items = await read();
+  expect(items.map((i) => i.n)).toEqual(BAR_ITEMS.filter((i) => i !== "digits")); // R1039: by default `mode` is the whole chip, `digits` is not drawn
+  await splitOn(page);
+  items = await read();
+  expect(items.map((i) => i.n)).toEqual([...BAR_ITEMS]); // with the split on, the lock's whole list
   expect(items.every((it, i) => i === 0 || it.x > (items[i - 1]?.x ?? 0))).toBe(true);
 });
 

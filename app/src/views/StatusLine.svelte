@@ -272,7 +272,7 @@
      control, into the room the faces leave (an empty cell, the gap, the free stretch, a neighbour's blank margin); a later
      control wins an overlap (--rz lifts an earlier one over the track's padding). No box covers another control's face (the tabs', ☰'s edges 2 px in stay theirs: statusfit.spec.ts).
      Hand = Left swaps the sides. Not in the folded bar (Fold's own row). */
-  .bar:not(.folded) :is(.place, .ptab, .mode, .angle, .menubtn)::after {
+  .bar:not(.folded) :is(.place, .ptab, .mode:not(.one), .angle, .menubtn)::after {
     content: "";
     position: absolute;
     inset-block: 0;
@@ -319,7 +319,7 @@
   .bar.bar:not(.folded).inapp:has(.mod) .angle {
     --ra: 0;
   }
-  :global(:root[data-hand="left"]) .bar:not(.folded) :is(.place, .ptab, .mode, .angle, .menubtn)::after {
+  :global(:root[data-hand="left"]) .bar:not(.folded) :is(.place, .ptab, .mode:not(.one), .angle, .menubtn)::after {
     left: calc(-1 * var(--rb));
     right: calc(-1 * var(--ra));
   }

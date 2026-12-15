@@ -4,7 +4,7 @@
 // number (`12 ▾`, chip-digits) opens Settings › Mode › Significant digits itself, its current value marked, so 20 digits is 2 taps;
 // a tap on the word (chip-format) opens Mode on Format. The split holds folded too. Fake engine.
 import { expect, test, type Page } from "@playwright/test";
-import { expectChip, open, sheet, splitOn, tap, touch } from "./helpers.ts";
+import { expectChip, open, sheet, sheetKey, splitOn, tap, touch } from "./helpers.ts";
 
 const title = (page: Page) => page.getByTestId("sheet-title");
 const active = (page: Page) => sheet(page).locator('[data-active="true"]');
@@ -26,7 +26,7 @@ test.describe("by default: one button", () => {
     await expectChip(page, "STD 12 ▾");
     expect((await settings(page)).chipSplit).toBe(false);
     const b = (await chip.boundingBox())!;
-    for (const x of [4, b.width / 2, b.width - 4]) {
+    for (const x of [4, b.width / 2, b.width - 8]) { // (the angle word's box takes 4 px of the chip's blank end margin)
       await chip.tap({ position: { x, y: b.height / 2 } });
       await expect(title(page)).toHaveText("Settings › Mode");
       await expect(active(page)).toHaveAttribute("data-id", "format");
@@ -154,7 +154,7 @@ test.describe("the switch on: two buttons (R977)", () => {
     await page.locator(`${FBAR} [data-testid="chip-digits"]`).tap();
     await expect(title(page)).toHaveText("Settings › Mode › Significant digits");
     await expect(active(page)).toHaveAttribute("data-id", "12");
-    await tap(page, ["esc"]);
+    await sheetKey(page, ["esc"]); // (the keypad is folded: Esc from a hardware keyboard)
     await expect(sheet(page)).toHaveCount(0);
     await page.locator(`${FBAR} [data-testid="chip-format"]`).tap();
     await expect(title(page)).toHaveText("Settings › Mode");

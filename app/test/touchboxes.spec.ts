@@ -125,9 +125,9 @@ test("in Home the one format chip and the angle word share their edges: a touch 
     return { fl: f.left, fr: f.right, ar: a.right, y: bar.top + 14 };
   });
   const at = (x: number) => page.evaluate(([xx, yy]) => (document.elementFromPoint(xx as number, yy as number)?.closest("button") as HTMLElement | null)?.dataset["testid"], [x, m.y] as const);
-  expect(await at(m.fl - 10)).toBe("chip-format"); // its box over the free stretch
-  expect(await at(m.fl + 4)).toBe("chip-format");
-  expect(await at(m.fr - 4)).toBe("chip-format");
+  expect(await at(m.fl + 4)).toBe("chip-format"); // one box over the chip's drawn width (no reach over the free stretch)
+  expect(await at(m.fl + 30)).toBe("chip-format");
+  expect(await at(m.fr - 8)).toBe("chip-format"); // (the angle word's box takes 4 px of the chip's blank end margin)
   expect(await at(m.fr + 4)).toBe("chip-angle");
   expect(await at(m.ar + 12)).toBe("menu-button");
 });
