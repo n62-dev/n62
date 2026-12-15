@@ -107,7 +107,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | C80 | [A271](packages/A271.md) the double back at the root: its device check on the Tab One (code done on the kept branch; the rerun drops its "Needs the user" line, its report gives the docs/05 text) | annabell, Sonnet | `p1/annabell-backtwice` | – |
-| C81 | [R1043](packages/R1043.md) the Units card waits for the first press, which does its job | ron, Sonnet | `p1/ron-unitscardwaits` | – |
 | C82 | [R1044](packages/R1044.md) the delete swipe arms at 30 % and stops at a third | ron, Sonnet | `p1/ron-swipethird` | – |
 | C83 | [R1041](packages/R1041.md) Vars drops the "is free" line | ron, Sonnet | `p1/ron-varsfreeline` | – |
 | C84 | [R1040](packages/R1040.md) Units' glyph is a ruler, not m/s | ron, Sonnet | `p1/ron-unitsruler` | – |
