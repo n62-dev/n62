@@ -258,10 +258,12 @@ tasks:
     kind: ui
     title: Change digits to 20
     milestone: 5
-    status: active   # since R977 (owner, 2026-12-07): the chip's number opens the digits list itself
+    status: pending
+    needs: "the split is a Mode switch, off by default (owner, 2026-12-15, R1039): 3 taps; 2 with the switch on"
     budget: 2
-    # a tap on the number in `STD 12 ▾` (chip-digits) opens Settings › Mode › Significant digits; 20 is that list's 7th row
-    keys: [{tap: "chip:digits"}, {tap: "item:7"}]
+    # the one chip opens Mode on Format, row 4 (Significant digits), 20 the 7th row of that list: 3 taps, replayed and counted (R1039); with
+    # Settings › Mode › Digits as their own button on, the number (chip:digits) opens the list itself: 2 taps (R977)
+    keys: [{tap: "chip:format"}, {tap: "item:4"}, {tap: "item:7"}]
     expect: { state: { digits: 20 } }
     source: derived   # the list of digits ends 15, 20 (modeSheet.ts DIGITS_PRESETS)
     baseline: null

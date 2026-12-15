@@ -2,7 +2,7 @@
 // R722: the bar's controls in their order, left to right (views/StatusLine.svelte draws them; docs/05 3.2). The layout
 // lock pins this order (spec/layout-lock.yaml `bar:`): the ⇧ α slot between CAS and the angle is a sign, not a control.
 
-/** The bar's controls: ⌄ (R786: Home, CAS and, R928, Plot; an empty cell elsewhere), APP▾ (the place), Home and slot 2 (R782: CAS until a second tap on it chooses another place), the modes group (R856): `STD 12 ▾`, its word `mode` and its number `digits` (R977; Home and CAS only;
+/** The bar's controls: ⌄ (R786: Home, CAS and, R928, Plot; an empty cell elsewhere), APP▾ (the place), Home and slot 2 (R782: CAS until a second tap on it chooses another place), the modes group (R856): `STD 12 ▾`, its word `mode` and its number `digits` (R977; `digits` is drawn only with Settings › Mode › Digits as their own button on, R1039: by default `mode` is the whole chip; Home and CAS only;
  *  an app's bay holds its view icons and Mode is the last row of its ☰, R785) and the angle word, ☰. */
 export const BAR_ITEMS = ["fold", "apps", "home", "slot", "mode", "digits", "angle", "menu"] as const;
 export type BarItem = (typeof BAR_ITEMS)[number];

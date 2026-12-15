@@ -10,7 +10,7 @@ const row = (page: Page, id: string) => sheet(page).locator(`[role^="menuitem"][
 const active = (page: Page) => sheet(page).locator('[data-active="true"]');
 const rowIds = (page: Page) => sheet(page).locator('[role^="menuitem"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
 const SETTINGS = ["mode", "appearance", "numbers", "vibration", "keys", "data", "counters", "help"];
-const MODE = ["preset", "angle", "format", "digits", "entry"];
+const MODE = ["preset", "angle", "format", "digits", "entry", "chipSplit"];
 
 /** The Settings root, as ⚙ opens it: row 1 Mode with its value, then the seven sections. */
 async function settingsRoot(page: Page): Promise<void> {

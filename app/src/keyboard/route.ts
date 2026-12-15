@@ -50,7 +50,8 @@ export interface RouteCtx {
   openSettings(at?: readonly string[]): void;
   /** R848: a free key's own sheet (its slots as rows, the pressed `layer`'s lit), for a press on an empty slot. */
   openKey(slot: { id: string; layer: Layer }): void;
-  openMode(at?: string): void;
+  /** The chip, an app's ☰ › Mode or a user key that holds Mode; `list` (R977, the number with Digits as their own button on): that row's list opened. */
+  openMode(at?: string, list?: boolean): void;
   openShiftPalette(id: "tmpl" | "rel" | "sym" | "chars"): void;
   /** Math (R4a): open Find (inside Find, Math types b; docs/04 3.7). */
   openFind(slot?: { id: string; layer: Layer }): void;
