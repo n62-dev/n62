@@ -73,3 +73,40 @@ for (let round = 0; round < 20; round++)
     await expect(lastResult(page)).toHaveAttribute("data-text", "4");
     expect(page.url()).toBe(url);
   });
+
+// R1036f1: a sheet that waits for its model alone (shell.sheetPending, with App's sheetLoad null: a menu asked before the idle load, R151)
+// holds the back layer too. A back queued behind it re-arms the layer, so a second back before the model arrives waits as well and never
+// leaves the page (App.svelte `held`, its back's re-arm).
+for (let round = 0; round < 10; round++)
+  test(`a sheet waiting for its model, two backs in a row, round ${round + 1}: the page stays the app, no sheet is left open, 2 + 2 Enter gives 4`, async ({ page }) => {
+    let release = (): void => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route(/\/src\/views\/sheet\.svelte\.ts(\?|$)/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.addInitScript(() => {
+      const w = window as unknown as { __pops: number };
+      w.__pops = 0;
+      window.addEventListener("popstate", () => w.__pops++);
+    });
+    await open(page, "");
+    await engineReady(page);
+    const url = page.url();
+    await page.evaluate(() => window.n62.shell.showMenu("Row", [{ id: "copy", label: "Copy" }]));
+    await expect.poll(() => page.evaluate(() => window.n62.shell.sheetPending !== null)).toBe(true);
+    const pops = (): Promise<number> => page.evaluate(() => (window as unknown as { __pops: number }).__pops);
+    await page.waitForTimeout(round * 7); // (the layer's own push may still be due)
+    await page.evaluate(() => history.back());
+    await expect.poll(pops).toBe(1); // (one traversal at a time, as the platform's two backs: the second after the first's popstate)
+    await page.evaluate(() => history.back());
+    await expect.poll(pops).toBe(2);
+    expect(page.url(), "the second back waits for the model too").toBe(url);
+    release();
+    await page.waitForTimeout(300);
+    expect(page.url(), "back never leaves the page").toBe(url);
+    await expect.poll(() => page.evaluate(() => [window.n62.shell.sheet?.id ?? null, window.n62.shell.sheetPending, window.n62.shell.route?.sheetLoad ?? null])).toEqual([null, null, null]);
+    await tap(page, ["d2", "add", "d2", "enter"]);
+    await expect(lastResult(page)).toHaveAttribute("data-text", "4");
+    expect(page.url()).toBe(url);
+  });
