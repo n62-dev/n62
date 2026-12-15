@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkDirection, checkImportDirection, ENGINE_EXCEPTIONS, importsOf, readSources, startReach, valueCycles } from "./import-rules.ts";
+import { checkDirection, checkImportDirection, ENGINE_EXCEPTIONS, importsOf, MAIN_UNIT_IMPORTS, readSources, startReach, valueCycles } from "./import-rules.ts";
 
 const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const exceptionSources = (): Record<string, string> =>
@@ -11,10 +11,11 @@ const exceptionSources = (): Record<string, string> =>
 /** Fixture sources holding every named exception's edge (so none reads as stale), plus `extra`. */
 function tree(extra: Record<string, string>): Record<string, string> {
   const s = exceptionSources();
-  for (const [k] of Object.entries(ENGINE_EXCEPTIONS)) {
+  for (const k of [...Object.keys(ENGINE_EXCEPTIONS), ...Object.keys(MAIN_UNIT_IMPORTS)]) {
     const [from, to] = k.split(" -> ") as [string, string];
-    const rel = (to.startsWith("src/units/") ? "../units/" : "./") + to.split("/").pop();
-    s[from] = `${s[from] ?? ""}import { x } from "${rel}";\n`;
+    const rel = posix.relative(posix.dirname(from), to);
+    s[from] = `${s[from] ?? ""}import { x } from "${rel.startsWith(".") ? rel : `./${rel}`}";\n`;
+    s[to] ??= "";
   }
   for (const [k, v] of Object.entries(extra)) s[k] = k === "src/main.ts" ? v : `${s[k] ?? ""}${v}`;
   return { "src/main.ts": "", ...s };
@@ -68,9 +69,14 @@ describe("the import direction (G147)", () => {
     const v = checkDirection(tree({ "src/main.ts": 'import "./engine/workerEngine.ts";', "src/engine/workerEngine.ts": 'import { n } from "./numeric.ts";', "src/engine/numeric.ts": "" }));
     expect(v.failures.some((f) => f.includes("src/engine/workerEngine.ts:") && f.includes("numeric.ts"))).toBe(true);
   });
-  it.each(["views", "state", "keyboard", "entry", "apps", "render", "input"])("fails when engine/ imports from %s/", (dir) => {
+  it.each(["views", "state", "keyboard", "entry", "apps", "render", "input", "sync", "budget", "sets", "clipboard", "calc", "find", "theme", "about", "zz"])("fails when engine/ imports from %s/", (dir) => {
     const v = checkDirection(tree({ "src/engine/host.ts": `import { a } from "../${dir}/a.ts";`, [`src/${dir}/a.ts`]: "" }));
     expect(v.failures.some((f) => f.includes("src/engine/host.ts:") && f.includes(`src/${dir}/a.ts`))).toBe(true);
+  });
+  it("G407: an import from i18n/ fails unless it is a named exception, and so does one from a top-level file of src/", () => {
+    const v = checkDirection(tree({ "src/engine/library.ts": 'import { a } from "../i18n/enOther.ts";', "src/i18n/enOther.ts": "", "src/engine/rootAtHome.ts": 'import { m } from "../marks.ts";', "src/marks.ts": "" }));
+    expect(v.failures.some((f) => f.includes("src/engine/library.ts:") && f.includes("src/i18n/enOther.ts"))).toBe(true);
+    expect(v.failures.some((f) => f.includes("src/engine/rootAtHome.ts:") && f.includes("src/marks.ts"))).toBe(true);
   });
   it("counts a type-only import from a forbidden folder", () => {
     const v = checkDirection(tree({ "src/engine/host.ts": 'import type { A } from "../state/a.ts";', "src/state/a.ts": "" }));
@@ -99,7 +105,7 @@ describe("the main-thread side holds no worker evaluator (G163)", () => {
   it("lets the unit evaluator and its worker-side files import them", () => {
     const extra: Record<string, string> = { "src/engine/homeEval.ts": "", "src/engine/numeric.ts": "" };
     for (const f of ["evaluate", "build", "dims", "types", "uncertainty"]) extra[`src/units/${f}.ts`] = 'import { x } from "../engine/homeEval.ts"; import { y } from "../engine/numeric.ts";';
-    expect(checkDirection(tree(extra)).failures).toEqual([]);
+    expect(checkDirection(tree(extra)).failures.filter((f) => f.startsWith("src/units/"))).toEqual([]);
   });
   it("fails on a unit file that reaches the evaluator through a relative sibling name too (units/ -> engine/homeEval.ts)", () => {
     const v = checkDirection(tree({ "src/units/open.ts": 'import { x } from "../engine/homeEval.ts";', "src/engine/homeEval.ts": "" }));
@@ -120,6 +126,28 @@ describe("the main-thread side holds no worker evaluator (G163)", () => {
   it("walks through the unit worker's own files too (a view -> units/build.ts -> engine/numeric.ts)", () => {
     const v = checkDirection(tree({ "src/views/V.svelte": 'import { b } from "../units/build.ts";', "src/units/build.ts": 'import { n } from "../engine/numeric.ts";', "src/engine/numeric.ts": "" }));
     expect(v.failures.some((f) => f.includes("src/views/V.svelte -> src/units/build.ts -> src/engine/numeric.ts"))).toBe(true);
+  });
+  it.each(["clipboard", "budget", "sets", "sync", "calc", "find", "zz"])("G407: fails when a file of the new folder %s/ reaches engine/homeEval.ts, directly or through a module", (dir) => {
+    const direct = checkDirection(tree({ [`src/${dir}/a.ts`]: 'import { x } from "../engine/homeEval.ts";', "src/engine/homeEval.ts": "" }));
+    expect(direct.failures.some((f) => f.includes(`src/${dir}/a.ts:1:`) && f.includes("src/engine/homeEval.ts"))).toBe(true);
+    const chain = checkDirection(tree({ [`src/${dir}/a.ts`]: 'import { x } from "./b.ts";', [`src/${dir}/b.ts`]: 'import { y } from "../engine/numeric.ts";', "src/engine/numeric.ts": "" }));
+    expect(chain.failures.some((f) => f.includes(`src/${dir}/a.ts -> src/${dir}/b.ts -> src/engine/numeric.ts`))).toBe(true);
+  });
+  it("G407: sets/closed.ts's import of units/build.ts passes as a named exception, any other folder's import of a unit worker file fails until named", () => {
+    expect(MAIN_UNIT_IMPORTS["src/sets/closed.ts -> src/units/build.ts"]).toMatch(/\S/);
+    expect(checkDirection(tree({})).failures).toEqual([]);
+    const v = checkDirection(tree({ "src/zz/a.ts": 'import { b } from "../units/build.ts";\nimport type { T } from "../units/types.ts";', "src/units/build.ts": "", "src/units/types.ts": "" }));
+    expect(v.failures).toHaveLength(1);
+    expect(v.failures[0]).toContain("src/zz/a.ts:1: imports src/units/build.ts");
+  });
+  it("G407: build.ts reaching the evaluator fails even where the import of build.ts is named (sets/closed.ts)", () => {
+    const v = checkDirection(tree({ "src/units/build.ts": 'import { n } from "../engine/numeric.ts";', "src/engine/numeric.ts": "" }));
+    expect(v.failures.some((f) => f.includes("src/sets/closed.ts:") && f.includes("src/units/build.ts -> src/engine/numeric.ts"))).toBe(true);
+  });
+  it("G407: a named main-thread exception nothing uses fails", () => {
+    const s = tree({});
+    s["src/sets/closed.ts"] = "";
+    expect(checkDirection(s).failures.some((f) => f.includes("MAIN_UNIT_IMPORTS") && f.includes("src/sets/closed.ts -> src/units/build.ts"))).toBe(true);
   });
   it("lets the unit view import the pure modules (precisionFacts.ts, exactLiterals.ts)", () => {
     const v = checkDirection(tree({ "src/units/result.ts": 'import { precisionFacts } from "../engine/precisionFacts.ts"; import { toExactLiterals } from "../engine/exactLiterals.ts";', "src/engine/precisionFacts.ts": "", "src/engine/exactLiterals.ts": "" }));
